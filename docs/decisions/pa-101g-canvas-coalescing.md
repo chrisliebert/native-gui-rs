@@ -1,19 +1,19 @@
 # PA-101g Decision Record: Canvas Surface Update Efficiency, Coalescing Policy, and Damage Model
 
 - **Backlog row:** B-307 (PA-101g), lane L5 (canvas-coalesce) of concurrent backlog wave 37 (2026-10-08).
-- **Status:** **Approved & Foundation Implemented** (`crates/nrg-core/src/canvas.rs`).
+- **Status:** **Approved & Foundation Implemented** (`crates/native-gui-core/src/canvas.rs`).
 - **Dependencies & Related Contracts:**
   - `docs/decisions/draw-009-canvas-damage-scheduling.md` (DRAW-009: Canvas Damage, Scheduling, and Performance contract; B-127).
   - `docs/prds/prd-paint-app.md` (PA-101a raster surface; PA-101g update efficiency; GH-056).
-  - `apps/nrg-examples/examples/gui_paint.rs` (discovery site B-273).
-  - `crates/nrg-core/src/widgets.rs` (`CanvasSurface`, `CanvasRect`).
-  - `crates/nrg-core/src/ui.rs` (`Ui::set_canvas_surface`, `Ui::wait_event`, `Ui::poll_event`).
+  - `apps/native-gui-examples/examples/gui_paint.rs` (discovery site B-273).
+  - `crates/native-gui-core/src/widgets.rs` (`CanvasSurface`, `CanvasRect`).
+  - `crates/native-gui-core/src/ui.rs` (`Ui::set_canvas_surface`, `Ui::wait_event`, `Ui::poll_event`).
 
 ---
 
 ## 1. Problem Statement & Operational Context
 
-In `nrg`, drawing surfaces (`WidgetKind::Canvas`) support retained display-list scenes (`CanvasScene`) as well as raw raster surfaces (`CanvasSurface`, PA-101a). Applications such as the MS Paint showcase (`apps/nrg-examples/examples/gui_paint.rs`), image manipulators, oscilloscope displays, and CAD viewports update canvas pixels interactively in response to pointer events.
+In `nrg`, drawing surfaces (`WidgetKind::Canvas`) support retained display-list scenes (`CanvasScene`) as well as raw raster surfaces (`CanvasSurface`, PA-101a). Applications such as the MS Paint showcase (`apps/native-gui-examples/examples/gui_paint.rs`), image manipulators, oscilloscope displays, and CAD viewports update canvas pixels interactively in response to pointer events.
 
 During pointer drag interactions (e.g. pencil, brush, eraser, line, or shape preview rendering), high-resolution pointing devices (gaming mice and high-DPI digitizers) submit `UiEvent::PointerMove` events at frequencies between 120 Hz and 1,000 Hz.
 
@@ -134,9 +134,9 @@ Applications must distinguish between interactive/active animation states and qu
 
 ## 4. `CanvasDamage` Model & B-127 Dependency Alignment
 
-### 4.1 Implemented Core Vocabulary (`crates/nrg-core/src/canvas.rs`)
+### 4.1 Implemented Core Vocabulary (`crates/native-gui-core/src/canvas.rs`)
 
-The foundation for partial damage and refresh coalescing is now implemented in `crates/nrg-core/src/canvas.rs` and exposed through `nrg_core::*`:
+The foundation for partial damage and refresh coalescing is now implemented in `crates/native-gui-core/src/canvas.rs` and exposed through `native_gui_core::*`:
 
 - **`CanvasDamage`**:
   - `CanvasDamage::Full`: Complete invalidation of the canvas surface.
@@ -169,7 +169,7 @@ Until B-127 lands backend-native partial clipping:
 
 ## 5. Verification & Acceptance Evidence
 
-### Automated Unit Test Suite (`crates/nrg-core/src/canvas.rs`)
+### Automated Unit Test Suite (`crates/native-gui-core/src/canvas.rs`)
 
 The implementation includes 9 automated unit tests verifying the mathematical and operational properties of the model:
 
@@ -183,5 +183,5 @@ The implementation includes 9 automated unit tests verifying the mathematical an
 8. `test_canvas_buffer_cost_resolutions_scaling`: Validates standard 800×600, 1080p, 4K, and 24 MP buffer byte sizes.
 
 ### Verification Run
-- `cargo test -p nrg-core`: 415 unit tests + 10 doc tests passed with 0 failures.
+- `cargo test -p native-gui-core`: 415 unit tests + 10 doc tests passed with 0 failures.
 - `python scripts/check_all.py`: 25/25 repository hygiene checks passed cleanly.

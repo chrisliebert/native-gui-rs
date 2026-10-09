@@ -33,19 +33,19 @@ edition = "2021"
 
 [dependencies]
 # Headless core without native dependencies:
-nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
+nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
 
 # Linux: real GTK4 controls via gtk4-rs
 [target.'cfg(target_os = "linux")'.dependencies]
-nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["gtk-backend"] }
+nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["gtk-backend"] }
 
 # Windows: real Win32 controls via windows-rs
 [target.'cfg(target_os = "windows")'.dependencies]
-nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["windows-backend"] }
+nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["windows-backend"] }
 
 # macOS: native Cocoa controls via objc2 / AppKit
 [target.'cfg(target_os = "macos")'.dependencies]
-nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false, features = ["cocoa-backend"] }
+nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["cocoa-backend"] }
 ```
 
 ### Local Checkout or Monorepo Embedding
@@ -68,7 +68,7 @@ nrg = { path = "../nrg", default-features = false, features = ["cocoa-backend"] 
 
 ## 2. Headless Testing with `MockBackend` in `[dev-dependencies]`
 
-One of `nrg`'s primary architectural strengths is the deterministic `MockBackend`.
+One of `native-gui`'s primary architectural strengths is the deterministic `MockBackend`.
 It lives directly in the core library and requires zero display server, virtual
 framebuffer (`Xvfb`), or GPU drivers.
 
@@ -81,7 +81,7 @@ Add `nrg` with `default-features = false` to your `[dev-dependencies]`:
 
 ```toml
 [dev-dependencies]
-nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
+nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
 ```
 
 ### Writing Headless UI Tests
@@ -89,8 +89,8 @@ nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
 In your downstream integration tests (e.g., `tests/ui_flow_test.rs`):
 
 ```rust
-use nrg::backend::mock::MockBackend;
-use nrg::{ContainerDirection, GuiResult, Ui, WidgetKind};
+use native_gui::backend::mock::MockBackend;
+use native_gui::{ContainerDirection, GuiResult, Ui, WidgetKind};
 
 #[test]
 fn test_app_widget_hierarchy_and_visibility() -> GuiResult<()> {
@@ -163,7 +163,7 @@ strip = true
 ### Rationale for Profile Flags
 
 - **`opt-level = "z"`**: Tells LLVM to prioritize binary size above instruction throughput. On typical `nrg` applications, `opt-level = "z"` saves ~5% binary size over `opt-level = "s"`.
-- **`lto = "fat"`**: Link-Time Optimization allows the compiler to inspect the entire dependency graph across crate boundaries. Unused widgets, signal handlers, and helper routines from `nrg` and its dependencies are discarded.
+- **`lto = "fat"`**: Link-Time Optimization allows the compiler to inspect the entire dependency graph across crate boundaries. Unused widgets, signal handlers, and helper routines from `native-gui` and its dependencies are discarded.
 - **`codegen-units = 1`**: When `codegen-units` is greater than 1, LLVM splits compilation across threads, preventing optimizations that span unit boundaries. Setting it to 1 enables maximum dead-code elimination.
 - **`panic = "abort"`**: Native desktop callbacks (in Win32 window procedures, GTK signal trampolines, and AppKit delegates) must never unwind across FFI boundaries. Unwinding across FFI causes process aborts or undefined behavior. Setting `panic = "abort"` makes this invariant explicit while dropping unwinding tables.
 - **`strip = true`**: Removes symbol tables and debuginfo from the final executable, significantly reducing file size on disk without affecting runtime performance.
@@ -212,7 +212,7 @@ Unlike frameworks that bundle their own rendering engines or web runtimes:
 
 1. **System Libraries are Shared**: GTK4 (`libgtk-4.so`), Win32 (`user32.dll`, `gdi32.dll`), and macOS (`AppKit.framework`) reside in the host operating system. `nrg` dynamically binds to them at runtime, consuming 0 bytes of static binary space for widget rendering.
 2. **Zero IPC Infrastructure**: There is no JSON serialization layer or local HTTP/WebSocket server bridging processes.
-3. **Deterministic Dead-Code Stripping**: The linker removes unused parts of the `nrg` crate when fat LTO is enabled.
+3. **Deterministic Dead-Code Stripping**: The linker removes unused parts of the `native-gui` crate when fat LTO is enabled.
 
 ---
 
@@ -233,7 +233,7 @@ bash scripts/measure_binary_size.sh
 
 ## 6. Summary Checklist for Embedding
 
-- [ ] Specify `default-features = false` on `nrg` dependencies.
+- [ ] Specify `default-features = false` on `native-gui` dependencies.
 - [ ] Gate native backend features (`gtk-backend`, `windows-backend`, `cocoa-backend`) under target OS tables.
 - [ ] Use `nrg` with `default-features = false` in `[dev-dependencies]` for fast headless `MockBackend` tests.
 - [ ] Configure `[profile.release-small]` with `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, and `strip = true`.

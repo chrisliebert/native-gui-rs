@@ -447,7 +447,7 @@ impl TodoBoard {
         let mut done_widgets = ColumnWidgets::empty();
 
         let mut window_node = Node::new(WidgetKind::Window)
-            .text("Task Board — nrg")
+            .text("Task Board — Native GUI")
             .bind_id(&mut widgets.window);
 
         let mut root = Node::new(WidgetKind::Container)

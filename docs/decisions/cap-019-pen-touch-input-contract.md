@@ -5,13 +5,13 @@
   is the acceptance contract an implementation row must satisfy. Names introduced in section 3
   do not exist in `src/` yet unless section 2 lists them as shipped.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`stylus`, `touchtest`; summary row at
-  line 105 and detail rows at 186/194), `crates/nrg-core/src/events.rs` (`PointerDown/Move/Up`, `KeyDown`
-  ctrl/shift/alt), `crates/nrg-core/src/widgets.rs` (`WidgetKind::Canvas`, `CanvasScene`/`CanvasSurface`),
-  `crates/nrg-core/src/ui.rs` (`set_canvas_scene`/`set_canvas_surface`, canvas setters), `crates/nrg-gtk/src/lib.rs`
-  (canvas `GestureClick` + `EventControllerMotion` wiring), `crates/nrg-win32/src/lib.rs`
+  line 105 and detail rows at 186/194), `crates/native-gui-core/src/events.rs` (`PointerDown/Move/Up`, `KeyDown`
+  ctrl/shift/alt), `crates/native-gui-core/src/widgets.rs` (`WidgetKind::Canvas`, `CanvasScene`/`CanvasSurface`),
+  `crates/native-gui-core/src/ui.rs` (`set_canvas_scene`/`set_canvas_surface`, canvas setters), `crates/native-gui-gtk/src/lib.rs`
+  (canvas `GestureClick` + `EventControllerMotion` wiring), `crates/native-gui-win32/src/lib.rs`
   (canvas `WM_LBUTTONDOWN`/`WM_MOUSEMOVE` bridges; no `WM_POINTER` anywhere),
-  `crates/nrg-cocoa/src/lib.rs` (`NRGCanvasView` has `drawRect:`/`acceptsFirstResponder` only -
-  no mouse bridge), `crates/nrg-mock/src/lib.rs` (event queue, B-520 modal loops),
+  `crates/native-gui-cocoa/src/lib.rs` (`NRGCanvasView` has `drawRect:`/`acceptsFirstResponder` only -
+  no mouse bridge), `crates/native-gui-mock/src/lib.rs` (event queue, B-520 modal loops),
   `docs/design/canvas-api-rfc.md` (pointer geometry contract, `CanvasMetrics`),
   `docs/backlog.md`
   (B-058, B-120, B-105/B-106, B-108/B-109, B-113/B-114, B-110/B-115, B-121-B-131).
@@ -39,14 +39,14 @@ capability reporting.
 
 | Area | Exists today | Where |
 |---|---|---|
-| Canvas pointer events | `UiEvent::PointerDown/Move/Up { widget_id, x, y, button }` (f32 logical, widget-local, top-left); `button` 1=left, 2=right, 3=middle; moves fire with or without a button held | `crates/nrg-core/src/events.rs`, `docs/design/canvas-api-rfc.md` section 9 |
-| GTK canvas input | `gtk::GestureClick` (pressed/released -> `PointerDown`/`PointerUp`) + `gtk::EventControllerMotion` (motion -> `PointerMove`); no stylus gesture, no touch contact model | `crates/nrg-gtk/src/lib.rs` |
-| Win32 canvas input | `WM_LBUTTONDOWN`/`WM_RBUTTONDOWN`/`WM_MBUTTONDOWN` + `SetCapture`, `WM_MOUSEMOVE`, button-up -> bridged pointer messages; **no `WM_POINTER`/`GetPointerPenInfo` path exists** | `crates/nrg-win32/src/lib.rs` |
-| Cocoa canvas input | **Missing.** `NRGCanvasView` implements `drawRect:` and `acceptsFirstResponder` only - no `mouseDown:`/`mouseMoved:` bridge at all (honesty finding, section 6) | `crates/nrg-cocoa/src/lib.rs` |
-| Canvas scene/surface | `CanvasScene` retained primitives; `CanvasSurface` RGBA overlay (PA-101a); `CanvasMetrics`/`CanvasDamage` are RFC-level (B-122/B-124) | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `docs/design/canvas-api-rfc.md` |
-| Keyboard modifiers | `KeyDown`/`KeyUp` carry `ctrl`/`shift`/`alt` booleans; pointer events carry none | `crates/nrg-core/src/events.rs` |
-| Toolbar hover (separate surface) | `UiEvent::ToolHovered` for toolbar buttons (GTK motion controller, Win32 hot-item) - not a general pointer-hover surface and unchanged by this contract | `crates/nrg-core/src/events.rs`, `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` |
-| Nested-pump model | Mock `run_modal_loop`/`ModalLoopOutcome` (B-520); pointer sessions inside modal loops must keep FIFO event order | `crates/nrg-mock/src/lib.rs` |
+| Canvas pointer events | `UiEvent::PointerDown/Move/Up { widget_id, x, y, button }` (f32 logical, widget-local, top-left); `button` 1=left, 2=right, 3=middle; moves fire with or without a button held | `crates/native-gui-core/src/events.rs`, `docs/design/canvas-api-rfc.md` section 9 |
+| GTK canvas input | `gtk::GestureClick` (pressed/released -> `PointerDown`/`PointerUp`) + `gtk::EventControllerMotion` (motion -> `PointerMove`); no stylus gesture, no touch contact model | `crates/native-gui-gtk/src/lib.rs` |
+| Win32 canvas input | `WM_LBUTTONDOWN`/`WM_RBUTTONDOWN`/`WM_MBUTTONDOWN` + `SetCapture`, `WM_MOUSEMOVE`, button-up -> bridged pointer messages; **no `WM_POINTER`/`GetPointerPenInfo` path exists** | `crates/native-gui-win32/src/lib.rs` |
+| Cocoa canvas input | **Missing.** `NRGCanvasView` implements `drawRect:` and `acceptsFirstResponder` only - no `mouseDown:`/`mouseMoved:` bridge at all (honesty finding, section 6) | `crates/native-gui-cocoa/src/lib.rs` |
+| Canvas scene/surface | `CanvasScene` retained primitives; `CanvasSurface` RGBA overlay (PA-101a); `CanvasMetrics`/`CanvasDamage` are RFC-level (B-122/B-124) | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `docs/design/canvas-api-rfc.md` |
+| Keyboard modifiers | `KeyDown`/`KeyUp` carry `ctrl`/`shift`/`alt` booleans; pointer events carry none | `crates/native-gui-core/src/events.rs` |
+| Toolbar hover (separate surface) | `UiEvent::ToolHovered` for toolbar buttons (GTK motion controller, Win32 hot-item) - not a general pointer-hover surface and unchanged by this contract | `crates/native-gui-core/src/events.rs`, `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` |
+| Nested-pump model | Mock `run_modal_loop`/`ModalLoopOutcome` (B-520); pointer sessions inside modal loops must keep FIFO event order | `crates/native-gui-mock/src/lib.rs` |
 
 **Gap summary:** no hover enter/leave, no pointer source identity, no pen metadata, no contact
 IDs or multi-contact stream, no gesture vocabulary, no pointer capability report, and the

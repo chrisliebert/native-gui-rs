@@ -6,8 +6,8 @@
   per the row's doc-first requirement. No API named here exists in `src/` yet unless section 2
   says it does.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`power`; summary row at line 92 and
-  detail row at line 168), `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`,
-  `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/async_ui.rs`, `crates/nrg-mock/src/lib.rs`, `docs/backlog.md`
+  detail row at line 168), `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/error.rs`,
+  `crates/native-gui-core/src/displays.rs`, `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-mock/src/lib.rs`, `docs/backlog.md`
   (B-159, B-158, B-149, B-160, B-163).
 
 ## 1. Problem statement
@@ -27,20 +27,20 @@ portable model cannot express:
 The row's acceptance criteria are explicit: **unsupported states return capability errors**, and
 the work must begin with a **doc-first API design** and a **Mock fixture** before any
 OS-specific implementation. The source audit (B-159's own note) already confirmed there is no
-existing power/session vocabulary in `src/` or `apps/nrg-examples/examples/`; current lifecycle support is limited
+existing power/session vocabulary in `src/` or `apps/native-gui-examples/examples/`; current lifecycle support is limited
 to theme/display changes and async wakeups.
 
 ## 2. Source audit - what exists today (verified symbols)
 
 | Area | Exists today | Where |
 |---|---|---|
-| Window widget + lifecycle | `WidgetKind::Window`, `Ui::{create, show, hide, remove, set_enabled}`, `Backend::{show, hide, remove, set_enabled}` | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` |
-| Close semantics | `Ui::set_close_guard`, `UiEvent::CloseRequested`, `UiEvent::WindowClosed` | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs` |
-| Theme change events | `UiEvent::ThemeChanged { mode }`, `ThemeCapabilities.change_events`, `Ui::system_theme_mode` | `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/theme.rs` |
-| Display change events | `UiEvent::DisplayChanged { display }`, `DisplayCapabilities.dpi_change_events`, `Ui::displays()` | `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/displays.rs` |
-| Async readiness substrate | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}`, `Backend::wake_handle` (B-149) | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` |
-| Capability reporting precedent | `DisplayCapabilities`/`DisplayInfo` (B-158), `ArtCapabilities`, `GuiError::UnsupportedCapability(String)` with identifiers like `"display_metrics"`, `"image_fit_none"`, `"toolbar_vertical"` | `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/error.rs` |
-| Error contract | `GuiError::{WidgetNotFound, InvalidParentChild, UnsupportedWidget, UnsupportedCapability, Backend}`, `GuiResult<T>` | `crates/nrg-core/src/error.rs` |
+| Window widget + lifecycle | `WidgetKind::Window`, `Ui::{create, show, hide, remove, set_enabled}`, `Backend::{show, hide, remove, set_enabled}` | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs` |
+| Close semantics | `Ui::set_close_guard`, `UiEvent::CloseRequested`, `UiEvent::WindowClosed` | `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs` |
+| Theme change events | `UiEvent::ThemeChanged { mode }`, `ThemeCapabilities.change_events`, `Ui::system_theme_mode` | `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/theme.rs` |
+| Display change events | `UiEvent::DisplayChanged { display }`, `DisplayCapabilities.dpi_change_events`, `Ui::displays()` | `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/displays.rs` |
+| Async readiness substrate | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}`, `Backend::wake_handle` (B-149) | `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs` |
+| Capability reporting precedent | `DisplayCapabilities`/`DisplayInfo` (B-158), `ArtCapabilities`, `GuiError::UnsupportedCapability(String)` with identifiers like `"display_metrics"`, `"image_fit_none"`, `"toolbar_vertical"` | `crates/native-gui-core/src/displays.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/error.rs` |
+| Error contract | `GuiError::{WidgetNotFound, InvalidParentChild, UnsupportedWidget, UnsupportedCapability, Backend}`, `GuiResult<T>` | `crates/native-gui-core/src/error.rs` |
 
 **Gaps this contract closes (none of these exist):** any power-source or battery-state query;
 any suspend/resume request or transition event; any lock/unlock request or transition event; any
@@ -51,7 +51,7 @@ runtime `PowerCapabilities` report. The only lifecycle-adjacent events today are
 ## 3. Contract vocabulary (proposed - validated at implementation)
 
 Shared vocabulary in a new portable module (proposal: `src/power.rs`, mirroring
-`crates/nrg-core/src/displays.rs`; the exact module name is an implementation-phase decision):
+`crates/native-gui-core/src/displays.rs`; the exact module name is an implementation-phase decision):
 
 ```rust
 pub struct PowerCapabilities {          // honest per-backend report; defaults all-false

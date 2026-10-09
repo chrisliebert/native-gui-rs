@@ -2122,7 +2122,7 @@ impl SqliteExplorerApp {
             }
             ExplorerAction::About => {
                 self.status_message = format!(
-                    "SQLite Explorer — read-only SQLite browser on nrg · {} ({} tables, {} rows)",
+                    "SQLite Explorer — read-only SQLite browser on Native GUI · {} ({} tables, {} rows)",
                     self.db.name,
                     self.db.table_order.len(),
                     self.db.total_row_count()
@@ -2189,7 +2189,7 @@ impl SqliteExplorerApp {
         static EXPORT_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let count = EXPORT_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "nrg-sqlite-explorer-{}-{}.csv",
+            "native-gui-sqlite-explorer-{}-{}.csv",
             std::process::id(),
             count
         ));

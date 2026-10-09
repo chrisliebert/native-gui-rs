@@ -4,7 +4,7 @@ theme: default
 paginate: true
 ---
 
-# nrg (formerly nrg)
+# Native GUI (formerly nrg)
 ## Business Plan, Revenue Projections & Unit Economics
 
 **One API. Real OS widgets. A test backend that runs anywhere.**
@@ -12,9 +12,9 @@ paginate: true
 *Prepared 2026-09-15 · Refreshed 2026-10-02 (BIZ-002) · Directional estimates from public benchmarks and market research; not audited forecasts.*
 
 > **Current founder-led services model:** Use the
-> [nrg Assurance operating plan](nrg-assurance-business-plan.md) and
-> [offer boundaries](nrg-assurance.md), owned by Chris Liebert
-> ([nrglife825@gmail.com](mailto:nrglife825@gmail.com)).
+> [Native GUI Assurance operating plan](native-gui-assurance-business-plan.md) and
+> [offer boundaries](native-gui-assurance.md), owned by Chris Liebert
+> ([Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues)).
 > The software tiers, prices, and forecasts in this older deck are planning,
 > not approved Assurance terms. Existing public MIT code is not paywalled.
 > [Voluntary donations](donations-and-sponsorship.md) do not purchase services.

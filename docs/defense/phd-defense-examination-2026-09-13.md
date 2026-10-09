@@ -633,4 +633,4 @@ The following **mandatory revisions** are required before the degree is conferre
 
 ## Appendix B: Examination Transcript Notation
 
-This defense examination was conducted as a structured review of the `nrg` repository at commit HEAD on September 13, 2026. All code citations, line counts, and test counts were verified through direct source inspection. The committee members are simulated domain experts representing the five core competency areas relevant to the dissertation's contributions.
+This defense examination was conducted as a structured review of the `native-gui` repository at commit HEAD on September 13, 2026. All code citations, line counts, and test counts were verified through direct source inspection. The committee members are simulated domain experts representing the five core competency areas relevant to the dissertation's contributions.

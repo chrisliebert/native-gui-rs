@@ -19,9 +19,9 @@ The predecessor examination (2026-10-04) audited rich-text substrates, caret-pro
 
 B-829 replaced a single flat `src/` crate with a multi-crate workspace:
 
-- `crates/nrg` (facade), `crates/nrg-core` (Ui, Backend, widgets, events, layout, theme, access, focus)
-- `crates/nrg-gtk`, `crates/nrg-win32`, `crates/nrg-cocoa`, `crates/nrg-mock`
-- `apps/nrg-builder`, `apps/nrg-examples`, `tools/mcp`, `tools/size-probe`
+- `crates/nrg` (facade), `crates/native-gui-core` (Ui, Backend, widgets, events, layout, theme, access, focus)
+- `crates/native-gui-gtk`, `crates/native-gui-win32`, `crates/native-gui-cocoa`, `crates/native-gui-mock`
+- `apps/native-gui-builder`, `apps/native-gui-examples`, `tools/mcp`, `tools/size-probe`
 
 The accompanying remediation rows B-856 (MSVC build-script guard), B-857 (claim-ledger paths), and B-858 (`check_example_coverage` crash) are closed.
 
@@ -35,7 +35,7 @@ The accompanying remediation rows B-856 (MSVC build-script guard), B-857 (claim-
 
 | Level | Command | Result |
 |---|---|---|
-| L0 | `cargo check -p nrg --lib` | **PASS** (exit 0, 25 s) |
+| L0 | `cargo check -p native-gui --lib` | **PASS** (exit 0, 25 s) |
 | L0 | `cargo check --examples` | **PASS** (exit 0; warnings only) |
 | L1–L2 | `cargo test` | **PASS** (all suites, 0 failed) |
 | L1–L2 | `python scripts/check_all.py` | **PASS** 16/16 |
@@ -154,8 +154,8 @@ Any remediation must therefore be **allowlist-driven**, not a repository-wide se
 
 $$
 \mu : E_{\text{old}} \longrightarrow E_{\text{new}}, \qquad
-\mu(\texttt{src/ui.rs}) = \texttt{crates/nrg-core/src/ui.rs},\quad
-\mu(\texttt{src/backend/mock.rs}) = \texttt{crates/nrg-mock/src/mock.rs}
+\mu(\texttt{src/ui.rs}) = \texttt{crates/native-gui-core/src/ui.rs},\quad
+\mu(\texttt{src/backend/mock.rs}) = \texttt{crates/native-gui-mock/src/mock.rs}
 $$
 
 **Contract invariant (candidate).** For the set $A$ of live artifact path bindings:

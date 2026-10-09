@@ -8,8 +8,8 @@
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`mediaplayer`, `sound` rows),
   `docs/audits/gtk-sample-audit.md`, `docs/audits/qt-sample-audit.md`,
   `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
-  `docs/backlog.md` (B-160, B-163, B-173), `crates/nrg-core/src/advanced.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-core/src/events.rs`,
-  `crates/nrg-core/src/async_ui.rs`, `ADOPTERS.md`.
+  `docs/backlog.md` (B-160, B-163, B-173), `crates/native-gui-core/src/advanced.rs`, `crates/native-gui-core/src/error.rs`, `crates/native-gui-core/src/events.rs`,
+  `crates/native-gui-core/src/async_ui.rs`, `ADOPTERS.md`.
 
 ## 1. Problem statement
 
@@ -26,9 +26,9 @@ state explicit kill criteria for ever entering implementation.
 
 ## 2. Demand assessment (evidence)
 
-- **No in-repo demand.** Nothing in `src/` or `apps/nrg-examples/examples/` plays, decodes, or references media:
+- **No in-repo demand.** Nothing in `src/` or `apps/native-gui-examples/examples/` plays, decodes, or references media:
   the only "media" tokens in the library are stock icon ids (`IconRole::Play` ->
-  `"media-playback-start"`, `crates/nrg-core/src/artprov.rs`). No example has a media workflow; the file
+  `"media-playback-start"`, `crates/native-gui-core/src/artprov.rs`). No example has a media workflow; the file
   manager's type glyphs merely *label* audio/video files.
 - **No adopters at all.** `ADOPTERS.md` records "None yet" for the whole project. There is no
   named user of any backend asking for playback.
@@ -56,12 +56,12 @@ Exactly the row's terms, no more:
   candidates for a later extension; streaming drags in networking policy).
 - **Native hosting:** video output requires a native child surface or overlay (the same class of
   problem `VulkanCanvas` solves for rendering: `WidgetKind::VulkanCanvas`,
-  `VulkanCanvasHandle`, and the optional-family pattern in `crates/nrg-core/src/advanced.rs`). Audio-only needs
+  `VulkanCanvasHandle`, and the optional-family pattern in `crates/native-gui-core/src/advanced.rs`). Audio-only needs
   no hosting surface. A video claim without a proven child-surface path on GTK/Win32/Cocoa is
   out of bounds.
 - **Codec and capability reporting:** runtime availability, provider name/version, and
   best-effort supported-container/codec reporting, with the typed
-  `GuiError::UnsupportedCapability` fallback (`crates/nrg-core/src/error.rs`) when no provider is present.
+  `GuiError::UnsupportedCapability` fallback (`crates/native-gui-core/src/error.rs`) when no provider is present.
   No silent no-ops; no bundled codecs.
 - **Mock playback state machine** (the row's own condition): a deterministic Mock provider
   (idle/loaded/playing/paused/ended/error; command handling; synthetic clocked position) so the
@@ -166,7 +166,7 @@ feature, or example is added by this decision.
   `mediaplayer` sample scope; Defer recommendation (line 257).
 - `docs/audits/gtk-sample-audit.md`, `docs/audits/qt-sample-audit.md` - video/multimedia player entries.
 - `docs/backlog.md` - B-160 (notification sound), B-163 (timers/motion), B-149 (UiProxy).
-- `crates/nrg-core/src/advanced.rs` (optional family pattern), `crates/nrg-core/src/error.rs` (`UnsupportedCapability`),
-  `crates/nrg-core/src/async_ui.rs` (proxy), `crates/nrg-core/src/events.rs` (`UiEvent` vocabulary).
+- `crates/native-gui-core/src/advanced.rs` (optional family pattern), `crates/native-gui-core/src/error.rs` (`UnsupportedCapability`),
+  `crates/native-gui-core/src/async_ui.rs` (proxy), `crates/native-gui-core/src/events.rs` (`UiEvent` vocabulary).
 - Precedent for hosting a native engine child surface: `WidgetKind::VulkanCanvas` +
-  `VulkanCanvasHandle` (`crates/nrg-core/src/widgets.rs`) and the `host_advanced_control` family contract.
+  `VulkanCanvasHandle` (`crates/native-gui-core/src/widgets.rs`) and the `host_advanced_control` family contract.

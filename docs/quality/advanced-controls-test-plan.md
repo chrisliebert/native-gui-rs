@@ -527,7 +527,7 @@ The capability manifest is a machine-readable, canonical contract stored under `
 1. **`portable` Tier:**
    - Guaranteed identical semantics and event signatures across Mock, GTK4, Win32, and Cocoa.
    - Calling a portable capability method on any backend MUST succeed without raising `GuiError::UnsupportedCapability`.
-   - Represents the core public promise of `nrg`.
+   - Represents the core public promise of `native-gui`.
 2. **`capability_gated` Tier:**
    - Represents advanced capabilities supported on some platforms but technically unavailable on others (e.g. multi-caret input on certain IME bridges, PDF export on older engines, or 10k virtualization).
    - Calling an unsupported gated capability MUST return `GuiError::UnsupportedCapability("<unsupported_identifier>")` with a stable identifier string defined in the manifest.
@@ -1139,7 +1139,7 @@ Each executable test function begins with its lowercase capability test ID, for 
 
 ### Advanced-Control Program Updates (2026-09-14 through 2026-09-28)
 
-1. **ADV-002 Substrate Spike (2026-09-14, B-358 / B-359):** Landed minimum `Backend::host_advanced_control` hook, `OperationId`, `DecisionToken` default-deny, and `BatchScope` coalescing in `crates/nrg-core/src/ui.rs` and `crates/nrg-mock/src/lib.rs` / `windows_win32.rs`.
-2. **PG-001 & PG-002 (2026-09-14 - 2026-09-16, B-072 / B-073):** Delivered `crates/nrg-core/src/properties.rs` typed property model, hierarchical categories, projections, mutation, and `PropertyEvent` validation/veto state machine with 34 comprehensive tests.
-3. **NPC-001 through NPC-003 (2026-09-14 - 2026-09-16, B-092 - B-094):** Delivered `crates/nrg-core/src/pickers.rs` RGBA and font foundations plus `WidgetKind::ColorDialog` shared contract.
+1. **ADV-002 Substrate Spike (2026-09-14, B-358 / B-359):** Landed minimum `Backend::host_advanced_control` hook, `OperationId`, `DecisionToken` default-deny, and `BatchScope` coalescing in `crates/native-gui-core/src/ui.rs` and `crates/native-gui-mock/src/lib.rs` / `windows_win32.rs`.
+2. **PG-001 & PG-002 (2026-09-14 - 2026-09-16, B-072 / B-073):** Delivered `crates/native-gui-core/src/properties.rs` typed property model, hierarchical categories, projections, mutation, and `PropertyEvent` validation/veto state machine with 34 comprehensive tests.
+3. **NPC-001 through NPC-003 (2026-09-14 - 2026-09-16, B-092 - B-094):** Delivered `crates/native-gui-core/src/pickers.rs` RGBA and font foundations plus `WidgetKind::ColorDialog` shared contract.
 4. **ADV-003 Conformance Specification (2026-09-28, B-070):** Established complete versioned capability manifest specification (`capability_manifest.v1.schema.json`), reusable generic backend contract suites architecture (`AdvancedControlContractFixture`), runtime capability snapshot format (`runtime_snapshot.v1.schema.json`), async/policy/batch test harnesses, performance budgets, accessibility bridges, SBOM requirements, and CI matrix configuration.

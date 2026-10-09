@@ -2,21 +2,21 @@
 
 This document provides ready-to-post copy and campaign structure to grow awareness, stars, contributors, and secure enterprise sponsors for our native desktop workstation mission.
 
-## Commercial service campaign: nrg Assurance
+## Commercial service campaign: Native GUI Assurance
 
 For the current proposed services model, use the dedicated
-[Assurance offer](nrg-assurance.md),
-[complete marketing kit](nrg-assurance-marketing-kit.md), and
-[sales playbook](nrg-assurance-sales-playbook.md).
+[Assurance offer](native-gui-assurance.md),
+[complete marketing kit](native-gui-assurance-marketing-kit.md), and
+[sales playbook](native-gui-assurance-sales-playbook.md).
 They provide website/pricing copy, outreach, FAQs, discovery, proposals, and
 publication gates. The public core remains MIT; customers pay for scoped
 assistance rather than commercial-use permission.
 
-The [founder business plan](nrg-assurance-business-plan.md) covers pricing,
+The [founder business plan](native-gui-assurance-business-plan.md) covers pricing,
 capacity, and business setup. The [donations runbook](donations-and-sponsorship.md)
 covers voluntary support independently of paid services.
 **Contact:** Chris Liebert,
-[nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+[Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues).
 
 This older project-awareness campaign is not an approved service catalog.
 Recheck platform status and roadmap claims before reuse; planned controls are
@@ -106,7 +106,7 @@ Post 5:
 
 Try it:
 Read the docs on GitHub and try the desktop core today:
-- cargo add nrg
+- cargo add native-gui
 - cargo run --example mock_demo
 
 ### LinkedIn
@@ -115,7 +115,7 @@ nrg (canonical crate `nrg` 1.0, formerly nrg) is a Rust GUI library focused on g
 
 Instead of shipping a webview shell or a custom GPU renderer that breaks platform conventions, it maps a shared widget API to platform-native controls on Windows (Win32) and Linux (GTK4), with macOS Cocoa in development and a headless Mock backend for fast CI.
 
-If your team builds Rust desktop software and wants native behavior, lower overhead (0.67 MiB binary, 2.44 MiB private commit), and testable UI architecture, this project is worth evaluating (`cargo add nrg`). We are opening slots for Consortium Sponsors and design partners to help steer the Advanced Controls roadmap.
+If your team builds Rust desktop software and wants native behavior, lower overhead (0.67 MiB binary, 2.44 MiB private commit), and testable UI architecture, this project is worth evaluating (`cargo add native-gui`). We are opening slots for Consortium Sponsors and design partners to help steer the Advanced Controls roadmap.
 
 Contributors are especially needed for macOS backend parity and advanced widget coverage.
 

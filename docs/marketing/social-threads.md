@@ -13,7 +13,7 @@ Meet nrg: one shared widget API that ships real Win32, GTK4, and Cocoa controls.
 
 Write once. Ship native. Test anywhere.
 
-GitHub: https://github.com/chrisliebert/nrg
+GitHub: https://github.com/chrisliebert/native-gui-rs
 Try the Example Browser today.
 
 **Post 2:**
@@ -23,14 +23,14 @@ Why it matters:
 - Authentic platform behavior (no "web page in a costume")
 - ADOPTERS.md now lists real usage (Paint, CSV editor, Builder)
 
-See comparison: docs/why-nrg.md
+See comparison: docs/why-native-gui.md
 
 **Post 3:**
 Building production desktop apps in Rust?
 
-nrg Assurance offers scoped engineering help, release guidance, and sponsored development from the maintainer.
+Native GUI Assurance offers scoped engineering help, release guidance, and sponsored development from the maintainer.
 
-DM or email nrglife825@gmail.com to discuss your project.
+DM or email https://github.com/chrisliebert/native-gui-rs/issues to discuss your project.
 
 Stars, contributions, and sponsors all accelerate native Rust desktop maturity.
 
@@ -38,7 +38,7 @@ Stars, contributions, and sponsors all accelerate native Rust desktop maturity.
 
 ## Email Sequence for Potential Assurance Leads
 1. Subject: "Your Rust desktop app can feel truly native"
-   Body: Intro to nrg value prop + link to why-nrg.md + screenshot gallery.
+   Body: Intro to Native GUI value prop + link to why-nrg.md + screenshot gallery.
 2. Subject: "How Mock backend cut our test time by 90%"
    Body: Case study style from internal tools + link to testing matrix.
 3. Subject: "Let's talk about your project (15-min call)"

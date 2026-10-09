@@ -279,7 +279,7 @@ impl ScratchSpace {
                     value.checked_add(1)
                 })
                 .map_err(|_| StorageError::OffsetOverflow)?;
-            let directory = parent.join(format!("nrg-csv-storage-{}-{id}", std::process::id()));
+            let directory = parent.join(format!("native-gui-csv-storage-{}-{id}", std::process::id()));
             match create_private_directory(&directory) {
                 Ok(()) => {
                     return Ok(Self(Arc::new(ScratchSpaceInner {

@@ -13,7 +13,7 @@ User story IDs continue the canonical scheme in `prd.md` (`GH-001`–`GH-019`), 
 
 ### 1.2 Product summary
 
-This epic delivers a third flagship application example for `nrg`: a **photo gallery / lighttable** that turns any folder of images into a fast, beautiful, keyboard-first browsing experience. The user opens a folder, watches thumbnails stream in without ever blocking the window, selects and rates photos, opens a distraction-free viewer, and runs a slideshow — all on genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn chrome.
+This epic delivers a third flagship application example for `native-gui`: a **photo gallery / lighttable** that turns any folder of images into a fast, beautiful, keyboard-first browsing experience. The user opens a folder, watches thumbnails stream in without ever blocking the window, selects and rates photos, opens a distraction-free viewer, and runs a slideshow — all on genuine GTK4 controls on Linux and genuine Win32 controls on Windows, with no webview and no custom-drawn chrome.
 
 The application is built exclusively on the shared, backend-agnostic API (`WidgetKind`, `Ui::set_*`, `UiEvent`, menus) plus a small, doc-first set of library additions that photo browsing genuinely needs:
 
@@ -21,7 +21,7 @@ The application is built exclusively on the shared, backend-agnostic API (`Widge
 2. **`ImageFit`** — contain/cover/fill/none semantics so tiles and the viewer render identically on every backend.
 3. **Folder-pick mode for `FileChooserDialog`** — "Open Folder…" is the app's primary entry point; the chooser is currently open-file only.
 
-Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ships as a paired native and headless example (`gui_photo_gallery` + `mock_photo_gallery`). All application logic (library scanning, filtering, sorting, selection, viewer/slideshow state, ratings, thumbnail cache keying, grid layout math) lives in a backend-agnostic core under `apps/nrg-examples/examples/common/photo_gallery/`, so the complete workflow is unit-testable and CI-testable through the Mock backend without a display.
+Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ships as a paired native and headless example (`gui_photo_gallery` + `mock_photo_gallery`). All application logic (library scanning, filtering, sorting, selection, viewer/slideshow state, ratings, thumbnail cache keying, grid layout math) lives in a backend-agnostic core under `apps/native-gui-examples/examples/common/photo_gallery/`, so the complete workflow is unit-testable and CI-testable through the Mock backend without a display.
 
 ### 1.3 Why this epic now
 
@@ -439,15 +439,15 @@ Tasks: PG-115.
 ### 7.1 Module layout
 
 ```
-apps/nrg-examples/examples/common/photo_gallery/
+apps/native-gui-examples/examples/common/photo_gallery/
     mod.rs          — GalleryModel facade + re-exports
     library.rs      — PhotoSource trait, RealPhotoSource, MockPhotoSource, scan + album model
     state.rs        — selection, filter/sort/search, page window, viewer state, slideshow state machine
     ratings.rs      — versioned ratings/favorites/settings store (atomic JSON)
     thumbs.rs       — thumbnail requests, cache keys, worker pool, UiProxy messages
     layout.rs       — tile grid math (columns, page windows, content size)
-apps/nrg-examples/examples/gui_photo_gallery.rs    — thin native shell (cfg-gated native + fallback main)
-apps/nrg-examples/examples/mock_photo_gallery.rs   — headless scenario walkthrough (default features)
+apps/native-gui-examples/examples/gui_photo_gallery.rs    — thin native shell (cfg-gated native + fallback main)
+apps/native-gui-examples/examples/mock_photo_gallery.rs   — headless scenario walkthrough (default features)
 ```
 
 The thin entries contain no application logic; the native shell translates `UiEvent`s into `GalleryModel` actions and renders the model.

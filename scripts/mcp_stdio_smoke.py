@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end stdio smoke test for the ngrs-mcp server (MCP-001/MCP-002).
+"""End-to-end stdio smoke test for the native-gui-mcp server (MCP-001/MCP-002).
 
 Spawns the server binary, runs a scripted MCP session over newline-delimited
 JSON-RPC 2.0 on stdio, and asserts the responses:
@@ -16,7 +16,7 @@ exercised end to end without touching the real `docs/backlog.md`.
 Exit code 0 means every check passed. Output is one line per check.
 
 Usage:
-    python3 scripts/mcp_stdio_smoke.py                # cargo run -p ngrs-mcp
+    python3 scripts/mcp_stdio_smoke.py                # cargo run -p native-gui-mcp
     python3 scripts/mcp_stdio_smoke.py --binary PATH  # prebuilt executable
 """
 
@@ -34,7 +34,7 @@ import threading
 import time
 
 PROTOCOL_VERSION = "2025-06-18"
-SERVER_NAME = "ngrs-mcp"
+SERVER_NAME = "native-gui-mcp"
 READ_TIMEOUT = 30.0
 
 
@@ -81,7 +81,7 @@ def spawn(binary: str | None, repo_root: str | None = None) -> subprocess.Popen:
     if binary:
         command = [binary]
     else:
-        command = ["cargo", "run", "--quiet", "-p", "ngrs-mcp", "--"]
+        command = ["cargo", "run", "--quiet", "-p", "native-gui-mcp", "--"]
     if repo_root:
         command += ["--repo-root", repo_root]
     return subprocess.Popen(
@@ -165,7 +165,7 @@ def call_tool(
 
 def run_backlog_round_trip(smoke: Smoke, binary: str | None) -> None:
     """Phase 2: serialize a claim/update/validate cycle on a scratch repo."""
-    root = tempfile.mkdtemp(prefix="ngrs-mcp-smoke-")
+    root = tempfile.mkdtemp(prefix="native-gui-mcp-smoke-")
     try:
         docs = os.path.join(root, "docs")
         os.makedirs(docs, exist_ok=True)
@@ -292,7 +292,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--binary",
-        help="prebuilt ngrs-mcp executable (default: cargo run -p ngrs-mcp)",
+        help="prebuilt native-gui-mcp executable (default: cargo run -p native-gui-mcp)",
     )
     args = parser.parse_args()
 

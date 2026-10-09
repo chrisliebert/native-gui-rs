@@ -7,7 +7,7 @@
 - **Sources read:** `prd.md`, `docs/roadmaps/product-improvements-roadmap.md`,
   `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/quality/advanced-controls-test-plan.md`,
   `docs/roadmaps/widget-expansion-roadmap.md`, `docs/audits/wxwidgets-sample-audit.md`, `docs/backlog.md`
-  (rows B-077-B-083, B-126, B-128, B-164, B-170), `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/advanced.rs`.
+  (rows B-077-B-083, B-126, B-128, B-164, B-170), `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/advanced.rs`.
 
 ## 1. Problem statement
 
@@ -27,12 +27,12 @@ expect, and what the library must never half-ship.
 
 **Text widgets today are deliberately plain text.**
 
-- `WidgetKind::TextArea` exists in `ALL_KINDS` (`crates/nrg-core/src/widgets.rs`) and is mapped natively:
+- `WidgetKind::TextArea` exists in `ALL_KINDS` (`crates/native-gui-core/src/widgets.rs`) and is mapped natively:
   Win32 multiline `EDIT`, GTK `TextView` in a scrolled window, Cocoa `NSTextView`
   (book Appendix A widget table; backend chapters).
 - The only structure the shared model carries is a flat character range:
   `WidgetProperty::TextSelection` applies to exactly `[WidgetKind::TextInput, WidgetKind::TextArea]`
-  (`crates/nrg-core/src/widgets.rs`), surfaced as `Ui::set_text` and `Ui::set_text_selection` (`crates/nrg-core/src/ui.rs`),
+  (`crates/native-gui-core/src/widgets.rs`), surfaced as `Ui::set_text` and `Ui::set_text_selection` (`crates/native-gui-core/src/ui.rs`),
   plus clipboard properties `CopyToClipboard`/`PasteFromClipboard` and the `TextChanged` event
   carrying the whole text.
 - There is no span, paragraph, list, table, image-run, or page concept anywhere in
@@ -55,7 +55,7 @@ expect, and what the library must never half-ship.
 - The StyledText kill criteria are strictly about editor packaging/IME/accessibility - nothing
   about documents. Widening the family to documents would consume its remaining risk budget.
 - StyledText is optional and feature-gated (`styled-text`; `AdvancedFamily::StyledText` and
-  `Backend::host_advanced_control` in `crates/nrg-core/src/advanced.rs`; RFC
+  `Backend::host_advanced_control` in `crates/native-gui-core/src/advanced.rs`; RFC
   `docs/spikes/advanced-control-architecture-rfc.md`), with "no base-feature dependency
   growth" as a Year 2 gate. A document model on top of it would inherit an optional engine
   dependency for a *baseline* capability.
@@ -179,5 +179,5 @@ continues to describe plain-text behavior only.
   pattern.
 - `docs/backlog.md` - B-077-B-083 (StyledText), B-126 (Canvas text), B-128 (export),
   B-170 (printing), B-164 (content/help viewer).
-- `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` - `TextArea` properties and the absence of document structure.
-- `crates/nrg-core/src/advanced.rs` - `AdvancedFamily::StyledText`, `Backend::host_advanced_control`.
+- `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs` - `TextArea` properties and the absence of document structure.
+- `crates/native-gui-core/src/advanced.rs` - `AdvancedFamily::StyledText`, `Backend::host_advanced_control`.

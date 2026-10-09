@@ -15,7 +15,7 @@
 
 The Chair opened the examination session at 07:15 UTC. The scope of this defense session is dedicated to **CAP-009: Drag and Drop Lifecycle, Multi-MIME Payload Exchange, and Cross-Platform Pasteboard Mediation**.
 
-While the project has formalized Phase 1 bounded drag session vocabulary on the headless `Mock` backend (`crates/nrg-mock/`), the transition to native platform runtimes (macOS AppKit `NSDraggingDestination`/`NSDraggingSource`, Windows Win32 `IDropTarget`/`IDropSource` via OLE, and Linux GTK4 `GdkDrop`/`GdkDrag`) introduces non-trivial concurrency and re-entrancy hazards that require formal verification.
+While the project has formalized Phase 1 bounded drag session vocabulary on the headless `Mock` backend (`crates/native-gui-mock/`), the transition to native platform runtimes (macOS AppKit `NSDraggingDestination`/`NSDraggingSource`, Windows Win32 `IDropTarget`/`IDropSource` via OLE, and Linux GTK4 `GdkDrop`/`GdkDrag`) introduces non-trivial concurrency and re-entrancy hazards that require formal verification.
 
 ---
 

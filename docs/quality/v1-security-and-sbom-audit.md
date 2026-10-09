@@ -1,7 +1,7 @@
 # v1.0 Security, SBOM, and Unsafe Code Audit
 
 > Document Version: 1.0.0  
-> Target: `nrg` (`nrg`) v1.0 GA  
+> Target: `Native GUI` (`native-gui`) v1.0 GA  
 > Reference Tracking: `B-615`, `GH-008`, `RBE-001`, `RBE-004`  
 > Canonical Architecture Reference: [Architecture Invariants](../reference/architecture.md)  
 > Operational Safety Reference: [Safety Evidence](safety-evidence.md)  
@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary & Security Posture
 
-`nrg` (`nrg`) is a cross-platform native GUI library written in Rust, compiling to native platform widgets across Windows (Win32 / Common Controls), Linux (GTK4 / libadwaita), and macOS (Cocoa / AppKit), alongside a headless `Mock` backend for continuous integration and deterministic verification.
+`Native GUI` (`native-gui`) is a cross-platform native GUI library written in Rust, compiling to native platform widgets across Windows (Win32 / Common Controls), Linux (GTK4 / libadwaita), and macOS (Cocoa / AppKit), alongside a headless `Mock` backend for continuous integration and deterministic verification.
 
 This document establishes the comprehensive **Security, Software Bill of Materials (SBOM), and Unsafe Code Audit** for the `v1.0` General Availability release. It evaluates:
 1. **Software Supply Chain & SBOM**: Complete dependency graph inventory, license hygiene, transitive footprint, and external attack surface.
@@ -23,7 +23,7 @@ This document establishes the comprehensive **Security, Software Bill of Materia
 ### Summary Security Verdict: **APPROVED FOR v1.0 GA**
 
 - **Public API Safety**: 100% safe Rust. Zero raw pointers, OS handles, or unsafe invariants leak into public structs or traits.
-- **Shared Core Footprint**: 0 `unsafe` blocks across all platform-agnostic models (`crates/nrg-core/src/lib.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/properties.rs`, `crates/nrg-core/src/declarative.rs`, `crates/nrg-core/src/state.rs`, `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/async_ui.rs`).
+- **Shared Core Footprint**: 0 `unsafe` blocks across all platform-agnostic models (`crates/native-gui-core/src/lib.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/properties.rs`, `crates/native-gui-core/src/declarative.rs`, `crates/native-gui-core/src/state.rs`, `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/async_ui.rs`).
 - **Memory Management**: Linear $O(N)$ teardown guarantees, deterministic native handle deallocation, and safe atomic resource swaps (e.g. B-556 brush swap order).
 - **Supply Chain Minimization**: The default facade graph excludes serialization dependencies; `serde` and `serde_json` are opt-in through the `serde` feature. No bundled C/C++ runtime libraries or embedded browser engines.
 
@@ -93,7 +93,7 @@ Dev-dependencies are strictly scoped to developer examples, benchmark harnesses,
 
 | Package | Version | License | Justification |
 |---|---|---|---|
-| `dirs` | `6.0.0` | MIT / Apache-2.0 | Resolves standard OS application and config directories in examples (`apps/nrg-examples/examples/gui_file_manager.rs`). |
+| `dirs` | `6.0.0` | MIT / Apache-2.0 | Resolves standard OS application and config directories in examples (`apps/native-gui-examples/examples/gui_file_manager.rs`). |
 | `open` | `5.4.3` | MIT | Launches native system browser / file explorer in example utilities. |
 | `trash` | `5.2.7` | MIT | Moves files to OS recycle bin / trash in file manager demo. |
 | `pretty_assertions` | `1.4.1` | MIT / Apache-2.0 | Formatted test diff assertions in development and CI unit tests. |
@@ -111,7 +111,7 @@ Dev-dependencies are strictly scoped to developer examples, benchmark harnesses,
 
 ## 3. Zero-Unsafe Application Boundary
 
-A foundational architectural requirement of `nrg` (PRD `GH-008`, `RBE-001`) is that **downstream developers write 100% safe Rust**.
+A foundational architectural requirement of `native-gui` (PRD `GH-008`, `RBE-001`) is that **downstream developers write 100% safe Rust**.
 
 ### 3.1 Public Surface Safety Guarantee
 
@@ -126,18 +126,18 @@ The application-facing API consists solely of safe abstractions:
 
 ### 3.2 Proof of Zero Unsafe in Downstream Code
 
-Every example application shipped with `nrg` has been systematically audited for unsafe code:
+Every example application shipped with `native-gui` has been systematically audited for unsafe code:
 
 | Application / Example Category | Files Checked | `unsafe {` Blocks Required |
 |---|:---:|:---:|
-| 31 Native Widget Examples (`apps/nrg-examples/examples/gui_widget_*.rs`) | 31 | **0** |
-| Native Calculator App (`apps/nrg-examples/examples/gui_calculator.rs`) | 1 | **0** |
-| Native Notepad App (`apps/nrg-examples/examples/gui_notepad.rs`) | 1 | **0** |
-| Native Todo Board App (`apps/nrg-examples/examples/gui_todo_board.rs`) | 1 | **0** |
-| Native File Manager App (`apps/nrg-examples/examples/gui_file_manager.rs`) | 1 | **0** |
-| Declarative UI Demo (`apps/nrg-examples/examples/gui_declarative_demo.rs`) | 1 | **0** |
-| High-DPI & Display Metrics (`apps/nrg-examples/examples/gui_displays.rs`) | 1 | **0** |
-| Vulkan Canvas Demos (`apps/nrg-examples/examples/gui_vulkan_paint.rs`)* | 2 | 51 (Direct Vulkan FFI) |
+| 31 Native Widget Examples (`apps/native-gui-examples/examples/gui_widget_*.rs`) | 31 | **0** |
+| Native Calculator App (`apps/native-gui-examples/examples/gui_calculator.rs`) | 1 | **0** |
+| Native Notepad App (`apps/native-gui-examples/examples/gui_notepad.rs`) | 1 | **0** |
+| Native Todo Board App (`apps/native-gui-examples/examples/gui_todo_board.rs`) | 1 | **0** |
+| Native File Manager App (`apps/native-gui-examples/examples/gui_file_manager.rs`) | 1 | **0** |
+| Declarative UI Demo (`apps/native-gui-examples/examples/gui_declarative_demo.rs`) | 1 | **0** |
+| High-DPI & Display Metrics (`apps/native-gui-examples/examples/gui_displays.rs`) | 1 | **0** |
+| Vulkan Canvas Demos (`apps/native-gui-examples/examples/gui_vulkan_paint.rs`)* | 2 | 51 (Direct Vulkan FFI) |
 
 *\*Note*: The only examples containing `unsafe` are `gui_vulkan_paint.rs` and `gui_widget_vulkan_canvas.rs`, which directly demonstrate custom Vulkan swapchain and queue allocation via `ash`. The library widget itself (`WidgetKind::VulkanCanvas`) exposes only a safe window handle query (`Ui::vulkan_surface_handle`).
 
@@ -145,13 +145,13 @@ Every example application shipped with `nrg` has been systematically audited for
 
 1. **Handle Lifetime Invariant**: OS control handles (`HWND`, `GtkWidget*`, `NSView*`) are stored strictly within internal backend structs and never exposed as raw pointers to application code.
 2. **Deterministic Teardown**: Calling `Ui::remove(widget_id)` triggers a depth-first traversal of child widgets. All associated native allocations (GDI brushes, window properties, custom window procedures, Objective-C targets) are freed in $O(N)$ time with deterministic handle destruction.
-3. **Safe Thread Affinity via `UiProxy`**: UI widgets and backend managers are `!Send` and `!Sync`, enforcing single-threaded UI access. Cross-thread communication is mediated exclusively by `UiProxy` (`crates/nrg-core/src/async_ui.rs`), which provides a safe, bounded FIFO queue with fail-closed channel semantics.
+3. **Safe Thread Affinity via `UiProxy`**: UI widgets and backend managers are `!Send` and `!Sync`, enforcing single-threaded UI access. Cross-thread communication is mediated exclusively by `UiProxy` (`crates/native-gui-core/src/async_ui.rs`), which provides a safe, bounded FIFO queue with fail-closed channel semantics.
 
 ---
 
 ## 4. Unsafe Code Audit & Justifications (Win32 & Cocoa FFI)
 
-All `unsafe` code in `nrg` is confined strictly to the backend implementations under `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/`. The platform-agnostic core contains zero unsafe blocks.
+All `unsafe` code in `native-gui` is confined strictly to the backend implementations under `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/`. The platform-agnostic core contains zero unsafe blocks.
 
 ```mermaid
 flowchart TD
@@ -177,10 +177,10 @@ flowchart TD
 | Module / Component | File Path | Lines of Code | `unsafe {` Blocks | `unsafe fn` Declarations |
 |---|---|:---:|:---:|:---:|
 | Shared Core Models | `src/*.rs` (excluding backend) | 12,450+ | **0** | **0** |
-| Mock Test Backend | `crates/nrg-mock/src/lib.rs` | 1,785 | **0** | **0** |
-| Linux GTK4 Backend | `crates/nrg-gtk/src/lib.rs` | 8,918 | **8–12** | **0** |
-| macOS Cocoa Backend | `crates/nrg-cocoa/src/lib.rs` | 6,922 | **137** | **49** |
-| Windows Win32 Backend | `crates/nrg-win32/src/lib.rs` | 19,481 | **588** | **101** |
+| Mock Test Backend | `crates/native-gui-mock/src/lib.rs` | 1,785 | **0** | **0** |
+| Linux GTK4 Backend | `crates/native-gui-gtk/src/lib.rs` | 8,918 | **8–12** | **0** |
+| macOS Cocoa Backend | `crates/native-gui-cocoa/src/lib.rs` | 6,922 | **137** | **49** |
+| Windows Win32 Backend | `crates/native-gui-win32/src/lib.rs` | 19,481 | **588** | **101** |
 
 ---
 
@@ -273,7 +273,7 @@ The Cocoa backend interacts with Apple's Objective-C AppKit and Foundation runti
 
 The GTK4 backend leverages `gtk4-rs`, which provides safe, idiomatic Rust wrappers around GTK4, GDK4, and GLib.
 
-- **Unsafe Surface**: Restricted to approximately 8–12 unsafe blocks in `crates/nrg-gtk/src/lib.rs`.
+- **Unsafe Surface**: Restricted to approximately 8–12 unsafe blocks in `crates/native-gui-gtk/src/lib.rs`.
 - **Justification**:
   1. **Window Handle Extraction**: Extracting raw Wayland `wl_surface` and X11 `xid` pointers for embedding GPU surfaces (`VulkanCanvas`) requires dereferencing native display pointers.
   2. **Signal Connection Data**: Low-level GObject signal hookups that pass callback data pointers to C runtimes.
@@ -311,7 +311,7 @@ flowchart LR
 | **AddressSanitizer (ASan)** | `windows_win32.rs` | Windows Host, Nightly `-Zsanitizer=address` | Use-after-free, buffer overflows in GDI wide-character buffers, stack corruption in `WNDPROC`. | Defined in `scripts/safety_evidence.sh` |
 | **AddressSanitizer (ASan)** | `linux_gtk.rs` | Linux Host, Xvfb Display, `-Zsanitizer=address` | Memory safety in GLib signal callbacks, native display handle extraction. | Defined in `scripts/safety_evidence.sh` |
 | **LeakSanitizer (LSan)** | `linux_gtk.rs` | Linux Host, Xvfb Display, `-Zsanitizer=leak` | Unfreed GObject references, leaked CSS providers, unreleased widget hierarchies. | Defined in `scripts/safety_evidence.sh` |
-| **ThreadSanitizer (TSan)** | `crates/nrg-core/src/async_ui.rs` | Linux Host, `-Zsanitizer=thread` | Data races in `UiProxy`, channel synchronization lock contention, thread lifecycle races. | Defined in `scripts/safety_evidence.sh` |
+| **ThreadSanitizer (TSan)** | `crates/native-gui-core/src/async_ui.rs` | Linux Host, `-Zsanitizer=thread` | Data races in `UiProxy`, channel synchronization lock contention, thread lifecycle races. | Defined in `scripts/safety_evidence.sh` |
 
 ### 5.2 Clarification on UndefinedBehaviorSanitizer (UBSan)
 
@@ -399,9 +399,9 @@ Four dedicated fuzz harnesses are designed for continuous testing under `cargo-f
 // Fuzz target: fuzz_targets/fuzz_taffy_layout.rs
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use nrg::widgets::{WidgetKind, WidgetSpec};
-use nrg::ui::Ui;
-use nrg::backend::MockBackend;
+use native_gui::widgets::{WidgetKind, WidgetSpec};
+use native_gui::ui::Ui;
+use native_gui::backend::MockBackend;
 
 fuzz_target!(|data: Vec<(u8, f32, f32, f32, f32)>| {
     let mut ui = Ui::new(MockBackend::default());
@@ -433,7 +433,7 @@ fuzz_target!(|data: Vec<(u8, f32, f32, f32, f32)>| {
 // Fuzz target: fuzz_targets/fuzz_declarative_json.rs
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use nrg::declarative::parse_declarative_tree;
+use native_gui::declarative::parse_declarative_tree;
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(json_str) = std::str::from_utf8(data) {
@@ -448,9 +448,9 @@ fuzz_target!(|data: &[u8]| {
 // Fuzz target: fuzz_targets/fuzz_event_dispatch.rs
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use nrg::events::UiEvent;
-use nrg::ui::Ui;
-use nrg::backend::MockBackend;
+use native_gui::events::UiEvent;
+use native_gui::ui::Ui;
+use native_gui::backend::MockBackend;
 
 fuzz_target!(|events: Vec<UiEvent>| {
     let mut ui = Ui::new(MockBackend::default());
@@ -468,9 +468,9 @@ fuzz_target!(|events: Vec<UiEvent>| {
 // Fuzz target: fuzz_targets/fuzz_text_input.rs
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use nrg::widgets::{WidgetKind, WidgetSpec};
-use nrg::ui::Ui;
-use nrg::backend::MockBackend;
+use native_gui::widgets::{WidgetKind, WidgetSpec};
+use native_gui::ui::Ui;
+use native_gui::backend::MockBackend;
 
 fuzz_target!(|text: String| {
     let mut ui = Ui::new(MockBackend::default());

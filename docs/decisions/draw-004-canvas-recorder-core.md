@@ -2,13 +2,13 @@
 
 - **Backlog row:** B-122 (DRAW-004), Lane L3 (draw-design-a) of the 2026-09-28 concurrent backlog wave.
 - **Status:** **Design contract landed 2026-09-28 — implementation pending.** This decision document defines the normative representation, recorder semantics, validation invariants, command lowering, and Mock testing substrate for the retained 2D drawing core.
-- **Sources read:** `docs/design/canvas-api-rfc.md` (DRAW-002 / B-120), `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` (Recommended Public Model, Renderer Strategy, Testing Strategy), `apps/nrg-examples/examples/canvas_api_prototype.rs` (B-120 prototype), `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-mock/src/lib.rs`, `docs/quality/test-plan.md` (L1 and L2 Canvas requirements).
+- **Sources read:** `docs/design/canvas-api-rfc.md` (DRAW-002 / B-120), `docs/spikes/architecture-drawing-api-wxwidgets-migration-spike.md` (Recommended Public Model, Renderer Strategy, Testing Strategy), `apps/native-gui-examples/examples/canvas_api_prototype.rs` (B-120 prototype), `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/error.rs`, `crates/native-gui-mock/src/lib.rs`, `docs/quality/test-plan.md` (L1 and L2 Canvas requirements).
 
 ---
 
 ## 1. Context and Problem Statement
 
-The initial Canvas implementation in `nrg` provided a minimal first-cut: an untyped `CanvasScene { primitives: Vec<CanvasPrimitive>, logical_width, logical_height }` with four integer-coordinate primitives (`Rect`, `Line`, `Text`, `Image`). While this demonstrated basic retained rendering on Win32 (GDI) and GTK4 (Cairo), it suffered from major architectural deficiencies:
+The initial Canvas implementation in `native-gui` provided a minimal first-cut: an untyped `CanvasScene { primitives: Vec<CanvasPrimitive>, logical_width, logical_height }` with four integer-coordinate primitives (`Rect`, `Line`, `Text`, `Image`). While this demonstrated basic retained rendering on Win32 (GDI) and GTK4 (Cairo), it suffered from major architectural deficiencies:
 1. **Integer coordinates and missing vector geometry:** Lacked floating-point sub-pixel positioning, Bezier curves, arc/ellipse primitives, line caps, line joins, miter limits, dash patterns, and affine transforms.
 2. **Missing paint semantics:** No gradient support, fill rules (`NonZero`, `EvenOdd`), or compositing rules.
 3. **Inversion of control / callback hazards:** Classic toolkits (e.g., wxWidgets `wxPaintDC` / `EVT_PAINT`) execute user callbacks during the OS paint cycle. In modern native backends (such as GTK4/Wayland or Win32 with DWM/DirectComposition), application callbacks inside the paint handler lead to re-entrancy bugs, synchronization deadlock, missed damage regions, and unpredictable latency.
@@ -480,7 +480,7 @@ pub struct MockCanvasState {
 
 ## 9. Compatibility and Phased Migration
 
-1. **Legacy `CanvasPrimitive` coexistence:** The existing `CanvasPrimitive::{Rect, Line, Text, Image}` API is preserved in `crates/nrg-core/src/widgets.rs` as legacy compatibility.
+1. **Legacy `CanvasPrimitive` coexistence:** The existing `CanvasPrimitive::{Rect, Line, Text, Image}` API is preserved in `crates/native-gui-core/src/widgets.rs` as legacy compatibility.
 2. **Bridge mapper:** A translation layer lowers legacy `CanvasScene` into modern `CanvasCommand` display lists so existing examples (`gui_vulkan_paint`, `gui_wysiwyg_editor`) continue to operate during transition.
 3. **Deprecation schedule:** Once DRAW-006 (backend parity) and DRAW-007/008 (images and text) land, `CanvasPrimitive` will be marked `#[deprecated]`, and retired in milestone M15.
 

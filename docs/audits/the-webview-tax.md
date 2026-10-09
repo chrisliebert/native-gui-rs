@@ -6,7 +6,7 @@ When building desktop applications in Rust, the ecosystem pushes you toward two 
 
 Both approaches are incredible feats of engineering. Both approaches also require massive compromises.
 
-We built `nrg` (formerly `nrg`) because we were tired of paying the "Webview Tax" and falling into the "Uncanny Valley" of custom rendering.
+We built `nrg` because we were tired of paying the "Webview Tax" and falling into the "Uncanny Valley" of custom rendering.
 
 ## What is the Webview Tax?
 
@@ -47,7 +47,7 @@ When a custom renderer draws a button, it *looks* like a button, but it doesn't 
 ### True Native Fidelity
 `nrg` doesn't draw its own pixels. It tells the operating system what to draw.
 
-When you create a `Button` in `nrg`, you get a `HWND` on Windows (using `windows-rs`), a `GtkButton` on Linux (using `gtk4-rs`), or an `NSButton` on macOS.
+When you create a `Button` in `native-gui`, you get a `HWND` on Windows (using `windows-rs`), a `GtkButton` on Linux (using `gtk4-rs`), or an `NSButton` on macOS.
 
 This means:
 1. Your app perfectly matches the user's OS theme.
@@ -61,5 +61,5 @@ We built `nrg` because we believe you shouldn't have to choose between "fast and
 If you want to stop paying the webview tax and start shipping real OS-native applications in pure Rust, give it a try:
 
 ```bash
-cargo add nrg
+cargo add native-gui
 ```

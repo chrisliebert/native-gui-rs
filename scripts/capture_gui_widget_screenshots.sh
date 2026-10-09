@@ -18,10 +18,10 @@ export GSK_RENDERER=cairo
 ORIGINAL_ARGS=("$@")
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# Examples live in the nrg-examples workspace member; keep the legacy
+# Examples live in the native-gui-examples workspace member; keep the legacy
 # top-level examples/ path as a fallback for older checkouts.
-if [[ -d "${ROOT_DIR}/apps/nrg-examples/examples" ]]; then
-  EXAMPLES_DIR="${ROOT_DIR}/apps/nrg-examples/examples"
+if [[ -d "${ROOT_DIR}/apps/native-gui-examples/examples" ]]; then
+  EXAMPLES_DIR="${ROOT_DIR}/apps/native-gui-examples/examples"
 else
   EXAMPLES_DIR="${ROOT_DIR}/examples"
 fi

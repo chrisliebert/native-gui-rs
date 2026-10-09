@@ -1,4 +1,4 @@
-# nrg Commercial License Agreement
+# Native GUI Commercial License Agreement
 
 **End User License Agreement (EULA)**
 
@@ -6,8 +6,8 @@
 
 > **⚠️ IMPORTANT: This is a DRAFT prepared for internal review. It is NOT a binding legal document. Retain qualified legal counsel to review, adapt, and finalize these terms before any commercial use.**
 
-> **nrg Assurance is a services offering, not this software license.** Use the
-> [Assurance offer and boundaries](nrg-assurance.md) and a separately reviewed
+> **Native GUI Assurance is a services offering, not this software license.** Use the
+> [Assurance offer and boundaries](native-gui-assurance.md) and a separately reviewed
 > services agreement/SOW. Prices, premium-feature lists, SLAs, and the CLA summary
 > below are draft planning, not approved Assurance terms or evidence of contributor
 > assent. Already-public MIT code remains governed by MIT; Assurance does not
@@ -17,7 +17,7 @@
 
 ## Preamble: Relationship to the MIT-Licensed Core
 
-The nrg **Core Library** — comprising the Win32, GTK4, and Mock backends, the shared `Ui`/`Backend` API, all standard widget kinds, and all example code published in the `nrg` repository — is and will remain licensed under the **MIT License** (see `LICENSE` in the repository root). Nothing in this Agreement restricts, conditions, or supersedes the rights granted by that MIT License for the Core Library.
+The Native GUI **Core Library** — comprising the Win32, GTK4, and Mock backends, the shared `Ui`/`Backend` API, all standard widget kinds, and all example code published in the `native-gui` repository — is and will remain licensed under the **MIT License** (see `LICENSE` in the repository root). Nothing in this Agreement restricts, conditions, or supersedes the rights granted by that MIT License for the Core Library.
 
 This Agreement governs the separate **Premium Software** distributed under paid subscription tiers (Pro, Enterprise, Consortium) and any associated services. Premium Software is proprietary and is NOT covered by the MIT License.
 
@@ -25,7 +25,7 @@ This Agreement governs the separate **Premium Software** distributed under paid 
 
 ## 1. Definitions
 
-**"Licensor"** means the nrg project and its authorized commercial entity.
+**"Licensor"** means the Native GUI project and its authorized commercial entity.
 
 **"Licensee"** (or **"You"**) means the individual or legal entity that has purchased a Subscription.
 
@@ -348,7 +348,7 @@ For questions about this Agreement, licensing, or commercial terms:
 
 > The full CLA is a separate document. This summary is provided for convenience.
 
-By submitting a contribution (pull request, patch, or other code submission) to the nrg Core Library repository, You agree that:
+By submitting a contribution (pull request, patch, or other code submission) to the Native GUI Core Library repository, You agree that:
 
 1. **You grant** the project a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, reproduce, modify, distribute, and sublicense Your contribution under the MIT License and/or any future license adopted by the project.
 

@@ -61,7 +61,7 @@ fn normalize_gtk_app_id(source: &str) -> String {
         .collect();
 
     let cleaned = suffix.trim_matches('-');
-    let fallback = "nrg-builder-app";
+    let fallback = "native-gui-builder-app";
     let segment = if cleaned.is_empty() {
         fallback
     } else {
@@ -344,7 +344,7 @@ fn main() {
     let mut ui = Ui::new(backend);
 
     let window = ui
-        .create(WidgetKind::Window, Some("nrg Builder (MVP)"))
+        .create(WidgetKind::Window, Some("Native GUI Builder (MVP)"))
         .expect("window should be created");
     ui.set_size(window, 1200, 760)
         .expect("window size should be set");

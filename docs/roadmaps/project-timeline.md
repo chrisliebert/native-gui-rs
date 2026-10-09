@@ -1,6 +1,6 @@
 # Project Timeline
 
-A chronological visualization of everything delivered in `nrg`, from the first commit on **2026-02-28** through the backlog snapshot on **2026-09-14** — eight eras spanning genesis, a v0.1.1 bootstrap, a first platform expansion, a six-month dormancy, and the September delivery waves that followed.
+A chronological visualization of everything delivered in `native-gui`, from the first commit on **2026-02-28** through the backlog snapshot on **2026-09-14** — eight eras spanning genesis, a v0.1.1 bootstrap, a first platform expansion, a six-month dormancy, and the September delivery waves that followed.
 
 Sources: git history (145 commits across 12 active days), [`CHANGELOG.md`](../../CHANGELOG.md), and the `DONE <date>` markers in [`backlog.md`](../backlog.md). See [How this timeline was built](#how-this-timeline-was-built) for the method and caveats.
 
@@ -16,7 +16,7 @@ Sources: git history (145 commits across 12 active days), [`CHANGELOG.md`](../..
 | Backlog items completed | 164 rows marked done (~48% of the 342 rows filed); 162 carry dated completion logs |
 | Backlog still open or claimed | 178 rows |
 | Widget kinds | 27 (every kind has a native example, Mock coverage, and reference docs) |
-| Examples | 50 native `gui_*` + 47 headless `mock_*` + 3 prototype binaries, backed by 31 shared `apps/nrg-examples/examples/common/` cores |
+| Examples | 50 native `gui_*` + 47 headless `mock_*` + 3 prototype binaries, backed by 31 shared `apps/native-gui-examples/examples/common/` cores |
 | Tests | ~220 library/framework test functions + ~240 in examples and shared cores |
 | Documentation | 44 maintained docs plus generated screenshot galleries |
 | Automation | 20 CI / capture / verification scripts, an MCP tooling server, and 5 agent skills |
@@ -175,7 +175,7 @@ The largest burst in the project — three days that took the library from "two 
 - **Win32 parity campaign**: auto child layout (`B-209`), native control rendering (`B-210`–`B-220`), nested-container layout + resize reflow (`B-354`), DataGrid row painting (`B-355`), owner-drawn button backgrounds (`B-360`), CI lanes restored (`B-347`).
 - **App programs**: photo gallery (`B-238`–`B-243`, `B-315`/`B-316`: core, thumbnails, shell, viewer, inspector, docs), paint app (`B-248`/`B-249`, `B-272`/`B-273`, `B-305`, `B-342`, `B-353`: engine, canvas surface, shell core, close guard, Save As), stock art/icon provider (`B-232`), controls lab (`B-145`), preferences (`B-146`), background tasks (`B-149`), localization (`B-184`), `ui!` macro (`B-151`).
 - **Developer experience**: app bootstrap runner (`B-256`), handler-context runners (`B-257`), typed event routes (`B-258`), retained bindings (`B-259`), DX research (`B-246`).
-- **Tooling**: `ngrs-mcp` server with serialized backlog coordination (`B-280`–`B-282`), Criterion benchmark suite (`B-326`) and framework comparison (`B-194`), backlog hygiene checker rounds (`B-308`, `B-312`, `B-346`), repository artifact cleanup (`B-313`), agent skills.
+- **Tooling**: `native-gui-mcp` server with serialized backlog coordination (`B-280`–`B-282`), Criterion benchmark suite (`B-326`) and framework comparison (`B-194`), backlog hygiene checker rounds (`B-308`, `B-312`, `B-346`), repository artifact cleanup (`B-313`), agent skills.
 - **Advanced-controls program**: five-year plans and sample-audit docs, architecture RFC (`B-358`), typed PropertyGrid model (`B-072`), native productivity-controls design (`B-092`).
 - **Docs and communications**: Qt/GTK/wxWidgets sample audits, EULA draft, monetization research, PhD-defense remediation, screenshot galleries with release evidence (`B-243`/`B-250`), and this project-timeline visualization (`B-361`).
 
@@ -188,7 +188,7 @@ The largest burst in the project — three days that took the library from "two 
 | App examples | Todo board, file manager, notepad, calculator, photo gallery, paint, WYSIWYG editor, controls lab, preferences, background tasks, art provider, accessibility, localization, tab order, keyboard/IME |
 | Library capabilities | Widget lifecycle, automatic layout, confirm dialogs, context menus, drag-and-drop, OS clipboard, focus and tab order, accessibility, theming, async `UiProxy`, DX (`app`, `Routes`, `Bindings`, `ui!`) |
 | Test and CI | L0–L4 matrix, nextest profile, headless GTK smoke runner, screenshot manifests + gallery verifier, coverage and backlog hygiene checkers, platform CI lanes, Criterion benchmarks |
-| Tooling | `ngrs-mcp` server (backlog + repo knowledge), agent skills (`add-widget`, `test-matrix`, `cocoa-backend`, `macos-verify`, `gallery-review`) |
+| Tooling | `native-gui-mcp` server (backlog + repo knowledge), agent skills (`add-widget`, `test-matrix`, `cocoa-backend`, `macos-verify`, `gallery-review`) |
 | Docs and communications | PRD plus three app PRDs, five-year plans, upstream sample audits, launch blog + brand kit, EULA draft, business plan |
 
 ## Related reading

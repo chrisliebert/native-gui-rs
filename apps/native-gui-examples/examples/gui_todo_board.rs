@@ -1,6 +1,6 @@
 //! TODO / kanban board — app-style project template.
 //!
-//! Demonstrates how to structure a small but complete nrg app:
+//! Demonstrates how to structure a small but complete Native GUI app:
 //!   - `examples/common/todo_board.rs` holds all backend-agnostic app logic
 //!   - this file is a thin entry point on the `app` bootstrap: backend
 //!     selection, window lifecycle, and the event loop come from the library
@@ -158,5 +158,5 @@ fn main() -> GuiResult<()> {
         return Ok(());
     }
 
-    app::run("Task Board — nrg", TodoBoardApp::new())
+    app::run("Task Board — Native GUI", TodoBoardApp::new())
 }

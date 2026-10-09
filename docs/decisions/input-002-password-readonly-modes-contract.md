@@ -8,7 +8,7 @@
   - `docs/audits/qt-sample-audit.md` (Line Edits: EchoMode, password masking, read-only vs disabled states).
   - `docs/audits/gtk-sample-audit.md` (GtkEntry visibility, input purpose, GtkEditable editable property).
   - `docs/audits/wxwidgets-sample-audit.md` (wxTextCtrl `TE_PASSWORD`, `TE_READONLY` audit findings).
-  - `crates/nrg-core/src/widgets.rs` (`WidgetKind::TextInput`, `WidgetKind::TextArea`, `WidgetSpec`, `WidgetProperty`).
+  - `crates/native-gui-core/src/widgets.rs` (`WidgetKind::TextInput`, `WidgetKind::TextArea`, `WidgetSpec`, `WidgetProperty`).
   - `docs/reference/widget-reference.md` (Text input capabilities and setter patterns).
 
 ---
@@ -63,7 +63,7 @@ and clipboard buffers. This contract establishes formal, platform-native securit
 
 ## 3. Core Domain Model & Public API Contract
 
-### 3.1 Data Structures in `crates/nrg-core/src/widgets.rs`
+### 3.1 Data Structures in `crates/native-gui-core/src/widgets.rs`
 
 ```rust
 /// Echo mode for single-line text inputs.

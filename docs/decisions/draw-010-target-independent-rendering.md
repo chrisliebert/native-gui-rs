@@ -10,8 +10,8 @@
   - `docs/design/canvas-api-rfc.md` (Section 13: "Explicit non-goals: GetPixel/readback, screen capture, and printer document lifecycle (StartDoc, page setup) on the recorder; export targets live around scenes (B-128)").
   - `docs/decisions/cap-017-document-printing-preview-contract.md` (B-170 / CAP-017: print setup, preview, paginated jobs, and the strict boundary with B-128).
   - `docs/decisions/draw-009-canvas-damage-scheduling.md` (B-127: damage, invalidation, scheduling).
-  - `apps/nrg-examples/examples/canvas_api_prototype.rs` (B-120 prototype: `CanvasScene`, `CanvasRecorder`, `CanvasCommand`, geometry, colors).
-  - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/error.rs`.
+  - `apps/native-gui-examples/examples/canvas_api_prototype.rs` (B-120 prototype: `CanvasScene`, `CanvasRecorder`, `CanvasCommand`, geometry, colors).
+  - `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/error.rs`.
 
 ---
 
@@ -62,14 +62,14 @@ flowchart TD
 
 | Area | Exists Today | Where | Status / Gap |
 |---|---|---|---|
-| **Drawing Primitives** | Legacy `CanvasPrimitive::{Rect, Line, Text, Image}` | `crates/nrg-core/src/widgets.rs` | Integer-based, pre-DRAW-002 legacy cut |
-| **Modern Scene Prototype** | `CanvasScene`, `CanvasRecorder`, `CanvasCommand`, `Point`, `Rect`, `Size`, `Rgba8`, `Affine`, `Path` | `apps/nrg-examples/examples/canvas_api_prototype.rs` | Frozen DRAW-002 prototype; owned `f32` geometry; **not yet in `src/`** |
-| **In-Memory Surface** | `CanvasSurface` (`Arc<Vec<u8>>`) | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` | Added in B-272 (PA-101a); input to Canvas only, not an export target |
+| **Drawing Primitives** | Legacy `CanvasPrimitive::{Rect, Line, Text, Image}` | `crates/native-gui-core/src/widgets.rs` | Integer-based, pre-DRAW-002 legacy cut |
+| **Modern Scene Prototype** | `CanvasScene`, `CanvasRecorder`, `CanvasCommand`, `Point`, `Rect`, `Size`, `Rgba8`, `Affine`, `Path` | `apps/native-gui-examples/examples/canvas_api_prototype.rs` | Frozen DRAW-002 prototype; owned `f32` geometry; **not yet in `src/`** |
+| **In-Memory Surface** | `CanvasSurface` (`Arc<Vec<u8>>`) | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs` | Added in B-272 (PA-101a); input to Canvas only, not an export target |
 | **Offscreen Rasterizer** | None | - | **GAP**: No `render_scene_to_rgba` function |
 | **Image File Export** | None | - | **GAP**: No `export_scene_to_png` function |
 | **Vector Export** | None | - | **GAP**: No SVG or PDF exporters |
 | **Print Adapter Boundary** | Contract defined in CAP-017 (B-170) | `docs/decisions/cap-017-document-printing-preview-contract.md` | B-170 specifies print service consuming B-128 page adapters |
-| **Error Handling** | `GuiError::{UnsupportedCapability, ResourceExhausted, Backend}` | `crates/nrg-core/src/error.rs` | Reused for export error reporting |
+| **Error Handling** | `GuiError::{UnsupportedCapability, ResourceExhausted, Backend}` | `crates/native-gui-core/src/error.rs` | Reused for export error reporting |
 
 ---
 

@@ -2,7 +2,7 @@
 
 This audit compares the upstream GTK example catalog (`gtk4-demo`, GTK
 widget-factory, the `gtk-rs` example suite) and the GNOME application set with
-the portable surface and examples in `nrg`. It follows the method of
+the portable surface and examples in `native-gui`. It follows the method of
 [`docs/audits/wxwidgets-sample-audit.md`](wxwidgets-sample-audit.md) and
 [`docs/audits/qt-sample-audit.md`](qt-sample-audit.md): an example is worth adding when it
 teaches a portable workflow, exposes a real API gap, or strengthens backend

@@ -4,7 +4,7 @@
 - **Status:** Partially implemented (B-719, 2026-10-03); native fallback rendering and Metal remain planned
 - **Date:** 2026-10-02; implementation status updated 2026-10-03
 - **Author:** Antigravity (dispatch L4 gpu-bridge-contract)
-- **Scope:** `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-cocoa/src/lib.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-core/src/error.rs`
+- **Scope:** `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-core/src/error.rs`
 - **Primary Mandate:** Interrogation by Dr. Sarah Chen, Ph.D., PE (Distinguished Native Platform Architect, Doctoral Review Board Examination 2026-10-02)
 - **Prior Art & References:**
   - PRD GH-011 (`VulkanCanvas`, `Ui::vulkan_canvas_handle`)
@@ -105,10 +105,10 @@ Native desktop operating systems have fragmented graphics acceleration ecosystem
    - MoltenVK requires an underlying `NSView` backed by a `CAMetalLayer` (`wantsLayer = YES`, `layer = [CAMetalLayer layer]`) and binds via `VK_EXT_metal_surface`.
    - On a clean macOS machine where MoltenVK is not bundled into the application bundle (`@rpath/libMoltenVK.dylib`) or installed system-wide via the Vulkan SDK, Vulkan calls fail with `VK_ERROR_INITIALIZATION_FAILED`.
 
-### 2.2 The Current Defect State in `nrg`
+### 2.2 The Current Defect State in `native-gui`
 
 Prior to CAP-026:
-- `crates/nrg-cocoa/src/lib.rs` unconditionally rejects `WidgetKind::VulkanCanvas` inside `create_widget`:
+- `crates/native-gui-cocoa/src/lib.rs` unconditionally rejects `WidgetKind::VulkanCanvas` inside `create_widget`:
   ```rust
   WidgetKind::VulkanCanvas => {
       // macOS has no portable Vulkan equivalent; report it honestly
@@ -219,7 +219,7 @@ impl GpuSurfaceCapabilities {
 A foundational requirement established by Dr. Sarah Chen is the strict separation between model errors and capability errors:
 
 ```rust
-// In crates/nrg-core/src/error.rs:
+// In crates/native-gui-core/src/error.rs:
 pub enum GuiError {
     /// The requested widget kind is not part of this backend's taxonomy.
     UnsupportedWidget(&'static str),
@@ -329,7 +329,7 @@ To achieve first-class GPU acceleration on macOS without requiring third-party t
 While `VulkanCanvas` targets the Vulkan ecosystem, macOS workstation applications natively target Apple Metal. The library introduces `WidgetKind::MetalCanvas` (and future unified `WidgetKind::GpuSurface(GpuApi::Metal)`):
 
 ```rust
-// Proposed extension to crates/nrg-core/src/widgets.rs:
+// Proposed extension to crates/native-gui-core/src/widgets.rs:
 pub enum WidgetKind {
     // ...
     VulkanCanvas,
@@ -341,7 +341,7 @@ pub enum WidgetKind {
 
 ### 6.2 AppKit Realization via `CAMetalLayer`
 
-In `crates/nrg-cocoa/src/lib.rs`, `MetalCanvas` is realized as a layer-backed `NSView`:
+In `crates/native-gui-cocoa/src/lib.rs`, `MetalCanvas` is realized as a layer-backed `NSView`:
 
 ```objc
 @interface NRGMetalView : NSView

@@ -221,8 +221,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Emits `Toggled` when selected state changes.
 
 **Example plan**
-- `apps/nrg-examples/examples/gui_widget_radio_button.rs`
-- `apps/nrg-examples/examples/mock_widget_radio_button.rs`
+- `apps/native-gui-examples/examples/gui_widget_radio_button.rs`
+- `apps/native-gui-examples/examples/mock_widget_radio_button.rs`
 
 **Test plan**
 - Unit: group metadata and default state.
@@ -241,8 +241,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Emits `ValueChanged`.
 
 **Example plan**
-- `apps/nrg-examples/examples/gui_widget_slider.rs`
-- `apps/nrg-examples/examples/mock_widget_slider.rs`
+- `apps/native-gui-examples/examples/gui_widget_slider.rs`
+- `apps/native-gui-examples/examples/mock_widget_slider.rs`
 
 **Test plan**
 - Unit: range/value clamping.
@@ -261,8 +261,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Emits `ValueChanged`.
 
 **Example plan**
-- `apps/nrg-examples/examples/gui_widget_spin_box.rs`
-- `apps/nrg-examples/examples/mock_widget_spin_box.rs`
+- `apps/native-gui-examples/examples/gui_widget_spin_box.rs`
+- `apps/native-gui-examples/examples/mock_widget_spin_box.rs`
 
 **Test plan**
 - Unit: parsing, clamping, step rounding.
@@ -298,8 +298,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Optional title text.
 
 **Example plan**
-- `apps/nrg-examples/examples/gui_widget_group_box.rs`
-- `apps/nrg-examples/examples/mock_widget_group_box.rs`
+- `apps/native-gui-examples/examples/gui_widget_group_box.rs`
+- `apps/native-gui-examples/examples/mock_widget_group_box.rs`
 
 **Test plan**
 - Unit: parent/child validation.
@@ -323,8 +323,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Selecting (B-1017): `Ui::set_selected_index(widget_id, index)` takes a real page index. An index at or past `numberOfTabViewItems` stays a silent no-op on every lane — Win32 `TCM_SETCURSEL` and GTK `set_current_page` clamp or ignore it, and Cocoa must ignore it too because AppKit's `selectTabViewItemAtIndex:` raises `NSRangeException`, which cannot unwind into Rust and aborts the process instead of failing one call.
 
 **Example plan**
-- `apps/nrg-examples/examples/gui_widget_tabs.rs`
-- `apps/nrg-examples/examples/mock_widget_tabs.rs`
+- `apps/native-gui-examples/examples/gui_widget_tabs.rs`
+- `apps/native-gui-examples/examples/mock_widget_tabs.rs`
 
 **Test plan**
 - Unit: selected index bounds.
@@ -343,8 +343,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - No default interactive events.
 
 **Example plan**
-- `apps/nrg-examples/examples/gui_widget_image.rs`
-- `apps/nrg-examples/examples/mock_widget_image.rs`
+- `apps/native-gui-examples/examples/gui_widget_image.rs`
+- `apps/native-gui-examples/examples/mock_widget_image.rs`
 
 **Test plan**
 - Unit: source metadata behavior.
@@ -363,8 +363,8 @@ Scoped to `Canvas` in v1, with pointer capture from down to up; Mock gains `mock
 - Emits `DateChanged`.
 
 **Example plan**
-- `apps/nrg-examples/examples/gui_widget_date_picker.rs`
-- `apps/nrg-examples/examples/mock_widget_date_picker.rs`
+- `apps/native-gui-examples/examples/gui_widget_date_picker.rs`
+- `apps/native-gui-examples/examples/mock_widget_date_picker.rs`
 
 **Test plan**
 - Unit: ISO validation/normalization.
@@ -383,7 +383,7 @@ bounds, the first weekday, and `Single`/`Range`/`Multiple` selection mode.
 | Cocoa | Graphical `NSDatePicker`; one selected date, min/max dates, first weekday, and date-selection events. AppKit's standard action reports date-value changes, not month-navigation-only changes; a month-change event is emitted only when a selected date crosses a month. Range/multiple, empty selection, and selection-mode changes that clear the selection remain typed capability refusals. |
 
 **Example and tests**
-- `apps/nrg-examples/examples/gui_widget_calendar.rs` demonstrates the Calendar-specific API; the
+- `apps/native-gui-examples/examples/gui_widget_calendar.rs` demonstrates the Calendar-specific API; the
   Calendar Planner's `DatePicker` is not a substitute.
 - Mock tests cover selected-date state, bounds, first-weekday/mode setters, and
   injected selection/month-navigation events. The Cocoa contract checks that
@@ -403,8 +403,8 @@ bounds, the first weekday, and `Single`/`Range`/`Multiple` selection mode.
 - Emits `LinkActivated`.
 
 **Example plan**
-- `apps/nrg-examples/examples/gui_widget_link_label.rs`
-- `apps/nrg-examples/examples/mock_widget_link_label.rs`
+- `apps/native-gui-examples/examples/gui_widget_link_label.rs`
+- `apps/native-gui-examples/examples/mock_widget_link_label.rs`
 
 **Test plan**
 - Unit: URL metadata and validation behavior.
@@ -454,8 +454,8 @@ columned populate never silently renders flat.
   contract until the columns are populated.
 
 **Example plan**
-- `apps/nrg-examples/examples/gui_widget_list_view.rs`
-- `apps/nrg-examples/examples/mock_widget_list_view.rs`
+- `apps/native-gui-examples/examples/gui_widget_list_view.rs`
+- `apps/native-gui-examples/examples/mock_widget_list_view.rs`
 
 **Test plan**
 - Unit: data model metadata (`ColumnSpec` builders, `list_columns`/`list_rows` round trip,
@@ -474,8 +474,8 @@ columned populate never silently renders flat.
 - Hierarchical nodes + expand/collapse + selection.
 
 **Example plan**
-- `apps/nrg-examples/examples/gui_widget_tree_view.rs`
-- `apps/nrg-examples/examples/mock_widget_tree_view.rs`
+- `apps/native-gui-examples/examples/gui_widget_tree_view.rs`
+- `apps/native-gui-examples/examples/mock_widget_tree_view.rs`
 
 **Test plan**
 - Unit: node structure metadata.
@@ -494,8 +494,8 @@ columned populate never silently renders flat.
 - Optional ratio-changed event.
 
 **Example plan**
-- `apps/nrg-examples/examples/gui_widget_split_pane.rs`
-- `apps/nrg-examples/examples/mock_widget_split_pane.rs`
+- `apps/native-gui-examples/examples/gui_widget_split_pane.rs`
+- `apps/native-gui-examples/examples/mock_widget_split_pane.rs`
 
 **Test plan**
 - Unit: ratio clamping and orientation metadata.
@@ -583,7 +583,7 @@ These designs gate Phase 2 (Sprint 2) of the file manager example pair (`docs/pr
 **Coverage**
 
 - Unit: nested model round-trip; Mock functional: populate, select by index, expand event, lazy reload.
-- Example pair: `gui_widget_tree_view` extended (or the file manager tree sidebar) + mock test in `crates/nrg/tests/functional_flow.rs`.
+- Example pair: `gui_widget_tree_view` extended (or the file manager tree sidebar) + mock test in `crates/native-gui/tests/functional_flow.rs`.
 
 ### 2) Multi-select metadata + event (GH-028)
 
@@ -660,7 +660,7 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 
 **Delivered (B-031, 2026-09-07):** `UiEvent::Activated { widget_id, index }` + `DataGrid` row selection at Mock/GTK/Win32 parity. GTK: `ListBox::connect_row_activated` on `ListView`/`DataList`/`TreeView`; the `DataGrid` `TextView` resolves the clicked line via `window_to_buffer_coords` + `get_iter_at_location` and emits `SelectionChanged` on button release (first-column text + line index) and `Activated` on double-click. Win32: `LBN_DBLCLK` on non-drag-source listboxes emits `Activated` (caret index); the multiline EDIT `DataGrid` is subclassed (`WM_LBUTTONUP`/`WM_LBUTTONDBLCLK` → `EM_CHARFROMPOS`/`EM_LINEFROMCHAR` line index, `EM_GETLINE` first-column text) bridged through `WM_BRIDGED_GRID_SELECT`/`WM_BRIDGED_GRID_ACTIVATE`. Mock: event flows through the dispatch pipeline (unit-tested). The file manager may now switch its file list from `ListView` to `DataGrid` when it wants a shared grid event model.
 - `Ui::set_range` accepts only `Slider`/`SpinBox`; copy progress uses percent-based `set_value` on `ProgressBar`, which is sufficient for the example (no library change needed).
-- `AlertDialog` is a button-triggered modal without a response event, so prompts/confirms use a create-once dialog window with OK/Cancel (`apps/nrg-examples/examples/common/file_manager_ops.rs`). Programmatic message boxes with responses could be a later library feature (tracked in the backlog).
+- `AlertDialog` is a button-triggered modal without a response event, so prompts/confirms use a create-once dialog window with OK/Cancel (`apps/native-gui-examples/examples/common/file_manager_ops.rs`). Programmatic message boxes with responses could be a later library feature (tracked in the backlog).
 
 **Delivered (B-032, 2026-09-07):** `Ui::show_confirm_dialog(title, message) -> GuiResult<u64>` shows a modal Yes/No dialog and returns a token; the answer arrives as `UiEvent::DialogResponse { token, confirmed }`. Mock records the request (tests push the response); GTK uses a modal `gtk::MessageDialog` (`YesNo`, `Question`, transient for the first window) whose `connect_response` emits the event; Win32 uses blocking `MessageBoxW` (`MB_YESNO | MB_ICONQUESTION`) and queues the response through a new backend `pending_events` queue surfaced by `poll_event`/`wait_event`. The file manager's prompt/confirm flow can migrate to this API when desired.
 - GTK `remove` detaches from the parent but does not destroy a top-level window, so the dialog lifecycle is show/hide rather than create/remove.
@@ -702,7 +702,7 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 - **Cocoa / NSAccessibility (B-207):** apply `setAccessibilityLabel:` / `setAccessibilityHelp:` (and role strings) to the native views; evidence = live macOS smoke output, not a compile-only pass.
 - **Mock:** stores the metadata in the created spec; tests assert both the `Ui` spec and the backend copy.
 
-**Delivered (B-206, 2026-09-12):** Win32 serves `NAME`/`DESCRIPTION`/`ROLE`/`STATE`/`DEFAULT_ACTION` (plus location and hit-testing) from `WM_GETOBJECT` for the widget kinds whose window class belongs to the backend (`Window`, `Container`, `SplitPane`, `Canvas`, `DataGrid`): a minimal `IAccessible` object is built from an `NRG_A11Y` snapshot, and `Ui::set_accessible_name`/`set_accessible_description` update that snapshot live. Runtime evidence: `cargo test --features windows-backend --lib accessible`. Standard controls keep the system-provided accessible object; metadata overrides on them return the typed `UnsupportedCapability` error instead of a silent no-op, and replacing that object is tracked as B-221.**Delivered (B-221, 2026-09-12):** the standard controls (`Button`, `Label`, `Edit`, `ListBox`, `ComboBox`, `ProgressBar`, and the rest) are subclassed so `WM_GETOBJECT` serves the same shared snapshot — `Ui::set_accessible_name`/`Ui::set_accessible_description` now apply to every widget kind instead of returning the typed capability error. The served `IAccessible` answers name/description/role/state/default action from the shared model, delegates everything the model does not describe (child items, values, hit-testing, default actions) to the system standard object (`CreateStdAccessibleObject`), and resolves parent/sibling navigation and location through window handles so the replacement does not degrade the system object. Runtime evidence: `cargo test --features windows-backend --lib accessible` plus `standard_control_accessible_navigation_and_location`.**Implemented (B-207, 2026-09-12; live macOS smoke pending).** `crates/nrg-cocoa/src/lib.rs` applies the shared metadata through the `NSAccessibility` selectors: `setAccessibilityLabel:` for the name and `setAccessibilityHelp:` for the description, both at creation (from `spec.accessibility`) and in the `Backend::set_accessible_name`/`set_accessible_description` overrides, plus `setAccessibilityRole:` for the kinds where AppKit derives no honest role (`Container` -> `AXGroup`, `Canvas` -> `AXImage`, `LinkLabel` -> `AXLink`); standard controls keep their class-derived role (the non-goal above), and `FileChooserDialog`/`AlertDialog` keep the derived button role because the native object is a trigger, not the dialog. The portable-role -> AppKit role table (`ns_role_string`) and the scoped-override rule (`role_override_for_kind`) are covered by macOS-gated unit tests, and the custom canvas view opts into `setAccessibilityElement:` so the applied label/role is actually exposed. The row stays open until the live macOS lane (B-181/B-200 pairing) captures AX evidence: `accessibilityLabel`/`accessibilityHelp`/`accessibilityRole` read back from named views after create and after a metadata update.
+**Delivered (B-206, 2026-09-12):** Win32 serves `NAME`/`DESCRIPTION`/`ROLE`/`STATE`/`DEFAULT_ACTION` (plus location and hit-testing) from `WM_GETOBJECT` for the widget kinds whose window class belongs to the backend (`Window`, `Container`, `SplitPane`, `Canvas`, `DataGrid`): a minimal `IAccessible` object is built from an `NRG_A11Y` snapshot, and `Ui::set_accessible_name`/`set_accessible_description` update that snapshot live. Runtime evidence: `cargo test --features windows-backend --lib accessible`. Standard controls keep the system-provided accessible object; metadata overrides on them return the typed `UnsupportedCapability` error instead of a silent no-op, and replacing that object is tracked as B-221.**Delivered (B-221, 2026-09-12):** the standard controls (`Button`, `Label`, `Edit`, `ListBox`, `ComboBox`, `ProgressBar`, and the rest) are subclassed so `WM_GETOBJECT` serves the same shared snapshot — `Ui::set_accessible_name`/`Ui::set_accessible_description` now apply to every widget kind instead of returning the typed capability error. The served `IAccessible` answers name/description/role/state/default action from the shared model, delegates everything the model does not describe (child items, values, hit-testing, default actions) to the system standard object (`CreateStdAccessibleObject`), and resolves parent/sibling navigation and location through window handles so the replacement does not degrade the system object. Runtime evidence: `cargo test --features windows-backend --lib accessible` plus `standard_control_accessible_navigation_and_location`.**Implemented (B-207, 2026-09-12; live macOS smoke pending).** `crates/native-gui-cocoa/src/lib.rs` applies the shared metadata through the `NSAccessibility` selectors: `setAccessibilityLabel:` for the name and `setAccessibilityHelp:` for the description, both at creation (from `spec.accessibility`) and in the `Backend::set_accessible_name`/`set_accessible_description` overrides, plus `setAccessibilityRole:` for the kinds where AppKit derives no honest role (`Container` -> `AXGroup`, `Canvas` -> `AXImage`, `LinkLabel` -> `AXLink`); standard controls keep their class-derived role (the non-goal above), and `FileChooserDialog`/`AlertDialog` keep the derived button role because the native object is a trigger, not the dialog. The portable-role -> AppKit role table (`ns_role_string`) and the scoped-override rule (`role_override_for_kind`) are covered by macOS-gated unit tests, and the custom canvas view opts into `setAccessibilityElement:` so the applied label/role is actually exposed. The row stays open until the live macOS lane (B-181/B-200 pairing) captures AX evidence: `accessibilityLabel`/`accessibilityHelp`/`accessibilityRole` read back from named views after create and after a metadata update.
 **Evidence rules.** A stored spec is not evidence. Each native cell must capture an accessibility-tree artifact (or equivalent query output) after widget creation and after a metadata update; the follow-up rows own their platform evidence and must keep the `UnsupportedCapability` error until the mapping is real.
 
 **Non-goals.** Inferring semantics from Canvas paint commands (interactive drawings need an explicit semantics tree — B-129); overriding native roles where the platform derives them; a full compliance/audit claim.
@@ -731,7 +731,7 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 
 **Accelerator exception for text-editing strokes.** The CAP-002c contract says a registered menu accelerator claims its stroke before the widget sees it. That is wrong while a text control has focus: the control's own procedure already processed the key (Win32 `Ctrl+V` pastes text), so the app must not also run its global Paste command — a rename field would paste clipboard files behind the dialog. The rule (implemented in the Win32 pump as `is_text_editing_stroke`, and matched by GTK's widget-first key handling): while a `TextInput`/`TextArea` holds focus, the editing class — `Ctrl+C/X/V/Z/Y/A`, `Delete`, `Backspace` — never fires a registered accelerator; everything else (function keys, Alt combinations, plain keys from non-text widgets) keeps the documented precedence. Evidence: Win32 runtime tests `text_editing_strokes_stay_with_the_focused_text_control` and the existing `menu_accelerators_take_precedence_over_widget_keys` (which pins the non-text path).
 
-**Access-key marker convention.** There was no portable way to spell a menu mnemonic: Win32 uses `&`, GTK `_`, and macOS has none. The settled convention: shared labels mark the mnemonic with `&` (`"&File"`, `"New &Folder"`, `&&` for a literal ampersand), and `menus::translate_access_keys(label, AccessKeyStyle::{Ampersand, Underscore, Plain})` does the per-lane translation — Win32 keeps the marker (`Alt` opens the menu), GTK rewrites `&X` to `_X` (underline), Cocoa strips it. The helper is total (no-marker labels pass through, trailing `&` stays literal) and unit-tested in `crates/nrg-core/src/menus.rs`; GTK translates in `add_submenu`/`create_menu_item`, Cocoa in the same two places.
+**Access-key marker convention.** There was no portable way to spell a menu mnemonic: Win32 uses `&`, GTK `_`, and macOS has none. The settled convention: shared labels mark the mnemonic with `&` (`"&File"`, `"New &Folder"`, `&&` for a literal ampersand), and `menus::translate_access_keys(label, AccessKeyStyle::{Ampersand, Underscore, Plain})` does the per-lane translation — Win32 keeps the marker (`Alt` opens the menu), GTK rewrites `&X` to `_X` (underline), Cocoa strips it. The helper is total (no-marker labels pass through, trailing `&` stays literal) and unit-tested in `crates/native-gui-core/src/menus.rs`; GTK translates in `add_submenu`/`create_menu_item`, Cocoa in the same two places.
 
 **Text selection API (from the rename prompt).** The rename prefill must select the basename so typing replaces the name and keeps the extension. That needs a shared setter: `WidgetSpec.text_selection: Option<(usize, usize)>` + `Ui::set_text_selection(widget_id, start, end)` (kind-guarded through `WidgetProperty::TextSelection` on `TextInput`/`TextArea`, `start > end` rejected). Offsets count characters (Unicode scalars), not bytes or UTF-16 units, so `(0, stem)` means the same thing on every lane; Win32 converts to UTF-16 units for `EM_SETSEL` (`utf16_units_for_chars` helper), GTK applies `select_region`/`TextBuffer::select_range` directly, Mock records the range on its spec. `Backend::set_text_selection` is defaulted to the typed `UnsupportedWidget("set_text_selection")`, so the Cocoa lane fails loudly instead of silently dropping the range until its mapping lands (follow-up row). `gui_file_manager` uses it for the rename prefill (`file_manager_ops::basename_selection`) and the dialog focuses its input on show so Enter submits (`TextSubmitted`) and Escape cancels from anywhere.
 
@@ -752,7 +752,7 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 
 **Detection and events (B-231).** `Backend::system_theme_mode` plus `UiEvent::ThemeChanged` for light/dark transitions with capability flags; Mock fixtures inject modes deterministically (no OS reads in tests). Implemented 2026-09-13: `ThemeCapabilities { system_detection, change_events }` with honest `none()`/`None` trait defaults, `Backend::{theme_capabilities, system_theme_mode}`, `UiEvent::ThemeChanged { mode }` (informational; de-duplicated per backend), Win32 `AppsUseLightTheme` registry detection plus `WM_SETTINGCHANGE` handling (runtime-tested), GTK `gtk-theme-name`/`gtk-application-prefer-dark-theme` notifications, and Cocoa `effectiveAppearance` plus an `AppleInterfaceThemeChangedNotification` observer. GTK/macOS runtime evidence shares the outstanding B-230 capture lanes.
 
-**Stock art provider (B-232).** `crates/nrg-core/src/artprov.rs` owns the portable tier: a bounded `IconRole` set (26 roles, each with a stable identifier, a freedesktop `xdg_name()`, and a deterministic glyph built from analytic shapes with 4x4 supersampling), `IconSize::{Small, Large}` DPI variants (16/32 logical px), and `render_stock_icon(role, size, mode, scale)` resolving the glyph palette from the active `Theme` — so theme-aware resolution is a property of the pixels, not a naming convention. `Ui::{stock_icon, stock_icon_at_scale}` serve the portable tier on every lane; `StockIcon::to_bmp` composites straight alpha over a caller-provided background so `Image` widgets can display the provider's own rasters until typed image resources accept pixels. The optional native tier (`Backend::native_stock_icon` + `Backend::art_capabilities`) is where lanes genuinely differ and is typed-error-first: Win32 resolves the shell stock-icon table through `SHGetStockIconInfo` plus the legacy `IDI_QUESTION` resource (extended by B-581; runtime test `native_stock_icons_resolve_system_art_and_reject_unmapped_roles`), GTK resolves the role's `xdg_name()` in the icon theme with a `-symbolic` fallback and rejects GTK's `image-missing` fallback (runtime test `native_stock_icons_resolve_through_the_icon_theme`, 52/52 probes on Adwaita 46), and Cocoa resolves SF Symbols on macOS 11+ with `NSImageName*` fallbacks (runtime test `native_stock_images_resolve_appkit_art`, executed by the public `cocoa-macos` CI cell); every unmapped role returns `GuiError::UnsupportedCapability` instead of fabricated art, and capability flags (`native_icons`/`dpi_variants`/`theme_aware`) stay honest per lane. Evidence: the `gui_artprov`/`mock_artprov` pair (21 Mock scenarios covering role/size/mode coverage, determinism, the BMP bridge, idle-render no-ops, and the capability-error contract) plus a refreshed Win32 capture; the demo's Linux capture cell awaits the GTK positioned-layout fix (B-584), and the live macOS capture stays on the macOS capture lane.
+**Stock art provider (B-232).** `crates/native-gui-core/src/artprov.rs` owns the portable tier: a bounded `IconRole` set (26 roles, each with a stable identifier, a freedesktop `xdg_name()`, and a deterministic glyph built from analytic shapes with 4x4 supersampling), `IconSize::{Small, Large}` DPI variants (16/32 logical px), and `render_stock_icon(role, size, mode, scale)` resolving the glyph palette from the active `Theme` — so theme-aware resolution is a property of the pixels, not a naming convention. `Ui::{stock_icon, stock_icon_at_scale}` serve the portable tier on every lane; `StockIcon::to_bmp` composites straight alpha over a caller-provided background so `Image` widgets can display the provider's own rasters until typed image resources accept pixels. The optional native tier (`Backend::native_stock_icon` + `Backend::art_capabilities`) is where lanes genuinely differ and is typed-error-first: Win32 resolves the shell stock-icon table through `SHGetStockIconInfo` plus the legacy `IDI_QUESTION` resource (extended by B-581; runtime test `native_stock_icons_resolve_system_art_and_reject_unmapped_roles`), GTK resolves the role's `xdg_name()` in the icon theme with a `-symbolic` fallback and rejects GTK's `image-missing` fallback (runtime test `native_stock_icons_resolve_through_the_icon_theme`, 52/52 probes on Adwaita 46), and Cocoa resolves SF Symbols on macOS 11+ with `NSImageName*` fallbacks (runtime test `native_stock_images_resolve_appkit_art`, executed by the public `cocoa-macos` CI cell); every unmapped role returns `GuiError::UnsupportedCapability` instead of fabricated art, and capability flags (`native_icons`/`dpi_variants`/`theme_aware`) stay honest per lane. Evidence: the `gui_artprov`/`mock_artprov` pair (21 Mock scenarios covering role/size/mode coverage, determinism, the BMP bridge, idle-render no-ops, and the capability-error contract) plus a refreshed Win32 capture; the demo's Linux capture cell awaits the GTK positioned-layout fix (B-584), and the live macOS capture stays on the macOS capture lane.
 
 **Native-tier expansion and role batch 2 (ARTPROV-UI-002, B-581; doc-first 2026-09-25).** The portable tier covers every role on every lane; the native tier should cover every role a platform genuinely ships art for, because apps want OS art (folders, trash, search, settings) wherever it exists — and the set lacked the two most common navigation verbs, which app toolbars were faking with text arrows.
 
@@ -803,15 +803,15 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 - **Ordering.** A text-producing stroke reports `KeyDown`, then its `Char`, then `KeyUp`; the commit is never interleaved with an active composition. An IME commit may arrive without a preceding `KeyDown` (candidate picked with the pointer), and the relative order of the commit `Char` and the ending `CompositionChanged(None)` is platform-defined (Win32 commits before the end marker; GTK clears the preedit first), so apps treat them as independent signals. Control characters (`Tab`, `Enter`, accelerator control codes) are keys, not text, and never surface as `Char`.
 - **Accelerators.** A registered menu accelerator claims its stroke: the backend reports `MenuItemSelected` and no `KeyDown`/`Char` for it (the would-be character is dropped), while the `KeyUp` still arrives so apps can clear pressed-key state. Unclaimed strokes reach the focused widget. Win32 resolves this in the pump from its `menu_shortcuts` table; GTK registers application accelerators and Cocoa menu key equivalents are claimed by AppKit before `keyDown:`. The GTK precedence order relative to the widget key controller still needs the Linux smoke confirmation.
 - **Backends.** Win32 bridges `WM_KEYDOWN`/`WM_KEYUP`/`WM_SYSKEYDOWN`/`WM_SYSKEYUP`, `WM_CHAR` (surrogate pairs joined into one `Char`), and `WM_IME_STARTCOMPOSITION`/`WM_IME_COMPOSITION` preedits/`WM_IME_ENDCOMPOSITION` (read at pump time through `ImmGetCompositionStringW`) from `window_proc` and the standard-control subclass; the runtime tests `keyboard_text_input_follows_the_ordering_contract`, `menu_accelerators_take_precedence_over_widget_keys`, and `ime_composition_lifecycle_reports_preedit_and_end` are the Windows artifact. GTK attaches an `EventControllerKey` to focusable widgets (guarded by focus state so bubbled child events are not re-reported) and bridges the canvas `IMMulticontext` commit/preedit signals. Cocoa reports `keyDown:`/`keyUp:` and the committed characters from the canvas view; IME on Cocoa needs the `NSTextInputClient` bridge (B-155). Standard text controls now report commits through `Char` as well (B-228): Win32 snapshots the IME result string (`GCS_RESULTSTR`) in the standard-control subclass — where `Edit`/`TextArea` handle compositions internally and never emit `WM_CHAR` for them, while direct typing keeps its single `WM_CHAR` path — and GTK observes the widget's own `IMMulticontext` (located through the internal `EventControllerKey` that `GtkText`/`GtkTextView` register, so no second context is installed) for commits and preedits alike; `TextChanged` remains the value-level signal. B-228 runtime artifacts on Win32: `ime_commit_result_reports_char_before_composition_end` and `ime_commit_bridge_keeps_direct_typing_to_one_char`; the GTK commit smoke is an outstanding CI step.
-- **Mock.** `crates/nrg/tests/functional_flow.rs::functional_keyboard_text_and_ime_events_preserve_contract` is the Mock oracle for the event stream (the IME commit sample uses "日本").
+- **Mock.** `crates/native-gui/tests/functional_flow.rs::functional_keyboard_text_and_ime_events_preserve_contract` is the Mock oracle for the event stream (the IME commit sample uses "日本").
 - **Caret contract (documentation only).** The keyboard events are the input half of a custom editor; caret geometry is owned by the text/Canvas work: `Canvas` text layout (B-126) and `StyledText` (B-079) provide the caret position and metrics (line height, advance) through their text APIs, and the editor maps them itself — this contract adds no caret engine and no caret events. Until B-126/B-079 land, apps placing a caret in `Canvas` content position it with their own metrics from the `Char`/`CompositionChanged` preedit they receive.
 - **Evidence rules (B-225).** Runtime ordering, precedence, and composition artifacts are required per lane; a compile-only pass is not parity. Win32 has runtime tests; GTK and macOS carry the implementation only, with headless GTK and live macOS smokes as the outstanding CI steps.
 
 ### 10) Photo gallery library designs (PG-100)
 
-**Scope.** The three portable library gaps the photo-gallery epic needs before its tile grid and viewer can be built (`docs/prds/prd-photo-gallery.md` section 8): clickable/activatable `Image` (PG-101 / B-235), `ImageFit` (PG-102 / B-236), and `FileChooserDialog` folder-pick mode (PG-103 / B-237). Documentation only — no code in this row. Every proposed signature was checked against `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/focus.rs`, and the Mock/GTK/Win32/Cocoa backends on 2026-09-13; where the source already ships the shape, the entry says *exists*.
+**Scope.** The three portable library gaps the photo-gallery epic needs before its tile grid and viewer can be built (`docs/prds/prd-photo-gallery.md` section 8): clickable/activatable `Image` (PG-101 / B-235), `ImageFit` (PG-102 / B-236), and `FileChooserDialog` folder-pick mode (PG-103 / B-237). Documentation only — no code in this row. Every proposed signature was checked against `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/focus.rs`, and the Mock/GTK/Win32/Cocoa backends on 2026-09-13; where the source already ships the shape, the entry says *exists*.
 
-**Today, in one paragraph.** `WidgetKind::Image` is a static display control on every lane. GTK creates a `gtk::Picture` (from `spec.image_source` when present) with no controllers; Win32 creates an owner-drawn `STATIC` (`SS_OWNERDRAW`, no `SS_NOTIFY`) decoded through GDI+ and painted by `paint_image_asset` (contain-fit, centered, white letterbox); Cocoa creates an `NSImageView` loaded by `apply_image_source` (a missing file leaves the view empty). None of the three emits `Clicked` or `Activated`, none honors a fit policy explicitly, and `Image` is deliberately non-focusable (`default_focusable` in `crates/nrg-core/src/focus.rs`), so a composed thumbnail grid has no per-tile interaction. `FileChooserDialog` is an open-file-only button on all three lanes: GTK passes `FileChooserAction::Open` and hard-codes "Select File"/"Open"; Win32's `BN_CLICKED` path calls `choose_file_with_dialog` (open dialog); Cocoa's `ACTION_KIND_FILE_CHOOSER` target runs `run_open_panel()`, which sets `setCanChooseFiles: YES` and `setCanChooseDirectories: NO`.
+**Today, in one paragraph.** `WidgetKind::Image` is a static display control on every lane. GTK creates a `gtk::Picture` (from `spec.image_source` when present) with no controllers; Win32 creates an owner-drawn `STATIC` (`SS_OWNERDRAW`, no `SS_NOTIFY`) decoded through GDI+ and painted by `paint_image_asset` (contain-fit, centered, white letterbox); Cocoa creates an `NSImageView` loaded by `apply_image_source` (a missing file leaves the view empty). None of the three emits `Clicked` or `Activated`, none honors a fit policy explicitly, and `Image` is deliberately non-focusable (`default_focusable` in `crates/native-gui-core/src/focus.rs`), so a composed thumbnail grid has no per-tile interaction. `FileChooserDialog` is an open-file-only button on all three lanes: GTK passes `FileChooserAction::Open` and hard-codes "Select File"/"Open"; Win32's `BN_CLICKED` path calls `choose_file_with_dialog` (open dialog); Cocoa's `ACTION_KIND_FILE_CHOOSER` target runs `run_open_panel()`, which sets `setCanChooseFiles: YES` and `setCanChooseDirectories: NO`.
 
 #### 10.1 Clickable and activatable `Image` (PG-101, B-235)
 
@@ -829,7 +829,7 @@ Sprint 3 scope: move entries by dragging rows onto folders. Keep the first cut p
 
 **Unsupported-capability rules.** Wrong kinds keep returning `GuiError::UnsupportedWidget("set_image_*")` (the existing `set_image_source` guard is the template). A lane that cannot deliver a documented behavior returns `GuiError::UnsupportedCapability` with a stable identifier — for example `"image_activate_keyboard"` on a backend whose native view cannot take focus — never a silent no-op and never a fabricated event. `Ui::activate` on an image extends the existing `Backend::activate` contract: Mock already pushes `Clicked`; PG-101 must add an `Image` arm on the native lanes — GTK and Cocoa currently reject it with `UnsupportedWidget("activate")` (Cocoa's allowlist and GTK's match arm both exclude `Image`), and Win32 sends `BM_CLICK`, which owner-drawn statics ignore, so the new arm queues `Clicked` the way the existing `LinkLabel` arm queues `LinkActivated`.
 
-**Test plan.** Shared: widget-builder and setter tests in `crates/nrg-core/src/ui.rs` (spec round-trip; wrong-kind guards). Functional: `crates/nrg/tests/functional_flow.rs` — click/activate delivery plus the focus opt-in rule. Win32: runtime tests that inject `WM_COMMAND`/`STN_CLICKED`/`STN_DBLCLK` and a bridged key message and assert the exact event sequence; a `GetWindowLongW` style check for `SS_NOTIFY`/`WS_TABSTOP`. GTK: CI-lane check plus a headless smoke note (Xvfb capture of a composed grid is PG-112's evidence, not this row's). Cocoa: cross `cargo check --target aarch64-apple-darwin --features cocoa-backend` and a compile-time unit test for any pure mapping; live smoke listed as outstanding. Docs: `docs/reference/widget-reference.md` Image section + this design.
+**Test plan.** Shared: widget-builder and setter tests in `crates/native-gui-core/src/ui.rs` (spec round-trip; wrong-kind guards). Functional: `crates/native-gui/tests/functional_flow.rs` — click/activate delivery plus the focus opt-in rule. Win32: runtime tests that inject `WM_COMMAND`/`STN_CLICKED`/`STN_DBLCLK` and a bridged key message and assert the exact event sequence; a `GetWindowLongW` style check for `SS_NOTIFY`/`WS_TABSTOP`. GTK: CI-lane check plus a headless smoke note (Xvfb capture of a composed grid is PG-112's evidence, not this row's). Cocoa: cross `cargo check --target aarch64-apple-darwin --features cocoa-backend` and a compile-time unit test for any pure mapping; live smoke listed as outstanding. Docs: `docs/reference/widget-reference.md` Image section + this design.
 
 **Delivered (B-235, 2026-09-13).** `Image` now reports `Clicked` on a single click and `Activated { index: None }` on a double click on every lane: Mock (functional oracle `functional_image_click_activate_and_focus_opt_in`), Win32 (`SS_NOTIFY` on the owner-drawn static with `STN_CLICKED`/`STN_DBLCLK` arms in the command bridge, an `Image` arm in `Ui::activate` that queues `Clicked`, and Return/Space reporting `Activated` through the standard-control key bridge — runtime test `image_click_activate_and_keyboard_events`), GTK (`GestureClick` press/release counts plus a focus-guarded `EventControllerKey`), and Cocoa (`NSClickGestureRecognizer` pair on the retained action target, `NRGImageView` first-responder/`keyDown:` path, `Image` added to `is_control` and the `activate` allowlist). Default focusability stays `false`, so decorative images keep their tab order; a gallery grid opts tiles in per tile with `set_focusable`. GTK/Cocoa carry compile/cross-target verification on this host, with their runtime smokes on the Linux/macOS lanes.
 
@@ -882,7 +882,7 @@ All four share centered alignment so a widget's `set_position`/`set_size` tells 
 
 #### 10.4 Shell command layer and native chrome (PG-112, B-240) — delivered 2026-09-13
 
-**Design.** The gallery shell keeps application concerns out of the native binary the same way `file_manager_core` and `paint_shell_core` do: `apps/nrg-examples/examples/common/photo_gallery/shell.rs` owns the folder root, the paging math, and every user intent. `ShellCommand` covers open-folder/open-album, rescan, page navigation, page-row selection, search, filter, sort, descending toggle, and the "Recently Modified" collection; `ShellState::apply` mutates `GalleryModel`, clamps paging against the *visible* projection (a filter can leave fewer pages than the library has, which the model's photo-count clamp cannot see), and returns `ShellEffects { scan, dirty }` — the host owns the `PhotoSource` and the cancel token, so the state layer stays filesystem-free. The same state renders the chrome (`title`, `status_line`, `page_label`, `page_names`) and owns the combo tables (`FILTER_LABELS`/`SORT_LABELS` with `filter_for_index`/`filter_index`/`sort_for_index`/`sort_index` round-trips), the collections tree (`collection_items`/`collection_for_row` mapping flattened tree rows to commands), and the `places()` well-known-folder list. `PhotoSource::collect` was added as the populated counterpart to `scan` (which now delegates) because the counting-only walk could not feed a model.
+**Design.** The gallery shell keeps application concerns out of the native binary the same way `file_manager_core` and `paint_shell_core` do: `apps/native-gui-examples/examples/common/photo_gallery/shell.rs` owns the folder root, the paging math, and every user intent. `ShellCommand` covers open-folder/open-album, rescan, page navigation, page-row selection, search, filter, sort, descending toggle, and the "Recently Modified" collection; `ShellState::apply` mutates `GalleryModel`, clamps paging against the *visible* projection (a filter can leave fewer pages than the library has, which the model's photo-count clamp cannot see), and returns `ShellEffects { scan, dirty }` — the host owns the `PhotoSource` and the cancel token, so the state layer stays filesystem-free. The same state renders the chrome (`title`, `status_line`, `page_label`, `page_names`) and owns the combo tables (`FILTER_LABELS`/`SORT_LABELS` with `filter_for_index`/`filter_index`/`sort_for_index`/`sort_index` round-trips), the collections tree (`collection_items`/`collection_for_row` mapping flattened tree rows to commands), and the `places()` well-known-folder list. `PhotoSource::collect` was added as the populated counterpart to `scan` (which now delegates) because the counting-only walk could not feed a model.
 
 **Scope split.** The row as filed bundled the chrome with the paged thumbnail grid and the inspector; on 2026-09-13 it was split (per the backlog claiming rules for over-large items): B-240 delivered the command layer, menus, toolbar, sidebar, page list, and status bar, and B-315 owns replacing the page list with scrollable row containers of fixed-size `Image` tiles, the `ImageFit` wiring, and the inspector pane. Win32/Cocoa/GTK runtime reflow polish stays with B-209; this row is compile-verified on the Win32 and GTK lanes plus the Mock suite.
 
@@ -894,7 +894,7 @@ All four share centered alignment so a widget's `set_position`/`set_size` tells 
 
 ### 11) PropertyGrid typed property model (PG-001, B-072)
 
-**Scope.** The Rust-owned model behind the future `property-grid` feature (architecture target: `PropertyGridBackend` + typed facade, decided by the ADV-002 RFC, B-069). This row delivers capability groups P1 (typed property model) and P2 (hierarchy and categories) only: no widget, no backend method, no editor rendering. P3 editors (B-074) and the P4/P5 mutation/validation contract (B-073) build on this model. `crates/nrg-core/src/properties.rs` is always compiled, like `focus.rs`/`theme.rs`, because it has no engine dependency; the planned `property-grid` Cargo feature gates the facade, not the model.
+**Scope.** The Rust-owned model behind the future `property-grid` feature (architecture target: `PropertyGridBackend` + typed facade, decided by the ADV-002 RFC, B-069). This row delivers capability groups P1 (typed property model) and P2 (hierarchy and categories) only: no widget, no backend method, no editor rendering. P3 editors (B-074) and the P4/P5 mutation/validation contract (B-073) build on this model. `crates/native-gui-core/src/properties.rs` is always compiled, like `focus.rs`/`theme.rs`, because it has no engine dependency; the planned `property-grid` Cargo feature gates the facade, not the model.
 
 **Identifiers.** `PropertyId(u64)` is minted by the model and never reused: nodes keep their id across expansion changes, projection modes, removal of siblings, and serde round trips, so selection, validation errors, and later editor state can reference ids safely. Insertion re-scans for the next unused id, so even a crafted deserialized model cannot alias ids; `PropertyModel::validate` enforces uniqueness.
 
@@ -926,7 +926,7 @@ All four share centered alignment so a widget's `set_position`/`set_size` tells 
 
 **Shared model (B-093/B-094).** `Rgba { r: u8, g: u8, b: u8, a: u8 }` is additive; the existing RGB `Color` stays untouched and conversions both ways exist (`Rgba::from(Color)` with `a = 255`, `Color::from(Rgba)` dropping alpha). `ColorDialogData { initial: Rgba, custom: Vec<Rgba> (capped at 16, wx parity), full_mode: bool (full chooser vs basic palette), show_alpha: bool }` — the shared tier owns the custom palette and echoes it back on accept, so an app can persist it without backend help. `WidgetKind::ColorDialog` + `WidgetSpec.color_dialog_data`, `Ui::set_color_dialog_data(widget_id, data)` (kind guard `UnsupportedWidget("set_color_dialog_data")`), and activation through the existing activate path.
 
-> **Landed (B-093, 2026-09-16).** The shared foundation ships in `crates/nrg-core/src/pickers.rs` (always compiled): `Rgba` with `From<Color>`/`From<Rgba>` conversions, `ColorDialogData` with the 16-entry `push_custom` cap, `validate`, and `remember_accepted`, plus the font types below, all serde-serializable with typed `PickerError`/`PickerResult` validation. 10 in-module tests cover conversions, the cap (including a crafted over-cap document), range validation, clamping, and preference round trips.
+> **Landed (B-093, 2026-09-16).** The shared foundation ships in `crates/native-gui-core/src/pickers.rs` (always compiled): `Rgba` with `From<Color>`/`From<Rgba>` conversions, `ColorDialogData` with the 16-entry `push_custom` cap, `validate`, and `remember_accepted`, plus the font types below, all serde-serializable with typed `PickerError`/`PickerResult` validation. 10 in-module tests cover conversions, the cap (including a crafted over-cap document), range validation, clamping, and preference round trips.
 >
 > **Landed (B-094, 2026-09-16).** `WidgetKind::ColorDialog` + `WidgetSpec.color_dialog_data` (+ `with_color_dialog_data`), `Ui::set_color_dialog_data` (kind-guarded, palette cap enforced, rejected updates leave the stored preferences untouched), the `Backend::set_color_dialog_data` default that refuses with `UnsupportedWidget("color_dialog")` on unmapped lanes, and the two events (`ColorChanged` preview, `ColorSelected` with `None` = cancelled; an accept refreshes the stored `initial` in the `Ui` dispatch path) are live. Mock owns the reference behaviour, including `MockBackend::inject_color_dialog_result` (preview precedes selection; absent fixture = deterministic cancel). GTK/Win32/Cocoa refuse the kind with the same typed error until B-095 lands their native mappings and the example pair.
 
@@ -959,7 +959,7 @@ Events (B-094): `UiEvent::ColorChanged { widget_id, color: Rgba }` (live preview
 
 **Shared model (B-096).** `FontDescriptor { family: String, size_pt: f32, weight: FontWeight, italic: bool }` with `FontWeight { Thin, Light, Regular (default), Medium, Semibold, Bold, Black }` (stable `as_str` ids) — this descriptor is the base the Canvas text work (B-126, DRAW-008) consumes; fallback chains, stretch, and variable-font axes stay out. `FontEffects { underline: bool, strikeout: bool, color: Option<Color> }`. `FontDialogData { initial: FontDescriptor, effects: FontEffects, show_effects: bool, min_size_pt: Option<f32>, max_size_pt: Option<f32>, fixed_pitch_only: bool }` — the shared tier clamps the chosen size to the range before emitting, so range behavior is portable even where the native dialog cannot restrict. `WidgetKind::FontDialog` + `WidgetSpec.font_dialog_data`, `Ui::set_font_dialog_data`, activation through the existing path.
 
-> **Landed (B-093, 2026-09-16).** `FontDescriptor`, `FontWeight`, `FontEffects`, `FontDialogData` (with `validate` and the shared `clamp_size`), and the typed `PickerError`/`PickerResult` set ship in `crates/nrg-core/src/pickers.rs` next to the colour types; the widget, setters, events, and native mappings remain with B-096/B-097.
+> **Landed (B-093, 2026-09-16).** `FontDescriptor`, `FontWeight`, `FontEffects`, `FontDialogData` (with `validate` and the shared `clamp_size`), and the typed `PickerError`/`PickerResult` set ship in `crates/native-gui-core/src/pickers.rs` next to the colour types; the widget, setters, events, and native mappings remain with B-096/B-097.
 >
 > **Landed (B-096, 2026-09-16).** `WidgetKind::FontDialog` + `WidgetSpec.font_dialog_data` (+ `with_font_dialog_data`), `Ui::set_font_dialog_data` (kind-guarded, shared range validation, rejected updates leave the stored preferences untouched), the `Backend::set_font_dialog_data` default that refuses with `UnsupportedWidget("font_dialog")`, and the three events (`FontChanged` live preview with the size already clamped, `FontSelected { selection: Option<...> }` with `None` = cancelled, `HelpRequested` for lanes with a help affordance) are live. The `Ui` dispatch path refreshes the stored `initial`/`effects` on accept and re-applies the shared clamp; Mock owns the reference behaviour, including `MockBackend::inject_font_dialog_result` (preview precedes selection, cancel preserves state, absent fixture = deterministic cancel). GTK/Win32/Cocoa refuse the kind with the same typed error until B-097 lands their native mappings and the example pair.
 
@@ -1009,7 +1009,7 @@ pub enum ToolbarItem { Tool(ToolSpec), Separator }
 
 `WidgetKind::Toolbar` + `WidgetSpec.toolbar_items`, `Ui::{set_toolbar_items, set_toolbar_orientation, update_tool, set_tool_state}`. Lifecycle rules (T2): ids stay valid across rebuilds and reorders; `update_tool` replaces label/icon/enable/visible in place; programmatic `set_tool_state(id, checked)` never emits activation events; radio groups are exclusive — checking one unchecks the rest of its group with one `ToolToggled` per changed tool; removing a tool cancels its pending dropdown and drops it from the radio group; disabled tools surface as disabled, never silently hidden.
 
-> **Landed (B-098, 2026-09-16).** The shared model ships in `crates/nrg-core/src/toolbar.rs` (always compiled, exported from the crate root): `ToolId` (application-owned, never copied by the model), `ToolDisplay`/`ToolbarOrientation` (stable `as_str` ids), `ToolSpec` with builders, `ToolbarItem::{Tool, Separator}`, partial `ToolUpdate` patches, and the pure rules every lane must agree on — `validate_toolbar_items` (unique ids, radio groups anchored on a checkable owner), `set_tool_state` (radio-exclusive and silent, returning the changed tools in toolbar order), `apply_tool_update`, and `click_tool` (disabled/hidden consume the click; dropdown beats checkable; checkable toggles; otherwise activate). `WidgetKind::Toolbar` + `WidgetSpec.toolbar_items`/`toolbar_orientation` (+ builders), `Ui::{set_toolbar_items, set_toolbar_orientation, update_tool, set_tool_state}` (kind-guarded; model validation runs before anything is recorded), the `Backend::{set_toolbar_items, set_toolbar_orientation}` defaults that refuse with `UnsupportedWidget("toolbar")`, the five events (`ToolActivated`, `ToolToggled` — one per changed tool, `ToolDropdown`, `ToolHovered`, `ToolContext`), and the deterministic Mock reference (`MockBackend::click_tool`/`hover_tool`/`context_tool`, generic `activate` clicking the first enabled visible tool) are live. GTK and Cocoa refuse the kind and the setters with the same typed error until their lanes compose the native toolbars (B-391/B-392; `toolbar_vertical` stays the capability id for horizontal-only lanes; Win32 landed with B-390 below), and no example pair ships yet — it lands with B-393. Interpretation note: radio-group removal is expressed by sending a replacement list; a list whose members still point at a removed owner is rejected (`UnknownRadioGroup`) instead of silently disbanding the group.
+> **Landed (B-098, 2026-09-16).** The shared model ships in `crates/native-gui-core/src/toolbar.rs` (always compiled, exported from the crate root): `ToolId` (application-owned, never copied by the model), `ToolDisplay`/`ToolbarOrientation` (stable `as_str` ids), `ToolSpec` with builders, `ToolbarItem::{Tool, Separator}`, partial `ToolUpdate` patches, and the pure rules every lane must agree on — `validate_toolbar_items` (unique ids, radio groups anchored on a checkable owner), `set_tool_state` (radio-exclusive and silent, returning the changed tools in toolbar order), `apply_tool_update`, and `click_tool` (disabled/hidden consume the click; dropdown beats checkable; checkable toggles; otherwise activate). `WidgetKind::Toolbar` + `WidgetSpec.toolbar_items`/`toolbar_orientation` (+ builders), `Ui::{set_toolbar_items, set_toolbar_orientation, update_tool, set_tool_state}` (kind-guarded; model validation runs before anything is recorded), the `Backend::{set_toolbar_items, set_toolbar_orientation}` defaults that refuse with `UnsupportedWidget("toolbar")`, the five events (`ToolActivated`, `ToolToggled` — one per changed tool, `ToolDropdown`, `ToolHovered`, `ToolContext`), and the deterministic Mock reference (`MockBackend::click_tool`/`hover_tool`/`context_tool`, generic `activate` clicking the first enabled visible tool) are live. GTK and Cocoa refuse the kind and the setters with the same typed error until their lanes compose the native toolbars (B-391/B-392; `toolbar_vertical` stays the capability id for horizontal-only lanes; Win32 landed with B-390 below), and no example pair ships yet — it lands with B-393. Interpretation note: radio-group removal is expressed by sending a replacement list; a list whose members still point at a removed owner is rejected (`UnknownRadioGroup`) instead of silently disbanding the group.
 >
 > **Landed (B-390, 2026-09-16).** The Win32 lane now composes the real control: `TOOLBARCLASSNAMEW` in list mode (`TBSTYLE_FLAT | TBSTYLE_TOOLTIPS | TBSTYLE_LIST`, `CCS_VERT` for a vertical spec) with one auto-sized text button per row from `TB_ADDBUTTONS`, separators (`BTNS_SEP`), checkable (`BTNS_CHECK`) and exclusive radio (`BTNS_GROUP`) tools, dropdown tools (`BTNS_DROPDOWN`), enable/visible/checked state from the shared rows, and per-tool tooltips through `TBN_GETINFOTIPW`. Clicks arrive as the parent's `WM_COMMAND` with an internal command id mapped back to `ToolId` (ids are never reused inside a session), `TBN_DROPDOWN` and `TBN_HOTITEMCHANGE` bridge through new `WM_BRIDGED_TOOLBAR_*` messages, and `WM_CONTEXTMENU` is hit-tested to the tool under the pointer — all four surface as the shared events, with `pre_dispatch` keeping the model in step with user toggles. `Backend::set_toolbar_items` rebuilds the native buttons; orientation is creation-time only on Win32, so a runtime switch reports `UnsupportedCapability("toolbar_vertical")`. Evidence: runtime test `toolbar_composition_applies_state_and_reports_events` (Windows host). GTK (B-391) and Cocoa (B-392) still refuse the kind until their lanes land, and the example pair stays with B-393.
 
@@ -1119,7 +1119,7 @@ until the TreeView deepening, B-266).
 
 **Acceptance criteria and evidence.** The Mock oracle proves insert/remove/update/move/keep
 deltas, duplicate-key rejection, selection-follow, selection-clear, multi-select filtering, and
-the free no-op. `apps/nrg-examples/examples/rowset_prototype.rs` (this design's Mock-only prototype, following the
+the free no-op. `apps/native-gui-examples/examples/rowset_prototype.rs` (this design's Mock-only prototype, following the
 B-120/B-121 pattern) is the executable specification: pure-Rust diff and selection rules plus a
 `MockBackend` `DataList` application with unit tests. The implementation row is filed after this
 design is reviewed; no native code lands before then.
@@ -1132,7 +1132,7 @@ is a `u64` payload because every in-repo consumer can key rows numerically; a ge
 `RowSet<K>` can follow if adopters need string keys.
 
 **Implementation status (landed 2026-09-25, B-396).** The reviewed model is in the shared
-library: `RowKey`/`RowSet`/`RowDelta` plus `diff_rows` in `crates/nrg-core/src/widgets.rs` (string cells,
+library: `RowKey`/`RowSet`/`RowDelta` plus `diff_rows` in `crates/native-gui-core/src/widgets.rs` (string cells,
 duplicate keys rejected with `GuiError::Backend("duplicate row key")` before anything is
 classified). `Ui::set_rows_keyed` serves `DataList`/`ListView`/`DataGrid` (guarded by the
 `WidgetProperty::KeyedRows` row) and applies through the existing population setters, so every
@@ -1241,7 +1241,7 @@ impl<B: Backend> Ui<B> {
 so static trees get spacing without dropping to `Node`:
 
 ```rust
-nrg::ui! { ui =>
+native_gui::ui! { ui =>
     window root: "Spaced" => {
         container panel (gap: 12, padding: 16): {
             label first: "One",
@@ -1319,12 +1319,12 @@ control and is lane-owned, but the interaction contract is shared:
 
 | Piece | Where |
 |---|---|
-| `WidgetSpec.completion_items` + `with_completion_items` builder | `crates/nrg-core/src/widgets.rs` |
-| `WidgetProperty::TextCompletion` row (TextInput only) | `crates/nrg-core/src/widgets.rs` |
-| `Ui::set_text_completion_items` (transactional; spec records only after the lane accepts) | `crates/nrg-core/src/ui.rs` |
-| `Backend::set_text_completion_items` default = `UnsupportedCapability("text_completion")` | `crates/nrg-core/src/ui.rs` |
-| Events `SuggestionSelected { widget_id, text }` / `SuggestionDismissed { widget_id }` | `crates/nrg-core/src/events.rs` |
-| Mock storage + fixtures `inject_suggestion_selected` / `inject_suggestion_dismissed` (typed refusal on non-`TextInput`s) | `crates/nrg-mock/src/lib.rs` |
+| `WidgetSpec.completion_items` + `with_completion_items` builder | `crates/native-gui-core/src/widgets.rs` |
+| `WidgetProperty::TextCompletion` row (TextInput only) | `crates/native-gui-core/src/widgets.rs` |
+| `Ui::set_text_completion_items` (transactional; spec records only after the lane accepts) | `crates/native-gui-core/src/ui.rs` |
+| `Backend::set_text_completion_items` default = `UnsupportedCapability("text_completion")` | `crates/native-gui-core/src/ui.rs` |
+| Events `SuggestionSelected { widget_id, text }` / `SuggestionDismissed { widget_id }` | `crates/native-gui-core/src/events.rs` |
+| Mock storage + fixtures `inject_suggestion_selected` / `inject_suggestion_dismissed` (typed refusal on non-`TextInput`s) | `crates/native-gui-mock/src/lib.rs` |
 
 **Per-lane mapping plan.**
 

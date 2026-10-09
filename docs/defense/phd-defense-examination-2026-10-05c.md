@@ -45,7 +45,7 @@ The `nrg` project proposes a zero-cost native convergence architecture: a single
 | L0 | `cargo check --all-targets` | exit 0 — 37 warnings, 0 errors |
 | L0 | `cargo check --examples` | exit 0 |
 | L1/L2 | `cargo test` (default-members) | exit 0 — **305 passed**, 0 failed, 24 binaries |
-| L1/L2 | `cargo test -p nrg-core` | exit 0 — **328 unit + 9 doctests = 337** — **NEVER RUN in CI** |
+| L1/L2 | `cargo test -p native-gui-core` | exit 0 — **328 unit + 9 doctests = 337** — **NEVER RUN in CI** |
 | L3 | `cargo test --features win32 --lib` | exit 0 — 6 passed |
 | Hygiene | `python scripts/check_all.py` | **22/22 passed** (all fixture and integrity checks clean) |
 | Clippy | `cargo clippy --all-targets` | exit 0 — warnings only |
@@ -83,7 +83,7 @@ The 51-variant `UiEvent` enum and the 6-variant `GuiError` enum provide the obse
 
 | ID | Finding | Sev | Surface |
 |---|---|---|---|
-| **F1** | Backend trait docstring (`ui.rs:56-77`) claims "93 backend operations grouped into 13 subsystems" but empirical count is **128 methods** — 35 methods (37.6%) added without updating the architectural contract. The itemised table sums to 93; reality is 128. | **P1** | `crates/nrg-core/src/ui.rs:56-77` |
+| **F1** | Backend trait docstring (`ui.rs:56-77`) claims "93 backend operations grouped into 13 subsystems" but empirical count is **128 methods** — 35 methods (37.6%) added without updating the architectural contract. The itemised table sums to 93; reality is 128. | **P1** | `crates/native-gui-core/src/ui.rs:56-77` |
 | **F2** | README `What you get` list (line 59) enumerates only **14 widgets** but 32 WidgetKind variants ship — an 18-widget undercount that makes the project appear less capable than it is. | P2 | `README.md:59` |
 | **F3** | Widget expansion roadmap (line 1635) states RichText is `planned — no backend implements it yet`. In reality, RichText was delivered in Waves 22-24 (B-795 API, B-796 GTK, B-797 Win32, B-798 Cocoa, B-842/B-843 inline images). | P2 | `docs/roadmaps/widget-expansion-roadmap.md:1635` |
 | **F4** | Widget reference (line 4) states "31 shared WidgetKind variants" — actual count is 32 after RichText (B-795). | P3 | `docs/reference/widget-reference.md:4` |
@@ -95,22 +95,22 @@ The 51-variant `UiEvent` enum and the 6-variant `GuiError` enum provide the obse
 
 | ID | Finding | Sev | Surface |
 |---|---|---|---|
-| **F8** | `crates/nrg-core` is excluded from `default-members` in the root `Cargo.toml`. Consequence: `cargo test` (and CI's `cargo nextest run`) **never execute** the 328 unit tests + 9 doctests in `nrg-core`. CI step 90 runs `cargo check -p nrg-core --all-targets --all-features` — **compilation only, no execution**. These 337 tests silently pass on the developer's machine when invoked explicitly (`cargo test -p nrg-core`) but provide zero CI coverage. This is the single largest test-mass blind spot in the project. | **P0** | `Cargo.toml:16-19`, `.github/workflows/ci.yml:84-92` |
+| **F8** | `crates/native-gui-core` is excluded from `default-members` in the root `Cargo.toml`. Consequence: `cargo test` (and CI's `cargo nextest run`) **never execute** the 328 unit tests + 9 doctests in `native-gui-core`. CI step 90 runs `cargo check -p native-gui-core --all-targets --all-features` — **compilation only, no execution**. These 337 tests silently pass on the developer's machine when invoked explicitly (`cargo test -p native-gui-core`) but provide zero CI coverage. This is the single largest test-mass blind spot in the project. | **P0** | `Cargo.toml:16-19`, `.github/workflows/ci.yml:84-92` |
 
 ### Category C — Cocoa Safety Model Deficiency (3 findings)
 
 | ID | Finding | Sev | Surface |
 |---|---|---|---|
-| **F9** | `MainThreadMarker` — the compile-time thread-affinity proof in `objc2` — is **imported and used 0 times** across the entire 11,840-line Cocoa backend. All AppKit interactions use `type id = *mut AnyObject` raw pointers. Thread safety is enforced only dynamically via `[NSThread isMainThread]` runtime checks. | **P1** | `crates/nrg-cocoa/src/lib.rs` |
-| **F10** | `wait_event` on a background thread silently falls back to `thread::sleep(5ms)` spinning at 200 Hz — masking thread-affinity violations instead of failing deterministically. (`lib.rs:10104-10111`) | **P1** | `crates/nrg-cocoa/src/lib.rs:10104-10111` |
-| **F11** | SAFETY comments are syntactically enforced but semantically vacuous. 100+ `unsafe` blocks reuse 4 boilerplate phrases. The CI checker (`check_safety_comments.py`) only verifies the preceding line contains `// SAFETY:`, not the semantic content. This is a Goodhart's Law pathology. | P2 | `scripts/check_safety_comments.py`, `crates/nrg-cocoa/src/lib.rs` |
+| **F9** | `MainThreadMarker` — the compile-time thread-affinity proof in `objc2` — is **imported and used 0 times** across the entire 11,840-line Cocoa backend. All AppKit interactions use `type id = *mut AnyObject` raw pointers. Thread safety is enforced only dynamically via `[NSThread isMainThread]` runtime checks. | **P1** | `crates/native-gui-cocoa/src/lib.rs` |
+| **F10** | `wait_event` on a background thread silently falls back to `thread::sleep(5ms)` spinning at 200 Hz — masking thread-affinity violations instead of failing deterministically. (`lib.rs:10104-10111`) | **P1** | `crates/native-gui-cocoa/src/lib.rs:10104-10111` |
+| **F11** | SAFETY comments are syntactically enforced but semantically vacuous. 100+ `unsafe` blocks reuse 4 boilerplate phrases. The CI checker (`check_safety_comments.py`) only verifies the preceding line contains `// SAFETY:`, not the semantic content. This is a Goodhart's Law pathology. | P2 | `scripts/check_safety_comments.py`, `crates/native-gui-cocoa/src/lib.rs` |
 
 ### Category D — E2E Infrastructure Breaks (3 findings)
 
 | ID | Finding | Sev | Surface |
 |---|---|---|---|
 | **F12** | CL-031 in the claim evidence ledger had a dangling reference to removed `B-906`, failing `check_claims.py` (remediated in-examination to `B-909`). | **P1** | `docs/quality/claim-evidence-ledger.md:67` |
-| **F13** | GTK/Cocoa E2E adapters import non-existent `nrg_core::e2e::{Capability, InputMode, Operation}` — the B-829 crate split left `e2e` undeclared in their manifests (B-909). | **P1** | `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs` |
+| **F13** | GTK/Cocoa E2E adapters import non-existent `native_gui_core::e2e::{Capability, InputMode, Operation}` — the B-829 crate split left `e2e` undeclared in their manifests (B-909). | **P1** | `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs` |
 | **F14** | The `gtk_e2e_contract` fixture is documented as "live" in 6 canonical surfaces (testing-matrix, book ch-24, claim ledger) but is unreachable at HEAD (B-911). | **P1** | `docs/quality/testing-matrix.md`, `book/` |
 
 ### Category E — Cross-Backend Behavioural Asymmetry (4 findings)
@@ -118,8 +118,8 @@ The 51-variant `UiEvent` enum and the 6-variant `GuiError` enum provide the obse
 | ID | Finding | Sev | Surface |
 |---|---|---|---|
 | **F15** | `ColorDialog` and `FontDialog`: Mock supports them; Win32 and GTK **refuse** with `UnsupportedWidget`; Cocoa creates an arbitrary `NSButton` as a stub trigger. Three backends, three different behaviours for the same WidgetKind. | P2 | All backends |
-| **F16** | `set_file_drop_target` on Cocoa returns `Ok(())` — a **silent no-op** — without installing any native drag handler. This violates the typed-error contract. | P2 | `crates/nrg-cocoa/src/lib.rs:8606-8610` |
-| **F17** | `measure_text` on Cocoa returns `None` (fallback) rather than `Err(UnsupportedCapability)`. Silent failure. | P2 | `crates/nrg-cocoa/src/lib.rs:7922` |
+| **F16** | `set_file_drop_target` on Cocoa returns `Ok(())` — a **silent no-op** — without installing any native drag handler. This violates the typed-error contract. | P2 | `crates/native-gui-cocoa/src/lib.rs:8606-8610` |
+| **F17** | `measure_text` on Cocoa returns `None` (fallback) rather than `Err(UnsupportedCapability)`. Silent failure. | P2 | `crates/native-gui-cocoa/src/lib.rs:7922` |
 | **F18** | `ThemeOverride::Padding` is rejected with `UnsupportedCapability` on **all three** native backends (Win32, GTK, Cocoa). It is effectively dead code — defined in core but exercisable only on Mock. | P3 | All backends |
 
 ---
@@ -136,13 +136,13 @@ $$|\text{Methods}_{\text{documented}}| = 93, \quad |\text{Methods}_{\text{actual
 
 The candidate proposes an immediate docstring refresh and a governance rule: the trait docstring table must be updated in the same commit that adds a method.
 
-> **Prof. Richter:** "More alarming: you have 337 unit tests in `nrg-core` — your foundational crate — that are **never executed in CI**. Your `Cargo.toml` excludes `nrg-core` from `default-members`, and CI step 90 only runs `cargo check`, not `cargo test`. How did 337 tests go dark?"
+> **Prof. Richter:** "More alarming: you have 337 unit tests in `native-gui-core` — your foundational crate — that are **never executed in CI**. Your `Cargo.toml` excludes `native-gui-core` from `default-members`, and CI step 90 only runs `cargo check`, not `cargo test`. How did 337 tests go dark?"
 
-**Candidate Rebuttal:** This is a P0 finding and the candidate does not contest it. The exclusion of `nrg-core` from `default-members` was a deliberate decision (B-880) to avoid circular workspace compilation issues when `nrg-core`'s test harness depends on `nrg-mock`. The CI step was filed as a compilation-only check, with the intent to add a dedicated `cargo test -p nrg-core` step later. That step was never added. The 337 tests pass locally — the candidate verified them during this examination — but they provide zero CI regression coverage.
+**Candidate Rebuttal:** This is a P0 finding and the candidate does not contest it. The exclusion of `native-gui-core` from `default-members` was a deliberate decision (B-880) to avoid circular workspace compilation issues when `native-gui-core`'s test harness depends on `native-gui-mock`. The CI step was filed as a compilation-only check, with the intent to add a dedicated `cargo test -p native-gui-core` step later. That step was never added. The 337 tests pass locally — the candidate verified them during this examination — but they provide zero CI regression coverage.
 
 $$\text{TestCoverage}_{\text{CI}} = \frac{305}{305 + 337} = 47.5\%$$
 
-Nearly half the project's test mass is invisible to CI. The fix is a single CI step: `cargo test -p nrg-core --all-features`.
+Nearly half the project's test mass is invisible to CI. The fix is a single CI step: `cargo test -p native-gui-core --all-features`.
 
 ## 3.2 Prof. Rostova — Formal Methods & Concurrency
 
@@ -199,13 +199,13 @@ The candidate proposes converting `set_file_drop_target` to `Err(GuiError::Unsup
 
 | WO | Target | Action | Success Criterion |
 |---|---|---|---|
-| **WO-1** | `.github/workflows/ci.yml` | Add `cargo test -p nrg-core --all-features` step on all three OS runners, immediately after the existing check step (line 90-92). | `nrg-core`'s 337 tests execute and pass in CI. |
+| **WO-1** | `.github/workflows/ci.yml` | Add `cargo test -p native-gui-core --all-features` step on all three OS runners, immediately after the existing check step (line 90-92). | `native-gui-core`'s 337 tests execute and pass in CI. |
 
 ## Phase 1: Contract & Documentation Fidelity (P1/P2)
 
 | WO | Target | Action | Success Criterion |
 |---|---|---|---|
-| **WO-2** | `crates/nrg-core/src/ui.rs:56-77` | Recount all `fn` declarations in `pub trait Backend`, update the docstring number and the 13-subsystem table to match. | Docstring method count == `grep -c 'fn ' | trait block`. |
+| **WO-2** | `crates/native-gui-core/src/ui.rs:56-77` | Recount all `fn` declarations in `pub trait Backend`, update the docstring number and the 13-subsystem table to match. | Docstring method count == `grep -c 'fn ' | trait block`. |
 | **WO-3** | `README.md:59` | Replace 14-widget list with the full 32-variant enumeration. | README widget list matches `ALL_KINDS`. |
 | **WO-4** | `docs/roadmaps/widget-expansion-roadmap.md:1635` | Update RichText from `planned` to `delivered` citing B-795/B-796/B-797/B-798. | Roadmap reflects delivery. |
 | **WO-5** | `docs/reference/widget-reference.md:4` | Update "31 variants" → "32 variants". | Count matches code. |
@@ -217,24 +217,24 @@ The candidate proposes converting `set_file_drop_target` to `Err(GuiError::Unsup
 | WO | Target | Action | Success Criterion |
 |---|---|---|---|
 | **WO-8** | `docs/quality/claim-evidence-ledger.md:67` | Fixed CL-031 dangling reference in-examination to point to `B-909`. | `python scripts/check_claims.py` exits 0 (verified). |
-| **WO-9** | `crates/nrg-gtk/Cargo.toml`, `crates/nrg-cocoa/Cargo.toml` | Declare `e2e = []` feature; forward from `nrg` facade (B-909). | `cargo check --features e2e` compiles on both. |
-| **WO-10** | `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs` | Gate E2E imports behind `#[cfg(feature = "e2e")]`, fix dangling `nrg_core::e2e` import (B-909). | GTK/Cocoa E2E adapters compile. |
+| **WO-9** | `crates/native-gui-gtk/Cargo.toml`, `crates/native-gui-cocoa/Cargo.toml` | Declare `e2e = []` feature; forward from `native-gui` facade (B-909). | `cargo check --features e2e` compiles on both. |
+| **WO-10** | `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs` | Gate E2E imports behind `#[cfg(feature = "e2e")]`, fix dangling `native_gui_core::e2e` import (B-909). | GTK/Cocoa E2E adapters compile. |
 
 ## Phase 3: Cocoa Safety Model Hardening (P1)
 
 | WO | Target | Action | Success Criterion |
 |---|---|---|---|
-| **WO-11** | `crates/nrg-cocoa/src/lib.rs` | Phase 1: adopt `MainThreadMarker` in `MacosBackend::new()`. Phase 2: mark `!Send + !Sync`. Phase 3: replace `type id` with typed `Retained<T>`. | `MainThreadMarker` in constructor; `!Send` compile-enforced. |
-| **WO-12** | `crates/nrg-cocoa/src/lib.rs:10104-10111` | Replace `thread::sleep(5ms)` fallback with `Err(GuiError::Backend("wait_event must be called from the main thread"))`. | Background-thread calls produce deterministic error. |
+| **WO-11** | `crates/native-gui-cocoa/src/lib.rs` | Phase 1: adopt `MainThreadMarker` in `MacosBackend::new()`. Phase 2: mark `!Send + !Sync`. Phase 3: replace `type id` with typed `Retained<T>`. | `MainThreadMarker` in constructor; `!Send` compile-enforced. |
+| **WO-12** | `crates/native-gui-cocoa/src/lib.rs:10104-10111` | Replace `thread::sleep(5ms)` fallback with `Err(GuiError::Backend("wait_event must be called from the main thread"))`. | Background-thread calls produce deterministic error. |
 | **WO-13** | `scripts/check_safety_comments.py` | Add duplicate-detection pass; require at least one site-specific token per SAFETY comment. | Rejects >3 identical adjacent SAFETY comments. |
 
 ## Phase 4: Cocoa Contract Completions (P2)
 
 | WO | Target | Action | Success Criterion |
 |---|---|---|---|
-| **WO-14** | `crates/nrg-cocoa/src/lib.rs` | Convert `set_file_drop_target` from `Ok(())` to `Err(UnsupportedCapability)`. | No silent no-ops. |
-| **WO-15** | `crates/nrg-cocoa/src/lib.rs` | Convert `measure_text` from `None` to proper typed refusal or implement via `NSAttributedString.size`. | Returns `Some(w,h)` or typed error. |
-| **WO-16** | `crates/nrg-cocoa/src/lib.rs:9321-9337` | Fix `set_calendar_selection_mode` to accept `CalendarSelectionMode::Single`. | Single-selection mode succeeds. |
+| **WO-14** | `crates/native-gui-cocoa/src/lib.rs` | Convert `set_file_drop_target` from `Ok(())` to `Err(UnsupportedCapability)`. | No silent no-ops. |
+| **WO-15** | `crates/native-gui-cocoa/src/lib.rs` | Convert `measure_text` from `None` to proper typed refusal or implement via `NSAttributedString.size`. | Returns `Some(w,h)` or typed error. |
+| **WO-16** | `crates/native-gui-cocoa/src/lib.rs:9321-9337` | Fix `set_calendar_selection_mode` to accept `CalendarSelectionMode::Single`. | Single-selection mode succeeds. |
 
 ---
 
@@ -256,7 +256,7 @@ The examination board reaches a **conditional pass with mandatory corrections**.
 
 ### Strengths
 
-1. **Massive, healthy test suite.** 305 tests pass at L2 via default workspace invocation, plus 337 nrg-core tests verified locally — a combined **642 tests**, all green. All 22/22 automated hygiene checks pass.
+1. **Massive, healthy test suite.** 305 tests pass at L2 via default workspace invocation, plus 337 native-gui-core tests verified locally — a combined **642 tests**, all green. All 22/22 automated hygiene checks pass.
 2. **Complete widget surface.** 32 WidgetKind variants with 66 paired native/mock examples, a declarative API with state bindings, and a reactive `Signal<T>` / `UiProxy` concurrency bridge.
 3. **Backend trait parity.** 128 Backend methods are implemented across all four backends. Extended capability methods use typed refusals (`UnsupportedCapability`), not panics.
 4. **Sophisticated Cocoa bridge.** 11 custom Objective-C classes synthesised via `ClassBuilder`, with `objc2` modern bindings, CoreFoundation `CFRunLoopWakeUp` cross-thread wake, and KVO appearance observation.
@@ -265,7 +265,7 @@ The examination board reaches a **conditional pass with mandatory corrections**.
 
 ### Mandatory Corrections (conditions for unconditional pass)
 
-1. **P0: Restore nrg-core CI execution** (WO-1 / B-912). 337 tests invisible to CI is an existential quality risk.
+1. **P0: Restore native-gui-core CI execution** (WO-1 / B-912). 337 tests invisible to CI is an existential quality risk.
 2. **P1: Fix Backend trait docstring** (WO-2 / B-913). The 37.6% drift undermines architectural governance.
 3. **P1: Adopt `MainThreadMarker`** (WO-11, Phase 1 only). Demonstrate commitment to the `objc2` safety model.
 4. **P2: Fix Cocoa silent stubs** (WO-14, WO-15, WO-16 / B-914). Ensure all unimplemented operations return typed errors.

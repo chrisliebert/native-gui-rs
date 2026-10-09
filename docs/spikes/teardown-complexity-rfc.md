@@ -1,7 +1,7 @@
 # RFC: Bounding Graph Teardown Complexity to $O(N)$
 
 ## Problem Statement
-The current implementation of `Ui::remove(widget_id)` in `crates/nrg-core/src/ui.rs` performs a recursive topological teardown of the widget graph to prevent orphaned native handles. However, it discovers child nodes using a full scan of the widget dictionary:
+The current implementation of `Ui::remove(widget_id)` in `crates/native-gui-core/src/ui.rs` performs a recursive topological teardown of the widget graph to prevent orphaned native handles. However, it discovers child nodes using a full scan of the widget dictionary:
 
 ```rust
 let descendants: Vec<WidgetId> = self.widgets.iter()

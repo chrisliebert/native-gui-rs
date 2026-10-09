@@ -316,7 +316,7 @@ mod tests {
         fn new() -> Self {
             let id = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
             let path = std::env::temp_dir()
-                .join(format!("nrg-csv-interaction-{}-{id}", std::process::id()));
+                .join(format!("native-gui-csv-interaction-{}-{id}", std::process::id()));
             fs::create_dir(&path).expect("create fixture directory");
             Self(path)
         }

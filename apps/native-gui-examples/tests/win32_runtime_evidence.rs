@@ -42,7 +42,7 @@ mod win32_evidence {
         let mut browser = ExampleBrowser::new(root.clone());
         browser.dry_run = true;
 
-        let backend = Win32Backend::new("nrg.test.b807_example_browser").expect("win32 backend");
+        let backend = Win32Backend::new("native_gui.test.b807_example_browser").expect("win32 backend");
         let mut ui = Ui::new(backend);
 
         // 1. Window creation and UI build
@@ -163,7 +163,7 @@ mod win32_evidence {
     /// Verifies flex-grow containers expand, min-size constraints hold, and run_event_loop closes cleanly.
     #[test]
     fn test_b821_runtime_resize_win32_layout_and_event_loop() {
-        let backend = Win32Backend::new("nrg.test.b821_resize").expect("win32 backend");
+        let backend = Win32Backend::new("native_gui.test.b821_resize").expect("win32 backend");
         let mut ui = Ui::new(backend);
 
         let window = ui
@@ -232,7 +232,7 @@ mod win32_evidence {
 
         // 5. Verify platform_backend::run_event_loop closes cleanly
         let loop_backend =
-            platform_backend::make_backend("nrg.test.b821_event_loop").expect("backend for loop");
+            platform_backend::make_backend("native_gui.test.b821_event_loop").expect("backend for loop");
         let mut loop_ui = Ui::new(loop_backend);
         let loop_window = loop_ui
             .create(WidgetKind::Window, Some("EventLoopShutdownTest"))
@@ -270,7 +270,7 @@ mod win32_evidence {
     /// Real log-viewer input latency and responsiveness under 10,000-entry burst load on Win32Backend.
     #[test]
     fn test_b741_log_viewer_latency_and_burst_win32() {
-        let backend = Win32Backend::new("nrg.test.b741_log_burst").expect("win32 backend");
+        let backend = Win32Backend::new("native_gui.test.b741_log_burst").expect("win32 backend");
         let mut ui = Ui::new(backend);
 
         let mut app = LogViewerApp::default();
@@ -464,7 +464,7 @@ mod win32_evidence {
 
     #[test]
     fn test_wysiwyg_layout_geometry() {
-        let backend = Win32Backend::new("nrg.test.wysiwyg_layout").expect("win32 backend");
+        let backend = Win32Backend::new("native_gui.test.wysiwyg_layout").expect("win32 backend");
         let mut ui = Ui::new(backend);
 
         let window = ui.create(WidgetKind::Window, Some("WYSIWYG")).unwrap();
@@ -568,7 +568,7 @@ fn win32_runtime_evidence_requires_windows_backend_feature() {
     eprintln!(
         "NOTICE: `win32_runtime_evidence` was executed on Windows without `--features windows-backend`.\n\
          The Win32 runtime evidence tests (B-807, B-821, B-741) were skipped.\n\
-         To execute this suite, run: cargo test -p nrg-examples --test win32_runtime_evidence --features windows-backend"
+         To execute this suite, run: cargo test -p native-gui-examples --test win32_runtime_evidence --features windows-backend"
     );
     #[cfg(not(target_os = "windows"))]
     eprintln!(

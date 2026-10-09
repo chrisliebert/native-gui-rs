@@ -4541,7 +4541,7 @@ fn uia_notify_announcement(hwnd: HWND, text: &str) {
         if UiaClientsAreListening().as_bool() {
             if let Some(provider) = get_or_create_uia_provider(hwnd) {
                 let display = windows::core::BSTR::from(text);
-                let activity = windows::core::BSTR::from("nrg-announcement");
+                let activity = windows::core::BSTR::from("native-gui-announcement");
                 let _ = UiaRaiseNotificationEvent(
                     &provider,
                     NotificationKind_Other,

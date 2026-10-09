@@ -78,7 +78,7 @@ impl BoxDimensions {
     }
 
     /// Returns the outer size including content, padding, and border.
-    /// In NRG native layout, border-box represents the widget's allocated rectangle.
+    /// In Native GUI native layout, border-box represents the widget's allocated rectangle.
     pub fn border_box(&self) -> Size<f32> {
         let p_box = self.padding_box();
         Size::new(

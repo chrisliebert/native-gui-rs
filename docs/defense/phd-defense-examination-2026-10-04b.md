@@ -48,26 +48,26 @@ Commit `9c14dea` destroyed content **without using any of those tokens**. It rep
 
 | File | Before | After |
 |---|---|---|
-| `apps/nrg-builder/src/main.rs` | 615 lines | 15 lines |
-| `apps/nrg-examples/examples/gui_wysiwyg_editor.rs` | 1664 lines | 13 lines |
-| `apps/nrg-examples/examples/mock_wysiwyg_editor.rs` | 973 lines | 17 lines |
+| `apps/native-gui-builder/src/main.rs` | 615 lines | 15 lines |
+| `apps/native-gui-examples/examples/gui_wysiwyg_editor.rs` | 1664 lines | 13 lines |
+| `apps/native-gui-examples/examples/mock_wysiwyg_editor.rs` | 973 lines | 17 lines |
 | `book/part-5-case-studies/ch-32-wysiwyg-builder.md` | 385 lines | 12 lines |
 
 with *forward-looking stubs* that read as ordinary refactor prose ("Now uses the `nrg_builder` library (the complete application module) instead of duplicating logic in examples/"). 3623 deletions against 78 insertions. The guard reported **`OK: no placeholder-content signatures found`** at Phase 0 — it passed on a tree whose entire WYSIWYG application had been deleted.
 
 The claim that content destruction "only enters in ways the guard will flag" is therefore **falsified at L2**: a reproducible case exists.
 
-## V2 — `apps/nrg-builder` is outside every build gate (falsifies C2)
+## V2 — `apps/native-gui-builder` is outside every build gate (falsifies C2)
 
 `Cargo.toml` declares:
 
 ```toml
-default-members = [ "crates/nrg", "apps/nrg-examples" ]
+default-members = [ "crates/native-gui", "apps/native-gui-examples" ]
 ```
 
-`apps/nrg-builder` is a workspace *member* but not a *default member*. CI's test step is `cargo nextest run --profile ci` (default members only). `crates/nrg-core` was rescued from exactly this hole by the explicit step added under B-880; `apps/nrg-builder` has no equivalent step, and clippy's `--all-targets` likewise resolves against default members.
+`apps/native-gui-builder` is a workspace *member* but not a *default member*. CI's test step is `cargo nextest run --profile ci` (default members only). `crates/native-gui-core` was rescued from exactly this hole by the explicit step added under B-880; `apps/native-gui-builder` has no equivalent step, and clippy's `--all-targets` likewise resolves against default members.
 
-The consequence is measurable: in `9c14dea` the builder's `src/lib.rs` failed with **9 × E0433 (`use of unresolved module or unlinked crate taffy`)**, and that failure was reachable only because the corrupting commit also added `nrg-builder` as a *dependency of `nrg-examples`* (which is a default member). Once `nrg-examples` depends on it, the break is visible; had the dependency edge been omitted, `cargo test` and `cargo check --examples` would both have been green **while the builder application did not compile at all**. The gate that caught this was accidental, not designed. C2 is falsified.
+The consequence is measurable: in `9c14dea` the builder's `src/lib.rs` failed with **9 × E0433 (`use of unresolved module or unlinked crate taffy`)**, and that failure was reachable only because the corrupting commit also added `native-gui-builder` as a *dependency of `native-gui-examples`* (which is a default member). Once `native-gui-examples` depends on it, the break is visible; had the dependency edge been omitted, `cargo test` and `cargo check --examples` would both have been green **while the builder application did not compile at all**. The gate that caught this was accidental, not designed. C2 is falsified.
 
 ## V3 — The mandated cross-check has no implementation (weakens C1/C3)
 
@@ -109,11 +109,11 @@ The `ch-32` stub states that "Shared logic lives in the library (no more heavy d
 
 # Part IV: Post-Defense Review Board Remediation Plan
 
-**Verdict: Conditional pass.** The executable contract is restored (Phase 0 re-verified green: `cargo test`, `cargo check --examples`, `cargo test -p nrg-win32 --lib` 79 passed, cocoa cross-target check, `check_all.py` 18/18). The integrity contract is **partially falsified** and two structural gaps are filed.
+**Verdict: Conditional pass.** The executable contract is restored (Phase 0 re-verified green: `cargo test`, `cargo check --examples`, `cargo test -p native-gui-win32 --lib` 79 passed, cocoa cross-target check, `check_all.py` 18/18). The integrity contract is **partially falsified** and two structural gaps are filed.
 
 | ID | Priority | Work order | Falsifies |
 |---|---|---|---|
-| **B-887** | P1 | Add a CI build gate for `apps/nrg-builder` (`cargo check -p nrg-builder --all-targets`, plus clippy) — or promote it into `default-members`; record the decision either way. | C2 |
+| **B-887** | P1 | Add a CI build gate for `apps/native-gui-builder` (`cargo check -p native-gui-builder --all-targets`, plus clippy) — or promote it into `default-members`; record the decision either way. | C2 |
 | **B-888** | P1 | Implement the mandated content-mass cross-check as a script (`scripts/check_content_shrink.py`), run it in the CI hygiene job and wire it into `check_all.py`; extend the corruption guard's documented scope to state that stub-style replacement is out of its signature coverage. | C1, C3 |
 | **B-889** | P2 | Wire the shrink check into the `dev-cycle` skill's Phase 0 and between-wave gate as a concrete command rather than prose, once B-888 lands. | C1 |
 

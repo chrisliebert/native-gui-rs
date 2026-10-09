@@ -136,7 +136,7 @@ def self_test() -> int:
 
     # ... and must leave ordinary source and doc edits alone.
     for ordinary in (
-        "crates/nrg-core/src/ui.rs",
+        "crates/native-gui-core/src/ui.rs",
         "docs/backlog.md",
         "scripts/check_content_shrink.py",
         "docs/README.md",

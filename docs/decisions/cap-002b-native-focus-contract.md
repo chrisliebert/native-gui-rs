@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L1 cap-002b-native-focus
-- **Scope:** `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/{nrg-mock,nrg-win32,nrg-gtk,nrg-cocoa}/src/lib.rs`
+- **Scope:** `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`, `crates/{native-gui-mock,native-gui-win32,native-gui-gtk,native-gui-cocoa}/src/lib.rs`
 
 ---
 
@@ -22,7 +22,7 @@ Historically, differing OS focus implementations present severe behavioral diver
 - **macOS (Cocoa)**: AppKit uses the `NSResponder` chain and `[NSWindow makeFirstResponder:]`. Controls declare focus readiness via `acceptsFirstResponder` and `refusesFirstResponder`. AppKit does not emit a generic window-level notification when the first responder changes due to mouse clicks or Tab cycles, requiring explicit delegate/subclass interception.
 - **Headless Mock**: Testing and CI environments require an authoritative reference model that accurately models tab ordering, wrap-around, disabled-subtree exclusion, and deterministic loss-before-gain event ordering without depending on a physical display server.
 
-This normative decision contract defines the cross-platform specification, backend integration invariants, error handling, and conformance test scenarios for native focus application in `nrg`.
+This normative decision contract defines the cross-platform specification, backend integration invariants, error handling, and conformance test scenarios for native focus application in `native-gui`.
 
 ---
 
@@ -30,9 +30,9 @@ This normative decision contract defines the cross-platform specification, backe
 
 ### 2.1 Focusability Vocabulary and Precedence
 
-The focusability of a widget in `nrg` is governed by a two-tier evaluation hierarchy:
+The focusability of a widget in `native-gui` is governed by a two-tier evaluation hierarchy:
 
-1. **Per-Kind Natural Defaults (`crates/nrg-core/src/focus.rs::default_focusable`)**:
+1. **Per-Kind Natural Defaults (`crates/native-gui-core/src/focus.rs::default_focusable`)**:
    Standard interactive controls default to focusable (`true`):
    - `Button`, `Checkbox`, `RadioButton`, `TextInput`, `TextArea`, `Slider`, `SpinBox`, `ComboBox`, `DatePicker`, `LinkLabel`, `ListView`, `DataList`, `DataGrid`, `TreeView`, `Canvas`, `VulkanCanvas`.
    Non-interactive or pure container widgets default to non-focusable (`false`):
@@ -70,7 +70,7 @@ Whenever focus moves from Widget $A$ to Widget $B$ ($A \ne B$):
 
 ### 3.1 Style Flags and Native Focus Transitions
 
-In `crates/nrg-win32/src/lib.rs`:
+In `crates/native-gui-win32/src/lib.rs`:
 - **Style Flag Application (`set_focusable`)**:
   When focusability is enabled on an HWND, `WS_TABSTOP` is added to the window's style via `GetWindowLongPtrW` / `SetWindowLongPtrW(GWL_STYLE, ...)`:
   ```rust
@@ -102,7 +102,7 @@ Native focus changes triggered by user clicks or keyboard navigation arrive via 
 
 ### 4.1 WidgetExt and CanFocus Property
 
-In `crates/nrg-gtk/src/lib.rs`:
+In `crates/native-gui-gtk/src/lib.rs`:
 - **Focusability Configuration**:
   `LinuxGtkBackend::set_focusable` delegates directly to GTK4:
   ```rust
@@ -150,7 +150,7 @@ To observe organic focus transitions:
 
 ### 5.1 NSWindow Responder Chain
 
-In `crates/nrg-cocoa/src/lib.rs`:
+In `crates/native-gui-cocoa/src/lib.rs`:
 - **Responder Activation (`set_focus`)**:
   When `set_focus` is called on a valid widget:
   ```objc
@@ -178,7 +178,7 @@ AppKit does not have a global `NSWindowDidMoveFirstResponderNotification`. Focus
 
 ## 6. Headless Mock Reference Model
 
-The `MockBackend` in `crates/nrg-mock/src/lib.rs` serves as the authoritative behavioral reference:
+The `MockBackend` in `crates/native-gui-mock/src/lib.rs` serves as the authoritative behavioral reference:
 1. **Focus Storage**: Retains `current_focus: Option<WidgetId>`.
 2. **State Updates**:
    - `set_focus(id)`: Verifies widget exists, is visible, and is enabled. If `current_focus` was `Some(prev)` and `prev != id`, pushes `FocusChanged { widget_id: prev, focused: false }`. Sets `current_focus = Some(id)` and pushes `FocusChanged { widget_id: id, focused: true }`.

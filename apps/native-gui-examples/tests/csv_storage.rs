@@ -18,7 +18,7 @@ impl TestDirectory {
     fn new() -> Self {
         let id = NEXT_TEST_DIR.fetch_add(1, Ordering::Relaxed);
         let path =
-            std::env::temp_dir().join(format!("nrg-csv-storage-test-{}-{id}", std::process::id()));
+            std::env::temp_dir().join(format!("native-gui-csv-storage-test-{}-{id}", std::process::id()));
         fs::create_dir(&path).expect("create test directory");
         Self(path)
     }

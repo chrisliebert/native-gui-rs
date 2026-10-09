@@ -23,7 +23,7 @@ the five form entrypoints remain fixture-only until those are implemented.
 
 | Framework | Backend | Renderer | Linux System Dependencies | UI Implementation Path | Missing Capability Cells |
 |---|---|---|---|---|---|
-| **nrg** | `gtk4` | `native-gtk` | `libgtk-4-dev`, `glib-2.0`, `gobject-2.0` | `nrg::Ui<Backend>` manager with native GTK4 controls | None in W1 form |
+| **nrg** | `gtk4` | `native-gtk` | `libgtk-4-dev`, `glib-2.0`, `gobject-2.0` | `native_gui::Ui<Backend>` manager with native GTK4 controls | None in W1 form |
 | **egui** (`eframe`) | `glow` | `immediate-opengl` | `libx11-dev`, `libwayland-dev`, `libgl-dev` | `eframe` window + `egui::Context` immediate-mode frame | Native OS controls, native accessibility tree on Linux |
 | **iced** | `tiny-skia` / `wgpu` | `software-skia` | `libx11-dev`, `libwayland-dev`, `libxkbcommon-dev` | Elm-architecture retained widget tree | Native OS controls, native window focus traversal hook |
 | **slint** | `winit` | `femtovg` | `fontconfig`, `libx11-dev`, `libxkbcommon-dev` | Slint markup property binding and components | Native OS controls on Linux (custom FemtoVG renderer) |

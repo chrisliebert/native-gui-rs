@@ -1,10 +1,10 @@
-# nrg
+# Native GUI
 
-<img align="right" src="docs/screenshots/brand/mark.svg" width="96" alt="nrg mark">
+<img align="right" src="docs/screenshots/brand/mark.svg" width="96" alt="Native GUI mark">
 
-[![CI](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisliebert/nrg/actions/workflows/ci.yml)
+[![CI](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Source: GitHub](https://img.shields.io/badge/source-GitHub-blue.svg)](https://github.com/chrisliebert/nrg)
+[![Source: GitHub](https://img.shields.io/badge/source-GitHub-blue.svg)](https://github.com/chrisliebert/native-gui-rs)
 
 **Write once. Ship native. Test anywhere.**
 
@@ -27,16 +27,16 @@ follow the [tutorial](docs/guides/tutorial.md). Use the
 implemented APIs, native runtime evidence, and remaining capability gaps.
 
 **Building a production desktop app?** Explore
-[nrg Assurance](docs/business/nrg-assurance.md): scoped engineering help,
+[Native GUI Assurance](docs/business/native-gui-assurance.md): scoped engineering help,
 release guidance, and sponsored development with **Chris Liebert**.
-[Discuss your project](mailto:nrglife825@gmail.com).
+[Discuss your project](https://github.com/chrisliebert/native-gui-rs/issues).
 Engagements are subject to scope and capacity; the public core stays MIT.
 
-**Project announcement:** [Read the nrg press release](docs/business/press-release.md).
+**Project announcement:** [Read the Native GUI press release](docs/business/press-release.md).
 For voluntary project support, see the [donation and sponsorship status](docs/business/donations-and-sponsorship.md).
 No public donation checkout is verified or active yet.
 
-### Why nrg?
+### Why Native GUI?
 
 - **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
 - **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a fraction of the memory footprint of webview shells (~16 MB RSS vs 150+ MB).
@@ -45,10 +45,10 @@ No public donation checkout is verified or active yet.
 - **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
 ```bash
-cargo add nrg --git https://github.com/chrisliebert/nrg
+cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs
 ```
 
-`nrg` is the canonical package name (formerly `nrg`), but it is
+`nrg` is the canonical package name, but it is
 not yet published on crates.io. Install from GitHub as shown above; Cargo.lock
 records the resolved Git revision for reproducible builds. Enable the matching
 native backend feature when you are ready to open a window.
@@ -112,7 +112,7 @@ dependency graph. No native backend is enabled by default.
 - Use `VulkanCanvas` as a native drawable host area for Vulkan rendering on supported Win32 and GTK4 lanes.
 - Typical setup: create `VulkanCanvas`, size it with `Ui::set_size(...)`, then attach it to a container/window.
 - Retrieve backend-native host handle info with `Ui::vulkan_canvas_handle(widget_id)`.
-- See `apps/nrg-examples/examples/gui_widget_vulkan_canvas.rs` for embedded Vulkan cube-renderer code.
+- See `apps/native-gui-examples/examples/gui_widget_vulkan_canvas.rs` for embedded Vulkan cube-renderer code.
 - Enable the example renderer code with feature flag `vulkan-demo`.
 - Cocoa currently returns `GuiError::UnsupportedWidget("vulkan_canvas")`. Capability discovery, diagnostic placeholders, and automatic 2D fallback described by [CAP-026](docs/decisions/cap-026-gpu-surface-contract.md) are proposed and not implemented; handle the current error and choose any fallback explicitly.
 
@@ -120,7 +120,7 @@ dependency graph. No native backend is enabled by default.
 
 ```rust
 use ash::vk;
-use nrg::VulkanCanvasHandle;
+use native_gui::VulkanCanvasHandle;
 
 let handle = ui.vulkan_canvas_handle(canvas_id)?;
 
@@ -169,7 +169,7 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 
 ## Quick start
 
-*(Note: formerly published as `nrg`; `nrg` is the canonical package)*
+*(Note: `native-gui`; `nrg` is the canonical package)*
 
 ### 1) Validate your environment
 
@@ -258,12 +258,12 @@ for native backend selection and fields that cannot yet be projected.
 ```mermaid
 flowchart TB
     subgraph APP["Applications and examples"]
-        CORE["Shared app core - apps/nrg-examples/examples/common/*.rs"]
+        CORE["Shared app core - apps/native-gui-examples/examples/common/*.rs"]
         GUI["Native entry points - gui_* examples"]
         MOCKX["Headless entry points - mock_* walkthroughs"]
     end
 
-    subgraph API["Shared, backend-agnostic model - crates/nrg-core/src/"]
+    subgraph API["Shared, backend-agnostic model - crates/native-gui-core/src/"]
         UI["Ui&lt;B: Backend&gt; - widget graph, callbacks, clipboard"]
         MODEL["WidgetKind / WidgetSpec / WidgetId / Color"]
         EVENTS["UiEvent + dispatch_events / run_until_closed"]
@@ -317,11 +317,11 @@ Key types:
 
 ### Backends are selected at compile time
 
-One shared source tree and one shared widget API compile down to whichever backend the target OS and enabled features allow — examples pick theirs in `apps/nrg-examples/examples/common/platform_backend.rs`. No native backend is enabled by default, so `cargo check --examples` passes on every platform and only the `Mock` backend is compiled for tests; the macOS module additionally needs `target_os = macos` plus `cocoa-backend`.
+One shared source tree and one shared widget API compile down to whichever backend the target OS and enabled features allow — examples pick theirs in `apps/native-gui-examples/examples/common/platform_backend.rs`. No native backend is enabled by default, so `cargo check --examples` passes on every platform and only the `Mock` backend is compiled for tests; the macOS module additionally needs `target_os = macos` plus `cocoa-backend`.
 
 ```mermaid
 flowchart TD
-    SRC["One example source - apps/nrg-examples/examples/gui_widget_button.rs"]
+    SRC["One example source - apps/native-gui-examples/examples/gui_widget_button.rs"]
     SRC --> GATE{"platform_backend.rs cfg gate"}
 
     GATE -->|target_os = windows + windows-backend| WIN["Win32Backend - real Win32 controls"]
@@ -376,7 +376,7 @@ App examples follow the same pattern: keep state, layout, persistence, and rende
 flowchart TB
     GUI["gui_&lt;name&gt;.rs - native entry point<br/>make_backend + native event loop"]
     MOCK["mock_&lt;name&gt;.rs - headless twin<br/>MockBackend + scripted interaction"]
-    CORE["Shared app core - apps/nrg-examples/examples/common/&lt;name&gt;.rs<br/>widget tree, layout, persistence, rendering"]
+    CORE["Shared app core - apps/native-gui-examples/examples/common/&lt;name&gt;.rs<br/>widget tree, layout, persistence, rendering"]
     UI["Ui&lt;B: Backend&gt; - backend-agnostic"]
     BE["Concrete backend - GtkBackend / Win32Backend / MockBackend"]
 
@@ -386,7 +386,7 @@ flowchart TB
     UI -->|"constructed with"| BE
 ```
 
-## How nrg compares
+## How Native GUI compares
 
 | | **nrg** | iced | egui | Slint | Tauri |
 |---|---|---|---|---|---|
@@ -412,9 +412,9 @@ Embedding a GUI into a systems tool, CLI utility, or background daemon should no
 - **Low runtime overhead:** Operates at **~16 MB RSS** without a multi-process browser engine or heavyweight canvas backing store.
 - **Zero-display headless tests:** `MockBackend` compiles without native GUI libraries, enabling fast deterministic tests in `[dev-dependencies]` with `default-features = false, features = ["mock"]`.
 
-See the complete [Embedding Guide](docs/guides/embedding-nrg.md) for target-specific `Cargo.toml` examples, recommended release profiles, and feature cost breakdowns.
+See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for target-specific `Cargo.toml` examples, recommended release profiles, and feature cost breakdowns.
 
-**The one-liner:** `nrg` is a shared Rust API for native desktop controls with a headless test backend.
+**The one-liner:** `native-gui` is a shared Rust API for native desktop controls with a headless test backend.
 
 ## Visual gallery and examples
 
@@ -521,23 +521,23 @@ donation to use it commercially.
 Chris Liebert's maintenance, tests, documentation, and backend work. Payment
 links are being set up; see the
 [donations and sponsorship guide](docs/business/donations-and-sponsorship.md)
-for current status, or [contact Chris](mailto:nrglife825@gmail.com).
+for current status, or [contact Chris](https://github.com/chrisliebert/native-gui-rs/issues).
 Donations do not buy support commitments or priority fixes.
 
-### nrg Assurance: commercial engineering help
+### Native GUI Assurance: commercial engineering help
 
 **Open-source freedom. A commercial engineering partnership.**
 
 Need help evaluating nrg, preparing a release, investigating an integration issue,
 or funding a capability your application needs? **Chris Liebert** is developing
-[nrg Assurance](docs/business/nrg-assurance.md) around four scoped offers:
+[Native GUI Assurance](docs/business/native-gui-assurance.md) around four scoped offers:
 
 - **Readiness Review:** assess platform fit, essential workflows, and adoption risks.
 - **Team:** agreed issue triage and engineering guidance.
 - **Release:** scoped validation, migration review, and maintenance assessment.
 - **Sponsored Engineering:** separately quoted work with milestones and acceptance evidence.
 
-[Email Chris at nrglife825@gmail.com](mailto:nrglife825@gmail.com) to discuss your
+[Email Chris at https://github.com/chrisliebert/native-gui-rs/issues](https://github.com/chrisliebert/native-gui-rs/issues) to discuss your
 application, target platforms, and timeline. Pricing is quote-based; availability,
 coverage, and any response commitments require agreement. No blanket parity,
 certification, guaranteed fixes, or 24/7 coverage is implied.
@@ -561,7 +561,7 @@ MIT © `nrg` contributors.
 
 ### Headless coverage
 
-Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `crates/*/src/` and Mock functional tests in `crates/nrg/tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`, `mock_wizard`, `mock_calendar_planner`, `mock_spreadsheet`, `mock_folder_watcher`, `mock_download_manager`, `mock_socket_chat`, `mock_background_tasks`, `mock_ui_macro`, `mock_i18n`, `mock_taborder`, `mock_keyboard`, `mock_access`, `mock_artprov`, `mock_paint`, `mock_photo_gallery`) — run them with `./scripts/run_mock_widget_examples.sh`.
+Per-widget headless coverage lives in the test suite — `#[cfg(test)]` modules in `crates/*/src/` and Mock functional tests in `crates/native-gui/tests/functional_flow.rs`. App-style examples also ship headless walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_notepad`, `mock_calculator`, `mock_wysiwyg_editor`, `mock_controls_lab`, `mock_preferences`, `mock_wizard`, `mock_calendar_planner`, `mock_spreadsheet`, `mock_folder_watcher`, `mock_download_manager`, `mock_socket_chat`, `mock_background_tasks`, `mock_ui_macro`, `mock_i18n`, `mock_taborder`, `mock_keyboard`, `mock_access`, `mock_artprov`, `mock_paint`, `mock_photo_gallery`) — run them with `./scripts/run_mock_widget_examples.sh`.
 
 Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 
@@ -804,7 +804,7 @@ cargo test --features cocoa-backend --lib
 
 - [Changelog](CHANGELOG.md)
 - [Tutorial](docs/guides/tutorial.md)
-- [Embedding Guide](docs/guides/embedding-nrg.md)
+- [Embedding Guide](docs/guides/embedding-native-gui.md)
 - [User Stories](docs/prds/user-stories.md)
 - [Test Plan](docs/quality/test-plan.md)
 - [Widget Reference](docs/reference/widget-reference.md)

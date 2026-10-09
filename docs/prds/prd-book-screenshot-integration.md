@@ -12,7 +12,7 @@
 
 ### 1.2 Product Summary
 
-*The Native Contract* (`book/`) is the canonical technical book for `nrg`, designed as a ~500-page first-edition reference that bridges architectural theory, API contracts, platform backends, real-world case studies, and engineering operations. While the manuscript provides rigorous prose, exact code samples, and Mermaid architectural diagrams, readers evaluating or learning a native graphical toolkit require direct visual evidence of what the text is describing.
+*The Native Contract* (`book/`) is the canonical technical book for `native-gui`, designed as a ~500-page first-edition reference that bridges architectural theory, API contracts, platform backends, real-world case studies, and engineering operations. While the manuscript provides rigorous prose, exact code samples, and Mermaid architectural diagrams, readers evaluating or learning a native graphical toolkit require direct visual evidence of what the text is describing.
 
 This Epic delivers comprehensive, structured visual grounding across the entire book:
 1. **Contextual Screenshots**: Integrating crisp, native captures of single controls, composite layouts, dialogs, and full-featured applications directly alongside the code and concepts that construct them.
@@ -23,7 +23,7 @@ This Epic delivers comprehensive, structured visual grounding across the entire 
 ### 1.3 Why This Epic Now
 
 - **Visual Reinforcement for Complex UI Concepts**: Explaining container nesting, tab traversal, split panes, or tree multi-selection without screenshots places undue cognitive load on readers. Visuals provide immediate mental models.
-- **Proof of "Real Native Controls" Claim**: The core value proposition of `nrg` is that it renders genuine Win32 and GTK4 controls rather than webviews or simulated canvas pixels. Visual screenshots prove this claim on every page.
+- **Proof of "Real Native Controls" Claim**: The core value proposition of `native-gui` is that it renders genuine Win32 and GTK4 controls rather than webviews or simulated canvas pixels. Visual screenshots prove this claim on every page.
 - **Rich Asset Base Already Exists**: The repository already maintains a robust suite of 150+ high-resolution screenshots in `docs/screenshots/` (applications, widgets, blog graphics, and visual QA manifests). Integrating these assets into the book leverages existing work with zero new capture overhead for primary desktop lanes.
 - **Publication Readiness**: As *The Native Contract* approaches first-edition completion, visual illustrations transform it from a technical manual into a polished, professional volume.
 
@@ -73,7 +73,7 @@ The book consists of 50 Markdown files across 6 Parts and Appendices. The table 
 
 | Part / Chapter | Topic / Anchor | Primary Screenshot Assets | Figure Concept / Description |
 |---|---|---|---|
-| **Front Matter** | Preface & Reading Paths | `docs/screenshots/blog/desktop-composition.png` | Overview of the full nrg application suite |
+| **Front Matter** | Preface & Reading Paths | `docs/screenshots/blog/desktop-composition.png` | Overview of the full Native GUI application suite |
 | **Ch 1: Why Native** | Native vs Webview footprint | `docs/screenshots/blog/native-window.png`, `docs/audits/the-webview-tax.md` | Clean native window frame vs bloated browser chrome |
 | **Ch 2: Rust GUI Landscape** | Architecture Comparison | `docs/screenshots/blog/architecture-diagram.png` | Layered comparison of retained, immediate, and native models |
 | **Ch 3: Hello, Window** | First App / Counter | `docs/screenshots/windows/widgets/gui_widget_window.png`, `gui_widget_button.png` | Minimal runnable window with interactive button & label |

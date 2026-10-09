@@ -1,6 +1,6 @@
 ---
 name: macos-verify
-description: 'Verify macOS/Cocoa changes in nrg from any host, including Windows and Linux without a Mac. Use for checking Cocoa backend work before CI: cross-compiling with `cargo check --target aarch64-apple-darwin` (lib, examples, and tests all run off-Mac since B-452), interpreting deprecation-warning noise, which cells are CI-only (MATRIX-006/MATRIX-007, mock-macos, cocoa-macos), or answering "does my macOS change compile / what can I not verify locally".'
+description: 'Verify macOS/Cocoa changes in Native GUI from any host, including Windows and Linux without a Mac. Use for checking Cocoa backend work before CI: cross-compiling with `cargo check --target aarch64-apple-darwin` (lib, examples, and tests all run off-Mac since B-452), interpreting deprecation-warning noise, which cells are CI-only (MATRIX-006/MATRIX-007, mock-macos, cocoa-macos), or answering "does my macOS change compile / what can I not verify locally".'
 argument-hint: '(none — runs the macOS verification lanes)'
 ---
 
@@ -38,7 +38,7 @@ cargo check --target aarch64-apple-darwin --lib --features cocoa
 cargo check --target aarch64-apple-darwin --lib           # default features
 ```
 
-- Compiles the `#[cfg(target_os = "macos")]` module (`crates/nrg-cocoa/src/lib.rs`) and all macOS-gated deps without linking — that is why it works from Windows (re-verified 2026-09-18 on `aarch64-pc-windows-msvc`, rustc 1.94.1, exit 0; repeat runs are cached and finish in ~1s).
+- Compiles the `#[cfg(target_os = "macos")]` module (`crates/native-gui-cocoa/src/lib.rs`) and all macOS-gated deps without linking — that is why it works from Windows (re-verified 2026-09-18 on `aarch64-pc-windows-msvc`, rustc 1.94.1, exit 0; repeat runs are cached and finish in ~1s).
 - Catches: type errors, missing/renamed AppKit methods, trait-impl gaps, use-after-move in the backend code.
 - Misses: link errors (frameworks), Objective-C runtime issues, anything behind `NSApplication` at runtime.
 

@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L2 photo-gallery-zoom-pan
-- **Scope:** `apps/nrg-examples/examples/common/photo_gallery/`, `apps/nrg-examples/examples/gui_photo_gallery.rs`, `apps/nrg-examples/examples/mock_photo_gallery.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`
+- **Scope:** `apps/native-gui-examples/examples/common/photo_gallery/`, `apps/native-gui-examples/examples/gui_photo_gallery.rs`, `apps/native-gui-examples/examples/mock_photo_gallery.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`
 
 ---
 

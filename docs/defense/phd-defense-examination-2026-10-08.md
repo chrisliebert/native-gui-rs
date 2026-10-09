@@ -9,7 +9,7 @@
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** 2026-10-08  
-**Context:** Adversarial defense scoped to the CSV Workbench — the disk-backed, loss-aware CSV subsystem in `apps/nrg-examples/examples/common/csv_editor/` (`document`, `interaction`, `parser`, `persistence`, `query`, `shell`, `storage`) and its `DataGrid`-backed native shell, `examples/gui_csv_editor.rs` / `examples/mock_csv_editor.rs`.
+**Context:** Adversarial defense scoped to the CSV Workbench — the disk-backed, loss-aware CSV subsystem in `apps/native-gui-examples/examples/common/csv_editor/` (`document`, `interaction`, `parser`, `persistence`, `query`, `shell`, `storage`) and its `DataGrid`-backed native shell, `examples/gui_csv_editor.rs` / `examples/mock_csv_editor.rs`.
 
 ---
 
@@ -132,7 +132,7 @@ is violated whenever the file is ragged with a non-maximal first row. **Rebuttal
 ## Verification & Hygiene (this examination)
 
 - L0: `cargo check --examples` — **PASS** (default features, "Finished `dev` profile … in 18.83s").
-- L1/L2 (Mock): `cargo test -p nrg-examples csv` — **PASS** (`csv_document` 24/24, `csv_parser` 1/1, `csv_query` 24/24, `csv_storage`, `csv_interaction` 0 fail).
-- F1–F4 established by direct source inspection of `apps/nrg-examples/examples/common/csv_editor/{query,shell,interaction}.rs`, `parser.rs` (`CsvRecord::cell`, `FormatMetadata.ragged`), `ADOPTERS.md`, and `docs/quality/claim-evidence-ledger.md` (CL-027/CL-029).
+- L1/L2 (Mock): `cargo test -p native-gui-examples csv` — **PASS** (`csv_document` 24/24, `csv_parser` 1/1, `csv_query` 24/24, `csv_storage`, `csv_interaction` 0 fail).
+- F1–F4 established by direct source inspection of `apps/native-gui-examples/examples/common/csv_editor/{query,shell,interaction}.rs`, `parser.rs` (`CsvRecord::cell`, `FormatMetadata.ragged`), `ADOPTERS.md`, and `docs/quality/claim-evidence-ledger.md` (CL-027/CL-029).
 - Backlog hygiene: rows B-1104–B-1107 appended to the single data table; `python scripts/check_backlog.py` and `python scripts/check_mojibake.py` to be run by the filing session.
 - This record is indexed in `docs/defense/README.md`.

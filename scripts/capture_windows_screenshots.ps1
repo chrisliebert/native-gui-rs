@@ -1,5 +1,5 @@
 # Automated Windows (Win32) GUI Screenshot Capture Script
-# Captures native Win32 window screenshots for nrg examples.
+# Captures native Win32 window screenshots for Native GUI examples.
 #
 # Captures are always cropped to the example's own top-level window:
 #   1. the window of the launched process is located by enumeration (never the
@@ -504,7 +504,7 @@ $TargetExamples = @()
 if ($Example.Count -gt 0) {
     $TargetExamples += $Example
 } elseif ($Showcase) {
-    Get-ChildItem -Path (Join-Path $RootDir "apps\nrg-examples\examples") -Filter "gui_*.rs" | ForEach-Object {
+    Get-ChildItem -Path (Join-Path $RootDir "apps\native-gui-examples\examples") -Filter "gui_*.rs" | ForEach-Object {
         $content = [System.IO.File]::ReadAllText($_.FullName)
         if ($content -match "showcase::mode_from_env") {
             $TargetExamples += $_.BaseName
@@ -593,7 +593,7 @@ try {
 foreach ($ex in $TargetExamples) {
     Write-Host "`n>>> Processing [$ex]..." -ForegroundColor Yellow
 
-    # E2E Scenario-driven capture (B-764): delegate dialog & multi-state flows to nrg-e2e
+    # E2E Scenario-driven capture (B-764): delegate dialog & multi-state flows to native-gui-e2e
     $e2eScenarios = @(
         'gui_widget_color_dialog',
         'gui_widget_font_dialog'

@@ -13,13 +13,13 @@
   - `docs/decisions/draw-010-target-independent-rendering.md` (B-128: Target-independent rendering and export).
   - `docs/decisions/draw-011-canvas-accessibility-semantics.md` (B-129: Canvas accessibility semantics).
   - `docs/decisions/draw-012-non-portable-rendering-extensions.md` (B-130: Explicitly non-portable rendering extensions).
-  - `apps/nrg-examples/examples/gui_wysiwyg_editor.rs`, `apps/nrg-examples/examples/common/wysiwyg_editor/editor_state.rs`.
+  - `apps/native-gui-examples/examples/gui_wysiwyg_editor.rs`, `apps/native-gui-examples/examples/common/wysiwyg_editor/editor_state.rs`.
 
 ---
 
 ## 1. Problem Statement & Scope
 
-A significant motivation for `nrg` is providing a modern, memory-safe, Rust-native alternative for desktop applications historically built on C++ frameworks such as wxWidgets, Qt, or MFC.
+A significant motivation for `native-gui` is providing a modern, memory-safe, Rust-native alternative for desktop applications historically built on C++ frameworks such as wxWidgets, Qt, or MFC.
 
 In wxWidgets, custom graphics are built around an immediate-mode paint callback (`EVT_PAINT`), device contexts (`wxDC`, `wxPaintDC`, `wxMemoryDC`, `wxAutoBufferedPaintDC`), and the newer 2D graphics engine (`wxGraphicsContext`). While familiar, the classic wxWidgets graphics architecture carries major liabilities in modern applications:
 1. **Coupling paint context to OS event loops:** Code inside `OnPaint(wxPaintEvent&)` must immediately paint into an ephemeral, platform-specific DC. Missing the paint cycle, performing expensive allocations, or calling back into application business logic creates UI stutter and platform-dependent paint bugs.
@@ -40,17 +40,17 @@ This document establishes the comprehensive migration guide from wxWidgets, spec
 
 | Area | Exists Today | Where | Status / Gap |
 |---|---|---|---|
-| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `crates/nrg-core/src/widgets.rs` | Exists; stores legacy `CanvasScene` |
-| **Legacy Canvas Primitives** | `CanvasPrimitive::{Rect, Line, Text, Image}` | `crates/nrg-core/src/widgets.rs` | Pre-DRAW-002 legacy cut; integers and RGB only |
-| **WYSIWYG Editor** | `apps/nrg-examples/examples/gui_wysiwyg_editor.rs` | `apps/nrg-examples/examples/` | Uses legacy Canvas; GTK backend bakes in a white background and 8px dot grid |
-| **Canvas Examples** | `gui_wysiwyg_editor`, `mock_wysiwyg_editor` | `apps/nrg-examples/examples/` | **GAP**: No standalone `gui_widget_canvas` / `mock_widget_canvas` reference example pair |
+| **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `crates/native-gui-core/src/widgets.rs` | Exists; stores legacy `CanvasScene` |
+| **Legacy Canvas Primitives** | `CanvasPrimitive::{Rect, Line, Text, Image}` | `crates/native-gui-core/src/widgets.rs` | Pre-DRAW-002 legacy cut; integers and RGB only |
+| **WYSIWYG Editor** | `apps/native-gui-examples/examples/gui_wysiwyg_editor.rs` | `apps/native-gui-examples/examples/` | Uses legacy Canvas; GTK backend bakes in a white background and 8px dot grid |
+| **Canvas Examples** | `gui_wysiwyg_editor`, `mock_wysiwyg_editor` | `apps/native-gui-examples/examples/` | **GAP**: No standalone `gui_widget_canvas` / `mock_widget_canvas` reference example pair |
 | **Migration Guide** | Architecture spike only | `docs/spikes/` | **GAP**: No published migration guide for wxWidgets developers |
 | **Screenshot Coverage** | Partial GTK captures | `docs/screenshots/` | **GAP**: No standardized multi-DPI Canvas screenshot suite across Win32, GTK, and Cocoa |
 | **Release Checklist** | `docs/release-checklist.md` | `docs/` | Exists for crate releases; lacks Canvas-specific conformance criteria |
 
 ---
 
-## 3. wxWidgets to `nrg` Concept Mapping
+## 3. wxWidgets to `native-gui` Concept Mapping
 
 ```mermaid
 flowchart LR
@@ -101,7 +101,7 @@ flowchart LR
 
 ### "Cannot Port Directly" Guidance
 
-When migrating legacy wxWidgets C++ applications to Rust with `nrg`, developers must avoid four common anti-patterns:
+When migrating legacy wxWidgets C++ applications to Rust with `native-gui`, developers must avoid four common anti-patterns:
 
 1. **Do not simulate immediate-mode drawing loops:** Do not call `set_canvas_scene` inside a high-frequency polling loop without state changes. Update scenes only when the underlying data, viewport, or interaction state actually changes.
 2. **Do not paint over standard buttons or text inputs:** In wxWidgets, developers sometimes handled `wxEVT_PAINT` on a `wxButton` to draw custom icons or badges. In `nrg`, standard controls are owned entirely by the native OS window manager. Use widget properties (tooltips, icons, labels) or create a custom drawn control on a `Canvas` with an explicit `CanvasSemantics` accessibility tree (B-129).
@@ -188,8 +188,8 @@ To prove the drawing API satisfies real-world migration needs, the implementatio
 
 ## 5. WYSIWYG Editor Migration Architecture
 
-The initial implementation of `Canvas` in `nrg` was built specifically to support the WYSIWYG editor prototype (`apps/nrg-examples/examples/gui_wysiwyg_editor.rs`). This first cut introduced several design flaws:
-- The Linux GTK backend (`crates/nrg-gtk/src/lib.rs`) hard-coded an 8 px dot grid and an opaque white background directly into its C/Cairo drawing routine.
+The initial implementation of `Canvas` in `native-gui` was built specifically to support the WYSIWYG editor prototype (`apps/native-gui-examples/examples/gui_wysiwyg_editor.rs`). This first cut introduced several design flaws:
+- The Linux GTK backend (`crates/native-gui-gtk/src/lib.rs`) hard-coded an 8 px dot grid and an opaque white background directly into its C/Cairo drawing routine.
 - Integer coordinates and RGB-only colors forced the editor to store separate floating-point metadata.
 
 ### Migration Plan for `gui_wysiwyg_editor`:
@@ -197,7 +197,7 @@ The initial implementation of `Canvas` in `nrg` was built specifically to suppor
 1. **Purge Backend Presentation Policy:**
    - Remove all hard-coded grid, background, and handle drawing logic from `linux_gtk.rs`, `windows_win32.rs`, and `macos_cocoa.rs`. The backend canvas must be a completely neutral, transparent surface by default.
 2. **Lift Grid & Chrome into Application Display List:**
-   - `apps/nrg-examples/examples/common/wysiwyg_editor/` updates its renderer:
+   - `apps/native-gui-examples/examples/common/wysiwyg_editor/` updates its renderer:
      - Clear background with `rec.clear(theme_background_color)`.
      - Draw dot grid via application loops over `rec.fill_circle(..., 1.0, grid_color)`.
      - Draw selection marquees, alignment guidelines, and resize handles as standard `CanvasScene` primitives.
@@ -229,9 +229,9 @@ Prior to closing the Canvas program, the following canonical documentation files
 
 ## 7. Reference Example Specification: `gui_widget_canvas` & `mock_widget_canvas`
 
-The drawing API must provide a standalone reference example pair in `apps/nrg-examples/examples/`:
+The drawing API must provide a standalone reference example pair in `apps/native-gui-examples/examples/`:
 
-### 1. Backend-Agnostic Core (`apps/nrg-examples/examples/common/canvas_demo.rs`)
+### 1. Backend-Agnostic Core (`apps/native-gui-examples/examples/common/canvas_demo.rs`)
 - Maintains a demo model containing:
   - Vector shapes (rectangles, circles, custom beziers).
   - Dynamic telemetry wave with configurable speed and amplitude.
@@ -242,12 +242,12 @@ The drawing API must provide a standalone reference example pair in `apps/nrg-ex
   - `build_semantics(model: &DemoModel, size: Size) -> CanvasSemantics`
   - `handle_pointer_down`, `handle_pointer_move`, `handle_pointer_up`
 
-### 2. Native Entry Point (`apps/nrg-examples/examples/gui_widget_canvas.rs`)
+### 2. Native Entry Point (`apps/native-gui-examples/examples/gui_widget_canvas.rs`)
 - Standalone executable compiling across `windows-backend`, `gtk-backend`, and `cocoa-backend`.
 - Displays the canvas demo alongside controls to toggle damage visualization, adjust zoom/pan, and pause animation.
 - Compiles with zero backend feature warnings.
 
-### 3. Headless Verification Walkthrough (`apps/nrg-examples/examples/mock_widget_canvas.rs`)
+### 3. Headless Verification Walkthrough (`apps/native-gui-examples/examples/mock_widget_canvas.rs`)
 - Runs headlessly using `MockBackend`.
 - Executes 25+ automated scenarios:
   - Scene creation and submission.

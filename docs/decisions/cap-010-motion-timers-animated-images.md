@@ -9,11 +9,11 @@
   animated-image signatures below remain proposals.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`animate`; detail row at line 120, summary
   row at line 96), `docs/roadmaps/product-improvements-roadmap.md` (M12, lines 30/73),
-  `crates/nrg-core/src/async_ui.rs` (B-149 proxy/wake), `crates/nrg-core/src/ui.rs` (event loop, canvas setters),
-  `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-mock/src/lib.rs` (5 ms condvar park, B-520 modal
-  loops), `crates/nrg-gtk/src/lib.rs` / `crates/nrg-win32/src/lib.rs` /
-  `crates/nrg-cocoa/src/lib.rs` (event pumps), `crates/nrg-core/src/artprov.rs` ("until typed image resources
-  accept pixels directly"), `crates/nrg-core/src/advanced.rs` (feature-gated extension-family precedent),
+  `crates/native-gui-core/src/async_ui.rs` (B-149 proxy/wake), `crates/native-gui-core/src/ui.rs` (event loop, canvas setters),
+  `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/error.rs`, `crates/native-gui-mock/src/lib.rs` (5 ms condvar park, B-520 modal
+  loops), `crates/native-gui-gtk/src/lib.rs` / `crates/native-gui-win32/src/lib.rs` /
+  `crates/native-gui-cocoa/src/lib.rs` (event pumps), `crates/native-gui-core/src/artprov.rs` ("until typed image resources
+  accept pixels directly"), `crates/native-gui-core/src/advanced.rs` (feature-gated extension-family precedent),
   `docs/backlog.md` (B-149, B-161, B-125, B-173, B-175, B-520).
 
 ## 1. Problem statement
@@ -33,16 +33,16 @@ contract drives them but must not conflate with them).
 
 | Area | Exists today | Where |
 |---|---|---|
-| Background-work wakeups | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}`, `Backend::wake_handle` (default `None`; Mock condvar + flag, Win32 `PostMessageW` wake) | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs`, `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` |
-| Event loop | `Backend::{poll_event, wait_event}`; Mock parks on a condvar for a 5 ms poll interval; GTK main-context pump with bounded iteration/deadline; Win32 `GetMessageW`; Cocoa `nextEventMatchingMask` pump | `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` |
+| Background-work wakeups | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}`, `Backend::wake_handle` (default `None`; Mock condvar + flag, Win32 `PostMessageW` wake) | `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs`, `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` |
+| Event loop | `Backend::{poll_event, wait_event}`; Mock parks on a condvar for a 5 ms poll interval; GTK main-context pump with bounded iteration/deadline; Win32 `GetMessageW`; Cocoa `nextEventMatchingMask` pump | `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` |
 | Timers | **None.** No `SetTimer`/`WM_TIMER`, no `glib::timeout_add*`, no `NSTimer`, no Rust timer anywhere in `src/` (grep-verified) | - |
-| Clock | No clock abstraction; the Mock's only time use is the real-time 5 ms park | `crates/nrg-mock/src/lib.rs` |
-| Images | `WidgetKind::Image` with `set_image_source` (path string) + `set_image_fit`; no frame concept, no decode of animated formats | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, backends |
+| Clock | No clock abstraction; the Mock's only time use is the real-time 5 ms park | `crates/native-gui-mock/src/lib.rs` |
+| Images | `WidgetKind::Image` with `set_image_source` (path string) + `set_image_fit`; no frame concept, no decode of animated formats | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, backends |
 | Typed resources | Not shipped for widgets (`artprov` documents the gap); B-125 (Canvas `CanvasImageId`) and B-175 (codec coverage) are open | `docs/backlog.md` |
-| Canvas | `CanvasScene`/`CanvasSurface` + `Ui::set_canvas_scene` - app-driven updates; no library animation loop | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` |
-| Nested pump model | Mock `run_modal_loop`/`ModalLoopOutcome` (B-520) models nested OS pumps; drag sessions and modal dialogs run inside it | `crates/nrg-mock/src/lib.rs` |
+| Canvas | `CanvasScene`/`CanvasSurface` + `Ui::set_canvas_scene` - app-driven updates; no library animation loop | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs` |
+| Nested pump model | Mock `run_modal_loop`/`ModalLoopOutcome` (B-520) models nested OS pumps; drag sessions and modal dialogs run inside it | `crates/native-gui-mock/src/lib.rs` |
 | CAP-008 hand-off | The B-161 contract defers window-effect completion callbacks to this timer contract | `docs/decisions/cap-008-extended-windows-contract.md` |
-| Optional-family precedent | Feature-gated extension traits (`PropertyGridBackend` behind `property-grid`) with runtime capability records | `crates/nrg-core/src/advanced.rs` |
+| Optional-family precedent | Feature-gated extension traits (`PropertyGridBackend` behind `property-grid`) with runtime capability records | `crates/native-gui-core/src/advanced.rs` |
 
 ## 3. Contract vocabulary (proposed - validated at implementation)
 
@@ -81,7 +81,7 @@ Normative semantics:
 4. **Cancellation**: `cancel_timer` on a live id cancels and returns `Ok(())`; on an id that
    already fired (one-shot), was cancelled, or never existed, it returns the menu-not-found
    convention error shape `GuiError::Backend("Timer not found: {id}")` (consistent with the
-   existing menu lookup error in `crates/nrg-core/src/ui.rs`).
+   existing menu lookup error in `crates/native-gui-core/src/ui.rs`).
 5. Every fire is generated from the UI thread - timers are not a second async channel; they
    complement B-149, they do not replace it.
 

@@ -4,13 +4,13 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L2 cocoa-004-parity-evidence
-- **Scope:** `crates/nrg-cocoa/src/lib.rs`, `apps/nrg-examples/examples/common/platform_backend.rs`, `docs/platforms/macos.md`, `.github/workflows/ci.yml`
+- **Scope:** `crates/native-gui-cocoa/src/lib.rs`, `apps/native-gui-examples/examples/common/platform_backend.rs`, `docs/platforms/macos.md`, `.github/workflows/ci.yml`
 
 ---
 
 ## 1. Context and Problem Statement
 
-`nrg` provides native desktop UI across Windows (Win32), Linux (GTK4), and macOS (AppKit/Cocoa). The macOS implementation in `crates/nrg-cocoa/src/lib.rs` has evolved from initial stubs into an AppKit architecture supporting windows, menus, controls, table views, canvas rendering, accessibility (`CAP-001d`), toolbar composition (`NPC-008c`), and context menus (`COCOA-005`).
+`nrg` provides native desktop UI across Windows (Win32), Linux (GTK4), and macOS (AppKit/Cocoa). The macOS implementation in `crates/native-gui-cocoa/src/lib.rs` has evolved from initial stubs into an AppKit architecture supporting windows, menus, controls, table views, canvas rendering, accessibility (`CAP-001d`), toolbar composition (`NPC-008c`), and context menus (`COCOA-005`).
 
 However, developer environments vary:
 - Contributors developing on Windows or Linux workstations lack physical macOS hardware.
@@ -21,7 +21,7 @@ However, developer environments vary:
 This contract establishes the formal parity evidence and integration protocol for macOS AppKit:
 1. Cross-target CI compilation verification (`aarch64-apple-darwin`).
 2. Headless Mock oracle parity for every macOS capability.
-3. Unification of `apps/nrg-examples/examples/common/platform_backend.rs` for seamless cross-platform example compilation.
+3. Unification of `apps/native-gui-examples/examples/common/platform_backend.rs` for seamless cross-platform example compilation.
 4. Definitive runtime verification protocols in `docs/platforms/macos.md`.
 5. Official closure of `B-150` via proven multi-stage verification gates.
 
@@ -48,32 +48,32 @@ cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa-backen
 
 To ensure macOS-targeted application logic is verifiable on any host:
 1. Every AppKit feature (menus, sheets, table view data source, toolbar, canvas, first responder focus) must have a behavioral twin on `MockBackend`.
-2. Running `cargo test` (which executes on the headless Mock backend) guarantees full functional workflow verification (`crates/nrg/tests/functional_flow.rs`, `apps/nrg-examples/examples/mock_*`).
+2. Running `cargo test` (which executes on the headless Mock backend) guarantees full functional workflow verification (`crates/native-gui/tests/functional_flow.rs`, `apps/native-gui-examples/examples/mock_*`).
 3. If an application runs correctly on `MockBackend`, it is structurally guaranteed to interact with `CocoaBackend` via the shared `Backend` trait interface without API shape mismatches.
 
 ---
 
-## 4. `apps/nrg-examples/examples/common/platform_backend.rs` Integration
+## 4. `apps/native-gui-examples/examples/common/platform_backend.rs` Integration
 
-All native desktop examples in `apps/nrg-examples/examples/` must instantiate the active platform backend transparently:
+All native desktop examples in `apps/native-gui-examples/examples/` must instantiate the active platform backend transparently:
 
 ```rust
-// apps/nrg-examples/examples/common/platform_backend.rs
+// apps/native-gui-examples/examples/common/platform_backend.rs
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
-pub type NativeBackend = nrg::backend::macos_cocoa::CocoaBackend;
+pub type NativeBackend = native_gui::backend::macos_cocoa::CocoaBackend;
 
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
-pub type NativeBackend = nrg::backend::windows_win32::Win32Backend;
+pub type NativeBackend = native_gui::backend::windows_win32::Win32Backend;
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
-pub type NativeBackend = nrg::backend::linux_gtk::LinuxGtkBackend;
+pub type NativeBackend = native_gui::backend::linux_gtk::LinuxGtkBackend;
 
 #[cfg(not(any(
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "macos", feature = "cocoa-backend")
 )))]
-pub type NativeBackend = nrg::backend::mock::MockBackend;
+pub type NativeBackend = native_gui::backend::mock::MockBackend;
 ```
 
 ### Rules

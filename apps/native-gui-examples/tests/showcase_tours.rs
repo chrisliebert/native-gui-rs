@@ -3,7 +3,7 @@
 //! committed catalog `docs/screenshots/showcase.json` matches the tours.
 //!
 //! Bless the catalog after editing a tour with
-//! `NATIVE_GUI_SHOWCASE_BLESS=1 cargo test -p nrg-examples --test showcase_tours`.
+//! `NATIVE_GUI_SHOWCASE_BLESS=1 cargo test -p native-gui-examples --test showcase_tours`.
 
 #[path = "../examples/common/showcase.rs"]
 #[allow(dead_code)]
@@ -365,7 +365,7 @@ fn catalog_json() -> String {
     }
     let catalog = serde_json::json!({
         "schema": 1,
-        "generated_by": "apps/nrg-examples/tests/showcase_tours.rs",
+        "generated_by": "apps/native-gui-examples/tests/showcase_tours.rs",
         "screenshot_path": "docs/screenshots/<platform>/showcase/<app>/<step>.png",
         "apps": [app_entry::<SqliteExplorerApp>(), app_entry::<CsvEditorApp>()],
     });

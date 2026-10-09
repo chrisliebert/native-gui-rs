@@ -8,16 +8,16 @@ re-examination 2026-09-16, Prof. Tanaka Q1.3). Companion guidance:
 
 ## Why
 
-`crates/nrg-win32/src/lib.rs` is the largest file in the repository and keeps
+`crates/native-gui-win32/src/lib.rs` is the largest file in the repository and keeps
 growing with every Win32 capability wave. Measured 2026-09-24:
 
 | File | Lines |
 |---|---|
-| `crates/nrg-win32/src/lib.rs` | 12,500 |
-| `crates/nrg-gtk/src/lib.rs` | 4,804 |
-| `crates/nrg-cocoa/src/lib.rs` | 4,257 |
-| `crates/nrg-mock/src/lib.rs` | 1,171 |
-| `crates/nrg-core/src/ui.rs` | 4,958 |
+| `crates/native-gui-win32/src/lib.rs` | 12,500 |
+| `crates/native-gui-gtk/src/lib.rs` | 4,804 |
+| `crates/native-gui-cocoa/src/lib.rs` | 4,257 |
+| `crates/native-gui-mock/src/lib.rs` | 1,171 |
+| `crates/native-gui-core/src/ui.rs` | 4,958 |
 
 A single file past ~15,000 lines stops fitting a contributor's working memory:
 navigation, review diffs, and merge conflicts all degrade. The other lanes are
@@ -32,7 +32,7 @@ problem.
 2. **No public API change.** `Win32Backend` and every `Backend` impl method keep
    their paths and signatures. Moves are `pub(crate)`-visible only where needed;
    nothing new is exported.
-3. **One lane root.** `crates/nrg-win32/src/lib.rs` remains the lane root that
+3. **One lane root.** `crates/native-gui-win32/src/lib.rs` remains the lane root that
    contributors open first: it keeps the module declarations, the `Win32Backend`
    struct with its state maps, and `pub use` re-exports so existing paths keep
    working. The "one file per lane" convention becomes "one *root* file per
@@ -69,7 +69,7 @@ become shared vocabulary rather than an invented taxonomy.
 Each step is independently shippable and reversible; stop at any step without
 leaving the tree inconsistent.
 
-1. **Skeleton.** Create `crates/nrg-win32/src/` with an empty `mod.rs`-equivalent
+1. **Skeleton.** Create `crates/native-gui-win32/src/` with an empty `mod.rs`-equivalent
    declaration block in the root file; move only free helpers (wide-string
    formatting, DPI math) into `layout.rs`. *Verification:* the standard Win32
    lane below.
@@ -130,6 +130,6 @@ session as step 1.
 | Test visibility across modules | Keep `#[cfg(test)]` modules with their moved code; the lane's test count must stay constant per step |
 | Contributor confusion mid-refactor | The root file's module block is the map; CONTRIBUTING gets a one-paragraph note when step 1 lands |
 
-*Sources:* `crates/nrg-win32/src/lib.rs` (measured 2026-09-24),
+*Sources:* `crates/native-gui-win32/src/lib.rs` (measured 2026-09-24),
 `docs/guides/backend-development.md`, `docs/backlog.md` (`B-415`),
 `docs/defense/phd-defense-reexamination-2026-09-16.md`.

@@ -5,7 +5,7 @@
 
 ## Dissertation: *Heterogeneous Native Toolkit Convergence: A Zero-Cost Unified Retained-Declarative Abstract Machine for Cross-Platform Desktop Graphical Interfaces*
 
-**Candidate:** The `nrg` (`nrg`) Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `Native GUI` (`native-gui`) Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science (Systems Architecture & Graphical Systems Engineering)  
 **Date of Examination:** October 2, 2026  
@@ -481,7 +481,7 @@ The Examination Board certifies that the Candidate has passed the defense with *
 +---------------------------------------------------------------------------------------+
 |                                    DEFENSE VERDICT                                    |
 +---------------------------------------------------------------------------------------+
-|  CANDIDATE: The nrg (nrg) Core Architecture & Systems Working Group         |
+|  CANDIDATE: The Native GUI (nrg) Core Architecture & Systems Working Group         |
 |  DEGREE: Doctor of Philosophy in Computer Science                                     |
 |  VERDICT: PASS WITH MAJOR REVISIONS (UNANIMOUS APPROVAL WITH COMMENDATION)             |
 |  SCORE: 4.68 / 5.00                                                                   |

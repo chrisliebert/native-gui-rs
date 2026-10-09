@@ -2,7 +2,7 @@
 
 - **Date:** 2026-10-03
 - **Status:** Accepted design contract for B-754; initial implementation in B-755/B-756
-- **Owner:** nrg maintainers; implementation owners are B-755-B-767 claimants
+- **Owner:** Native GUI maintainers; implementation owners are B-755-B-767 claimants
 - **Epic:** B-753 in the [live backlog](../backlog.md)
 - **Normative detail:** [E2E design](../design/e2e-testing-framework.md)
 - **Execution plan:** [M19](../roadmaps/product-improvements-roadmap.md#m19-native-end-to-end-automation)
@@ -35,7 +35,7 @@ prerequisites for E2E.
 
 ## Decision
 
-1. Define `nrg::e2e` behind an opt-in feature named `e2e`. This ADR adds neither
+1. Define `native_gui::e2e` behind an opt-in feature named `e2e`. This ADR adds neither
    the feature nor its module. No native backend, remote transport or artifact
    writer is activated automatically by the proposed feature.
 2. Driver owns Ui and the application's event handler on the UI thread.

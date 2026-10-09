@@ -1,17 +1,16 @@
 # Window Geometry Persistence Recipe
 
 > Normative specification: [CAP-025 Window State Persistence Contract](../decisions/cap-025-window-state-persistence-contract.md)  
-> API Reference: [`crate::window_state`](../../crates/nrg-core/src/window_state.rs)  
+> API Reference: [`crate::window_state`](../../crates/native-gui-core/src/window_state.rs)  
 > Tracking Item: `B-603`
 
 A polished desktop application remembers where the user put it. When launched, it should return to its previous position, size, and maximized state. Crucially, it must handle external display topology shifts gracefully: if the user disconnects an external monitor while the application is closed, the window must **never open off-screen in an unreachable void**.
 
-This guide demonstrates how to persist window geometry on exit and restore it on launch using `nrg`'s built-in, platform-agnostic [`WindowGeometry`](../../crates/nrg-core/src/window_state.rs) engine and [`DisplayInfo`](../../crates/nrg-core/src/displays.rs) query APIs.
+This guide demonstrates how to persist window geometry on exit and restore it on launch using `nrg`'s built-in, platform-agnostic [`WindowGeometry`](../../crates/native-gui-core/src/window_state.rs) engine and [`DisplayInfo`](../../crates/native-gui-core/src/displays.rs) query APIs.
 
 ## Feature Requirement
 
-The default `full` feature does not enable JSON support. Add `serde` to the
-`nrg` dependency features to use `get_window_state_path`,
+The default `full` feature does not enable JSON support. Add `serde` to the `native-gui` dependency features to use `get_window_state_path`,
 `save_window_geometry_to_path`, and `load_window_geometry_from_path`:
 
 ```toml
@@ -26,13 +25,13 @@ The geometry types and display-clamping helpers remain available with
 
 ## Core Concepts
 
-The window persistence engine lives in `nrg::window_state` and provides:
+The window persistence engine lives in `native_gui::window_state` and provides:
 
-- **[`WindowGeometry`](../../crates/nrg-core/src/window_state.rs)**: Portable record containing normal restore rectangle, show state (`Normal`, `Maximized`, `Minimized`), and optional target display id.
-- **[`WindowShowState`](../../crates/nrg-core/src/window_state.rs)**: Explicit window display mode (`Normal`, `Maximized`, `Minimized`).
-- **[`RectGeometry`](../../crates/nrg-core/src/window_state.rs)**: Top-left oriented bounding box `(x, y, width, height)`.
-- **[`clamp_to_displays`](../../crates/nrg-core/src/window_state.rs)**: Clamping oracle that validates normal bounds against available display work areas, ensuring at least 120×80 px of the title bar remains accessible, or recentering onto the primary monitor if the previous monitor no longer exists.
-- **Atomic Persistence**: [`save_window_geometry_to_path`](../../crates/nrg-core/src/window_state.rs) and [`load_window_geometry_from_path`](../../crates/nrg-core/src/window_state.rs) serialize to structured JSON using atomic file replacement (write-to-temp then atomic rename), preventing file truncation on unexpected power loss or crashes.
+- **[`WindowGeometry`](../../crates/native-gui-core/src/window_state.rs)**: Portable record containing normal restore rectangle, show state (`Normal`, `Maximized`, `Minimized`), and optional target display id.
+- **[`WindowShowState`](../../crates/native-gui-core/src/window_state.rs)**: Explicit window display mode (`Normal`, `Maximized`, `Minimized`).
+- **[`RectGeometry`](../../crates/native-gui-core/src/window_state.rs)**: Top-left oriented bounding box `(x, y, width, height)`.
+- **[`clamp_to_displays`](../../crates/native-gui-core/src/window_state.rs)**: Clamping oracle that validates normal bounds against available display work areas, ensuring at least 120×80 px of the title bar remains accessible, or recentering onto the primary monitor if the previous monitor no longer exists.
+- **Atomic Persistence**: [`save_window_geometry_to_path`](../../crates/native-gui-core/src/window_state.rs) and [`load_window_geometry_from_path`](../../crates/native-gui-core/src/window_state.rs) serialize to structured JSON using atomic file replacement (write-to-temp then atomic rename), preventing file truncation on unexpected power loss or crashes.
 
 ---
 
@@ -41,8 +40,8 @@ The window persistence engine lives in `nrg::window_state` and provides:
 During application bootstrap (inside `App::build`), load the persisted geometry from the application configuration directory, clamp it to the active displays, and configure the window widget:
 
 ```rust
-use nrg::prelude::*;
-use nrg::window_state::{
+use native_gui::prelude::*;
+use native_gui::window_state::{
     clamp_to_displays, load_window_geometry_from_path, WindowGeometry, WindowShowState,
 };
 use std::path::PathBuf;
@@ -93,8 +92,8 @@ fn restore_window_geometry<B: Backend>(
 When the user closes the window (`UiEvent::WindowClosed`), capture current geometry. If the window is currently maximized, preserve its **pre-maximized normal bounds** so that when unmaximized in the future, it restores to a sensible size:
 
 ```rust
-use nrg::prelude::*;
-use nrg::window_state::{
+use native_gui::prelude::*;
+use native_gui::window_state::{
     save_window_geometry_to_path, RectGeometry, WindowGeometry, WindowShowState,
 };
 use std::path::PathBuf;
@@ -134,11 +133,11 @@ impl PersistenceManager {
 
 ## Complete Runnable Example
 
-Below is a complete, copy-pasteable example implementing the [`App`](../../crates/nrg/src/app.rs) trait with window persistence:
+Below is a complete, copy-pasteable example implementing the [`App`](../../crates/native-gui/src/app.rs) trait with window persistence:
 
 ```rust
-use nrg::prelude::*;
-use nrg::window_state::{
+use native_gui::prelude::*;
+use native_gui::window_state::{
     clamp_to_displays, load_window_geometry_from_path, save_window_geometry_to_path,
     RectGeometry, WindowGeometry, WindowShowState,
 };
@@ -240,7 +239,7 @@ impl<B: Backend> App<B> for PersistentApp {
 }
 
 fn main() -> GuiResult<()> {
-    nrg::app::run(PersistentApp::new())
+    native_gui::app::run(PersistentApp::new())
 }
 ```
 

@@ -1,4 +1,4 @@
-# nrg — Brand Guidelines
+# Native GUI — Brand Guidelines
 
 > Version 1.0 · 2026-09-07
 > Applies to: README, docs, crates.io, social, deck, pricing page, commercial
@@ -190,7 +190,7 @@ testable in CI. Write once. Ship native. Test anywhere.
 ### Deck title slide
 
 ```
-# nrg
+# Native GUI
 ## Write once. Ship native. Test anywhere.
 ```
 

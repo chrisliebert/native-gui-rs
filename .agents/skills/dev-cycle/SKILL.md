@@ -1,6 +1,6 @@
 ---
 name: dev-cycle
-description: 'Run the full composite development cycle for nrg end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review`, backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, then re-capture, docs/book/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
+description: 'Run the full composite development cycle for Native GUI end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review`, backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, then re-capture, docs/book/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
 argument-hint: 'Optional: iteration count, review scope, lane count, wave cap, phase controls — e.g. "iterations: 10", "scope: Cocoa layout; 4 lanes; max 6 waves; skip review", or "resume"'
 ---
 
@@ -77,7 +77,7 @@ The cycle's durable state lives in `docs/backlog.md` as a `## Development cycle 
 5. **Stale processes.** No running example binaries or capture scripts (`pgrep -fl "capture_|gui_"` on Unix; `scripts/check_stale_target_processes.ps1` on Windows). Leftover windows contaminate captures.
 6. Write the cycle section with inputs and `Phase 0 done`.
 
-`ngrs-mcp` shortcuts: `backlog_validate`, `backlog_query {status: open}`, `verification_plan`, `run_lane`.
+`native-gui-mcp` shortcuts: `backlog_validate`, `backlog_query {status: open}`, `verification_plan`, `run_lane`.
 
 ## Corruption guard and repair (every iteration)
 
@@ -96,7 +96,7 @@ Damage is not always left in the working tree by a dead process. On 2026-10-05 o
 1. **Probe before you fight.** Establish whether the writer is still active: re-run both guards, compare `git log --oneline -3` with what you saw minutes ago, and read the mtimes of the damaged files. A restore that is overwritten within seconds means the writer is live (in the incident above, a restore of `csv_editor/shell.rs` was gone in 30 seconds).
 2. **Never trade blows with a live writer.** One restore attempt, then stop. Do not keep restoring file-by-file: each pass tramples a live session's work and buys nothing. Do not commit, and do not stage, while the tree is being written to - a staged corrupt version can be swept into the other session's commit.
 3. **Record and escalate.** File a `P0` row naming the offending commits, the per-file byte deltas, the intact revision for each file, and the exact restore command, so the repair is mechanical later. Then report the live writer, its newest commit hash and the affected paths in the cycle section. Stopping a concurrent session is an operator action; the cycle cannot do it, and must not pretend that reporting it is the same as fixing it.
-4. **Repair once it is quiet.** `python scripts/recover_worktree.py --auto` restores every flagged path from its last healthy revision - including damage that has already been committed - and re-runs both guards. Then add an allowlist entry for each triaged commit the shrink guard will keep seeing, with its reason. Allow-listing is per commit, which is coarse: `d8e9baf` mixed a legitimate `nrg-mock` test move with a ledger gutting in one commit, so its entry records both halves and says explicitly that it is not proof the commit was safe.
+4. **Repair once it is quiet.** `python scripts/recover_worktree.py --auto` restores every flagged path from its last healthy revision - including damage that has already been committed - and re-runs both guards. Then add an allowlist entry for each triaged commit the shrink guard will keep seeing, with its reason. Allow-listing is per commit, which is coarse: `d8e9baf` mixed a legitimate `native-gui-mock` test move with a ledger gutting in one commit, so its entry records both halves and says explicitly that it is not proof the commit was safe.
 
 Never "fix" corruption by editing the stub or deleting the file — that erases both the evidence and the content. Corrupting commits stay in history; the repair is a normal forward commit.
 

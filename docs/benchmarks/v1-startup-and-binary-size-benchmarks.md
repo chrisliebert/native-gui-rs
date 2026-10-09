@@ -1,7 +1,7 @@
 # v1.0 Startup Latency and Binary Size Benchmark Audit
 
 > Document Version: 1.0.0  
-> Evaluation Target: `nrg` (`nrg`) v1.0 Architecture & Distribution Profile  
+> Evaluation Target: `Native GUI` (`native-gui`) v1.0 Architecture & Distribution Profile  
 > Reference Tracking: `B-628` (Verification Milestone)  
 > Canonical Benchmark Evidence: [Framework Comparison](comparison.md) (BIZ-003, B-194)  
 > Raw Benchmark Datasets: [comparison.json](comparison.json) & [comparison-webview.json](comparison-webview.json) (B-357)  
@@ -14,7 +14,7 @@
 
 ## 1. Executive Summary & Audit Scorecard
 
-This benchmark audit delivers an exhaustive empirical evaluation of the startup latency characteristics, stripped binary footprint across platform backends, and comparative distribution efficiency of `nrg` (`nrg`) for the **v1.0 General Availability (GA)** milestone.
+This benchmark audit delivers an exhaustive empirical evaluation of the startup latency characteristics, stripped binary footprint across platform backends, and comparative distribution efficiency of `native-gui` (`nrg`) for the **v1.0 General Availability (GA)** milestone.
 
 Every metric in this report is derived from reproducible, automated instrumentation harnesses executing on production-grade reference hardware. No metric is estimated or extrapolated.
 
@@ -349,7 +349,7 @@ While `egui` and `iced` eliminate the webview runtime, their custom GPU renderin
 ## 6. Distribution & Packaging Realities
 
 ### 6.1 Downstream Packaging Formats & Overhead
-Shipping production desktop applications requires packaging release binaries into OS-standard installation artifacts. Downstream packaging overhead for `nrg` is negligible due to its minimal base size:
+Shipping production desktop applications requires packaging release binaries into OS-standard installation artifacts. Downstream packaging overhead for `native-gui` is negligible due to its minimal base size:
 
 | OS Platform | Distribution Format | Bundled Assets & Manifests | Typical Package Size |
 |---|---|---|:---:|
@@ -416,12 +416,12 @@ bash scripts/measure_memory.sh
 
 ### 8.2 Practical Recommendations for Application Authors
 - **Always Enable Binary Stripping for Releases**: Add `strip = true` to your release profile in `Cargo.toml`. Stripping removes debug symbol tables and string relocation tables, reducing executable size by an additional 20% to 35% with zero runtime performance cost.
-- **Embed Platform Manifests on Windows**: Ensure the ComCtl32 v6 activation manifest is embedded in your release executable (standard in NRG examples via `build.rs`). This activates modern visual styles and Per-Monitor V2 DPI awareness at zero binary size penalty.
+- **Embed Platform Manifests on Windows**: Ensure the ComCtl32 v6 activation manifest is embedded in your release executable (standard in Native GUI examples via `build.rs`). This activates modern visual styles and Per-Monitor V2 DPI awareness at zero binary size penalty.
 - **Avoid Heavy Transitive Dependencies**: When selecting utility crates (such as networking, logging, or image decoding), prefer crates that avoid bundling C runtimes or OpenSSL. Follow NRG's architectural pattern of keeping optional features isolated.
 
 ### 8.3 Formal Sign-Off Verdict
 
-The startup latency characteristics and release binary sizing profile of `nrg` are **OFFICIALLY APPROVED FOR v1.0 GENERAL AVAILABILITY**.
+The startup latency characteristics and release binary sizing profile of `native-gui` are **OFFICIALLY APPROVED FOR v1.0 GENERAL AVAILABILITY**.
 
 *Audit completed: 2026-10-01*  
 *Auditor: Performance & Distribution Governance Guild (Lane L12)*  

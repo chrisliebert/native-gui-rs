@@ -1,7 +1,7 @@
 # MCP Development-Acceleration Research (DX-010)
 
 Status: research complete — proposals filed as MCP-001 … MCP-005 in `docs/backlog.md`.
-Date: 2026-09-13 · Backlog: **B-280** · Prototype: `apps/nrg-examples/examples/mcp_stdio_prototype.rs`
+Date: 2026-09-13 · Backlog: **B-280** · Prototype: `apps/native-gui-examples/examples/mcp_stdio_prototype.rs`
 
 Related: `docs/spikes/app-authoring-dx-research.md` (DX-001),
 `docs/quality/testing-matrix.md` (MATRIX/L levels),
@@ -11,7 +11,7 @@ Related: `docs/spikes/app-authoring-dx-research.md` (DX-001),
 
 ## 1. Executive summary
 
-**Question.** How can MCP (Model Context Protocol) tooling be built into `nrg` so
+**Question.** How can MCP (Model Context Protocol) tooling be built into `native-gui` so
 that development — the project's own, and that of adopters building apps with the library — gets
 meaningfully faster?
 
@@ -39,7 +39,7 @@ all still navigated by reading files and grepping.
    snippets; scaffold example pairs with the runner/doc checklist attached.
 2. **Adopter tier (product acceleration).** The same core, packaged for app developers' agents:
    `widget_catalog`-style knowledge, design-document validation, and code generation on top of
-   the DX-002…DX-009 authoring APIs — making "build an app with nrg via your AI tool"
+   the DX-002…DX-009 authoring APIs — making "build an app with Native GUI via your AI tool"
    a first-class workflow. The WYSIWYG builder plan (B-279) and the DX program (B-256…B-263)
    make this cheaper: every ergonomic API added there is also a codegen target.
 
@@ -50,7 +50,7 @@ all still navigated by reading files and grepping.
 (MCP-005). MCP-002 is the highest-leverage item because concurrent agents — this repo's actual
 development model — pay the coordination cost on every single unit of work.
 
-**Prototype evidence (in-tree).** `apps/nrg-examples/examples/mcp_stdio_prototype.rs` implements the MCP stdio
+**Prototype evidence (in-tree).** `apps/native-gui-examples/examples/mcp_stdio_prototype.rs` implements the MCP stdio
 handshake (`initialize`, `ping`, `tools/list`, `tools/call`, notification semantics) and three
 read-only tools with **zero new dependencies**; 8 protocol tests pass, and live stdio runs report
 27 widget kinds, the 37/11/3 example-pair split, and the backlog's 163/5 counts with 28 malformed
@@ -90,7 +90,7 @@ Each row: what is painful today → the tool surface that removes the pain → d
 
 ### T1 — Widget and API knowledge (read-only)
 
-Today agents read `docs/reference/widget-reference.md` + `crates/nrg-core/src/widgets.rs` and still ask "does this kind
+Today agents read `docs/reference/widget-reference.md` + `crates/native-gui-core/src/widgets.rs` and still ask "does this kind
 support a checked state / value / selection / drag?".
 
 Tools:
@@ -103,7 +103,7 @@ Tools:
 - `docs_lookup(topic)` — the canonical section for a term (widget reference, roadmap, test plan),
   returning file + heading + excerpt, so answers cite sources.
 
-Data sources: `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `docs/reference/widget-reference.md`,
+Data sources: `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`, `docs/reference/widget-reference.md`,
 `docs/roadmaps/widget-expansion-roadmap.md`, `docs/quality/testing-matrix.md`.
 
 ### T2 — Backlog coordination (read + mutate, serialized)
@@ -161,7 +161,7 @@ Tools:
 - `widget_props(kind)` (shared with T1) feeding correct setter calls.
 - `design_validate(json)` — run the `DesignDocument` invariants (schema version, ids, parentage,
   per-kind prop guards) and return path-addressed errors; reuse the validation code from
-  `apps/nrg-examples/examples/common/wysiwyg_editor/`, which should move into the library if the tool is to be
+  `apps/native-gui-examples/examples/common/wysiwyg_editor/`, which should move into the library if the tool is to be
   product-grade.
 - `design_to_rust(json)` — app skeleton (window, layouts, ids, event routes) from a design file;
   the reverse direction (`rust_to_design`) is a stretch that requires parsing or instrumentation.
@@ -176,8 +176,8 @@ Tools:
 
 - `new_widget_scaffold(kind, options)` — creates the `WidgetKind`/`WidgetSpec` stubs and the
   required test/doc checklist items, returning the remaining manual steps.
-- `new_example_pair(name)` — creates `apps/nrg-examples/examples/common/<name>_core.rs` (backend-agnostic core),
-  `apps/nrg-examples/examples/gui_<name>.rs`, `apps/nrg-examples/examples/mock_<name>.rs`, and returns the runner-script and docs
+- `new_example_pair(name)` — creates `apps/native-gui-examples/examples/common/<name>_core.rs` (backend-agnostic core),
+  `apps/native-gui-examples/examples/gui_<name>.rs`, `apps/native-gui-examples/examples/mock_<name>.rs`, and returns the runner-script and docs
   entries to add (validated by `example_parity`).
 
 Writes are path-confined, refuse to overwrite, and always return a checklist instead of silently
@@ -221,7 +221,7 @@ Non-negotiables: no secrets in tool input/output, no network access by default, 
 outside the repository, and every exec/mutate call is logged with agent-provided identity so the
 audit trail mirrors the backlog's `Claimed by` convention.
 
-## 6. Prototype evidence (`apps/nrg-examples/examples/mcp_stdio_prototype.rs`)
+## 6. Prototype evidence (`apps/native-gui-examples/examples/mcp_stdio_prototype.rs`)
 
 Zero-new-dependency prototype (serde_json only), structured as a pure `handle_message(&str) ->
 Option<String>` core plus a stdio server and a `--tool` CLI. Implements `initialize`, `ping`,
@@ -267,9 +267,9 @@ What it does not prove (limits):
 **Outcome.** New workspace member with the MCP server: transport (stdio), tool registry with
 schemas, structured errors, read-only tier (lift `widget_catalog`, `example_parity`,
 `backlog_query` from the prototype), configurable repository root, and a CI lane
-(`cargo check -p ngrs-mcp`, unit tests, stdio smoke). Decision recorded: `rmcp` + `schemars`
+(`cargo check -p native-gui-mcp`, unit tests, stdio smoke). Decision recorded: `rmcp` + `schemars`
 (recommended) versus hand-rolled JSON-RPC (prototype precedent).
-**Acceptance.** `cargo run -p ngrs-mcp` serves a scripted session; default-feature workspace build
+**Acceptance.** `cargo run -p native-gui-mcp` serves a scripted session; default-feature workspace build
 and every existing lane unaffected.
 **Kill criterion.** If workspace introduction destabilizes existing build/CI lanes or the SDK
 cannot pin reproducibly, fall back to option A behind a non-default feature.
@@ -299,7 +299,7 @@ file, example file) and runs the Mock lane end-to-end in CI; outputs are compact
 
 **Outcome.** `widget_props`, `ui_snippet`, `design_validate`, `design_to_rust`,
 `new_example_pair`; consume the DX-002…DX-009 APIs and the design schema. Decide where the design
-model lives (library versus `apps/nrg-examples/examples/common/wysiwyg_editor/`) before codegen depends on it.
+model lives (library versus `apps/native-gui-examples/examples/common/wysiwyg_editor/`) before codegen depends on it.
 **Acceptance.** A design file round-trips validation; a generated snippet compiles unmodified in
 an example; `new_example_pair` output passes `example_parity` and the runner-checklist validation.
 **Kill criterion.** If codegen cannot keep up with DX API churn, restrict to `design_validate` +
@@ -366,7 +366,7 @@ cargo run --quiet --example mcp_stdio_prototype -- --tool example_parity
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{}}}
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"nrg-mcp-prototype","version":"0.1.1"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"native-gui-mcp-prototype","version":"0.1.1"}}}
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"backlog_query","arguments":{"status":"open","limit":3}}}
 {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{...rows...}"}],"isError":false}}
 ```

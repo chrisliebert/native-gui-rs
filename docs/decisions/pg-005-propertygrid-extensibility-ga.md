@@ -4,15 +4,15 @@
 - **Status:** **Accepted Normative Decision Contract** — Ready for implementation under `property-grid`.
 - **Date:** 2026-09-30
 - **Author:** Antigravity (cli-dispatch L2 adv-propertygrid-extensibility-ga)
-- **Scope:** Capability groups P9 ("Extensibility & Customization") and P10 ("Production Hardening & GA") of the PropertyGrid advanced control family (`docs/roadmaps/advanced-controls-five-year-plan.md`), completing the PropertyGrid roadmap alongside P1–P2 (`crates/nrg-core/src/properties.rs`, B-072), P4–P5 (`crates/nrg-core/src/properties.rs`, B-073), P3 (`docs/decisions/pg-003-native-property-grid-editors.md`, B-074), and P6–P8 (B-075).
+- **Scope:** Capability groups P9 ("Extensibility & Customization") and P10 ("Production Hardening & GA") of the PropertyGrid advanced control family (`docs/roadmaps/advanced-controls-five-year-plan.md`), completing the PropertyGrid roadmap alongside P1–P2 (`crates/native-gui-core/src/properties.rs`, B-072), P4–P5 (`crates/native-gui-core/src/properties.rs`, B-073), P3 (`docs/decisions/pg-003-native-property-grid-editors.md`, B-074), and P6–P8 (B-075).
 - **Sources read:**
   - `docs/roadmaps/advanced-controls-five-year-plan.md` (§2 Bet 2 wxPropertyGrid, §4 PropertyGrid Manifest P1–P10).
-  - `crates/nrg-core/src/properties.rs` (`PropertyValue`, `PropertyEditor`, `PropertyModel`, `PropertyEvent`, `PropertyId`, `ChangeToken`, `DenialReason`, `PendingChange`).
+  - `crates/native-gui-core/src/properties.rs` (`PropertyValue`, `PropertyEditor`, `PropertyModel`, `PropertyEvent`, `PropertyId`, `ChangeToken`, `DenialReason`, `PendingChange`).
   - `docs/decisions/pg-003-native-property-grid-editors.md` (P3 native inline editor contract, flyweight hosting, commit/cancel semantics).
   - `docs/spikes/advanced-control-architecture-rfc.md` (ADV-002: extension traits, capability records, `PropertyGridBackend`, `OperationId`, `DecisionToken`).
   - `docs/quality/advanced-controls-test-plan.md` (§7 PropertyGrid cases PG-P1..P10, §13 `property_grid_10k.json` fixture).
-  - `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`.
-  - `apps/nrg-examples/examples/gui_wysiwyg_editor.rs` & `apps/nrg-examples/examples/common/wysiwyg_editor/**` (adopter migration target).
+  - `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`.
+  - `apps/native-gui-examples/examples/gui_wysiwyg_editor.rs` & `apps/native-gui-examples/examples/common/wysiwyg_editor/**` (adopter migration target).
 
 ---
 
@@ -339,7 +339,7 @@ pub enum AdornmentPlacement {
 
 ### 2.5 Theme Tokens & High-Contrast Integration
 
-PropertyGrid integrates with the system theme engine (`crates/nrg-core/src/theme.rs`) and reacts dynamically to `UiEvent::ThemeChanged`.
+PropertyGrid integrates with the system theme engine (`crates/native-gui-core/src/theme.rs`) and reacts dynamically to `UiEvent::ThemeChanged`.
 
 #### 2.5.1 Semantic Theme Tokens
 
@@ -522,9 +522,9 @@ $$\text{Single Edit Latency } p95 \le 2.0\,\text{ms}$$
 
 ### 3.4 Concrete Migration Plan for `gui_wysiwyg_editor`
 
-The visual designer example (`apps/nrg-examples/examples/gui_wysiwyg_editor.rs`) currently uses a primitive, hand-rolled inspector composed of ad-hoc container widgets (`WidgetKind::Label`, `WidgetKind::TextInput`, and two `WidgetKind::Button`s for apply and toggle) in the center panel.
+The visual designer example (`apps/native-gui-examples/examples/gui_wysiwyg_editor.rs`) currently uses a primitive, hand-rolled inspector composed of ad-hoc container widgets (`WidgetKind::Label`, `WidgetKind::TextInput`, and two `WidgetKind::Button`s for apply and toggle) in the center panel.
 
-#### 3.4.1 As-Is State Audit (`apps/nrg-examples/examples/gui_wysiwyg_editor.rs`)
+#### 3.4.1 As-Is State Audit (`apps/native-gui-examples/examples/gui_wysiwyg_editor.rs`)
 
 ```rust
 // Lines 190-206 in existing gui_wysiwyg_editor.rs:
@@ -571,7 +571,7 @@ The migrated inspector lives in a dedicated docked right pane (`right_col`), hos
 #### 3.4.3 Migration Step-by-Step Runbook
 
 1. **Step 1: Declare Inspector Property Model Structure:**
-   Create an inspector bridge in `apps/nrg-examples/examples/common/wysiwyg_editor/inspector_adapter.rs`.
+   Create an inspector bridge in `apps/native-gui-examples/examples/common/wysiwyg_editor/inspector_adapter.rs`.
    Define the projection from `DesignNode` to `PropertyModel`:
    - Category `"Identity"`: `id` (Uint, read-only), `kind` (Enum, read-only).
    - Category `"Geometry"`: `x`, `y`, `width`, `height` (Numeric `Int` with `"unit": "px"`, `"min": 0`).
@@ -611,7 +611,7 @@ The migrated inspector lives in a dedicated docked right pane (`right_col`), hos
 | **Accessibility** | UIA / AT-SPI2 / NSAccessibility | Table/Tree roles, Value/Toggle, error relations | A11Y Audit PG-P10-012 |
 | **Performance** | Scroll Latency Budget | Steady-state scrolling $\le 16.6$ ms ($> 60$ FPS) | Benchmark PG-P10-014 |
 | **Performance** | Cold Ingestion Budget | 10,000 properties loaded in $< 100$ ms | Benchmark PG-P10-013 |
-| **Adopter** | WYSIWYG Designer Migration | Replaces ad-hoc inspector with PropertyGrid | `apps/nrg-examples/examples/gui_wysiwyg_editor.rs` |
+| **Adopter** | WYSIWYG Designer Migration | Replaces ad-hoc inspector with PropertyGrid | `apps/native-gui-examples/examples/gui_wysiwyg_editor.rs` |
 | **Theming** | OS Dark & High-Contrast Mode | 4.5:1 contrast, visible high-contrast borders | Theme suite PG-P9-007 |
 | **Platforms** | 4-Backend Parity | Mock, Win32, GTK4, Cocoa parity verified | Matrix CI run |
 

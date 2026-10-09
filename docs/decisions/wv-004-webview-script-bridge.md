@@ -11,7 +11,7 @@
   - `docs/decisions/wv-003-webview-policy.md` (WV-003: W3-W5 policy, errors, history, page interaction, DecisionToken).
   - `docs/spikes/wv-001-webview-entry-gate-spike.md` (WV-001: threat model T2 local content, T3 script execution, T4 host messaging).
   - `docs/spikes/advanced-control-architecture-rfc.md` (ADV-002: `OperationId`, `WebViewBackend`, default-deny semantics).
-  - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-mock/src/lib.rs`.
+  - `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/error.rs`, `crates/native-gui-mock/src/lib.rs`.
   - `docs/backlog.md` (B-084 epic, B-085 through B-090).
 
 ---

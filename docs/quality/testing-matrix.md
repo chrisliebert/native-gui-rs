@@ -1,6 +1,6 @@
 # Testing Matrix
 
-Canonical current platform/backend test matrix for `nrg`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture across the desktop lanes lives in the single [Screenshot Gallery](../screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. The [archived implementation plan](../archive/infrastructure-testing-matrix-1.md) records the matrix's original design; the live workflow is `.github/workflows/ci.yml`. Wayland headless execution (MATRIX-003) is out of scope as desktop CI explicitly targets X11 via Xvfb for deterministic display and capture harness support.
+Canonical current platform/backend test matrix for `native-gui`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture across the desktop lanes lives in the single [Screenshot Gallery](../screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. The [archived implementation plan](../archive/infrastructure-testing-matrix-1.md) records the matrix's original design; the live workflow is `.github/workflows/ci.yml`. Wayland headless execution (MATRIX-003) is out of scope as desktop CI explicitly targets X11 via Xvfb for deterministic display and capture harness support.
 
 ## Test levels
 
@@ -8,7 +8,7 @@ Canonical current platform/backend test matrix for `nrg`. This document is the s
 |---|---|---|
 | L0 | Compile | `cargo check` — the crate and examples compile with the cell's feature set |
 | L1 | Unit tests | `#[cfg(test)]` modules in `src/` |
-| L2 | Mock functional tests | `crates/nrg/tests/functional_flow.rs` against `MockBackend` (headless) |
+| L2 | Mock functional tests | `crates/native-gui/tests/functional_flow.rs` against `MockBackend` (headless) |
 | L3 | Native backend smoke | Compile with the native feature + headless launch-to-completion of `gui_*` examples |
 | L4 | Screenshot capture | One screenshot per `gui_widget_*` feature, validated against the manifest |
 
@@ -24,7 +24,7 @@ Editable observations read live controls, not stale shared metadata. Win32 curre
 implements button `BM_CLICK` only (cross-target compilation, runtime pending).
 Cocoa and unmapped operations return explicit unsupported errors. Hardware
 input is not supported; readiness failures currently error without auto-wait.
-`gtk-backend` now enables `e2e` for both `nrg` and `nrg-examples`, so one
+`gtk-backend` now enables `e2e` for both `nrg` and `native-gui-examples`, so one
 `cargo test --features gtk-backend` run executes the GTK contracts and every
 E2E suite together.
 
@@ -33,12 +33,12 @@ cargo test --features e2e e2e::tests
 xvfb-run -a cargo test --features gtk-backend -- --nocapture
 ```
 
-The same commands are exposed to agent tooling as allowlisted `ngrs-mcp`
+The same commands are exposed to agent tooling as allowlisted `native-gui-mcp`
 lanes: `e2e_lib_tests` (`cargo test --features e2e --lib`),
 `e2e_reference_suites` (`cargo test --features e2e --test e2e_reference_suites`),
 `e2e_examples_check` (`cargo check --examples --features e2e`), and the
 Linux-only `gtk_e2e_contract` (the Xvfb GTK fixture above). `verification_plan`
-routes `crates/nrg-mock/src/e2e.rs`/`crates/nrg-mock/src/e2e/**` and `crates/nrg/tests/e2e_*.rs` to them, and
+routes `crates/native-gui-mock/src/e2e.rs`/`crates/native-gui-mock/src/e2e/**` and `crates/native-gui/tests/e2e_*.rs` to them, and
 `run_lane` executes one with a pinned cwd, timeout, and capped output.
 
 The GTK CI cell explicitly runs this command. The single `gtk_native_contracts`
@@ -65,7 +65,7 @@ B-757 through B-767 and B-822; this is not complete native E2E parity.
 | MATRIX-004 | windows-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
 | MATRIX-005 | windows-latest | Win32 | `windows-backend` | L0–L3 | `cargo check --examples --features windows-backend`; `cargo nextest run --profile ci --no-default-features --features windows-backend`; `powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_widget_examples.ps1` | junit | Live |
 | MATRIX-006 | macos-latest | Mock | (default) | L0–L2 | `cargo nextest run --profile ci`; `cargo check --examples` | junit | Live |
-| MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (compile + unit/bridge suite + live runtime verification on Apple Silicon macOS, B-645; native contract verification in `crates/nrg/tests/cocoa_contracts.rs` covering layout, affordances, stacking, split panes, and surface boundaries, B-650..B-655; 71/73 window-scoped screenshot examples captured as of 2026-10-07, B-976; two Vulkan cells explicitly unsupported; main-thread grid/menu/tray/toolbar smoke examples under `crates/nrg-cocoa/examples/`) |
+| MATRIX-007 | macos-latest | Cocoa | `cocoa-backend` | L0–L2 | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`; `cargo test --features cocoa-backend` (headless unit/bridge suite + doctests, B-463); `cargo check --examples --features cocoa-backend` | junit + `docs/screenshots/macos/**/*.png` + `docs/screenshots/manifest.json` | Live (compile + unit/bridge suite + live runtime verification on Apple Silicon macOS, B-645; native contract verification in `crates/native-gui/tests/cocoa_contracts.rs` covering layout, affordances, stacking, split panes, and surface boundaries, B-650..B-655; 71/73 window-scoped screenshot examples captured as of 2026-10-07, B-976; two Vulkan cells explicitly unsupported; main-thread grid/menu/tray/toolbar smoke examples under `crates/native-gui-cocoa/examples/`) |
 
 ![Configured CI levels: Linux GTK4 X11 L0–L4, Win32 L0–L3, and the three Mock cells plus Cocoa L0–L2.](../visualizations/ci-test-levels.svg)
 *Figure 1: Test-level configuration from the matrix table, snapshot 2026-10-07. A plus means configured in that cell; a dash means not configured there, not unsupported or failed.*
@@ -111,7 +111,7 @@ A stored canvas scene is not render evidence. Canvas paint evidence verifies rea
 <details>
 <summary>Win32 execution details</summary>
 
-Defined in `crates/nrg-win32/src/lib.rs` (DRAW-001c / B-203): the runtime harness drives Canvas through show, scene replacement, forced invalidation, and resize, capturing real pixels to verify the Win32 painting lifecycle without relying on stored heuristics.
+Defined in `crates/native-gui-win32/src/lib.rs` (DRAW-001c / B-203): the runtime harness drives Canvas through show, scene replacement, forced invalidation, and resize, capturing real pixels to verify the Win32 painting lifecycle without relying on stored heuristics.
 </details>
 
 #### GTK scene paint evidence (DRAW-001d / B-356)
@@ -130,14 +130,14 @@ Owned by DRAW-001d (B-356, runtime-verified on Ubuntu 24.04 / GTK 4.14.5): build
 
 - **Command**: `bash scripts/capture_linux_canvas_surface_evidence.sh`
 - **Artifact directory**: `target/canvas-evidence/gtk/` (`gui_paint_surface_base.png`, `gui_paint_surface_post_click.png`)
-- **Assertion**: Deterministic pixel validation against `NGRS_PAINT_SELF_DEMO` fixture — stroke connected component spanning (8,8)..(312,192), 120x40 region pixel-identical to `apps/nrg-examples/examples/assets/image.png`, and pointer-to-dab mapping at (250,60).
+- **Assertion**: Deterministic pixel validation against `NGRS_PAINT_SELF_DEMO` fixture — stroke connected component spanning (8,8)..(312,192), 120x40 region pixel-identical to `apps/native-gui-examples/examples/assets/image.png`, and pointer-to-dab mapping at (250,60).
 
 <details>
 <summary>GTK CanvasSurface execution details</summary>
 
 Owned by PA-101c (B-303): builds `gui_paint` with `gtk-backend` and launches under Xvfb. Instead of a non-blank heuristic, it verifies:
 1. Exact-colour connected component stroke spanning image (8,8)..(312,192), which also locates the canvas.
-2. Diagonal-free 120x40 canvas region matching `apps/nrg-examples/examples/assets/image.png` pixel-for-pixel (catches injected editor grid, scaling, or stale surface).
+2. Diagonal-free 120x40 canvas region matching `apps/native-gui-examples/examples/assets/image.png` pixel-for-pixel (catches injected editor grid, scaling, or stale surface).
 3. X11 `xdotool` click at image (250,60) paints dab at exactly that pixel (pointer-to-pixel mapping). The post-click frame is saved beside the base capture (`gui_paint_surface_post_click.png`). Run by the `gtk-ubuntu` CI cell with `xdotool`.
 </details>
 
@@ -175,7 +175,7 @@ powershell -NoProfile -File scripts\check_stale_target_processes.ps1          # 
 powershell -NoProfile -File scripts\check_stale_target_processes.ps1 -Kill    # stop example blockers, keep editor servers
 ```
 
-The checker reports every process whose executable lives under `target/`, classifies it (example, editor server, other), and spares editor-spawned `ngrs-mcp` servers unless `-IncludeEditorServers` is also passed. On WSL/Linux the equivalents are `pkill -f 'target/debug/examples'` or `fuser -k` on the binary path; then re-run the blocked link step.
+The checker reports every process whose executable lives under `target/`, classifies it (example, editor server, other), and spares editor-spawned `native-gui-mcp` servers unless `-IncludeEditorServers` is also passed. On WSL/Linux the equivalents are `pkill -f 'target/debug/examples'` or `fuser -k` on the binary path; then re-run the blocked link step.
 
 ## App-style example coverage
 
@@ -351,7 +351,7 @@ mapping for every control, accessible name/description round trips, the
 derived `enabled`/`checked`/`selected` state, the role action vocabulary, the
 live inspector readout, and the state flip when the Disable-Delete checkbox
 drives `set_enabled`. GTK4 dynamic accessibility is covered separately in
-`crates/nrg/tests/gtk_contracts.rs`: under GTK 4.14+ and Xvfb, PyAT-SPI queried the updated
+`crates/native-gui/tests/gtk_contracts.rs`: under GTK 4.14+ and Xvfb, PyAT-SPI queried the updated
 text and values and observed text-change, accessible-value, focused-state, and
 announcement events. This is protocol-level evidence, not verification of
 spoken output from Orca. The focused checks are:
@@ -480,12 +480,12 @@ rich enough to make the result legible (for example, *View › ER Diagram* in
 SQLite Explorer gets a screenshot of just the diagram).
 
 - **Tours.** Each showcased app declares a tour in
-  `apps/nrg-examples/examples/common/showcase_<app>.rs`: an ordered list of
+  `apps/native-gui-examples/examples/common/showcase_<app>.rs`: an ordered list of
   steps (id, title, trigger, description, an input script, and an optional
   expected-text check), plus the sample data the app opens. The runner,
   `common/showcase.rs`, turns inputs into the same `UiEvent`s a user produces
   and dispatches them through the app's own handler — no test-only code path.
-- **Headless proof (L2).** `cargo test -p nrg-examples --test showcase_tours`
+- **Headless proof (L2).** `cargo test -p native-gui-examples --test showcase_tours`
   replays every step on Mock and asserts its expectation. It also fails when a
   menu item, button, or file-chooser has no step (toolbar buttons that duplicate
   a menu command must leave identical visible state, and are checked as
@@ -535,7 +535,7 @@ Rules:
 
 ## How to add a feature screenshot
 
-1. Add the example `apps/nrg-examples/examples/gui_widget_<name>.rs` (native, backend-feature-gated, fallback `main()`).
+1. Add the example `apps/native-gui-examples/examples/gui_widget_<name>.rs` (native, backend-feature-gated, fallback `main()`).
 2. Run `bash scripts/capture_gui_widget_screenshots.sh` — requires GTK4 dev libraries, `xvfb`, ImageMagick, and `xdotool` (or `wmctrl`). The script refuses to run outside Xvfb and captures only the launched example's own window (located by PID), so editor/desktop windows can never leak into a capture. It writes the PNG and updates `manifest.json`.
 3. Regenerate the gallery and manifests with `python scripts/update_screenshot_gallery.py` so the new capture is picked up automatically; never hand-edit gallery rows.
 4. Re-run `bash scripts/verify_screenshot_manifest.sh` until it passes.
