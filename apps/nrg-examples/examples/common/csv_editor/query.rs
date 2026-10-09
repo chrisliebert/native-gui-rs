@@ -351,6 +351,11 @@ fn categorize_cell(s: &str) -> CellCategory<'_> {
     }
 }
 
+/// Compares two cell values based on column sort type and direction.
+///
+/// For `ColumnSortType::Text`, compares raw UTF-8 strings lexicographically.
+/// For `ColumnSortType::Number` and `ColumnSortType::Auto`, compares values using
+/// semantic numeric ordering with a deterministic cross-type tiebreak.
 pub fn compare_cells(
     a: &str,
     b: &str,
@@ -366,6 +371,18 @@ pub fn compare_cells(
     }
 }
 
+/// Compares two cell values in a numeric column with a deterministic cross-type tiebreak:
+///
+/// 1. **Blank / empty cells**: Always sort to the end (bottom) in both ascending and
+///    descending order (`Ordering::Greater`), matching standard spreadsheet behavior.
+/// 2. **Numeric cells**: Parsed as finite `f64`. Compared by float value (`partial_cmp`),
+///    reversing on `SortDirection::Descending`. If two numeric values are equal (e.g. "1" vs "1.0"),
+///    the tie is broken deterministically by their raw UTF-8 strings.
+/// 3. **Numeric vs Text**: Numeric values always precede non-numeric text values in
+///    the sort order (`Ordering::Less` for Number vs Text).
+/// 4. **Text cells**: Compared lexicographically, reversing on `SortDirection::Descending`.
+/// 5. **Record identity**: Identical cell values preserve their original document order
+///    via `RecordId` tiebreak in `SortJob`.
 fn compare_numeric_cells(a: &str, b: &str, direction: SortDirection) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     let cat_a = categorize_cell(a);
@@ -394,6 +411,12 @@ fn compare_numeric_cells(a: &str, b: &str, direction: SortDirection) -> std::cmp
     }
 }
 
+/// Infers the sort type for a column using majority-type inference:
+///
+/// Samples up to `sample_records` non-header records. Counts non-blank numeric
+/// cells (parsing as finite `f64`) vs non-numeric text cells. If at least one
+/// numeric cell is found and numeric cells are >= text cells, infers `ColumnSortType::Number`;
+/// otherwise defaults to `ColumnSortType::Text`.
 pub fn infer_column_sort_type(
     document: &mut CsvEditorDocument,
     column: usize,
