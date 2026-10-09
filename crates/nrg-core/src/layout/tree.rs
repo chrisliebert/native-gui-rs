@@ -293,6 +293,28 @@ impl LayoutTree {
         self.attach_child(new_parent, child)
     }
 
+    /// Detaches `child` from its parent without deleting the child node.
+    pub fn detach_child(&mut self, child: LayoutNodeId) -> GuiResult<()> {
+        self.validate_node_id(child)?;
+        let old_parent = self.node(child)?.parent;
+        if let Some(old_p_id) = old_parent {
+            let old_p = self.slots[old_p_id.index].node.as_mut().unwrap();
+            old_p.children.retain(|&c| c != child);
+            old_p.revision += 1;
+            self.propagate_dirty(old_p_id);
+
+            let c_node = self.slots[child.index].node.as_mut().unwrap();
+            c_node.parent = None;
+            c_node.revision += 1;
+            self.propagate_dirty(child);
+
+            if !self.roots.contains(&child) {
+                self.roots.push(child);
+            }
+        }
+        Ok(())
+    }
+
     /// Removes a node and its entire subtree, invalidating all associated IDs.
     pub fn remove_node(&mut self, node: LayoutNodeId) -> GuiResult<()> {
         self.validate_node_id(node)?;
@@ -661,10 +683,28 @@ impl LayoutTree {
             }
 
             let content_origin = Point::new(origin.x + box_dims.padding.left, origin.y + box_dims.padding.top);
+            let inner_content_w = if box_dims.content.width > 0.0 || !style.size.width.is_auto() {
+                box_dims.content.width
+            } else {
+                match available_space.width {
+                    AvailableSpace::Definite(w) => (w - box_dims.padding.left - box_dims.padding.right).max(0.0),
+                    _ => 0.0,
+                }
+            };
+            let inner_content_h = if box_dims.content.height > 0.0 || !style.size.height.is_auto() {
+                box_dims.content.height
+            } else {
+                match available_space.height {
+                    AvailableSpace::Definite(h) => (h - box_dims.padding.top - box_dims.padding.bottom).max(0.0),
+                    _ => 0.0,
+                }
+            };
+            let inner_content_size = Size::new(inner_content_w, inner_content_h);
+
             let flex_placements = if style.display == Display::Grid {
                 crate::layout::grid::compute_grid(
                     &style,
-                    box_dims.content,
+                    inner_content_size,
                     inner_avail,
                     &child_info,
                     content_origin,
@@ -672,7 +712,7 @@ impl LayoutTree {
             } else {
                 crate::layout::flex::compute_flex(
                     &style,
-                    box_dims.content,
+                    inner_content_size,
                     inner_avail,
                     &child_info,
                     content_origin,
@@ -717,8 +757,10 @@ impl LayoutTree {
                     solved_rect.y = new_loc.y;
                 }
 
-                max_x = max_x.max(solved_rect.x + solved_rect.width);
-                max_y = max_y.max(solved_rect.y + solved_rect.height);
+                if child_style.display != Display::None {
+                    max_x = max_x.max(solved_rect.x + solved_rect.width);
+                    max_y = max_y.max(solved_rect.y + solved_rect.height);
+                }
 
                 let c_slot = self.slots[child_id.index].node.as_mut().unwrap();
                 c_slot.layout = solved_rect;
@@ -726,12 +768,20 @@ impl LayoutTree {
                 c_slot.dirty = false;
             }
 
-            // If container size was auto, update resolved size to enclose in-flow content
+            // If container size was auto, update resolved size to enclose in-flow content or match definite available space
             if style.size.width.is_auto() {
-                resolved_width = (max_x - origin.x + box_dims.padding.right).max(resolved_width);
+                let content_extent = (max_x - origin.x + box_dims.padding.right).max(resolved_width);
+                resolved_width = match available_space.width {
+                    AvailableSpace::Definite(w) if in_flow_children.iter().any(|&c| self.node(c).map(|n| n.style.flex_grow > 0.0).unwrap_or(false)) => w,
+                    _ => content_extent,
+                };
             }
             if style.size.height.is_auto() {
-                resolved_height = (max_y - origin.y + box_dims.padding.bottom).max(resolved_height);
+                let content_extent = (max_y - origin.y + box_dims.padding.bottom).max(resolved_height);
+                resolved_height = match available_space.height {
+                    AvailableSpace::Definite(h) => h,
+                    _ => content_extent,
+                };
             }
 
             // Re-clamp container with constraints (min_size wins)
