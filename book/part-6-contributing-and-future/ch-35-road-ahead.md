@@ -161,7 +161,7 @@ notices and assess the separate licenses of dependencies, native toolkits, and
 platform assets. MIT licensing of the library does not relicense OS artwork or
 provide legal clearance for your distribution.
 
-The proposed [nrg Assurance offer](../../docs/business/nrg-assurance.md) separates
+The proposed [nrg Assurance offer](../../docs/business/native-gui-assurance.md) separates
 that permission from paid engineering assistance. Its four offers are a
 Readiness Review, Team support, Release support, and Sponsored Engineering.
 You buy an agreed service scope, not permission to develop or distribute an app.
@@ -180,17 +180,17 @@ for upstream MIT publication, subject to review and contributor rights.
 
 > **Honesty.** Assurance is a proposed commercial service, not evidence of staffed
 > support or an active SLA. Prices remain quote-based. The
-> [sales playbook](../../docs/business/nrg-assurance-sales-playbook.md#publication-gates)
+> [sales playbook](../../docs/business/native-gui-assurance-sales-playbook.md#publication-gates)
 > requires delivery capacity, reviewed contracts, and working inquiry processes
 > before commercial launch. Older software-tier proposals do not define its terms.
 
-The [marketing kit](../../docs/business/nrg-assurance-marketing-kit.md) supplies
+The [marketing kit](../../docs/business/native-gui-assurance-marketing-kit.md) supplies
 exploratory and approved-launch copy separately. Neither copy nor a service
 subscription changes a capability's evidence level in the testing matrix.
 
-The founder-led [operating plan](../../docs/business/nrg-assurance-business-plan.md)
-names Chris Liebert as the commercial contact:
-[nrglife825@gmail.com](mailto:nrglife825@gmail.com). It separates pricing from
+The founder-led [operating plan](../../docs/business/native-gui-assurance-business-plan.md)
+names Chris Liebert as the commercial contact via the
+[Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues). It separates pricing from
 developer-seat licensing and budgets actual delivery capacity before selling
 support. An inquiry is not an accepted engagement.
 
