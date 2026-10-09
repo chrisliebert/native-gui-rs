@@ -3,8 +3,8 @@
 //! Used by CI guardrails (B-826 / LEAN-P5) to track stripped binary sizes
 //! across profiles and backends without default features.
 
-use nrg::app::{self, App, AppFlow};
-use nrg::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::app::{self, App, AppFlow};
+use native_gui::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 #[derive(Default)]
 struct HelloButtonApp {
@@ -60,7 +60,7 @@ fn main() -> GuiResult<()> {
         app::run("Hello Button Probe", app)
     } else {
         // Mock fallback or smoke mode: construct graph, show window, exit cleanly.
-        let mut ui = Ui::new(nrg::backend::mock::MockBackend::default());
+        let mut ui = Ui::new(native_gui::backend::mock::MockBackend::default());
         let mut app = app;
         let window = app.build(&mut ui)?;
         ui.show(window)?;

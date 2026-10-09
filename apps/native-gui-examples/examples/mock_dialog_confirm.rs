@@ -1,0 +1,53 @@
+use native_gui::backend::mock::MockBackend;
+use native_gui::{ContainerDirection, Ui, WidgetKind};
+
+fn main() {
+    let mut ui = Ui::new(MockBackend::default());
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Confirm Dialog Example"))
+        .expect("window should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("vertical direction");
+
+    let prompt = ui
+        .create(
+            WidgetKind::Label,
+            Some("Do you want to save changes to 'annual_report_2026.csv' before exiting?"),
+        )
+        .expect("label created");
+
+    let button_bar = ui
+        .create(WidgetKind::Container, None)
+        .expect("button bar created");
+    ui.set_container_direction(button_bar, ContainerDirection::Horizontal)
+        .expect("horizontal direction");
+
+    let save_btn = ui
+        .create(WidgetKind::Button, Some("Save"))
+        .expect("save button");
+    let dont_save_btn = ui
+        .create(WidgetKind::Button, Some("Don't Save"))
+        .expect("dont save button");
+    let cancel_btn = ui
+        .create(WidgetKind::Button, Some("Cancel"))
+        .expect("cancel button");
+
+    ui.attach(button_bar, save_btn).expect("attach save");
+    ui.attach(button_bar, dont_save_btn)
+        .expect("attach dont save");
+    ui.attach(button_bar, cancel_btn).expect("attach cancel");
+
+    ui.attach(container, prompt).expect("attach prompt");
+    ui.attach(container, button_bar).expect("attach button bar");
+    ui.attach(window, container).expect("attach container");
+
+    ui.set_layout_root(window).expect("layout root");
+    ui.show(window).expect("show window");
+
+    assert_eq!(ui.widget_count(), 7);
+    println!("PASS");
+}

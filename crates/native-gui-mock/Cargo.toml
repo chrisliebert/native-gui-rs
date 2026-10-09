@@ -1,0 +1,28 @@
+[package]
+name = "native-gui-mock"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Headless Mock backend and in-process E2E testing framework for Native GUI"
+license.workspace = true
+include = [
+  "src/**/*.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
+
+[dependencies]
+native-gui-core = { workspace = true, default-features = false, features = ["displays"] }
+taffy = { workspace = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[features]
+default = []
+e2e = ["serde"]
+serde = ["dep:serde", "dep:serde_json", "native-gui-core/serde"]
+property-grid = ["native-gui-core/property-grid"]
+windows-backend = []
+gtk-backend = []
+cocoa-backend = []

@@ -268,7 +268,7 @@ fn lock_path(repo_root: &Path) -> PathBuf {
         hash ^= u64::from(*byte);
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
-    std::env::temp_dir().join(format!("ngrs-mcp-backlog-{hash:016x}.lock"))
+    std::env::temp_dir().join(format!("native-gui-mcp-backlog-{hash:016x}.lock"))
 }
 
 struct LockGuard {
@@ -859,7 +859,7 @@ mod tests {
 
     fn fixture(tag: &str, body: &str) -> PathBuf {
         let root =
-            std::env::temp_dir().join(format!("ngrs-mcp-backlog-{tag}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("native-gui-mcp-backlog-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("docs")).expect("docs dir");
         fs::write(

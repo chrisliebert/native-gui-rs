@@ -1,0 +1,28 @@
+[package]
+name = "native-gui-builder"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Native GUI visual builder application"
+license.workspace = true
+publish = false
+
+[dependencies]
+native-gui = { workspace = true, features = ["serde"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+taffy = { workspace = true }
+
+[features]
+default = []
+gtk-backend = ["native-gui/gtk-backend"]
+windows-backend = ["native-gui/windows-backend"]
+cocoa-backend = ["native-gui/cocoa-backend"]
+
+[lib]
+name = "native_gui_builder"
+path = "src/lib.rs"
+
+[[bin]]
+name = "native-gui-builder"
+path = "src/main.rs"

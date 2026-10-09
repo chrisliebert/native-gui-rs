@@ -9,7 +9,7 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use ngrs_mcp::Server;
+use native_gui_mcp::Server;
 use serde_json::Value;
 
 fn tool_call(name: &str, arguments: &str) -> Value {
@@ -186,8 +186,8 @@ fn ui_snippet_matches_the_compiled_fixture() {
 
 #[test]
 fn generated_ui_snippet_runs_unmodified() {
-    use nrg::backend::mock::MockBackend;
-    use nrg::Ui;
+    use native_gui::backend::mock::MockBackend;
+    use native_gui::Ui;
 
     let mut ui = Ui::new(MockBackend::default());
     let (panel, zoom, status, writes) = snippet_ui_harness::build(&mut ui);
@@ -221,8 +221,8 @@ fn node_snippet_matches_the_compiled_fixture() {
 
 #[test]
 fn generated_node_snippet_runs_unmodified() {
-    use nrg::backend::mock::MockBackend;
-    use nrg::Ui;
+    use native_gui::backend::mock::MockBackend;
+    use native_gui::Ui;
 
     let mut ui = Ui::new(MockBackend::default());
     let (zoom, remember, status, writes) = snippet_node_harness::build(&mut ui);
@@ -258,8 +258,8 @@ fn design_to_rust_matches_the_compiled_fixture() {
 
 #[test]
 fn generated_design_code_runs_unmodified() {
-    use nrg::backend::mock::MockBackend;
-    use nrg::Ui;
+    use native_gui::backend::mock::MockBackend;
+    use native_gui::Ui;
 
     let mut ui = Ui::new(MockBackend::default());
     let (window, label) = design_sign_in_harness::build(&mut ui);

@@ -1,0 +1,58 @@
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+use native_gui::{ContainerDirection, Ui, WidgetKind};
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn main() {
+    let backend =
+        platform_backend::make_backend("NativeGuiRsContainerWidget").expect("create backend");
+    let mut ui = Ui::new(backend);
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Container widget example"))
+        .expect("window should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    let label = ui
+        .create(WidgetKind::Label, Some("Left"))
+        .expect("label should be created");
+    let button = ui
+        .create(WidgetKind::Button, Some("Right"))
+        .expect("button should be created");
+
+    ui.set_container_direction(container, ContainerDirection::Horizontal)
+        .expect("set container direction");
+
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, label).expect("attach label");
+    ui.attach(container, button).expect("attach button");
+    ui.set_flex_grow(label, 1.0).expect("label should grow");
+    ui.set_layout_root(window).expect("layout root");
+    ui.show(window).expect("show window");
+    platform_backend::run_event_loop(ui).expect("event loop should run");
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+)))]
+fn main() {
+    eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");
+}

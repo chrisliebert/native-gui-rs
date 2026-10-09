@@ -32,15 +32,15 @@ ROOT = Path(__file__).resolve().parents[1]
 #: backend -> (crate ``src`` directory, legacy single-file fallback)
 SOURCES: dict[str, tuple[Path, Path]] = {
     "cocoa": (
-        ROOT / "crates" / "nrg-cocoa" / "src",
+        ROOT / "crates" / "native-gui-cocoa" / "src",
         ROOT / "src" / "backend" / "macos_cocoa.rs",
     ),
     "win32": (
-        ROOT / "crates" / "nrg-win32" / "src",
+        ROOT / "crates" / "native-gui-win32" / "src",
         ROOT / "src" / "backend" / "windows_win32.rs",
     ),
     "gtk": (
-        ROOT / "crates" / "nrg-gtk" / "src",
+        ROOT / "crates" / "native-gui-gtk" / "src",
         ROOT / "src" / "backend" / "linux_gtk.rs",
     ),
 }
@@ -176,17 +176,17 @@ def _repo_cases(record: Callable[[str, object, object], None]) -> None:
     """Regression guard for B-991 (whole trees) and B-997 (GTK coverage)."""
     for backend in sorted(SOURCES):
         record(f"{backend}: sources discovered", bool(sources_for(backend)), True)
-    tray = ROOT / "crates" / "nrg-win32" / "src" / "tray.rs"
+    tray = ROOT / "crates" / "native-gui-win32" / "src" / "tray.rs"
     if tray.is_file():
         record(
-            "win32: crates/nrg-win32/src/tray.rs is scanned",
+            "win32: crates/native-gui-win32/src/tray.rs is scanned",
             tray in sources_for("win32"),
             True,
         )
-    gtk_lib = ROOT / "crates" / "nrg-gtk" / "src" / "lib.rs"
+    gtk_lib = ROOT / "crates" / "native-gui-gtk" / "src" / "lib.rs"
     if gtk_lib.is_file():
         record(
-            "gtk: crates/nrg-gtk/src/lib.rs is scanned",
+            "gtk: crates/native-gui-gtk/src/lib.rs is scanned",
             gtk_lib in sources_for("gtk"),
             True,
         )
