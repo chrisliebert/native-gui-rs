@@ -1,4 +1,4 @@
-//! NRG Owned Layout Tree Invariant, Mutation, and Cache Lifecycle Tests (B-1089 / B-1080).
+//! Native GUI Owned Layout Tree Invariant, Mutation, and Cache Lifecycle Tests (B-1089 / B-1080).
 //!
 //! Verifies:
 //! - Generational LayoutNodeId stability and arena indexing.

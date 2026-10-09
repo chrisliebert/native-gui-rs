@@ -21,7 +21,7 @@
 # Usage:
 #   scripts/safety_evidence.sh miri|asan-win32|asan-gtk|lsan-gtk|tsan-async
 #   scripts/safety_evidence.sh all        # runs the lanes this host can run
-#   NGRS_MIRI_FULL=1 scripts/safety_evidence.sh miri   # include raster tests
+#   NATIVE_GUI_MIRI_FULL=1 scripts/safety_evidence.sh miri   # include raster tests
 #
 # The lanes need a nightly toolchain (nightly is required for -Zsanitizer and
 # Miri); the Miri lane additionally needs `rustup component add miri --toolchain
@@ -47,9 +47,9 @@ run_miri() {
     # The raster-math tests (`artprov` icon sets and the UI stock-icon
     # resolution test) render with 4x4 supersampling; under the interpreter each
     # takes many minutes while carrying no unsafe or FFI (they run in every host
-    # lane). Skipped by default; NGRS_MIRI_FULL=1 runs the complete suite for
+    # lane). Skipped by default; NATIVE_GUI_MIRI_FULL=1 runs the complete suite for
     # release evidence.
-    if [ -n "${NGRS_MIRI_FULL:-}" ]; then
+    if [ -n "${NATIVE_GUI_MIRI_FULL:-}" ]; then
         cargo +nightly miri test --lib
     else
         cargo +nightly miri test --lib -- --skip artprov --skip stock_icon
@@ -93,8 +93,8 @@ case "$lane" in
         # incomplete run is never mistaken for a clean one.
         case "$(uname -s)" in
             Linux)
-                if [ -n "${NGRS_SKIP_GTK:-}" ]; then
-                    echo "SKIP asan-gtk/lsan-gtk/tsan-async (NGRS_SKIP_GTK set)"
+                if [ -n "${NATIVE_GUI_SKIP_GTK:-}" ]; then
+                    echo "SKIP asan-gtk/lsan-gtk/tsan-async (NATIVE_GUI_SKIP_GTK set)"
                 else
                     command -v xvfb-run >/dev/null 2>&1 \
                         || echo "SKIP asan-gtk/lsan-gtk (xvfb-run not found)"

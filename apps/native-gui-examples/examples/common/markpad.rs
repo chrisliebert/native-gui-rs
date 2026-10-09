@@ -117,7 +117,7 @@ impl RecentFiles {
     }
 
     pub fn default_path(data_dir: &Path) -> PathBuf {
-        data_dir.join("nrg").join("markpad").join("recent.json")
+        data_dir.join("native-gui").join("markpad").join("recent.json")
     }
 
     pub fn load(file: &Path) -> Self {

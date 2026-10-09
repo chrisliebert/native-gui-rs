@@ -37,36 +37,36 @@ The library adheres to a strict supply-chain minimization policy: the core libra
 
 ```mermaid
 flowchart TD
-    App["Downstream Application"] --> NRG["nrg v1.0.0"]
+    App["Downstream Application"] --> Native GUI["Native GUI v1.0.0"]
     
     subgraph CoreDeps ["Shared Core Dependencies (Default)"]
-        NRG --> Taffy["taffy v0.14.0 (Pure Rust Flexbox/Grid)"]
+        Native GUI --> Taffy["taffy v0.14.0 (Pure Rust Flexbox/Grid)"]
     end
 
     subgraph Serialization ["Optional serde Feature"]
-        NRG -.-> Serde["serde v1.0.229 (Derive)"]
-        NRG -.-> SerdeJson["serde_json v1.0.151 (State/Persistence)"]
+        Native GUI -.-> Serde["serde v1.0.229 (Derive)"]
+        Native GUI -.-> SerdeJson["serde_json v1.0.151 (State/Persistence)"]
     end
 
     subgraph Win32Deps ["Windows Feature (windows-backend)"]
-        NRG -.-> WinCrate["windows v0.62.2 (Microsoft)"]
-        NRG -.-> WinCore["windows-core v0.62.2"]
+        Native GUI -.-> WinCrate["windows v0.62.2 (Microsoft)"]
+        Native GUI -.-> WinCore["windows-core v0.62.2"]
     end
 
     subgraph LinuxDeps ["Linux Feature (gtk-backend)"]
-        NRG -.-> Gtk4["gtk4 v0.11.4 (gtk-rs / GNOME)"]
-        NRG -.-> GdkWayland["gdk4-wayland v0.11.4"]
-        NRG -.-> GdkX11["gdk4-x11 v0.11.4"]
+        Native GUI -.-> Gtk4["gtk4 v0.11.4 (gtk-rs / GNOME)"]
+        Native GUI -.-> GdkWayland["gdk4-wayland v0.11.4"]
+        Native GUI -.-> GdkX11["gdk4-x11 v0.11.4"]
     end
 
     subgraph MacDeps ["macOS Feature (cocoa-backend)"]
-        NRG -.-> Cocoa["cocoa v0.26.1 (servo)"]
-        NRG -.-> Objc["objc v0.2"]
+        Native GUI -.-> Cocoa["cocoa v0.26.1 (servo)"]
+        Native GUI -.-> Objc["objc v0.2"]
     end
 
     subgraph OptionalDeps ["Optional Demo / Bench Features"]
-        NRG -.-> Ash["ash v0.38 (vulkan-demo)"]
-        NRG -.-> Criterion["criterion v0.8.2 (bench)"]
+        Native GUI -.-> Ash["ash v0.38 (vulkan-demo)"]
+        Native GUI -.-> Criterion["criterion v0.8.2 (bench)"]
     end
 ```
 
@@ -191,11 +191,11 @@ The Win32 backend interfaces directly with raw C APIs exposed by `windows.dll`, 
 #### Category 1: Window Properties as Ownership Slots (`SetPropW`, `GetPropW`, `RemovePropW`)
 - **Usage**: Win32 widgets store metadata and state pointers directly on the native window via `SetPropW`.
 - **Property Slots**:
-  - `NRG_A11Y`: Accessibility snapshot (`drop_a11y_snapshot` called on destruction).
-  - `NRG_BG_BRUSH`: GDI `HBRUSH` for control background coloring.
-  - `NRG_CANVAS_SCENE` / `NRG_CANVAS_SURFACE`: Retained 2D display lists and surface handles.
-  - `NRG_IMAGE_ASSET`: Cached `HBITMAP` image buffers.
-  - `NRG_IME_RESULT`: Active IME composition result buffers.
+  - `NATIVE_GUI_A11Y`: Accessibility snapshot (`drop_a11y_snapshot` called on destruction).
+  - `NATIVE_GUI_BG_BRUSH`: GDI `HBRUSH` for control background coloring.
+  - `NATIVE_GUI_CANVAS_SCENE` / `NATIVE_GUI_CANVAS_SURFACE`: Retained 2D display lists and surface handles.
+  - `NATIVE_GUI_IMAGE_ASSET`: Cached `HBITMAP` image buffers.
+  - `NATIVE_GUI_IME_RESULT`: Active IME composition result buffers.
 - **Safety Invariant**:
   - **Create-Then-Swap Pattern (B-556)**: When replacing a property carrying an allocation (e.g. `attach_background_brush`), the new resource is created and committed via `SetPropW` *before* the previous handle is deleted via `DeleteObject`. If `SetPropW` fails, the new handle is destroyed and the existing handle remains valid.
   - **Teardown Reclamation**: Every allocated property slot is explicitly removed via `RemovePropW` and its resource freed during `WM_DESTROY` and `Ui::remove()`.
@@ -210,7 +210,7 @@ The Win32 backend interfaces directly with raw C APIs exposed by `windows.dll`, 
 #### Category 3: Control Subclassing & Window Procedures (`WNDPROC`)
 - **Usage**: Standard controls (e.g. Static labels, Buttons, LinkLabels) are subclassed to intercept mouse clicks, focus events, and paint messages.
 - **Safety Invariant**:
-  - The previous window procedure is stored in the window property `NRG_ORIG_PROC`.
+  - The previous window procedure is stored in the window property `NATIVE_GUI_ORIG_PROC`.
   - Subclass procedures invoke `CallWindowProcW` using the stored procedure.
   - If the property is missing (e.g. premature destruction), procedures safely fall back to `DefWindowProcW`.
   - Custom procedures never access application closures directly; they translate messages to `UiEvent` and post them to internal queues.
@@ -283,7 +283,7 @@ The GTK4 backend leverages `gtk4-rs`, which provides safe, idiomatic Rust wrappe
 
 ## 5. Sanitizer & Undefined Behavior (UB) Verification Strategy
 
-To guarantee memory safety and catch potential undefined behavior across all supported targets, `nrg` implements a multi-tiered dynamic analysis strategy:
+To guarantee memory safety and catch potential undefined behavior across all supported targets, `native-gui` implements a multi-tiered dynamic analysis strategy:
 
 ```mermaid
 flowchart LR
@@ -511,4 +511,4 @@ Before tagging the final `v1.0.0` release commit, the following security checks 
 
 ## 8. Conclusion
 
-`nrg` satisfies all security, safety, and supply-chain requirements for the `v1.0` General Availability milestone. By pairing a **zero-unsafe public API** with **formally audited platform FFI boundaries**, the library delivers native desktop OS control fidelity without compromising Rust's memory safety guarantees.
+`native-gui` satisfies all security, safety, and supply-chain requirements for the `v1.0` General Availability milestone. By pairing a **zero-unsafe public API** with **formally audited platform FFI boundaries**, the library delivers native desktop OS control fidelity without compromising Rust's memory safety guarantees.

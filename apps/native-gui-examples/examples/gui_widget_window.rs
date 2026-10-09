@@ -78,7 +78,7 @@ fn main() {
     ui.show(window).expect("show window");
 
     // B-442: a capture/smoke runner can bound this run with
-    // NGRS_WIDGET_WINDOW_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    // NATIVE_GUI_WIDGET_WINDOW_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     while !closed.get() {
         if autoclose.expired() {

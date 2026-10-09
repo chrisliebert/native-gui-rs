@@ -45,7 +45,7 @@ use native_gui::{
 /// keywords ('native', 'platform', 'cross-platform', 'Rust') for find/replace.
 pub fn sample_notepad_text() -> &'static str {
     "Welcome to Native GUI Notepad!\n\n\
-     nrg is a cross-platform native GUI library written in Rust. One shared widget API \
+     native-gui is a cross-platform native GUI library written in Rust. One shared widget API \
      compiles down to native Win32 on Windows, GTK4 on Linux, and Cocoa on macOS controls, \
      along with a headless Mock backend for test automation and CI.\n\n\
      Key capabilities include:\n\
@@ -60,10 +60,10 @@ pub fn sample_notepad_text() -> &'static str {
 /// Sample Markdown document for MarkPad: headings, styled runs (bold, italic, code),
 /// lists, blockquote, table, and code blocks.
 pub fn sample_markdown() -> &'static str {
-    "# Release Notes — nrg 1.0\n\n\
-     Welcome to the **nrg** native GUI framework release notes.\n\n\
+    "# Release Notes — Native GUI 1.0\n\n\
+     Welcome to the **native-gui** native GUI framework release notes.\n\n\
      ## Overview\n\n\
-     *nrg* provides native desktop controls with a *unified API* across platforms:\n\
+     *native-gui* provides native desktop controls with a *unified API* across platforms:\n\
      - **Win32** for Windows\n\
      - **GTK4** for Linux\n\
      - **Cocoa** for macOS\n\n\
@@ -615,7 +615,7 @@ pub fn notepad_tour() -> Tour<NotepadApp> {
     Tour {
         app: "gui_notepad",
         title: "Notepad Clone",
-        sample_data: "Multi-paragraph technical document covering nrg architecture and features with frequent occurrences of 'native', 'platform', and 'Rust'.",
+        sample_data: "Multi-paragraph technical document covering native-gui architecture and features with frequent occurrences of 'native', 'platform', and 'Rust'.",
         steps: vec![
             Step {
                 id: "overview",

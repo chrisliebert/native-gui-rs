@@ -22,7 +22,7 @@ Traditional desktop GUI toolkits often provide multi-line text controls built on
 
 ### The Triad of Modern Editor Engineering
 
-To overcome these challenges, `nrg` adopts a decoupled three-layer architecture:
+To overcome these challenges, `native-gui` adopts a decoupled three-layer architecture:
 
 ```mermaid
 flowchart TD
@@ -151,7 +151,7 @@ pub enum BufferError {
 When inserting, deleting, or slicing text, `PieceTableBuffer` guarantees boundary integrity:
 
 ```rust
-use nrg_code_editor::buffer::{PieceTableBuffer, TextPosition, BufferError};
+use native_gui_code_editor::buffer::{PieceTableBuffer, TextPosition, BufferError};
 
 let mut buf = PieceTableBuffer::new("Hello 🦀 Rust!");
 
@@ -590,7 +590,7 @@ impl LexerCache {
 
 ## 4. Line Numbering Gutter & Visual Presentation
 
-The visual surface is rendered onto an `nrg` [`WidgetKind::Canvas`](../../crates/native-gui-core/src/widgets.rs) using an atomic display list ([`CanvasScene`](../../crates/native-gui-core/src/widgets.rs)).
+The visual surface is rendered onto an `native-gui` [`WidgetKind::Canvas`](../../crates/native-gui-core/src/widgets.rs) using an atomic display list ([`CanvasScene`](../../crates/native-gui-core/src/widgets.rs)).
 
 ```text
 ┌────────┬────────────────────────────────────────────────────────────────────────┐
@@ -717,7 +717,7 @@ use native_gui::widgets::{
     CanvasScene, CanvasRect, CanvasPrimitive, ContainerDirection, WidgetKind,
 };
 use native_gui::{Color, Ui, UiEvent, KeyCode, Modifiers, WindowOptions};
-use nrg_code_editor::buffer::{PieceTableBuffer, TextPosition, Selection, LineColumn};
+use native_gui_code_editor::buffer::{PieceTableBuffer, TextPosition, Selection, LineColumn};
 use std::time::Instant;
 
 // Assume RustLexer, LexerCache, TokenType, and EditorTheme from previous sections are in scope.
@@ -1108,7 +1108,7 @@ fn main() {
     let mut ui = Ui::new(native_gui::backend::create_default_backend());
 
     let window = ui.create_window(WindowOptions {
-        title: "nrg Code Editor".to_string(),
+        title: "native-gui Code Editor".to_string(),
         width: 900,
         height: 650,
         resizable: true,
@@ -1185,7 +1185,7 @@ fn main() {
 
 ## 6. Headless Verification & Conformance Testing
 
-To guarantee software reliability across CI environments without requiring a native display server or physical graphics hardware, `nrg` tests code editor state logic headlessly using `MockBackend`.
+To guarantee software reliability across CI environments without requiring a native display server or physical graphics hardware, `native-gui` tests code editor state logic headlessly using `MockBackend`.
 
 ### Conformance Test Suite (L1–L2)
 
@@ -1195,7 +1195,7 @@ Below is an automated test suite verifying buffer edits, undo/redo transactions,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nrg_code_editor::buffer::{PieceTableBuffer, TextPosition, Selection, BufferError};
+    use native_gui_code_editor::buffer::{PieceTableBuffer, TextPosition, Selection, BufferError};
 
     #[test]
     fn test_piece_table_insertion_and_line_queries() {

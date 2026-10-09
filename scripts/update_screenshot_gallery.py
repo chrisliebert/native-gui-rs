@@ -876,7 +876,7 @@ def generate_showcase_pages(catalog: Dict[str, Any]) -> Dict[Path, str]:
         "How it works: each app declares a *tour* (`apps/native-gui-examples/examples/common/showcase_<app>.rs`),",
         "an ordered list of steps that dispatch the same `UiEvent`s a user would. The headless suite",
         "replays every step on Mock, checks its expected result, and fails when a menu item or button",
-        "has no step. Native lanes replay one step per launch (`NGRS_SHOWCASE_STEP=<id>`) and capture it:",
+        "has no step. Native lanes replay one step per launch (`NATIVE_GUI_SHOWCASE_STEP=<id>`) and capture it:",
         "`bash scripts/capture_macos_screenshots.sh --showcase`.",
         "",
         "| App | Actions | Captured (macOS / Linux / Windows) |",
@@ -896,7 +896,7 @@ def generate_showcase_pages(catalog: Dict[str, Any]) -> Dict[Path, str]:
             GENERATED_NOTE,
             "",
             f"Example: [`{app_id}`](../../apps/native-gui-examples/examples/{app_id}.rs). "
-            f"Start any action directly with `NGRS_SHOWCASE_STEP=<id> cargo run --features <backend> --example {app_id}`.",
+            f"Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example {app_id}`.",
             "",
             f"**Sample data.** {app['sample_data']}",
             "",
@@ -1014,7 +1014,7 @@ def verify_gallery_and_manifest(
                 if entry.get("category") in INDEX_SECTIONS.values()
             )
             resolved_source_links = 0
-            for rel_path in re.findall(r"\]\((\.\./apps/(?:nrg|native-gui)-examples/examples/[^)\s]+\.rs)\)", text):
+            for rel_path in re.findall(r"\]\((\.\./apps/(?:native-gui|native-gui)-examples/examples/[^)\s]+\.rs)\)", text):
                 resolved_source_links += 1
                 if not (examples_index_md_path.parent / rel_path).resolve().is_file():
                     errors.append(f"Examples index references a missing example: {rel_path}")

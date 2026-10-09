@@ -185,7 +185,7 @@ fn main() {
     );
 
     // Persistence round-trip: save, wipe state, load, verify.
-    let path = std::env::temp_dir().join("ngrs_mock_todo_board.json");
+    let path = std::env::temp_dir().join("native_gui_mock_todo_board.json");
     board.save_to(&path).expect("save");
     board.state = todo_board::AppState::default();
     assert_eq!(board.state.progress().1, 0);
@@ -280,7 +280,7 @@ fn main() {
     assert_eq!(mutations, 0);
 
     // A foreign version is rejected, keeping defaults (R6).
-    let path = std::env::temp_dir().join("ngrs_mock_todo_board_v99.json");
+    let path = std::env::temp_dir().join("native_gui_mock_todo_board_v99.json");
     std::fs::write(
         &path,
         r#"{ "version": 99, "todo": [], "in_progress": [], "done": [] }"#,

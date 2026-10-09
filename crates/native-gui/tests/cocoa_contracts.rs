@@ -727,7 +727,7 @@ fn separator_and_grid_stacking(ui: &mut Ui<MacosBackend>) {
 /// B-874: the Cocoa `DataGrid` cell formatting and in-place editing contract.
 ///
 /// `GridCellAttr` formatting and the edit affordance were absent in this
-/// backend (B-866 child 5). This drives the registered `NRGTableBridge`
+/// backend (B-866 child 5). This drives the registered `NativeGuiTableBridge`
 /// exactly as AppKit does and asserts the native readback: the attribute
 /// colours, alignment, and bold/size font reach the `NSTextFieldCell`; the
 /// edit gate opens only for a model `GridCellEditor::Text` cell (the GTK and

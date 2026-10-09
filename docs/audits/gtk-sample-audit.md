@@ -26,7 +26,7 @@ conformance - not because a page exists upstream.
 
 Each family receives one disposition:
 
-- **Covered**: an existing nrg example, widget, or tracked program
+- **Covered**: an existing native-gui example, widget, or tracked program
   already teaches the portable lesson.
 - **Add now**: a useful native/Mock example pair (or a widget built from the
   current shared API) can be delivered without new platform services.
@@ -77,7 +77,7 @@ printing, B-171 progress dialog, B-173 media, B-175 SVG), and GTK-only chrome
 
 ## Disposition matrix
 
-| GTK example / family | What it demonstrates | Disposition | nrg coverage or next action |
+| GTK example / family | What it demonstrates | Disposition | native-gui coverage or next action |
 |---|---|---|---|
 | About Dialog | App metadata dialog | **Defer** | Compose from a window/alerts; a native About convention is not portable. |
 | Action Bar / Header Bar | Platform chrome and dialog actions | **Defer** | Native chrome varies per platform; apps compose containers and buttons. |

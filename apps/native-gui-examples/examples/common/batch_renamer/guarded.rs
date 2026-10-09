@@ -453,7 +453,7 @@ impl AnchoredDirectory {
             .duration_since(SystemTime::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let name = format!(".nrg-stage-{pid}-{time}-{index}-{nonce}.tmp");
+        let name = format!(".native-gui-stage-{pid}-{time}-{index}-{nonce}.tmp");
         validate_name(&name).map_err(|e| GuardedRenameError::InvalidFileName(e.0))?;
         Ok(name)
     }
@@ -573,7 +573,7 @@ pub struct GuardedRenameEngine<'a> {
 
 impl<'a> GuardedRenameEngine<'a> {
     pub fn new(directory: &'a AnchoredDirectory) -> Self {
-        let journal_path = directory.path().join(".nrg-rename-journal.json");
+        let journal_path = directory.path().join(".native-gui-rename-journal.json");
         Self {
             directory,
             journal_path,

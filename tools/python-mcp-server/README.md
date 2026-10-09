@@ -132,7 +132,7 @@ search, text statistics, evaluator rejections, the `system_info` tool (via a stu
   "mcpServers": {
     "python-mcp-server": {
       "command": "uv",
-      "args": ["--directory", "C:/Users/cbert/Projects/nrg/tools/python-mcp-server", "run", "python-mcp-server"],
+      "args": ["--directory", "C:/Users/cbert/Projects/native-gui-rs/tools/python-mcp-server", "run", "python-mcp-server"],
       "env": { "MCP_ALLOWED_ROOTS": "C:/Users/cbert/Projects" }
     }
   }

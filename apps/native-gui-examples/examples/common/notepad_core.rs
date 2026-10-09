@@ -1,6 +1,6 @@
 //! Backend-agnostic notepad document model (defense review R-01, backlog
 //! B-039; polish pack APP-001, backlog B-274). Pure Rust — no
-//! `nrg` dependency — so the whole document workflow (open, save,
+//! `native-gui` dependency — so the whole document workflow (open, save,
 //! dirty tracking, undo/redo, find & replace, recent files) is unit-testable
 //! headlessly.
 //!
@@ -402,7 +402,7 @@ impl RecentFiles {
 
     /// The default storage path under an application data directory.
     pub fn default_path(data_dir: &Path) -> PathBuf {
-        data_dir.join("nrg").join("notepad").join("recent.json")
+        data_dir.join("native-gui").join("notepad").join("recent.json")
     }
 
     /// Loads the list from `file`.
@@ -460,7 +460,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("ngrs_notepad_core_{nanos}.txt"))
+        std::env::temp_dir().join(format!("native_gui_notepad_core_{nanos}.txt"))
     }
 
     fn temp_dir() -> PathBuf {
@@ -468,7 +468,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("ngrs_notepad_recent_{nanos}"));
+        let dir = std::env::temp_dir().join(format!("native_gui_notepad_recent_{nanos}"));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -817,7 +817,7 @@ mod tests {
     fn recent_files_round_trip_through_versioned_json() {
         let dir = temp_dir();
         let file = RecentFiles::default_path(&dir);
-        assert_eq!(file, dir.join("nrg").join("notepad").join("recent.json"));
+        assert_eq!(file, dir.join("native-gui").join("notepad").join("recent.json"));
         let mut recent = RecentFiles::default();
         recent.record(Path::new("/tmp/one.txt"));
         recent.record(Path::new("/tmp/two.txt"));

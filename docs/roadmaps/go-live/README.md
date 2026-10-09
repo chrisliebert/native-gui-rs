@@ -2,7 +2,7 @@
 
 > **Status:** Planning baseline (2026-10-05) · **Owner:** maintainer · **Mode:** architect
 >
-> This directory is the consolidated go-live plan for taking `nrg` public on GitHub and
+> This directory is the consolidated go-live plan for taking `native-gui` public on GitHub and
 > publishing 1.0.0 to crates.io. Its locked decisions and plan are authoritative for
 > strategy; the [`go-live` skill](../../../.agents/skills/go-live/SKILL.md) is the
 > executable runbook, and [`scripts/go_live_status.py`](../../../scripts/go_live_status.py)
@@ -24,7 +24,7 @@
 These are the current maintainer decisions. Change them here first, then update the
 executable skill, state detector, and affected supporting documents in the same change.
 
-1. **Option A** — the public `nrg` repo is canonical for library code. External PRs land
+1. **Option A** — the public `native-gui` repo is canonical for library code. External PRs land
    there; the existing private lab consumes it as a submodule.
 2. **Strip backlog ids** (`B-nnn`) from everything public — code comments, docs, manifests.
 3. **Screenshots leave core** — the gallery and `docs/screenshots/` move to `native-gui-apps`.
@@ -33,9 +33,9 @@ executable skill, state detector, and affected supporting documents in the same 
    `book-update`, `go-live`.
 5. **The book is private** (possible commercial publication). No public file may link to it,
    name it, or mention the review archive.
-6. **Keep `chrisliebert/nrg` private and unchanged.** Do not rename or transfer this
+6. **Keep `chrisliebert/native-gui-rs` private and unchanged.** Do not rename or transfer this
    repository; public repositories are created under a separately selected GitHub org.
-   Candidate org names are `nrg-project` and `nrg-foundation`; neither is selected yet.
+   Candidate org names are `native-gui-project` and `native-gui-foundation`; neither is selected yet.
 7. **Publish 1.0.0 to crates.io as part of go-live** (PRD goal 2.1).
 8. **Legal is a review package for counsel**, not a self-service legal opinion. MIT is
    the current license; the maintainer must resolve the MIT-only versus
@@ -45,11 +45,11 @@ executable skill, state detector, and affected supporting documents in the same 
 
 | Repo | Visibility | Contents |
 |---|---|---|
-| `nrg` | public | `crates/*` (core, mock, gtk, win32, cocoa), a few `gui_widget_*` examples in `crates/native-gui/examples/`, public docs (reference, guides, platforms, decisions, quality), core CI and hygiene scripts |
+| `native-gui` | public | `crates/*` (core, mock, gtk, win32, cocoa), a few `gui_widget_*` examples in `crates/native-gui/examples/`, public docs (reference, guides, platforms, decisions, quality), core CI and hygiene scripts |
 | `native-gui-apps` | public | `apps/native-gui-examples` (+ `common/`), `apps/native-gui-builder` (WYSIWYG), screenshots + gallery, capture scripts |
-| `nrg-tools` | public | `tools/mcp`, `tools/python-mcp-server`, `tools/size-probe` |
-| `nrg-template` | public | `starter-template` (cargo-generate) |
-| `chrisliebert/nrg` (lab) | **private, unchanged** | everything else: `private/` (book, reviews, business, marketing, blog), backlog + archive, lab-only skills, this skill and script; the four public repos as submodules; `.cargo/config.toml` `[patch]` pointing git deps at the local `nrg/` submodule |
+| `native-gui-tools` | public | `tools/mcp`, `tools/python-mcp-server`, `tools/size-probe` |
+| `native-gui-template` | public | `starter-template` (cargo-generate) |
+| `chrisliebert/native-gui-rs` (lab) | **private, unchanged** | everything else: `private/` (book, reviews, business, marketing, blog), backlog + archive, lab-only skills, this skill and script; the four public repos as submodules; `.cargo/config.toml` `[patch]` pointing git deps at the local `native-gui/` submodule |
 
 ## Phase map (from `scripts/go_live_status.py`)
 

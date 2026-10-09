@@ -6,7 +6,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 pub const SCHEMA_VERSION: u32 = 1;
-pub const APP_DIR: &str = "nrg/calendar-planner";
+pub const APP_DIR: &str = "native-gui/calendar-planner";
 pub const FILE_NAME: &str = "appointments.tsv";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -288,7 +288,7 @@ mod tests {
     /// successful save.
     #[test]
     fn save_is_atomic_and_a_failed_save_keeps_the_previous_file() {
-        let dir = std::env::temp_dir().join(format!("ngrs_planner_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("native_gui_planner_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("calendar.tsv");

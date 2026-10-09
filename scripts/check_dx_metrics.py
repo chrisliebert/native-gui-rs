@@ -67,7 +67,7 @@ COOKBOOK = Path("docs/guides/cookbook.md")
 EXAMPLES_INDEX = Path("docs/examples-index.md")
 
 DEPENDENCY_PIN = re.compile(
-    r'^(?P<pkg>native-gui|native-gui-rs|nrg)\s*=\s*\{(?P<body>[^}]+)\}',
+    r'^(?P<pkg>native-gui|native-gui-rs)\s*=\s*\{(?P<body>[^}]+)\}',
     re.MULTILINE,
 )
 
@@ -148,7 +148,9 @@ def scan_manifest(text: str) -> list[str]:
         manifest = tomllib.loads(text)
     except tomllib.TOMLDecodeError as err:
         return [f"{MANIFEST}: invalid TOML: {err}"]
-    dep = manifest.get("dependencies", {}).get("native-gui") or manifest.get("dependencies", {}).get("nrg")
+    dep = manifest.get("dependencies", {}).get("native-gui") or manifest.get(
+        "dependencies", {}
+    ).get("native-gui-rs")
     if not isinstance(dep, dict):
         return [f"{MANIFEST}: native-gui must use the GitHub dependency, not a crates.io version"]
     issues: list[str] = []
@@ -167,15 +169,14 @@ def render_manifest(text: str, repo_root: Path) -> str:
         parsed_toml = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
         parsed_toml = {}
-    if "native-gui" not in parsed_toml.get("dependencies", {}) and "native-gui-rs" not in parsed_toml.get("dependencies", {}):
-        issues = scan_manifest(text)
-        if issues:
-            raise ValueError(" / ".join(issues))
+    issues = scan_manifest(text)
+    if issues:
+        raise ValueError(" / ".join(issues))
     rendered = text.replace(PROJECT_PLACEHOLDER, PROJECT_NAME)
 
     def local_dependency(pkg: str, dep: dict) -> dict:
         facade_dir = Path(repo_root) / "crates" / "native-gui"
-        target_path = facade_dir if facade_dir.is_dir() else Path(repo_root) / "crates" / "nrg"
+        target_path = facade_dir if facade_dir.is_dir() else Path(repo_root) / "crates" / "native-gui"
         return {
             "path": target_path.resolve().as_posix(),
             **{
@@ -216,7 +217,7 @@ def render_manifest(text: str, repo_root: Path) -> str:
         return f"[dependencies.{pkg}]\n{body}\n\n"
 
     return re.sub(
-        r"^\[dependencies\.(?P<pkg>native-gui|native-gui-rs|nrg)\][^\S\n]*\n"
+        r"^\[dependencies\.(?P<pkg>native-gui|native-gui-rs)\][^\S\n]*\n"
         r"(?P<body>.*?)(?=^\[|\Z)",
         _replace_table,
         rendered,
@@ -287,7 +288,7 @@ def check_cargo(repo_root: Path, *, run: bool) -> tuple[list[str], list[str]]:
         issues.append("cargo not found: cannot verify the rendered starter template")
         return issues, warnings
 
-    with tempfile.TemporaryDirectory(prefix="ngrs-starter-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="native-gui-starter-") as tmp:
         dest = render_template(repo_root, Path(tmp) / "starter-check")
         checked = run_cargo(dest, ["check"])
         if checked.returncode != 0:

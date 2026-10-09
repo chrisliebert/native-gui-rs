@@ -58,7 +58,7 @@ pub enum VulkanCanvasHandle {
 /// Control-flow answer for the UI event runners (`*_with` variants).
 ///
 /// [`LoopFlow::Continue`] keeps the runner going; [`LoopFlow::Exit`] stops
-/// it after the current event. The `nrg` facade's `app` module mirrors these
+/// it after the current event. The `native-gui` facade's `app` module mirrors these
 /// values as `app::AppFlow` for its `App` trait.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LoopFlow {
@@ -2842,7 +2842,7 @@ impl<B: Backend> Ui<B> {
         Ok(self.preferred_widths.get(&widget_id).copied())
     }
 
-    /// Sets the layout style on a widget using nrg-owned layout types (B-1084 / B-1080).
+    /// Sets the layout style on a widget using Native GUI-owned layout types (B-1084 / B-1080).
     ///
     /// Validates all numeric constraints (finite numbers, non-negative factors and dimensions)
     /// before applying the style and schedules an incremental layout invalidation pass.
@@ -2869,7 +2869,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Returns the current layout style of a widget as an nrg-owned [`crate::layout::Style`] (B-1084 / B-1080).
+    /// Returns the current layout style of a widget as an native-gui-owned [`crate::layout::Style`] (B-1084 / B-1080).
     pub fn layout_style(&self, widget_id: WidgetId) -> GuiResult<crate::layout::Style> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -5814,7 +5814,7 @@ impl<B: Backend> Ui<B> {
     /// closed, the handler answered [`LoopFlow::Exit`], or the budget elapsed
     /// — see [`RunStop`] for which.
     ///
-    /// This is the library half of the `NGRS_<APP>_AUTOCLOSE_MS` contract the
+    /// This is the library half of the `NATIVE_GUI_<APP>_AUTOCLOSE_MS` contract the
     /// example-level hook established (B-442): an unattended capture run must
     /// end by itself, because the runner's `TERM` can only ever be reported as
     /// a hang. The budget itself is resolved by

@@ -35,7 +35,7 @@ Most text editor components fail when moving from simple demos to production env
 - **UI Freezes:** Synchronous file reading blocks the platform event pump, causing the OS to report the window as "Not Responding".
 - **Screen Reader Invisibility:** Assistive technology treats foreign custom-drawn text canvases as opaque black boxes, locking out visually impaired engineers.
 
-`nrg` addresses each of these failure modes systematically in the final GA tier.
+`native-gui` addresses each of these failure modes systematically in the final GA tier.
 
 ---
 
@@ -186,7 +186,7 @@ All StyledText implementations must satisfy the following performance ceilings w
 
 For developers migrating legacy wxWidgets applications to `native-gui`:
 
-| wxStyledTextCtrl Method | nrg Equivalent | Architectural Advantage |
+| wxStyledTextCtrl Method | native-gui Equivalent | Architectural Advantage |
 |---|---|---|
 | `CreateDocument()` / `SetDocPointer()` | `ui.styled_text(w)?.create_document()?` / `set_active_document()` | Type-safe handles; memory leaks prevented by Rust RAII. |
 | `AddText(len, str)` | `ui.styled_text(w)?.append_text("...")` | Strict UTF-8 verification; no buffer overflows. |

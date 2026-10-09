@@ -1043,7 +1043,7 @@ fn gtk_system_tray_contracts() {
     if !GtkBackend::tray_icon_supported() {
         return;
     }
-    let tray_id = match ui.create_tray_icon("NRG GTK Tray Contract") {
+    let tray_id = match ui.create_tray_icon("Native GUI GTK Tray Contract") {
         Ok(id) => id,
         Err(GuiError::UnsupportedCapability(_)) => return,
         Err(error) => panic!("unexpected GTK tray registration failure: {error:?}"),
@@ -1051,7 +1051,7 @@ fn gtk_system_tray_contracts() {
     assert!(ui.backend().has_tray_icon(tray_id));
     assert_eq!(
         ui.backend().tray_icon_tooltip(tray_id).as_deref(),
-        Some("NRG GTK Tray Contract")
+        Some("Native GUI GTK Tray Contract")
     );
     assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(None));
     assert_eq!(ui.backend().tray_icon_visible(tray_id), Some(true));

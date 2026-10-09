@@ -21,7 +21,7 @@ clipboard. Examples include rich formatted text (HTML / RTF from text editors), 
 (screenshots, diagrams, photo crops), and application-specific structured data (CAD models,
 WYSIWYG layout nodes, spreadsheet cell matrices).
 
-Today, `nrg` provides only a minimal, text-only clipboard API:
+Today, `native-gui` provides only a minimal, text-only clipboard API:
 - `Backend::set_clipboard_text(&str)`
 - `Backend::clipboard_text() -> Option<String>`
 

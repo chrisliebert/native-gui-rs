@@ -303,7 +303,7 @@ fn main() {
     let mut window_size: (i32, i32) = (318, 322);
 
     // B-442: a capture/smoke runner can bound this run with
-    // NGRS_CALCULATOR_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    // NATIVE_GUI_CALCULATOR_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {
         if autoclose.expired() {
@@ -330,7 +330,7 @@ fn main() {
                     } else if item_id == mi_paste {
                         paste_requested = true;
                     } else if item_id == mi_about {
-                        pending_status = Some("Calculator — nrg demo (v0.1.1)".to_owned());
+                        pending_status = Some("Calculator — Native GUI demo (v0.1.1)".to_owned());
                     } else if item_id == mi_standard {
                         mode_toggle = Some(false);
                     } else if item_id == mi_scientific {

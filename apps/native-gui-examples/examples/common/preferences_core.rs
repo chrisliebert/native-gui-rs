@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 /// Schema version written to disk; foreign versions are rejected on load.
 pub const SCHEMA_VERSION: u32 = 1;
 /// Application folder inside `Ui::app_data_dir()`.
-pub const APP_DIR: &str = "nrg";
+pub const APP_DIR: &str = "native-gui";
 /// Settings file name inside the application folder.
 pub const FILE_NAME: &str = "preferences.json";
 
@@ -492,7 +492,7 @@ mod tests {
 
     fn temp_path(name: &str) -> PathBuf {
         let unique = format!(
-            "ngrs-prefs-{}-{}-{name}",
+            "native-gui-prefs-{}-{}-{name}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

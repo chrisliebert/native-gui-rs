@@ -166,7 +166,7 @@ function Measure-WorkingSet {
 # exe = path relative to build_dir; title = the window title the app shows.
 $targets = @(
     [pscustomobject]@{
-        name = 'nrg'
+        name = 'native-gui'
         note = 'gui_widget_window example, windows-backend feature (Win32 controls)'
         build_dir = $root
         build_args = @('build', '--release', '--example', 'gui_widget_window', '--features', 'windows-backend')
@@ -403,7 +403,7 @@ Interpreting the columns:
 
 - **Release exe** is the single executable in `target/release`. It excludes
   runtime prerequisites such as WebView2 (Tauri) or GTK4 (the Linux
-  nrg lane), which are called out per row.
+  native-gui lane), which are called out per row.
 - **Time-to-window** measures process start to first visible window and
   includes runtime initialization (WebView2 startup for Tauri, GL/wgpu surface
   setup for egui/iced). It is a cold-launch median on a host that was running

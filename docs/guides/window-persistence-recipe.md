@@ -6,7 +6,7 @@
 
 A polished desktop application remembers where the user put it. When launched, it should return to its previous position, size, and maximized state. Crucially, it must handle external display topology shifts gracefully: if the user disconnects an external monitor while the application is closed, the window must **never open off-screen in an unreachable void**.
 
-This guide demonstrates how to persist window geometry on exit and restore it on launch using `nrg`'s built-in, platform-agnostic [`WindowGeometry`](../../crates/native-gui-core/src/window_state.rs) engine and [`DisplayInfo`](../../crates/native-gui-core/src/displays.rs) query APIs.
+This guide demonstrates how to persist window geometry on exit and restore it on launch using `native-gui`'s built-in, platform-agnostic [`WindowGeometry`](../../crates/native-gui-core/src/window_state.rs) engine and [`DisplayInfo`](../../crates/native-gui-core/src/displays.rs) query APIs.
 
 ## Feature Requirement
 
@@ -14,7 +14,7 @@ The default `full` feature does not enable JSON support. Add `serde` to the `nat
 `save_window_geometry_to_path`, and `load_window_geometry_from_path`:
 
 ```toml
-nrg = { version = "1", features = ["serde"] }
+native-gui = { version = "1", features = ["serde"] }
 ```
 
 The geometry types and display-clamping helpers remain available with
@@ -154,7 +154,7 @@ impl PersistentApp {
     pub fn new() -> Self {
         // Resolve application config directory: e.g. ~/.config/myapp/window.json
         let mut config_path = std::env::temp_dir();
-        config_path.push("nrg_demo_window_state.json");
+        config_path.push("native_gui_demo_window_state.json");
 
         Self {
             window_id: WidgetId(0),

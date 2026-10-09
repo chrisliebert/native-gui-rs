@@ -24,7 +24,7 @@ This contract specifies the normative data structures, state machines, math rout
 
 ## 2. Architectural Overview
 
-All stretch functionality adheres to the core `nrg` architectural invariant (**AGENTS.md**):
+All stretch functionality adheres to the core `native-gui` architectural invariant (**AGENTS.md**):
 - **Core Raster Logic in `paint_core.rs`**: Completely headless and platform-agnostic. All geometry math, pixel blending, rasterization, and history storage operate directly on `Rgba8Image` buffers.
 - **Command & Input Translation in `paint_shell_core.rs`**: Keyboard shortcuts, action mapping, zoom step arithmetic, and canvas anchor point translations are decoupled from OS events.
 - **Thin Native Presentation in `gui_paint.rs`**: Native Win32/GTK4/Cocoa window, toolbar buttons, canvas surface display, and status bar text.

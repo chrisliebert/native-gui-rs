@@ -281,7 +281,7 @@ fn main() {
     // 14. Async transfer pipeline (FS-313): a worker copies on its own
     // thread and posts progress/finish through the task pipeline, exactly
     // like the native shell's paste handler (B-487).
-    let tmp = std::env::temp_dir().join(format!("ngrs-fs313-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("native-gui-fs313-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(tmp.join("src")).expect("create src");
     std::fs::create_dir_all(tmp.join("dst")).expect("create dst");
@@ -630,7 +630,7 @@ fn main() {
     );
 
     // Message presentation (about):
-    file_manager_ops::show_message(&mut ui, &dialog, "About", "nrg 1.0.0 · MIT").expect("message");
+    file_manager_ops::show_message(&mut ui, &dialog, "About", "Native GUI 1.0.0 · MIT").expect("message");
     assert!(dialog.is_visible());
     assert_eq!(ui.focused(), Some(dialog.ok));
     assert_eq!(

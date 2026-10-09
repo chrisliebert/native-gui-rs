@@ -10,7 +10,7 @@
 
 ## 1. Context and Problem Statement
 
-Desktop collection widgets—`ListView`, `DataList`, `DataGrid`, and `TreeView`—present structured collections of records, trees, and tabular data. In `nrg`, these widgets share a high-level API for item population, multi-selection, row drag-and-drop, and cell/row activation.
+Desktop collection widgets—`ListView`, `DataList`, `DataGrid`, and `TreeView`—present structured collections of records, trees, and tabular data. In `native-gui`, these widgets share a high-level API for item population, multi-selection, row drag-and-drop, and cell/row activation.
 
 On macOS (Cocoa/AppKit), collection rendering is governed by `NSTableView` and `NSOutlineView` hosted within an `NSScrollView`. AppKit relies entirely on the Objective-C runtime delegate and data source patterns:
 1. `NSTableViewDataSource` and `NSTableViewDelegate` are informal / formal Objective-C protocols requiring explicit selector signatures (`numberOfRowsInTableView:`, `tableView:objectValueForTableColumn:row:`, `tableViewSelectionDidChange:`).
@@ -27,16 +27,16 @@ This contract defines the normative specification for the AppKit table-view coll
 
 ---
 
-## 2. Architecture of the NRGTableBridge
+## 2. Architecture of the NativeGuiTableBridge
 
 ### 2.1 Runtime Class Registration
 
-In `crates/native-gui-cocoa/src/lib.rs`, a custom Objective-C class `NRGTableBridge` is registered with the Objective-C runtime:
+In `crates/native-gui-cocoa/src/lib.rs`, a custom Objective-C class `NativeGuiTableBridge` is registered with the Objective-C runtime:
 ```rust
 let superclass = class!(NSObject);
-let mut decl = ClassDecl::new("NRGTableBridge", superclass)
-    .expect("NRGTableBridge class declaration");
-decl.add_ivar::<usize>("ngrsWidgetId");
+let mut decl = ClassDecl::new("NativeGuiTableBridge", superclass)
+    .expect("NativeGuiTableBridge class declaration");
+decl.add_ivar::<usize>("native_guiWidgetId");
 // Register explicit selector implementations:
 // ... Data Source methods ...
 // ... Delegate methods ...
@@ -59,7 +59,7 @@ decl.register();
 
 ## 3. Objective-C Protocol and Selector Contract
 
-The `NRGTableBridge` instance implements the exact selector signatures required by AppKit:
+The `NativeGuiTableBridge` instance implements the exact selector signatures required by AppKit:
 
 ### 3.1 NSTableViewDataSource Methods
 
@@ -76,7 +76,7 @@ The `NRGTableBridge` instance implements the exact selector signatures required 
 | `tableViewSelectionDidChange:` | Notifies row selection change. | Reads `selectedRowIndexes`. Posts `SelectionChanged` and `MultiSelectionChanged`. |
 | `tableView:heightOfRow:` | Dynamic row height. | Returns custom configured row height or default 22.0 pt. |
 | `tableView:isGroupRow:` | Identifies section headers. | Returns `YES` for frozen header rows in DataGrid; `NO` otherwise. |
-| `ngrsHandleActivation:` | Action for `doubleAction`. | Reads `clickedRow`; if valid, posts `UiEvent::Activated { widget_id, index: Some(row) }`. |
+| `native_guiHandleActivation:` | Action for `doubleAction`. | Reads `clickedRow`; if valid, posts `UiEvent::Activated { widget_id, index: Some(row) }`. |
 
 ### 3.3 NSOutlineViewDataSource & Delegate Methods
 
@@ -148,7 +148,7 @@ When `Ui::set_row_drag(widget_id, is_source, is_target)` is enabled:
 
 1. **Identity Release**: On `remove(widget_id)`:
    - Any retained `NSNumber` tokens associated with tree items are explicitly released.
-   - The `NRGTableBridge` instance is detached from `[tableView setDelegate:nil]` and `[tableView setDataSource:nil]`.
+   - The `NativeGuiTableBridge` instance is detached from `[tableView setDelegate:nil]` and `[tableView setDataSource:nil]`.
    - The table view is unhooked from its parent `NSScrollView`.
 2. **Zero Dangling Selectors**: Detaching delegate and data source pointers prior to view deallocation guarantees no asynchronous OS pump ticks trigger callbacks into destroyed Rust state.
 
@@ -210,7 +210,7 @@ UiEvent::Activated {
 
 | Scenario ID | Test Case | Target Assertion |
 |---|---|---|
-| `COCOA-TBL-001` | NSTableView Dynamic Class Creation | Verify `NRGTableBridge` class registers successfully with runtime ivars. |
+| `COCOA-TBL-001` | NSTableView Dynamic Class Creation | Verify `NativeGuiTableBridge` class registers successfully with runtime ivars. |
 | `COCOA-TBL-002` | List Row Population Count | Call `set_data_list_items` with 5 items; verify `numberOfRowsInTableView:` returns 5. |
 | `COCOA-TBL-003` | Cell String Value Vend | Request object value for row 2, col 0; verify returns matching `NSString`. |
 | `COCOA-TBL-004` | Selection Changed Single Event | Select row 3; verify `UiEvent::SelectionChanged { index: Some(3) }` is emitted. |

@@ -27,7 +27,7 @@ static FIXTURE_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 fn temp_fixture_path() -> PathBuf {
     let id = FIXTURE_COUNTER.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!("nrg-sqlite-fixture-{}-{id}.db", std::process::id()))
+    std::env::temp_dir().join(format!("native-gui-sqlite-fixture-{}-{id}.db", std::process::id()))
 }
 
 fn test_schema_loading() {

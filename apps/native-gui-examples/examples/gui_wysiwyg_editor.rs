@@ -109,7 +109,7 @@ fn main() {
     // the locale choice persists under app-data, never CWD-relative.
     let app_data_root = ui.app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
     let design_file = app_data_root
-        .join("nrg")
+        .join("native-gui")
         .join("wysiwyg-editor")
         .join("design.native-gui-design.json");
     let mut localizer = strings::localizer();
@@ -836,7 +836,7 @@ fn main() {
     let autosave_clock = std::time::Instant::now();
 
     // B-442: a capture/smoke runner can bound this run with
-    // NGRS_WYSIWYG_EDITOR_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS); the
+    // NATIVE_GUI_WYSIWYG_EDITOR_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS); the
     // canvas-evidence mode above keeps its own NATIVE_GUI_CANVAS_EVIDENCE window.
     let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {

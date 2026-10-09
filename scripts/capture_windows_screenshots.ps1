@@ -529,7 +529,7 @@ if ($Showcase) {
 }
 
 Write-Host "========================================================" -ForegroundColor Cyan
-Write-Host " nrg Windows Screenshot Capture Tool" -ForegroundColor Cyan
+Write-Host " native-gui Windows Screenshot Capture Tool" -ForegroundColor Cyan
 Write-Host " Target Category: $Category | Examples to capture: $($TargetExamples.Count)" -ForegroundColor Cyan
 Write-Host " Output Directory: $BaseOutDir" -ForegroundColor Cyan
 Write-Host "========================================================" -ForegroundColor Cyan
@@ -641,7 +641,7 @@ foreach ($ex in $TargetExamples) {
     }
 
     # GALLERY-013 / B-363: the photo-gallery example documents
-    # `NGRS_GALLERY_FOLDER` as the capture hook (its header, lines 11-14), so
+    # `NATIVE_GUI_GALLERY_FOLDER` as the capture hook (its header, lines 11-14), so
     # seed a deterministic synthetic sample set and pin APPDATA before
     # launch. A documented re-capture must never scan (or commit) the
     # machine's personal Pictures folder, and the frames must stay
@@ -665,9 +665,9 @@ foreach ($ex in $TargetExamples) {
         }
         $scratchAppData = Join-Path $RootDir "target\capture-appdata"
         New-Item -ItemType Directory -Force -Path $scratchAppData | Out-Null
-        $envRestore['NGRS_GALLERY_FOLDER'] = $env:NGRS_GALLERY_FOLDER
+        $envRestore['NATIVE_GUI_GALLERY_FOLDER'] = $env:NATIVE_GUI_GALLERY_FOLDER
         $envRestore['APPDATA'] = $env:APPDATA
-        $env:NGRS_GALLERY_FOLDER = $samples
+        $env:NATIVE_GUI_GALLERY_FOLDER = $samples
         $env:APPDATA = $scratchAppData
         # The gallery fills its grid asynchronously (tiles stay hidden until
         # their 320x240 thumbnails decode), so give the sample set time to
@@ -681,7 +681,7 @@ foreach ($ex in $TargetExamples) {
         # stay reproducible across machines. The fixture lives under the
         # shared Public profile, so even the breadcrumb/path input shows no
         # personal user name; it is removed again after the capture.
-        $fixture = Join-Path $env:PUBLIC "ngrs-capture-fixture"
+        $fixture = Join-Path $env:PUBLIC "native-gui-capture-fixture"
         if (Test-Path $fixture) { Remove-Item -Path $fixture -Recurse -Force }
         foreach ($dir in 'Documents', 'Pictures', 'Projects', 'Downloads', 'src', 'docs') {
             New-Item -ItemType Directory -Force -Path (Join-Path $fixture $dir) | Out-Null
@@ -701,9 +701,9 @@ foreach ($ex in $TargetExamples) {
         }
         $scratchAppData = Join-Path $RootDir "target\capture-appdata"
         New-Item -ItemType Directory -Force -Path $scratchAppData | Out-Null
-        $envRestore['NGRS_FILE_MANAGER_FOLDER'] = $env:NGRS_FILE_MANAGER_FOLDER
+        $envRestore['NATIVE_GUI_FILE_MANAGER_FOLDER'] = $env:NATIVE_GUI_FILE_MANAGER_FOLDER
         $envRestore['APPDATA'] = $env:APPDATA
-        $env:NGRS_FILE_MANAGER_FOLDER = $fixture
+        $env:NATIVE_GUI_FILE_MANAGER_FOLDER = $fixture
         $env:APPDATA = $scratchAppData
     }
     elseif ($ex -eq 'gui_batch_renamer') {
@@ -713,8 +713,8 @@ foreach ($ex in $TargetExamples) {
         [System.IO.File]::WriteAllText((Join-Path $fixture "invoice.txt"), "Synthetic invoice fixture.`n")
         [System.IO.File]::WriteAllText((Join-Path $fixture "photo.txt"), "Synthetic photo fixture.`n")
         [System.IO.File]::WriteAllText((Join-Path $fixture "report.txt"), "Synthetic report fixture.`n")
-        $envRestore['NGRS_BATCH_RENAMER_FOLDER'] = $env:NGRS_BATCH_RENAMER_FOLDER
-        $env:NGRS_BATCH_RENAMER_FOLDER = $fixture
+        $envRestore['NATIVE_GUI_BATCH_RENAMER_FOLDER'] = $env:NATIVE_GUI_BATCH_RENAMER_FOLDER
+        $env:NATIVE_GUI_BATCH_RENAMER_FOLDER = $fixture
     }
 
     $steps = @('')
@@ -722,7 +722,7 @@ foreach ($ex in $TargetExamples) {
         $steps = @()
         $pinfo = New-Object System.Diagnostics.ProcessStartInfo
         $pinfo.FileName = (Resolve-Path $exePath).Path
-        $pinfo.EnvironmentVariables['NGRS_SHOWCASE_LIST'] = '1'
+        $pinfo.EnvironmentVariables['NATIVE_GUI_SHOWCASE_LIST'] = '1'
         $pinfo.UseShellExecute = $false
         $pinfo.RedirectStandardOutput = $true
         $listProc = [System.Diagnostics.Process]::Start($pinfo)
@@ -751,8 +751,8 @@ foreach ($ex in $TargetExamples) {
     foreach ($stepId in $steps) {
         $stepEnvRestore = @{}
         if ($Showcase -and -not [string]::IsNullOrEmpty($stepId)) {
-            $stepEnvRestore['NGRS_SHOWCASE_STEP'] = $env:NGRS_SHOWCASE_STEP
-            $env:NGRS_SHOWCASE_STEP = $stepId
+            $stepEnvRestore['NATIVE_GUI_SHOWCASE_STEP'] = $env:NATIVE_GUI_SHOWCASE_STEP
+            $env:NATIVE_GUI_SHOWCASE_STEP = $stepId
             $destPath = Join-Path $ShowcaseOutDir (Join-Path $ex "$stepId.png")
             Write-Host "  Launching $ex (step $stepId)..."
         } else {

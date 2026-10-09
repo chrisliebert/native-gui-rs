@@ -36,11 +36,11 @@
 | # | Gap | Current state | Required action | Owner |
 |---|---|---|---|---|
 | L-01 | **Core license text** | [`LICENSE`](../../../LICENSE) currently contains the MIT text and "Copyright (c) 2026 Native GUI contributors" | Counsel confirms the license file(s) match the maintainer's recorded MIT-only or `MIT OR Apache-2.0` choice, use standard text, and identify contributors appropriately | counsel |
-| L-02 | **Contributor License Agreement (CLA)** | Only a **summary** in [`EULA-DRAFT.md`](../../../docs/business/EULA-DRAFT.md) Appendix A; no standalone CLA | Counsel drafts a standalone CLA (individual + corporate) that the public `nrg` repo will require for external PRs (Option A makes external contributions the norm) | counsel |
+| L-02 | **Contributor License Agreement (CLA)** | Only a **summary** in [`EULA-DRAFT.md`](../../../docs/business/EULA-DRAFT.md) Appendix A; no standalone CLA | Counsel drafts a standalone CLA (individual + corporate) that the public `native-gui` repo will require for external PRs (Option A makes external contributions the norm) | counsel |
 | L-03 | **Core-license vs Premium boundary** | EULA Preamble states the boundary, but the public README/`LICENSE` do not explain it | Counsel reviews the public-facing wording so a reader cannot confuse the selected open-source core license with the Premium offering; confirm no public file implies Premium is required | counsel |
 | L-04 | **`SECURITY.md`** | Absent | Counsel reviews the vulnerability disclosure policy (contact, scope, safe-harbor language, response SLA) for the public repos | counsel + maintainer |
 | L-05 | **`CODE_OF_CONDUCT.md`** | Absent | Counsel reviews the contributor covenant for the public repos | counsel |
-| L-06 | **Trademark** | "nrg" name + logo in use; no trademark filing or policy | Counsel advises on trademark search/filing for "nrg" and the logo, and drafts a short trademark-usage policy for the public repos | counsel |
+| L-06 | **Trademark** | "native-gui" name + logo in use; no trademark filing or policy | Counsel advises on trademark search/filing for "native-gui" and the logo, and drafts a short trademark-usage policy for the public repos | counsel |
 | L-07 | **Privacy** | No privacy policy; EULA §11 references telemetry/infrastructure/license-verification | Counsel drafts a privacy policy covering any data collected (telemetry, license verification, sponsor/donation data) — required before any data collection goes live | counsel |
 | L-08 | **Funding terms** | [`FUNDING.yml`](../../../.github/FUNDING.yml) lists `chrisliebert`; Sponsors onboarding unverified | Counsel confirms the funding/sponsorship terms (tax treatment, no-ownership-of-IP clause) and that the funding button will not create an unintended license grant | counsel |
 
@@ -96,13 +96,13 @@ standalone CLA with:
 - Adopt the Contributor Covenant (version to be confirmed by counsel) or an equivalent.
 - Scope: the public repos, issue tracker, and any community channels.
 - Enforcement roles and reporting channel.
-- A note that the private lab (`chrisliebert/nrg`) is not subject to the public CoC.
+- A note that the private lab (`chrisliebert/native-gui-rs`) is not subject to the public CoC.
 
 ### 2.4 Trademark-usage policy (draft skeleton)
 
-- Statement of what "nrg" and the logo may and may not be used for by third parties.
-- A "nrg is a trademark of [holder]" line for the public repos.
-- Guidance for adopters listing nrg in their `ADOPTERS`/credits.
+- Statement of what "native-gui" and the logo may and may not be used for by third parties.
+- A "native-gui is a trademark of [holder]" line for the public repos.
+- Guidance for adopters listing native-gui in their `ADOPTERS`/credits.
 
 ### 2.5 Privacy policy (draft skeleton)
 

@@ -1,10 +1,10 @@
-# `tools/size-probe` — NRG Size Probe & Budget Guardrails
+# `tools/size-probe` — Native GUI Size Probe & Budget Guardrails
 
 A standalone, non-published (`publish = false`) binary and measurement tool that serves as a continuous integration size guardrail (B-826 / LEAN-P5).
 
 ## Purpose
 
-1. **Strict Binary Size Budgeting**: Builds a minimal `hello-button` application using `nrg` with `--no-default-features` across release profiles (`release-small`, `release-fast`, `release`) and backends.
+1. **Strict Binary Size Budgeting**: Builds a minimal `hello-button` application using `native-gui` with `--no-default-features` across release profiles (`release-small`, `release-fast`, `release`) and backends.
 2. **Automated CI Failure**: Fails if stripped binary size exceeds the committed budget by more than **5%**.
 3. **Dependency Graph Inspection**: Produces clean `cargo tree -e normal` snapshots of the minimal dependency graph.
 4. **Packaging Verification**: Validates crate packaging allowlists and enforces that internal tooling is never published.

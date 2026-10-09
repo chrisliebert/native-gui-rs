@@ -1,1 +1,1 @@
-//! NRG runnable examples and demo harness.
+//! Native GUI runnable examples and demo harness.

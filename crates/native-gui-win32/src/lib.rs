@@ -4693,7 +4693,7 @@ impl IRawElementProviderSimple_Impl for NativeGuiUiaProvider_Impl {
                     ),
                 )
             }
-            UIA_FrameworkIdPropertyId => variant_bstr("nrg"),
+            UIA_FrameworkIdPropertyId => variant_bstr("native-gui"),
             // DEFENSE-007b (d): the shared widget id doubles as the UIA
             // automation id, so a client can target the element by the same
             // id the application model uses.
@@ -5444,7 +5444,7 @@ impl IRawElementProviderSimple_Impl for NativeGuiUiaGridRow_Impl {
                     unsafe { grid_row_screen_rect(hwnd, row) }.is_none(),
                 )
             }
-            UIA_FrameworkIdPropertyId => variant_bstr("nrg"),
+            UIA_FrameworkIdPropertyId => variant_bstr("native-gui"),
             _ => VARIANT::default(),
         };
         Ok(value)
@@ -5646,7 +5646,7 @@ impl IRawElementProviderSimple_Impl for NativeGuiUiaCanvasPrimitive_Impl {
                     unsafe { canvas_primitive_screen_rect(hwnd, index) }.is_none(),
                 )
             }
-            UIA_FrameworkIdPropertyId => variant_bstr("nrg"),
+            UIA_FrameworkIdPropertyId => variant_bstr("native-gui"),
             _ => VARIANT::default(),
         };
         Ok(value)
@@ -17999,7 +17999,7 @@ mod tests {
             unsafe { element.CurrentFrameworkId() }
                 .expect("framework")
                 .to_string(),
-            "nrg"
+            "native-gui"
         );
 
         // Unmodelled properties keep the host provider's answers: the native
@@ -24423,7 +24423,7 @@ mod tests {
         assert_eq!(err, GuiError::UnsupportedWidget("set_rich_text_images"));
 
         // Also test streaming a real PNG file into RichEdit
-        let tmp_png = std::env::temp_dir().join("nrg_test_inline_img.png");
+        let tmp_png = std::env::temp_dir().join("native_gui_test_inline_img.png");
         let png_bytes: [u8; 67] = [
             0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
             0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,

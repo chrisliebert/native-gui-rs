@@ -7,7 +7,7 @@
 
 While standard native widgets (buttons, text inputs, splitters, tree views) provide the chrome of desktop applications, specialized domains—such as data visualizers, CAD viewports, node graph editors, digital audio workstations, oscilloscope monitors, and vector illustration tools—require a dedicated, high-performance 2D drawing canvas.
 
-`Native GUI` (`native-gui`) delivers 2D drawing through [`WidgetKind::Canvas`](../../crates/native-gui-core/src/widgets.rs). Unlike traditional GUI toolkits that invert control by executing immediate-mode paint callbacks during operating system expose loops, `nrg` employs an **atomic, retained display-list architecture**. The application records or mutates an immutable scene representation on the UI thread, and native platform engines (Direct2D/GDI on Windows, Cairo/Pango on Linux, Core Graphics/AppKit on macOS) replay that scene deterministically at native compositor refresh rates.
+`Native GUI` (`native-gui`) delivers 2D drawing through [`WidgetKind::Canvas`](../../crates/native-gui-core/src/widgets.rs). Unlike traditional GUI toolkits that invert control by executing immediate-mode paint callbacks during operating system expose loops, `native-gui` employs an **atomic, retained display-list architecture**. The application records or mutates an immutable scene representation on the UI thread, and native platform engines (Direct2D/GDI on Windows, Cairo/Pango on Linux, Core Graphics/AppKit on macOS) replay that scene deterministically at native compositor refresh rates.
 
 This recipe provides a comprehensive architectural guide and practical recipes for constructing retained display lists, lowering primitives across native platforms, managing device-independent coordinates, building interactive manipulation tools, and implementing rock-solid 60 FPS animation loops without memory leaks or frame drops.
 
@@ -30,9 +30,9 @@ In modern desktop environments (Windows Desktop Window Manager / DirectCompositi
 3. **Unpredictable Latency:** Heavy calculations inside the paint handler cause the window manager to mark the application as "Not Responding".
 4. **Platform Inconsistency:** macOS flips coordinate systems; Windows GDI uses device integers; GTK4 enforces subpixel double buffering. Forcing application code to handle these nuances leaks platform abstractions.
 
-### The `nrg` Retained Display-List Solution
+### The `native-gui` Retained Display-List Solution
 
-`nrg` enforces a strict separation between **scene definition** and **scene rasterization**:
+`native-gui` enforces a strict separation between **scene definition** and **scene rasterization**:
 
 ```mermaid
 flowchart TD
@@ -86,7 +86,7 @@ The coordinate origin `(0.0, 0.0)` resides at the **top-left corner** of the can
 ```
 
 > [!NOTE]
-> On macOS AppKit, standard `NSView` coordinates place `(0, 0)` at the bottom-left with positive Y pointing upward. The `nrg` Cocoa backend overrides `isFlipped -> YES` on its custom `NRGCanvasView`, guaranteeing identical top-left origin semantics across Windows, Linux, and macOS without manual math.
+> On macOS AppKit, standard `NSView` coordinates place `(0, 0)` at the bottom-left with positive Y pointing upward. The `native-gui` Cocoa backend overrides `isFlipped -> YES` on its custom `NativeGuiCanvasView`, guaranteeing identical top-left origin semantics across Windows, Linux, and macOS without manual math.
 
 ### Content Size vs. Viewport Size
 
@@ -144,7 +144,7 @@ The following table details how each native OS backend translates these portable
 
 | Primitive | Windows Win32 Backend | Linux GTK4 Backend | macOS Cocoa Backend |
 |---|---|---|---|
-| **Canvas Container** | Custom `HWND` class with `CS_OWNDC` or DirectComposition swapchain | `gtk::DrawingArea` with `set_draw_func` | Custom `NRGCanvasView: NSView` (`isFlipped = YES`) |
+| **Canvas Container** | Custom `HWND` class with `CS_OWNDC` or DirectComposition swapchain | `gtk::DrawingArea` with `set_draw_func` | Custom `NativeGuiCanvasView: NSView` (`isFlipped = YES`) |
 | **Clear / Background** | `FillRect` with white brush or Direct2D `Clear` | Cairo `cairo_paint` / GTK CSS background | `[NSBezierPath fillRect:bounds]` with `NSColor.whiteColor` |
 | **`Rect` (Fill & Stroke)** | Direct2D `FillRectangle`/`DrawRectangle`, or GDI `CreateSolidBrush`/`CreatePen` + `Rectangle` | Cairo `cairo_rectangle` + `cairo_fill_preserve` + `cairo_stroke` | `[NSBezierPath fillRect:]` and `[NSBezierPath strokeRect:]` |
 | **`Line`** | Direct2D `DrawLine`, or GDI `MoveToEx` + `LineTo` | Cairo `cairo_move_to` + `cairo_line_to` + `cairo_stroke` | `[NSBezierPath moveToPoint:]` + `[NSBezierPath lineToPoint:]` + `stroke` |
@@ -234,7 +234,7 @@ pub fn build_cad_canvas<B: Backend>(ui: &mut Ui<B>, parent: WidgetId) -> GuiResu
 
 ## 5. Recipe 2: Interactive Manipulation and Pure Hit-Testing
 
-Custom canvases typically allow users to select, place, or drag elements. Because `nrg` is retained, interactive dragging updates application-owned state and re-submits a modified display list.
+Custom canvases typically allow users to select, place, or drag elements. Because `native-gui` is retained, interactive dragging updates application-owned state and re-submits a modified display list.
 
 ### Separation of Core Logic and Presentation
 

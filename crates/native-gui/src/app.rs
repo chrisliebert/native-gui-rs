@@ -60,10 +60,10 @@
 //! and need the process to end *by itself* — a script that has to `TERM` the
 //! app can only report a hang, and the kill skips the app's teardown. `run`
 //! therefore honours the same environment convention the examples use
-//! (B-442): `NGRS_<APP>_AUTOCLOSE_MS`, where `<APP>` is the executable's name
+//! (B-442): `NATIVE_GUI_<APP>_AUTOCLOSE_MS`, where `<APP>` is the executable's name
 //! with a `gui_`/`mock_` prefix stripped and the rest uppercased
-//! (`gui_todo_board` → `NGRS_TODO_BOARD_AUTOCLOSE_MS`), else the shared
-//! `NGRS_EXAMPLE_AUTOCLOSE_MS` fallback. When one is set, the loop polls
+//! (`gui_todo_board` → `NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS`), else the shared
+//! `NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS` fallback. When one is set, the loop polls
 //! instead of blocking and returns once the budget elapses — still calling
 //! [`App::finish`] — so `scripts/capture_macos_screenshots.sh` reports
 //! `exited on its own` rather than `stopped by the script`. With neither
@@ -96,10 +96,10 @@ use crate::backend::windows_win32::Win32Backend;
 
 /// Win32 window class used by [`run`].
 ///
-/// Keeps the `NRG` prefix that platform tooling (screenshot capture,
+/// Keeps the `Native GUI` prefix that platform tooling (screenshot capture,
 /// window discovery) recognizes.
 #[cfg(all(target_os = "windows", feature = "win32"))]
-const WIN32_CLASS_NAME: &str = "NRGApp";
+const WIN32_CLASS_NAME: &str = "NativeGuiApp";
 
 /// Whether this build has a native backend compiled in.
 ///
@@ -251,8 +251,8 @@ where
 ///
 /// Split out so the bootstrap's autoclose path is testable without mutating
 /// the process environment. `budget` is the wall clock this process was
-/// launched with (`NGRS_<APP>_AUTOCLOSE_MS`, else the shared
-/// `NGRS_EXAMPLE_AUTOCLOSE_MS`, else `None` — see [`crate::autoclose`]);
+/// launched with (`NATIVE_GUI_<APP>_AUTOCLOSE_MS`, else the shared
+/// `NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS`, else `None` — see [`crate::autoclose`]);
 /// `None` keeps the historical blocking loop.
 fn run_with_budget<B, A>(
     title: &str,

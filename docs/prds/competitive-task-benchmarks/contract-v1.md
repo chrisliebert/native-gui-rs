@@ -33,7 +33,7 @@ Select the latest non-prerelease stable release published by 2026-10-03
 23:59:59 UTC for each comparator and its compatible runtime/compiler pair.
 Pin an exact release/commit, source and dependency lock hashes, release date
 and official documentation/license URLs at admission. The freeze does not
-invent current version numbers. nrg uses a pinned reviewed repository commit.
+invent current version numbers. native-gui uses a pinned reviewed repository commit.
 A unavailable/illegal runtime stays `not-run` with reason; an absent adapter
 is `not-implemented`; an API inability demonstrated by review/reproduction
 is `unsupported`. These are distinct from failed execution.
@@ -42,7 +42,7 @@ Renderer selection precedes measurement: use the framework's documented
 production default at the selected version, explicitly resolve it on the host,
 and pin backend features and fallback policy. A renderer fallback or system
 webview update splits the cell and requires revalidation. Alternatives are
-separate tracks, not best-of selections. nrg uses the host native backend
+separate tracks, not best-of selections. native-gui uses the host native backend
 (GTK4/Win32/Cocoa), never Mock; eframe pins egui plus renderer; iced pins
 renderer/backend; Slint pins compiler/runtime/backend; fltk-rs pins FLTK and
 binding/build options. Extra grid components/plugins require version, license,
@@ -210,7 +210,7 @@ After drain verify first/middle/last rows, full line bytes/digest, final search
 count and every batch sequence. Queue timestamps and missed probe deadlines
 remain in raw records. No feed-pausing to improve response.
 
-### W5: worker-to-visible delivery, nrg/Tauri required
+### W5: worker-to-visible delivery, Native GUI/Tauri required
 
 Six independent cells: payload 1024/65536/1048576 bytes x 1/10 batches/s,
 60 s each, total 60/600 batches. Batch `i` body is ASCII `"x"` repeated
@@ -234,7 +234,7 @@ body digest, exact count/sequence, final bytes = size*rate*60 and viewport.
 Report goodput = verified body bytes / (last verified completion - first offered
 timestamp), including drain; timestamps never use integer-second truncation.
 
-### W6: lifecycle, nrg/Tauri required
+### W6: lifecycle, Native GUI/Tauri required
 
 Persistent parent retains the seed-773 identity and W2 10000x8 resident dataset
 once; never reload it per cycle. Fresh secondary view has default ID order.
@@ -336,7 +336,7 @@ One unscored warm-up launch per cell/session. Exactly 30 independent paired
 blocks per session, two distinct same-host sessions; each framework once per
 block. Shuffle six IDs with Fisher-Yates from low32 of mix(770,block,session)
 using LCG state=(1664525*state+1013904223) mod2^32, j=state mod(i+1).
-W5/W6 shuffle only nrg/Tauri. Record expanded order before runs.
+W5/W6 shuffle only Native GUI/Tauri. Record expanded order before runs.
 Process-cold / warm-filesystem-cache is primary; safe dedicated-host cold-cache
 and offscreen are separate diagnostic tracks. Never time on this shared host.
 Exclude infrastructure-invalid blocks only with reasons and publish originals;
@@ -351,7 +351,7 @@ counts override that generic target. Tails with fewer than 1000 observations
 per launch or fewer than 10 observations above the nominal percentile are
 exploratory (including p99 for W3/W5/W6), not headlines.
 
-Primary family per OS/session is nrg versus five comparators, W1 startup/task,
+Primary family per OS/session is Native GUI versus five comparators, W1 startup/task,
 W2 task at both base scales and W3 loaded-probe p95 at both scales (30 tests).
 Use two-sided paired randomization tests on per-block differences, exact sign
 enumeration if feasible otherwise10000 seeded sign flips, add-one p-value;
@@ -426,7 +426,7 @@ Report all six comparators, every scale/profile and loss, not only fast successe
 Independent report regeneration and rebuild/replay precede publication; claims
 revalidate within 90 days and after material webview/renderer/host changes.
 
-## 7. W2-L large-grid addendum 1.1.0 and nrg feasibility audit (B-783)
+## 7. W2-L large-grid addendum 1.1.0 and Native GUI feasibility audit (B-783)
 
 B-783 freezes the W2-L large-grid fixtures, per-cell limits and admission rules
 **additively**. The machine constants live in a new top-level
@@ -491,7 +491,7 @@ decoded rows 1,000,000, lazy LRU cache 4096 rows **and** 16 MiB, 64-bit indices,
 and a 32-bit scroll extent that still covers 1m rows at 24 px but wraps at
 89,478,485 rows.
 
-### 7.3 nrg source audit (what is and is not supported today)
+### 7.3 native-gui source audit (what is and is not supported today)
 
 Source-read evidence, not speculation. Nothing below is a performance result.
 
@@ -509,7 +509,7 @@ Source-read evidence, not speculation. Nothing below is a performance result.
 | Editing | GTK `:5172`, Win32 `:15054`, Cocoa `:4686-4719` | Model `set_value_at` is wired on GTK, Win32 and Cocoa; each lane opens its in-place editor only for a model `GridCellEditor::Text` cell. Cocoa reaches it only through a `DataGridModel`: a resident-row grid has no editor. |
 | Selection | `DataGridModel` + backend `set_data_grid_selection` | Shared `GridSelectionGesture` exists; Mock discards selection. |
 
-Explicit non-claims: nrg does **not** today demonstrate bounded-memory
+Explicit non-claims: native-gui does **not** today demonstrate bounded-memory
 million-row behavior or a working lazy/file-backed grid. Cocoa's grid formatting
 and editing are implemented (B-874) but carry no macOS runtime evidence yet.
 The 12 `grid_feasibility` cells therefore stay `not-implemented` in 1.0.0 and

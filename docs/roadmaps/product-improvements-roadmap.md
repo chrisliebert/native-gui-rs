@@ -2,7 +2,7 @@
 
 This roadmap translates strategic improvements into executable milestones with acceptance criteria.
 
-This roadmap is the execution plan for `prd.md` (PRD: nrg v1.0); each milestone maps to one or more PRD user stories. Multi-agent sequencing across this desktop roadmap and the long-range programs is maintained in the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md).
+This roadmap is the execution plan for `prd.md` (PRD: Native GUI v1.0); each milestone maps to one or more PRD user stories. Multi-agent sequencing across this desktop roadmap and the long-range programs is maintained in the [Five-Year Concurrent Execution Plan](five-year-concurrent-execution-plan.md).
 
 ## Program goals
 
@@ -59,7 +59,7 @@ The W2-L amendment (B-782-B-785) adds 10k/100k/1m rows at 8/32 columns,
 resident versus lazy/file-backed profiles, interactive/update/memory tests and
 generated independently reviewed proof bundles. Large-grid claims wait for
 B-785; base pilot evidence cannot establish million-row performance.
-Existing bare-window measurements are not completed-task comparisons. No minimum nrg
+Existing bare-window measurements are not completed-task comparisons. No minimum native-gui
 advantage is required; correctness, reproducibility and losses remain visible.
 
 ### Status legend and evidence (reviewed 2026-10-02)

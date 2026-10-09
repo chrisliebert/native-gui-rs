@@ -95,18 +95,18 @@ cargo run --example first_app   # Mock lane: builds the graph and exits
 ### Wire the same app into your own crate
 
 For a new crate, use the Git dependency below and expose backend features in
-your own manifest. `nrg` is not yet published on crates.io; Cargo.lock records
+your own manifest. `native-gui` is not yet published on crates.io; Cargo.lock records
 the resolved Git revision:
 
 ```toml
 [dependencies]
-nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["mock", "routes"] }
+native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["mock", "routes"] }
 
 [features]
 default = []
-windows-backend = ["nrg/windows-backend"]
-gtk-backend = ["nrg/gtk-backend"]
-cocoa-backend = ["nrg/cocoa-backend"]
+windows-backend = ["native-gui/windows-backend"]
+gtk-backend = ["native-gui/gtk-backend"]
+cocoa-backend = ["native-gui/cocoa-backend"]
 ```
 
 No native backend is enabled by default: `cargo run` builds the explicit headless Mock
@@ -117,11 +117,11 @@ waits for a window that cannot appear — exactly what `first_app` does.
 
 The [`starter-template/`](../../starter-template) supplies the same app structure
 and scaffolding. Check its dependency name and imports before copying it: a
-template from before the `native-gui` package rename may still use `nrg`.
+template from before the `native-gui` package rename may still use `native-gui`.
 When switching its dependency to `native-gui`, also change the import from
 `native_gui::prelude::*` to `native_gui::prelude::*` and retarget the forwarded
 backend features as shown above.
-Within this checkout, `nrg = { path = "../crates/native-gui", default-features = false, features = ["mock", "routes"] }` replaces
+Within this checkout, `native-gui = { path = "../crates/native-gui", default-features = false, features = ["mock", "routes"] }` replaces
 the Git dependency when the new crate is a direct child of the repository.
 Use the appropriate relative path if you place it elsewhere.
 
@@ -207,7 +207,7 @@ ui.attach(root, content)?;
 ## Step 3: Add controls
 
 ```rust
-let title = ui.create(WidgetKind::Label, Some("nrg tutorial"))?;
+let title = ui.create(WidgetKind::Label, Some("native-gui tutorial"))?;
 let input = ui.create(WidgetKind::TextArea, Some("type here\nsecond line"))?;
 let enabled = ui.create(WidgetKind::Checkbox, Some("Enable actions"))?;
 let run_button = ui.create(WidgetKind::Button, Some("Run"))?;
@@ -378,11 +378,11 @@ round-trip through a versioned, atomically written store under
 `cargo run --features windows-backend --example gui_photo_gallery` (or
 `gtk-backend` on Linux), the headless twin with
 `cargo run --example mock_photo_gallery`, and pin a folder for screenshot runs
-with `NGRS_GALLERY_FOLDER=<dir>`.
+with `NATIVE_GUI_GALLERY_FOLDER=<dir>`.
 
 ### Loading WYSIWYG design documents
 
-Designs saved by the WYSIWYG editor use a versioned `.ngrs-design.json` schema.
+Designs saved by the WYSIWYG editor use a versioned `.native-gui-design.json` schema.
 Any app can load one through the backend-agnostic editor core:
 
 ```rust
@@ -406,11 +406,11 @@ fn load_design(path: &std::path::Path) {
 The loader refuses unknown kinds, unknown fields, and unsupported schema
 versions with path-addressed errors, so files from newer editor builds fail
 loudly instead of being opened lossily. To import a design produced by the
-editor, pass its `.ngrs-design.json` path to your application and apply the
+editor, pass its `.native-gui-design.json` path to your application and apply the
 returned `DesignDocument` through the shared preview pipeline:
 
 ```rust
-let source = std::fs::read_to_string("design.ngrs-design.json")?;
+let source = std::fs::read_to_string("design.native-gui-design.json")?;
 let document = native_gui_builder::wysiwyg::json::load(&source)
     .map_err(|errors| errors.into_iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))?;
 let widget_ids = native_gui_builder::wysiwyg::preview::apply_preview(&mut ui, &document)?;

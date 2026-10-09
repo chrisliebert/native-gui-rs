@@ -25,7 +25,7 @@ the same backlog.
 
 Each family receives one disposition:
 
-- **Covered**: an existing nrg example already teaches the portable
+- **Covered**: an existing native-gui example already teaches the portable
   lesson. The implementations need not be structurally identical.
 - **Add now**: a useful native/Mock example pair can be built from the current
   shared API, without platform code in the example.
@@ -114,7 +114,7 @@ disposition changes, or a new upstream sample family appears.
 
 ## Complete disposition matrix
 
-| wxWidgets family | What it demonstrates | Disposition | nrg coverage or next action |
+| wxWidgets family | What it demonstrates | Disposition | native-gui coverage or next action |
 |---|---|---|---|
 | `access` | Accessible objects and actions | **API first** | M7 needs roles, names, focus, actions, and backend accessibility mappings before an example can make a credible claim. |
 | `animate` | Animated image control | **API first** | Needs animation/timer semantics and an animated-image resource contract; related to M12. |
@@ -170,7 +170,7 @@ disposition changes, or a new upstream sample family appears.
 | `printing` | Print setup, preview, and document printing | **API first** | B-128 tracks target-independent rendering/export; printer dialogs and paginated jobs need a separate capability layer. |
 | `propgrid` | Typed hierarchical property editor | **API first** | The PropertyGrid program is tracked by B-071 through B-076. |
 | `regtest` | Windows registry access | **Defer** | The portable settings example should use application data; raw registry access is not a shared GUI concern. |
-| `render` | Replacing the toolkit renderer with a plugin | **Defer** | nrg intentionally preserves native controls; theme tokens and Canvas renderers are the portable extension points. |
+| `render` | Replacing the toolkit renderer with a plugin | **Defer** | native-gui intentionally preserves native controls; theme tokens and Canvas renderers are the portable extension points. |
 | `ribbon` | Ribbon bar, pages, groups, and tools | **API first** | Consider only after Toolbar ships and adopter demand justifies the larger navigation model. |
 | `richtext` | Rich text editing, formatting, files, and printing | **API first** | Coordinate with the StyledText program B-077 through B-083; do not fake rich text with `TextArea`. |
 | `sashtest` | Sash-managed panes | **Covered** | `SplitPane` is the portable replacement and has native/Mock examples. |
@@ -203,7 +203,7 @@ disposition changes, or a new upstream sample family appears.
 | `widgets` | Interactive catalog of most controls | **Add now** | Individual pairs exist, but a unified controls lab would materially improve discovery and manual parity testing. |
 | `wizard` | Conditional multi-page workflow and validation | **Add now** | Compose pages with containers and lifecycle APIs; keep the state machine in a shared core. |
 | `wrapsizer` | Wrapping flow layout | **API first** | Expose a stable flex-wrap/alignment API and responsive tests before demonstrating it. |
-| `xrc` | Declarative UI resources and runtime loading | **Covered** | `gui_declarative_demo` and WYSIWYG versioned JSON cover nrg's typed/declarative direction. |
+| `xrc` | Declarative UI resources and runtime loading | **Covered** | `gui_declarative_demo` and WYSIWYG versioned JSON cover native-gui's typed/declarative direction. |
 | `xti` | Extended runtime type information | **Defer** | Rust traits/serde and the WYSIWYG schema are the relevant mechanisms; a GUI sample would not teach a portable user workflow. |
 
 ## Recommended sequence

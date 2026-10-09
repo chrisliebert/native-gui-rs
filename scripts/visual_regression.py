@@ -48,8 +48,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 
-SCHEMA = "ngrs-visual-baselines/1"
-REPORT_SCHEMA = "ngrs-visual-regression-report/1"
+SCHEMA = "native-gui-visual-baselines/1"
+REPORT_SCHEMA = "native-gui-visual-regression-report/1"
 TOOL = "scripts/visual_regression.py"
 ALGORITHM = "phash-dct-64-g32"
 GRAY_SIDE = 32
@@ -753,7 +753,7 @@ def run_self_test() -> int:
     check("crop changes dimensions", (decoded_crop.width, decoded_crop.height) == (72, 48))
 
     # 3. End-to-end CLI: mode A (unchanged) passes, mode B (seeded defects) fails.
-    with tempfile.TemporaryDirectory(prefix="ngrs-visual-selftest-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="native-gui-visual-selftest-") as tmp:
         tmp_root = Path(tmp)
         lane_dir = tmp_root / "linux"
         lane_dir.mkdir()

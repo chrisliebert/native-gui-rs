@@ -1,8 +1,8 @@
 # Exporting a design from the WYSIWYG editor
 
 The WYSIWYG editor can turn the current design into a Rust source file or a
-small runnable nrg project. The workflow uses the editor's existing
-`.ngrs-design.json` document model and validator; it does not define a second
+small runnable native-gui project. The workflow uses the editor's existing
+`.native-gui-design.json` document model and validator; it does not define a second
 design schema.
 
 ## Export workflow
@@ -34,7 +34,7 @@ Rust export creates `<design-name>.rs`. Project export creates a new
 ```text
 Cargo.toml
 README.md
-design.ngrs-design.json
+design.native-gui-design.json
 src/main.rs
 ```
 
@@ -53,7 +53,7 @@ dependencies, or launch the generated project.
 ## Checkout-local dependency
 
 `Cargo.toml` points at the Native GUI checkout from which the export was made. The
-generated project and README state this explicitly: nrg is not treated as an
+generated project and README state this explicitly: native-gui is not treated as an
 available crates.io dependency. Keep that checkout at the recorded path or
 edit the `native-gui` path dependency if you move the project or use another
 checkout. This is a local development export, not a self-contained published

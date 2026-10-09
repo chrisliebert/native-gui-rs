@@ -1,6 +1,6 @@
 //! Backend-agnostic calculator engine for the `gui_calculator` example.
 //!
-//! Pure Rust — no `nrg` dependency — so the whole behavior is
+//! Pure Rust — no `native-gui` dependency — so the whole behavior is
 //! unit-testable headlessly (defense review R-02 / backlog B-033). The GUI is
 //! a thin shell over this state machine.
 

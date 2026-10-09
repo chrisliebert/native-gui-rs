@@ -411,6 +411,6 @@
   "generated": "2026-10-02T02:51:38Z",
   "generator": "scripts/visual_regression.py",
   "lane": "linux",
-  "schema": "ngrs-visual-baselines/1",
+  "schema": "native-gui-visual-baselines/1",
   "threshold_bits": 6
 }

@@ -23,7 +23,7 @@ fn temp_path(name: &str) -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .expect("clock should be after the epoch")
         .as_nanos();
-    std::env::temp_dir().join(format!("ngrs_mock_paint_{nanos}_{name}"))
+    std::env::temp_dir().join(format!("native_gui_mock_paint_{nanos}_{name}"))
 }
 
 fn red() -> [u8; 4] {
@@ -368,7 +368,7 @@ fn main() {
         paint_shell_core::save_path(&chrome, Some(std::path::Path::new("/app-data")));
     let app_data_ok = app_data_path
         == std::path::Path::new("/app-data")
-            .join("nrg")
+            .join("native-gui")
             .join("paint")
             .join("untitled.png");
     let temp_fallback_ok =

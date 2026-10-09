@@ -6,7 +6,7 @@ use native_gui::e2e::gallery::{capture_scenario_by_id, run_all_gallery_captures}
 
 #[test]
 fn test_all_gallery_scenarios_execute_and_produce_valid_images() {
-    let temp_dir = std::env::temp_dir().join("nrg_e2e_gallery_test");
+    let temp_dir = std::env::temp_dir().join("native_gui_e2e_gallery_test");
     let results = run_all_gallery_captures(&temp_dir).expect("all gallery captures should succeed");
 
     assert_eq!(results.len(), 7);

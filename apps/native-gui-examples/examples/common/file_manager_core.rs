@@ -2324,7 +2324,7 @@ mod tests {
     #[test]
     fn real_copy_cancellable_stops_mid_file_and_removes_the_partial_target() {
         let dir = std::env::temp_dir().join(format!(
-            "ngrs-b487-{}-{}",
+            "native-gui-b487-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
