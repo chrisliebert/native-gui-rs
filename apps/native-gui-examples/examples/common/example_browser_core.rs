@@ -222,8 +222,8 @@ fn resolve_paths(root: &Path) -> (PathBuf, PathBuf) {
     } else {
         root.to_path_buf()
     };
-    let examples_dir = if repo.join("apps/nrg-examples/examples").is_dir() {
-        repo.join("apps/nrg-examples/examples")
+    let examples_dir = if repo.join("apps/native-gui-examples/examples").is_dir() {
+        repo.join("apps/native-gui-examples/examples")
     } else if root.join("examples").is_dir() {
         root.join("examples")
     } else {

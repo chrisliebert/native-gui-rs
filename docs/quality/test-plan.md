@@ -32,7 +32,7 @@ Per-widget headless coverage lives in L1–L2 tests. App-style examples addition
 
 ### Example styling contract (DX-010)
 
-Widget harnesses (`gui_widget_*` / `mock_widget_*`) stay deliberately minimal: they exist to show one control's native look, so they keep the default theme and default spacing. App-style example pairs (a shared `apps/nrg-examples/examples/common/` core with `gui_*` and `mock_*` entries) adopt the built-in theme at startup through `Ui::set_theme_mode` and derive their flow insets from the active theme's spacing scale (`Ui::theme().spacing`) through container padding/gaps in the shared core, so one composition reads natively on every backend and stays reproducible for captures. Per-widget `ThemeOverride::Padding` is not part of the contract — Win32 and Cocoa reject it with the typed capability error — and heading/body typography uses `ThemeOverride::FontSize` with the theme scale.
+Widget harnesses (`gui_widget_*` / `mock_widget_*`) stay deliberately minimal: they exist to show one control's native look, so they keep the default theme and default spacing. App-style example pairs (a shared `apps/native-gui-examples/examples/common/` core with `gui_*` and `mock_*` entries) adopt the built-in theme at startup through `Ui::set_theme_mode` and derive their flow insets from the active theme's spacing scale (`Ui::theme().spacing`) through container padding/gaps in the shared core, so one composition reads natively on every backend and stays reproducible for captures. Per-widget `ThemeOverride::Padding` is not part of the contract — Win32 and Cocoa reject it with the typed capability error — and heading/body typography uses `ThemeOverride::FontSize` with the theme scale.
 
 Pre-implementation spec reference: `docs/roadmaps/widget-expansion-roadmap.md` defines required example/test coverage and API/event expectations for each planned widget type.
 
@@ -55,7 +55,7 @@ Focus:
 Success criteria:
 - All unit tests pass on default build (`cargo test`).
 
-### 2) Functional tests (`crates/nrg/tests/functional_flow.rs`)
+### 2) Functional tests (`crates/native-gui/tests/functional_flow.rs`)
 
 Focus:
 - Build a realistic widget tree with multiple widget types.
@@ -70,14 +70,14 @@ Success criteria:
 ### Feature-gated integration test suites & anti-vacuity contract (B-899, B-900, B-910, B-932, B-934)
 
 Several integration test suites in the workspace are gated by platform dependencies or optional feature capabilities:
-- `apps/nrg-examples/tests/e2e_reference_suites.rs`: Exercises multi-application E2E reference flows (Notepad, Todo Board, Dialog flows, 27 tests). Requires `--features e2e`.
-- `apps/nrg-examples/tests/calculator_e2e.rs`: Calculator interactive math flows and key entry verification (16 tests). Requires `--features e2e`.
-- `apps/nrg-examples/tests/calendar_planner_e2e.rs`: Calendar planner atomic persistence and event filtering flows (4 tests). Requires `--features e2e`.
-- `apps/nrg-examples/tests/wizard_e2e.rs`: Multi-step registration wizard branching and validation flows (14 tests). Requires `--features e2e`.
-- `apps/nrg-examples/tests/picker_e2e.rs`: Color/Font dialog picker flows. Requires `--features e2e`.
-- `crates/nrg/tests/e2e_gallery_scenarios.rs`: Headless screenshot gallery automation scenarios (3 tests). Requires `--features e2e`.
-- `crates/nrg/tests/win32_contracts.rs`: Exercises Win32 native backend contract invariants, refusal taxonomy, and transactional cascade. Requires Windows host and `--features windows-backend` (plus `--features e2e` for native click interaction tests).
-- `apps/nrg-examples/tests/win32_runtime_evidence.rs`: Exercises runtime window lifecycle, launch, and resize evidence on Win32. Requires Windows host and `--features windows-backend`.
+- `apps/native-gui-examples/tests/e2e_reference_suites.rs`: Exercises multi-application E2E reference flows (Notepad, Todo Board, Dialog flows, 27 tests). Requires `--features e2e`.
+- `apps/native-gui-examples/tests/calculator_e2e.rs`: Calculator interactive math flows and key entry verification (16 tests). Requires `--features e2e`.
+- `apps/native-gui-examples/tests/calendar_planner_e2e.rs`: Calendar planner atomic persistence and event filtering flows (4 tests). Requires `--features e2e`.
+- `apps/native-gui-examples/tests/wizard_e2e.rs`: Multi-step registration wizard branching and validation flows (14 tests). Requires `--features e2e`.
+- `apps/native-gui-examples/tests/picker_e2e.rs`: Color/Font dialog picker flows. Requires `--features e2e`.
+- `crates/native-gui/tests/e2e_gallery_scenarios.rs`: Headless screenshot gallery automation scenarios (3 tests). Requires `--features e2e`.
+- `crates/native-gui/tests/win32_contracts.rs`: Exercises Win32 native backend contract invariants, refusal taxonomy, and transactional cascade. Requires Windows host and `--features windows-backend` (plus `--features e2e` for native click interaction tests).
+- `apps/native-gui-examples/tests/win32_runtime_evidence.rs`: Exercises runtime window lifecycle, launch, and resize evidence on Win32. Requires Windows host and `--features windows-backend`.
 
 **Anti-Vacuity Rule:**
 An integration test executable must never report `running 0 tests; test result: ok. 0 passed; 0 failed`. Silent zero-test execution masks omitted features in automated tooling and local development.
@@ -95,7 +95,7 @@ With this in place, an explicit invocation without the feature fails loudly with
 
 A fallback test *inside* the gated file does **not** work and must not be used: `#![cfg(feature = "...")]` at the top of the file removes the whole translation unit — fallback test included — in exactly the configuration the fallback is meant to detect. That was the defect in the original B-899 change (B-900).
 
-**Residual blind spot.** A whole-package run (`cargo test`, `cargo nextest run`) still does not build a `required-features`-skipped target, and cargo prints no per-target notice for it. The guarantee is therefore "an explicit run cannot produce a false green", not "a skipped suite is reported during a full run". CI must invoke each optional lane explicitly (`--features e2e`, `--features windows-backend`, `cargo test -p nrg-core --all-features` for the 342-test nrg-core suite per B-912, and `cargo test -p nrg --features e2e` for e2e_gallery_scenarios per B-910) for it to be enforced. The 5 OS-gated `gtk_*` targets (and similar cocoa/win32) report silent 0-test OK when explicitly invoked off-host; policy: document in this section, require matching-host or cross-check invocation in CI, treat as non-fatal for cross-platform matrix (see testing-matrix.md). nrg-core is now fully covered on all runners.
+**Residual blind spot.** A whole-package run (`cargo test`, `cargo nextest run`) still does not build a `required-features`-skipped target, and cargo prints no per-target notice for it. The guarantee is therefore "an explicit run cannot produce a false green", not "a skipped suite is reported during a full run". CI must invoke each optional lane explicitly (`--features e2e`, `--features windows-backend`, `cargo test -p native-gui-core --all-features` for the 342-test native-gui-core suite per B-912, and `cargo test -p native-gui --features e2e` for e2e_gallery_scenarios per B-910) for it to be enforced. The 5 OS-gated `gtk_*` targets (and similar cocoa/win32) report silent 0-test OK when explicitly invoked off-host; policy: document in this section, require matching-host or cross-check invocation in CI, treat as non-fatal for cross-platform matrix (see testing-matrix.md). native-gui-core is now fully covered on all runners.
 
 ### 3) Native backend smoke tests (manual)
 

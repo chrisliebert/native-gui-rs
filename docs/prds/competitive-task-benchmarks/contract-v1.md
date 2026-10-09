@@ -3,20 +3,20 @@
 Freeze date: 2026-10-03 UTC. Contract ID: `BENCH-001/1.0.0`.
 Owner: B-770. Parent: [epic](epic.md). Machine constants and admission vocabulary:
 [contract-v1.json](contract-v1.json). Executable conformance examples:
-[benchmark_contracts.rs](../../../crates/nrg/tests/benchmark_contracts.rs),
-[dedicated fixtures](../../../crates/nrg/tests/fixtures/benchmark_contracts/), and the
+[benchmark_contracts.rs](../../../crates/native-gui/tests/benchmark_contracts.rs),
+[dedicated fixtures](../../../crates/native-gui/tests/fixtures/benchmark_contracts/), and the
 [W2-L generator conformance suite](../../../tests/benchmarks/test_w2l_contract.py).
 
 This is a workload/protocol freeze, not adapter approval, runtime evidence,
 a performance result, or a claim of framework support. No timings were taken.
 The base `BENCH-001/1.0.0` data above is unchanged; B-783 added the additive
 `w2_large_grid` section (`BENCH-001/1.1.0`, section 7) with the W2-L fixtures,
-per-cell limits, admission rules and the nrg feasibility audit. B-784 owns the
+per-cell limits, admission rules and the Native GUI feasibility audit. B-784 owns the
 native campaigns and B-785 the proof bundles; B-771 owns calibration;
 independent reviewers must approve each adapter's equivalence before any scored
 run. A blocked cell remains visible.
 W4 is an optional post-core extension and is not frozen/scored by this version.
-W1-W3 apply to all six frameworks. W5-W6 are required for nrg and Tauri;
+W1-W3 apply to all six frameworks. W5-W6 are required for Native GUI and Tauri;
 the other four must remain explicit `not-run` optional cells.
 
 ## 1. Immutable identity and admission
@@ -451,7 +451,7 @@ introduced by a `["scenario", …]` record. The frozen golden values for the
 `10000x8/resident` cell are stored in `w2_large_grid.fixtures` and recomputed
 independently by two suites:
 
-- `crates/nrg/tests/benchmark_contracts.rs` — Rust conformance (FNV-1a trace
+- `crates/native-gui/tests/benchmark_contracts.rs` — Rust conformance (FNV-1a trace
   fingerprint and export sentinel).
 - `tests/benchmarks/test_w2l_contract.py` — Python conformance (same FNV-1a
   sentinel plus the canonical SHA-256 trace/export digests).
@@ -497,14 +497,14 @@ Source-read evidence, not speculation. Nothing below is a performance result.
 
 | Area | Evidence | Status today |
 |---|---|---|
-| Virtual model trait | `crates/nrg-core/src/widgets.rs:1422-1447` | Exists: `row_count`/`col_count`/`value_at` + formatting/editing/renderer/span hooks. |
-| Simple resident model | `crates/nrg-core/src/widgets.rs:1453-1470` | `Vec<Vec<String>>`; `col_count` reads the first row, so ragged rows under-count. |
-| Manager storage | `crates/nrg-core/src/ui.rs:2391-2400` | `set_data_grid_rows` clones `rows.to_vec()` into the shared `WidgetSpec` **and** forwards to the backend. `set_data_grid_model` moves the box to the backend only. |
-| Mock backend | `crates/nrg-mock/src/lib.rs:1083-1104` | `set_data_grid_rows` clones again; `set_data_grid_model` **drops** the model (`_model`), so Mock cannot host or verify a virtual model. |
-| GTK backend | `crates/nrg-gtk/src/lib.rs:6355-6376` | Clones rows into `SimpleDataGridModel`; sets content extent `(row_count*24)` and `(col_count*120)` as **i32** (silent wrap above ~89.4M rows). Draw is clip-culled (`:4660-4712`), so only visible cells call `value_at`. |
-| GTK scroll anchor | `crates/nrg-gtk/src/lib.rs:909-924` | `last_row_bottom` uses `f32`; imprecise above ~16.7M rows (visibility predicate only). |
-| Win32 backend | `crates/nrg-win32/src/lib.rs:923-968`, `:982-983`, `:14297-14301` | `data_grid_row_heights`/`col_widths` rebuild full `Vec<i32>` + prefix sums on **every** hit-test and paint; painting then culls with `partition_point`, but the O(rows) allocation stays. i32 prefix sums wrap at ~89.4M rows (1m fine). Model editing is wired (`:15054`). |
-| Cocoa backend | `crates/nrg-cocoa/src/lib.rs:3619-3646`, `:4301-4308` | `NSTableView` is the only truly virtualized consumer: `row_count` from the model, per-visible-cell `value_at`. Since B-874 a grid's cells are created `setEditable:is_grid` (`:4104`), `tableView:willDisplayCell:forTableColumn:row:` applies the model's `GridCellAttr` (`:4567-4647`), and `tableView:shouldEditTableColumn:row:` admits the in-place editor only for a model `GridCellEditor::Text` cell (`:4655`), committing through `DataGridModel::set_value_at` (`:4686-4719`). Both paths need a model-backed grid: `set_data_grid_rows` stores `model: None` (`:9884-9887`), so a resident-row Cocoa grid stays read-only, as on Mock. |
+| Virtual model trait | `crates/native-gui-core/src/widgets.rs:1422-1447` | Exists: `row_count`/`col_count`/`value_at` + formatting/editing/renderer/span hooks. |
+| Simple resident model | `crates/native-gui-core/src/widgets.rs:1453-1470` | `Vec<Vec<String>>`; `col_count` reads the first row, so ragged rows under-count. |
+| Manager storage | `crates/native-gui-core/src/ui.rs:2391-2400` | `set_data_grid_rows` clones `rows.to_vec()` into the shared `WidgetSpec` **and** forwards to the backend. `set_data_grid_model` moves the box to the backend only. |
+| Mock backend | `crates/native-gui-mock/src/lib.rs:1083-1104` | `set_data_grid_rows` clones again; `set_data_grid_model` **drops** the model (`_model`), so Mock cannot host or verify a virtual model. |
+| GTK backend | `crates/native-gui-gtk/src/lib.rs:6355-6376` | Clones rows into `SimpleDataGridModel`; sets content extent `(row_count*24)` and `(col_count*120)` as **i32** (silent wrap above ~89.4M rows). Draw is clip-culled (`:4660-4712`), so only visible cells call `value_at`. |
+| GTK scroll anchor | `crates/native-gui-gtk/src/lib.rs:909-924` | `last_row_bottom` uses `f32`; imprecise above ~16.7M rows (visibility predicate only). |
+| Win32 backend | `crates/native-gui-win32/src/lib.rs:923-968`, `:982-983`, `:14297-14301` | `data_grid_row_heights`/`col_widths` rebuild full `Vec<i32>` + prefix sums on **every** hit-test and paint; painting then culls with `partition_point`, but the O(rows) allocation stays. i32 prefix sums wrap at ~89.4M rows (1m fine). Model editing is wired (`:15054`). |
+| Cocoa backend | `crates/native-gui-cocoa/src/lib.rs:3619-3646`, `:4301-4308` | `NSTableView` is the only truly virtualized consumer: `row_count` from the model, per-visible-cell `value_at`. Since B-874 a grid's cells are created `setEditable:is_grid` (`:4104`), `tableView:willDisplayCell:forTableColumn:row:` applies the model's `GridCellAttr` (`:4567-4647`), and `tableView:shouldEditTableColumn:row:` admits the in-place editor only for a model `GridCellEditor::Text` cell (`:4655`), committing through `DataGridModel::set_value_at` (`:4686-4719`). Both paths need a model-backed grid: `set_data_grid_rows` stores `model: None` (`:9884-9887`), so a resident-row Cocoa grid stays read-only, as on Mock. |
 | Lazy/file-backed profile | — | **Not implemented** anywhere; `DataGridModel` exposes no file/I-O hooks. A lazy adapter must implement the trait externally. |
 | Editing | GTK `:5172`, Win32 `:15054`, Cocoa `:4686-4719` | Model `set_value_at` is wired on GTK, Win32 and Cocoa; each lane opens its in-place editor only for a model `GridCellEditor::Text` cell. Cocoa reaches it only through a `DataGridModel`: a resident-row grid has no editor. |
 | Selection | `DataGridModel` + backend `set_data_grid_selection` | Shared `GridSelectionGesture` exists; Mock discards selection. |
@@ -517,16 +517,16 @@ must remain so until B-784 supplies evidence.
 
 ### 7.4 Library gaps filed for follow-on work (not fixed here)
 
-B-783 owns fixtures/rules only and must not edit `crates/nrg-core`; these real
+B-783 owns fixtures/rules only and must not edit `crates/native-gui-core`; these real
 gaps are reported for the coordinator to file as normal parity rows:
 
-1. **Mock drops the virtual `DataGridModel`** (`nrg-mock/src/lib.rs:1094-1104`):
+1. **Mock drops the virtual `DataGridModel`** (`native-gui-mock/src/lib.rs:1094-1104`):
    retain the model and expose `row_count`/`col_count`/`value_at` for headless
    conformance, so Mock can host a large virtual fixture.
 2. **Eager resident duplication** (`ui.rs:2391-2400` + each backend): one
    `set_data_grid_rows` allocates at least two full copies; a shared/borrowed
    resident path would bound memory.
-3. **Win32 per-event O(rows) metric rebuild** (`nrg-win32/src/lib.rs:923-968`):
+3. **Win32 per-event O(rows) metric rebuild** (`native-gui-win32/src/lib.rs:923-968`):
    cache uniform extents or maintain incremental prefix sums so hit-test/paint
    are not O(rows).
 4. **Silent 32-bit scroll-extent/precision hazards** (GTK `set_content_height`
@@ -534,7 +534,7 @@ gaps are reported for the coordinator to file as normal parity rows:
    representable range.
 5. **Cocoa grid formatting/editing parity** — *resolved by B-874*: a model-backed
    `DataGrid` cell now consumes `get_attr`/`get_editor` and routes commit into
-   `set_value_at` (`nrg-cocoa/src/lib.rs:4567-4647`, `:4686-4719`), so the W2-L
+   `set_value_at` (`native-gui-cocoa/src/lib.rs:4567-4647`, `:4686-4719`), so the W2-L
    edit/formatting scenarios are feasible on macOS; macOS runtime evidence stays
    gated on the `cocoa-macos` CI cell.
 6. **No lazy/file-backed `DataGridModel`** implementation or I/O hooks:

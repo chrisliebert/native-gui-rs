@@ -26,7 +26,7 @@ checkpoints with its existing `FormState`, including validation, enabled Save,
 focus, geometry and final normalized bytes:
 
 ```bash
-python3 -m unittest discover -s crates/nrg/tests/benchmarks/runner -v
+python3 -m unittest discover -s crates/native-gui/tests/benchmarks/runner -v
 ```
 
 W2/W3 computation, native UI adapters, observer calibration and scored campaigns

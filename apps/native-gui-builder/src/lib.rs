@@ -1,4 +1,4 @@
-//! nrg-builder — reusable WYSIWYG visual designer core.
+//! native-gui-builder — reusable WYSIWYG visual designer core.
 //!
 //! The library extracts the editor shell, document model, preview, layout, commands,
 //! journal, templates, and export pipeline from the previous `common/wysiwyg_editor`
@@ -9,7 +9,7 @@
 //! All internal modules remain private; consumers interact only through the documented
 //! `EditorShell`, `DesignDocument`, `PreviewSession`, and export helpers.
 //!
-//! B-886 (P3, wave 25 L1-retry). Verified: `cargo check -p nrg-builder --all-targets`,
+//! B-886 (P3, wave 25 L1-retry). Verified: `cargo check -p native-gui-builder --all-targets`,
 //! `cargo check --examples`, `cargo test`, example-coverage, book hygiene.
 
 pub mod wysiwyg;

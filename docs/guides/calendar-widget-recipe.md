@@ -1,12 +1,12 @@
 # Calendar Widget Recipe
 
 > Normative specification: [CAP-024 Calendar Widget Contract](../decisions/cap-024-calendar-widget-contract.md)  
-> API Reference: [`crate::widgets::CalendarDate`](../../crates/nrg-core/src/widgets.rs), [`crate::widgets::CalendarSpec`](../../crates/nrg-core/src/widgets.rs)  
+> API Reference: [`crate::widgets::CalendarDate`](../../crates/native-gui-core/src/widgets.rs), [`crate::widgets::CalendarSpec`](../../crates/native-gui-core/src/widgets.rs)  
 > Tracking Item: `B-611`
 
 In desktop user interfaces, date entry takes two distinct forms: compact transient popups and embedded persistent month grids. While simple forms (such as date of birth entry) work well with a compact single-line [`DatePicker`](../reference/widget-reference.md#datepicker), productivity applications—such as flight and hotel booking systems, shift schedulers, event organizers, and time-tracking dashboards—require an **in-place 2D month-view calendar grid** (`WidgetKind::Calendar`).
 
-This guide details how to embed, configure, and wire `nrg`'s cross-platform [`WidgetKind::Calendar`](../../crates/nrg-core/src/widgets.rs) control across Windows, Linux, macOS, and headless Mock test environments.
+This guide details how to embed, configure, and wire `nrg`'s cross-platform [`WidgetKind::Calendar`](../../crates/native-gui-core/src/widgets.rs) control across Windows, Linux, macOS, and headless Mock test environments.
 
 ---
 
@@ -30,14 +30,14 @@ Before choosing a date widget, consider their distinct UI roles and native platf
 
 ## Core Data Models and Types
 
-The calendar API lives in `crates/nrg-core/src/widgets.rs` and `crates/nrg-core/src/events.rs`.
+The calendar API lives in `crates/native-gui-core/src/widgets.rs` and `crates/native-gui-core/src/events.rs`.
 
 ### 1. `CalendarDate`
 
 `CalendarDate` represents a Gregorian calendar date with strict field typing:
 
 ```rust
-use nrg::widgets::CalendarDate;
+use native_gui::widgets::CalendarDate;
 
 // Construct a new date: year, month (1..=12), day (1..=31)
 let date = CalendarDate::new(2026, 10, 1);
@@ -64,7 +64,7 @@ Defines how user interaction alters selected dates:
 - `CalendarSelectionMode::Multiple`: Allows selection of non-contiguous discrete dates.
 
 ```rust
-use nrg::widgets::CalendarSelectionMode;
+use native_gui::widgets::CalendarSelectionMode;
 
 let mode = CalendarSelectionMode::Range;
 ```
@@ -78,7 +78,7 @@ Configures whether the calendar week starts on Sunday or Monday:
 - `CalendarFirstDayOfWeek::Monday`: Conforms to ISO 8601 (standard across Europe and international business systems).
 
 ```rust
-use nrg::widgets::CalendarFirstDayOfWeek;
+use native_gui::widgets::CalendarFirstDayOfWeek;
 
 let first_day = CalendarFirstDayOfWeek::Monday;
 ```
@@ -98,11 +98,11 @@ Any attempt by the user to click dates outside this range is dropped by the plat
 
 ## Declarative Widget Construction
 
-You can build a calendar widget declaratively using [`WidgetSpec::builder`](../../crates/nrg-core/src/widgets.rs):
+You can build a calendar widget declaratively using [`WidgetSpec::builder`](../../crates/native-gui-core/src/widgets.rs):
 
 ```rust
-use nrg::prelude::*;
-use nrg::widgets::{
+use native_gui::prelude::*;
+use native_gui::widgets::{
     CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, WidgetKind, WidgetSpec,
 };
 
@@ -211,7 +211,7 @@ match event {
 
 ```mermaid
 flowchart TD
-    App[Rust Application Code] --> Ui[nrg::Ui API]
+    App[Rust Application Code] --> Ui[native_gui::Ui API]
     Ui -->|WidgetKind::Calendar| BackendBridge{Platform Backend}
     
     BackendBridge -->|Windows| Win32["Win32 Common Controls (SysMonthCal32)"]
@@ -272,12 +272,12 @@ flowchart TD
 
 ## Complete Runnable Example: Reservation Planner App
 
-Below is a complete, copy-pasteable example of an interactive date range booking application implementing the [`App<B>`](../../crates/nrg/src/app.rs) trait. It displays an embedded Calendar, listens for selection and month-navigation events, and updates informational labels dynamically.
+Below is a complete, copy-pasteable example of an interactive date range booking application implementing the [`App<B>`](../../crates/native-gui/src/app.rs) trait. It displays an embedded Calendar, listens for selection and month-navigation events, and updates informational labels dynamically.
 
 ```rust
-use nrg::app::{self, App, AppFlow};
-use nrg::prelude::*;
-use nrg::widgets::{
+use native_gui::app::{self, App, AppFlow};
+use native_gui::prelude::*;
+use native_gui::widgets::{
     CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, ContainerDirection, WidgetKind,
     WidgetSpec,
 };
@@ -439,12 +439,12 @@ Because `nrg` maintains a pure headless `MockBackend`, calendar interactions can
 ```rust
 #[cfg(test)]
 mod tests {
-    use nrg::backend::mock::MockBackend;
-    use nrg::prelude::*;
-    use nrg::widgets::{
+    use native_gui::backend::mock::MockBackend;
+    use native_gui::prelude::*;
+    use native_gui::widgets::{
         CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, WidgetKind,
     };
-    use nrg::UiEvent;
+    use native_gui::UiEvent;
 
     #[test]
     fn test_calendar_headless_flow() {

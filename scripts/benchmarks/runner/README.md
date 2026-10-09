@@ -69,7 +69,7 @@ never become measured results.
 Focused deterministic tests:
 
 ```text
-python3 -m unittest discover -s crates/nrg/tests/benchmarks/runner -v
+python3 -m unittest discover -s crates/native-gui/tests/benchmarks/runner -v
 ```
 
 The suite resolves imports from the repository root after the workspace split.

@@ -1,12 +1,12 @@
 # Code Editor and Syntax Highlighting Recipe
 
 > Normative Specifications: [ST-002 Decision: StyledText Document Core](../decisions/st-002-styledtext-document-core.md) · [ST-003 Decision: StyledText Presentation and Lexing](../decisions/st-003-styledtext-presentation-lexing.md) · [ST-004 Decision: StyledText Diagnostics and Structure](../decisions/st-004-styledtext-diagnostics-structure.md)  
-> Reference Implementation: [`apps/nrg-examples/examples/common/code_editor/buffer.rs`](../../apps/nrg-examples/examples/common/code_editor/buffer.rs) · [`apps/nrg-examples/examples/common/code_editor/mod.rs`](../../apps/nrg-examples/examples/common/code_editor/mod.rs)  
+> Reference Implementation: [`apps/native-gui-examples/examples/common/code_editor/buffer.rs`](../../apps/native-gui-examples/examples/common/code_editor/buffer.rs) · [`apps/native-gui-examples/examples/common/code_editor/mod.rs`](../../apps/native-gui-examples/examples/common/code_editor/mod.rs)  
 > Tracking Item: `B-623`
 
 Modern code editors—from lightweight script runners and config inspectors to full-fledged IDE text panes—demand architectural capabilities far beyond standard multi-line text boxes. A production-grade editor must deliver instant keystroke responsiveness on large files, preserve multi-step undo transactions, guarantee strict UTF-8 Unicode character boundary safety, render an interactive line numbering gutter, and colorize code syntax without stalling the UI thread.
 
-This recipe provides an end-to-end blueprint for engineering a high-performance native code editor in Rust using `nrg` (`nrg`). It explores the mathematical foundation of the **Piece Table** text buffer, details an **incremental syntax lexer** with line-level caching, demonstrates how to construct a synchronized **line numbering gutter and active line highlight**, and presents a **full runnable code editor application** with headless verification suites.
+This recipe provides an end-to-end blueprint for engineering a high-performance native code editor in Rust using `Native GUI` (`native-gui`). It explores the mathematical foundation of the **Piece Table** text buffer, details an **incremental syntax lexer** with line-level caching, demonstrates how to construct a synchronized **line numbering gutter and active line highlight**, and presents a **full runnable code editor application** with headless verification suites.
 
 ---
 
@@ -75,13 +75,13 @@ The following matrix compares common text buffer architectures in desktop editor
 | **Line Queries** | $O(N)$ scan | $O(1)$ direct index | $O(N)$ scan | $O(\log N)$ subtree weights | **$O(P)$ piecewise sum** |
 | **Original Buffer** | Cloned & mutated | Parsed into lines | Cloned into buffer | Cloned into leaves | **Zero-copy memory mapped or read-only slice** |
 
-The Piece Table architecture chosen for `nrg`'s code editor core provides an optimal balance: mutations do not move existing text in memory, undo/redo operations simply restore lightweight piece descriptors, and piecewise line indexing enables fast coordinate lookups without per-line heap allocations.
+The Piece Table architecture chosen for `native-gui`'s code editor core provides an optimal balance: mutations do not move existing text in memory, undo/redo operations simply restore lightweight piece descriptors, and piecewise line indexing enables fast coordinate lookups without per-line heap allocations.
 
 ---
 
 ## 2. The Piece Table Buffer Core (`PieceTableBuffer`)
 
-The foundational document model is implemented in [`apps/nrg-examples/examples/common/code_editor/buffer.rs`](../../apps/nrg-examples/examples/common/code_editor/buffer.rs) per the [ST-002 Document Core Contract](../decisions/st-002-styledtext-document-core.md).
+The foundational document model is implemented in [`apps/native-gui-examples/examples/common/code_editor/buffer.rs`](../../apps/native-gui-examples/examples/common/code_editor/buffer.rs) per the [ST-002 Document Core Contract](../decisions/st-002-styledtext-document-core.md).
 
 ### The Invariant Model: Original and Add Buffers
 
@@ -590,7 +590,7 @@ impl LexerCache {
 
 ## 4. Line Numbering Gutter & Visual Presentation
 
-The visual surface is rendered onto an `nrg` [`WidgetKind::Canvas`](../../crates/nrg-core/src/widgets.rs) using an atomic display list ([`CanvasScene`](../../crates/nrg-core/src/widgets.rs)).
+The visual surface is rendered onto an `nrg` [`WidgetKind::Canvas`](../../crates/native-gui-core/src/widgets.rs) using an atomic display list ([`CanvasScene`](../../crates/native-gui-core/src/widgets.rs)).
 
 ```text
 ┌────────┬────────────────────────────────────────────────────────────────────────┐
@@ -657,7 +657,7 @@ pub fn compute_viewport_slice(scroll_y: f32, viewport_height: f32, line_height: 
 The editor defines a WCAG-compliant color palette for tokens, selections, and gutters:
 
 ```rust
-use nrg::Color;
+use native_gui::Color;
 
 #[derive(Debug, Clone)]
 pub struct EditorTheme {
@@ -713,10 +713,10 @@ impl EditorTheme {
 Below is a self-contained, runnable desktop code editor that integrates the piece table buffer, incremental syntax lexer, line numbering gutter, and interactive editing controls.
 
 ```rust
-use nrg::widgets::{
+use native_gui::widgets::{
     CanvasScene, CanvasRect, CanvasPrimitive, ContainerDirection, WidgetKind,
 };
-use nrg::{Color, Ui, UiEvent, KeyCode, Modifiers, WindowOptions};
+use native_gui::{Color, Ui, UiEvent, KeyCode, Modifiers, WindowOptions};
 use nrg_code_editor::buffer::{PieceTableBuffer, TextPosition, Selection, LineColumn};
 use std::time::Instant;
 
@@ -1101,11 +1101,11 @@ impl CodeEditorState {
 
 ### Main Application Wiring
 
-The main entry point creates an `nrg::Ui` instance, attaches the canvas, registers a layout root, and wires the status line:
+The main entry point creates an `native_gui::Ui` instance, attaches the canvas, registers a layout root, and wires the status line:
 
 ```rust
 fn main() {
-    let mut ui = Ui::new(nrg::backend::create_default_backend());
+    let mut ui = Ui::new(native_gui::backend::create_default_backend());
 
     let window = ui.create_window(WindowOptions {
         title: "nrg Code Editor".to_string(),
@@ -1129,7 +1129,7 @@ fn main() {
     ui.set_layout_root(window);
     ui.show(window).unwrap();
 
-    let initial_source = r#"// Welcome to the nrg Native Code Editor!
+    let initial_source = r#"// Welcome to the Native GUI Native Code Editor!
 fn fibonacci(n: u64) -> u64 {
     match n {
         0 => 0,
@@ -1332,7 +1332,7 @@ In accessibility modes (Windows High Contrast, GTK High Contrast):
 
 ## Summary Checklist for Code Editor Implementers
 
-When embedding or customizing an editor control in `nrg`:
+When embedding or customizing an editor control in `native-gui`:
 
 - [x] **Use `PieceTableBuffer`:** Never use raw contiguous strings for mutable code editing.
 - [x] **Enforce UTF-8 Character Boundaries:** Always check `is_char_boundary` before calculating byte slices or caret navigation offsets.

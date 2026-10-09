@@ -2,7 +2,7 @@
 
 **Recipient/operator:** Chris Liebert
 
-**Contact:** [nrglife825@gmail.com](mailto:nrglife825@gmail.com)
+**Contact:** [Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues)
 
 **Reviewed:** 2026-10-03 UTC against the official sources below.
 
@@ -34,7 +34,7 @@ qualified arrangement actually permits that.
 Chris completes these steps directly; never put account secrets in the repo.
 
 1. [Create a Ko-fi page](https://ko-fi.com/account/register) using your chosen
-   account email. `nrglife825@gmail.com` is your public project contact; decide
+   account email. `https://github.com/chrisliebert/native-gui-rs/issues` is your public project contact; decide
    separately whether to use it for sign-in.
 2. Select an available handle and page name such as **Support nrg**. No handle
    is reserved or assumed by this document.
@@ -110,7 +110,7 @@ an email address is not a donation checkout.
 
 ### Short bio
 
-I am Chris Liebert, maintainer of nrg, a MIT-licensed Rust library for native
+I am Chris Liebert, maintainer of Native GUI, a MIT-licensed Rust library for native
 desktop interfaces with a headless Mock backend for application-flow tests.
 Your voluntary support helps sustain the work behind the public project.
 
@@ -127,8 +127,8 @@ agree otherwise.
 
 The core remains MIT. Support is optional and does not buy priority fixes,
 a support SLA, exclusive features, or additional licensing rights. Need commercial
-engineering help? Ask about [nrg Assurance](nrg-assurance.md) at
-[nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+engineering help? Ask about [Native GUI Assurance](native-gui-assurance.md) at
+[Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues).
 
 ### Suggested amounts, for Chris to approve
 
@@ -148,7 +148,7 @@ process exists.
 Thank you for supporting nrg and my open-source maintenance work.
 Your contribution is voluntary and does not change the MIT license or create
 a support entitlement. For payment questions, contact
-[nrglife825@gmail.com](mailto:nrglife825@gmail.com); please do not send card details.
+[Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues); please do not send card details.
 
 ### Donation-launch post
 

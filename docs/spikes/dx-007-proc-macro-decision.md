@@ -77,7 +77,7 @@ Two design points made the prototype genuinely comparable to a shippable
 crate:
 
 1. **Compile-time attribute checking can reuse the library's own metadata.**
-   The macro crate depends on `nrg` for the host build and calls
+   The macro crate depends on `native-gui` for the host build and calls
    `WidgetProperty::supports(kind)` while expanding, so the check can never
    drift from the runtime guards.
 2. **The generated handles are real id values**, so the three ports drive the
@@ -174,9 +174,9 @@ of the row's central premise.
 
 | Cost item | Measured / required |
 | --- | --- |
-| New workspace member(s) | 1 proc-macro crate (341 prototype lines) + a version-sync policy with `nrg` |
+| New workspace member(s) | 1 proc-macro crate (341 prototype lines) + a version-sync policy with `native-gui` |
 | New dependencies in an adopter's graph | `proc-macro2` 1.0.107, `quote` 1.0.47, `syn` 2.0.119 — and note the graph already contains `syn` 3.0.6 via `serde_derive`, so the macro crate adds a **second syn major** unless it moves to syn 3 |
-| Host-side build of the library | `ngrs-macros` must depend on `nrg` at host build time to read `WidgetProperty`; with host == target cargo shares artifacts, but cross-compilation (the Cocoa lane) pays a second host-side build |
+| Host-side build of the library | `ngrs-macros` must depend on `native-gui` at host build time to read `WidgetProperty`; with host == target cargo shares artifacts, but cross-compilation (the Cocoa lane) pays a second host-side build |
 | Cold build (scratch workspace) | macros crate 11 s; app crate 8.1 s; warm rebuilds < 0.2 s |
 | MSRV | repository MSRV is 1.88 (`Cargo.toml`); syn 2 needs 1.61+, so MSRV is *not* a blocker today (unlike the `rmcp` case in MCP-001) |
 | CI | new member needs fmt/clippy/test on the 3-OS matrix plus the MSRV job; the existing `cargo test` lanes do not cover members automatically |
@@ -268,6 +268,6 @@ evidence:
 - Prototype: `target/dx-007-prototype/` (scratch, uncommitted; commands in
   section 3 reproduce every output quoted above).
 - `starter-template/src/main.rs` (the ported real example).
-- `crates/nrg-core/src/declarative.rs` (`ui!` grammar and attribute vocabulary) and
-  `crates/nrg-core/src/widgets.rs` (`WidgetProperty` table used by the macro's checks).
+- `crates/native-gui-core/src/declarative.rs` (`ui!` grammar and attribute vocabulary) and
+  `crates/native-gui-core/src/widgets.rs` (`WidgetProperty` table used by the macro's checks).
 - `tools/mcp/README.md` (`ui_snippet`, the no-cost mitigation).

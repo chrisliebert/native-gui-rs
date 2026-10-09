@@ -6,11 +6,11 @@ lean consumer. The `lean_consumer` integration test checks this fixture's graph
 and resolved core feature sets.
 
 ```sh
-cargo check --manifest-path crates/nrg/tests/lean-consumer/Cargo.toml --no-default-features
-cargo check --manifest-path crates/nrg/tests/lean-consumer/Cargo.toml --features full
-cargo tree --manifest-path crates/nrg/tests/lean-consumer/Cargo.toml --no-default-features -e normal,features
-cargo build --manifest-path crates/nrg/tests/lean-consumer/Cargo.toml --profile release-small --features mock
-cargo build --manifest-path crates/nrg/tests/lean-consumer/Cargo.toml --profile release-small --features cocoa-backend
+cargo check --manifest-path crates/native-gui/tests/lean-consumer/Cargo.toml --no-default-features
+cargo check --manifest-path crates/native-gui/tests/lean-consumer/Cargo.toml --features full
+cargo tree --manifest-path crates/native-gui/tests/lean-consumer/Cargo.toml --no-default-features -e normal,features
+cargo build --manifest-path crates/native-gui/tests/lean-consumer/Cargo.toml --profile release-small --features mock
+cargo build --manifest-path crates/native-gui/tests/lean-consumer/Cargo.toml --profile release-small --features cocoa-backend
 ```
 
 The three-widget workload mirrors `tools/size-probe`. Its existing

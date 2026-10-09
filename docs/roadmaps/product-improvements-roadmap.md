@@ -71,7 +71,7 @@ summarize both. **Shipped** means the milestone core landed and was verified;
 implementation row has started; **In development** marks the explicitly
 unfinished platform program.
 
-- **M1 — Shipped:** the AppKit Cocoa backend implementation in `crates/nrg-cocoa/src/lib.rs`
+- **M1 — Shipped:** the AppKit Cocoa backend implementation in `crates/native-gui-cocoa/src/lib.rs`
   is complete with modern `objc2` (0.6.4), `objc2-foundation` (0.3.2), and
   `objc2-app-kit` (0.3.2) (B-632). B-645 verified live execution and
   interactions for core and collection controls on Apple Silicon; the current
@@ -117,12 +117,12 @@ unfinished platform program.
   (B-047/B-153); extended MIME payloads and drag previews open (B-162).
 - **M14 — Shipped:** window state and geometry persistence (the
   [CAP-025 window-state contract](../decisions/cap-025-window-state-persistence-contract.md),
-  B-269) implemented in `crates/nrg-core/src/window_state.rs` with `WindowGeometry`,
+  B-269) implemented in `crates/native-gui-core/src/window_state.rs` with `WindowGeometry`,
   `RectGeometry`, `WindowShowState`, multi-monitor display clamping, atomic
   JSON persistence, and unit/functional tests.
 - **M15 — Shipped:** threading contract hardening and concurrency model
-  are implemented and documented for the shipped contract (`crates/nrg-core/src/async_ui.rs`,
-  `crates/nrg-core/src/ui.rs`): thread-bound `Ui` (`!Send`/`!Sync`), cloneable `Send + Sync`
+  are implemented and documented for the shipped contract (`crates/native-gui-core/src/async_ui.rs`,
+  `crates/native-gui-core/src/ui.rs`): thread-bound `Ui` (`!Send`/`!Sync`), cloneable `Send + Sync`
   `UiProxy`, FIFO ordering, lossy vs. lossless backpressure
   (`UiProxy::send_lossless`, `TaskClass::Lossless`), and a bounded queue with
   explicit `TaskSendError::Full`/`Closed` results (B-149). Wake hooks are
@@ -166,7 +166,7 @@ or every native interaction; use the platform matrix for remaining gaps.
 
 Deliverables:
 
-- Implement full Backend trait in crates/nrg-cocoa/src/lib.rs.
+- Implement full Backend trait in crates/native-gui-cocoa/src/lib.rs.
 - Match behavior for core widgets, menus, dialogs, and event polling.
 - Add parity test cases covering create/update/event behavior.
 
@@ -257,7 +257,7 @@ Deliverables:
 
 - DPI scaling and tooltip/icon APIs (M11: Shipped).
 - Window state persistence helpers (CAP-025 window-state contract, B-269,
-  `crates/nrg-core/src/window_state.rs`; M14: Shipped).
+  `crates/native-gui-core/src/window_state.rs`; M14: Shipped).
 - Explicit thread-safety docs, lossless `UiProxy` command channel, and compile-time guarantees (M15: Shipped).
 
 Acceptance criteria:
@@ -300,7 +300,7 @@ Win32 button
 activation is compile-checked but not runtime-verified here. Cocoa, additional
 actions/readiness auto-wait (B-822), captures, dialogs, harness isolation,
 and cross-backend parity remain open; this is not a complete E2E framework.
-Epic B-753 and gate B-754 define nrg-e2e. The
+Epic B-753 and gate B-754 define native-gui-e2e. The
 [design contract](../design/e2e-testing-framework.md) and
 [E2E-001 ADR](../decisions/e2e-001-in-process-driver-contract.md) specify Driver,
 Locator, Element and Capture, owned surface boundaries, per-operation

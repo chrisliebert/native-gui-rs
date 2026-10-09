@@ -1,6 +1,6 @@
 # Resize Guidelines
 
-Every window in an nrg app should resize the way users expect from a native
+Every window in an Native GUI app should resize the way users expect from a native
 desktop app. When the user makes the window bigger, the main content gets
 the extra space. When they make it smaller, the content shrinks down to a
 sensible minimum, and no essential control gets cut off. This guide sets out

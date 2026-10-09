@@ -1,27 +1,27 @@
 # Commercial Strategy, Monetization & Market Research Hub
 
-Welcome to the `nrg` business and commercial documentation hub. This directory contains the complete commercialization strategy, enterprise market research, customer discovery validation, competitive intelligence, launch playbooks, and legal licensing frameworks for `nrg`.
+Welcome to the `native-gui` business and commercial documentation hub. This directory contains the complete commercialization strategy, enterprise market research, customer discovery validation, competitive intelligence, launch playbooks, and legal licensing frameworks for `native-gui`.
 
 `nrg` combines native desktop controls, a headless `Mock` backend for application-flow
-tests, and an MIT-licensed public core. The proposed **nrg Assurance** business
+tests, and an MIT-licensed public core. The proposed **Native GUI Assurance** business
 model sells scoped engineering services, not permission to use the library.
 Dependency and platform-asset obligations remain separate from the MIT license.
 
-## Start here: nrg Assurance
+## Start here: Native GUI Assurance
 
 **The library is MIT. The partnership is commercial.**
 
 | Document | Purpose |
 |---|---|
 | [Current nrg press release](press-release.md) | Project announcement, GitHub installation route, current platform status, and support links |
-| [Offer and commercial boundaries](nrg-assurance.md) | Readiness Review, Team, Release, and Sponsored Engineering; quote-based pricing, coverage, licensing, and delivery limits |
-| [Complete marketing content kit](nrg-assurance-marketing-kit.md) | Landing page, SEO, pricing page, FAQ, launch article, email sequence, social posts, buyer brief, and form microcopy |
-| [Sales and launch playbook](nrg-assurance-sales-playbook.md) | Discovery, qualification, objection handling, proposal template, delivery handoff, campaign, metrics, and publication gates |
-| [Founder business and operating plan](nrg-assurance-business-plan.md) | Chris Liebert's pricing/capacity model, business setup, sales operations, launch sequence, and case-study template |
+| [Offer and commercial boundaries](native-gui-assurance.md) | Readiness Review, Team, Release, and Sponsored Engineering; quote-based pricing, coverage, licensing, and delivery limits |
+| [Complete marketing content kit](native-gui-assurance-marketing-kit.md) | Landing page, SEO, pricing page, FAQ, launch article, email sequence, social posts, buyer brief, and form microcopy |
+| [Sales and launch playbook](native-gui-assurance-sales-playbook.md) | Discovery, qualification, objection handling, proposal template, delivery handoff, campaign, metrics, and publication gates |
+| [Founder business and operating plan](native-gui-assurance-business-plan.md) | Chris Liebert's pricing/capacity model, business setup, sales operations, launch sequence, and case-study template |
 | [Donations and sponsorship setup](donations-and-sponsorship.md) | Ko-fi and GitHub Sponsors activation, funding-button wiring, supporter copy, fees, and payment/privacy boundaries |
 
 **Founder and commercial contact:** Chris Liebert,
-[nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+[Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues).
 Assurance engagements and voluntary contributions are distinct: donations fund
 general open-source work, not contractual services.
 
@@ -94,7 +94,7 @@ The commercial strategy is documented across five comprehensive deliverables:
 - **Key Findings & Plan:**
   - **The 4-Point Defensible Wedge:** `nrg`'s defensibility lies in the intersection of real OS controls + headless `Mock` backend + MIT license + zero-IPC direct FFI.
   - **Positioning Audit Remediations:**
-    - Resolves the legacy `nrg` branding split across starter templates and marketing collateral to point cleanly to `nrg` 1.0.0.
+    - Resolves the legacy `nrg` branding split across starter templates and marketing collateral to point cleanly to `native-gui` 1.0.0.
     - Synchronizes public macOS status with shipped core evidence; the current matrix now records 56/61 screenshot examples, while older test/capture totals remain historical.
     - Formulates dated, gated delivery commitments for Enterprise anchor controls (`DataGrid` and `PropertyGrid`).
   - Prioritized P0 (Immediate unblockers), P1 (Marketing wedge elevation), and P2 (Enterprise anchor delivery) execution backlog.

@@ -4,10 +4,10 @@
 - **Status:** **design contract landed 2026-09-28 - implementation NOT started.** This document
   is the acceptance contract an implementation row must satisfy. No API named in section 3 exists
   in `src/` yet unless section 2 explicitly records it as shipped.
-- **Sources read:** `crates/nrg-core/src/widgets.rs` (`WidgetKind::VulkanCanvas`, `WidgetKind::Canvas`, `WidgetSpec`),
-  `apps/nrg-examples/examples/gui_vulkan_paint.rs` (`vulkan_cube` mod, Win32 mouse/frame loop), `crates/nrg-win32/src/lib.rs`
-  (child HWND creation, message loop), `crates/nrg-gtk/src/lib.rs` (Paned/Box child handling),
-  `crates/nrg-cocoa/src/lib.rs` (`UnsupportedWidget("vulkan_canvas")`), `crates/nrg-mock/src/lib.rs`,
+- **Sources read:** `crates/native-gui-core/src/widgets.rs` (`WidgetKind::VulkanCanvas`, `WidgetKind::Canvas`, `WidgetSpec`),
+  `apps/native-gui-examples/examples/gui_vulkan_paint.rs` (`vulkan_cube` mod, Win32 mouse/frame loop), `crates/native-gui-win32/src/lib.rs`
+  (child HWND creation, message loop), `crates/native-gui-gtk/src/lib.rs` (Paned/Box child handling),
+  `crates/native-gui-cocoa/src/lib.rs` (`UnsupportedWidget("vulkan_canvas")`), `crates/native-gui-mock/src/lib.rs`,
   `docs/decisions/cap-022-typed-image-codec-coverage-contract.md`, `docs/decisions/cap-012-rich-text-scope.md`,
   `docs/backlog.md` (B-001, B-008, B-175, B-180, B-191).
 
@@ -18,9 +18,9 @@ visualization tools, video compositors, and custom shader visualizers—require 
 3D graphics pipelines directly alongside standard native desktop controls (toolbars, sidebars, property
 inspectors, and menus).
 
-Today in `nrg`:
+Today in `native-gui`:
 1. **Ad-hoc and fragmented GPU integration.** The repository contains a single `WidgetKind::VulkanCanvas`
-   primitive and an example `apps/nrg-examples/examples/gui_vulkan_paint.rs`. While functional on Windows, on macOS Cocoa it
+   primitive and an example `apps/native-gui-examples/examples/gui_vulkan_paint.rs`. While functional on Windows, on macOS Cocoa it
    is completely rejected with `GuiError::UnsupportedWidget("vulkan_canvas")` (B-191). On Linux GTK4,
    embedding a raw foreign window without Wayland/X11 subsurface negotiation leads to event routing issues
    and compositor tearing.
@@ -42,13 +42,13 @@ Mock determinism.
 
 | Area | Exists today | Where |
 |---|---|---|
-| Existing GPU widget | `WidgetKind::VulkanCanvas` | `crates/nrg-core/src/widgets.rs` |
-| Native handle extraction | Manual `hwnd` extraction via unsafe Win32 calls inside `apps/nrg-examples/examples/gui_vulkan_paint.rs` | `apps/nrg-examples/examples/gui_vulkan_paint.rs` |
-| Win32 Vulkan implementation | Creates child `HWND` with `WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN`; does not manage Vulkan instance or device | `crates/nrg-win32/src/lib.rs` |
-| GTK4 implementation | Creates `GtkBox` container; foreign sub-surface / `GdkPaintable` not formalized | `crates/nrg-gtk/src/lib.rs` |
-| macOS Cocoa implementation | **Refused.** Returns `GuiError::UnsupportedWidget("vulkan_canvas")` | `crates/nrg-cocoa/src/lib.rs` |
-| Headless Mock implementation | Registers widget kind in count and shows in `shown`, but returns no handles | `crates/nrg-mock/src/lib.rs` |
-| Structured errors | `GuiError::UnsupportedWidget(String)`, `GuiError::UnsupportedCapability(String)` | `crates/nrg-core/src/error.rs` |
+| Existing GPU widget | `WidgetKind::VulkanCanvas` | `crates/native-gui-core/src/widgets.rs` |
+| Native handle extraction | Manual `hwnd` extraction via unsafe Win32 calls inside `apps/native-gui-examples/examples/gui_vulkan_paint.rs` | `apps/native-gui-examples/examples/gui_vulkan_paint.rs` |
+| Win32 Vulkan implementation | Creates child `HWND` with `WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN`; does not manage Vulkan instance or device | `crates/native-gui-win32/src/lib.rs` |
+| GTK4 implementation | Creates `GtkBox` container; foreign sub-surface / `GdkPaintable` not formalized | `crates/native-gui-gtk/src/lib.rs` |
+| macOS Cocoa implementation | **Refused.** Returns `GuiError::UnsupportedWidget("vulkan_canvas")` | `crates/native-gui-cocoa/src/lib.rs` |
+| Headless Mock implementation | Registers widget kind in count and shows in `shown`, but returns no handles | `crates/native-gui-mock/src/lib.rs` |
+| Structured errors | `GuiError::UnsupportedWidget(String)`, `GuiError::UnsupportedCapability(String)` | `crates/native-gui-core/src/error.rs` |
 
 ## 3. Contract vocabulary (proposed - validated at implementation)
 
@@ -148,7 +148,7 @@ pub struct GpuSurfaceOptions {
 
 ### Events
 
-The event stream (`crates/nrg-core/src/events.rs`) gains dedicated swapchain synchronization notifications:
+The event stream (`crates/native-gui-core/src/events.rs`) gains dedicated swapchain synchronization notifications:
 
 ```rust
 pub enum UiEvent {
@@ -234,7 +234,7 @@ To allow continuous integration testing of full applications using GPU viewports
 
 ## 6. Honesty rules and error contract
 
-1. **No fake swapchain initialization.** `nrg` is a GUI toolkit, not a graphics driver. The
+1. **No fake swapchain initialization.** `native-gui` is a GUI toolkit, not a graphics driver. The
    library's responsibility ends at creating the properly-styled native child container and vending
    valid window/layer handles. It does NOT initialize `VkInstance`, `ID3D12Device`, or `MTLDevice`.
 2. **Honest handle disclosure.** If running under Wayland and X11 handles are requested, the backend must
@@ -247,10 +247,10 @@ To allow continuous integration testing of full applications using GPU viewports
 
 - **Phase 1: Shared vocabulary & Mock implementation.**
   - Add `src/gpu.rs` with `GpuSurfaceCapabilities`, `GpuApi`, `GpuNativeHandle`, `GpuSurfaceOptions`.
-  - Add `WidgetKind::GpuSurface` alongside `VulkanCanvas` in `crates/nrg-core/src/widgets.rs`.
-  - Add `UiEvent::GpuSurfaceResized` and `UiEvent::GpuSurfaceDamaged` in `crates/nrg-core/src/events.rs`.
-  - Implement full Mock handle synthesis and resize tracking in `crates/nrg-mock/src/lib.rs`.
-  - Functional tests verifying resize calculations in `crates/nrg/tests/functional_flow.rs`.
+  - Add `WidgetKind::GpuSurface` alongside `VulkanCanvas` in `crates/native-gui-core/src/widgets.rs`.
+  - Add `UiEvent::GpuSurfaceResized` and `UiEvent::GpuSurfaceDamaged` in `crates/native-gui-core/src/events.rs`.
+  - Implement full Mock handle synthesis and resize tracking in `crates/native-gui-mock/src/lib.rs`.
+  - Functional tests verifying resize calculations in `crates/native-gui/tests/functional_flow.rs`.
 - **Phase 2: Windows Win32 implementation.**
   - Upgrade child HWND styling with proper clipping bits (`WS_CLIPCHILDREN | WS_CLIPSIBLINGS`).
   - Wire `WM_SIZE` on the child control to emit `UiEvent::GpuSurfaceResized`.

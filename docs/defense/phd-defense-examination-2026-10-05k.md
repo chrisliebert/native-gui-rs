@@ -29,7 +29,7 @@
 ### 1. Interrogation by Prof. Alistair Vance: Dialog Capture Topology & Top-Level Invariants
 
 **Prof. Vance:**  
-"The candidate has successfully added `Ui::capture_window_rgba` and `MockBackend::capture_window_rgba` (B-946, B-947). However, when we inspect line 3644 of `crates/nrg-core/src/ui.rs`:
+"The candidate has successfully added `Ui::capture_window_rgba` and `MockBackend::capture_window_rgba` (B-946, B-947). However, when we inspect line 3644 of `crates/native-gui-core/src/ui.rs`:
 ```rust
 if spec.kind != WidgetKind::Window {
     return Err(GuiError::UnsupportedWidget("capture_window"));
@@ -45,8 +45,8 @@ The implementation restricts window captures strictly to `WidgetKind::Window`. B
 ### 2. Interrogation by Prof. Kenji Tanaka: Native E2E Readback Parity on GTK4
 
 **Prof. Tanaka:**  
-"Let us turn to live automation primitives. In `crates/nrg-win32/src/lib.rs`, the Win32 backend provides live native inspection and action primitives: `native_read_text` (via `WM_GETTEXT`), `native_read_checked` (via `BM_GETCHECK`), `native_click` (via `BM_CLICK`), and `native_type_text`. The Mock backend also provides `native_read_text` and `native_read_checked`.  
-Yet when we examine `crates/nrg-gtk/src/lib.rs`, neither `native_read_text`, `native_read_checked`, `native_click`, nor `native_type_text` is implemented! GTK4 simply falls back to the default `Backend` trait methods returning `Ok(None)` or `false`. Consequently, an E2E test driving a real GTK4 application cannot read the live text of an entry, verify a checkbox toggle, or click a button through the native inspection interface. Why does GTK4 lag behind Win32 in native inspection parity, and what is the remediation roadmap?"
+"Let us turn to live automation primitives. In `crates/native-gui-win32/src/lib.rs`, the Win32 backend provides live native inspection and action primitives: `native_read_text` (via `WM_GETTEXT`), `native_read_checked` (via `BM_GETCHECK`), `native_click` (via `BM_CLICK`), and `native_type_text`. The Mock backend also provides `native_read_text` and `native_read_checked`.  
+Yet when we examine `crates/native-gui-gtk/src/lib.rs`, neither `native_read_text`, `native_read_checked`, `native_click`, nor `native_type_text` is implemented! GTK4 simply falls back to the default `Backend` trait methods returning `Ok(None)` or `false`. Consequently, an E2E test driving a real GTK4 application cannot read the live text of an entry, verify a checkbox toggle, or click a button through the native inspection interface. Why does GTK4 lag behind Win32 in native inspection parity, and what is the remediation roadmap?"
 
 **Candidate Defense:**  
 "GTK4 widgets in `NativeWidget` directly wrap `gtk::Entry`, `gtk::TextView`, `gtk::Button`, `gtk::Label`, and `gtk::CheckButton`. We can implement `native_read_text`, `native_read_checked`, `native_click`, and `native_type_text` directly on `GtkBackend`:
@@ -61,7 +61,7 @@ This brings GTK4 into full feature parity with Win32 and Mock."
 ### 3. Interrogation by Prof. Elena Rostova: Top-Level `Ui` E2E Facade Accessors
 
 **Prof. Rostova:**  
-"A recurring architectural flaw in `nrg` is exposing backend capabilities in `Backend` trait methods while failing to provide corresponding facade methods on `Ui<B: Backend>`. Callers should not have to pierce the facade and call `ui.backend().native_read_text(id)` directly, because the `Ui` manager possesses the canonical widget specification map (`self.widgets`). If `Ui::native_read_text` and `Ui::native_read_checked` are provided on `Ui<B>`, the facade can:
+"A recurring architectural flaw in `native-gui` is exposing backend capabilities in `Backend` trait methods while failing to provide corresponding facade methods on `Ui<B: Backend>`. Callers should not have to pierce the facade and call `ui.backend().native_read_text(id)` directly, because the `Ui` manager possesses the canonical widget specification map (`self.widgets`). If `Ui::native_read_text` and `Ui::native_read_checked` are provided on `Ui<B>`, the facade can:
 1. Verify that `widget_id` exists in the widget tree, returning typed `GuiError::WidgetNotFound`.
 2. Query `self.backend.native_read_*`.
 3. If the backend returns `Ok(None)` (for backends that do not implement live queries), gracefully fallback to the cached `spec.text` or `spec.checked` in the shared specification model.
@@ -77,8 +77,8 @@ This establishes a mathematically sound, fail-safe readback contract for automat
 The Examination Board unanimously accepts the candidate's defense subject to the implementation and verification of the following formal remediation items:
 
 1. **`B-948` (P1 — Core & Mock Capture):** Expand top-level window capture in `Ui::capture_window_rgba` and `MockBackend::capture_window_rgba` to support dialog kinds (`AlertDialog`, `FileChooserDialog`, `ColorDialog`, `FontDialog`) per CAP-026.
-2. **`B-949` (P1 — GTK4 Parity):** Implement live native inspection and automation primitives on `GtkBackend` in `crates/nrg-gtk/src/lib.rs`: `native_read_text`, `native_read_checked`, `native_click`, and `native_type_text` matching Win32 and Mock capabilities.
-3. **`B-950` (P2 — Ui Facade Convergence):** Add top-level E2E inspection and input accessors on `Ui<B: Backend>` in `crates/nrg-core/src/ui.rs` (`Ui::native_read_text`, `Ui::native_read_checked`, `Ui::native_click`, `Ui::native_type_text`) with `WidgetId` validation and spec fallback.
+2. **`B-949` (P1 — GTK4 Parity):** Implement live native inspection and automation primitives on `GtkBackend` in `crates/native-gui-gtk/src/lib.rs`: `native_read_text`, `native_read_checked`, `native_click`, and `native_type_text` matching Win32 and Mock capabilities.
+3. **`B-950` (P2 — Ui Facade Convergence):** Add top-level E2E inspection and input accessors on `Ui<B: Backend>` in `crates/native-gui-core/src/ui.rs` (`Ui::native_read_text`, `Ui::native_read_checked`, `Ui::native_click`, `Ui::native_type_text`) with `WidgetId` validation and spec fallback.
 
 ---
 

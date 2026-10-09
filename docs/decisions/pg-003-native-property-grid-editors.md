@@ -2,8 +2,8 @@
 
 - **Backlog row:** B-074 (PG-003), lane L7 (adv-propertygrid) of the 2026-09-28 wave.
 - **Status:** **Design contract landed 2026-09-28 — implementation NOT started.** This document is the normative specification and acceptance contract that the P3 native editor implementation rows must satisfy.
-- **Scope:** Capability group P3 ("Native editors") of the PropertyGrid advanced control family (`docs/roadmaps/advanced-controls-five-year-plan.md`), building upon the shared model in `crates/nrg-core/src/properties.rs` (PG-001/PG-002, B-072/B-073) and the advanced control architecture (`docs/spikes/advanced-control-architecture-rfc.md`, ADV-002, B-358/B-359).
-- **Sources read:** `docs/roadmaps/advanced-controls-five-year-plan.md` (Section 2, Bet 2, P1–P10 manifest), `crates/nrg-core/src/properties.rs` (`PropertyValue`, `PropertyEditor`, `PropertyModel`, `PropertyEvent`, `ChangeToken`, `DenialReason`, `PendingChange`), `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/pickers.rs` (`ColorDialogData`, `FontDialogData`, `Rgba`), `docs/quality/advanced-controls-test-plan.md` (Section 7, cases PG-P3-001..012), `docs/spikes/advanced-control-architecture-rfc.md` (`PropertyGridBackend`, `DecisionToken`, `host_advanced_control`), `docs/roadmaps/widget-expansion-roadmap.md` (§11 PropertyGrid).
+- **Scope:** Capability group P3 ("Native editors") of the PropertyGrid advanced control family (`docs/roadmaps/advanced-controls-five-year-plan.md`), building upon the shared model in `crates/native-gui-core/src/properties.rs` (PG-001/PG-002, B-072/B-073) and the advanced control architecture (`docs/spikes/advanced-control-architecture-rfc.md`, ADV-002, B-358/B-359).
+- **Sources read:** `docs/roadmaps/advanced-controls-five-year-plan.md` (Section 2, Bet 2, P1–P10 manifest), `crates/native-gui-core/src/properties.rs` (`PropertyValue`, `PropertyEditor`, `PropertyModel`, `PropertyEvent`, `ChangeToken`, `DenialReason`, `PendingChange`), `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/pickers.rs` (`ColorDialogData`, `FontDialogData`, `Rgba`), `docs/quality/advanced-controls-test-plan.md` (Section 7, cases PG-P3-001..012), `docs/spikes/advanced-control-architecture-rfc.md` (`PropertyGridBackend`, `DecisionToken`, `host_advanced_control`), `docs/roadmaps/widget-expansion-roadmap.md` (§11 PropertyGrid).
 
 ---
 
@@ -19,7 +19,7 @@ However, neither P1/P2 nor P4/P5 specifies or implements **native inline editors
 - How assistive technologies access editor names, values, states, and validation errors;
 - How the editor set achieves parity across Mock, Win32, GTK4, and Cocoa without resorting to a bespoke, custom-drawn widget set.
 
-The core architectural mandate for nrg advanced controls is **platform-native composition**: PropertyGrid must compose genuine native platform controls (Win32 `EDIT`/`BUTTON`/`COMBOBOX`, GTK4 `GtkEntry`/`GtkCheckButton`/`GtkDropDown`, Cocoa `NSTextField`/`NSButton`/`NSPopUpButton`) inside its row presentation. It must never draw a faux canvas-based control set.
+The core architectural mandate for Native GUI advanced controls is **platform-native composition**: PropertyGrid must compose genuine native platform controls (Win32 `EDIT`/`BUTTON`/`COMBOBOX`, GTK4 `GtkEntry`/`GtkCheckButton`/`GtkDropDown`, Cocoa `NSTextField`/`NSButton`/`NSPopUpButton`) inside its row presentation. It must never draw a faux canvas-based control set.
 
 ---
 
@@ -29,14 +29,14 @@ The core architectural mandate for nrg advanced controls is **platform-native co
 
 | Symbol / Concept | Location | Status & Role in PG-003 |
 |---|---|---|
-| `PropertyId` | `crates/nrg-core/src/properties.rs` | Stable 64-bit identifier for nodes; persists across edits, filtering, and reordering. |
-| `PropertyValue` | `crates/nrg-core/src/properties.rs` | Typed value variants: `Text`, `Bool`, `Int`, `Uint`, `Float`, `Enum`, `Flags`, `Color`, `Date`, `Path`, `Aggregate`. Enforces value-level invariants. |
-| `PropertyEditor` | `crates/nrg-core/src/properties.rs` | Enum of 9 editor families: `Text`, `Checkbox`, `Choice`, `Numeric`, `Slider`, `Color`, `Date`, `Path`, `Composite`. |
-| `PropertyValue::is_compatible` | `crates/nrg-core/src/properties.rs` | Pure compatibility matrix rejecting incompatible `(PropertyValue, PropertyEditor)` pairs at add/set time. |
-| Two-phase change protocol | `crates/nrg-core/src/properties.rs` | `request_change(id, proposed)` emits `PropertyEvent::Changing` with a one-shot `ChangeToken`. `commit_change(token)` applies the value and emits `Changed`. `deny_change(token, reason)` emits `ChangeDenied`. |
-| Node UX state | `crates/nrg-core/src/properties.rs` | `enabled`, `hidden`, `read_only`, `modified`, `validation: Option<String>`. |
-| Standard native widgets | `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` | Tested native control implementations for `TextInput`, `Checkbox`, `ComboBox`, `Slider`, `SpinBox`, `DatePicker`. |
-| Native modal pickers | `crates/nrg-core/src/pickers.rs`, `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` | `ColorDialogData` (`Rgba`), `FontDialogData`, and `FileChooserMode::PickFolder` / `OpenFile`. |
+| `PropertyId` | `crates/native-gui-core/src/properties.rs` | Stable 64-bit identifier for nodes; persists across edits, filtering, and reordering. |
+| `PropertyValue` | `crates/native-gui-core/src/properties.rs` | Typed value variants: `Text`, `Bool`, `Int`, `Uint`, `Float`, `Enum`, `Flags`, `Color`, `Date`, `Path`, `Aggregate`. Enforces value-level invariants. |
+| `PropertyEditor` | `crates/native-gui-core/src/properties.rs` | Enum of 9 editor families: `Text`, `Checkbox`, `Choice`, `Numeric`, `Slider`, `Color`, `Date`, `Path`, `Composite`. |
+| `PropertyValue::is_compatible` | `crates/native-gui-core/src/properties.rs` | Pure compatibility matrix rejecting incompatible `(PropertyValue, PropertyEditor)` pairs at add/set time. |
+| Two-phase change protocol | `crates/native-gui-core/src/properties.rs` | `request_change(id, proposed)` emits `PropertyEvent::Changing` with a one-shot `ChangeToken`. `commit_change(token)` applies the value and emits `Changed`. `deny_change(token, reason)` emits `ChangeDenied`. |
+| Node UX state | `crates/native-gui-core/src/properties.rs` | `enabled`, `hidden`, `read_only`, `modified`, `validation: Option<String>`. |
+| Standard native widgets | `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` | Tested native control implementations for `TextInput`, `Checkbox`, `ComboBox`, `Slider`, `SpinBox`, `DatePicker`. |
+| Native modal pickers | `crates/native-gui-core/src/pickers.rs`, `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` | `ColorDialogData` (`Rgba`), `FontDialogData`, and `FileChooserMode::PickFolder` / `OpenFile`. |
 | Architecture RFC (ADV-002) | `docs/spikes/advanced-control-architecture-rfc.md` | Feature `property-grid`, `PropertyGridBackend: Backend`, `Ui::property_grid` facade, `host_advanced_control`. |
 
 ### Gaps Closed by this PG-003 Contract

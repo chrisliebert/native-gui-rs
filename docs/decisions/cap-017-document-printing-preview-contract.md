@@ -8,9 +8,9 @@
   section 2 says it does.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`printing`; summary row at line 103
   and detail row at line 170), `docs/backlog.md` (B-170, B-128, B-160, B-169, B-149, B-158),
-  `apps/nrg-examples/examples/canvas_api_prototype.rs` (`CanvasRecorder`, `CanvasScene`, `CanvasCommand`,
-  `CanvasError` - the frozen B-120/DRAW-002 prototype), `crates/nrg-core/src/error.rs`, `crates/nrg-core/src/ui.rs`
-  (`app_data_dir`, `backend_name`), `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/async_ui.rs`,
+  `apps/native-gui-examples/examples/canvas_api_prototype.rs` (`CanvasRecorder`, `CanvasScene`, `CanvasCommand`,
+  `CanvasError` - the frozen B-120/DRAW-002 prototype), `crates/native-gui-core/src/error.rs`, `crates/native-gui-core/src/ui.rs`
+  (`app_data_dir`, `backend_name`), `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/async_ui.rs`,
   `docs/decisions/cap-007-tray-taskbar-notifications-contract.md` (house style).
 
 ## 1. Problem statement
@@ -39,26 +39,26 @@ deterministically (a recorded page sequence + job status), and (c) the cancellat
 
 | Area | Exists today | Where |
 |---|---|---|
-| Rendering substrate (reused by print) | `CanvasRecorder` (frozen prototype: `fill_rect`, `stroke_rect`, `fill_ellipse`, `stroke_ellipse`, `fill_path`, `stroke_path`, `draw_image`, `draw_text`, `transform`, `clip_rect`, `save`/`restore`), `CanvasScene`, `CanvasCommand`, `CanvasError`, `Rgba8`, `Point`, `Size`, `Rect`, `Affine`, `Path` | `apps/nrg-examples/examples/canvas_api_prototype.rs` (B-120/DRAW-002 prototype; **not yet in `src/`** - B-128 lands it) |
+| Rendering substrate (reused by print) | `CanvasRecorder` (frozen prototype: `fill_rect`, `stroke_rect`, `fill_ellipse`, `stroke_ellipse`, `fill_path`, `stroke_path`, `draw_image`, `draw_text`, `transform`, `clip_rect`, `save`/`restore`), `CanvasScene`, `CanvasCommand`, `CanvasError`, `Rgba8`, `Point`, `Size`, `Rect`, `Affine`, `Path` | `apps/native-gui-examples/examples/canvas_api_prototype.rs` (B-120/DRAW-002 prototype; **not yet in `src/`** - B-128 lands it) |
 | B-128 scope (the print adapters) | B-128 (DRAW-010) names "print/page adapters around scenes without putting printer dialogs or `StartDoc` lifecycle into `CanvasRecorder`" as its own deliverable; B-170 consumes those adapters | `docs/backlog.md` (B-128, line 259) |
-| Error contract (reused by print) | `GuiError::{WidgetNotFound, UnsupportedWidget, UnsupportedCapability, Backend, ResourceExhausted}`, `GuiResult<T>` | `crates/nrg-core/src/error.rs` |
-| App bootstrap + backend name | `app::run`, `backend_name()` (`"win32"`/`"gtk"`/`"cocoa"`/`"mock"`) | `crates/nrg/src/app.rs` |
-| Local persistence location (preview cache) | `Ui::app_data_dir()` | `crates/nrg-core/src/ui.rs` |
-| Event vocabulary (precedent) | `UiEvent` (flat enum) | `crates/nrg-core/src/events.rs` |
-| Async readiness substrate (job delivery) | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}` (B-149) | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` |
-| Capability reporting precedent | `DisplayCapabilities`/`ArtCapabilities` with `none()`/`all()`/`is_supported()`, `GuiError::UnsupportedCapability(String)` identifiers | `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/error.rs` |
+| Error contract (reused by print) | `GuiError::{WidgetNotFound, UnsupportedWidget, UnsupportedCapability, Backend, ResourceExhausted}`, `GuiResult<T>` | `crates/native-gui-core/src/error.rs` |
+| App bootstrap + backend name | `app::run`, `backend_name()` (`"win32"`/`"gtk"`/`"cocoa"`/`"mock"`) | `crates/native-gui/src/app.rs` |
+| Local persistence location (preview cache) | `Ui::app_data_dir()` | `crates/native-gui-core/src/ui.rs` |
+| Event vocabulary (precedent) | `UiEvent` (flat enum) | `crates/native-gui-core/src/events.rs` |
+| Async readiness substrate (job delivery) | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}` (B-149) | `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs` |
+| Capability reporting precedent | `DisplayCapabilities`/`ArtCapabilities` with `none()`/`all()`/`is_supported()`, `GuiError::UnsupportedCapability(String)` identifiers | `crates/native-gui-core/src/displays.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/error.rs` |
 
 **Gaps this contract closes (none of these exist):** a print service; a `PrintCapabilities`
 report; a `PrintDevice` enumeration; a print-setup dialog; a preview surface; a paginated
 `PrintJob`; print cancellation. A grep of `src/` for `print|Print` finds only `eprintln!`/
 `println!` (console output) and doc-comment mentions of "print a hint" - **no printing API exists
-in `src/` or `apps/nrg-examples/examples/`**. The `CanvasRecorder` is a frozen prototype in
-`apps/nrg-examples/examples/canvas_api_prototype.rs`; it is **not** in `src/` yet (B-128 lands it).
+in `src/` or `apps/native-gui-examples/examples/`**. The `CanvasRecorder` is a frozen prototype in
+`apps/native-gui-examples/examples/canvas_api_prototype.rs`; it is **not** in `src/` yet (B-128 lands it).
 
 ## 3. Contract vocabulary (proposed - validated at implementation)
 
 Shared vocabulary in a new portable module (proposal: `src/print.rs`, mirroring
-`crates/nrg-core/src/displays.rs`; the exact module name is an implementation-phase decision):
+`crates/native-gui-core/src/displays.rs`; the exact module name is an implementation-phase decision):
 
 ```rust
 pub struct PrintCapabilities {           // honest per-backend report; defaults all-false
@@ -345,7 +345,7 @@ deterministically so app code and tests are portable.
 
 1. **B-128 dependency is the biggest risk.** The print adapters consume the `CanvasRecorder` from
    `src/`, which B-128 lands. If B-128 slips, this contract's Phase 2+ cannot start. The Mock
-   phase (Phase 1) can proceed against the frozen prototype in `apps/nrg-examples/examples/canvas_api_prototype.rs`
+   phase (Phase 1) can proceed against the frozen prototype in `apps/native-gui-examples/examples/canvas_api_prototype.rs`
    if B-128 is not yet in `src/`, but the Mock's `CanvasRecorder` must be the same type the
    adapters consume - a type mismatch would break the boundary.
 2. **Synchronous `print()` blocks the event loop.** A long print job (many pages, slow spooler)

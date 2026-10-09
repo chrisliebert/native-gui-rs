@@ -37,19 +37,19 @@ A sprint is ready to claim only when its row names:
 | Lane | Mission | Primary backlog | Stable ownership boundary | Can run in parallel with | Must not overlap |
 |---|---|---|---|---|---|
 | W0 Release and coordination | Capacity, claims, dependency graph, release gates, docs index, CI policy | B-068, B-070, B-100, B-102, B-144 | `docs/`, CI manifests, test reports, backlog governance | Every implementation lane | Do not edit implementation files while coordinating a claimed row |
-| W1 Desktop platform parity | Cocoa parity, desktop lifecycle, accessibility, DPI, threading, existing examples | M1-M15, Cocoa backlog work, B-068 | `crates/nrg-cocoa/src/lib.rs`, desktop docs, macOS test plan | W2, W3, W4, W5, W6 | Do not redesign shared advanced-control extension contracts |
+| W1 Desktop platform parity | Cocoa parity, desktop lifecycle, accessibility, DPI, threading, existing examples | M1-M15, Cocoa backlog work, B-068 | `crates/native-gui-cocoa/src/lib.rs`, desktop docs, macOS test plan | W2, W3, W4, W5, W6 | Do not redesign shared advanced-control extension contracts |
 | W2 Canvas and drawing | Dedicated Canvas contract, reference renderer, native paint evidence, migration guide | B-118-B-131 | Canvas types/backend branches, drawing spike, Canvas tests | W1, W3, docs lane | Preserve Canvas contracts across native desktop backends |
 | W3 Shared advanced substrate | Optional backend extension traits, capabilities, operation/decision tokens, batching, conformance | B-069-B-070 | Shared extension modules, capability/error/event contracts, Mock fixtures | W1, W2, provider spikes | No family-specific native implementation until the contract gate passes |
 | W4 PropertyGrid | Typed model, editors, validation, WYSIWYG migration | B-071-B-076 | PropertyGrid model/facade and WYSIWYG inspector integration | W1, W2, W5 | Do not modify StyledText/WebView providers |
 | W5 StyledText | Scintilla/Lexilla spike, bounded document API, editor capabilities | B-077-B-083 | StyledText feature modules, provider packaging, editor examples | W1, W2, W4 | Do not expose raw Scintilla messages through shared APIs |
 | W6 WebView | Provider/security spike, optional browser engine, policy and script bridge | B-084-B-090 | WebView feature modules, provider adapters, security fixtures | W1, W2, W5 | Do not add browser dependencies to default features or base `Backend` |
-| W10 Adoption and examples | Reference apps, pilots, migration guides, support matrices, release notes | B-131 and family delivery rows | `apps/nrg-examples/examples/`, migration docs, support tables, release artifacts | All lanes after their contracts stabilize | Do not add backend-specific workarounds to shared examples |
+| W10 Adoption and examples | Reference apps, pilots, migration guides, support matrices, release notes | B-131 and family delivery rows | `apps/native-gui-examples/examples/`, migration docs, support tables, release artifacts | All lanes after their contracts stabilize | Do not add backend-specific workarounds to shared examples |
 
 ### File ownership rules
 
-- `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/widgets.rs`, and `crates/nrg-core/src/error.rs` are **shared-contract files**. Only W0/W3 contract rows may edit them during a sprint; all other lanes submit a narrowly scoped follow-up request.
-- `crates/nrg-gtk/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, and `crates/nrg-cocoa/src/lib.rs` are **desktop backend files** owned by W1 unless a Canvas row explicitly claims its Canvas section with W2 coordination.
-- `apps/nrg-examples/examples/common/` is application-core territory. Native entry points may be edited by W10 or a feature owner, but platform branches belong in library backends.
+- `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/widgets.rs`, and `crates/native-gui-core/src/error.rs` are **shared-contract files**. Only W0/W3 contract rows may edit them during a sprint; all other lanes submit a narrowly scoped follow-up request.
+- `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, and `crates/native-gui-cocoa/src/lib.rs` are **desktop backend files** owned by W1 unless a Canvas row explicitly claims its Canvas section with W2 coordination.
+- `apps/native-gui-examples/examples/common/` is application-core territory. Native entry points may be edited by W10 or a feature owner, but platform branches belong in library backends.
 - `docs/backlog.md`, capability manifests, and test matrices are W0-owned coordination surfaces. Agents append result notes; they do not rewrite another lane's history.
 
 ## 3. Capacity and Agent Slots
@@ -275,7 +275,7 @@ From the wave-3 and wave-4 house rules, which remain binding for later lanes:
 
 | Check | Result |
 |---|---|
-| Lane scopes disjoint at dispatch | Pass - wave 4 example: L1 `crates/nrg-win32/src/lib.rs` + `crates/nrg/tests/win32_*.rs` + `build.rs` + `Cargo.toml`; L2 `crates/nrg-gtk/src/lib.rs` + `crates/nrg/tests/gtk_*.rs`; L3 `crates/nrg-cocoa/src/lib.rs`; L4 `crates/nrg-core/src/ui.rs`/`crates/nrg-core/src/state.rs`/`crates/nrg-core/src/widgets.rs`/`crates/nrg-mock/src/lib.rs`/`crates/nrg/tests/functional_flow.rs`/roadmap design sections; L6 `docs/screenshots/**` + gallery docs + capture scripts; L7 coordination docs + this plan; L8 app examples + `README.md` example tables; L9 runners + `book/**`; L10 NEW visual-regression scripts/docs. |
+| Lane scopes disjoint at dispatch | Pass - wave 4 example: L1 `crates/native-gui-win32/src/lib.rs` + `crates/native-gui/tests/win32_*.rs` + `build.rs` + `Cargo.toml`; L2 `crates/native-gui-gtk/src/lib.rs` + `crates/native-gui/tests/gtk_*.rs`; L3 `crates/native-gui-cocoa/src/lib.rs`; L4 `crates/native-gui-core/src/ui.rs`/`crates/native-gui-core/src/state.rs`/`crates/native-gui-core/src/widgets.rs`/`crates/native-gui-mock/src/lib.rs`/`crates/native-gui/tests/functional_flow.rs`/roadmap design sections; L6 `docs/screenshots/**` + gallery docs + capture scripts; L7 coordination docs + this plan; L8 app examples + `README.md` example tables; L9 runners + `book/**`; L10 NEW visual-regression scripts/docs. |
 | Doc carve-outs prevent doc collisions | Pass - one-new-file-per-item rules for `docs/decisions/`; each decision had a single owner and no shared index edits. |
 | Cross-lane dependency ordering | Recorded - B-552 (L4) before B-461 (L6); B-549 (L2, `done`) before B-536 (L6, `done`); B-553 (L1) flagged as the host-gate blocker for wave 4. |
 | Shared build lock | Observed - 10-12 lanes share one target directory; house rules keep cargo invocations scoped and batched. Host disk pressure (`os error 112`, `LNK1180`, `LNK1104` link failures) hit several lanes mid-build and was treated as cross-lane noise rather than row work. |
@@ -290,7 +290,7 @@ From the wave-3 and wave-4 house rules, which remain binding for later lanes:
 | B-396 keyed collection updates | `done` 2026-09-25 (wave-3 L4) | B-568 (Win32), B-569 (GTK, claimed in wave 4), B-570 (Cocoa), B-571 (adoption), and the B-572 remainder for programmatic selection echo |
 | B-521 layout invalidation | `done` 2026-09-25 (wave-3 L4) | B-552 (`Ui::set_size` taffy sync, claimed in wave 4) -> B-461 (Win32 re-capture, wave-4 L6) |
 | B-545 GTK selection gate | `done` 2026-09-25 (wave-3 L2) | B-572 (programmatic-echo remainder, queued in wave 4) |
-| B-358/B-359 advanced-control primitives | `done` 2026-09-14 (`OperationId`, `DecisionToken`, capability records in `crates/nrg-core/src/advanced.rs`) | Shared operation and decision contracts support the advanced-control plans |
+| B-358/B-359 advanced-control primitives | `done` 2026-09-14 (`OperationId`, `DecisionToken`, capability records in `crates/native-gui-core/src/advanced.rs`) | Shared operation and decision contracts support the advanced-control plans |
 | Wave-3 splits re-queued | filed 2026-09-25 | B-566 runner teardown (wave-4 L9) and B-567 GTK container stretch (unclaimed at record time) |
 
 ### 10.5 Reduced-plan notes

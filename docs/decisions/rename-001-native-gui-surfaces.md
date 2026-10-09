@@ -1,6 +1,6 @@
 # RENAME-001 Decision: Native GUI Naming Surfaces and Migration Specification
 
-- **Backlog epic:** B-1077 (RENAME-EPIC: Replace the nrg identity everywhere with Native GUI).
+- **Backlog epic:** B-1077 (RENAME-EPIC: Replace the Native GUI identity everywhere with Native GUI).
 - **Backlog row:** B-1078 (RENAME-001: Reserve and finalize the Native GUI naming surfaces before repository edits).
 - **Status:** **Accepted / Finalized (2026-10-08).**
 - **Decision:** Establish **Native GUI** as the canonical product identity, reserve public namespaces, define the exhaustive machine/code/file surface map, and specify the migration plan for child rows B-1079 through B-1090. No legacy shims, forwarding crates, compatibility aliases, or transitional "formerly nrg" narratives will be preserved in the current tree.
@@ -62,7 +62,7 @@ Verification conducted against the `chrisliebert` namespace:
 
 ## 3. Canonical Naming Surface Map
 
-Every occurrence of `nrg` and `ngrs` across the repository is classified into one of the following authoritative mappings.
+Every occurrence of `native-gui` and `ngrs` across the repository is classified into one of the following authoritative mappings.
 
 ### 3.1 Product and Brand Identity
 
@@ -70,23 +70,23 @@ Every occurrence of `nrg` and `ngrs` across the repository is classified into on
 |---|---|---|---|
 | Product Name | `nrg` / `NRG` | **Native GUI** | Capitalized in prose; "Native GUI" |
 | Tagline / Slogan | Cross-platform native GUI in Rust | Cross-platform native GUI in Rust | Preserved |
-| Commercial Support | `nrg Assurance` | **Native GUI Assurance** | Enterprise support offering |
-| Contact Email | `nrglife825@gmail.com` | `https://github.com/chrisliebert/native-gui-rs/issues` / project contact | Replace legacy token with public repository issue tracker or official maintainer contact |
+| Commercial Support | `Native GUI Assurance` | **Native GUI Assurance** | Enterprise support offering |
+| Contact Email | `https://github.com/chrisliebert/native-gui-rs/issues` | `https://github.com/chrisliebert/native-gui-rs/issues` / project contact | Replace legacy token with public repository issue tracker or official maintainer contact |
 
 ### 3.2 Workspace Packages, Directories, and Binaries
 
 | Workspace Component | Old Path / Package | Canonical Path / Package | Import Path / Binary |
 |---|---|---|---|
 | Facade Crate | `crates/nrg` (`nrg`) | `crates/native-gui` (`native-gui`) | `use native_gui::*` |
-| Core Engine | `crates/nrg-core` (`nrg-core`) | `crates/native-gui-core` (`native-gui-core`) | `use native_gui_core::*` |
-| Mock Backend | `crates/nrg-mock` (`nrg-mock`) | `crates/native-gui-mock` (`native-gui-mock`) | `use native_gui_mock::*` |
-| GTK4 Backend | `crates/nrg-gtk` (`nrg-gtk`) | `crates/native-gui-gtk` (`native-gui-gtk`) | `use native_gui_gtk::*` |
-| Win32 Backend | `crates/nrg-win32` (`nrg-win32`) | `crates/native-gui-win32` (`native-gui-win32`) | `use native_gui_win32::*` |
-| Cocoa Backend | `crates/nrg-cocoa` (`nrg-cocoa`) | `crates/native-gui-cocoa` (`native-gui-cocoa`) | `use native_gui_cocoa::*` |
-| Builder App | `apps/nrg-builder` (`nrg-builder`) | `apps/native-gui-builder` (`native-gui-builder`) | binary: `native-gui-builder` |
-| Examples App | `apps/nrg-examples` (`nrg-examples`) | `apps/native-gui-examples` (`native-gui-examples`) | binary suite |
-| MCP Tool | `tools/mcp` (`ngrs-mcp`) | `tools/mcp` (`native-gui-mcp`) | binary: `native-gui-mcp` |
-| Benchmark App | `scripts/benchmarks/apps/nrg-form` (`nrg-form`) | `scripts/benchmarks/apps/native-gui-form` (`native-gui-form`) | binary: `native-gui-form` |
+| Core Engine | `crates/native-gui-core` (`native-gui-core`) | `crates/native-gui-core` (`native-gui-core`) | `use native_gui_core::*` |
+| Mock Backend | `crates/native-gui-mock` (`native-gui-mock`) | `crates/native-gui-mock` (`native-gui-mock`) | `use native_gui_mock::*` |
+| GTK4 Backend | `crates/native-gui-gtk` (`native-gui-gtk`) | `crates/native-gui-gtk` (`native-gui-gtk`) | `use native_gui_gtk::*` |
+| Win32 Backend | `crates/native-gui-win32` (`native-gui-win32`) | `crates/native-gui-win32` (`native-gui-win32`) | `use native_gui_win32::*` |
+| Cocoa Backend | `crates/native-gui-cocoa` (`native-gui-cocoa`) | `crates/native-gui-cocoa` (`native-gui-cocoa`) | `use native_gui_cocoa::*` |
+| Builder App | `apps/native-gui-builder` (`native-gui-builder`) | `apps/native-gui-builder` (`native-gui-builder`) | binary: `native-gui-builder` |
+| Examples App | `apps/native-gui-examples` (`native-gui-examples`) | `apps/native-gui-examples` (`native-gui-examples`) | binary suite |
+| MCP Tool | `tools/mcp` (`native-gui-mcp`) | `tools/mcp` (`native-gui-mcp`) | binary: `native-gui-mcp` |
+| Benchmark App | `scripts/benchmarks/apps/native-gui-form` (`nrg-form`) | `scripts/benchmarks/apps/native-gui-form` (`native-gui-form`) | binary: `native-gui-form` |
 | Starter Template | `starter-template` (`dependency = nrg`) | `starter-template` (`dependency = native-gui`) | `use native_gui::prelude::*` |
 
 ### 3.3 Code Symbols and Types
@@ -94,8 +94,8 @@ Every occurrence of `nrg` and `ngrs` across the repository is classified into on
 | Category | Old Convention | Canonical Convention | Examples |
 |---|---|---|---|
 | Rust Types / Structs | `Nrg*` | `NativeGui*` | `NrgApp` -> `NativeGuiApp`<br>`NrgError` -> `NativeGuiError`<br>`NrgBuilder` -> `NativeGuiBuilder`<br>`NrgContext` -> `NativeGuiContext` |
-| Rust Modules | `nrg_*` | `native_gui_*` | `nrg_core::layout` -> `native_gui_core::layout`<br>`nrg_mock::MockBackend` -> `native_gui_mock::MockBackend` |
-| Public Prelude | `nrg::prelude::*` | `native_gui::prelude::*` | Exported facade symbols |
+| Rust Modules | `nrg_*` | `native_gui_*` | `native_gui_core::layout` -> `native_gui_core::layout`<br>`native_gui_mock::MockBackend` -> `native_gui_mock::MockBackend` |
+| Public Prelude | `native_gui::prelude::*` | `native_gui::prelude::*` | Exported facade symbols |
 
 ### 3.4 Runtime Identifiers, Environment Variables, and OS Atoms
 
@@ -105,7 +105,7 @@ Every occurrence of `nrg` and `ngrs` across the repository is classified into on
 | Win32 Window Class / Atoms | `NRG_*` / `ngrs_*` | `NATIVE_GUI_*` / `native_gui_*` | Win32 class registration atom, internal property brushes (`NATIVE_GUI_BG_BRUSH`) |
 | GTK CSS Class Names | `ngrs-*` | `native-gui-*` | Custom widget styling nodes, CSS class names |
 | Cocoa Accessibility Identifiers | `ngrs.*` / `ngrs_*` | `native_gui.*` / `native_gui_*` | AppKit view hierarchy accessibility tags |
-| MCP Config Server Key | `ngrs-mcp` | `native-gui-mcp` (or `native-gui`) | `.vscode/mcp.json` server identifier |
+| MCP Config Server Key | `native-gui-mcp` | `native-gui-mcp` (or `native-gui`) | `.vscode/mcp.json` server identifier |
 | Temp / Cache File Prefixes | `nrg-*` / `ngrs-*` | `native-gui-*` | Temporary test fixtures, cache stores |
 
 ### 3.5 File Formats and Design Assets
@@ -138,33 +138,33 @@ flowchart TD
 
 - [ ] Execute directory renames via `git mv`:
   - `crates/nrg` -> `crates/native-gui`
-  - `crates/nrg-core` -> `crates/native-gui-core`
-  - `crates/nrg-mock` -> `crates/native-gui-mock`
-  - `crates/nrg-gtk` -> `crates/native-gui-gtk`
-  - `crates/nrg-win32` -> `crates/native-gui-win32`
-  - `crates/nrg-cocoa` -> `crates/native-gui-cocoa`
-  - `apps/nrg-builder` -> `apps/native-gui-builder`
-  - `apps/nrg-examples` -> `apps/native-gui-examples`
-  - `scripts/benchmarks/apps/nrg-form` -> `scripts/benchmarks/apps/native-gui-form`
+  - `crates/native-gui-core` -> `crates/native-gui-core`
+  - `crates/native-gui-mock` -> `crates/native-gui-mock`
+  - `crates/native-gui-gtk` -> `crates/native-gui-gtk`
+  - `crates/native-gui-win32` -> `crates/native-gui-win32`
+  - `crates/native-gui-cocoa` -> `crates/native-gui-cocoa`
+  - `apps/native-gui-builder` -> `apps/native-gui-builder`
+  - `apps/native-gui-examples` -> `apps/native-gui-examples`
+  - `scripts/benchmarks/apps/native-gui-form` -> `scripts/benchmarks/apps/native-gui-form`
 - [ ] Update root `Cargo.toml` workspace members and default members.
 - [ ] Rename Cargo packages:
   - `name = "nrg"` -> `name = "native-gui"`
-  - `name = "nrg-core"` -> `name = "native-gui-core"`
-  - `name = "nrg-mock"` -> `name = "native-gui-mock"`
-  - `name = "nrg-gtk"` -> `name = "native-gui-gtk"`
-  - `name = "nrg-win32"` -> `name = "native-gui-win32"`
-  - `name = "nrg-cocoa"` -> `name = "native-gui-cocoa"`
-  - `name = "nrg-builder"` -> `name = "native-gui-builder"`
-  - `name = "nrg-examples"` -> `name = "native-gui-examples"`
-  - `name = "ngrs-mcp"` -> `name = "native-gui-mcp"`
+  - `name = "native-gui-core"` -> `name = "native-gui-core"`
+  - `name = "native-gui-mock"` -> `name = "native-gui-mock"`
+  - `name = "native-gui-gtk"` -> `name = "native-gui-gtk"`
+  - `name = "native-gui-win32"` -> `name = "native-gui-win32"`
+  - `name = "native-gui-cocoa"` -> `name = "native-gui-cocoa"`
+  - `name = "native-gui-builder"` -> `name = "native-gui-builder"`
+  - `name = "native-gui-examples"` -> `name = "native-gui-examples"`
+  - `name = "native-gui-mcp"` -> `name = "native-gui-mcp"`
 - [ ] Update internal path dependencies and dependency keys across all manifests.
 - [ ] Update Rust `use` statements:
-  - `use nrg::` -> `use native_gui::`
-  - `use nrg_core::` -> `use native_gui_core::`
-  - `use nrg_mock::` -> `use native_gui_mock::`
-  - `use nrg_gtk::` -> `use native_gui_gtk::`
-  - `use nrg_win32::` -> `use native_gui_win32::`
-  - `use nrg_cocoa::` -> `use native_gui_cocoa::`
+  - `use native_gui::` -> `use native_gui::`
+  - `use native_gui_core::` -> `use native_gui_core::`
+  - `use native_gui_mock::` -> `use native_gui_mock::`
+  - `use native_gui_gtk::` -> `use native_gui_gtk::`
+  - `use native_gui_win32::` -> `use native_gui_win32::`
+  - `use native_gui_cocoa::` -> `use native_gui_cocoa::`
 - [ ] Update `starter-template/Cargo.toml` and `starter-template/src/main.rs`.
 - [ ] Regenerate `Cargo.lock` via `cargo metadata`.
 - [ ] Verification gate:
@@ -208,8 +208,8 @@ flowchart TD
   - Run `python scripts/check_skill_parity.py --fix`.
   - Run `python scripts/check_agent_customization.py`.
 - [ ] Replace contact references:
-  - Remove `nrglife825@gmail.com` from all docs and replace with public repository issues URL.
-  - Rebrand `nrg Assurance` to `Native GUI Assurance`.
+  - Remove `https://github.com/chrisliebert/native-gui-rs/issues` from all docs and replace with public repository issues URL.
+  - Rebrand `Native GUI Assurance` to `Native GUI Assurance`.
 - [ ] Verification gate:
   - `python scripts/check_all.py`
   - `python scripts/check_book.py --pages`
@@ -241,7 +241,7 @@ flowchart TD
 ### Phase 6: Zero-Residue Gate and Full Verification Matrix (B-1088)
 
 - [ ] Run zero-residue grep sweeps (case-insensitive) across the active tree:
-  - Search for `nrg` and `ngrs` in tracked files (excluding historical defense transcripts explicitly approved as immutable archival records).
+  - Search for `native-gui` and `ngrs` in tracked files (excluding historical defense transcripts explicitly approved as immutable archival records).
   - Search for `NRG_*`, `Nrg*`, `*.ngrs`.
 - [ ] Run the complete verification matrix:
   - `cargo metadata --no-deps`

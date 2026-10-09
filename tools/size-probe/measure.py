@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Size probe and CI guardrail runner for NRG (B-826 / LEAN-P5).
+"""Size probe and CI guardrail runner for Native GUI (B-826 / LEAN-P5).
 
 Builds the minimal hello-button application in `tools/size-probe`
 with `--no-default-features` under specified profiles (`release-small`,

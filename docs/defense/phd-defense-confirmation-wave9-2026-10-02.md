@@ -5,7 +5,7 @@
 
 ## Dissertation: *Heterogeneous Native Toolkit Convergence: Observational Bisimulation, Bounded Concurrency, and Formal Hardware Isolation across Unified Retained-Declarative Desktop Graphical Machines*
 
-**Candidate:** The `nrg` (`nrg`) Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `Native GUI` (`native-gui`) Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** October 2, 2026 (Evening Session)  
@@ -111,7 +111,7 @@ The Examination Board independently executed the full verification suite on the 
 >     }))
 > }
 > ```
-> In `src/backend/windows_win32.rs`, line 7991, a similar implementation using `PostMessageW(WM_NRG_WAKE)`.
+> In `src/backend/windows_win32.rs`, line 7991, a similar implementation using `PostMessageW(WM_NATIVE_GUI_WAKE)`.
 >
 > But in `src/backend/linux_gtk.rs`: **zero occurrences of `wake_handle`.** The word 'wake' does not appear in the file. The GTK backend relies entirely on the trait default at `src/ui.rs:695`:
 > ```rust

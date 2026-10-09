@@ -30,7 +30,7 @@
 
 1. **Thesis T1 (Universal Zero-Warning Invariant):** The workspace compiles with **zero** warnings across *every* target kind — library, examples, integration tests, and doctests.
 2. **Thesis T2 (CI Enforcement Completeness):** Continuous integration denies warnings on every lane it runs, so a regression on any lane breaks the build before landing.
-3. **Thesis T3 (Warning-Free Extension Points):** Shared example modules (`apps/nrg-examples/examples/common/**`) that are `#[path]`-included into integration tests do not emit `dead_code` or `unused_variables` diagnostics in that second compilation context.
+3. **Thesis T3 (Warning-Free Extension Points):** Shared example modules (`apps/native-gui-examples/examples/common/**`) that are `#[path]`-included into integration tests do not emit `dead_code` or `unused_variables` diagnostics in that second compilation context.
 4. **Thesis T4 (Green Lint Gate):** The workspace passes the CI Mock-cell lint gate `cargo clippy --all-targets --features bench -- -D warnings` at `HEAD`.
 
 ## 1.2 Empirical Matrix at Iteration 1 Preflight
@@ -40,23 +40,23 @@
 | Library check | `cargo check` | **exit 0** | 0 warnings |
 | Examples check | `cargo check --examples` | **exit 0** | 0 warnings |
 | Rustdoc graph | `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` | **exit 0** | 0 warnings (fixed in B-935/B-936) |
-| Test compilation | `cargo test --no-run` | **exit 0, 3 warnings** | `nrg-examples` test targets `csv_storage`, `batch_renamer`, `spreadsheet_selection` each emit 1 warning |
-| **Clippy gate (CI Mock cell)** | `cargo clippy --all-targets --features bench -- -D warnings` | **FAIL (exit 101)** | **13+ `clippy::` errors across 6 targets** in `crates/nrg` and `apps/nrg-examples` |
+| Test compilation | `cargo test --no-run` | **exit 0, 3 warnings** | `native-gui-examples` test targets `csv_storage`, `batch_renamer`, `spreadsheet_selection` each emit 1 warning |
+| **Clippy gate (CI Mock cell)** | `cargo clippy --all-targets --features bench -- -D warnings` | **FAIL (exit 101)** | **13+ `clippy::` errors across 6 targets** in `crates/nrg` and `apps/native-gui-examples` |
 
 **Exact diagnostics (reproduced at HEAD `4b00a61`):**
 
 ```
 warning: methods `is_empty`, `contains_key`, `get_mut`, `remove`, and `clear` are never used
-   --> apps\nrg-examples\tests\..\examples\common\csv_editor\storage.rs:835:12
-warning: `nrg-examples` (test "csv_storage") generated 1 warning
+   --> apps\native-gui-examples\tests\..\examples\common\csv_editor\storage.rs:835:12
+warning: `native-gui-examples` (test "csv_storage") generated 1 warning
 
 warning: method `with_mutation` is never used
-  --> apps\nrg-examples\tests\..\examples\common\batch_renamer\shell.rs:83:12
-warning: `nrg-examples` (test "batch_renamer") generated 1 warning
+  --> apps\native-gui-examples\tests\..\examples\common\batch_renamer\shell.rs:83:12
+warning: `native-gui-examples` (test "batch_renamer") generated 1 warning
 
 warning: unused variable: `window`
-  --> apps\nrg-examples\tests\spreadsheet_selection.rs:11:9
-warning: `nrg-examples` (test "spreadsheet_selection") generated 1 warning
+  --> apps\native-gui-examples\tests\spreadsheet_selection.rs:11:9
+warning: `native-gui-examples` (test "spreadsheet_selection") generated 1 warning
 ```
 
 ---
@@ -85,7 +85,7 @@ Our current $L_{\text{CI}}$ omits $L_{\text{tests}}$ from *warning denial* (it r
 ### Dr. Chen (Industry):
 "Your matrix shows the lib, examples, and rustdoc lanes clean. But the CI Mock cell already runs `cargo clippy --all-targets --features bench -- -D warnings` — a gate that covers *every* target, tests included. Does it pass at `HEAD`?"
 
-**Candidate:** "It does not. Reproducing the exact command on a stable toolchain fails with exit 101: six targets fail to compile under `-D warnings`. The denied lints are `clippy::vec_init_then_push` (`crates/nrg/tests/benchmark_contracts.rs`, 3), `clippy::slice_from_ref` (`crates/nrg/tests/functional_flow.rs`, 1), an infinite-`flatten()` finding (`apps/nrg-examples/examples/mock_job_runner.rs`, 2), `clippy::clone_on_copy` (`apps/nrg-examples/examples/mock_http_inspector.rs`), `clippy::manual_is_multiple_of` / `clippy::map_or` / `clippy::io_other_error` / `clippy::derivable_impls` (`apps/nrg-examples/tests/csv_interaction.rs`, 4), and `clippy::clamp_like_pattern` + `clippy::err_expect` (`apps/nrg-examples/tests/csv_parser.rs`, 2). Either CI is red at `HEAD`, or the gate is nominal. That is B-944."
+**Candidate:** "It does not. Reproducing the exact command on a stable toolchain fails with exit 101: six targets fail to compile under `-D warnings`. The denied lints are `clippy::vec_init_then_push` (`crates/native-gui/tests/benchmark_contracts.rs`, 3), `clippy::slice_from_ref` (`crates/native-gui/tests/functional_flow.rs`, 1), an infinite-`flatten()` finding (`apps/native-gui-examples/examples/mock_job_runner.rs`, 2), `clippy::clone_on_copy` (`apps/native-gui-examples/examples/mock_http_inspector.rs`), `clippy::manual_is_multiple_of` / `clippy::map_or` / `clippy::io_other_error` / `clippy::derivable_impls` (`apps/native-gui-examples/tests/csv_interaction.rs`, 4), and `clippy::clamp_like_pattern` + `clippy::err_expect` (`apps/native-gui-examples/tests/csv_parser.rs`, 2). Either CI is red at `HEAD`, or the gate is nominal. That is B-944."
 
 **Prof. Richter:** "Then the strongest all-targets gate you have is not green, and it is the *only* lane that would have caught the three test-surface warnings in F1–F3 too. The invariant is not merely mis-stated; it is unenforced."
 
@@ -95,10 +95,10 @@ Our current $L_{\text{CI}}$ omits $L_{\text{tests}}$ from *warning denial* (it r
 
 | ID | Priority | Finding | Target | Work Order | Success Criterion |
 |---|---|---|---|---|---|
-| **F1** | **P1** | Five dead methods (`is_empty`, `contains_key`, `get_mut`, `remove`, `clear`) in `csv_editor/storage.rs:835` surface in the `csv_storage` test unit | `apps/nrg-examples/examples/common/csv_editor/storage.rs` | Decide per-method: exercise from the test, gate to the example-only consumer, or delete; prefer a real test assertion over `#[allow(dead_code)]` where the method has behavioral value | `cargo test --no-run -p nrg-examples` emits **0** warnings for the `csv_storage` target |
-| **F2** | **P2** | Dead method `with_mutation` in `batch_renamer/shell.rs:83` surfaces in the `batch_renamer` test unit | `apps/nrg-examples/examples/common/batch_renamer/shell.rs` | Either consume `with_mutation` from the `batch_renamer` test (it models an allowed-mutation mode worth asserting) or mark it `#[allow(dead_code)]` with a comment naming the example-only contract | `cargo test --no-run -p nrg-examples` emits **0** warnings for the `batch_renamer` target |
-| **F3** | **P2** | Unused variable `window` in `tests/spreadsheet_selection.rs:11` | `apps/nrg-examples/tests/spreadsheet_selection.rs` | Use the binding (assert on the captured window) or prefix with `_`/remove it — `cargo fix` suggests the trivial form | `cargo test --no-run -p nrg-examples` emits **0** warnings for `spreadsheet_selection` |
-| **F4** | **P1** | The CI Mock-cell clippy gate `cargo clippy --all-targets --features bench -- -D warnings` fails at `HEAD` — the one all-targets gate that *does* cover tests is not green | `crates/nrg/tests/benchmark_contracts.rs`, `crates/nrg/tests/functional_flow.rs`, `apps/nrg-examples/examples/mock_job_runner.rs`, `apps/nrg-examples/examples/mock_http_inspector.rs`, `apps/nrg-examples/tests/csv_interaction.rs`, `apps/nrg-examples/tests/csv_parser.rs` | Fix each `clippy::` lint the gate denies; prefer `cargo clippy --fix` for machine-applicable ones, then hand-fix the rest; do not blanket-`allow` | `cargo clippy --all-targets --features bench -- -D warnings` exits 0 |
+| **F1** | **P1** | Five dead methods (`is_empty`, `contains_key`, `get_mut`, `remove`, `clear`) in `csv_editor/storage.rs:835` surface in the `csv_storage` test unit | `apps/native-gui-examples/examples/common/csv_editor/storage.rs` | Decide per-method: exercise from the test, gate to the example-only consumer, or delete; prefer a real test assertion over `#[allow(dead_code)]` where the method has behavioral value | `cargo test --no-run -p native-gui-examples` emits **0** warnings for the `csv_storage` target |
+| **F2** | **P2** | Dead method `with_mutation` in `batch_renamer/shell.rs:83` surfaces in the `batch_renamer` test unit | `apps/native-gui-examples/examples/common/batch_renamer/shell.rs` | Either consume `with_mutation` from the `batch_renamer` test (it models an allowed-mutation mode worth asserting) or mark it `#[allow(dead_code)]` with a comment naming the example-only contract | `cargo test --no-run -p native-gui-examples` emits **0** warnings for the `batch_renamer` target |
+| **F3** | **P2** | Unused variable `window` in `tests/spreadsheet_selection.rs:11` | `apps/native-gui-examples/tests/spreadsheet_selection.rs` | Use the binding (assert on the captured window) or prefix with `_`/remove it — `cargo fix` suggests the trivial form | `cargo test --no-run -p native-gui-examples` emits **0** warnings for `spreadsheet_selection` |
+| **F4** | **P1** | The CI Mock-cell clippy gate `cargo clippy --all-targets --features bench -- -D warnings` fails at `HEAD` — the one all-targets gate that *does* cover tests is not green | `crates/native-gui/tests/benchmark_contracts.rs`, `crates/native-gui/tests/functional_flow.rs`, `apps/native-gui-examples/examples/mock_job_runner.rs`, `apps/native-gui-examples/examples/mock_http_inspector.rs`, `apps/native-gui-examples/tests/csv_interaction.rs`, `apps/native-gui-examples/tests/csv_parser.rs` | Fix each `clippy::` lint the gate denies; prefer `cargo clippy --fix` for machine-applicable ones, then hand-fix the rest; do not blanket-`allow` | `cargo clippy --all-targets --features bench -- -D warnings` exits 0 |
 
 ---
 

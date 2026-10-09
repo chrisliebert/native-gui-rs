@@ -1,7 +1,7 @@
 # wxWidgets Sample Audit
 
 This audit compares the upstream wxWidgets sample catalog with the portable
-surface and examples in `nrg`. It is a source of ideas, not a goal to
+surface and examples in `native-gui`. It is a source of ideas, not a goal to
 copy wxWidgets class-for-class: an example is worth adding when it teaches a
 portable workflow, exposes a real API gap, or strengthens backend conformance.
 
@@ -126,7 +126,7 @@ disposition changes, or a new upstream sample family appears.
 | `collpane` | Collapsible pane | **Add now** | Compose a disclosure button with `show`/`hide` and relayout inside the preferences example. |
 | `combo` | Combo-box variants and owner-drawn choices | **Covered** | `gui_widget_combo_box` covers portable selection; owner drawing belongs to typed/custom rendering work. |
 | `config` | Platform-independent preferences persistence | **Add now** | Add versioned application settings using `app_data_dir`; keep persistence in a shared core. |
-| `console` | Non-GUI wx application plumbing | **Defer** | Outside the purpose of nrg examples. |
+| `console` | Non-GUI wx application plumbing | **Defer** | Outside the purpose of Native GUI examples. |
 | `dataview` | Model-backed tabular/tree data views | **Covered** | Interactive DataGrid and file-manager examples cover model projection, sorting, filtering, selection, and activation. |
 | `debugrpt` | Crash reports and upload | **API first** | Needs a diagnostics/crash-reporting service and explicit privacy/security policy, not backend-specific example code. |
 | `dialogs` | Common native dialogs and progress dialogs | **API first** | File chooser, alerts, and confirm dialogs exist; ColorDialog/FontDialog are tracked by B-091, and progress/cancel needs a modal task contract. |

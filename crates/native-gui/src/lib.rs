@@ -1,4 +1,4 @@
-//! `nrg` (Native Rust GUI, pronounced *"energy"*) provides a high-energy, cross-platform
+//! `native-gui` provides a cross-platform native GUI library for Rust desktop applications provides a high-energy, cross-platform
 //! GUI abstraction with direct native OS backends (Win32, GTK4, Cocoa).
 //!
 //! # Pure Native Power. Zero Webview Waste.

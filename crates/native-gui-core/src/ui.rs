@@ -188,7 +188,7 @@ impl Operation {
 /// The counts are verified mechanically - from the repository root:
 ///
 /// ```text
-/// python -c "import re;s=open('crates/nrg-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
+/// python -c "import re;s=open('crates/native-gui-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
 /// It must print `Backend 149 fns + 1 assoc type + 1 supertrait fn = 151
@@ -5818,7 +5818,7 @@ impl<B: Backend> Ui<B> {
     /// example-level hook established (B-442): an unattended capture run must
     /// end by itself, because the runner's `TERM` can only ever be reported as
     /// a hang. The budget itself is resolved by
-    /// [`crate::autoclose::from_env`], which the `nrg` facade's `app::run`
+    /// [`crate::autoclose::from_env`], which the `native-gui` facade's `app::run`
     /// calls for you.
     ///
     /// # Ordering

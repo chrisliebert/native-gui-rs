@@ -414,7 +414,7 @@ fn test_wizard_e2e_flow() {
         backend: BackendType::from_env(),
         default_timeout: Duration::from_secs(10),
         step_timeout: Duration::from_secs(5),
-        artifacts_root: std::env::temp_dir().join("nrg-e2e-wizard"),
+        artifacts_root: std::env::temp_dir().join("native-gui-e2e-wizard"),
     };
     let mut registry = ScenarioRegistry::new().with_config(config);
     registry.register(

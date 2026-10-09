@@ -175,9 +175,9 @@ To guarantee reproducibility across disconnected CI environments:
 - **Local Embedded HTTP Server Fixture:** Test harness spawns an ephemeral in-process `tiny_http` or
   custom socket listener on `127.0.0.1:0`.
 - **Pre-recorded Fixtures:**
-  - `crates/nrg/tests/fixtures/webview/simple.html`: Basic DOM structure, headings, buttons.
-  - `crates/nrg/tests/fixtures/webview/script_test.html`: Bridge tests, JSON payload generators, exception emitters.
-  - `crates/nrg/tests/fixtures/webview/oauth_callback.html`: Mock SSO redirect simulating OAuth authorization code.
+  - `crates/native-gui/tests/fixtures/webview/simple.html`: Basic DOM structure, headings, buttons.
+  - `crates/native-gui/tests/fixtures/webview/script_test.html`: Bridge tests, JSON payload generators, exception emitters.
+  - `crates/native-gui/tests/fixtures/webview/oauth_callback.html`: Mock SSO redirect simulating OAuth authorization code.
 
 ### 5.2 Reference flagship examples
 

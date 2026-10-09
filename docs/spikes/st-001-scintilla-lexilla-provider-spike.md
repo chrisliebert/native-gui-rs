@@ -68,7 +68,7 @@ Current repository state (T1):
 
 - `Cargo.toml` declares `styled-text` and `webview` as empty placeholder features next to the
   landed `property-grid` family; `advanced-controls` aggregates all three.
-- `crates/nrg-core/src/advanced.rs` (ADV-002b skeleton) already carries `AdvancedFamily::StyledText`,
+- `crates/native-gui-core/src/advanced.rs` (ADV-002b skeleton) already carries `AdvancedFamily::StyledText`,
   `EngineInfo`, `AdvancedHostCapabilities`, `OperationId`, and `DecisionToken`; the Mock/Win32
   `host_advanced_control` arms answer the family as unsupported until a provider lands.
 - The existing `TextArea` maps to native multi-line editors (GTK `TextView`, Win32 EDIT,
@@ -294,9 +294,9 @@ required before the feature can be advertised; E9 may be deferred to B-083 with 
 
 ## 10. Sources
 
-Repository (T1, read 2026-09-25): `Cargo.toml` (feature placeholders), `crates/nrg-core/src/advanced.rs`
-(ADV-002b substrate), `crates/nrg-core/src/ui.rs`/`crates/nrg-win32/src/lib.rs` (hosting and event-bridge
-patterns), `crates/nrg-gtk/src/lib.rs` (GTK4 lane), `docs/roadmaps/advanced-controls-five-year-plan.md`
+Repository (T1, read 2026-09-25): `Cargo.toml` (feature placeholders), `crates/native-gui-core/src/advanced.rs`
+(ADV-002b substrate), `crates/native-gui-core/src/ui.rs`/`crates/native-gui-win32/src/lib.rs` (hosting and event-bridge
+patterns), `crates/native-gui-gtk/src/lib.rs` (GTK4 lane), `docs/roadmaps/advanced-controls-five-year-plan.md`
 (Bet 3, Y1 gates), `docs/quality/advanced-controls-test-plan.md` (§8, §13),
 `docs/spikes/advanced-control-architecture-rfc.md` (ADV-002).
 

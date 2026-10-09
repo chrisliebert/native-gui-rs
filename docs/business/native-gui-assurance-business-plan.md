@@ -1,15 +1,15 @@
-# nrg Assurance: Founder Business and Operating Plan
+# Native GUI Assurance: Founder Business and Operating Plan
 
 **Owner:** Chris Liebert
 
-**Contact:** [nrglife825@gmail.com](mailto:nrglife825@gmail.com)
+**Contact:** [Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues)
 
 **Status:** Founder operating plan, 2026-10-03 UTC; no revenue, customer count,
 legal entity, or service capacity is asserted.
 
-Read alongside the [offer](nrg-assurance.md),
-[marketing kit](nrg-assurance-marketing-kit.md),
-[sales playbook](nrg-assurance-sales-playbook.md), and
+Read alongside the [offer](native-gui-assurance.md),
+[marketing kit](native-gui-assurance-marketing-kit.md),
+[sales playbook](native-gui-assurance-sales-playbook.md), and
 [donations runbook](donations-and-sponsorship.md).
 
 ## 1. Business thesis
@@ -27,7 +27,7 @@ Accept voluntary contributions for general open-source maintenance separately.
 
 Start with work Chris can personally deliver. Do not present a team, backup
 rotation, 24/7 operation, or separate company as established until it exists.
-Contracts identify the actual legal supplier, which may differ from the nrg
+Contracts identify the actual legal supplier, which may differ from the Native GUI
 brand; decide that with legal/accounting advice.
 
 ## 2. First customer profile
@@ -112,7 +112,7 @@ No CRM vendor or external AI tool is preapproved by this plan.
 
 ### First engagement workflow
 
-1. Receive an inquiry at [nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+1. Receive an inquiry at [Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues).
 2. Ask for a sanitized problem description and assess whether Chris can help.
 3. Run discovery; distinguish known behavior from unimplemented requirements.
 4. Quote bounded work with evidence-based acceptance criteria.
@@ -164,11 +164,11 @@ This is a sequence, not a revenue forecast or promised launch date.
 - Result: measured outcome with methodology and limitations.
 - Remaining gaps: what was not solved or tested.
 - Customer quote: exact approved wording, not a fabricated testimonial.
-- CTA: [Discuss a similar engagement](mailto:nrglife825@gmail.com).
+- CTA: [Discuss a similar engagement](https://github.com/chrisliebert/native-gui-rs/issues).
 
 ## 8. Founder bio and pitch
 
-**Short bio:** Chris Liebert maintains nrg and is developing nrg Assurance,
+**Short bio:** Chris Liebert maintains nrg and is developing Native GUI Assurance,
 a scoped engineering-services offering for native Rust desktop applications.
 The public nrg core remains MIT.
 
@@ -177,4 +177,4 @@ commercial support business around it without restricting the MIT core. If your
 team needs help assessing platform fit, investigating an issue, or funding a
 capability, let's define a practical scope and see whether I can deliver it."
 
-**Contact:** [nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+**Contact:** [Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues).

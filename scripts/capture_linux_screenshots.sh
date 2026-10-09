@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Automated Linux (GTK4) GUI Screenshot Capture Script for nrg.
+# Automated Linux (GTK4) GUI Screenshot Capture Script for Native GUI.
 # Captures native GTK4 screenshots for widgets, applications, and demos.
 #
 # Contamination guard (CAPTURE-001): captures are always taken from a headless
@@ -16,10 +16,10 @@ set -euo pipefail
 ORIGINAL_ARGS=("$@")
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# Examples live in the nrg-examples workspace member; keep the legacy
+# Examples live in the native-gui-examples workspace member; keep the legacy
 # top-level examples/ path as a fallback for older checkouts.
-if [[ -d "${ROOT_DIR}/apps/nrg-examples/examples" ]]; then
-  EXAMPLES_DIR="${ROOT_DIR}/apps/nrg-examples/examples"
+if [[ -d "${ROOT_DIR}/apps/native-gui-examples/examples" ]]; then
+  EXAMPLES_DIR="${ROOT_DIR}/apps/native-gui-examples/examples"
 else
   EXAMPLES_DIR="${ROOT_DIR}/examples"
 fi
@@ -38,7 +38,7 @@ usage() {
   cat <<'EOF'
 Usage: scripts/capture_linux_screenshots.sh [options]
 
-Captures GTK4 native screenshots for nrg examples.
+Captures GTK4 native screenshots for Native GUI examples.
 
 Options:
   --category <all|apps|widgets|demos>  Example category to capture (default: all)

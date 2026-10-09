@@ -41,16 +41,16 @@ The candidate submits that cross-platform native GUI verification can be conduct
 
 | ID | Severity | Finding Summary | Primary Surface |
 |---|---|---|---|
-| **F1** | **P1** | **E2E Driver Screenshot GTK4 Backend Omission:** `Driver::screenshot` in `crates/nrg-mock/src/e2e.rs` explicitly branches on `"cocoa"` and `"win32"` but omits `"gtk"`, falling through to `Err(GuiError::UnsupportedCapability("e2e.screenshot"))` despite GTK4 implementing `capture_window_rgba` and `capture_widget_rgba` (B-758). E2E test scripts targeting GTK cannot perform automated screenshot assertions. | `crates/nrg-mock/src/e2e.rs:1155-1230` |
-| **F2** | **P2** | **Ui Facade Capture Accessor Asymmetry:** `crates/nrg-core/src/ui.rs` defines `capture_window_rgba` and `capture_widget_rgba` on the `Backend` trait, but `Ui<B>` does not expose top-level `ui.capture_window_rgba(...)` or `ui.capture_widget_rgba(...)` methods, forcing callers to bypass the `Ui` contract facade into `ui.backend()`. | `crates/nrg-core/src/ui.rs` |
-| **F3** | **P2** | **MockBackend Capture Oracle Parity Gap:** `crates/nrg-mock/src/lib.rs` inherits default trait refusal `Err(GuiError::UnsupportedWidget)` for `capture_window_rgba` and `capture_widget_rgba` instead of generating deterministic synthetic test patterns (checkerboard/color bars per `cap-026` SCR-001/002). | `crates/nrg-mock/src/lib.rs` |
+| **F1** | **P1** | **E2E Driver Screenshot GTK4 Backend Omission:** `Driver::screenshot` in `crates/native-gui-mock/src/e2e.rs` explicitly branches on `"cocoa"` and `"win32"` but omits `"gtk"`, falling through to `Err(GuiError::UnsupportedCapability("e2e.screenshot"))` despite GTK4 implementing `capture_window_rgba` and `capture_widget_rgba` (B-758). E2E test scripts targeting GTK cannot perform automated screenshot assertions. | `crates/native-gui-mock/src/e2e.rs:1155-1230` |
+| **F2** | **P2** | **Ui Facade Capture Accessor Asymmetry:** `crates/native-gui-core/src/ui.rs` defines `capture_window_rgba` and `capture_widget_rgba` on the `Backend` trait, but `Ui<B>` does not expose top-level `ui.capture_window_rgba(...)` or `ui.capture_widget_rgba(...)` methods, forcing callers to bypass the `Ui` contract facade into `ui.backend()`. | `crates/native-gui-core/src/ui.rs` |
+| **F3** | **P2** | **MockBackend Capture Oracle Parity Gap:** `crates/native-gui-mock/src/lib.rs` inherits default trait refusal `Err(GuiError::UnsupportedWidget)` for `capture_window_rgba` and `capture_widget_rgba` instead of generating deterministic synthetic test patterns (checkerboard/color bars per `cap-026` SCR-001/002). | `crates/native-gui-mock/src/lib.rs` |
 
 ---
 
 # Part III: Adversarial Cross-Examination & Academic Rebuttal
 
 ### 3.1 Prof. Vance (Chair) — The Asymmetric Driver Dispatch
-> **Prof. Vance:** "In B-758 you celebrated delivering GTK4 in-process capture via `GtkWidgetPaintable`, `GskCairoRenderer`, and `GdkTextureDownloader`. Yet looking into your own high-level test harness in `crates/nrg-mock/src/e2e.rs`, lines 1160–1225 show:
+> **Prof. Vance:** "In B-758 you celebrated delivering GTK4 in-process capture via `GtkWidgetPaintable`, `GskCairoRenderer`, and `GdkTextureDownloader`. Yet looking into your own high-level test harness in `crates/native-gui-mock/src/e2e.rs`, lines 1160–1225 show:
 > ```rust
 > if self.backend_name() == "cocoa" { ... }
 > if self.backend_name() == "win32" { ... }
@@ -73,6 +73,6 @@ The candidate submits that cross-platform native GUI verification can be conduct
 The board commends the delivery of B-758 and B-914, but conditions full advancement on closing the E2E driver integration gap and completing the `Ui` facade accessors.
 
 ### Remediation Work Orders
-1. **B-945 (P1):** Unify `Driver::screenshot` in `crates/nrg-mock/src/e2e.rs` to support GTK4 and route through shared `Backend::capture_*` methods across all native backends.
-2. **B-946 (P2):** Add top-level `Ui::capture_window_rgba` and `Ui::capture_widget_rgba` accessors to `crates/nrg-core/src/ui.rs`.
-3. **B-947 (P2):** Implement deterministic synthetic test pattern capture in `MockBackend` (`crates/nrg-mock/src/lib.rs`).
+1. **B-945 (P1):** Unify `Driver::screenshot` in `crates/native-gui-mock/src/e2e.rs` to support GTK4 and route through shared `Backend::capture_*` methods across all native backends.
+2. **B-946 (P2):** Add top-level `Ui::capture_window_rgba` and `Ui::capture_widget_rgba` accessors to `crates/native-gui-core/src/ui.rs`.
+3. **B-947 (P2):** Implement deterministic synthetic test pattern capture in `MockBackend` (`crates/native-gui-mock/src/lib.rs`).

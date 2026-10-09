@@ -38,7 +38,7 @@ design.ngrs-design.json
 src/main.rs
 ```
 
-The standalone `.rs` file imports the `nrg` crate and is intended as
+The standalone `.rs` file imports the `native-gui` crate and is intended as
 `src/main.rs` in an existing application; it does not include a manifest. Use
 **Export runnable project…** when you want the checkout-local `Cargo.toml`,
 backend feature declarations, and run instructions generated alongside it.
@@ -52,10 +52,10 @@ dependencies, or launch the generated project.
 
 ## Checkout-local dependency
 
-`Cargo.toml` points at the nrg checkout from which the export was made. The
+`Cargo.toml` points at the Native GUI checkout from which the export was made. The
 generated project and README state this explicitly: nrg is not treated as an
 available crates.io dependency. Keep that checkout at the recorded path or
-edit the `nrg` path dependency if you move the project or use another
+edit the `native-gui` path dependency if you move the project or use another
 checkout. This is a local development export, not a self-contained published
 package.
 

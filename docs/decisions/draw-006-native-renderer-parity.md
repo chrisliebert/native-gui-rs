@@ -13,13 +13,13 @@
   - `docs/decisions/draw-008-portable-canvas-text-layout.md` (DRAW-008: FontDescriptor, TextLayoutSpec, Pango/DirectWrite/Core Text).
   - `docs/decisions/draw-009-canvas-damage-scheduling.md` (DRAW-009: CanvasDamage, invalidation coalescing, performance budgets).
   - `docs/decisions/draw-010-target-independent-rendering.md` (DRAW-010: Exporter architecture, offscreen rendering).
-  - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-mock/src/lib.rs`, `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`.
+  - `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/error.rs`, `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`.
 
 ---
 
 ## 1. Executive Summary & Problem Statement
 
-The nrg drawing model is strictly **retained** and **backend-agnostic**. Applications do not paint imperatively inside OS expose callbacks. Instead, the application records vector commands into an immutable `CanvasScene` via `CanvasRecorder` on the UI thread (DRAW-004). The scene is submitted to the library via `Ui::set_canvas_scene`.
+The Native GUI drawing model is strictly **retained** and **backend-agnostic**. Applications do not paint imperatively inside OS expose callbacks. Instead, the application records vector commands into an immutable `CanvasScene` via `CanvasRecorder` on the UI thread (DRAW-004). The scene is submitted to the library via `Ui::set_canvas_scene`.
 
 This document establishes the **normative execution contract** that every native backend must honor when rendering a retained `CanvasScene`:
 
@@ -161,7 +161,7 @@ pub enum CanvasDamage {
 
 ### 5.1 The 96-DPI DIP Standard
 
-All coordinates, sizes, thicknesses, radii, and font sizes in nrg are expressed in **Device-Independent Pixels (DIPs)** where:
+All coordinates, sizes, thicknesses, radii, and font sizes in Native GUI are expressed in **Device-Independent Pixels (DIPs)** where:
 $$1 \text{ DIP} = \frac{1}{96} \text{ inch}$$
 
 At 100% display scaling (standard density), 1 DIP corresponds to exactly 1.0 physical device pixel.

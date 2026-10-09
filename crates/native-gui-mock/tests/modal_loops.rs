@@ -2,12 +2,12 @@
 //! (`MockUiExt::run_modal_loop`, TEST-006 / B-520) and its retained
 //! data-grid virtual model (B-871).
 //!
-//! B-890: these tests previously lived in `nrg-mock`'s `#[cfg(test)] mod
-//! tests` inside `src/lib.rs`. Because `nrg-core` `#[path]`-includes that
+//! B-890: these tests previously lived in `native-gui-mock`'s `#[cfg(test)] mod
+//! tests` inside `src/lib.rs`. Because `native-gui-core` `#[path]`-includes that
 //! file as its `test_support` shim (B-880), the unit-test build compiled and
-//! ran them a second time under `nrg-core`'s crate identity. This file is an
-//! ordinary integration test that links `nrg-mock` as a normal dependency, so
-//! the shim no longer drags any test module into `nrg-core`'s build. The test
+//! ran them a second time under `native-gui-core`'s crate identity. This file is an
+//! ordinary integration test that links `native-gui-mock` as a normal dependency, so
+//! the shim no longer drags any test module into `native-gui-core`'s build. The test
 //! bodies are unchanged.
 
 use native_gui_core::widgets::DataGridModel;

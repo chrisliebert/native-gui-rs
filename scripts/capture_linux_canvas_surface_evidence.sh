@@ -12,7 +12,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET_DIR="${CARGO_TARGET_DIR:-${ROOT_DIR}/target}"
 OUTPUT_DIR="${1:-${TARGET_DIR}/canvas-evidence/gtk}"
 OUTPUT_FILE="${OUTPUT_DIR}/gui_paint_surface.png"
-ASSET="${ROOT_DIR}/apps/nrg-examples/examples/assets/image.png"
+ASSET="${ROOT_DIR}/apps/native-gui-examples/examples/assets/image.png"
 [[ -f "${ASSET}" ]] || ASSET="${ROOT_DIR}/examples/assets/image.png"
 # Bash array so the multi-word server args stay one `-s` value; a plain
 # string expansion makes `-screen` the value of `-s` and breaks xvfb-run.

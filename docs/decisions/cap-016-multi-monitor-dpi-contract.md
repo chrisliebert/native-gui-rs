@@ -5,9 +5,9 @@
   specifies the architectural and runtime contract for multi-monitor topologies and per-monitor
   DPI awareness. Filed under `docs/decisions/` per the wave-16 L13 lane scope. No API named here
   exists in `src/` yet unless section 2 explicitly records it as existing.
-- **Sources read:** `crates/nrg-core/src/displays.rs` (CAP-005 / B-158 display metrics baseline), `crates/nrg-core/src/ui.rs`,
-  `crates/nrg-core/src/events.rs` (`UiEvent::DisplayChanged`), `crates/nrg-core/src/widgets.rs`, `crates/nrg-win32/src/lib.rs`,
-  `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`, `crates/nrg-mock/src/lib.rs`,
+- **Sources read:** `crates/native-gui-core/src/displays.rs` (CAP-005 / B-158 display metrics baseline), `crates/native-gui-core/src/ui.rs`,
+  `crates/native-gui-core/src/events.rs` (`UiEvent::DisplayChanged`), `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-win32/src/lib.rs`,
+  `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui-mock/src/lib.rs`,
   `docs/audits/wxwidgets-sample-audit.md` (`display`), `docs/reference/architecture.md` (coordinate-space
   invariants), `docs/decisions/cap-016-diagnostics-crash-reporting-contract.md` (sibling contract format).
 
@@ -52,16 +52,16 @@ This contract formalizes:
 
 | Subsystem / Symbol | Exists Today | File / Location | Notes |
 |---|---|---|---|
-| `DisplayRect` | Yes | `crates/nrg-core/src/displays.rs:24` | Physical-pixel rect (`x`, `y`, `width`, `height`, `contains`, `contains_rect`) |
-| `DisplayInfo` | Yes | `crates/nrg-core/src/displays.rs:78` | Metrics (`id`, `name`, `bounds`, `work_area`, `scale_factor`, `primary`, `dpi()`) |
-| `DisplayCapabilities` | Yes | `crates/nrg-core/src/displays.rs:122` | Basic flags: `enumeration: bool`, `dpi_change_events: bool` |
-| `Backend::displays` | Yes | `crates/nrg-core/src/ui.rs:528` | Enumerates connected displays |
-| `Backend::primary_display` | Yes | `crates/nrg-core/src/ui.rs:534` | Reports the primary display |
-| `UiEvent::DisplayChanged` | Yes | `crates/nrg-core/src/events.rs:62` | Carries fresh `DisplayInfo`, but is global (not window-scoped) |
-| Win32 Display Implementation | Yes | `crates/nrg-win32/src/lib.rs:1363` | `EnumDisplayMonitors`, `GetMonitorInfoW`, `GetDpiForMonitor`, `WM_DPICHANGED` |
-| GTK Display Implementation | Yes | `crates/nrg-gtk/src/lib.rs:721` | `gdk::Display::monitors()`, scale factor retrieval |
-| Cocoa Display Implementation | Stub/Basic | `crates/nrg-cocoa/src/lib.rs` | `NSScreen.screens` querying |
-| Mock Display Fixture | Yes | `crates/nrg-mock/src/lib.rs:810` | `set_displays`, `set_display_capabilities`, `inject_display_change` |
+| `DisplayRect` | Yes | `crates/native-gui-core/src/displays.rs:24` | Physical-pixel rect (`x`, `y`, `width`, `height`, `contains`, `contains_rect`) |
+| `DisplayInfo` | Yes | `crates/native-gui-core/src/displays.rs:78` | Metrics (`id`, `name`, `bounds`, `work_area`, `scale_factor`, `primary`, `dpi()`) |
+| `DisplayCapabilities` | Yes | `crates/native-gui-core/src/displays.rs:122` | Basic flags: `enumeration: bool`, `dpi_change_events: bool` |
+| `Backend::displays` | Yes | `crates/native-gui-core/src/ui.rs:528` | Enumerates connected displays |
+| `Backend::primary_display` | Yes | `crates/native-gui-core/src/ui.rs:534` | Reports the primary display |
+| `UiEvent::DisplayChanged` | Yes | `crates/native-gui-core/src/events.rs:62` | Carries fresh `DisplayInfo`, but is global (not window-scoped) |
+| Win32 Display Implementation | Yes | `crates/native-gui-win32/src/lib.rs:1363` | `EnumDisplayMonitors`, `GetMonitorInfoW`, `GetDpiForMonitor`, `WM_DPICHANGED` |
+| GTK Display Implementation | Yes | `crates/native-gui-gtk/src/lib.rs:721` | `gdk::Display::monitors()`, scale factor retrieval |
+| Cocoa Display Implementation | Stub/Basic | `crates/native-gui-cocoa/src/lib.rs` | `NSScreen.screens` querying |
+| Mock Display Fixture | Yes | `crates/native-gui-mock/src/lib.rs:810` | `set_displays`, `set_display_capabilities`, `inject_display_change` |
 
 ### Existing gaps
 
@@ -74,7 +74,7 @@ This contract formalizes:
 
 ## 3. Contract vocabulary (proposed)
 
-Shared vocabulary in `crates/nrg-core/src/displays.rs` (or re-exported from `crates/nrg-core/src/lib.rs`):
+Shared vocabulary in `crates/native-gui-core/src/displays.rs` (or re-exported from `crates/native-gui-core/src/lib.rs`):
 
 ```rust
 /// Detailed capabilities for multi-monitor and per-monitor DPI handling.
@@ -134,7 +134,7 @@ pub struct WindowDpiChangedPayload {
 
 ### Event addition
 
-Extend `UiEvent` in `crates/nrg-core/src/events.rs`:
+Extend `UiEvent` in `crates/native-gui-core/src/events.rs`:
 
 ```rust
 pub enum UiEvent {
@@ -148,7 +148,7 @@ pub enum UiEvent {
 ### Backend & Ui API extensions
 
 ```rust
-// In Backend trait (crates/nrg-core/src/ui.rs):
+// In Backend trait (crates/native-gui-core/src/ui.rs):
 fn multi_monitor_capabilities(&self) -> MultiMonitorCapabilities {
     MultiMonitorCapabilities::default()
 }
@@ -283,10 +283,10 @@ When moving window $W$ to display $D$ with placement $P$:
 
 - **Phase 1: Vocabulary & Mock Fixture (pure Rust):**
   - Add `MultiMonitorCapabilities`, `DisplayPlacement`, `CoordinateSpace`, and
-    `WindowDpiChangedPayload` to `crates/nrg-core/src/displays.rs`.
-  - Add `UiEvent::WindowDpiChanged` to `crates/nrg-core/src/events.rs`.
+    `WindowDpiChangedPayload` to `crates/native-gui-core/src/displays.rs`.
+  - Add `UiEvent::WindowDpiChanged` to `crates/native-gui-core/src/events.rs`.
   - Add `multi_monitor_capabilities`, `window_display`, `move_window_to_display`, and
-    `window_scale_factor` to `Backend` in `crates/nrg-core/src/ui.rs`.
+    `window_scale_factor` to `Backend` in `crates/native-gui-core/src/ui.rs`.
   - Implement full simulation in `MockBackend` (`set_window_display`, `inject_window_dpi_change`).
   - Unit tests verifying coordinate transformations, work area clamping, and event routing.
 - **Phase 2: Win32 Native Backend:**

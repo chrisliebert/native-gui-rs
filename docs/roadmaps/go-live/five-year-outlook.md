@@ -1,4 +1,4 @@
-# nrg Five-Year Outlook (2026–2031)
+# Native GUI Five-Year Outlook (2026–2031)
 
 > **Status:** Planning baseline (2026-10-05) · **Consolidates:**
 > [`five-year-concurrent-execution-plan.md`](../../../docs/roadmaps/five-year-concurrent-execution-plan.md),
@@ -30,7 +30,7 @@ Go-live changes the frame in four ways:
    there) converts the project from single-maintainer to community-maintainable. This
    is the structural answer to the bus-factor risk (R-04) and the capacity gap.
 3. **Funding channel.** A public repo with `FUNDING.yml`, GitHub Sponsors, and the
-   nrg Assurance commercial offering turns sponsorship from hypothetical into
+   Native GUI Assurance commercial offering turns sponsorship from hypothetical into
    transactable. The 5-year plans' "secure 4 FTE-equivalents" gate becomes fundable.
 4. **Validation loop.** Public issues, external PRs, and real adopter feedback replace
    the internal defense-archive as the primary quality signal. The Mock-first,

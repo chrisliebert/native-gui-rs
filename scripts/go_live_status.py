@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Detect where the nrg go-live (repository split) stands and say what to do next.
+"""Detect where the Native GUI go-live (repository split) stands and say what to do next.
 
 Driven by the `go-live` skill. The split turns this private monorepo into:
 
   nrg          public  core library crates, widget examples, public docs (canonical, Option A)
-  nrg-apps     public  application examples, nrg-builder (WYSIWYG editor), screenshot gallery
+  native-gui-apps     public  application examples, native-gui-builder (WYSIWYG editor), screenshot gallery
   nrg-tools    public  MCP server, size probe, generic checkers
   nrg-template public  cargo-generate starter template
   lab          private this repository (chrisliebert/nrg), kept as is: full history, book,
@@ -43,10 +43,10 @@ import urllib.request
 from pathlib import Path
 
 LAB_SLUG = "chrisliebert/nrg"
-PUBLIC_REPOS = ("nrg", "nrg-apps", "nrg-tools", "nrg-template")
+PUBLIC_REPOS = ("nrg", "native-gui-apps", "nrg-tools", "nrg-template")
 LAB_KEY = "lab"
 GOVERNANCE_FILES = ("LICENSE", "GOVERNANCE.md", "SECURITY.md", "CODE_OF_CONDUCT.md")
-CRATES = ("nrg-core", "nrg-mock", "nrg-gtk", "nrg-win32", "nrg-cocoa", "nrg")
+CRATES = ("native-gui-core", "native-gui-mock", "native-gui-gtk", "native-gui-win32", "native-gui-cocoa", "nrg")
 
 STATE_PATH = "private/go-live/state.json"
 EXPORT_MAP_PATH = "private/go-live/export-map.json"
@@ -248,7 +248,7 @@ def do_export(root: Path, dest: Path) -> int:
             for f, n in sorted(per_file.items(), key=lambda kv: -kv[1])[:10]:
                 print(f"    [{cat}] {f}: {n}")
     print("\nNext: in each export dir run `git init && cargo build --all-targets && cargo test` (nrg also"
-          " `cargo publish --dry-run -p nrg-core`), then `--mark trial-export` once all are green.")
+          " `cargo publish --dry-run -p native-gui-core`), then `--mark trial-export` once all are green.")
     return 1 if worst else 0
 
 
@@ -324,8 +324,8 @@ def phase_decouple(root: Path, files) -> list[dict]:
                 rel_paths.append(rel)
     out = [check("apps/tools have no relative path deps into crates/", not rel_paths,
                  "use `workspace = true` (overlay rewrites to git/version)", rel_paths)]
-    core_examples = [f for f in files if re.match(r"crates/nrg/examples/gui_widget_\w+\.rs$", f)]
-    out.append(check("core keeps widget examples in crates/nrg/examples/", bool(core_examples),
+    core_examples = [f for f in files if re.match(r"crates/native-gui/examples/gui_widget_\w+\.rs$", f)]
+    out.append(check("core keeps widget examples in crates/native-gui/examples/", bool(core_examples),
                      f"{len(core_examples)} gui_widget_* examples"))
     shots = [f for f in files if f.startswith("docs/screenshots/") or f == "docs/screenshot-gallery.md"]
     out.append(check("screenshots + gallery moved out of core docs/", not shots, f"{len(shots)} files remain"))
@@ -337,8 +337,8 @@ def phase_decouple(root: Path, files) -> list[dict]:
         out.append(check("export map assigns every tracked file once", not unassigned and not ambiguous,
                          f"{len(unassigned)} unassigned, {len(ambiguous)} ambiguous",
                          unassigned[:15] + [f"{f} -> {r}" for f, r in ambiguous[:15]]))
-    missing = [r for r in ("nrg", "nrg-apps", "nrg-tools") if not (root / OVERLAY_DIR / r / "Cargo.toml").is_file()]
-    out.append(check("standalone Cargo.toml overlays for nrg, nrg-apps, nrg-tools", not missing,
+    missing = [r for r in ("nrg", "native-gui-apps", "nrg-tools") if not (root / OVERLAY_DIR / r / "Cargo.toml").is_file()]
+    out.append(check("standalone Cargo.toml overlays for Native GUI, native-gui-apps, nrg-tools", not missing,
                      f"missing: {', '.join(missing) or 'none'}"))
     out.append(governance_check(root))
     return out
@@ -520,8 +520,8 @@ def self_test() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        (root / "crates/nrg/src").mkdir(parents=True)
-        (root / "crates/nrg/src/lib.rs").write_text("// see B-123 and the PhD defense board\nfn a() {}\n")
+        (root / "crates/native-gui/src").mkdir(parents=True)
+        (root / "crates/native-gui/src/lib.rs").write_text("// see B-123 and the PhD defense board\nfn a() {}\n")
         (root / "docs").mkdir()
         (root / "docs/guide.md").write_text("Read The Native Contract, ../book/ch-1.md, notebook/x stays.\n")
         (root / "docs/defense").mkdir()
@@ -537,8 +537,8 @@ def self_test() -> int:
         pub = public_files(root, files)
         expect("docs/defense/r.md" not in pub and "docs/backlog.md" not in pub, f"lab paths leaked into public: {pub}")
         hits = scan(root, pub)
-        expect(hits["backlog-id"] == {"crates/nrg/src/lib.rs": 1}, f"backlog-id: {hits['backlog-id']}")
-        expect(hits["review-archive"].get("crates/nrg/src/lib.rs") == 2, f"review: {hits['review-archive']}")
+        expect(hits["backlog-id"] == {"crates/native-gui/src/lib.rs": 1}, f"backlog-id: {hits['backlog-id']}")
+        expect(hits["review-archive"].get("crates/native-gui/src/lib.rs") == 2, f"review: {hits['review-archive']}")
         expect(hits["book"].get("docs/guide.md") == 2, f"book: {hits['book']}")
         expect(hits["lab-ref"].get("README.md") == 2, f"lab-ref: {hits['lab-ref']}")
 
@@ -548,13 +548,13 @@ def self_test() -> int:
 
         export_map = {"repos": {
             "nrg": ["crates/", "README.md", "docs/guide.md", ".github/"],
-            "nrg-apps": [{"from": "apps/", "to": ""}],
+            "native-gui-apps": [{"from": "apps/", "to": ""}],
             LAB_KEY: ["docs/defense/", "docs/backlog.md", "docs/guide.md"],
         }}
-        by_repo, unassigned, ambiguous = assign(files + ["apps/nrg-examples/Cargo.toml"], export_map)
+        by_repo, unassigned, ambiguous = assign(files + ["apps/native-gui-examples/Cargo.toml"], export_map)
         expect(unassigned == [], f"unassigned: {unassigned}")
         expect([a[0] for a in ambiguous] == ["docs/guide.md"], f"ambiguous: {ambiguous}")
-        expect(("apps/nrg-examples/Cargo.toml", "nrg-examples/Cargo.toml") in by_repo["nrg-apps"], "relocation")
+        expect(("apps/native-gui-examples/Cargo.toml", "native-gui-examples/Cargo.toml") in by_repo["native-gui-apps"], "relocation")
 
         state = {"marks": {}}
         expect(phase_trial(root, state)[0]["ok"] is False, "trial unmarked should fail")

@@ -40,11 +40,11 @@ $$\operatorname{Verified}(I) \iff (\operatorname{SuiteStatus}(I) = \text{Pass}) 
 
 # Part II: Critical Vulnerabilities & Strategic Findings
 
-## F1 (P1) — Transitive Dependency Break in `apps/nrg-examples` Integration Tests (violates I1)
+## F1 (P1) — Transitive Dependency Break in `apps/native-gui-examples` Integration Tests (violates I1)
 
-**Observation:** Following the multi-crate workspace split (B-829), `apps/nrg-examples/tests/win32_runtime_evidence.rs` required direct symbols from the Windows API (`windows::Win32::UI::WindowsAndMessaging::*`). However, `apps/nrg-examples/Cargo.toml` omitted `windows = { workspace = true }` under its Windows target dependencies table. When compiled via `cargo test -p nrg-examples --test win32_runtime_evidence --features windows-backend`, compilation failed with multiple unresolved symbol errors. Furthermore, test assertions relied on `CARGO_MANIFEST_DIR` without traversing to the workspace repository root, causing screenshot asset path resolution failures.
+**Observation:** Following the multi-crate workspace split (B-829), `apps/native-gui-examples/tests/win32_runtime_evidence.rs` required direct symbols from the Windows API (`windows::Win32::UI::WindowsAndMessaging::*`). However, `apps/native-gui-examples/Cargo.toml` omitted `windows = { workspace = true }` under its Windows target dependencies table. When compiled via `cargo test -p native-gui-examples --test win32_runtime_evidence --features windows-backend`, compilation failed with multiple unresolved symbol errors. Furthermore, test assertions relied on `CARGO_MANIFEST_DIR` without traversing to the workspace repository root, causing screenshot asset path resolution failures.
 
-**Remediation:** Logged as **B-897** (P1). Resolved in Wave 1: added Windows dependencies to `apps/nrg-examples/Cargo.toml` and fixed root path traversal. Verified with 3/3 passing tests.
+**Remediation:** Logged as **B-897** (P1). Resolved in Wave 1: added Windows dependencies to `apps/native-gui-examples/Cargo.toml` and fixed root path traversal. Verified with 3/3 passing tests.
 
 ## F2 (P2) — Coarse Whole-Commit Suppression in Content-Shrink Guard (violates I3)
 
@@ -54,7 +54,7 @@ $$\operatorname{Verified}(I) \iff (\operatorname{SuiteStatus}(I) = \text{Pass}) 
 
 ## F3 (P2) — Vacuous 0-Test Passing in Feature-Gated Suites (violates I2)
 
-**Observation:** Multiple integration test suites, specifically `apps/nrg-examples/tests/e2e_reference_suites.rs` and `crates/nrg/tests/win32_contracts.rs`, utilize inner file-level attributes `#![cfg(feature = "...")]`. When executed under standard `cargo test` invocations without explicitly declaring backend or e2e flags, the test runner compiles an empty test harness and reports:
+**Observation:** Multiple integration test suites, specifically `apps/native-gui-examples/tests/e2e_reference_suites.rs` and `crates/native-gui/tests/win32_contracts.rs`, utilize inner file-level attributes `#![cfg(feature = "...")]`. When executed under standard `cargo test` invocations without explicitly declaring backend or e2e flags, the test runner compiles an empty test harness and reports:
 ```text
 running 0 tests; test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
@@ -68,7 +68,7 @@ This silent pass gives false confidence in CI and local developer flows, masking
 
 **Prof. Vance (Chair):** The workspace split in B-829 was intended to isolate dependencies. Why did `win32_runtime_evidence.rs` fail to declare its platform requirements?
 
-**Candidate:** Prior to the split, dependencies were inherited transitively across a monolithic crate manifest. In splitting `apps/nrg-examples` into its own crate, the test was retained but the explicit target dependency declaration was overlooked. We have established F1 (B-897) to enforce explicit dependencies and test resolution.
+**Candidate:** Prior to the split, dependencies were inherited transitively across a monolithic crate manifest. In splitting `apps/native-gui-examples` into its own crate, the test was retained but the explicit target dependency declaration was overlooked. We have established F1 (B-897) to enforce explicit dependencies and test resolution.
 
 **Prof. Rostova:** If an integration test reports `0 tests run; ok`, in what formal sense can you claim that your regression contracts are enforced?
 
@@ -86,7 +86,7 @@ The Board grants a **Conditional Pass**, pending implementation and verification
 
 | Finding | Backlog ID | Priority | Status | Verification Target |
 |---|---|---|---|---|
-| F1: Missing `windows` dependency in `nrg-examples` | **B-897** | P1 | Closed (Wave 1) | `cargo nextest run -p nrg-examples --test win32_runtime_evidence --features windows-backend` (3/3 pass) |
+| F1: Missing `windows` dependency in `native-gui-examples` | **B-897** | P1 | Closed (Wave 1) | `cargo nextest run -p native-gui-examples --test win32_runtime_evidence --features windows-backend` (3/3 pass) |
 | F2: Per-path allowlist in `check_content_shrink.py` | **B-898** | P2 | Closed (Wave 1) | `python scripts/check_content_shrink.py --self-test` (all pass) |
 | F3: Silent 0-test vacuity in feature-gated suites | **B-899** | P2 | Open (Wave 2) | Fallback tests emit clear guidance when feature gates are absent; `docs/quality/test-plan.md` updated |
 

@@ -1,14 +1,14 @@
 # Internationalization (i18n) and Localization (l10n) Recipe
 
 > Normative specification: [CAP-003 Shared Localization Substrate](../roadmaps/product-improvements-roadmap.md#milestone-table)  
-> API Reference: [`crate::i18n`](../../crates/nrg-core/src/i18n.rs)  
+> API Reference: [`crate::i18n`](../../crates/native-gui-core/src/i18n.rs)  
 > Tracking Items: `B-184`, `B-334`, `B-397`, `B-464`, `B-625`
 
 Native desktop software must feel at home anywhere in the world. Merely swapping English strings for translated phrases is not enough: a polished localized application must correctly format numbers and dates according to regional customs, handle nuanced pluralization across diverse language families, sort text using locale-specific collation rules, and gracefully adapt user interface layouts and text direction for Right-to-Left (RTL) scripts such as Arabic, Hebrew, Persian, and Urdu.
 
-Furthermore, desktop applications operate under strict resource and reliability constraints. Heavy webview runtimes often bundle massive Unicode ICU databases exceeding tens of megabytes. In contrast, `nrg` provides a **deterministic, zero-overhead, CLDR-lite localization engine** in `nrg::i18n`. It runs headless in CI without native display servers, never panics on missing keys, and integrates seamlessly with `Ui<B>` widget re-rendering.
+Furthermore, desktop applications operate under strict resource and reliability constraints. Heavy webview runtimes often bundle massive Unicode ICU databases exceeding tens of megabytes. In contrast, `nrg` provides a **deterministic, zero-overhead, CLDR-lite localization engine** in `native_gui::i18n`. It runs headless in CI without native display servers, never panics on missing keys, and integrates seamlessly with `Ui<B>` widget re-rendering.
 
-This recipe guides you through the complete localization workflow in `nrg`.
+This recipe guides you through the complete localization workflow in `native-gui`.
 
 ---
 
@@ -30,7 +30,7 @@ This recipe guides you through the complete localization workflow in `nrg`.
 
 ## 1. Architecture and the Fallback Chain
 
-The `nrg::i18n` subsystem is built around three core principles:
+The `native_gui::i18n` subsystem is built around three core principles:
 
 1. **Non-Panicking Resiliency**: Missing translations or invalid formatting patterns must never crash the application or abort UI rendering. Unresolved translation keys pass through directly to the screen while being logged into an audit trail.
 2. **Four-Tier Fallback Resolution**: When looking up a key, the localizer traverses a deterministic four-step fallback chain before giving up:
@@ -55,10 +55,10 @@ flowchart TD
 
 ## 2. Locale Representation and Normalization
 
-Locales are represented by the [`Locale`](../../crates/nrg-core/src/i18n.rs) struct. It parses BCP 47 language tags and POSIX locale identifiers, standardizing casing and delimiters:
+Locales are represented by the [`Locale`](../../crates/native-gui-core/src/i18n.rs) struct. It parses BCP 47 language tags and POSIX locale identifiers, standardizing casing and delimiters:
 
 ```rust
-use nrg::i18n::Locale;
+use native_gui::i18n::Locale;
 
 // Parsing normalizes hyphens, underscores, and casing:
 let loc1 = Locale::parse("en_US");
@@ -81,12 +81,12 @@ assert_eq!(loc3.tag(), "und");
 
 ## 3. Message Catalogs and Translation Lookup
 
-A [`MessageCatalog`](../../crates/nrg-core/src/i18n.rs) stores UI strings for a specific locale. It supports static simple strings and dynamic pluralized messages containing token placeholders (`{n}`).
+A [`MessageCatalog`](../../crates/native-gui-core/src/i18n.rs) stores UI strings for a specific locale. It supports static simple strings and dynamic pluralized messages containing token placeholders (`{n}`).
 
 ### Creating and Populating Catalogs
 
 ```rust
-use nrg::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
+use native_gui::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
 
 fn build_catalogs() -> Localizer {
     let mut localizer = Localizer::new(Locale::parse("en-US"));
@@ -171,7 +171,7 @@ Languages vary drastically in how they express quantities. While English uses tw
 ### Multi-Family Plural Catalog Definition
 
 ```rust
-use nrg::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
+use native_gui::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
 
 let mut localizer = Localizer::new(Locale::parse("en"));
 
@@ -216,10 +216,10 @@ assert_eq!(localizer.trn("files", 100), "100 ملف");
 
 ### Ordinal Categories
 
-For ordering rankings (*1st*, *2nd*, *3rd*), `nrg::i18n::ordinal_category` maps numbers to their ordinal plural form. Note that in Arabic, ordinal numbers do not have a `Zero` form—zero evaluates to `Other`:
+For ordering rankings (*1st*, *2nd*, *3rd*), `native_gui::i18n::ordinal_category` maps numbers to their ordinal plural form. Note that in Arabic, ordinal numbers do not have a `Zero` form—zero evaluates to `Other`:
 
 ```rust
-use nrg::i18n::{ordinal_category, Locale, PluralCategory};
+use native_gui::i18n::{ordinal_category, Locale, PluralCategory};
 
 let en = Locale::parse("en");
 assert_eq!(ordinal_category(&en, 1), PluralCategory::One);  // 1st
@@ -245,13 +245,13 @@ When localizing into Right-to-Left (RTL) languages like Arabic (`ar`), Hebrew (`
 
 When mixing LTR tokens (e.g. English product codes or Latin numbers) inside an RTL sentence, the Unicode Bidirectional Algorithm can accidentally bind punctuation to the wrong phrase.
 
-`nrg::i18n` provides [`isolate_text(locale, text)`](../../crates/nrg-core/src/i18n.rs) to wrap strings with Unicode directional isolate markers:
+`native_gui::i18n` provides [`isolate_text(locale, text)`](../../crates/native-gui-core/src/i18n.rs) to wrap strings with Unicode directional isolate markers:
 - **Right-to-Left Isolate (RLI)**: `\u{2067}`
 - **Left-to-Right Isolate (LRI)**: `\u{2066}`
 - **Pop Directional Isolate (PDI)**: `\u{2069}`
 
 ```rust
-use nrg::i18n::{is_rtl_locale, isolate_text, Locale};
+use native_gui::i18n::{is_rtl_locale, isolate_text, Locale};
 
 let ar = Locale::parse("ar-EG");
 let en = Locale::parse("en-US");
@@ -277,11 +277,11 @@ In desktop applications, horizontal layouts should mirror when the active locale
 In `nrg`, UI orientation is dynamically adjusted by updating container directions or child attachment order during locale switches:
 
 ```rust
-use nrg::i18n::{is_rtl_locale, Locale};
-use nrg::{ContainerDirection, GuiResult, Ui, WidgetId};
-use nrg::backend::mock::MockBackend;
+use native_gui::i18n::{is_rtl_locale, Locale};
+use native_gui::{ContainerDirection, GuiResult, Ui, WidgetId};
+use native_gui::backend::mock::MockBackend;
 
-fn layout_action_bar<B: nrg::Backend>(
+fn layout_action_bar<B: native_gui::Backend>(
     ui: &mut Ui<B>,
     toolbar: WidgetId,
     locale: &Locale,
@@ -310,10 +310,10 @@ Displaying unformatted numbers or raw dates breaks user trust and causes misunde
 
 ### Number Formatting
 
-[`Localizer::format_number`](../../crates/nrg-core/src/i18n.rs) handles thousands grouping separators and decimal delimiters according to language conventions:
+[`Localizer::format_number`](../../crates/native-gui-core/src/i18n.rs) handles thousands grouping separators and decimal delimiters according to language conventions:
 
 ```rust
-use nrg::i18n::{Locale, Localizer};
+use native_gui::i18n::{Locale, Localizer};
 
 let mut localizer = Localizer::new(Locale::parse("en-US"));
 
@@ -335,10 +335,10 @@ assert_eq!(localizer.format_number(-42500.0, 0), "-42.500");
 
 ### Date Formatting
 
-[`Localizer::format_date`](../../crates/nrg-core/src/i18n.rs) accepts standard ISO-8601 strings (`YYYY-MM-DD`) and converts them into the locale's customary display pattern. Non-ISO or malformed date strings pass through safely without error:
+[`Localizer::format_date`](../../crates/native-gui-core/src/i18n.rs) accepts standard ISO-8601 strings (`YYYY-MM-DD`) and converts them into the locale's customary display pattern. Non-ISO or malformed date strings pass through safely without error:
 
 ```rust
-use nrg::i18n::{Locale, Localizer};
+use native_gui::i18n::{Locale, Localizer};
 
 let mut localizer = Localizer::new(Locale::parse("en-US"));
 
@@ -366,10 +366,10 @@ Sorting UI lists (such as contact books, file listings, or item tables) using ra
 
 For example, in Swedish (`sv`), `å`, `ä`, and `ö` are separate letters that appear **after `z`**, whereas standard code-point sorting places `Ä` and `Ö` before lowercase `a`. Similarly, Danish and Norwegian (`da`, `nb`, `no`) place `æ`, `ø`, and `å` after `z`.
 
-`nrg::i18n::collate` implements locale-aware alphabetical sorting with tailored Scandinavian tails and stable case tie-breaking:
+`native_gui::i18n::collate` implements locale-aware alphabetical sorting with tailored Scandinavian tails and stable case tie-breaking:
 
 ```rust
-use nrg::i18n::{collate, Locale};
+use native_gui::i18n::{collate, Locale};
 use std::cmp::Ordering;
 
 let sv = Locale::parse("sv-SE");
@@ -403,8 +403,8 @@ In high-quality native desktop software, users can switch languages on the fly f
 4. **Update Layout Mirroring**: Inspect `is_rtl_locale(localizer.locale())` and adapt container direction or alignment if orientation flipped.
 
 ```rust
-use nrg::prelude::*;
-use nrg::i18n::{Locale, Localizer};
+use native_gui::prelude::*;
+use native_gui::i18n::{Locale, Localizer};
 
 struct LocalizedWindow {
     window_id: WidgetId,
@@ -454,17 +454,17 @@ impl LocalizedWindow {
 
 ## 9. Complete Runnable Localized Application
 
-Here is a complete, standalone, runnable application demonstrating the full localization workflow using `nrg::app::App`. It features runtime switching across English, German, Polish, and Arabic, dynamic plural count manipulation, locale-formatted price calculations, formatted ISO dates, and BiDi text isolation:
+Here is a complete, standalone, runnable application demonstrating the full localization workflow using `native_gui::app::App`. It features runtime switching across English, German, Polish, and Arabic, dynamic plural count manipulation, locale-formatted price calculations, formatted ISO dates, and BiDi text isolation:
 
 ```rust
-use nrg::app::{App, AppFlow};
-use nrg::error::GuiResult;
-use nrg::events::UiEvent;
-use nrg::i18n::{
+use native_gui::app::{App, AppFlow};
+use native_gui::error::GuiResult;
+use native_gui::events::UiEvent;
+use native_gui::i18n::{
     is_rtl_locale, isolate_text, Locale, Localizer, MessageCatalog, PluralCategory,
 };
-use nrg::ui::{Backend, Ui};
-use nrg::widgets::{ContainerDirection, WidgetId, WidgetKind, WidgetSpec};
+use native_gui::ui::{Backend, Ui};
+use native_gui::widgets::{ContainerDirection, WidgetId, WidgetKind, WidgetSpec};
 
 pub struct InventoryApp {
     localizer: Localizer,
@@ -693,7 +693,7 @@ impl<B: Backend> App<B> for InventoryApp {
 }
 
 fn main() -> GuiResult<()> {
-    nrg::app::run(InventoryApp::new())
+    native_gui::app::run(InventoryApp::new())
 }
 ```
 
@@ -708,9 +708,9 @@ Because `nrg` uses a headless `MockBackend`, internationalization logic can be t
 ```rust
 #[cfg(test)]
 mod tests {
-    use nrg::backend::mock::MockBackend;
-    use nrg::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
-    use nrg::{Ui, WidgetKind};
+    use native_gui::backend::mock::MockBackend;
+    use native_gui::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
+    use native_gui::{Ui, WidgetKind};
 
     #[test]
     fn test_i18n_fallback_and_dynamic_rerender() {
@@ -762,11 +762,11 @@ mod tests {
 
 | Scenario / Pattern | Hazard / Pitfall | Correct `nrg` Solution |
 |---|---|---|
-| **Punctuation in Mixed BiDi** | Numbers and file paths next to Arabic/Hebrew words swap sides. | Wrap dynamic insertions with [`isolate_text(locale, &val)`](../../crates/nrg-core/src/i18n.rs). |
+| **Punctuation in Mixed BiDi** | Numbers and file paths next to Arabic/Hebrew words swap sides. | Wrap dynamic insertions with [`isolate_text(locale, &val)`](../../crates/native-gui-core/src/i18n.rs). |
 | **Missing Translations** | Framework crashes or renders blank strings in production. | `Localizer::tr` safely passes through the raw key name and logs to `missing_keys()` for test suites. |
 | **Slavic Numbers Ending in 1** | Assuming all numbers ending in 1 are singular (Polish 21 is `Many`, whereas Russian 21 is `One`). | Use `Localizer::trn` which embeds deterministic CLDR-lite modulo logic for `pl`, `ru`, and `uk`. |
 | **French Zero** | Treating `0` as plural in French (*0 articles* instead of *0 article*). | `plural_category(&fr, 0)` returns `PluralCategory::One`. |
-| **Alphabetical Sorting** | Code-point comparisons placing `Öland` before `apple` or `å` before `z`. | Use [`nrg::i18n::collate(locale, left, right)`](../../crates/nrg-core/src/i18n.rs) which tailors Nordic tails. |
-| **Thousands Delimiters** | Hardcoding commas or dots when printing prices or file sizes. | Format all numbers through [`localizer.format_number(val, decimals)`](../../crates/nrg-core/src/i18n.rs). |
-| **Date Permutations** | US users misreading `05/06/2026` as May 6 instead of June 5. | Pass ISO dates (`2026-06-05`) through [`localizer.format_date(iso)`](../../crates/nrg-core/src/i18n.rs). |
+| **Alphabetical Sorting** | Code-point comparisons placing `Öland` before `apple` or `å` before `z`. | Use [`native_gui::i18n::collate(locale, left, right)`](../../crates/native-gui-core/src/i18n.rs) which tailors Nordic tails. |
+| **Thousands Delimiters** | Hardcoding commas or dots when printing prices or file sizes. | Format all numbers through [`localizer.format_number(val, decimals)`](../../crates/native-gui-core/src/i18n.rs). |
+| **Date Permutations** | US users misreading `05/06/2026` as May 6 instead of June 5. | Pass ISO dates (`2026-06-05`) through [`localizer.format_date(iso)`](../../crates/native-gui-core/src/i18n.rs). |
 | **Duplicate Tag Switches** | Triggering redundant UI layout passes when locale is re-selected. | `localizer.set_locale(...)` normalizes inputs and returns `false` if the effective locale did not change. |

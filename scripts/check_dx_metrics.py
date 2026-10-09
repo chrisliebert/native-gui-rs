@@ -96,7 +96,7 @@ def scan_entry_point(text: str) -> list[str]:
             issues.append(f"{MAIN_RS}: app core contains {label}")
     if (
         "use native_gui::prelude::*;" not in text
-        and "use nrg::prelude::*;" not in text
+        and "use native_gui::prelude::*;" not in text
     ):
         issues.append(f"{MAIN_RS}: entry point does not use the DX-008 prelude")
     return issues

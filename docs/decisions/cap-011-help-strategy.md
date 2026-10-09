@@ -9,8 +9,8 @@
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`help`, `html`, `htlbox`, `vscroll` rows),
   `docs/roadmaps/advanced-controls-five-year-plan.md` (Bet 4, W1-W12), `docs/backlog.md` (B-084-B-090,
   B-125, B-126, B-128, B-149, B-170), `docs/roadmaps/widget-expansion-roadmap.md`,
-  `docs/roadmaps/product-improvements-roadmap.md`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`,
-  `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/routes.rs`, `docs/reference/widget-reference.md`, example sources.
+  `docs/roadmaps/product-improvements-roadmap.md`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`,
+  `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/routes.rs`, `docs/reference/widget-reference.md`, example sources.
 
 ## 1. Problem statement
 
@@ -30,20 +30,20 @@ the baseline crate?
 **Nothing HTML-class exists today, and nothing should be faked.**
 
 - Source audit (as re-verified 2026-09-25): no WebView hosting, no HTML parser/renderer, no
-  `ContentSource`/viewer abstraction in `src/` or `apps/nrg-examples/examples/`. The previous row note stands:
+  `ContentSource`/viewer abstraction in `src/` or `apps/native-gui-examples/examples/`. The previous row note stands:
   *"no WebView or typed rich-cell renderer is currently present in source."*
 - Content surfaces today are plain text: `Label`, `TextArea` (plain text; read-only mode is a
   known `text`-family gap), tooltips (`Ui::set_tooltip`), `AlertDialog`/confirm dialogs
   (`Ui::show_confirm_dialog`, B-032), menus, and `LinkLabel` with the cross-backend
-  `UiEvent::LinkActivated { widget_id, url }` (`crates/nrg-core/src/events.rs`; producers in Mock, GTK, Cocoa,
+  `UiEvent::LinkActivated { widget_id, url }` (`crates/native-gui-core/src/events.rs`; producers in Mock, GTK, Cocoa,
   Win32 backends).
 - Several examples already need a help surface but make do: `gui_calculator`, `gui_file_manager`,
   `gui_photo_gallery`, and `gui_paint` wire a Help menu with an **About** action only
   (message-style), confirming real but currently shallow demand.
-- Typed assets exist to build on: stock icons (`IconRole::Help`, `crates/nrg-core/src/artprov.rs`; art provider
+- Typed assets exist to build on: stock icons (`IconRole::Help`, `crates/native-gui-core/src/artprov.rs`; art provider
   shipped under B-232), typed image resources (B-125), Canvas text layout (B-126, planned),
   export (B-128, planned), UI-thread proxy for async sources (B-149, shipped), and typed event
-  routing for viewer navigation (`Routes<M>`, `crates/nrg-core/src/routes.rs`, DX-004).
+  routing for viewer navigation (`Routes<M>`, `crates/native-gui-core/src/routes.rs`, DX-004).
 - Collection renderers are single-strings per row: `WidgetProperty::DataListItems`
   (`DataList`, `ListView`) and `DataGrid` rows carry text plus limited per-column formatting;
   there is no cell renderer protocol, and the `vscroll` audit row already says virtualization
@@ -101,7 +101,7 @@ the baseline crate?
 | Step | Artifact | Scope | Acceptance evidence | Depends on |
 |---|---|---|---|---|
 | D1 | This decision | Strategy, boundaries, gates | This document recorded | - |
-| D2 | Help/core viewer v0 (future row) | `HelpContent` typed blocks; `ContentSource` (with Mock fixture + async hook); `apps/nrg-examples/examples/common/help_core.rs`; `gui_help_viewer`/`mock_help_viewer` pair; roadmap design section | Mock walkthrough: paged navigation, back/forward, link activation routing, generated-large-source bounded navigation; native lane renders same core; `cargo check --examples` clean | none hard; benefits from TextArea read-only and label-wrap decisions (open questions) |
+| D2 | Help/core viewer v0 (future row) | `HelpContent` typed blocks; `ContentSource` (with Mock fixture + async hook); `apps/native-gui-examples/examples/common/help_core.rs`; `gui_help_viewer`/`mock_help_viewer` pair; roadmap design section | Mock walkthrough: paged navigation, back/forward, link activation routing, generated-large-source bounded navigation; native lane renders same core; `cargo check --examples` clean | none hard; benefits from TextArea read-only and label-wrap decisions (open questions) |
 | D3 | HTML source via WebView (adoption scenario, not new scope) | An `HtmlSource` for the D2 viewer only if WebView lands | Delivered under B-084-B-090's own gates and examples; the viewer docs add the integration note | B-085 entry gate pass |
 
 **Explicitly not included:** any HTML parser/renderer; CSS; scripting; archives; downloads;
@@ -162,8 +162,8 @@ three credible adopters, no maintainer path, or default-deny policy cannot be en
   Year-4 documentation-browser scenario.
 - `docs/backlog.md` - B-084-B-090 (WebView), B-125 (images), B-126 (Canvas text), B-128
   (export), B-149 (UiProxy), B-170 (printing).
-- `crates/nrg-core/src/events.rs` (`LinkActivated`), `crates/nrg-core/src/routes.rs` (`Routes<M>`), `crates/nrg-core/src/artprov.rs`
-  (`IconRole::Help`), `crates/nrg-core/src/widgets.rs` (`DataListItems`), `docs/reference/widget-reference.md`
+- `crates/native-gui-core/src/events.rs` (`LinkActivated`), `crates/native-gui-core/src/routes.rs` (`Routes<M>`), `crates/native-gui-core/src/artprov.rs`
+  (`IconRole::Help`), `crates/native-gui-core/src/widgets.rs` (`DataListItems`), `docs/reference/widget-reference.md`
   (LinkLabel, tooltips, containers/scrolling).
 - Related decision: `docs/decisions/cap-012-rich-text-scope.md` (B-165) - rich-document
   *editing* is delegated; rich *display* for content is this decision's Tier 1/Tier 2 surface.

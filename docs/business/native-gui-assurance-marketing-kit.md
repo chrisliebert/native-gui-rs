@@ -1,11 +1,11 @@
-# nrg Assurance: Complete Marketing Content Kit
+# Native GUI Assurance: Complete Marketing Content Kit
 
 **Status:** Draft campaign content, 2026-10-03 UTC.
-**Canonical offer:** [nrg Assurance](nrg-assurance.md).
-**Execution:** [Sales and launch playbook](nrg-assurance-sales-playbook.md).
+**Canonical offer:** [Native GUI Assurance](native-gui-assurance.md).
+**Execution:** [Sales and launch playbook](native-gui-assurance-sales-playbook.md).
 
 **Founder:** Chris Liebert.
-**Live inquiry CTA:** [Email Chris about nrg Assurance](mailto:nrglife825@gmail.com).
+**Live inquiry CTA:** [Email Chris about Native GUI Assurance](https://github.com/chrisliebert/native-gui-rs/issues).
 Use this contact route until a separate public landing page is deployed. Do not
 interpret a working email link as staffed contractual support.
 
@@ -18,7 +18,7 @@ approved response times or service-start dates.
 
 ### Name and tagline
 
-- Product name: **nrg Assurance**.
+- Product name: **Native GUI Assurance**.
 - Primary tagline: **Open-source freedom. A commercial engineering partnership.**
 - Short headline: **Your library is MIT. Your release deserves a plan.**
 - Supporting line: **Support, release guidance, and sponsored engineering for
@@ -26,24 +26,24 @@ approved response times or service-start dates.
 
 ### Positioning statement
 
-For teams building desktop applications with nrg, nrg Assurance provides scoped
+For teams building desktop applications with Native GUI, Native GUI Assurance provides scoped
 engineering support and release guidance. Unlike a commercial permission-to-use
 license, Assurance sells assistance and accountable delivery while the public
 nrg core remains MIT.
 
 ### One sentence
 
-nrg Assurance helps teams evaluate, ship, and maintain native Rust desktop
+Native GUI Assurance helps teams evaluate, ship, and maintain native Rust desktop
 applications through scoped support and engineering services, without changing
 their rights to the MIT core.
 
 ### 50-word description
 
-nrg Assurance is a commercial engineering partnership for teams building desktop
-applications with nrg. Get help assessing platform fit, reproducing issues,
+Native GUI Assurance is a commercial engineering partnership for teams building desktop
+applications with Native GUI. Get help assessing platform fit, reproducing issues,
 planning releases, and funding specific capabilities. The public library remains
 MIT. You pay for scoped assistance and delivery, not permission to build, modify,
-or distribute your application with nrg.
+or distribute your application with Native GUI.
 
 ### Value pillars
 
@@ -73,10 +73,10 @@ The following sections form one landing page, in this order.
 
 ### SEO and sharing metadata
 
-- Title: `nrg Assurance | Support for Native Rust Desktop Apps`
+- Title: `Native GUI Assurance | Support for Native Rust Desktop Apps`
 - Meta description: `Scoped support, release guidance, and sponsored engineering
-  for nrg desktop applications. The library stays MIT; you buy engineering help.`
-- Social title: `nrg Assurance: MIT freedom, commercial engineering help`
+  for Native GUI desktop applications. The library stays MIT; you buy engineering help.`
+- Social title: `Native GUI Assurance: MIT freedom, commercial engineering help`
 - Social description: `Plan your desktop release with explicit platform coverage,
   reproducible issue investigation, and scoped engineering assistance.`
 - Suggested page path: `/assurance` (proposed route, not deployed).
@@ -87,17 +87,17 @@ The following sections form one landing page, in this order.
 
 **Your library is MIT. Your release deserves a plan.**
 
-Build native Rust desktop applications with nrg. Get commercial help evaluating
+Build native Rust desktop applications with Native GUI. Get commercial help evaluating
 platform fit, investigating issues, and planning the work your release needs.
 Keep your application ownership and your MIT rights.
 
-**Exploratory availability line:** We are developing nrg Assurance with teams
+**Exploratory availability line:** We are developing Native GUI Assurance with teams
 that need scoped support and engineering help. Service availability and terms
 will be confirmed before any engagement.
 
 **Exploratory primary CTA:** Discuss your support needs.
 
-**Approved-launch replacement:** nrg Assurance engagements are available by
+**Approved-launch replacement:** Native GUI Assurance engagements are available by
 agreement, subject to scope and engineering capacity.
 
 **Approved-launch primary CTA:** Request an Assurance consultation.
@@ -115,7 +115,7 @@ A desktop release crosses library versions, operating-system behavior, user
 workflows, and packaging decisions. When an issue appears, your team needs to
 know what is covered, how to reproduce it, and what to do next.
 
-nrg Assurance is designed to make that work explicit: an agreed scope, an
+Native GUI Assurance is designed to make that work explicit: an agreed scope, an
 escalation path, and engineering assistance tied to your application requirements.
 
 ### What you can get help with
@@ -148,7 +148,7 @@ are defined in your agreement.
 
 **You pay for partnership, not permission.**
 
-The nrg core is MIT-licensed. You can build and distribute commercial applications
+The Native GUI core is MIT-licensed. You can build and distribute commercial applications
 without Assurance, subject to the license terms and applicable third-party
 obligations. Assurance adds services; it does not remove your existing rights.
 If your service subscription ends, your MIT rights remain.
@@ -291,10 +291,10 @@ tooling must have its own clearly stated terms and availability.
 
 ## 5. Launch article
 
-**Title:** Introducing nrg Assurance: commercial help without changing the MIT core
+**Title:** Introducing Native GUI Assurance: commercial help without changing the MIT core
 
 **Publication gate:** This article is approved-launch copy. Before launch, use
-the title "Designing nrg Assurance: tell us what commercial support should cover"
+the title "Designing Native GUI Assurance: tell us what commercial support should cover"
 and replace availability statements with exploratory language.
 
 Native desktop development involves more than creating a window. Teams need to
@@ -305,8 +305,8 @@ nrg provides a shared Rust widget API with native desktop backends and a headles
 Mock backend. The library remains MIT-licensed. You do not need a subscription to
 use it in a commercial application.
 
-Today we are introducing nrg Assurance: scoped commercial support and engineering
-services for teams that want help depending on nrg.
+Today we are introducing Native GUI Assurance: scoped commercial support and engineering
+services for teams that want help depending on Native GUI.
 
 Assurance starts with your application requirements. A readiness review can
 assess essential capabilities and adoption risks. Team support can define an
@@ -328,8 +328,8 @@ If your team is evaluating nrg or planning a desktop release, start a conversati
 about your target platforms, essential workflows, and timeline. Engagements are
 quoted and subject to scope and capacity.
 
-**CTA:** [Discuss your support needs with Chris Liebert](mailto:nrglife825@gmail.com).
-See the [offer definition](nrg-assurance.md)
+**CTA:** [Discuss your support needs with Chris Liebert](https://github.com/chrisliebert/native-gui-rs/issues).
+See the [offer definition](native-gui-assurance.md)
 and inspect the [platform evidence](../quality/testing-matrix.md).
 
 ## 6. Outreach email sequence
@@ -347,7 +347,7 @@ Hi [first name],
 I maintain nrg, a MIT-licensed Rust GUI library with native desktop backends and
 a headless Mock backend for application-flow tests.
 
-We are shaping nrg Assurance for teams that need help assessing platform fit,
+We are shaping Native GUI Assurance for teams that need help assessing platform fit,
 investigating issues, or planning releases. It is a services model, not a
 commercial-use license for the core.
 
@@ -356,8 +356,8 @@ about your required platforms and workflows be useful?
 
 Best,
 Chris Liebert
-nrg maintainer / nrg Assurance
-[nrglife825@gmail.com](mailto:nrglife825@gmail.com)
+nrg maintainer / Native GUI Assurance
+[Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues)
 
 If this is not relevant, let me know and I will not follow up.
 
@@ -378,11 +378,11 @@ If helpful, send your target environments and one essential workflow. We can
 discuss whether a review would fit.
 
 Chris Liebert
-[nrglife825@gmail.com](mailto:nrglife825@gmail.com)
+[Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues)
 
 ### Email 3: Close the loop
 
-**Subject:** Close the loop on nrg Assurance?
+**Subject:** Close the loop on Native GUI Assurance?
 
 Hi [first name],
 
@@ -392,11 +392,11 @@ to fund a particular capability, we can discuss requirements and capacity.
 You can evaluate and use the MIT core without an Assurance subscription.
 
 Chris Liebert
-[nrglife825@gmail.com](mailto:nrglife825@gmail.com)
+[Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues)
 
 ### Inbound acknowledgment
 
-**Subject:** Your nrg Assurance inquiry
+**Subject:** Your Native GUI Assurance inquiry
 
 Thanks for reaching out. To assess fit, please share your target OS versions and
 architectures, essential workflows, nrg version if selected, timeline, and the
@@ -415,21 +415,21 @@ terms. This acknowledgment is not a support SLA or a service-start confirmation.
 
 Open-source freedom and commercial engineering help should work together.
 
-We are developing nrg Assurance for teams building native Rust desktop apps:
+We are developing Native GUI Assurance for teams building native Rust desktop apps:
 scoped support, platform-fit reviews, release guidance, and sponsored engineering.
 
-The nrg core stays MIT. No Assurance subscription is required to ship with it.
+The Native GUI core stays MIT. No Assurance subscription is required to ship with it.
 The paid offer is assistance and delivery, not permission to use the library.
 
 If your team needs a defined escalation path or help validating a desktop release,
 we would like to learn which environments and workflows matter to you.
 
 Service availability and terms will be confirmed before an engagement.
-Contact Chris Liebert: [nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+Contact Chris Liebert: [Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues).
 
 ### X: four-post exploratory thread
 
-1. We are developing nrg Assurance: scoped engineering help for teams building
+1. We are developing Native GUI Assurance: scoped engineering help for teams building
    native Rust desktop apps. The core remains MIT. You pay for assistance, not
    permission to ship.
 2. Proposed services: platform-fit reviews, issue investigation, release
@@ -438,13 +438,13 @@ Contact Chris Liebert: [nrglife825@gmail.com](mailto:nrglife825@gmail.com).
 3. Headless Mock tests help validate application flows. Native UI behavior still
    needs platform-specific evidence. Assurance starts with those boundaries,
    rather than promising parity by subscription.
-4. Building a desktop app with nrg? Tell us your required platforms, workflows,
+4. Building a desktop app with Native GUI? Tell us your required platforms, workflows,
    and timeline. We are exploring service fit before committing terms:
-   Contact Chris Liebert at nrglife825@gmail.com.
+   Contact Chris Liebert at https://github.com/chrisliebert/native-gui-rs/issues.
 
 ### Rust community post
 
-**Title:** Seeking feedback on nrg Assurance: services alongside an MIT GUI library
+**Title:** Seeking feedback on Native GUI Assurance: services alongside an MIT GUI library
 
 I maintain nrg, a Rust GUI library with native desktop backends and a headless
 Mock backend. I am exploring commercial services to help sustain maintenance
@@ -463,14 +463,14 @@ current matrix rather than treating this proposal as a new parity claim.
 
 ### Approved-launch short announcement
 
-nrg Assurance is available by agreement for scoped desktop engineering support,
-release guidance, and sponsored development. The nrg core remains MIT; no
+Native GUI Assurance is available by agreement for scoped desktop engineering support,
+release guidance, and sponsored development. The Native GUI core remains MIT; no
 Assurance subscription is required to use it. Request a consultation:
-[Email Chris Liebert](mailto:nrglife825@gmail.com).
+[Email Chris Liebert](https://github.com/chrisliebert/native-gui-rs/issues).
 
 ## 8. One-page buyer brief
 
-**nrg Assurance**
+**Native GUI Assurance**
 
 **Purpose:** Scoped engineering help for native Rust desktop applications.
 
@@ -493,11 +493,11 @@ Response commitments require a signed agreement.
 24/7 service, or indefinite maintenance.
 
 **Procurement:** Services contract, statement of work, and agreed data-handling
-terms. Dependency obligations remain separate from the nrg MIT license.
+terms. Dependency obligations remain separate from the Native GUI MIT license.
 
 **Next step:** Discuss your application requirements and service fit.
 
-**Contact:** Chris Liebert, [nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+**Contact:** Chris Liebert, [Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues).
 
 ## 9. Contact-form and CTA microcopy
 
@@ -542,5 +542,5 @@ The public core remains MIT; third-party license obligations still apply.
 - Use nrg-owned art for branding; native system artwork does not become MIT
   merely because the library can render or export it.
 - Do not promise proprietary control licenses or remove public MIT functionality.
-- The [publication checklist](nrg-assurance-sales-playbook.md#publication-gates)
+- The [publication checklist](native-gui-assurance-sales-playbook.md#publication-gates)
   is required for website, email, social, and sales collateral alike.

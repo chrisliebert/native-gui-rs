@@ -9,7 +9,7 @@
   - `docs/decisions/wv-002-webview-lifecycle.md` (WV-002: W1-W2 lifecycle, capabilities, navigation, content).
   - `docs/spikes/wv-001-webview-entry-gate-spike.md` (WV-001: threat model T1-T11, default-deny architecture).
   - `docs/spikes/advanced-control-architecture-rfc.md` (ADV-002: `DecisionToken` semantics, `OperationId`, `WebViewBackend`).
-  - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-mock/src/lib.rs`.
+  - `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/error.rs`, `crates/native-gui-mock/src/lib.rs`.
   - `docs/backlog.md` (B-084 through B-090).
 
 ---

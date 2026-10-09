@@ -6,12 +6,12 @@
   capability must satisfy. APIs and symbols specified in Section 3 do not exist in `src/` yet
   unless Section 2 notes them as already available in the shared foundation.
 - **Sources read & referenced:** `docs/audits/wxwidgets-sample-audit.md` (`taskbar`, `taskbarbutton`),
-  `crates/nrg-core/src/ui.rs` (`Ui<B>`, `Backend` trait, window lifecycle, layout integration), `crates/nrg-core/src/menus.rs`
-  (`MenuId`, `MenuItemId`, menu construction), `crates/nrg-core/src/events.rs` (`UiEvent`), `crates/nrg-core/src/widgets.rs`
-  (`WidgetId`, `WidgetKind`), `crates/nrg-core/src/artprov.rs` (`StockIcon`, RGBA rasters), `crates/nrg-core/src/displays.rs`
-  (`DisplayCapabilities` capability pattern), `crates/nrg-core/src/async_ui.rs` (`UiProxy`, `TaskEvent`),
-  `crates/nrg-core/src/error.rs` (`GuiError`, `GuiResult`), `crates/nrg-mock/src/lib.rs` (`MockBackend`),
-  `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`,
+  `crates/native-gui-core/src/ui.rs` (`Ui<B>`, `Backend` trait, window lifecycle, layout integration), `crates/native-gui-core/src/menus.rs`
+  (`MenuId`, `MenuItemId`, menu construction), `crates/native-gui-core/src/events.rs` (`UiEvent`), `crates/native-gui-core/src/widgets.rs`
+  (`WidgetId`, `WidgetKind`), `crates/native-gui-core/src/artprov.rs` (`StockIcon`, RGBA rasters), `crates/native-gui-core/src/displays.rs`
+  (`DisplayCapabilities` capability pattern), `crates/native-gui-core/src/async_ui.rs` (`UiProxy`, `TaskEvent`),
+  `crates/native-gui-core/src/error.rs` (`GuiError`, `GuiResult`), `crates/native-gui-mock/src/lib.rs` (`MockBackend`),
+  `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`,
   `docs/decisions/cap-006-power-session-lifecycle-contract.md`,
   `docs/decisions/cap-007-tray-taskbar-notifications-contract.md`,
   `docs/decisions/cap-007-notification-toast-contract.md`, `docs/backlog.md` (B-159, B-160).
@@ -66,15 +66,15 @@ system tray functionality are mature, but no dedicated tray service exists in `s
 
 | Capability Area | Existing Symbols in `src/` | Location | Relevance to Tray Contract |
 |---|---|---|---|
-| **Menu Hierarchy** | `MenuId`, `MenuItemId`, `Ui::attach_menu_to_window`, `Ui::attach_context_menu`, `UiEvent::MenuItemSelected` | `crates/nrg-core/src/menus.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs` | Tray context menus can directly reuse existing portable menu trees without creating a redundant menu type. |
-| **Raster Data** | `StockIcon { width, height, pixels }`, `WidgetKind::Image` | `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/widgets.rs` | Tray icons accept straight RGBA8 byte vectors matching the established `StockIcon` memory layout. |
-| **Window Lifecycle** | `WidgetKind::Window`, `Ui::show`, `Ui::hide`, `UiEvent::WindowClosed` | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs` | Apps can intercept `WindowClosed` or `WindowResized` and call `ui.hide(window)` to hide to tray. |
-| **Async Wakeup** | `UiProxy`, `TaskEvent`, `Ui::task_proxy`, `Ui::drain_task_commands` | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` | Background workers can signal the UI thread to update tray tooltips or icons via standard tasks. |
-| **Capability Queries** | `DisplayCapabilities`, `ArtCapabilities`, `ThemeCapabilities` | `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/theme.rs` | Precedent for `SystemTrayCapabilities` returning an honest feature bitset per backend. |
-| **Error Handling** | `GuiError::{UnsupportedCapability(String), Backend(String), WidgetNotFound}` | `crates/nrg-core/src/error.rs` | Standard typed error reporting when tray features are unsupported on the current platform/host. |
+| **Menu Hierarchy** | `MenuId`, `MenuItemId`, `Ui::attach_menu_to_window`, `Ui::attach_context_menu`, `UiEvent::MenuItemSelected` | `crates/native-gui-core/src/menus.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs` | Tray context menus can directly reuse existing portable menu trees without creating a redundant menu type. |
+| **Raster Data** | `StockIcon { width, height, pixels }`, `WidgetKind::Image` | `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/widgets.rs` | Tray icons accept straight RGBA8 byte vectors matching the established `StockIcon` memory layout. |
+| **Window Lifecycle** | `WidgetKind::Window`, `Ui::show`, `Ui::hide`, `UiEvent::WindowClosed` | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs` | Apps can intercept `WindowClosed` or `WindowResized` and call `ui.hide(window)` to hide to tray. |
+| **Async Wakeup** | `UiProxy`, `TaskEvent`, `Ui::task_proxy`, `Ui::drain_task_commands` | `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs` | Background workers can signal the UI thread to update tray tooltips or icons via standard tasks. |
+| **Capability Queries** | `DisplayCapabilities`, `ArtCapabilities`, `ThemeCapabilities` | `crates/native-gui-core/src/displays.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/theme.rs` | Precedent for `SystemTrayCapabilities` returning an honest feature bitset per backend. |
+| **Error Handling** | `GuiError::{UnsupportedCapability(String), Backend(String), WidgetNotFound}` | `crates/native-gui-core/src/error.rs` | Standard typed error reporting when tray features are unsupported on the current platform/host. |
 
 **Audit Conclusion:**
-No tray types or methods currently exist in `crates/nrg-core/src/ui.rs`, `crates/nrg-mock/src/lib.rs`, or the native
+No tray types or methods currently exist in `crates/native-gui-core/src/ui.rs`, `crates/native-gui-mock/src/lib.rs`, or the native
 backends. Tray support is entirely additive and does not break existing widget or window contracts.
 
 ---
@@ -201,7 +201,7 @@ pub enum TrayClickKind {
 }
 ```
 
-### Event Additions in `crates/nrg-core/src/events.rs`
+### Event Additions in `crates/native-gui-core/src/events.rs`
 
 ```rust
 // Add to pub enum UiEvent:
@@ -217,7 +217,7 @@ TrayClicked {
 },
 ```
 
-### Trait & `Ui` Additions in `crates/nrg-core/src/ui.rs`
+### Trait & `Ui` Additions in `crates/native-gui-core/src/ui.rs`
 
 ```rust
 // Additions to pub trait Backend:
@@ -317,7 +317,7 @@ impl<B: Backend> Ui<B> {
 
 ## 5. Backend implementation architectures
 
-### 5.1 Windows (`crates/nrg-win32/src/lib.rs`)
+### 5.1 Windows (`crates/native-gui-win32/src/lib.rs`)
 - **Core API:** `Shell_NotifyIconW` using `NOTIFYICONDATAW`.
 - **Modern Message Model:** Initialize `uVersion = NOTIFYICON_VERSION_4` via `NIM_SETVERSION`.
   This routes modern events:
@@ -338,7 +338,7 @@ impl<B: Backend> Ui<B> {
   PostMessageW(hwnd, WM_NULL, WPARAM(0), LPARAM(0));
   ```
 
-### 5.2 Linux GTK4 & FreeDesktop (`crates/nrg-gtk/src/lib.rs`)
+### 5.2 Linux GTK4 & FreeDesktop (`crates/native-gui-gtk/src/lib.rs`)
 - **D-Bus StatusNotifierItem (SNI):**
   Because GTK4 removed `GtkStatusIcon`, modern Linux systems expect an export over session D-Bus at:
   - Path: `/StatusNotifierItem`
@@ -352,7 +352,7 @@ impl<B: Backend> Ui<B> {
   - The application remains completely functional and can run its primary window loop without
     crashing or panicking.
 
-### 5.3 macOS Cocoa (`crates/nrg-cocoa/src/lib.rs`)
+### 5.3 macOS Cocoa (`crates/native-gui-cocoa/src/lib.rs`)
 - **Core API:** `NSStatusBar.systemStatusBar.statusItemWithLength(NSSquareStatusItemLength)`.
 - **Template Images:**
   Icons configured with monochromatic transparency can have `setTemplate:YES` enabled on the
@@ -362,7 +362,7 @@ impl<B: Backend> Ui<B> {
   Setting `statusItem.menu = Some(ns_menu)` attaches the native menu. Clicking the icon presents
   the menu according to macOS Human Interface Guidelines.
 
-### 5.4 Headless Mock (`crates/nrg-mock/src/lib.rs`)
+### 5.4 Headless Mock (`crates/native-gui-mock/src/lib.rs`)
 - **Mock State Storage:**
   ```rust
   pub struct MockBackend {
@@ -442,12 +442,12 @@ Any pull request implementing this contract must fulfill the following acceptanc
 
 1. **Shared Foundation:**
    - `src/tray.rs` defines `SystemTrayCapabilities`, `TrayIconSource`, `TrayIconSpec`, and `TrayClickKind`.
-   - `UiEvent::TrayClicked` added to `crates/nrg-core/src/events.rs`.
+   - `UiEvent::TrayClicked` added to `crates/native-gui-core/src/events.rs`.
    - `Backend` trait gains the 6 tray methods with safe default fallbacks.
    - `Ui<B>` provides the public tray service facade.
 2. **Mock Backend Implementation:**
    - `MockBackend` implements all 6 tray methods, recording state in `mock_tray`.
-   - Comprehensive unit tests in `crates/nrg-core/src/ui.rs` or `src/tray.rs` validating:
+   - Comprehensive unit tests in `crates/native-gui-core/src/ui.rs` or `src/tray.rs` validating:
      - Creation, update, and removal round-trip;
      - Menu ID validation and rejection of invalid menu IDs;
      - Event injection and reception via `ui.poll_event()`.
@@ -455,7 +455,7 @@ Any pull request implementing this contract must fulfill the following acceptanc
    - Default feature build (`cargo check`) compiles warning-free without requiring GUI backends.
    - All tests pass under `cargo test` in headless CI environments.
 4. **Native Win32 Parity:**
-   - Implementation in `crates/nrg-win32/src/lib.rs` using `Shell_NotifyIconW`.
+   - Implementation in `crates/native-gui-win32/src/lib.rs` using `Shell_NotifyIconW`.
    - `TaskbarCreated` recovery tested or structurally guaranteed.
    - Context menu tracks correctly without dismissal hang.
 5. **Example Verification:**

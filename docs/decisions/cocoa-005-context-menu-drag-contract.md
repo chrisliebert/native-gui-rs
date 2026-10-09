@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L1 cocoa-005-context-menu-drag
-- **Scope:** `crates/nrg-cocoa/src/lib.rs`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`
+- **Scope:** `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`
 
 ---
 
@@ -32,7 +32,7 @@ This contract defines the normative specification for Cocoa context menu attachm
 
 ### 2.1 View-Level Menu Binding
 
-In `crates/nrg-cocoa/src/lib.rs`, `attach_context_menu(widget_id, menu_id)` establishes an association between the target widget's native view and a pre-compiled `NSMenu`:
+In `crates/native-gui-cocoa/src/lib.rs`, `attach_context_menu(widget_id, menu_id)` establishes an association between the target widget's native view and a pre-compiled `NSMenu`:
 
 ```rust
 // Contractual attachment logic:
@@ -116,7 +116,7 @@ If `row < 0` (the click occurred in the empty area below the last item):
 
 Row drag-and-drop operations on macOS use a private, collision-free Uniform Type Identifier (UTI):
 ```
-rs.nrg.table-row
+rs.native-gui.table-row
 ```
 
 ### 5.2 Drag Initiation (`tableView:pasteboardWriterForRow:`)
@@ -128,7 +128,7 @@ When `set_row_drag(widget_id, true, _)` is active:
    let pb_item: id = msg_send![class!(NSPasteboardItem), new];
    let row_str = format!("{}", row);
    let ns_str = NSString::from_str(&row_str);
-   let uti = NSString::from_str("rs.nrg.table-row");
+   let uti = NSString::from_str("rs.native-gui.table-row");
    let _: () = msg_send![pb_item, setString: ns_str forType: uti];
    ```
 3. Delegate method `tableView:draggingSession:willBeginAtPoint:forRowIndexes:` fires:
@@ -141,7 +141,7 @@ When `set_row_drag(widget_id, true, _)` is active:
 
 When the cursor moves over a target drop destination:
 1. `tableView:validateDrop:proposedRow:proposedDropOperation:` is invoked.
-2. The bridge verifies that the dragging pasteboard contains `rs.nrg.table-row`.
+2. The bridge verifies that the dragging pasteboard contains `rs.native-gui.table-row`.
 3. If valid, it returns `NSDragOperationMove`.
 4. Upon release, `tableView:acceptDrop:row:dropOperation:` is invoked:
    - Reads serialized source row indices from the pasteboard.
@@ -185,7 +185,7 @@ When the cursor moves over a target drop destination:
 |---|---|---|
 | View Context Menu | Fully Supported | `NSView.menu` |
 | Table Row Context Menu | Fully Supported | Row hit-testing via `rowAtPoint:` |
-| Intrasite Row Reorder | Fully Supported | Pasteboard UTI `rs.nrg.table-row` |
+| Intrasite Row Reorder | Fully Supported | Pasteboard UTI `rs.native-gui.table-row` |
 | Cross-App Drag / Drop | Unsupported | Internal types only; returns `UnsupportedCapability` if requested |
 | Custom Drag Visuals | Planned | Default AppKit badge preview |
 
@@ -216,7 +216,7 @@ When the cursor moves over a target drop destination:
 | `COCOA-CTX-007` | Unselected Row Right-Click | Multi-select Rows 1, 2; right-click Row 5; assert selection resets to Row 5. |
 | `COCOA-CTX-008` | Row Drag Initiation Event | Initiate drag on Row 2; assert `UiEvent::DragStarted { indices: [2] }` emitted. |
 | `COCOA-CTX-009` | Multi-Row Drag Initiation | Drag selected Rows 0, 3; assert `DragStarted { indices: [0, 3] }` emitted. |
-| `COCOA-CTX-010` | Custom UTI Registration | Inspect pasteboard during drag; assert type `rs.nrg.table-row` exists. |
+| `COCOA-CTX-010` | Custom UTI Registration | Inspect pasteboard during drag; assert type `rs.native-gui.table-row` exists. |
 | `COCOA-CTX-011` | Drop Acceptance Event | Release dragged rows onto Row 7; assert `UiEvent::Dropped { target_index: 7 }`. |
 | `COCOA-CTX-012` | Drop Cancellation via Escape | Cancel drag session; assert NO `Dropped` event is emitted. |
 | `COCOA-CTX-013` | Disabled Widget Context Suppression | Set `set_enabled(widget, false)`; assert right-click does not open menu. |

@@ -12,7 +12,7 @@
   - `docs/decisions/wv-004-webview-script-bridge.md` (WV-004: W6-W8 script bridge, host messaging, local content).
   - `docs/spikes/wv-001-webview-entry-gate-spike.md` (WV-001: threat model T5 profiles and storage, T6 permissions, T10 supply chain).
   - `docs/spikes/advanced-control-architecture-rfc.md` (ADV-002: `OperationId`, `WebViewBackend`, default-deny semantics).
-  - `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-mock/src/lib.rs`.
+  - `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/error.rs`, `crates/native-gui-mock/src/lib.rs`.
   - `docs/backlog.md` (B-084 epic, B-085 through B-090).
 
 ---

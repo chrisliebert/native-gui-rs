@@ -9,7 +9,7 @@
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`ribbon` row and register entry),
   `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
   `docs/roadmaps/widget-expansion-roadmap.md` section 14 (Toolbar), `docs/backlog.md` (B-098, B-099,
-  B-390-B-394), `crates/nrg-core/src/toolbar.rs`, `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/menus.rs`, `crates/nrg-core/src/routes.rs`, `ADOPTERS.md`.
+  B-390-B-394), `crates/native-gui-core/src/toolbar.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/menus.rs`, `crates/native-gui-core/src/routes.rs`, `ADOPTERS.md`.
 
 ## 1. Problem statement
 
@@ -29,10 +29,10 @@ with no bespoke rendering."*
 
 **The Toolbar program is mid-flight; the gate's first condition is not met.**
 
-- Shared model shipped: `crates/nrg-core/src/toolbar.rs` (B-098, done 2026-09-16) with `ToolId`
+- Shared model shipped: `crates/native-gui-core/src/toolbar.rs` (B-098, done 2026-09-16) with `ToolId`
   (application-owned, never reused), `ToolSpec` (label, tooltip, `IconRole` icon, display mode,
   enabled/visible, checkable/checked, radio group, dropdown), `ToolbarItem`/`Separator`,
-  `ToolbarOrientation`, and the full event vocabulary in `crates/nrg-core/src/events.rs`:
+  `ToolbarOrientation`, and the full event vocabulary in `crates/native-gui-core/src/events.rs`:
   `ToolActivated`, `ToolToggled` (one event per changed radio peer; programmatic
   `set_tool_state` never echoes), `ToolDropdown`, `ToolHovered`, `ToolContext`.
 - Backend lanes: Win32 done (B-390), GTK done + Linux evidence (B-391), **Cocoa composition
@@ -46,11 +46,11 @@ with no bespoke rendering."*
 
 **Command interoperability exists and is the right substrate.**
 
-- Menus: `MenuItemId` + `Ui::add_menu_item` / `on_menu_item_selected` (`crates/nrg-core/src/menus.rs`,
-  `crates/nrg-core/src/ui.rs`); examples map menu ids to one application command enum (the file manager's
+- Menus: `MenuItemId` + `Ui::add_menu_item` / `on_menu_item_selected` (`crates/native-gui-core/src/menus.rs`,
+  `crates/native-gui-core/src/ui.rs`); examples map menu ids to one application command enum (the file manager's
   `Action`-style pattern).
 - Toolbar: the same shape - `ToolId` in, `ToolEvent*` out.
-- `Routes<M>` (`crates/nrg-core/src/routes.rs`) already maps **both** widget events and **menu ids** to typed
+- `Routes<M>` (`crates/native-gui-core/src/routes.rs`) already maps **both** widget events and **menu ids** to typed
   application messages (`menu: HashMap<MenuItemId, Mapper<M>>`), so "one command, two
   surfaces" is a shipped pattern, not a design problem.
 
@@ -166,5 +166,5 @@ example, or dependency lands from this decision.
   v1 non-goals that already exclude ribbon.
 - `docs/backlog.md` - B-098/B-099 (Toolbar program), B-390-B-394 (children and adoption),
   B-168 (docking, sibling deferral).
-- `crates/nrg-core/src/toolbar.rs`, `crates/nrg-core/src/events.rs` (tool events), `crates/nrg-core/src/menus.rs` + `crates/nrg-core/src/routes.rs`
+- `crates/native-gui-core/src/toolbar.rs`, `crates/native-gui-core/src/events.rs` (tool events), `crates/native-gui-core/src/menus.rs` + `crates/native-gui-core/src/routes.rs`
   (`MenuItemId` routing), `ADOPTERS.md` (demand evidence).

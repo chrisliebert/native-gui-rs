@@ -1,4 +1,4 @@
-# nrg Go-Live Risk Assessment
+# Native GUI Go-Live Risk Assessment
 
 > **Status:** Planning baseline (2026-10-05) · **Scope:** the 8-phase go-live
 > ([`go-live-plan.md`](go-live-plan.md)) and its cross-cutting workstreams.
@@ -27,7 +27,7 @@
 | R-11 | **Announcement misfires** (stale press release, historical blog post, broken links) damages first impression | 2 | 3 | 6 | **Medium** | 7 | maintainer |
 | R-12 | **Trial export passes but fresh clone fails** (environment-specific build, hidden path dep) | 2 | 3 | 6 | **Medium** | 5, 7 | maintainer |
 | R-13 | **Book/defense-archive references survive in public docs** despite scrub (cross-links, generated files) | 2 | 5 | 10 | **High** | 2, 7 | maintainer |
-| R-14 | **crates.io name squatting / typosquat** of `nrg` or a backend crate name before publish | 1 | 4 | 4 | **Low** | 8 | maintainer |
+| R-14 | **crates.io name squatting / typosquat** of `native-gui` or a backend crate name before publish | 1 | 4 | 4 | **Low** | 8 | maintainer |
 | R-15 | **Scope creep during go-live** — feature work interleaved with the split destabilizes the green baseline | 3 | 3 | 9 | **Medium** | all | maintainer |
 
 ---
@@ -91,14 +91,14 @@ build, a missing file (bad `include` list), or a wrong license cannot be retract
 only yanked, which leaves a permanent scar on the version.
 
 **Mitigations:**
-- Phase 5 runs `cargo package --workspace` / `cargo publish --dry-run -p nrg-core` in
+- Phase 5 runs `cargo package --workspace` / `cargo publish --dry-run -p native-gui-core` in
   the trial export **before** any real publish.
 - Phase 8 publishes in strict dependency order
-  (`nrg-core` → `nrg-mock` → backends → `nrg`), waiting for each to index, and checks
+  (`native-gui-core` → `native-gui-mock` → backends → `nrg`), waiting for each to index, and checks
   docs.rs after.
 - `cargo login` and each `cargo publish` require explicit confirmation with the exact
   command shown.
-- Verify the `include` list in [`crates/nrg/Cargo.toml`](../../../crates/nrg/Cargo.toml)
+- Verify the `include` list in [`crates/native-gui/Cargo.toml`](../../../crates/native-gui/Cargo.toml)
   captures everything needed (and nothing private) before publish.
 
 **Kill/rollback:** if a published crate is defective, `cargo yank` it (it remains

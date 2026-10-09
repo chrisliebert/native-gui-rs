@@ -35,7 +35,7 @@ fn gtk_native_contracts() {
 
 fn gtk_capture_contracts() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_capture"));
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_capture"));
 
     let window = ui
         .create(WidgetKind::Window, Some("Capture Window"))
@@ -127,7 +127,7 @@ fn e2e_native_actions_use_signals_and_live_readback() {
     use std::time::Duration;
 
     gtk::init().expect("GTK display");
-    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.e2e"));
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.e2e"));
     let window = ui
         .create(WidgetKind::Window, Some("E2E native fixture"))
         .unwrap();
@@ -261,7 +261,7 @@ fn e2e_native_actions_use_signals_and_live_readback() {
 /// native surface only.
 fn gtk_native_contract_invariants() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_contracts"));
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_contracts"));
 
     let window = ui
         .create(WidgetKind::Window, Some("Native Contracts"))
@@ -490,7 +490,7 @@ fn gtk_native_contract_invariants() {
 fn gtk_window_size_caps_vertical_flex_natural_height() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new(&format!(
-        "dev.nrg.tests.gtk_sizing.t{}",
+        "dev.native_gui.tests.gtk_sizing.t{}",
         std::process::id()
     )));
     let mut window_id = WidgetId(0);
@@ -584,7 +584,7 @@ fn gtk_window_size_caps_vertical_flex_natural_height() {
 fn gtk_vertical_container_positions_do_not_accumulate_into_window_minimum() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new(&format!(
-        "dev.nrg.tests.gtk_position_sizing.t{}",
+        "dev.native_gui.tests.gtk_position_sizing.t{}",
         std::process::id()
     )));
     let window = ui
@@ -637,7 +637,7 @@ fn gtk_vertical_container_positions_do_not_accumulate_into_window_minimum() {
 fn gtk_positioned_data_list_content_does_not_expand_window_minimum() {
     gtk::init().expect("GTK test display must be available");
     let mut ui = Ui::new(GtkBackend::new(&format!(
-        "dev.nrg.tests.gtk_list_sizing.t{}",
+        "dev.native_gui.tests.gtk_list_sizing.t{}",
         std::process::id()
     )));
     let window = ui
@@ -692,7 +692,7 @@ fn gtk_positioned_data_list_content_does_not_expand_window_minimum() {
 
 fn gtk_native_inspection_primitives_b949() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_inspection_b949"));
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_inspection_b949"));
 
     let window = ui
         .create(WidgetKind::Window, Some("Inspection Window"))
@@ -769,7 +769,7 @@ fn gtk_native_inspection_primitives_b949() {
 
 fn gtk_css_provider_lifecycle_b962() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_css_b962"));
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_css_b962"));
 
     let window = ui
         .create(WidgetKind::Window, Some("CSS Test Window"))
@@ -826,7 +826,7 @@ fn gtk_css_provider_lifecycle_b962() {
 
 fn gtk_clipboard_contracts_b963() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_clipboard_b963"));
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_clipboard_b963"));
 
     // 1. Set clipboard text and read it back
     ui.backend_mut()
@@ -860,7 +860,7 @@ fn gtk_clipboard_contracts_b963() {
 /// pinned to the window's top edge.
 fn gtk_progress_bar_allocation_is_not_degenerate_b969() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_progress_b969"));
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_progress_b969"));
 
     let window = ui
         .create(WidgetKind::Window, Some("Progress Bar Contract"))
@@ -925,7 +925,7 @@ fn gtk_progress_bar_allocation_is_not_degenerate_b969() {
 /// of an 800x600 window and its controls could not be reached by pointer.
 fn gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_b970"));
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_b970"));
 
     let window = ui
         .create(WidgetKind::Window, Some("Flow child contract"))
@@ -1016,13 +1016,13 @@ fn gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970() {
 
 /// CAP-006 (B-958, B-987): Linux GTK StatusNotifierItem system tray contract.
 ///
-/// Mirrors the structure of `win32_system_tray_contract` in `crates/nrg/tests/win32_contracts.rs`.
+/// Mirrors the structure of `win32_system_tray_contract` in `crates/native-gui/tests/win32_contracts.rs`.
 /// The refusal path is deterministic on any Linux host by toggling `NATIVE_GUI_DISABLE_SYSTEM_TRAY=1`.
 /// The active lifecycle runs when a StatusNotifierItem host is present, and gracefully returns
 /// `GuiError::UnsupportedCapability("status_notifier_item")` in headless environments without an SNI host.
 fn gtk_system_tray_contracts() {
     let _ = gtk::init();
-    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_tray"));
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_tray"));
 
     // Phase 1: the capability gate refuses cleanly when the tray is disabled,
     // and reports the typed UnsupportedCapability("status_notifier_item").

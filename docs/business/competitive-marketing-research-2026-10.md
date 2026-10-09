@@ -64,25 +64,25 @@ The prior positioning leaned on "native vs. webview." That is necessary but **no
 
 ### 3.1 Branding split — **adoption blocker (P0)**
 
-The crate was rebranded to `nrg` v1.0.0, with a deprecated shim left for migration. But the public surfaces are inconsistent:
+The crate was rebranded to `native-gui` v1.0.0, with a deprecated shim left for migration. But the public surfaces are inconsistent:
 
 | Surface | References | Status |
 |:---|:---|:---|
 | [`Cargo.toml`](../../Cargo.toml) | `name = "nrg"`, `version = "1.0.0"` | ✅ correct |
-| [`README.md`](../../README.md) | `cargo add nrg` | ✅ correct |
-| [`crates/nrg_shim/src/lib.rs`](../../crates/nrg_shim/src/lib.rs) | `#[deprecated]` re-export of `nrg` | ✅ correct (migration path) |
+| [`README.md`](../../README.md) | `cargo add native-gui` | ✅ correct |
+| [`crates/nrg_shim/src/lib.rs`](../../crates/nrg_shim/src/lib.rs) | `#[deprecated]` re-export of `native-gui` | ✅ correct (migration path) |
 | [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) | `nrg = { version = "0.1" }` | ❌ **wrong crate + wrong version** |
-| [`starter-template/src/main.rs`](../../starter-template/src/main.rs) | `use nrg::prelude::*;` | ❌ **deprecated name** |
-| [`marketing-launch-kit.md`](marketing-launch-kit.md) | `cargo add nrg` | ❌ **deprecated name** |
-| [`the-webview-tax.md`](../audits/the-webview-tax.md) | `cargo add nrg` | ❌ **deprecated name** |
+| [`starter-template/src/main.rs`](../../starter-template/src/main.rs) | `use native_gui::prelude::*;` | ❌ **deprecated name** |
+| [`marketing-launch-kit.md`](marketing-launch-kit.md) | `cargo add native-gui` | ❌ **deprecated name** |
+| [`the-webview-tax.md`](../audits/the-webview-tax.md) | `cargo add native-gui` | ❌ **deprecated name** |
 
 **Why this matters:** the DX-008 starter template is the literal "first-run success" KPI (≥80% README→`mock_demo`). A new user who copies the template gets a dependency on the deprecated `nrg` shim at version `0.1`, which does not match the published `nrg` `1.0.0`. This is a trust and correctness failure at the exact moment of first contact.
 
 **Fix (small, high-leverage):**
 - Point [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) at `nrg = { version = "1.0", default-features = false }` and update the feature re-exports to `nrg/...`.
-- Change [`starter-template/src/main.rs`](../../starter-template/src/main.rs) to `use nrg::prelude::*;`.
-- Replace every `cargo add nrg` in [`marketing-launch-kit.md`](marketing-launch-kit.md) and [`the-webview-tax.md`](../audits/the-webview-tax.md) with `cargo add nrg`.
-- Add a one-line "formerly `nrg`" note in the README so search traffic on the old name still lands correctly.
+- Change [`starter-template/src/main.rs`](../../starter-template/src/main.rs) to `use native_gui::prelude::*;`.
+- Replace every `cargo add native-gui` in [`marketing-launch-kit.md`](marketing-launch-kit.md) and [`the-webview-tax.md`](../audits/the-webview-tax.md) with `cargo add native-gui`.
+- Add a one-line "`native-gui`" note in the README so search traffic on the old name still lands correctly.
 
 ### 3.2 macOS status inconsistency — **trust issue (P1)**
 
@@ -163,11 +163,11 @@ P0 removes the things that *actively suppress* adoption (wrong crate, inconsiste
 ## 6. Concrete action items (file-level)
 
 - [ ] [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) (tracked via B-674) — depend on `nrg = { version = "1.0", default-features = false }`; re-export `nrg/...` features.
-- [ ] [`starter-template/src/main.rs`](../../starter-template/src/main.rs) (tracked via B-674) — `use nrg::prelude::*;`.
-- [ ] [`marketing-launch-kit.md`](marketing-launch-kit.md) (tracked via B-675) — `cargo add nrg` (all occurrences).
-- [ ] [`the-webview-tax.md`](../audits/the-webview-tax.md) (tracked via B-675) — `cargo add nrg`.
+- [ ] [`starter-template/src/main.rs`](../../starter-template/src/main.rs) (tracked via B-674) — `use native_gui::prelude::*;`.
+- [ ] [`marketing-launch-kit.md`](marketing-launch-kit.md) (tracked via B-675) — `cargo add native-gui` (all occurrences).
+- [ ] [`the-webview-tax.md`](../audits/the-webview-tax.md) (tracked via B-675) — `cargo add native-gui`.
 - [ ] [`README.md`](../../README.md) (tracked via B-676) — reconcile macOS status with [`product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md); cite B-632/B-645; keep CAP-026 caveat.
-- [ ] [`README.md`](../../README.md) (tracked via B-676) — add "formerly `nrg`" note; reorder quick-start (native first); add `cargo-generate` one-liner.
+- [ ] [`README.md`](../../README.md) (tracked via B-676) — add "`native-gui`" note; reorder quick-start (native first); add `cargo-generate` one-liner.
 - [ ] [`business-plan-deck.md`](business-plan-deck.md) (tracked via B-675) — make the DataGrid/PropertyGrid Enterprise gate explicit and dated.
 - [ ] [`Cargo.toml`](../../Cargo.toml) — keep `property-grid`/`styled-text`/`webview` placeholders until the substrate rows land; do not advertise as available.
 - [x] [`docs/business/README.md`](README.md) (tracked via B-677) — author comprehensive business & monetization index hub linking all 5 business suite documents.

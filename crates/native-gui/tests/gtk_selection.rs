@@ -37,7 +37,7 @@ fn pump_for(ui: &mut Ui<GtkBackend>, millis: u64) -> Vec<UiEvent> {
 #[test]
 fn list_focus_does_not_report_a_selection() {
     gtk::init().expect("GTK test display must be available");
-    let mut ui = Ui::new(GtkBackend::new("com.nrg.tests.gtk_selection_smoke"));
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_selection_smoke"));
 
     let window = ui
         .create(WidgetKind::Window, Some("GTK selection smoke"))

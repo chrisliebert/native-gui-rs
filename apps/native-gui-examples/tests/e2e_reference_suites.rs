@@ -491,13 +491,13 @@ fn run_todo_board_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     );
 
     ctx.step("Add second task item");
-    input.type_text(ctx.driver, "Ship nrg native GUI release")?;
+    input.type_text(ctx.driver, "Ship Native GUI release")?;
     add_btn.click(ctx.driver)?;
     app.sync(ctx)?;
 
     let cb2 = ctx
         .driver
-        .expect_one(&Locator::text("Ship nrg native GUI release"))?;
+        .expect_one(&Locator::text("Ship Native GUI release"))?;
     assert_eq!(cb2.is_checked(ctx.driver)?, false);
     assert_eq!(app.tasks.len(), 2);
 
@@ -510,7 +510,7 @@ fn run_todo_board_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
         list_spec.data_list_items,
         vec![
             "Write reference e2e tests".to_string(),
-            "Ship nrg native GUI release".to_string()
+            "Ship Native GUI release".to_string()
         ]
     );
 
@@ -543,7 +543,7 @@ fn run_todo_board_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
         .expect("data list spec");
     assert_eq!(
         list_spec.data_list_items,
-        vec!["Ship nrg native GUI release".to_string()]
+        vec!["Ship Native GUI release".to_string()]
     );
     let active_status = ctx
         .driver
@@ -592,7 +592,7 @@ fn run_todo_board_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
         list_spec.data_list_items,
         vec![
             "Write reference e2e tests".to_string(),
-            "Ship nrg native GUI release".to_string()
+            "Ship Native GUI release".to_string()
         ]
     );
 
@@ -798,7 +798,7 @@ fn e2e_reference_notepad_suite() {
         backend: BackendType::from_env(),
         default_timeout: Duration::from_secs(10),
         step_timeout: Duration::from_secs(5),
-        artifacts_root: std::env::temp_dir().join("nrg-e2e-notepad"),
+        artifacts_root: std::env::temp_dir().join("native-gui-e2e-notepad"),
     };
     let mut registry = ScenarioRegistry::new().with_config(config);
     registry.register(
@@ -818,7 +818,7 @@ fn e2e_reference_todo_board_suite() {
         backend: BackendType::from_env(),
         default_timeout: Duration::from_secs(10),
         step_timeout: Duration::from_secs(5),
-        artifacts_root: std::env::temp_dir().join("nrg-e2e-todo"),
+        artifacts_root: std::env::temp_dir().join("native-gui-e2e-todo"),
     };
     let mut registry = ScenarioRegistry::new().with_config(config);
     registry.register(
@@ -839,7 +839,7 @@ fn e2e_reference_dialog_flows_suite() {
         backend: BackendType::from_env(),
         default_timeout: Duration::from_secs(10),
         step_timeout: Duration::from_secs(5),
-        artifacts_root: std::env::temp_dir().join("nrg-e2e-dialogs"),
+        artifacts_root: std::env::temp_dir().join("native-gui-e2e-dialogs"),
     };
     let mut registry = ScenarioRegistry::new().with_config(config);
     registry.register(
@@ -859,7 +859,7 @@ fn e2e_reference_suites_aggregate_harness_run() {
         backend: BackendType::from_env(),
         default_timeout: Duration::from_secs(20),
         step_timeout: Duration::from_secs(5),
-        artifacts_root: std::env::temp_dir().join("nrg-e2e-reference-all"),
+        artifacts_root: std::env::temp_dir().join("native-gui-e2e-reference-all"),
     };
     let mut registry = ScenarioRegistry::new().with_config(config);
 

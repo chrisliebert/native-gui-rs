@@ -9,7 +9,7 @@
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`secretstore` row),
   `.copilot-tracking/research/20260912-wxwidgets-upstream-samples-catalog-research.md`,
   `book/part-2-building-applications/ch-16-persistence-settings.md`, `docs/quality/safety-evidence.md`,
-  `docs/backlog.md` (B-268 echo-modes context), `crates/nrg-core/src/error.rs`, `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs`.
+  `docs/backlog.md` (B-268 echo-modes context), `crates/native-gui-core/src/error.rs`, `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs`.
 
 ## 1. Problem statement
 
@@ -37,10 +37,10 @@ strategy - and answer whether the library ships this as an optional capability a
   service surface plus examples - not a `WidgetKind`, not a `Backend` trait method every
   backend must implement.
 - **The failure vocabulary already exists.** `GuiError::UnsupportedCapability(String)`
-  (`crates/nrg-core/src/error.rs`) is the established typed error for missing platform services (used by
+  (`crates/native-gui-core/src/error.rs`) is the established typed error for missing platform services (used by
   display metrics and other capability-gated features); "no silent no-op" maps directly onto
   it.
-- **The optional-family pattern exists.** `crates/nrg-core/src/advanced.rs` (`AdvancedFamily`, feature-gated
+- **The optional-family pattern exists.** `crates/native-gui-core/src/advanced.rs` (`AdvancedFamily`, feature-gated
   extension contracts) and the RFC (`docs/spikes/advanced-control-architecture-rfc.md`)
   define how the project ships optional, provider-backed capabilities without growing the
   baseline.
@@ -177,7 +177,7 @@ fallback and **never** a silent success.
 |---|---|---|
 | **A. Bespoke per-platform FFI in the library** | Direct Win32/D-Bus/Security.framework calls in backend/shared code. | Three security-critical FFI implementations to own and review forever; imports unsafe surface into the shared core (violating the current safety posture); highest maintenance. Rejected. |
 | **B. Thin optional capability over a reviewed provider crate (recommended)** | A small safe-Rust surface (`store/retrieve/delete` + capability report) delegating to one reviewed crate (or one per platform behind a single internal trait), feature-gated (`secret-store` class), with the Mock provider for tests only. | Keeps FFI out of this repository; one reviewable dependency; matches the research recommendation ("application example using a mature credential-store crate and capability errors"); the library still owns the rules (redaction, no fallback, capability semantics). Costs: dependency selection/review effort; provider behavior differences must be documented. |
-| **C. Application-pattern only** | Ship no library capability; document the composition pattern with an external crate in `apps/nrg-examples/examples/common`. | Zero library risk; but every app re-rolls redaction/zeroization/fallback rules, and the audit's `secretstore` example stays unported. Acceptable fallback **only if** no provider crate passes review (see kill criteria). |
+| **C. Application-pattern only** | Ship no library capability; document the composition pattern with an external crate in `apps/native-gui-examples/examples/common`. | Zero library risk; but every app re-rolls redaction/zeroization/fallback rules, and the audit's `secretstore` example stays unported. Acceptable fallback **only if** no provider crate passes review (see kill criteria). |
 | **D. Defer** | Status quo (book already says "no keychain yet"). | Honest but leaves an ever-green gap for auth-bearing apps; not recommended given a bounded shape exists - provided the review gate holds. |
 
 **Recommendation: Option B, gated.** Bounded surface as in section 5; rules in sections 4 and 6
@@ -239,5 +239,5 @@ by the model and rules above; no code, dependency, or example is added by this d
   mandatory GUI backend method").
 - `book/part-2-building-applications/ch-16-persistence-settings.md` - "no keychain yet" rule.
 - `docs/quality/safety-evidence.md` - safety boundary and lane evidence conventions.
-- `crates/nrg-core/src/error.rs` (`UnsupportedCapability`), `crates/nrg-core/src/advanced.rs` + `docs/spikes/advanced-control-architecture-rfc.md`
-  (optional capability pattern), `crates/nrg-core/src/ui.rs` (confirm dialogs).
+- `crates/native-gui-core/src/error.rs` (`UnsupportedCapability`), `crates/native-gui-core/src/advanced.rs` + `docs/spikes/advanced-control-architecture-rfc.md`
+  (optional capability pattern), `crates/native-gui-core/src/ui.rs` (confirm dialogs).

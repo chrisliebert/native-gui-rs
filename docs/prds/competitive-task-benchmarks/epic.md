@@ -37,7 +37,7 @@ into application performance.
 
 ### Solution
 
-Build equivalent small applications in nrg and selected Rust GUI libraries.
+Build equivalent small applications in Native GUI and selected Rust GUI libraries.
 Replay frozen user-action traces against real GUI controls, verify the resulting
 state and visible output, and measure the same externally meaningful endpoints.
 Generate task-by-task KPI comparisons from immutable raw data, including negative
@@ -46,8 +46,7 @@ deltas, inconclusive results, failures, and unsupported cells.
 ### Impact
 
 Deliver an auditable selection tool and a regression baseline. Success means
-credible coverage and reproducibility, **not a minimum percentage advantage for
-nrg**. Use results to prioritize actual nrg bottlenecks and scope any public
+credible coverage and reproducibility, **not a minimum percentage advantage for Native GUI**. Use results to prioritize actual nrg bottlenecks and scope any public
 performance claim to its workload, version, renderer, platform, host, and date.
 
 ## 3. User Personas
@@ -92,8 +91,7 @@ performance claim to its workload, version, renderer, platform, host, and date.
 | Tauri | Rust host with a production webview frontend | Pin Tauri/CLI/plugins, frontend lockfile and actual system webview version; use local bundled assets, no dev server |
 
 All six enter the core correctness matrix. Versions are selected by a documented
-stable-release rule on the contract-freeze date, not by which release loses to
-nrg; commit Cargo lockfiles and disclose patches. Review current official docs
+stable-release rule on the contract-freeze date, not by which release loses to Native GUI; commit Cargo lockfiles and disclose patches. Review current official docs
 and licenses at admission; this PRD does not assert all tasks already work in all
 six. A missing implementation is `not-implemented`, not `unsupported`.
 
@@ -109,14 +107,14 @@ webview comparisons remain historical evidence, separate from this task suite.
 | W2 | Data browser: seeded 10,000 and 100,000 rows, 8 columns, fixed viewport; filter, stable sort, scroll, select, edit 100 cells, and export matching rows | Exact row identities/order/count, edited values, and export hash match the oracle; displayed selection and viewport rows match |
 | W3 | Live log viewer: seeded 100,000 and 1,000,000 initial lines; append 1,000 lines/s for 60 s in fixed 100-line batches, search, jump, and scroll | Search matches and visible line identities agree; every append is accounted for; bounded retention/backpressure policy and missed deadlines are recorded |
 | W4 | Canvas extension: 1,000 and 10,000 seeded 2D primitives; replay 1,000 pan/zoom/hit-test actions at a declared 60 Hz input cadence | Scene/hit-test state matches and viewport updates are visible; presented-frame latency and missed cadence deadlines measured where observable |
-| W5 | Worker-to-visible data delivery, required for nrg/Tauri: 1 KiB, 64 KiB and 1 MiB UTF-8 payloads at 1 and 10 batches/s for 60 s; fixed viewport, common Rust producer, bounded queues | Sequence/count/content hashes match; displayed viewport/summary agree; accepted-to-visible age, goodput, queue growth and dropped/late batches recorded |
-| W6 | View lifecycle, required for nrg/Tauri: 100 create/populate/use/close cycles of the same secondary W2 view over a persistent parent; drain pending work and quiesce 5 s per cycle | Same view state/action oracle each cycle, owned resources released, memory trend/plateau and remaining processes reported; supported lifecycle primitive disclosed |
+| W5 | Worker-to-visible data delivery, required for Native GUI/Tauri: 1 KiB, 64 KiB and 1 MiB UTF-8 payloads at 1 and 10 batches/s for 60 s; fixed viewport, common Rust producer, bounded queues | Sequence/count/content hashes match; displayed viewport/summary agree; accepted-to-visible age, goodput, queue growth and dropped/late batches recorded |
+| W6 | View lifecycle, required for Native GUI/Tauri: 100 create/populate/use/close cycles of the same secondary W2 view over a persistent parent; drain pending work and quiesce 5 s per cycle | Same view state/action oracle each cycle, owned resources released, memory trend/plateau and remaining processes reported; supported lifecycle primitive disclosed |
 
 W1-W3 are core; W4 follows core adapter validation. BENCH-001 freezes exact
 fixtures, action scripts, window/viewport geometry, output formats, seeds, timeouts,
 and memory/disk limits in versioned contracts before timing. The scales above
 are workload requirements, not statements of current nrg capability.
-W5/W6 are also required for the nrg-versus-Tauri pilot. Their explicit batch
+W5/W6 are also required for the Native GUI-versus-Tauri pilot. Their explicit batch
 and lifecycle counts override the generic interaction sample target; small
 sample tails remain exploratory. Extending W5/W6 to the other libraries is
 optional and cannot replace their W1-W3 coverage.
@@ -132,7 +130,7 @@ and disclosed. Match visible work and data semantics, not the number of widget
 objects. Native appearance/accessibility quality is a separate checklist, not
 a performance score; W2's common contract does not require an OS-native table.
 An actual capability gap creates an explicit non-ranked cell with evidence and
-a remediation link, never a weakened task just for nrg.
+a remediation link, never a weakened task just for Native GUI.
 
 #### W2-L: Large-data grid performance and proof-point track
 
@@ -187,9 +185,9 @@ oracle outside measured intervals; the observer validates viewport checkpoints
 during the scenario with equal calibrated overhead.
 
 Editing, selection, scrolling and model-change notification must work through
-each framework's actual supported UI path. For nrg, feasibility review inspects
-[`DataGridModel`](../../../crates/nrg-core/src/widgets.rs),
-[`Ui::set_data_grid_model`](../../../crates/nrg-core/src/ui.rs) and the native backends.
+each framework's actual supported UI path. For Native GUI, feasibility review inspects
+[`DataGridModel`](../../../crates/native-gui-core/src/widgets.rs),
+[`Ui::set_data_grid_model`](../../../crates/native-gui-core/src/ui.rs) and the native backends.
 The model exposes row/column counts and cell access; eager `set_data_grid_rows`
 copies rows in the shared manager and GTK adapter. GTK's drawing path uses clip
 bounds to choose cells, Win32 installs a model and refreshes scrollbars, and Cocoa
@@ -272,7 +270,7 @@ Measure frontend input -> command/event transfer -> Rust work -> frontend update
 serialization, payload bytes, command/event counts and DOM update/submission
 timings are explanatory diagnostics. nrg has no equivalent webview IPC seam:
 compare full worker-to-visible W5 cost, not Tauri IPC latency against an invented
-"0 ms IPC" for nrg. JavaScript `requestAnimationFrame`, DOM mutation completion,
+"0 ms IPC" for Native GUI. JavaScript `requestAnimationFrame`, DOM mutation completion,
 or a Rust acknowledgement alone does not prove display presentation.
 
 Keep the actual WebView2/WKWebView/WebKitGTK runtime and engine version in each
@@ -310,7 +308,7 @@ producer enqueued a batch; rejected batches are counted, never excluded to make
 latency look faster. Measure receive-to-visible separately to diagnose queues.
 Verify all bytes even when only the viewport/summary is displayed.
 
-Run idle states on all six core adapters and W6 on nrg/Tauri; use the same
+Run idle states on all six core adapters and W6 on Native GUI/Tauri; use the same
 retained dataset and 30 s final quiescence for retained-memory comparisons.
 Estimate growth across repeated launches and report curves rather than
 declaring a leak from a single RSS delta. Build KPIs include Tauri frontend
@@ -423,7 +421,7 @@ historical bare-window reports with task results.
 
 ### Non-functional requirements
 
-- Comparator crates stay outside the default nrg workspace/dependency graph.
+- Comparator crates stay outside the default Native GUI workspace/dependency graph.
   Reuse existing measurement utilities where valid; preserve the legacy
   [bare-window runner](../../../scripts/benchmarks/README.md).
 - Framework-specific code lives in comparator adapters. Missing nrg capability
@@ -499,7 +497,7 @@ Automation that bypasses event/presentation paths is not acceptable measurement.
 - Human productivity claims from LOC, compilation time, or AI-agent speed.
 - A full feature/accessibility/visual-quality contest; conformance checks keep
   tasks usable but do not substitute for those separate evaluations.
-- Rewriting every production example, shipping benchmarking dependencies in nrg,
+- Rewriting every production example, shipping benchmarking dependencies in Native GUI,
   or silently fixing every gap discovered. File linked remediation work.
 
 ## 8. Business Value

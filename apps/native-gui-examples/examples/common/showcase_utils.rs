@@ -56,7 +56,7 @@ pub fn bundled_fixture_root() -> PathBuf {
 pub fn prepare_temp_fixture(subfolder: &str) -> PathBuf {
     let source = bundled_fixture_root().join(subfolder);
     let target = std::env::temp_dir()
-        .join(format!("nrg-showcase-utils-{}", std::process::id()))
+        .join(format!("native-gui-showcase-utils-{}", std::process::id()))
         .join(subfolder);
     let _ = std::fs::remove_dir_all(&target);
     copy_dir_all(&source, &target).expect("copy fixture directory");

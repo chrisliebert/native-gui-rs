@@ -6,9 +6,9 @@
   MIME type mapping across native operating systems, delayed rendering (lazy clipboard promises),
   and clipboard change notifications. Filed under `docs/decisions/` per the wave-16 L13 lane scope.
   No API named here exists in `src/` yet unless section 2 explicitly records it as existing.
-- **Sources read:** `crates/nrg-core/src/ui.rs` (`set_clipboard_text`, `clipboard_text`, `Backend` trait line 489),
-  `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`,
-  `crates/nrg-mock/src/lib.rs`, `docs/audits/wxwidgets-sample-audit.md` (`dnd` clipboard section),
+- **Sources read:** `crates/native-gui-core/src/ui.rs` (`set_clipboard_text`, `clipboard_text`, `Backend` trait line 489),
+  `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`,
+  `crates/native-gui-mock/src/lib.rs`, `docs/audits/wxwidgets-sample-audit.md` (`dnd` clipboard section),
   `docs/decisions/cap-009-drag-mime-preview-contract.md` (MIME payload and drop alignment),
   `docs/decisions/cap-016-multi-monitor-dpi-contract.md` (sibling contract format).
 
@@ -53,12 +53,12 @@ This contract specifies:
 
 | Subsystem / Symbol | Exists Today | File / Location | Notes |
 |---|---|---|---|
-| `set_clipboard_text` | Yes | `crates/nrg-core/src/ui.rs:494` | Trait default is no-op; `Ui` maintains in-memory mirror |
-| `clipboard_text` | Yes | `crates/nrg-core/src/ui.rs:500` | Returns `Option<String>`; fall back to `Ui` mirror if `None` |
-| Win32 Text Clipboard | Yes | `crates/nrg-win32/src/lib.rs:1330` | `OpenClipboard`, `EmptyClipboard`, `SetClipboardData(CF_UNICODETEXT)` |
-| GTK4 Text Clipboard | Yes | `crates/nrg-gtk/src/lib.rs:698` | `gdk::Display::default().clipboard()`, `set_text`, `read_text_async` |
-| Cocoa Text Clipboard | Basic | `crates/nrg-cocoa/src/lib.rs` | `NSPasteboard.generalPasteboard`, string write/read |
-| Mock Clipboard Mirror | Yes | `crates/nrg-mock/src/lib.rs:792` | In-memory `String` mirror |
+| `set_clipboard_text` | Yes | `crates/native-gui-core/src/ui.rs:494` | Trait default is no-op; `Ui` maintains in-memory mirror |
+| `clipboard_text` | Yes | `crates/native-gui-core/src/ui.rs:500` | Returns `Option<String>`; fall back to `Ui` mirror if `None` |
+| Win32 Text Clipboard | Yes | `crates/native-gui-win32/src/lib.rs:1330` | `OpenClipboard`, `EmptyClipboard`, `SetClipboardData(CF_UNICODETEXT)` |
+| GTK4 Text Clipboard | Yes | `crates/native-gui-gtk/src/lib.rs:698` | `gdk::Display::default().clipboard()`, `set_text`, `read_text_async` |
+| Cocoa Text Clipboard | Basic | `crates/native-gui-cocoa/src/lib.rs` | `NSPasteboard.generalPasteboard`, string write/read |
+| Mock Clipboard Mirror | Yes | `crates/native-gui-mock/src/lib.rs:792` | In-memory `String` mirror |
 
 ### Existing gaps
 
@@ -72,7 +72,7 @@ This contract specifies:
 
 ## 3. Contract vocabulary (proposed)
 
-Shared vocabulary in `src/clipboard.rs` (or re-exported from `crates/nrg-core/src/lib.rs`):
+Shared vocabulary in `src/clipboard.rs` (or re-exported from `crates/native-gui-core/src/lib.rs`):
 
 ```rust
 /// Queryable clipboard capabilities supported by the active platform backend.
@@ -164,7 +164,7 @@ pub trait ClipboardDataProvider: Send + Sync {
 
 ### Event addition
 
-Extend `UiEvent` in `crates/nrg-core/src/events.rs`:
+Extend `UiEvent` in `crates/native-gui-core/src/events.rs`:
 
 ```rust
 pub enum UiEvent {
@@ -180,7 +180,7 @@ pub enum UiEvent {
 ### Backend & Ui API extensions
 
 ```rust
-// In Backend trait (crates/nrg-core/src/ui.rs):
+// In Backend trait (crates/native-gui-core/src/ui.rs):
 fn clipboard_capabilities(&self) -> ClipboardCapabilities {
     ClipboardCapabilities::default()
 }
@@ -340,8 +340,8 @@ When `Ui::clipboard_write(&ClipboardItem)` is called:
 - **Phase 1: Shared Vocabulary & Mock Implementation:**
   - Create `src/clipboard.rs` defining `ClipboardCapabilities`, `ClipboardData`, `ClipboardItem`,
     and `ClipboardDataProvider`.
-  - Add `UiEvent::ClipboardChanged` to `crates/nrg-core/src/events.rs`.
-  - Extend `Backend` in `crates/nrg-core/src/ui.rs` with the 8 new clipboard methods.
+  - Add `UiEvent::ClipboardChanged` to `crates/native-gui-core/src/events.rs`.
+  - Extend `Backend` in `crates/native-gui-core/src/ui.rs` with the 8 new clipboard methods.
   - Implement full in-memory multi-format store and delayed rendering simulation in `MockBackend`.
   - Unit tests verifying format filtering, plain-text fallback synthesis, and sequence counting.
 - **Phase 2: Win32 Backend Implementation:**
@@ -365,7 +365,7 @@ When `Ui::clipboard_write(&ClipboardItem)` is called:
 
 1. **Multi-representation round-trip:** Writing a `ClipboardItem` containing both `Html` and `Text`
    allows reading either `text/html` or `text/plain` independently on Mock and native backends.
-2. **HTML header compliance:** On Win32, reading HTML written by nrg from external
+2. **HTML header compliance:** On Win32, reading HTML written by Native GUI from external
    browsers succeeds, and HTML copied from external browsers correctly parses out `<!--StartFragment-->`.
 3. **PNG image clipboard exchange:** PNG image data written via `ClipboardData::Png` can be pasted
    into standard image viewers (e.g. Paint, GIMP).

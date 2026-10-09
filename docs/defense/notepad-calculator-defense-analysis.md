@@ -4,7 +4,7 @@
 > **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
 **Date:** 2026-09-07
-**Scope:** `apps/nrg-examples/examples/gui_notepad.rs`, `apps/nrg-examples/examples/gui_calculator.rs`, and their surrounding conventions
+**Scope:** `apps/native-gui-examples/examples/gui_notepad.rs`, `apps/native-gui-examples/examples/gui_calculator.rs`, and their surrounding conventions
 **Method:** defense-style critical review — every claim below is reproducible from source citations, a fresh build/test baseline, and the project's own contract documents (`prd.md`, `AGENTS.md`, `docs/quality/test-plan.md`).
 **Status of this document:** analysis + plan only. Remediations are tracked as backlog items B-033–B-038, B-052, B-186 and B-187 (see §6); IDs were renumbered on 2026-09-07 after repeated collisions with concurrent file-manager sprint rows (which use B-039…B-049), and again on 2026-09-12 (R-01 B-039→B-186, R-03 B-050→B-187) to resolve renewed collisions with the file-manager FS-201/FS-304b rows, which retain B-039/B-050.
 
@@ -26,7 +26,7 @@ The examples are structurally sound (feature-gating, declarative tree, close cal
 | `cargo check --examples --features gtk-backend` | PASS |
 | `cargo test` | PASS — 53 lib + 6 functional + 1 doc test |
 | L3 native smoke (xvfb) | **not runnable locally** — `xvfb-run` absent; deferred to CI/scripting |
-| `apps/nrg-examples/examples/mock_notepad.rs`, `apps/nrg-examples/examples/mock_calculator.rs` | **do not exist** |
+| `apps/native-gui-examples/examples/mock_notepad.rs`, `apps/native-gui-examples/examples/mock_calculator.rs` | **do not exist** |
 | References to notepad/calculator in `tests/` or `src/` test modules | **none** |
 | `gui_notepad` in README or any `scripts/` file | **absent** (calculator is in 4 run scripts and README's app-demo section) |
 
@@ -38,7 +38,7 @@ Severity: **Critical** = the example misrepresents library capability or fails i
 
 ### N-01 (Critical) — The calculator computes nothing
 
-`CalculatorState::press` (`apps/nrg-examples/examples/gui_calculator.rs`, lines 56–63) only clears on `"C"` and otherwise does `self.display.push_str(token)`. The keypad maps `x²→"SQR"`, `√→"SQRT"`, `Undo→"UNDO"`, `=→"="` (lines 144–147). Consequences, all reproducible by reading the code:
+`CalculatorState::press` (`apps/native-gui-examples/examples/gui_calculator.rs`, lines 56–63) only clears on `"C"` and otherwise does `self.display.push_str(token)`. The keypad maps `x²→"SQR"`, `√→"SQRT"`, `Undo→"UNDO"`, `=→"="` (lines 144–147). Consequences, all reproducible by reading the code:
 
 - Pressing `2 + 3 =` yields the display text `"2+3="` — no evaluation.
 - Pressing `x²` prints the literal characters `SQR` into the display; `√` prints `SQRT`; Undo prints `UNDO` and is not an undo of anything.
@@ -47,7 +47,7 @@ There is no parser, evaluator, or operand stack anywhere in the file. The exampl
 
 ### N-02 (High) — Notepad's menu bar is inert
 
-`apps/nrg-examples/examples/gui_notepad.rs` creates and attaches File (New/Open/Save/Exit) and Edit (Copy/Paste) menus (lines 93–107), but the dispatch match (lines 124–149) handles only `WindowResized`, `TextChanged`, `SelectionChanged`, and `Clicked`. There is **no `UiEvent::MenuItemSelected` arm**, so every menu item is dead. Specifically:
+`apps/native-gui-examples/examples/gui_notepad.rs` creates and attaches File (New/Open/Save/Exit) and Edit (Copy/Paste) menus (lines 93–107), but the dispatch match (lines 124–149) handles only `WindowResized`, `TextChanged`, `SelectionChanged`, and `Clicked`. There is **no `UiEvent::MenuItemSelected` arm**, so every menu item is dead. Specifically:
 
 - Exit does not quit (users can only close via the window decoration).
 - Open/Save/New do nothing (only the toolbar button opens files).
@@ -55,7 +55,7 @@ There is no parser, evaluator, or operand stack anywhere in the file. The exampl
 
 ### N-03 (High) — No headless counterparts; PRD pairing metric violated
 
-PRD §7.1: "Every `gui_*` example has a matching `mock_*` counterpart." `AGENTS.md`: "App examples share a backend-agnostic core in `apps/nrg-examples/examples/common/` … with thin native (`gui_*`) and headless (`mock_*`) entry points." Precedents exist and are recent: `gui_todo_board`/`mock_todo_board` (B-010) and `gui_file_manager`/`mock_file_manager` (B-023). Notepad and calculator ship native-only. (Note: `docs/quality/test-plan.md` line 31 claims mock binaries were removed, which is stale relative to these precedents and PRD §7.1 — worth fixing in B-038.)
+PRD §7.1: "Every `gui_*` example has a matching `mock_*` counterpart." `AGENTS.md`: "App examples share a backend-agnostic core in `apps/native-gui-examples/examples/common/` … with thin native (`gui_*`) and headless (`mock_*`) entry points." Precedents exist and are recent: `gui_todo_board`/`mock_todo_board` (B-010) and `gui_file_manager`/`mock_file_manager` (B-023). Notepad and calculator ship native-only. (Note: `docs/quality/test-plan.md` line 31 claims mock binaries were removed, which is stale relative to these precedents and PRD §7.1 — worth fixing in B-038.)
 
 ### N-04 (High) — App logic is untestable by construction
 
@@ -124,9 +124,9 @@ Ordered by dependency; each maps to a backlog item filed this session.
 
 | # | Action | Severity addressed | Backlog |
 |---|---|---|---|
-| R-01 | Extract backend-agnostic cores: `apps/nrg-examples/examples/common/notepad_core.rs` (document model: path, dirty flag, actions incl. menu semantics) and `apps/nrg-examples/examples/common/calculator_core.rs` (expression state machine), mirroring `common/todo_board.rs`; thin native mains consume them | N-03, N-04 | B-186 |
+| R-01 | Extract backend-agnostic cores: `apps/native-gui-examples/examples/common/notepad_core.rs` (document model: path, dirty flag, actions incl. menu semantics) and `apps/native-gui-examples/examples/common/calculator_core.rs` (expression state machine), mirroring `common/todo_board.rs`; thin native mains consume them | N-03, N-04 | B-186 |
 | R-02 | Implement a real calculator engine in the core (digit entry, operators, `x²`/`√`/`%`, clear, undo) with pure unit tests; tokens never reach the display raw | N-01 | B-033 |
-| R-03 | Create `apps/nrg-examples/examples/mock_notepad.rs` + `apps/nrg-examples/examples/mock_calculator.rs` headless walkthroughs on `MockBackend` (default features, CI-runnable) covering: open→edit→save round-trip, menu dispatch, calculator keypad→display sequences | N-03, N-04 | B-187 |
+| R-03 | Create `apps/native-gui-examples/examples/mock_notepad.rs` + `apps/native-gui-examples/examples/mock_calculator.rs` headless walkthroughs on `MockBackend` (default features, CI-runnable) covering: open→edit→save round-trip, menu dispatch, calculator keypad→display sequences | N-03, N-04 | B-187 |
 | R-04 | Wire notepad menus: `MenuItemSelected` → New/Open/Save/Exit/Copy/Paste (Exit quits; Open reuses the chooser flow) | N-02 | B-034 |
 | R-05 | Notepad file-flow hardening: New/Save As, dirty tracking + unsaved-changes `AlertDialog` prompt, status label replacing stdout/stderr, bounded/off-thread I/O per GH-016 | N-05, N-06, N-07 | B-035 |
 | R-06 | Calculator UX: `Ui::copy_to_clipboard`/`paste_from_clipboard` (GH-008), real About dialog, transient messages moved out of the display | N-07, N-08 | B-036 |

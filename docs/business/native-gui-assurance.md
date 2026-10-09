@@ -1,4 +1,4 @@
-# nrg Assurance: Offer and Commercial Boundaries
+# Native GUI Assurance: Offer and Commercial Boundaries
 
 **Status:** Proposed service offering, prepared 2026-10-03 UTC. This document
 defines an offer; it does not establish an operating support service, approved
@@ -7,26 +7,26 @@ pricing, staffing, or a contractual SLA.
 **Positioning:** The library is MIT. The partnership is commercial.
 
 **Founder and commercial contact:** Chris Liebert,
-[nrglife825@gmail.com](mailto:nrglife825@gmail.com).
+[Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues).
 Inquiry availability does not imply an active SLA or an accepted engagement.
 
 **Customer promise:** Keep ownership of your desktop application. Buy scoped
 engineering help to evaluate, ship, and maintain it.
 
 Related deliverables:
-- [Marketing content kit](nrg-assurance-marketing-kit.md): website, pricing-page,
+- [Marketing content kit](native-gui-assurance-marketing-kit.md): website, pricing-page,
   launch, email, social, FAQ, and procurement copy.
-- [Sales and launch playbook](nrg-assurance-sales-playbook.md): discovery,
+- [Sales and launch playbook](native-gui-assurance-sales-playbook.md): discovery,
   proposals, delivery handoff, measurement, and publication gates.
-- [Founder business plan](nrg-assurance-business-plan.md): pricing economics,
+- [Founder business plan](native-gui-assurance-business-plan.md): pricing economics,
   capacity, business setup, sales operations, and founder-led launch.
 - [Donations and sponsorship](donations-and-sponsorship.md): voluntary project
   support, verified-account setup, and supporter copy.
 
 ## 1. What customers buy
 
-nrg Assurance is a proposed commercial support and engineering service for teams
-building desktop applications with nrg. The value is accountable assistance:
+Native GUI Assurance is a proposed commercial support and engineering service for teams
+building desktop applications with Native GUI. The value is accountable assistance:
 named contacts, agreed coverage, reproducible issue investigation, and delivery
 against written scope. Customers do not buy permission to use nrg.
 
@@ -101,7 +101,7 @@ must be preserved.
   right to a roadmap feature.
 
 Dependency, toolkit, system-art, font, and trademark terms remain separate.
-MIT licensing of nrg is not a representation that every shipped dependency or
+MIT licensing of Native GUI is not a representation that every shipped dependency or
 OS-provided asset is MIT. Any future proprietary product needs a separate,
 explicit license and is not implicitly included in Assurance.
 
@@ -204,7 +204,7 @@ escrow, or zero-telemetry certification without the supporting arrangements.
 
 ## 8. Approval and launch
 
-The [sales playbook](nrg-assurance-sales-playbook.md#publication-gates) owns the
+The [sales playbook](native-gui-assurance-sales-playbook.md#publication-gates) owns the
 publication gates. Until those gates pass, use the exploratory marketing variants
 and quote-based pricing. A document describing an offer is not proof that the
 offer is staffed or available.

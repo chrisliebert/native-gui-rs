@@ -112,4 +112,4 @@ The Board's objective is to construct empirical and analytical counterexamples t
 
 ### Committee Verdict
 
-**Conditional Pass.** The architectural foundations of `nrg` remain robust, with outstanding zero-cost modularization and an unblemished test baseline (596 tests passing across all layers). However, promotion of the rich-text substrate and ingress contracts to general availability is contingent upon resolving the state machine suppression (B-840) and bridging native ingress targets (B-841).
+**Conditional Pass.** The architectural foundations of `native-gui` remain robust, with outstanding zero-cost modularization and an unblemished test baseline (596 tests passing across all layers). However, promotion of the rich-text substrate and ingress contracts to general availability is contingent upon resolving the state machine suppression (B-840) and bridging native ingress targets (B-841).

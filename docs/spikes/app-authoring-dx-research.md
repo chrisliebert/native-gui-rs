@@ -1,12 +1,12 @@
 # App-Authoring Developer-Experience Research (DX-001)
 
 Status: research complete — proposals filed as DX-002 … DX-009 in `docs/backlog.md`.
-Date: 2026-09-13 · Backlog: **B-246** · Prototype: `apps/nrg-examples/examples/dx_api_prototype.rs`
+Date: 2026-09-13 · Backlog: **B-246** · Prototype: `apps/native-gui-examples/examples/dx_api_prototype.rs`
 
 Related: `docs/roadmaps/product-improvements-roadmap.md` (M5 state/binding, M8 declarative macro),
 `docs/roadmaps/widget-expansion-roadmap.md` (doc-first rule), `docs/guides/tutorial.md`,
-`apps/nrg-examples/examples/common/platform_backend.rs`, `crates/nrg-core/src/state.rs`, `crates/nrg-core/src/declarative.rs`,
-`crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/async_ui.rs`.
+`apps/native-gui-examples/examples/common/platform_backend.rs`, `crates/native-gui-core/src/state.rs`, `crates/native-gui-core/src/declarative.rs`,
+`crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/async_ui.rs`.
 
 ## 1. Executive summary
 
@@ -30,13 +30,13 @@ platform behavior, additive public API)?
    `dispatch_events`/`run_until_closed` is `FnMut(UiEvent)` — **no `&mut Ui`** — so application
    code cannot react to an event by updating a widget. The flagship `gui_todo_board` works around
    this with a two-phase queue (`handle_event → Vec<Action>` → `apply` → `render`,
-   `apps/nrg-examples/examples/gui_todo_board.rs`). Across examples there are 88 `widget_id ==` comparisons and 20
+   `apps/native-gui-examples/examples/gui_todo_board.rs`). Across examples there are 88 `widget_id ==` comparisons and 20
    event `match` blocks doing routing a routing table should do.
-4. **There is no state→widget binding.** `Signal<T>` (`crates/nrg-core/src/state.rs`) notifies subscribers, but
+4. **There is no state→widget binding.** `Signal<T>` (`crates/native-gui-core/src/state.rs`) notifies subscribers, but
    nothing connects it to widgets; every app hand-writes "if state changed, call `set_*`". The
    todo board's B-016 fix (per-column dirty flags so `render()` writes zero widgets when idle) is
    precisely this pattern, reinvented.
-5. **The declarative story is split.** `nrg::ui!` (B-151) builds static trees with
+5. **The declarative story is split.** `native_gui::ui!` (B-151) builds static trees with
    literal text and no attributes; `declarative::Node` + `DeclarativeUi::render` builds dynamic
    trees with flexbox styling. Both are good; together they are a discoverability problem ("which
    one do I use?") and neither covers properties, events, or loops.
@@ -51,7 +51,7 @@ APIs (design-first). The first four are small, need **no backend work**, are ful
 `MockBackend`, and together remove the four dominant friction classes. DX-006 and DX-009 are
 gated behind their predecessors; DX-007 is an explicit decision point, not a commitment.
 
-**Prototype evidence (already in-tree).** `apps/nrg-examples/examples/dx_api_prototype.rs` implements the DX-003/004/005
+**Prototype evidence (already in-tree).** `apps/native-gui-examples/examples/dx_api_prototype.rs` implements the DX-003/004/005
 shapes on top of the current public API only and passes 7 unit tests plus a 9-scenario headless
 walkthrough (`cargo test --example dx_api_prototype`, `cargo run --example dx_api_prototype`).
 It demonstrates: id → message routes (no event matching in app code), `update(&mut Ui, Msg)` /
@@ -60,7 +60,7 @@ passes**, and a list that reloads only when its rows change.
 
 ## 2. Evidence base and method
 
-Measurements taken 2026-09-13 on the working tree (PowerShell, recursive over `apps/nrg-examples/examples/` and
+Measurements taken 2026-09-13 on the working tree (PowerShell, recursive over `apps/native-gui-examples/examples/` and
 `src/`). The tree is under concurrent development; re-measure before optimizing.
 
 | Metric | Value | Command (abridged) |
@@ -72,15 +72,15 @@ Measurements taken 2026-09-13 on the working tree (PowerShell, recursive over `a
 | Files referencing `platform_backend` | **47** | grep `mod platform_backend` / `make_backend(` |
 | `match event`-style blocks in examples | 20 | regex count |
 | `widget_id ==` comparisons in examples | 88 | regex count |
-| `Ui` public methods | 88 | `grep '    pub fn ' crates/nrg-core/src/ui.rs` |
-| `GuiResult<` references in `crates/nrg-core/src/ui.rs` | 128 | regex count |
-| `UiEvent` variants | 32 | `crates/nrg-core/src/events.rs` |
+| `Ui` public methods | 88 | `grep '    pub fn ' crates/native-gui-core/src/ui.rs` |
+| `GuiResult<` references in `crates/native-gui-core/src/ui.rs` | 128 | regex count |
+| `UiEvent` variants | 32 | `crates/native-gui-core/src/events.rs` |
 | Library surface | 20 files, 22,104 lines, 240 `pub fn` | `Get-ChildItem src -Recurse` |
 | `docs/guides/tutorial.md` | 283 lines | length |
 
-Qualitative method: read the flagship application pair (`gui_todo_board` + `apps/nrg-examples/examples/common/todo_board.rs`),
-the declarative surfaces (`crates/nrg-core/src/declarative.rs`), the state module (`crates/nrg-core/src/state.rs`), the event and
-runner contracts (`crates/nrg-core/src/ui.rs`), and the platform bootstrap (`apps/nrg-examples/examples/common/platform_backend.rs`);
+Qualitative method: read the flagship application pair (`gui_todo_board` + `apps/native-gui-examples/examples/common/todo_board.rs`),
+the declarative surfaces (`crates/native-gui-core/src/declarative.rs`), the state module (`crates/native-gui-core/src/state.rs`), the event and
+runner contracts (`crates/native-gui-core/src/ui.rs`), and the platform bootstrap (`apps/native-gui-examples/examples/common/platform_backend.rs`);
 then prototype the proposed abstractions against the real API to disprove or confirm each idea
 (section 6).
 
@@ -88,15 +88,15 @@ then prototype the proposed abstractions against the real API to disprove or con
 
 | Mechanism | Where | What it gives | What it does not |
 |---|---|---|---|
-| `Ui` widget API | `crates/nrg-core/src/ui.rs` (88 methods) | Backend-agnostic create/attach/set/lifecycle/menus/theme/focus/accessibility/async | No app-level structuring; every call fallible; ids are bare values |
-| `ui!` macro | `crates/nrg-core/src/declarative.rs` (B-151) | Terse static tree + caller-scope id bindings | No attributes, properties, events, loops, or conditionals; panics on failure |
-| `Node` + `DeclarativeUi::render` | `crates/nrg-core/src/declarative.rs` | Typed builders for every `WidgetKind`, flexbox (taffy) styling, dynamic trees | No binding; still fallible per node; separate from `ui!` |
-| `Signal<T>` | `crates/nrg-core/src/state.rs` (B-151) | Change-only notifications, `update`, `subscribe` | No widget integration; subscribers cannot touch `Ui` |
+| `Ui` widget API | `crates/native-gui-core/src/ui.rs` (88 methods) | Backend-agnostic create/attach/set/lifecycle/menus/theme/focus/accessibility/async | No app-level structuring; every call fallible; ids are bare values |
+| `ui!` macro | `crates/native-gui-core/src/declarative.rs` (B-151) | Terse static tree + caller-scope id bindings | No attributes, properties, events, loops, or conditionals; panics on failure |
+| `Node` + `DeclarativeUi::render` | `crates/native-gui-core/src/declarative.rs` | Typed builders for every `WidgetKind`, flexbox (taffy) styling, dynamic trees | No binding; still fallible per node; separate from `ui!` |
+| `Signal<T>` | `crates/native-gui-core/src/state.rs` (B-151) | Change-only notifications, `update`, `subscribe` | No widget integration; subscribers cannot touch `Ui` |
 | Registered callbacks | `Ui::on_menu_item_selected`, `on_window_close`, `on_window_resize` | Callback dispatch for three event types | `FnMut()`/`FnMut(i32,i32)` without `Ui`; not generalized to widget events |
 | Event runner | `Ui::wait_event`, `poll_event`, `dispatch_events`, `run_until_closed` | Blocking, no busy loop; layout-root recompute | Handler is `FnMut(UiEvent)` — no `&mut Ui`, no routing, no filtering |
-| Async bridge | `crates/nrg-core/src/async_ui.rs` (`UiProxy`, `TaskToken`, B-149) | Sendable work, cancellation, wakeup | Separate from the synchronous update path; app still hand-wires |
+| Async bridge | `crates/native-gui-core/src/async_ui.rs` (`UiProxy`, `TaskToken`, B-149) | Sendable work, cancellation, wakeup | Separate from the synchronous update path; app still hand-wires |
 | Platform services | `app_data_dir`, theme (CAP-004), i18n (CAP-003), focus/accessibility (CAP-001/002) | Real, tested shared models | Not packaged into an app scaffold |
-| Example conventions | `apps/nrg-examples/examples/common/*` cores + thin entries; `starter-template/` | Daunting but proven pattern | The library itself offers no `App`, no prelude, no bootstrap |
+| Example conventions | `apps/native-gui-examples/examples/common/*` cores + thin entries; `starter-template/` | Daunting but proven pattern | The library itself offers no `App`, no prelude, no bootstrap |
 
 ## 4. Friction inventory
 
@@ -105,7 +105,7 @@ every app; **S3** = papercut.
 
 ### F1 — Bootstrap duplication (S1)
 
-**Evidence.** `apps/nrg-examples/examples/common/platform_backend.rs` (54 lines) is re-declared with
+**Evidence.** `apps/native-gui-examples/examples/common/platform_backend.rs` (54 lines) is re-declared with
 `#[path = "common/platform_backend.rs"]` in 46 `gui_*` examples; each entry point adds
 `#[cfg(any(all(target_os = "linux", feature = "gtk-backend"), all(target_os = "windows",
 feature = "windows-backend")))]` around its `main`, imports, and module declarations, plus a
@@ -123,7 +123,7 @@ change: it deletes ~40 lines and 4 cfg blocks from every new app.
 ### F2 — Per-call `GuiResult` and `.expect(` noise (S1)
 
 **Evidence.** 1,207 `.expect(` calls in example code; 128 `GuiResult<` occurrences in
-`crates/nrg-core/src/ui.rs` alone. `ui.set_text(id, ...)` returns `GuiResult<()>`, as do `attach`, `show`,
+`crates/native-gui-core/src/ui.rs` alone. `ui.set_text(id, ...)` returns `GuiResult<()>`, as do `attach`, `show`,
 `set_size`, `set_value`, and 80 more. App code treats failures as impossible (`expect("attach
 root")`) because it wrote the tree itself.
 
@@ -139,10 +139,10 @@ proc macro; (c) `DX-002`'s builder can collect errors and report once at `build(
 
 ### F3 — Manual event routing, no handler context (S1)
 
-**Evidence.** 32 `UiEvent` variants in `crates/nrg-core/src/events.rs`. `dispatch_events`/`run_until_closed` take
-`F: FnMut(UiEvent)` (`crates/nrg-core/src/ui.rs`), so the handler cannot call `ui.set_*`; the flagship board must
+**Evidence.** 32 `UiEvent` variants in `crates/native-gui-core/src/events.rs`. `dispatch_events`/`run_until_closed` take
+`F: FnMut(UiEvent)` (`crates/native-gui-core/src/ui.rs`), so the handler cannot call `ui.set_*`; the flagship board must
 serialize its reaction into `Vec<Action>`, then `apply`, then `render`
-(`apps/nrg-examples/examples/gui_todo_board.rs`). Examples contain 88 `widget_id ==` comparisons and 20 event
+(`apps/native-gui-examples/examples/gui_todo_board.rs`). Examples contain 88 `widget_id ==` comparisons and 20 event
 `match` blocks. The only registered-callback APIs cover menu items and window close/resize.
 
 **Why it hurts.** Three problems in one: (1) the borrow contract forces an action-queue
@@ -244,7 +244,7 @@ Design constraints that apply to all options (from `AGENTS.md`): additive API on
 core, Mock-first with at least one native backend parity, no platform work in examples, doc-first
 for new widget/API designs.
 
-## 6. Prototype evidence (`apps/nrg-examples/examples/dx_api_prototype.rs`)
+## 6. Prototype evidence (`apps/native-gui-examples/examples/dx_api_prototype.rs`)
 
 The prototype implements the F3/F4/F5 fixes **entirely on top of the current public API** (no
 library changes) to prove the shapes are expressible and the ergonomics hold. It is a spike
@@ -294,7 +294,7 @@ existing parity rules.
 
 ### DX-002 — Application bootstrap API (B-256, P1)
 
-**Outcome.** `nrg::app` with `App::run(title, build)` / `run_app(...)`: picks the
+**Outcome.** `native_gui::app` with `App::run(title, build)` / `run_app(...)`: picks the
 compile-time backend (GTK/Win32/Cocoa behind existing features), falls back to Mock under default
 features, normalizes the platform init (GTK `init`, Win32 class name), owns the loop, and returns
 `GuiResult<()>`. Examples 47…90 then shrink to one `main`.
@@ -302,7 +302,7 @@ features, normalizes the platform init (GTK `init`, Win32 class name), owns the 
 removal of ~40 cfg/boilerplate lines each; Mock test drives `run_app` to `WindowClosed`.
 **Kill criterion.** If the generic type cannot be hidden without exposing backend types in the
 public signature (e.g., `App<B: Backend>` leaks), ship bootstrap helpers per backend
-(`nrg::app::run_default`) instead of a generic builder.
+(`native_gui::app::run_default`) instead of a generic builder.
 
 ### DX-003 — Handler context access (B-257, P1, small)
 
@@ -365,7 +365,7 @@ example and reports error quality.
 
 ### DX-008 — DX docs, prelude, starter refresh (B-262, P2)
 
-**Outcome.** `nrg::prelude`; tutorial rewritten to "app in ~30 lines" on
+**Outcome.** `native_gui::prelude`; tutorial rewritten to "app in ~30 lines" on
 DX-002…005; `starter-template/` updated; cookbook page (dialogs, persistence, async, menus,
 theming); `docs/example-gallery.md` before/after entry; roadmap M8 status corrected; CHANGELOG.
 **Evidence plan.** Doc builds + `cargo check` on the template; links verified per B-065 rules.

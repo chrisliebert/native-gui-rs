@@ -1,6 +1,6 @@
 # Screenshot Gallery
 
-The single screenshot gallery for `nrg`: one visual comparison matrix covering
+The single screenshot gallery for `native-gui`: one visual comparison matrix covering
 every application, demonstration, and core widget across the three native desktop platform
 lanes — captured where evidence exists and marked pending or in development otherwise.
 Runnable-example details live in the [Examples Index](examples-index.md); CI status and
@@ -35,7 +35,7 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 
 ## Application Examples Matrix
 
-Full-fledged native desktop applications built on top of `nrg`, exercising complex multi-widget state, menus, dialogs, and event flows.
+Full-fledged native desktop applications built on top of `native-gui`, exercising complex multi-widget state, menus, dialogs, and event flows.
 
 | Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
 |---|---|---|---|---|
@@ -56,7 +56,7 @@ Full-fledged native desktop applications built on top of `nrg`, exercising compl
 | [SQLite Explorer](examples-index.md#app-style-applications)<br/>`gui_sqlite_explorer` | SQLite database explorer with table navigation, SQL query runner, schema inspector, and pagination. | [<img src="screenshots/windows/apps/gui_sqlite_explorer.png" alt="SQLite Explorer Windows" width="240">](screenshots/windows/apps/gui_sqlite_explorer.png) | [<img src="screenshots/macos/apps/gui_sqlite_explorer.png" alt="SQLite Explorer macOS" width="240">](screenshots/macos/apps/gui_sqlite_explorer.png) | [<img src="screenshots/linux/apps/gui_sqlite_explorer.png" alt="SQLite Explorer Linux" width="240">](screenshots/linux/apps/gui_sqlite_explorer.png) |
 | [TODO Board](examples-index.md#app-style-applications)<br/>`gui_todo_board` | Multi-column Kanban board with task management, persistent state, custom menus, and dynamic layout. | [<img src="screenshots/windows/apps/gui_todo_board.png" alt="TODO Board Windows" width="240">](screenshots/windows/apps/gui_todo_board.png) | [<img src="screenshots/macos/apps/gui_todo_board.png" alt="TODO Board macOS" width="240">](screenshots/macos/apps/gui_todo_board.png) | [<img src="screenshots/linux/apps/gui_todo_board.png" alt="TODO Board Linux" width="240">](screenshots/linux/apps/gui_todo_board.png) |
 | [Setup Wizard](examples-index.md#app-style-applications)<br/>`gui_wizard` | Composition-only multi-page setup flow with per-page validation, blocked forward navigation, conditional routing that skips billing, and a review page whose commit finishes the wizard. | [<img src="screenshots/windows/apps/gui_wizard.png" alt="Setup Wizard Windows" width="240">](screenshots/windows/apps/gui_wizard.png) | [<img src="screenshots/macos/apps/gui_wizard.png" alt="Setup Wizard macOS" width="240">](screenshots/macos/apps/gui_wizard.png) | [<img src="screenshots/linux/apps/gui_wizard.png" alt="Setup Wizard Linux" width="240">](screenshots/linux/apps/gui_wizard.png) |
-| [WYSIWYG Designer](design/wysiwyg-editor-design.md)<br/>`gui_wysiwyg_editor` | Visual UI designer built directly on nrg with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization. | [<img src="screenshots/windows/apps/gui_wysiwyg_editor.png" alt="WYSIWYG Designer Windows" width="240">](screenshots/windows/apps/gui_wysiwyg_editor.png) | [<img src="screenshots/macos/apps/gui_wysiwyg_editor.png" alt="WYSIWYG Designer macOS" width="240">](screenshots/macos/apps/gui_wysiwyg_editor.png) | [<img src="screenshots/linux/apps/gui_wysiwyg_editor.png" alt="WYSIWYG Designer Linux" width="240">](screenshots/linux/apps/gui_wysiwyg_editor.png) |
+| [WYSIWYG Designer](design/wysiwyg-editor-design.md)<br/>`gui_wysiwyg_editor` | Visual UI designer built directly on Native GUI with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization. | [<img src="screenshots/windows/apps/gui_wysiwyg_editor.png" alt="WYSIWYG Designer Windows" width="240">](screenshots/windows/apps/gui_wysiwyg_editor.png) | [<img src="screenshots/macos/apps/gui_wysiwyg_editor.png" alt="WYSIWYG Designer macOS" width="240">](screenshots/macos/apps/gui_wysiwyg_editor.png) | [<img src="screenshots/linux/apps/gui_wysiwyg_editor.png" alt="WYSIWYG Designer Linux" width="240">](screenshots/linux/apps/gui_wysiwyg_editor.png) |
 
 ## Demonstrations & Composite Patterns Matrix
 

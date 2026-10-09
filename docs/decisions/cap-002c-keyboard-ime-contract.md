@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L1 cap-002c-keyboard-ime
-- **Scope:** `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs`, `crates/{nrg-mock,nrg-win32,nrg-gtk,nrg-cocoa}/src/lib.rs`
+- **Scope:** `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/ui.rs`, `crates/{native-gui-mock,native-gui-win32,native-gui-gtk,native-gui-cocoa}/src/lib.rs`
 
 ---
 
@@ -23,7 +23,7 @@ Without a strictly defined architectural contract, subtle semantic divergences e
 3. In-flight IME preedit strings can leave lingering visual artifacts when focus shifts.
 4. Custom text editors and `Canvas` surfaces lack a unified mechanism to report caret geometry to system IME candidate windows.
 
-This document establishes the normative architectural contract for keyboard input, text generation, IME composition lifecycle, accelerator precedence, and caret metrics for `nrg`.
+This document establishes the normative architectural contract for keyboard input, text generation, IME composition lifecycle, accelerator precedence, and caret metrics for `native-gui`.
 
 ---
 
@@ -31,7 +31,7 @@ This document establishes the normative architectural contract for keyboard inpu
 
 ### 2.1 Event Definitions
 
-Keyboard and text events in `crates/nrg-core/src/events.rs` are partitioned into four discrete variants:
+Keyboard and text events in `crates/native-gui-core/src/events.rs` are partitioned into four discrete variants:
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,6 +1,6 @@
 # `nrg`: Rust Desktop Apps That Belong on the Desktop
 
-> **Historical draft (2026-09-17).** This article predates the `nrg` branding and
+> **Historical draft (2026-09-17).** This article predates the `native-gui` branding and
 > current platform evidence. Its product-status and capability statements are not
 > current. See the [current press release](press-release.md) and the [README](../../README.md).
 
@@ -86,7 +86,7 @@ The editor and application surfaces are built from the same expanding vocabulary
 A native UI still starts with ordinary Rust code:
 
 ```rust
-use nrg::{Ui, WidgetKind};
+use native_gui::{Ui, WidgetKind};
 
 let window = ui.create(WidgetKind::Window, Some("Tasks"))?;
 let button = ui.create(WidgetKind::Button, Some("Add task"))?;
@@ -119,7 +119,7 @@ Support goes toward concrete work on the public roadmap:
 
 For individuals, a recurring contribution keeps the work moving between releases. For teams, a larger sponsorship can buy down a real roadmap risk: a backend gap, a missing widget family, or the engineering time needed to make a feature production-ready.
 
-**[Back the project through GitHub Sponsors](https://github.com/sponsors/chrisliebert)** or **[start a roadmap conversation on GitHub](https://github.com/chrisliebert/nrg)**.
+**[Back the project through GitHub Sponsors](https://github.com/sponsors/chrisliebert)** or **[start a roadmap conversation on GitHub](https://github.com/chrisliebert/native-gui-rs)**.
 
 The ask is simple: if native Rust desktop software matters to you, help make it durable. Fund the boring infrastructure, the difficult parity work, and the ambitious tools. That is how this becomes the toolkit people reach for first.
 
@@ -129,4 +129,4 @@ There is plenty left to build. The Cocoa backend needs to mature. More widgets n
 
 `nrg` is MIT-licensed and built in the open. If you care about Rust desktop software that feels at home on the operating system, this is a project worth watching, using, and improving.
 
-**[Explore `nrg` on GitHub](https://github.com/chrisliebert/nrg)**
+**[Explore `nrg` on GitHub](https://github.com/chrisliebert/native-gui-rs)**

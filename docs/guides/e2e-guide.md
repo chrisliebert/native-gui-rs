@@ -2,7 +2,7 @@
 
 `nrg` features a native, cross-platform end-to-end testing subsystem gated behind the `e2e` Cargo feature. It allows developers and automated agents to write user journey tests once and execute them against the headless `Mock` backend for rapid CI or directly against native platform backends (`Win32` on Windows, `GTK4` on Linux, and `Cocoa` on macOS).
 
-Tests can run **in-process** using the strongly typed Rust API (`Driver`, `ScenarioRegistry`) or **out-of-process** via the line-delimited JSON-RPC remote driver protocol (`RemoteDriverServer`, `ngrs-mcp` tools).
+Tests can run **in-process** using the strongly typed Rust API (`Driver`, `ScenarioRegistry`) or **out-of-process** via the line-delimited JSON-RPC remote driver protocol (`RemoteDriverServer`, `native-gui-mcp` tools).
 
 ---
 
@@ -11,10 +11,10 @@ Tests can run **in-process** using the strongly typed Rust API (`Driver`, `Scena
 An in-process scenario creates an application shell, wraps it in a [`Driver`], and drives interactions:
 
 ```rust
-use nrg::backend::mock::MockBackend;
-use nrg::e2e::{Driver, Locator, ScenarioRegistry, WaitOptions};
-use nrg::ui::{LoopFlow, Ui};
-use nrg::widgets::{ContainerDirection, WidgetKind};
+use native_gui::backend::mock::MockBackend;
+use native_gui::e2e::{Driver, Locator, ScenarioRegistry, WaitOptions};
+use native_gui::ui::{LoopFlow, Ui};
+use native_gui::widgets::{ContainerDirection, WidgetKind};
 use std::time::Duration;
 
 #[test]
@@ -40,7 +40,7 @@ fn test_login_flow() {
 
         // 2. Set up event handler
         let driver = Driver::new(ui, move |ui, ev| {
-            if let nrg::events::UiEvent::Clicked { widget_id } = ev {
+            if let native_gui::events::UiEvent::Clicked { widget_id } = ev {
                 if widget_id == submit_button {
                     ui.set_text(status_label, "Welcome, Alice!")?;
                 }
@@ -83,9 +83,9 @@ fn test_login_flow() {
 The [`Locator`] API provides rich criteria to find elements in the widget graph:
 
 ```rust
-use nrg::e2e::Locator;
-use nrg::widgets::WidgetKind;
-use nrg::access::AccessibleRole;
+use native_gui::e2e::Locator;
+use native_gui::widgets::WidgetKind;
+use native_gui::access::AccessibleRole;
 
 // By widget kind
 let btn_loc = Locator::kind(WidgetKind::Button);
@@ -128,7 +128,7 @@ Real native controls may transition states asynchronously. `Driver` enforces rea
 
 ## 4. Failure Artifacts & Diagnostic Logging
 
-When any scenario executed by [`ScenarioRegistry`] fails, the harness automatically generates a comprehensive diagnostic bundle under `target/nrg-e2e/<scenario_name>/`:
+When any scenario executed by [`ScenarioRegistry`] fails, the harness automatically generates a comprehensive diagnostic bundle under `target/native-gui-e2e/<scenario_name>/`:
 
 1. `screenshot.png`: Full raster snapshot of the application viewport at the moment of failure.
 2. `widget_tree.txt`: Formatted dump of the full widget hierarchy, showing IDs, bounds, texts, and enabled/visible flags.
@@ -146,16 +146,16 @@ let json_str = report.to_json();
 
 ## 5. Visual Assertions & Golden Image Comparison
 
-`nrg-e2e` includes dependency-free RGBA image comparison and PNG encoding:
+`native-gui-e2e` includes dependency-free RGBA image comparison and PNG encoding:
 
 ```rust
-use nrg::e2e::{CaptureTarget, ImageDiffOptions, MaskRect};
+use native_gui::e2e::{CaptureTarget, ImageDiffOptions, MaskRect};
 
 // 1. Capture current viewport
 let current = driver.screenshot(CaptureTarget::Viewport)?;
 
 // 2. Load expected baseline
-let baseline = nrg::e2e::CaptureImage::load_png("tests/goldens/dialog_baseline.png")?;
+let baseline = native_gui::e2e::CaptureImage::load_png("tests/goldens/dialog_baseline.png")?;
 
 // 3. Diff with options and exclusion masks
 let options = ImageDiffOptions {
@@ -180,7 +180,7 @@ Applications can embed [`RemoteDriverServer`] to allow external tools (Python, N
 ### Starting the Server
 
 ```rust
-use nrg::e2e::{Driver, RemoteDriverServer};
+use native_gui::e2e::{Driver, RemoteDriverServer};
 
 // Create driver around your app's UI and loop
 let driver = Driver::new(ui, handler);
@@ -246,10 +246,10 @@ The server accepts newline-delimited JSON or JSON-RPC 2.0 requests:
 
 ## 7. MCP Agent Tooling Integration
 
-The `ngrs-mcp` stdio server exposes dedicated tools for AI pair-programming agents:
+The `native-gui-mcp` stdio server exposes dedicated tools for AI pair-programming agents:
 
 - `e2e_run`: Runs an E2E suite headlessly using `cargo test --features e2e`. Pass
-  `"suite": "reference"` to target `apps/nrg-examples/tests/e2e_reference_suites.rs` instead of the
+  `"suite": "reference"` to target `apps/native-gui-examples/tests/e2e_reference_suites.rs` instead of the
   library unit suite (default `"lib"`). `scenario` is a cargo *test-name* filter —
   use a name from `e2e_scenarios`'s `tests` list. A filter that matches nothing is
   reported as `no_tests_matched: true` with a hint rather than a silent pass.
@@ -264,21 +264,21 @@ The `ngrs-mcp` stdio server exposes dedicated tools for AI pair-programming agen
   the recent event log tail — the fastest way to triage a failed run.
 
 All artifact tools read from the harness artifacts root (`NRG_E2E_ARTIFACTS_DIR`
-when set, otherwise `target/nrg-e2e`), and run the scenario first only when no
+when set, otherwise `target/native-gui-e2e`), and run the scenario first only when no
 bundle exists.
 
 Example MCP CLI usage:
 ```console
 # Discover runnable test names (tests) and registry scenario names (scenarios)
-cargo run -p ngrs-mcp -- --tool e2e_scenarios
+cargo run -p native-gui-mcp -- --tool e2e_scenarios
 
 # Run a specific test headlessly (library suite, or the reference suite)
-cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"e2e_tests","backend":"mock"}'
-cargo run -p ngrs-mcp -- --tool e2e_run '{"scenario":"e2e_reference_notepad_suite","suite":"reference"}'
+cargo run -p native-gui-mcp -- --tool e2e_run '{"scenario":"e2e_tests","backend":"mock"}'
+cargo run -p native-gui-mcp -- --tool e2e_run '{"scenario":"e2e_reference_notepad_suite","suite":"reference"}'
 
 # Inspect generated widget tree or the whole failure bundle
-cargo run -p ngrs-mcp -- --tool e2e_tree '{"scenario":"login_flow"}'
-cargo run -p ngrs-mcp -- --tool e2e_artifacts '{"scenario":"login_flow"}'
+cargo run -p native-gui-mcp -- --tool e2e_tree '{"scenario":"login_flow"}'
+cargo run -p native-gui-mcp -- --tool e2e_artifacts '{"scenario":"login_flow"}'
 ```
 
 ---
@@ -297,7 +297,7 @@ In GitHub Actions workflows:
 # Linux Headless GTK Run
 - name: Run GTK native E2E contract (B-911)
   if: matrix.backend == 'gtk'
-  run: xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture
+  run: xvfb-run -a cargo test -p native-gui --features gtk-backend,e2e --test gtk_contracts -- --nocapture
 
 # Windows Native Win32 Run
 - name: Run Win32 E2E Scenarios
