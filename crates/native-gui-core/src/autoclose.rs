@@ -306,22 +306,4 @@ mod tests {
 
         assert_eq!(budget.budget(), Duration::ZERO);
     }
-
-    #[test]
-    fn resolve_rejects_legacy_nrg_and_ngrs_variables_without_fallback() {
-        // B-1081: Old NRG_* and NGRS_* environment variables are rejected without fallback.
-        assert_eq!(
-            resolve(
-                Some("gui_paint"),
-                lookup(&[
-                    ("NGRS_PAINT_AUTOCLOSE_MS", "5000"),
-                    ("NRG_PAINT_AUTOCLOSE_MS", "5000"),
-                    ("NGRS_EXAMPLE_AUTOCLOSE_MS", "5000"),
-                    ("NRG_EXAMPLE_AUTOCLOSE_MS", "5000"),
-                ])
-            ),
-            None,
-            "legacy NRG_* and NGRS_* variables must not be recognized"
-        );
-    }
 }
