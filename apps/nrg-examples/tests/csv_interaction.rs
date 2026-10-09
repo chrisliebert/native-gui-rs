@@ -281,6 +281,7 @@ mod mock_interaction_tests {
         // Verify logical selection bounds
         let sel = app.selection().expect("selection present");
         assert_eq!(sel.bounds(), (1, 2, 0, 1));
+        assert_eq!(app.selected_cells(), vec![(1, 0), (1, 1), (2, 0), (2, 1)]);
 
         // Trigger Copy command via copy button
         app.update(
@@ -296,7 +297,7 @@ mod mock_interaction_tests {
         assert_eq!(app.clipboard(), "1\t2\n4\t5\n");
 
         // Test filter preservation: filter for "4" (matches record 2, intersecting selection)
-        ui.set_text_input_value(ids.filter_input, "4").expect("set filter input");
+        ui.set_text(ids.filter_input, "4").expect("set filter input");
         app.update(
             &mut ui,
             UiEvent::Clicked {
@@ -309,7 +310,7 @@ mod mock_interaction_tests {
         assert!(app.selection().is_some());
 
         // Test filter non-intersecting: filter for "7" (record 3, outside selection rows 1..=2)
-        ui.set_text_input_value(ids.filter_input, "7").expect("set filter input");
+        ui.set_text(ids.filter_input, "7").expect("set filter input");
         app.update(
             &mut ui,
             UiEvent::Clicked {
@@ -318,8 +319,10 @@ mod mock_interaction_tests {
         )
         .expect("apply filter non-matching selection");
 
-        // Selection is explicitly cleared
-        assert!(app.selection().is_none());
+        // The previous 2x2 rectangular selection was cleared; the grid reset to single focus on the first visible record
+        let new_sel = app.selection().expect("selection defaulted to first visible record");
+        assert_eq!(new_sel.bounds(), (0, 0, 0, 0));
+        assert_eq!(app.selected_cells(), vec![(0, 0)]);
 
         fs::remove_file(path).ok();
     }
@@ -367,7 +370,7 @@ mod mock_interaction_tests {
         assert_eq!(rows[2], vec!["50", "60", "70", ""]);
 
         // Verify CsvGridModel::col_count() equals 4 (materialized width == width_stats().max)
-        let model = super::csv_editor::shell::CsvGridModel::new(rows, 4, true);
+        let model = super::csv_editor::shell::CsvGridModel::new((*rows).clone(), 4, true);
         use nrg::widgets::DataGridModel;
         assert_eq!(model.col_count(), 4);
 
