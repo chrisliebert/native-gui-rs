@@ -661,13 +661,23 @@ impl LayoutTree {
             }
 
             let content_origin = Point::new(origin.x + box_dims.padding.left, origin.y + box_dims.padding.top);
-            let flex_placements = crate::layout::flex::compute_flex(
-                &style,
-                box_dims.content,
-                inner_avail,
-                &child_info,
-                content_origin,
-            )?;
+            let flex_placements = if style.display == Display::Grid {
+                crate::layout::grid::compute_grid(
+                    &style,
+                    box_dims.content,
+                    inner_avail,
+                    &child_info,
+                    content_origin,
+                )?
+            } else {
+                crate::layout::flex::compute_flex(
+                    &style,
+                    box_dims.content,
+                    inner_avail,
+                    &child_info,
+                    content_origin,
+                )?
+            };
 
             let mut max_x = content_origin.x;
             let mut max_y = content_origin.y;
