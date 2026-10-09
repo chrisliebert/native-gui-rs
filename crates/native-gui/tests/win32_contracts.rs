@@ -250,3 +250,48 @@ fn win32_system_tray_contract() {
     assert_eq!(ui.backend().tray_icon_count(), 0);
     assert!(!ui.backend().tray_icon_is_registered(tray_id));
 }
+
+#[test]
+fn win32_color_and_font_dialog_contracts() {
+    use native_gui::pickers::{ColorDialogData, FontDescriptor, FontDialogData, Rgba};
+
+    let mut ui = Ui::new(
+        Win32Backend::new("com.native_gui.tests.win32_dialogs").expect("initialize Win32 backend"),
+    );
+    let window = ui.create(WidgetKind::Window, Some("Pickers")).unwrap();
+    let color_dlg = ui
+        .create(WidgetKind::ColorDialog, Some("Select Color..."))
+        .unwrap();
+    let font_dlg = ui
+        .create(WidgetKind::FontDialog, Some("Select Font..."))
+        .unwrap();
+    let button = ui.create(WidgetKind::Button, Some("Button")).unwrap();
+
+    ui.attach(window, color_dlg).unwrap();
+    ui.attach(window, font_dlg).unwrap();
+    ui.attach(window, button).unwrap();
+
+    // Verify properties can be set on dialog widgets
+    let color_data = ColorDialogData::new(Rgba::new(255, 0, 0, 255));
+    assert!(ui.set_color_dialog_data(color_dlg, color_data).is_ok());
+
+    let font_data = FontDialogData::new(FontDescriptor::new("Segoe UI", 11.0));
+    assert!(ui.set_font_dialog_data(font_dlg, font_data).is_ok());
+
+    // Verify non-matching widgets reject with UnsupportedWidget
+    assert!(matches!(
+        ui.set_color_dialog_data(button, ColorDialogData::default()),
+        Err(GuiError::UnsupportedWidget(_))
+    ));
+    assert!(matches!(
+        ui.set_font_dialog_data(button, FontDialogData::new(FontDescriptor::new("Segoe UI", 11.0))),
+        Err(GuiError::UnsupportedWidget(_))
+    ));
+
+    // Verify missing widget returns WidgetNotFound
+    assert!(matches!(
+        ui.set_color_dialog_data(native_gui::WidgetId(99999), ColorDialogData::default()),
+        Err(GuiError::WidgetNotFound(99999))
+    ));
+}
+
