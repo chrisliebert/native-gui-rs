@@ -1,14 +1,23 @@
-#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+#[cfg(any(
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
 
-#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+#[cfg(any(
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
 use native_gui::{
     ContainerDirection, FontDescriptor, FontDialogData, GuiResult, LoopFlow, Ui, UiEvent,
     WidgetKind,
 };
 
-#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+#[cfg(any(
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
 fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsFontDialog").expect("create backend");
     let mut ui = Ui::new(backend);
@@ -72,7 +81,10 @@ fn main() {
     .expect("event loop should run");
 }
 
-#[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
+#[cfg(not(any(
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+)))]
 fn main() {
-    eprintln!("This example requires macOS with --features cocoa-backend.");
+    eprintln!("This example requires Windows (--features windows-backend) or macOS (--features cocoa-backend).");
 }

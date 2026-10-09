@@ -594,10 +594,7 @@ foreach ($ex in $TargetExamples) {
     Write-Host "`n>>> Processing [$ex]..." -ForegroundColor Yellow
 
     # E2E Scenario-driven capture (B-764): delegate dialog & multi-state flows to native-gui-e2e
-    $e2eScenarios = @(
-        'gui_widget_color_dialog',
-        'gui_widget_font_dialog'
-    )
+    $e2eScenarios = @()
     if ($ex -in $e2eScenarios) {
         Write-Host "  Executing E2E scenario capture for $ex..."
         # The seeder writes the canonical apps/ or widgets/ asset and nothing
