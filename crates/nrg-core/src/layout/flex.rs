@@ -21,7 +21,7 @@ use crate::layout::box_sizing::{
     resolve_dimension, resolve_margin, BoxConstraints, STRICT_TOLERANCE_PX,
 };
 use crate::layout::{
-    AlignContent, AlignItems, AlignSelf, AvailableSpace, Dimension, FlexDirection, FlexWrap,
+    AlignContent, AlignItems, AlignSelf, AvailableSpace, Dimension, Display, FlexDirection, FlexWrap,
     JustifyContent, LayoutNodeId, LayoutRect, LengthPercentage, Point, Rect, Size, Style,
 };
 
@@ -102,6 +102,35 @@ pub fn compute_single_line_flex(
 ) -> GuiResult<Vec<(LayoutNodeId, LayoutRect)>> {
     if children.is_empty() {
         return Ok(Vec::new());
+    }
+
+    if children.iter().any(|(_, s, _)| s.display == Display::None) {
+        let mut active = Vec::with_capacity(children.len());
+        let mut hidden_indices = std::collections::HashSet::new();
+        for (i, item) in children.iter().enumerate() {
+            if item.1.display == Display::None {
+                hidden_indices.insert(i);
+            } else {
+                active.push(item.clone());
+            }
+        }
+        let active_placements = compute_single_line_flex(
+            container_style,
+            container_inner,
+            available_space,
+            &active,
+            content_origin,
+        )?;
+        let mut active_iter = active_placements.into_iter();
+        let mut results = Vec::with_capacity(children.len());
+        for (i, (id, _, _)) in children.iter().enumerate() {
+            if hidden_indices.contains(&i) {
+                results.push((*id, LayoutRect::new(content_origin.x, content_origin.y, 0.0, 0.0)));
+            } else if let Some(placed) = active_iter.next() {
+                results.push(placed);
+            }
+        }
+        return Ok(results);
     }
 
     let is_row = matches!(
@@ -211,6 +240,35 @@ pub fn compute_multi_line_flex(
 ) -> GuiResult<Vec<(LayoutNodeId, LayoutRect)>> {
     if children.is_empty() {
         return Ok(Vec::new());
+    }
+
+    if children.iter().any(|(_, s, _)| s.display == Display::None) {
+        let mut active = Vec::with_capacity(children.len());
+        let mut hidden_indices = std::collections::HashSet::new();
+        for (i, item) in children.iter().enumerate() {
+            if item.1.display == Display::None {
+                hidden_indices.insert(i);
+            } else {
+                active.push(item.clone());
+            }
+        }
+        let active_placements = compute_multi_line_flex(
+            container_style,
+            container_inner,
+            available_space,
+            &active,
+            content_origin,
+        )?;
+        let mut active_iter = active_placements.into_iter();
+        let mut results = Vec::with_capacity(children.len());
+        for (i, (id, _, _)) in children.iter().enumerate() {
+            if hidden_indices.contains(&i) {
+                results.push((*id, LayoutRect::new(content_origin.x, content_origin.y, 0.0, 0.0)));
+            } else if let Some(placed) = active_iter.next() {
+                results.push(placed);
+            }
+        }
+        return Ok(results);
     }
 
     let is_row = matches!(

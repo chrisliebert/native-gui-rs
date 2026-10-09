@@ -35,6 +35,30 @@ pub use tree::{
 };
 
 
+/// Selection between layout calculation engines (B-1095 / B-1080).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum LayoutEngine {
+    /// Pinned external Taffy solver (default during phased migration).
+    #[default]
+    Taffy,
+    /// Repository-owned native-GUI layout engine.
+    Owned,
+}
+
+impl LayoutEngine {
+    /// Determines the layout engine from the `NRG_LAYOUT_ENGINE` environment variable,
+    /// falling back to the default (`Taffy`).
+    pub fn from_env() -> Self {
+        if let Ok(val) = std::env::var("NRG_LAYOUT_ENGINE") {
+            if val.eq_ignore_ascii_case("owned") {
+                return Self::Owned;
+            }
+        }
+        Self::Taffy
+    }
+}
+
 /// Available space passed to intrinsic measurement passes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

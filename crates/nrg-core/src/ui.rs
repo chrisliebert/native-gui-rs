@@ -36,6 +36,7 @@ use crate::widgets::{
     GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, RichTextImage, RowDelta, RowKey,
     RowSet, TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
+use crate::layout::{LayoutEngine, LayoutNodeId, LayoutTree};
 use crate::windowing::{
     ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy, WindowOptions, WindowPlacement,
     WindowRole, WindowShape,
@@ -1392,6 +1393,12 @@ pub struct Ui<B: Backend> {
     gpu_degradation_policy: GpuDegradationPolicy,
     pub taffy: taffy::TaffyTree,
     pub taffy_nodes: std::collections::HashMap<WidgetId, taffy::NodeId>,
+    /// Selection between layout engines (B-1095 / B-1080).
+    pub layout_engine: LayoutEngine,
+    /// Repository-owned layout tree (B-1089 / B-1095).
+    pub layout_tree: LayoutTree,
+    /// Mapping of WidgetId to owned LayoutNodeId (B-1095).
+    pub layout_nodes: std::collections::HashMap<WidgetId, LayoutNodeId>,
     /// Lifecycle events produced by `drain_task_commands`; the event
     /// functions return them before backend events.
     pending_events: VecDeque<UiEvent>,
@@ -1454,6 +1461,9 @@ impl<B: Backend> Ui<B> {
             theme_overrides: HashMap::new(),
             taffy: taffy::TaffyTree::new(),
             taffy_nodes: std::collections::HashMap::new(),
+            layout_engine: LayoutEngine::from_env(),
+            layout_tree: LayoutTree::new(),
+            layout_nodes: std::collections::HashMap::new(),
             pending_events: VecDeque::new(),
             #[cfg(feature = "property-grid")]
             next_operation_id: 1,
@@ -1535,18 +1545,36 @@ impl<B: Backend> Ui<B> {
         }
 
         let mut style = taffy::style::Style::default();
+        let mut owned_style = crate::layout::Style::default();
+        if kind == WidgetKind::Container || kind == WidgetKind::Window {
+            owned_style.align_items = Some(crate::layout::AlignItems::Stretch);
+        }
         if self.hidden_widgets.contains(&id) {
             style.display = taffy::style::Display::None;
+            owned_style.display = crate::layout::Display::None;
         }
         if kind == WidgetKind::Tabs {
             let min_tabs_h = self.min_tabs_height(id);
             style.min_size.height = taffy::style::LengthPercentageAuto::length(min_tabs_h);
+            owned_style.min_size.height = crate::layout::Dimension::length(min_tabs_h);
         }
         let node = self
             .taffy
             .new_leaf(style)
             .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
         self.taffy_nodes.insert(id, node);
+
+        let owned_node = self.layout_tree.create_node(owned_style);
+        self.layout_nodes.insert(id, owned_node);
+
+        if let Some(parent) = configured_parent {
+            if let Some(&p_node) = self.taffy_nodes.get(&parent) {
+                let _ = self.taffy.add_child(p_node, node);
+            }
+            if let Some(&p_node) = self.layout_nodes.get(&parent) {
+                let _ = self.layout_tree.attach_child(p_node, owned_node);
+            }
+        }
 
         // A creation-time size request (`WidgetSpec::with_size` and friends)
         // pins the taffy style exactly like `Ui::set_size` does, so
@@ -2665,26 +2693,47 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
-        let Some(&node) = self.taffy_nodes.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        let mut style = self
-            .taffy
-            .style(node)
-            .cloned()
-            .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
-        if style.flex_grow != grow {
-            style.flex_grow = grow;
-            self.taffy
-                .set_style(node, style)
+        if let Some(&node) = self.taffy_nodes.get(&widget_id) {
+            let mut style = self
+                .taffy
+                .style(node)
+                .cloned()
                 .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
-            self.invalidate_layout(widget_id);
+            if style.flex_grow != grow {
+                style.flex_grow = grow;
+                self.taffy
+                    .set_style(node, style)
+                    .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
+                self.invalidate_layout(widget_id);
+            }
+        }
+        if let Some(&lnode) = self.layout_nodes.get(&widget_id) {
+            if let Ok(mut lstyle) = self.layout_tree.style(lnode).cloned() {
+                if lstyle.flex_grow != grow {
+                    lstyle.flex_grow = grow;
+                    let _ = self.layout_tree.set_style(lnode, lstyle);
+                    self.invalidate_layout(widget_id);
+                }
+            }
         }
         Ok(())
     }
 
     /// Returns the flex-grow factor set by [`Self::set_flex_grow`] (B-810).
     pub fn flex_grow(&self, widget_id: WidgetId) -> GuiResult<f32> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        if self.layout_engine == LayoutEngine::Owned {
+            let node = self
+                .layout_nodes
+                .get(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            return self
+                .layout_tree
+                .style(*node)
+                .map(|style| style.flex_grow);
+        }
         let node = self
             .taffy_nodes
             .get(&widget_id)
@@ -2767,6 +2816,20 @@ impl<B: Backend> Ui<B> {
         self.taffy
             .set_style(node, style)
             .map_err(|err| GuiError::Backend(format!("layout error: {err}")))?;
+
+        if let Some(&lnode) = self.layout_nodes.get(&widget_id) {
+            if let Ok(mut lstyle) = self.layout_tree.style(lnode).cloned() {
+                if width == 0 {
+                    lstyle.min_size.width = crate::layout::Dimension::length(0.0);
+                    lstyle.min_size.height = crate::layout::Dimension::Auto;
+                } else {
+                    lstyle.min_size.width = crate::layout::Dimension::length(width as f32);
+                    lstyle.min_size.height = crate::layout::Dimension::Auto;
+                }
+                let _ = self.layout_tree.set_style(lnode, lstyle);
+            }
+        }
+
         self.invalidate_layout(widget_id);
         Ok(())
     }
@@ -2795,6 +2858,9 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         style.validate()?;
+        if let Some(&lnode) = self.layout_nodes.get(&widget_id) {
+            self.layout_tree.set_style(lnode, style.clone())?;
+        }
         let taffy_style: taffy::style::Style = (&style).into();
         self.taffy
             .set_style(node, taffy_style)
@@ -2807,6 +2873,12 @@ impl<B: Backend> Ui<B> {
     pub fn layout_style(&self, widget_id: WidgetId) -> GuiResult<crate::layout::Style> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        if self.layout_engine == LayoutEngine::Owned {
+            let Some(&node) = self.layout_nodes.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            return self.layout_tree.style(node).cloned();
         }
         let Some(&node) = self.taffy_nodes.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -2823,6 +2895,12 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        if self.layout_engine == LayoutEngine::Owned {
+            let Some(&node) = self.layout_nodes.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            return self.layout_tree.layout(node);
+        }
         let Some(&node) = self.taffy_nodes.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -2836,6 +2914,22 @@ impl<B: Backend> Ui<B> {
             width: layout.size.width,
             height: layout.size.height,
         })
+    }
+
+    /// Returns the currently active layout calculation engine (B-1095 / B-1080).
+    pub fn layout_engine(&self) -> LayoutEngine {
+        self.layout_engine
+    }
+
+    /// Sets the active layout calculation engine (B-1095 / B-1080).
+    pub fn set_layout_engine(&mut self, engine: LayoutEngine) {
+        if self.layout_engine != engine {
+            self.layout_engine = engine;
+            let widget_ids: Vec<WidgetId> = self.widgets.keys().copied().collect();
+            for id in widget_ids {
+                self.invalidate_layout(id);
+            }
+        }
     }
 
     /// Sets the minimum dimensions for a top-level window (B-820).
@@ -3798,6 +3892,15 @@ impl<B: Backend> Ui<B> {
                 let _ = self.taffy.set_style(node, style);
             }
         }
+        if let Some(&node) = self.layout_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.layout_tree.style(node).cloned() {
+                style.flex_direction = match direction {
+                    ContainerDirection::Horizontal => crate::layout::FlexDirection::Row,
+                    ContainerDirection::Vertical => crate::layout::FlexDirection::Column,
+                };
+                let _ = self.layout_tree.set_style(node, style);
+            }
+        }
         // The children's natural-width rule follows the parent's direction,
         // so a direction change reschedules the subtree (PERF-006).
         self.invalidate_layout(widget_id);
@@ -3826,6 +3929,16 @@ impl<B: Backend> Ui<B> {
                 let _ = self.taffy.set_style(node, style);
             }
         }
+        if let Some(&node) = self.layout_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.layout_tree.style(node).cloned() {
+                let length = crate::layout::LengthPercentage::length(gap as f32);
+                style.gap = crate::layout::Size {
+                    width: length,
+                    height: length,
+                };
+                let _ = self.layout_tree.set_style(node, style);
+            }
+        }
         self.backend.set_container_gap(widget_id, gap)
     }
 
@@ -3846,6 +3959,18 @@ impl<B: Backend> Ui<B> {
                     bottom: length,
                 };
                 let _ = self.taffy.set_style(node, style);
+            }
+        }
+        if let Some(&node) = self.layout_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.layout_tree.style(node).cloned() {
+                let length = crate::layout::LengthPercentage::length(padding as f32);
+                style.padding = crate::layout::Rect {
+                    left: length,
+                    right: length,
+                    top: length,
+                    bottom: length,
+                };
+                let _ = self.layout_tree.set_style(node, style);
             }
         }
         self.backend.set_container_padding(widget_id, padding)
@@ -3884,8 +4009,120 @@ impl<B: Backend> Ui<B> {
         let Some(root_node) = self.taffy_nodes.get(&root_id).copied() else {
             return Err(GuiError::WidgetNotFound(root_id.0));
         };
+        let Some(root_owned_node) = self.layout_nodes.get(&root_id).copied() else {
+            return Err(GuiError::WidgetNotFound(root_id.0));
+        };
         if self.layout_roots.contains(&root_id) {
             self.layout_root_sizes.insert(root_id, (width, height));
+        }
+
+        if self.layout_engine == LayoutEngine::Owned {
+            let root_width = crate::layout::Dimension::length(width);
+            let root_height = crate::layout::Dimension::length(height);
+            if let Ok(mut style) = self.layout_tree.style(root_owned_node).cloned() {
+                if style.size.width != root_width || style.size.height != root_height {
+                    style.size.width = root_width;
+                    style.size.height = root_height;
+                    let _ = self.layout_tree.set_style(root_owned_node, style);
+                }
+            }
+
+            if self
+                .widgets
+                .get(&root_id)
+                .is_some_and(|spec| spec.kind == WidgetKind::Window)
+            {
+                if let Ok(mut root_style) = self.layout_tree.style(root_owned_node).cloned() {
+                    root_style.align_items = Some(crate::layout::AlignItems::Stretch);
+                    let _ = self.layout_tree.set_style(root_owned_node, root_style);
+                }
+                if let Ok(children) = self.layout_tree.children(root_owned_node) {
+                    for child in children.to_vec() {
+                        if let Ok(mut style) = self.layout_tree.style(child).cloned() {
+                            let auto_size = style.size.width == crate::layout::Dimension::Auto
+                                && style.size.height == crate::layout::Dimension::Auto;
+                            if auto_size && style.flex_grow == 0.0 {
+                                style.flex_grow = 1.0;
+                                style.align_self = Some(crate::layout::AlignSelf::Stretch);
+                                style.min_size.width = crate::layout::Dimension::length(0.0);
+                                style.min_size.height = crate::layout::Dimension::length(0.0);
+                                let _ = self.layout_tree.set_style(child, style);
+                            }
+                        }
+                    }
+                }
+            }
+
+            let scheduled: Vec<WidgetId> = std::mem::take(&mut self.layout_dirty).into_iter().collect();
+            let mut pending: std::collections::HashSet<WidgetId> = std::collections::HashSet::new();
+            for widget_id in scheduled {
+                if self.chain_reaches_root(widget_id, root_id) {
+                    pending.insert(widget_id);
+                } else {
+                    self.layout_dirty.insert(widget_id);
+                }
+            }
+            if !pending.is_empty() {
+                let boundaries: Vec<WidgetId> = pending
+                    .iter()
+                    .copied()
+                    .filter(|widget_id| !self.has_scheduled_ancestor(*widget_id, &pending))
+                    .collect();
+                for branch_root in boundaries {
+                    self.seed_branch(branch_root, root_id);
+                }
+            }
+
+            let available_space = crate::layout::Size {
+                width: crate::layout::AvailableSpace::Definite(width),
+                height: crate::layout::AvailableSpace::Definite(height),
+            };
+
+            if let Err(err) = self.layout_tree.compute_layout(root_owned_node, available_space) {
+                self.layout_dirty.extend(pending);
+                return Err(err);
+            }
+
+            let mut widget_updates = Vec::new();
+            for (id, node) in &self.layout_nodes {
+                if *id == root_id {
+                    continue;
+                }
+                if let Ok(layout) = self.layout_tree.layout(*node) {
+                    let is_hidden = self.is_effectively_hidden(*id);
+                    let (w, h) = if is_hidden {
+                        (0, 0)
+                    } else {
+                        (layout.width as i32, layout.height as i32)
+                    };
+                    let (x, y) = (layout.x as i32, layout.y as i32);
+                    let spec = self.widgets.get(id);
+                    let size_changed = if is_hidden {
+                        spec.is_some_and(|spec| spec.size != Some((0, 0)))
+                    } else {
+                        w > 0 && h > 0 && spec.is_some_and(|spec| spec.size != Some((w, h)))
+                    };
+                    let position_changed =
+                        !is_hidden && spec.is_some_and(|spec| spec.position != Some((x, y)));
+                    if size_changed || position_changed {
+                        widget_updates.push((
+                            *id,
+                            size_changed.then_some((w, h)),
+                            position_changed.then_some((x, y)),
+                        ));
+                    }
+                }
+            }
+            for (id, size, position) in widget_updates {
+                if let Some((w, h)) = size {
+                    let (expand_width, expand_height) = self.computed_layout_expansion(id);
+                    self.apply_computed_size(id, w, h, expand_width, expand_height);
+                }
+                if let Some((x, y)) = position {
+                    self.apply_computed_position(id, x, y);
+                }
+            }
+            return Ok(());
         }
         // Root sizing: write only when the values change, so a pass with an
         // unchanged window size does not clear the taffy caches below the
@@ -4047,19 +4284,29 @@ impl<B: Backend> Ui<B> {
     /// explicit axis is never `auto`). Value-guarded so a no-op never
     /// clears taffy caches.
     fn sync_taffy_size(&mut self, widget_id: WidgetId, width: i32, height: i32) {
-        let Some(&node) = self.taffy_nodes.get(&widget_id) else {
-            return;
-        };
-        let Ok(mut style) = self.taffy.style(node).cloned() else {
-            return;
-        };
-        let size = taffy::geometry::Size {
-            width: taffy::style::Dimension::length(width as f32),
-            height: taffy::style::Dimension::length(height as f32),
-        };
-        if style.size != size {
-            style.size = size;
-            let _ = self.taffy.set_style(node, style);
+        if let Some(&node) = self.taffy_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.taffy.style(node).cloned() {
+                let size = taffy::geometry::Size {
+                    width: taffy::style::Dimension::length(width as f32),
+                    height: taffy::style::Dimension::length(height as f32),
+                };
+                if style.size != size {
+                    style.size = size;
+                    let _ = self.taffy.set_style(node, style);
+                }
+            }
+        }
+        if let Some(&node) = self.layout_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.layout_tree.style(node).cloned() {
+                let size = crate::layout::Size {
+                    width: crate::layout::Dimension::length(width as f32),
+                    height: crate::layout::Dimension::length(height as f32),
+                };
+                if style.size != size {
+                    style.size = size;
+                    let _ = self.layout_tree.set_style(node, style);
+                }
+            }
         }
     }
 
@@ -4095,6 +4342,39 @@ impl<B: Backend> Ui<B> {
     }
 
     fn computed_layout_expansion(&self, widget_id: WidgetId) -> (bool, bool) {
+        if self.layout_engine == LayoutEngine::Owned {
+            let Some(&node) = self.layout_nodes.get(&widget_id) else {
+                return (false, false);
+            };
+            let Ok(style) = self.layout_tree.style(node) else {
+                return (false, false);
+            };
+            let Ok(Some(parent)) = self.layout_tree.parent(node) else {
+                return (false, false);
+            };
+            let Ok(parent_style) = self.layout_tree.style(parent) else {
+                return (false, false);
+            };
+            let horizontal_main_axis = matches!(
+                parent_style.flex_direction,
+                crate::layout::FlexDirection::Row | crate::layout::FlexDirection::RowReverse
+            );
+            let cross_axis_stretches = style
+                .align_self
+                .or_else(|| parent_style.align_items.map(crate::layout::flex::to_align_self))
+                .unwrap_or(crate::layout::AlignSelf::Stretch)
+                == crate::layout::AlignSelf::Stretch;
+            let width_auto = style.size.width == crate::layout::Dimension::Auto;
+            let height_auto = style.size.height == crate::layout::Dimension::Auto;
+            let grow = style.flex_grow > 0.0;
+            let expand_width = matches!(style.size.width, crate::layout::Dimension::Percent(_))
+                || (horizontal_main_axis && grow)
+                || (!horizontal_main_axis && width_auto && cross_axis_stretches);
+            let expand_height = matches!(style.size.height, crate::layout::Dimension::Percent(_))
+                || (!horizontal_main_axis && grow)
+                || (horizontal_main_axis && height_auto && cross_axis_stretches);
+            return (expand_width, expand_height);
+        }
         let Some(&node) = self.taffy_nodes.get(&widget_id) else {
             return (false, false);
         };
@@ -4271,6 +4551,59 @@ impl<B: Backend> Ui<B> {
             if changed {
                 let _ = self.taffy.set_style(node, next);
             }
+            if let Some(&owned_node) = self.layout_nodes.get(&id) {
+                if let Ok(owned_style) = self.layout_tree.style(owned_node).cloned() {
+                    let mut owned_next = owned_style;
+                    let mut owned_changed = false;
+                    let expected_display = if is_hidden {
+                        crate::layout::Display::None
+                    } else {
+                        crate::layout::Display::Flex
+                    };
+                    if owned_next.display != expected_display {
+                        owned_next.display = expected_display;
+                        owned_changed = true;
+                    }
+                    let owned_min_w = crate::layout::Dimension::length(min_width);
+                    if owned_next.min_size.width != owned_min_w {
+                        owned_next.min_size.width = owned_min_w;
+                        owned_changed = true;
+                    }
+                    if self.preferred_widths.contains_key(&id)
+                        && app_min_height == 0
+                        && self.widgets.get(&id).map(|s| s.kind) != Some(WidgetKind::Tabs)
+                    {
+                        if owned_next.min_size.height != crate::layout::Dimension::Auto {
+                            owned_next.min_size.height = crate::layout::Dimension::Auto;
+                            owned_changed = true;
+                        }
+                    } else {
+                        let min_h_val = if self.widgets.get(&id).map(|s| s.kind) == Some(WidgetKind::Tabs) {
+                            self.min_tabs_height(id)
+                        } else {
+                            0.0
+                        }.max(app_min_height as f32);
+                        let owned_min_h = crate::layout::Dimension::length(min_h_val);
+                        if owned_next.min_size.height != owned_min_h {
+                            owned_next.min_size.height = owned_min_h;
+                            owned_changed = true;
+                        }
+                    }
+                    if let Some((natural_width, natural_height)) = natural {
+                        if wants_width {
+                            owned_next.size.width = crate::layout::Dimension::length(natural_width as f32);
+                            owned_changed = true;
+                        }
+                        if wants_height {
+                            owned_next.size.height = crate::layout::Dimension::length(natural_height as f32);
+                            owned_changed = true;
+                        }
+                    }
+                    if owned_changed {
+                        let _ = self.layout_tree.set_style(owned_node, owned_next);
+                    }
+                }
+            }
         }
     }
 
@@ -4315,6 +4648,11 @@ impl<B: Backend> Ui<B> {
             (self.taffy_nodes.get(&parent), self.taffy_nodes.get(&child))
         {
             let _ = self.taffy.add_child(parent_node, child_node);
+        }
+        if let (Some(&parent_node), Some(&child_node)) =
+            (self.layout_nodes.get(&parent), self.layout_nodes.get(&child))
+        {
+            let _ = self.layout_tree.attach_child(parent_node, child_node);
         }
         let attached = self.backend.add_child(parent, child);
         if attached.is_ok() {
@@ -4361,6 +4699,16 @@ impl<B: Backend> Ui<B> {
             .entry(new_parent)
             .or_default()
             .push(child);
+        if let (Some(&parent_node), Some(&child_node)) =
+            (self.taffy_nodes.get(&new_parent), self.taffy_nodes.get(&child))
+        {
+            let _ = self.taffy.add_child(parent_node, child_node);
+        }
+        if let (Some(&parent_node), Some(&child_node)) =
+            (self.layout_nodes.get(&new_parent), self.layout_nodes.get(&child))
+        {
+            let _ = self.layout_tree.attach_child(parent_node, child_node);
+        }
         let reparented = self.backend.reparent(child, new_parent);
         if reparented.is_ok() {
             // The new parent's direction can wake an auto axis of the
@@ -4408,6 +4756,9 @@ impl<B: Backend> Ui<B> {
                 }
             }
         }
+        if let Some(&child_node) = self.layout_nodes.get(&child) {
+            let _ = self.layout_tree.detach_child(child_node);
+        }
     }
 
     /// Shows a widget, typically a top-level window.
@@ -4431,6 +4782,14 @@ impl<B: Backend> Ui<B> {
                 if style.display != taffy::style::Display::Flex {
                     style.display = taffy::style::Display::Flex;
                     let _ = self.taffy.set_style(node, style);
+                }
+            }
+        }
+        if let Some(&node) = self.layout_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.layout_tree.style(node).cloned() {
+                if style.display != crate::layout::Display::Flex {
+                    style.display = crate::layout::Display::Flex;
+                    let _ = self.layout_tree.set_style(node, style);
                 }
             }
         }
@@ -4459,6 +4818,14 @@ impl<B: Backend> Ui<B> {
                 if style.display != taffy::style::Display::None {
                     style.display = taffy::style::Display::None;
                     let _ = self.taffy.set_style(node, style);
+                }
+            }
+        }
+        if let Some(&node) = self.layout_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.layout_tree.style(node).cloned() {
+                if style.display != crate::layout::Display::None {
+                    style.display = crate::layout::Display::None;
+                    let _ = self.layout_tree.set_style(node, style);
                 }
             }
         }
@@ -4633,6 +5000,9 @@ impl<B: Backend> Ui<B> {
         self.widgets.remove(&widget_id);
         self.gpu_degraded.remove(&widget_id);
         self.taffy_nodes.remove(&widget_id);
+        if let Some(node) = self.layout_nodes.remove(&widget_id) {
+            let _ = self.layout_tree.remove_node(node);
+        }
         self.layout_dirty.remove(&widget_id);
         self.keyed_rows.remove(&widget_id);
         self.keyed_selection.remove(&widget_id);
