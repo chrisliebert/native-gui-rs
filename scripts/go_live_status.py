@@ -367,8 +367,8 @@ def phase_agents(root: Path, files, hits) -> list[dict]:
     out.append(check("lab agent instructions exist (private/AGENTS.md)", (root / "private/AGENTS.md").is_file()))
     mcp_src = root / "tools/mcp/src"
     configurable = mcp_src.is_dir() and any(
-        "NRG_BACKLOG_PATH" in (p.read_text(encoding="utf-8")) for p in mcp_src.rglob("*.rs"))
-    out.append(check("MCP backlog path configurable (NRG_BACKLOG_PATH)", configurable,
+        "NATIVE_GUI_BACKLOG_PATH" in (p.read_text(encoding="utf-8")) for p in mcp_src.rglob("*.rs"))
+    out.append(check("MCP backlog path configurable (NATIVE_GUI_BACKLOG_PATH)", configurable,
                      "nrg-tools must not hard-code docs/backlog.md"))
     return out
 

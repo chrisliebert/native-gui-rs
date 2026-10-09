@@ -55,7 +55,7 @@ use native_gui_core::{MenuId, TrayIconId, TrayIconSpec, UiEvent, WidgetId};
 use crate::{creation_failure, seed_creation_sentinel, to_wide, windows_error_from, Win32Backend};
 
 /// Window class of the hidden host window that receives tray callbacks (B-979).
-pub(crate) const TRAY_HOST_CLASS: &str = "NrgTrayHost";
+pub(crate) const TRAY_HOST_CLASS: &str = "NativeGuiTrayHost";
 
 /// Shell callback message for every tray icon of this backend.
 ///
@@ -253,15 +253,15 @@ impl Win32Backend {
     /// Reports whether this host currently exposes a notification area
     /// (CAP-006 capability gate).
     ///
-    /// `NRG_DISABLE_SYSTEM_TRAY` forces a refusal and
-    /// `NRG_FORCE_SYSTEM_TRAY` forces acceptance, mirroring the GTK backend's
-    /// `NRG_DISABLE_SYSTEM_TRAY` / `NRG_FORCE_STATUS_NOTIFIER_HOST` overrides
+    /// `NATIVE_GUI_DISABLE_SYSTEM_TRAY` forces a refusal and
+    /// `NATIVE_GUI_FORCE_SYSTEM_TRAY` forces acceptance, mirroring the GTK backend's
+    /// `NATIVE_GUI_DISABLE_SYSTEM_TRAY` / `NATIVE_GUI_FORCE_STATUS_NOTIFIER_HOST` overrides
     /// so the contract tests can drive both branches on a shell-less host.
     pub fn tray_icon_supported() -> bool {
-        if std::env::var("NRG_DISABLE_SYSTEM_TRAY").is_ok() {
+        if std::env::var("NATIVE_GUI_DISABLE_SYSTEM_TRAY").is_ok() {
             return false;
         }
-        if std::env::var("NRG_FORCE_SYSTEM_TRAY").is_ok() {
+        if std::env::var("NATIVE_GUI_FORCE_SYSTEM_TRAY").is_ok() {
             return true;
         }
         // SAFETY: `FindWindowW` only inspects the window manager's top-level list for the literal class name and returns a borrowed handle; it retains no pointer and has no other side effects.
@@ -718,13 +718,13 @@ impl Win32Backend {
             Err(_) => {
                 // SAFETY: reads the calling thread's error slot immediately after the failed creation call and before any other API.
                 let code = unsafe { GetLastError().0 };
-                return Err(creation_failure("CreateWindowExW (NrgTrayHost)", code));
+                return Err(creation_failure("CreateWindowExW (NativeGuiTrayHost)", code));
             }
         };
         if host.0.is_null() {
             // SAFETY: same thread-local error read as above, still immediately after the failed creation call.
             let code = unsafe { GetLastError().0 };
-            return Err(creation_failure("CreateWindowExW (NrgTrayHost)", code));
+            return Err(creation_failure("CreateWindowExW (NativeGuiTrayHost)", code));
         }
         self.tray_host = Some(host);
         Ok(host)
@@ -975,12 +975,12 @@ mod tests {
         // The override branch is pure environment inspection, so it is
         // deterministic on any host; the taskbar probe branch is covered by the
         // Windows contract tests.
-        std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", "1");
+        std::env::set_var("NATIVE_GUI_DISABLE_SYSTEM_TRAY", "1");
         assert!(!Win32Backend::tray_icon_supported());
-        std::env::remove_var("NRG_DISABLE_SYSTEM_TRAY");
-        std::env::set_var("NRG_FORCE_SYSTEM_TRAY", "1");
+        std::env::remove_var("NATIVE_GUI_DISABLE_SYSTEM_TRAY");
+        std::env::set_var("NATIVE_GUI_FORCE_SYSTEM_TRAY", "1");
         assert!(Win32Backend::tray_icon_supported());
-        std::env::remove_var("NRG_FORCE_SYSTEM_TRAY");
+        std::env::remove_var("NATIVE_GUI_FORCE_SYSTEM_TRAY");
     }
 
     #[test]
@@ -1023,7 +1023,7 @@ mod tests {
             return;
         }
 
-        let mut backend = Win32Backend::new("NgrsTrayPixelTest").expect("create backend");
+        let mut backend = Win32Backend::new("NativeGuiTrayPixelTest").expect("create backend");
         let initial_red = [255, 0, 0, 255].repeat(4); // 2x2 red
         let spec = TrayIconSpec {
             id: TrayIconId(101),
@@ -1103,7 +1103,7 @@ mod tests {
             return;
         }
 
-        let backend = Win32Backend::new("NgrsTrayUiContract").expect("create backend");
+        let backend = Win32Backend::new("NativeGuiTrayUiContract").expect("create backend");
         let mut ui = native_gui_core::Ui::new(backend);
         let red = [255, 0, 0, 255].repeat(4);
         let id = match ui.create_tray_icon_with_icon("Ui Tray Test", red.clone()) {

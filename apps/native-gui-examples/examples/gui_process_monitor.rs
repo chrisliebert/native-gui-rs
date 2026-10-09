@@ -10,8 +10,8 @@
 //! The shared model lives in `examples/common/process_monitor.rs`; the
 //! headless counterpart is `examples/mock_process_monitor.rs`.
 //!
-//! `NGRS_SHOWCASE_LIST=1` prints the documented actions;
-//! `NGRS_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
+//! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),

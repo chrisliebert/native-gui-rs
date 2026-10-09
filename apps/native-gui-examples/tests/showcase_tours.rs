@@ -3,7 +3,7 @@
 //! committed catalog `docs/screenshots/showcase.json` matches the tours.
 //!
 //! Bless the catalog after editing a tour with
-//! `NRG_SHOWCASE_BLESS=1 cargo test -p nrg-examples --test showcase_tours`.
+//! `NATIVE_GUI_SHOWCASE_BLESS=1 cargo test -p nrg-examples --test showcase_tours`.
 
 #[path = "../examples/common/showcase.rs"]
 #[allow(dead_code)]
@@ -377,13 +377,13 @@ fn showcase_catalog_matches_tours() {
     let path =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/screenshots/showcase.json");
     let expected = catalog_json();
-    if std::env::var_os("NRG_SHOWCASE_BLESS").is_some() {
+    if std::env::var_os("NATIVE_GUI_SHOWCASE_BLESS").is_some() {
         std::fs::write(&path, &expected).expect("write catalog");
         return;
     }
     let actual = std::fs::read_to_string(&path).unwrap_or_default();
     assert!(
         actual.replace("\r\n", "\n") == expected.replace("\r\n", "\n"),
-        "docs/screenshots/showcase.json is stale; re-run with NRG_SHOWCASE_BLESS=1"
+        "docs/screenshots/showcase.json is stale; re-run with NATIVE_GUI_SHOWCASE_BLESS=1"
     );
 }

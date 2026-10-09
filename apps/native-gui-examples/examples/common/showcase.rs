@@ -9,10 +9,10 @@
 //! The same tour drives three consumers:
 //!
 //! - **Native screenshots.** A `gui_*` binary started with
-//!   `NGRS_SHOWCASE_STEP=<id>` replays that step before its event loop, so the
+//!   `NATIVE_GUI_SHOWCASE_STEP=<id>` replays that step before its event loop, so the
 //!   capture lane saves one PNG per action under
 //!   `docs/screenshots/<platform>/showcase/<app>/<id>.png`.
-//!   `NGRS_SHOWCASE_LIST=1` prints the step ids and exits.
+//!   `NATIVE_GUI_SHOWCASE_LIST=1` prints the step ids and exits.
 //! - **Headless e2e.** `apps/nrg-examples/tests/showcase_tours.rs` replays every
 //!   step on the Mock backend and checks its visible expectation. It also checks
 //!   that every menu item and button is reached by some step or excluded with a
@@ -25,9 +25,9 @@ use native_gui::{App, AppFlow, Backend, GuiResult, MenuId, MenuItemId, Ui, UiEve
 
 /// Environment variable that makes a showcase-aware binary print its catalog
 /// (one step id per line) and exit without opening a window.
-pub const LIST_VAR: &str = "NGRS_SHOWCASE_LIST";
+pub const LIST_VAR: &str = "NATIVE_GUI_SHOWCASE_LIST";
 /// Environment variable naming the step a binary replays after startup.
-pub const STEP_VAR: &str = "NGRS_SHOWCASE_STEP";
+pub const STEP_VAR: &str = "NATIVE_GUI_SHOWCASE_STEP";
 
 /// One scripted input, dispatched exactly like the native event it models.
 #[derive(Debug, Clone)]

@@ -24,7 +24,7 @@
 //! - `e2e_run` / `e2e_screenshot` / `e2e_tree` / `e2e_artifacts` /
 //!   `e2e_scenarios` — run the opt-in E2E suites, inspect failure artifact
 //!   bundles, and discover registered scenario names; see [`verify`].
-//! - `design_validate` / `design_to_rust` — the `.ngrs-design.json` schema
+//! - `design_validate` / `design_to_rust` — the `.native-gui-design.json` schema
 //!   mirror and its Rust code generator; see [`design`].
 //!
 //! Every tool answers from an explicit repository root ([`Server::new`]);
@@ -386,7 +386,7 @@ impl Server {
             },
             {
                 "name": "design_validate",
-                "description": "Validates a .ngrs-design.json document (the WYSIWYG editor schema) and returns path-addressed errors plus a summary. Read-only.",
+                "description": "Validates a .native-gui-design.json document (the WYSIWYG editor schema) and returns path-addressed errors plus a summary. Read-only.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -398,7 +398,7 @@ impl Server {
             },
             {
                 "name": "design_to_rust",
-                "description": "Generates a compiling Rust statement block for a valid .ngrs-design.json document, mirroring the WYSIWYG preview pipeline (create, set_*, attach, show). Read-only.",
+                "description": "Generates a compiling Rust statement block for a valid .native-gui-design.json document, mirroring the WYSIWYG preview pipeline (create, set_*, attach, show). Read-only.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -428,7 +428,7 @@ impl Server {
                     "type": "object",
                     "properties": {
                         "scenario": { "type": "string", "description": "Scenario name or filter string." },
-                        "backend": { "type": "string", "enum": ["mock", "gtk", "win32", "cocoa"], "description": "Backend override passed via NRG_E2E_BACKEND." },
+                        "backend": { "type": "string", "enum": ["mock", "gtk", "win32", "cocoa"], "description": "Backend override passed via NATIVE_GUI_E2E_BACKEND." },
                         "suite": { "type": "string", "enum": ["lib", "reference"], "description": "Which suite to run: native-gui-mock library unit tests (default) or apps/native-gui-examples/tests/e2e_reference_suites.rs." },
                         "timeout": { "type": "integer", "minimum": 1, "maximum": 1800, "description": "Seconds; defaults to 300." },
                         "tail_lines": { "type": "integer", "minimum": 1, "maximum": 400, "description": "Log lines returned in tail; defaults to 60." },

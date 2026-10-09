@@ -1,7 +1,7 @@
 //! Bounded, loss-aware CSV workbench using the shared DataGrid and CSV core.
 //!
-//! `NGRS_SHOWCASE_LIST=1` prints the documented actions;
-//! `NGRS_SHOWCASE_STEP=<id>` (for example `validate`) starts in that action's
+//! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` (for example `validate`) starts in that action's
 //! result state on the bundled sales-pipeline sample (B-1038).
 
 #[path = "common/csv_editor/mod.rs"]

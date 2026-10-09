@@ -1,5 +1,5 @@
 {
-  "schema": "ngrs-design",
+  "schema": "native-gui-design",
   "version": 1,
   "window": {
     "title": "Sign in",

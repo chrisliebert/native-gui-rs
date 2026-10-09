@@ -61,7 +61,7 @@ EXAMPLES_INDEX_SECTION = "## Authoring styles: before and after"
 
 MAIN_RS = Path("starter-template/src/main.rs")
 MANIFEST = Path("starter-template/Cargo.toml")
-NRG_GIT_URL = "https://github.com/chrisliebert/nrg"
+NATIVE_GUI_GIT_URL = "https://github.com/chrisliebert/nrg"
 TUTORIAL = Path("docs/guides/tutorial.md")
 COOKBOOK = Path("docs/guides/cookbook.md")
 EXAMPLES_INDEX = Path("docs/examples-index.md")
@@ -154,8 +154,8 @@ def scan_manifest(text: str) -> list[str]:
     issues: list[str] = []
     if "version" in dep or "registry" in dep:
         issues.append(f"{MANIFEST}: nrg is unpublished; remove the crates.io version/registry requirement")
-    if dep.get("git") != NRG_GIT_URL or "path" in dep:
-        issues.append(f"{MANIFEST}: nrg must use git = \"{NRG_GIT_URL}\"")
+    if dep.get("git") != NATIVE_GUI_GIT_URL or "path" in dep:
+        issues.append(f"{MANIFEST}: nrg must use git = \"{NATIVE_GUI_GIT_URL}\"")
     if dep.get("default-features") is not False:
         issues.append(f"{MANIFEST}: nrg must set default-features = false")
     return issues

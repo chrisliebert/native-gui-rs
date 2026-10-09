@@ -111,7 +111,7 @@ fn main() {
     let design_file = app_data_root
         .join("nrg")
         .join("wysiwyg-editor")
-        .join("design.ngrs-design.json");
+        .join("design.native-gui-design.json");
     let mut localizer = strings::localizer();
     let mut locale_store = LocaleStore::load(LocaleStore::store_path(&app_data_root));
     if let Some(tag) = locale_store.locale() {
@@ -813,7 +813,7 @@ fn main() {
         (mi_tutorial, keys::MENU_TUTORIAL),
     ];
 
-    let evidence_mode = std::env::var_os("NGRS_CANVAS_EVIDENCE").is_some();
+    let evidence_mode = std::env::var_os("NATIVE_GUI_CANVAS_EVIDENCE").is_some();
     let evidence_started = std::time::Instant::now();
     let mut evidence_stage = 0u8;
     if evidence_mode {
@@ -837,7 +837,7 @@ fn main() {
 
     // B-442: a capture/smoke runner can bound this run with
     // NGRS_WYSIWYG_EDITOR_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS); the
-    // canvas-evidence mode above keeps its own NGRS_CANVAS_EVIDENCE window.
+    // canvas-evidence mode above keeps its own NATIVE_GUI_CANVAS_EVIDENCE window.
     let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {
         if autoclose.expired() {

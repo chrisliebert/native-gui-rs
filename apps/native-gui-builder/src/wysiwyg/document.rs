@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 pub struct NodeId(pub u64);
 
 /// Current schema identifier and version of the on-disk format.
-pub const SCHEMA_NAME: &str = "ngrs-design";
+pub const SCHEMA_NAME: &str = "native-gui-design";
 pub const SCHEMA_VERSION: u32 = 1;
 
 /// Document-wide limits (design doc §4.6).

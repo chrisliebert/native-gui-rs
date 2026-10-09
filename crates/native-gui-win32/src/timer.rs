@@ -496,7 +496,7 @@ mod tests {
     #[test]
     fn win32_backend_start_cancel_and_unknown_refusal() {
         let _guard = test_lock();
-        let mut backend = Win32Backend::new("NgrsTimerRefusalTest").expect("create backend");
+        let mut backend = Win32Backend::new("NativeGuiTimerRefusalTest").expect("create backend");
         let timer = TimerId(501);
         backend
             .start_timer(timer, make_spec(50, None, true))
@@ -521,7 +521,7 @@ mod tests {
     #[test]
     fn win32_backend_poll_event_delivers_timer_fired() {
         let _guard = test_lock();
-        let mut backend = Win32Backend::new("NgrsTimerPollTest").expect("create backend");
+        let mut backend = Win32Backend::new("NativeGuiTimerPollTest").expect("create backend");
         let timer = TimerId(601);
         backend
             .start_timer(timer, make_spec(5, None, true))
@@ -547,7 +547,7 @@ mod tests {
     #[test]
     fn win32_backend_widget_timer_lifecycle_hide_and_remove() {
         let _guard = test_lock();
-        let mut backend = Win32Backend::new("NgrsTimerWidgetLifecycle").expect("create backend");
+        let mut backend = Win32Backend::new("NativeGuiTimerWidgetLifecycle").expect("create backend");
         let widget = WidgetId(700);
         backend
             .create_widget(&make_window(700))
@@ -600,7 +600,7 @@ mod tests {
     #[test]
     fn win32_backend_hide_and_remove_purge_pending_fired_events() {
         let _guard = test_lock();
-        let mut backend = Win32Backend::new("NgrsTimerPurgeTest").expect("create backend");
+        let mut backend = Win32Backend::new("NativeGuiTimerPurgeTest").expect("create backend");
         let widget = WidgetId(800);
         backend
             .create_widget(&make_window(800))
@@ -628,9 +628,9 @@ mod tests {
     #[test]
     fn win32_backend_timer_capabilities_disabled_override() {
         let _guard = test_lock();
-        std::env::set_var("NRG_DISABLE_TIMERS", "1");
+        std::env::set_var("NATIVE_GUI_DISABLE_TIMERS", "1");
 
-        let mut backend = Win32Backend::new("NgrsTimerDisabledTest").expect("create backend");
+        let mut backend = Win32Backend::new("NativeGuiTimerDisabledTest").expect("create backend");
         let caps = backend.timer_capabilities();
         assert!(!caps.timers);
         assert!(!caps.widget_timers);
@@ -667,7 +667,7 @@ mod tests {
             GuiError::Backend(format!("Timer not found: 901"))
         );
 
-        std::env::remove_var("NRG_DISABLE_TIMERS");
+        std::env::remove_var("NATIVE_GUI_DISABLE_TIMERS");
 
         let enabled_caps = backend.timer_capabilities();
         assert!(enabled_caps.timers);
@@ -677,7 +677,7 @@ mod tests {
     #[test]
     fn win32_ui_contract_integration() {
         let _guard = test_lock();
-        let backend = Win32Backend::new("NgrsTimerUiContract").expect("create backend");
+        let backend = Win32Backend::new("NativeGuiTimerUiContract").expect("create backend");
         let mut ui = Ui::new(backend);
 
         let window = ui.create(WidgetKind::Window, Some("w")).unwrap();

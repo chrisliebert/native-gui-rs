@@ -47,10 +47,10 @@ pub enum LayoutEngine {
 }
 
 impl LayoutEngine {
-    /// Determines the layout engine from the `NRG_LAYOUT_ENGINE` environment variable,
+    /// Determines the layout engine from the `NATIVE_GUI_LAYOUT_ENGINE` environment variable,
     /// falling back to the default (`Taffy`).
     pub fn from_env() -> Self {
-        if let Ok(val) = std::env::var("NRG_LAYOUT_ENGINE") {
+        if let Ok(val) = std::env::var("NATIVE_GUI_LAYOUT_ENGINE") {
             if val.eq_ignore_ascii_case("owned") {
                 return Self::Owned;
             }

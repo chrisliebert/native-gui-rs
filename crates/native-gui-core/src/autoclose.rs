@@ -3,15 +3,15 @@
 //! A capture or CI runner has to photograph an app's window and then have the
 //! process go away *by itself*: a `TERM` from the script always looks like a
 //! hang, and it skips the app's own teardown. The convention — first
-//! established by `gui_paint`'s `NGRS_PAINT_AUTOCLOSE_MS` and generalized by
+//! established by `gui_paint`'s `NATIVE_GUI_PAINT_AUTOCLOSE_MS` and generalized by
 //! B-442 — is one environment variable carrying a millisecond budget:
 //!
-//! - `NGRS_<APP>_AUTOCLOSE_MS` — this app's own budget, where `<APP>` is the
+//! - `NATIVE_GUI_<APP>_AUTOCLOSE_MS` — this app's own budget, where `<APP>` is the
 //!   executable's file stem with a `gui_`/`mock_` prefix removed and the rest
-//!   uppercased (`gui_todo_board` → `NGRS_TODO_BOARD_AUTOCLOSE_MS`). That is
+//!   uppercased (`gui_todo_board` → `NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS`). That is
 //!   the spelling `scripts/capture_macos_screenshots.sh` and
 //!   `scripts/run_widget_examples_headless.sh` export.
-//! - [`FALLBACK_VAR`] (`NGRS_EXAMPLE_AUTOCLOSE_MS`) — a shared fallback, so a
+//! - [`FALLBACK_VAR`] (`NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS`) — a shared fallback, so a
 //!   runner can bound a whole batch without knowing every app name.
 //!
 //! The app-specific variable wins over the fallback, and a variable that is
@@ -29,11 +29,11 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// The shared fallback autoclose variable (`NGRS_EXAMPLE_AUTOCLOSE_MS`).
-pub const FALLBACK_VAR: &str = "NGRS_EXAMPLE_AUTOCLOSE_MS";
+/// The shared fallback autoclose variable (`NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS`).
+pub const FALLBACK_VAR: &str = "NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS";
 
 /// Prefix and suffix of the app-specific autoclose variable.
-const APP_PREFIX: &str = "NGRS_";
+const APP_PREFIX: &str = "NATIVE_GUI_";
 const APP_SUFFIX: &str = "_AUTOCLOSE_MS";
 
 /// How often a bounded run polls for events between budget checks.
@@ -79,7 +79,7 @@ pub fn app_name_from_path(path: &Path) -> Option<&str> {
     path.file_stem().and_then(|stem| stem.to_str())
 }
 
-/// The `NGRS_<APP>_AUTOCLOSE_MS` spelling an app name maps to.
+/// The `NATIVE_GUI_<APP>_AUTOCLOSE_MS` spelling an app name maps to.
 ///
 /// Mirrors the runners' shell (`${example#gui_}`, then `${…#mock_}`, then
 /// uppercase), so a name that is also an example binary resolves to the same
@@ -97,7 +97,7 @@ pub fn autoclose_var(app_name: &str) -> String {
 ///
 /// The first entry is always [`autoclose_var`]. When the derived name cannot
 /// be written as a shell variable (a binary called `my-app`, say, which is
-/// exported as `NGRS_MY_APP_AUTOCLOSE_MS`), the normalized spelling is offered
+/// exported as `NATIVE_GUI_MY_APP_AUTOCLOSE_MS`), the normalized spelling is offered
 /// as a second candidate; [`FALLBACK_VAR`] is appended last.
 pub fn var_names(app_name: &str) -> Vec<String> {
     let primary = autoclose_var(app_name);
@@ -153,7 +153,7 @@ where
 /// Resolves the autoclose budget this process was launched with.
 ///
 /// The app name comes from the running executable, so an app-bootstrap binary
-/// answers the same `NGRS_<APP>_AUTOCLOSE_MS` the capture runner exports
+/// answers the same `NATIVE_GUI_<APP>_AUTOCLOSE_MS` the capture runner exports
 /// without any per-app plumbing.
 pub fn from_env() -> Option<Autoclose> {
     let exe = std::env::current_exe()
@@ -180,21 +180,21 @@ mod tests {
     fn app_var_mirrors_the_capture_runner_spelling() {
         assert_eq!(
             autoclose_var("gui_todo_board"),
-            "NGRS_TODO_BOARD_AUTOCLOSE_MS"
+            "NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS"
         );
         assert_eq!(
             autoclose_var("mock_todo_board"),
-            "NGRS_TODO_BOARD_AUTOCLOSE_MS"
+            "NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS"
         );
-        assert_eq!(autoclose_var("gui_paint"), "NGRS_PAINT_AUTOCLOSE_MS");
+        assert_eq!(autoclose_var("gui_paint"), "NATIVE_GUI_PAINT_AUTOCLOSE_MS");
         assert_eq!(
             autoclose_var("gui_widget_text_input"),
-            "NGRS_WIDGET_TEXT_INPUT_AUTOCLOSE_MS"
+            "NATIVE_GUI_WIDGET_TEXT_INPUT_AUTOCLOSE_MS"
         );
-        assert_eq!(autoclose_var("first_app"), "NGRS_FIRST_APP_AUTOCLOSE_MS");
+        assert_eq!(autoclose_var("first_app"), "NATIVE_GUI_FIRST_APP_AUTOCLOSE_MS");
         assert_eq!(
             autoclose_var("gui_gui_thing"),
-            "NGRS_GUI_THING_AUTOCLOSE_MS"
+            "NATIVE_GUI_GUI_THING_AUTOCLOSE_MS"
         );
     }
 
@@ -215,15 +215,15 @@ mod tests {
     fn var_names_prefers_the_specific_spelling_then_the_fallback() {
         assert_eq!(
             var_names("gui_todo_board"),
-            vec!["NGRS_TODO_BOARD_AUTOCLOSE_MS", FALLBACK_VAR]
+            vec!["NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS", FALLBACK_VAR]
         );
         // A dashed name cannot be exported by a POSIX shell, so the
         // normalized spelling is offered as a second candidate.
         assert_eq!(
             var_names("my-app"),
             vec![
-                "NGRS_MY-APP_AUTOCLOSE_MS",
-                "NGRS_MY_APP_AUTOCLOSE_MS",
+                "NATIVE_GUI_MY-APP_AUTOCLOSE_MS",
+                "NATIVE_GUI_MY_APP_AUTOCLOSE_MS",
                 FALLBACK_VAR
             ]
         );
@@ -234,17 +234,17 @@ mod tests {
         let budget = resolve(
             Some("gui_todo_board"),
             lookup(&[
-                ("NGRS_TODO_BOARD_AUTOCLOSE_MS", "1200"),
+                ("NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS", "1200"),
                 (FALLBACK_VAR, "45000"),
             ]),
         )
         .expect("the specific variable wins");
 
         assert_eq!(budget.budget(), Duration::from_millis(1200));
-        assert_eq!(budget.source(), "NGRS_TODO_BOARD_AUTOCLOSE_MS");
+        assert_eq!(budget.source(), "NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS");
         assert_eq!(
             budget.report(),
-            "autoclose after 1200 ms (via NGRS_TODO_BOARD_AUTOCLOSE_MS)"
+            "autoclose after 1200 ms (via NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS)"
         );
     }
 
@@ -263,7 +263,7 @@ mod tests {
         // end a capture instantly) nor disable the batch fallback.
         let budget = resolve(
             Some("gui_paint"),
-            lookup(&[("NGRS_PAINT_AUTOCLOSE_MS", "soon"), (FALLBACK_VAR, "9000")]),
+            lookup(&[("NATIVE_GUI_PAINT_AUTOCLOSE_MS", "soon"), (FALLBACK_VAR, "9000")]),
         )
         .expect("the fallback still applies");
 
@@ -273,7 +273,7 @@ mod tests {
         assert_eq!(
             resolve(
                 Some("gui_paint"),
-                lookup(&[("NGRS_PAINT_AUTOCLOSE_MS", "soon")])
+                lookup(&[("NATIVE_GUI_PAINT_AUTOCLOSE_MS", "soon")])
             ),
             None,
             "an invalid value alone means no autoclose"
@@ -300,10 +300,28 @@ mod tests {
         // tests), and it is spelled with an explicit `0`, not a typo.
         let budget = resolve(
             Some("gui_paint"),
-            lookup(&[("NGRS_PAINT_AUTOCLOSE_MS", "0")]),
+            lookup(&[("NATIVE_GUI_PAINT_AUTOCLOSE_MS", "0")]),
         )
         .expect("zero is a valid budget");
 
         assert_eq!(budget.budget(), Duration::ZERO);
+    }
+
+    #[test]
+    fn resolve_rejects_legacy_nrg_and_ngrs_variables_without_fallback() {
+        // B-1081: Old NRG_* and NGRS_* environment variables are rejected without fallback.
+        assert_eq!(
+            resolve(
+                Some("gui_paint"),
+                lookup(&[
+                    ("NGRS_PAINT_AUTOCLOSE_MS", "5000"),
+                    ("NRG_PAINT_AUTOCLOSE_MS", "5000"),
+                    ("NGRS_EXAMPLE_AUTOCLOSE_MS", "5000"),
+                    ("NRG_EXAMPLE_AUTOCLOSE_MS", "5000"),
+                ])
+            ),
+            None,
+            "legacy NRG_* and NGRS_* variables must not be recognized"
+        );
     }
 }

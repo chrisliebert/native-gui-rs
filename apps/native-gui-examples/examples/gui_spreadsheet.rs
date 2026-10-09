@@ -1,8 +1,8 @@
 //! Editable spreadsheet with cell/range selection, a live selection status
 //! line and quoted TSV clipboard copy.
 //!
-//! `NGRS_SHOWCASE_LIST=1` prints the documented actions;
-//! `NGRS_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
+//! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
+//! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state (B-1039).
 
 #[path = "common/showcase.rs"]
 #[allow(dead_code)]

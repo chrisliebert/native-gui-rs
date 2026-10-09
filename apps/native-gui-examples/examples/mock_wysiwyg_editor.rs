@@ -70,7 +70,7 @@ fn main() {
     bad.find_node_mut(label).unwrap().props.checked = Some(true); // Checkbox-only
     assert!(json::save(&bad).is_err());
 
-    let unknown_kind = r#"{"schema":"ngrs-design","version":1,
+    let unknown_kind = r#"{"schema":"native-gui-design","version":1,
         "window":{"title":"t","width":10,"height":10},
         "nodes":[{"id":1,"kind":"Wat","parent":null,
                   "props":{},"layout":{"absolute":{"x":0,"y":0,"width":10,"height":10}},"z":0}]}"#;
@@ -195,7 +195,7 @@ fn main() {
     // 11. Save → load round-trip through a real temp file (the File > Save
     // path), then structural validation stays clean.
     let temp_file = std::env::temp_dir().join(format!(
-        "ngrs-wysiwyg-test-{}.ngrs-design.json",
+        "native-gui-wysiwyg-test-{}.native-gui-design.json",
         std::process::id()
     ));
     let saved_json = json::save(&shell_doc).expect("shell doc saves");
@@ -294,7 +294,7 @@ fn main() {
     // 15. Shell-level save/open (the File > Save / File > Open paths), with
     // history reset across loads.
     let shell_file = std::env::temp_dir().join(format!(
-        "ngrs-shell-walkthrough-{}.ngrs-design.json",
+        "native-gui-shell-walkthrough-{}.native-gui-design.json",
         std::process::id()
     ));
     editor.save_to(&shell_file).expect("shell save");
@@ -331,10 +331,10 @@ fn main() {
     // edits, flushes at rest, and "crashes" without saving; recovery returns
     // the exact committed document with zero loss.
     use native_gui_builder::wysiwyg::journal;
-    let kill_dir = std::env::temp_dir().join(format!("ngrs-wysiwyg-kill-{}", std::process::id()));
+    let kill_dir = std::env::temp_dir().join(format!("native-gui-wysiwyg-kill-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&kill_dir);
     let kill_journal = journal::journal_path(&kill_dir);
-    let kill_design = kill_dir.join("design.ngrs-design.json");
+    let kill_design = kill_dir.join("design.native-gui-design.json");
     let committed_checkpoint;
     {
         let mut dying = EditorShell::new("Kill test");
@@ -454,7 +454,7 @@ fn main() {
     // 20. Save and load clear the journal; reset journals the fresh document.
     {
         let life_journal = journal::journal_path(&kill_dir.join("lifecycle"));
-        let life_design = kill_dir.join("lifecycle").join("design.ngrs-design.json");
+        let life_design = kill_dir.join("lifecycle").join("design.native-gui-design.json");
         let mut editor = EditorShell::new("Lifecycle");
         editor.enable_autosave(life_journal.clone(), Some(life_design.clone()), 10);
         editor.arm(WidgetKind::Button);
@@ -491,7 +491,7 @@ fn main() {
     {
         let newer_journal = journal::journal_path(&kill_dir.join("newer"));
         std::fs::create_dir_all(newer_journal.parent().unwrap()).expect("journal dir");
-        let newer = r#"{"schema":"ngrs-design-journal","version":99,
+        let newer = r#"{"schema":"native-gui-design-journal","version":99,
             "checkpoint":1,"designPath":null,"document":{}}"#;
         std::fs::write(&newer_journal, newer).expect("write newer journal");
         assert!(matches!(
@@ -701,7 +701,7 @@ fn main() {
     // them instead of sharing one document.
     use native_gui_builder::wysiwyg::workspace::{RecentDesigns, Workspace};
     let workspace_dir =
-        std::env::temp_dir().join(format!("ngrs-wysiwyg-workspace-{}", std::process::id()));
+        std::env::temp_dir().join(format!("native-gui-wysiwyg-workspace-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&workspace_dir);
     std::fs::create_dir_all(&workspace_dir).expect("workspace dir");
     let recents_store = RecentDesigns::store_path(&workspace_dir);
@@ -745,8 +745,8 @@ fn main() {
 
     // 26. Opening a design adds a tab (never discards one) and records it in
     // the persisted MRU list; closing follows the tab rules.
-    let first_design = workspace_dir.join("alpha.ngrs-design.json");
-    let second_design = workspace_dir.join("beta.ngrs-design.json");
+    let first_design = workspace_dir.join("alpha.native-gui-design.json");
+    let second_design = workspace_dir.join("beta.native-gui-design.json");
     std::fs::write(
         &first_design,
         json::save(&DesignDocument::new("Alpha")).expect("save alpha"),
@@ -805,7 +805,7 @@ fn main() {
     // 27. Saving records the file as recent and retitles the tab; a newer
     // MRU store is refused and never overwritten.
     let saved = workspace
-        .save_active(&workspace_dir.join("default.ngrs-design.json"))
+        .save_active(&workspace_dir.join("default.native-gui-design.json"))
         .expect("save active");
     assert!(saved.exists());
     assert_eq!(workspace.tab_titles().to_vec(), vec!["default".to_owned()]);
@@ -828,7 +828,7 @@ fn main() {
     );
     std::fs::write(
         &recents_store,
-        r#"{"schema":"ngrs-design-recents","version":99,"entries":[]}"#,
+        r#"{"schema":"native-gui-design-recents","version":99,"entries":[]}"#,
     )
     .expect("newer store");
     let mut newer = RecentDesigns::load(recents_store.clone());
@@ -847,7 +847,7 @@ fn main() {
     use native_gui_builder::wysiwyg::templates;
     assert_eq!(templates::templates().len(), 6, "six first-party templates");
     let template_home =
-        std::env::temp_dir().join(format!("ngrs-wysiwyg-templates-{}", std::process::id()));
+        std::env::temp_dir().join(format!("native-gui-wysiwyg-templates-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&template_home);
     std::fs::create_dir_all(&template_home).expect("template dir");
     let mut gallery = Workspace::new(RecentDesigns::load(RecentDesigns::store_path(
@@ -890,7 +890,7 @@ fn main() {
     use native_gui::i18n::Locale;
     use native_gui_builder::wysiwyg::strings::{self, keys, LocaleStore};
     let locale_home =
-        std::env::temp_dir().join(format!("ngrs-wysiwyg-locale-{}", std::process::id()));
+        std::env::temp_dir().join(format!("native-gui-wysiwyg-locale-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&locale_home);
     std::fs::create_dir_all(&locale_home).expect("locale dir");
     let settings_path = LocaleStore::store_path(&locale_home);
@@ -931,13 +931,13 @@ fn main() {
     let status = strings::render(
         &mut localizer,
         keys::STATUS_SAVED,
-        &[("path", "/designs/report.ngrs-design.json")],
+        &[("path", "/designs/report.native-gui-design.json")],
     );
     assert!(
         status.contains('\u{2067}') && status.contains('\u{2069}'),
         "RTL values are direction-isolated"
     );
-    assert!(status.contains("/designs/report.ngrs-design.json"));
+    assert!(status.contains("/designs/report.native-gui-design.json"));
 
     // Unknown locales resolve through the fallback chain, never panicking.
     assert!(localizer.set_locale(Locale::parse("fr-ca")));
