@@ -1,12 +1,12 @@
 ---
 name: phd-review
-description: 'Conduct an adversarial doctoral dissertation defense and review board examination using simulated AI academic personas to stress-test nrg architecture, cross-platform parity, layout invariants, and documentation; cross-examine technical claims; and file structured remediation items in docs/backlog.md.'
+description: 'Conduct an adversarial doctoral dissertation defense and review board examination using simulated AI academic personas to stress-test Native GUI architecture, cross-platform parity, layout invariants, and documentation; cross-examine technical claims; and file structured remediation items in docs/backlog.md.'
 argument-hint: '[scope or milestone, e.g. "Wave 5 Cocoa audit", "milestone-15 layout", "book monograph"]'
 ---
 
 # PhD Defense & Review Board Remediation Skill
 
-Conducts an in-depth, adversarial "Doctoral Dissertation Defense" and academic review board examination of `nrg` architecture, runtime systems, layout calculus, and documentation. This skill leverages multi-perspective simulated academic personas to rigorously interrogate technical claims, isolate empirical anomalies, formalize mathematical models, and translate critique into actionable, verified backlog items.
+Conducts an in-depth, adversarial "Doctoral Dissertation Defense" and academic review board examination of `native-gui` architecture, runtime systems, layout calculus, and documentation. This skill leverages multi-perspective simulated academic personas to rigorously interrogate technical claims, isolate empirical anomalies, formalize mathematical models, and translate critique into actionable, verified backlog items.
 
 ---
 
@@ -67,7 +67,7 @@ flowchart TD
 ### Step 2: Gather Empirical Evidence (L0–L4 Matrix)
 Never conduct an audit purely on theoretical abstractions. Gather empirical ground truth:
 1. **L0/L1:** `cargo check --all-targets`, `cargo test --lib` (verify unit test counts and pass rates).
-2. **L2:** `cargo test --tests` (verify functional scenarios and layout regression suites like `apps/nrg-examples/tests/dialog_layout_regression.rs`).
+2. **L2:** `cargo test --tests` (verify functional scenarios and layout regression suites like `apps/native-gui-examples/tests/dialog_layout_regression.rs`).
 3. **L3:** Native platform test passes (`cargo test --features <backend> --lib`).
 4. **L4 / Visual Assets:** Run `python scripts/update_screenshot_gallery.py --verify` and review stored PNGs across `docs/screenshots/<platform>/` for visual defects (blank controls, overlapping labels, missing native affordances).
 
