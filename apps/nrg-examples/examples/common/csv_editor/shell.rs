@@ -155,9 +155,21 @@ pub fn button_icons(ids: &WidgetIds) -> [(WidgetId, IconRole); 14] {
 }
 
 #[derive(Clone, Default)]
-struct CsvGridModel {
-    rows: Vec<Vec<String>>,
-    has_header: bool,
+pub struct CsvGridModel {
+    pub rows: Vec<Vec<String>>,
+    pub col_count: usize,
+    pub has_header: bool,
+}
+
+impl CsvGridModel {
+    pub fn new(rows: Vec<Vec<String>>, col_count: usize, has_header: bool) -> Self {
+        let max_width = rows.iter().map(Vec::len).max().unwrap_or(0);
+        Self {
+            rows,
+            col_count: col_count.max(max_width),
+            has_header,
+        }
+    }
 }
 
 impl DataGridModel for CsvGridModel {
@@ -166,7 +178,7 @@ impl DataGridModel for CsvGridModel {
     }
 
     fn col_count(&self) -> usize {
-        self.rows.first().map_or(0, Vec::len)
+        self.col_count
     }
 
     fn value_at(&self, row: usize, column: usize) -> String {
@@ -315,6 +327,33 @@ impl CsvEditorApp {
 
     pub fn page_start(&self) -> u64 {
         self.viewport.page_start
+    }
+
+    pub fn selection(&self) -> Option<GridSelection> {
+        self.selection
+    }
+
+    pub fn clipboard(&self) -> &str {
+        &self.clipboard
+    }
+
+    pub fn selected_cells(&self) -> Vec<(usize, usize)> {
+        let Some(selection) = self.selection else {
+            return Vec::new();
+        };
+        let (first_row, last_row, first_col, last_col) = selection.bounds();
+        let mut selected = Vec::new();
+        for (row_idx, record) in self.visible.iter().enumerate() {
+            let rid = record.id.get();
+            if rid >= first_row && rid <= last_row {
+                for c in first_col..=last_col {
+                    if c < record.width() {
+                        selected.push((row_idx, c));
+                    }
+                }
+            }
+        }
+        selected
     }
 
     fn status_text(&self) -> String {
@@ -485,23 +524,13 @@ impl CsvEditorApp {
         );
         let rows = self.viewport.materialize_rows(&self.visible, width);
         ui.set_data_grid_rows(ids.grid, &rows)?;
-        ui.set_data_grid_model(ids.grid, Box::new(CsvGridModel { rows, has_header }))?;
+        ui.set_data_grid_model(
+            ids.grid,
+            Box::new(CsvGridModel::new(rows, width, has_header)),
+        )?;
+        let selected = self.selected_cells();
+        ui.set_data_grid_selection(ids.grid, &selected)?;
         if let Some(selection) = self.selection {
-            // Project the FULL rectangle (intersection of logical selection with current viewport)
-            // so that the observable highlight matches exactly what copy_selection will copy.
-            let (first_row, last_row, first_col, last_col) = selection.bounds();
-            let mut selected: Vec<(usize, usize)> = Vec::new();
-            for (row_idx, record) in self.visible.iter().enumerate() {
-                let rid = record.id.get();
-                if rid >= first_row && rid <= last_row {
-                    for c in first_col..=last_col {
-                        if c < record.width() {
-                            selected.push((row_idx, c));
-                        }
-                    }
-                }
-            }
-            ui.set_data_grid_selection(ids.grid, &selected)?;
             let value = self
                 .visible
                 .iter()
@@ -509,6 +538,8 @@ impl CsvEditorApp {
                 .and_then(|record| record.cell(selection.focus.column))
                 .unwrap_or("");
             ui.set_text(ids.inspector, value)?;
+        } else {
+            ui.set_text(ids.inspector, "")?;
         }
         let status = self.status_text();
         ui.set_text(ids.status, &status)
@@ -554,18 +585,18 @@ impl CsvEditorApp {
                     .as_ref()
                     .map_or(0, CsvEditorDocument::indexed_records)
             };
-            if self.viewport.next_page(total) {
-                self.selection = None;
-            } else if self
-                .document
-                .as_ref()
-                .is_some_and(CsvEditorDocument::is_complete)
-                || self.active_projection.is_some()
-            {
-                self.status = "End of view".to_owned();
+            if !self.viewport.next_page(total) {
+                if self
+                    .document
+                    .as_ref()
+                    .is_some_and(CsvEditorDocument::is_complete)
+                    || self.active_projection.is_some()
+                {
+                    self.status = "End of view".to_owned();
+                }
             }
-        } else if self.viewport.prev_page() {
-            self.selection = None;
+        } else {
+            self.viewport.prev_page();
         }
         self.refresh_page()
     }
@@ -582,7 +613,6 @@ impl CsvEditorApp {
         if trimmed.is_empty() {
             self.active_projection = None;
             self.viewport.reset();
-            self.selection = None;
             self.status = "Filter cleared; showing all records".to_owned();
             self.refresh_page()?;
             return self.refresh_widgets(ui).map_err(|e| e.to_string());
@@ -613,7 +643,23 @@ impl CsvEditorApp {
         let matches = proj.len();
         self.active_projection = Some(proj);
         self.viewport.reset();
-        self.selection = None;
+        if let Some(selection) = self.selection {
+            let (first_row, last_row, _, _) = selection.bounds();
+            let mut intersects = false;
+            if let Some(ref mut active) = self.active_projection {
+                for i in 0..active.len() {
+                    if let Ok(id) = active.get(i, &cancellation) {
+                        if id.get() >= first_row && id.get() <= last_row {
+                            intersects = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if !intersects {
+                self.selection = None;
+            }
+        }
         self.status = format!("Filter '{trimmed}': {matches} matching record(s)");
         self.refresh_page()?;
         self.refresh_widgets(ui).map_err(|e| e.to_string())
@@ -623,7 +669,6 @@ impl CsvEditorApp {
         self.active_projection = None;
         self.sort_column = None;
         self.viewport.reset();
-        self.selection = None;
         self.status = "Reset view to all document records".to_owned();
         self.refresh_page()?;
         self.refresh_widgets(ui).map_err(|e| e.to_string())
@@ -671,7 +716,6 @@ impl CsvEditorApp {
         let count = sorted.len();
         self.active_projection = Some(sorted);
         self.viewport.reset();
-        self.selection = None;
         let dir_str = match direction {
             SortDirection::Ascending => "ascending",
             SortDirection::Descending => "descending",
@@ -1272,20 +1316,23 @@ impl<B: Backend> App<B> for CsvEditorApp {
                 widget_id,
                 selected_ranges,
             } if widget_id == ids.grid => {
-                if let (Some((first_row, first_col)), Some((last_row, last_col))) =
-                    (selected_ranges.first(), selected_ranges.last())
-                {
+                if let (Some(&min_r), Some(&max_r), Some(&min_c), Some(&max_c)) = (
+                    selected_ranges.iter().map(|(r, _)| r).min(),
+                    selected_ranges.iter().map(|(r, _)| r).max(),
+                    selected_ranges.iter().map(|(_, c)| c).min(),
+                    selected_ranges.iter().map(|(_, c)| c).max(),
+                ) {
                     if let (Some(first), Some(last)) =
-                        (self.visible.get(*first_row), self.visible.get(*last_row))
+                        (self.visible.get(min_r), self.visible.get(max_r))
                     {
                         self.selection = Some(GridSelection {
                             anchor: GridPosition {
                                 record_id: first.id,
-                                column: *first_col,
+                                column: min_c,
                             },
                             focus: GridPosition {
                                 record_id: last.id,
-                                column: *last_col,
+                                column: max_c,
                             },
                         });
                         self.refresh_widgets(ui)?;
@@ -1634,6 +1681,86 @@ mod tests {
             ui.backend().size_writes.get(&window).copied(),
             Some(1),
             "window size applied exactly once via declarative render without app-level set_size"
+        );
+    }
+
+    #[test]
+    fn csv_grid_model_col_count_matches_materialized_width_for_ragged_input() {
+        let rows = vec![
+            vec!["h1".to_string(), "h2".to_string()],
+            vec![
+                "c1".to_string(),
+                "c2".to_string(),
+                "c3".to_string(),
+                "c4".to_string(),
+                "c5".to_string(),
+            ],
+        ];
+        let model = CsvGridModel::new(rows, 5, true);
+        assert_eq!(
+            model.col_count(),
+            5,
+            "col_count must reflect widest materialized row, not just first row"
+        );
+        assert_eq!(model.row_count(), 2);
+        assert_eq!(model.value_at(0, 0), "h1");
+        assert_eq!(model.value_at(0, 4), "");
+        assert_eq!(model.value_at(1, 4), "c5");
+    }
+
+    #[test]
+    fn rectangular_selection_projects_all_cells_and_survives_navigation_and_copy() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        app.build(&mut ui).unwrap();
+        let ids = app.widget_ids().unwrap();
+        let path = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/examples/assets/showcase/sales_pipeline.csv"
+        ));
+        app.open_source(path).unwrap();
+        app.confirm_import().unwrap();
+        app.advance_index().unwrap();
+        app.refresh_widgets(&mut ui).unwrap();
+
+        // Select a 2x2 rectangular block: rows 1..2, columns 0..1
+        app.update(
+            &mut ui,
+            UiEvent::GridSelectionChanged {
+                widget_id: ids.grid,
+                selected_ranges: vec![(1, 0), (1, 1), (2, 0), (2, 1)],
+            },
+        )
+        .unwrap();
+
+        // Verify the observable highlight in the grid contains all 4 cells
+        let selection = ui.backend().data_grid_selection(ids.grid).unwrap();
+        assert_eq!(
+            selection.len(),
+            4,
+            "grid highlight must project full rectangle, not just singleton focus"
+        );
+        assert!(selection.contains(&(1, 0)));
+        assert!(selection.contains(&(1, 1)));
+        assert!(selection.contains(&(2, 0)));
+        assert!(selection.contains(&(2, 1)));
+
+        // Copy command: verify clipboard receives the exact 2x2 cells
+        app.run_command(&mut ui, EditorCommand::Copy).unwrap();
+        let clipboard = app.clipboard.clone();
+        let lines: Vec<&str> = clipboard.lines().collect();
+        assert_eq!(lines.len(), 2, "copied TSV has 2 rows");
+        assert_eq!(lines[0].split('\t').count(), 2, "copied TSV has 2 columns in row 1");
+        assert_eq!(lines[1].split('\t').count(), 2, "copied TSV has 2 columns in row 2");
+
+        // Sorting: selection must be preserved
+        app.run_sort(&mut ui).unwrap();
+        assert!(app.selection.is_some(), "sort must preserve selection");
+        let selection_after_sort = ui.backend().data_grid_selection(ids.grid).unwrap();
+        assert_eq!(
+            selection_after_sort.len(),
+            4,
+            "grid highlight remains 4 cells after sort"
         );
     }
 }
