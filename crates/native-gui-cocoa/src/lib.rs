@@ -58,7 +58,7 @@
 // outlives its owner. The shared trait has no capability query, so the
 // capability report is the typed
 // `GuiError::UnsupportedCapability("tray_icon")` refusal when the shared
-// status bar is unavailable (`NRG_DISABLE_SYSTEM_TRAY` forces it, mirroring
+// status bar is unavailable (`NATIVE_GUI_DISABLE_SYSTEM_TRAY` forces it, mirroring
 // the GTK probe).
 //
 // The shared accessibility metadata (CAP-001) is applied through the
@@ -71,7 +71,7 @@
 //
 // The collection controls (ListView, TreeView, DataList, DataGrid) map to
 // `NSTableView`/`NSOutlineView` inside an `NSScrollView`, driven by a
-// runtime-declared `NRGTableBridge` data source/delegate (B-200): the bridge
+// runtime-declared `NativeGuiTableBridge` data source/delegate (B-200): the bridge
 // answers `numberOfRowsInTableView:`/`tableView:objectValueForTableColumn:row:`
 // for the flat kinds and `outlineView:numberOfChildrenOfItem:`/`child:ofItem:`
 // for the tree, reports `SelectionChanged`/`MultiSelectionChanged` from
@@ -283,7 +283,7 @@ const NS_BUTTON_TYPE_RADIO: u64 = 4;
 /// `NSControlStateValue` values.
 const NS_CONTROL_STATE_OFF: i64 = 0;
 const NS_CONTROL_STATE_ON: i64 = 1;
-/// Action-target kinds shared by the `NRGActionTarget` ObjC class.
+/// Action-target kinds shared by the `NativeGuiActionTarget` ObjC class.
 const ACTION_KIND_CLICKED: u64 = 0;
 const ACTION_KIND_MENU_ITEM: u64 = 1;
 const ACTION_KIND_LINK: u64 = 2;
@@ -980,7 +980,7 @@ unsafe extern "C-unwind" fn handle_image_activated(this: id, _cmd: Sel, _sender:
 unsafe extern "C-unwind" fn handle_window_will_close(this: id, _cmd: Sel, _notification: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         push_bridged_event(UiEvent::WindowClosed {
             widget_id: WidgetId(widget_id),
         });
@@ -990,8 +990,8 @@ unsafe extern "C-unwind" fn handle_window_will_close(this: id, _cmd: Sel, _notif
 unsafe extern "C-unwind" fn handle_window_should_close(this: id, _cmd: Sel, _window: id) -> BOOL {
     // SAFETY: AppKit invokes this delegate on the main thread; the delegate's widget and guard ivars remain live for the callback.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
-        let guarded: u64 = *this.get_ivar("nrgCloseGuard");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
+        let guarded: u64 = *this.get_ivar("nativeGuiCloseGuard");
         if guarded != 0 {
             push_bridged_event(UiEvent::CloseRequested {
                 widget_id: WidgetId(widget_id),
@@ -1009,7 +1009,7 @@ unsafe extern "C-unwind" fn handle_window_did_resize(this: id, _cmd: Sel, notifi
         if notification == nil {
             return;
         }
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let window: id = msg_send![notification, object];
         if window == nil {
             return;
@@ -1406,30 +1406,30 @@ fn open_font_panel(widget_id: WidgetId) {
 
 /// Returns the process-wide action target class, registering it on first use.
 fn action_target_class() -> &'static Class {
-    if let Some(class) = class_get("NRGActionTarget") {
+    if let Some(class) = class_get("NativeGuiActionTarget") {
         return class;
     }
-    let mut decl = ClassDecl::new("NRGActionTarget", class!(NSObject))
-        .expect("NRGActionTarget class registration");
+    let mut decl = ClassDecl::new("NativeGuiActionTarget", class!(NSObject))
+        .expect("NativeGuiActionTarget class registration");
     decl.add_ivar::<u64>("nrgKind");
     decl.add_ivar::<u64>("nrgFirstId");
     decl.add_ivar::<u64>("nrgSecondId");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
-            sel!(nrgHandleAction:),
+            sel!(nativeGuiHandleAction:),
             handle_action as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
-            sel!(ngrsHandleAction:),
+            sel!(nativeGuiHandleAction:),
             handle_action as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
-            sel!(nrgHandleImageActivated:),
+            sel!(nativeGuiHandleImageActivated:),
             handle_image_activated as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
-            sel!(ngrsHandleImageActivated:),
+            sel!(nativeGuiHandleImageActivated:),
             handle_image_activated as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
@@ -1442,13 +1442,13 @@ fn action_target_class() -> &'static Class {
 
 /// Returns the process-wide window delegate class, registering it on first use.
 fn window_delegate_class() -> &'static Class {
-    if let Some(class) = class_get("NRGWindowDelegate") {
+    if let Some(class) = class_get("NativeGuiWindowDelegate") {
         return class;
     }
-    let mut decl = ClassDecl::new("NRGWindowDelegate", class!(NSObject))
-        .expect("NRGWindowDelegate class registration");
-    decl.add_ivar::<u64>("nrgWidgetId");
-    decl.add_ivar::<u64>("nrgCloseGuard");
+    let mut decl = ClassDecl::new("NativeGuiWindowDelegate", class!(NSObject))
+        .expect("NativeGuiWindowDelegate class registration");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
+    decl.add_ivar::<u64>("nativeGuiCloseGuard");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
@@ -1555,7 +1555,7 @@ unsafe fn new_native_menu_item(
         let item: id = msg_send![
             uninit,
             initWithTitle: title,
-            action: sel!(nrgHandleAction:),
+            action: sel!(nativeGuiHandleAction:),
             keyEquivalent: key_string,
         ];
         release_object(title);
@@ -1615,8 +1615,8 @@ unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let delegate: id = msg_send![window_delegate_class(), new];
-        (*delegate).set_ivar("nrgWidgetId", widget_id.0);
-        (*delegate).set_ivar("nrgCloseGuard", 0u64);
+        (*delegate).set_ivar("nativeGuiWidgetId", widget_id.0);
+        (*delegate).set_ivar("nativeGuiCloseGuard", 0u64);
         delegate
     }
 }
@@ -1634,7 +1634,7 @@ unsafe impl objc2::encode::Encode for CanvasDirtyRect {
     const ENCODING: objc2::encode::Encoding = NSRect::ENCODING;
 }
 
-/// `NSRect` passed to the `NRGImageView` `drawRect:` override.
+/// `NSRect` passed to the `NativeGuiImageView` `drawRect:` override.
 #[repr(transparent)]
 #[derive(Clone, Copy)]
 struct ImageDirtyRect(NSRect);
@@ -2111,7 +2111,7 @@ unsafe fn apply_canvas_page_shadow(view: id) {
 unsafe extern "C-unwind" fn draw_canvas_rect(this: id, _cmd: Sel, _dirty: CanvasDirtyRect) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let surface = CANVAS_SURFACES.with(|surfaces| surfaces.borrow().get(&widget_id).cloned());
         let scene = CANVAS_SCENES.with(|scenes| scenes.borrow().get(&widget_id).cloned());
         // White background, then the raster surface, then scene primitives.
@@ -2201,7 +2201,7 @@ unsafe fn event_modifiers(event: id) -> (bool, bool, bool) {
 unsafe extern "C-unwind" fn canvas_key_down(this: id, _cmd: Sel, event: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let characters: id = msg_send![event, characters];
         let text = nsstring_to_string(characters);
         let key_name: id = msg_send![event, charactersIgnoringModifiers];
@@ -2226,7 +2226,7 @@ unsafe extern "C-unwind" fn canvas_key_down(this: id, _cmd: Sel, event: id) {
 unsafe extern "C-unwind" fn canvas_key_up(this: id, _cmd: Sel, event: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let key_name: id = msg_send![event, charactersIgnoringModifiers];
         let (ctrl, shift, alt) = event_modifiers(event);
         push_bridged_event(UiEvent::KeyUp {
@@ -2259,7 +2259,7 @@ fn canvas_view_class() -> &'static Class {
     }
     let mut decl =
         ClassDecl::new("NRGCanvasView", class!(NSView)).expect("NRGCanvasView class registration");
-    decl.add_ivar::<u64>("nrgWidgetId");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
@@ -2292,13 +2292,13 @@ fn canvas_view_class() -> &'static Class {
 /// pointer clicks arrive through `NSClickGestureRecognizer` targets wired in
 /// `wire_events`.
 fn image_view_class() -> &'static Class {
-    if let Some(class) = class_get("NRGImageView") {
+    if let Some(class) = class_get("NativeGuiImageView") {
         return class;
     }
-    let mut decl = ClassDecl::new("NRGImageView", class!(NSImageView))
-        .expect("NRGImageView class registration");
-    decl.add_ivar::<u64>("nrgWidgetId");
-    decl.add_ivar::<u8>("nrgImageCover");
+    let mut decl = ClassDecl::new("NativeGuiImageView", class!(NSImageView))
+        .expect("NativeGuiImageView class registration");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
+    decl.add_ivar::<u8>("nativeGuiImageCover");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
@@ -2339,7 +2339,7 @@ unsafe extern "C-unwind" fn image_key_down(this: id, _cmd: Sel, event: id) {
         let characters: id = msg_send![event, characters];
         let text = nsstring_to_string(characters);
         if text == "\r" || text == " " {
-            let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+            let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
             push_bridged_event(UiEvent::Activated {
                 widget_id: WidgetId(widget_id),
                 index: None,
@@ -2353,7 +2353,7 @@ unsafe extern "C-unwind" fn image_key_down(this: id, _cmd: Sel, event: id) {
 unsafe extern "C-unwind" fn image_draw_rect(this: id, _cmd: Sel, dirty: ImageDirtyRect) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        if *this.get_ivar::<u8>("nrgImageCover") == 0 {
+        if *this.get_ivar::<u8>("nativeGuiImageCover") == 0 {
             let _: () = msg_send![super(this, class!(NSImageView)), drawRect: dirty];
             return;
         }
@@ -2623,16 +2623,16 @@ unsafe fn display_info_for_window(window: id) -> Option<native_gui_core::Display
 /// `NSApplicationDidChangeScreenParametersNotification` per window; the ivar
 /// carries that window so the callback can re-report its display.
 fn display_observer_class() -> &'static Class {
-    if let Some(class) = class_get("NGRSDisplayObserver") {
+    if let Some(class) = class_get("NativeGuiDisplayObserver") {
         return class;
     }
-    let mut decl = ClassDecl::new("NGRSDisplayObserver", class!(NSObject))
-        .expect("NGRSDisplayObserver class registration");
-    decl.add_ivar::<u64>("ngrsWindowId");
+    let mut decl = ClassDecl::new("NativeGuiDisplayObserver", class!(NSObject))
+        .expect("NativeGuiDisplayObserver class registration");
+    decl.add_ivar::<u64>("nativeGuiWindowId");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
-            sel!(ngrsScreenParametersChanged:),
+            sel!(nativeGuiScreenParametersChanged:),
             handle_screen_parameters_changed as unsafe extern "C-unwind" fn(id, Sel, id),
         );
     }
@@ -2650,7 +2650,7 @@ unsafe extern "C-unwind" fn handle_screen_parameters_changed(
 ) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let window_bits: u64 = *this.get_ivar("ngrsWindowId");
+        let window_bits: u64 = *this.get_ivar("nativeGuiWindowId");
         let window = window_bits as usize as id;
         if window == nil {
             return;
@@ -2668,13 +2668,13 @@ unsafe fn install_display_observer(window: id) -> id {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let observer: id = msg_send![display_observer_class(), new];
-        (*observer).set_ivar("ngrsWindowId", window as usize as u64);
+        (*observer).set_ivar("nativeGuiWindowId", window as usize as u64);
         let center: id = msg_send![class!(NSNotificationCenter), defaultCenter];
         let name = make_nsstring(SCREEN_PARAMETERS_NOTIFICATION);
         let _: () = msg_send![
             center,
             addObserver: observer,
-            selector: sel!(ngrsScreenParametersChanged:),
+            selector: sel!(nativeGuiScreenParametersChanged:),
             name: name,
             object: nil
         ];
@@ -2899,12 +2899,12 @@ unsafe impl objc2::encode::Encode for SelectedItemOut {
 /// registering it on first use. One delegate instance per completion-enabled
 /// `TextInput`; the ivar carries its widget id.
 fn completion_delegate_class() -> &'static Class {
-    if let Some(class) = class_get("NGRSCompletionDelegate") {
+    if let Some(class) = class_get("NativeGuiCompletionDelegate") {
         return class;
     }
-    let mut decl = ClassDecl::new("NGRSCompletionDelegate", class!(NSObject))
-        .expect("NGRSCompletionDelegate class registration");
-    decl.add_ivar::<u64>("ngrsWidgetId");
+    let mut decl = ClassDecl::new("NativeGuiCompletionDelegate", class!(NSObject))
+        .expect("NativeGuiCompletionDelegate class registration");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
@@ -2941,7 +2941,7 @@ unsafe fn make_completion_delegate(widget_id: WidgetId) -> id {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let delegate: id = msg_send![completion_delegate_class(), new];
-        (*delegate).set_ivar("ngrsWidgetId", widget_id.0);
+        (*delegate).set_ivar("nativeGuiWidgetId", widget_id.0);
         delegate
     }
 }
@@ -2988,7 +2988,7 @@ unsafe extern "C-unwind" fn handle_completions(
         if marked == YES {
             return array;
         }
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let value: id = msg_send![text_view, string];
         let text = nsstring_to_string(value);
         let (prefix, query, suffix) =
@@ -3059,7 +3059,7 @@ unsafe extern "C-unwind" fn handle_completion_text_changed(this: id, _cmd: Sel, 
         if text_view == nil {
             return;
         }
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let marked: BOOL = msg_send![text_view, hasMarkedText];
         if marked == YES {
             let outcome = COMPLETIONS.with(|map| {
@@ -3093,7 +3093,7 @@ unsafe extern "C-unwind" fn handle_completion_editing_ended(
     _notification: id,
 ) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-    let widget_id: u64 = unsafe { *this.get_ivar("ngrsWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nativeGuiWidgetId") };
     let outcome = COMPLETIONS.with(|map| {
         map.borrow_mut()
             .get_mut(&widget_id)
@@ -3118,7 +3118,7 @@ unsafe extern "C-unwind" fn handle_completion_command(
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         if command == sel!(cancelOperation:) {
-            let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+            let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
             let outcome = COMPLETIONS.with(|map| {
                 map.borrow_mut()
                     .get_mut(&widget_id)
@@ -3142,7 +3142,7 @@ fn rich_text_delegate_class() -> &'static Class {
     }
     let mut decl = ClassDecl::new("NRGRichTextDelegate", class!(NSObject))
         .expect("NRGRichTextDelegate class registration");
-    decl.add_ivar::<u64>("nrgWidgetId");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
@@ -3162,7 +3162,7 @@ unsafe fn make_rich_text_delegate(widget_id: WidgetId) -> id {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let delegate: id = msg_send![rich_text_delegate_class(), new];
-        (*delegate).set_ivar("nrgWidgetId", widget_id.0);
+        (*delegate).set_ivar("nativeGuiWidgetId", widget_id.0);
         delegate
     }
 }
@@ -3179,7 +3179,7 @@ unsafe extern "C-unwind" fn handle_rich_text_did_change(this: id, _cmd: Sel, not
         if text_view == nil {
             return;
         }
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let str_obj: id = msg_send![text_view, string];
         let text = nsstring_to_string(str_obj);
         push_bridged_event(UiEvent::TextChanged {
@@ -3205,7 +3205,7 @@ unsafe extern "C-unwind" fn handle_rich_text_selection_did_change(
         if text_view == nil {
             return;
         }
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let range: NSRange = msg_send![text_view, selectedRange];
         let str_obj: id = msg_send![text_view, string];
         let length: usize = msg_send![str_obj, length];
@@ -3441,13 +3441,13 @@ struct ToolbarWiring {
 /// application-owned [`ToolId`], so a click or a validation can map back to
 /// the shared row without a per-item object.
 fn toolbar_tool_identifier(widget_id: WidgetId, tool_id: ToolId) -> String {
-    format!("ngrs.tool.{}.{}", widget_id.0, tool_id.0)
+    format!("native_gui.tool.{}.{}", widget_id.0, tool_id.0)
 }
 
 /// Parses [`toolbar_tool_identifier`] back into `(widget, tool)`; `None` for
 /// any identifier this lane did not mint (including standard ones).
 fn parse_toolbar_tool_identifier(identifier: &str) -> Option<(WidgetId, ToolId)> {
-    let rest = identifier.strip_prefix("ngrs.tool.")?;
+    let rest = identifier.strip_prefix("native_gui.tool.")?;
     let (widget, tool) = rest.split_once('.')?;
     Some((WidgetId(widget.parse().ok()?), ToolId(tool.parse().ok()?)))
 }
@@ -3456,12 +3456,12 @@ fn parse_toolbar_tool_identifier(identifier: &str) -> Option<(WidgetId, ToolId)>
 /// on first use. One instance per `Toolbar` widget; the ivar carries its
 /// widget id.
 fn toolbar_delegate_class() -> &'static Class {
-    if let Some(class) = class_get("NGRSToolbarDelegate") {
+    if let Some(class) = class_get("NativeGuiToolbarDelegate") {
         return class;
     }
-    let mut decl = ClassDecl::new("NGRSToolbarDelegate", class!(NSObject))
-        .expect("NGRSToolbarDelegate class registration");
-    decl.add_ivar::<u64>("ngrsWidgetId");
+    let mut decl = ClassDecl::new("NativeGuiToolbarDelegate", class!(NSObject))
+        .expect("NativeGuiToolbarDelegate class registration");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
@@ -3486,7 +3486,7 @@ unsafe fn make_toolbar_delegate(widget_id: WidgetId) -> id {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let delegate: id = msg_send![toolbar_delegate_class(), new];
-        (*delegate).set_ivar("ngrsWidgetId", widget_id.0);
+        (*delegate).set_ivar("nativeGuiWidgetId", widget_id.0);
         delegate
     }
 }
@@ -3531,7 +3531,7 @@ unsafe extern "C-unwind" fn handle_toolbar_allowed_identifiers(
 ) -> id {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("ngrsWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let identifiers: Vec<String> = TOOLBARS.with(|map| {
             map.borrow()
                 .get(&widget_id)
@@ -3626,7 +3626,7 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
             TOOLBARS.with(|map| map.borrow().get(&widget_id.0).map(|wiring| wiring.target));
         if let Some(target) = target {
             let _: () = msg_send![item, setTarget: target];
-            let _: () = msg_send![item, setAction: sel!(ngrsHandleAction:)];
+            let _: () = msg_send![item, setAction: sel!(nativeGuiHandleAction:)];
         }
         let enabled: BOOL = if tool.enabled { YES } else { NO };
         let _: () = msg_send![item, setEnabled: enabled];
@@ -4428,10 +4428,10 @@ unsafe fn apply_flat_rows_update(table: id, update: FlatRowsUpdate) {
     }
 }
 
-/// `NRGTableBridge` data source: row count for the flat collection tables.
+/// `NativeGuiTableBridge` data source: row count for the flat collection tables.
 unsafe extern "C-unwind" fn table_number_of_rows(this: id, _cmd: Sel, _table: id) -> i64 {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nativeGuiWidgetId") };
     COLLECTIONS
         .with(|collections| {
             collections
@@ -4442,7 +4442,7 @@ unsafe extern "C-unwind" fn table_number_of_rows(this: id, _cmd: Sel, _table: id
         .map_or(0, |count| count as i64)
 }
 
-/// `NRGTableBridge` data source: cell value for the flat collection tables.
+/// `NativeGuiTableBridge` data source: cell value for the flat collection tables.
 unsafe extern "C-unwind" fn table_object_value(
     this: id,
     _cmd: Sel,
@@ -4452,7 +4452,7 @@ unsafe extern "C-unwind" fn table_object_value(
 ) -> id {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let col = column_index(column);
         let value = COLLECTIONS.with(|collections| {
             collections
@@ -4468,14 +4468,14 @@ unsafe extern "C-unwind" fn table_object_value(
     }
 }
 
-/// `NRGTableBridge` delegate: the selection changed on a table or outline.
+/// `NativeGuiTableBridge` delegate: the selection changed on a table or outline.
 /// Reports text + index like the GTK lane and follows with
 /// `MultiSelectionChanged` while multiple selection is enabled.
 /// For `DataGrid`, reports cell selection via `GridCellClicked` and `GridSelectionChanged`.
 unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, notification: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let table: id = msg_send![notification, object];
         if table == nil {
             return;
@@ -4565,11 +4565,11 @@ unsafe extern "C-unwind" fn table_selection_did_change(this: id, _cmd: Sel, noti
     }
 }
 
-/// `NRGTableBridge` delegate: leading grid rows float, which is how the
+/// `NativeGuiTableBridge` delegate: leading grid rows float, which is how the
 /// frozen rows of `set_data_grid_frozen_panes` stay visible while scrolling.
 unsafe extern "C-unwind" fn table_is_group_row(this: id, _cmd: Sel, _table: id, row: i64) -> BOOL {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nativeGuiWidgetId") };
     let frozen = COLLECTIONS.with(|collections| {
         collections
             .borrow()
@@ -4583,11 +4583,11 @@ unsafe extern "C-unwind" fn table_is_group_row(this: id, _cmd: Sel, _table: id, 
     }
 }
 
-/// `NRGTableBridge` delegate: per-row height override for a `DataGrid`.
+/// `NativeGuiTableBridge` delegate: per-row height override for a `DataGrid`.
 unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, row: i64) -> f64 {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let height = COLLECTIONS.with(|collections| {
             collections
                 .borrow()
@@ -4604,7 +4604,7 @@ unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, 
     }
 }
 
-/// `NRGTableBridge` action: the table's `doubleAction` fired (row/line
+/// `NativeGuiTableBridge` action: the table's `doubleAction` fired (row/line
 /// activation). AppKit provides no index argument, so the row is read back
 /// from the sender's `clickedRow`.
 ///
@@ -4615,7 +4615,7 @@ unsafe extern "C-unwind" fn table_height_of_row(this: id, _cmd: Sel, table: id, 
 unsafe extern "C-unwind" fn table_handle_activation(this: id, _cmd: Sel, sender: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let row: i64 = msg_send![sender, clickedRow];
         if row < 0 {
             return;
@@ -4710,7 +4710,7 @@ unsafe fn grid_cell_attribute_font(base_font: id, attr: &native_gui_core::widget
     }
 }
 
-/// `NRGTableBridge` delegate: configure cell highlight and formatting before
+/// `NativeGuiTableBridge` delegate: configure cell highlight and formatting before
 /// drawing. Provides native cell/range selection highlighting for `DataGrid`
 /// and applies the model's `GridCellAttr` (B-874) with the same precedence
 /// the GTK/Win32 painters use: the selection background wins over the
@@ -4731,7 +4731,7 @@ unsafe extern "C-unwind" fn table_will_display_cell(
         if cell == nil || row < 0 {
             return;
         }
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let col = column_index(column);
         let r = row as usize;
         let is_grid_and_selected = COLLECTIONS.with(|collections| {
@@ -4794,7 +4794,7 @@ unsafe extern "C-unwind" fn table_will_display_cell(
     }
 }
 
-/// `NRGTableBridge` delegate: the per-cell edit gate. AppKit asks this before
+/// `NativeGuiTableBridge` delegate: the per-cell edit gate. AppKit asks this before
 /// it opens the in-place editor (double-click or `editColumn:row:...`), so it
 /// is where the portable editor contract lives (B-874): only a model-backed
 /// `DataGrid` cell whose `DataGridModel` reports `GridCellEditor::Text` is
@@ -4812,7 +4812,7 @@ unsafe extern "C-unwind" fn table_should_edit_cell(
         if row < 0 || column == nil {
             return NO;
         }
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let col = column_index(column);
         if grid_cell_is_text_editable(widget_id, row as usize, col) {
             YES
@@ -4822,7 +4822,7 @@ unsafe extern "C-unwind" fn table_should_edit_cell(
     }
 }
 
-/// `NRGTableBridge` data source: AppKit's in-place edit commit. A cell-based
+/// `NativeGuiTableBridge` data source: AppKit's in-place edit commit. A cell-based
 /// `NSTableView` sends this when editing ends with a value (Return or a focus
 /// change); Escape tears the field editor down without this call, so a
 /// cancelled edit stays a genuine no-op - the contract the book's data-grid
@@ -4844,7 +4844,7 @@ unsafe extern "C-unwind" fn table_set_object_value(
         if value == nil || row < 0 || column == nil {
             return;
         }
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let col = column_index(column);
         let r = row as usize;
         let new_value = nsstring_to_string(value);
@@ -4866,7 +4866,7 @@ unsafe extern "C-unwind" fn table_set_object_value(
     }
 }
 
-/// `NRGTableBridge` delegate: whether a table column can be selected.
+/// `NativeGuiTableBridge` delegate: whether a table column can be selected.
 /// For `DataGrid`, selecting a column selects all cells in that column.
 unsafe extern "C-unwind" fn table_should_select_column(
     this: id,
@@ -4876,7 +4876,7 @@ unsafe extern "C-unwind" fn table_should_select_column(
 ) -> BOOL {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let col = column_index(column);
         let (is_grid, ordered) = COLLECTIONS.with(|collections| {
             let mut collections = collections.borrow_mut();
@@ -4907,7 +4907,7 @@ unsafe extern "C-unwind" fn table_should_select_column(
     }
 }
 
-/// `NRGTableBridge` delegate: whether a table row can be selected.
+/// `NativeGuiTableBridge` delegate: whether a table row can be selected.
 unsafe extern "C-unwind" fn table_should_select_row(
     _this: id,
     _cmd: Sel,
@@ -4917,7 +4917,7 @@ unsafe extern "C-unwind" fn table_should_select_row(
     YES
 }
 
-/// `NRGTableBridge` action: click handler on the table view.
+/// `NativeGuiTableBridge` action: click handler on the table view.
 /// Emits `GridCellClicked` and `GridSelectionChanged` for `DataGrid` cells.
 unsafe extern "C-unwind" fn table_handle_click(this: id, _cmd: Sel, sender: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
@@ -4925,7 +4925,7 @@ unsafe extern "C-unwind" fn table_handle_click(this: id, _cmd: Sel, sender: id) 
         if sender == nil {
             return;
         }
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let row: i64 = msg_send![sender, clickedRow];
         let col: i64 = msg_send![sender, clickedColumn];
         if row < 0 || col < 0 {
@@ -5002,7 +5002,7 @@ unsafe fn row_pasteboard_writer(widget_id: u64, row: i64) -> id {
     }
 }
 
-/// `NRGTableBridge` data source: drag payload for a table row.
+/// `NativeGuiTableBridge` data source: drag payload for a table row.
 unsafe extern "C-unwind" fn table_pasteboard_writer(
     this: id,
     _cmd: Sel,
@@ -5011,12 +5011,12 @@ unsafe extern "C-unwind" fn table_pasteboard_writer(
 ) -> id {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         row_pasteboard_writer(widget_id, row)
     }
 }
 
-/// `NRGTableBridge` data source: drag payload for an outline node (the
+/// `NativeGuiTableBridge` data source: drag payload for an outline node (the
 /// display row is what the shared event contract carries).
 unsafe extern "C-unwind" fn outline_pasteboard_writer(
     this: id,
@@ -5026,13 +5026,13 @@ unsafe extern "C-unwind" fn outline_pasteboard_writer(
 ) -> id {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let row: i64 = msg_send![outline, rowForItem: item];
         row_pasteboard_writer(widget_id, row)
     }
 }
 
-/// `NRGTableBridge` delegate: a row drag began on a table.
+/// `NativeGuiTableBridge` delegate: a row drag began on a table.
 unsafe extern "C-unwind" fn table_drag_begin(
     this: id,
     _cmd: Sel,
@@ -5043,7 +5043,7 @@ unsafe extern "C-unwind" fn table_drag_begin(
 ) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let indices = index_set_values(row_indexes);
         if !indices.is_empty() {
             push_bridged_event(UiEvent::DragStarted {
@@ -5054,7 +5054,7 @@ unsafe extern "C-unwind" fn table_drag_begin(
     }
 }
 
-/// `NRGTableBridge` delegate: a row drag began on an outline view.
+/// `NativeGuiTableBridge` delegate: a row drag began on an outline view.
 unsafe extern "C-unwind" fn outline_drag_begin(
     this: id,
     _cmd: Sel,
@@ -5065,7 +5065,7 @@ unsafe extern "C-unwind" fn outline_drag_begin(
 ) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let mut indices = Vec::new();
         if items != nil {
             let count: u64 = msg_send![items, count];
@@ -5086,7 +5086,7 @@ unsafe extern "C-unwind" fn outline_drag_begin(
     }
 }
 
-/// `NRGTableBridge` data source: accept the row payload on drag-enabled
+/// `NativeGuiTableBridge` data source: accept the row payload on drag-enabled
 /// tables.
 unsafe extern "C-unwind" fn table_validate_drop(
     this: id,
@@ -5097,7 +5097,7 @@ unsafe extern "C-unwind" fn table_validate_drop(
     _operation: u64,
 ) -> u64 {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nativeGuiWidgetId") };
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     if unsafe { drag_target_accepts(widget_id, info) } {
         NS_DRAG_OPERATION_MOVE
@@ -5106,7 +5106,7 @@ unsafe extern "C-unwind" fn table_validate_drop(
     }
 }
 
-/// `NRGTableBridge` data source: report the dropped rows.
+/// `NativeGuiTableBridge` data source: report the dropped rows.
 unsafe extern "C-unwind" fn table_accept_drop(
     this: id,
     _cmd: Sel,
@@ -5117,7 +5117,7 @@ unsafe extern "C-unwind" fn table_accept_drop(
 ) -> BOOL {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let source_indices = pasteboard_row_indices(info);
         if source_indices.is_empty() {
             return NO;
@@ -5138,7 +5138,7 @@ unsafe extern "C-unwind" fn table_accept_drop(
     }
 }
 
-/// `NRGTableBridge` data source: accept the row payload on drag-enabled
+/// `NativeGuiTableBridge` data source: accept the row payload on drag-enabled
 /// outline views.
 unsafe extern "C-unwind" fn outline_validate_drop(
     this: id,
@@ -5149,7 +5149,7 @@ unsafe extern "C-unwind" fn outline_validate_drop(
     _child_index: i64,
 ) -> u64 {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nativeGuiWidgetId") };
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     if unsafe { drag_target_accepts(widget_id, info) } {
         NS_DRAG_OPERATION_MOVE
@@ -5158,7 +5158,7 @@ unsafe extern "C-unwind" fn outline_validate_drop(
     }
 }
 
-/// `NRGTableBridge` data source: report the dropped outline rows. The
+/// `NativeGuiTableBridge` data source: report the dropped outline rows. The
 /// `(item, child_index)` target is mapped to a display-row insertion index.
 unsafe extern "C-unwind" fn outline_accept_drop(
     this: id,
@@ -5170,7 +5170,7 @@ unsafe extern "C-unwind" fn outline_accept_drop(
 ) -> BOOL {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let source_indices = pasteboard_row_indices(info);
         if source_indices.is_empty() {
             return NO;
@@ -5195,7 +5195,7 @@ unsafe extern "C-unwind" fn outline_accept_drop(
     }
 }
 
-/// `NRGTableBridge` data source: children of an outline node (the root is
+/// `NativeGuiTableBridge` data source: children of an outline node (the root is
 /// the `nil` item).
 unsafe extern "C-unwind" fn outline_number_of_children(
     this: id,
@@ -5204,7 +5204,7 @@ unsafe extern "C-unwind" fn outline_number_of_children(
     item: id,
 ) -> i64 {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nativeGuiWidgetId") };
     COLLECTIONS
         .with(|collections| {
             collections.borrow().get(&widget_id).map(|entry| {
@@ -5224,7 +5224,7 @@ unsafe extern "C-unwind" fn outline_number_of_children(
         .map_or(0, |count| count as i64)
 }
 
-/// `NRGTableBridge` data source: whether an outline node can be expanded.
+/// `NativeGuiTableBridge` data source: whether an outline node can be expanded.
 unsafe extern "C-unwind" fn outline_is_expandable(
     this: id,
     _cmd: Sel,
@@ -5232,7 +5232,7 @@ unsafe extern "C-unwind" fn outline_is_expandable(
     item: id,
 ) -> BOOL {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nativeGuiWidgetId") };
     let expandable = COLLECTIONS.with(|collections| {
         let collections = collections.borrow();
         let Some(entry) = collections.get(&widget_id) else {
@@ -5254,7 +5254,7 @@ unsafe extern "C-unwind" fn outline_is_expandable(
     }
 }
 
-/// `NRGTableBridge` data source: child node identity of an outline node.
+/// `NativeGuiTableBridge` data source: child node identity of an outline node.
 unsafe extern "C-unwind" fn outline_child(
     this: id,
     _cmd: Sel,
@@ -5266,7 +5266,7 @@ unsafe extern "C-unwind" fn outline_child(
         return nil;
     }
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-    let widget_id: u64 = unsafe { *this.get_ivar("nrgWidgetId") };
+    let widget_id: u64 = unsafe { *this.get_ivar("nativeGuiWidgetId") };
     COLLECTIONS.with(|collections| {
         let collections = collections.borrow();
         let Some(entry) = collections.get(&widget_id) else {
@@ -5292,7 +5292,7 @@ unsafe extern "C-unwind" fn outline_child(
     })
 }
 
-/// `NRGTableBridge` data source: outline node label.
+/// `NativeGuiTableBridge` data source: outline node label.
 unsafe extern "C-unwind" fn outline_object_value(
     this: id,
     _cmd: Sel,
@@ -5302,7 +5302,7 @@ unsafe extern "C-unwind" fn outline_object_value(
 ) -> id {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let widget_id: u64 = *this.get_ivar("nrgWidgetId");
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let col = column_index(column);
         let value = COLLECTIONS.with(|collections| {
             collections
@@ -5329,12 +5329,12 @@ unsafe extern "C-unwind" fn outline_object_value(
 /// protocol is selector-sensitive, and the live macOS smoke in
 /// `docs/backlog.md` B-200 is what confirms the runtime wiring.
 fn table_bridge_class() -> &'static Class {
-    if let Some(class) = class_get("NRGTableBridge") {
+    if let Some(class) = class_get("NativeGuiTableBridge") {
         return class;
     }
-    let mut decl = ClassDecl::new("NRGTableBridge", class!(NSObject))
-        .expect("NRGTableBridge class registration");
-    decl.add_ivar::<u64>("nrgWidgetId");
+    let mut decl = ClassDecl::new("NativeGuiTableBridge", class!(NSObject))
+        .expect("NativeGuiTableBridge class registration");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
@@ -5358,7 +5358,7 @@ fn table_bridge_class() -> &'static Class {
             table_height_of_row as unsafe extern "C-unwind" fn(id, Sel, id, i64) -> f64,
         );
         decl.add_method(
-            sel!(nrgHandleActivation:),
+            sel!(nativeGuiHandleActivation:),
             table_handle_activation as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
@@ -5386,7 +5386,7 @@ fn table_bridge_class() -> &'static Class {
             table_should_select_row as unsafe extern "C-unwind" fn(id, Sel, id, i64) -> BOOL,
         );
         decl.add_method(
-            sel!(nrgHandleClick:),
+            sel!(nativeGuiHandleClick:),
             table_handle_click as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
@@ -5446,7 +5446,7 @@ unsafe fn make_table_bridge(widget_id: WidgetId) -> id {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let bridge: id = msg_send![table_bridge_class(), new];
-        (*bridge).set_ivar("nrgWidgetId", widget_id.0);
+        (*bridge).set_ivar("nativeGuiWidgetId", widget_id.0);
         bridge
     }
 }
@@ -5628,14 +5628,14 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
                 let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
                 let _: () = msg_send![view, setTarget: target];
-                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
             WidgetKind::LinkLabel => {
                 // The clicked URL is resolved from the link registry at click time.
                 let target = make_action_target(ACTION_KIND_LINK, spec.id.0, 0);
                 let _: () = msg_send![view, setTarget: target];
-                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
             WidgetKind::FileChooserDialog => {
@@ -5646,7 +5646,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 });
                 let target = make_action_target(ACTION_KIND_FILE_CHOOSER, spec.id.0, 0);
                 let _: () = msg_send![view, setTarget: target];
-                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
             WidgetKind::ColorDialog | WidgetKind::FontDialog => {
@@ -5658,14 +5658,14 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 };
                 let target = make_action_target(kind, spec.id.0, 0);
                 let _: () = msg_send![view, setTarget: target];
-                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
             WidgetKind::AlertDialog => {
                 // The click shows the registered message as an `NSAlert`.
                 let target = make_action_target(ACTION_KIND_ALERT, spec.id.0, 0);
                 let _: () = msg_send![view, setTarget: target];
-                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
             WidgetKind::Calendar => {
@@ -5678,7 +5678,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 }
                 let target = make_action_target(ACTION_KIND_CALENDAR, spec.id.0, 0);
                 let _: () = msg_send![view, setTarget: target];
-                let _: () = msg_send![view, setAction: sel!(nrgHandleAction:)];
+                let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
             WidgetKind::Image => {
@@ -5687,7 +5687,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 // retained target; the double-click selector reports `Activated`.
                 let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
                 let single: id = msg_send![class!(NSClickGestureRecognizer), alloc];
-                let click_action: Sel = sel!(nrgHandleAction:);
+                let click_action: Sel = sel!(nativeGuiHandleAction:);
                 let single: id = msg_send![single, initWithTarget: target, action: click_action];
                 if single == nil {
                     return Err(GuiError::Backend(
@@ -5697,7 +5697,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![view, addGestureRecognizer: single];
                 release_object(single); // the view retains it
                 let double: id = msg_send![class!(NSClickGestureRecognizer), alloc];
-                let activated_action: Sel = sel!(nrgHandleImageActivated:);
+                let activated_action: Sel = sel!(nativeGuiHandleImageActivated:);
                 let double: id =
                     msg_send![double, initWithTarget: target, action: activated_action];
                 if double == nil {
@@ -5732,8 +5732,8 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![table, setDataSource: bridge];
                 let _: () = msg_send![table, setDelegate: bridge];
                 let _: () = msg_send![table, setTarget: bridge];
-                let _: () = msg_send![table, setAction: sel!(nrgHandleClick:)];
-                let _: () = msg_send![table, setDoubleAction: sel!(nrgHandleActivation:)];
+                let _: () = msg_send![table, setAction: sel!(nativeGuiHandleClick:)];
+                let _: () = msg_send![table, setDoubleAction: sel!(nativeGuiHandleActivation:)];
                 let _: () = msg_send![table, reloadData];
                 if spec.kind == WidgetKind::TreeView {
                     let _: () = msg_send![table, expandItem: nil, expandChildren: YES];
@@ -5784,7 +5784,7 @@ unsafe fn set_native_image_fit(image_view: id, fit: ImageFit) {
         if let Some(scaling) = ns_image_scaling(fit) {
             let _: () = msg_send![image_view, setImageScaling: scaling];
         }
-        (*image_view).set_ivar("nrgImageCover", u8::from(fit == ImageFit::Cover));
+        (*image_view).set_ivar("nativeGuiImageCover", u8::from(fit == ImageFit::Cover));
         let _: () = msg_send![image_view, setNeedsDisplay: YES];
     }
 }
@@ -6036,14 +6036,14 @@ pub struct MacosBackend {
     /// Per-widget overrides re-applied after theme application so switching
     /// themes never clobbers them.
     theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
-    /// Retained `NGRSAppearanceObserver` watching
+    /// Retained `NativeGuiAppearanceObserver` watching
     /// `AppleInterfaceThemeChangedNotification` (CAP-004c); the distributed
     /// notification center does not retain its observers.
     appearance_observer: Option<id>,
-    /// Retained `NGRSDisplayObserver` per shown window (CAP-005c); the
+    /// Retained `NativeGuiDisplayObserver` per shown window (CAP-005c); the
     /// default notification center does not retain its observers either.
     screen_observers: HashMap<WidgetId, id>,
-    /// Retained `NGRSCompletionDelegate` per completion-enabled `TextInput`
+    /// Retained `NativeGuiCompletionDelegate` per completion-enabled `TextInput`
     /// (INPUT-001c); AppKit's control delegate reference is not retaining.
     completion_delegates: HashMap<WidgetId, id>,
     /// Native `Toolbar` state per widget (NPC-008c); the toolbar itself is
@@ -6094,7 +6094,7 @@ pub struct MacosBackend {
 struct ToolbarEntry {
     /// The `NSToolbar` this widget composes.
     toolbar: id,
-    /// Retained `NGRSToolbarDelegate` (AppKit stores the delegate weakly).
+    /// Retained `NativeGuiToolbarDelegate` (AppKit stores the delegate weakly).
     delegate: id,
     /// The window the toolbar is attached to, kept so removal can detach it
     /// (`NSToolbar` is window-owned). Cleared when that window is removed
@@ -6116,7 +6116,7 @@ pub struct NativeTrayState {
 }
 
 /// Native readback of one `DataGrid` cell for the B-874 formatting/editing
-/// contract test: what the registered `NRGTableBridge` answers and what the
+/// contract test: what the registered `NativeGuiTableBridge` answers and what the
 /// AppKit cell carries after the draw hook ran.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NativeGridCellContract {
@@ -6279,7 +6279,7 @@ impl MacosBackend {
     /// Native readback of a `DataGrid` cell's B-874 contract (formatting plus
     /// the in-place edit gate).
     ///
-    /// Drives the live table's registered `NRGTableBridge` the way AppKit
+    /// Drives the live table's registered `NativeGuiTableBridge` the way AppKit
     /// does - `tableView:willDisplayCell:forTableColumn:row:` for the
     /// draw-time formatting and `tableView:shouldEditTableColumn:row:` for
     /// the edit decision - and reports what the native cell and the bridge
@@ -6400,7 +6400,7 @@ impl MacosBackend {
         }
     }
 
-    /// Drives the `NRGTableBridge` AppKit edit commit
+    /// Drives the `NativeGuiTableBridge` AppKit edit commit
     /// (`tableView:setObjectValue:forTableColumn:row:`) for a live `DataGrid`
     /// cell, exactly as AppKit does when in-place editing ends with Return or
     /// a focus change (B-874). The commit leaves its
@@ -6577,7 +6577,7 @@ impl MacosBackend {
             let _: () = msg_send![
                 center,
                 addObserver: observer,
-                selector: sel!(ngrsAppearanceChanged:),
+                selector: sel!(nativeGuiAppearanceChanged:),
                 name: notification_name,
                 object: nil
             ];
@@ -7547,7 +7547,7 @@ impl MacosBackend {
     fn create_toolbar(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
-            let identifier = make_nsstring(&format!("ngrs.toolbar.{}", widget_id.0));
+            let identifier = make_nsstring(&format!("native_gui.toolbar.{}", widget_id.0));
             let toolbar: id = msg_send![class!(NSToolbar), alloc];
             let toolbar: id = msg_send![toolbar, initWithIdentifier: identifier];
             release_object(identifier);
@@ -7921,10 +7921,10 @@ fn is_appkit_main_thread() -> bool {
 /// Availability probe for the shared status bar (CAP-006, B-980), the Cocoa
 /// counterpart of the GTK backend's SNI-host probe.
 ///
-/// `NRG_DISABLE_SYSTEM_TRAY` forces the unavailable answer so the typed
+/// `NATIVE_GUI_DISABLE_SYSTEM_TRAY` forces the unavailable answer so the typed
 /// refusal path is reachable on a host that does have a menu bar.
 fn is_status_bar_available() -> bool {
-    if std::env::var("NRG_DISABLE_SYSTEM_TRAY").is_ok() {
+    if std::env::var("NATIVE_GUI_DISABLE_SYSTEM_TRAY").is_ok() {
         return false;
     }
     // `+[NSStatusBar systemStatusBar]` returns a live shared instance (not
@@ -8483,7 +8483,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             WidgetKind::Image => {
                 let image_view: id = msg_send![image_view_class(), alloc];
                 let image_view: id = msg_send![image_view, initWithFrame: rect];
-                (*image_view).set_ivar("nrgWidgetId", spec.id.0);
+                (*image_view).set_ivar("nativeGuiWidgetId", spec.id.0);
                 set_native_image_fit(image_view, spec.image_fit);
                 if let Some(source) = &spec.image_source {
                     apply_image_source(image_view, source);
@@ -8554,7 +8554,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             WidgetKind::Canvas => {
                 let view: id = msg_send![canvas_view_class(), alloc];
                 let view: id = msg_send![view, initWithFrame: rect];
-                (*view).set_ivar("nrgWidgetId", spec.id.0);
+                (*view).set_ivar("nativeGuiWidgetId", spec.id.0);
                 apply_canvas_page_shadow(view);
                 if let Some(scene) = &spec.canvas_scene {
                     CANVAS_SCENES
@@ -9553,7 +9553,7 @@ impl MacosBackend {
 
             let target = make_action_target(ACTION_KIND_TRAY_CLICK, spec.id.0, 0);
             let _: () = msg_send![button, setTarget: target];
-            let _: () = msg_send![button, setAction: sel!(nrgHandleAction:)];
+            let _: () = msg_send![button, setAction: sel!(nativeGuiHandleAction:)];
             // Report the click AppKit does not consume itself; an item that
             // carries a menu pops that menu instead (documented platform
             // behaviour for `NSStatusItem.menu`). `sendActionOn:` returns the
@@ -11835,7 +11835,7 @@ impl Backend for MacosBackend {
             (entry.view, entry.kind)
         };
         if kind == WidgetKind::Image {
-            // `NRGImageView` has no button-style click action; queue the
+            // `NativeGuiImageView` has no button-style click action; queue the
             // event a real pointer click produces (PG-101).
             push_bridged_event(UiEvent::Clicked { widget_id });
             return Ok(());
@@ -12164,7 +12164,7 @@ impl Backend for MacosBackend {
         };
         // SAFETY: The retained window delegate belongs to this live window and AppKit callbacks run on the main thread.
         unsafe {
-            (*delegate).set_ivar("nrgCloseGuard", u64::from(guarded));
+            (*delegate).set_ivar("nativeGuiCloseGuard", u64::from(guarded));
         }
         Ok(())
     }
@@ -13040,7 +13040,7 @@ mod tests {
     }
 
     /// Serializes tests that trigger the process-wide Objective-C class
-    /// registrations (`NRGActionTarget`, `NRGWindowDelegate`): the lazy
+    /// registrations (`NativeGuiActionTarget`, `NativeGuiWindowDelegate`): the lazy
     /// `ClassDecl` registration panics when two threads register at once, and
     /// libtest runs tests in parallel.
     static CLASS_REGISTRATION_GUARD: Mutex<()> = Mutex::new(());
@@ -13182,11 +13182,11 @@ mod tests {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let click = make_action_target(ACTION_KIND_CLICKED, 7, 0);
-            let _: () = msg_send![click, ngrsHandleAction: nil];
+            let _: () = msg_send![click, nativeGuiHandleAction: nil];
             let menu = make_action_target(ACTION_KIND_MENU_ITEM, 3, 9);
-            let _: () = msg_send![menu, ngrsHandleAction: nil];
+            let _: () = msg_send![menu, nativeGuiHandleAction: nil];
             let unknown = make_action_target(70, 1, 1);
-            let _: () = msg_send![unknown, ngrsHandleAction: nil];
+            let _: () = msg_send![unknown, nativeGuiHandleAction: nil];
 
             assert_eq!(
                 drain_bridged_events(),
@@ -13220,7 +13220,7 @@ mod tests {
             });
 
             let target = make_action_target(ACTION_KIND_LINK, 11, 0);
-            let _: () = msg_send![target, ngrsHandleAction: nil];
+            let _: () = msg_send![target, nativeGuiHandleAction: nil];
             assert_eq!(
                 drain_bridged_events(),
                 vec![UiEvent::LinkActivated {
@@ -13232,7 +13232,7 @@ mod tests {
 
             LINK_URLS.with(|urls| urls.borrow_mut().remove(&11));
             let missing = make_action_target(ACTION_KIND_LINK, 12, 0);
-            let _: () = msg_send![missing, ngrsHandleAction: nil];
+            let _: () = msg_send![missing, nativeGuiHandleAction: nil];
             assert!(
                 drain_bridged_events().is_empty(),
                 "an unregistered link must not report an activation"
@@ -13248,7 +13248,7 @@ mod tests {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let target = make_action_target(ACTION_KIND_CLICKED, 21, 0);
-            let _: () = msg_send![target, ngrsHandleImageActivated: nil];
+            let _: () = msg_send![target, nativeGuiHandleImageActivated: nil];
             assert_eq!(
                 drain_bridged_events(),
                 vec![UiEvent::Activated {
@@ -13370,11 +13370,11 @@ mod tests {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _ = display_observer_class();
-            assert!(class_get("NGRSDisplayObserver").is_some());
+            assert!(class_get("NativeGuiDisplayObserver").is_some());
 
             let observer: id = msg_send![display_observer_class(), new];
-            (*observer).set_ivar("ngrsWindowId", 0u64);
-            let _: () = msg_send![observer, ngrsScreenParametersChanged: nil];
+            (*observer).set_ivar("nativeGuiWindowId", 0u64);
+            let _: () = msg_send![observer, nativeGuiScreenParametersChanged: nil];
             assert!(
                 drain_bridged_events().is_empty(),
                 "a window-less observer must not report a display change"
@@ -13501,7 +13501,7 @@ mod tests {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let _ = completion_delegate_class();
-            assert!(class_get("NGRSCompletionDelegate").is_some());
+            assert!(class_get("NativeGuiCompletionDelegate").is_some());
 
             let delegate = make_completion_delegate(WidgetId(77));
             let range = CompletionRange(NSRange::new(0, 0));
@@ -13528,18 +13528,18 @@ mod tests {
     fn toolbar_identifiers_round_trip_and_reject_foreign_values() {
         assert_eq!(
             toolbar_tool_identifier(WidgetId(3), ToolId(17)),
-            "ngrs.tool.3.17"
+            "native_gui.tool.3.17"
         );
         assert_eq!(
-            parse_toolbar_tool_identifier("ngrs.tool.3.17"),
+            parse_toolbar_tool_identifier("native_gui.tool.3.17"),
             Some((WidgetId(3), ToolId(17)))
         );
         assert_eq!(
             parse_toolbar_tool_identifier(TOOLBAR_SEPARATOR_IDENTIFIER),
             None
         );
-        assert_eq!(parse_toolbar_tool_identifier("ngrs.tool.3"), None);
-        assert_eq!(parse_toolbar_tool_identifier("ngrs.tool.x.17"), None);
+        assert_eq!(parse_toolbar_tool_identifier("native_gui.tool.3"), None);
+        assert_eq!(parse_toolbar_tool_identifier("native_gui.tool.x.17"), None);
     }
 
     /// NPC-008c: a toolbar click runs the shared `toolbar::click_tool` rules -
@@ -13644,9 +13644,9 @@ mod tests {
                 "tool rows mint identifiers; separators stay standard"
             );
             let first: id = msg_send![identifiers, objectAtIndex: 0usize];
-            assert_eq!(nsstring_to_string(first), "ngrs.tool.21.1");
+            assert_eq!(nsstring_to_string(first), "native_gui.tool.21.1");
             let second: id = msg_send![identifiers, objectAtIndex: 1usize];
-            assert_eq!(nsstring_to_string(second), "ngrs.tool.21.2");
+            assert_eq!(nsstring_to_string(second), "native_gui.tool.21.2");
             release_object(delegate);
         }
         TOOLBARS.with(|map| map.borrow_mut().remove(&21));
@@ -13715,7 +13715,7 @@ mod tests {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             let delegate = make_window_delegate(WidgetId(31));
-            (*delegate).set_ivar("nrgCloseGuard", 1u64);
+            (*delegate).set_ivar("nativeGuiCloseGuard", 1u64);
             let should_close: BOOL = msg_send![delegate, windowShouldClose: nil];
             assert_eq!(should_close, NO);
             assert_eq!(
@@ -13725,7 +13725,7 @@ mod tests {
                 }],
             );
 
-            (*delegate).set_ivar("nrgCloseGuard", 0u64);
+            (*delegate).set_ivar("nativeGuiCloseGuard", 0u64);
             let should_close: BOOL = msg_send![delegate, windowShouldClose: nil];
             assert_eq!(should_close, YES);
             assert!(drain_bridged_events().is_empty());
@@ -14114,16 +14114,16 @@ mod tests {
         // The override is process-global, so this test serializes with the
         // other tray tests that read the probe.
         let _guard = class_registration_guard();
-        let previous = std::env::var("NRG_DISABLE_SYSTEM_TRAY").ok();
-        std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", "1");
+        let previous = std::env::var("NATIVE_GUI_DISABLE_SYSTEM_TRAY").ok();
+        std::env::set_var("NATIVE_GUI_DISABLE_SYSTEM_TRAY", "1");
         let forced_unavailable = !is_status_bar_available();
         let restored = match previous.as_deref() {
             Some(value) => {
-                std::env::set_var("NRG_DISABLE_SYSTEM_TRAY", value);
+                std::env::set_var("NATIVE_GUI_DISABLE_SYSTEM_TRAY", value);
                 false
             }
             None => {
-                std::env::remove_var("NRG_DISABLE_SYSTEM_TRAY");
+                std::env::remove_var("NATIVE_GUI_DISABLE_SYSTEM_TRAY");
                 true
             }
         };
@@ -14240,7 +14240,7 @@ mod tests {
         let mut ui = native_gui_core::Ui::new(backend);
 
         if !is_appkit_main_thread() {
-            let refusal = ui.create_tray_icon("NRG Background Service");
+            let refusal = ui.create_tray_icon("Native GUI Background Service");
             assert!(
                 matches!(&refusal, Err(GuiError::Backend(message)) if message.contains("main thread")),
                 "off the main thread the install must refuse with a typed error, got {refusal:?}"
@@ -14250,7 +14250,7 @@ mod tests {
         }
 
         let tray = ui
-            .create_tray_icon("NRG Background Service")
+            .create_tray_icon("Native GUI Background Service")
             .expect("create tray icon");
         assert_eq!(ui.backend().tray_icon_count(), 1);
         assert!(ui.backend().has_tray_icon(tray));
@@ -14261,7 +14261,7 @@ mod tests {
         assert_eq!(ui.tray_icon(tray).expect("shared spec").id, tray);
         assert_eq!(
             ui.backend().tray_icon_tooltip(tray).as_deref(),
-            Some("NRG Background Service")
+            Some("Native GUI Background Service")
         );
         assert_eq!(ui.backend().tray_icon_visible(tray), Some(true));
         assert_eq!(ui.backend().tray_icon_menu(tray), Some(None));

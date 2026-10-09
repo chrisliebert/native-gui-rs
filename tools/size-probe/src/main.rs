@@ -49,7 +49,7 @@ impl<B: Backend> App<B> for HelloButtonApp {
 
 fn main() -> GuiResult<()> {
     let smoke = std::env::args().any(|a| a == "--smoke" || a == "--headless")
-        || std::env::var_os("NRG_HEADLESS").is_some();
+        || std::env::var_os("NATIVE_GUI_HEADLESS").is_some();
 
     let app = HelloButtonApp {
         smoke,

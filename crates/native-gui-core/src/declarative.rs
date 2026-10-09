@@ -788,57 +788,57 @@ macro_rules! ui {
         let $root = $ui
             .create($crate::WidgetKind::Window, Some($title))
             .expect("ui!: create Window");
-        $crate::__ngrs_ui_attrs!($ui, $root, $($attrs)*,);
-        $crate::__ngrs_ui_children!($ui, $root, $($children)*);
+        $crate::__native_gui_ui_attrs!($ui, $root, $($attrs)*,);
+        $crate::__native_gui_ui_children!($ui, $root, $($children)*);
     };
     ( $ui:expr => window $root:ident : $title:expr => { $($children:tt)* } ) => {
         let $root = $ui
             .create($crate::WidgetKind::Window, Some($title))
             .expect("ui!: create Window");
-        $crate::__ngrs_ui_children!($ui, $root, $($children)*);
+        $crate::__native_gui_ui_children!($ui, $root, $($children)*);
     };
 }
 
 /// Internal recursion for [`ui!`]; not part of the public API.
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __ngrs_ui_children {
+macro_rules! __native_gui_ui_children {
     // Nothing left (empty list or a trailing comma).
     ( $ui:expr, $parent:ident ) => {};
     ( $ui:expr, $parent:ident, ) => {};
     // Consume the comma between two children.
     ( $ui:expr, $parent:ident, , $($rest:tt)* ) => {
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     // Leaf widgets with literal text and an attribute group.
     ( $ui:expr, $parent:ident, label $name:ident ( $($attrs:tt)* ) : $text:literal $($rest:tt)* ) => {
-        $crate::__ngrs_ui_leaf!($ui, $parent, Label, $name, $text, $($attrs)*);
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_leaf!($ui, $parent, Label, $name, $text, $($attrs)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     ( $ui:expr, $parent:ident, button $name:ident ( $($attrs:tt)* ) : $text:literal $($rest:tt)* ) => {
-        $crate::__ngrs_ui_leaf!($ui, $parent, Button, $name, $text, $($attrs)*);
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_leaf!($ui, $parent, Button, $name, $text, $($attrs)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     ( $ui:expr, $parent:ident, checkbox $name:ident ( $($attrs:tt)* ) : $text:literal $($rest:tt)* ) => {
-        $crate::__ngrs_ui_leaf!($ui, $parent, Checkbox, $name, $text, $($attrs)*);
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_leaf!($ui, $parent, Checkbox, $name, $text, $($attrs)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     ( $ui:expr, $parent:ident, text_input $name:ident ( $($attrs:tt)* ) : $text:literal $($rest:tt)* ) => {
-        $crate::__ngrs_ui_leaf!($ui, $parent, TextInput, $name, $text, $($attrs)*);
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_leaf!($ui, $parent, TextInput, $name, $text, $($attrs)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     ( $ui:expr, $parent:ident, text_area $name:ident ( $($attrs:tt)* ) : $text:literal $($rest:tt)* ) => {
-        $crate::__ngrs_ui_leaf!($ui, $parent, TextArea, $name, $text, $($attrs)*);
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_leaf!($ui, $parent, TextArea, $name, $text, $($attrs)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     // Textless leaf widgets with an attribute group.
     ( $ui:expr, $parent:ident, progress_bar $name:ident ( $($attrs:tt)* ) $($rest:tt)* ) => {
-        $crate::__ngrs_ui_plain_leaf!($ui, $parent, ProgressBar, $name, $($attrs)*);
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_plain_leaf!($ui, $parent, ProgressBar, $name, $($attrs)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     ( $ui:expr, $parent:ident, slider $name:ident ( $($attrs:tt)* ) $($rest:tt)* ) => {
-        $crate::__ngrs_ui_plain_leaf!($ui, $parent, Slider, $name, $($attrs)*);
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_plain_leaf!($ui, $parent, Slider, $name, $($attrs)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     // Leaf widgets with literal text.
     ( $ui:expr, $parent:ident, label $name:ident : $text:literal $($rest:tt)* ) => {
@@ -846,35 +846,35 @@ macro_rules! __ngrs_ui_children {
             .create($crate::WidgetKind::Label, Some($text))
             .expect("ui!: create Label");
         $ui.attach($parent, $name).expect("ui!: attach Label");
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     ( $ui:expr, $parent:ident, button $name:ident : $text:literal $($rest:tt)* ) => {
         let $name = $ui
             .create($crate::WidgetKind::Button, Some($text))
             .expect("ui!: create Button");
         $ui.attach($parent, $name).expect("ui!: attach Button");
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     ( $ui:expr, $parent:ident, checkbox $name:ident : $text:literal $($rest:tt)* ) => {
         let $name = $ui
             .create($crate::WidgetKind::Checkbox, Some($text))
             .expect("ui!: create Checkbox");
         $ui.attach($parent, $name).expect("ui!: attach Checkbox");
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     ( $ui:expr, $parent:ident, text_input $name:ident : $text:literal $($rest:tt)* ) => {
         let $name = $ui
             .create($crate::WidgetKind::TextInput, Some($text))
             .expect("ui!: create TextInput");
         $ui.attach($parent, $name).expect("ui!: attach TextInput");
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     ( $ui:expr, $parent:ident, text_area $name:ident : $text:literal $($rest:tt)* ) => {
         let $name = $ui
             .create($crate::WidgetKind::TextArea, Some($text))
             .expect("ui!: create TextArea");
         $ui.attach($parent, $name).expect("ui!: attach TextArea");
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     // Leaf widgets without text.
     ( $ui:expr, $parent:ident, progress_bar $name:ident $($rest:tt)* ) => {
@@ -882,14 +882,14 @@ macro_rules! __ngrs_ui_children {
             .create($crate::WidgetKind::ProgressBar, None)
             .expect("ui!: create ProgressBar");
         $ui.attach($parent, $name).expect("ui!: attach ProgressBar");
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     ( $ui:expr, $parent:ident, slider $name:ident $($rest:tt)* ) => {
         let $name = $ui
             .create($crate::WidgetKind::Slider, None)
             .expect("ui!: create Slider");
         $ui.attach($parent, $name).expect("ui!: attach Slider");
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     // Containers with an attribute group recurse into their children first.
     ( $ui:expr, $parent:ident, container $name:ident ( $($attrs:tt)* ) : { $($children:tt)* } $($rest:tt)* ) => {
@@ -897,9 +897,9 @@ macro_rules! __ngrs_ui_children {
             .create($crate::WidgetKind::Container, None)
             .expect("ui!: create Container");
         $ui.attach($parent, $name).expect("ui!: attach Container");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($attrs)*,);
-        $crate::__ngrs_ui_children!($ui, $name, $($children)*);
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($attrs)*,);
+        $crate::__native_gui_ui_children!($ui, $name, $($children)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     // Containers recurse into their own children first.
     ( $ui:expr, $parent:ident, container $name:ident : { $($children:tt)* } $($rest:tt)* ) => {
@@ -907,8 +907,8 @@ macro_rules! __ngrs_ui_children {
             .create($crate::WidgetKind::Container, None)
             .expect("ui!: create Container");
         $ui.attach($parent, $name).expect("ui!: attach Container");
-        $crate::__ngrs_ui_children!($ui, $name, $($children)*);
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_children!($ui, $name, $($children)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     // Escape hatch with an attribute group.
     ( $ui:expr, $parent:ident, any $name:ident ( $($attrs:tt)* ) : [ $kind:expr ] $($rest:tt)* ) => {
@@ -916,8 +916,8 @@ macro_rules! __ngrs_ui_children {
             .create($kind, None)
             .expect("ui!: create widget");
         $ui.attach($parent, $name).expect("ui!: attach widget");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($attrs)*,);
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($attrs)*,);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
     // Escape hatch: any widget kind without text.
     ( $ui:expr, $parent:ident, any $name:ident : [ $kind:expr ] $($rest:tt)* ) => {
@@ -925,7 +925,7 @@ macro_rules! __ngrs_ui_children {
             .create($kind, None)
             .expect("ui!: create widget");
         $ui.attach($parent, $name).expect("ui!: attach widget");
-        $crate::__ngrs_ui_children!($ui, $parent, $($rest)*);
+        $crate::__native_gui_ui_children!($ui, $parent, $($rest)*);
     };
 }
 
@@ -933,14 +933,14 @@ macro_rules! __ngrs_ui_children {
 /// it, and applies its attribute group. Not part of the public API.
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __ngrs_ui_leaf {
+macro_rules! __native_gui_ui_leaf {
     ( $ui:expr, $parent:ident, $kind:ident, $name:ident, $text:expr, $($attrs:tt)* ) => {
         let $name = $ui
             .create($crate::WidgetKind::$kind, Some($text))
             .expect(concat!("ui!: create ", stringify!($kind)));
         $ui.attach($parent, $name)
             .expect(concat!("ui!: attach ", stringify!($kind)));
-        $crate::__ngrs_ui_attrs!($ui, $name, $($attrs)*,);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($attrs)*,);
     };
 }
 
@@ -948,14 +948,14 @@ macro_rules! __ngrs_ui_leaf {
 /// applies its attribute group. Not part of the public API.
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __ngrs_ui_plain_leaf {
+macro_rules! __native_gui_ui_plain_leaf {
     ( $ui:expr, $parent:ident, $kind:ident, $name:ident, $($attrs:tt)* ) => {
         let $name = $ui
             .create($crate::WidgetKind::$kind, None)
             .expect(concat!("ui!: create ", stringify!($kind)));
         $ui.attach($parent, $name)
             .expect(concat!("ui!: attach ", stringify!($kind)));
-        $crate::__ngrs_ui_attrs!($ui, $name, $($attrs)*,);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($attrs)*,);
     };
 }
 
@@ -964,54 +964,54 @@ macro_rules! __ngrs_ui_plain_leaf {
 /// comma is optional.
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __ngrs_ui_attrs {
+macro_rules! __native_gui_ui_attrs {
     ( $ui:expr, $name:ident, ) => {};
     // Consume the separator between two attributes (also a trailing comma).
     ( $ui:expr, $name:ident, , $($rest:tt)* ) => {
-        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($rest)*);
     };
     ( $ui:expr, $name:ident, size: ( $width:expr, $height:expr ) $($rest:tt)* ) => {
         $ui.set_size($name, $width, $height).expect("ui!: size");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($rest)*);
     };
     ( $ui:expr, $name:ident, tooltip: $text:literal , $($rest:tt)* ) => {
         $ui.set_tooltip($name, $text).expect("ui!: tooltip");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($rest)*);
     };
     ( $ui:expr, $name:ident, enabled: $enabled:expr , $($rest:tt)* ) => {
         $ui.set_enabled($name, $enabled).expect("ui!: enabled");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($rest)*);
     };
     ( $ui:expr, $name:ident, checked: $checked:expr , $($rest:tt)* ) => {
         $ui.set_checked($name, $checked).expect("ui!: checked");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($rest)*);
     };
     ( $ui:expr, $name:ident, value: $value:expr , $($rest:tt)* ) => {
         $ui.set_value($name, $value).expect("ui!: value");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($rest)*);
     };
     ( $ui:expr, $name:ident, direction: horizontal , $($rest:tt)* ) => {
         $ui.set_container_direction($name, $crate::ContainerDirection::Horizontal)
             .expect("ui!: direction");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($rest)*);
     };
     ( $ui:expr, $name:ident, direction: vertical , $($rest:tt)* ) => {
         $ui.set_container_direction($name, $crate::ContainerDirection::Vertical)
             .expect("ui!: direction");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($rest)*);
     };
     ( $ui:expr, $name:ident, gap: $gap:expr , $($rest:tt)* ) => {
         $ui.set_container_gap($name, $gap).expect("ui!: gap");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($rest)*);
     };
     ( $ui:expr, $name:ident, padding: $padding:expr , $($rest:tt)* ) => {
         $ui.set_container_padding($name, $padding)
             .expect("ui!: padding");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($rest)*);
     };
     ( $ui:expr, $name:ident, bg: $color:expr , $($rest:tt)* ) => {
         $ui.set_background_color($name, $color).expect("ui!: bg");
-        $crate::__ngrs_ui_attrs!($ui, $name, $($rest)*);
+        $crate::__native_gui_ui_attrs!($ui, $name, $($rest)*);
     };
 }
 
@@ -1023,7 +1023,7 @@ macro_rules! __ngrs_ui_attrs {
 ///
 /// Grammar:
 /// - `menu! { <ui> => <window-id>: ...entries... }` — attaches the bar to the
-///   window; the bar id stays internal (`__ngrs_menu_bar`).
+///   window; the bar id stays internal (`__native_gui_menu_bar`).
 /// - `menu! { <ui> => <window-id> as <bar-id>: ...entries... }` — also binds
 ///   the bar id (for example to reuse it through `Ui::attach_context_menu`).
 /// - Submenu: `<id> "<label>" { ...items... }`, comma-separated; a trailing
@@ -1056,14 +1056,14 @@ macro_rules! __ngrs_ui_attrs {
 macro_rules! menu {
     ( $ui:expr => $window:ident as $bar:ident : $($entries:tt)* ) => {
         let $bar = $ui.create_menu().expect("menu!: create menu bar");
-        $crate::__ngrs_menu_entries!($ui, $bar, $($entries)*);
+        $crate::__native_gui_menu_entries!($ui, $bar, $($entries)*);
         $ui.attach_menu_to_window($window, $bar)
             .expect("menu!: attach menu bar to window");
     };
     ( $ui:expr => $window:ident : $($entries:tt)* ) => {
-        let __ngrs_menu_bar = $ui.create_menu().expect("menu!: create menu bar");
-        $crate::__ngrs_menu_entries!($ui, __ngrs_menu_bar, $($entries)*);
-        $ui.attach_menu_to_window($window, __ngrs_menu_bar)
+        let __native_gui_menu_bar = $ui.create_menu().expect("menu!: create menu bar");
+        $crate::__native_gui_menu_entries!($ui, __native_gui_menu_bar, $($entries)*);
+        $ui.attach_menu_to_window($window, __native_gui_menu_bar)
             .expect("menu!: attach menu bar to window");
     };
 }
@@ -1072,17 +1072,17 @@ macro_rules! menu {
 /// public API.
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __ngrs_menu_entries {
+macro_rules! __native_gui_menu_entries {
     ( $ui:expr, $bar:ident, ) => {};
     ( $ui:expr, $bar:ident, , $($rest:tt)* ) => {
-        $crate::__ngrs_menu_entries!($ui, $bar, $($rest)*);
+        $crate::__native_gui_menu_entries!($ui, $bar, $($rest)*);
     };
     ( $ui:expr, $bar:ident, $submenu:ident $label:literal { $($items:tt)* } $($rest:tt)* ) => {
         let $submenu = $ui
             .add_submenu($bar, $label)
             .expect("menu!: add submenu");
-        $crate::__ngrs_menu_items!($ui, $submenu, $($items)*);
-        $crate::__ngrs_menu_entries!($ui, $bar, $($rest)*);
+        $crate::__native_gui_menu_items!($ui, $submenu, $($items)*);
+        $crate::__native_gui_menu_entries!($ui, $bar, $($rest)*);
     };
 }
 
@@ -1090,22 +1090,22 @@ macro_rules! __ngrs_menu_entries {
 /// `@ "shortcut"`. Not part of the public API.
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __ngrs_menu_items {
+macro_rules! __native_gui_menu_items {
     ( $ui:expr, $menu:ident, ) => {};
     ( $ui:expr, $menu:ident, , $($rest:tt)* ) => {
-        $crate::__ngrs_menu_items!($ui, $menu, $($rest)*);
+        $crate::__native_gui_menu_items!($ui, $menu, $($rest)*);
     };
     ( $ui:expr, $menu:ident, $item:ident $label:literal @ $shortcut:literal $($rest:tt)* ) => {
         let $item = $ui
             .add_menu_item_with_shortcut($menu, $label, Some($shortcut))
             .expect("menu!: add menu item");
-        $crate::__ngrs_menu_items!($ui, $menu, $($rest)*);
+        $crate::__native_gui_menu_items!($ui, $menu, $($rest)*);
     };
     ( $ui:expr, $menu:ident, $item:ident $label:literal $($rest:tt)* ) => {
         let $item = $ui
             .add_menu_item($menu, $label)
             .expect("menu!: add menu item");
-        $crate::__ngrs_menu_items!($ui, $menu, $($rest)*);
+        $crate::__native_gui_menu_items!($ui, $menu, $($rest)*);
     };
 }
 

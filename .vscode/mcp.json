@@ -5,10 +5,10 @@
       "command": "${userHome}/.cargo/bin/rust-analyzer-mcp",
       "cwd": "${workspaceFolder}"
     },
-    "nrg": {
+    "native-gui": {
       "type": "stdio",
       "command": "cargo",
-      "args": ["run", "--quiet", "-p", "ngrs-mcp"],
+      "args": ["run", "--quiet", "-p", "native-gui-mcp"],
       "cwd": "${workspaceFolder}"
     }
   }

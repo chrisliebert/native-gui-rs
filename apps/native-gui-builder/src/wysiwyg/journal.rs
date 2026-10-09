@@ -3,16 +3,16 @@
 //!
 //! The journal stores the last *committed* document plus where it came from,
 //! so a kill or crash never loses committed edits. The on-disk format is a
-//! versioned wrapper around the exact `.ngrs-design.json` payload produced by
+//! versioned wrapper around the exact `.native-gui-design.json` payload produced by
 //! [`super::json`]:
 //!
 //! ```json
 //! {
-//!   "schema": "ngrs-design-journal",
+//!   "schema": "native-gui-design-journal",
 //!   "version": 1,
 //!   "checkpoint": 7,
-//!   "designPath": "…/design.ngrs-design.json",
-//!   "document": { "schema": "ngrs-design", "version": 1, … }
+//!   "designPath": "…/design.native-gui-design.json",
+//!   "document": { "schema": "native-gui-design", "version": 1, … }
 //! }
 //! ```
 //!
@@ -35,11 +35,11 @@ use serde::{Deserialize, Serialize};
 use super::document::DesignDocument;
 
 /// Journal envelope schema name.
-pub const JOURNAL_SCHEMA: &str = "ngrs-design-journal";
+pub const JOURNAL_SCHEMA: &str = "native-gui-design-journal";
 /// Journal envelope version (independent of the design schema version).
 pub const JOURNAL_VERSION: u32 = 1;
 /// File name inside the editor's app-data folder.
-pub const JOURNAL_FILE_NAME: &str = "autosave.ngrs-journal.json";
+pub const JOURNAL_FILE_NAME: &str = "autosave.native-gui-journal.json";
 /// Suffix of the last-good copy.
 pub const BACKUP_SUFFIX: &str = ".bak";
 /// Default coalescing window for journal writes, in milliseconds.
@@ -372,7 +372,7 @@ mod tests {
 
     fn scratch(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "ngrs-journal-{tag}-{}-{}",
+            "native-gui-journal-{tag}-{}-{}",
             std::process::id(),
             SCRATCH.fetch_add(1, Ordering::Relaxed)
         ));
@@ -395,7 +395,7 @@ mod tests {
         document.add_node(node);
         Snapshot {
             document,
-            design_path: Some(PathBuf::from("design.ngrs-design.json")),
+            design_path: Some(PathBuf::from("design.native-gui-design.json")),
             checkpoint,
         }
     }
@@ -408,9 +408,9 @@ mod tests {
         write(&path, &snapshot).expect("write");
 
         let source = std::fs::read_to_string(&path).expect("read");
-        assert!(source.contains("\"ngrs-design-journal\""));
+        assert!(source.contains("\"native-gui-design-journal\""));
         assert!(source.contains("\"version\": 1"));
-        assert!(source.contains("\"ngrs-design\""));
+        assert!(source.contains("\"native-gui-design\""));
 
         let recovery = read(&path).expect("recovery");
         assert!(!recovery.from_backup);
@@ -441,7 +441,7 @@ mod tests {
         let dir = scratch("newer");
         let path = journal::journal_path(&dir);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let newer = r#"{"schema":"ngrs-design-journal","version":99,
+        let newer = r#"{"schema":"native-gui-design-journal","version":99,
             "checkpoint":1,"designPath":null,"document":{}}"#;
         std::fs::write(&path, newer).expect("write newer");
 
@@ -462,9 +462,9 @@ mod tests {
         // Envelope is valid, the embedded design violates the schema.
         std::fs::write(
             &path,
-            r#"{"schema":"ngrs-design-journal","version":1,"checkpoint":1,
+            r#"{"schema":"native-gui-design-journal","version":1,"checkpoint":1,
                 "designPath":null,
-                "document":{"schema":"ngrs-design","version":1,
+                "document":{"schema":"native-gui-design","version":1,
                     "window":{"title":"t","width":10,"height":10},
                     "nodes":[{"id":1,"kind":"Wat","parent":null,"props":{},
                         "layout":{"absolute":{"x":0,"y":0,"width":10,"height":10}},"z":0}]}}"#,

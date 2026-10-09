@@ -199,5 +199,5 @@ extern crate self as native_gui_core;
 // The included source is `nrg-mock`'s, so its `#[cfg(feature = "e2e")]` gates
 // are never expected in this crate's feature set; they stay disabled here.
 #[allow(unexpected_cfgs)]
-#[path = "../../nrg-mock/src/lib.rs"]
+#[path = "../../native-gui-mock/src/lib.rs"]
 pub mod test_support;

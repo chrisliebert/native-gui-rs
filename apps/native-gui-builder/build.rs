@@ -97,7 +97,7 @@ fn main() {
 
     // The visual-styles fragment must exist on disk for `/MANIFESTINPUT`.
     let manifest_path = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR is set"))
-        .join("ngrs-visual-styles.manifest");
+        .join("native-gui-visual-styles.manifest");
     std::fs::write(&manifest_path, MANIFEST_INPUT).expect("write manifest input");
     let manifest_input = format!("/MANIFESTINPUT:{}", manifest_path.display());
 

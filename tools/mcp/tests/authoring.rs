@@ -144,7 +144,7 @@ const NODE_ARGS: &str = r#"{
 }"#;
 
 const DESIGN_ARGS: &str =
-    r#"{ "path": "tools/mcp/tests/fixtures/design_sign_in.ngrs-design.json" }"#;
+    r#"{ "path": "tools/mcp/tests/fixtures/design_sign_in.native-gui-design.json" }"#;
 
 const PAIR_ARGS: &str = r#"{ "name": "pair_demo" }"#;
 

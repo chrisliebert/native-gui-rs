@@ -1,7 +1,7 @@
 //! Integration tests for Ui layout engine integration and owned solver (B-1095 / B-1080).
 //!
 //! Validates:
-//! - Engine selection via `LayoutEngine` enum and `NRG_LAYOUT_ENGINE` environment variable.
+//! - Engine selection via `LayoutEngine` enum and `NATIVE_GUI_LAYOUT_ENGINE` environment variable.
 //! - Runtime switching via `Ui::set_layout_engine`.
 //! - Sizing and styling synchronization across `Ui`, `WidgetSpec`, `Taffy`, and `LayoutTree`.
 //! - Full widget tree lifecycle (create, attach, reparent, detach, show, hide, remove) maintaining tree invariants.
@@ -49,22 +49,22 @@ fn test_runtime_engine_selector() {
 fn test_layout_engine_from_env() {
     let _guard = ENV_LOCK.lock().unwrap();
     
-    std::env::remove_var("NRG_LAYOUT_ENGINE");
+    std::env::remove_var("NATIVE_GUI_LAYOUT_ENGINE");
     assert_eq!(LayoutEngine::from_env(), LayoutEngine::Taffy);
 
-    std::env::set_var("NRG_LAYOUT_ENGINE", "owned");
+    std::env::set_var("NATIVE_GUI_LAYOUT_ENGINE", "owned");
     assert_eq!(LayoutEngine::from_env(), LayoutEngine::Owned);
 
-    std::env::set_var("NRG_LAYOUT_ENGINE", "OWNED");
+    std::env::set_var("NATIVE_GUI_LAYOUT_ENGINE", "OWNED");
     assert_eq!(LayoutEngine::from_env(), LayoutEngine::Owned);
 
-    std::env::set_var("NRG_LAYOUT_ENGINE", "taffy");
+    std::env::set_var("NATIVE_GUI_LAYOUT_ENGINE", "taffy");
     assert_eq!(LayoutEngine::from_env(), LayoutEngine::Taffy);
 
-    std::env::set_var("NRG_LAYOUT_ENGINE", "unknown_value");
+    std::env::set_var("NATIVE_GUI_LAYOUT_ENGINE", "unknown_value");
     assert_eq!(LayoutEngine::from_env(), LayoutEngine::Taffy);
 
-    std::env::remove_var("NRG_LAYOUT_ENGINE");
+    std::env::remove_var("NATIVE_GUI_LAYOUT_ENGINE");
 }
 
 #[test]

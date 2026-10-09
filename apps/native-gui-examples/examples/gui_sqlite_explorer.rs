@@ -4,8 +4,8 @@
 //! bounded query execution with cancellation, paginated tabular results with sortable columns,
 //! and schema diagram preview.
 //!
-//! Opens the Northwind Outfitters showcase database. `NGRS_SHOWCASE_LIST=1`
-//! prints the documented actions; `NGRS_SHOWCASE_STEP=<id>` (for example
+//! Opens the Northwind Outfitters showcase database. `NATIVE_GUI_SHOWCASE_LIST=1`
+//! prints the documented actions; `NATIVE_GUI_SHOWCASE_STEP=<id>` (for example
 //! `er-diagram`) starts in that action's result state (B-1038).
 //!
 //! Run with:
@@ -65,7 +65,7 @@ use sqlite_explorer::SqliteExplorerApp;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() -> GuiResult<()> {
-    // B-1038: NGRS_SHOWCASE_LIST prints the action catalog; NGRS_SHOWCASE_STEP
+    // B-1038: NATIVE_GUI_SHOWCASE_LIST prints the action catalog; NATIVE_GUI_SHOWCASE_STEP
     // replays one documented action before the first frame.
     let tour = showcase_sqlite::tour();
     let step = match showcase::mode_from_env() {

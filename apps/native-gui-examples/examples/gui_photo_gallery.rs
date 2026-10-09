@@ -8,9 +8,9 @@
 //! chrome text. The paged thumbnail grid landed with B-315, the inspector
 //! pane (preview, metadata, rating/favorite controls, filter counts) with
 //! B-316, and the full-area viewer plus slideshow (PG-113, keyboard map,
-//! chrome hiding, bounded polling ticks) with B-241. `NGRS_GALLERY_SELF_DEMO`
+//! chrome hiding, bounded polling ticks) with B-241. `NATIVE_GUI_GALLERY_SELF_DEMO`
 //! (`viewer` or `slideshow`) opens that pane at startup for capture tooling,
-//! and `NGRS_GALLERY_FOLDER=<dir>` pins the scanned folder so screenshot runs
+//! and `NATIVE_GUI_GALLERY_FOLDER=<dir>` pins the scanned folder so screenshot runs
 //! never scan (or leak) the machine's personal `Pictures` folder.
 
 #[cfg(any(
@@ -1072,10 +1072,10 @@ fn main() {
     );
     let _ = ui.set_checked(loop_check, state.slideshow_loop);
 
-    // Capture-tooling hook: `NGRS_GALLERY_FOLDER=<dir>` overrides the
+    // Capture-tooling hook: `NATIVE_GUI_GALLERY_FOLDER=<dir>` overrides the
     // persisted folder *and* the `Pictures` fallback, so screenshot runs
     // never scan (or leak) the machine's personal photo folders.
-    let capture_root = std::env::var_os("NGRS_GALLERY_FOLDER")
+    let capture_root = std::env::var_os("NATIVE_GUI_GALLERY_FOLDER")
         .map(PathBuf::from)
         .filter(|path| path.is_dir());
     let initial_root: Option<PathBuf> = capture_root.or_else(|| {
@@ -1092,10 +1092,10 @@ fn main() {
         state.root = Some(root_path);
         notice = scan_notice.or(notice);
     }
-    // Smoke hook: `NGRS_GALLERY_SELF_DEMO=viewer` opens the viewer and
+    // Smoke hook: `NATIVE_GUI_GALLERY_SELF_DEMO=viewer` opens the viewer and
     // `=slideshow` starts playback after the initial scan, so capture tooling
     // can evidence the PG-113 pane without input automation.
-    match std::env::var("NGRS_GALLERY_SELF_DEMO").as_deref() {
+    match std::env::var("NATIVE_GUI_GALLERY_SELF_DEMO").as_deref() {
         Ok("viewer") => {
             let _ = state.apply(&store, ShellCommand::OpenViewer);
         }
@@ -1178,7 +1178,7 @@ fn main() {
     // receives that focus, emits a `SelectionChanged` shaped exactly like a
     // user click, and the app immediately navigates away from the folder it
     // just scanned. Steering focus to the search input first keeps the
-    // pinned capture folder (and every `NGRS_GALLERY_FOLDER` run) stable.
+    // pinned capture folder (and every `NATIVE_GUI_GALLERY_FOLDER` run) stable.
     let _ = ui.focus(search);
     let _ = ui.compute_layout(window, window_size.0 as f32, window_size.1 as f32);
     ui.show(window).expect("show window");
