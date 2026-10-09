@@ -14,7 +14,7 @@ Read alongside the [offer](native-gui-assurance.md),
 
 ## 1. Business thesis
 
-Keep public nrg code MIT to reduce adoption friction. Earn income by helping
+Keep public Native GUI code MIT to reduce adoption friction. Earn income by helping
 teams evaluate, integrate, release, and maintain their desktop applications.
 Accept voluntary contributions for general open-source maintenance separately.
 
@@ -168,11 +168,11 @@ This is a sequence, not a revenue forecast or promised launch date.
 
 ## 8. Founder bio and pitch
 
-**Short bio:** Chris Liebert maintains nrg and is developing Native GUI Assurance,
+**Short bio:** Chris Liebert maintains native-gui and is developing Native GUI Assurance,
 a scoped engineering-services offering for native Rust desktop applications.
-The public nrg core remains MIT.
+The public Native GUI core remains MIT.
 
-**Founder pitch:** "I am Chris Liebert. I maintain nrg, and I am building a
+**Founder pitch:** "I am Chris Liebert. I maintain Native GUI, and I am building a
 commercial support business around it without restricting the MIT core. If your
 team needs help assessing platform fit, investigating an issue, or funding a
 capability, let's define a practical scope and see whether I can deliver it."

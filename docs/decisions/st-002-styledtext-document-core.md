@@ -36,7 +36,7 @@ In `wxWidgets`, `wxStyledTextCtrl` exposed raw Scintilla messages directly (`Sen
 - Search and replace routines relied on global internal state targets (`SCI_SETTARGETSTART`, `SCI_SETTARGETEND`), resulting in race conditions and reentrancy bugs during background tasks or event callbacks.
 - On Linux GTK4, Scintilla's lack of GTK4 support (ST-001 finding) necessitates an alternative engine (GtkSourceView 5); exposing Scintilla message IDs directly would make cross-platform GTK4 parity impossible.
 
-`nrg` addresses these challenges by defining an immutable, strongly-typed document contract centered on Rust idioms, providing safe abstraction layers that compile cleanly to Scintilla, GtkSourceView 5, and headless Mock.
+`native-gui` addresses these challenges by defining an immutable, strongly-typed document contract centered on Rust idioms, providing safe abstraction layers that compile cleanly to Scintilla, GtkSourceView 5, and headless Mock.
 
 ---
 

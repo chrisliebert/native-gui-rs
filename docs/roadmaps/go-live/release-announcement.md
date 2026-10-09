@@ -18,9 +18,9 @@
 
 Two coupled events, announced as one story:
 
-1. **nrg is public** — the `native-gui`, `native-gui-apps`, `nrg-tools`, and `nrg-template` repos are
+1. **native-gui is public** — the `native-gui`, `native-gui-apps`, `native-gui-tools`, and `native-gui-template` repos are
    live on GitHub under the organization selected and recorded for go-live.
-2. **nrg 1.0.0 is on crates.io** — `cargo add native-gui` now works from the registry (the
+2. **Native GUI 1.0.0 is on crates.io** — `cargo add native-gui` now works from the registry (the
    headline change from the current install-from-git instruction).
 
 The narrative: *"Write once. Ship native. Test anywhere."* — a shared, backend-agnostic
@@ -40,9 +40,9 @@ broken** after the repo split. Fix these first (workstream 2.5):
 | [`press-release.md`](../../../docs/business/press-release.md) line 11 | `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs --no-default-features` | Change to `cargo add native-gui` (crates.io) — the whole point of the launch |
 | [`press-release.md`](../../../docs/business/press-release.md) line 18 | Links to `docs/screenshots` and `docs/business/native-gui-assurance.md` | Screenshots move to `native-gui-apps`; `docs/business/` is **private** (lab-only). Re-point to the public gallery in `native-gui-apps` and remove the Assurance link from the public press release (it is a private business doc) |
 | [`press-release.md`](../../../docs/business/press-release.md) line 23 | "ADOPTERS.md (now includes internal tools and flagship examples)" | Reconcile with the honest `ADOPTERS.md` (workstream 2.3); do not list internal examples as external adopters |
-| [`marketing-launch-kit.md`](../../../docs/business/marketing-launch-kit.md) | "canonical crate `nrg` 1.0, formerly nrg" (redundant/awkward); "0.67 MiB binary, 2.44 MiB private commit" | Clean the naming; verify the size figures against the current [`tools/size-probe`](../../../tools/size-probe) baseline before quoting them |
-| [`launch-blog-post.md`](../../../docs/business/launch-blog-post.md) | Marked "Historical draft (2026-09-17)", predates nrg branding | Rewrite as the current launch post, or write a fresh one (see §4) |
-| [`blog/README.md`](../../../blog/README.md) + `blog/posts/` | September 2026 posts marked historical snapshots; `blog/` moves to `private/blog/` in Phase 1 | The public launch post should live in the **public** `nrg` repo (or `native-gui-apps`), not the private `blog/` |
+| [`marketing-launch-kit.md`](../../../docs/business/marketing-launch-kit.md) | "canonical crate `native-gui` 1.0, the Native GUI library" (redundant/awkward); "0.67 MiB binary, 2.44 MiB private commit" | Clean the naming; verify the size figures against the current [`tools/size-probe`](../../../tools/size-probe) baseline before quoting them |
+| [`launch-blog-post.md`](../../../docs/business/launch-blog-post.md) | Marked "Historical draft (2026-09-17)", predates native-gui branding | Rewrite as the current launch post, or write a fresh one (see §4) |
+| [`blog/README.md`](../../../blog/README.md) + `blog/posts/` | September 2026 posts marked historical snapshots; `blog/` moves to `private/blog/` in Phase 1 | The public launch post should live in the **public** `native-gui` repo (or `native-gui-apps`), not the private `blog/` |
 
 **Key constraint:** `docs/business/` is quarantined to the private lab in Phase 1. The
 public announcement assets (press release, launch post, social copy) must therefore be
@@ -77,7 +77,7 @@ the private business folder.
       community's self-promotion rules); link the crates.io page and the public repo.
 - [ ] **crates.io:** confirm the `native-gui` crate page renders (description, README, license,
       repository link, docs.rs link).
-- [ ] **Hacker News / Lobsters:** if appropriate, a "Show HN: nrg — native desktop GUIs
+- [ ] **Hacker News / Lobsters:** if appropriate, a "Show HN: native-gui — native desktop GUIs
       for Rust" post (time for the audience; be prepared to engage).
 
 ### Week 2

@@ -2980,7 +2980,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .expect("clock")
             .as_nanos();
-        std::env::temp_dir().join(format!("ngrs_paint_core_{nanos}_{name}"))
+        std::env::temp_dir().join(format!("native_gui_paint_core_{nanos}_{name}"))
     }
 
     fn red() -> Rgba {

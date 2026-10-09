@@ -1,6 +1,6 @@
 //! Out-of-process remote E2E driver, JSON protocol, and MCP bridge.
 //!
-//! Provides [`RemoteDriverServer`] to drive any `nrg` application from external
+//! Provides [`RemoteDriverServer`] to drive any `native-gui` application from external
 //! tools, scripts, or agent environments over stdio, pipes, or sockets.
 //! Supports both standard JSON-RPC 2.0 messages and line-delimited JSON commands.
 //!

@@ -357,7 +357,7 @@ pub fn demo_pages() -> Vec<DemoPage> {
         DemoPage {
             path: "/notes.txt".to_owned(),
             content_type: "text/plain; charset=utf-8".to_owned(),
-            bytes: b"nrg download-manager demo\nserved by a std::net::TcpListener\n".to_vec(),
+            bytes: b"native-gui download-manager demo\nserved by a std::net::TcpListener\n".to_vec(),
         },
     ]
 }
@@ -765,7 +765,7 @@ impl CompletedLog {
     /// The storage path under an application data directory.
     pub fn default_path(data_dir: &Path) -> PathBuf {
         data_dir
-            .join("nrg")
+            .join("native-gui")
             .join("download-manager")
             .join("completed.json")
     }
@@ -1255,7 +1255,7 @@ mod tests {
 
     #[test]
     fn unique_name_never_clashes() {
-        let dir = std::env::temp_dir().join(format!("ngrs_dl_unique_{}", now_ms()));
+        let dir = std::env::temp_dir().join(format!("native_gui_dl_unique_{}", now_ms()));
         fs::create_dir_all(&dir).expect("scratch dir");
         assert_eq!(unique_name(&dir, "a.bin"), "a.bin");
         fs::write(dir.join("a.bin"), b"one").expect("first file");
@@ -1275,7 +1275,7 @@ mod tests {
 
     #[test]
     fn completed_log_round_trips_and_caps() {
-        let dir = std::env::temp_dir().join(format!("ngrs_dl_log_{}", now_ms()));
+        let dir = std::env::temp_dir().join(format!("native_gui_dl_log_{}", now_ms()));
         let file = dir.join("completed.json");
 
         let mut log = CompletedLog::default();

@@ -1,10 +1,10 @@
-# PRD: nrg Paint Application
+# PRD: native-gui Paint Application
 
 ## 1. Product overview
 
 ### 1.1 Document title and version
 
-- PRD: nrg paint application
+- PRD: native-gui paint application
 - Version: 1.0
 - Date: 2026-09-12
 - Epic design for backlog rows `B-247` (epic) and `PA-100`–`PA-103`; see `docs/backlog.md`.

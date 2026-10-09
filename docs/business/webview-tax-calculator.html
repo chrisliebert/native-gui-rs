@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The WebView Tax, in numbers — nrg</title>
+<title>The WebView Tax, in numbers — native-gui</title>
 <style>
   :root {
     --bg: #10141a;
@@ -105,7 +105,7 @@
     <p class="lede">
       How much memory and disk does the webview architecture cost at your fleet size?
       Set the number of active desktop sessions and compare Electron, Tauri&nbsp;2
-      (system WebView2), and <strong>nrg</strong> bare-window baselines.
+      (system WebView2), and <strong>native-gui</strong> bare-window baselines.
       Every figure is labelled <em>measured</em> or <em>vendor estimate</em>, with the
       sources written into this page.
     </p>
@@ -139,7 +139,7 @@
       <div class="row"><span>iced 0.13 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="iced" style="width:40.3%"></div></div><span class="val" data-cell="bar-iced">129.0 MiB</span></div>
       <div class="row"><span>egui 0.32 <span class="tag measured">measured</span></span><div class="track"><div class="fill alt" data-bar="egui" style="width:20.3%"></div></div><span class="val" data-cell="bar-egui">65.08 MiB</span></div>
       <div class="row"><span>Tauri 2 (WebView2) <span class="tag measured">measured</span></span><div class="track"><div class="fill tauri" data-bar="tauri" style="width:9.1%"></div></div><span class="val" data-cell="bar-tauri">29.18 MiB</span></div>
-      <div class="row"><span>nrg <span class="tag measured">measured</span></span><div class="track"><div class="fill native" data-bar="native" style="width:5.1%"></div></div><span class="val" data-cell="bar-native">16.34 MiB</span></div>
+      <div class="row"><span>native-gui <span class="tag measured">measured</span></span><div class="track"><div class="fill native" data-bar="native" style="width:5.1%"></div></div><span class="val" data-cell="bar-native">16.34 MiB</span></div>
     </div>
 
     <h2>Fleet totals at <span data-out="sessions">250</span> sessions</h2>
@@ -176,7 +176,7 @@
             <td><span class="tag measured">measured</span> 2026-09-25 (<a href="../benchmarks/comparison.md">comparison.md</a>); excludes the WebView2 runtime prerequisite</td>
           </tr>
           <tr>
-            <td>nrg (Win32)</td>
+            <td>native-gui (Win32)</td>
             <td class="num" data-cell="ram-native">16.34 MiB</td>
             <td class="num" data-cell="ramtotal-native">4.0 GiB</td>
             <td class="num" data-cell="bundle-native">0.67 MiB</td>
@@ -265,7 +265,7 @@
 
   <footer>
     Part of <strong>The Native Contract</strong> — lead-generation material for
-    <a href="https://github.com/chrisliebert/native-gui-rs">nrg</a>.
+    <a href="https://github.com/chrisliebert/native-gui-rs">native-gui</a>.
     Companion docs: <a href="marketing-launch-kit.md">marketing launch kit</a> ·
     <a href="monetization-market-research.md">market research</a>.
   </footer>
@@ -295,7 +295,7 @@
     },
     {
       "id": "native",
-      "name": "nrg (Win32)",
+      "name": "native-gui (Win32)",
       "ramMiB": 16.34,
       "bundleMiB": 0.67,
       "ttwMs": 443.5,

@@ -19,7 +19,7 @@ Modern desktop workstations routinely connect multiple displays with heterogeneo
 and scaling factors (e.g., a 14-inch 4K laptop panel at 200% scale paired with a 27-inch 1440p
 desktop monitor at 100% or 125% scale). 
 
-In `nrg`, CAP-005 (B-158) laid the foundation by providing basic display enumeration,
+In `native-gui`, CAP-005 (B-158) laid the foundation by providing basic display enumeration,
 bounding boxes, work areas, and a global `UiEvent::DisplayChanged` event. However, three critical
 operational problems remain unaddressed:
 
@@ -342,7 +342,7 @@ When moving window $W$ to display $D$ with placement $P$:
    `fractional_scaling` honestly to reflect this.
 2. **Win32 non-client area scaling:** Under `PerMonitorV2`, Windows automatically scales title bars
    and scroll bars. If an application custom-draws non-client areas, it must listen to
-   `WM_GETDPISCALEDSIZE`. nrg uses standard native title bars, mitigating this risk.
+   `WM_GETDPISCALEDSIZE`. native-gui uses standard native title bars, mitigating this risk.
 3. **Cross-monitor drag latency:** During an interactive user drag between monitors, Windows sends
    `WM_DPICHANGED` only *after* the window's midpoint crosses the boundary. The contract relies on
    the OS's timing rather than attempting intermediate custom scaling during drag.

@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Release Verdict
 
-This audit evaluates the architectural maturity, cross-platform control fidelity, API stability, and quality verification posture of `native-gui` (`nrg`) in preparation for the **v1.0 General Availability (GA)** release.
+This audit evaluates the architectural maturity, cross-platform control fidelity, API stability, and quality verification posture of `native-gui` (`native-gui`) in preparation for the **v1.0 General Availability (GA)** release.
 
 ### Summary Verdict: **APPROVED FOR v1.0 RELEASE CANDIDATE (RC)**
 
@@ -52,7 +52,7 @@ Every widget kind in `WidgetKind::ALL_KINDS` is evaluated below across all four 
 | 24 | `ProgressBar` | Full | Native (`PROGRESS_CLASS`) | Native (`GtkProgressBar`) | Native (`NSProgressIndicator`) | **A** |
 | 25 | `DataList` | Full | Native (Owner-Drawn List) | Native (`GtkListBox`) | Native (`NSTableView`) | **A** |
 | 26 | `DataGrid` | Full | Native (Cell Grid Model) | Native (`DrawingArea` Grid) | Native (`NSTableView` Grid) | **A** |
-| 27 | `Canvas` | Full | Native (Direct2D / GDI) | Native (Cairo Surface) | Native (`NRGCanvasView`) | **A** |
+| 27 | `Canvas` | Full | Native (Direct2D / GDI) | Native (Cairo Surface) | Native (`NativeGuiCanvasView`) | **A** |
 | 28 | `ColorDialog` | Full | Native (`ChooseColorW`) | Native Refusal (Typed) | Native Refusal (Typed) | **B** |
 | 29 | `FontDialog` | Full | Native (`ChooseFontW`) | Native Refusal (Typed) | Native Refusal (Typed) | **B** |
 | 30 | `Toolbar` | Full | Native (`TOOLBARCLASSNAME`) | Native (`GtkBox` Button Strip) | Native (`NSToolbar`) | **A** |

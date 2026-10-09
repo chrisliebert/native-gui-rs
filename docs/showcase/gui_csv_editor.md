@@ -2,7 +2,7 @@
 
 > **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`; the action list comes from `docs/screenshots/showcase.json`, which `apps/native-gui-examples/tests/showcase_tours.rs` keeps in sync.
 
-Example: [`gui_csv_editor`](../../apps/native-gui-examples/examples/gui_csv_editor.rs). Start any action directly with `NGRS_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_csv_editor`.
+Example: [`gui_csv_editor`](../../apps/native-gui-examples/examples/gui_csv_editor.rs). Start any action directly with `NATIVE_GUI_SHOWCASE_STEP=<id> cargo run --features <backend> --example gui_csv_editor`.
 
 **Sample data.** sales_pipeline.csv: 120 sales deals with deal id, company, contact, country, stage, amount, close date, and owner. Company names contain quoted commas, and three blank amounts plus one `TBD` give the validator real findings.
 

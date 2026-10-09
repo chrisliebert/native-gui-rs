@@ -31,14 +31,14 @@ OS Window / Control Class
 Custom Monolithic Control (Vulnerable to OS ABI breaks, heavy FFI, non-portable)
 ```
 
-In `nrg`, native primitive controls map directly to platform handles:
+In `native-gui`, native primitive controls map directly to platform handles:
 - Windows: Win32 `HWND` (`BUTTON`, `EDIT`, `SysMonthCal32`, `STATIC`)
 - Linux: GTK4 `GtkWidget` (`GtkButton`, `GtkEntry`, `GtkCalendar`, `GtkLabel`)
 - macOS: AppKit `NSView` (`NSButton`, `NSTextField`, `NSDatePicker`)
 
 Subclassing these controls directly from Rust introduces severe cross-platform liabilities: platform-dependent message loops, inconsistent paint callbacks, layout engine impedance mismatches, and fragile event dispatch.
 
-Instead, `nrg` adopts the **Component Composition Model**:
+Instead, `native-gui` adopts the **Component Composition Model**:
 
 ```mermaid
 flowchart TD
@@ -90,7 +90,7 @@ Depending on whether your custom control relies on standard native UI primitives
 
 ### Anatomy of Container Composition
 
-Container composition groups existing native widgets inside a [`WidgetKind::Container`](../../crates/native-gui-core/src/widgets.rs). The container orchestrates child layout, spacing, and orientation using `nrg`'s layout integration.
+Container composition groups existing native widgets inside a [`WidgetKind::Container`](../../crates/native-gui-core/src/widgets.rs). The container orchestrates child layout, spacing, and orientation using `native-gui`'s layout integration.
 
 ```text
 ┌────────────────────────────────────────────────────────┐
@@ -163,7 +163,7 @@ pub struct BadSearchBox {
 
 When standard OS controls cannot render the desired visual form (such as circular gauges, waveform monitors, or dials), pair a [`WidgetKind::Canvas`](../../crates/native-gui-core/src/widgets.rs) with an immutable [`CanvasScene`](../../crates/native-gui-core/src/widgets.rs).
 
-`nrg` enforces an atomic, retained scene model:
+`native-gui` enforces an atomic, retained scene model:
 - The component constructs a `CanvasScene` populated with [`CanvasPrimitive`](../../crates/native-gui-core/src/widgets.rs) variants:
   - `CanvasPrimitive::Rect { rect, fill, stroke, stroke_width }`
   - `CanvasPrimitive::Line { from, to, color, width }`
@@ -202,7 +202,7 @@ The origin `(0.0, 0.0)` is fixed at the **top-left corner** of the canvas across
 - $+Y$ extends downward.
 
 > [!NOTE]
-> On macOS AppKit, standard `NSView` coordinates place `(0, 0)` at the bottom-left. `nrg`'s Cocoa backend overrides `isFlipped -> YES` on its custom `NRGCanvasView`, ensuring uniform top-left coordinates across Windows, Linux, and macOS without manual flipping math.
+> On macOS AppKit, standard `NSView` coordinates place `(0, 0)` at the bottom-left. `native-gui`'s Cocoa backend overrides `isFlipped -> YES` on its custom `NativeGuiCanvasView`, ensuring uniform top-left coordinates across Windows, Linux, and macOS without manual flipping math.
 
 ### Pointer Hit-Testing and Gesture Geometry
 
@@ -249,7 +249,7 @@ Programmatic set_value()  ──>  ui.set_text()  ──>  UiEvent::TextChanged 
 ```
 
 To eliminate infinite cascades, follow these two defensive practices:
-- **Quiet Programmatic Updates**: `nrg`'s `ui.set_*` methods do not generate synthetic `UiEvent`s; events are only emitted by direct user OS interaction.
+- **Quiet Programmatic Updates**: `native-gui`'s `ui.set_*` methods do not generate synthetic `UiEvent`s; events are only emitted by direct user OS interaction.
 - **Value Guarding**: In `handle_event`, check if the parsed or calculated value differs from the existing model value before applying mutations or emitting domain events:
 
 ```rust
@@ -268,7 +268,7 @@ if new_clamped_value != self.value {
 
 ### The Event Routing Dilemma
 
-In `nrg`, the application event loop receives flat [`UiEvent`](../../crates/native-gui-core/src/events.rs) instances:
+In `native-gui`, the application event loop receives flat [`UiEvent`](../../crates/native-gui-core/src/events.rs) instances:
 
 ```rust
 while let Some(event) = ui.poll_event() {
@@ -986,7 +986,7 @@ mod knob_tests {
 
 ## 10. Accessibility, Focus, and Theming Integration
 
-To ensure composite widgets meet enterprise desktop standards, integrate `nrg`'s accessibility, keyboard focus, and theme systems.
+To ensure composite widgets meet enterprise desktop standards, integrate `native-gui`'s accessibility, keyboard focus, and theme systems.
 
 ### 1. Accessibility Metadata
 
@@ -1053,7 +1053,7 @@ pub fn theme_adjusted_colors(mode: ThemeMode) -> (Color, Color) {
 ### Anti-Pattern 4: Hardcoding Physical Device Pixels
 * **The Pitfall**: Assuming 96 DPI and hardcoding pixel widths on High-DPI / Retina displays.
 * **The Consequence**: Controls render illegibly small on 4K monitors or clip on standard screens.
-* **The Remedy**: Use Device-Independent Pixels (DIPs) everywhere. Let `nrg`'s backends and Taffy layout scale primitives automatically according to the active DPI scale factor.
+* **The Remedy**: Use Device-Independent Pixels (DIPs) everywhere. Let `native-gui`'s backends and Taffy layout scale primitives automatically according to the active DPI scale factor.
 
 ---
 

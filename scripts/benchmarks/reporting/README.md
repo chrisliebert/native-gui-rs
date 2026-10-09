@@ -78,7 +78,7 @@ Every manifest entry is checked, including entries not used by a scored cell.
   and cells. The host records CPU/GPU/RAM/architecture/emulation/OS/kernel/driver,
   power, display/refresh/scale and a hashed font file.
 - **Sessions:** distinct IDs, distinct UTC starts, ordinals 0 and 1, and all 30
-  pre-expanded six-framework and nrg/Tauri orders. The frozen mixer/LCG
+  pre-expanded six-framework and Native GUI/Tauri orders. The frozen mixer/LCG
   Fisher-Yates order is recomputed, not accepted merely because it is a
   permutation.
 - **Cell:** unique ID, framework, exact frozen scenario, KPI/unit/endpoint,
@@ -125,7 +125,7 @@ separate invalid-validation, failed, missing and censored counts. Missing cells
 are explicitly listed across all six frameworks and every frozen base/grid
 axis; their capability/status is not inferred from the initial feasibility
 queue. W4 is not admitted by this freeze. Optional W5/W6 comparator records
-outside nrg/Tauri must remain not-run.
+outside Native GUI/Tauri must remain not-run.
 
 ## Estimators and gates
 
@@ -149,7 +149,7 @@ outside nrg/Tauri must remain not-run.
   enumeration; otherwise 10,000 seed-770 flips. Both use add-one p-values.
   Zero differences remain pairs but have no distinct sign effect.
 - The primary family is precisely the frozen 30 tests per host OS/session:
-  nrg versus five comparators for W1 startup/task, W2 task at both base scales,
+  Native GUI versus five comparators for W1 startup/task, W2 task at both base scales,
   and W3 loaded-probe p95 at both scales. Missing/invalid hypotheses use p=1,
   so a partial input cannot shrink Holm's family. Other operations, grid, W5/W6,
   resource phases, cache modes or percentiles cannot enter that family

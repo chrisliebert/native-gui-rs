@@ -13,7 +13,7 @@
 
 ## 1. Problem Statement & Operational Context
 
-In `nrg`, drawing surfaces (`WidgetKind::Canvas`) support retained display-list scenes (`CanvasScene`) as well as raw raster surfaces (`CanvasSurface`, PA-101a). Applications such as the MS Paint showcase (`apps/native-gui-examples/examples/gui_paint.rs`), image manipulators, oscilloscope displays, and CAD viewports update canvas pixels interactively in response to pointer events.
+In `native-gui`, drawing surfaces (`WidgetKind::Canvas`) support retained display-list scenes (`CanvasScene`) as well as raw raster surfaces (`CanvasSurface`, PA-101a). Applications such as the MS Paint showcase (`apps/native-gui-examples/examples/gui_paint.rs`), image manipulators, oscilloscope displays, and CAD viewports update canvas pixels interactively in response to pointer events.
 
 During pointer drag interactions (e.g. pencil, brush, eraser, line, or shape preview rendering), high-resolution pointing devices (gaming mice and high-DPI digitizers) submit `UiEvent::PointerMove` events at frequencies between 120 Hz and 1,000 Hz.
 

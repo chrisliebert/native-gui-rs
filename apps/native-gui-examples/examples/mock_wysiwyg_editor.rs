@@ -62,7 +62,7 @@ fn main() {
     let json = json::save(&doc).expect("save should succeed");
     let loaded = json::load(&json).expect("load should succeed");
     assert_eq!(loaded, doc);
-    assert!(json.contains("\"schema\": \"ngrs-design\""));
+    assert!(json.contains("\"schema\": \"native-gui-design\""));
     assert!(json.contains("\"kind\": \"TextInput\""));
 
     // 4. Bad documents are refused with path-addressed errors.

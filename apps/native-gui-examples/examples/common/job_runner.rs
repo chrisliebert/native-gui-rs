@@ -1098,7 +1098,7 @@ pub fn default_simulated_scripts() -> HashMap<JobId, (Vec<ScriptStep>, i32)> {
                 ScriptStep::new(
                     20,
                     StreamKind::Stdout,
-                    "\x1b[32m    Checking\x1b[0m nrg v1.0.0 (/home/chris/nrg)",
+                    "\x1b[32m    Checking\x1b[0m Native GUI v1.0.0 (/home/chris/native-gui)",
                 ),
                 ScriptStep::new(
                     30,
@@ -1185,7 +1185,7 @@ pub fn default_simulated_scripts() -> HashMap<JobId, (Vec<ScriptStep>, i32)> {
                 ScriptStep::new(
                     25,
                     StreamKind::Stdout,
-                    "\x1b[32m Documenting\x1b[0m nrg v1.0.0",
+                    "\x1b[32m Documenting\x1b[0m Native GUI v1.0.0",
                 ),
                 ScriptStep::new(
                     30,
@@ -1251,7 +1251,7 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.set_container_gap(header_row, 12)?;
     ui.attach(root, header_row)?;
 
-    let title_label = ui.create(WidgetKind::Label, Some("nrg Job Runner & Build Dashboard"))?;
+    let title_label = ui.create(WidgetKind::Label, Some("native-gui Job Runner & Build Dashboard"))?;
     ui.attach(header_row, title_label)?;
     ui.set_size(title_label, 280, 24)?;
 

@@ -7,7 +7,7 @@ cells must agree with what the page's own script computes, and the page must
 never depend on a remote asset. This checker enforces all three.
 
 Sources of truth:
-- `docs/benchmarks/comparison.md`  - measured rows (nrg, egui, iced, Tauri)
+- `docs/benchmarks/comparison.md`  - measured rows (native-gui, egui, iced, Tauri)
 - `docs/audits/the-webview-tax.md`        - Electron vendor estimates + the native 2026-09-13 sample
 - `docs/benchmarks/benchmark-results.md`      - the native footprint notes the page cites
 
@@ -66,7 +66,7 @@ def parse_comparison(text: str) -> dict:
             continue
         name, exe, ttw, ws = cells[0], cells[1], cells[2], cells[3]
         key = None
-        if name == "nrg":
+        if name == "native-gui":
             key = "native"
         elif name.startswith("egui"):
             key = "egui"

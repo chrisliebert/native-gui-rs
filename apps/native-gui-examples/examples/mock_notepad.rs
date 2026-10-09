@@ -22,7 +22,7 @@ fn temp_file() -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    std::env::temp_dir().join(format!("ngrs_mock_notepad_{nanos}.txt"))
+    std::env::temp_dir().join(format!("native_gui_mock_notepad_{nanos}.txt"))
 }
 
 fn temp_dir() -> PathBuf {
@@ -30,7 +30,7 @@ fn temp_dir() -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let dir = std::env::temp_dir().join(format!("ngrs_mock_notepad_dir_{nanos}"));
+    let dir = std::env::temp_dir().join(format!("native_gui_mock_notepad_dir_{nanos}"));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

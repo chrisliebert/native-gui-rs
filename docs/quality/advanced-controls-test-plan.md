@@ -252,7 +252,7 @@ Native behavior never overrides the portable contract silently. If all native pr
 
 ### 14.1 Architecture and Purpose
 
-Advanced controls introduce complex, multi-provider surfaces where different operating systems and engine backends (e.g., Scintilla, WebView2, WebKitGTK, WKWebView, native Win32/GTK4 controls) have nuanced capability distributions. To prevent silent regressions, undocumented no-ops, or drifting API contracts across platforms, nrg mandates **versioned capability manifests**.
+Advanced controls introduce complex, multi-provider surfaces where different operating systems and engine backends (e.g., Scintilla, WebView2, WebKitGTK, WKWebView, native Win32/GTK4 controls) have nuanced capability distributions. To prevent silent regressions, undocumented no-ops, or drifting API contracts across platforms, native-gui mandates **versioned capability manifests**.
 
 The capability manifest is a machine-readable, canonical contract stored under `docs/quality/manifests/` (e.g. `advanced_capabilities.v1.json`) that catalogs every discrete capability across all advanced families:
 - Shared Advanced Substrate (`ADV-CAP`, `ADV-OP`, `ADV-DEC`, `ADV-BATCH`, `ADV-LIFE`, `ADV-THREAD`, `ADV-FEAT`, `ADV-MANIFEST`)
@@ -1024,7 +1024,7 @@ Advanced controls integrating external libraries or platform browser runtimes mu
 
 ### 20.2 SBOM Export Requirements
 
-- nrg releases including optional advanced features must export machine-readable SBOMs in **CycloneDX v1.5 JSON** and **SPDX 2.3 JSON** formats.
+- native-gui releases including optional advanced features must export machine-readable SBOMs in **CycloneDX v1.5 JSON** and **SPDX 2.3 JSON** formats.
 - **Security SLA:** Any Critical or High CVE published against an integrated engine triggers an emergency review within 48 hours and an updated patch or provider release within 14 calendar days.
 
 ---

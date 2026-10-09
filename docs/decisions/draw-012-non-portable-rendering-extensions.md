@@ -51,7 +51,7 @@ In unconstrained frameworks, developers often reach for raw handles (e.g. `wxDC:
 | **Canvas Widget** | `WidgetKind::Canvas`, `WidgetSpec.canvas_scene` | `crates/native-gui-core/src/widgets.rs` | Exists; retains immutable `CanvasScene` |
 | **Win32 Canvas Replay** | GDI paint during `WM_PAINT` | `crates/native-gui-win32/src/lib.rs` | Replays Rect/Line/Text; rejects Image |
 | **GTK4 Canvas Replay** | Cairo draw function on `GtkDrawingArea` | `crates/native-gui-gtk/src/lib.rs` | Replays Rect/Line/Text; hard-coded white background |
-| **Cocoa Canvas Replay** | Core Graphics in `NRGCanvasView.drawRect:` | `crates/native-gui-cocoa/src/lib.rs` | Replays basic primitives in flipped coordinates |
+| **Cocoa Canvas Replay** | Core Graphics in `NativeGuiCanvasView.drawRect:` | `crates/native-gui-cocoa/src/lib.rs` | Replays basic primitives in flipped coordinates |
 | **Native Extension Traits** | None | - | **GAP**: No typed extension traits for Cairo, Direct2D, or Core Graphics |
 | **Scoped Context Access** | None | - | **GAP**: No callback-scoped borrow mechanism for native paint contexts |
 | **Panic Containment** | None on paint paths | `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` | **GAP**: Panics in native callbacks unwind across FFI |
@@ -265,7 +265,7 @@ Item B-130 explicitly requires evaluating an optional Vello/wgpu compute-shader 
 
 > **Compute-shader GPUs must NEVER be a baseline requirement for Native GUI.**
 >
-> Mandatory compute shaders would violate nrg's mission: delivering lightweight, portable, instant-startup desktop GUI applications across all enterprise and developer environments.
+> Mandatory compute shaders would violate native-gui's mission: delivering lightweight, portable, instant-startup desktop GUI applications across all enterprise and developer environments.
 
 ### The Recommended GPU Rendering Path: `canvas-vello` Feature
 
@@ -344,4 +344,4 @@ In accordance with `docs/quality/test-plan.md`:
 
 - **No Overpainting of Standard Controls:** Extension traits will never permit drawing over native buttons, combo boxes, or text inputs.
 - **No Unsafe Raw Handle Leaks:** The library will never return unconstrained `HWND`, `HDC`, `*mut cairo_t`, or `NSView*` pointers directly to user code without scoped guards.
-- **No Compute-Shader Baseline:** `nrg` will never mandate compute shaders or D3D12/Vulkan for basic desktop GUI operation.
+- **No Compute-Shader Baseline:** `native-gui` will never mandate compute shaders or D3D12/Vulkan for basic desktop GUI operation.

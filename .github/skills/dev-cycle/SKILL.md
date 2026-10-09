@@ -159,7 +159,7 @@ While the dispatchable set is non-empty and no stop condition fires:
 
 The coordinator's wall-clock time is the scarcest resource in a cycle. Idle blocking is a defect.
 
-- **No long blind sleeps.** Never `sleep` for more than ~60 s in one command, and never chain sleeps just to pass time. A status check is one fast backlog sweep (`nrg-backlog_query` or the `dispatch-wave` sweep one-liner), not a timed wait.
+- **No long blind sleeps.** Never `sleep` for more than ~60 s in one command, and never chain sleeps just to pass time. A status check is one fast backlog sweep (`native-gui-backlog_query` or the `dispatch-wave` sweep one-liner), not a timed wait.
 - **Do coordinator work between checks.** These are all lane-safe because they touch files outside the lane scopes:
   - run the Phase 6 gate incrementally on rows already `done`;
   - draft the next wave's lane briefs and dependency splits;

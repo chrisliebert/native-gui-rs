@@ -23,7 +23,7 @@ the five form entrypoints remain fixture-only until those are implemented.
 
 | Framework | Backend | Renderer | Linux System Dependencies | UI Implementation Path | Missing Capability Cells |
 |---|---|---|---|---|---|
-| **nrg** | `gtk4` | `native-gtk` | `libgtk-4-dev`, `glib-2.0`, `gobject-2.0` | `native_gui::Ui<Backend>` manager with native GTK4 controls | None in W1 form |
+| **native-gui** | `gtk4` | `native-gtk` | `libgtk-4-dev`, `glib-2.0`, `gobject-2.0` | `native_gui::Ui<Backend>` manager with native GTK4 controls | None in W1 form |
 | **egui** (`eframe`) | `glow` | `immediate-opengl` | `libx11-dev`, `libwayland-dev`, `libgl-dev` | `eframe` window + `egui::Context` immediate-mode frame | Native OS controls, native accessibility tree on Linux |
 | **iced** | `tiny-skia` / `wgpu` | `software-skia` | `libx11-dev`, `libwayland-dev`, `libxkbcommon-dev` | Elm-architecture retained widget tree | Native OS controls, native window focus traversal hook |
 | **slint** | `winit` | `femtovg` | `fontconfig`, `libx11-dev`, `libxkbcommon-dev` | Slint markup property binding and components | Native OS controls on Linux (custom FemtoVG renderer) |
@@ -52,15 +52,15 @@ the five form entrypoints remain fixture-only until those are implemented.
 
 ```bash
 # Form adapter direct execution
-python3 -m scripts.benchmarks.adapters.form_adapter --synthetic --framework nrg
+python3 -m scripts.benchmarks.adapters.form_adapter --synthetic --framework native-gui
 python3 -m scripts.benchmarks.adapters.form_adapter --synthetic --framework egui
 
 # Table adapter direct execution
-python3 -m scripts.benchmarks.adapters.table_adapter --synthetic --framework nrg --rows 10000 --columns 8
+python3 -m scripts.benchmarks.adapters.table_adapter --synthetic --framework native-gui --rows 10000 --columns 8
 python3 -m scripts.benchmarks.adapters.table_adapter --synthetic --framework egui --rows 10000 --columns 8
 
 # Live log viewer direct execution
-python3 -m scripts.benchmarks.adapters.log_adapter --synthetic --framework nrg --initial-lines 100000
+python3 -m scripts.benchmarks.adapters.log_adapter --synthetic --framework native-gui --initial-lines 100000
 python3 -m scripts.benchmarks.adapters.log_adapter --synthetic --framework egui --initial-lines 100000
 
 # Manifest execution via BENCH-002 runner

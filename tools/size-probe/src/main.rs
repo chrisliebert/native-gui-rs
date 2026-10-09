@@ -1,4 +1,4 @@
-//! Minimal hello-button probe application using `nrg`.
+//! Minimal hello-button probe application using `native-gui`.
 //!
 //! Used by CI guardrails (B-826 / LEAN-P5) to track stripped binary sizes
 //! across profiles and backends without default features.

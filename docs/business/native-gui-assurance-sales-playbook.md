@@ -19,7 +19,7 @@ when describing Assurance.
 **Opening:** "What must your next desktop release do, on which environments,
 and where does your team need help?"
 
-**Value:** "We can assess whether a scoped nrg engagement fits those requirements,
+**Value:** "We can assess whether a scoped native-gui engagement fits those requirements,
 then agree on coverage, engineering capacity, and deliverables."
 
 **Licensing:** "The MIT core is independent of the service. You do not need our
@@ -37,7 +37,7 @@ A proposed 30-minute conversation:
 1. **5 minutes: product and release.** Users, essential workflows, release stage,
    desired timeline, consequences of a blocked workflow.
 2. **10 minutes: technical fit.** OS versions, architectures, controls, packaging,
-   accessibility requirements, current stack, nrg version/features, known gaps.
+   accessibility requirements, current stack, native-gui version/features, known gaps.
 3. **10 minutes: assistance.** Assessment vs. support vs. new development;
    customer engineering ownership; covered contacts and desired coverage hours.
 4. **5 minutes: procurement and next step.** Budget process, confidentiality,
@@ -64,7 +64,7 @@ capabilities that cannot be delivered responsibly.
 
 | Objection | Suggested response |
 |---|---|
-| "Why pay if nrg is MIT?" | "You do not have to. Assurance is for teams that want scoped engineering help and an agreed service path, not additional permission." |
+| "Why pay if native-gui is MIT?" | "You do not have to. Assurance is for teams that want scoped engineering help and an agreed service path, not additional permission." |
 | "Can we just use community support?" | "Yes. Community help is best-effort. A service agreement defines coverage and commitments if your team needs them." |
 | "Will you fix every bug?" | "No blanket guarantee. We agree on investigation scope and report feasibility, workarounds, and any separately scoped development." |
 | "Is every widget covered on all three OSes?" | "No subscription creates parity. We compare your workflows with current evidence and name covered environments." |
@@ -84,7 +84,7 @@ capabilities that cannot be delivered responsibly.
 **Document status:** Nonbinding proposal until executed by authorized parties.
 
 1. **Business objective:** [Required outcome and why it matters].
-2. **Technical baseline:** [nrg version/commit, features, toolchain, environments].
+2. **Technical baseline:** [native-gui version/commit, features, toolchain, environments].
 3. **Service selection:** [Readiness / Team / Release / Sponsored Engineering].
 4. **Covered scope:** [Applications, workflows, contacts, issue/capacity limits].
 5. **Known exclusions:** [Capability gaps, unsupported environments, other limits].

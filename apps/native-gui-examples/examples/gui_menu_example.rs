@@ -114,7 +114,7 @@ fn main() {
     ui.set_layout_root(window).expect("register layout root");
 
     // B-442: a capture/smoke runner can bound this run with
-    // NGRS_MENU_EXAMPLE_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    // NATIVE_GUI_MENU_EXAMPLE_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {
         if autoclose.expired() {

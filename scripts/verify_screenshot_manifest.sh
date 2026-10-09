@@ -10,21 +10,21 @@
 #   3. every gui_widget_* image reference in the gallery resolves to a manifest entry
 #   4. every manifest entry is referenced from the gallery
 #
-# Env overrides (used by tests): NGRS_MANIFEST, NGRS_GALLERY, NGRS_EXAMPLES_DIR.
+# Env overrides (used by tests): NATIVE_GUI_MANIFEST, NATIVE_GUI_GALLERY, NATIVE_GUI_EXAMPLES_DIR.
 
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MANIFEST="${NGRS_MANIFEST:-${ROOT_DIR}/docs/screenshots/widgets/manifest.json}"
-GALLERY_DOC="${NGRS_GALLERY:-${ROOT_DIR}/docs/screenshot-gallery.md}"
-if [[ -z "${NGRS_EXAMPLES_DIR:-}" ]]; then
+MANIFEST="${NATIVE_GUI_MANIFEST:-${ROOT_DIR}/docs/screenshots/widgets/manifest.json}"
+GALLERY_DOC="${NATIVE_GUI_GALLERY:-${ROOT_DIR}/docs/screenshot-gallery.md}"
+if [[ -z "${NATIVE_GUI_EXAMPLES_DIR:-}" ]]; then
   if [[ -d "${ROOT_DIR}/apps/native-gui-examples/examples" ]]; then
     EXAMPLES_DIR="${ROOT_DIR}/apps/native-gui-examples/examples"
   else
     EXAMPLES_DIR="${ROOT_DIR}/examples"
   fi
 else
-  EXAMPLES_DIR="${NGRS_EXAMPLES_DIR}"
+  EXAMPLES_DIR="${NATIVE_GUI_EXAMPLES_DIR}"
 fi
 
 if ! command -v python3 >/dev/null 2>&1; then

@@ -121,7 +121,7 @@ RECOMMENDED_VOICES = {
     "bf_emma": "British English, female -- classic audiobook narration",
     "bm_george": "British English, male -- classic audiobook narration",
 }
-CACHE_DIR_ENV = "NGRS_AUDIOBOOK_CACHE"
+CACHE_DIR_ENV = "NATIVE_GUI_AUDIOBOOK_CACHE"
 
 
 # ---------------------------------------------------------------------------
@@ -772,8 +772,8 @@ def default_cache_dir() -> Path:
     if override:
         return Path(override)
     if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
-        return Path(os.environ["LOCALAPPDATA"]) / "nrg-audiobook"
-    return Path.home() / ".cache" / "nrg-audiobook"
+        return Path(os.environ["LOCALAPPDATA"]) / "native-gui-audiobook"
+    return Path.home() / ".cache" / "native-gui-audiobook"
 
 
 def _download(url: str, dest: Path) -> None:
@@ -782,7 +782,7 @@ def _download(url: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".part")
     print(f"  downloading {dest.name} ...")
-    request = urllib.request.Request(url, headers={"User-Agent": "nrg-audiobook"})
+    request = urllib.request.Request(url, headers={"User-Agent": "native-gui-audiobook"})
     try:
         with urllib.request.urlopen(request) as response, open(tmp, "wb") as handle:
             total = int(response.headers.get("Content-Length") or 0)

@@ -22,11 +22,11 @@ or validate the work.
 
 Go-live changes the frame in four ways:
 
-1. **Discoverability.** 1.0.0 on crates.io + a public GitHub org makes `nrg`
+1. **Discoverability.** 1.0.0 on crates.io + a public GitHub org makes `native-gui`
    searchable, installable in one line, and citable. This is the precondition for the
    "≥3 real production adopters" metric (PRD 7.2) that the private repo could never
    meet.
-2. **Contribution surface.** Option A (public `nrg` is canonical, external PRs land
+2. **Contribution surface.** Option A (public `native-gui` is canonical, external PRs land
    there) converts the project from single-maintainer to community-maintainable. This
    is the structural answer to the bus-factor risk (R-04) and the capacity gap.
 3. **Funding channel.** A public repo with `FUNDING.yml`, GitHub Sponsors, and the
@@ -112,7 +112,7 @@ plan and the 5-year horizon is not credible.
   all-family accessibility/performance; migration docs; long-duration tests.
 - **WYSIWYG:** GA-quality evidence; all quality metrics green for two consecutive
   quarters; ledger contains zero unexplained gaps.
-- **Community:** nrg is a stable, independently-maintained public project with a
+- **Community:** native-gui is a stable, independently-maintained public project with a
   sustainable funding model.
 - **Gate (2031-09-30):** each family can release independently; no bundled failure;
   green manifests, adopters, ownership, support docs, and annual SDK update drill.

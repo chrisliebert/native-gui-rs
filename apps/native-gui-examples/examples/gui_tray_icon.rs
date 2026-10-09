@@ -38,7 +38,7 @@ fn main() {
     let mut hide_button = WidgetId(0);
     let mut quit_button = WidgetId(0);
 
-    let mut window_builder = Window::new("NRG System Tray & Daemon Service (CAP-006)")
+    let mut window_builder = Window::new("Native GUI System Tray & Daemon Service (CAP-006)")
         .size(560.0, 320.0)
         .child(
             Container::vertical()
@@ -98,7 +98,7 @@ fn main() {
     let mut ping_count: u64 = 0;
     let mut tray_visible = true;
 
-    let tray_res = ui.create_tray_icon("NRG Background Service (Ready)");
+    let tray_res = ui.create_tray_icon("Native GUI Background Service (Ready)");
     let tray_id_opt: Option<TrayIconId> = match tray_res {
         Ok(id) => {
             ui.set_tray_icon_menu(id, Some(menu))
@@ -174,7 +174,7 @@ fn main() {
 
         if trigger_ping {
             ping_count += 1;
-            let tooltip = format!("NRG Background Service (Pings: {ping_count})");
+            let tooltip = format!("Native GUI Background Service (Pings: {ping_count})");
             if let Some(tray_id) = tray_id_opt {
                 ui.set_tray_icon_tooltip(tray_id, &tooltip).ok();
             }

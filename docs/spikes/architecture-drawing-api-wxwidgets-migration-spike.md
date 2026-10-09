@@ -14,7 +14,7 @@ tags: ["technical-spike", "drawing", "canvas", "wxwidgets", "migration"]
 
 ## Summary
 
-**Spike objective:** Decide whether nrg benefits from a portable 2D drawing API, and define an API and test strategy that gives developers migrating from `wxPaintEvent`, `wxDC`, and `wxGraphicsContext` a credible path without leaking backend paint-context lifetimes into application code.
+**Spike objective:** Decide whether Native GUI benefits from a portable 2D drawing API, and define an API and test strategy that gives developers migrating from `wxPaintEvent`, `wxDC`, and `wxGraphicsContext` a credible path without leaking backend paint-context lifetimes into application code.
 
 **Recommendation:** Keep drawing on a dedicated `WidgetKind::Canvas`, keep an immutable retained display list as the backend contract, and add an immediate-feeling `CanvasRecorder` that builds that display list. Do not expose OS paint events or allow portable painting over arbitrary native controls. Add explicit viewport, DPI, invalidation, resource, text-layout, and capability contracts before broadening the primitive set.
 
@@ -73,8 +73,8 @@ There is no public contract for the actual canvas viewport, device scale, invali
 |---|---|---|
 | Mock | Stores the scene in the widget spec and also stores one global `last_canvas_scene` | Useful for basic assertions, but it cannot prove painting, invalidation, per-canvas isolation, clipping, DPI, or pixel output |
 | GTK4 | Uses `GtkDrawingArea`, retains a scene in an `Rc<RefCell<_>>`, replays it through Cairo, and calls `queue_draw()` on replacement | This is the closest implementation of the intended retained lifecycle |
-| Win32 | Replays scenes with GDI from `window_proc`'s `WM_PAINT` (scene owned by the window through an `NRG_CANVAS_SCENE` property, `set_canvas_scene` invalidates, resize repaints); scenes containing `Image` primitives are rejected with `UnsupportedWidget("canvas_image")` (updated 2026-09-12 via B-201 - the pre-audit entry stored scenes without painting them) | Paint-artifact evidence is still capture-based work (B-203) |
-| Cocoa | `NRGCanvasView` (runtime-declared `NSView` subclass) replays Rect/Line/Text/Image in a flipped `drawRect:`; `set_canvas_scene` stores the scene and calls `setNeedsDisplay:` (B-191) | Compile-verified only; runtime and pixel evidence need a macOS host (B-203 context) |
+| Win32 | Replays scenes with GDI from `window_proc`'s `WM_PAINT` (scene owned by the window through an `NATIVE_GUI_CANVAS_SCENE` property, `set_canvas_scene` invalidates, resize repaints); scenes containing `Image` primitives are rejected with `UnsupportedWidget("canvas_image")` (updated 2026-09-12 via B-201 - the pre-audit entry stored scenes without painting them) | Paint-artifact evidence is still capture-based work (B-203) |
+| Cocoa | `NativeGuiCanvasView` (runtime-declared `NSView` subclass) replays Rect/Line/Text/Image in a flipped `drawRect:`; `set_canvas_scene` stores the scene and calls `setNeedsDisplay:` (B-191) | Compile-verified only; runtime and pixel evidence need a macOS host (B-203 context) |
 
 ### Rendering-specific gaps in the GTK first cut
 
@@ -456,7 +456,7 @@ void Plot::OnModelChanged() {
 }
 ```
 
-### Proposed nrg shape
+### Proposed native-gui shape
 
 ```rust,ignore
 fn scene_for(document: &Document, metrics: CanvasMetrics) -> GuiResult<CanvasScene> {
@@ -479,7 +479,7 @@ fn refresh_plot<B: Backend>(
 
 The semantic shift should be explicit in migration docs:
 
-| wxWidgets pattern | nrg pattern |
+| wxWidgets pattern | native-gui pattern |
 |---|---|
 | `EVT_PAINT` | Backend automatically replays the last `CanvasScene` |
 | `wxPaintDC` / `wxGraphicsContext` | `CanvasRecorder` used while constructing a scene |

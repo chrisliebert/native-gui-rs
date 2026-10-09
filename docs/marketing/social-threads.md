@@ -5,7 +5,7 @@
 **Post 1:**
 Tired of choosing between heavy webviews or reimplementing OS controls in Rust?
 
-Meet nrg: one shared widget API that ships real Win32, GTK4, and Cocoa controls.
+Meet Native GUI: one shared widget API that ships real Win32, GTK4, and Cocoa controls.
 
 + Headless Mock backend for deterministic CI tests (no Xvfb, no GPU).
 + MIT licensed.
@@ -38,7 +38,7 @@ Stars, contributions, and sponsors all accelerate native Rust desktop maturity.
 
 ## Email Sequence for Potential Assurance Leads
 1. Subject: "Your Rust desktop app can feel truly native"
-   Body: Intro to Native GUI value prop + link to why-nrg.md + screenshot gallery.
+   Body: Intro to Native GUI value prop + link to why-native-gui.md + screenshot gallery.
 2. Subject: "How Mock backend cut our test time by 90%"
    Body: Case study style from internal tools + link to testing matrix.
 3. Subject: "Let's talk about your project (15-min call)"

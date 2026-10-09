@@ -71,7 +71,7 @@ class SyntheticBundle:
                 "started_utc": f"2026-10-03T{10 + ordinal}:00:00Z",
                 "orders": [report.expanded_order(CONTRACT["frameworks"], block, ordinal)
                            for block in range(30)],
-                "pair_orders": [report.expanded_order(["nrg", "tauri"], block, ordinal)
+                "pair_orders": [report.expanded_order(["native-gui", "tauri"], block, ordinal)
                                 for block in range(30)],
             } for ordinal, identity in enumerate(FIXTURE["sessions"])],
             "commands": {"build": "synthetic-no-execution",
@@ -80,7 +80,7 @@ class SyntheticBundle:
             "cells": [],
         }
         comparator = "tauri" if scenario.split("/")[0] in {"W5", "W6"} else "eframe"
-        for framework, value in (("nrg", left), (comparator, right)):
+        for framework, value in (("native-gui", left), (comparator, right)):
             self.add_cell(framework, value, kpi, scenario, statistic)
 
     def put(self, name: str, value: object) -> None:

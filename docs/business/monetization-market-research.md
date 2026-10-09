@@ -1,5 +1,5 @@
 # Deep Market Research & Monetization Opportunities
-**nrg (formerly nrg) — September 2026 / October 2026 Update**
+**Native GUI — September 2026 / October 2026 Update**
 
 > **Assurance commercialization:** The
 > [founder operating plan](native-gui-assurance-business-plan.md) and
@@ -31,7 +31,7 @@ The Rust GUI ecosystem in 2026 faces two unsolved crises:
 | **The Webview Tax** | Electron: ~150 MB RAM idle, ~120 MB binary. Tauri: ~50 MB RAM. IPC serialization bottlenecks. | VDI/Citrix shops, kiosk operators, latency-sensitive finance |
 | **The Uncanny Valley** | Custom renderers (egui, iced, Slint) fail native accessibility, system themes, OS keyboard shortcuts. | Regulated industries, enterprise tools, accessibility-mandated orgs |
 
-`nrg` exploits both: ≈16 MB RSS / ≈2.5 MB private commit and ≈0.7 MB binary for a single-window app (measured 2026-09-13; see [`benchmark-results.md`](../benchmarks/benchmark-results.md)), 100% native OS accessibility, zero IPC, zero GPU pipeline — by wrapping real OS controls (Win32 `HWND`, GTK4 `GtkWidget`, Cocoa `NSView`).
+`native-gui` exploits both: ≈16 MB RSS / ≈2.5 MB private commit and ≈0.7 MB binary for a single-window app (measured 2026-09-13; see [`benchmark-results.md`](../benchmarks/benchmark-results.md)), 100% native OS accessibility, zero IPC, zero GPU pipeline — by wrapping real OS controls (Win32 `HWND`, GTK4 `GtkWidget`, Cocoa `NSView`).
 
 No other Rust framework occupies this position. egui's own README: *"If you want a GUI that looks native, egui is not for you."*
 

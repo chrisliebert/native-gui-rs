@@ -6,17 +6,17 @@
 
 Converting a native Rust application into a polished desktop product requires more than running `cargo build --release`. Desktop operating systems require native application manifests, high-resolution multi-size icons, operating-system-specific installer packages or containerized bundles, and cryptographic code signatures with timestamping to satisfy platform gatekeepers (Windows SmartScreen and macOS Gatekeeper).
 
-This guide provides end-to-end recipes and production-ready configuration files for packaging applications built with `native-gui` (`nrg`) across Windows, Linux, and macOS.
+This guide provides end-to-end recipes and production-ready configuration files for packaging applications built with `native-gui` (`native-gui`) across Windows, Linux, and macOS.
 
 ---
 
 ## Packaging Architecture Overview
 
-Unlike webview or browser-based frameworks that bundle an entire Chromium engine (80–150 MB), an `nrg` application compiles directly to native machine code (typically 15–30 MB uncompressed, < 8 MB compressed):
+Unlike webview or browser-based frameworks that bundle an entire Chromium engine (80–150 MB), an `native-gui` application compiles directly to native machine code (typically 15–30 MB uncompressed, < 8 MB compressed):
 
 ```mermaid
 flowchart TD
-    Src[Rust Source Code + nrg] --> Cargo[cargo build --release]
+    Src[Rust Source Code + native-gui] --> Cargo[cargo build --release]
     Cargo --> Bin[Native Binary target/release]
 
     Bin --> WinPkg[Windows Packaging]
@@ -182,7 +182,7 @@ fn main() {
 ```
 
 > [!IMPORTANT]
-> While `nrg` calls `SetProcessDpiAwarenessContext` programmatically at runtime, Windows kernel loader initializes visual styles (ComCtl32 v6) **before** your application's `main()` runs. The embedded manifest is required for controls to use modern Windows themes rather than pre-XP styles.
+> While `native-gui` calls `SetProcessDpiAwarenessContext` programmatically at runtime, Windows kernel loader initializes visual styles (ComCtl32 v6) **before** your application's `main()` runs. The embedded manifest is required for controls to use modern Windows themes rather than pre-XP styles.
 
 ---
 

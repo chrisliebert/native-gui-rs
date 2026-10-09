@@ -500,7 +500,7 @@ struct JsonSettings {
 }
 
 /// Settings-store schema name.
-pub const SETTINGS_SCHEMA: &str = "ngrs-builder-settings";
+pub const SETTINGS_SCHEMA: &str = "native-gui-builder-settings";
 /// Settings-store version.
 pub const SETTINGS_VERSION: u32 = 1;
 /// File name inside the editor's app-data folder.
@@ -508,10 +508,10 @@ pub const SETTINGS_FILE_NAME: &str = "settings.json";
 
 impl LocaleStore {
     /// The settings-store path under an app-data root, mirroring the
-    /// `nrg/wysiwyg-editor/` folder the other stores use.
+    /// `native-gui/wysiwyg-editor/` folder the other stores use.
     pub fn store_path(app_data_dir: &Path) -> PathBuf {
         app_data_dir
-            .join("nrg")
+            .join("native-gui")
             .join("wysiwyg-editor")
             .join(SETTINGS_FILE_NAME)
     }
@@ -581,7 +581,7 @@ mod tests {
     use native_gui::i18n::is_rtl_locale;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("ngrs-strings-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("native-gui-strings-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp dir");
         dir
@@ -677,7 +677,7 @@ mod tests {
         let reloaded = LocaleStore::load(store_path.clone());
         assert_eq!(reloaded.locale(), Some("de-at"), "the choice persists");
 
-        let newer = r#"{"schema":"ngrs-builder-settings","version":99,"locale":"fr"}"#;
+        let newer = r#"{"schema":"native-gui-builder-settings","version":99,"locale":"fr"}"#;
         std::fs::write(&store_path, newer).expect("newer write");
         let mut newer_store = LocaleStore::load(store_path.clone());
         assert!(newer_store.locale().is_none(), "a newer store loads empty");

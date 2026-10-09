@@ -1,4 +1,4 @@
-# Press Release: nrg — Native Desktop GUIs for Rust (Updated 2026)
+# Press Release: native-gui — Native Desktop GUIs for Rust (Updated 2026)
 
 **For immediate release**
 
@@ -13,9 +13,9 @@ The Native GUI project delivers a shared, backend-agnostic widget API that compi
 Current status: Windows and Linux backends are mature; Cocoa ships with live Apple Silicon evidence (56/61 screenshot examples captured). VulkanCanvas supported on Win32/GTK with fallback contract.
 
 **Quotes**
-“After years of webview shells or custom renderers, nrg lets us ship apps that feel like they belong on the desktop while keeping tests fast and deterministic.” — Chris Liebert, founder.
+“After years of webview shells or custom renderers, native-gui lets us ship apps that feel like they belong on the desktop while keeping tests fast and deterministic.” — Chris Liebert, founder.
 
-See the [Screenshot Gallery](https://github.com/chrisliebert/native-gui-rs/tree/main/docs/screenshots), [Example Browser](docs/README.md#try-nrg-before-building-run-the-example-browser), and [Native GUI Assurance](docs/business/native-gui-assurance.md) for commercial support.
+See the [Screenshot Gallery](https://github.com/chrisliebert/native-gui-rs/tree/main/docs/screenshots), [Example Browser](docs/README.md#try-native-gui-before-building-run-the-example-browser), and [Native GUI Assurance](docs/business/native-gui-assurance.md) for commercial support.
 
 **Resources**
 - GitHub: https://github.com/chrisliebert/native-gui-rs

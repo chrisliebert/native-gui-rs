@@ -27,7 +27,7 @@ are binary footprint measurements, not native speed or process-memory evidence.
 Default/Cocoa tests and 40 host-applicable feature combinations pass; real
 GTK/Win32 no-default acceptance remains B-1057.
 
-**Goal:** An application that embeds nrg ships only the code it can actually reach, built with the best available size/speed settings. Contributors keep a single repository with every example, tool, and document.
+**Goal:** An application that embeds native-gui ships only the code it can actually reach, built with the best available size/speed settings. Contributors keep a single repository with every example, tool, and document.
 
 ## 1. What decides binary size (measured 2026-10-03)
 
@@ -41,7 +41,7 @@ GTK/Win32 no-default acceptance remains B-1057.
 |---|---|---|---|
 | 1 | Default `release`, stripped | **1,072 KB** | — |
 | 2 | Size profile (`opt-level="z"`, `lto`, `codegen-units=1`, `panic="abort"`), today's deps | 900 KB | −16% |
-| 3 | #2 + **taffy flexbox-only** (no nrg code change) | **690 KB** | −36% |
+| 3 | #2 + **taffy flexbox-only** (no native-gui code change) | **690 KB** | −36% |
 | 4 | #3 with `opt-level="s"` | 729 KB | −32% |
 | 5 | #3 with `opt-level=3`, fat LTO (speed profile) | 811 KB | −24% |
 | 6 | #3 + nightly `-Zbuild-std`, `panic=immediate-abort`, `-Zfmt-debug=none`, `-Zlocation-detail=none` | **352 KB** | −67% |
@@ -52,7 +52,7 @@ Code breakdown for #2 (from `cargo bloat`), 644 KiB `.text`:
 |---|---|---|
 | std | 277 KiB | 43% |
 | taffy | 190 KiB | 30% |
-| nrg | 120 KiB | 19% |
+| native-gui | 120 KiB | 19% |
 | serde, serde_json | 0 | — |
 
 The linker already drops serde and serde_json because the app never calls them.
@@ -61,8 +61,8 @@ The linker already drops serde and serde_json because the app never calls them.
 
 The linker removes code that is **statically unreachable**. It cannot remove code reached through a **runtime value**.
 
-- **taffy:** it picks grid, block, or flex layout from `Style::display` at runtime. So about 140 KiB of grid and block layout ships in a flex-only app until taffy's own Cargo features turn it off. nrg only uses `Display::Flex`.
-- **nrg:** `GtkBackend::create_widget` (28 KiB, the largest nrg function) is one large `match` over `WidgetKind`. Every widget's constructor, signal trampolines, and helpers (for example `toolbar_icon_image`, 9 KiB) are linked even though the app only creates a Button. Similar dispatch exists in `Ui` (280 `WidgetKind::` references), Win32 (12 kind-matches), and Cocoa (17).
+- **taffy:** it picks grid, block, or flex layout from `Style::display` at runtime. So about 140 KiB of grid and block layout ships in a flex-only app until taffy's own Cargo features turn it off. native-gui only uses `Display::Flex`.
+- **native-gui:** `GtkBackend::create_widget` (28 KiB, the largest native-gui function) is one large `match` over `WidgetKind`. Every widget's constructor, signal trampolines, and helpers (for example `toolbar_icon_image`, 9 KiB) are linked even though the app only creates a Button. Similar dispatch exists in `Ui` (280 `WidgetKind::` references), Win32 (12 kind-matches), and Cocoa (17).
 - **Crate boundaries do not change this.** Moving code into another crate neither adds nor removes reachable code. Splitting crates is worth doing for API boundaries, compile time, and packaging (section 4), but it is **not** a binary-size tool. Size is controlled by:
   - build profiles (section 2);
   - **Cargo features** that delete runtime-dispatched code at compile time (section 3);
@@ -72,7 +72,7 @@ The linker removes code that is **statically unreachable**. It cannot remove cod
 
 ### 2.1 Profiles we document and ship
 
-Cargo profiles are set by the **final application**, not by libraries. nrg therefore documents these profiles rather than imposing them. They are also defined in the workspace `Cargo.toml`, so nrg's own examples and size lane use them (`cargo build --profile release-small`):
+Cargo profiles are set by the **final application**, not by libraries. native-gui therefore documents these profiles rather than imposing them. They are also defined in the workspace `Cargo.toml`, so native-gui's own examples and size lane use them (`cargo build --profile release-small`):
 
 ```toml
 # Documented default for shipping apps (D7): small, still fast.
@@ -131,14 +131,14 @@ serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 ```
 
-- The taffy change built and ran with no nrg source change (configuration #3).
+- The taffy change built and ran with no native-gui source change (configuration #3).
 - Making serde optional saves no bytes, because the linker already drops it. It still removes two crates from every minimal build's compile and audit graph.
 
 ### 3.2 Two feature sets
 
 | | **Minimal** | **Developer / full** |
 |---|---|---|
-| Cargo | `nrg = { version = "1", default-features = false, features = ["gtk"] }` | `nrg = "1"` (the default is the full library) or `features = ["developer"]` |
+| Cargo | `native-gui = { version = "1", default-features = false, features = ["gtk"] }` | `native-gui = "1"` (the default is the full library) or `features = ["developer"]` |
 | Contains | Core `Ui`, layout, accessibility/focus, basic widget families, one backend | Every widget family and module; Mock; plus `e2e` and advanced controls with `developer` |
 
 ```toml
@@ -182,23 +182,23 @@ This follows the pattern `windows-rs` and `objc2-app-kit` already use in Native 
 | Free | `i18n`, `bindings`, `window_state` |
 | Small | `routes`, `async_ui`, `displays` |
 | Medium | `declarative` |
-| Special | `mock`, gated `#[cfg(any(test, feature = "mock"))]`. Downstream tests use `nrg = { …, features = ["mock"] }` in `[dev-dependencies]` |
+| Special | `mock`, gated `#[cfg(any(test, feature = "mock"))]`. Downstream tests use `native-gui = { …, features = ["mock"] }` in `[dev-dependencies]` |
 
 ## 4. One-repository workspace layout (Rust best practice)
 
 This is the standard multi-crate workspace used by `bevy`, `wgpu`, `iced`, and `egui`: one repository, one `Cargo.lock`, one `target/`, and several crates with explicit boundaries.
 
 ```
-nrg/                                one GitHub repo
+native-gui/                                one GitHub repo
 ├── Cargo.toml                      [workspace] + [workspace.package] + [workspace.dependencies]
 ├── crates/
-│   ├── nrg/            published   facade: `pub use native_gui_core::*` + feature-selected backend re-exports
+│   ├── native-gui/            published   facade: `pub use native_gui_core::*` + feature-selected backend re-exports
 │   ├── native-gui-core/       published   Ui, Backend trait, widgets, events, layout, theme, access, focus
 │   ├── native-gui-gtk/        published   GtkBackend        (deps: gtk4, gdk4-*)
 │   ├── native-gui-win32/      published   Win32Backend      (deps: windows, windows-core)
 │   ├── native-gui-cocoa/      published   MacosBackend      (deps: objc2*)
 │   ├── native-gui-mock/       published   MockBackend + e2e (test-only for downstream)
-│   └── nrg-macros/     published   `ui!` if it becomes a proc-macro
+│   └── native-gui-macros/     published   `ui!` if it becomes a proc-macro
 ├── apps/
 │   ├── native-gui-builder/    published   visual builder binary crate (decision D5)
 │   └── native-gui-examples/   publish = false: every gui_*/mock_* example + image/ureq/pulldown-cmark/csv/… deps
@@ -231,9 +231,9 @@ No binary-size change by itself (section 1.1). Its cost is a one-time large, ser
 
 ```toml
 [target.'cfg(target_os = "linux")'.dependencies]
-nrg = { version = "1", default-features = false, features = ["gtk", "widgets-text"] }
+native-gui = { version = "1", default-features = false, features = ["gtk", "widgets-text"] }
 [target.'cfg(target_os = "windows")'.dependencies]
-nrg = { version = "1", default-features = false, features = ["win32", "widgets-text"] }
+native-gui = { version = "1", default-features = false, features = ["win32", "widgets-text"] }
 ```
 
 The facade maps `gtk`, `win32`, and `cocoa` to optional dependencies on the backend crates, and re-exports one `native_gui::NativeBackend` alias for the enabled backend. The current `gtk-backend`, `windows-backend`, and `cocoa-backend` names stay as aliases for one release.
@@ -261,7 +261,7 @@ Budget targets, to be re-baselined after each step and committed in B-826:
   - on Linux and Windows, plus macOS once its lane is live;
   - CI fails if size is more than 5% over the committed budget;
   - a `cargo bloat --crates` report is attached as a CI artifact.
-- **Feature matrix:** `cargo hack check --each-feature --no-dev-deps -p nrg`, plus `--no-default-features` with each backend.
+- **Feature matrix:** `cargo hack check --each-feature --no-dev-deps -p native-gui`, plus `--no-default-features` with each backend.
 - **Packaging:** a per-crate `cargo package --list` allowlist diff, and a `cargo tree -e normal` snapshot of the minimal build.
 - **Performance:** the existing `layout_computation` and `event_dispatch` benches run under both profiles. A regression above 10% needs a recorded decision.
 
@@ -271,7 +271,7 @@ Budget targets, to be re-baselined after each step and committed in B-826:
 |---|---|---|
 | D1 | Default features | **Full library** (`default = ["full"]`); minimal = `default-features = false` |
 | D2 | `#[non_exhaustive]` on `UiEvent`/`WidgetKind`/`GuiError` | **Yes**, before first publish |
-| D3 | Publish the `native-gui-rs` shim | **No.** Delete `crates/nrg_shim` and `crates/native-gui-rs` after migrating `apps/native-gui-examples/tests/csv_interaction.rs` and B-705 off the `native_gui_rs` alias |
+| D3 | Publish the `native-gui-rs` shim | **No.** Delete `crates/native_gui_shim` and `crates/native-gui-rs` after migrating `apps/native-gui-examples/tests/csv_interaction.rs` and B-705 off the `native_gui_rs` alias |
 | D4 | `crates/native-gui-core/src/theme_listener.rs` | **Decided 2026-10-03: deleted.** The four presets now ship as `HighContrastPreset` + `Theme::high_contrast` in `theme.rs` (B-831, done). High-contrast detection follows as B-832 |
 | D5 | Builder as its own crate | **Yes**: `apps/native-gui-builder`, in this repository |
 | D6 | Repository strategy | **One repository, multi-crate Cargo workspace.** The git-submodule proposal from revision 2 is withdrawn |

@@ -59,7 +59,7 @@ impl<B: Backend> App<B> for TodoBoardApp {
         let data_dir = ui
             .app_data_dir()
             .unwrap_or_else(|_| std::env::temp_dir())
-            .join("nrg")
+            .join("native-gui")
             .join("todo-board");
         if let Err(err) = std::fs::create_dir_all(&data_dir) {
             eprintln!("warning: could not create data dir {data_dir:?}: {err}");

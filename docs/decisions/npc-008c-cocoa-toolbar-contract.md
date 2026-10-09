@@ -13,7 +13,7 @@
 Toolbars are primary desktop navigation and action surfaces. While Win32 utilizes common control `TOOLBARCLASSNAMEW` (`HWND`) and Linux GTK4 composes a `GtkBox` containing `Button` / `MenuButton` controls, macOS Cocoa represents toolbars via `NSToolbar`, an AppKit object owned directly by an `NSWindow` rather than an `NSView` hierarchy child.
 
 This architectural difference creates unique integration challenges:
-1. **Window-Owned vs View-Owned**: In `nrg`, layout trees are composed of `WidgetId`s attached via flexbox (`taffy`). `NSToolbar` cannot be placed arbitrarily inside an `NSView` subhierarchy; it must attach directly to `[window setToolbar:]`.
+1. **Window-Owned vs View-Owned**: In `native-gui`, layout trees are composed of `WidgetId`s attached via flexbox (`taffy`). `NSToolbar` cannot be placed arbitrarily inside an `NSView` subhierarchy; it must attach directly to `[window setToolbar:]`.
 2. **Identifier Minting**: AppKit requires unique `NSToolbarItemIdentifier` strings for every toolbar item and queries an `NSToolbarDelegate` to vend items dynamically.
 3. **Dropdown Tools**: macOS 10.15 introduced `NSMenuToolbarItem`, enabling modern split/dropdown toolbar items, whereas older systems require custom views.
 4. **Orientation Invariance**: AppKit toolbars are strictly horizontal and positioned in the window title bar / unified header; vertical toolbars do not exist in standard AppKit.
@@ -89,7 +89,7 @@ For tools marked as `ToolKind::Dropdown`:
 
 ## 5. Shared Action Target and Event Translation
 
-All toolbar items route clicks through the retained `NRGActionTarget` with selector `ngrsHandleToolbarAction`:
+All toolbar items route clicks through the retained `NativeGuiActionTarget` with selector `native_guiHandleToolbarAction`:
 
 ```rust
 // Event extraction in Action Target:
@@ -151,7 +151,7 @@ AppKit's `NSToolbarItem` does not expose hover tracking notifications without pr
 
 When the window width is insufficient to display all items:
 - AppKit automatically collapses overflowing items into a trailing chevron button (`>>`).
-- Selecting an item from the overflow menu triggers the exact same `ngrsHandleToolbarAction:` target, emitting normal `ToolActivated` / `ToolToggled` events.
+- Selecting an item from the overflow menu triggers the exact same `native_guiHandleToolbarAction:` target, emitting normal `ToolActivated` / `ToolToggled` events.
 
 ---
 

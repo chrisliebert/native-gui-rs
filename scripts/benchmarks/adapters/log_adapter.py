@@ -46,7 +46,7 @@ class LogTaskAdapter:
         self.framework = framework
         self.meta = FRAMEWORK_METADATA.get(framework, FRAMEWORK_METADATA.get(canonical, {}))
         self.initial_lines = initial_lines
-        self.output_dir = output_dir or Path(tempfile.gettempdir()) / "nrg_bench_log"
+        self.output_dir = output_dir or Path(tempfile.gettempdir()) / "native_gui_bench_log"
         self.state: LogState | None = None
 
     def run(self, start_request: dict[str, Any]) -> dict[str, Any]:
@@ -207,8 +207,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="W3 Live Log Viewer Task Adapter")
     parser.add_argument(
         "--framework",
-        default="nrg",
-        choices=["nrg", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"],
+        default="native-gui",
+        choices=["native-gui", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"],
     )
     parser.add_argument("--initial-lines", type=int, default=100000)
     parser.add_argument("--output-dir", type=Path, default=None)

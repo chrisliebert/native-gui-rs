@@ -530,6 +530,6 @@
   "generated": "2026-10-09T19:09:36Z",
   "generator": "scripts/visual_regression.py",
   "lane": "windows",
-  "schema": "ngrs-visual-baselines/1",
+  "schema": "native-gui-visual-baselines/1",
   "threshold_bits": 6
 }

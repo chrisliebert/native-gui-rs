@@ -10,7 +10,7 @@
   `crates/native-gui-core/src/ui.rs` (`set_canvas_scene`/`set_canvas_surface`, canvas setters), `crates/native-gui-gtk/src/lib.rs`
   (canvas `GestureClick` + `EventControllerMotion` wiring), `crates/native-gui-win32/src/lib.rs`
   (canvas `WM_LBUTTONDOWN`/`WM_MOUSEMOVE` bridges; no `WM_POINTER` anywhere),
-  `crates/native-gui-cocoa/src/lib.rs` (`NRGCanvasView` has `drawRect:`/`acceptsFirstResponder` only -
+  `crates/native-gui-cocoa/src/lib.rs` (`NativeGuiCanvasView` has `drawRect:`/`acceptsFirstResponder` only -
   no mouse bridge), `crates/native-gui-mock/src/lib.rs` (event queue, B-520 modal loops),
   `docs/design/canvas-api-rfc.md` (pointer geometry contract, `CanvasMetrics`),
   `docs/backlog.md`
@@ -42,7 +42,7 @@ capability reporting.
 | Canvas pointer events | `UiEvent::PointerDown/Move/Up { widget_id, x, y, button }` (f32 logical, widget-local, top-left); `button` 1=left, 2=right, 3=middle; moves fire with or without a button held | `crates/native-gui-core/src/events.rs`, `docs/design/canvas-api-rfc.md` section 9 |
 | GTK canvas input | `gtk::GestureClick` (pressed/released -> `PointerDown`/`PointerUp`) + `gtk::EventControllerMotion` (motion -> `PointerMove`); no stylus gesture, no touch contact model | `crates/native-gui-gtk/src/lib.rs` |
 | Win32 canvas input | `WM_LBUTTONDOWN`/`WM_RBUTTONDOWN`/`WM_MBUTTONDOWN` + `SetCapture`, `WM_MOUSEMOVE`, button-up -> bridged pointer messages; **no `WM_POINTER`/`GetPointerPenInfo` path exists** | `crates/native-gui-win32/src/lib.rs` |
-| Cocoa canvas input | **Missing.** `NRGCanvasView` implements `drawRect:` and `acceptsFirstResponder` only - no `mouseDown:`/`mouseMoved:` bridge at all (honesty finding, section 6) | `crates/native-gui-cocoa/src/lib.rs` |
+| Cocoa canvas input | **Missing.** `NativeGuiCanvasView` implements `drawRect:` and `acceptsFirstResponder` only - no `mouseDown:`/`mouseMoved:` bridge at all (honesty finding, section 6) | `crates/native-gui-cocoa/src/lib.rs` |
 | Canvas scene/surface | `CanvasScene` retained primitives; `CanvasSurface` RGBA overlay (PA-101a); `CanvasMetrics`/`CanvasDamage` are RFC-level (B-122/B-124) | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `docs/design/canvas-api-rfc.md` |
 | Keyboard modifiers | `KeyDown`/`KeyUp` carry `ctrl`/`shift`/`alt` booleans; pointer events carry none | `crates/native-gui-core/src/events.rs` |
 | Toolbar hover (separate surface) | `UiEvent::ToolHovered` for toolbar buttons (GTK motion controller, Win32 hot-item) - not a general pointer-hover surface and unchanged by this contract | `crates/native-gui-core/src/events.rs`, `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` |
@@ -275,7 +275,7 @@ wave - the implementation row must claim that edit explicitly.
    note stating it. Gesture kinds that a lane cannot recognize are refused at
    `set_canvas_gestures` time with their identifier.
 2. **Cocoa canvas honesty finding (must be fixed within this contract's implementation):**
-   `NRGCanvasView` currently has **no mouse/pointer bridge** - Cocoa canvases emit no
+   `NativeGuiCanvasView` currently has **no mouse/pointer bridge** - Cocoa canvases emit no
    `PointerDown/Move/Up` at all (unlike GTK/Win32). The implementation phase must add the
    bridge (`mouseDown:`/`mouseDragged:`/`mouseUp:` + tracking areas for hover) or record the
    whole Cocoa pointer column as a typed gap; a compile-only pass must not claim parity.

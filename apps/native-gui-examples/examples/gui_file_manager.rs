@@ -1188,7 +1188,7 @@ fn main() {
     // Bookmarked folders (versioned JSON under the app-data dir).
     let bookmarks_file = ui
         .app_data_dir()
-        .map(|dir| dir.join("nrg").join("file-manager").join("bookmarks.json"))
+        .map(|dir| dir.join("native-gui").join("file-manager").join("bookmarks.json"))
         .unwrap_or_else(|_| PathBuf::from("bookmarks.json"));
     let mut bookmarks = file_manager_bookmarks::Bookmarks::load(&bookmarks_file);
 
@@ -1334,7 +1334,7 @@ fn main() {
     let mut running: Option<RunningOp> = None;
 
     // B-442: a capture/smoke runner can bound this run with
-    // NGRS_FILE_MANAGER_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    // NATIVE_GUI_FILE_MANAGER_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {
         if autoclose.expired() {
@@ -2040,7 +2040,7 @@ fn main() {
                     // Help->About was dead (FS-319): version and license now
                     // come from the crate metadata.
                     let message = format!(
-                        "Native file manager example\nnrg {}",
+                        "Native file manager example\n {}",
                         env!("CARGO_PKG_VERSION")
                     );
                     let _ = show_message(&mut ui, &dialog, "About", &message);
@@ -2734,7 +2734,7 @@ mod tests {
     #[test]
     fn real_fs_caps_a_ten_thousand_entry_folder() {
         use file_manager_core::{Fs, RealFs, LIST_CAP};
-        let dir = std::env::temp_dir().join(format!("ngrs-fs320-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("native-gui-fs320-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("create probe dir");
         for index in 0..(LIST_CAP + 50) {

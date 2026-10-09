@@ -37,7 +37,7 @@ file_size() {
 }
 
 # Locate the built artifacts (Windows uses .exe/.dll-in-rlib layout too).
-LIB_FILE="$ROOT_DIR/target/release/libnrg.rlib"
+LIB_FILE="$ROOT_DIR/target/release/libnative_gui.rlib"
 EXAMPLE_FILE="$ROOT_DIR/target/release/examples/$EXAMPLE"
 if [ ! -f "$EXAMPLE_FILE" ] && [ -f "$EXAMPLE_FILE.exe" ]; then
   EXAMPLE_FILE="$EXAMPLE_FILE.exe"
@@ -52,7 +52,7 @@ example_bytes=$(file_size "$EXAMPLE_FILE")
 mib() { awk -v b="$1" 'BEGIN { printf "%.2f", b / 1048576 }'; }
 
 printf '%-44s %10s  %8s\n' "artifact" "bytes" "MiB"
-printf '%-44s %10s  %8s\n' "target/release/libnrg.rlib" "$lib_bytes" "$(mib "$lib_bytes")"
+printf '%-44s %10s  %8s\n' "target/release/libnative_gui.rlib" "$lib_bytes" "$(mib "$lib_bytes")"
 printf '%-44s %10s  %8s\n' "target/release/examples/$EXAMPLE" "$example_bytes" "$(mib "$example_bytes")"
 
 budget_bytes=$((2 * 1024 * 1024))

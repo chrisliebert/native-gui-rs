@@ -1,6 +1,6 @@
 # User Stories
 
-Source of truth for requirements is `prd.md` (PRD: nrg v1.0). Each persona below maps to one or more PRD user stories by ID.
+Source of truth for requirements is `prd.md` (PRD: Native GUI v1.0). Each persona below maps to one or more PRD user stories by ID.
 
 ## Persona 1: Cross-platform app developer
 

@@ -9,7 +9,7 @@ ran, so each image documents exactly one result.
 How it works: each app declares a *tour* (`apps/native-gui-examples/examples/common/showcase_<app>.rs`),
 an ordered list of steps that dispatch the same `UiEvent`s a user would. The headless suite
 replays every step on Mock, checks its expected result, and fails when a menu item or button
-has no step. Native lanes replay one step per launch (`NGRS_SHOWCASE_STEP=<id>`) and capture it:
+has no step. Native lanes replay one step per launch (`NATIVE_GUI_SHOWCASE_STEP=<id>`) and capture it:
 `bash scripts/capture_macos_screenshots.sh --showcase`.
 
 | App | Actions | Captured (macOS / Linux / Windows) |

@@ -25,7 +25,7 @@ Sources: git history (145 commits across 12 active days), [`CHANGELOG.md`](../..
 
 ```mermaid
 timeline
-    title nrg delivery timeline - 2026
+    title native-gui delivery timeline - 2026
     section Genesis
         2026-02-28 : Repository seeded from the initial generation prompt
     section Bootstrap - v0.1.0 to v0.1.1

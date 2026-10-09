@@ -207,7 +207,7 @@ GPU swapchain presentation. This contract enforces the following order of operat
 
 ### 4.3 Raw-Window-Handle ecosystem interoperability
 
-To seamlessly support `wgpu`, `vulkano`, and `ash` without tying `nrg` to a specific rendering engine:
+To seamlessly support `wgpu`, `vulkano`, and `ash` without tying `native-gui` to a specific rendering engine:
 - The library implements `raw_window_handle` (v0.5 and v0.6 interoperability traits) on `GpuNativeHandle`.
 - Application code calls `ui.gpu_surface_handle(widget_id) -> GuiResult<GpuNativeHandle>` to obtain the
   necessary display and window handles for device initialization.
@@ -256,7 +256,7 @@ To allow continuous integration testing of full applications using GPU viewports
   - Wire `WM_SIZE` on the child control to emit `UiEvent::GpuSurfaceResized`.
   - Implement `GpuNativeHandle::Win32` handle vendoring.
 - **Phase 3: macOS Cocoa implementation.**
-  - Replace `UnsupportedWidget("vulkan_canvas")` with a custom `NGRSMetalView : NSView` (proposed; not yet implemented).
+  - Replace `UnsupportedWidget("vulkan_canvas")` with a custom `NATIVE_GUIMetalView : NSView` (proposed; not yet implemented).
   - Configure layer-backing with `CAMetalLayer`.
   - Wire `setFrameSize:` to emit `UiEvent::GpuSurfaceResized`.
   - Implement `GpuNativeHandle::AppKit` vendoring.

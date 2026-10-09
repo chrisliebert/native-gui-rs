@@ -19,7 +19,7 @@ pub fn sample_csv_path() -> String {
 /// Where the export step writes, outside the repository.
 pub fn export_path() -> String {
     std::env::temp_dir()
-        .join("nrg-showcase-germany-deals.csv")
+        .join("native-gui-showcase-germany-deals.csv")
         .display()
         .to_string()
 }

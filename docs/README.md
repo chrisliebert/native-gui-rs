@@ -1,6 +1,6 @@
 # Documentation Map
 
-Welcome to the canonical `nrg` 1.0 documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` and has live Apple Silicon evidence; its `VulkanCanvas` remains unsupported. CAP-026's shared degradation contract is implemented, but native GPU modes and runtime evidence differ by backend. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
+Welcome to the canonical `native-gui` 1.0 documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` and has live Apple Silicon evidence; its `VulkanCanvas` remains unsupported. CAP-026's shared degradation contract is implemented, but native GPU modes and runtime evidence differ by backend. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
 
 Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, widget-expansion, and go-live plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (completed implementation plans, retired coordination staging files, and historical artifacts), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
 
@@ -143,7 +143,7 @@ python scripts/update_screenshot_gallery.py
 ## 📊 Audits, Benchmarks & Industry Comparisons
 
 - [Benchmark Results](benchmarks/benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
-- [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `nrg` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
+- [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `native-gui` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
 - [Task Benchmark Plan](prds/competitive-task-benchmarks/epic.md) — Forms, data browsing, live logs, worker-to-visible delivery, lifecycle resource curves and an optional canvas extension; includes the Tauri webview, not just its Rust host. Planned, not measured.
 - [Large-Data Grid Proof-Point Track](prds/competitive-task-benchmarks/epic.md#w2-l-large-data-grid-performance-and-proof-point-track) — Planned 10k/100k/1m-row comparisons with resident/lazy profiles, scroll/edit/filter/sort/update tests and independently reproducible evidence bundles (B-782-B-785). No large-grid advantage claimed yet.
 - [The Webview Tax](audits/the-webview-tax.md) — Technical analysis of memory, binary size, and CPU overhead in webview-based desktop shells vs genuine native controls.
@@ -211,13 +211,13 @@ python scripts/update_screenshot_gallery.py
 - [Assurance Sales Playbook](business/native-gui-assurance-sales-playbook.md) — Discovery, proposals, delivery, metrics, and publication gates; no approved prices or live SLA implied.
 - [Assurance Founder Business Plan](business/native-gui-assurance-business-plan.md) — Chris Liebert's capacity, pricing economics, setup, sales, and launch operations.
 - [Donations and Sponsorship](business/donations-and-sponsorship.md) — Ko-fi/GitHub Sponsors setup and supporter copy; payment activation is separate from repository funding configuration.
-- [nrg Press Release](business/press-release.md) — Current project announcement with installation, support, and platform-status links.
+- [Native GUI Press Release](business/press-release.md) — Current project announcement with installation, support, and platform-status links.
 - [Historical Launch Blog Draft](business/launch-blog-post.md) — Superseded 2026-09-17 marketing draft; not a current capability reference.
 - [Marketing Launch Kit](business/marketing-launch-kit.md) — Positioning statements, social media launch copy, and community outreach templates.
 - [Brand Guidelines](business/brand-guidelines.md) — Visual identity, logos, color palette, typography, and messaging rules.
 - [Business Plan Deck](business/business-plan-deck.md) — Commercial strategy, open-source sustainability, and enterprise sponsorship model.
 - [Market Research & Monetization](business/monetization-market-research.md) — Deep market analysis of the desktop GUI ecosystem and commercial opportunities.
-- [WebView Tax Calculator](business/webview-tax-calculator.html) — Interactive fleet calculator for RAM, install size, and startup comparing Electron, Tauri, and nrg; every figure traced to the source docs by `scripts/check_webview_tax_page.py`.
+- [WebView Tax Calculator](business/webview-tax-calculator.html) — Interactive fleet calculator for RAM, install size, and startup comparing Electron, Tauri, and Native GUI; every figure traced to the source docs by `scripts/check_webview_tax_page.py`.
 - [Customer Validation Study](business/customer-validation-study.md) — 10-enterprise customer discovery study covering PropertyGrid/DataGrid needs, willingness-to-pay ($1,999/yr), and licensing tolerance (B-198).
 - [Commercial License Agreement (EULA Draft)](business/EULA-DRAFT.md) — Optional enterprise commercial licensing agreement draft.
 
@@ -315,7 +315,7 @@ python scripts/update_screenshot_gallery.py
 | [Test Plan](quality/test-plan.md) | Testing | Test scope, suites, and conventions (the L0–L4 levels live in the testing matrix) |
 | [Testing Matrix](quality/testing-matrix.md) | Testing | Canonical CI test matrix and capture workflow |
 | [The Webview Tax](audits/the-webview-tax.md) | Audits | Whitepaper on memory and binary size of webviews vs native |
-| [WebView Tax Calculator](business/webview-tax-calculator.html) | Marketing | Interactive Electron/Tauri/nrg fleet calculator backed by the measured comparison table (B-193) |
+| [WebView Tax Calculator](business/webview-tax-calculator.html) | Marketing | Interactive Electron/Tauri/native-gui fleet calculator backed by the measured comparison table (B-193) |
 | [Tutorial](guides/tutorial.md) | Guides | Getting started tutorial building your first app |
 | [User Stories](prds/user-stories.md) | Coordination | Product user stories and personas |
 | [Visual Regression Policy](quality/visual-regression.md) | Testing | Blessed-baseline screenshot comparison: thresholds, update review, exceptions |

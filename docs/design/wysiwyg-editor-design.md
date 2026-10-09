@@ -95,7 +95,7 @@ Run preview builds a real `Ui<B>` with the editor's own backend type (GTK on Lin
 
 ### 3.5 Save, open, and export
 
-Files use the `.ngrs-design.json` extension with the versioned schema in section 4.6. Open validates the schema and reports field-level errors in a dialog. Export emits the same JSON; importing into app code is demonstrated with a code snippet in the tutorial. Committed edits are additionally protected by the autosave journal (§4.11): if the editor is killed without saving, the next launch offers to recover them, and New/Open/Exit ask before discarding unsaved work.
+Files use the `.native-gui-design.json` extension with the versioned schema in section 4.6. Open validates the schema and reports field-level errors in a dialog. Export emits the same JSON; importing into app code is demonstrated with a code snippet in the tutorial. Committed edits are additionally protected by the autosave journal (§4.11): if the editor is killed without saving, the next launch offers to recover them, and New/Open/Exit ask before discarding unsaved work.
 
 ## 4. Architecture
 
@@ -111,7 +111,7 @@ The core never touches native handles or the UI thread; it transforms `DesignDoc
 
 ```rust
 pub struct DesignDocument {
-    pub schema: String,               // "ngrs-design"
+    pub schema: String,               // "native-gui-design"
     pub version: u32,                 // 1
     pub window: WindowProps,
     pub nodes: Vec<DesignNode>,
@@ -215,7 +215,7 @@ pub enum EditorCommand {
 
 ```json
 {
-  "schema": "ngrs-design",
+  "schema": "native-gui-design",
   "version": 1,
   "window": { "title": "Sign in", "width": 480, "height": 360 },
   "nodes": [
@@ -235,7 +235,7 @@ Unknown fields and kinds produce errors that name the JSON path; `version` enabl
 
 | Field | JSON type | Validation |
 |---|---|---|
-| `schema` | string | must equal `ngrs-design` |
+| `schema` | string | must equal `native-gui-design` |
 | `version` | u32 | 1 for this milestone |
 | `window.title` | string | non-empty, <= 256 characters |
 | `window.width` / `window.height` | u32 | 1..=16384 |
@@ -285,21 +285,21 @@ The editor shell owns two `Ui` instances of the same backend type: the editor `U
 
 ### 4.11 Autosave journal and recovery (`journal.rs`, PLAN-003 / B-294)
 
-Every committed edit is protected against a kill or crash by a versioned journal stored next to the design file under `Ui::app_data_dir()` (`nrg/wysiwyg-editor/autosave.ngrs-journal.json`).
+Every committed edit is protected against a kill or crash by a versioned journal stored next to the design file under `Ui::app_data_dir()` (`native-gui/wysiwyg-editor/autosave.native-gui-journal.json`).
 
 ```json
 {
-  "schema": "ngrs-design-journal",
+  "schema": "native-gui-design-journal",
   "version": 1,
   "checkpoint": 7,
-  "designPath": "…/design.ngrs-design.json",
-  "document": { "schema": "ngrs-design", "version": 1, "window": { … }, "nodes": [ … ] }
+  "designPath": "…/design.native-gui-design.json",
+  "document": { "schema": "native-gui-design", "version": 1, "window": { … }, "nodes": [ … ] }
 }
 ```
 
 | Rule | Behavior |
 |---|---|
-| `schema` / `version` | must equal `ngrs-design-journal` / `1`; a newer version is refused and never overwritten (an older build cannot destroy newer recovery data; the embedded design version is gated by §4.6) |
+| `schema` / `version` | must equal `native-gui-design-journal` / `1`; a newer version is refused and never overwritten (an older build cannot destroy newer recovery data; the embedded design version is gated by §4.6) |
 | `checkpoint` | committed-edit counter at snapshot time; the shell's own counter drives the dirty guard and is preserved across recovery |
 | `designPath` | where the design was last saved from (`null` = never saved); recovery metadata only, the journal itself is never a save target |
 | `document` | the exact §4.6 payload, re-validated on read; an invalid embedded design counts as corruption |

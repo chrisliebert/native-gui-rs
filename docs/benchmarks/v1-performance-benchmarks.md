@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary & Performance Verdict
 
-This audit evaluates the performance architecture, throughput, latency characteristics, and memory scaling of `native-gui` (`nrg`) for the **v1.0 General Availability (GA)** release. All measurements documented herein originate from reproducible automated benchmarks executed against the engine, with hardware counters, deterministic counting allocators, and Criterion statistical harnesses.
+This audit evaluates the performance architecture, throughput, latency characteristics, and memory scaling of `native-gui` (`native-gui`) for the **v1.0 General Availability (GA)** release. All measurements documented herein originate from reproducible automated benchmarks executed against the engine, with hardware counters, deterministic counting allocators, and Criterion statistical harnesses.
 
 ### Summary Verdict: **EXCEEDS v1.0 PERFORMANCE BUDGETS (TIER-1 RATING)**
 
@@ -248,7 +248,7 @@ Measured via the deterministic counting allocator harness (`benches/memory_footp
 | **Nested Tree (4×4)** | 598 | 2,346,562 B | 2.238 MiB | 3,882 B |
 
 #### Analysis of Heap Allocation Anatomy:
-At scale, `nrg` consumes between **3.3 KiB and 3.8 KiB per widget node**. This marginal footprint encompasses:
+At scale, `native-gui` consumes between **3.3 KiB and 3.8 KiB per widget node**. This marginal footprint encompasses:
 1. **`WidgetSpec` Struct**: Core metadata record containing bounds, padding, margin, title strings, layout constraints, color values, and focus configuration.
 2. **Dynamic Vectors & Text**: Heap buffers for widget text, dropdown completion items, and child ID lists.
 3. **Lookup Indices**: Slot reservations in the `Ui` widget table (`HashMap`), child arrays, and parent hierarchy links.
@@ -269,9 +269,9 @@ Process memory was measured using `scripts/measure_memory.sh` on Windows 11 ARM6
 ### 6.3 Cross-Framework Comparative Benchmark (BIZ-003 / B-194)
 Data captured via `scripts/benchmarks/run_comparison.ps1` comparing minimal standalone window applications across contemporary desktop GUI technologies on identical hardware:
 
-| Framework | Architecture / Controls | Release Executable | Cold Launch to Window | Working Set (RSS) | Memory Overhead vs. NRG |
+| Framework | Architecture / Controls | Release Executable | Cold Launch to Window | Working Set (RSS) | Memory Overhead vs. Native GUI |
 |---|---|---|---|---|:---:|
-| **`nrg`** | **Native Win32 / Direct OS Controls** | **0.67 MiB** | **443.5 ms** | **16.34 MiB** | **1.0× (Baseline)** |
+| **`native-gui`** | **Native Win32 / Direct OS Controls** | **0.67 MiB** | **443.5 ms** | **16.34 MiB** | **1.0× (Baseline)** |
 | **Tauri 2** | Webview Shell (WebView2 / Edge) | 6.70 MiB | 686.9 ms | 29.18 MiB | 1.8× |
 | **egui 0.32** | Immediate Mode (Glow / OpenGL) | 3.67 MiB | 1738.6 ms | 65.08 MiB | 4.0× |
 | **iced 0.13** | Retained Mode (wgpu + tiny-skia) | 8.88 MiB | 2011.2 ms | 129.00 MiB | 7.9× |
@@ -279,7 +279,7 @@ Data captured via `scripts/benchmarks/run_comparison.ps1` comparing minimal stan
 
 ```
                  Working Set Memory Comparison (MiB)
-  nrg | 16.3 MiB
+  native-gui | 16.3 MiB
           Tauri | === 29.2 MiB
            egui | ======== 65.1 MiB
            iced | ================ 129.0 MiB
@@ -289,9 +289,9 @@ Data captured via `scripts/benchmarks/run_comparison.ps1` comparing minimal stan
 ```
 
 #### Observations on Framework Efficiency:
-1. **The Webview & Chromium Tax**: Electron requires a multi-process Chromium architecture consuming **315.36 MiB** just to present an empty window. `nrg` accomplishes the same task in **16.34 MiB**—a **95% memory reduction**.
+1. **The Webview & Chromium Tax**: Electron requires a multi-process Chromium architecture consuming **315.36 MiB** just to present an empty window. `native-gui` accomplishes the same task in **16.34 MiB**—a **95% memory reduction**.
 2. **GPU Canvas Overhead**: Immediate-mode and GPU-rendered toolkits (egui, iced) incur heavy driver context allocations, texture buffers, and shader compilation pipelines, driving working sets to 65–129 MiB and cold startup delays to 1.7–2.0 seconds.
-3. **Distribution Footprint**: At **0.67 MiB**, `nrg` binaries are 10× smaller than Tauri packages and 320× smaller than Electron distributions.
+3. **Distribution Footprint**: At **0.67 MiB**, `native-gui` binaries are 10× smaller than Tauri packages and 320× smaller than Electron distributions.
 
 ---
 
@@ -322,9 +322,9 @@ While current evidence comprehensively proves compliance with wide safety margin
 ## 8. Final Performance Sign-Off & Recommendations for v1.0
 
 ### 8.1 Audit Conclusions
-1. **Algorithmic Soundness**: `nrg` avoids all quadratic ($O(N^2)$) scaling traps across tree construction, event routing, and layout calculation.
+1. **Algorithmic Soundness**: `native-gui` avoids all quadratic ($O(N^2)$) scaling traps across tree construction, event routing, and layout calculation.
 2. **Frame-Rate Invariants**: All critical-path UI operations (mutation, layout recalculation, event polling) operate well within the 8.33 ms / 16.67 ms frame deadlines required for 120 FPS / 60 FPS stutter-free desktop applications.
-3. **Resource Stewardship**: Process memory and binary size metrics definitively establish `nrg` as one of the lightest, most resource-efficient desktop GUI solutions available in the modern systems ecosystem.
+3. **Resource Stewardship**: Process memory and binary size metrics definitively establish `native-gui` as one of the lightest, most resource-efficient desktop GUI solutions available in the modern systems ecosystem.
 
 ### 8.2 Developer Recommendations for High-Scale Applications
 - **Use Virtualization for Datasets > 1,000 Elements**: While the widget graph comfortably scales to 10,000 instantiated nodes in memory (~35 MiB), applications displaying large tabular datasets should utilize `WidgetKind::DataGrid` or `DataList` row virtualization rather than instantiating thousands of individual `WidgetKind::Label` or `Container` controls.

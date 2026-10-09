@@ -39,8 +39,8 @@ fn main() {
 
     println!("Click the button to open the system color panel.");
     // B-442: a capture/smoke runner can bound this run with
-    // NGRS_WIDGET_COLOR_DIALOG_AUTOCLOSE_MS (or the shared
-    // NGRS_EXAMPLE_AUTOCLOSE_MS).
+    // NATIVE_GUI_WIDGET_COLOR_DIALOG_AUTOCLOSE_MS (or the shared
+    // NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     platform_backend::run_until_closed_with(
         &mut ui,

@@ -1,6 +1,6 @@
 ---
 name: phd-review
-description: 'Conduct an adversarial doctoral dissertation defense and review board examination using simulated AI academic personas to stress-test nrg architecture, cross-platform parity, layout invariants, and documentation; cross-examine technical claims; and file structured remediation items in docs/backlog.md.'
+description: 'Conduct an adversarial doctoral dissertation defense and review board examination using simulated AI academic personas to stress-test native-gui architecture, cross-platform parity, layout invariants, and documentation; cross-examine technical claims; and file structured remediation items in docs/backlog.md.'
 argument-hint: '[scope or milestone, e.g. "Wave 5 Cocoa audit", "milestone-15 layout", "book monograph"]'
 ---
 
@@ -99,7 +99,7 @@ Translate every finding into a concrete remediation plan:
    - Phase 3: Affordances & Asset Resilience (P1/P2)
    - Phase 4: Formal Safety, Monograph & Claim Ledger Synchronization (P2)
 2. **Construct Detailed Work Orders:**
-   - Specify target files (`crates/nrg-*/src/...`, `apps/native-gui-examples/examples/...`, `crates/native-gui/tests/...`).
+   - Specify target files (`crates/native-gui-*/src/...`, `apps/native-gui-examples/examples/...`, `crates/native-gui/tests/...`).
    - Specify concrete code actions (e.g. override `isFlipped`, recurse `apply_frame`, set `clipView.bounds`).
    - Define unambiguous, measurable success criteria.
 3. **File Rows in `docs/backlog.md`:**

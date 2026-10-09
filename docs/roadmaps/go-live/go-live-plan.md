@@ -3,7 +3,7 @@
 > **Status:** Planning baseline (2026-10-05) · **Builds on:** the `go-live` skill +
 > [`scripts/go_live_status.py`](../../../scripts/go_live_status.py)
 >
-> This is the consolidated, phase-by-phase plan for taking `nrg` public on GitHub and
+> This is the consolidated, phase-by-phase plan for taking `native-gui` public on GitHub and
 > publishing 1.0.0 to crates.io. It defines strategy and sequencing; the
 > [`go-live` skill](../../../.agents/skills/go-live/SKILL.md) is the executable runbook,
 > and [`scripts/go_live_status.py`](../../../scripts/go_live_status.py) detects live
@@ -16,7 +16,7 @@
 
 | Fact | Evidence |
 |---|---|
-| Single private monorepo at `chrisliebert/nrg`, branch `main` | `.git/config` |
+| Single private monorepo at `chrisliebert/native-gui-rs`, branch `main` | `.git/config` |
 | **Phase 1 not started** — no `private/` directory; `book/`, `docs/defense/`, `docs/business/`, `docs/marketing/`, `blog/`, and the book/audiobook scripts are all at the repo root | `list_files` of repo root |
 | Workspace version is already `1.0.0` | [`Cargo.toml`](../../../Cargo.toml) `[workspace.package]` |
 | `CHANGELOG.md` still reads `[Unreleased]` + `[0.1.1]` + `[0.1.0]` — **not** reconciled to 1.0.0 | [`CHANGELOG.md`](../../../CHANGELOG.md) |
@@ -124,16 +124,16 @@ where.
    `apps/screenshot-gallery.md`; fix `update_screenshot_gallery.py`, capture scripts,
    `verify_screenshot_manifest.sh`, and the MCP `gallery_verify` tool.
 3. Make `tools/*/Cargo.toml` use `workspace = true` instead of
-   `path = "../../crates/…"` (including the `nrg_shim`/`native-gui-rs` compat crate —
+   `path = "../../crates/…"` (including the `native_gui_shim`/`native-gui-rs` compat crate —
    decide core vs tools).
-4. Write `private/go-live/export-map.json` — `{"repos": {"nrg": [...], "native-gui-apps":
-   [{"from": "apps/", "to": ""}, ...], "nrg-tools": [{"from": "tools/", "to": ""}],
-   "nrg-template": [{"from": "starter-template/", "to": ""}], "lab": [...]}}`.
+4. Write `private/go-live/export-map.json` — `{"repos": {"native-gui": [...], "native-gui-apps":
+   [{"from": "apps/", "to": ""}, ...], "native-gui-tools": [{"from": "tools/", "to": ""}],
+   "native-gui-template": [{"from": "starter-template/", "to": ""}], "lab": [...]}}`.
    Rules are exact paths, `dir/` prefixes, fnmatch globs, or relocations. **Every
    tracked file must match exactly once**; classify `scripts/` into core hygiene, apps
    capture, tools, or lab.
-5. Overlays per public repo: root `Cargo.toml` (nrg: crates-only workspace; native-gui-apps and
-   nrg-tools: their own workspace with `nrg = { git = "https://github.com/<org>/nrg" }`),
+5. Overlays per public repo: root `Cargo.toml` (native-gui: crates-only workspace; native-gui-apps and
+   native-gui-tools: their own workspace with `native-gui = { git = "https://github.com/<org>/native-gui" }`),
    `README.md`, `LICENSE`, `.github/workflows/ci.yml`, public `AGENTS.md`.
 
 **Verification:** `go_live_status.py --offline --verbose` shows no relative path deps
@@ -157,8 +157,8 @@ tooling.
   `check_all.py` of references to the backlog and lab-only skills.
 - Write `private/AGENTS.md` (becomes the lab's root `AGENTS.md`: backlog protocol,
   dev-cycle, book upkeep, submodule workflow).
-- Make `tools/mcp` read the backlog from `NRG_BACKLOG_PATH` and disable the backlog
-  tools when it is unset, so public `nrg-tools` never mentions the lab backlog.
+- Make `tools/mcp` read the backlog from `NATIVE_GUI_BACKLOG_PATH` and disable the backlog
+  tools when it is unset, so public `native-gui-tools` never mentions the lab backlog.
 
 **Verification:** `go_live_status.py --offline --verbose` shows public files never point
 at the backlog or lab-only skills; `private/AGENTS.md` exists; MCP backlog path is
@@ -173,13 +173,13 @@ configurable.
 **Goal:** prove every public repo builds and is leak-free before any external step.
 
 **Actions:**
-1. `python3 scripts/go_live_status.py --export /tmp/nrg-go-live` copies each public repo
+1. `python3 scripts/go_live_status.py --export /tmp/native-gui-go-live` copies each public repo
    (map + overlays) and leak-scans it; it must report `leaks=0` everywhere.
 2. In each export: `git init -q`, `cargo build --all-targets`, `cargo test`,
    `cargo check --examples`.
-3. For `native-gui-apps`/`nrg-tools` point the git dep at the local export:
-   `cargo --config 'patch."https://github.com/<org>/nrg".nrg.path="/tmp/nrg-go-live/nrg/crates/native-gui"' test`.
-4. For `nrg`: `cargo package --workspace` (or `cargo publish --dry-run -p native-gui-core`).
+3. For `native-gui-apps`/`native-gui-tools` point the git dep at the local export:
+   `cargo --config 'patch."https://github.com/<org>/native-gui".native-gui.path="/tmp/native-gui-go-live/native-gui/crates/native-gui"' test`.
+4. For `native-gui`: `cargo package --workspace` (or `cargo publish --dry-run -p native-gui-core`).
 5. Run a secret scan (`gitleaks detect --no-git` if installed, otherwise grep for
    keys/tokens).
 6. When all are green: `--mark trial-export --note "<summary>"` and commit the state
@@ -198,27 +198,27 @@ configurable.
 **Prereqs:** `gh` installed and authenticated; the maintainer has selected and created
 the public GitHub organization and recorded it with
 `python3 scripts/go_live_status.py --org <org>`. Re-run the export at the final HEAD
-first. The private lab remains `chrisliebert/nrg`; do not rename or transfer it. If the
+first. The private lab remains `chrisliebert/native-gui-rs`; do not rename or transfer it. If the
 organization is not selected, stop before any Phase 6 external action.
 
 **Actions (each external step requires explicit confirmation):**
 1. Configure organization security (require 2FA, default member permission *read*, the
    maintainer as sole owner).
-2. `gh repo create <org>/<repo> --private` for Native GUI, native-gui-apps, nrg-tools,
-   nrg-template (private until phase 7).
+2. `gh repo create <org>/<repo> --private` for Native GUI, native-gui-apps, native-gui-tools,
+   native-gui-template (private until phase 7).
 3. Per export: `git init -b main && git add -A && git commit -m "Initial public release"`,
    add the remote, push `main`. Enable branch protection.
 4. In the lab: remove from the lab worktree the paths the map assigns to public repos
    (never remove lab/private paths), then
    `git submodule add git@github.com:<org>/<repo>.git <repo>` for all four; move
    `private/AGENTS.md` to the root; add `.cargo/config.toml` with
-   `[patch."https://github.com/<org>/nrg"] nrg = { path = "nrg/crates/native-gui" }`;
-   symlink public skills from `nrg/.agents/skills/*` into the lab's `.agents/skills/`;
-   set `NRG_BACKLOG_PATH` in the lab's `.vscode/mcp.json`; give the lab its own CI.
+   `[patch."https://github.com/<org>/native-gui"] native-gui = { path = "native-gui/crates/native-gui" }`;
+   symlink public skills from `native-gui/.agents/skills/*` into the lab's `.agents/skills/`;
+   set `NATIVE_GUI_BACKLOG_PATH` in the lab's `.vscode/mcp.json`; give the lab its own CI.
 5. From now on, library changes are PRs to `native-gui`; the lab bumps submodule pointers.
 
 **Verification:** `go_live_status.py` (no `--offline`) confirms this checkout is still
-`chrisliebert/nrg`, records the selected org, and shows all four public repos as
+`chrisliebert/native-gui-rs`, records the selected org, and shows all four public repos as
 submodules with remotes under that org.
 
 **Exit criteria:** cutover complete; lab consumes the public repos as submodules.
@@ -238,10 +238,10 @@ submodules with remotes under that org.
 3. With confirmation:
    `gh repo edit <org>/<repo> --visibility public
    --accept-visibility-change-consequences` for the four public repos.
-   `chrisliebert/nrg` stays private.
+   `chrisliebert/native-gui-rs` stays private.
 
 **Verification:** `go_live_status.py` shows all four `<org>` repos return HTTP 200 and
-`chrisliebert/nrg` remains private; `final-scan` mark recorded.
+`chrisliebert/native-gui-rs` remains private; `final-scan` mark recorded.
 
 **Exit criteria:** repos are public; lab stays private.
 
@@ -257,10 +257,10 @@ submodules with remotes under that org.
 
 **Actions (with confirmation, `cargo login` first):**
 1. Publish in dependency order, waiting for each to index:
-   `native-gui-core` → `native-gui-mock` → `native-gui-gtk`, `native-gui-win32`, `native-gui-cocoa` → `nrg`.
+   `native-gui-core` → `native-gui-mock` → `native-gui-gtk`, `native-gui-win32`, `native-gui-cocoa` → `native-gui`.
 2. Check docs.rs.
-3. Switch `native-gui-apps`/`nrg-tools` from the git dep to `nrg = "1.0"`.
-4. Switch `nrg-template` to the crates.io release.
+3. Switch `native-gui-apps`/`native-gui-tools` from the git dep to `native-gui = "1.0"`.
+4. Switch `native-gui-template` to the crates.io release.
 5. `--mark template-on-crates-io`.
 6. Announce (see [`release-announcement.md`](release-announcement.md)).
 
@@ -353,9 +353,9 @@ flowchart TD
 ## 4. Definition of done (go-live complete)
 
 - [ ] All 8 phases show done in `go_live_status.py`.
-- [ ] Four public repos live under the selected org and leak-free; `chrisliebert/nrg` stays private and unchanged.
+- [ ] Four public repos live under the selected org and leak-free; `chrisliebert/native-gui-rs` stays private and unchanged.
 - [ ] 1.0.0 published to crates.io (all six crates); docs.rs renders.
-- [ ] `nrg-template` depends on the crates.io release.
+- [ ] `native-gui-template` depends on the crates.io release.
 - [ ] Public `SECURITY.md`, `CODE_OF_CONDUCT.md`, CLA, PR template present.
 - [ ] `ADOPTERS.md` and `FUNDING.yml` are honest and functional.
 - [ ] Public-launch legal gates complete; do not offer Premium until the EULA is finalized by counsel.

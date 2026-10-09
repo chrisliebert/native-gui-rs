@@ -33,7 +33,7 @@ concerns:
 - **W5 (Page interaction):** Text search within page content, optical/page zoom factors, text
   selection and DOM source extraction, standard clipboard shortcuts, and context menu interception.
 
-This document resolves: **How does nrg enforce a rigorous, default-deny security boundary
+This document resolves: **How does native-gui enforce a rigorous, default-deny security boundary
 and robust page control model across heterogeneous native web engines (WebView2, WebKitGTK, WKWebView)
 without leaking engine-specific quirks or freezing the UI thread?**
 
@@ -209,7 +209,7 @@ UiEvent::WebViewDownloadRequested {
 ## 4. Structured error model (W3)
 
 Web navigation can fail for dozens of distinct network, protocol, and security reasons. Rather than
-flattening errors to unstructured strings, nrg defines a typed hierarchy:
+flattening errors to unstructured strings, native-gui defines a typed hierarchy:
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq)]

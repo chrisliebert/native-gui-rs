@@ -1,6 +1,6 @@
 # Contributing to Native GUI
 
-Thank you for helping improve nrg.
+Thank you for helping improve native-gui.
 
 ## What to work on first
 

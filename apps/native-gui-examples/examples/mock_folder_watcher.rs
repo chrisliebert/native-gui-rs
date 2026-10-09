@@ -113,7 +113,7 @@ fn main() {
 
     // 5. The snapshot classifier over a real scratch folder.
     scenarios += 1;
-    let root = std::env::temp_dir().join("ngrs-folder-watcher-walkthrough");
+    let root = std::env::temp_dir().join("native-gui-folder-watcher-walkthrough");
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("scratch folder");
     std::fs::write(root.join("one.txt"), b"one").expect("seed file");
@@ -138,7 +138,7 @@ fn main() {
 
     // 6. A live snapshot source reports pre-existing files as added.
     scenarios += 1;
-    let root = std::env::temp_dir().join("ngrs-folder-watcher-walkthrough-source");
+    let root = std::env::temp_dir().join("native-gui-folder-watcher-walkthrough-source");
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("scratch folder");
     std::fs::write(root.join("seen.txt"), b"seen").expect("seed file");

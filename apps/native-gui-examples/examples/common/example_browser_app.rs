@@ -397,7 +397,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
         let mut pad_card = WidgetId(0);
         let mut pad_frame = WidgetId(0);
         let mut pad_statusbar = WidgetId(0);
-        let mut tree = Window::new("nrg Example Browser")
+        let mut tree = Window::new("native-gui Example Browser")
             .size(WINDOW_W, WINDOW_H)
             .bind_id(&mut ids.window)
             .bg_color(INK_DEEP)
@@ -419,7 +419,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
                                     .gap(0.0, 2.0)
                                     .bg_color(INK)
                                     .child(
-                                        Label::new("nrg  Example Browser")
+                                        Label::new("native-gui  Example Browser")
                                             .size(720.0, 34.0)
                                             .bind_id(&mut ids.title),
                                     )
@@ -603,7 +603,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
         let _ = ui.set_theme_override(ids.widgets, ThemeOverride::Foreground(MOCK_GREEN));
         let _ = ui.set_theme_override(ids.badge, ThemeOverride::Foreground(TEXT));
 
-        let mark = self.root.join("examples/assets/nrg_mark.png");
+        let mark = self.root.join("examples/assets/native_gui_mark.png");
         let _ = ui.set_image_source(ids.mark, &mark.to_string_lossy());
         let _ = ui.set_image_fit(ids.mark, ImageFit::Contain);
         let _ = ui.set_image_fit(ids.screenshot, ImageFit::Contain);
