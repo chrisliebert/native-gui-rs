@@ -323,6 +323,117 @@ pub enum SortDirection {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ColumnSortType {
+    Auto,
+    Text,
+    Number,
+}
+
+#[derive(Debug, PartialEq)]
+enum CellCategory<'a> {
+    Number(f64, &'a str),
+    Text(&'a str),
+    Blank,
+}
+
+fn categorize_cell(s: &str) -> CellCategory<'_> {
+    let trimmed = s.trim();
+    if trimmed.is_empty() {
+        CellCategory::Blank
+    } else if let Ok(n) = trimmed.parse::<f64>() {
+        if n.is_finite() {
+            CellCategory::Number(n, s)
+        } else {
+            CellCategory::Text(s)
+        }
+    } else {
+        CellCategory::Text(s)
+    }
+}
+
+pub fn compare_cells(
+    a: &str,
+    b: &str,
+    sort_type: ColumnSortType,
+    direction: SortDirection,
+) -> std::cmp::Ordering {
+    match sort_type {
+        ColumnSortType::Text => match direction {
+            SortDirection::Ascending => a.cmp(b),
+            SortDirection::Descending => b.cmp(a),
+        },
+        ColumnSortType::Number | ColumnSortType::Auto => compare_numeric_cells(a, b, direction),
+    }
+}
+
+fn compare_numeric_cells(a: &str, b: &str, direction: SortDirection) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let cat_a = categorize_cell(a);
+    let cat_b = categorize_cell(b);
+
+    match (cat_a, cat_b) {
+        (CellCategory::Blank, CellCategory::Blank) => Ordering::Equal,
+        (CellCategory::Blank, _) => Ordering::Greater,
+        (_, CellCategory::Blank) => Ordering::Less,
+        (CellCategory::Number(na, sa), CellCategory::Number(nb, sb)) => match direction {
+            SortDirection::Ascending => na
+                .partial_cmp(&nb)
+                .unwrap_or(Ordering::Equal)
+                .then_with(|| sa.cmp(sb)),
+            SortDirection::Descending => nb
+                .partial_cmp(&na)
+                .unwrap_or(Ordering::Equal)
+                .then_with(|| sb.cmp(sa)),
+        },
+        (CellCategory::Text(ta), CellCategory::Text(tb)) => match direction {
+            SortDirection::Ascending => ta.cmp(tb),
+            SortDirection::Descending => tb.cmp(ta),
+        },
+        (CellCategory::Number(..), CellCategory::Text(..)) => Ordering::Less,
+        (CellCategory::Text(..), CellCategory::Number(..)) => Ordering::Greater,
+    }
+}
+
+pub fn infer_column_sort_type(
+    document: &mut CsvEditorDocument,
+    column: usize,
+    sample_records: u64,
+    cancellation: &CancellationToken,
+) -> Result<ColumnSortType, QueryError> {
+    if !document.is_complete() {
+        return Err(QueryError::DocumentIncomplete);
+    }
+    if column >= document.width_stats().max {
+        return Err(QueryError::InvalidColumn(column));
+    }
+    let total = match document.total() {
+        RecordTotal::Exact(total) => total,
+        RecordTotal::Unknown | RecordTotal::Provisional(_) => {
+            return Err(QueryError::DocumentIncomplete);
+        }
+    };
+    let data_start = header_record_count(document.header_mode());
+    let end = (data_start + sample_records).min(total);
+    let mut num_count = 0usize;
+    let mut text_count = 0usize;
+    for idx in data_start..end {
+        cancellation.check()?;
+        let rec = document.record(RecordId::new(idx), cancellation)?;
+        let val = rec.cell(column).unwrap_or("");
+        match categorize_cell(val) {
+            CellCategory::Number(..) => num_count += 1,
+            CellCategory::Text(..) => text_count += 1,
+            CellCategory::Blank => {}
+        }
+    }
+    if num_count > 0 && num_count >= text_count {
+        Ok(ColumnSortType::Number)
+    } else {
+        Ok(ColumnSortType::Text)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SortProgress {
     pub processed: u64,
     pub total: u64,
@@ -341,6 +452,7 @@ pub struct SortJob<'a> {
     scratch: &'a ScratchSpace,
     column: usize,
     direction: SortDirection,
+    sort_type: ColumnSortType,
     data_start: u64,
     total_records: u64,
     next_input_index: u64,
@@ -357,6 +469,16 @@ impl<'a> SortJob<'a> {
         scratch: &'a ScratchSpace,
         column: usize,
         direction: SortDirection,
+    ) -> Result<Self, QueryError> {
+        Self::new_typed(document, scratch, column, direction, ColumnSortType::Auto)
+    }
+
+    pub fn new_typed(
+        document: &CsvEditorDocument,
+        scratch: &'a ScratchSpace,
+        column: usize,
+        direction: SortDirection,
+        sort_type: ColumnSortType,
     ) -> Result<Self, QueryError> {
         if !document.is_complete() {
             return Err(QueryError::DocumentIncomplete);
@@ -376,6 +498,7 @@ impl<'a> SortJob<'a> {
             scratch,
             column,
             direction,
+            sort_type,
             data_start,
             total_records,
             next_input_index: 0,
@@ -394,6 +517,24 @@ impl<'a> SortJob<'a> {
         column: usize,
         direction: SortDirection,
     ) -> Result<Self, QueryError> {
+        Self::new_with_projection_typed(
+            document,
+            scratch,
+            input_projection,
+            column,
+            direction,
+            ColumnSortType::Auto,
+        )
+    }
+
+    pub fn new_with_projection_typed(
+        document: &CsvEditorDocument,
+        scratch: &'a ScratchSpace,
+        input_projection: DiskRecordProjection,
+        column: usize,
+        direction: SortDirection,
+        sort_type: ColumnSortType,
+    ) -> Result<Self, QueryError> {
         if !document.is_complete() {
             return Err(QueryError::DocumentIncomplete);
         }
@@ -405,6 +546,7 @@ impl<'a> SortJob<'a> {
             scratch,
             column,
             direction,
+            sort_type,
             data_start: 0,
             total_records,
             next_input_index: 0,
@@ -414,6 +556,15 @@ impl<'a> SortJob<'a> {
             output: None,
             complete: total_records == 0,
         })
+    }
+
+    pub fn with_sort_type(mut self, sort_type: ColumnSortType) -> Self {
+        self.sort_type = sort_type;
+        self
+    }
+
+    pub fn sort_type(&self) -> ColumnSortType {
+        self.sort_type
     }
 
     pub fn step(
@@ -453,12 +604,27 @@ impl<'a> SortJob<'a> {
                 self.next_input_index += 1;
             }
 
+            if self.sort_type == ColumnSortType::Auto {
+                let mut num_count = 0usize;
+                let mut text_count = 0usize;
+                for (val, _) in &chunk {
+                    match categorize_cell(val) {
+                        CellCategory::Number(..) => num_count += 1,
+                        CellCategory::Text(..) => text_count += 1,
+                        CellCategory::Blank => {}
+                    }
+                }
+                if num_count > 0 && num_count >= text_count {
+                    self.sort_type = ColumnSortType::Number;
+                } else {
+                    self.sort_type = ColumnSortType::Text;
+                }
+            }
+
             let direction = self.direction;
+            let sort_type = self.sort_type;
             chunk.sort_by(|(val_a, id_a), (val_b, id_b)| {
-                let cmp = match direction {
-                    SortDirection::Ascending => val_a.cmp(val_b),
-                    SortDirection::Descending => val_b.cmp(val_a),
-                };
+                let cmp = compare_cells(val_a, val_b, sort_type, direction);
                 if cmp == std::cmp::Ordering::Equal {
                     id_a.get().cmp(&id_b.get())
                 } else {
@@ -529,10 +695,7 @@ impl<'a> SortJob<'a> {
                 let val_a = rec_a.cell(self.column).unwrap_or("");
                 let val_b = rec_b.cell(self.column).unwrap_or("");
 
-                let cmp = match self.direction {
-                    SortDirection::Ascending => val_a.cmp(val_b),
-                    SortDirection::Descending => val_b.cmp(val_a),
-                };
+                let cmp = compare_cells(val_a, val_b, self.sort_type, self.direction);
                 let pick_a = match cmp {
                     std::cmp::Ordering::Less => true,
                     std::cmp::Ordering::Greater => false,
@@ -1139,4 +1302,76 @@ mod tests {
             "itemC"
         );
     }
+
+    #[test]
+    fn sort_numeric_column_orders_by_value_not_lexicographically() {
+        // Numeric column with 10, 2, 9 (and negatives/floats)
+        let (_fix, scratch, mut doc) = open_test_doc(
+            b"id,val\n1,10\n2,2\n3,9\n4,-5\n5,100\n",
+        );
+        let cancellation = CancellationToken::new();
+
+        // Ascending sort: -5, 2, 9, 10, 100 (RecordIds 4, 2, 3, 1, 5)
+        let mut job =
+            SortJob::new(&doc, &scratch, 1, SortDirection::Ascending).expect("sort job");
+        while !job.step(&mut doc, 10, &cancellation).unwrap().complete {}
+        let mut proj = job.into_projection().unwrap();
+        assert_eq!(proj.len(), 5);
+        assert_eq!(proj.get(0, &cancellation).unwrap(), RecordId::new(4)); // -5
+        assert_eq!(proj.get(1, &cancellation).unwrap(), RecordId::new(2)); // 2
+        assert_eq!(proj.get(2, &cancellation).unwrap(), RecordId::new(3)); // 9
+        assert_eq!(proj.get(3, &cancellation).unwrap(), RecordId::new(1)); // 10
+        assert_eq!(proj.get(4, &cancellation).unwrap(), RecordId::new(5)); // 100
+
+        // Descending sort: 100, 10, 9, 2, -5 (RecordIds 5, 1, 3, 2, 4)
+        let mut job_desc =
+            SortJob::new(&doc, &scratch, 1, SortDirection::Descending).expect("sort job desc");
+        while !job_desc.step(&mut doc, 10, &cancellation).unwrap().complete {}
+        let mut proj_desc = job_desc.into_projection().unwrap();
+        assert_eq!(proj_desc.len(), 5);
+        assert_eq!(proj_desc.get(0, &cancellation).unwrap(), RecordId::new(5)); // 100
+        assert_eq!(proj_desc.get(1, &cancellation).unwrap(), RecordId::new(1)); // 10
+        assert_eq!(proj_desc.get(2, &cancellation).unwrap(), RecordId::new(3)); // 9
+        assert_eq!(proj_desc.get(3, &cancellation).unwrap(), RecordId::new(2)); // 2
+        assert_eq!(proj_desc.get(4, &cancellation).unwrap(), RecordId::new(4)); // -5
+    }
+
+    #[test]
+    fn sort_mixed_column_orders_numbers_then_text_then_blanks() {
+        // Mixed column: majority numbers with text and blank
+        // Records: 1: "10", 2: "apple", 3: "", 4: "2", 5: "9", 6: "banana"
+        let (_fix, scratch, mut doc) = open_test_doc(
+            b"id,val\n1,10\n2,apple\n3,\n4,2\n5,9\n6,banana\n",
+        );
+        let cancellation = CancellationToken::new();
+
+        // Ascending sort: numbers (2, 9, 10) -> text (apple, banana) -> blank ("")
+        // Expected RecordIds: 4 (2), 5 (9), 1 (10), 2 (apple), 6 (banana), 3 ("")
+        let mut job =
+            SortJob::new(&doc, &scratch, 1, SortDirection::Ascending).expect("sort job");
+        while !job.step(&mut doc, 10, &cancellation).unwrap().complete {}
+        let mut proj = job.into_projection().unwrap();
+        assert_eq!(proj.len(), 6);
+        assert_eq!(proj.get(0, &cancellation).unwrap(), RecordId::new(4)); // 2
+        assert_eq!(proj.get(1, &cancellation).unwrap(), RecordId::new(5)); // 9
+        assert_eq!(proj.get(2, &cancellation).unwrap(), RecordId::new(1)); // 10
+        assert_eq!(proj.get(3, &cancellation).unwrap(), RecordId::new(2)); // apple
+        assert_eq!(proj.get(4, &cancellation).unwrap(), RecordId::new(6)); // banana
+        assert_eq!(proj.get(5, &cancellation).unwrap(), RecordId::new(3)); // ""
+
+        // Descending sort: numbers (10, 9, 2) -> text (banana, apple) -> blank ("")
+        // Expected RecordIds: 1 (10), 5 (9), 4 (2), 6 (banana), 2 (apple), 3 ("")
+        let mut job_desc =
+            SortJob::new(&doc, &scratch, 1, SortDirection::Descending).expect("sort job desc");
+        while !job_desc.step(&mut doc, 10, &cancellation).unwrap().complete {}
+        let mut proj_desc = job_desc.into_projection().unwrap();
+        assert_eq!(proj_desc.len(), 6);
+        assert_eq!(proj_desc.get(0, &cancellation).unwrap(), RecordId::new(1)); // 10
+        assert_eq!(proj_desc.get(1, &cancellation).unwrap(), RecordId::new(5)); // 9
+        assert_eq!(proj_desc.get(2, &cancellation).unwrap(), RecordId::new(4)); // 2
+        assert_eq!(proj_desc.get(3, &cancellation).unwrap(), RecordId::new(6)); // banana
+        assert_eq!(proj_desc.get(4, &cancellation).unwrap(), RecordId::new(2)); // apple
+        assert_eq!(proj_desc.get(5, &cancellation).unwrap(), RecordId::new(3)); // ""
+    }
 }
+

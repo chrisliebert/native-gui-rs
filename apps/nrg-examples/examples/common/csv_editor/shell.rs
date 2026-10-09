@@ -487,15 +487,20 @@ impl CsvEditorApp {
         ui.set_data_grid_rows(ids.grid, &rows)?;
         ui.set_data_grid_model(ids.grid, Box::new(CsvGridModel { rows, has_header }))?;
         if let Some(selection) = self.selection {
-            let selected: Vec<(usize, usize)> = if let Some(row_idx) = self
-                .visible
-                .iter()
-                .position(|record| record.id == selection.focus.record_id)
-            {
-                vec![(row_idx, selection.focus.column)]
-            } else {
-                Vec::new()
-            };
+            // Project the FULL rectangle (intersection of logical selection with current viewport)
+            // so that the observable highlight matches exactly what copy_selection will copy.
+            let (first_row, last_row, first_col, last_col) = selection.bounds();
+            let mut selected: Vec<(usize, usize)> = Vec::new();
+            for (row_idx, record) in self.visible.iter().enumerate() {
+                let rid = record.id.get();
+                if rid >= first_row && rid <= last_row {
+                    for c in first_col..=last_col {
+                        if c < record.width() {
+                            selected.push((row_idx, c));
+                        }
+                    }
+                }
+            }
             ui.set_data_grid_selection(ids.grid, &selected)?;
             let value = self
                 .visible

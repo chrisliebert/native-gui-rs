@@ -5,7 +5,7 @@ Production applications built with nrg. This file tracks PRD metric 7.2 (≥3 pr
 | Project | Description | Backends | Link | Since |
 |---------|-------------|----------|------|-------|
 | **nrg Builder** | Visual widget explorer and layout tool used internally for rapid prototyping | Mock, Win32, GTK, Cocoa | [apps/nrg-builder](apps/nrg-builder) | 2025-10 |
-| **CSV Editor Demo** | Full-featured spreadsheet-style CSV editor with filtering, bulk ops, and export | Mock, Win32, GTK | [examples/gui_csv_editor.rs](apps/nrg-examples/examples/gui_csv_editor.rs) | 2025-11 |
+| **CSV Workbench** | Bounded preview/indexing, filter/sort/validate/export of the indexed window, cell edit + undo/redo, TSV copy | Mock, Win32, GTK | [examples/gui_csv_editor.rs](apps/nrg-examples/examples/gui_csv_editor.rs) | 2025-11 |
 | **Paint Studio** | Raster editor with layers, Canvas API, background jobs, and undo stack | Mock, Win32, GTK | [examples/gui_paint.rs](apps/nrg-examples/examples/gui_paint.rs) | 2026-01 |
 
 ## Add your project
