@@ -3,7 +3,7 @@
 //! Run on macOS with:
 //!
 //! ```text
-//! cargo run -p nrg-cocoa --example tray_live_smoke
+//! cargo run -p native-gui-cocoa --example tray_live_smoke
 //! ```
 
 #[cfg(target_os = "macos")]

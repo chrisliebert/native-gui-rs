@@ -6,11 +6,11 @@
   notification / toast capability must satisfy. APIs and symbols specified in Section 3 do not exist
   in `src/` yet unless Section 2 notes them as already available in the shared foundation.
 - **Sources read & referenced:** `docs/audits/wxwidgets-sample-audit.md` (`taskbar`, `sound`),
-  `crates/nrg-core/src/ui.rs` (`Ui<B>`, `Backend` trait, monotonic token minting in `show_confirm_dialog`),
-  `crates/nrg-core/src/events.rs` (`UiEvent`), `crates/nrg-core/src/widgets.rs` (`WidgetId`), `crates/nrg-core/src/artprov.rs` (`StockIcon`, RGBA rasters),
-  `crates/nrg-core/src/displays.rs` (`DisplayCapabilities` capability pattern), `crates/nrg-core/src/async_ui.rs` (`UiProxy`, `TaskEvent`),
-  `crates/nrg-core/src/error.rs` (`GuiError`, `GuiResult`), `crates/nrg-mock/src/lib.rs` (`MockBackend`),
-  `crates/nrg-win32/src/lib.rs`, `crates/nrg-gtk/src/lib.rs`, `crates/nrg-cocoa/src/lib.rs`,
+  `crates/native-gui-core/src/ui.rs` (`Ui<B>`, `Backend` trait, monotonic token minting in `show_confirm_dialog`),
+  `crates/native-gui-core/src/events.rs` (`UiEvent`), `crates/native-gui-core/src/widgets.rs` (`WidgetId`), `crates/native-gui-core/src/artprov.rs` (`StockIcon`, RGBA rasters),
+  `crates/native-gui-core/src/displays.rs` (`DisplayCapabilities` capability pattern), `crates/native-gui-core/src/async_ui.rs` (`UiProxy`, `TaskEvent`),
+  `crates/native-gui-core/src/error.rs` (`GuiError`, `GuiResult`), `crates/native-gui-mock/src/lib.rs` (`MockBackend`),
+  `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`,
   `docs/decisions/cap-006-system-tray-contract.md`,
   `docs/decisions/cap-007-tray-taskbar-notifications-contract.md`, `docs/backlog.md` (B-159, B-160).
 
@@ -56,14 +56,14 @@ asynchronous interactions and capability gating, but no notification or audio AP
 
 | Capability Area | Existing Symbols in `src/` | Location | Relevance to Notifications |
 |---|---|---|---|
-| **Token-Based Responses** | `Ui::show_confirm_dialog(title, msg) -> GuiResult<u64>`, `UiEvent::DialogResponse { token, confirmed }` | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs` | Direct precedent for `Ui::show_notification` minting a monotonic `NotificationId(u64)` and correlating async events. |
-| **Async Tasks & Proxies** | `UiProxy`, `TaskEvent`, `Ui::task_proxy`, `Ui::drain_task_commands` | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` | Background workers emit task events that lead the UI thread to fire native notifications. |
-| **Raster Data** | `StockIcon { width, height, pixels }`, `TrayIconSource` (CAP-006) | `crates/nrg-core/src/artprov.rs`, `docs/decisions/cap-006-system-tray-contract.md` | Notifications can display app badges or custom icon rasters using identical RGBA8 layouts. |
-| **Capability Bitsets** | `DisplayCapabilities`, `ArtCapabilities`, `ThemeCapabilities` | `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/theme.rs` | Architectural model for `NotificationCapabilities`. |
-| **Typed Errors** | `GuiError::{UnsupportedCapability(String), Backend(String)}` | `crates/nrg-core/src/error.rs` | Error reporting when notification features or sounds are unavailable on the host. |
+| **Token-Based Responses** | `Ui::show_confirm_dialog(title, msg) -> GuiResult<u64>`, `UiEvent::DialogResponse { token, confirmed }` | `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs` | Direct precedent for `Ui::show_notification` minting a monotonic `NotificationId(u64)` and correlating async events. |
+| **Async Tasks & Proxies** | `UiProxy`, `TaskEvent`, `Ui::task_proxy`, `Ui::drain_task_commands` | `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs` | Background workers emit task events that lead the UI thread to fire native notifications. |
+| **Raster Data** | `StockIcon { width, height, pixels }`, `TrayIconSource` (CAP-006) | `crates/native-gui-core/src/artprov.rs`, `docs/decisions/cap-006-system-tray-contract.md` | Notifications can display app badges or custom icon rasters using identical RGBA8 layouts. |
+| **Capability Bitsets** | `DisplayCapabilities`, `ArtCapabilities`, `ThemeCapabilities` | `crates/native-gui-core/src/displays.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/theme.rs` | Architectural model for `NotificationCapabilities`. |
+| **Typed Errors** | `GuiError::{UnsupportedCapability(String), Backend(String)}` | `crates/native-gui-core/src/error.rs` | Error reporting when notification features or sounds are unavailable on the host. |
 
 **Audit Conclusion:**
-Neither `src/` nor `apps/nrg-examples/examples/` currently contains notification or sound APIs. The capability is
+Neither `src/` nor `apps/native-gui-examples/examples/` currently contains notification or sound APIs. The capability is
 completely additive.
 
 ---
@@ -255,7 +255,7 @@ pub enum NotificationDismissReason {
 }
 ```
 
-### Event Additions in `crates/nrg-core/src/events.rs`
+### Event Additions in `crates/native-gui-core/src/events.rs`
 
 ```rust
 // Add to pub enum UiEvent:
@@ -277,7 +277,7 @@ NotificationDismissed {
 },
 ```
 
-### Trait & `Ui` Additions in `crates/nrg-core/src/ui.rs`
+### Trait & `Ui` Additions in `crates/native-gui-core/src/ui.rs`
 
 ```rust
 // Additions to pub trait Backend:
@@ -353,7 +353,7 @@ To prevent memory exhaustion, shell crashes, or string overflows across native F
 
 ## 5. Backend implementation architectures
 
-### 5.1 Windows (`crates/nrg-win32/src/lib.rs`)
+### 5.1 Windows (`crates/native-gui-win32/src/lib.rs`)
 - **Primary Mechanism (Windows 10 / 11):**
   Uses the Windows Runtime (WinRT) `windows::UI::Notifications::ToastNotificationManager`.
   Constructs standard Toast XML:
@@ -387,7 +387,7 @@ To prevent memory exhaustion, shell crashes, or string overflows across native F
   - `Hand` → `MB_ICONHAND`
   - `Question` → `MB_ICONQUESTION`
 
-### 5.2 Linux GTK4 & FreeDesktop (`crates/nrg-gtk/src/lib.rs`)
+### 5.2 Linux GTK4 & FreeDesktop (`crates/native-gui-gtk/src/lib.rs`)
 - **D-Bus Specification:**
   Connects to session D-Bus at:
   - Destination: `org.freedesktop.Notifications`
@@ -397,7 +397,7 @@ To prevent memory exhaustion, shell crashes, or string overflows across native F
   Calls `org.freedesktop.Notifications.Notify`:
   ```
   Notify(
-      app_name: "nrg-app",
+      app_name: "native-gui-app",
       replaces_id: 0,
       app_icon: icon_path_or_empty,
       summary: spec.title,
@@ -416,7 +416,7 @@ To prevent memory exhaustion, shell crashes, or string overflows across native F
   - `notification_capabilities().notifications` reports `false`.
   - `show_notification` returns `Err(GuiError::UnsupportedCapability("notifications"))`.
 
-### 5.3 macOS Cocoa (`crates/nrg-cocoa/src/lib.rs`)
+### 5.3 macOS Cocoa (`crates/native-gui-cocoa/src/lib.rs`)
 - **Modern API:** `UserNotifications.framework` (`UNUserNotificationCenter`).
 - **Authorization Request:**
   On first use, requests authorization via `requestAuthorizationWithOptions:completionHandler:`
@@ -433,7 +433,7 @@ To prevent memory exhaustion, shell crashes, or string overflows across native F
   - `userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:`
   and forwards user responses directly into the thread-local event queue.
 
-### 5.4 Headless Mock (`crates/nrg-mock/src/lib.rs`)
+### 5.4 Headless Mock (`crates/native-gui-mock/src/lib.rs`)
 - **Mock State Storage:**
   ```rust
   pub struct MockBackend {
@@ -511,7 +511,7 @@ Any pull request implementing this contract must fulfill the following acceptanc
 1. **Shared Foundation:**
    - `src/notifications.rs` defines `NotificationId`, `NotificationCapabilities`, `NotificationUrgency`,
      `NotificationAction`, `SoundKind`, and `NotificationSpec`.
-   - `UiEvent::NotificationActivated` and `UiEvent::NotificationDismissed` added to `crates/nrg-core/src/events.rs`.
+   - `UiEvent::NotificationActivated` and `UiEvent::NotificationDismissed` added to `crates/native-gui-core/src/events.rs`.
    - `Backend` trait gains `notification_capabilities`, `show_notification`, `close_notification`,
      and `play_sound` with safe default fallbacks.
    - `Ui<B>` provides the public notification facade with automatic token allocation.
@@ -527,7 +527,7 @@ Any pull request implementing this contract must fulfill the following acceptanc
    - Default feature build (`cargo check`) compiles warning-free.
    - All tests pass under `cargo test` on headless CI.
 4. **Native Win32 Parity:**
-   - Implementation in `crates/nrg-win32/src/lib.rs` with Toast / Balloon fallback.
+   - Implementation in `crates/native-gui-win32/src/lib.rs` with Toast / Balloon fallback.
    - Audio playback via Win32 `MessageBeep`.
 5. **Example Verification:**
    - An example `gui_widget_notifications` demonstrating dispatching toast banners and responding

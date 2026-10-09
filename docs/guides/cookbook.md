@@ -9,7 +9,7 @@ where a native bridge is still landing, the recipe says so.
 All recipes start from the prelude, introduced by the [tutorial](tutorial.md):
 
 ```rust
-use nrg::prelude::*;
+use native_gui::prelude::*;
 ```
 
 **Recipes**
@@ -87,7 +87,7 @@ fn main() -> GuiResult<()> {
 ```
 
 `app::backend_name()` returns `"win32"`, `"gtk"`, `"cocoa"`, or `"mock"` for
-logs and diagnostics. See `apps/nrg-examples/examples/first_app.rs` for the checked-in version
+logs and diagnostics. See `apps/native-gui-examples/examples/first_app.rs` for the checked-in version
 of this skeleton.
 
 ## Route events to typed messages
@@ -202,7 +202,7 @@ never chain dependent writes from both callbacks of the same dialog.
 ### File and folder chooser
 
 ```rust
-use nrg::FileChooserMode;
+use native_gui::FileChooserMode;
 
 let chooser = ui.create(WidgetKind::FileChooserDialog, Some("Choose a folder"))?;
 ui.set_file_chooser_mode(chooser, FileChooserMode::PickFolder)?;
@@ -327,7 +327,7 @@ fn load(path: &std::path::Path) -> Option<Saved> {
 ```
 
 Every app in this repository follows the same shape — see
-`apps/nrg-examples/examples/common/todo_board.rs`, `preferences_core.rs`, and
+`apps/native-gui-examples/examples/common/todo_board.rs`, `preferences_core.rs`, and
 `photo_gallery/ratings.rs` for versioned stores with pruning and error
 surfacing. Save after a short idle debounce (the TODO board uses 500 ms) so a
 typing burst does not write on every keystroke.
@@ -339,7 +339,7 @@ through a `UiProxy`, and the UI thread applies them in FIFO order on its next
 event-loop turn.
 
 ```rust
-use nrg::TaskEvent;
+use native_gui::TaskEvent;
 
 let proxy = ui.task_proxy();          // cloneable, Send
 let task = proxy.start_task();
@@ -397,7 +397,7 @@ child on a `CANCEL_POLL` cadence while output is quiet.
 ## Theming
 
 ```rust
-use nrg::{Theme, ThemeMode, ThemeOverride};
+use native_gui::{Theme, ThemeMode, ThemeOverride};
 
 ui.set_theme_mode(ThemeMode::Dark)?;   // apply the built-in dark token set
 ui.set_theme(Theme::light())?;         // or provide tokens directly

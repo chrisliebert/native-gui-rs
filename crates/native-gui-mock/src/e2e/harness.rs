@@ -167,7 +167,7 @@ impl HarnessReport {
             total_secs
         ));
         xml.push_str(&format!(
-            "  <testsuite name=\"nrg-e2e\" tests=\"{}\" failures=\"{}\" skipped=\"{}\" time=\"{:.3}\">\n",
+            "  <testsuite name=\"native-gui-e2e\" tests=\"{}\" failures=\"{}\" skipped=\"{}\" time=\"{:.3}\">\n",
             self.total(),
             self.failed(),
             self.skipped(),

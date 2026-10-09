@@ -1,6 +1,6 @@
 # Composite development cycle (`/dev-cycle`)
 
-`/dev-cycle` is the agent workflow for one full review-and-burn-down loop in nrg.
+`/dev-cycle` is the agent workflow for one full review-and-burn-down loop in Native GUI.
 It runs the project's quality skills in a fixed order and stops once no
 dispatchable backlog rows remain for this host.
 
@@ -62,7 +62,7 @@ between-wave gates, wave cap, and stall limit remain effective.
 ## Ground rules
 
 - **The backlog is the source of truth.**
-  - Lanes claim rows through `ngrs-mcp` (`backlog_claim`) before editing anything.
+  - Lanes claim rows through `native-gui-mcp` (`backlog_claim`) before editing anything.
   - Liveness is judged by claims, not by session transcripts.
   - In `/dev-cycle`'s single-batch mode, rows added mid-cycle are triaged at the
     next wave boundary. Standalone `/dispatch-wave` triages them during the run

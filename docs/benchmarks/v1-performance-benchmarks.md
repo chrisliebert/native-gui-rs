@@ -1,7 +1,7 @@
 # v1.0 Performance Benchmark Audit
 
 > Document Version: 1.0.0  
-> Evaluation Target: `nrg` (`nrg`) v1.0 Engine  
+> Evaluation Target: `Native GUI` (`native-gui`) v1.0 Engine  
 > Reference Tracking: `B-616`  
 > Canonical Benchmark Data: [Benchmark Results](benchmark-results.md)  
 > Cross-Framework Comparators: [Framework Comparison](comparison.md)  
@@ -11,7 +11,7 @@
 
 ## 1. Executive Summary & Performance Verdict
 
-This audit evaluates the performance architecture, throughput, latency characteristics, and memory scaling of `nrg` (`nrg`) for the **v1.0 General Availability (GA)** release. All measurements documented herein originate from reproducible automated benchmarks executed against the engine, with hardware counters, deterministic counting allocators, and Criterion statistical harnesses.
+This audit evaluates the performance architecture, throughput, latency characteristics, and memory scaling of `native-gui` (`nrg`) for the **v1.0 General Availability (GA)** release. All measurements documented herein originate from reproducible automated benchmarks executed against the engine, with hardware counters, deterministic counting allocators, and Criterion statistical harnesses.
 
 ### Summary Verdict: **EXCEEDS v1.0 PERFORMANCE BUDGETS (TIER-1 RATING)**
 
@@ -42,7 +42,7 @@ This audit evaluates the performance architecture, throughput, latency character
 ## 2. Methodology & Measurement Infrastructure
 
 ### 2.1 Headless Mock Architecture
-To decouple core framework algorithmic performance from platform display servers, compositor stalls, and GPU scheduling jitter, the primary benchmark suite runs against `MockBackend` (`crates/nrg-mock/src/lib.rs`).
+To decouple core framework algorithmic performance from platform display servers, compositor stalls, and GPU scheduling jitter, the primary benchmark suite runs against `MockBackend` (`crates/native-gui-mock/src/lib.rs`).
 
 The `MockBackend` implements the identical `Backend` trait contract as native Win32, GTK4, and Cocoa targets:
 - Dispatches identical `WidgetSpec` properties.
@@ -332,7 +332,7 @@ While current evidence comprehensively proves compliance with wide safety margin
 - **Rely on Native Async Bridge**: Keep long-running computation, network I/O, and disk operations on background threads using `UiProxy` and `TaskCommand`, preserving the UI thread for instantaneous user event dispatch.
 
 ### 8.3 Sign-Off Verdict
-The performance architecture of `nrg` is **APPROVED FOR v1.0 GENERAL AVAILABILITY**.
+The performance architecture of `native-gui` is **APPROVED FOR v1.0 GENERAL AVAILABILITY**.
 
 *Audit completed: 2026-10-01*  
 *Evaluator: Performance & Architecture Governance Guild (Lane L12)*

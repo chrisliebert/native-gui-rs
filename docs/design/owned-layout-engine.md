@@ -68,7 +68,7 @@ and versioned migration are frozen in Section 8.
 |---|---|
 | Vendoring, forking, translating or copying Taffy's implementation | Does not meet the original-engine goal; use algorithm specifications and original code, not upstream implementation as a coding template |
 | Substituting another third-party layout solver | Moves the dependency rather than removing it; utility dependencies need separate justification |
-| Browser layout as a whole: DOM, stylesheets/cascade, floats, tables, writing modes and subgrid | Not automatically part of NRG's native-GUI contract; B-1082 must inventory any currently reachable use before approving exclusions |
+| Browser layout as a whole: DOM, stylesheets/cascade, floats, tables, writing modes and subgrid | Not automatically part of Native GUI's native-GUI contract; B-1082 must inventory any currently reachable use before approving exclusions |
 | Replacing native font shaping, text rasterization or platform controls | Reuse backend measurement; a rectangle solver is not a renderer |
 | Redesigning DataGrid virtualization or GPU rendering | Widget/content behavior is separate from arranging widget rectangles |
 | New builder JSON schema or general application redesign | Preserve current schema and examples; split a required schema change into a gated child rather than silently rewriting documents |
@@ -138,7 +138,7 @@ results; widening them after a failure requires maintainer-approved revision.
 | Planning only in this session | Epic is not authorization to begin implementing its children [Validated: request] | 2026-10-08 / maintainer |
 | Own API first, staged replacement, remove oracle last | Separate public contract from solver and preserve a comparison path [Assumed: verify, H; B-1082 gate] | 2026-10-08 / plan |
 | Pure shared solver; platform measurement/mapping stay in library backends | Preserve backend-agnostic apps [Validated: repository conventions] | 2026-10-08 / plan |
-| Prefer a module in nrg-core unless dependency separation requires a crate | Avoid introducing packaging/abstraction without a demonstrated need [Assumed: verify, H; B-1084 owner] | 2026-10-08 / plan |
+| Prefer a module in native-gui-core unless dependency separation requires a crate | Avoid introducing packaging/abstraction without a demonstrated need [Assumed: verify, H; B-1084 owner] | 2026-10-08 / plan |
 
 ### Dependencies
 
@@ -154,7 +154,7 @@ results; widening them after a failure requires maintainer-approved revision.
 | Constraint | Source / annotation |
 |---|---|
 | Taffy is currently 0.14.0 with std/flexbox/tree/content-size/grid enabled | [Validated: workspace Cargo.toml snapshot] |
-| Public Ui tree/node map, Node.style, exported enums and TextMeasure types leak upstream API | [Validated: nrg-core ui.rs/declarative.rs/lib.rs and nrg lib.rs] |
+| Public Ui tree/node map, Node.style, exported enums and TextMeasure types leak upstream API | [Validated: native-gui-core ui.rs/declarative.rs/lib.rs and nrg lib.rs] |
 | Builder accesses raw tree; backends can perform native flow allocation | [Validated: builder wysiwyg/layout.rs and GTK/core layout integration] |
 | Current seed_branch selects Flex for visible nodes; grid construction tests are not runtime grid evidence | [Validated: core ui.rs/declarative.rs snapshot; inventory must investigate, not bless] |
 | Exact source compatibility with Taffy types cannot survive complete type removal | [Validated: Rust public type identity; maintainer approves versioned migration in B-1082] |
@@ -257,7 +257,7 @@ solver scopes. Native lanes may parallelize disjoint backend/test scopes but
 must serialize shared metadata, book and gallery writes/captures.
 
 Every code child runs focused tests plus `cargo test`, `cargo check --examples`
-and `cargo check -p nrg-builder --all-targets` where its surface applies.
+and `cargo check -p native-gui-builder --all-targets` where its surface applies.
 Use current native features `windows-backend`, `gtk-backend`, `cocoa-backend`;
 run feature-enabled lib/examples/tests and the matrix's actual contract targets.
 Cocoa cross-checks off-Mac are compilation evidence only. Final removal audits
@@ -267,7 +267,7 @@ Retain independent geometry fixtures after deleting the temporary oracle.
 ## Open Tensions
 
 1. **Complete dependency removal versus source compatibility:** retaining
-   `nrg::taffy` or the raw tree forever violates AC-1. Proposed resolution:
+   `native_gui::taffy` or the raw tree forever violates AC-1. Proposed resolution:
    preserve convenience behavior, use temporary deprecations, then publish a
    maintainer-approved versioned breaking migration. **Owner:** maintainer.
    **Deadline:** B-1082 completion, before B-1084. No approved version yet.
@@ -333,19 +333,19 @@ revalidate before execution if more than 30 days old.
 NRG currently couples to `taffy` 0.14 across multiple layers:
 
 1. **Direct Re-exports and Public Modules:**
-   - `crates/nrg-core/src/lib.rs:141`: `pub use taffy;` (exposes entire upstream crate).
-   - `crates/nrg/src/lib.rs:32`: `pub use nrg_core::taffy;` (re-exports facade).
-   - `crates/nrg-core/src/declarative.rs:4`: `pub use taffy::style::AlignSelf;`.
-   - `crates/nrg-core/src/declarative.rs:5-8`: imports `AlignContent`, `AlignItems`, `Dimension`, `Display`, `FlexDirection`, `FlexWrap`, `JustifyContent`, `LengthPercentageAuto`, `Style`.
+   - `crates/native-gui-core/src/lib.rs:141`: `pub use taffy;` (exposes entire upstream crate).
+   - `crates/native-gui/src/lib.rs:32`: `pub use native_gui_core::taffy;` (re-exports facade).
+   - `crates/native-gui-core/src/declarative.rs:4`: `pub use taffy::style::AlignSelf;`.
+   - `crates/native-gui-core/src/declarative.rs:5-8`: imports `AlignContent`, `AlignItems`, `Dimension`, `Display`, `FlexDirection`, `FlexWrap`, `JustifyContent`, `LengthPercentageAuto`, `Style`.
 2. **Declarative Tree Contracts:**
-   - `nrg_core::declarative::Node<'a>` contains raw public Taffy fields:
+   - `native_gui_core::declarative::Node<'a>` contains raw public Taffy fields:
      - `pub style: Style` (`taffy::style::Style`)
      - `pub align_self: Option<AlignSelf>` (`taffy::style::AlignSelf`)
      - `pub flex_basis: Option<Dimension>` (`taffy::style::Dimension`)
    - `Node` builder methods take or return Taffy types:
      - `flex_direction(FlexDirection)`, `flex_wrap(FlexWrap)`, `align_items(AlignItems)`, `justify_content(JustifyContent)`, `align_content(AlignContent)`, `align_self(AlignSelf)`, `flex_basis(Dimension)`, `display(Display)`.
 3. **Backend Measurement Contracts:**
-   - `nrg_core::ui::TextMeasure` trait (`crates/nrg-core/src/ui.rs:91-99`):
+   - `native_gui_core::ui::TextMeasure` trait (`crates/native-gui-core/src/ui.rs:91-99`):
      ```rust
      fn measure_text(
          &self,
@@ -354,15 +354,15 @@ NRG currently couples to `taffy` 0.14 across multiple layers:
          available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
      ) -> Option<taffy::geometry::Size<f32>>;
      ```
-   - Inherited by `Backend` and implemented across `nrg-mock`, `nrg-win32`, and `nrg-gtk`.
+   - Inherited by `Backend` and implemented across `native-gui-mock`, `native-gui-win32`, and `native-gui-gtk`.
 4. **Shared Ui Manager Fields and State:**
-   - `Ui<B>` (`crates/nrg-core/src/ui.rs:1393-1394`):
+   - `Ui<B>` (`crates/native-gui-core/src/ui.rs:1393-1394`):
      - `pub taffy: taffy::TaffyTree` (raw public access to the layout solver)
      - `pub taffy_nodes: std::collections::HashMap<WidgetId, taffy::NodeId>` (raw public node map)
 5. **Internal Consumers and Tooling:**
-   - `apps/nrg-builder`: `src/wysiwyg/layout.rs` queries `ui.taffy_nodes[&widgets.column]`, reads `ui.taffy.style(...)`, and writes `ui.taffy.set_style(...)`.
-   - `tools/mcp`: `src/authoring.rs` emits snippet templates containing `nrg::taffy::style::FlexDirection::Column`.
-   - Headless contract tests: `crates/nrg/tests/functional_flow.rs` (lines 2540, 2561, 2616) invokes `ui.taffy.set_style(...)`.
+   - `apps/native-gui-builder`: `src/wysiwyg/layout.rs` queries `ui.taffy_nodes[&widgets.column]`, reads `ui.taffy.style(...)`, and writes `ui.taffy.set_style(...)`.
+   - `tools/mcp`: `src/authoring.rs` emits snippet templates containing `native_gui::taffy::style::FlexDirection::Column`.
+   - Headless contract tests: `crates/native-gui/tests/functional_flow.rs` (lines 2540, 2561, 2616) invokes `ui.taffy.set_style(...)`.
    - `starter-template`: cleanly decoupled (contains zero direct Taffy references).
 
 ### 8.2 Comprehensive Style Field Classification & Feature Matrix
@@ -372,7 +372,7 @@ Every field of `taffy::style::Style` is categorized into one of three classifica
 - **Rejected:** Deliberately excluded as non-native/web-specific; attempting to set via owned API returns a typed error.
 - **Migrated:** Replaced by high-level semantic widget or Ui manager properties.
 
-| Taffy Field & Upstream Type | Status | Owned Replacement (`nrg::layout::*`) | Runtime Semantics & Rules | Rejection / Migration Rationale & Error Condition |
+| Taffy Field & Upstream Type | Status | Owned Replacement (`native_gui::layout::*`) | Runtime Semantics & Rules | Rejection / Migration Rationale & Error Condition |
 |---|---|---|---|---|
 | `display: Display` | Supported | `Display` (`Flex`, `Grid`, `None`) | `Flex`: standard flexbox container; `Grid`: native-GUI grid container (B-1094); `None`: collapsed hidden widget (0x0). | `Display::Block` is **Rejected**: web-CSS document flow is unsuited for native desktop GUI. Setting `Block` returns `GuiError::UnsupportedLayoutMode("block")`. |
 | `size: Size<Dimension>` | Supported | `Size<Dimension>` | Fixed px length, percentage of definite parent, or `Auto`. | N/A |
@@ -412,7 +412,7 @@ Every field of `taffy::style::Style` is categorized into one of three classifica
 A critical discovery of this inventory is the disparity between advertised declarative Grid APIs and actual runtime execution in previous versions:
 
 1. **Advertised Surface:** `declarative::Grid::new()`, `Container::grid()`, and `Node::grid()` construct a `Node` with `style.display = Display::Grid`. `DeclarativeUi::render` assigns this style into `self.taffy`.
-2. **Runtime Overwrite Gap:** In `crates/nrg-core/src/ui.rs:4163-4165`, the internal layout pass method `seed_branch` executed:
+2. **Runtime Overwrite Gap:** In `crates/native-gui-core/src/ui.rs:4163-4165`, the internal layout pass method `seed_branch` executed:
    ```rust
    let expected_display = if is_hidden {
        taffy::style::Display::None
@@ -523,11 +523,11 @@ To ensure a smooth migration without breaking external adopters while epic B-108
    - Publish this specification.
    - Zero Rust signature changes; zero solver changes.
 2. **Phase 2: Introduction of Owned Layout Types (B-1084):**
-   - Create `crates/nrg-core/src/layout/` module providing original types:
-     - `nrg_core::layout::Style`, `Display`, `FlexDirection`, `FlexWrap`, `AlignItems`, `JustifyContent`, `AlignSelf`, `AlignContent`, `Dimension`, `LengthPercentage`, `LengthPercentageAuto`, `Rect`, `Size`.
+   - Create `crates/native-gui-core/src/layout/` module providing original types:
+     - `native_gui_core::layout::Style`, `Display`, `FlexDirection`, `FlexWrap`, `AlignItems`, `JustifyContent`, `AlignSelf`, `AlignContent`, `Dimension`, `LengthPercentage`, `LengthPercentageAuto`, `Rect`, `Size`.
    - Deprecate raw Taffy exports:
      ```rust
-     #[deprecated(since = "1.1.0", note = "use nrg::layout::* instead of direct nrg::taffy")]
+     #[deprecated(since = "1.1.0", note = "use native_gui::layout::* instead of direct native_gui::taffy")]
      pub use taffy;
      ```
    - Provide non-allocating conversions between owned layout types and internal Taffy types.
@@ -544,7 +544,7 @@ To ensure a smooth migration without breaking external adopters while epic B-108
 
 **Before (Raw Taffy Caller):**
 ```rust
-use nrg::taffy::style::{Dimension, FlexDirection, Style};
+use native_gui::taffy::style::{Dimension, FlexDirection, Style};
 
 let mut style = Style::default();
 style.flex_direction = FlexDirection::Column;
@@ -554,7 +554,7 @@ ui.taffy.set_style(node_id, style).unwrap();
 
 **After (Owned Layout Caller):**
 ```rust
-use nrg::layout::{Dimension, FlexDirection, Style};
+use native_gui::layout::{Dimension, FlexDirection, Style};
 
 let mut style = Style::default();
 style.flex_direction = FlexDirection::Column;
@@ -604,9 +604,9 @@ Recorded on the primary development host using `taffy` 0.14.0 over 100, 1,000, a
 
 Source entry points, inspected 2026-10-08 UTC:
 
-- [Shared Ui, TextMeasure and layout tree](../../crates/nrg-core/src/ui.rs).
-- [Declarative Style, flex and grid builders](../../crates/nrg-core/src/declarative.rs).
-- [Public nrg exports](../../crates/nrg/src/lib.rs).
-- [Builder direct tree access](../../apps/nrg-builder/src/wysiwyg/layout.rs).
+- [Shared Ui, TextMeasure and layout tree](../../crates/native-gui-core/src/ui.rs).
+- [Declarative Style, flex and grid builders](../../crates/native-gui-core/src/declarative.rs).
+- [Public nrg exports](../../crates/native-gui/src/lib.rs).
+- [Builder direct tree access](../../apps/native-gui-builder/src/wysiwyg/layout.rs).
 - [Backend crates](../../crates/) and [CI matrix](../../.github/workflows/ci.yml).
 - [Workspace dependency/features](../../Cargo.toml).

@@ -10,9 +10,9 @@ matches=$(git grep -n -I -E 'native-gui-rs|native_gui_rs|nativegui_rs|native_gui
   ':!.agents/skills/**' ':!.github/skills/**' \
   ':!scripts/archive/**' ':!.copilot-tracking/research/**' \
   ':!book/meta/defense-*' ':!book/appendices/ap-f-book-maintenance.md' \
-  ':!src/ui.rs' ':!src/events.rs' ':!src/backend/**' ':!crates/nrg-gtk/**' \
-  ':!examples/common/csv_editor/**' ':!apps/nrg-examples/examples/common/csv_editor/**' \
-  ':!tests/csv_interaction.rs' ':!apps/nrg-examples/tests/csv_interaction.rs' \
+  ':!src/ui.rs' ':!src/events.rs' ':!src/backend/**' ':!crates/native-gui-gtk/**' \
+  ':!examples/common/csv_editor/**' ':!apps/native-gui-examples/examples/common/csv_editor/**' \
+  ':!tests/csv_interaction.rs' ':!apps/native-gui-examples/tests/csv_interaction.rs' \
   || true)
 
 # Keep the real repository URL intact while checking every other occurrence.

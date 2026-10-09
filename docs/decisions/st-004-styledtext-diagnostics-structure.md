@@ -41,7 +41,7 @@ In traditional wxWidgets desktop development, `wxStyledTextCtrl` exposed Scintil
 
 ## 3. Core Domain Model & Public API Contract
 
-The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and re-exported via `nrg::styled_text::*`.
+The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and re-exported via `native_gui::styled_text::*`.
 
 ### 3.1 Group S11: Margins & Markers
 

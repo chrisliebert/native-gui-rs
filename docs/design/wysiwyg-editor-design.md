@@ -15,7 +15,7 @@ Targets `prd.md` (GH-035), roadmap `M16`, backlog `B-029`. Library additions des
 
 ## 1. Overview and goals
 
-The WYSIWYG editor is a flagship example application for nrg: a local desktop tool, built with the library itself, that lets developers compose any of the 26 widgets visually, edit every `WidgetSpec` and layout property through a property inspector, and save the result as a versioned JSON document that round-trips back into application code.
+The WYSIWYG editor is a flagship example application for Native GUI: a local desktop tool, built with the library itself, that lets developers compose any of the 26 widgets visually, edit every `WidgetSpec` and layout property through a property inspector, and save the result as a versioned JSON document that round-trips back into application code.
 
 Goals:
 
@@ -34,7 +34,7 @@ Non-goals for v1:
 ## 2. Guiding principles
 
 1. Platform work lives in the library. Drawing surfaces and pointer/keyboard input are library capabilities with Mock + GTK + Win32 parity, never example-local workarounds.
-2. The editor example may only use the shared `Ui`/`Backend` API and the backend-agnostic core in `apps/nrg-examples/examples/common/`.
+2. The editor example may only use the shared `Ui`/`Backend` API and the backend-agnostic core in `apps/native-gui-examples/examples/common/`.
 3. The design model is the single source of truth; the scene, the preview, and the JSON file are projections of it.
 4. Doc-first: each library addition is specified in `docs/roadmaps/widget-expansion-roadmap.md` before implementation, with paired `gui_`/`mock_` examples.
 5. Headless-first: every editing operation is a pure function of `(DesignDocument, Command) -> DesignDocument` and must be unit-testable without a display.
@@ -101,9 +101,9 @@ Files use the `.ngrs-design.json` extension with the versioned schema in section
 
 ### 4.1 Package layout
 
-- `apps/nrg-examples/examples/gui_wysiwyg_editor.rs` — thin native entry point.
-- `apps/nrg-examples/examples/mock_wysiwyg_editor.rs` — headless entry point that runs a built-in editing scenario against `MockBackend`.
-- `apps/nrg-builder/src/wysiwyg/` — the backend-agnostic core: `mod.rs`, `document.rs`, `commands.rs`, `scene.rs`, `interaction.rs`, `json.rs`, `preview.rs`.
+- `apps/native-gui-examples/examples/gui_wysiwyg_editor.rs` — thin native entry point.
+- `apps/native-gui-examples/examples/mock_wysiwyg_editor.rs` — headless entry point that runs a built-in editing scenario against `MockBackend`.
+- `apps/native-gui-builder/src/wysiwyg/` — the backend-agnostic core: `mod.rs`, `document.rs`, `commands.rs`, `scene.rs`, `interaction.rs`, `json.rs`, `preview.rs`.
 
 The core never touches native handles or the UI thread; it transforms `DesignDocument` into `CanvasScene` primitives and preview operation lists, and is fully testable headlessly.
 
@@ -351,7 +351,7 @@ UiEvent::KeyUp       { widget_id, key: String, ctrl: bool, shift: bool, alt: boo
 
 - `Ui::remove_widget(widget_id)` destroys the native control and drops the spec (no removal API exists today).
 - `Ui::reparent(widget_id, new_parent)` detaches and re-attaches a child (today only `attach` exists, with no detach).
-- Both repeat backend kind guards and are covered in `crates/nrg/tests/functional_flow.rs`.
+- Both repeat backend kind guards and are covered in `crates/native-gui/tests/functional_flow.rs`.
 
 ### 5.4 Metadata serde derives
 

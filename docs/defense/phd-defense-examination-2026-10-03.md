@@ -5,11 +5,11 @@
 
 ## Dissertation: *From Contract to Consumer: Distribution Integrity, Documentation Truthfulness, and Evidence Currency in a Unified Native Desktop Toolkit*
 
-**Candidate:** The `nrg` (`nrg`) Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `Native GUI` (`native-gui`) Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** October 3, 2026 (dev-cycle Phase 1)  
-**Context:** Opening review of the first composite `dev-cycle` run. The Board examines what changed after the Post-Wave 9 confirmation defense (the `nrg` rebrand, starter template and README rewrite) and the one surface no previous board examined: the path from the repository to an *outside* adopter — crate distribution, packaging, public API documentation, and the currency of status claims.
+**Context:** Opening review of the first composite `dev-cycle` run. The Board examines what changed after the Post-Wave 9 confirmation defense (the `native-gui` rebrand, starter template and README rewrite) and the one surface no previous board examined: the path from the repository to an *outside* adopter — crate distribution, packaging, public API documentation, and the currency of status claims.
 
 ## Examination Board Composition
 
@@ -26,7 +26,7 @@
 
 ## 1.1 Abstract
 
-Prior defenses proved properties *inside* the repository: layout invariants, wake semantics, Mock/native parity. The candidate now claims that an outside developer can go from `cargo add nrg` to a running native window on three desktops using the README, the tutorial, and the `starter-template/`. This thesis is only as strong as the distribution chain and the documentation that guides the adopter along it.
+Prior defenses proved properties *inside* the repository: layout invariants, wake semantics, Mock/native parity. The candidate now claims that an outside developer can go from `cargo add native-gui` to a running native window on three desktops using the README, the tutorial, and the `starter-template/`. This thesis is only as strong as the distribution chain and the documentation that guides the adopter along it.
 
 ## 1.2 Baseline (Board-executed, 2026-10-03, macOS aarch64, HEAD `45876a1`)
 
@@ -47,7 +47,7 @@ Prior defenses proved properties *inside* the repository: layout invariants, wak
 
 ### Round 1: The Phantom Crate (Prof. Thorne)
 
-**Thorne:** Your README shows a crates.io badge, tells me to run `cargo add nrg`, your tutorial pins `nrg = { version = "1.0" }`, and your starter template calls it a "Published crate". I queried the registry. There is no such crate. How does your DX-008 metric pass?
+**Thorne:** Your README shows a crates.io badge, tells me to run `cargo add native-gui`, your tutorial pins `nrg = { version = "1.0" }`, and your starter template calls it a "Published crate". I queried the registry. There is no such crate. How does your DX-008 metric pass?
 
 **Candidate:** `check_dx_metrics.py --run` renders the template and rewrites the dependency to a path before building.
 

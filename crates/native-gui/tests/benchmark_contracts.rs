@@ -1157,7 +1157,7 @@ fn w2_large_grid_nrg_audit_records_limits_without_a_support_claim() {
     ] {
         let evidence = audit[key].as_str().unwrap();
         assert!(
-            evidence.starts_with("crates/nrg"),
+            evidence.starts_with("crates/native-gui"),
             "audit evidence must cite a source path: {key}"
         );
     }

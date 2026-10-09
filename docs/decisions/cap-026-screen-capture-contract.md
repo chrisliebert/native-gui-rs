@@ -7,7 +7,7 @@
 - **Sources consulted:**
   - `docs/audits/qt-sample-audit.md` (QScreen::grabWindow, region snapshotting).
   - `docs/audits/gtk-sample-audit.md` (GNOME Screenshot, Wayland portal restrictions).
-  - `crates/nrg-core/src/ui.rs` (`Ui::set_canvas_surface`, `CanvasSurface`).
+  - `crates/native-gui-core/src/ui.rs` (`Ui::set_canvas_surface`, `CanvasSurface`).
   - `docs/reference/widget-reference.md` (Image resources and surface export).
 
 ---

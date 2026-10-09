@@ -7,7 +7,7 @@ decisions; changing one requires a new backlog record and a superseding note
 here.
 
 The compile prototype that fixes the vocabulary in code lives in
-`apps/nrg-examples/examples/canvas_api_prototype.rs` (backend-free, test-only semantics).
+`apps/native-gui-examples/examples/canvas_api_prototype.rs` (backend-free, test-only semantics).
 
 ## 1. Scope
 

@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L2 cap-004b-native-theme
-- **Scope:** `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/ui.rs`, `crates/{nrg-mock,nrg-win32,nrg-gtk,nrg-cocoa}/src/lib.rs`
+- **Scope:** `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/ui.rs`, `crates/{native-gui-mock,native-gui-win32,native-gui-gtk,native-gui-cocoa}/src/lib.rs`
 
 ---
 
@@ -30,7 +30,7 @@ This contract defines the normative specification for native theme application, 
 
 ### 2.1 Design Tokens
 
-The theme contract is anchored in `crates/nrg-core/src/theme.rs`:
+The theme contract is anchored in `crates/native-gui-core/src/theme.rs`:
 - **ThemeMode**: `ThemeMode::Light` and `ThemeMode::Dark`.
 - **ThemeColors**: Semantic RGBA palette:
   - `background`: Canvas and window surface background.
@@ -66,7 +66,7 @@ Overrides take precedence over the ambient theme tokens for that specific widget
 
 Win32 controls do not maintain internal CSS styles. Coloration is driven by parent window message callbacks during device context (DC) painting.
 
-In `crates/nrg-win32/src/lib.rs`:
+In `crates/native-gui-win32/src/lib.rs`:
 1. **Brush Lifecycle and Property Storage**:
    When a theme is applied, background and surface brushes are created via `CreateSolidBrush(RGB(...))` and stored as window properties:
    - `NRG_BG_BRUSH`: Handle to the `HBRUSH` for the control's background.
@@ -120,7 +120,7 @@ Typography scales are translated into Win32 fonts using `CreateFontW`:
 
 ### 4.1 Global Display CssProvider
 
-GTK4 enforces styling through CSS. In `crates/nrg-gtk/src/lib.rs`:
+GTK4 enforces styling through CSS. In `crates/native-gui-gtk/src/lib.rs`:
 1. A singleton `gtk::CssProvider` is instantiated and registered on the default display:
    ```rust
    let provider = gtk::CssProvider::new();
@@ -153,7 +153,7 @@ GTK4 enforces styling through CSS. In `crates/nrg-gtk/src/lib.rs`:
 
 ### 5.1 NSAppearance and Dynamic Colors
 
-In `crates/nrg-cocoa/src/lib.rs`:
+In `crates/native-gui-cocoa/src/lib.rs`:
 1. **Window Appearance**:
    Setting `ThemeMode::Dark` configures `NSWindow.appearance`:
    ```objc
@@ -171,7 +171,7 @@ In `crates/nrg-cocoa/src/lib.rs`:
 
 ## 6. Headless Mock Reference Model
 
-The `MockBackend` in `crates/nrg-mock/src/lib.rs`:
+The `MockBackend` in `crates/native-gui-mock/src/lib.rs`:
 1. Stores `theme: Theme` and `theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>`.
 2. Validates theme updates without graphics subsystem dependencies.
 3. Tests assert that mode switches update the active palette, overrides are retained through theme swaps, and clear operations reset state completely.

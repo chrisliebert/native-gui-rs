@@ -1097,7 +1097,7 @@ fn cocoa_system_tray_contract(ui: &mut Ui<MacosBackend>) {
     );
 
     let tray = ui
-        .create_tray_icon("NRG Tray Contract")
+        .create_tray_icon("Native GUI Tray Contract")
         .expect("create tray icon");
     assert_eq!(ui.backend().tray_icon_count(), 1);
     assert!(ui.backend().has_tray_icon(tray));
@@ -1107,14 +1107,14 @@ fn cocoa_system_tray_contract(ui: &mut Ui<MacosBackend>) {
     );
     assert_eq!(
         ui.backend().tray_icon_tooltip(tray).as_deref(),
-        Some("NRG Tray Contract")
+        Some("Native GUI Tray Contract")
     );
     assert_eq!(ui.backend().tray_icon_menu(tray), Some(None));
     assert_eq!(ui.backend().tray_icon_visible(tray), Some(true));
     // The shared model and the native record describe the same icon.
     assert_eq!(
         ui.tray_icon(tray).expect("shared spec").tooltip,
-        "NRG Tray Contract"
+        "Native GUI Tray Contract"
     );
 
     // A live tooltip update must reach both records.

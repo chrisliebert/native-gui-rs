@@ -7,7 +7,7 @@
 ## Decision
 
 Do not add `fluent-rs` or `.ftl` loading to the v1 core. Keep `MessageCatalog` in
-`crates/nrg-core/src/i18n.rs` as the portable catalog API and treat external resource loading as a
+`crates/native-gui-core/src/i18n.rs` as the portable catalog API and treat external resource loading as a
 future adapter. This preserves the current zero-dependency runtime, deterministic
 Mock behavior, and the existing MSRV/build matrix.
 
@@ -58,4 +58,4 @@ until the dependency and MSRV gates pass.
 
 ## Verification
 
-The decision was checked against `crates/nrg-core/src/i18n.rs`, `book/part-2-building-applications/ch-12-themes-styling-artprov.md`, and the B-398 backlog contract. No code or dependency changes are required for this phase.
+The decision was checked against `crates/native-gui-core/src/i18n.rs`, `book/part-2-building-applications/ch-12-themes-styling-artprov.md`, and the B-398 backlog contract. No code or dependency changes are required for this phase.

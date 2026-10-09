@@ -21,14 +21,14 @@
          folder);
       2. enumerates running processes whose executable lives under
          <root>/target;
-      3. classifies them (example binary, ngrs-mcp editor server, other target
+      3. classifies them (example binary, native-gui-mcp editor server, other target
          binary) and prints the manual recovery commands;
       4. exits 1 while any blocker remains, 0 when the target tree is clear, so
          lane wrappers and CI steps can gate on it.
 
     Nothing is stopped unless -Kill is passed, and -Kill deliberately spares
     editor-server processes (an editor session's MCP connection runs through
-    `ngrs-mcp`) unless -IncludeEditorServers is also given.
+    `native-gui-mcp`) unless -IncludeEditorServers is also given.
 
 .PARAMETER RepoRoot
     Repository root whose target/ directory should be checked. Defaults to the
@@ -38,7 +38,7 @@
     Stop every reported process except spared editor servers.
 
 .PARAMETER IncludeEditorServers
-    Allow -Kill to stop editor-server processes (ngrs-mcp) as well.
+    Allow -Kill to stop editor-server processes (native-gui-mcp) as well.
 
 .PARAMETER Json
     Emit a JSON report instead of the text table (the exit code is unchanged).
@@ -107,7 +107,7 @@ foreach ($process in (Get-Process -ErrorAction SilentlyContinue)) {
 
     if ($path -match '[\\/]examples[\\/]') {
         $class = 'example'
-    } elseif ($process.ProcessName -like 'ngrs-mcp*') {
+    } elseif ($process.ProcessName -like 'native-gui-mcp*') {
         $class = 'editor-server'
     } else {
         $class = 'target-binary'

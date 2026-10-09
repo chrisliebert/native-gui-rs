@@ -522,8 +522,8 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         String::from_utf8_lossy(&native_tree.stderr)
     );
     assert!(
-        !String::from_utf8_lossy(&native_tree.stdout).contains("nrg-mock"),
-        "native-only generated dependency tree includes nrg-mock"
+        !String::from_utf8_lossy(&native_tree.stdout).contains("native-gui-mock"),
+        "native-only generated dependency tree includes native-gui-mock"
     );
 
     let native_check = Command::new(&cargo)

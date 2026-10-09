@@ -110,7 +110,7 @@ This is an invalidation protocol, not durable drawing state. The application mus
 
 Although paint events are part of `wxWindow`, the wxWidgets documentation explicitly warns that changing the drawing of a standard control such as a button by handling its paint event is inherently non-portable. The portable migration target is therefore a custom window, panel, scrolled drawing surface, chart, diagram, or owner-drawn application surface - not arbitrary overpainting of native widgets.
 
-That distinction aligns with nrg's core value: use native controls for controls and a dedicated Canvas for application-drawn content.
+That distinction aligns with Native GUI's core value: use native controls for controls and a dedicated Canvas for application-drawn content.
 
 ### `wxDC` and `wxGraphicsContext` are two different targets
 
@@ -120,7 +120,7 @@ That distinction aligns with nrg's core value: use native controls for controls 
 
 ### Buffering and DPI
 
-`wxAutoBufferedPaintDC` exists to hide whether a platform already double-buffers. This is backend policy and should not be an application-level Canvas setting in nrg.
+`wxAutoBufferedPaintDC` exists to hide whether a platform already double-buffers. This is backend policy and should not be an application-level Canvas setting in Native GUI.
 
 wxWidgets distinguishes logical pixels, device-independent pixels, and physical pixels. Existing wx code often contains assumptions that differ by platform. A new API can be simpler: define all Canvas geometry and pointer positions in 96-DPI device-independent pixels, expose the scale factor for raster-resource selection, and let the backend map to physical pixels.
 
@@ -188,7 +188,7 @@ An advanced backend-specific extension may expose native rendering later, but it
 
 > Frozen decisions derived from this model live in `docs/design/canvas-api-rfc.md`
 > (B-120); the backend-free compile prototype is
-> `apps/nrg-examples/examples/canvas_api_prototype.rs`. Implementation rows consume the RFC,
+> `apps/native-gui-examples/examples/canvas_api_prototype.rs`. Implementation rows consume the RFC,
 > not this section directly.
 
 ### 1. Keep a dedicated Canvas
@@ -336,7 +336,7 @@ There are two viable implementation strategies:
 1. Native shaping: Pango on GTK, DirectWrite on Windows, Core Text on macOS. This best matches platform text but metrics and line breaks can differ.
 2. Shared shaping and glyph rasterization. This improves reproducibility but adds a substantial font stack and may look less native.
 
-For nrg, start with native shaping and define semantic parity, not identical glyph pixels. Mock can use deterministic fixture metrics. Pixel goldens involving text must use a bundled test font and a reference renderer; native screenshot tests use tolerances and layout invariants.
+For Native GUI, start with native shaping and define semantic parity, not identical glyph pixels. Mock can use deterministic fixture metrics. Pixel goldens involving text must use a bundled test font and a reference renderer; native screenshot tests use tolerances and layout invariants.
 
 ### 9. Treat images as resources
 

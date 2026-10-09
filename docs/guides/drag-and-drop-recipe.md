@@ -1,7 +1,7 @@
 # Cross-Platform Drag-and-Drop Recipe
 
 > Normative specification: [CAP-009 Drag-and-Drop Completion Contract](../decisions/cap-009-drag-mime-preview-contract.md), [Widget Reference](../reference/widget-reference.md)  
-> API Reference: [`Ui::set_file_drop_target`](../../crates/nrg-core/src/ui.rs), [`Ui::set_row_drag`](../../crates/nrg-core/src/ui.rs), [`UiEvent::FilesDropped`](../../crates/nrg-core/src/events.rs) (file drop target event, often referred to as `FileDropped`), [`UiEvent::DragStarted`](../../crates/nrg-core/src/events.rs), [`UiEvent::Dropped`](../../crates/nrg-core/src/events.rs)  
+> API Reference: [`Ui::set_file_drop_target`](../../crates/native-gui-core/src/ui.rs), [`Ui::set_row_drag`](../../crates/native-gui-core/src/ui.rs), [`UiEvent::FilesDropped`](../../crates/native-gui-core/src/events.rs) (file drop target event, often referred to as `FileDropped`), [`UiEvent::DragStarted`](../../crates/native-gui-core/src/events.rs), [`UiEvent::Dropped`](../../crates/native-gui-core/src/events.rs)  
 > Tracking Item: `B-626`
 
 Desktop graphical environments rely heavily on intuitive direct-manipulation gestures. Drag-and-drop (DnD) allows users to seamlessly transfer data between separate applications—such as dragging images from an OS file manager into a workspace—or manipulate hierarchies and orders within a single window, such as reordering task lists or organizing files into folder categories.
@@ -11,7 +11,7 @@ In `nrg`, drag-and-drop is modeled through a lightweight, platform-agnostic, and
 1. **External File Drop Targets** (`Ui::set_file_drop_target`, `FileDropped` / `FilesDropped`): Enables a window, panel, or collection widget to accept files and directories dragged directly from the host operating system's shell (Windows File Explorer, macOS Finder, GNOME Files/Nautilus, KDE Dolphin).
 2. **Collection Row Drag-and-Drop** (`Ui::set_row_drag`, `DragStarted`, `Dropped`): Enables reordering or cross-widget transfer of data rows in structured collection widgets (`ListView`, `DataList`, `DataGrid`, `TreeView`).
 
-This recipe provides a complete end-to-end guide to implementing, customizing, visually styling, and testing cross-platform drag-and-drop workflows in `nrg`.
+This recipe provides a complete end-to-end guide to implementing, customizing, visually styling, and testing cross-platform drag-and-drop workflows in `native-gui`.
 
 ---
 
@@ -19,7 +19,7 @@ This recipe provides a complete end-to-end guide to implementing, customizing, v
 
 ### Event Flow Architecture
 
-The drag-and-drop lifecycle transitions from native operating system gesture recognition through the `nrg` backend bridge into the unified application event loop:
+The drag-and-drop lifecycle transitions from native operating system gesture recognition through the `native-gui` backend bridge into the unified application event loop:
 
 ```
 [OS Window Manager]
@@ -65,9 +65,9 @@ Any widget with an underlying window or native control handle (such as `WidgetKi
 #### Imperative Registration
 
 ```rust
-use nrg::{GuiResult, Ui, WidgetId};
+use native_gui::{GuiResult, Ui, WidgetId};
 
-fn setup_drop_zone<B: nrg::backend::Backend>(ui: &mut Ui<B>, drop_panel: WidgetId) -> GuiResult<()> {
+fn setup_drop_zone<B: native_gui::backend::Backend>(ui: &mut Ui<B>, drop_panel: WidgetId) -> GuiResult<()> {
     // Enable shell file drop recognition on this widget
     ui.set_file_drop_target(drop_panel, true)?;
     Ok(())
@@ -77,7 +77,7 @@ fn setup_drop_zone<B: nrg::backend::Backend>(ui: &mut Ui<B>, drop_panel: WidgetI
 #### Declarative Specification
 
 ```rust
-use nrg::widgets::{WidgetKind, WidgetSpec};
+use native_gui::widgets::{WidgetKind, WidgetSpec};
 
 // Mark widget as accepting external file drops during spec authoring
 let spec = WidgetSpec::new(WidgetKind::Container)
@@ -86,12 +86,12 @@ let spec = WidgetSpec::new(WidgetKind::Container)
 
 ### Handling `UiEvent::FilesDropped`
 
-> **Note on Event Naming (`FileDropped` vs `FilesDropped`)**: While sometimes casually referenced as `FileDropped` in documentation or specifications, the canonical enum variant in `nrg::events::UiEvent` is `UiEvent::FilesDropped { widget_id, paths }`. The plural reflects the desktop reality that operating system shells (e.g. Explorer, Finder, Nautilus) commonly deliver multi-file drag selections in a single batch drop operation.
+> **Note on Event Naming (`FileDropped` vs `FilesDropped`)**: While sometimes casually referenced as `FileDropped` in documentation or specifications, the canonical enum variant in `native_gui::events::UiEvent` is `UiEvent::FilesDropped { widget_id, paths }`. The plural reflects the desktop reality that operating system shells (e.g. Explorer, Finder, Nautilus) commonly deliver multi-file drag selections in a single batch drop operation.
 
 When a user drops one or more files onto an active drop target, the backend gathers the paths, translates native string encodings (such as Win32 UTF-16 wchar buffers or Unix UTF-8 byte streams), strips URI prefixes (such as `file://`), and emits `UiEvent::FilesDropped`:
 
 ```rust
-use nrg::events::UiEvent;
+use native_gui::events::UiEvent;
 use std::path::Path;
 
 fn handle_file_drop(event: &UiEvent) {
@@ -276,7 +276,7 @@ For internal cross-control drags (such as table rows), `nrg` and its backends us
 
 - **Linux / GTK4 MIME Type**: `application/x-nrg-row`
   - Carries serialized row indices (e.g. `0,2,3` encoded as UTF-8 text).
-- **macOS / Cocoa UTI**: `rs.nrg.table-row`
+- **macOS / Cocoa UTI**: `rs.native-gui.table-row`
   - Registered with `NSPasteboard` to prevent collision with other applications while allowing clean inter-table transfers.
 - **Windows Clipboard Format**: `RegisterClipboardFormatW("NRG_ROW_PAYLOAD")`
   - Ensures private memory payloads are only interpreted by compatible `nrg` windows.
@@ -329,11 +329,11 @@ Clear visual feedback during drag-and-drop operations prevents user errors and a
 Keep users informed of drag status via a persistent status label:
 
 ```rust
-fn update_drag_status<B: nrg::backend::Backend>(
+fn update_drag_status<B: native_gui::backend::Backend>(
     ui: &mut Ui<B>,
     status_label: WidgetId,
     event: &UiEvent,
-) -> nrg::GuiResult<()> {
+) -> native_gui::GuiResult<()> {
     match event {
         UiEvent::DragStarted { indices, .. } => {
             ui.set_text(status_label, &format!("Dragging {} item(s)...", indices.len()))?;
@@ -373,11 +373,11 @@ The following complete, standalone example demonstrates a full desktop file orga
 
 use std::path::{Path, PathBuf};
 
-use nrg::app::{self, App, AppFlow};
-use nrg::error::GuiResult;
-use nrg::events::UiEvent;
-use nrg::ui::Ui;
-use nrg::widgets::{ContainerDirection, WidgetId, WidgetKind};
+use native_gui::app::{self, App, AppFlow};
+use native_gui::error::GuiResult;
+use native_gui::events::UiEvent;
+use native_gui::ui::Ui;
+use native_gui::widgets::{ContainerDirection, WidgetId, WidgetKind};
 
 #[derive(Debug, Clone)]
 pub struct ManagedFile {
@@ -429,7 +429,7 @@ impl FileOrganizerApp {
     }
 
     /// Refreshes the ListView control with filenames for the active category.
-    fn refresh_file_list<B: nrg::backend::Backend>(&self, ui: &mut Ui<B>) -> GuiResult<()> {
+    fn refresh_file_list<B: native_gui::backend::Backend>(&self, ui: &mut Ui<B>) -> GuiResult<()> {
         let active = self.active_category_files();
         let display_names: Vec<String> = active
             .iter()
@@ -441,7 +441,7 @@ impl FileOrganizerApp {
     }
 
     /// Adds external files into the currently selected category.
-    fn import_paths<B: nrg::backend::Backend>(
+    fn import_paths<B: native_gui::backend::Backend>(
         &mut self,
         ui: &mut Ui<B>,
         paths: Vec<String>,
@@ -474,7 +474,7 @@ impl FileOrganizerApp {
     }
 }
 
-impl<B: nrg::backend::Backend> App<B> for FileOrganizerApp {
+impl<B: native_gui::backend::Backend> App<B> for FileOrganizerApp {
     fn init(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
         // 1. Root Window
         let win = ui.create(WidgetKind::Window, Some("NRG File Organizer"))?;
@@ -674,11 +674,11 @@ Automated testing of drag-and-drop interactions is essential for preventing regr
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nrg::backend::mock::MockBackend;
-    use nrg::error::GuiError;
-    use nrg::events::UiEvent;
-    use nrg::widgets::{WidgetId, WidgetKind};
-    use nrg::Ui;
+    use native_gui::backend::mock::MockBackend;
+    use native_gui::error::GuiError;
+    use native_gui::events::UiEvent;
+    use native_gui::widgets::{WidgetId, WidgetKind};
+    use native_gui::Ui;
 
     #[test]
     fn test_file_drop_target_registration() {
@@ -789,7 +789,7 @@ mod tests {
 
 ## 8. Edge Case Handling & Robustness Matrix
 
-The following matrix identifies common drag-and-drop edge cases, unexpected user inputs, and their guaranteed resolutions in `nrg`:
+The following matrix identifies common drag-and-drop edge cases, unexpected user inputs, and their guaranteed resolutions in `native-gui`:
 
 | Scenario | Input / Trigger | Expected Behavior | Platform Guarantee |
 |---|---|---|---|
@@ -819,7 +819,7 @@ The following matrix identifies common drag-and-drop edge cases, unexpected user
 
 ### macOS (Cocoa / AppKit)
 
-- **Row Drag-and-Drop Parity**: Full collection row dragging and dropping is implemented on `NSTableView` and `NSOutlineView` via `registerForDraggedTypes` and the custom `"rs.nrg.table-row"` pasteboard type.
+- **Row Drag-and-Drop Parity**: Full collection row dragging and dropping is implemented on `NSTableView` and `NSOutlineView` via `registerForDraggedTypes` and the custom `"rs.native-gui.table-row"` pasteboard type.
 - **File Drop Target Status**: External file drop target bridging on macOS is tracked under [CAP-009](../decisions/cap-009-drag-mime-preview-contract.md) / `B-162`; apps targeting macOS currently utilize row drag-and-drop or explicit file pickers until full `NSFilenamesPboardType` event piping lands.
 - **App Sandbox Entitlements**: If running inside an App Sandbox, dropped files grant temporary security-scoped access bookmarks. When writing files back or storing references, ensure standard sandbox bookmarks are created.
 - **Target Selection**: In AppKit, dragging onto an empty table area passes row `-1`. The `nrg` Cocoa bridge automatically maps negative row indices to `table.numberOfRows`, converting empty-area drops into append operations.

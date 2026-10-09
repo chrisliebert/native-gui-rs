@@ -86,7 +86,7 @@ def covered_by(stem: str, texts: dict[str, str]) -> list[str]:
 def check(repo: Path) -> dict:
     examples = repo / "apps" / "native-gui-examples" / "examples"
     if not examples.is_dir():
-        examples = repo / "apps" / "nrg-examples" / "examples"
+        examples = repo / "apps" / "native-gui-examples" / "examples"
     if not examples.is_dir():
         examples = repo / "examples"
     scripts = repo / "scripts"

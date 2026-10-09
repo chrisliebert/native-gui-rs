@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L3 photo-gallery-exif
-- **Scope:** `apps/nrg-examples/examples/common/photo_gallery/pipeline.rs`, `apps/nrg-examples/examples/common/photo_gallery/cache.rs`, `apps/nrg-examples/examples/gui_photo_gallery.rs`, `apps/nrg-examples/examples/mock_photo_gallery.rs`
+- **Scope:** `apps/native-gui-examples/examples/common/photo_gallery/pipeline.rs`, `apps/native-gui-examples/examples/common/photo_gallery/cache.rs`, `apps/native-gui-examples/examples/gui_photo_gallery.rs`, `apps/native-gui-examples/examples/mock_photo_gallery.rs`
 
 ---
 

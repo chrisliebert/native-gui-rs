@@ -19,7 +19,7 @@ Most solutions force a choice:
 
 ### Real-world evidence
 - 60+ widget and app examples with cross-platform screenshots.
-- Internal tools (nrg-builder, Paint, CSV editor, spreadsheet) already dogfood the stack.
+- Internal tools (native-gui-builder, Paint, CSV editor, spreadsheet) already dogfood the stack.
 - Claim-evidence ledger and testing matrix document parity with live runtime proof.
 
 See the [Screenshot Gallery](screenshot-gallery.md), [ADOPTERS.md](../ADOPTERS.md), and [testing matrix](quality/testing-matrix.md).

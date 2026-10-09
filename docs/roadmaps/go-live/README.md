@@ -1,4 +1,4 @@
-# nrg Go-Live Package
+# Native GUI Go-Live Package
 
 > **Status:** Planning baseline (2026-10-05) · **Owner:** maintainer · **Mode:** architect
 >
@@ -27,7 +27,7 @@ executable skill, state detector, and affected supporting documents in the same 
 1. **Option A** — the public `nrg` repo is canonical for library code. External PRs land
    there; the existing private lab consumes it as a submodule.
 2. **Strip backlog ids** (`B-nnn`) from everything public — code comments, docs, manifests.
-3. **Screenshots leave core** — the gallery and `docs/screenshots/` move to `nrg-apps`.
+3. **Screenshots leave core** — the gallery and `docs/screenshots/` move to `native-gui-apps`.
 4. **Agent surface splits** — public repos keep a scrubbed `AGENTS.md` and the generic
    skills; the lab keeps `phd-review`, `dev-cycle`, `dispatch-wave`, `gallery-review`,
    `book-update`, `go-live`.
@@ -45,8 +45,8 @@ executable skill, state detector, and affected supporting documents in the same 
 
 | Repo | Visibility | Contents |
 |---|---|---|
-| `nrg` | public | `crates/*` (core, mock, gtk, win32, cocoa), a few `gui_widget_*` examples in `crates/nrg/examples/`, public docs (reference, guides, platforms, decisions, quality), core CI and hygiene scripts |
-| `nrg-apps` | public | `apps/nrg-examples` (+ `common/`), `apps/nrg-builder` (WYSIWYG), screenshots + gallery, capture scripts |
+| `nrg` | public | `crates/*` (core, mock, gtk, win32, cocoa), a few `gui_widget_*` examples in `crates/native-gui/examples/`, public docs (reference, guides, platforms, decisions, quality), core CI and hygiene scripts |
+| `native-gui-apps` | public | `apps/native-gui-examples` (+ `common/`), `apps/native-gui-builder` (WYSIWYG), screenshots + gallery, capture scripts |
 | `nrg-tools` | public | `tools/mcp`, `tools/python-mcp-server`, `tools/size-probe` |
 | `nrg-template` | public | `starter-template` (cargo-generate) |
 | `chrisliebert/nrg` (lab) | **private, unchanged** | everything else: `private/` (book, reviews, business, marketing, blog), backlog + archive, lab-only skills, this skill and script; the four public repos as submodules; `.cargo/config.toml` `[patch]` pointing git deps at the local `nrg/` submodule |

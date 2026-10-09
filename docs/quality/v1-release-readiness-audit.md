@@ -1,7 +1,7 @@
 # v1.0 Release Readiness Audit
 
 > Document Version: 1.0.0  
-> Evaluation Target: `nrg` (nrg) v1.0-RC  
+> Evaluation Target: `Native GUI` (`native-gui`) v1.0-RC  
 > Reference Tracking: `B-604`  
 > Canonical Architecture Reference: [Architecture Invariants](../reference/architecture.md)
 
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Release Verdict
 
-This audit evaluates the architectural maturity, cross-platform control fidelity, API stability, and quality verification posture of `nrg` (`nrg`) in preparation for the **v1.0 General Availability (GA)** release.
+This audit evaluates the architectural maturity, cross-platform control fidelity, API stability, and quality verification posture of `native-gui` (`nrg`) in preparation for the **v1.0 General Availability (GA)** release.
 
 ### Summary Verdict: **APPROVED FOR v1.0 RELEASE CANDIDATE (RC)**
 
@@ -114,7 +114,7 @@ Every widget kind in `WidgetKind::ALL_KINDS` is evaluated below across all four 
 
 Before tagging the final `v1.0.0` release commit, the following gates must be confirmed:
 
-- [x] All 31 `WidgetKind` variants pass headless mock functional round-trip tests (`crates/nrg/tests/functional_flow.rs`).
+- [x] All 31 `WidgetKind` variants pass headless mock functional round-trip tests (`crates/native-gui/tests/functional_flow.rs`).
 - [x] Strict 8-cell backlog table hygiene maintained (`scripts/check_backlog.py`).
 - [x] Claim-to-evidence ledger verified without open items for supported claims (`scripts/check_claims.py`).
 - [x] Documentation UTF-8 hygiene verified (`scripts/check_mojibake.py`).

@@ -13,7 +13,7 @@ than application work:
 
 ## Layout
 
-- `run_comparison.ps1` — builds every comparator plus the nrg
+- `run_comparison.ps1` — builds every comparator plus the Native GUI
   `gui_widget_window` example (windows-backend) and rewrites
   `docs/benchmarks/comparison.md` + `docs/benchmarks/comparison.json`.
 - `apps/egui-min/` — eframe/egui minimal app (glow renderer).
@@ -27,7 +27,7 @@ than application work:
   (`node_modules/` is gitignored), and the same protocol measures it.
 
 Each app is a **standalone crate** (empty `[workspace]` table) deliberately
-kept out of the nrg workspace, so `cargo test` and
+kept out of the Native GUI workspace, so `cargo test` and
 `cargo check --examples` never build the comparator dependency trees.
 
 ## Run
@@ -62,7 +62,7 @@ The report's *Webview comparator cells* section is produced by the same script:
 
 - Every cell is **measured or `not-run` with a reason** — never estimated.
 - No cross-framework latency comparison: event/layout numbers are only
-  meaningful inside each framework's own event model. The nrg side is
+  meaningful inside each framework's own event model. The Native GUI side is
   `docs/benchmarks/benchmark-results.md` (B-326).
 - Tauri's exe excludes the WebView2 system runtime, and its window appears
   before the page finishes loading — both caveats are printed in the report.

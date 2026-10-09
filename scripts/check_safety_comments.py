@@ -3,7 +3,7 @@
 
 Every backend is scanned across its whole crate source tree
 (``crates/<name>/src/**/*.rs``, sorted so the order is deterministic), not just
-its ``lib.rs``: module files such as ``crates/nrg-win32/src/tray.rs`` carry
+its ``lib.rs``: module files such as ``crates/native-gui-win32/src/tray.rs`` carry
 ``unsafe`` sites of their own, and another ``tray.rs``-style module must not be
 able to land outside the hygiene check (B-991). When a crate's ``src``
 directory is absent the checker falls back to the historical single-file

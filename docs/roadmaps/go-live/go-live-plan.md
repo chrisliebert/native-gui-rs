@@ -1,4 +1,4 @@
-# nrg Go-Live Plan (Consolidated)
+# Native GUI Go-Live Plan (Consolidated)
 
 > **Status:** Planning baseline (2026-10-05) · **Builds on:** the `go-live` skill +
 > [`scripts/go_live_status.py`](../../../scripts/go_live_status.py)
@@ -118,7 +118,7 @@ where.
 
 **Actions:**
 1. Copy a small widget showcase (button, label, text input, list, layout, dialog) into
-   `crates/nrg/examples/gui_widget_*.rs`; update
+   `crates/native-gui/examples/gui_widget_*.rs`; update
    [`scripts/check_example_coverage.py`](../../../scripts/check_example_coverage.py).
 2. `git mv docs/screenshots apps/screenshots` and `docs/screenshot-gallery.md` →
    `apps/screenshot-gallery.md`; fix `update_screenshot_gallery.py`, capture scripts,
@@ -126,13 +126,13 @@ where.
 3. Make `tools/*/Cargo.toml` use `workspace = true` instead of
    `path = "../../crates/…"` (including the `nrg_shim`/`native-gui-rs` compat crate —
    decide core vs tools).
-4. Write `private/go-live/export-map.json` — `{"repos": {"nrg": [...], "nrg-apps":
+4. Write `private/go-live/export-map.json` — `{"repos": {"nrg": [...], "native-gui-apps":
    [{"from": "apps/", "to": ""}, ...], "nrg-tools": [{"from": "tools/", "to": ""}],
    "nrg-template": [{"from": "starter-template/", "to": ""}], "lab": [...]}}`.
    Rules are exact paths, `dir/` prefixes, fnmatch globs, or relocations. **Every
    tracked file must match exactly once**; classify `scripts/` into core hygiene, apps
    capture, tools, or lab.
-5. Overlays per public repo: root `Cargo.toml` (nrg: crates-only workspace; nrg-apps and
+5. Overlays per public repo: root `Cargo.toml` (nrg: crates-only workspace; native-gui-apps and
    nrg-tools: their own workspace with `nrg = { git = "https://github.com/<org>/nrg" }`),
    `README.md`, `LICENSE`, `.github/workflows/ci.yml`, public `AGENTS.md`.
 
@@ -177,9 +177,9 @@ configurable.
    (map + overlays) and leak-scans it; it must report `leaks=0` everywhere.
 2. In each export: `git init -q`, `cargo build --all-targets`, `cargo test`,
    `cargo check --examples`.
-3. For `nrg-apps`/`nrg-tools` point the git dep at the local export:
-   `cargo --config 'patch."https://github.com/<org>/nrg".nrg.path="/tmp/nrg-go-live/nrg/crates/nrg"' test`.
-4. For `nrg`: `cargo package --workspace` (or `cargo publish --dry-run -p nrg-core`).
+3. For `native-gui-apps`/`nrg-tools` point the git dep at the local export:
+   `cargo --config 'patch."https://github.com/<org>/nrg".nrg.path="/tmp/nrg-go-live/nrg/crates/native-gui"' test`.
+4. For `nrg`: `cargo package --workspace` (or `cargo publish --dry-run -p native-gui-core`).
 5. Run a secret scan (`gitleaks detect --no-git` if installed, otherwise grep for
    keys/tokens).
 6. When all are green: `--mark trial-export --note "<summary>"` and commit the state
@@ -204,7 +204,7 @@ organization is not selected, stop before any Phase 6 external action.
 **Actions (each external step requires explicit confirmation):**
 1. Configure organization security (require 2FA, default member permission *read*, the
    maintainer as sole owner).
-2. `gh repo create <org>/<repo> --private` for nrg, nrg-apps, nrg-tools,
+2. `gh repo create <org>/<repo> --private` for Native GUI, native-gui-apps, nrg-tools,
    nrg-template (private until phase 7).
 3. Per export: `git init -b main && git add -A && git commit -m "Initial public release"`,
    add the remote, push `main`. Enable branch protection.
@@ -212,10 +212,10 @@ organization is not selected, stop before any Phase 6 external action.
    (never remove lab/private paths), then
    `git submodule add git@github.com:<org>/<repo>.git <repo>` for all four; move
    `private/AGENTS.md` to the root; add `.cargo/config.toml` with
-   `[patch."https://github.com/<org>/nrg"] nrg = { path = "nrg/crates/nrg" }`;
+   `[patch."https://github.com/<org>/nrg"] nrg = { path = "nrg/crates/native-gui" }`;
    symlink public skills from `nrg/.agents/skills/*` into the lab's `.agents/skills/`;
    set `NRG_BACKLOG_PATH` in the lab's `.vscode/mcp.json`; give the lab its own CI.
-5. From now on, library changes are PRs to `nrg`; the lab bumps submodule pointers.
+5. From now on, library changes are PRs to `native-gui`; the lab bumps submodule pointers.
 
 **Verification:** `go_live_status.py` (no `--offline`) confirms this checkout is still
 `chrisliebert/nrg`, records the selected org, and shows all four public repos as
@@ -257,9 +257,9 @@ submodules with remotes under that org.
 
 **Actions (with confirmation, `cargo login` first):**
 1. Publish in dependency order, waiting for each to index:
-   `nrg-core` → `nrg-mock` → `nrg-gtk`, `nrg-win32`, `nrg-cocoa` → `nrg`.
+   `native-gui-core` → `native-gui-mock` → `native-gui-gtk`, `native-gui-win32`, `native-gui-cocoa` → `nrg`.
 2. Check docs.rs.
-3. Switch `nrg-apps`/`nrg-tools` from the git dep to `nrg = "1.0"`.
+3. Switch `native-gui-apps`/`nrg-tools` from the git dep to `nrg = "1.0"`.
 4. Switch `nrg-template` to the crates.io release.
 5. `--mark template-on-crates-io`.
 6. Announce (see [`release-announcement.md`](release-announcement.md)).

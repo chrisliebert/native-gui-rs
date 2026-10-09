@@ -8,15 +8,15 @@
   line 108, detail row at 187, program note at 57/74), `docs/design/canvas-api-rfc.md`
   (sections 8, 11, 12, 13, superseding PA-101a note), `docs/prds/prd-paint-app.md` (codec
   constraints: lines 55, 85, 104, 222-224, 425, 492, 501), `Cargo.toml` (dev-dependency
-  `image` 0.25 with png/jpeg/gif/bmp/webp; "the library itself stays codec-free"), `crates/nrg-core/src/widgets.rs`
+  `image` 0.25 with png/jpeg/gif/bmp/webp; "the library itself stays codec-free"), `crates/native-gui-core/src/widgets.rs`
   (`WidgetKind::Image`, `CanvasPrimitive::Image { source: String }`, `CanvasSurface`),
-  `crates/nrg-core/src/ui.rs` (`set_image_source`/`set_image_fit`, `set_canvas_scene`/`set_canvas_surface`),
-  `crates/nrg-core/src/artprov.rs` (`StockIcon` RGBA raster + `resample_rgba*`; "until typed image resources
-  accept pixels directly"), `crates/nrg-gtk/src/lib.rs` (`gdk::Texture::from_filename`;
-  `UnsupportedWidget("canvas_image")`), `crates/nrg-win32/src/lib.rs` (GDI+
+  `crates/native-gui-core/src/ui.rs` (`set_image_source`/`set_image_fit`, `set_canvas_scene`/`set_canvas_surface`),
+  `crates/native-gui-core/src/artprov.rs` (`StockIcon` RGBA raster + `resample_rgba*`; "until typed image resources
+  accept pixels directly"), `crates/native-gui-gtk/src/lib.rs` (`gdk::Texture::from_filename`;
+  `UnsupportedWidget("canvas_image")`), `crates/native-gui-win32/src/lib.rs` (GDI+
   `GdipCreateBitmapFromFile` `decode_image`; `UnsupportedWidget("canvas_image")`),
-  `crates/nrg-cocoa/src/lib.rs` (`NSImage initWithContentsOfFile:`; `draw_canvas_surface`),
-  `apps/nrg-examples/examples/common/paint_core.rs` (`image::load_from_memory`, `PngEncoder`),
+  `crates/native-gui-cocoa/src/lib.rs` (`NSImage initWithContentsOfFile:`; `draw_canvas_surface`),
+  `apps/native-gui-examples/examples/common/paint_core.rs` (`image::load_from_memory`, `PngEncoder`),
   `docs/decisions/cap-009-drag-mime-preview-contract.md` (`ImageResourceId`),
   `docs/decisions/cap-010-motion-timers-animated-images.md` (decode typed-gated to this row),
   `docs/backlog.md` (B-121, B-125, B-128, B-131, B-175, B-272).
@@ -28,7 +28,7 @@ string and every backend re-interprets it with its native loader; retained Canva
 reference images as path strings (`CanvasPrimitive::Image { rect, source }`) and GTK/Win32
 refuse them outright (`UnsupportedWidget("canvas_image")`). The only in-memory raster input
 is `CanvasSurface` (PA-101a, B-272), and the only place formats are actually decoded today is
-**example-level** code (`apps/nrg-examples/examples/common/paint_core.rs` via the `image` dev-dependency).
+**example-level** code (`apps/native-gui-examples/examples/common/paint_core.rs` via the `image` dev-dependency).
 
 Two contract siblings are already waiting on this row:
 
@@ -50,15 +50,15 @@ without a bespoke renderer."*
 
 | Area | Exists today | Where |
 |---|---|---|
-| Widget image loading | `WidgetKind::Image` + `Ui::set_image_source(path)` + `set_image_fit(ImageFit)`; per-backend native decode: GTK `gdk::Texture::from_filename`, Win32 GDI+ `GdipCreateBitmapFromFile` (`decode_image`), Cocoa `NSImage initWithContentsOfFile:` | `crates/nrg-core/src/ui.rs`, `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` |
-| In-memory raster | `CanvasSurface` (immutable RGBA8, `Arc<Vec<u8>>`, validated, cheap to clone) composited beneath a canvas scene on **all four backends** (GTK/Win32/Cocoa/Mock) | `crates/nrg-core/src/widgets.rs`, `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*`, B-272 |
-| Scene images | `CanvasPrimitive::Image { rect, source: String }` - **path-based**; GTK and Win32 refuse scenes containing images (`UnsupportedWidget("canvas_image")`), Cocoa replays them from the path | `crates/nrg-core/src/widgets.rs`, `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` |
+| Widget image loading | `WidgetKind::Image` + `Ui::set_image_source(path)` + `set_image_fit(ImageFit)`; per-backend native decode: GTK `gdk::Texture::from_filename`, Win32 GDI+ `GdipCreateBitmapFromFile` (`decode_image`), Cocoa `NSImage initWithContentsOfFile:` | `crates/native-gui-core/src/ui.rs`, `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` |
+| In-memory raster | `CanvasSurface` (immutable RGBA8, `Arc<Vec<u8>>`, validated, cheap to clone) composited beneath a canvas scene on **all four backends** (GTK/Win32/Cocoa/Mock) | `crates/native-gui-core/src/widgets.rs`, `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*`, B-272 |
+| Scene images | `CanvasPrimitive::Image { rect, source: String }` - **path-based**; GTK and Win32 refuse scenes containing images (`UnsupportedWidget("canvas_image")`), Cocoa replays them from the path | `crates/native-gui-core/src/widgets.rs`, `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` |
 | Typed resources | Not shipped. `ImageResourceId` is designed in cap-009 (`Ui::load_image_resource`), B-125 owns the Canvas identity (`CanvasImageId`), CAP-010 wraps frames; all three defer codecs here | `docs/decisions/cap-009-*.md`, `docs/decisions/cap-010-*.md`, `docs/backlog.md` |
-| Art provider | `StockIcon` RGBA8 rasters + box-filter resampling (`resample_rgba`, `resample_rgba_centered`); its module doc records the wait for "typed image resources accept[ing] pixels directly" | `crates/nrg-core/src/artprov.rs` |
-| Example-level codecs | Dev-dependency `image` 0.25 (png/jpeg/gif/bmp/webp, default features off); paint engine decodes via `image::load_from_memory` and encodes PNG via `PngEncoder`; photo-gallery thumbnail cache encodes PNG the same way. PRD constraint: *"Example-level only; never library code"* / *"No new runtime dependencies"* | `Cargo.toml`, `apps/nrg-examples/examples/common/paint_core.rs`, `apps/nrg-examples/examples/common/photo_gallery/thumbs.rs`, `docs/prds/prd-paint-app.md` |
+| Art provider | `StockIcon` RGBA8 rasters + box-filter resampling (`resample_rgba`, `resample_rgba_centered`); its module doc records the wait for "typed image resources accept[ing] pixels directly" | `crates/native-gui-core/src/artprov.rs` |
+| Example-level codecs | Dev-dependency `image` 0.25 (png/jpeg/gif/bmp/webp, default features off); paint engine decodes via `image::load_from_memory` and encodes PNG via `PngEncoder`; photo-gallery thumbnail cache encodes PNG the same way. PRD constraint: *"Example-level only; never library code"* / *"No new runtime dependencies"* | `Cargo.toml`, `apps/native-gui-examples/examples/common/paint_core.rs`, `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs`, `docs/prds/prd-paint-app.md` |
 | Export/vector | B-128 owns offscreen RGBA targets, deterministic PNG export, capability-gated SVG/PDF vector export, print adapters, and raster fallback for unsupported vector commands - **not shipped** | `docs/backlog.md` B-128 |
 | Reference rasterizer | B-121 compares `tiny-skia` vs `raqote` behind a two-week prototype gate (canvas RFC section 12); not landed | `docs/backlog.md` B-121, `docs/design/canvas-api-rfc.md` |
-| Capability precedents | `ThemeCapabilities`/`ArtCapabilities`/`DisplayCapabilities` (defaults `none()`), `GuiError::UnsupportedCapability(String)` | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/error.rs` |
+| Capability precedents | `ThemeCapabilities`/`ArtCapabilities`/`DisplayCapabilities` (defaults `none()`), `GuiError::UnsupportedCapability(String)` | `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/error.rs` |
 | Build-graph constraints | Default features empty; no C-compiling dependencies in the default/cross-target graphs (B-452 moved Criterion behind `bench`; `ureq` runs TLS-free); Cocoa lanes cross-compile from Windows/Linux | `Cargo.toml`, `AGENTS.md` |
 
 **Gap summary:** no encoded-decode API for typed resources, no SVG decode anywhere (GTK's

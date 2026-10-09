@@ -9,7 +9,7 @@
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** 2026-10-05  
-**Context:** Convened under Dev-Cycle Iteration 3 at HEAD `e1b4634` to stress-test the exhaustiveness of anti-vacuity manifests across all integration test suites in `apps/nrg-examples`, audit dead-code warnings under the `e2e` feature flag, and verify test governance documentation. This is the 18th formal examination proceeding.
+**Context:** Convened under Dev-Cycle Iteration 3 at HEAD `e1b4634` to stress-test the exhaustiveness of anti-vacuity manifests across all integration test suites in `apps/native-gui-examples`, audit dead-code warnings under the `e2e` feature flag, and verify test governance documentation. This is the 18th formal examination proceeding.
 
 ---
 
@@ -38,10 +38,10 @@
 |---|---|---|---|
 | L0 | `cargo check --examples` | Exit 0 | Clean |
 | L1/L2 | `cargo test` | Exit 0 | Green |
-| L2 (Default) | `cargo test -p nrg-examples --test wizard_e2e` | Exit 0 (**0 passed**) | **Falsified**: Runs 0 tests without `--features e2e` |
-| L2 (Default) | `cargo test -p nrg-examples --test calculator_e2e` | Exit 0 (**0 passed**) | **Falsified**: Runs 0 tests without `--features e2e` |
-| L2 (Default) | `cargo test -p nrg-examples --test calendar_planner_e2e` | Exit 0 (**0 passed**) | **Falsified**: Runs 0 tests without `--features e2e` |
-| L2 (`e2e`) | `cargo test -p nrg-examples --features e2e` | 34 passed | Passes 34 tests, but generates compiler warnings |
+| L2 (Default) | `cargo test -p native-gui-examples --test wizard_e2e` | Exit 0 (**0 passed**) | **Falsified**: Runs 0 tests without `--features e2e` |
+| L2 (Default) | `cargo test -p native-gui-examples --test calculator_e2e` | Exit 0 (**0 passed**) | **Falsified**: Runs 0 tests without `--features e2e` |
+| L2 (Default) | `cargo test -p native-gui-examples --test calendar_planner_e2e` | Exit 0 (**0 passed**) | **Falsified**: Runs 0 tests without `--features e2e` |
+| L2 (`e2e`) | `cargo test -p native-gui-examples --features e2e` | 34 passed | Passes 34 tests, but generates compiler warnings |
 | Hygiene | `python scripts/check_all.py` | 22/22 passed | Green |
 
 ---
@@ -50,22 +50,22 @@
 
 ### Prof. Rostova (Formal Methods):
 "In previous examinations (`2026-10-05b` F1 / `B-900`, `2026-10-05d` F2 / `B-910`), the committee established that file-level `#![cfg(feature = "...")]` attributes without explicit `[[test]] required-features` declarations represent an unacceptable epistemic hazard: Cargo reports success while evaluating zero assertions.
-Inspecting `apps/nrg-examples/tests/` reveals that while `picker_e2e` and `e2e_reference_suites` were repaired under `B-900`, three major scenario suites—`wizard_e2e.rs` (443 lines), `calculator_e2e.rs` (283 lines), and `calendar_planner_e2e.rs` (286 lines), totaling 1,012 lines of testing code—still lack `[[test]] required-features = ["e2e"]` in `apps/nrg-examples/Cargo.toml`.
+Inspecting `apps/native-gui-examples/tests/` reveals that while `picker_e2e` and `e2e_reference_suites` were repaired under `B-900`, three major scenario suites—`wizard_e2e.rs` (443 lines), `calculator_e2e.rs` (283 lines), and `calendar_planner_e2e.rs` (286 lines), totaling 1,012 lines of testing code—still lack `[[test]] required-features = ["e2e"]` in `apps/native-gui-examples/Cargo.toml`.
 When executed under the default test lane, each suite outputs:
 ```
 running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
-Why was this fix applied only to two arbitrary files instead of systematically across all integration suites in `apps/nrg-examples`?"
+Why was this fix applied only to two arbitrary files instead of systematically across all integration suites in `apps/native-gui-examples`?"
 
 ### Candidate Response:
-"The candidate group concedes this finding. Rows `B-900` and `B-910` targeted the specific suites cited in prior findings, leaving `wizard_e2e`, `calculator_e2e`, and `calendar_planner_e2e` undeclared in `apps/nrg-examples/Cargo.toml`. We will immediately add explicit `[[test]] required-features = ["e2e"]` blocks for all three targets, ensuring that un-featured invocations produce a loud compile error (exit 101)."
+"The candidate group concedes this finding. Rows `B-900` and `B-910` targeted the specific suites cited in prior findings, leaving `wizard_e2e`, `calculator_e2e`, and `calendar_planner_e2e` undeclared in `apps/native-gui-examples/Cargo.toml`. We will immediately add explicit `[[test]] required-features = ["e2e"]` blocks for all three targets, ensuring that un-featured invocations produce a loud compile error (exit 101)."
 
 ### Dr. Chen (Industry Platform Architect):
 "Furthermore, when `--features e2e` is passed, the compilation produces compiler warnings:
-1. `crates/nrg-mock/src/e2e/remote.rs`: unused imports `WidgetSpec`, `CaptureTarget`, `dump_widget_tree`, and unused fields in `RemoteDriverClient`.
-2. `apps/nrg-examples/examples/common/calculator_core.rs`: unused method `set_display`.
-3. `apps/nrg-examples/examples/common/wizard_core.rs`: unused method `card`.
+1. `crates/native-gui-mock/src/e2e/remote.rs`: unused imports `WidgetSpec`, `CaptureTarget`, `dump_widget_tree`, and unused fields in `RemoteDriverClient`.
+2. `apps/native-gui-examples/examples/common/calculator_core.rs`: unused method `set_display`.
+3. `apps/native-gui-examples/examples/common/wizard_core.rs`: unused method `card`.
 A production test suite should compile cleanly without warning noise under all supported feature combinations."
 
 ### Candidate Response:
@@ -85,8 +85,8 @@ The board establishes three prioritized work orders:
 
 | Item | Priority | Target Subsystem | Action Plan | Success Criteria |
 |---|---|---|---|---|
-| **B-932** | **P1** | `apps/nrg-examples/Cargo.toml` | Declare `[[test]] required-features = ["e2e"]` for `wizard_e2e`, `calculator_e2e`, and `calendar_planner_e2e`. | `cargo test -p nrg-examples --test wizard_e2e` fails loudly with exit 101 without `--features e2e`; passes with feature. |
-| **B-933** | **P2** | `crates/nrg-mock/src/e2e/remote.rs`, `apps/nrg-examples` | Eliminate compiler warnings under `--features e2e` in remote driver and example cores. | `cargo test -p nrg-examples --features e2e` compiles with zero warnings from these modules. |
+| **B-932** | **P1** | `apps/native-gui-examples/Cargo.toml` | Declare `[[test]] required-features = ["e2e"]` for `wizard_e2e`, `calculator_e2e`, and `calendar_planner_e2e`. | `cargo test -p native-gui-examples --test wizard_e2e` fails loudly with exit 101 without `--features e2e`; passes with feature. |
+| **B-933** | **P2** | `crates/native-gui-mock/src/e2e/remote.rs`, `apps/native-gui-examples` | Eliminate compiler warnings under `--features e2e` in remote driver and example cores. | `cargo test -p native-gui-examples --features e2e` compiles with zero warnings from these modules. |
 | **B-934** | **P3** | `docs/quality/test-plan.md` | Document anti-vacuity policy requiring `[[test]] required-features` for all feature-gated integration suites. | `docs/quality/test-plan.md` documents policy; `python scripts/check_all.py` passes 22/22. |
 
 ---

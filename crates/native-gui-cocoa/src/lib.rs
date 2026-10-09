@@ -327,7 +327,7 @@ const NS_COMPOSITING_OPERATION_SOURCE_OVER: i64 = 2;
 /// Pasteboard type for plain UTF-8 text (`NSPasteboardTypeString`).
 const PASTEBOARD_TYPE_STRING: &str = "public.utf8-plain-text";
 /// Custom pasteboard type carrying one dragged row index per pasteboard item.
-const ROW_PASTEBOARD_TYPE: &str = "rs.nrg.table-row";
+const ROW_PASTEBOARD_TYPE: &str = "rs.native-gui.table-row";
 /// `NSDragOperation` values used by the row drag/drop bridge.
 const NS_DRAG_OPERATION_NONE: u64 = 0;
 const NS_DRAG_OPERATION_MOVE: u64 = 16;
@@ -14229,7 +14229,7 @@ mod tests {
     /// Installing an `NSStatusItem` is main-thread only (`statusItemWithLength:`
     /// raises `NSInternalInconsistencyException` elsewhere, B-1016) and libtest
     /// runs test bodies on worker threads. The identical sequence therefore
-    /// runs on a real main thread in `crates/nrg/tests/cocoa_contracts.rs`
+    /// runs on a real main thread in `crates/native-gui/tests/cocoa_contracts.rs`
     /// (`cocoa_system_tray_contract`) and in the crate's `tray_live_smoke`
     /// example; off the main thread this test asserts the typed main-thread
     /// refusal and stops, so the unit target stays runnable.
@@ -14417,7 +14417,7 @@ mod tests {
     /// runs on any thread. Installing an `NSStatusItem` is main-thread only
     /// (`statusItemWithLength:` raises an Objective-C exception anywhere else,
     /// B-1016) and libtest runs test bodies on worker threads, so that half is
-    /// covered by `crates/nrg/tests/cocoa_contracts.rs` and the
+    /// covered by `crates/native-gui/tests/cocoa_contracts.rs` and the
     /// `tray_live_smoke` example, which own a main thread; here the live step
     /// asserts the typed main-thread refusal instead of aborting the target.
     #[test]

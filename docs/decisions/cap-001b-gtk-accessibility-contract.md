@@ -4,17 +4,17 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L1 cap-001b-gtk-accessibility
-- **Scope:** `crates/nrg-gtk/src/lib.rs`, `crates/nrg-core/src/access.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`, `docs/quality/testing-matrix.md`
+- **Scope:** `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`, `docs/quality/testing-matrix.md`
 
 ---
 
 ## 1. Context and Problem Statement
 
-Desktop accessibility (A11Y) is a first-class requirement for `nrg` applications. Assistive technologies (screen readers like Orca on Linux, NVDA/JAWS on Windows, VoiceOver on macOS; braille displays; switch access devices) rely on the operating system's native accessibility infrastructure to inspect, navigate, and interact with graphical user interfaces.
+Desktop accessibility (A11Y) is a first-class requirement for `native-gui` applications. Assistive technologies (screen readers like Orca on Linux, NVDA/JAWS on Windows, VoiceOver on macOS; braille displays; switch access devices) rely on the operating system's native accessibility infrastructure to inspect, navigate, and interact with graphical user interfaces.
 
 Under Linux / GNOME / FreeDesktop environments, the standard accessibility architecture is **AT-SPI2** (Assistive Technology Service Provider Interface), mediated over the system D-Bus. In GTK4, accessibility is implemented via the `GtkAccessible` interface, which is natively implemented by every `GtkWidget`.
 
-The core accessibility model in `crates/nrg-core/src/access.rs` (delivered under `B-204` / CAP-001a) establishes the backend-agnostic abstractions:
+The core accessibility model in `crates/native-gui-core/src/access.rs` (delivered under `B-204` / CAP-001a) establishes the backend-agnostic abstractions:
 - `AccessibleRole`: Portable semantic roles (e.g. `Button`, `Checkbox`, `StaticText`, `Entry`, `Slider`, `Container`, `Window`, `Canvas`).
 - `AccessibilitySpec`: Retained metadata containing `name: Option<String>`, `description: Option<String>`, and `role: AccessibleRole`.
 - Live mutators: `Ui::set_accessible_name(widget_id, name)` and `Ui::set_accessible_description(widget_id, desc)`.
@@ -31,7 +31,7 @@ While Win32 MSAA/UIA (`B-206`) and Cocoa NSAccessibility (`B-207`) have dedicate
 
 ## 2. GTK4 Accessible Property Application
 
-Every widget managed by `LinuxGtkBackend` in `crates/nrg-gtk/src/lib.rs` implements `gtk::Accessible`. To bind accessible metadata:
+Every widget managed by `LinuxGtkBackend` in `crates/native-gui-gtk/src/lib.rs` implements `gtk::Accessible`. To bind accessible metadata:
 
 ### Property Mapping
 - Accessible Name maps to `gtk::AccessibleProperty::Label`.

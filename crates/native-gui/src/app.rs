@@ -315,7 +315,7 @@ fn gtk_app_id(title: &str) -> String {
 
     let cleaned = mapped.trim_matches('-');
     let segment = if cleaned.is_empty() {
-        "nrg-app"
+        "native-gui-app"
     } else {
         cleaned
     };

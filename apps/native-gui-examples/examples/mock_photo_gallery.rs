@@ -235,7 +235,7 @@ fn main() {
 
     // 7. Ratings store round-trips and prunes.
     let file = std::env::temp_dir()
-        .join(format!("ngrs-gallery-walkthrough-{}", std::process::id()))
+        .join(format!("native-gui-gallery-walkthrough-{}", std::process::id()))
         .join("library.json");
     let _ = std::fs::remove_dir_all(file.parent().expect("parent"));
     ratings.save_to(&file).expect("save ratings");
@@ -280,7 +280,7 @@ fn main() {
 
     // 9. Thumbnail pipeline: cold cache, produced thumbnail, then a hit.
     let thumb_root =
-        std::env::temp_dir().join(format!("ngrs-gallery-thumbs-{}", std::process::id()));
+        std::env::temp_dir().join(format!("native-gui-gallery-thumbs-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&thumb_root);
     let thumb_source = thumb_root.join("wide.png");
     write_fixture_png(&thumb_source, 400, 120).expect("thumbnail fixture");
@@ -425,7 +425,7 @@ fn main() {
     ));
 
     let inspector_file = std::env::temp_dir().join(format!(
-        "ngrs-gallery-inspector-{}.json",
+        "native-gui-gallery-inspector-{}.json",
         std::process::id()
     ));
     let saved = inspector_ratings.save_to(&inspector_file).is_ok();

@@ -1,6 +1,6 @@
 # Framework Comparison (BIZ-003)
 
-Measured comparison evidence for `nrg` against framework
+Measured comparison evidence for `native-gui` against framework
 comparators (backlog **B-194**). Every number was produced by
 `scripts/benchmarks/run_comparison.ps1` on the host below; nothing here is
 estimated. Cells that could not be exercised say `not-run` and why.
@@ -88,19 +88,18 @@ Prerequisites: a Rust toolchain; network access for the first comparator build
 on first run, ~100 MB); Node.js/npm plus `npx` for the Electron and Tauri
 package cells; the WebView2 runtime for the Tauri rows (preinstalled on current
 Windows 10/11). The comparator apps live under `scripts/benchmarks/apps/` as
-standalone crates and are deliberately outside the nrg workspace, so
+standalone crates and are deliberately outside the Native GUI workspace, so
 `cargo test` / `cargo check --examples` never build them.
 
 On non-Windows hosts the script still regenerates the binary-size column and
 marks window-based cells `not-run (window measurement is Windows-only)`; GTK /
-Cocoa numbers for the nrg lane belong to those platforms' own lanes,
+Cocoa numbers for the Native GUI lane belong to those platforms' own lanes,
 matching the per-lane evidence rules in `docs/benchmarks/benchmark-results.md`.
 
 ## What this does *not* claim
 
 - No cross-framework **latency** comparison: event-dispatch and layout numbers
-  are only meaningful inside each framework's own event model. The
-  nrg side lives in `docs/benchmarks/benchmark-results.md` (B-326).
+  are only meaningful inside each framework's own event model. The Native GUI side lives in `docs/benchmarks/benchmark-results.md` (B-326).
 - Electron runtime + minimal app are measured in the section above (B-357,
   landed 2026-09-25). Electron packaging beyond npm (electron-builder/forge
   installers, install-time memory) and the Tauri MSI (WiX) bundle stay

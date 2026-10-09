@@ -4,7 +4,7 @@
 - **Status:** Normative Contract
 - **Date:** 2026-10-01
 - **Lane:** L3 adv-002-advanced-control-architecture
-- **Scope:** `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/`, `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `Cargo.toml`
+- **Scope:** `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`, `Cargo.toml`
 
 ---
 
@@ -17,7 +17,7 @@ The five-year advanced controls roadmap (`docs/roadmaps/advanced-controls-five-y
 
 Directly burdening the core `Backend` trait with these specialized subsystems would:
 - Dramatically inflate compilation times and binary sizes for basic utilities.
-- Violate the lightweight zero-overhead guarantee of `nrg` on minimal targets.
+- Violate the lightweight zero-overhead guarantee of `native-gui` on minimal targets.
 - Entangle system dependencies (e.g. Scintilla C++ sources, WebKitGTK / WebView2 COM runtimes) with standard widget compilation.
 
 This contract defines the normative architectural framework for advanced controls: feature-gated backend extension traits, typed `Ui` facades, dynamic capability querying, asynchronous correlation via `OperationId`, default-deny security via `DecisionToken`, batching/coalescing scopes, and explicitly non-portable platform escape hatches.

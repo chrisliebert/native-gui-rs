@@ -831,7 +831,7 @@ fn handle_menu(
     } else if item_id == item_about {
         let _ = ui.set_text(
             status,
-            "Paint — native MS Paint-style editor on nrg (PA-101b)",
+            "Paint — native MS Paint-style editor on Native GUI (PA-101b)",
         );
         return;
     }

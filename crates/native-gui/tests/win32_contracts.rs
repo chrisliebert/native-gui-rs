@@ -12,7 +12,7 @@ fn e2e_win32_button_uses_native_click_and_refuses_unmapped_actions() {
     use std::rc::Rc;
     use std::time::Duration;
 
-    let mut ui = Ui::new(Win32Backend::new("nrg.e2e.win32").unwrap());
+    let mut ui = Ui::new(Win32Backend::new("native_gui.e2e.win32").unwrap());
     let window = ui.create(WidgetKind::Window, Some("Native E2E")).unwrap();
     let button = ui.create(WidgetKind::Button, Some("Click")).unwrap();
     ui.attach(window, button).unwrap();
@@ -64,7 +64,7 @@ fn e2e_win32_button_uses_native_click_and_refuses_unmapped_actions() {
 #[test]
 fn win32_native_contract_invariants() {
     let mut ui = Ui::new(
-        Win32Backend::new("com.nrg.tests.win32_contracts").expect("initialize Win32 backend"),
+        Win32Backend::new("com.native_gui.tests.win32_contracts").expect("initialize Win32 backend"),
     );
 
     let window = ui
@@ -121,7 +121,7 @@ fn win32_system_tray_contract() {
     use native_gui::{Backend, TrayIconId, TrayIconSpec};
 
     let mut ui =
-        Ui::new(Win32Backend::new("com.nrg.tests.win32_tray").expect("initialize Win32 backend"));
+        Ui::new(Win32Backend::new("com.native_gui.tests.win32_tray").expect("initialize Win32 backend"));
 
     // Phase 1: the capability gate refuses cleanly when the tray is disabled,
     // and reports the same typed error name the GTK backend uses for its gate.
@@ -157,7 +157,7 @@ fn win32_system_tray_contract() {
     if !Win32Backend::tray_icon_supported() {
         return;
     }
-    let tray_id = match ui.create_tray_icon("NRG Tray Contract") {
+    let tray_id = match ui.create_tray_icon("Native GUI Tray Contract") {
         Ok(id) => id,
         Err(GuiError::UnsupportedCapability(_)) => return,
         Err(error) => panic!("unexpected tray registration failure: {error:?}"),
@@ -165,7 +165,7 @@ fn win32_system_tray_contract() {
     assert!(ui.backend().has_tray_icon(tray_id));
     assert_eq!(
         ui.backend().tray_icon_tooltip(tray_id).as_deref(),
-        Some("NRG Tray Contract")
+        Some("Native GUI Tray Contract")
     );
     assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(None));
     assert_eq!(ui.backend().tray_icon_visible(tray_id), Some(true));

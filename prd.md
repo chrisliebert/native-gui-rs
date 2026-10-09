@@ -12,7 +12,7 @@
 
 ### 1.2 Product summary
 
-`nrg` is a cross-platform native GUI library for Rust desktop applications. A developer defines a widget graph once through a shared API (`WidgetKind`, `WidgetSpec`, and `Ui<B: Backend>`), and the library compiles it down to genuine controls: Win32 on Windows, GTK4 on Linux, and AppKit/Cocoa on macOS as the Cocoa backend reaches parity. There is no webview shell and no software-drawn widget set in the v1 desktop product.
+`native-gui` is a cross-platform native GUI library for Rust desktop applications. A developer defines a widget graph once through a shared API (`WidgetKind`, `WidgetSpec`, and `Ui<B: Backend>`), and the library compiles it down to genuine controls: Win32 on Windows, GTK4 on Linux, and AppKit/Cocoa on macOS as the Cocoa backend reaches parity. There is no webview shell and no software-drawn widget set in the v1 desktop product.
 
 The library ships with a headless `Mock` backend that models the full widget graph, so unit tests, functional tests, and CI run on any machine without a display. Events flow through one `UiEvent` model, and dialogs, menus, data grids, clipboard, and a Vulkan surface host are all available through the same backend-agnostic API.
 
@@ -103,7 +103,7 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 - **Declarative authoring and state binding** (Priority: P1)
   - A macro-based declarative DSL, an observable state store with widget bindings, and JSON import/export round-trip (M5, M8, M9).
 - **WYSIWYG visual designer** (Priority: P1)
-  - A local desktop editor built on nrg itself, with a widget palette, drag-and-drop canvas, property inspector, live preview, and round-trip with the core JSON format (M16, GH-035).
+  - A local desktop editor built on Native GUI itself, with a widget palette, drag-and-drop canvas, property inspector, live preview, and round-trip with the core JSON format (M16, GH-035).
 - **Theming and system theme** (Priority: P1)
   - A `Theme` structure with palette and spacing primitives, light/dark detection, and runtime theme updates without restart (M2, M3).
 - **Async bridge** (Priority: P1)
@@ -122,7 +122,7 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 
 ### 5.1 Entry points & first-time user flow
 
-- Install with `cargo add nrg`; the crate has no default backend features, so the Mock backend is always available.
+- Install with `cargo add native-gui`; the crate has no default backend features, so the Mock backend is always available.
 - Follow `docs/guides/tutorial.md` to create a window with a button in minutes.
 - Run `cargo run --example mock_demo` for an immediate headless demo, then browse `examples/` for per-widget native and mock pairs.
 
@@ -158,7 +158,7 @@ A Rust developer picks nrg for a small desktop tool. She defines one window with
 
 ### 7.1 User-centric metrics
 
-- Time from `cargo add nrg` to a first native window under five minutes on Linux, Windows, and macOS, measured by a scripted, timed run of `docs/guides/tutorial.md` on a clean machine per OS.
+- Time from `cargo add native-gui` to a first native window under five minutes on Linux, Windows, and macOS, measured by a scripted, timed run of `docs/guides/tutorial.md` on a clean machine per OS.
 - All 26 widgets available through the same API on every shipped backend.
 - Every `gui_widget_*` widget example has a matching `mock_widget_*` twin, and every app-style example pair listed in `docs/quality/testing-matrix.md` ships a headless walkthrough that CI executes (B-432); `scripts/check_example_coverage.py` enforces the twin/runner wiring, and single-feature demo binaries (`gui_declarative_demo`, `gui_event_dispatch`, `gui_menu_example`, `gui_multi_widget`, `gui_spin_control`, `gui_vulkan_paint`) are labeled demo-only rather than claimed as pairs.
 
@@ -457,7 +457,7 @@ GH-020–GH-034 live in `docs/prds/prd-file-manager.md`. The story map assigns m
 - **ID**: GH-035
 - **Description**: As a developer, I want a WYSIWYG visual designer so I can build widget layouts by dragging and dropping instead of writing code.
 - **Acceptance criteria**:
-  - A local desktop editor app, built on nrg itself, opens on each supported OS.
+  - A local desktop editor app, built on Native GUI itself, opens on each supported OS.
   - Widgets drag onto a canvas from a palette and snap into containers.
   - A property inspector edits widget metadata (`WidgetSpec` fields) with live preview.
   - Designs save and load as the same JSON format the core library round-trips, and import into app code without changes.

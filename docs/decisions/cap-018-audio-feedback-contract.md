@@ -8,8 +8,8 @@
   line 137), `docs/decisions/cap-007-tray-taskbar-notifications-contract.md` (notification sound
   boundary), `docs/decisions/cap-020-media-playback.md` (bounded media playback deferral and kill
   criteria), `docs/decisions/cap-019-pen-touch-input-contract.md` (pointer, touch, and stylus input),
-  `crates/nrg-core/src/ui.rs` (`display_capabilities`, `theme_capabilities`, `task_proxy`), `crates/nrg-core/src/error.rs`
-  (`UnsupportedCapability`), `crates/nrg-mock/src/lib.rs`, `docs/backlog.md` (B-171, B-160, B-173).
+  `crates/native-gui-core/src/ui.rs` (`display_capabilities`, `theme_capabilities`, `task_proxy`), `crates/native-gui-core/src/error.rs`
+  (`UnsupportedCapability`), `crates/native-gui-mock/src/lib.rs`, `docs/backlog.md` (B-171, B-160, B-173).
 
 ## 1. Problem statement
 
@@ -39,10 +39,10 @@ playback.
 
 | Area | Exists today | Where |
 |---|---|---|
-| Capability reporting pattern | `DisplayCapabilities`, `ArtCapabilities`, `ThemeCapabilities` with `none()`/`all()` and query methods | `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/ui.rs` |
-| Structured error contract | `GuiError::UnsupportedCapability(String)`, `GuiError::Backend(String)` | `crates/nrg-core/src/error.rs` |
-| Async / task dispatch | `UiProxy`, `TaskEvent`, `Ui::task_proxy`, `Ui::drain_task_commands` (B-149) | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` |
-| Mock inspection pattern | `MockBackend` records calls (e.g. `confirm_requests`, `shown`, `cursor_requests`) for deterministic assertion | `crates/nrg-mock/src/lib.rs` |
+| Capability reporting pattern | `DisplayCapabilities`, `ArtCapabilities`, `ThemeCapabilities` with `none()`/`all()` and query methods | `crates/native-gui-core/src/displays.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/ui.rs` |
+| Structured error contract | `GuiError::UnsupportedCapability(String)`, `GuiError::Backend(String)` | `crates/native-gui-core/src/error.rs` |
+| Async / task dispatch | `UiProxy`, `TaskEvent`, `Ui::task_proxy`, `Ui::drain_task_commands` (B-149) | `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs` |
+| Mock inspection pattern | `MockBackend` records calls (e.g. `confirm_requests`, `shown`, `cursor_requests`) for deterministic assertion | `crates/native-gui-mock/src/lib.rs` |
 | Audio playback | **Deferred / Not shipped.** B-173 (`docs/decisions/cap-020-media-playback.md`) evaluated and deferred media playback. No `sound` or `beep` API exists in `src/`. | `docs/decisions/cap-020-media-playback.md` |
 | Haptic feedback | **Not shipped.** Pointer and touch contracts (`docs/decisions/cap-019-pen-touch-input-contract.md`) cover input samples, pressure, and gestures, but no output tactile actuation exists. | `docs/decisions/cap-019-pen-touch-input-contract.md` |
 
@@ -228,7 +228,7 @@ audio bridge.
   - Define `AudioHapticCapabilities`, `SoundEvent`, `HapticFeedback`, `HapticIntensity` in `src/feedback.rs`.
   - Add `Backend::audio_haptic_capabilities`, `Backend::play_sound`, `Backend::perform_haptic_feedback`.
   - Implement full recording and capability manipulation in `MockBackend`.
-  - Unit tests verifying Mock records and error gates in `crates/nrg/tests/functional_flow.rs`.
+  - Unit tests verifying Mock records and error gates in `crates/native-gui/tests/functional_flow.rs`.
 - **Phase 2: macOS Cocoa implementation.**
   - Wire `NSBeep()` for `SoundEvent::Beep`.
   - Map `SoundEvent` variants to system sound names (`NSSound soundNamed:@"Hero"`, @"Bottle", etc.).

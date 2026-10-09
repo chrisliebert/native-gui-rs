@@ -577,7 +577,7 @@ FRAMEWORK_METADATA: dict[str, dict[str, Any]] = {
         "backend": "gtk4",
         "renderer": "native-gtk",
         "native_dependencies": ["libgtk-4-dev", "glib-2.0", "gobject-2.0"],
-        "ui_path": "nrg::Ui manager with native GTK4 widgets",
+        "ui_path": "native_gui::Ui manager with native GTK4 widgets",
         "missing_capabilities": [],
     },
     "egui": {
@@ -638,7 +638,7 @@ FRAMEWORK_METADATA: dict[str, dict[str, Any]] = {
 # The frozen constants below mirror `contract-v1.json` -> `w2_large_grid`.
 # `generate_w2l_trace` produces the canonical semantic trace whose FNV-1a
 # fingerprint and export digest are ground-truth fixtures: the Rust conformance
-# test in `crates/nrg/tests/benchmark_contracts.rs` recomputes the fingerprint
+# test in `crates/native-gui/tests/benchmark_contracts.rs` recomputes the fingerprint
 # independently. No timing is taken here.
 
 W2L_SEED = 770

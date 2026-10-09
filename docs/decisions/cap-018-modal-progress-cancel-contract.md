@@ -5,14 +5,14 @@
   is the acceptance contract an implementation row must satisfy. Names introduced in section 3
   do not exist in `src/` yet unless section 2 lists them as shipped.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`dialogs` remainder; summary row at
-  line 104, detail row at line 132, coverage-refresh note at line 260), `crates/nrg-core/src/ui.rs`
+  line 104, detail row at line 132, coverage-refresh note at line 260), `crates/native-gui-core/src/ui.rs`
   (`show_confirm_dialog`, `set_value`/`set_range`, `task_proxy`/`drain_task_commands`, the
-  `theme_capabilities`/`display_capabilities`/`art_capabilities` facades), `crates/nrg-core/src/events.rs`
-  (`DialogResponse`, `ProgressChanged`, `Task(TaskEvent)`), `crates/nrg-core/src/async_ui.rs` (`TaskEvent`,
-  `TaskToken`, `UiProxy::progress`/`finish`/`fail`), `crates/nrg-mock/src/lib.rs`
-  (`confirm_requests`, B-520 modal-loop machinery), `crates/nrg-gtk/src/lib.rs` (modal
-  `gtk::MessageDialog` for confirm), `crates/nrg-win32/src/lib.rs` (blocking `MessageBoxW`
-  with responses queued into `pending_events`), `crates/nrg-cocoa/src/lib.rs` (`NSAlert`
+  `theme_capabilities`/`display_capabilities`/`art_capabilities` facades), `crates/native-gui-core/src/events.rs`
+  (`DialogResponse`, `ProgressChanged`, `Task(TaskEvent)`), `crates/native-gui-core/src/async_ui.rs` (`TaskEvent`,
+  `TaskToken`, `UiProxy::progress`/`finish`/`fail`), `crates/native-gui-mock/src/lib.rs`
+  (`confirm_requests`, B-520 modal-loop machinery), `crates/native-gui-gtk/src/lib.rs` (modal
+  `gtk::MessageDialog` for confirm), `crates/native-gui-win32/src/lib.rs` (blocking `MessageBoxW`
+  with responses queued into `pending_events`), `crates/native-gui-cocoa/src/lib.rs` (`NSAlert`
   confirm bridge), `docs/decisions/cap-008-extended-windows-contract.md` (owner/transient
   vocabulary, exactly-once dismissal discipline), `docs/decisions/cap-009-drag-mime-preview-contract.md`,
    `docs/decisions/cap-010-motion-timers-animated-images.md`, `docs/reference/widget-reference.md`
@@ -48,14 +48,14 @@ without blocking the event loop"*).
 
 | Area | Exists today | Where |
 |---|---|---|
-| Programmatic confirm | `Ui::show_confirm_dialog(title, message) -> GuiResult<u64>` (Ui mints monotonic tokens), `UiEvent::DialogResponse { token, confirmed }`, `Backend::show_confirm_dialog`; Mock records `confirm_requests: Vec<(u64, String, String)>`; GTK modal `gtk::MessageDialog` transient for the first window; Win32 blocking `MessageBoxW` whose answer is queued into `pending_events`; Cocoa `NSAlert` bridge | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs`, `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` |
-| Picker-dialog answers | `ColorSelected`/`FontSelected` with accepted-or-`None` (cancel) payloads; `FileChooserDialog`/`AlertDialog` are activation-based widgets | `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/pickers.rs` |
-| Inline progress widgets | `WidgetKind::ProgressBar` (determinate), `Ui::set_value`/`set_range` (i32), `UiEvent::ProgressChanged { widget_id, value: f64 }`; no message line, no cancel affordance, no modal ownership | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs` |
-| Background progress | `TaskEvent::{Progress { task, value: f64 }, Finished, Failed, Aborted}`, `UiProxy::{progress, finish, fail}`, `TaskToken::{cancel, is_cancelled}`, `Ui::{task_proxy, drain_task_commands}`, drain-aware event functions; workers are `Send` and never touch `Ui` | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` |
-| Modal machinery | Mock nested-pump simulator (`MockModalFrame`, `begin_modal_loop`/`end_modal_loop`/`script_modal_event`, `modal_loop_depth`/`modal_loop_open`) and `Ui::run_modal_loop` (B-520); models OS-modal flows so nested pumps are observable | `crates/nrg-mock/src/lib.rs`, `crates/nrg-core/src/ui.rs` |
+| Programmatic confirm | `Ui::show_confirm_dialog(title, message) -> GuiResult<u64>` (Ui mints monotonic tokens), `UiEvent::DialogResponse { token, confirmed }`, `Backend::show_confirm_dialog`; Mock records `confirm_requests: Vec<(u64, String, String)>`; GTK modal `gtk::MessageDialog` transient for the first window; Win32 blocking `MessageBoxW` whose answer is queued into `pending_events`; Cocoa `NSAlert` bridge | `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs`, `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` |
+| Picker-dialog answers | `ColorSelected`/`FontSelected` with accepted-or-`None` (cancel) payloads; `FileChooserDialog`/`AlertDialog` are activation-based widgets | `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/pickers.rs` |
+| Inline progress widgets | `WidgetKind::ProgressBar` (determinate), `Ui::set_value`/`set_range` (i32), `UiEvent::ProgressChanged { widget_id, value: f64 }`; no message line, no cancel affordance, no modal ownership | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs` |
+| Background progress | `TaskEvent::{Progress { task, value: f64 }, Finished, Failed, Aborted}`, `UiProxy::{progress, finish, fail}`, `TaskToken::{cancel, is_cancelled}`, `Ui::{task_proxy, drain_task_commands}`, drain-aware event functions; workers are `Send` and never touch `Ui` | `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs` |
+| Modal machinery | Mock nested-pump simulator (`MockModalFrame`, `begin_modal_loop`/`end_modal_loop`/`script_modal_event`, `modal_loop_depth`/`modal_loop_open`) and `Ui::run_modal_loop` (B-520); models OS-modal flows so nested pumps are observable | `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-core/src/ui.rs` |
 | Window ownership | **Not shipped.** No transient/owner API on any backend; CAP-008 (B-161) proposes `WindowOptions.transient_for` + placement + dismissal but is design-only (implementation row B-573) | `docs/decisions/cap-008-extended-windows-contract.md` |
-| Capability reporting | `ThemeCapabilities`/`ArtCapabilities`/`DisplayCapabilities` (defaults `none()`, mirrored by `Ui::*_capabilities()`), `GuiError::UnsupportedCapability(String)` with identifiers such as `text_completion`, `toolbar_vertical`, `image_fit_none` | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/theme.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/error.rs` |
-| Consumer examples | Inline-progress apps that would adopt this contract: file manager (B-048), download manager (B-309, "can adopt the modal progress dialog B-171 when it lands"), photo gallery, process monitor | `apps/nrg-examples/examples/gui_file_manager.rs`, `apps/nrg-examples/examples/common/download_manager_core.rs`, `apps/nrg-examples/examples/common/photo_gallery/**` |
+| Capability reporting | `ThemeCapabilities`/`ArtCapabilities`/`DisplayCapabilities` (defaults `none()`, mirrored by `Ui::*_capabilities()`), `GuiError::UnsupportedCapability(String)` with identifiers such as `text_completion`, `toolbar_vertical`, `image_fit_none` | `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/displays.rs`, `crates/native-gui-core/src/error.rs` |
+| Consumer examples | Inline-progress apps that would adopt this contract: file manager (B-048), download manager (B-309, "can adopt the modal progress dialog B-171 when it lands"), photo gallery, process monitor | `apps/native-gui-examples/examples/gui_file_manager.rs`, `apps/native-gui-examples/examples/common/download_manager_core.rs`, `apps/native-gui-examples/examples/common/photo_gallery/**` |
 
 **Gap summary:** there is no modal progress surface anywhere in `src/` (grep-verified: no
 `show_progress`, no cancel-session event, no progress-dialog options). Specifically missing:

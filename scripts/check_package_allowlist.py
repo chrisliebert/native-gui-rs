@@ -51,7 +51,7 @@ HEADER = """\
 #     omitted; only inspectable files are listed.
 #
 # Non-publishable workspace members (`publish = false`) are intentionally
-# absent from this list: apps/nrg-builder, apps/nrg-examples, tools/mcp,
+# absent from this list: apps/native-gui-builder, apps/native-gui-examples, tools/mcp,
 # and tools/size-probe.
 """
 

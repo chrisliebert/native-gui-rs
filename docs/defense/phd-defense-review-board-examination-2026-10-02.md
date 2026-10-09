@@ -5,7 +5,7 @@
 
 ## Dissertation: *Heterogeneous Native Toolkit Convergence: A Zero-Cost Unified Retained-Declarative Abstract Machine for Cross-Platform Desktop Graphical Interfaces*
 
-**Candidate:** The `nrg` (`nrg`) Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `Native GUI` (`native-gui`) Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering, Systems Programming Division  
 **Degree Sought:** Doctor of Philosophy in Computer Science (Systems Architecture & Graphical Systems Engineering)  
 **Date of Examination:** October 2, 2026  
@@ -158,7 +158,7 @@ The board verified the current system against the canonical L0–L4 test matrix 
 "Dr. Chen, this addresses the core engineering breakthrough landed in Wave 5:
 
 1. **Top-Left Coordinate Isomorphism via `isFlipped`:**  
-   In `src/backend/macos_cocoa.rs`, every container and custom view created by `nrg` (`NRGContainerView`, `NRGWindowView`, `NRGImageView`, `NRGCanvasView`) implements `isFlipped -> YES`:
+   In `src/backend/macos_cocoa.rs`, every container and custom view created by `native-gui` (`NRGContainerView`, `NRGWindowView`, `NRGImageView`, `NRGCanvasView`) implements `isFlipped -> YES`:
    ```objc
    -(BOOL)isFlipped { return YES; }
    ```
@@ -187,7 +187,7 @@ The board verified the current system against the canonical L0–L4 test matrix 
 
 > **Prof. Rostova:** "Candidate, let us inspect your threading contract ([M15](file:///Users/chris/Documents/nrg/docs/roadmaps/product-improvements-roadmap.md), `src/async_ui.rs`, `src/ui.rs`). You claim that `Ui<B>` is `!Send + !Sync`, confining all native widget interactions to the host OS UI thread, while `UiProxy` provides thread-safe, cloneable `Send + Sync` communication across worker threads with bounded backpressure.
 >
-> In `src/backend/windows_win32.rs`, when a worker calls `proxy.send_lossless(...)`, your backend executes `PostMessageW(hwnd, WM_NRG_WAKE, 0, 0)`, waking the Windows message loop (`GetMessageW`) from its blocking wait.
+> In `src/backend/windows_win32.rs`, when a worker calls `proxy.send_lossless(...)`, your backend executes `PostMessageW(hwnd, WM_NATIVE_GUI_WAKE, 0, 0)`, waking the Windows message loop (`GetMessageW`) from its blocking wait.
 > 
 > However, let us look at `src/backend/linux_gtk.rs` and `src/backend/macos_cocoa.rs`. Neither backend implements a native wake hook! They rely on `Backend::post_task_wake` default no-op!
 > 
@@ -242,7 +242,7 @@ ensuring that VoiceOver and macOS Accessibility Inspector perceive complete sema
 
 # Part III: Mathematical Invariant Formalization
 
-To provide unconditional theoretical rigor for the dissertation, we formalize four core theorems governing the `nrg` runtime:
+To provide unconditional theoretical rigor for the dissertation, we formalize four core theorems governing the `native-gui` runtime:
 
 ### Theorem 1: Dynamic Visibility Monotonicity in Taffy Layout
 Let $G = (V, E)$ be the retained widget tree with layout root $r \in V$. Let $\mathcal{T} : V \to \text{TaffyNode}$ be the bijective embedding into the Taffy layout graph. Let $v : V \to \{\text{true}, \text{false}\}$ denote the explicit visibility map.
@@ -295,7 +295,7 @@ The Review Board identifies four concrete residual technical debts and orders th
 +-------+----------+---------------+-----------------------------------------------------------------+
 | B-666 | P2       | Concurrency   | Native event loop wake hooks for GTK4 (g_idle_add) and macOS   |
 |       |          | & OS Runtimes | Cocoa (dispatch_async) to guarantee async bisimulation with     |
-|       |          |               | Win32 WM_NRG_WAKE                                              |
+|       |          |               | Win32 WM_NATIVE_GUI_WAKE                                              |
 | B-662 | P2       | Layout &      | Dynamic DPI- and typography-aware Tabs strip minimum height:   |
 |       |          | Typography    | replace static MIN_TABS_HEIGHT = 30.0pt with natural_size query |
 | B-663 | P2       | Accessibility | Live AppKit NSAccessibility contract tests in cocoa_contracts.rs|
@@ -343,7 +343,7 @@ The Review Board identifies four concrete residual technical debts and orders th
                       DOCTORAL EXAMINATION BOARD FINAL VERDICT
 ========================================================================================
 
-Candidate:       The nrg Core Architecture & Runtime Systems Working Group
+Candidate:       The Native GUI Core Architecture & Runtime Systems Working Group
 Degree:          Doctor of Philosophy in Computer Science
 Specialization:  Systems Architecture & Graphical Systems Engineering
 Date:            October 2, 2026

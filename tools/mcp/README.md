@@ -166,12 +166,12 @@ include the backend crate as well as the facade, and example commands select
 
 | Lane | Command | Default timeout (s) |
 | --- | --- | --- |
-| `mock_tests` | `cargo test -p native-gui-core -p native-gui-mock -p nrg -p native-gui-examples` | 1200 |
+| `mock_tests` | `cargo test -p native-gui-core -p native-gui-mock -p native-gui -p native-gui-examples` | 1200 |
 | `nextest_ci` | `cargo nextest run -p native-gui-core -p native-gui-mock -p native-gui -p native-gui-examples --profile ci` | 1200 |
 | `check_examples` | `cargo check -p native-gui-examples --examples` | 900 |
 | `lib_tests_win32` | `cargo test -p native-gui-win32 -p native-gui --features native-gui/windows-backend --lib` | 1800 |
 | `check_examples_win32` | `cargo check -p native-gui-examples --examples --features windows-backend` | 900 |
-| `check_tests_win32` | `cargo check -p native-gui-core -p native-gui-mock -p native-gui-win32 -p nrg -p native-gui-examples --target x86_64-pc-windows-msvc --features native-gui/windows-backend,native-gui-examples/windows-backend --tests` | 900 |
+| `check_tests_win32` | `cargo check -p native-gui-core -p native-gui-mock -p native-gui-win32 -p native-gui -p native-gui-examples --target x86_64-pc-windows-msvc --features native-gui/windows-backend,native-gui-examples/windows-backend --tests` | 900 |
 | `e2e_lib_tests` | `cargo test -p native-gui-mock --features e2e --lib` | 1800 |
 | `e2e_reference_suites` | `cargo test -p native-gui-examples --features e2e --test e2e_reference_suites` | 900 |
 | `e2e_examples_check` | `cargo check -p native-gui-examples --examples --features e2e` | 900 |

@@ -637,17 +637,17 @@ pub fn create_showcase_jobs() -> Vec<Job> {
     j1.duration = Duration::from_millis(820);
     j1.exit_code = Some(0);
     j1.log_buffer = vec![
-        LogEntry::new(StreamKind::Stdout, "    Checking nrg-core v1.0.0 (/workspace/crates/nrg-core)", Duration::from_millis(150)),
-        LogEntry::new(StreamKind::Stdout, "    Checking nrg-mock v1.0.0 (/workspace/crates/nrg-mock)", Duration::from_millis(380)),
-        LogEntry::new(StreamKind::Stdout, "    Checking nrg v1.0.0 (/workspace/crates/nrg)", Duration::from_millis(610)),
+        LogEntry::new(StreamKind::Stdout, "    Checking native-gui-core v1.0.0 (/workspace/crates/native-gui-core)", Duration::from_millis(150)),
+        LogEntry::new(StreamKind::Stdout, "    Checking native-gui-mock v1.0.0 (/workspace/crates/native-gui-mock)", Duration::from_millis(380)),
+        LogEntry::new(StreamKind::Stdout, "    Checking nrg v1.0.0 (/workspace/crates/native-gui)", Duration::from_millis(610)),
         LogEntry::new(StreamKind::Stdout, "    Finished dev [unoptimized + debuginfo] in 0.82s", Duration::from_millis(820)),
     ];
 
-    let mut j2 = Job::new(JobId(2), "cargo-test", "cargo", &["test", "-p", "nrg-core"]);
+    let mut j2 = Job::new(JobId(2), "cargo-test", "cargo", &["test", "-p", "native-gui-core"]);
     j2.status = JobStatus::Running;
     j2.duration = Duration::from_millis(1450);
     j2.log_buffer = vec![
-        LogEntry::new(StreamKind::Stdout, "   Compiling nrg-core tests v1.0.0", Duration::from_millis(400)),
+        LogEntry::new(StreamKind::Stdout, "   Compiling native-gui-core tests v1.0.0", Duration::from_millis(400)),
         LogEntry::new(StreamKind::Stdout, "    Finished test [unoptimized + debuginfo] in 0.95s", Duration::from_millis(950)),
         LogEntry::new(StreamKind::Stdout, "     Running unittests src/lib.rs", Duration::from_millis(1000)),
         LogEntry::new(StreamKind::Stdout, "test widgets::test_widget_creation ... ok", Duration::from_millis(1200)),
@@ -661,7 +661,7 @@ pub fn create_showcase_jobs() -> Vec<Job> {
     j3.log_buffer = vec![
         LogEntry::new(StreamKind::Stdout, "    Checking clippy lints across 3 packages...", Duration::from_millis(100)),
         LogEntry::new(StreamKind::Stderr, "error: unneeded `return` statement", Duration::from_millis(350)),
-        LogEntry::new(StreamKind::Stderr, "  --> crates/nrg/src/lib.rs:88:9", Duration::from_millis(360)),
+        LogEntry::new(StreamKind::Stderr, "  --> crates/native-gui/src/lib.rs:88:9", Duration::from_millis(360)),
         LogEntry::new(StreamKind::Stderr, "error: could not compile `nrg` (lib) due to 1 previous error", Duration::from_millis(510)),
     ];
 
@@ -1150,8 +1150,8 @@ impl ProcessMonitorApp {
         ui.set_background_color(log_panel, Color::rgb(0xFF, 0xFF, 0xFF))?;
 
         let sample_output = "out | cargo check --workspace --all-targets\n\
-out |    Compiling nrg-core v1.0.0\n\
-out |    Compiling nrg-mock v1.0.0\n\
+out |    Compiling native-gui-core v1.0.0\n\
+out |    Compiling native-gui-mock v1.0.0\n\
 out |    Compiling nrg v1.0.0\n\
 out |     Finished dev [unoptimized + debuginfo] target(s) in 1.24s\n\
 out | build finished successfully";
@@ -1289,7 +1289,7 @@ with clean exit status code 0 and log tail scroll view.",
                 script: |app| {
                     vec![Input::Type(
                         app.command_input.expect("command input"),
-                        "cargo test -p nrg-core".into(),
+                        "cargo test -p native-gui-core".into(),
                     )]
                 },
                 expect: None,

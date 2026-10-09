@@ -2,7 +2,7 @@
 //!
 //! Renders one empty default window titled `Benchmark Comparator` so release
 //! binary size, time-to-window, and post-show working set are comparable with
-//! the nrg `gui_widget_window` example (same bare-window shape).
+//! the Native GUI `gui_widget_window` example (same bare-window shape).
 
 fn main() {
     let options = eframe::NativeOptions::default();

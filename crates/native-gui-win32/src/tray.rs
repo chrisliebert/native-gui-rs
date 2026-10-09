@@ -701,7 +701,7 @@ impl Win32Backend {
             CreateWindowExW(
                 WS_EX_TOOLWINDOW,
                 PCWSTR(class_name.as_ptr()),
-                w!("NRG Tray Host"),
+                w!("Native GUI Tray Host"),
                 WS_POPUP,
                 0,
                 0,

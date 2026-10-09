@@ -63,7 +63,7 @@ $$\delta(s, \text{SelectionChanged}(w, v)) = \delta(s, \text{DateChanged}(w, v))
 *"In CAP-010 (B-1049), you implemented native timer scheduling in Cocoa using AppKit's `nextEventMatchingMask:untilDate:inMode:dequeue:`. When multiple high-frequency timers (e.g. 1 ms period) queue deadlines faster than the main thread can drain them, how does your timer dispatcher prevent starvation of user interaction events (clicks, keypresses)?"*
 
 **Candidate Working Group:**
-*"Our Cocoa timer implementation enforces missed-tick coalescing. In `crates/nrg-cocoa/src/lib.rs`, when a deadline expires, the elapsed time steps the interval and calculates missed ticks:
+*"Our Cocoa timer implementation enforces missed-tick coalescing. In `crates/native-gui-cocoa/src/lib.rs`, when a deadline expires, the elapsed time steps the interval and calculates missed ticks:
 $$\text{ticks} = 1 + \left\lfloor \frac{t_{\text{now}} - t_{\text{deadline}}}{\text{interval}} \right\rfloor$$
 The timer accumulator sets `missed_ticks = ticks - 1` and advances the next deadline to $t_{\text{deadline}} + \text{ticks} \times \text{interval}$. Crucially, we post at most **one** `UiEvent::Timer` per timer instance into the queue per pump cycle, preventing queue flood. Furthermore, AppKit's event pump processes native user events before processing timer timeouts when `nextEventMatchingMask:` specifies `NSEventMaskAny`."*
 
@@ -85,14 +85,14 @@ Based on the audit of codebase state at commit `8b5215e4` and uncommitted showca
 | **B-1071** | P2 | Cocoa / Examples | `gui_widget_color_dialog` & `font_dialog` collapse into a thin line due to omitted window dimensions and unconstrained container layout. | Update example code with explicit window size (400x200) and container direction; re-capture and verify. |
 | **B-1041** | P2 | Examples / Showcase | Utility apps (`gui_file_manager`, `gui_batch_renamer`, `gui_photo_gallery`, `gui_folder_watcher`, `gui_download_manager`) lack action tours and sandbox fixture trees. | Implement `showcase_utils.rs` with bundled sample files (`sample.png`, test folders) and add `showcase_utility_tours.rs`. |
 | **B-1073** | P2 | Showcase Architecture | `to_event` maps `Input::Choose` exclusively to `SelectionChanged`, forcing date-aware apps to maintain dual event matching. | Support `Input::ChooseDate` or enhance `to_event` to emit `UiEvent::DateChanged` when targeting DatePicker widgets. |
-| **B-1074** | P3 | Testing / Cocoa | Lack of high-frequency timer stress test in `nrg-cocoa` proving missed-tick coalescing under heavy load. | Author integration test in `crates/nrg-cocoa/tests` verifying 1ms timer coalescing without starvation. |
+| **B-1074** | P3 | Testing / Cocoa | Lack of high-frequency timer stress test in `native-gui-cocoa` proving missed-tick coalescing under heavy load. | Author integration test in `crates/native-gui-cocoa/tests` verifying 1ms timer coalescing without starvation. |
 
 ---
 
 # Part IV: Actionable Work Orders
 
 ### Work Order 1 (B-1071): Fix Color and Font Dialog Example Layout & Re-Capture
-- Target files: `apps/nrg-examples/examples/gui_widget_color_dialog.rs`, `apps/nrg-examples/examples/gui_widget_font_dialog.rs`.
+- Target files: `apps/native-gui-examples/examples/gui_widget_color_dialog.rs`, `apps/native-gui-examples/examples/gui_widget_font_dialog.rs`.
 - Action:
   1. Add `ui.set_size(window, 420, 220)?`.
   2. Add `ui.set_container_direction(container, ContainerDirection::Vertical)?`.
@@ -100,11 +100,11 @@ Based on the audit of codebase state at commit `8b5215e4` and uncommitted showca
   4. Verify examples run and display full button and status label.
 
 ### Work Order 2 (B-1041): Utility Apps Showcase Tours & Fixture Sandboxing
-- Target files: `apps/nrg-examples/examples/common/showcase_utils.rs`, `apps/nrg-examples/tests/showcase_utility_tours.rs`.
+- Target files: `apps/native-gui-examples/examples/common/showcase_utils.rs`, `apps/native-gui-examples/tests/showcase_utility_tours.rs`.
 - Action:
   1. Implement tours for `gui_file_manager`, `gui_batch_renamer`, `gui_photo_gallery`, `gui_folder_watcher`, `gui_download_manager`.
   2. Bundle deterministic test directory fixtures so captures never read user home directories.
-  3. Verify all replay steps via `cargo test -p nrg-examples --test showcase_utility_tours`.
+  3. Verify all replay steps via `cargo test -p native-gui-examples --test showcase_utility_tours`.
 
 ---
 

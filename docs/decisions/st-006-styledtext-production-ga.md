@@ -41,7 +41,7 @@ Most text editor components fail when moving from simple demos to production env
 
 ## 3. Core Domain Model & Public API Contract
 
-The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and re-exported via `nrg::styled_text::*`.
+The types below reside in `src/styled_text/` (feature-gated behind `styled-text`) and re-exported via `native_gui::styled_text::*`.
 
 ### 3.1 Group S17: Shared Documents & Multi-View
 
@@ -184,7 +184,7 @@ All StyledText implementations must satisfy the following performance ceilings w
 
 ## 7. wxStyledTextCtrl Migration Guide
 
-For developers migrating legacy wxWidgets applications to `nrg`:
+For developers migrating legacy wxWidgets applications to `native-gui`:
 
 | wxStyledTextCtrl Method | nrg Equivalent | Architectural Advantage |
 |---|---|---|

@@ -8,9 +8,9 @@
   through `WindowRole::Splash` and `Ui::show`, not a separate `show_splash`.
   Native flags remain false. Section 2 is the historical design audit.
 - **Sources read:** `docs/audits/wxwidgets-sample-audit.md` (`popup`, `splash`, `shaped`; summary rows at
-  lines 94-96 and detail rows at lines 167/179/182), `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/widgets.rs`,
-  `crates/nrg-core/src/events.rs`, `crates/nrg-core/src/error.rs`, `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/async_ui.rs`,
-  `crates/nrg-mock/src/lib.rs` (TEST-006/B-520 modal-loop machinery), `docs/backlog.md`
+  lines 94-96 and detail rows at lines 167/179/182), `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`,
+  `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/error.rs`, `crates/native-gui-core/src/displays.rs`, `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/async_ui.rs`,
+  `crates/native-gui-mock/src/lib.rs` (TEST-006/B-520 modal-loop machinery), `docs/backlog.md`
   (B-161, B-158, B-149, B-153, B-162, B-163, B-269, B-520).
 
 ## 1. Problem statement
@@ -34,15 +34,15 @@ acceptance criteria, and typed errors wherever a backend cannot honour a capabil
 
 | Area | Exists today | Where |
 |---|---|---|
-| Window widget + lifecycle | `WidgetKind::Window` (title comes from the create text), `Ui::{create, show, hide, remove, set_enabled}`, `Backend::{show, hide, remove, set_enabled}` | `crates/nrg-core/src/widgets.rs`, `crates/nrg-core/src/ui.rs` |
-| Geometry | `Ui::{set_position, set_size}`, `WindowResized`, `Ui::on_window_resize`, `Ui::set_layout_root` | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs` |
-| Focus | `Ui::{focus, focused, focus_order, focus_next, focus_previous, set_focusable}`, `Backend::set_focus`/`set_focusable`, `crates/nrg-core/src/focus.rs` (`default_focusable`, `is_focusable`), `UiEvent::FocusChanged` | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/focus.rs`, `crates/nrg-core/src/events.rs` |
-| Close semantics | `Ui::set_close_guard`, `UiEvent::CloseRequested`, `UiEvent::WindowClosed`, `Ui::on_window_close`, `Backend::window_callback` plumbing | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/events.rs` |
-| Menus (not popups) | `Ui::attach_menu_to_window`, `Ui::attach_context_menu` (native context menus; Win32 `TrackPopupMenu`, GTK gesture-popover, Cocoa menu bridge) | `crates/nrg-core/src/ui.rs`, `crates/{nrg-gtk,nrg-win32,nrg-cocoa,nrg-mock}/src/*` |
-| Modal dialogs | `Ui::show_confirm_dialog` + `UiEvent::DialogResponse`; pickers (`FileChooserDialog`, `ColorDialog`, `FontDialog`) | `crates/nrg-core/src/ui.rs`, `crates/nrg-core/src/pickers.rs` |
-| Nested-loop semantics | `ModalLoopOutcome`, `Ui::run_modal_loop` (Mock; B-520) models the re-entrant pump behind `MessageBoxW` and OS drag sessions; Mock `modal_loop_depth()`/`modal_loop_open()` | `crates/nrg-mock/src/lib.rs` |
-| Async readiness substrate | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}`, `Backend::wake_handle` (B-149) | `crates/nrg-core/src/async_ui.rs`, `crates/nrg-core/src/ui.rs` |
-| Capability reporting precedent | `DisplayCapabilities`/`DisplayInfo` (B-158), `ArtCapabilities`, `GuiError::UnsupportedCapability(String)` with identifiers like `"display_metrics"`, `"image_fit_none"`, `"toolbar_vertical"`, `"scroll_anchor"` | `crates/nrg-core/src/displays.rs`, `crates/nrg-core/src/artprov.rs`, `crates/nrg-core/src/error.rs` |
+| Window widget + lifecycle | `WidgetKind::Window` (title comes from the create text), `Ui::{create, show, hide, remove, set_enabled}`, `Backend::{show, hide, remove, set_enabled}` | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs` |
+| Geometry | `Ui::{set_position, set_size}`, `WindowResized`, `Ui::on_window_resize`, `Ui::set_layout_root` | `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs` |
+| Focus | `Ui::{focus, focused, focus_order, focus_next, focus_previous, set_focusable}`, `Backend::set_focus`/`set_focusable`, `crates/native-gui-core/src/focus.rs` (`default_focusable`, `is_focusable`), `UiEvent::FocusChanged` | `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/events.rs` |
+| Close semantics | `Ui::set_close_guard`, `UiEvent::CloseRequested`, `UiEvent::WindowClosed`, `Ui::on_window_close`, `Backend::window_callback` plumbing | `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/events.rs` |
+| Menus (not popups) | `Ui::attach_menu_to_window`, `Ui::attach_context_menu` (native context menus; Win32 `TrackPopupMenu`, GTK gesture-popover, Cocoa menu bridge) | `crates/native-gui-core/src/ui.rs`, `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa,native-gui-mock}/src/*` |
+| Modal dialogs | `Ui::show_confirm_dialog` + `UiEvent::DialogResponse`; pickers (`FileChooserDialog`, `ColorDialog`, `FontDialog`) | `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/pickers.rs` |
+| Nested-loop semantics | `ModalLoopOutcome`, `Ui::run_modal_loop` (Mock; B-520) models the re-entrant pump behind `MessageBoxW` and OS drag sessions; Mock `modal_loop_depth()`/`modal_loop_open()` | `crates/native-gui-mock/src/lib.rs` |
+| Async readiness substrate | `UiProxy`, `TaskEvent`, `Ui::{task_proxy, drain_task_commands}`, `Backend::wake_handle` (B-149) | `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs` |
+| Capability reporting precedent | `DisplayCapabilities`/`DisplayInfo` (B-158), `ArtCapabilities`, `GuiError::UnsupportedCapability(String)` with identifiers like `"display_metrics"`, `"image_fit_none"`, `"toolbar_vertical"`, `"scroll_anchor"` | `crates/native-gui-core/src/displays.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/error.rs` |
 
 **Gaps this contract closes (none of these exist):** anchored popup placement; transient
 ownership between windows; focus-loss dismissal; undecorated windows; always-on-top stacking;
@@ -55,7 +55,7 @@ query is added (see section 10).
 ## 3. Contract vocabulary (proposed - validated at implementation)
 
 Shared vocabulary in a new portable module (proposal: `src/windowing.rs`, mirroring
-`crates/nrg-core/src/displays.rs`; the exact module name is an implementation-phase decision):
+`crates/native-gui-core/src/displays.rs`; the exact module name is an implementation-phase decision):
 
 ```rust
 pub struct WindowCapabilities {          // honest per-backend report; defaults all-false
@@ -106,7 +106,7 @@ existing `ensure_window` pattern) and validates option legality before touching 
 **Event:** `UiEvent::PopupDismissed { widget_id: WidgetId, reason: PopupDismissReason }` with
 `PopupDismissReason { FocusLost, Escape, OwnerClosed, Replaced }`. Exactly one dismissal event
 per popup session (the discipline already used by the completion-popup contract in
-`crates/nrg-core/src/events.rs`: at most one event per popup session). App-initiated `Ui::hide`/`remove` stay
+`crates/native-gui-core/src/events.rs`: at most one event per popup session). App-initiated `Ui::hide`/`remove` stay
 silent, consistent with today's `hide` semantics; only user/OS-initiated dismissal hides the
 popup, reports the reason, and lets the app react (refresh anchors, restore selection, ...).
 
@@ -176,7 +176,7 @@ in section 4.2.
   loop**, not a new timer API:
   1. `Ui::show` for a splash must **never** enter a modal or nested pump - Mock asserts
      `modal_loop_depth() == 0` after `show`, and the native backends' show paths must not call
-     their modal machinery (the B-520 nested-loop driver in `crates/nrg-mock/src/lib.rs` is the model
+     their modal machinery (the B-520 nested-loop driver in `crates/native-gui-mock/src/lib.rs` is the model
      of what must NOT happen);
   2. readiness sources are (a) synchronous work completed before the main loop starts, or
      (b) background work reported through the existing `UiProxy`/`TaskEvent` machinery (B-149) -
