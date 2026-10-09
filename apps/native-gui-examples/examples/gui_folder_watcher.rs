@@ -1,0 +1,158 @@
+//! Folder watcher demo: a worker thread streams debounced filesystem changes
+//! into a live log through `UiProxy` (ASYNC-004). The watcher polls a scratch
+//! folder next to `target/`; use the buttons to pause the stream or add a
+//! sample file, or create/remove files in the folder with your file manager.
+//!
+//! The change source, debounce rules, and pause/teardown semantics live in
+//! `common/folder_watcher_core.rs`; this shell only wires widgets and events.
+
+#[path = "common/folder_watcher_core.rs"]
+mod folder_watcher_core;
+
+use folder_watcher_core::{
+    prepare_demo_folder, spawn_pump, write_sample_file, PumpHandle, SnapshotSource,
+};
+use native_gui::app::{self, App, AppFlow};
+use native_gui::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+const POLL_INTERVAL: Duration = Duration::from_millis(250);
+
+#[derive(Clone, Copy)]
+struct Ids {
+    log: WidgetId,
+    status: WidgetId,
+    pause: WidgetId,
+    clear: WidgetId,
+    sample: WidgetId,
+}
+
+struct FolderWatcherApp {
+    folder: PathBuf,
+    paused: Arc<AtomicBool>,
+    pump: Option<PumpHandle>,
+    ids: Option<Ids>,
+}
+
+impl FolderWatcherApp {
+    fn new() -> Self {
+        let folder = PathBuf::from("target").join("folder-watcher-demo");
+        Self {
+            folder,
+            paused: Arc::new(AtomicBool::new(false)),
+            pump: None,
+            ids: None,
+        }
+    }
+}
+
+impl<B: Backend> App<B> for FolderWatcherApp {
+    fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        let window = ui.create(WidgetKind::Window, Some("Folder Watcher"))?;
+        ui.set_size(window, 720, 460)?;
+
+        let root = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(root, ContainerDirection::Vertical)?;
+        ui.attach(window, root)?;
+        ui.set_flex_grow(root, 1.0)?;
+
+        let folder_label = ui.create(
+            WidgetKind::Label,
+            Some(&format!("Watching: {}", self.folder.display())),
+        )?;
+        ui.attach(root, folder_label)?;
+
+        let log = ui.create(WidgetKind::TextArea, None)?;
+        ui.attach(root, log)?;
+        ui.set_min_size(log, 480, 260)?;
+        ui.set_flex_grow(log, 1.0)?;
+
+        let button_row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(button_row, ContainerDirection::Horizontal)?;
+        ui.attach(root, button_row)?;
+
+        let pause = ui.create(WidgetKind::Button, Some("Pause"))?;
+        ui.attach(button_row, pause)?;
+        ui.set_size(pause, 100, 30)?;
+        let clear = ui.create(WidgetKind::Button, Some("Clear"))?;
+        ui.attach(button_row, clear)?;
+        ui.set_size(clear, 100, 30)?;
+        let sample = ui.create(WidgetKind::Button, Some("Add sample file"))?;
+        ui.attach(button_row, sample)?;
+        ui.set_size(sample, 150, 30)?;
+
+        let status = ui.create(WidgetKind::Label, Some("Starting watcher..."))?;
+        ui.attach(root, status)?;
+
+        // Seed the scratch folder so the first poll has something to report.
+        prepare_demo_folder(&self.folder)
+            .map_err(|error| native_gui::GuiError::Backend(error.to_string()))?;
+
+        let proxy = ui.task_proxy();
+        self.pump = Some(spawn_pump(
+            Box::new(SnapshotSource::new(self.folder.clone(), POLL_INTERVAL)),
+            proxy,
+            log,
+            status,
+            self.paused.clone(),
+        ));
+        self.ids = Some(Ids {
+            log,
+            status,
+            pause,
+            clear,
+            sample,
+        });
+        ui.set_layout_root(window)?;
+        Ok(window)
+    }
+
+    fn update(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+        let Some(ids) = self.ids else {
+            return Ok(AppFlow::Continue);
+        };
+        match event {
+            UiEvent::Clicked { widget_id } if widget_id == ids.pause => {
+                let paused = !self.paused.load(Ordering::SeqCst);
+                self.paused.store(paused, Ordering::SeqCst);
+                ui.set_text(ids.pause, if paused { "Resume" } else { "Pause" })?;
+                ui.set_text(
+                    ids.status,
+                    if paused {
+                        "Paused — new events are dropped"
+                    } else {
+                        "Watching — resuming"
+                    },
+                )?;
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.clear => {
+                ui.set_text(ids.log, "")?;
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.sample => {
+                if let Err(error) = write_sample_file(&self.folder) {
+                    let message = format!("Could not write sample: {error}");
+                    ui.set_text(ids.status, &message)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(AppFlow::Continue)
+    }
+
+    fn finish(&mut self) {
+        if let Some(pump) = self.pump.take() {
+            pump.stop();
+        }
+    }
+}
+
+fn main() -> GuiResult<()> {
+    if !app::has_native_backend() {
+        eprintln!("Requires --features gtk-backend or windows-backend");
+        return Ok(());
+    }
+    app::run("Folder Watcher", FolderWatcherApp::new())
+}

@@ -1,0 +1,28 @@
+[package]
+name = "native-gui-win32"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Native Win32 backend for Native GUI"
+license.workspace = true
+include = [
+  "src/**/*.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
+
+[dependencies]
+native-gui-core = { workspace = true, default-features = false, features = ["displays"] }
+taffy = { workspace = true }
+windows = { workspace = true }
+windows-core = { workspace = true }
+
+[dev-dependencies]
+# Declarative widget-tree contracts are test-only, not backend requirements.
+native-gui-core = { workspace = true, default-features = false, features = ["declarative"] }
+
+[features]
+default = []
+property-grid = ["native-gui-core/property-grid"]
+e2e = []

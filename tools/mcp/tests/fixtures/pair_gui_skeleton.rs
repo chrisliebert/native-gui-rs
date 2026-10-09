@@ -2,10 +2,10 @@
 //!
 //! The headless walkthrough lives in `mock_pair_demo.rs`; keep the two in
 //! sync. State and rules that grow beyond this demo move into
-//! `apps/nrg-examples/examples/common/pair_demo_core.rs` with the pair consuming it (AGENTS.md).
+//! `apps/native-gui-examples/examples/common/pair_demo_core.rs` with the pair consuming it (AGENTS.md).
 
-use nrg::app::{self, App, AppFlow};
-use nrg::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::app::{self, App, AppFlow};
+use native_gui::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 struct PairDemoApp {
     status: WidgetId,

@@ -1,14 +1,14 @@
 //! MCP (Model Context Protocol) stdio server core for nrg tooling.
 //!
-//! `ngrs-mcp` speaks newline-delimited JSON-RPC 2.0 over stdio — the MCP
+//! `native-gui-mcp` speaks newline-delimited JSON-RPC 2.0 over stdio — the MCP
 //! stdio transport — and exposes a small tool registry that lets agent
 //! tooling read repository knowledge and coordinate through the shared
 //! backlog without shelling out:
 //!
 //! - `widget_catalog` — the portable widget kinds, read from the library's
-//!   own metadata (`nrg::abstractable_widget_types`).
+//!   own metadata (`native_gui::abstractable_widget_types`).
 //! - `example_parity` — `gui_*` versus `mock_*` example pairs and the gaps
-//!   between them, read from `apps/nrg-examples/examples/`.
+//!   between them, read from `apps/native-gui-examples/examples/`.
 //! - `backlog_query` — typed `docs/backlog.md` row queries by id, status,
 //!   priority, and limit, with escaped-pipe-aware row parsing and a
 //!   `malformed_rows` count for table hygiene.
@@ -54,13 +54,13 @@ mod design;
 mod verify;
 
 /// Repository-relative homes shared by discovery, scaffolding, and execution.
-pub(crate) const EXAMPLES_DIR: &str = "apps/nrg-examples/examples";
-pub(crate) const E2E_REFERENCE_SOURCE: &str = "apps/nrg-examples/tests/e2e_reference_suites.rs";
+pub(crate) const EXAMPLES_DIR: &str = "apps/native-gui-examples/examples";
+pub(crate) const E2E_REFERENCE_SOURCE: &str = "apps/native-gui-examples/tests/e2e_reference_suites.rs";
 
 /// Pinned MCP protocol revision reported by `initialize`.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
 /// Server name reported by `initialize`.
-pub const SERVER_NAME: &str = "ngrs-mcp";
+pub const SERVER_NAME: &str = "native-gui-mcp";
 /// Default row cap for `backlog_query` (the schema allows 1..=200).
 pub const DEFAULT_QUERY_LIMIT: usize = 50;
 /// Maximum row cap the `backlog_query` schema accepts.
@@ -206,7 +206,7 @@ impl Server {
             },
             {
                 "name": "example_parity",
-                "description": "Reports gui_* versus mock_* example pairs and the gaps between them, read from apps/nrg-examples/examples/.",
+                "description": "Reports gui_* versus mock_* example pairs and the gaps between them, read from apps/native-gui-examples/examples/.",
                 "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
             },
             {
@@ -429,7 +429,7 @@ impl Server {
                     "properties": {
                         "scenario": { "type": "string", "description": "Scenario name or filter string." },
                         "backend": { "type": "string", "enum": ["mock", "gtk", "win32", "cocoa"], "description": "Backend override passed via NRG_E2E_BACKEND." },
-                        "suite": { "type": "string", "enum": ["lib", "reference"], "description": "Which suite to run: nrg-mock library unit tests (default) or apps/nrg-examples/tests/e2e_reference_suites.rs." },
+                        "suite": { "type": "string", "enum": ["lib", "reference"], "description": "Which suite to run: native-gui-mock library unit tests (default) or apps/native-gui-examples/tests/e2e_reference_suites.rs." },
                         "timeout": { "type": "integer", "minimum": 1, "maximum": 1800, "description": "Seconds; defaults to 300." },
                         "tail_lines": { "type": "integer", "minimum": 1, "maximum": 400, "description": "Log lines returned in tail; defaults to 60." },
                     },
@@ -537,7 +537,7 @@ impl Server {
     // -----------------------------------------------------------------------
 
     fn tool_widget_catalog(&self) -> ToolResult {
-        let kinds = nrg::abstractable_widget_types();
+        let kinds = native_gui::abstractable_widget_types();
         let names: Vec<String> = kinds.iter().map(|kind| format!("{kind:?}")).collect();
         to_text(&json!({ "count": names.len(), "kinds": names }))
     }
@@ -697,7 +697,7 @@ mod tests {
     }
 
     fn temp_repo(tag: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("ngrs-mcp-test-{tag}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("native-gui-mcp-test-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join(EXAMPLES_DIR)).expect("examples dir");
         std::fs::create_dir_all(root.join("docs")).expect("docs dir");
@@ -784,7 +784,7 @@ mod tests {
 
     /// Regression guard for the editor-side tool-schema validator
     /// (2026-09-25): VS Code rejects a tool outright — `Failed to validate
-    /// tool mcp_ngrs-mcp_ui_snippet: Error: tool parameters array type must
+    /// tool mcp_native-gui-mcp_ui_snippet: Error: tool parameters array type must
     /// have items` — when an array parameter carries no `items` schema, so
     /// the tool silently disappears from the registry. Every array node in
     /// every `inputSchema` must declare its item schema.
@@ -904,7 +904,7 @@ mod tests {
     #[test]
     fn example_parity_requires_workspace_examples_not_retired_root_fixtures() {
         let root =
-            std::env::temp_dir().join(format!("ngrs-mcp-missing-parity-{}", std::process::id()));
+            std::env::temp_dir().join(format!("native-gui-mcp-missing-parity-{}", std::process::id()));
         std::fs::create_dir_all(root.join("examples")).unwrap();
         std::fs::write(root.join("examples/gui_old.rs"), "").unwrap();
         std::fs::write(root.join("examples/mock_old.rs"), "").unwrap();

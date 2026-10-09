@@ -1,0 +1,31 @@
+[package]
+name = "native-gui-gtk"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Native GTK4 backend for Native GUI"
+license.workspace = true
+include = [
+  "src/**/*.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
+
+[dependencies]
+native-gui-core = { workspace = true, default-features = false, features = ["displays"] }
+taffy = { workspace = true }
+gtk4 = { workspace = true }
+gdk4-wayland = { workspace = true }
+gdk4-x11 = { workspace = true }
+
+[dev-dependencies]
+# Declarative widget-tree contracts are test-only, not backend requirements.
+native-gui-core = { workspace = true, default-features = false, features = ["declarative"] }
+
+[features]
+# B-906/B-909: opt-in live E2E adapter. Enables the `Backend::e2e_*`
+# overrides in src/lib.rs, which surface semantic-native operations and live
+# readback for widgets that are mapped and allocated.
+e2e = []
+property-grid = ["native-gui-core/property-grid"]

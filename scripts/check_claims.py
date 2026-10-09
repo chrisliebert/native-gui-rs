@@ -183,8 +183,8 @@ def self_test() -> int:
     good = (
         "| ID | Claim | Public surface | Evidence level | Proving evidence | Status | Open items |\n"
         "|---|---|---|---|---|---|---|\n"
-        "| CL-001 | Windows native controls | `README.md` | native-smoke | `crates/nrg-win32/src/lib.rs` | supported | — |\n"
-        "| CL-002 | Cocoa in development | `README.md` | compile-only | `crates/nrg-cocoa/src/lib.rs` | in-development | B-150 |\n"
+        "| CL-001 | Windows native controls | `README.md` | native-smoke | `crates/native-gui-win32/src/lib.rs` | supported | — |\n"
+        "| CL-002 | Cocoa in development | `README.md` | compile-only | `crates/native-gui-cocoa/src/lib.rs` | in-development | B-150 |\n"
     )
     cases: list[tuple[str, str, str]] = [
         ("valid ledger passes", good, ""),
@@ -210,7 +210,7 @@ def self_test() -> int:
         ),
         (
             "missing evidence path fails",
-            good.replace("`crates/nrg-win32/src/lib.rs`", "`crates/nrg-win32/src/does_not_exist.rs`"),
+            good.replace("`crates/native-gui-win32/src/lib.rs`", "`crates/native-gui-win32/src/does_not_exist.rs`"),
             "does not exist",
         ),
         (

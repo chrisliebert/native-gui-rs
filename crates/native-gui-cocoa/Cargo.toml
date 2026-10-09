@@ -1,0 +1,26 @@
+[package]
+name = "native-gui-cocoa"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Native Cocoa/AppKit backend for Native GUI"
+license.workspace = true
+include = [
+  "src/**/*.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
+
+[dependencies]
+native-gui-core = { workspace = true, default-features = false, features = ["displays"] }
+objc2 = { workspace = true }
+objc2-foundation = { workspace = true }
+objc2-app-kit = { workspace = true }
+taffy = { workspace = true }
+
+[features]
+# B-906/B-909: opt-in live E2E adapter. Enables the `Backend::e2e_*`
+# overrides in src/lib.rs, which surface semantic-native operations and live
+# readback for widgets that are mapped and allocated.
+e2e = []
