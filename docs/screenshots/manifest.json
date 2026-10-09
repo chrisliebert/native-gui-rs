@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-09T19:09:26.261804+00:00",
+  "last_updated": "2026-10-09T23:20:03.977319+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1057,7 +1057,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_color_dialog.png",
-          "size_bytes": 403538
+          "size_bytes": 4975
         },
         "macos": {
           "status": "captured",
@@ -1273,7 +1273,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_font_dialog.png",
-          "size_bytes": 403538
+          "size_bytes": 5029
         },
         "macos": {
           "status": "captured",
