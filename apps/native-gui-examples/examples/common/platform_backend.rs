@@ -1,4 +1,4 @@
-// filepath: /Users/chris/Documents/nrg/examples/common/platform_backend.rs
+// filepath: /Users/chris/Documents/native-gui/examples/common/platform_backend.rs
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 use native_gui::GuiError;
 use native_gui::{GuiResult, LoopFlow, Ui, UiEvent};
@@ -40,7 +40,7 @@ fn normalize_gtk_app_id(source: &str) -> String {
         .collect();
 
     let cleaned = suffix.trim_matches('-');
-    let fallback = "nrg-example";
+    let fallback = "native-gui-example";
     let segment = if cleaned.is_empty() {
         fallback
     } else {
@@ -69,16 +69,16 @@ pub fn make_backend(_app_id: &str) -> GuiResult<NativeBackend> {
 #[allow(dead_code)]
 pub(crate) const AUTOCLOSE_POLL_INTERVAL: Duration = Duration::from_millis(8);
 
-/// The example-specific autoclose variable: `NGRS_<APP>_AUTOCLOSE_MS`.
+/// The example-specific autoclose variable: `NATIVE_GUI_<APP>_AUTOCLOSE_MS`.
 ///
 /// `<APP>` is this example's crate name with its `gui_`/`mock_` prefix
 /// stripped and uppercased, so `gui_paint` keeps its historical
-/// `NGRS_PAINT_AUTOCLOSE_MS` and `gui_widget_tabs` answers to
-/// `NGRS_WIDGET_TABS_AUTOCLOSE_MS`. The name is resolved at compile time
+/// `NATIVE_GUI_PAINT_AUTOCLOSE_MS` and `gui_widget_tabs` answers to
+/// `NATIVE_GUI_WIDGET_TABS_AUTOCLOSE_MS`. The name is resolved at compile time
 /// from `CARGO_CRATE_NAME`, so every example gets its own variable without
 /// per-example plumbing.
 ///
-/// `NGRS_EXAMPLE_AUTOCLOSE_MS` is accepted as a shared fallback: it lets a
+/// `NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS` is accepted as a shared fallback: it lets a
 /// capture/smoke runner bound a whole batch without knowing every name.
 #[allow(dead_code)]
 pub fn autoclose_var() -> String {
@@ -86,12 +86,12 @@ pub fn autoclose_var() -> String {
         .trim_start_matches("gui_")
         .trim_start_matches("mock_")
         .to_ascii_uppercase();
-    format!("NGRS_{app}_AUTOCLOSE_MS")
+    format!("NATIVE_GUI_{app}_AUTOCLOSE_MS")
 }
 
 /// The shared fallback autoclose variable (see [`autoclose_var`]).
 #[allow(dead_code)]
-pub const AUTOCLOSE_FALLBACK_VAR: &str = "NGRS_EXAMPLE_AUTOCLOSE_MS";
+pub const AUTOCLOSE_FALLBACK_VAR: &str = "NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS";
 
 /// Reads a `*_MS` budget from `key`, rejecting values that are not integers.
 #[allow(dead_code)]
@@ -112,7 +112,7 @@ fn read_ms(key: &str) -> Option<Duration> {
 /// long enough to be photographed and then go away on its own. An unset
 /// variable means "no autoclose": the example behaves exactly as it does for
 /// a human and runs until its window closes (`gui_paint`'s original
-/// `NGRS_PAINT_AUTOCLOSE_MS` contract, generalized).
+/// `NATIVE_GUI_PAINT_AUTOCLOSE_MS` contract, generalized).
 #[derive(Clone, Copy, Debug)]
 #[allow(dead_code)]
 pub struct Autoclose {
@@ -260,7 +260,7 @@ where
 /// loop, so layout roots re-run their layout on resize (B-819) and callbacks
 /// registered through `Ui::on_*` fire. Without an autoclose budget,
 /// `run_until_closed` blocks in `wait_event` until the backend has an event
-/// (no polling). With `NGRS_<APP>_AUTOCLOSE_MS` /
+/// (no polling). With `NATIVE_GUI_<APP>_AUTOCLOSE_MS` /
 /// [`AUTOCLOSE_FALLBACK_VAR`] set, the loop polls instead and returns once
 /// the budget elapses, so capture and CI smoke runs of the example terminate
 /// deterministically (B-442).

@@ -1,4 +1,4 @@
-//! Example Browser: a branded launcher for every native nrg example.
+//! Example Browser: a branded launcher for every Native GUI example.
 //!
 //! Browse the catalog by category or search, read a short description and
 //! the example's own documentation, preview its screenshot from the capture
@@ -33,5 +33,5 @@ fn main() -> GuiResult<()> {
         return Ok(());
     }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    app::run("nrg Example Browser", ExampleBrowser::new(root))
+    app::run("native-gui Example Browser", ExampleBrowser::new(root))
 }

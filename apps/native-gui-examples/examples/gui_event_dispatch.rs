@@ -91,7 +91,7 @@ fn main() {
     let mut closed = false;
 
     // B-442: a capture/smoke runner can bound this run with
-    // NGRS_EVENT_DISPATCH_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    // NATIVE_GUI_EVENT_DISPATCH_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     while !closed {
         if autoclose.expired() {

@@ -55,7 +55,7 @@ pub fn create_showcase_log_envelopes() -> Vec<Envelope> {
         "[INFO] JWT session token refreshed for user usr_498194",
         "[WARN] Memory utilization on worker-node-03 reached 78% (soft limit 75%)",
         "[INFO] Background compaction job completed: reclaimed 14.2 MB",
-        "[ERROR] Database connection pool timed out after 5000ms\n  at db_pool::acquire (/src/db/pool.rs:142)\n  at checkout_handler (/src/handlers/checkout.rs:88)\n  at nrg_router::dispatch (/src/router.rs:210)",
+        "[ERROR] Database connection pool timed out after 5000ms\n  at db_pool::acquire (/src/db/pool.rs:142)\n  at checkout_handler (/src/handlers/checkout.rs:88)\n  at native_gui_router::dispatch (/src/router.rs:210)",
         "[WARN] Rate limit approaching threshold for client 192.168.1.104 (82/100 req/min)",
         "[INFO] Replicated WAL segment 000000010000003B to 3 replicas",
         "[INFO] gRPC connection established to telemetry-collector:4317",
@@ -65,7 +65,7 @@ pub fn create_showcase_log_envelopes() -> Vec<Envelope> {
         "[WARN] Disk write latency spike on /var/data/raft (92ms)",
         "[INFO] Automatic TLS certificate renewal checked: valid for 64 more days",
         "[ERROR] Failed to decrypt payload with current rotation key\n  at crypto::envelope_open (/src/security/crypto.rs:65)\n  caused by: KeyRotationMismatch(active_version=4, payload_version=2)",
-        "[INFO] Scheduled backup snapshot s3://backups-nrg/snapshot-20261007.tar.gz started",
+        "[INFO] Scheduled backup snapshot s3://backups-native-gui/snapshot-20261007.tar.gz started",
         "[INFO] Snapshot completed in 4.82s: total compressed size 48.3 MB",
         "[INFO] HTTP POST /api/v1/deployments received from admin user_01",
         "[WARN] Deployment verification check delayed: waiting for canary health check",
@@ -89,7 +89,7 @@ pub fn create_showcase_log_envelopes() -> Vec<Envelope> {
 
 /// Seeds `LogViewerApp` with realistic multi-level entries.
 pub fn seed_log_viewer<B: Backend>(app: &mut LogViewerApp, ui: &mut Ui<B>) -> GuiResult<()> {
-    app.path = Some(PathBuf::from("/var/log/nrg-cluster-api.log"));
+    app.path = Some(PathBuf::from("/var/log/native-gui-cluster-api.log"));
     for envelope in create_showcase_log_envelopes() {
         app.model.apply(envelope);
     }
@@ -154,7 +154,7 @@ pub fn log_viewer_tour() -> Tour<ShowcaseLogViewerApp> {
     Tour {
         app: "gui_log_viewer",
         title: "Log Viewer",
-        sample_data: "nrg-cluster-api.log: 26 realistic multi-level log entries from a distributed cluster \
+        sample_data: "native-gui-cluster-api.log: 26 realistic multi-level log entries from a distributed cluster \
 manager and API gateway with Info, Warn, and Error severities and detailed stack traces.",
         steps: vec![
             Step {
@@ -639,7 +639,7 @@ pub fn create_showcase_jobs() -> Vec<Job> {
     j1.log_buffer = vec![
         LogEntry::new(StreamKind::Stdout, "    Checking native-gui-core v1.0.0 (/workspace/crates/native-gui-core)", Duration::from_millis(150)),
         LogEntry::new(StreamKind::Stdout, "    Checking native-gui-mock v1.0.0 (/workspace/crates/native-gui-mock)", Duration::from_millis(380)),
-        LogEntry::new(StreamKind::Stdout, "    Checking nrg v1.0.0 (/workspace/crates/native-gui)", Duration::from_millis(610)),
+        LogEntry::new(StreamKind::Stdout, "    Checking Native GUI v1.0.0 (/workspace/crates/native-gui)", Duration::from_millis(610)),
         LogEntry::new(StreamKind::Stdout, "    Finished dev [unoptimized + debuginfo] in 0.82s", Duration::from_millis(820)),
     ];
 
@@ -662,7 +662,7 @@ pub fn create_showcase_jobs() -> Vec<Job> {
         LogEntry::new(StreamKind::Stdout, "    Checking clippy lints across 3 packages...", Duration::from_millis(100)),
         LogEntry::new(StreamKind::Stderr, "error: unneeded `return` statement", Duration::from_millis(350)),
         LogEntry::new(StreamKind::Stderr, "  --> crates/native-gui/src/lib.rs:88:9", Duration::from_millis(360)),
-        LogEntry::new(StreamKind::Stderr, "error: could not compile `nrg` (lib) due to 1 previous error", Duration::from_millis(510)),
+        LogEntry::new(StreamKind::Stderr, "error: could not compile `native-gui` (lib) due to 1 previous error", Duration::from_millis(510)),
     ];
 
     let mut j4 = Job::new(JobId(4), "code-format", "cargo", &["fmt", "--check"]);
@@ -1152,7 +1152,7 @@ impl ProcessMonitorApp {
         let sample_output = "out | cargo check --workspace --all-targets\n\
 out |    Compiling native-gui-core v1.0.0\n\
 out |    Compiling native-gui-mock v1.0.0\n\
-out |    Compiling nrg v1.0.0\n\
+out |    Compiling Native GUI v1.0.0\n\
 out |     Finished dev [unoptimized + debuginfo] target(s) in 1.24s\n\
 out | build finished successfully";
 

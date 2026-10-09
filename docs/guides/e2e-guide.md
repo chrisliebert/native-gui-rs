@@ -1,6 +1,6 @@
 # End-to-End (E2E) Testing Guide
 
-`nrg` features a native, cross-platform end-to-end testing subsystem gated behind the `e2e` Cargo feature. It allows developers and automated agents to write user journey tests once and execute them against the headless `Mock` backend for rapid CI or directly against native platform backends (`Win32` on Windows, `GTK4` on Linux, and `Cocoa` on macOS).
+`native-gui` features a native, cross-platform end-to-end testing subsystem gated behind the `e2e` Cargo feature. It allows developers and automated agents to write user journey tests once and execute them against the headless `Mock` backend for rapid CI or directly against native platform backends (`Win32` on Windows, `GTK4` on Linux, and `Cocoa` on macOS).
 
 Tests can run **in-process** using the strongly typed Rust API (`Driver`, `ScenarioRegistry`) or **out-of-process** via the line-delimited JSON-RPC remote driver protocol (`RemoteDriverServer`, `native-gui-mcp` tools).
 
@@ -263,7 +263,7 @@ The `native-gui-mcp` stdio server exposes dedicated tools for AI pair-programmin
   `widget_tree.txt`, `events.log`, `error.txt`) and previews the error report and
   the recent event log tail — the fastest way to triage a failed run.
 
-All artifact tools read from the harness artifacts root (`NRG_E2E_ARTIFACTS_DIR`
+All artifact tools read from the harness artifacts root (`NATIVE_GUI_E2E_ARTIFACTS_DIR`
 when set, otherwise `target/native-gui-e2e`), and run the scenario first only when no
 bundle exists.
 
@@ -283,14 +283,14 @@ cargo run -p native-gui-mcp -- --tool e2e_artifacts '{"scenario":"login_flow"}'
 
 ---
 
-## 8. Backend Selection (`NRG_E2E_BACKEND`) & CI Matrix
+## 8. Backend Selection (`NATIVE_GUI_E2E_BACKEND`) & CI Matrix
 
-E2E scenarios adapt automatically to the active backend specified by the `NRG_E2E_BACKEND` environment variable:
+E2E scenarios adapt automatically to the active backend specified by the `NATIVE_GUI_E2E_BACKEND` environment variable:
 
-- `NRG_E2E_BACKEND=mock`: Headless in-memory test backend. Runs everywhere with zero display requirements.
-- `NRG_E2E_BACKEND=gtk`: Native Linux GTK4 backend. Requires `libgtk-4-dev` and a display server (or `Xvfb`).
-- `NRG_E2E_BACKEND=win32`: Native Windows Win32 backend. Requires Windows host (`windows-latest` in CI).
-- `NRG_E2E_BACKEND=cocoa`: Native macOS Cocoa/AppKit backend. Requires macOS host (`macos-latest` in CI).
+- `NATIVE_GUI_E2E_BACKEND=mock`: Headless in-memory test backend. Runs everywhere with zero display requirements.
+- `NATIVE_GUI_E2E_BACKEND=gtk`: Native Linux GTK4 backend. Requires `libgtk-4-dev` and a display server (or `Xvfb`).
+- `NATIVE_GUI_E2E_BACKEND=win32`: Native Windows Win32 backend. Requires Windows host (`windows-latest` in CI).
+- `NATIVE_GUI_E2E_BACKEND=cocoa`: Native macOS Cocoa/AppKit backend. Requires macOS host (`macos-latest` in CI).
 
 In GitHub Actions workflows:
 ```yaml
@@ -303,7 +303,7 @@ In GitHub Actions workflows:
 - name: Run Win32 E2E Scenarios
   run: cargo test --features "e2e,windows-backend" --test e2e_reference_suites
   env:
-    NRG_E2E_BACKEND: win32
+    NATIVE_GUI_E2E_BACKEND: win32
 ```
 
   The GTK step above is wired in `.github/workflows/ci.yml` and passed locally on

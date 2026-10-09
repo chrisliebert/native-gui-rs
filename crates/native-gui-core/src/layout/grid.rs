@@ -1,7 +1,7 @@
 //! Owned native-GUI grid layout solver (B-1094 / LAYOUT-OWN-008 / B-1080).
 //!
 //! Implements the frozen grid contract from `docs/design/owned-layout-engine.md`
-//! (sections 2, 3, and 7) as an nrg-owned solver, consistent with the owned
+//! (sections 2, 3, and 7) as an native-gui-owned solver, consistent with the owned
 //! flexbox solver in [`super::flex`]:
 //!
 //! - Track sizing: `Fixed(px)`, `Percent(%)`, `Flex(fr)`, `Auto`, and `MinMax(min, max)`.

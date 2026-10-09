@@ -40,7 +40,7 @@ class FormTaskAdapter:
             raise ValueError(f"unsupported framework for form adapter: {framework}")
         self.framework = framework
         self.meta = FRAMEWORK_METADATA.get(framework, FRAMEWORK_METADATA.get(canonical, {}))
-        self.output_dir = output_dir or Path(tempfile.gettempdir()) / "nrg_bench_form"
+        self.output_dir = output_dir or Path(tempfile.gettempdir()) / "native_gui_bench_form"
         self.state = FormState()
 
     def run(self, start_request: dict[str, Any]) -> dict[str, Any]:
@@ -146,7 +146,7 @@ class FormTaskAdapter:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="W1 Settings Form Task Adapter")
-    parser.add_argument("--framework", default="nrg", choices=["nrg", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"])
+    parser.add_argument("--framework", default="native-gui", choices=["native-gui", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"])
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--synthetic", action="store_true", help="Run fixture-only simulated work")
     args = parser.parse_args()

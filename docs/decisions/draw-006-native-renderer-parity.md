@@ -27,11 +27,11 @@ This document establishes the **normative execution contract** that every native
    The portable display-list command stream must render with visual and topological equivalence across:
    - **Win32:** Hardware-accelerated Direct2D 1.1 + DirectWrite + WIC (per DRAW-005).
    - **Linux:** GTK4 `GtkDrawingArea` + Cairo 2D vector context + Pango text layout.
-   - **macOS:** AppKit `NSView` (`NRGCanvasView`) + Quartz 2D Core Graphics (`CGContextRef`) + Core Text (`CTFramesetterRef` / `CTLineRef`).
+   - **macOS:** AppKit `NSView` (`NativeGuiCanvasView`) + Quartz 2D Core Graphics (`CGContextRef`) + Core Text (`CTFramesetterRef` / `CTLineRef`).
    - **Headless / Test:** `MockBackend` reference command verification and `tiny-skia` deterministic reference rasterization.
 
 2. **Inversion-of-Control Elimination (Zero Paint Callbacks):**
-   Classic desktop GUI toolkits (wxWidgets `EVT_PAINT`, Win32 raw `WM_PAINT`, Qt `paintEvent`) invert control by invoking user callbacks during the OS paint pass. In modern composited window managers (Windows DWM, Wayland compositors, macOS WindowServer), executing application code inside paint handlers triggers re-entrancy bugs, synchronization deadlocks, missed damage regions, layout recalculation thrashing, and dropped frames. nrg eliminates paint callbacks entirely: the OS paint pass consumes only pre-validated, immutable retained scene data.
+   Classic desktop GUI toolkits (wxWidgets `EVT_PAINT`, Win32 raw `WM_PAINT`, Qt `paintEvent`) invert control by invoking user callbacks during the OS paint pass. In modern composited window managers (Windows DWM, Wayland compositors, macOS WindowServer), executing application code inside paint handlers triggers re-entrancy bugs, synchronization deadlocks, missed damage regions, layout recalculation thrashing, and dropped frames. native-gui eliminates paint callbacks entirely: the OS paint pass consumes only pre-validated, immutable retained scene data.
 
 3. **Pixel-Perfect Alignment and Coordinate Guarantees:**
    All public drawing extents, path coordinates, and pointer input events operate in **96-DPI Device-Independent Pixels (DIPs)**. Vector geometry, clipping boundaries, and pointer hit-testing must maintain sub-pixel mathematical alignment across fractional display scaling (100%, 125%, 150%, 175%, 200%, 250%, 300%).
@@ -172,7 +172,7 @@ At 100% display scaling (standard density), 1 DIP corresponds to exactly 1.0 phy
 |---|---|---|---|
 | **Win32** | `GetDpiForWindow(hwnd)` | $\text{scale} = \frac{\text{dpi}}{96.0}$. Handled natively by Direct2D via `target.SetDpi(dpi, dpi)` or explicit transform scaling. | Origin `(0.0, 0.0)` at top-left. $Y$ increases downward. Direct2D standard. |
 | **GTK4** | `widget.scale_factor()` or `gdk_surface_get_scale_factor()` | Cairo context defaults to 1.0; backend applies `cairo_scale(cr, scale, scale)` or respects GTK4 compositor scaling. | Origin `(0.0, 0.0)` at top-left. $Y$ increases downward. Cairo standard. |
-| **Cocoa** | `window.backingScaleFactor` | Quartz 2D operates in points. AppKit points equal DIPs (1 pt = 1 DIP). Backing store scales automatically. | Origin is natively bottom-left. `NRGCanvasView` overrides `isFlipped -> YES` so `(0.0, 0.0)` is top-left and $Y$ increases downward. |
+| **Cocoa** | `window.backingScaleFactor` | Quartz 2D operates in points. AppKit points equal DIPs (1 pt = 1 DIP). Backing store scales automatically. | Origin is natively bottom-left. `NativeGuiCanvasView` overrides `isFlipped -> YES` so `(0.0, 0.0)` is top-left and $Y$ increases downward. |
 
 ### 5.3 Anti-Aliased Sub-Pixel Positioning
 
@@ -259,7 +259,7 @@ In accordance with DRAW-005:
 
 When a Canvas widget is removed from the UI hierarchy via `Ui::remove(canvas_id)`:
 1. **Window / Control Destruction:**
-   - Win32: `DestroyWindow(hwnd)` is called; window subclassing hooks and window properties (`NRG_CANVAS_SCENE`, `NRG_BG_BRUSH`) are removed.
+   - Win32: `DestroyWindow(hwnd)` is called; window subclassing hooks and window properties (`NATIVE_GUI_CANVAS_SCENE`, `NATIVE_GUI_BG_BRUSH`) are removed.
    - GTK4: The `GtkDrawingArea` is unparented from its container; draw functions and gesture event controllers are detached and freed.
    - Cocoa: `[canvasView removeFromSuperview]` is invoked; delegate references are released.
 2. **Resource Deallocation:**

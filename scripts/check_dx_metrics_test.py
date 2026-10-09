@@ -115,24 +115,24 @@ class RenderTests(unittest.TestCase):
         repo = Path(__file__).resolve().parents[1]
         manifest = (repo / check_dx_metrics.MANIFEST).read_text(encoding="utf-8")
         rendered = check_dx_metrics.render_manifest(manifest, repo)
-        original_dep = check_dx_metrics.tomllib.loads(manifest)["dependencies"]["nrg"]
-        rendered_dep = check_dx_metrics.tomllib.loads(rendered)["dependencies"]["nrg"]
+        original_dep = check_dx_metrics.tomllib.loads(manifest)["dependencies"]["native-gui"]
+        rendered_dep = check_dx_metrics.tomllib.loads(rendered)["dependencies"]["native-gui"]
         self.assertIs(original_dep["default-features"], False)
         self.assertTrue({"mock", "routes"} <= set(original_dep["features"]))
         self.assertEqual(rendered_dep["features"], original_dep["features"])
 
-    def test_manifest_renders_canonical_nrg_dependency(self) -> None:
+    def test_manifest_renders_canonical_native_gui_dependency(self) -> None:
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            f'nrg = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", default-features = false }}\n'
+            f'native-gui = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", default-features = false }}\n'
         )
         repo = Path("/tmp/fake-repo")
         rendered = check_dx_metrics.render_manifest(manifest, repo)
-        expected_path = (repo / "crates" / "nrg").resolve().as_posix()
+        expected_path = (repo / "crates" / "native-gui").resolve().as_posix()
         self.assertIn('name = "starter-check"', rendered)
         self.assertIn(
-            f'nrg = {{ path = "{expected_path}", default-features = false }}',
+            f'native-gui = {{ path = "{expected_path}", default-features = false }}',
             rendered,
         )
         self.assertNotIn("{{project-name}}", rendered)
@@ -142,12 +142,12 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            f'nrg = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
+            f'native-gui = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
             'default-features = false }\n'
         )
         repo = Path("/tmp/fake-repo")
         rendered = check_dx_metrics.render_manifest(manifest, repo)
-        expected_path = (repo / "crates" / "nrg").resolve().as_posix()
+        expected_path = (repo / "crates" / "native-gui").resolve().as_posix()
         self.assertIn('name = "starter-check"', rendered)
         self.assertIn(f'path = "{expected_path}"', rendered)
         self.assertNotIn("{{project-name}}", rendered)
@@ -157,17 +157,17 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            f'native-gui-rs = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
+            f'native-gui = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
             'default-features = false }\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            facade = repo / "crates" / "nrg"
+            facade = repo / "crates" / "native-gui"
             facade.mkdir(parents=True)
             rendered = check_dx_metrics.render_manifest(manifest, repo)
             expected_path = facade.resolve().as_posix()
             self.assertIn(
-                f'native-gui-rs = {{ path = "{expected_path}", default-features = false }}',
+                f'native-gui = {{ path = "{expected_path}", default-features = false }}',
                 rendered,
             )
 
@@ -175,15 +175,15 @@ class RenderTests(unittest.TestCase):
         manifest = (
             '[package]\nname = "{{project-name}}"\n\n'
             '[dependencies]\n'
-            f'nrg = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", default-features = false }}\n'
+            f'native-gui = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", default-features = false }}\n'
             'serde = { version = "1", features = ["derive"] }\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
             rendered = check_dx_metrics.render_manifest(manifest, repo)
-            expected_path = (repo / "crates" / "nrg").resolve().as_posix()
+            expected_path = (repo / "crates" / "native-gui").resolve().as_posix()
             self.assertIn(
-                f'nrg = {{ path = "{expected_path}", default-features = false }}',
+                f'native-gui = {{ path = "{expected_path}", default-features = false }}',
                 rendered,
             )
             self.assertEqual(
@@ -193,7 +193,7 @@ class RenderTests(unittest.TestCase):
 
     def test_manifest_renders_facade_dependency_table(self) -> None:
         manifest = (
-            '[dependencies.native-gui-rs]\n'
+            '[dependencies.native-gui]\n'
             f'git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}"\n'
             'default-features = false\n'
         )
@@ -201,20 +201,20 @@ class RenderTests(unittest.TestCase):
             repo = Path(tmp)
             rendered = check_dx_metrics.render_manifest(manifest, repo)
             parsed = check_dx_metrics.tomllib.loads(rendered)
-            expected_path = (repo / "crates" / "nrg").resolve().as_posix()
+            expected_path = (repo / "crates" / "native-gui").resolve().as_posix()
             self.assertEqual(
-                parsed["dependencies"]["native-gui-rs"],
+                parsed["dependencies"]["native-gui"],
                 {"path": expected_path, "default-features": False},
             )
 
     def test_manifest_preserves_features_and_removes_git_revision(self) -> None:
         manifest = (
             '[dependencies]\n'
-            f'nrg = {{ rev = "abc123", git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
+            f'native-gui = {{ rev = "abc123", git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
             'features = ["cocoa-backend"], default-features = false }\n'
         )
         rendered = check_dx_metrics.render_manifest(manifest, Path("/tmp/repo"))
-        dep = check_dx_metrics.tomllib.loads(rendered)["dependencies"]["nrg"]
+        dep = check_dx_metrics.tomllib.loads(rendered)["dependencies"]["native-gui"]
         self.assertEqual(dep["features"], ["cocoa-backend"])
         self.assertIs(dep["default-features"], False)
         self.assertNotIn("git", dep)
@@ -222,7 +222,7 @@ class RenderTests(unittest.TestCase):
 
     def test_manifest_renders_dependency_table(self) -> None:
         manifest = (
-            '[dependencies.nrg]\n'
+            '[dependencies.native-gui]\n'
             f'git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}"\n'
             'default-features = false\nfeatures = ["property-grid"]\n'
             '[features]\ndefault = []\n'
@@ -231,18 +231,18 @@ class RenderTests(unittest.TestCase):
         repo = Path("/tmp/repo")
         rendered = check_dx_metrics.render_manifest(manifest, repo)
         parsed = check_dx_metrics.tomllib.loads(rendered)
-        expected_path = (repo / "crates" / "nrg").resolve().as_posix()
-        self.assertEqual(parsed["dependencies"]["nrg"]["path"], expected_path)
-        self.assertEqual(parsed["dependencies"]["nrg"]["features"], ["property-grid"])
+        expected_path = (repo / "crates" / "native-gui").resolve().as_posix()
+        self.assertEqual(parsed["dependencies"]["native-gui"]["path"], expected_path)
+        self.assertEqual(parsed["dependencies"]["native-gui"]["features"], ["property-grid"])
         self.assertEqual(parsed["features"]["default"], [])
 
     def test_registry_requirement_cannot_be_masked_by_rendering(self) -> None:
-        manifest = '[dependencies]\nnrg = { version = "1.0", default-features = false }\n'
+        manifest = '[dependencies]\nnative-gui = { version = "1.0", default-features = false }\n'
         with self.assertRaisesRegex(ValueError, "unpublished"):
             check_dx_metrics.render_manifest(manifest, Path("/tmp/repo"))
 
     def test_missing_dependency_cannot_be_masked_by_rendering(self) -> None:
-        with self.assertRaisesRegex(ValueError, "nrg must use"):
+        with self.assertRaisesRegex(ValueError, "native-gui must use"):
             check_dx_metrics.render_manifest("[dependencies]\n", Path("/tmp/repo"))
 
 
@@ -250,20 +250,20 @@ class ManifestTests(unittest.TestCase):
     def test_git_dependency_passes(self) -> None:
         manifest = (
             '[dependencies]\n'
-            f'nrg = {{ default-features = false, git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}" }}\n'
+            f'native-gui = {{ default-features = false, git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}" }}\n'
         )
         self.assertEqual(check_dx_metrics.scan_manifest(manifest), [])
 
     def test_crates_io_requirements_are_flagged(self) -> None:
         for dep in ('"1.0"', '{ version = "1.0", default-features = false }'):
             with self.subTest(dep=dep):
-                issues = check_dx_metrics.scan_manifest(f"[dependencies]\nnrg = {dep}\n")
+                issues = check_dx_metrics.scan_manifest(f"[dependencies]\nnative-gui = {dep}\n")
                 self.assertTrue(any("crates.io" in issue for issue in issues), issues)
 
     def test_git_with_version_requirement_is_flagged(self) -> None:
         manifest = (
             '[dependencies]\n'
-            f'nrg = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
+            f'native-gui = {{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", '
             'version = "1.0", default-features = false }\n'
         )
         self.assertTrue(any("unpublished" in issue for issue in check_dx_metrics.scan_manifest(manifest)))
@@ -276,7 +276,7 @@ class ManifestTests(unittest.TestCase):
             f'{{ git = "{check_dx_metrics.NATIVE_GUI_GIT_URL}", default-features = true }}',
         ):
             with self.subTest(dep=dep):
-                self.assertTrue(check_dx_metrics.scan_manifest(f"[dependencies]\nnrg = {dep}\n"))
+                self.assertTrue(check_dx_metrics.scan_manifest(f"[dependencies]\nnative-gui = {dep}\n"))
 
     def test_invalid_toml_is_reported(self) -> None:
         self.assertTrue(any("invalid TOML" in issue for issue in check_dx_metrics.scan_manifest("[dependencies")))

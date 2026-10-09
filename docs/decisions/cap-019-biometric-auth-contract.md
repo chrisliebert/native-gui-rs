@@ -21,7 +21,7 @@ Users expect platform-native verification flows:
 - Windows **Windows Hello** (fingerprint, facial recognition, or PIN) via `UserConsentVerifier`;
 - Linux **Polkit** or **PAM** agent authentication dialogs.
 
-Currently, `nrg` has:
+Currently, `native-gui` has:
 1. **No biometric or secure user verification surface.** Applications wanting to verify user identity
    are forced to build custom in-window password text boxes. Custom password boxes cannot access secure
    enclaves, biometrics, hardware security keys, or system-managed PIN verification.

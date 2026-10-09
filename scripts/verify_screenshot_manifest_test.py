@@ -76,9 +76,9 @@ class ScreenshotManifestVerifierTests(unittest.TestCase):
             gallery.write_text("\n".join(gallery_lines), encoding="utf-8")
             env = os.environ.copy()
             env.update(
-                NGRS_MANIFEST=str(manifest),
-                NGRS_GALLERY=str(gallery),
-                NGRS_EXAMPLES_DIR=str(examples),
+                NATIVE_GUI_MANIFEST=str(manifest),
+                NATIVE_GUI_GALLERY=str(gallery),
+                NATIVE_GUI_EXAMPLES_DIR=str(examples),
             )
             return subprocess.run(
                 ["bash", str(VERIFIER)],

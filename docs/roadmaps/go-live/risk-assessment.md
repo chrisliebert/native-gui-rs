@@ -94,7 +94,7 @@ only yanked, which leaves a permanent scar on the version.
 - Phase 5 runs `cargo package --workspace` / `cargo publish --dry-run -p native-gui-core` in
   the trial export **before** any real publish.
 - Phase 8 publishes in strict dependency order
-  (`native-gui-core` → `native-gui-mock` → backends → `nrg`), waiting for each to index, and checks
+  (`native-gui-core` → `native-gui-mock` → backends → `native-gui`), waiting for each to index, and checks
   docs.rs after.
 - `cargo login` and each `cargo publish` require explicit confirmation with the exact
   command shown.

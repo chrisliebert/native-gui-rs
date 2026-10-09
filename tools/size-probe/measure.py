@@ -257,7 +257,7 @@ def run_bloat(manifest_path: Path, profile: str, backend: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="NRG Size Probe & Budget Guardrail (B-826)")
+    parser = argparse.ArgumentParser(description="Native GUI Size Probe & Budget Guardrail (B-826)")
     parser.add_argument(
         "--profile",
         default="release-small",
@@ -408,7 +408,7 @@ def main() -> int:
 
     # Formatted terminal report
     print("\n" + "=" * 78)
-    print(" NRG SIZE-PROBE & BUDGET GUARDRAIL REPORT (B-826 / LEAN-P5)")
+    print(" Native GUI SIZE-PROBE & BUDGET GUARDRAIL REPORT (B-826 / LEAN-P5)")
     print("=" * 78)
     print(f" Host OS : {host_os.capitalize()}")
     print(f" Backend : {backend}")

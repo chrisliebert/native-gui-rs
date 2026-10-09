@@ -3286,14 +3286,14 @@ fn functional_tray_icon_lifecycle_and_mock_contract() {
 
     // 1. Initial creation
     let tray_id = ui
-        .create_tray_icon("NRG Background Service")
+        .create_tray_icon("Native GUI Background Service")
         .expect("create tray icon");
     assert_eq!(tray_id, TrayIconId(1));
 
     // Verify Ui model state
     let spec = ui.tray_icon(tray_id).expect("spec should exist in Ui");
     assert_eq!(spec.id, tray_id);
-    assert_eq!(spec.tooltip, "NRG Background Service");
+    assert_eq!(spec.tooltip, "Native GUI Background Service");
     assert_eq!(spec.menu, None);
     assert!(spec.visible);
     assert_eq!(spec.icon_bytes, None);
@@ -3305,7 +3305,7 @@ fn functional_tray_icon_lifecycle_and_mock_contract() {
         .get(&tray_id)
         .expect("mock state should exist");
     assert_eq!(mock_state.id, tray_id);
-    assert_eq!(mock_state.tooltip, "NRG Background Service");
+    assert_eq!(mock_state.tooltip, "Native GUI Background Service");
     assert_eq!(mock_state.menu, None);
     assert!(mock_state.visible);
     assert_eq!(mock_state.icon_bytes, None);
@@ -3530,24 +3530,24 @@ fn functional_autoclose_env_contract_bounds_a_mock_run() {
     let resolved = native_gui::autoclose::resolve(
         Some("gui_todo_board"),
         env(&[
-            ("NGRS_TODO_BOARD_AUTOCLOSE_MS", "30"),
-            ("NGRS_EXAMPLE_AUTOCLOSE_MS", "45000"),
+            ("NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS", "30"),
+            ("NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS", "45000"),
         ]),
     )
     .expect("the runner's environment must resolve a budget");
     assert_eq!(resolved.budget(), std::time::Duration::from_millis(30));
-    assert_eq!(resolved.source(), "NGRS_TODO_BOARD_AUTOCLOSE_MS");
+    assert_eq!(resolved.source(), "NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS");
 
     let fallback_only = native_gui::autoclose::resolve(
         Some("gui_todo_board"),
-        env(&[("NGRS_EXAMPLE_AUTOCLOSE_MS", "45000")]),
+        env(&[("NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS", "45000")]),
     )
     .expect("the shared fallback bounds the batch");
     assert_eq!(
         fallback_only.budget(),
         std::time::Duration::from_millis(45000)
     );
-    assert_eq!(fallback_only.source(), "NGRS_EXAMPLE_AUTOCLOSE_MS");
+    assert_eq!(fallback_only.source(), "NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS");
 
     assert_eq!(
         native_gui::autoclose::resolve(Some("gui_todo_board"), env(&[])),

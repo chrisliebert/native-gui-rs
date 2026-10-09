@@ -49,7 +49,7 @@ struct Fixture {
 impl Fixture {
     fn new(label: &str) -> Self {
         let scratch = std::env::temp_dir().join(format!(
-            "ngrs_download_walkthrough_{label}_{}",
+            "native_gui_download_walkthrough_{label}_{}",
             download_manager_core::now_ms()
         ));
         let dest_dir = scratch.join("downloads");

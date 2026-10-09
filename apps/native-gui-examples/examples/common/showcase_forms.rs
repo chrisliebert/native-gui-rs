@@ -290,7 +290,7 @@ impl<B: Backend> App<B> for ShowcaseCalculatorApp {
                 } else if item_id == ids.mi_paste {
                     let _ = ui.set_text(ids.status, "Pasted");
                 } else if item_id == ids.mi_about {
-                    let _ = ui.set_text(ids.status, "Calculator — nrg demo (v0.1.1)");
+                    let _ = ui.set_text(ids.status, "Calculator — Native GUI demo (v0.1.1)");
                 }
             }
             _ => {}
@@ -451,7 +451,7 @@ pub fn calculator_tour() -> Tour<ShowcaseCalculatorApp> {
                 },
                 expect: Some(Expect {
                     widget: calc_status,
-                    contains: "Calculator — nrg demo",
+                    contains: "Calculator — Native GUI demo",
                 }),
             },
             Step {

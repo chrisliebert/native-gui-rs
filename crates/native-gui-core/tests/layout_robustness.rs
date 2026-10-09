@@ -1,4 +1,4 @@
-//! NRG Owned Layout Engine Robustness, Fuzzing, and Performance Gate (B-1096 / B-1080).
+//! Native GUI Owned Layout Engine Robustness, Fuzzing, and Performance Gate (B-1096 / B-1080).
 //!
 //! Validates:
 //! - AC-2 & AC-3: Differential parity and 54-fixture independent geometry corpus verification

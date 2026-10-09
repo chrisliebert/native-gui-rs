@@ -625,7 +625,7 @@ impl HttpTransport {
             format!("Host: {}:{}\r\n", parsed.host, parsed.port)
         };
         request_bytes.extend_from_slice(host_header.as_bytes());
-        request_bytes.extend_from_slice(b"User-Agent: nrg-http-inspector/1.0\r\n");
+        request_bytes.extend_from_slice(b"User-Agent: native-gui-http-inspector/1.0\r\n");
         request_bytes.extend_from_slice(b"Connection: close\r\n");
 
         // Custom headers
@@ -1340,7 +1340,7 @@ impl InspectorApp {
         fixture_col.add_request(
             HttpRequest::new(HttpMethod::Post, format!("http://127.0.0.1:{port}/post"))
                 .with_header("Content-Type", "application/json")
-                .with_body(r#"{"service": "nrg-inspector", "status": "active"}"#),
+                .with_body(r#"{"service": "native-gui-inspector", "status": "active"}"#),
         );
         fixture_col.add_request(
             HttpRequest::new(HttpMethod::Put, format!("http://127.0.0.1:{port}/put"))
@@ -1356,7 +1356,7 @@ impl InspectorApp {
         );
         fixture_col.add_request(
             HttpRequest::new(HttpMethod::Get, format!("http://127.0.0.1:{port}/headers"))
-                .with_header("X-Custom-Client", "nrg-test-suite"),
+                .with_header("X-Custom-Client", "native-gui-test-suite"),
         );
         fixture_col.add_request(HttpRequest::new(
             HttpMethod::Get,

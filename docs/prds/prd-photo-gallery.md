@@ -1,10 +1,10 @@
-# PRD: nrg Photo Gallery Example
+# PRD: native-gui Photo Gallery Example
 
 ## 1. Product overview
 
 ### 1.1 Document title and version
 
-- PRD: nrg photo gallery example
+- PRD: native-gui photo gallery example
 - Version: 1.0
 - Date: 2026-09-12
 - Epic design for backlog rows `B-233` (epic) and `PG-100`–`PG-117`; see `docs/backlog.md`.
@@ -117,7 +117,7 @@ There is no authentication model. The application inherits the operating system 
 - **Async pipeline** (Priority: P0)
   - Scanning and thumbnail generation run off the UI thread through the `UiProxy` task channel (B-149); the UI thread only applies results.
   - Bounded work queue, per-generation cancellation, stale-result dropping, and at most two concurrent image decodes.
-  - Thumbnail cache under `<app_data_dir>/nrg/photo-gallery/cache/`; cache keys include path, source modified time, source size, and target geometry, so a changed file regenerates automatically.
+  - Thumbnail cache under `<app_data_dir>/native-gui/photo-gallery/cache/`; cache keys include path, source modified time, source size, and target geometry, so a changed file regenerates automatically.
 - **Error handling** (Priority: P0)
   - Unreadable/corrupt supported files mark the tile with an error badge and a reason in the inspector; unsupported files are skipped silently; folder-level errors surface in the app (alert/status), never as a panic.
   - The core contains no `unwrap`/`expect` on user-controlled data.
@@ -270,7 +270,7 @@ Tasks: PG-110, PG-112, PG-114.
 Acceptance criteria:
 
 - Scanning and thumbnail generation run off the UI thread; the window accepts input throughout (no blocking call in the event loop).
-- At most two images are decoded concurrently; thumbnails are written atomically into `<app_data_dir>/nrg/photo-gallery/cache/`.
+- At most two images are decoded concurrently; thumbnails are written atomically into `<app_data_dir>/native-gui/photo-gallery/cache/`.
 - Cache keys include source path, modified time, size, and target geometry; changing a source file regenerates its thumbnail (unit-tested).
 - Changing folders cancels pending work; stale thumbnails never appear in the new album (generation check, unit-tested).
 - A corrupt image fails only its own tile; the rest of the album continues.
@@ -502,13 +502,13 @@ sequenceDiagram
 ### 7.4 Thumbnail cache
 
 - Target geometry: 320×240 source pixels (2× the 160×120 display tile), cover-cropped via `resize_to_fill`, encoded JPEG (quality 82) for opacity-free formats; PNG with alpha is letterboxed onto a neutral background before encoding so tiles are uniform.
-- Cache path: `<app_data_dir>/nrg/photo-gallery/cache/<key>.jpg` where `<key>` is a documented, dependency-free FNV-1a hash over `canonical_path | modified_ns | size | "320x240"`. No crypto dependency; stability is unit-tested.
+- Cache path: `<app_data_dir>/native-gui/photo-gallery/cache/<key>.jpg` where `<key>` is a documented, dependency-free FNV-1a hash over `canonical_path | modified_ns | size | "320x240"`. No crypto dependency; stability is unit-tested.
 - Writes are atomic (`.tmp` + rename), matching the todo-board/preferences pattern; a torn cache file can never be read.
 - Cleanup: v1 does not evict (documented); a size-bounded LRU pass is a follow-up candidate.
 
 ### 7.5 Persistence
 
-`<app_data_dir>/nrg/photo-gallery/library.json`
+`<app_data_dir>/native-gui/photo-gallery/library.json`
 
 ```json
 {

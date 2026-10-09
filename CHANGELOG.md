@@ -7,6 +7,15 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- Size measurement now looks for `libnative_gui.rlib`, the artifact Cargo emits
+  for the `native-gui` package (B-1112). The old `libnrg.rlib` path would miss
+  the release library.
+- Removed remaining `nrg` / `ngrs` identity residue from the current tree (B-1111).
+  Product copy, package keys, app-data paths, sample strings, MCP server key,
+  and runtime class names now use Native GUI / `native-gui` / `native_gui`.
+  Historical backlog, defense records, and changelog entries keep the old name
+  where changing them would falsify the record. The local checkout folder and
+  GitHub remote rename remain operator actions (B-1086).
 - Serde and `serde_json` are no longer enabled by the default `full` feature.
   Enable `serde` explicitly for serialization derives and JSON window-state
   helpers; the geometry model and display-clamping APIs remain available without it.

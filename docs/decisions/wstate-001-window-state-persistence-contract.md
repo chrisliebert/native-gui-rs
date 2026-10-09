@@ -58,7 +58,7 @@ However, naive geometry restoration causes severe usability failures in modern m
 4. **Wayland Compositor Restrictions:** Under Wayland, client-side positioning is intentionally disabled for
    security. Unconditional calls to set coordinates cause console spam, compositor protocol warnings, or hard errors.
 
-`nrg` resolves these tensions with a unified, cross-platform persistence API that normalizes coordinates,
+`native-gui` resolves these tensions with a unified, cross-platform persistence API that normalizes coordinates,
 clamps aggressively to visible work areas, and degrades cleanly on restricted display servers.
 
 ---
@@ -246,7 +246,7 @@ Before applying any persisted `WindowState`, `apply_window_state` executes the n
 
 - **Normal Bounds Capture:**
   - Query `[window frame]` and convert to logical points.
-  - Coordinate Inversion: Cocoa uses bottom-left origin; `nrg` normalizes to top-left origin:
+  - Coordinate Inversion: Cocoa uses bottom-left origin; `native-gui` normalizes to top-left origin:
     `y_nrg = screen_height - (frame.origin.y + frame.size.height)`.
   - Maximized state: `[window isZoomed]`.
   - Fullscreen state: `([window styleMask] & NSWindowStyleMaskFullScreen) != 0`.

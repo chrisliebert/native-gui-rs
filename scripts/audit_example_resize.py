@@ -230,12 +230,12 @@ def audit(example: str, binary: Path, out: Path, args) -> dict:
             "XDG_CONFIG_HOME": str(profile / "config"),
             "XDG_DATA_HOME": str(profile / "data"),
             "XDG_CACHE_HOME": str(profile / "cache"),
-            "NGRS_FILE_MANAGER_FOLDER": str(profile),
-            "NGRS_BATCH_RENAMER_FOLDER": str(profile),
+            "NATIVE_GUI_FILE_MANAGER_FOLDER": str(profile),
+            "NATIVE_GUI_BATCH_RENAMER_FOLDER": str(profile),
         }
     )
     if args.gallery_folder:
-        env["NGRS_GALLERY_FOLDER"] = str(args.gallery_folder)
+        env["NATIVE_GUI_GALLERY_FOLDER"] = str(args.gallery_folder)
     log = open(out / f"{example}.log", "w", encoding="utf-8")
     spawn_kwargs = {}
     if sys.platform != "win32":
@@ -329,7 +329,7 @@ def main() -> int:
     parser.add_argument("--only", nargs="*", help="Example names to audit (default: every gui_* example)")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--bin-dir", type=Path, default=ROOT / "target" / "debug" / "examples")
-    parser.add_argument("--gallery-folder", type=Path, help="Folder for NGRS_GALLERY_FOLDER")
+    parser.add_argument("--gallery-folder", type=Path, help="Folder for NATIVE_GUI_GALLERY_FOLDER")
     parser.add_argument("--window-timeout", type=float, default=15.0)
     parser.add_argument("--startup-delay", type=float, default=1.5)
     parser.add_argument("--settle", type=float, default=1.2)

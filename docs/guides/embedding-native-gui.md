@@ -1,8 +1,8 @@
-# Embedding nrg: Lean Integration and Footprint Guide
+# Embedding native-gui: Lean Integration and Footprint Guide
 
-`nrg` is designed to be embedded directly into Rust applications, utilities, and
+`native-gui` is designed to be embedded directly into Rust applications, utilities, and
 daemons that need native graphical user interfaces without the overhead of an
-embedded webview (Electron/Tauri) or a software canvas engine. Because `nrg`
+embedded webview (Electron/Tauri) or a software canvas engine. Because `native-gui`
 delegates control rendering directly to the host operating system (`user32.dll` on
 Windows, GTK4 on Linux, AppKit on macOS) via in-process FFI, an application binary
 carries only the Rust glue code and layout engine—not a browser runtime or font
@@ -16,7 +16,7 @@ predictable binary size budgets.
 
 ## 1. Minimal `Cargo.toml` Configuration per Operating System
 
-By default, `nrg` compiles with an empty feature set (`default = []`). This
+By default, `native-gui` compiles with an empty feature set (`default = []`). This
 compiles only the shared widget graph and the headless `MockBackend`. To build a
 native application, downstream projects must specify `default-features = false`
 and enable the native backend corresponding to the target platform.
@@ -33,35 +33,35 @@ edition = "2021"
 
 [dependencies]
 # Headless core without native dependencies:
-nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
+native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
 
 # Linux: real GTK4 controls via gtk4-rs
 [target.'cfg(target_os = "linux")'.dependencies]
-nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["gtk-backend"] }
+native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["gtk-backend"] }
 
 # Windows: real Win32 controls via windows-rs
 [target.'cfg(target_os = "windows")'.dependencies]
-nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["windows-backend"] }
+native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["windows-backend"] }
 
 # macOS: native Cocoa controls via objc2 / AppKit
 [target.'cfg(target_os = "macos")'.dependencies]
-nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["cocoa-backend"] }
+native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false, features = ["cocoa-backend"] }
 ```
 
 ### Local Checkout or Monorepo Embedding
 
-If embedding `nrg` as a submodule, sibling workspace member, or local path
+If embedding `native-gui` as a submodule, sibling workspace member, or local path
 dependency:
 
 ```toml
 [target.'cfg(target_os = "linux")'.dependencies]
-nrg = { path = "../nrg", default-features = false, features = ["gtk-backend"] }
+native-gui = { path = "../native-gui", default-features = false, features = ["gtk-backend"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-nrg = { path = "../nrg", default-features = false, features = ["windows-backend"] }
+native-gui = { path = "../native-gui", default-features = false, features = ["windows-backend"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-nrg = { path = "../nrg", default-features = false, features = ["cocoa-backend"] }
+native-gui = { path = "../native-gui", default-features = false, features = ["cocoa-backend"] }
 ```
 
 ---
@@ -77,11 +77,11 @@ headlessly in standard `cargo test` runs executing in milliseconds.
 
 ### Dev-Dependency Declaration
 
-Add `nrg` with `default-features = false` to your `[dev-dependencies]`:
+Add `native-gui` with `default-features = false` to your `[dev-dependencies]`:
 
 ```toml
 [dev-dependencies]
-nrg = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
+native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
 ```
 
 ### Writing Headless UI Tests
@@ -162,7 +162,7 @@ strip = true
 
 ### Rationale for Profile Flags
 
-- **`opt-level = "z"`**: Tells LLVM to prioritize binary size above instruction throughput. On typical `nrg` applications, `opt-level = "z"` saves ~5% binary size over `opt-level = "s"`.
+- **`opt-level = "z"`**: Tells LLVM to prioritize binary size above instruction throughput. On typical `native-gui` applications, `opt-level = "z"` saves ~5% binary size over `opt-level = "s"`.
 - **`lto = "fat"`**: Link-Time Optimization allows the compiler to inspect the entire dependency graph across crate boundaries. Unused widgets, signal handlers, and helper routines from `native-gui` and its dependencies are discarded.
 - **`codegen-units = 1`**: When `codegen-units` is greater than 1, LLVM splits compilation across threads, preventing optimizations that span unit boundaries. Setting it to 1 enables maximum dead-code elimination.
 - **`panic = "abort"`**: Native desktop callbacks (in Win32 window procedures, GTK signal trampolines, and AppKit delegates) must never unwind across FFI boundaries. Unwinding across FFI causes process aborts or undefined behavior. Setting `panic = "abort"` makes this invariant explicit while dropping unwinding tables.
@@ -203,14 +203,14 @@ In a typical `release-small` build (~644 KiB `.text`):
 |---|---|---|
 | **Rust Standard Library (`std`)** | ~43% | Core allocations, collections, I/O, formatting |
 | **Taffy Layout Engine** | ~30% | Flexbox calculation and layout tree |
-| **`nrg` Crate & Backend FFI** | ~19% | Widget model, `Ui` management, OS signal bridges |
+| **`native-gui` Crate & Backend FFI** | ~19% | Widget model, `Ui` management, OS signal bridges |
 | **Other / Runtime** | ~8% | C runtime glue and entrypoints |
 
 ### Why Native Controls are Smaller
 
 Unlike frameworks that bundle their own rendering engines or web runtimes:
 
-1. **System Libraries are Shared**: GTK4 (`libgtk-4.so`), Win32 (`user32.dll`, `gdi32.dll`), and macOS (`AppKit.framework`) reside in the host operating system. `nrg` dynamically binds to them at runtime, consuming 0 bytes of static binary space for widget rendering.
+1. **System Libraries are Shared**: GTK4 (`libgtk-4.so`), Win32 (`user32.dll`, `gdi32.dll`), and macOS (`AppKit.framework`) reside in the host operating system. `native-gui` dynamically binds to them at runtime, consuming 0 bytes of static binary space for widget rendering.
 2. **Zero IPC Infrastructure**: There is no JSON serialization layer or local HTTP/WebSocket server bridging processes.
 3. **Deterministic Dead-Code Stripping**: The linker removes unused parts of the `native-gui` crate when fat LTO is enabled.
 
@@ -218,7 +218,7 @@ Unlike frameworks that bundle their own rendering engines or web runtimes:
 
 ## 5. CI Size Verification and Guardrails
 
-To prevent size regressions, `nrg` tracks binary size in automated testing:
+To prevent size regressions, `native-gui` tracks binary size in automated testing:
 
 - **Example Binary Budget**: Enforced via `scripts/measure_binary_size.sh`. Verifies that single-window examples compile under `< 2.0 MB`.
 - **Size Probe Guardrail**: Built with `--no-default-features` and the platform backend under the `release-small` profile. A size increase greater than 5% over the 0.90 MB baseline requires investigation.
@@ -235,6 +235,6 @@ bash scripts/measure_binary_size.sh
 
 - [ ] Specify `default-features = false` on `native-gui` dependencies.
 - [ ] Gate native backend features (`gtk-backend`, `windows-backend`, `cocoa-backend`) under target OS tables.
-- [ ] Use `nrg` with `default-features = false` in `[dev-dependencies]` for fast headless `MockBackend` tests.
+- [ ] Use `native-gui` with `default-features = false` in `[dev-dependencies]` for fast headless `MockBackend` tests.
 - [ ] Configure `[profile.release-small]` with `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, and `strip = true`.
 - [ ] Run `scripts/measure_binary_size.sh` in CI to ensure binaries remain within the < 2 MB budget.

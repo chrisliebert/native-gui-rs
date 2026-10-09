@@ -139,7 +139,7 @@ impl NotepadAppState {
                         std::sync::atomic::AtomicU64::new(1);
                     let seq = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let temp_path = std::env::temp_dir()
-                        .join(format!("nrg_e2e_notepad_{}_{seq}.tmp", std::process::id()));
+                        .join(format!("native_gui_e2e_notepad_{}_{seq}.tmp", std::process::id()));
                     let _ = self.doc.save_as(&temp_path);
                     let _ = std::fs::remove_file(&temp_path);
                     let title = if self.doc.is_dirty() {
@@ -701,7 +701,7 @@ fn run_dialog_flows_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     let mut chooser_handle = ctx
         .driver
         .expect_dialog(&Locator::kind(WidgetKind::FileChooserDialog))?;
-    let test_path = "C:/projects/nrg/config.json";
+    let test_path = "C:/projects/native-gui-rs/config.json";
     chooser_handle.choose_file(ctx.driver, test_path)?;
     assert_eq!(
         ctx.events().last().cloned(),

@@ -44,7 +44,7 @@ areas:
 - **W11 (Print and PDF):** Native print UI invocation and asynchronous, headless PDF export with
   configurable page geometry and background printing.
 
-This document resolves: **How does nrg model web profiles, storage isolation, accelerator
+This document resolves: **How does native-gui model web profiles, storage isolation, accelerator
 coexistence, and document export across WebView2, WebKitGTK 6, and WKWebView without leaking engine-specific
 storage paths, crashing during data clearance, or breaking native host keyboard shortcuts?**
 
@@ -397,7 +397,7 @@ In headless CI testing, `MockBackend` simulates all profile, accelerator, and pr
      converts them into `UiEvent::KeyPressed` targeting the parent container instead of internal actions.
 4. **PDF Export Oracle:**
    - `webview_export_pdf` validates the `output_path` directory, writes a deterministic mock PDF header
-     `%PDF-1.4\n%nrg mock pdf\n%%EOF`, and posts `UiEvent::WebViewPdfExported`.
+     `%PDF-1.4\n%native-gui mock pdf\n%%EOF`, and posts `UiEvent::WebViewPdfExported`.
 
 ---
 
@@ -445,7 +445,7 @@ In headless CI testing, `MockBackend` simulates all profile, accelerator, and pr
 
 1. **Migration from wxWebView:**
    - wxWidgets has limited profile support (`wxWebView` shares engine-global cookie/cache state).
-     Migration guidance must highlight how nrg provides true ephemeral and partitioned
+     Migration guidance must highlight how native-gui provides true ephemeral and partitioned
      storage to enhance security.
    - Applications relying on wxWidgets' implicit print features can map directly to `webview_show_print_dialog`
      or upgrade to `webview_export_pdf`.

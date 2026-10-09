@@ -176,8 +176,8 @@ fn main() {
     }
 
     // B-442: a capture/smoke runner can bound this run with
-    // NGRS_WIDGET_DATA_GRID_AUTOCLOSE_MS (or the shared
-    // NGRS_EXAMPLE_AUTOCLOSE_MS).
+    // NATIVE_GUI_WIDGET_DATA_GRID_AUTOCLOSE_MS (or the shared
+    // NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     while let Ok(Some(event)) = platform_backend::wait_event_bounded(&mut ui, &autoclose) {
         match event {

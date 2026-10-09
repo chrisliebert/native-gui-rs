@@ -35,7 +35,7 @@ Historically, `wxStyledTextCtrl` exposed raw Scintilla autocompletion and multic
 - Multiple selections frequently desynchronized undo stacks in third-party bindings, producing corrupted text when an edit was undone.
 - Complex IME compositions (e.g. Japanese Kanji or Korean Hangul) crashed or entered infinite input loops when active across multiple carets.
 
-`nrg` provides a modern, language-server-ready assistance API with bulletproof multi-selection mechanics.
+`native-gui` provides a modern, language-server-ready assistance API with bulletproof multi-selection mechanics.
 
 ---
 
@@ -351,4 +351,4 @@ The conformance suite defines 28 deterministic acceptance tests implemented in `
 
 ## 8. Verification & Conclusion
 
-This decision contract delivers the authoritative specification for B-082. Implementing groups S14–S16 equips `nrg` with premier developer assistance and editing power, matching top-tier editors while upholding Rust safety invariants.
+This decision contract delivers the authoritative specification for B-082. Implementing groups S14–S16 equips `native-gui` with premier developer assistance and editing power, matching top-tier editors while upholding Rust safety invariants.

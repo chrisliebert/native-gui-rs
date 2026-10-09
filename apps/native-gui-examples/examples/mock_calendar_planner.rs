@@ -62,7 +62,7 @@ fn main() {
         &mut failures,
     );
     let path = std::env::temp_dir()
-        .join(format!("ngrs-calendar-{}", std::process::id()))
+        .join(format!("native-gui-calendar-{}", std::process::id()))
         .join("appointments.tsv");
     check(
         planner.save_to(&path).is_ok() && !planner.is_dirty(),

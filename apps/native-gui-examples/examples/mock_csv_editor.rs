@@ -608,7 +608,7 @@ mod tests_b708 {
         fn new(content: &[u8]) -> Self {
             let id = NEXT_B708_ID.fetch_add(1, Ordering::Relaxed);
             let path =
-                std::env::temp_dir().join(format!("nrg-test-b708-{}-{id}.csv", std::process::id()));
+                std::env::temp_dir().join(format!("native-gui-test-b708-{}-{id}.csv", std::process::id()));
             fs::write(&path, content).unwrap();
             let scratch = ScratchSpace::create(&std::env::temp_dir(), 64 * 1024 * 1024).unwrap();
             Self { path, scratch }
@@ -811,7 +811,7 @@ mod tests_b708 {
 
         // 3. Export visible rows -> proves only filtered rows exported
         let export_path = std::env::temp_dir().join(format!(
-            "nrg-test-b708-export-{}.csv",
+            "native-gui-test-b708-export-{}.csv",
             NEXT_B708_ID.fetch_add(1, Ordering::Relaxed)
         ));
         let export_file = fs::File::create(&export_path).unwrap();
@@ -827,7 +827,7 @@ mod tests_b708 {
 
         // 4. Save As full document -> proves hidden rows retained and edits preserved
         let save_as_path = std::env::temp_dir().join(format!(
-            "nrg-test-b708-saveas-{}.csv",
+            "native-gui-test-b708-saveas-{}.csv",
             NEXT_B708_ID.fetch_add(1, Ordering::Relaxed)
         ));
         let save_options = SaveOptions::default();
@@ -1062,7 +1062,7 @@ mod tests_b708 {
 
         // 3. External modification detection
         let target_file = temp_dir.join(format!(
-            "nrg-test-ext-{}.csv",
+            "native-gui-test-ext-{}.csv",
             NEXT_B708_ID.fetch_add(1, Ordering::Relaxed)
         ));
         save_document_atomic(&mut doc, &target_file, &SaveOptions::default(), &cancel).unwrap();

@@ -52,7 +52,7 @@ fn main() {
     }
 
     // B-442: a capture/smoke runner can bound this run with
-    // NGRS_TABORDER_AUTOCLOSE_MS (or the shared NGRS_EXAMPLE_AUTOCLOSE_MS).
+    // NATIVE_GUI_TABORDER_AUTOCLOSE_MS (or the shared NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     loop {
         let event = match platform_backend::wait_event_bounded(&mut ui, &autoclose) {

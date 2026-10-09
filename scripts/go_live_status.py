@@ -3,14 +3,14 @@
 
 Driven by the `go-live` skill. The split turns this private monorepo into:
 
-  nrg          public  core library crates, widget examples, public docs (canonical, Option A)
+  native-gui          public  core library crates, widget examples, public docs (canonical, Option A)
   native-gui-apps     public  application examples, native-gui-builder (WYSIWYG editor), screenshot gallery
-  nrg-tools    public  MCP server, size probe, generic checkers
-  nrg-template public  cargo-generate starter template
-  lab          private this repository (chrisliebert/nrg), kept as is: full history, book,
+  native-gui-tools    public  MCP server, size probe, generic checkers
+  native-gui-template public  cargo-generate starter template
+  lab          private this repository (chrisliebert/native-gui-rs), kept as is: full history, book,
                        reviews, business, backlog, lab-only skills; public repos as submodules
 
-Public repos live under a GitHub organization recorded with --org (e.g. nrg-project).
+Public repos live under a GitHub organization recorded with --org (e.g. native-gui-project).
 
 Each phase is detected from repository state (files, manifests, remotes, crates.io),
 plus a few manual checkpoints recorded with --mark in private/go-live/state.json.
@@ -20,9 +20,9 @@ Usage:
   python3 scripts/go_live_status.py --verbose  # also list the files behind each failing check
   python3 scripts/go_live_status.py --json
   python3 scripts/go_live_status.py --offline  # skip GitHub / crates.io probes
-  python3 scripts/go_live_status.py --org nrg-project   # record the public GitHub org
+  python3 scripts/go_live_status.py --org native-gui-project   # record the public GitHub org
   python3 scripts/go_live_status.py --mark trial-export --note "all four builds green"
-  python3 scripts/go_live_status.py --export /tmp/nrg-go-live   # trial export + leak scan
+  python3 scripts/go_live_status.py --export /tmp/native-gui-go-live   # trial export + leak scan
   python3 scripts/go_live_status.py --scan-root PATH            # leak-scan any directory
   python3 scripts/go_live_status.py --self-test
 """
@@ -42,11 +42,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-LAB_SLUG = "chrisliebert/nrg"
-PUBLIC_REPOS = ("nrg", "native-gui-apps", "nrg-tools", "nrg-template")
+LAB_SLUG = "chrisliebert/native-gui-rs"
+PUBLIC_REPOS = ("native-gui", "native-gui-apps", "native-gui-tools", "native-gui-template")
 LAB_KEY = "lab"
 GOVERNANCE_FILES = ("LICENSE", "GOVERNANCE.md", "SECURITY.md", "CODE_OF_CONDUCT.md")
-CRATES = ("native-gui-core", "native-gui-mock", "native-gui-gtk", "native-gui-win32", "native-gui-cocoa", "nrg")
+CRATES = ("native-gui-core", "native-gui-mock", "native-gui-gtk", "native-gui-win32", "native-gui-cocoa", "native-gui")
 
 STATE_PATH = "private/go-live/state.json"
 EXPORT_MAP_PATH = "private/go-live/export-map.json"
@@ -84,7 +84,7 @@ LEAK_PATTERNS = {
     "review-archive": re.compile(
         r"(?i)\bph\.?\s?d\b|dissertation|docs/defense|defen[cs]e[- ](board|committee|examination|archive|review)"
     ),
-    "business": re.compile(r"(?i)docs/business|nrg[- ]assurance|monetiz"),
+    "business": re.compile(r"(?i)docs/business|native-gui[- ]assurance|monetiz"),
     "book": re.compile(r"The Native Contract|(?<![\w.~-])book/(?=[\w.-])"),
     "backlog-id": re.compile(r"\bB-\d{3,4}\b"),
     # Phase 4 category.
@@ -169,7 +169,7 @@ def head_sha(root: Path) -> str:
 
 def is_lab_mode(root: Path) -> bool:
     gm = root / ".gitmodules"
-    return gm.is_file() and re.search(r"(?m)^\s*path\s*=\s*nrg\s*$", gm.read_text(encoding="utf-8")) is not None
+    return gm.is_file() and re.search(r"(?m)^\s*path\s*=\s*native-gui\s*$", gm.read_text(encoding="utf-8")) is not None
 
 
 # --------------------------------------------------------------------------- export map
@@ -247,7 +247,7 @@ def do_export(root: Path, dest: Path) -> int:
         for cat, per_file in hits.items():
             for f, n in sorted(per_file.items(), key=lambda kv: -kv[1])[:10]:
                 print(f"    [{cat}] {f}: {n}")
-    print("\nNext: in each export dir run `git init && cargo build --all-targets && cargo test` (nrg also"
+    print("\nNext: in each export dir run `git init && cargo build --all-targets && cargo test` (native-gui also"
           " `cargo publish --dry-run -p native-gui-core`), then `--mark trial-export` once all are green.")
     return 1 if worst else 0
 
@@ -256,7 +256,7 @@ def do_export(root: Path, dest: Path) -> int:
 
 
 def http_status(url: str, timeout: float = 10.0) -> int | None:
-    req = urllib.request.Request(url, headers={"User-Agent": "nrg-go-live-status"}, method="GET")
+    req = urllib.request.Request(url, headers={"User-Agent": "native-gui-go-live-status"}, method="GET")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.status
@@ -337,17 +337,17 @@ def phase_decouple(root: Path, files) -> list[dict]:
         out.append(check("export map assigns every tracked file once", not unassigned and not ambiguous,
                          f"{len(unassigned)} unassigned, {len(ambiguous)} ambiguous",
                          unassigned[:15] + [f"{f} -> {r}" for f, r in ambiguous[:15]]))
-    missing = [r for r in ("nrg", "native-gui-apps", "nrg-tools") if not (root / OVERLAY_DIR / r / "Cargo.toml").is_file()]
-    out.append(check("standalone Cargo.toml overlays for Native GUI, native-gui-apps, nrg-tools", not missing,
+    missing = [r for r in ("native-gui", "native-gui-apps", "native-gui-tools") if not (root / OVERLAY_DIR / r / "Cargo.toml").is_file()]
+    out.append(check("standalone Cargo.toml overlays for Native GUI, native-gui-apps, native-gui-tools", not missing,
                      f"missing: {', '.join(missing) or 'none'}"))
     out.append(governance_check(root))
     return out
 
 
 def governance_check(root: Path) -> dict:
-    """Public nrg needs governance files and a DCO sign-off rule (overlay wins over the root copy)."""
+    """Public native-gui needs governance files and a DCO sign-off rule (overlay wins over the root copy)."""
     def find(name: str) -> Path | None:
-        for base in (root / OVERLAY_DIR / "nrg", root):
+        for base in (root / OVERLAY_DIR / "native-gui", root):
             if (base / name).is_file():
                 return base / name
         return None
@@ -356,7 +356,7 @@ def governance_check(root: Path) -> dict:
     contributing = find("CONTRIBUTING.md")
     if contributing is None or "Signed-off-by" not in contributing.read_text(encoding="utf-8"):
         missing.append("CONTRIBUTING.md DCO sign-off section")
-    return check("governance files + DCO for public nrg", not missing,
+    return check("governance files + DCO for public native-gui", not missing,
                  f"missing: {', '.join(missing) or 'none'}", missing)
 
 
@@ -369,7 +369,7 @@ def phase_agents(root: Path, files, hits) -> list[dict]:
     configurable = mcp_src.is_dir() and any(
         "NATIVE_GUI_BACKLOG_PATH" in (p.read_text(encoding="utf-8")) for p in mcp_src.rglob("*.rs"))
     out.append(check("MCP backlog path configurable (NATIVE_GUI_BACKLOG_PATH)", configurable,
-                     "nrg-tools must not hard-code docs/backlog.md"))
+                     "native-gui-tools must not hard-code docs/backlog.md"))
     return out
 
 
@@ -429,7 +429,7 @@ def phase_publish(root: Path, state, offline: bool) -> list[dict]:
         out.append(check(f"{crate} on crates.io", None if offline else code == 200,
                          "skipped (--offline)" if offline else f"HTTP {code}"))
     out.append(check("starter template depends on the crates.io release", "template-on-crates-io" in state["marks"],
-                     "--mark template-on-crates-io after nrg-template is switched"))
+                     "--mark template-on-crates-io after native-gui-template is switched"))
     return out
 
 
@@ -502,7 +502,7 @@ def render(report: dict, verbose: bool) -> str:
                     lines += [f"        {f}" for f in c["files"]]
     lines.append("")
     if report["current_phase"] is None:
-        lines.append("All phases complete. nrg is live.")
+        lines.append("All phases complete. native-gui is live.")
     else:
         lines.append(f"Current phase: {report['current_phase']} — follow that section of the go-live skill.")
     return "\n".join(lines)
@@ -547,7 +547,7 @@ def self_test() -> int:
         expect(q[1]["ok"] is False, "CI reference to check_book.py should be flagged")
 
         export_map = {"repos": {
-            "nrg": ["crates/", "README.md", "docs/guide.md", ".github/"],
+            "native-gui": ["crates/", "README.md", "docs/guide.md", ".github/"],
             "native-gui-apps": [{"from": "apps/", "to": ""}],
             LAB_KEY: ["docs/defense/", "docs/backlog.md", "docs/guide.md"],
         }}
@@ -561,23 +561,23 @@ def self_test() -> int:
         state["marks"]["trial-export"] = {"at": "now", "head": "abc", "note": ""}
         expect(phase_trial(root, state)[0]["ok"] is True, "trial marked should pass")
 
-        (root / OVERLAY_DIR / "nrg").mkdir(parents=True)
-        (root / OVERLAY_DIR / "nrg/CHANGELOG.md").write_text("Fixed B-999.\n")
+        (root / OVERLAY_DIR / "native-gui").mkdir(parents=True)
+        (root / OVERLAY_DIR / "native-gui/CHANGELOG.md").write_text("Fixed B-999.\n")
         report = evaluate(root, offline=True)
         expect(report["current_phase"] == 1 and report["mode"] == "monorepo", f"phase: {report['current_phase']}")
         scrub = {c["name"]: c for c in report["phases"][1]["checks"]}
-        expect(any("overlays/nrg/CHANGELOG.md" in f.replace("\\", "/") for f in scrub["no 'backlog-id' references in public files"]["files"]),
+        expect(any("overlays/native-gui/CHANGELOG.md" in f.replace("\\", "/") for f in scrub["no 'backlog-id' references in public files"]["files"]),
                "overlay files must be leak-scanned")
 
-        (root / ".gitmodules").write_text('[submodule "nrg"]\n\tpath = nrg\n\turl = x\n')
+        (root / ".gitmodules").write_text('[submodule "native-gui"]\n\tpath = native-gui\n\turl = x\n')
         expect(is_lab_mode(root), "lab mode not detected")
         report = evaluate(root, offline=True)
         expect(all(p["done"] for p in report["phases"][:5]), "lab mode should close phases 1-5")
         cut = {c["name"]: c["ok"] for c in report["phases"][5]["checks"]}
         expect(cut.get("public GitHub org chosen") is False, f"org check: {cut}")
-        save_state(root, {"marks": {}, "org": "nrg-project"})
+        save_state(root, {"marks": {}, "org": "native-gui-project"})
         cut = {c["name"]: c["ok"] for c in evaluate(root, offline=True)["phases"][5]["checks"]}
-        expect(cut.get("public GitHub org chosen") is True and "remote nrg-project/nrg exists" in cut, f"org: {cut}")
+        expect(cut.get("public GitHub org chosen") is True and "remote native-gui-project/native-gui exists" in cut, f"org: {cut}")
         expect(report["current_phase"] == 6, f"lab phase: {report['current_phase']}")
 
     for f in failures:

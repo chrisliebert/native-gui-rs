@@ -46,10 +46,10 @@ pub const BACKUP_SUFFIX: &str = ".bak";
 pub const DEFAULT_DEBOUNCE_MS: u64 = 1500;
 
 /// The editor's journal path under an app-data root, mirroring the
-/// `nrg/wysiwyg-editor/` folder the design file uses.
+/// `native-gui/wysiwyg-editor/` folder the design file uses.
 pub fn journal_path(app_data_dir: &Path) -> PathBuf {
     app_data_dir
-        .join("nrg")
+        .join("native-gui")
         .join("wysiwyg-editor")
         .join(JOURNAL_FILE_NAME)
 }
@@ -408,9 +408,9 @@ mod tests {
         write(&path, &snapshot).expect("write");
 
         let source = std::fs::read_to_string(&path).expect("read");
-        assert!(source.contains("\"ngrs-design-journal\""));
+        assert!(source.contains("\"native-gui-design-journal\""));
         assert!(source.contains("\"version\": 1"));
-        assert!(source.contains("\"ngrs-design\""));
+        assert!(source.contains("\"native-gui-design\""));
 
         let recovery = read(&path).expect("recovery");
         assert!(!recovery.from_backup);

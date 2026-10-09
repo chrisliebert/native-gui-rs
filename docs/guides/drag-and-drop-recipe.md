@@ -6,7 +6,7 @@
 
 Desktop graphical environments rely heavily on intuitive direct-manipulation gestures. Drag-and-drop (DnD) allows users to seamlessly transfer data between separate applications—such as dragging images from an OS file manager into a workspace—or manipulate hierarchies and orders within a single window, such as reordering task lists or organizing files into folder categories.
 
-In `nrg`, drag-and-drop is modeled through a lightweight, platform-agnostic, and deterministic event-driven API. Rather than forcing developers into fragile, platform-specific OLE COM objects or low-level X11/Wayland protocols, `nrg` exposes two clean high-level capabilities:
+In `native-gui`, drag-and-drop is modeled through a lightweight, platform-agnostic, and deterministic event-driven API. Rather than forcing developers into fragile, platform-specific OLE COM objects or low-level X11/Wayland protocols, `native-gui` exposes two clean high-level capabilities:
 
 1. **External File Drop Targets** (`Ui::set_file_drop_target`, `FileDropped` / `FilesDropped`): Enables a window, panel, or collection widget to accept files and directories dragged directly from the host operating system's shell (Windows File Explorer, macOS Finder, GNOME Files/Nautilus, KDE Dolphin).
 2. **Collection Row Drag-and-Drop** (`Ui::set_row_drag`, `DragStarted`, `Dropped`): Enables reordering or cross-widget transfer of data rows in structured collection widgets (`ListView`, `DataList`, `DataGrid`, `TreeView`).
@@ -31,7 +31,7 @@ The drag-and-drop lifecycle transitions from native operating system gesture rec
   └─ Cocoa: NSDraggingDestination / NSDraggingSource protocols
   │
   ▼
-[NRG Platform Backend Bridge]
+[Native GUI Platform Backend Bridge]
   │  (Normalizes paths, validates target widget, hit-tests insertion indices)
   ▼
 [Application Event Loop: UiEvent]
@@ -173,7 +173,7 @@ let list_spec = WidgetSpec::new(WidgetKind::ListView)
 
 ### The Drag Activation Threshold & Double-Click Preservation
 
-A common flaw in desktop GUI libraries is confusing a mouse click with a drag gesture. In `nrg`, backends enforce system-level drag hysteresis (FS-311 / B-485):
+A common flaw in desktop GUI libraries is confusing a mouse click with a drag gesture. In `native-gui`, backends enforce system-level drag hysteresis (FS-311 / B-485):
 
 - A mouse button press records the anchor coordinate.
 - The drag session (`UiEvent::DragStarted`) is **only** armed once the cursor moves beyond the OS drag threshold:
@@ -272,14 +272,14 @@ When dragging data between separate applications or specialized controls, operat
 
 ### Custom Application Identifiers
 
-For internal cross-control drags (such as table rows), `nrg` and its backends use standardized namespace conventions:
+For internal cross-control drags (such as table rows), `native-gui` and its backends use standardized namespace conventions:
 
-- **Linux / GTK4 MIME Type**: `application/x-nrg-row`
+- **Linux / GTK4 MIME Type**: `application/x-native-gui-row`
   - Carries serialized row indices (e.g. `0,2,3` encoded as UTF-8 text).
 - **macOS / Cocoa UTI**: `rs.native-gui.table-row`
   - Registered with `NSPasteboard` to prevent collision with other applications while allowing clean inter-table transfers.
-- **Windows Clipboard Format**: `RegisterClipboardFormatW("NRG_ROW_PAYLOAD")`
-  - Ensures private memory payloads are only interpreted by compatible `nrg` windows.
+- **Windows Clipboard Format**: `RegisterClipboardFormatW("NATIVE_GUI_ROW_PAYLOAD")`
+  - Ensures private memory payloads are only interpreted by compatible `native-gui` windows.
 
 ### Serializing Custom Domain Payloads
 
@@ -477,7 +477,7 @@ impl FileOrganizerApp {
 impl<B: native_gui::backend::Backend> App<B> for FileOrganizerApp {
     fn init(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
         // 1. Root Window
-        let win = ui.create(WidgetKind::Window, Some("NRG File Organizer"))?;
+        let win = ui.create(WidgetKind::Window, Some("Native GUI File Organizer"))?;
         ui.set_size(win, 800, 520)?;
         self.window_id = win;
 
@@ -666,7 +666,7 @@ fn main() -> GuiResult<()> {
 
 ## 7. Headless Unit & Integration Testing
 
-Automated testing of drag-and-drop interactions is essential for preventing regressions. With `nrg`'s headless `MockBackend`, entire drag-and-drop workflows can be simulated and asserted deterministically without requiring a display server or physical mouse input.
+Automated testing of drag-and-drop interactions is essential for preventing regressions. With `native-gui`'s headless `MockBackend`, entire drag-and-drop workflows can be simulated and asserted deterministically without requiring a display server or physical mouse input.
 
 ### Headless Verification Suite
 
@@ -810,16 +810,16 @@ The following matrix identifies common drag-and-drop edge cases, unexpected user
 ### Windows (Win32)
 
 - **UIPI (User Interface Privilege Isolation)**: If your application is launched with administrator privileges ("Run as Administrator"), Windows prevents standard non-elevated processes (including Windows Explorer) from dragging files into elevated windows via `WM_DROPFILES`. For development and user testing, run both the file manager and your application under the same privilege level.
-- **OLE vs Shell Drop**: `nrg` utilizes lightweight `DragAcceptFiles` by default, providing universal compatibility without requiring complex COM apartment initialization on the main UI thread.
+- **OLE vs Shell Drop**: `native-gui` utilizes lightweight `DragAcceptFiles` by default, providing universal compatibility without requiring complex COM apartment initialization on the main UI thread.
 
 ### Linux (GTK4)
 
-- **Wayland vs X11 Coordinates**: On Wayland compositors, absolute screen coordinates are restricted for security reasons. `nrg` relies on widget-relative coordinates provided by `GtkDropTarget` controllers, ensuring identical drag behavior across both X11 and Wayland sessions.
-- **URI Encoding**: File drops on Linux are often delivered as newline-separated `file://` URIs with percent-encoded special characters (e.g. `%20` for spaces). The `nrg` GTK backend automatically unescapes these into standard system paths before delivering `UiEvent::FilesDropped`.
+- **Wayland vs X11 Coordinates**: On Wayland compositors, absolute screen coordinates are restricted for security reasons. `native-gui` relies on widget-relative coordinates provided by `GtkDropTarget` controllers, ensuring identical drag behavior across both X11 and Wayland sessions.
+- **URI Encoding**: File drops on Linux are often delivered as newline-separated `file://` URIs with percent-encoded special characters (e.g. `%20` for spaces). The `native-gui` GTK backend automatically unescapes these into standard system paths before delivering `UiEvent::FilesDropped`.
 
 ### macOS (Cocoa / AppKit)
 
 - **Row Drag-and-Drop Parity**: Full collection row dragging and dropping is implemented on `NSTableView` and `NSOutlineView` via `registerForDraggedTypes` and the custom `"rs.native-gui.table-row"` pasteboard type.
 - **File Drop Target Status**: External file drop target bridging on macOS is tracked under [CAP-009](../decisions/cap-009-drag-mime-preview-contract.md) / `B-162`; apps targeting macOS currently utilize row drag-and-drop or explicit file pickers until full `NSFilenamesPboardType` event piping lands.
 - **App Sandbox Entitlements**: If running inside an App Sandbox, dropped files grant temporary security-scoped access bookmarks. When writing files back or storing references, ensure standard sandbox bookmarks are created.
-- **Target Selection**: In AppKit, dragging onto an empty table area passes row `-1`. The `nrg` Cocoa bridge automatically maps negative row indices to `table.numberOfRows`, converting empty-area drops into append operations.
+- **Target Selection**: In AppKit, dragging onto an empty table area passes row `-1`. The `native-gui` Cocoa bridge automatically maps negative row indices to `table.numberOfRows`, converting empty-area drops into append operations.

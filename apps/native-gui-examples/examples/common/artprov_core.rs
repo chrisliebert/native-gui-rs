@@ -145,7 +145,7 @@ impl ArtprovDemo {
         )?;
         ui.set_size(window, 1120, 820)?;
 
-        let art_dir = ui.app_data_dir()?.join("nrg").join("artprov");
+        let art_dir = ui.app_data_dir()?.join("native-gui").join("artprov");
         std::fs::create_dir_all(&art_dir)
             .map_err(|error| GuiError::Backend(format!("cannot create art dir: {error}")))?;
 
@@ -480,7 +480,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .expect("clock")
             .as_nanos();
-        std::env::temp_dir().join(format!("ngrs_artprov_{nanos}_{name}"))
+        std::env::temp_dir().join(format!("native_gui_artprov_{nanos}_{name}"))
     }
 
     /// PERSIST-002 (B-516): a failed write must leave the pre-existing file

@@ -190,7 +190,7 @@ touching many files.
   tools/list → one tool call → assert).
 - Cross-link skills to tool names (skills stay the prose explanation; tools are the executable
   path), keeping the `agent-customization` conventions.
-- Adopter tier: document "use nrg from your agent" and decide distribution (cargo
+- Adopter tier: document "use Native GUI from your agent" and decide distribution (cargo
   install, GitHub releases, or the library repo's `tools/` directory) — gated on MCP-001..004
   proving useful internally first.
 
@@ -309,7 +309,7 @@ an example; `new_example_pair` output passes `example_parity` and the runner-che
 
 **Outcome.** Fix `.vscode/mcp.json` host portability; add AGENTS.md and skill cross-references;
 headless CI smoke for the server; security/consent documentation; publish the adopter-tier guide
-("use nrg from your agent") and decide distribution.
+("use Native GUI from your agent") and decide distribution.
 **Acceptance.** A fresh clone can start the server per platform docs; CI drives a scripted
 session; the adopter guide's example session works against a released build.
 

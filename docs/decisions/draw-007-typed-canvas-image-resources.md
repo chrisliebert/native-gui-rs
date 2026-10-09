@@ -18,7 +18,7 @@
 
 In native desktop GUI applications (such as CAD viewports, diagram editors, photo previewers, mapping tools, and data visualization dashboards), drawing images alongside vector paths and text is a core requirement. In `wxWidgets`, applications migrate from `wxBitmap`, `wxImage`, and `wxGraphicsBitmap`.
 
-In `nrg`, the initial legacy cut of `WidgetKind::Canvas` provided an ad-hoc primitive:
+In `native-gui`, the initial legacy cut of `WidgetKind::Canvas` provided an ad-hoc primitive:
 ```rust
 CanvasPrimitive::Image { x: i32, y: i32, width: u32, height: u32, source: String }
 ```
@@ -48,7 +48,7 @@ CanvasPrimitive::Image { x: i32, y: i32, width: u32, height: u32, source: String
 | **Legacy Canvas Image** | `CanvasPrimitive::Image { x, y, width, height, source: String }` | `crates/native-gui-core/src/widgets.rs` | Ad-hoc string path; integer DIPs; no cropping; no sampling; no opacity |
 | **Legacy Win32 Handling** | Rejects `Image` with `UnsupportedWidget("canvas_image")` | `crates/native-gui-win32/src/lib.rs` | **GAP**: No GDI/Direct2D bitmap decode or painting |
 | **Legacy GTK4 Handling** | Silently skipped during Cairo replay | `crates/native-gui-gtk/src/lib.rs` | **GAP**: No GdkTexture or Cairo image surface replay |
-| **Legacy Cocoa Handling** | `NSImage` fallback stub in `NRGCanvasView` | `crates/native-gui-cocoa/src/lib.rs` | Untested; lacks crop rects and linear/nearest sampling |
+| **Legacy Cocoa Handling** | `NSImage` fallback stub in `NativeGuiCanvasView` | `crates/native-gui-cocoa/src/lib.rs` | Untested; lacks crop rects and linear/nearest sampling |
 | **Canvas Surface (Raster)** | `CanvasSurface`, `Ui::set_canvas_surface` | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs` | Added in B-272 (PA-101a); whole-canvas pixel buffer, not a retained scene primitive |
 | **Typed Image Prototype** | RFC §8 specifies `load_canvas_image`, `ImageSource`, `ImageSampling` | `docs/design/canvas-api-rfc.md` | Frozen RFC specification; **not yet in `src/`** |
 | **Mock Image Tracking** | Single global `last_canvas_scene` | `crates/native-gui-mock/src/lib.rs` | **GAP**: No image resource table, handle validation, or release tracking |

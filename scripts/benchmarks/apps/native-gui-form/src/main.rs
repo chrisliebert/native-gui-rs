@@ -1,4 +1,4 @@
-//! BENCH-003 fixture-only protocol scaffold; no native nrg form is implemented.
+//! BENCH-003 fixture-only protocol scaffold; no Native GUI form is implemented.
 
 use serde_json::json;
 use std::io::{self, Write};

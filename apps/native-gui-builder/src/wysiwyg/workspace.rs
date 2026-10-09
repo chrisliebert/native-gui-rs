@@ -52,10 +52,10 @@ struct JsonRecents {
 
 impl RecentDesigns {
     /// The recents-store path under an app-data root, mirroring the
-    /// `nrg/wysiwyg-editor/` folder the design file uses.
+    /// `native-gui/wysiwyg-editor/` folder the design file uses.
     pub fn store_path(app_data_dir: &Path) -> PathBuf {
         app_data_dir
-            .join("nrg")
+            .join("native-gui")
             .join("wysiwyg-editor")
             .join(RECENTS_FILE_NAME)
     }
@@ -398,7 +398,7 @@ mod tests {
     use native_gui::WidgetKind;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("ngrs-workspace-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("native-gui-workspace-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp dir");
         dir

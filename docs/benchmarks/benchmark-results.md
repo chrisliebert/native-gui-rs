@@ -198,7 +198,7 @@ in the marketing docs instead of the previous unqualified `< 5 MB` claim.
 
 | Artifact | Bytes | MiB |
 |---|---|---|
-| `libnrg.rlib` (static library) | 3,540,380 | 3.38 |
+| `libnative_gui.rlib` (static library) | 3,540,380 | 3.38 |
 | `gui_widget_window` example (single window) | 694,784 | 0.66 |
 
 The single-window application binary is 0.66 MiB, comfortably inside the

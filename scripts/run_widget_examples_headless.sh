@@ -6,7 +6,7 @@ set -euo pipefail
 # loop until its window is closed will hit the timeout, so exit 124 counts
 # as success. Any early non-zero exit is a failure.
 #
-# B-442: NGRS_EXAMPLE_AUTOCLOSE_MS bounds every example that owns its event
+# B-442: NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS bounds every example that owns its event
 # loop, so those exit cleanly (status 0) inside the deadline and the runner
 # also proves they shut down on their own. Examples on the library `app::run`
 # bootstrap ignore it and still rely on the timeout.
@@ -89,7 +89,7 @@ KILL_AFTER_SECONDS="${KILL_AFTER_SECONDS:-5}"
 # clean exit instead of a timeout. Examples still on the library `app::run`
 # bootstrap have no example-level hook yet and keep hitting TIMEOUT_SECONDS;
 # exit 124 stays a pass for them (the old behaviour). AUTOCLOSE_MS overrides.
-export NGRS_EXAMPLE_AUTOCLOSE_MS="${AUTOCLOSE_MS:-8000}"
+export NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS="${AUTOCLOSE_MS:-8000}"
 
 if [[ "${OSTYPE:-}" == linux* ]]; then
   feature="gtk-backend"
@@ -102,9 +102,9 @@ else
 fi
 
 # Re-exec under Xvfb when no DISPLAY is available (CI).
-if [[ -z "${DISPLAY:-}" && -z "${NGRS_HEADLESS_UNDER_XVFB:-}" ]]; then
+if [[ -z "${DISPLAY:-}" && -z "${NATIVE_GUI_HEADLESS_UNDER_XVFB:-}" ]]; then
   if command -v xvfb-run >/dev/null 2>&1; then
-    export NGRS_HEADLESS_UNDER_XVFB=1
+    export NATIVE_GUI_HEADLESS_UNDER_XVFB=1
     exec xvfb-run -a "$0" "$@"
   fi
   echo "No DISPLAY set and xvfb-run not found. Install xvfb or run with a display." >&2
@@ -221,7 +221,7 @@ for example in "${examples[@]}"; do
   active_pid=""
 
   case "${status}" in
-    0)   echo "[pass] ${example} (clean exit; autoclose ${NGRS_EXAMPLE_AUTOCLOSE_MS}ms)" ;;
+    0)   echo "[pass] ${example} (clean exit; autoclose ${NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS}ms)" ;;
     124) echo "[pass] ${example} (timed out as expected for an event loop)" ;;
     130) echo "[pass] ${example} (interrupted during shutdown)" ;;
     *)

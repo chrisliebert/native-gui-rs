@@ -16,7 +16,7 @@
 
 ## 1. Problem Statement & Scope
 
-In `nrg`, drawing is retained on dedicated `WidgetKind::Canvas` surfaces. Applications construct immutable display lists (`CanvasScene`) and submit them to the UI thread via `Ui::set_canvas_scene`. The backend retains the scene and replays it whenever the underlying platform windowing system requests a paint.
+In `native-gui`, drawing is retained on dedicated `WidgetKind::Canvas` surfaces. Applications construct immutable display lists (`CanvasScene`) and submit them to the UI thread via `Ui::set_canvas_scene`. The backend retains the scene and replays it whenever the underlying platform windowing system requests a paint.
 
 While full retained replay satisfies static diagrams and simple custom widgets, interactive applications (such as CAD viewports, image editors, oscilloscope charts, real-time audio visualizers, and diagram drag interactions) face three operational challenges:
 
@@ -162,7 +162,7 @@ flowchart TD
 - **Paint Pass:** In the draw function (`gtk_drawing_area_set_draw_func`), Cairo provides `cairo_clip_extents(cr)` indicating the clip region. If the backend retains the coalesced `CanvasDamage::Rect`, it applies `cairo_rectangle(cr, r.x, r.y, r.width, r.height)` and `cairo_clip(cr)` before issuing commands, preventing unneeded raster work.
 
 ### 3. macOS (Cocoa)
-- **Damage submission:** `NRGCanvasView` calls `setNeedsDisplayInRect:(NSRect)`. Flipped coordinate conversion maps top-left Canvas DIPs to AppKit view bounds.
+- **Damage submission:** `NativeGuiCanvasView` calls `setNeedsDisplayInRect:(NSRect)`. Flipped coordinate conversion maps top-left Canvas DIPs to AppKit view bounds.
 - **Paint Pass:** `drawRect:(NSRect)dirtyRect` receives the exact damaged slice. Core Graphics automatically clips the current `CGContext` to `dirtyRect`.
 
 ### 4. Headless Mock
@@ -294,4 +294,4 @@ If a backend lacks partial damage support (e.g. initial bootstrap), `invalidate_
 - **No incremental command patches:** There is no API to "insert command at index 4" or "mutate color of primitive 12". Scenes are replaced whole.
 - **No retained scene graph / DOM:** Display lists are linear command buffers. Hierarchical grouping and scene graph traversal belong in application-space models.
 - **No synchronous pixel readback (`GetPixel`):** Reading pixels from the GPU/native surface stalls rendering pipelines and is not supported in the portable tier.
-- **No tearing down native double buffering:** Windowing systems manage back buffers; nrg does not expose single-buffered or direct frame-buffer access.
+- **No tearing down native double buffering:** Windowing systems manage back buffers; native-gui does not expose single-buffered or direct frame-buffer access.

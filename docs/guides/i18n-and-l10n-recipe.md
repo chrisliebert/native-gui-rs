@@ -6,7 +6,7 @@
 
 Native desktop software must feel at home anywhere in the world. Merely swapping English strings for translated phrases is not enough: a polished localized application must correctly format numbers and dates according to regional customs, handle nuanced pluralization across diverse language families, sort text using locale-specific collation rules, and gracefully adapt user interface layouts and text direction for Right-to-Left (RTL) scripts such as Arabic, Hebrew, Persian, and Urdu.
 
-Furthermore, desktop applications operate under strict resource and reliability constraints. Heavy webview runtimes often bundle massive Unicode ICU databases exceeding tens of megabytes. In contrast, `nrg` provides a **deterministic, zero-overhead, CLDR-lite localization engine** in `native_gui::i18n`. It runs headless in CI without native display servers, never panics on missing keys, and integrates seamlessly with `Ui<B>` widget re-rendering.
+Furthermore, desktop applications operate under strict resource and reliability constraints. Heavy webview runtimes often bundle massive Unicode ICU databases exceeding tens of megabytes. In contrast, `native-gui` provides a **deterministic, zero-overhead, CLDR-lite localization engine** in `native_gui::i18n`. It runs headless in CI without native display servers, never panics on missing keys, and integrates seamlessly with `Ui<B>` widget re-rendering.
 
 This recipe guides you through the complete localization workflow in `native-gui`.
 
@@ -155,7 +155,7 @@ assert!(localizer.missing_keys().is_empty());
 
 Languages vary drastically in how they express quantities. While English uses two categories (*1 book* vs *0 books*, *2 books*), Polish uses three distinct forms depending on modulo-10 and modulo-100 rules, and Arabic employs six grammatical categories.
 
-`nrg` implements a deterministic **CLDR-lite plural engine** supporting both cardinal and ordinal counts across major language families.
+`native-gui` implements a deterministic **CLDR-lite plural engine** supporting both cardinal and ordinal counts across major language families.
 
 ### The Cardinal Plural Category Matrix
 
@@ -274,7 +274,7 @@ In desktop applications, horizontal layouts should mirror when the active locale
 - Back and Forward buttons swap positions.
 - Split-pane navigation sidebars move to the right side of the window.
 
-In `nrg`, UI orientation is dynamically adjusted by updating container directions or child attachment order during locale switches:
+In `native-gui`, UI orientation is dynamically adjusted by updating container directions or child attachment order during locale switches:
 
 ```rust
 use native_gui::i18n::{is_rtl_locale, Locale};
@@ -701,7 +701,7 @@ fn main() -> GuiResult<()> {
 
 ## 10. Headless Testing and Verification Patterns
 
-Because `nrg` uses a headless `MockBackend`, internationalization logic can be tested in CI environments without needing a GPU, display server, or X11/Wayland session.
+Because `native-gui` uses a headless `MockBackend`, internationalization logic can be tested in CI environments without needing a GPU, display server, or X11/Wayland session.
 
 ### Verifying Fallback Chains and Missing Keys
 
@@ -760,7 +760,7 @@ mod tests {
 
 ## 11. Localization Best Practices and Edge Cases
 
-| Scenario / Pattern | Hazard / Pitfall | Correct `nrg` Solution |
+| Scenario / Pattern | Hazard / Pitfall | Correct `native-gui` Solution |
 |---|---|---|
 | **Punctuation in Mixed BiDi** | Numbers and file paths next to Arabic/Hebrew words swap sides. | Wrap dynamic insertions with [`isolate_text(locale, &val)`](../../crates/native-gui-core/src/i18n.rs). |
 | **Missing Translations** | Framework crashes or renders blank strings in production. | `Localizer::tr` safely passes through the raw key name and logs to `missing_keys()` for test suites. |

@@ -10,7 +10,7 @@
 // bridge), the application menu bar, programmatic confirm dialogs (`NSAlert`),
 // the OS clipboard (`NSPasteboard`), `SplitPane` (`NSSplitView`),
 // `FileChooserDialog` (`NSOpenPanel`), `AlertDialog` (`NSAlert` by level), and
-// `Canvas` (an `NRGCanvasView` subclass that replays `CanvasScene`
+// `Canvas` (an `NativeGuiCanvasView` subclass that replays `CanvasScene`
 // primitives in `drawRect:`). CAP-026 reports that no Vulkan surface is
 // available and refuses `VulkanCanvas` with
 // `UnsupportedCapability("vulkan_surface")`.
@@ -853,7 +853,7 @@ thread_local! {
 }
 
 thread_local! {
-    /// Latest `CanvasScene` per canvas widget id; `NRGCanvasView` replays it
+    /// Latest `CanvasScene` per canvas widget id; `NativeGuiCanvasView` replays it
     /// in `drawRect:` and `set_canvas_scene` requests a redraw.
     static CANVAS_SCENES: RefCell<HashMap<u64, native_gui_core::CanvasScene>> =
         RefCell::new(HashMap::new());
@@ -896,9 +896,9 @@ fn drain_bridged_events() -> Vec<UiEvent> {
 unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let kind: u64 = *this.get_ivar("nrgKind");
-        let first: u64 = *this.get_ivar("nrgFirstId");
-        let second: u64 = *this.get_ivar("nrgSecondId");
+        let kind: u64 = *this.get_ivar("nativeGuiKind");
+        let first: u64 = *this.get_ivar("nativeGuiFirstId");
+        let second: u64 = *this.get_ivar("nativeGuiSecondId");
         let event = match kind {
             ACTION_KIND_CLICKED => UiEvent::Clicked {
                 widget_id: WidgetId(first),
@@ -970,7 +970,7 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
 /// click-then-activate order the GTK lane produces.
 unsafe extern "C-unwind" fn handle_image_activated(this: id, _cmd: Sel, _sender: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-    let first: u64 = unsafe { *this.get_ivar("nrgFirstId") };
+    let first: u64 = unsafe { *this.get_ivar("nativeGuiFirstId") };
     push_bridged_event(UiEvent::Activated {
         widget_id: WidgetId(first),
         index: None,
@@ -1072,11 +1072,11 @@ enum PickerSession {
 /// Registers the panel target class: `changeColor:` and `changeFont:` carry
 /// live edits, `windowWillClose:` finalizes the session.
 fn picker_target_class() -> &'static Class {
-    if let Some(class) = class_get("NRGPickerTarget") {
+    if let Some(class) = class_get("NativeGuiPickerTarget") {
         return class;
     }
-    let mut decl = ClassDecl::new("NRGPickerTarget", class!(NSObject))
-        .expect("NRGPickerTarget class registration");
+    let mut decl = ClassDecl::new("NativeGuiPickerTarget", class!(NSObject))
+        .expect("NativeGuiPickerTarget class registration");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
@@ -1411,9 +1411,9 @@ fn action_target_class() -> &'static Class {
     }
     let mut decl = ClassDecl::new("NativeGuiActionTarget", class!(NSObject))
         .expect("NativeGuiActionTarget class registration");
-    decl.add_ivar::<u64>("nrgKind");
-    decl.add_ivar::<u64>("nrgFirstId");
-    decl.add_ivar::<u64>("nrgSecondId");
+    decl.add_ivar::<u64>("nativeGuiKind");
+    decl.add_ivar::<u64>("nativeGuiFirstId");
+    decl.add_ivar::<u64>("nativeGuiSecondId");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
@@ -1470,15 +1470,15 @@ fn window_delegate_class() -> &'static Class {
 /// Returns the process-wide appearance observer class, registering it on
 /// first use (CAP-004c).
 fn appearance_observer_class() -> &'static Class {
-    if let Some(class) = class_get("NRGAppearanceObserver") {
+    if let Some(class) = class_get("NativeGuiAppearanceObserver") {
         return class;
     }
-    let mut decl = ClassDecl::new("NRGAppearanceObserver", class!(NSObject))
-        .expect("NRGAppearanceObserver class registration");
+    let mut decl = ClassDecl::new("NativeGuiAppearanceObserver", class!(NSObject))
+        .expect("NativeGuiAppearanceObserver class registration");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         decl.add_method(
-            sel!(nrgAppearanceChanged:),
+            sel!(nativeGuiAppearanceChanged:),
             handle_appearance_change as unsafe extern "C-unwind" fn(id, Sel, id),
         );
     }
@@ -1527,9 +1527,9 @@ unsafe fn make_action_target(kind: u64, first: u64, second: u64) -> id {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
         let target: id = msg_send![action_target_class(), new];
-        (*target).set_ivar("nrgKind", kind);
-        (*target).set_ivar("nrgFirstId", first);
-        (*target).set_ivar("nrgSecondId", second);
+        (*target).set_ivar("nativeGuiKind", kind);
+        (*target).set_ivar("nativeGuiFirstId", first);
+        (*target).set_ivar("nativeGuiSecondId", second);
         target
     }
 }
@@ -2107,7 +2107,7 @@ unsafe fn apply_canvas_page_shadow(view: id) {
 }
 
 /// Draws the owning widget's scene; registered as `drawRect:` on
-/// `NRGCanvasView`.
+/// `NativeGuiCanvasView`.
 unsafe extern "C-unwind" fn draw_canvas_rect(this: id, _cmd: Sel, _dirty: CanvasDirtyRect) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -2254,11 +2254,11 @@ unsafe impl objc2::encode::Encode for BridgePoint {
 
 /// Returns the process-wide canvas view class, registering it on first use.
 fn canvas_view_class() -> &'static Class {
-    if let Some(class) = class_get("NRGCanvasView") {
+    if let Some(class) = class_get("NativeGuiCanvasView") {
         return class;
     }
     let mut decl =
-        ClassDecl::new("NRGCanvasView", class!(NSView)).expect("NRGCanvasView class registration");
+        ClassDecl::new("NativeGuiCanvasView", class!(NSView)).expect("NativeGuiCanvasView class registration");
     decl.add_ivar::<u64>("nativeGuiWidgetId");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -3137,11 +3137,11 @@ unsafe extern "C-unwind" fn handle_completion_command(
 // ---------------------------------------------------------------------------
 
 fn rich_text_delegate_class() -> &'static Class {
-    if let Some(class) = class_get("NRGRichTextDelegate") {
+    if let Some(class) = class_get("NativeGuiRichTextDelegate") {
         return class;
     }
-    let mut decl = ClassDecl::new("NRGRichTextDelegate", class!(NSObject))
-        .expect("NRGRichTextDelegate class registration");
+    let mut decl = ClassDecl::new("NativeGuiRichTextDelegate", class!(NSObject))
+        .expect("NativeGuiRichTextDelegate class registration");
     decl.add_ivar::<u64>("nativeGuiWidgetId");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -13881,7 +13881,7 @@ mod tests {
     fn clipboard_text_round_trips_through_nspasteboard() {
         let _guard = class_registration_guard();
         let mut backend = MacosBackend::new().expect("backend should initialize");
-        let text = "nrg clipboard round trip \u{2713}";
+        let text = "native-gui clipboard round trip \u{2713}";
         backend
             .set_clipboard_text(text)
             .expect("set_clipboard_text should not panic or fail");

@@ -1285,11 +1285,11 @@ mod tests {
     fn links_images_tables_and_rules() {
         let mut doc = Document::from_text("read docs now");
         doc.set_selection(5..9);
-        doc.insert_link("https://nrg.dev/docs");
-        assert_eq!(doc.text(), "read [docs](https://nrg.dev/docs) now");
+        doc.insert_link("https://native-gui.dev/docs");
+        assert_eq!(doc.text(), "read [docs](https://native-gui.dev/docs) now");
         let mut doc = Document::from_text("");
-        doc.insert_link("https://nrg.dev");
-        assert_eq!(doc.text(), "<https://nrg.dev>");
+        doc.insert_link("https://native-gui.dev");
+        assert_eq!(doc.text(), "<https://native-gui.dev>");
         doc.insert_image("shot", "C:\\pics\\my shot.png");
         assert!(doc.text().ends_with("![shot](<C:/pics/my shot.png>)"));
         let mut doc = Document::from_text("intro");

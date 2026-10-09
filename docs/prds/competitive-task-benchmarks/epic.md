@@ -5,7 +5,7 @@
 - **Large-grid amendment:** B-782; contracts, campaign and proof bundles B-783-B-785.
 - **Date:** 2026-10-03.
 - **Status:** Planned. This PRD defines measurement requirements, not measured
-  results or a claim that nrg outperforms another library.
+  results or a claim that native-gui outperforms another library.
 - **Decision:** Which Rust GUI library completes a particular desktop job with
   the best latency, resource cost, and delivery cost on a specified host?
 - **Owner:** Maintainer approves workload contracts and publication; benchmark
@@ -14,7 +14,7 @@
 
 ## 1. Epic Name
 
-**Competitive Task Benchmarks: nrg versus Rust GUI alternatives doing equivalent
+**Competitive Task Benchmarks: Native GUI versus Rust GUI alternatives doing equivalent
 application work.**
 
 This is a measurement/product epic, not a market-share or moat analysis. No
@@ -30,7 +30,7 @@ The existing [framework comparison](../../benchmarks/comparison.md) measures
 bare windows, not completed application jobs. It reports one Windows ARM64 host
 with five launches, concurrent-load caveats, and no cross-framework interaction
 latency claim. The [engine benchmarks](../../benchmarks/benchmark-results.md)
-isolate nrg's Mock graph operations and cannot establish native application
+isolate native-gui's Mock graph operations and cannot establish native application
 response time against another library. Developers need measured, reproducible
 deltas for the tasks they actually ship, not framework-floor numbers extrapolated
 into application performance.
@@ -46,7 +46,7 @@ deltas, inconclusive results, failures, and unsupported cells.
 ### Impact
 
 Deliver an auditable selection tool and a regression baseline. Success means
-credible coverage and reproducibility, **not a minimum percentage advantage for Native GUI**. Use results to prioritize actual nrg bottlenecks and scope any public
+credible coverage and reproducibility, **not a minimum percentage advantage for Native GUI**. Use results to prioritize actual native-gui bottlenecks and scope any public
 performance claim to its workload, version, renderer, platform, host, and date.
 
 ## 3. User Personas
@@ -55,7 +55,7 @@ performance claim to its workload, version, renderer, platform, host, and date.
   operational dashboard, or canvas application using measured task tradeoffs.
 - **Rust application developer:** reproduces a scenario, substitutes their own
   dataset, and distinguishes framework cost from shared application computation.
-- **nrg maintainer:** finds regressions and improvement opportunities, including
+- **native-gui maintainer:** finds regressions and improvement opportunities, including
   workloads where another library performs better.
 - **External reviewer:** audits implementations, exclusions, sampling, and raw
   evidence without trusting a hand-authored scoreboard.
@@ -83,7 +83,7 @@ performance claim to its workload, version, renderer, platform, host, and date.
 
 | Candidate | Role in the proposed suite | Admission requirement |
 |---|---|---|
-| nrg | Reference application on GTK4, Win32, or Cocoa | Native feature explicitly enabled; Mock never enters native rankings |
+| native-gui | Reference application on GTK4, Win32, or Cocoa | Native feature explicitly enabled; Mock never enters native rankings |
 | egui via eframe | Rust immediate-mode alternative | Pin egui/eframe and an explicit supported renderer |
 | iced | Rust application-framework alternative | Pin crate version, renderer, backend features, and fallback behavior |
 | Slint | Declarative GUI alternative | Pin runtime/compiler/backend; disclose license and redistribution requirements |
@@ -113,7 +113,7 @@ webview comparisons remain historical evidence, separate from this task suite.
 W1-W3 are core; W4 follows core adapter validation. BENCH-001 freezes exact
 fixtures, action scripts, window/viewport geometry, output formats, seeds, timeouts,
 and memory/disk limits in versioned contracts before timing. The scales above
-are workload requirements, not statements of current nrg capability.
+are workload requirements, not statements of current native-gui capability.
 W5/W6 are also required for the Native GUI-versus-Tauri pilot. Their explicit batch
 and lifecycle counts override the generic interaction sample target; small
 sample tails remain exploratory. Extending W5/W6 to the other libraries is
@@ -137,7 +137,7 @@ a remediation link, never a weakened task just for Native GUI.
 W2-L extends W2 rather than replacing it. Test **10,000, 100,000 and 1,000,000
 rows**, each at **8 and 32 columns**, on all six frameworks including Tauri.
 The million-row/32-column case represents 32 million logical cells, not a
-claim that nrg currently renders or stores them within budget. Ten million rows
+claim that native-gui currently renders or stores them within budget. Ten million rows
 is an optional exploratory stress tier after the required matrix, never a
 marketing number justified only by a model's reported row count.
 
@@ -162,7 +162,7 @@ Fix a 1,200x800 logical-pixel viewport, readable font/row height, column widths,
 and overscan/cache policy at contract freeze. Use row virtualization and column
 culling where each framework supports them; disclose realized cells and model
 access counts, not merely logical dimensions. Do not compare an optimized lazy
-nrg grid with a deliberately unvirtualized DOM table in Tauri.
+native-gui grid with a deliberately unvirtualized DOM table in Tauri.
 
 | Operation | Frozen equivalent work | Primary proof / KPI |
 |---|---|---|
@@ -233,12 +233,12 @@ must regenerate every number and reject missing or mismatched proof links.
 Keep all scales, losing results, unsupported cells and failed attempts visible.
 
 The claim shape is: "**On [host/OS/date], for [operation] on [rows x columns,
-profile], nrg [version/backend] measured [value/unit] versus [competitor
+profile], native-gui [version/backend] measured [value/unit] versus [competitor
 version/component/renderer value], a [signed delta/benefit] with [interval],
 reproduced in [sessions]; proof [claim ID/bundle].**" Placeholders are not results.
 A claimed improvement must pass the epic's practical-effect/statistical gates.
-If nrg loses or cannot complete, publish that outcome and file remediation.
-If optimizing nrg, freeze a baseline commit and publish before/after plus the
+If native-gui loses or cannot complete, publish that outcome and file remediation.
+If optimizing native-gui, freeze a baseline commit and publish before/after plus the
 same competitor runs; do not attribute dataset/contract/host changes to a code
 improvement or withdraw the old result.
 
@@ -250,11 +250,11 @@ report may land earlier but must not claim million-row grid performance.
 #### Tauri application architecture and fair endpoints
 
 The controlled Tauri track keeps filter/sort/search, persistence, and data
-generation in the same Rust core as nrg; the frontend renders the visible
+generation in the same Rust core as native-gui; the frontend renders the visible
 viewport and owns local interaction state. Transfer visible rows or bounded
 batches rather than repeatedly serializing all 100,000 rows. Freeze batching,
 queue limits, payload format, virtualized viewport policy and transport selection
-before measurement. Native nrg adapters receive the same producer batches and
+before measurement. Native native-gui adapters receive the same producer batches and
 perform the same parsing/formatting where that work is part of the contract.
 
 Use a minimal production DOM/TypeScript frontend for the controlled track;
@@ -268,7 +268,7 @@ and save/export correctness; do not build a deliberately naive Tauri port.
 Measure frontend input -> command/event transfer -> Rust work -> frontend update
 -> actual visible result as one user-facing operation. Bridge round-trip,
 serialization, payload bytes, command/event counts and DOM update/submission
-timings are explanatory diagnostics. nrg has no equivalent webview IPC seam:
+timings are explanatory diagnostics. native-gui has no equivalent webview IPC seam:
 compare full worker-to-visible W5 cost, not Tauri IPC latency against an invented
 "0 ms IPC" for Native GUI. JavaScript `requestAnimationFrame`, DOM mutation completion,
 or a Rust acknowledgement alone does not prove display presentation.
@@ -315,7 +315,7 @@ declaring a leak from a single RSS delta. Build KPIs include Tauri frontend
 bundling and Rust linking; UI-only frontend edit and Rust-core edit are separate
 iteration cells. Shipping reports separate compressed installer, installed
 payload, and system webview prerequisite; do not compare a compressed Tauri
-installer with an uncompressed nrg executable or charge an already-installed
+installer with an uncompressed native-gui executable or charge an already-installed
 runtime as bundled application bytes.
 
 Build cost is a delivery KPI, not human productivity. LOC, dependency count, or
@@ -358,7 +358,7 @@ Counters/timestamps must be equally enabled in all compared adapters.
 
 #### BENCH-FR-05: Real deltas, not manufactured wins
 
-For competitor value `C` and nrg value `N`, show:
+For competitor value `C` and Native GUI value `N`, show:
 
 - **Absolute delta:** `N - C`, in the original unit.
 - **Signed percent delta:** `100 * (N - C) / C`; negative is better for
@@ -411,7 +411,7 @@ Versioned raw JSON and generated Markdown/JSON include:
 - Per-cell status: `measured`, `failed`, `unsupported`, `not-run`,
   `not-implemented`, or `invalid`; explicit reason and sample/failure counts.
   Verdict is separate from status.
-- Same-host absolute summaries, nrg-versus-each-competitor signed deltas,
+- Same-host absolute summaries, native-gui-versus-each-competitor signed deltas,
   benefit intervals, verdicts, limitation text and links to raw records.
 - Exact build/run/analyze commands and configuration for reproduction.
 
@@ -424,7 +424,7 @@ historical bare-window reports with task results.
 - Comparator crates stay outside the default Native GUI workspace/dependency graph.
   Reuse existing measurement utilities where valid; preserve the legacy
   [bare-window runner](../../../scripts/benchmarks/README.md).
-- Framework-specific code lives in comparator adapters. Missing nrg capability
+- Framework-specific code lives in comparator adapters. Missing native-gui capability
   work belongs in the library under the normal Mock/native parity protocol,
   not platform workarounds in application examples.
 - Tests/CI check contracts, oracles, schema, analysis edge cases, report
@@ -443,17 +443,17 @@ historical bare-window reports with task results.
 | Epic KPI | Acceptance target |
 |---|---|
 | Equivalent-work coverage | W1-W3 x six frameworks x two scales where specified on Linux; every cell has correctness evidence or a reviewed explicit gap |
-| Minimum comparative usefulness | All three core jobs have nrg, Tauri and at least two other measured alternatives; remaining candidates cannot disappear from the matrix |
-| Tauri depth beyond launch | Required nrg/Tauri W1-W3 task/resource/build/shipping cells, loaded W3 probes, W5 delivery and W6 lifecycle curves; idle states across all six; explicit gaps do not count as measured acceptance |
+| Minimum comparative usefulness | All three core jobs have native-gui, Tauri and at least two other measured alternatives; remaining candidates cannot disappear from the matrix |
+| Tauri depth beyond launch | Required Native GUI/Tauri W1-W3 task/resource/build/shipping cells, loaded W3 probes, W5 delivery and W6 lifecycle curves; idle states across all six; explicit gaps do not count as measured acceptance |
 | Large-grid coverage | W2-L three row scales x two column widths x two profiles x six frameworks per measured OS; every cell shows actual result or explicit failure/gap, not extrapolation |
-| Large-grid usefulness | At 1m rows, nrg/Tauri plus two other alternatives complete at least one common profile at both widths with correct full-data and viewport oracles; gaps block this acceptance, not transparency |
+| Large-grid usefulness | At 1m rows, Native GUI/Tauri plus two other alternatives complete at least one common profile at both widths with correct full-data and viewport oracles; gaps block this acceptance, not transparency |
 | Verifiable grid claims | 100% of published improvement statements have generated claim manifests/raw bundles, two-session effect gates and independent reproduction; no numerical performance claim before B-785 |
 | Sampling/repeatability | Every headline cell has 30 paired blocks in each of two sessions; every performance headline passes repeat-session gates |
 | Evidence completeness | 100% of measured cells link to immutable raw samples, host/configuration, contracts, versions, commands, and oracle evidence |
 | Error transparency | 100% of failed/unsupported/invalid/incomplete attempts represented; zero substituted or invented KPI values |
 | Reporting integrity | Generator fixtures prove negative deltas, ties, zero denominators, missing data, unequal units and censored tasks are handled explicitly |
 | Independent reproduction | Reviewer regenerates the report from the raw bundle and reruns a prespecified primary comparison with the same verdict, including equivalence/inconclusive when no headline win exists |
-| Desktop expansion | Windows and macOS publish separate six-framework W1-W3 matrices plus nrg/Tauri W5/W6 and repeat-session evidence; unavailable host cells stay not-run |
+| Desktop expansion | Windows and macOS publish separate six-framework W1-W3 matrices plus Native GUI/Tauri W5/W6 and repeat-session evidence; unavailable host cells stay not-run |
 
 Linux pilot completion and full desktop completion are separate milestones.
 Tauri W1-W3 and W5/W6 evidence is required for pilot closeout; an unavailable
@@ -489,7 +489,7 @@ Automation that bypasses event/presentation paths is not acceptable measurement.
 
 ## 7. Out of Scope
 
-- A predetermined nrg victory, cherry-picked competitor configuration, or
+- A predetermined native-gui victory, cherry-picked competitor configuration, or
   treating Mock dispatch nanoseconds as native response time.
 - One score for all Rust GUI libraries, all jobs, or all operating systems.
 - Browser targets, a market-share estimate, moat ratings, or invented
@@ -503,7 +503,7 @@ Automation that bypasses event/presentation paths is not acceptable measurement.
 ## 8. Business Value
 
 **High, conditional on equivalent-task evidence and independent reproduction.**
-The suite turns an evaluator's question ("is nrg better for my job?") into a
+The suite turns an evaluator's question ("is native-gui better for my job?") into a
 scoped measured answer and gives maintainers a concrete optimization backlog.
 No adoption/revenue uplift is estimated without behavioral evidence.
 
@@ -545,7 +545,7 @@ than rewriting methodology to improve a score.
 
 - [Framework comparison](../../benchmarks/comparison.md): measured
   bare-window baseline, dated 2026-09-25; not a task-performance result.
-- [Benchmark results](../../benchmarks/benchmark-results.md): nrg engine and
+- [Benchmark results](../../benchmarks/benchmark-results.md): native-gui engine and
   footprint evidence; Mock internals are not cross-framework native timings.
 - [Runner documentation](../../../scripts/benchmarks/README.md): existing
   standalone comparator layout and reproduction protocol.

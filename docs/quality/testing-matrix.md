@@ -24,7 +24,7 @@ Editable observations read live controls, not stale shared metadata. Win32 curre
 implements button `BM_CLICK` only (cross-target compilation, runtime pending).
 Cocoa and unmapped operations return explicit unsupported errors. Hardware
 input is not supported; readiness failures currently error without auto-wait.
-`gtk-backend` now enables `e2e` for both `nrg` and `native-gui-examples`, so one
+`gtk-backend` now enables `e2e` for both `native-gui` and `native-gui-examples`, so one
 `cargo test --features gtk-backend` run executes the GTK contracts and every
 E2E suite together.
 
@@ -130,7 +130,7 @@ Owned by DRAW-001d (B-356, runtime-verified on Ubuntu 24.04 / GTK 4.14.5): build
 
 - **Command**: `bash scripts/capture_linux_canvas_surface_evidence.sh`
 - **Artifact directory**: `target/canvas-evidence/gtk/` (`gui_paint_surface_base.png`, `gui_paint_surface_post_click.png`)
-- **Assertion**: Deterministic pixel validation against `NGRS_PAINT_SELF_DEMO` fixture — stroke connected component spanning (8,8)..(312,192), 120x40 region pixel-identical to `apps/native-gui-examples/examples/assets/image.png`, and pointer-to-dab mapping at (250,60).
+- **Assertion**: Deterministic pixel validation against `NATIVE_GUI_PAINT_SELF_DEMO` fixture — stroke connected component spanning (8,8)..(312,192), 120x40 region pixel-identical to `apps/native-gui-examples/examples/assets/image.png`, and pointer-to-dab mapping at (250,60).
 
 <details>
 <summary>GTK CanvasSurface execution details</summary>
@@ -207,7 +207,7 @@ The WYSIWYG pair specifically covers the editor loop: select a palette row,
 place the armed widget on the Canvas, select an existing node by hit-test,
 render its selection frame and handles, undo/redo the document command,
 crash-recover the committed design through the autosave journal (PLAN-003),
-and round-trip the result through `.ngrs-design.json`. The focused checks are:
+and round-trip the result through `.native-gui-design.json`. The focused checks are:
 
 ```bash
 cargo check --example gui_wysiwyg_editor --features gtk-backend
@@ -225,7 +225,7 @@ standard lane cells and refresh like any other app:
 ```bash
 # Windows (native; the script builds with the backend feature itself)
 powershell -ExecutionPolicy Bypass -File .\scripts\capture_windows_screenshots.ps1 -Example gui_wysiwyg_editor
-# Linux (Xvfb; on the project's WSL lane export CARGO_TARGET_DIR=/root/ngrs-target first)
+# Linux (Xvfb; on the project's WSL lane export CARGO_TARGET_DIR=/root/native-gui-target first)
 bash scripts/capture_linux_screenshots.sh --example gui_wysiwyg_editor
 ```
 
@@ -399,14 +399,14 @@ cargo check --example gui_photo_gallery --features gtk-backend
 cargo run --example mock_photo_gallery
 ```
 
-Screenshot runs must pin the scanned folder with `NGRS_GALLERY_FOLDER=<dir>`;
+Screenshot runs must pin the scanned folder with `NATIVE_GUI_GALLERY_FOLDER=<dir>`;
 the shell otherwise falls back to the machine's personal `Pictures` folder.
 The Windows capture script does this automatically (GALLERY-013 / B-363): it
 seeds a deterministic 12-image sample set under `target/capture-samples/`,
 pins `APPDATA` to `target/capture-appdata/` (so persisted ratings/settings
 stay out of the real profile), and restores both afterwards. The same script
-seeds a `ngrs-capture-fixture` tree under the shared `Public` profile and
-points `gui_file_manager` at it with `NGRS_FILE_MANAGER_FOLDER` (GALLERY-016 /
+seeds a `native-gui-capture-fixture` tree under the shared `Public` profile and
+points `gui_file_manager` at it with `NATIVE_GUI_FILE_MANAGER_FOLDER` (GALLERY-016 /
 B-366) — no personal user name appears in the breadcrumb or path input — and
 deletes it after the capture.
 
@@ -490,9 +490,9 @@ SQLite Explorer gets a screenshot of just the diagram).
   menu item, button, or file-chooser has no step (toolbar buttons that duplicate
   a menu command must leave identical visible state, and are checked as
   *twins*), and keeps the catalog `docs/screenshots/showcase.json` in sync
-  (bless with `NRG_SHOWCASE_BLESS=1`).
-- **Native capture (L3).** `NGRS_SHOWCASE_LIST=1 <binary>` prints the step ids;
-  `NGRS_SHOWCASE_STEP=<id> <binary>` starts in that step's result state.
+  (bless with `NATIVE_GUI_SHOWCASE_BLESS=1`).
+- **Native capture (L3).** `NATIVE_GUI_SHOWCASE_LIST=1 <binary>` prints the step ids;
+  `NATIVE_GUI_SHOWCASE_STEP=<id> <binary>` starts in that step's result state.
   `bash scripts/capture_macos_screenshots.sh --showcase` captures every step of
   every tour-enabled example into
   `docs/screenshots/macos/showcase/<app>/<step>.png`; add

@@ -10,7 +10,7 @@ Related: `docs/roadmaps/product-improvements-roadmap.md` (M5 state/binding, M8 d
 
 ## 1. Executive summary
 
-**Question.** How can `nrg` make application code dramatically easier to write —
+**Question.** How can `native-gui` make application code dramatically easier to write —
 through high-level abstractions or macros — without weakening the invariants that make the
 library what it is (backend-agnostic core, Mock as the semantic reference, native backends own
 platform behavior, additive public API)?
@@ -354,7 +354,7 @@ spacing plus CSS padding and the Win32 planner gap/inset, documented in
 
 ### DX-007 — Typed handles / proc-macro decision (B-261, P2, gated)
 
-**Outcome.** An RFC deciding whether `nrg-macros` (proc macro crate, optional feature)
+**Outcome.** An RFC deciding whether `native-gui-macros` (proc macro crate, optional feature)
 should provide `view!` with typed handles (`LabelId`, `ButtonId`) and compile-time attribute
 checking; includes workspace layout, MSRV, dependency, CI lane, and API-stability costs.
 **Gate.** Only start after DX-002…006 have shipped and the tutorial/starter rewrite (DX-008) shows

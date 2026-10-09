@@ -18,7 +18,7 @@ estimated. Cells that could not be exercised say `not-run` and why.
 
 | Framework | Release exe | Time-to-window (median) | Working set | Peak working set | Comparator app |
 |---|---|---|---|---|---|
-| nrg | 0.67 MiB | 443.5 ms | 16.34 MiB | 16.35 MiB | gui_widget_window example, windows-backend feature (Win32 controls) |
+| native-gui | 0.67 MiB | 443.5 ms | 16.34 MiB | 16.35 MiB | gui_widget_window example, windows-backend feature (Win32 controls) |
 | egui | 3.67 MiB | 1738.6 ms | 65.08 MiB | 69.20 MiB | eframe/egui 0.32 minimal app (glow renderer) |
 | iced | 8.88 MiB | 2011.2 ms | 129.00 MiB | 134.23 MiB | iced 0.13 minimal app (wgpu + tiny-skia features) |
 | Tauri | 6.70 MiB | 686.9 ms | 29.18 MiB | 29.25 MiB | tauri 2 minimal app, static assets embedded (custom-protocol) |
@@ -27,7 +27,7 @@ Interpreting the columns:
 
 - **Release exe** is the single executable in `target/release`. It excludes
   runtime prerequisites such as WebView2 (Tauri) or GTK4 (the Linux
-  nrg lane), which are called out per row.
+  native-gui lane), which are called out per row.
 - **Time-to-window** measures process start to first visible window and
   includes runtime initialization (WebView2 startup for Tauri, GL/wgpu surface
   setup for egui/iced). It is a cold-launch median on a host that was running

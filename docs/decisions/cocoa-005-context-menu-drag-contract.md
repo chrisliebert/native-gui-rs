@@ -65,18 +65,18 @@ pub fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> G
 
 ### 3.1 Retained Action Target Routing
 
-Every `NSMenuItem` constructed within the Cocoa backend is assigned the shared retained target `NRGActionTarget` and the selector `ngrsHandleMenuAction:`:
+Every `NSMenuItem` constructed within the Cocoa backend is assigned the shared retained target `NativeGuiActionTarget` and the selector `native_guiHandleMenuAction:`:
 
 ```rust
 let item: id = msg_send![class!(NSMenuItem), alloc];
-let _: id = msg_send![item, initWithTitle: title_nsstr action: sel!(ngrsHandleMenuAction:) keyEquivalent: key_nsstr];
+let _: id = msg_send![item, initWithTitle: title_nsstr action: sel!(native_guiHandleMenuAction:) keyEquivalent: key_nsstr];
 let _: () = msg_send![item, setTarget: action_target];
 let _: () = msg_send![item, setTag: item_id.0 as isize];
 ```
 
 ### 3.2 Uniform Event Delivery
 
-When a user selects an item from a context menu, AppKit invokes `ngrsHandleMenuAction:` on `NRGActionTarget`. The bridge extracts the integer tag and dispatches `UiEvent::MenuItemSelected`:
+When a user selects an item from a context menu, AppKit invokes `native_guiHandleMenuAction:` on `NativeGuiActionTarget`. The bridge extracts the integer tag and dispatches `UiEvent::MenuItemSelected`:
 
 ```rust
 UiEvent::MenuItemSelected {
@@ -95,7 +95,7 @@ This guarantees 100% semantic equivalence between top-level menu-bar activations
 
 When a right-click occurs over an `NSTableView`:
 1. AppKit calls `[tableView menuForEvent:event]`.
-2. The custom `NRGTableBridge` intercepts the call, converts the event window location to table view local coordinates via `[tableView convertPoint:[event locationInWindow] fromView:nil]`.
+2. The custom `NativeGuiTableBridge` intercepts the call, converts the event window location to table view local coordinates via `[tableView convertPoint:[event locationInWindow] fromView:nil]`.
 3. The table view queries `[tableView rowAtPoint:point]`.
 4. If `row >= 0`:
    - If the right-clicked row is not already part of the selection, the table view modifies selection to include only this row, emitting `UiEvent::SelectionChanged`.
@@ -161,7 +161,7 @@ When the cursor moves over a target drop destination:
 
 | Event | macOS Cocoa Mapping | Win32 Parity Seam | Linux GTK4 Parity Seam |
 |---|---|---|---|
-| `MenuItemSelected` | `ngrsHandleMenuAction:` via `NSMenuItem.tag` | `WM_COMMAND` (LOWORD(wParam)) | `g_signal_connect("activate")` |
+| `MenuItemSelected` | `native_guiHandleMenuAction:` via `NSMenuItem.tag` | `WM_COMMAND` (LOWORD(wParam)) | `g_signal_connect("activate")` |
 | `DragStarted` | `draggingSession:willBeginAtPoint:` | `IDropSource::QueryContinueDrag` | `GtkDragSource::drag-begin` |
 | `Dropped` | `tableView:acceptDrop:row:` | `IDropTarget::Drop` | `GtkDropTarget::drop` |
 

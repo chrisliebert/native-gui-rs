@@ -6,7 +6,7 @@ argument-hint: '[scope, e.g. "full core + backends", "win32 unsafe sweep", "post
 
 # Security Audit — Core Library Skill
 
-Executes a disciplined, repeatable security, hygiene, and provenance audit of the shared core (`crates/native-gui-core`, `crates/nrg`) and the four backends (Mock is always present; native backends are feature- and cfg-gated). The audit is additive to the normal dev-cycle; it is the required gate after any change that touches `unsafe`, FFI, dependency surfaces, or generated artifacts.
+Executes a disciplined, repeatable security, hygiene, and provenance audit of the shared core (`crates/native-gui-core`, `crates/native-gui`) and the four backends (Mock is always present; native backends are feature- and cfg-gated). The audit is additive to the normal dev-cycle; it is the required gate after any change that touches `unsafe`, FFI, dependency surfaces, or generated artifacts.
 
 ## When to Use
 

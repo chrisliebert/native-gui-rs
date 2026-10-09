@@ -29,7 +29,7 @@ impl Fixture {
         let base = fs::canonicalize(std::env::temp_dir()).expect("fixture base");
         let root = loop {
             let name = format!(
-                "nrg-b714-{}-{}",
+                "native-gui-b714-{}-{}",
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             );

@@ -4,7 +4,7 @@
 
 ### 1.1 Document title and version
 
-- PRD: nrg MarkPad (live Markdown editor)
+- PRD: native-gui MarkPad (live Markdown editor)
 - Version: 1.0
 - Date: 2026-10-03
 - Epic design for backlog rows `B-792` (epic) and `MD-001`–`MD-008` (`B-793`–`B-803`); see `docs/backlog.md`.
@@ -21,7 +21,7 @@ It ships as a paired native and headless example (`gui_markpad` + `mock_markpad`
 
 ### 1.3 Why this epic now
 
-- **It forces the library's most-requested missing control.** nrg has `TextArea` (plain text) but no styled-text widget; the `StyledText` advanced family is only a stub. A `RichText` widget with offset-stable style runs is the smallest native primitive that unlocks editors, log viewers, chat transcripts, and syntax highlighting.
+- **It forces the library's most-requested missing control.** native-gui has `TextArea` (plain text) but no styled-text widget; the `StyledText` advanced family is only a stub. A `RichText` widget with offset-stable style runs is the smallest native primitive that unlocks editors, log viewers, chat transcripts, and syntax highlighting.
 - **It exercises drag-and-drop for real.** `UiEvent::FilesDropped` exists, but browsers drag URLs and text, not files. A Markdown editor is the canonical consumer for URL/text drop and clipboard image paste.
 - **It is the productivity counterpart to Paint.** Paint edits pixels; MarkPad edits documents. Together with the notepad pair it gives the "real desktop apps in Rust" story a polished, screenshot-ready flagship.
 - **Most of it is implementable headlessly first.** Parsing, styling, formatting commands, drop translation, and undo are pure functions over a string and can land with full test coverage before any native widget row completes.
@@ -55,7 +55,7 @@ It ships as a paired native and headless example (`gui_markpad` + `mock_markpad`
 
 - **Writers** who want formatting without syntax.
 - **Developers** who keep READMEs, notes, and docs in Markdown and want a fast native editor.
-- **Library adopters** evaluating nrg who need a convincing rich-text example to copy from.
+- **Library adopters** evaluating Native GUI who need a convincing rich-text example to copy from.
 
 ### 3.2 Basic persona details
 

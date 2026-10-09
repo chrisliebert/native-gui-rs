@@ -106,7 +106,7 @@ The book consists of 50 Markdown files across 6 Parts and Appendices. The table 
 | **Ch 30: Paint App** | Case Study 2 | `docs/screenshots/windows/apps/gui_paint.png` | MS Paint-style editor: tool palette, swatches, canvas drawing |
 | **Ch 31: Photo Gallery** | Case Study 3 | `docs/screenshots/windows/apps/gui_photo_gallery.png` | Lighttable photo browser: thumbnail grid, inspector, full viewer |
 | **Ch 32: WYSIWYG Builder** | Case Study 4 | `docs/screenshots/windows/apps/gui_wysiwyg_editor.png` | Visual designer: palette, drag-and-drop canvas, property editor |
-| **Ch 33: Migrating from Webviews**| Case Study 5 | Comparison diagram: webview architecture vs nrg | Memory and binary size reduction case study |
+| **Ch 33: Migrating from Webviews**| Case Study 5 | Comparison diagram: webview architecture vs Native GUI | Memory and binary size reduction case study |
 | **Ch 34: Working in the Repo** | Contributor Workflows | Contributor tooling flow diagram | PR checklist, automated checkers, and testing loop |
 | **Ch 35: The Road Ahead** | 5-Year Roadmap | Five-year milestone roadmap diagram | Desktop milestones, canvas expansion, ecosystem growth |
 | **Appendix A: Quick Reference** | Widget Reference Atlas | Thumbnail gallery of all 20+ core widgets (`docs/screenshots/windows/widgets/gui_widget_*.png`) | Visual index mapping each `WidgetKind` to its rendered control |

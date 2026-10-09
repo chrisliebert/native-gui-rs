@@ -611,7 +611,7 @@ mod tests {
         );
         assert_dialog_geometry(&ui, &dialog);
 
-        show_message(&mut ui, &dialog, "About", "nrg 0.1.1 · MIT").expect("message");
+        show_message(&mut ui, &dialog, "About", "native-gui 0.1.1 · MIT").expect("message");
         assert_eq!(ui.focused(), Some(dialog.ok));
         assert_dialog_geometry(&ui, &dialog);
         hide_dialog(&mut ui, &dialog).expect("hide");
@@ -665,7 +665,7 @@ mod tests {
             &mut ui,
             &dialog,
             "About",
-            "Native file manager example\nnrg",
+            "Native file manager example\n",
         )
         .expect("message");
         resize_dialog(&mut ui, &dialog, 460, 240).expect("widen message");
@@ -748,7 +748,7 @@ mod tests {
 
     #[test]
     fn place_drops_resolve_to_the_dropped_on_folder() {
-        let dir = std::env::temp_dir().join(format!("ngrs-places-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("native-gui-places-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Documents")).unwrap();
         std::fs::write(dir.join("file.txt"), b"x").unwrap();
