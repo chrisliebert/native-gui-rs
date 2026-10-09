@@ -18,6 +18,7 @@
 use crate::error::{GuiError, GuiResult};
 
 pub mod box_sizing;
+pub mod flex;
 pub mod tree;
 
 pub use box_sizing::{
@@ -25,6 +26,7 @@ pub use box_sizing::{
     resolve_dimension, resolve_inset, resolve_margin, resolve_padding, BoxConstraints,
     BoxDimensions, Measurer, TextMeasurementCache, MAX_LAYOUT_DEPTH, STRICT_TOLERANCE_PX,
 };
+pub use flex::{compute_flex, compute_multi_line_flex, compute_single_line_flex, FlexItem};
 pub use tree::{
     AvailableSpaceKey, CachedLayout, LayoutCacheKey, LayoutMetrics, LayoutNode, LayoutNodeId,
     LayoutTree,

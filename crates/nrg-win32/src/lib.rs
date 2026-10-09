@@ -173,12 +173,17 @@ use nrg_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColumnSpec,
     ContainerDirection, FileChooserMode, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId,
-    RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy, TrayIconId,
-    TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    PopupDismissReason, RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec,
+    TimerStopPolicy, TrayIconId, TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty,
+    WidgetSpec,
+};
+use nrg_core::windowing::{
+    Stacking, WindowCapabilities, WindowOptions, WindowPlacement, WindowRole, WindowShape,
 };
 
 mod timer;
 mod tray;
+pub mod window;
 
 pub use crate::tray::NativeTrayState;
 
@@ -1325,6 +1330,12 @@ pub struct Win32Backend {
     tray_host: Option<HWND>,
     /// Native timer engine managing one-shot and repeating timers (CAP-010, B-1049).
     timer_engine: timer::TimerEngine,
+    /// Extended window options applied to top-level windows (CAP-008, B-1046).
+    pub window_options: HashMap<WidgetId, WindowOptions>,
+    /// Transient parent associations for top-level windows (B-1046).
+    pub transient_parents: HashMap<WidgetId, WidgetId>,
+    /// Active popups currently tracked by this backend (B-1046).
+    pub active_popups: HashSet<WidgetId>,
 }
 
 /// Native state of one `WidgetKind::Toolbar` widget (NPC-008a).
@@ -1510,6 +1521,9 @@ impl Win32Backend {
                 tray_icons: HashMap::new(),
                 tray_host: None,
                 timer_engine: timer::TimerEngine::new(),
+                window_options: HashMap::new(),
+                transient_parents: HashMap::new(),
+                active_popups: HashSet::new(),
             })
         }
     }
@@ -2979,6 +2993,20 @@ unsafe extern "system" fn window_proc(
                 WM_BRIDGED_FOCUS_OUT
             };
             let _ = PostMessageW(Some(hwnd), bridge, wparam, lparam);
+
+            if msg == WM_KILLFOCUS {
+                // Popup focus dismissal (B-1046)
+                let dismiss_prop = GetPropW(hwnd, w!("NRG_POPUP_DISMISS_FOCUS"));
+                if !dismiss_prop.0.is_null() {
+                    let _ = ShowWindow(hwnd, SW_HIDE);
+                    let _ = PostMessageW(
+                        Some(hwnd),
+                        crate::window::WM_BRIDGED_POPUP_DISMISSED,
+                        WPARAM(2),
+                        LPARAM(0),
+                    );
+                }
+            }
         }
 
         if msg == WM_CONTEXTMENU {
@@ -5856,6 +5884,116 @@ impl Win32Backend {
     /// Returns the deadline for the given timer id, if active.
     pub fn timer_deadline(&self, timer: TimerId) -> Option<std::time::Instant> {
         self.timer_engine.timer_deadline(timer)
+    }
+
+    /// Reports extended window capabilities on Win32 (CAP-008, B-1046).
+    pub fn window_capabilities(&self) -> WindowCapabilities {
+        crate::window::window_capabilities()
+    }
+
+    /// Reads options applied to a window widget.
+    pub fn window_options(&self, widget_id: WidgetId) -> GuiResult<WindowOptions> {
+        self.widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        Ok(self
+            .window_options
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    /// Applies extended window options to an existing top-level native window (CAP-008, B-1046).
+    pub fn set_window_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &WindowOptions,
+    ) -> GuiResult<()> {
+        let native = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if native.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("set_window_options"));
+        }
+
+        let caps = self.window_capabilities();
+        if !options.decorations && !caps.undecorated {
+            return Err(GuiError::UnsupportedCapability("window_undecorated".to_owned()));
+        }
+        if options.stacking == Stacking::AlwaysOnTop && !caps.always_on_top {
+            return Err(GuiError::UnsupportedCapability("window_always_on_top".to_owned()));
+        }
+        if options.opacity < 1.0 && !caps.uniform_translucency {
+            return Err(GuiError::UnsupportedCapability("window_opacity".to_owned()));
+        }
+        if let WindowShape::Rounded { .. } = options.shape {
+            if !caps.shape_rounded {
+                return Err(GuiError::UnsupportedCapability("window_shape_rounded".to_owned()));
+            }
+        }
+        if options.role == WindowRole::Popup && !caps.anchored_popups {
+            return Err(GuiError::UnsupportedCapability("window_popup".to_owned()));
+        }
+
+        let owner_hwnd = if let Some(owner_id) = options.transient_for {
+            let owner_native = self
+                .widgets
+                .get(&owner_id)
+                .ok_or(GuiError::WidgetNotFound(owner_id.0))?;
+            Some(owner_native.hwnd)
+        } else {
+            None
+        };
+
+        let anchor_hwnd = match options.placement {
+            WindowPlacement::Anchored {
+                widget_id: anchor_id,
+                ..
+            } => {
+                let anchor_native = self
+                    .widgets
+                    .get(&anchor_id)
+                    .ok_or(GuiError::WidgetNotFound(anchor_id.0))?;
+                Some(anchor_native.hwnd)
+            }
+            _ => None,
+        };
+
+        crate::window::apply_window_options(
+            native.hwnd,
+            widget_id,
+            options,
+            owner_hwnd,
+            anchor_hwnd,
+        )?;
+
+        self.window_options.insert(widget_id, options.clone());
+        if let Some(owner_id) = options.transient_for {
+            self.transient_parents.insert(widget_id, owner_id);
+        } else {
+            self.transient_parents.remove(&widget_id);
+        }
+        if options.role == WindowRole::Popup {
+            self.active_popups.insert(widget_id);
+        } else {
+            self.active_popups.remove(&widget_id);
+        }
+        Ok(())
+    }
+
+    /// Dismisses a popup window without synthesizing a user-dismissal event (B-1046).
+    pub fn dismiss_popup(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let native = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if native.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("dismiss_popup"));
+        }
+        Backend::hide(self, widget_id)?;
+        self.active_popups.remove(&widget_id);
+        Ok(())
     }
 }
 
@@ -9616,6 +9754,25 @@ impl Backend for Win32Backend {
             }
         }
         self.cancel_widget_timers(widget_id, false);
+        self.window_options.remove(&widget_id);
+        self.transient_parents.remove(&widget_id);
+        self.active_popups.remove(&widget_id);
+
+        // Transient ownership cascade (B-1046): closing an owner window dismisses its transient popups
+        let owned_popups: Vec<WidgetId> = self
+            .transient_parents
+            .iter()
+            .filter_map(|(&popup, &owner)| if owner == widget_id { Some(popup) } else { None })
+            .collect();
+        for popup in owned_popups {
+            self.active_popups.remove(&popup);
+            self.transient_parents.remove(&popup);
+            let _ = self.hide(popup);
+            self.pending_events.push_back(UiEvent::PopupDismissed {
+                widget_id: popup,
+                reason: PopupDismissReason::OwnerClosed,
+            });
+        }
         Ok(())
     }
 
@@ -10256,6 +10413,22 @@ impl Backend for Win32Backend {
 
     fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
         self.cancel_timer_impl(timer)
+    }
+
+    fn window_capabilities(&self) -> WindowCapabilities {
+        self.window_capabilities()
+    }
+
+    fn set_window_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &WindowOptions,
+    ) -> GuiResult<()> {
+        self.set_window_options(widget_id, options)
+    }
+
+    fn dismiss_popup(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        self.dismiss_popup(widget_id)
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
@@ -12617,6 +12790,23 @@ impl Win32Backend {
             // `&mut Win32Backend` is live for icon lookup and menu dispatch.
             if let Some(result) = self.handle_tray_message(msg) {
                 return result;
+            }
+
+            if msg.message == crate::window::WM_BRIDGED_POPUP_DISMISSED {
+                if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    let reason = match msg.wParam.0 {
+                        1 => PopupDismissReason::Escape,
+                        2 => PopupDismissReason::FocusLost,
+                        3 => PopupDismissReason::OwnerClosed,
+                        _ => PopupDismissReason::FocusLost,
+                    };
+                    self.active_popups.remove(&widget_id);
+                    self.transient_parents.remove(&widget_id);
+                    return Some(UiEvent::PopupDismissed {
+                        widget_id,
+                        reason,
+                    });
+                }
             }
 
             if msg.message == WM_SETTINGCHANGE {

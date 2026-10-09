@@ -9,8 +9,7 @@ use std::fmt;
 
 use crate::error::{GuiError, GuiResult};
 use crate::layout::{
-    AlignItems, AlignSelf, AvailableSpace, Display, FlexDirection, LayoutRect, LengthPercentage,
-    Point, Position, Size, Style,
+    AvailableSpace, Display, LayoutRect, Point, Position, Size, Style,
 };
 
 /// Generational identifier for a node in the layout tree.
@@ -565,7 +564,7 @@ impl LayoutTree {
     where
         F: FnMut(LayoutNodeId, Size<Option<f32>>, Size<AvailableSpace>) -> Option<Size<f32>>,
     {
-        if depth > crate::layout::box_sizing::MAX_LAYOUT_DEPTH {
+        if depth >= crate::layout::box_sizing::MAX_LAYOUT_DEPTH {
             return Err(GuiError::Backend(
                 "maximum layout recursion depth exceeded".to_string(),
             ));
@@ -624,26 +623,6 @@ impl LayoutTree {
             };
             let inner_avail = Size::new(inner_avail_w, inner_avail_h);
 
-            let gap_x = match style.gap.width {
-                LengthPercentage::Length(px) => px.max(0.0),
-                LengthPercentage::Percent(p) => match inner_avail.width {
-                    AvailableSpace::Definite(w) => (w * p).max(0.0),
-                    _ => 0.0,
-                },
-            };
-            let gap_y = match style.gap.height {
-                LengthPercentage::Length(px) => px.max(0.0),
-                LengthPercentage::Percent(p) => match inner_avail.height {
-                    AvailableSpace::Definite(h) => (h * p).max(0.0),
-                    _ => 0.0,
-                },
-            };
-
-            let is_row = matches!(
-                style.flex_direction,
-                FlexDirection::Row | FlexDirection::RowReverse
-            );
-
             // Separate in-flow children from out-of-flow children (Position::Absolute)
             let mut in_flow_children = Vec::new();
             let mut out_of_flow_children = Vec::new();
@@ -656,67 +635,93 @@ impl LayoutTree {
                 }
             }
 
-            let mut cursor_x = origin.x + box_dims.padding.left;
-            let mut cursor_y = origin.y + box_dims.padding.top;
-            let mut max_cross: f32 = 0.0;
-            let mut solved_in_flow = Vec::new();
-
-            for (i, &child_id) in in_flow_children.iter().enumerate() {
+            // Gather hypothetical sizes for in-flow children
+            let mut child_info = Vec::with_capacity(in_flow_children.len());
+            for &child_id in &in_flow_children {
                 let child_style = self.node(child_id)?.style.clone();
-                let child_margin = crate::layout::box_sizing::resolve_margin(
-                    &child_style.margin,
-                    inner_avail,
-                );
-
-                if is_row {
-                    if i > 0 {
-                        cursor_x += gap_x;
+                let child_node = self.node(child_id)?;
+                let mut measured_size = None;
+                if child_node.children.is_empty() && (child_style.size.width.is_auto() || child_style.size.height.is_auto()) {
+                    let known = Size::new(
+                        crate::layout::box_sizing::resolve_dimension(child_style.size.width, inner_avail.width),
+                        crate::layout::box_sizing::resolve_dimension(child_style.size.height, inner_avail.height),
+                    );
+                    if let Some(measured) = measure_fn(child_id, known, inner_avail) {
+                        measured_size = Some(measured);
                     }
-                    cursor_x += child_margin.left;
-                    let child_origin = Point::new(cursor_x, cursor_y + child_margin.top);
-                    let child_rect = self.solve_node_depth(
-                        child_id,
-                        child_origin,
-                        inner_avail,
-                        measure_fn,
-                        depth + 1,
-                    )?;
-                    solved_in_flow.push((child_id, child_rect, child_style, child_margin));
-                    cursor_x += child_rect.width + child_margin.right;
-                    max_cross = max_cross.max(child_rect.height + child_margin.top + child_margin.bottom);
-                } else {
-                    if i > 0 {
-                        cursor_y += gap_y;
-                    }
-                    cursor_y += child_margin.top;
-                    let child_origin = Point::new(cursor_x + child_margin.left, cursor_y);
-                    let child_rect = self.solve_node_depth(
-                        child_id,
-                        child_origin,
-                        inner_avail,
-                        measure_fn,
-                        depth + 1,
-                    )?;
-                    solved_in_flow.push((child_id, child_rect, child_style, child_margin));
-                    cursor_y += child_rect.height + child_margin.bottom;
-                    max_cross = max_cross.max(child_rect.width + child_margin.left + child_margin.right);
                 }
+                let child_box = crate::layout::box_sizing::compute_box_sizing(
+                    &child_style,
+                    inner_avail,
+                    measured_size,
+                )?;
+                let hypo_w = child_box.border_box().width;
+                let hypo_h = child_box.border_box().height;
+                child_info.push((child_id, child_style, Size::new(hypo_w, hypo_h)));
+            }
+
+            let content_origin = Point::new(origin.x + box_dims.padding.left, origin.y + box_dims.padding.top);
+            let flex_placements = crate::layout::flex::compute_flex(
+                &style,
+                box_dims.content,
+                inner_avail,
+                &child_info,
+                content_origin,
+            )?;
+
+            let mut max_x = content_origin.x;
+            let mut max_y = content_origin.y;
+
+            for (child_id, placed_rect) in flex_placements {
+                let child_node = self.node(child_id)?;
+                let child_style = child_node.style.clone();
+                let is_leaf = child_node.children.is_empty();
+
+                let mut solved_rect = if is_leaf {
+                    placed_rect
+                } else {
+                    let child_avail = Size::new(
+                        AvailableSpace::Definite(placed_rect.width),
+                        AvailableSpace::Definite(placed_rect.height),
+                    );
+                    let mut r = self.solve_node_depth(
+                        child_id,
+                        Point::new(placed_rect.x, placed_rect.y),
+                        child_avail,
+                        measure_fn,
+                        depth + 1,
+                    )?;
+                    r.width = placed_rect.width;
+                    r.height = placed_rect.height;
+                    r
+                };
+
+                // Apply relative position offset if Position::Relative
+                if child_style.position == Position::Relative {
+                    let inset = crate::layout::box_sizing::resolve_inset(&child_style.inset, inner_avail);
+                    let new_loc = crate::layout::box_sizing::apply_relative_offset(
+                        Point::new(solved_rect.x, solved_rect.y),
+                        &inset,
+                    );
+                    solved_rect.x = new_loc.x;
+                    solved_rect.y = new_loc.y;
+                }
+
+                max_x = max_x.max(solved_rect.x + solved_rect.width);
+                max_y = max_y.max(solved_rect.y + solved_rect.height);
+
+                let c_slot = self.slots[child_id.index].node.as_mut().unwrap();
+                c_slot.layout = solved_rect;
+                c_slot.unrounded_layout = solved_rect;
+                c_slot.dirty = false;
             }
 
             // If container size was auto, update resolved size to enclose in-flow content
             if style.size.width.is_auto() {
-                if is_row {
-                    resolved_width = (cursor_x - origin.x + box_dims.padding.right).max(resolved_width);
-                } else {
-                    resolved_width = (max_cross + box_dims.padding.left + box_dims.padding.right).max(resolved_width);
-                }
+                resolved_width = (max_x - origin.x + box_dims.padding.right).max(resolved_width);
             }
             if style.size.height.is_auto() {
-                if is_row {
-                    resolved_height = (max_cross + box_dims.padding.top + box_dims.padding.bottom).max(resolved_height);
-                } else {
-                    resolved_height = (cursor_y - origin.y + box_dims.padding.bottom).max(resolved_height);
-                }
+                resolved_height = (max_y - origin.y + box_dims.padding.bottom).max(resolved_height);
             }
 
             // Re-clamp container with constraints (min_size wins)
@@ -735,65 +740,6 @@ impl LayoutTree {
             // Recompute content box after possible container expansion/clamping
             let final_content_w = (resolved_width - box_dims.padding.left - box_dims.padding.right).max(0.0);
             let final_content_h = (resolved_height - box_dims.padding.top - box_dims.padding.bottom).max(0.0);
-
-            // Cross-axis alignment and relative offset pass for in-flow children
-            for (child_id, mut child_rect, child_style, child_margin) in solved_in_flow {
-                let align = child_style.align_self.or_else(|| {
-                    style.align_items.map(|a| match a {
-                        AlignItems::Start => AlignSelf::Start,
-                        AlignItems::End => AlignSelf::End,
-                        AlignItems::Center => AlignSelf::Center,
-                        AlignItems::Baseline => AlignSelf::Baseline,
-                        AlignItems::Stretch => AlignSelf::Stretch,
-                    })
-                });
-                if is_row {
-                    if let Some(align_mode) = align {
-                        match align_mode {
-                            AlignSelf::Center => {
-                                child_rect.y = origin.y + box_dims.padding.top + child_margin.top
-                                    + (final_content_h - child_rect.height - child_margin.top - child_margin.bottom) / 2.0;
-                            }
-                            AlignSelf::End => {
-                                child_rect.y = origin.y + box_dims.padding.top + final_content_h
-                                    - child_rect.height - child_margin.bottom;
-                            }
-                            AlignSelf::Start
-                            | AlignSelf::Baseline
-                            | AlignSelf::Stretch => {}
-                        }
-                    }
-                } else if let Some(align_mode) = align {
-                    match align_mode {
-                        AlignSelf::Center => {
-                            child_rect.x = origin.x + box_dims.padding.left + child_margin.left
-                                + (final_content_w - child_rect.width - child_margin.left - child_margin.right) / 2.0;
-                        }
-                        AlignSelf::End => {
-                            child_rect.x = origin.x + box_dims.padding.left + final_content_w
-                                - child_rect.width - child_margin.right;
-                        }
-                        AlignSelf::Start
-                        | AlignSelf::Baseline
-                        | AlignSelf::Stretch => {}
-                    }
-                }
-
-                // Apply relative position offset if Position::Relative
-                if child_style.position == Position::Relative {
-                    let inset = crate::layout::box_sizing::resolve_inset(&child_style.inset, inner_avail);
-                    let new_loc = crate::layout::box_sizing::apply_relative_offset(
-                        Point::new(child_rect.x, child_rect.y),
-                        &inset,
-                    );
-                    child_rect.x = new_loc.x;
-                    child_rect.y = new_loc.y;
-                }
-
-                let c_slot = self.slots[child_id.index].node.as_mut().unwrap();
-                c_slot.layout = child_rect;
-                c_slot.unrounded_layout = child_rect;
-            }
 
             // Solve out-of-flow children (Position::Absolute)
             let parent_padding_origin =
