@@ -29,7 +29,7 @@ This Agreement governs the separate **Premium Software** distributed under paid 
 
 **"Licensee"** (or **"You"**) means the individual or legal entity that has purchased a Subscription.
 
-**"Core Library"** means the open-source nrg crate distributed under the MIT License, including the Win32, GTK4, Cocoa, and Mock backends, all standard widget kinds (`WidgetKind` variants shipped in the MIT crate), the `Ui`/`Backend` API, declarative layout, events, menus, and all examples and documentation in the public repository.
+**"Core Library"** means the open-source native-gui crate distributed under the MIT License, including the Win32, GTK4, Cocoa, and Mock backends, all standard widget kinds (`WidgetKind` variants shipped in the MIT crate), the `Ui`/`Backend` API, declarative layout, events, menus, and all examples and documentation in the public repository.
 
 **"Premium Software"** means proprietary software components, tools, and libraries distributed exclusively to paying Subscribers, including but not limited to:
 - (a) **Premium Backend Extensions** — macOS Cocoa enhancements and platform-specific optimizations beyond the Core Library;

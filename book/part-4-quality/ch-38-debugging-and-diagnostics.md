@@ -81,7 +81,7 @@ Every widget in *Native GUI* on Windows is a real `HWND`. Tools such as Microsof
 
 1. Launch your application: `cargo run --example gui_notepad --features windows-backend`.
 2. In Spy++, choose **Spy -> Find Window** and drag the crosshairs over your application.
-3. Inspect the window class (`NRG_Window`, `BUTTON`, `EDIT`, `SysListView32`).
+3. Inspect the window class (`NATIVE_GUI_Window`, `BUTTON`, `EDIT`, `SysListView32`).
 4. Select **Messages** to view live Win32 messages (`WM_COMMAND`, `WM_NOTIFY`, `WM_SIZE`, `WM_PAINT`) flowing into the window procedure in real time.
 
 ### 2. Inspecting Accessibility and Control Boundaries with Accessibility Insights

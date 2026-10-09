@@ -1,4 +1,4 @@
-//! NRG owned layout types, geometry, and style specification (B-1084 / B-1080).
+//! Native GUI owned layout types, geometry, and style specification (B-1084 / B-1080).
 //!
 //! Provides backend-agnostic layout structures that decouple the public API
 //! and application authoring from external layout solvers like Taffy.

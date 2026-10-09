@@ -10,7 +10,7 @@
 
 ## 1. Context and Problem Statement
 
-`nrg` provides native desktop UI across Windows (Win32), Linux (GTK4), and macOS (AppKit/Cocoa). The macOS implementation in `crates/native-gui-cocoa/src/lib.rs` has evolved from initial stubs into an AppKit architecture supporting windows, menus, controls, table views, canvas rendering, accessibility (`CAP-001d`), toolbar composition (`NPC-008c`), and context menus (`COCOA-005`).
+`native-gui` provides native desktop UI across Windows (Win32), Linux (GTK4), and macOS (AppKit/Cocoa). The macOS implementation in `crates/native-gui-cocoa/src/lib.rs` has evolved from initial stubs into an AppKit architecture supporting windows, menus, controls, table views, canvas rendering, accessibility (`CAP-001d`), toolbar composition (`NPC-008c`), and context menus (`COCOA-005`).
 
 However, developer environments vary:
 - Contributors developing on Windows or Linux workstations lack physical macOS hardware.
@@ -112,11 +112,11 @@ The following table documents AppKit native control mappings across all supporte
 | `ComboBox` | `NSComboBox` / `NSPopUpButton` | Items, selected index |
 | `Tabs` | `NSTabView` | Tab items, page views |
 | `Image` | `NSImageView` | Scaling (`ImageFit`), click gesture |
-| `ListView` / `DataList` | `NSTableView` inside `NSScrollView` | `NRGTableBridge` data source |
+| `ListView` / `DataList` | `NSTableView` inside `NSScrollView` | `NativeGuiTableBridge` data source |
 | `TreeView` | `NSOutlineView` inside `NSScrollView` | Hierarchical outline bridge |
 | `DataGrid` | `NSTableView` (multi-column) | Column resizing, row data |
 | `SplitPane` | `NSSplitView` | Vertical / Horizontal split |
-| `Canvas` | `NRGCanvasView` (`NSView`) | Core Graphics display list replay |
+| `Canvas` | `NativeGuiCanvasView` (`NSView`) | Core Graphics display list replay |
 | `Toolbar` | `NSToolbar` | Window-owned items (`NPC-008c`) |
 
 ---
@@ -163,7 +163,7 @@ The foundational AppKit integration epic (`B-150`) is officially closed. Future 
 7. **COCOA-PAR-007**: `Ui::new(CocoaBackend::new()?)` initializes `NSApplication` without panicking.
 8. **COCOA-PAR-008**: Window creation instantiates `NSWindow` with specified title and dimensions.
 9. **COCOA-PAR-009**: Native button activation routes to `UiEvent::Clicked`.
-10. **COCOA-PAR-010**: TableView bridge correctly populates items via `NRGTableBridge`.
+10. **COCOA-PAR-010**: TableView bridge correctly populates items via `NativeGuiTableBridge`.
 11. **COCOA-PAR-011**: Toolbar items attach to `NSToolbar` and emit `ToolActivated`.
 12. **COCOA-PAR-012**: Canvas view displays and replays retained Core Graphics commands.
 13. **COCOA-PAR-013**: Native sheet dialogs display modally over the parent window.

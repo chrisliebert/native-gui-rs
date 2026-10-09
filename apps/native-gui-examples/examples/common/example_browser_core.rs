@@ -352,7 +352,7 @@ fn entry_from_source(examples_dir: &Path, id: &str, available: &BTreeSet<String>
         fs::read_to_string(examples_dir.join(format!("{id}.rs"))).unwrap_or_default();
     let about = doc_header(&source);
     let summary = first_sentence(&about)
-        .unwrap_or_else(|| format!("Native `{id}` example built on the shared nrg API."));
+        .unwrap_or_else(|| format!("Native `{id}` example built on the shared native-gui API."));
     let mock = id.replacen("gui_", "mock_", 1);
     let mut extra_features = Vec::new();
     if source.contains("feature = \"vulkan-demo\"") {

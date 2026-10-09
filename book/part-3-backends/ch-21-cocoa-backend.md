@@ -25,7 +25,7 @@ split-view ratios are computed, and where the exact boundaries of support lie.
 
 - Where the lane stands: current matrix status, gates, and evidence tiers.
 - The complete 27-variant `WidgetKind` AppKit mapping table.
-- Event-bridge architecture: `NRGActionTarget`, delegates, notification observers, and the event pump.
+- Event-bridge architecture: `NativeGuiActionTarget`, delegates, notification observers, and the event pump.
 - A worked event trace: from physical hardware mouse-down to `UiEvent::Clicked`.
 - Memory management and lifetime discipline in an Objective-C runtime world.
 - Coordinate space reconciliation: top-left logical coordinates versus AppKit bottom-left Cartesian space.
@@ -55,10 +55,10 @@ flowchart TD
         PUMP["pump_native_events()"]
         BRIDGED["Thread-Local BRIDGED_EVENTS"]
         BRIDGES["ObjC Bridges:
-        - NRGActionTarget
+        - NativeGuiActionTarget
         - NativeGuiWindowDelegate
         - NativeGuiTableBridge
-        - NRGAppearanceObserver"]
+        - NativeGuiAppearanceObserver"]
     end
 
     subgraph AppKit["macOS AppKit & OS Substrate"]
@@ -126,11 +126,11 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 |---|---|---|---|
 | `Window` | `NSWindow` | `initWithContentRect:styleMask:backing:defer:` (`Titled`, `Closable`, `Miniaturizable`, `Resizable`) | Sets `setReleasedWhenClosed:NO`; wires `NativeGuiWindowDelegate` for close and resize notifications. |
 | `Container` | `NSView`; wrapped by `NSScrollView` when scrolling is enabled | `setDocumentView:`, axis-specific scroller policies | Keeps the container as the document view; its extent follows child frames while the shared top-left frame model is retained. |
-| `Button` | `NSButton` | `setBezelStyle:NSRoundedBezelStyle` | Wires `NRGActionTarget` with `nrgHandleAction:` to emit `UiEvent::Clicked`. |
+| `Button` | `NSButton` | `setBezelStyle:NSRoundedBezelStyle` | Wires `NativeGuiActionTarget` with `nativeGuiHandleAction:` to emit `UiEvent::Clicked`. |
 | `Checkbox` | `NSButton` | `setButtonType:NSButtonTypeSwitch` (3) | Translates boolean state to `NSControlStateValueOn` (1) / `Off` (0). |
 | `RadioButton` | `NSButton` | `setButtonType:NSButtonTypeRadio` (4) | Uses AppKit radio button cell styling; mutual exclusion managed via application logic. |
 | `Label` | `NSTextField` | `setEditable:NO`, `setDrawsBackground:NO`, `setBezeled:NO`, `setSelectable:NO` | Standard read-only static text display; supports theme font and foreground colors. |
-| `TextInput` | `NSTextField` | `setEditable:YES`, `setBezeled:YES` | Single-line editable field; supports auto-completion via `NRGCompletionDelegate` (INPUT-001c). |
+| `TextInput` | `NSTextField` | `setEditable:YES`, `setBezeled:YES` | Single-line editable field; supports auto-completion via `NativeGuiCompletionDelegate` (INPUT-001c). |
 | `TextArea` | `NSScrollView` + `NSTextView` | `setDocumentView:`, `setHasVerticalScroller:YES` | Multi-line text editor inside scrollable viewport; UTF-16 selection clamping (FS-312). |
 | `Slider` | `NSSlider` | `setMinValue:`, `setMaxValue:`, `setDoubleValue:`, `setAltIncrementValue:` | Horizontal continuous or discrete trackbar control. |
 | `SpinBox` | `NSView` wrapper holding an `NSTextField` and an `NSStepper` | `setMinValue:`, `setMaxValue:`, `setIncrement:`, `setDoubleValue:`, `takeIntegerValueFrom:` | Value field plus stepper arrows (B-650); the two stay in sync both ways. |
@@ -170,20 +170,20 @@ classes via `objc::declare::ClassDecl`.
 
 ### 3.1 The Registered Bridge Classes
 
-1. **`NRGActionTarget`**:
+1. **`NativeGuiActionTarget`**:
    Inherits from `NSObject`. Implements action selectors invoked by control clicks:
-   - `nrgHandleAction:(id)sender`: Decodes `nrgKind` ivar. For standard buttons, emits
+   - `nativeGuiHandleAction:(id)sender`: Decodes `nativeGuiKind` ivar. For standard buttons, emits
      `UiEvent::Clicked`. For menu items, emits `UiEvent::MenuItemSelected`. For link labels,
      looks up registered target URLs and emits `UiEvent::LinkActivated`. For file dialogs,
      launches `NSOpenPanel` and emits `UiEvent::SelectionChanged`.
-   - `nrgHandleImageActivated:(id)sender`: Invoked by a double-click gesture recognizer on an
+   - `nativeGuiHandleImageActivated:(id)sender`: Invoked by a double-click gesture recognizer on an
      `NativeGuiImageView`, emitting `UiEvent::Activated { widget_id, index: None }`.
    - `validateToolbarItem:(id)item -> BOOL`: Evaluates dynamic toolbar item enablement based on
      the internal `ToolbarWiring` registry.
 
 2. **`NativeGuiWindowDelegate`**:
    Inherits from `NSObject`. Conforms to `NSWindowDelegate`:
-   - `windowWillClose:(id)notification`: Reads `nrgWidgetId` ivar and posts `UiEvent::WindowClosed`.
+   - `windowWillClose:(id)notification`: Reads `nativeGuiWidgetId` ivar and posts `UiEvent::WindowClosed`.
    - `windowDidResize:(id)notification`: Reads the new window content frame bounds and posts
      `UiEvent::WindowResized { widget_id, width, height }`.
 
@@ -200,7 +200,7 @@ classes via `objc::declare::ClassDecl`.
    - `tableView:pasteboardWriterForRow:` / `acceptDrop:`: Implements inter-row drag and drop via
      custom `rs.nativegui.table-row` pasteboard items.
 
-4. **`NRGAppearanceObserver`**:
+4. **`NativeGuiAppearanceObserver`**:
    Observes distributed system notifications (`AppleInterfaceThemeChangedNotification`). Reads
    `[NSApp effectiveAppearance]` and posts `UiEvent::ThemeChanged { mode }` when the user
    switches macOS system appearance between Light and Dark mode (CAP-004c).
@@ -278,12 +278,12 @@ trace a complete button click from the physical mouse click to application dispa
        │
        ▼
  4. NSButton invokes its registered target/action:
-    [target nrgHandleAction:button]
+    [target nativeGuiHandleAction:button]
        │
        ▼
  5. Objective-C runtime enters extern "C" fn handle_action(this, _cmd, sender)
-    - Reads ivar "nrgKind" == ACTION_KIND_CLICKED
-    - Reads ivar "nrgFirstId" == 42 (the WidgetId)
+    - Reads ivar "nativeGuiKind" == ACTION_KIND_CLICKED
+    - Reads ivar "nativeGuiFirstId" == 42 (the WidgetId)
     - Constructs UiEvent::Clicked { widget_id: WidgetId(42) }
     - Calls push_bridged_event(...)
        │
@@ -321,7 +321,7 @@ leaks or catastrophic segmentation faults.
 
 In AppKit, `NSControl::setTarget:`, `NSWindow::setDelegate:`, `NSTableView::setDataSource:`, and
 `NSTableView::setDelegate:` **do not retain** their assigned objects. They store weak or raw
-pointers. If the Rust backend creates an `NRGActionTarget` or `NativeGuiTableBridge` and immediately
+pointers. If the Rust backend creates an `NativeGuiActionTarget` or `NativeGuiTableBridge` and immediately
 allows it to fall out of scope, AppKit is left holding a dangling pointer. The next user click
 will invoke a method on freed memory, crashing the process with `EXC_BAD_ACCESS`.
 
@@ -341,7 +341,7 @@ struct NativeWidget {
 ```
 
 When a button is created:
-1. `make_action_target` allocates an `NRGActionTarget` with retain count +1.
+1. `make_action_target` allocates an `NativeGuiActionTarget` with retain count +1.
 2. `NSButton::setTarget_` sets the target pointer on the button.
 3. The pointer is stored in `NativeWidget.event_object`.
 4. When `MacosBackend::remove_widget` or `MacosBackend::drop` runs, it calls
@@ -753,8 +753,8 @@ in PR descriptions and backlog claims.
   optional `cocoa-backend` Cargo feature, powered by modern `objc2`.
 - Cocoa maps core and collection controls to authentic AppKit views; support is
   capability-specific, and unsupported surfaces remain explicit in `MATRIX-007`.
-- Event handling uses four registered Objective-C classes (`NRGActionTarget`, `NativeGuiWindowDelegate`,
-  `NativeGuiTableBridge`, `NRGAppearanceObserver`) that stage callbacks into a thread-local queue to
+- Event handling uses four registered Objective-C classes (`NativeGuiActionTarget`, `NativeGuiWindowDelegate`,
+  `NativeGuiTableBridge`, `NativeGuiAppearanceObserver`) that stage callbacks into a thread-local queue to
   prevent re-entrancy deadlocks.
 - All target and delegate references in AppKit are weak; `MacosBackend` explicitly manages and
   retains bridge objects in `NativeWidget` and `CollectionEntry`.

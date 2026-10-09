@@ -50,7 +50,7 @@ Options:
                                        and capture it as <example>_preview.png (B-577;
                                        requires xdotool and a preview-capable example)
   --showcase                           Capture every action of each example's
-                                       showcase tour (NGRS_SHOWCASE_STEP) into
+                                       showcase tour (NATIVE_GUI_SHOWCASE_STEP) into
                                        <output-dir>/showcase/<example>/<step>.png;
                                        without --example, every example that
                                        defines a tour
@@ -135,9 +135,9 @@ done
 
 # Xvfb is required: a live desktop can leak the editor/terminal into a capture.
 # Re-exec inside xvfb-run when available; refuse to continue when it is not.
-if [[ -z "${NGRS_SCREENSHOT_UNDER_XVFB:-}" ]]; then
+if [[ -z "${NATIVE_GUI_SCREENSHOT_UNDER_XVFB:-}" ]]; then
   if command -v xvfb-run >/dev/null 2>&1; then
-    export NGRS_SCREENSHOT_UNDER_XVFB=1
+    export NATIVE_GUI_SCREENSHOT_UNDER_XVFB=1
     if [[ "${#ORIGINAL_ARGS[@]}" -gt 0 ]]; then
       exec xvfb-run "${XVFB_ARGS[@]}" bash "$0" "${ORIGINAL_ARGS[@]}"
     fi
@@ -513,7 +513,7 @@ cleanup_run() {
   fi
   if [[ -n "${profile_dir}" ]]; then
     # Only remove the private directory allocated by this run's mktemp.
-    if [[ "${profile_dir}" != /tmp/ngrs-linux-capture.* || ! -d "${profile_dir}" || -L "${profile_dir}" ]]; then
+    if [[ "${profile_dir}" != /tmp/native-gui-linux-capture.* || ! -d "${profile_dir}" || -L "${profile_dir}" ]]; then
       echo "Refusing cleanup of unexpected capture profile: ${profile_dir}" >&2
       return 1
     fi
@@ -526,7 +526,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 prepare_profile() {
-  profile_dir="$(mktemp -d /tmp/ngrs-linux-capture.XXXXXXXX)"
+  profile_dir="$(mktemp -d /tmp/native-gui-linux-capture.XXXXXXXX)"
   mkdir -p "${profile_dir}"/{home,config,data,cache,state,runtime}
   chmod 700 "${profile_dir}/runtime"
   profile_env=(
@@ -559,7 +559,7 @@ prepare_batch_renamer_fixture() {
 }
 
 # GALLERY-021/B-450: `gui_photo_gallery` scans a folder pinned through
-# `NGRS_GALLERY_FOLDER`; seed the same deterministic sample set the Windows
+# `NATIVE_GUI_GALLERY_FOLDER`; seed the same deterministic sample set the Windows
 # lane uses (B-363) so the Linux cell shows the gallery instead of the
 # empty-library state. Fixtures and persisted settings are private per run.
 prepare_gallery_fixture() {
@@ -615,9 +615,9 @@ for example in "${examples[@]}"; do
         [[ "${wanted}" == "1" ]] || continue
       fi
       steps+=("${step_id}")
-    done < <(NGRS_SHOWCASE_LIST=1 "${exe}" 2>/dev/null)
+    done < <(NATIVE_GUI_SHOWCASE_LIST=1 "${exe}" 2>/dev/null)
     if [[ "${#steps[@]}" -eq 0 ]]; then
-      echo "[skip] ${example}: no showcase tour (NGRS_SHOWCASE_LIST printed nothing)"
+      echo "[skip] ${example}: no showcase tour (NATIVE_GUI_SHOWCASE_LIST printed nothing)"
       continue
     fi
     mkdir -p "${OUTPUT_DIR}/showcase/${example}"
@@ -626,7 +626,7 @@ for example in "${examples[@]}"; do
   for step_id in "${steps[@]}"; do
     if [[ -n "${step_id}" ]]; then
       dest_file="${OUTPUT_DIR}/showcase/${example}/${step_id}.png"
-      showcase_env=("NGRS_SHOWCASE_STEP=${step_id}")
+      showcase_env=("NATIVE_GUI_SHOWCASE_STEP=${step_id}")
     else
       showcase_env=()
     fi
@@ -635,13 +635,13 @@ for example in "${examples[@]}"; do
     fixture_env=()
     if [[ "${example}" == "gui_file_manager" ]]; then
       prepare_file_manager_fixture
-      fixture_env+=("NGRS_FILE_MANAGER_FOLDER=${profile_dir}/home")
+      fixture_env+=("NATIVE_GUI_FILE_MANAGER_FOLDER=${profile_dir}/home")
     elif [[ "${example}" == "gui_batch_renamer" ]]; then
       prepare_batch_renamer_fixture
-      fixture_env+=("NGRS_BATCH_RENAMER_FOLDER=${profile_dir}/rename-fixture")
+      fixture_env+=("NATIVE_GUI_BATCH_RENAMER_FOLDER=${profile_dir}/rename-fixture")
     elif [[ "${example}" == "gui_photo_gallery" ]]; then
       prepare_gallery_fixture
-      fixture_env+=("NGRS_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}")
+      fixture_env+=("NATIVE_GUI_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}")
     fi
 
     # Launch the binary directly so its PID owns the window we capture. The
@@ -650,7 +650,7 @@ for example in "${examples[@]}"; do
     echo "[run] ${exe}${step_id:+ (step ${step_id})}"
     (
       cd "${ROOT_DIR}"
-      export NGRS_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}"
+      export NATIVE_GUI_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}"
       exec env "${profile_env[@]}" "${fixture_env[@]}" "${showcase_env[@]}" "${exe}"
     ) >"${log_file}" 2>&1 &
     app_pid=$!

@@ -260,7 +260,7 @@ mod tests {
         let json = save(&doc).expect("save");
         let loaded = load(&json).expect("load");
         assert_eq!(loaded, doc);
-        assert!(json.contains("\"schema\": \"ngrs-design\""));
+        assert!(json.contains("\"schema\": \"native-gui-design\""));
         assert!(json.contains("\"kind\": \"Label\""));
     }
 

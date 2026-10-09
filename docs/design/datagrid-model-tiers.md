@@ -60,7 +60,7 @@ after every line number this table originally carried had drifted.
 | Mock | `crates/native-gui-mock/src/lib.rs` — `RetainedDataGridModel`; `MockBackend::data_grid_model`, `::data_grid_model_row_count`, `::data_grid_model_col_count` | Retains the boxed model in `RetainedDataGridModel`, exposes `data_grid_model` / `data_grid_model_row_count` / `_col_count`, and never materialises it into `data_grid_rows` (B-871). |
 | GTK | `crates/native-gui-gtk/src/lib.rs` — `NativeDataGrid`; the `WidgetKind::DataGrid` arm's `DrawingArea::set_draw_func` closure; `data_grid_content_extent`; `Backend::set_data_grid_rows`/`set_data_grid_model` | `NativeDataGrid` is a custom-painted `gtk::DrawingArea`; the draw func is clip-culled (only visible cells call `value_at`), and both setters clone rows into a `SimpleDataGridModel` for the legacy path. |
 | Win32 | `crates/native-gui-win32/src/lib.rs` — `DataGridState` (`GWLP_USERDATA`); `data_grid_window_proc`'s `WM_PAINT` cell pass; `partition_point`; `GridMetrics` and `data_grid_prefix_tops` | `DataGridState` holds the model in `GWLP_USERDATA`; the `WM_PAINT` loop culls with `partition_point` over `GridMetrics` prefix sums, so only visible cells call `value_at`; `GridMetrics` rebuilds `row_heights`/`row_tops`/`col_tops` as full `Vec<i32>`. |
-| Cocoa | `crates/native-gui-cocoa/src/lib.rs` — `NRGTableBridge`, `table_number_of_rows`, `table_object_value` | `NSTableView` is driven by the `NRGTableBridge` data source: `numberOfRowsInTableView:` reads `row_count`, `tableView:objectValueForTableColumn:row:` reads one `value_at` per requested cell. |
+| Cocoa | `crates/native-gui-cocoa/src/lib.rs` — `NativeGuiTableBridge`, `table_number_of_rows`, `table_object_value` | `NSTableView` is driven by the `NativeGuiTableBridge` data source: `numberOfRowsInTableView:` reads `row_count`, `tableView:objectValueForTableColumn:row:` reads one `value_at` per requested cell. |
 | Thread contract | `crates/native-gui-core/src/async_ui.rs` — `UiProxy`, `TaskCommand`; `docs/roadmaps/product-improvements-roadmap.md` — "M15 — Shipped" | `Ui<B>` is `!Send`/`!Sync`; workers are `Send` and post `TaskCommand`s through the `Send + Sync` `UiProxy`, applied only when the UI thread drains the queue. |
 
 Conclusions that constrain everything below:
@@ -270,7 +270,7 @@ resident metric arrays.
 
 ### 7.4 Cocoa (NSTableView data source)
 
-- Today: cell-based `NSTableView`; the `NRGTableBridge` data source
+- Today: cell-based `NSTableView`; the `NativeGuiTableBridge` data source
   (`crates/native-gui-cocoa/src/lib.rs`) answers
   `numberOfRowsInTableView:` from `row_count` (`table_number_of_rows`) and
   `tableView:objectValueForTableColumn:row:` from one `value_at`
@@ -505,7 +505,7 @@ apply-through-handle drain path.
 - `crates/native-gui-mock/src/lib.rs` — retained-model accessors (B-871).
 - `crates/native-gui-gtk/src/lib.rs` — custom-painted `DataGrid`, culled draw.
 - `crates/native-gui-win32/src/lib.rs` — `DataGridState`, `GridMetrics`, paint cull.
-- `crates/native-gui-cocoa/src/lib.rs` — `NRGTableBridge` data source.
+- `crates/native-gui-cocoa/src/lib.rs` — `NativeGuiTableBridge` data source.
 - `docs/prds/competitive-task-benchmarks/contract-v1.md` §7 — W2-L rules and
   the source audit this record extends.
 - `docs/roadmaps/widget-expansion-roadmap.md` — DataGrid/TreeGrid boundaries.

@@ -14,7 +14,7 @@
 
 Desktop GUI frameworks face distinct security and reliability challenges. While traditional backend services defend against network payloads, desktop GUI runtimes must maintain stability in the face of untrusted layout documents, adversarial window state descriptors, malformed graphic assets, and asynchronous event floods injected from host input hardware, accessibility clients, or background task threads.
 
-This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** for `native-gui` (`nrg`). It systematically audits the resilience of the library across four critical attack vectors:
+This document establishes the comprehensive **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** for `native-gui` (`native-gui`). It systematically audits the resilience of the library across four critical attack vectors:
 
 1. **Layout Hierarchy Generation & Taffy Solver**: Robustness against non-finite floating point numbers (`NaN`, `+Inf`, `-Inf`), cyclical container hierarchies, negative margins, and pathological flexbox/grid layout trees designed to trigger unbounded recursion or numerical divergence.
 2. **Malformed JSON UI Trees & Declarative Specifications**: Validation boundaries and deserialization defenses in `serde_json` consumers (`apps/native-gui-builder/src/wysiwyg/json.rs`, `crates/native-gui-core/src/window_state.rs`, `crates/native-gui-core/src/pickers.rs`), evaluating structural validation, ID uniqueness, parent-pointer cycle termination, and resource caps.
@@ -30,7 +30,7 @@ flowchart TD
         V4["4. Synthetic Event Flooding<br/>(Echo Loops / Queue Saturation)"]
     end
 
-    subgraph DefenseBoundaries ["nrg Defense-in-Depth Engine"]
+    subgraph DefenseBoundaries ["native-gui Defense-in-Depth Engine"]
         D1["Taffy Finite Number Guard<br/>& Depth-Bounded Traversal"]
         D2["Path-Addressed Schema Validation<br/>& Hop-Counted Cycle Detection"]
         D3["Header-Only Dimension Probe<br/>& Zero-Panic EXIF Parser"]
@@ -86,7 +86,7 @@ Desktop graphical applications operate across trust boundaries that are frequent
 
 ### 3.1 Layout Engine Architecture
 
-`nrg` uses `taffy` (v0.14.0), a pure-Rust flexbox and CSS grid layout engine. The shared library coordinates layout through:
+`native-gui` uses `taffy` (v0.14.0), a pure-Rust flexbox and CSS grid layout engine. The shared library coordinates layout through:
 1. `Ui::compute_layout(root, width, height)`: Calculates bounding boxes for all widgets in the layout tree rooted at `root`.
 2. `WidgetSpec`: Holds declarative positioning (`position`, `size`), margins, padding, and flex parameters.
 3. `DeclarativeUi::render(node)`: Traverses a declarative `Node` tree and instantiates the matching native/mock controls and taffy layout styles.
@@ -230,7 +230,7 @@ fuzz_target!(|ops: Vec<LayoutOp>| {
 ### 4.1 Schema Definition & Strict Parsing
 
 The declarative JSON format for the WYSIWYG editor (`apps/native-gui-builder/src/wysiwyg/json.rs`) and persistence subsystems defines a rigorous schema with explicit limits:
-- `SCHEMA_NAME = "ngrs-design"`
+- `SCHEMA_NAME = "native-gui-design"`
 - `SCHEMA_VERSION = 1`
 - `MAX_NODES = 10,000`
 - `MAX_TITLE_LEN = 256`
@@ -360,7 +360,7 @@ fuzz_target!(|data: &[u8]| {
 
 Image decoding is historically one of the most prolific sources of remote code execution (RCE) in desktop software due to buffer overflows in C image decoders (`libpng`, `libjpeg-turbo`, `libwebp`).
 
-`nrg` adopts a hardened security posture:
+`native-gui` adopts a hardened security posture:
 1. **Zero Native C Codecs**: The core library does not link against native C graphics libraries.
 2. **Pure-Rust Decoder Isolation**: Image manipulation utilities in `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs` and `apps/native-gui-examples/examples/common/paint_core.rs` use the pure-Rust `image` crate (v0.25.10).
 3. **Header-Only Probe Isolation**: Natural dimensions and orientation metadata are extracted strictly from image headers without decompressing scanlines into memory.
@@ -516,7 +516,7 @@ Background threads interact with the UI exclusively through `UiProxy` (`crates/n
 
 ### 6.4 Backpressure Mechanics: Lossy Telemetry vs. Lossless Lifecycle
 
-`nrg` implements dual-mode backpressure (ASYNC-008):
+`native-gui` implements dual-mode backpressure (ASYNC-008):
 
 | Task Command Class | Intended Payload | Behavior Under Channel Saturation (`channel.try_send` == Full) |
 |---|---|---|
@@ -564,7 +564,7 @@ fuzz_target!(|events: Vec<UiEvent>| {
 The project establishes a dedicated `fuzz/` crate compatible with `cargo-fuzz` and `libFuzzer`:
 
 ```
-nrg/
+native-gui/
 ├── fuzz/
 │   ├── Cargo.toml
 │   └── fuzz_targets/
@@ -603,7 +603,7 @@ cargo +nightly fuzz run fuzz_event_dispatch -- -max_total_time=300 -max_len=8192
 
 A robust fuzzing harness requires high-quality initial seeds:
 1. **Layout Seed Corpus**: Real-world layouts extracted from `gui_todo_board`, `gui_calculator`, `gui_file_manager`, and declarative UI tests.
-2. **JSON UI Seed Corpus**: Valid `.ngrs-design.json` documents, empty structures, single-window trees, multi-level nested containers, and edge-case property bags.
+2. **JSON UI Seed Corpus**: Valid `.native-gui-design.json` documents, empty structures, single-window trees, multi-level nested containers, and edge-case property bags.
 3. **Image Header Seed Corpus**: Valid 1x1, 16x16, and high-resolution JPEG, PNG, BMP, and WebP headers, plus fixtures with EXIF orientation tags 1 through 8.
 4. **Event Stream Seed Corpus**: Standard sequence traces: `WindowCreated` $\to$ `WindowShown` $\to$ `MouseDown` $\to$ `MouseUp` $\to$ `Clicked` $\to$ `WindowClosed`.
 
@@ -627,7 +627,7 @@ fn test_regression_nan_layout_dimension() {
 #[test]
 fn test_regression_cyclic_json_parent_pointers() {
     let cyclic_json = r#"{
-        "schema": "ngrs-design", "version": 1,
+        "schema": "native-gui-design", "version": 1,
         "window": {"title": "Test", "width": 800, "height": 600},
         "nodes": [
             {"id": 1, "kind": "Window", "parent": null, "props": {}, "layout": {}, "z": 0},
@@ -680,7 +680,7 @@ fn test_regression_cyclic_json_parent_pointers() {
 
 ## 9. Conclusion & Release Gate Sign-Off
 
-The **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** confirms that `nrg` possesses exceptional robustness across hostile input boundaries.
+The **v1.0 Fuzzing, Parser Robustness, and Event Flooding Audit** confirms that `native-gui` possesses exceptional robustness across hostile input boundaries.
 
 - Layout generation safely absorbs adversarial float coordinates (`NaN`/Inf) and cyclic hierarchies without divergence or panics.
 - JSON UI parsing enforces strict, path-addressed schema validation and hop-bounded cycle detection under hard resource ceilings.

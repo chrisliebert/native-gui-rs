@@ -54,7 +54,7 @@ CanvasPrimitive::Text {
 | **Legacy Text Primitive** | `CanvasPrimitive::Text { pos, text, color, size }` | `crates/native-gui-core/src/widgets.rs` | Integer size; no family; no layout constraints; baseline ambiguity |
 | **Legacy Win32 Rendering** | Uses `TextOutW` with GDI font | `crates/native-gui-win32/src/lib.rs` | No antialiasing; no wrapping; no Unicode complex shaping; no DirectWrite |
 | **Legacy GTK4 Rendering** | Uses Cairo `cairo_show_text` | `crates/native-gui-gtk/src/lib.rs` | Uses toy text API; no PangoLayout; ignores font fallback |
-| **Legacy Cocoa Rendering** | `NSString::drawAtPoint` in `NRGCanvasView` | `crates/native-gui-cocoa/src/lib.rs` | Basic AppKit string drawing; no Core Text framesetting |
+| **Legacy Cocoa Rendering** | `NSString::drawAtPoint` in `NativeGuiCanvasView` | `crates/native-gui-cocoa/src/lib.rs` | Basic AppKit string drawing; no Core Text framesetting |
 | **Shared Font Descriptor** | `FontDescriptor`, `FontWeight`, `FontEffects` | `crates/native-gui-core/src/pickers.rs` | Landed in B-093 (NPC-002); validates family and size; **shared base** |
 | **TextMeasure Trait** | Planned in B-518 | `docs/backlog.md` | Open item for cross-backend text measurement |
 | **Mock Text Tracking** | Inspects `last_canvas_scene` primitives | `crates/native-gui-mock/src/lib.rs` | No text measurement oracle or layout inspection |
@@ -349,7 +349,7 @@ Color Emoji:         🚀 ✨ 🦀 (drawn in full native multi-colored glyph for
 
 Traditional graphic contexts (such as Cairo and Core Graphics) draw text with an origin at the baseline of the first character. This causes severe positioning bugs for developers who assume $(x, y)$ is the bounding box origin.
 
-In `nrg`:
+In Native GUI:
 - `draw_text(Point::new(x, y), ...)` specifies that the **top-left corner of the first line's bounding box** is positioned at $(x, y)$.
 - To align text by baseline (e.g. aligning a custom label with a native text input), applications query metrics:
   ```rust

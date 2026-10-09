@@ -148,7 +148,7 @@ pub struct BoxConstraints {
 }
 
 impl BoxConstraints {
-    /// Clamps a single dimension value following the strict CSS/NRG rule:
+    /// Clamps a single dimension value following the strict CSS/Native GUI rule:
     /// `max(min, min(max, value))`.
     ///
     /// When `min > max`, `min` wins as the floor clamp (FIX-SIZ-006).

@@ -98,7 +98,7 @@ We presented the proposed four-tier commercial pricing model:
 We presented the terms in `docs/business/EULA-DRAFT.md`:
 
 1. **Dual Licensing (MIT Core + Commercial Extensions)**:
-   - Unanimously approved. Retaining an MIT-licensed core (`nrg` base widgets, Mock backend, layout) completely eliminates initial legal review friction for proof-of-concept projects.
+   - Unanimously approved. Retaining an MIT-licensed core (`native-gui` base widgets, Mock backend, layout) completely eliminates initial legal review friction for proof-of-concept projects.
 2. **Zero-Telemetry Guarantee**:
    - **Absolute Non-Negotiable Gate**: Org-E (Medical), Org-G, Org-H, and Org-I operate strictly in air-gapped, SCIF, or HIPAA-controlled environments. Any telemetry, phone-home license validation, or internet check will trigger an instant ban. Perpetual offline license keys are mandatory.
 3. **Source Code Escrow / Source Availability**:
@@ -130,7 +130,7 @@ What turns a "nice open-source tool" into an enterprise commitment:
    - While Windows was primary for 70% of respondents, cross-platform developers noted that macOS support must be first-class. The recent delivery of Cocoa table view bridges (B-200), accessibility (B-207), and toolbar composition (B-392) addresses this directly.
 3. **In-House Framework Sunk Costs**:
    - Org-A and Org-I have built internal wrappers around C++ GUI toolkits over 15 years.
-   - *Mitigation*: Position `nrg` as a drop-in replacement that compiles directly into their modern Rust services without FFI spaghetti.
+   - *Mitigation*: Position `native-gui` as a drop-in replacement that compiles directly into their modern Rust services without FFI spaghetti.
 
 ---
 

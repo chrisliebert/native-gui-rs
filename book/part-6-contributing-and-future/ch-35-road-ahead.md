@@ -12,7 +12,7 @@ merely imagined. Read it as an adoption brief.
 - Desktop priorities: workstation ergonomics and native OS control fidelity.
 - The advanced-controls and builder programs, in maturity order.
 - Capacity: the real constraint, in engineer-years.
-- The proposed nrg Assurance service model and its MIT boundary.
+- The proposed Native GUI Assurance service model and its MIT boundary.
 - Risks, named.
 - An adoption checklist grounded in evidence.
 
@@ -71,7 +71,7 @@ shipped in milestone M1 (B-632, B-645).*
 
 ## Desktop priorities
 
-`nrg` is designed for native desktop applications. Its engineering plan prioritizes
+`native-gui` is designed for native desktop applications. Its engineering plan prioritizes
 workstation ergonomics: dense layouts, native control hierarchies, keyboard
 accelerators, and desktop windowing semantics across Windows, Linux, and macOS.
 
@@ -110,10 +110,10 @@ Cocoa desktop lanes with the test matrix and screenshots (M1 Cocoa core runtime
 verified on Apple Silicon; 56/61 window-scoped screenshot examples captured, with
 two Vulkan cells unsupported and three captures pending; B-632, B-645, B-696);
 window state and geometry persistence (M14; the CAP-025 window-state contract,
-`crates/nrg-core/src/window_state.rs`, B-269);
-threading contract hardening and concurrency model (M15; `crates/nrg-core/src/async_ui.rs`,
-`crates/nrg-core/src/ui.rs`, B-149); cross-platform native UI-thread event loop wake hooks (B-666)
-unblocking worker tasks without waiting for organic user events via Win32 `WM_NRG_WAKE`,
+`crates/native-gui-core/src/window_state.rs`, B-269);
+threading contract hardening and concurrency model (M15; `crates/native-gui-core/src/async_ui.rs`,
+`crates/native-gui-core/src/ui.rs`, B-149); cross-platform native UI-thread event loop wake hooks (B-666)
+unblocking worker tasks without waiting for organic user events via Win32 `WM_NATIVE_GUI_WAKE`,
 GTK4 `glib::MainContext::wakeup`, and Cocoa `CFRunLoopWakeUp(CFRunLoopGetMain())`,
 returning `UiEvent::TasksPending`; accessibility metadata with the Win32
 bridge and GTK4/Cocoa native accessibility bridges; focus, theming, and art
@@ -155,22 +155,22 @@ shows; treat roadmap features as options with schedules, not entitlements.
 
 ## Commercial assistance without a license gate
 
-You can use the public nrg core commercially under its
+You can use the public Native GUI core commercially under its
 [MIT license](../../LICENSE) without purchasing support. Preserve its required
 notices and assess the separate licenses of dependencies, native toolkits, and
 platform assets. MIT licensing of the library does not relicense OS artwork or
 provide legal clearance for your distribution.
 
-The proposed [nrg Assurance offer](../../docs/business/native-gui-assurance.md) separates
+The proposed [Native GUI Assurance offer](../../docs/business/native-gui-assurance.md) separates
 that permission from paid engineering assistance. Its four offers are a
 Readiness Review, Team support, Release support, and Sponsored Engineering.
 You buy an agreed service scope, not permission to develop or distribute an app.
 Your MIT rights continue if a service subscription ends. For the current public
 summary, GitHub installation route, and support-status links, see the
-[nrg press release](../../docs/business/press-release.md) and
+[native-gui press release](../../docs/business/press-release.md) and
 [README](../../README.md). Donation checkout remains unverified.
 
-For adoption planning, require a coverage record that names the nrg release,
+For adoption planning, require a coverage record that names the Native GUI release,
 features, OS versions, architectures, required workflows, contacts, and available
 engineering capacity. An initial-response commitment is not a promised fix.
 Release assistance does not establish all-platform parity, indefinite maintenance,
@@ -298,9 +298,9 @@ know exactly what that contract is, what it covers, and what it does not.
 `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `docs/quality/testing-matrix.md`,
-`docs/business/nrg-assurance.md`, `docs/business/nrg-assurance-marketing-kit.md`,
-`docs/business/nrg-assurance-sales-playbook.md`,
-`docs/business/nrg-assurance-business-plan.md`,
+`docs/business/native-gui-assurance.md`, `docs/business/native-gui-assurance-marketing-kit.md`,
+`docs/business/native-gui-assurance-sales-playbook.md`,
+`docs/business/native-gui-assurance-business-plan.md`,
 `docs/business/donations-and-sponsorship.md`, `README.md`, `.github/FUNDING.yml`,
 `prd.md`, `CHANGELOG.md`, `docs/backlog.md`. Tracker rows behind this chapter:
 `GH-001`…`GH-019+` (the `prd.md` story set), `M1` (macOS parity), `M14` (window state),

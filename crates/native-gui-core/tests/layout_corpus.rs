@@ -1,4 +1,4 @@
-//! NRG Independent Geometry Test Corpus and Taffy Oracle Validation Suite
+//! Native GUI Independent Geometry Test Corpus and Taffy Oracle Validation Suite
 //!
 //! Validates 54 frozen layout fixtures (B-1087 / B-1080) across 7 categories:
 //! - Sizing (`FIX-SIZ-001` - `FIX-SIZ-009`)
@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use native_gui_core::error::GuiError;
-use native_gui_core::layout as nrg_layout;
+use native_gui_core::layout as native_gui_layout;
 use native_gui_core::ui::Ui;
 use native_gui_core::widgets::WidgetKind;
 use native_gui_mock::MockBackend;
@@ -1369,19 +1369,19 @@ fn test_fix_lfc_006_zero_viewport() {
 
 #[test]
 fn test_fix_err_001_nan_dimension() {
-    let mut style = nrg_layout::Style::default();
-    style.size.width = nrg_layout::Dimension::Length(f32::NAN);
+    let mut style = native_gui_layout::Style::default();
+    style.size.width = native_gui_layout::Dimension::Length(f32::NAN);
     assert_eq!(style.validate(), Err(GuiError::InvalidNumericInput));
 }
 
 #[test]
 fn test_fix_err_002_infinity_dimension() {
-    let mut style = nrg_layout::Style::default();
-    style.size.height = nrg_layout::Dimension::Length(f32::INFINITY);
+    let mut style = native_gui_layout::Style::default();
+    style.size.height = native_gui_layout::Dimension::Length(f32::INFINITY);
     assert_eq!(style.validate(), Err(GuiError::InvalidNumericInput));
 
-    let mut style_neg = nrg_layout::Style::default();
-    style_neg.size.width = nrg_layout::Dimension::Length(f32::NEG_INFINITY);
+    let mut style_neg = native_gui_layout::Style::default();
+    style_neg.size.width = native_gui_layout::Dimension::Length(f32::NEG_INFINITY);
     assert_eq!(style_neg.validate(), Err(GuiError::InvalidNumericInput));
 }
 

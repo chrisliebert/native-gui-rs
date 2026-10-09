@@ -1,4 +1,4 @@
-# Why nrg? Native Rust GUI Without Compromises
+# Why Native GUI? Native Rust GUI Without Compromises
 
 **The strategic wedge**: Genuine OS controls + production Mock backend for deterministic testing + pure MIT license.
 
@@ -8,7 +8,7 @@ Most solutions force a choice:
 - **Immediate/retained custom renderers** (iced, egui, Vello): Beautiful but you reimplement accessibility, IME, theming, DPI, menus, and dialogs. Testing is visual only.
 - **Heavy frameworks** (Slint, Qt bindings): Good fidelity but larger footprint or restrictive licensing.
 
-**nrg gives you a fourth path** — one shared Rust API that maps directly to the platform's own controls (Win32, GTK4, Cocoa) while the Mock backend lets you test everything in CI without a display.
+**native-gui gives you a fourth path** — one shared Rust API that maps directly to the platform's own controls (Win32, GTK4, Cocoa) while the Mock backend lets you test everything in CI without a display.
 
 ### Key advantages
 - **Authentic native behavior** out of the box (MSAA/UI Automation, AT-SPI, NSAccessibility, system fonts, scrollbars, keyboard navigation).
@@ -26,4 +26,4 @@ See the [Screenshot Gallery](screenshot-gallery.md), [ADOPTERS.md](../ADOPTERS.m
 
 **Ready to build?** Start with the [tutorial](guides/tutorial.md) or run `cargo run --example gui_example_browser`.
 
-nrg is the native contract Rust desktop developers have been waiting for.
+native-gui is the native contract Rust desktop developers have been waiting for.

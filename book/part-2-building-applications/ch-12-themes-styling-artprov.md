@@ -155,7 +155,7 @@ owns, and verify visually per lane (Chapter 25 is that process).
 
 The repository uses one gear-window mark across its logo assets and Example
 Browser. `docs/screenshots/brand/mark.svg` is the canonical artwork; the
-Example Browser's `examples/assets/native-gui_mark.png` is its 96px raster version.
+Example Browser's `examples/assets/native_gui_mark.png` is its 96px raster version.
 
 ![Background colors applied per widget](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)
 *Figure 12.2: Dynamic background color customization across container and control hierarchy on Windows Win32 (gui_widget_background_colors).*

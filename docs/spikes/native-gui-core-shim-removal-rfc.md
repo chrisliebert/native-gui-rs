@@ -16,7 +16,7 @@ concrete `Backend`. They use `crate::test_support::MockBackend`, which
 
 ```rust
 #[cfg(test)]
-extern crate self as nrg_core;
+extern crate self as native_gui_core;
 
 #[cfg(test)]
 #[doc(hidden)]
@@ -32,12 +32,12 @@ subject of B-890 part (d).
 
 `native-gui-mock` is already an `native-gui-core` dev-dependency, yet `MockBackend` cannot be
 used directly from native-gui-core's unit tests: the unit-test build links **two
-distinct `nrg_core` crates** - the one under test and the one that `native-gui-mock`
+distinct `native_gui_core` crates** - the one under test and the one that `native-gui-mock`
 depends on. `native_gui_mock::MockBackend` therefore implements the *other* crate's
 `Backend` trait, and `Ui::new(MockBackend::default())` fails with a trait-bound
 mismatch. The obstacle is type identity, not crate layering, so no Cargo
 dependency arrangement fixes it. The shim works because the included source is
-compiled *inside* native-gui-core, where `nrg_core` resolves to the crate under test.
+compiled *inside* native-gui-core, where `native_gui_core` resolves to the crate under test.
 
 ## What part (c) fixed (2026-10-05)
 
@@ -56,7 +56,7 @@ Evidence:
 | `cargo test -p native-gui-mock` | `running 7 tests` (unit) | `running 0 tests` (unit) + `running 7 tests` (`tests/modal_loops.rs`) |
 
 The shim itself is unchanged, so part (d) - deleting
-`extern crate self as nrg_core` plus the `#[path]` include - remains open.
+`extern crate self as native_gui_core` plus the `#[path]` include - remains open.
 
 ## Remaining scope (part d): drop the shim
 
@@ -78,7 +78,7 @@ as integration tests.
 
 Move `Backend` and the shared model types (`WidgetId`, `WidgetKind`,
 `WidgetSpec`, `UiEvent`, `Color`, ...) into a new leaf crate (for example
-`nrg-backend`) that both `native-gui-core` and `native-gui-mock` depend on. Then
+`native-gui-backend`) that both `native-gui-core` and `native-gui-mock` depend on. Then
 `native-gui-core`'s trait and `native-gui-mock`'s impl refer to the same crate, so a plain
 dev-dependency reaches the unit tests and the shim (and the `extern crate self`
 trick) disappear.
@@ -94,10 +94,10 @@ trick) disappear.
 ### Option B - relocate the MockBackend-consuming unit tests to `crates/native-gui/tests/`
 
 Move the four test modules to integration tests in the `native-gui` facade crate,
-where `native_gui_mock::MockBackend` and the (re-exported) `nrg_core` types share one
+where `native_gui_mock::MockBackend` and the (re-exported) `native_gui_core` types share one
 crate identity.
 
-- Pros: no new crate; `nrg` already depends on both native-gui-core and native-gui-mock.
+- Pros: no new crate; `native-gui` already depends on both native-gui-core and native-gui-mock.
 - Cons: the tests are unit tests that reach into private internals
   (`super::*`, `CustomMeasuringBackend`, private `Ui` fields). Rewriting them
   against the public API is a large, behavior-sensitive surgery (147

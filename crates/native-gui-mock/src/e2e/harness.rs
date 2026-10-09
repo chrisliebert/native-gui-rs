@@ -177,7 +177,7 @@ impl HarnessReport {
         for res in &self.results {
             let dur_secs = res.duration.as_secs_f64();
             xml.push_str(&format!(
-                "    <testcase name=\"{}\" classname=\"nrg.e2e\" time=\"{:.3}\"",
+                "    <testcase name=\"{}\" classname=\"native_gui.e2e\" time=\"{:.3}\"",
                 escape_xml(&res.name),
                 dur_secs
             ));

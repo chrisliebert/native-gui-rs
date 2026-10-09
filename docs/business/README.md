@@ -2,7 +2,7 @@
 
 Welcome to the `native-gui` business and commercial documentation hub. This directory contains the complete commercialization strategy, enterprise market research, customer discovery validation, competitive intelligence, launch playbooks, and legal licensing frameworks for `native-gui`.
 
-`nrg` combines native desktop controls, a headless `Mock` backend for application-flow
+`native-gui` combines native desktop controls, a headless `Mock` backend for application-flow
 tests, and an MIT-licensed public core. The proposed **Native GUI Assurance** business
 model sells scoped engineering services, not permission to use the library.
 Dependency and platform-asset obligations remain separate from the MIT license.
@@ -13,7 +13,7 @@ Dependency and platform-asset obligations remain separate from the MIT license.
 
 | Document | Purpose |
 |---|---|
-| [Current nrg press release](press-release.md) | Project announcement, GitHub installation route, current platform status, and support links |
+| [Current native-gui press release](press-release.md) | Project announcement, GitHub installation route, current platform status, and support links |
 | [Offer and commercial boundaries](native-gui-assurance.md) | Readiness Review, Team, Release, and Sponsored Engineering; quote-based pricing, coverage, licensing, and delivery limits |
 | [Complete marketing content kit](native-gui-assurance-marketing-kit.md) | Landing page, SEO, pricing page, FAQ, launch article, email sequence, social posts, buyer brief, and form microcopy |
 | [Sales and launch playbook](native-gui-assurance-sales-playbook.md) | Discovery, qualification, objection handling, proposal template, delivery handoff, campaign, metrics, and publication gates |
@@ -86,15 +86,15 @@ The commercial strategy is documented across five comprehensive deliverables:
   - The Core Narrative: "True native controls, headless CI testing, zero webview bloat, pure Rust safety."
   - Launch templates for Show HN, Reddit (`r/rust`, `r/programming`), Twitter/X announcement threads, and community forums.
   - Detailed objection handling addressing common questions: "Why not Slint?", "Why not Tauri?", "Why not iced/egui?", and "Is macOS really ready?".
-  - Comprehensive feature comparison matrix illustrating `nrg` advantages across accessibility, memory, binary size, and testing ergonomics.
+  - Comprehensive feature comparison matrix illustrating `native-gui` advantages across accessibility, memory, binary size, and testing ergonomics.
 
 ### 5. Competitive Marketing Research & Improvement Plan ([`competitive-marketing-research-2026-10.md`](competitive-marketing-research-2026-10.md))
 - **ID:** BIZ-002
 - **Role:** Fall 2026 competitive landscape review and repository positioning audit.
 - **Key Findings & Plan:**
-  - **The 4-Point Defensible Wedge:** `nrg`'s defensibility lies in the intersection of real OS controls + headless `Mock` backend + MIT license + zero-IPC direct FFI.
+  - **The 4-Point Defensible Wedge:** `native-gui`'s defensibility lies in the intersection of real OS controls + headless `Mock` backend + MIT license + zero-IPC direct FFI.
   - **Positioning Audit Remediations:**
-    - Resolves the legacy `nrg` branding split across starter templates and marketing collateral to point cleanly to `native-gui` 1.0.0.
+    - Resolves the legacy `native-gui` branding split across starter templates and marketing collateral to point cleanly to `native-gui` 1.0.0.
     - Synchronizes public macOS status with shipped core evidence; the current matrix now records 56/61 screenshot examples, while older test/capture totals remain historical.
     - Formulates dated, gated delivery commitments for Enterprise anchor controls (`DataGrid` and `PropertyGrid`).
   - Prioritized P0 (Immediate unblockers), P1 (Marketing wedge elevation), and P2 (Enterprise anchor delivery) execution backlog.
@@ -106,8 +106,8 @@ The commercial strategy is documented across five comprehensive deliverables:
 In addition to the five strategy documents, this directory maintains essential brand, marketing, and legal assets:
 
 - **[`brand-guidelines.md`](brand-guidelines.md)**: Visual identity standards, logo lockups, typography choices, and brand color palette (`Slate #0F172A`, `Blue #3B82F6`, `Emerald #10B981`).
-- **[`launch-blog-post.md`](launch-blog-post.md)**: Public announcement post describing the motivation behind `nrg`, the architectural journey, and performance benchmarks.
-- **[`webview-tax-calculator.html`](webview-tax-calculator.html)**: Interactive, client-side calculator for enterprise fleet deployments; models RAM footprint, install footprint, and infrastructure savings comparing Electron, Tauri, and `nrg` (verified by `scripts/check_webview_tax_page.py`).
+- **[`launch-blog-post.md`](launch-blog-post.md)**: Public announcement post describing the motivation behind `native-gui`, the architectural journey, and performance benchmarks.
+- **[`webview-tax-calculator.html`](webview-tax-calculator.html)**: Interactive, client-side calculator for enterprise fleet deployments; models RAM footprint, install footprint, and infrastructure savings comparing Electron, Tauri, and `native-gui` (verified by `scripts/check_webview_tax_page.py`).
 - **[`EULA-DRAFT.md`](EULA-DRAFT.md)**: Comprehensive commercial software license agreement template governing Pro and Enterprise tiers, including terms for offline verification, warranties, liability limits, and source code escrow.
 
 ---

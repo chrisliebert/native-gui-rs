@@ -4,7 +4,7 @@
   "scenario": "W1",
   "kpi": "task",
   "statistic": "median",
-  "nrg_sample": 80,
+  "native_gui_sample": 80,
   "comparator_sample": 100,
   "semantic_records": 1065,
   "independent_blocks_per_session": 30,

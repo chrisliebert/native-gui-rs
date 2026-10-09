@@ -1,12 +1,12 @@
 # RFC: The Native Handle GAT (Generic Associated Type) Dilemma
 
 ## Problem Statement
-`nrg` uses a single `Backend` trait to abstract over Win32, GTK, and Cocoa. While this cleanly isolates the `WidgetSpec` logic, it aggressively erases the types of the underlying OS controls. 
+`native-gui` uses a single `Backend` trait to abstract over Win32, GTK, and Cocoa. While this cleanly isolates the `WidgetSpec` logic, it aggressively erases the types of the underlying OS controls. 
 
 When users attempt to integrate third-party rendering engines (like `wgpu`, `ash` for Vulkan, or `softbuffer`), they must pass the underlying OS window handle (e.g., `HWND`, `*mut GtkWidget`) to the renderer. Currently, this requires opaque casting or trait downcasting, deliberately breaking Rust's compile-time type safety.
 
 ## Academic Critique (Type Safety Leak)
-In a rigorous systems architecture, FFI boundaries must remain type-safe. By erasing the handle type at the `Backend` trait boundary, `nrg` forces users to rely on unsafe runtime assumptions. 
+In a rigorous systems architecture, FFI boundaries must remain type-safe. By erasing the handle type at the `Backend` trait boundary, `native-gui` forces users to rely on unsafe runtime assumptions. 
 
 ## Proposed Solution: `Backend::NativeHandle`
 

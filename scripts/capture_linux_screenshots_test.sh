@@ -2,7 +2,7 @@
 # Focused capture-profile regression tests, without GTK or canonical writes.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-test_dir="$(mktemp -d /tmp/ngrs-capture-test.XXXXXXXX)"
+test_dir="$(mktemp -d /tmp/native-gui-capture-test.XXXXXXXX)"
 trap 'rm -rf -- "${test_dir}"' EXIT
 mkdir -p "${test_dir}/bin" "${test_dir}/target/debug/examples" "${test_dir}/operator"
 export CAPTURE_TEST_DIR="${test_dir}"
@@ -10,9 +10,9 @@ export CARGO_TARGET_DIR="${test_dir}/target"
 export HOME="${test_dir}/operator"
 export XDG_CONFIG_HOME="${HOME}/config" XDG_DATA_HOME="${HOME}/data"
 export XDG_CACHE_HOME="${HOME}/cache" XDG_STATE_HOME="${HOME}/state"
-export NGRS_SCREENSHOT_UNDER_XVFB=1 DISPLAY=:999
-export NGRS_FILE_MANAGER_FOLDER="${HOME}" NGRS_GALLERY_FOLDER="${HOME}"
-export NGRS_BATCH_RENAMER_FOLDER="${HOME}"
+export NATIVE_GUI_SCREENSHOT_UNDER_XVFB=1 DISPLAY=:999
+export NATIVE_GUI_FILE_MANAGER_FOLDER="${HOME}" NATIVE_GUI_GALLERY_FOLDER="${HOME}"
+export NATIVE_GUI_BATCH_RENAMER_FOLDER="${HOME}"
 printf 'operator data must not be used\n' >"${HOME}/private.txt"
 
 cat >"${test_dir}/bin/cargo" <<'EOF'
@@ -48,7 +48,7 @@ cat >"${test_dir}/target/debug/examples/gui_file_manager" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 profile="${HOME%/home}"
-[[ "${profile}" == /tmp/ngrs-linux-capture.* ]]
+[[ "${profile}" == /tmp/native-gui-linux-capture.* ]]
 [[ "${XDG_CONFIG_HOME}" == "${profile}/config" ]]
 [[ "${XDG_DATA_HOME}" == "${profile}/data" ]]
 [[ "${XDG_CACHE_HOME}" == "${profile}/cache" ]]
@@ -60,19 +60,19 @@ profile="${HOME%/home}"
 [[ "$(stat -c %a "${XDG_RUNTIME_DIR}")" == 700 ]]
 case "$(basename "$0")" in
   gui_file_manager)
-    [[ "${NGRS_FILE_MANAGER_FOLDER}" == "${HOME}" ]]
+    [[ "${NATIVE_GUI_FILE_MANAGER_FOLDER}" == "${HOME}" ]]
     [[ -f "${HOME}/Documents/Notes.txt" && -f "${HOME}/Projects/Tasks.csv" ]]
     [[ "$(stat -c %Y "${HOME}/Readme.txt")" == "$(date -d '2024-01-01 00:00:00' +%s)" ]]
     ;;
   gui_todo_board)
-    [[ ! -e "${XDG_DATA_HOME}/nrg/todo-board/kanban_tasks.json" ]]
+    [[ ! -e "${XDG_DATA_HOME}/native-gui/todo-board/kanban_tasks.json" ]]
     ;;
   gui_batch_renamer)
-    [[ "${NGRS_BATCH_RENAMER_FOLDER}" == "${profile}/rename-fixture" ]]
-    [[ -f "${NGRS_BATCH_RENAMER_FOLDER}/invoice.txt" ]]
-    [[ -f "${NGRS_BATCH_RENAMER_FOLDER}/photo.txt" ]]
-    [[ -f "${NGRS_BATCH_RENAMER_FOLDER}/report.txt" ]]
-    [[ ! -e "${NGRS_BATCH_RENAMER_FOLDER}/private.txt" ]]
+    [[ "${NATIVE_GUI_BATCH_RENAMER_FOLDER}" == "${profile}/rename-fixture" ]]
+    [[ -f "${NATIVE_GUI_BATCH_RENAMER_FOLDER}/invoice.txt" ]]
+    [[ -f "${NATIVE_GUI_BATCH_RENAMER_FOLDER}/photo.txt" ]]
+    [[ -f "${NATIVE_GUI_BATCH_RENAMER_FOLDER}/report.txt" ]]
+    [[ ! -e "${NATIVE_GUI_BATCH_RENAMER_FOLDER}/private.txt" ]]
     ;;
 esac
 printf '%s\n' "${profile}" >>"${CAPTURE_TEST_DIR}/profiles"

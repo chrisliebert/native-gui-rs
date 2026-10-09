@@ -69,15 +69,15 @@ Win32 controls do not maintain internal CSS styles. Coloration is driven by pare
 In `crates/native-gui-win32/src/lib.rs`:
 1. **Brush Lifecycle and Property Storage**:
    When a theme is applied, background and surface brushes are created via `CreateSolidBrush(RGB(...))` and stored as window properties:
-   - `NRG_BG_BRUSH`: Handle to the `HBRUSH` for the control's background.
-   - `NRG_BG_COLOR`: Packed `COLORREF` representing background RGB.
-   - `NRG_FG_COLOR`: Packed `COLORREF` representing foreground text RGB.
-   Any pre-existing GDI brush stored in `NRG_BG_BRUSH` is destroyed via `DeleteObject` prior to replacement. All brushes are freed on `WM_DESTROY` or widget removal.
+   - `NATIVE_GUI_BG_BRUSH`: Handle to the `HBRUSH` for the control's background.
+   - `NATIVE_GUI_BG_COLOR`: Packed `COLORREF` representing background RGB.
+   - `NATIVE_GUI_FG_COLOR`: Packed `COLORREF` representing foreground text RGB.
+   Any pre-existing GDI brush stored in `NATIVE_GUI_BG_BRUSH` is destroyed via `DeleteObject` prior to replacement. All brushes are freed on `WM_DESTROY` or widget removal.
 
 2. **WM_ERASEBKGND**:
    Top-level windows and containers handle `WM_ERASEBKGND` by filling the client rectangle with the active theme background brush:
    ```rust
-   let brush = GetPropW(hwnd, NRG_BG_BRUSH);
+   let brush = GetPropW(hwnd, NATIVE_GUI_BG_BRUSH);
    FillRect(hdc, &client_rect, brush);
    ```
 
@@ -135,16 +135,16 @@ GTK4 enforces styling through CSS. In `crates/native-gui-gtk/src/lib.rs`:
    window { background-color: #1e1e1e; color: #ffffff; }
    entry, textview { background-color: #2d2d2d; color: #ffffff; border-color: #3f3f3f; }
    button { background-color: #3a3a3a; color: #ffffff; border-radius: 4px; }
-   .ngrs-title { font-size: 18px; font-weight: bold; }
-   .ngrs-heading { font-size: 24px; font-weight: bold; }
-   .ngrs-muted { color: #888888; }
-   .ngrs-accent { color: #007acc; }
+   .native-gui-title { font-size: 18px; font-weight: bold; }
+   .native-gui-heading { font-size: 24px; font-weight: bold; }
+   .native-gui-muted { color: #888888; }
+   .native-gui-accent { color: #007acc; }
    ```
 3. When `set_theme` or `set_theme_mode` is called, `provider.load_from_data(...)` reloads the stylesheet in place. GTK dynamically recalculates style contexts for all visible widgets.
 
 ### 4.2 Per-Widget Overrides
 
-- `ThemeOverride::Foreground(color)` and `ThemeOverride::Background(color)` apply dedicated CSS classes (`ngrs-override-<widget_id>`) to the `gtk::Widget`.
+- `ThemeOverride::Foreground(color)` and `ThemeOverride::Background(color)` apply dedicated CSS classes (`native-gui-override-<widget_id>`) to the `gtk::Widget`.
 - `ThemeOverride::Padding(val)`: GTK widgets cannot arbitrary accept pixel padding on standard controls that use internal margins. If a widget kind does not support dynamic padding, `Backend::set_theme_override` returns `Err(GuiError::UnsupportedCapability("theme_override_padding"))`.
 
 ---
@@ -209,7 +209,7 @@ impl<B: Backend> Ui<B> {
 
 ## 8. Resource Invariants and Cleanup
 
-1. **GDI Leak Prevention**: In Win32, whenever an existing window has an `NRG_BG_BRUSH` replaced or destroyed, `DeleteObject` **MUST** be executed immediately.
+1. **GDI Leak Prevention**: In Win32, whenever an existing window has an `NATIVE_GUI_BG_BRUSH` replaced or destroyed, `DeleteObject` **MUST** be executed immediately.
 2. **DWM Safety**: Title bar dark mode calls must gracefully tolerate pre-Windows 10 build 17763 runtimes where `DWMWA_USE_IMMERSIVE_DARK_MODE` is unsupported.
 3. **CSS Class Sanitization**: When a widget is removed from the GTK hierarchy or overrides are cleared, all dynamically generated CSS classes must be unhooked.
 4. **Theme Persistence Across Widget Creation**: Widgets created *after* `set_theme` has been invoked MUST inherit the active theme tokens on initial display without requiring manual re-application.

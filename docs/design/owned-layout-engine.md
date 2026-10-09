@@ -1,9 +1,9 @@
-# Specification: Original NRG-owned layout engine
+# Specification: Original Native GUI-owned layout engine
 
 > **Spec type:** Infrastructure/migration; load-bearing F2 (acceptance),
 > F4 (executor context), F5 (failure conditions); supporting F1, F3, F6.
 > **Date:** 2026-10-08 UTC. **Author:** Copilot.
-> **Decision owner:** NRG maintainer.
+> **Decision owner:** Native GUI maintainer.
 > **Status:** Planned epic B-1080; no implementation or runtime parity claimed.
 > **Zero-Question Score:** 0 unassigned questions; contract and budget approval
 > gates remain assigned to the initial children, not silently resolved here.
@@ -37,7 +37,7 @@ Companions: [active backlog](../backlog.md),
 
 ## 1. Outcome Statement
 
-After B-1080 closes, NRG computes its supported layout contract using original
+After B-1080 closes, Native GUI computes its supported layout contract using original
 repository-owned Rust algorithms and owned public types, with no Taffy package
 in any workspace runtime, build or test dependency graph.
 **[Validated: maintainer direction, 2026-10-08 UTC]**
@@ -116,7 +116,7 @@ results; widening them after a failure requires maintainer-approved revision.
 | Field | Value |
 |---|---|
 | Executor | Rust engineer or autonomous backlog agent |
-| Familiarity | Assume Rust knowledge, no undocumented NRG context |
+| Familiarity | Assume Rust knowledge, no undocumented Native GUI context |
 | Questions | Maintainer resolves breaking scope/budget changes; ordinary implementation follows frozen contract |
 
 ### Glossary
@@ -154,7 +154,7 @@ results; widening them after a failure requires maintainer-approved revision.
 | Constraint | Source / annotation |
 |---|---|
 | Taffy is currently 0.14.0 with std/flexbox/tree/content-size/grid enabled | [Validated: workspace Cargo.toml snapshot] |
-| Public Ui tree/node map, Node.style, exported enums and TextMeasure types leak upstream API | [Validated: native-gui-core ui.rs/declarative.rs/lib.rs and nrg lib.rs] |
+| Public Ui tree/node map, Node.style, exported enums and TextMeasure types leak upstream API | [Validated: native-gui-core ui.rs/declarative.rs/lib.rs and Native GUI lib.rs] |
 | Builder accesses raw tree; backends can perform native flow allocation | [Validated: builder wysiwyg/layout.rs and GTK/core layout integration] |
 | Current seed_branch selects Flex for visible nodes; grid construction tests are not runtime grid evidence | [Validated: core ui.rs/declarative.rs snapshot; inventory must investigate, not bless] |
 | Exact source compatibility with Taffy types cannot survive complete type removal | [Validated: Rust public type identity; maintainer approves versioned migration in B-1082] |
@@ -324,13 +324,13 @@ revalidate before execution if more than 30 days old.
 ## 8. Frozen Layout Feature Matrix, Compatibility Inventory and Migration (B-1082)
 
 > **Status:** Frozen 2026-10-08 UTC (B-1082 completion gate).
-> **Scope:** Exhaustive inventory of Taffy types/styles/tree interfaces across NRG,
+> **Scope:** Exhaustive inventory of Taffy types/styles/tree interfaces across Native GUI,
 > classification of every reachable style field, advertised grid vs runtime reality analysis,
 > coordinate/numeric invariants, fixture catalog (AC-2/AC-3), and versioned source migration (AC-4).
 
 ### 8.1 Public and Internal API Surface Inventory
 
-NRG currently couples to `taffy` 0.14 across multiple layers:
+Native GUI currently couples to `taffy` 0.14 across multiple layers:
 
 1. **Direct Re-exports and Public Modules:**
    - `crates/native-gui-core/src/lib.rs:141`: `pub use taffy;` (exposes entire upstream crate).
@@ -536,7 +536,7 @@ To ensure a smooth migration without breaking external adopters while epic B-108
    - Implement the owned tree, box sizing, flex solver, and native grid solver behind internal feature gating.
    - Verify all 54 fixtures against both the new solver and the pinned Taffy oracle.
 4. **Phase 4: Removal and Cutover (B-1095 - B-1100):**
-   - Switch default solver to the original NRG layout engine.
+   - Switch default solver to the original Native GUI layout engine.
    - Delete `taffy` dependency from all `Cargo.toml` files across the workspace.
    - Remove deprecated `pub use taffy;` and delete internal conversion adapters.
 
@@ -606,7 +606,7 @@ Source entry points, inspected 2026-10-08 UTC:
 
 - [Shared Ui, TextMeasure and layout tree](../../crates/native-gui-core/src/ui.rs).
 - [Declarative Style, flex and grid builders](../../crates/native-gui-core/src/declarative.rs).
-- [Public nrg exports](../../crates/native-gui/src/lib.rs).
+- [Public native-gui exports](../../crates/native-gui/src/lib.rs).
 - [Builder direct tree access](../../apps/native-gui-builder/src/wysiwyg/layout.rs).
 - [Backend crates](../../crates/) and [CI matrix](../../.github/workflows/ci.yml).
 - [Workspace dependency/features](../../Cargo.toml).

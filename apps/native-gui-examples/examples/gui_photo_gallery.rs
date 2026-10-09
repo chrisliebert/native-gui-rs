@@ -989,7 +989,7 @@ fn main() {
     // --- Persistence + initial state ------------------------------------
     let store_path = ui
         .app_data_dir()
-        .map(|dir| dir.join("nrg").join("photo-gallery").join("gallery.json"))
+        .map(|dir| dir.join("native-gui").join("photo-gallery").join("gallery.json"))
         .unwrap_or_else(|_| PathBuf::from("gallery.json"));
     let (mut store, mut notice) = match RatingsStore::load_from(&store_path) {
         StoreLoad::Loaded(store) => (store, None),
@@ -1184,7 +1184,7 @@ fn main() {
     ui.show(window).expect("show window");
 
     // B-442: a capture/smoke runner can bound this run with
-    // NGRS_PHOTO_GALLERY_AUTOCLOSE_MS (or NGRS_EXAMPLE_AUTOCLOSE_MS).
+    // NATIVE_GUI_PHOTO_GALLERY_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     while !should_exit.get() {
         if autoclose.expired() {
@@ -1416,7 +1416,7 @@ fn main() {
                 }
                 Action::About => {
                     notice = Some(
-                        "nrg photo gallery (PG-110..PG-112); headless walkthrough: mock_photo_gallery"
+                        "native-gui photo gallery (PG-110..PG-112); headless walkthrough: mock_photo_gallery"
                             .to_owned(),
                     );
                     dirty = true;

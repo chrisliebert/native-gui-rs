@@ -59,7 +59,7 @@ scenes.
 Windows, Containers, SplitPanes, and Canvas use it (they run `window_proc`);
 standard controls (`BUTTON`, `EDIT`, `STATIC`, `LISTBOX`, `COMBOBOX`,
 `msctls_progress32`) keep their system procedures, and the DataGrid uses a
-dedicated `NrgDataGrid` class.
+dedicated `NativeGuiDataGrid` class.
 
 **Event bridge.** Child controls don't run `window_proc`, so their
 notifications travel to the parent as `WM_COMMAND`, which re-posts them as
@@ -83,9 +83,9 @@ focus transitions or assistive-technology behavior.
 uses `PeekMessageW(PM_REMOVE)`.
 
 **Window properties.** Static procedures have no access to the backend, so
-state crosses that boundary through properties: `NRG_BG_BRUSH` (answered from
-`WM_CTLCOLOR*`), `NRG_CONTEXT_MENU`, `NRG_CANVAS_SCENE` (an owned box freed
-on replace and in `WM_DESTROY`), and `NRG_A11Y` (the accessibility snapshot
+state crosses that boundary through properties: `NATIVE_GUI_BG_BRUSH` (answered from
+`WM_CTLCOLOR*`), `NATIVE_GUI_CONTEXT_MENU`, `NATIVE_GUI_CANVAS_SCENE` (an owned box freed
+on replace and in `WM_DESTROY`), and `NATIVE_GUI_A11Y` (the accessibility snapshot
 served by `WM_GETOBJECT`).
 
 **Subclassing.** `SetWindowLongPtrW(GWLP_WNDPROC)` wraps the DataGrid, its
@@ -100,13 +100,13 @@ scenes containing images are rejected with
 `UnsupportedWidget("canvas_image")`.
 
 **Accessibility (B-206/B-221).** Every widget stores an `A11ySnapshot` in the
-`NRG_A11Y` property and answers `WM_GETOBJECT` with an `IAccessible`
+`NATIVE_GUI_A11Y` property and answers `WM_GETOBJECT` with an `IAccessible`
 (`#[windows::core::implement]`, implemented for the macro-generated
-`NrgAccessible_Impl` wrapper) built from it; the `set_enabled` and
+`NativeGuiAccessible_Impl` wrapper) built from it; the `set_enabled` and
 `set_accessible_*` paths update the snapshot live. Backend-owned window
 classes (`Window`, `Container`, `SplitPane`, `Canvas`, `DataGrid`) answer
 from `window_proc`/`data_grid_window_proc`; standard controls get a chained
-subclass (`NRG_A11Y_ORIG_PROC`, composed with the Enter/cursor subclasses)
+subclass (`NATIVE_GUI_A11Y_ORIG_PROC`, composed with the Enter/cursor subclasses)
 that serves the same snapshot. The object answers name/description/role/
 state/default action from the shared model and delegates the rest to the
 system standard accessible object (`CreateStdAccessibleObject`), so item
@@ -167,9 +167,9 @@ object pointers and explicit retain/release helpers.
 `apply_frame` flips against the parent height, and the canvas view overrides
 `isFlipped` so scene coordinates apply directly.
 
-**Runtime classes.** `NRGActionTarget` (ivars: kind/first/second) handles
+**Runtime classes.** `NativeGuiActionTarget` (ivars: kind/first/second) handles
 button clicks, menu items, links, file choosers, and alert dialogs;
-`NRGWindowDelegate` reports close/resize; `NRGCanvasView` replays
+`NativeGuiWindowDelegate` reports close/resize; `NativeGuiCanvasView` replays
 `CanvasScene` in `drawRect:`. AppKit stores targets and delegates **weakly**,
 so the backend retains them in `event_object`/`menu_item_targets` and releases
 them on `remove`/drop.

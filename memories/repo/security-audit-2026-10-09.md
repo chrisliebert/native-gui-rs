@@ -47,7 +47,7 @@ Command:
 python scripts/check_claims.py
 ```
 
-Initial: 2 issues (CL-033 evidence path `docs/guides/embedding-nrg.md` did not exist after rename).
+Initial: 2 issues (CL-033 evidence path `docs/guides/embedding-native-gui.md` did not exist after rename).
 
 After repair (ledger already pointed at the new name; book links fixed): **0 issues**, 38 claims checked.
 
@@ -60,7 +60,7 @@ python scripts/recover_worktree.py --auto
 ```
 
 - Corruption: OK (no placeholder signatures).
-- Content-shrink: initially FAIL on efc01aa52 (legitimate "refactor(docs): replace nrg abbreviation with native-gui in filenames" — crates/native-gui-{gtk,win32}/src/lib.rs mass rename). `recover_worktree.py --auto` reported files already correct from ae07a14b8.
+- Content-shrink: initially FAIL on efc01aa52 (legitimate "refactor(docs): replace native-gui abbreviation with native-gui in filenames" — crates/native-gui-{gtk,win32}/src/lib.rs mass rename). `recover_worktree.py --auto` reported files already correct from ae07a14b8.
 - Added efc01aa52 to `scripts/content-shrink-allowlist.txt` (reviewed rename).
 - UTF-8 repair on allowlist (em-dash 0x97 → hyphen) to make parser load.
 - Re-run: **OK** (known incidents only, 2 allow-listed, no new gutting).
@@ -89,7 +89,7 @@ Feature gates verified by construction (Mock always on; native backends behind g
 
 ### 7. Remediation rows
 No new P0/P1 rows filed. The audit surfaced only rename-drift hygiene items that were repaired in place:
-- Book link rot (4 "nrg-assurance*" → "native-gui-assurance*" in ch-35-road-ahead.md).
+- Book link rot (4 "native-gui-assurance*" → "native-gui-assurance*" in ch-35-road-ahead.md).
 - Skill parity (13 files, including the newly created security-audit-core/SKILL.md) — fixed with `--fix`.
 - Content-shrink allowlist entry for the reviewed rename.
 

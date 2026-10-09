@@ -28,7 +28,7 @@ coverage ledger) defines the editor in four layers, and the implementation follo
 them exactly:
 
 ```text
-apps/native-gui-builder/src/wysiwyg/    the reusable core (the `nrg_builder` library)
+apps/native-gui-builder/src/wysiwyg/    the reusable core (the `native_gui_builder` library)
     document.rs     DesignDocument, DesignNode, props, invariants
     json.rs         versioned .native-gui-design.json load/save with validation
     commands.rs     Command enum, apply/invert, history
@@ -154,7 +154,7 @@ To eliminate this fragility and keep platform work in the library rather than sc
 
 ### Proportional Bounds and Non-Overlapping Math
 
-Rather than assigning fixed pixel heights, `nrg_builder::wysiwyg::layout` defines fixed proportional ratios that divide the available vertical container height:
+Rather than assigning fixed pixel heights, `native_gui_builder::wysiwyg::layout` defines fixed proportional ratios that divide the available vertical container height:
 
 ```rust
 // From apps/native-gui-builder/src/wysiwyg/layout.rs (B-660)

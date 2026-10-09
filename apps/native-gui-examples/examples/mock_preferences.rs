@@ -35,7 +35,7 @@ impl Harness {
 
 fn temp_dir(name: &str) -> PathBuf {
     let unique = format!(
-        "ngrs-prefs-example-{}-{}-{name}",
+        "native-gui-prefs-example-{}-{}-{name}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

@@ -1,10 +1,10 @@
-# PRD: nrg v1.0
+# PRD: Native GUI v1.0
 
 ## 1. Product overview
 
 ### 1.1 Document title and version
 
-- PRD: nrg v1.0
+- PRD: Native GUI v1.0
 - Version: 1.1
 - Date: 2026-09-07
 - Review: `docs/defense/prd-critical-analysis.md` (defense review with remediation plan)
@@ -22,7 +22,7 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 
 ### 2.1 Business goals
 
-- Make nrg the default choice for small-to-medium native Rust desktop apps by reaching practical parity across Windows, Linux, and macOS.
+- Make native-gui the default choice for small-to-medium native Rust desktop apps by reaching practical parity across Windows, Linux, and macOS.
 - Publish a stable 1.0 crate on crates.io under the MIT license with a semver-stable, backend-agnostic API.
 - Grow adoption to at least three production applications and show quarter-over-quarter growth in downloads and contributors.
 - Keep the project maintainable by a small team through a fully headless test strategy and an automated CI matrix.
@@ -37,7 +37,7 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 ### 2.3 Non-goals
 
 - No webview or HTML/CSS rendering engine and no custom software-drawn widget set.
-- No embedded or browser targets; nrg is dedicated to native desktop operating systems.
+- No embedded or browser targets; native-gui is dedicated to native desktop operating systems.
 - No non-Rust language bindings (C FFI or JavaScript) in v1.0.
 - No cloud or web-hosted editor; the WYSIWYG designer ships as a local desktop application built on the library itself.
 - No per-backend public APIs; every capability must be expressible through the shared model in `src/`. The single reviewed exception is typed native-handle wrappers such as `VulkanCanvasHandle`; new exceptions require a PRD revision.
@@ -152,7 +152,7 @@ This PRD defines the v1.0 desktop scope: close the remaining platform gap by bri
 
 ## 6. Narrative
 
-A Rust developer picks nrg for a small desktop tool. She defines one window with a menu bar, a split-pane layout, and a data grid in a few dozen lines of code, then runs the same program in CI through the Mock backend to test every interaction. Her Linux users get GTK4 controls, her Windows users get Win32 controls, and once the v1.0 macOS backend lands, her Apple users get AppKit controls, all from the same widget graph. File dialogs, alerts, clipboard, and Vulkan rendering work through one event API with no platform-specific code. As the library matures, she adopts declarative bindings, theming, and the async bridge without rewriting her core UI, and ships a fast, native-feeling application on three platforms from one codebase.
+A Rust developer picks native-gui for a small desktop tool. She defines one window with a menu bar, a split-pane layout, and a data grid in a few dozen lines of code, then runs the same program in CI through the Mock backend to test every interaction. Her Linux users get GTK4 controls, her Windows users get Win32 controls, and once the v1.0 macOS backend lands, her Apple users get AppKit controls, all from the same widget graph. File dialogs, alerts, clipboard, and Vulkan rendering work through one event API with no platform-specific code. As the library matures, she adopts declarative bindings, theming, and the async bridge without rewriting her core UI, and ships a fast, native-feeling application on three platforms from one codebase.
 
 ## 7. Success metrics
 

@@ -29,7 +29,7 @@ approved response times or service-start dates.
 For teams building desktop applications with Native GUI, Native GUI Assurance provides scoped
 engineering support and release guidance. Unlike a commercial permission-to-use
 license, Assurance sells assistance and accountable delivery while the public
-nrg core remains MIT.
+native-gui core remains MIT.
 
 ### One sentence
 
@@ -64,7 +64,7 @@ or distribute your application with Native GUI.
   your next release needs."
 - **Procurement:** "Buy scoped services without a mandatory commercial license
   for the MIT library."
-- **Individual developer:** "Use nrg freely. Consider Assurance when you need
+- **Individual developer:** "Use native-gui freely. Consider Assurance when you need
   commercial help, not merely because your app earns revenue."
 
 ## 2. Website landing-page copy
@@ -80,7 +80,7 @@ The following sections form one landing page, in this order.
 - Social description: `Plan your desktop release with explicit platform coverage,
   reproducible issue investigation, and scoped engineering assistance.`
 - Suggested page path: `/assurance` (proposed route, not deployed).
-- Social artwork: an approved nrg-owned mark and the tagline. Do not use OS
+- Social artwork: an approved native-gui-owned mark and the tagline. Do not use OS
   logos, exported native icons, or unapproved customer logos.
 
 ### Hero
@@ -102,7 +102,7 @@ agreement, subject to scope and engineering capacity.
 
 **Approved-launch primary CTA:** Request an Assurance consultation.
 
-**Secondary CTA:** Explore nrg's platform evidence.
+**Secondary CTA:** Explore native-gui's platform evidence.
 
 **Reassurance line:** No Assurance subscription is required to use the MIT core.
 No per-app royalty or Assurance runtime activation for that core.
@@ -126,7 +126,7 @@ environments before committing to a migration.
 **Investigate with a plan.** Turn a reproducible issue into a triage record with
 an owner, next steps, and clear limits.
 
-**Prepare a release.** Define validation work for an agreed nrg version and
+**Prepare a release.** Define validation work for an agreed native-gui version and
 platform set. Record results and outstanding risks.
 
 **Fund a capability.** Commission a bounded engineering project with design,
@@ -176,7 +176,7 @@ terms.
 
 **Button:** Discuss your support needs.
 
-**Footer:** nrg is an independent project and is not affiliated with or endorsed
+**Footer:** native-gui is an independent project and is not affiliated with or endorsed
 by Apple or Microsoft. Platform names identify compatibility targets, not
 sponsorship. Service commitments apply only as agreed in writing.
 
@@ -212,7 +212,7 @@ active from this page.
 
 ### Do we need Assurance to ship a commercial app?
 
-No. nrg's MIT core can be used commercially without an Assurance subscription.
+No. native-gui's MIT core can be used commercially without an Assurance subscription.
 Preserve the required notices and comply with other applicable licenses.
 
 ### What are we paying for?
@@ -230,11 +230,11 @@ license you must buy to use it commercially.
 
 The proposed model is organization/project-scoped services. A quote defines
 covered applications, contacts, capacity, and environments. It does not limit
-the developers permitted to use MIT nrg.
+the developers permitted to use MIT native-gui.
 
 ### Which platforms are covered?
 
-nrg has Windows, Linux, and macOS native backends plus Mock. Your service
+native-gui has Windows, Linux, and macOS native backends plus Mock. Your service
 agreement names the OS versions, architectures, and capabilities covered.
 Consult the current evidence rather than assuming universal parity.
 
@@ -252,7 +252,7 @@ feasibility, and scope; new development may need a separate project.
 
 ### Can we keep our application proprietary?
 
-MIT nrg does not require your application to be open source. Separately assess
+MIT native-gui does not require your application to be open source. Separately assess
 dependencies, bundled native libraries, and any other code you distribute.
 Assurance can help prepare a technical inventory; counsel provides legal advice.
 
@@ -301,7 +301,7 @@ Native desktop development involves more than creating a window. Teams need to
 understand platform differences, investigate regressions, and decide which
 workflows a release must validate.
 
-nrg provides a shared Rust widget API with native desktop backends and a headless
+native-gui provides a shared Rust widget API with native desktop backends and a headless
 Mock backend. The library remains MIT-licensed. You do not need a subscription to
 use it in a commercial application.
 
@@ -324,7 +324,7 @@ different needs. You keep the MIT rights to the public library whether or not
 you buy help. Companies that need assistance can fund the engineering work they
 depend on without imposing a paid gate on everyone else.
 
-If your team is evaluating nrg or planning a desktop release, start a conversation
+If your team is evaluating Native GUI or planning a desktop release, start a conversation
 about your target platforms, essential workflows, and timeline. Engagements are
 quoted and subject to scope and capacity.
 
@@ -344,7 +344,7 @@ Obtain any required consent and honor opt-out requests.
 
 Hi [first name],
 
-I maintain nrg, a MIT-licensed Rust GUI library with native desktop backends and
+I maintain Native GUI, a MIT-licensed Rust GUI library with native desktop backends and
 a headless Mock backend for application-flow tests.
 
 We are shaping Native GUI Assurance for teams that need help assessing platform fit,
@@ -356,7 +356,7 @@ about your required platforms and workflows be useful?
 
 Best,
 Chris Liebert
-nrg maintainer / Native GUI Assurance
+native-gui maintainer / Native GUI Assurance
 [Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues)
 
 If this is not relevant, let me know and I will not follow up.
@@ -367,7 +367,7 @@ If this is not relevant, let me know and I will not follow up.
 
 Hi [first name],
 
-One way to evaluate nrg is to list the controls and workflows your release
+One way to evaluate native-gui is to list the controls and workflows your release
 depends on, then compare them with the widget reference and platform evidence.
 
 That assessment is the starting point for our proposed Assurance Readiness
@@ -386,7 +386,7 @@ Chris Liebert
 
 Hi [first name],
 
-I will close the loop here. If your team later needs scoped nrg support or wants
+I will close the loop here. If your team later needs scoped native-gui support or wants
 to fund a particular capability, we can discuss requirements and capacity.
 
 You can evaluate and use the MIT core without an Assurance subscription.
@@ -399,7 +399,7 @@ Chris Liebert
 **Subject:** Your Native GUI Assurance inquiry
 
 Thanks for reaching out. To assess fit, please share your target OS versions and
-architectures, essential workflows, nrg version if selected, timeline, and the
+architectures, essential workflows, native-gui version if selected, timeline, and the
 type of assistance you need.
 
 A sanitized description or minimal reproduction is enough to start. Please do
@@ -446,7 +446,7 @@ Contact Chris Liebert: [Official GitHub Issue Tracker](https://github.com/chrisl
 
 **Title:** Seeking feedback on Native GUI Assurance: services alongside an MIT GUI library
 
-I maintain nrg, a Rust GUI library with native desktop backends and a headless
+I maintain Native GUI, a Rust GUI library with native desktop backends and a headless
 Mock backend. I am exploring commercial services to help sustain maintenance
 without adding a license gate to the public core.
 
@@ -474,7 +474,7 @@ Assurance subscription is required to use it. Request a consultation:
 
 **Purpose:** Scoped engineering help for native Rust desktop applications.
 
-**Who it serves:** Teams evaluating nrg, building a release, or maintaining an
+**Who it serves:** Teams evaluating Native GUI, building a release, or maintaining an
 application that needs an agreed support path.
 
 **Services:** Readiness assessment, issue reproduction and triage, engineering
@@ -484,7 +484,7 @@ guidance, scoped release validation, and separately quoted sponsored work.
 test evidence, or milestone artifacts as appropriate to the engagement.
 
 **Commercial model:** Project/organization-scoped quotes. No required
-commercial-use license, per-app royalty, or runtime activation for MIT nrg.
+commercial-use license, per-app royalty, or runtime activation for MIT native-gui.
 
 **Coverage:** Named releases, environments, capabilities, contacts, and capacity.
 Response commitments require a signed agreement.
@@ -539,7 +539,7 @@ The public core remains MIT; third-party license obligations still apply.
   claims, ROI percentages, or performance comparisons.
 - Do not describe proposed support as already staffed or advertise numeric SLAs.
 - Read current platform evidence before naming capabilities in campaign copy.
-- Use nrg-owned art for branding; native system artwork does not become MIT
+- Use native-gui-owned art for branding; native system artwork does not become MIT
   merely because the library can render or export it.
 - Do not promise proprietary control licenses or remove public MIT functionality.
 - The [publication checklist](native-gui-assurance-sales-playbook.md#publication-gates)

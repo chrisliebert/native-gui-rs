@@ -47,7 +47,7 @@ However, native desktop platforms exhibit sharp architectural divergences:
    support template images (auto-inverting between light and dark menu bars), status titles, and
    direct `NSMenu` attachment.
 
-To deliver cross-platform parity without leaking OS-specific paradigms into user code, `nrg`
+To deliver cross-platform parity without leaking OS-specific paradigms into user code, `native-gui`
 requires an explicit, doc-first contract defining:
 - **Lifecycle ownership:** The tray icon is an application-level service owned directly by the
   `Ui<B>` instance, **not** a widget in the hierarchical layout tree;
@@ -61,7 +61,7 @@ requires an explicit, doc-first contract defining:
 
 ## 2. Source audit — what exists today (verified symbols)
 
-An audit of the current `nrg` codebase reveals that the core primitives needed to support
+An audit of the current `native-gui` codebase reveals that the core primitives needed to support
 system tray functionality are mature, but no dedicated tray service exists in `src/`:
 
 | Capability Area | Existing Symbols in `src/` | Location | Relevance to Tray Contract |

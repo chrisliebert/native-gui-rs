@@ -1,5 +1,5 @@
 ---
-title: "Introducing nrg"
+title: "Introducing Native GUI"
 date: 2026-09-17
 author: "Chris Liebert"
 tags: [announcement, architecture]
@@ -18,25 +18,25 @@ These trade-offs are not aesthetic abstractions; they are quantifiable in memory
 
 | Framework | Release Binary | Working Set | Private Commit |
 |---|---|---|---|
-| **nrg (Win32)** | **0.67 MiB** | **16.84 MiB** | **2.44 MiB** |
+| **native-gui (Win32)** | **0.67 MiB** | **16.84 MiB** | **2.44 MiB** |
 | Tauri 2 (WebView2) | 6.68 MiB | 29.64 MiB | Not isolated (multi-process) |
 | egui 0.32 (glow) | 3.67 MiB | 65.58 MiB | ~22 MiB |
 | iced 0.13 (wgpu) | 8.88 MiB | 129.71 MiB | ~48 MiB |
 
-The measurements demonstrate the structural difference. A minimal nrg application produces an executable roughly ten times smaller than Tauri 2 and thirteen times smaller than iced. Its private commit—the non-shareable memory allocated directly by the process—is 2.44 MiB. While Tauri achieves competitive startup times, its working set reflects the floor of the browser runtime, which expands as DOM complexity increases. Meanwhile, custom GPU engines carry significant memory floors simply to initialize graphics contexts, surface allocators, and shader pipelines. Neither extreme delivers the lightweight, predictable footprint expected of compiled systems software.
+The measurements demonstrate the structural difference. A minimal native-gui application produces an executable roughly ten times smaller than Tauri 2 and thirteen times smaller than iced. Its private commit—the non-shareable memory allocated directly by the process—is 2.44 MiB. While Tauri achieves competitive startup times, its working set reflects the floor of the browser runtime, which expands as DOM complexity increases. Meanwhile, custom GPU engines carry significant memory floors simply to initialize graphics contexts, surface allocators, and shader pipelines. Neither extreme delivers the lightweight, predictable footprint expected of compiled systems software.
 
 ## The Approach
 
-The core premise of `nrg` is direct: compile a single shared Rust widget model to genuine operating system controls, without an intermediary rendering engine, custom triangle rasterizer, or embedded browser. A push button on Windows is not a simulated texture drawn with DirectX, nor is it an HTML `<button>` inside an Edge webview; it is an authentic Win32 `BUTTON` window handle (`HWND`) instantiated via `user32.dll` and styled by `uxtheme.dll`. A multi-line text input on Linux is not a custom quad layout; it is a genuine `GtkTextView` managed by GTK4. Because the controls belong to the operating system, they inherit the exact visual styling, animation curves, platform accent colors, high-DPI scaling policies, right-click context menus, and accessibility integrations that the vendor maintains.
+The core premise of `native-gui` is direct: compile a single shared Rust widget model to genuine operating system controls, without an intermediary rendering engine, custom triangle rasterizer, or embedded browser. A push button on Windows is not a simulated texture drawn with DirectX, nor is it an HTML `<button>` inside an Edge webview; it is an authentic Win32 `BUTTON` window handle (`HWND`) instantiated via `user32.dll` and styled by `uxtheme.dll`. A multi-line text input on Linux is not a custom quad layout; it is a genuine `GtkTextView` managed by GTK4. Because the controls belong to the operating system, they inherit the exact visual styling, animation curves, platform accent colors, high-DPI scaling policies, right-click context menus, and accessibility integrations that the vendor maintains.
 
-Achieving cross-platform uniformity without sacrificing native identity requires a clean architectural boundary. In `nrg`, this is accomplished through compile-time backend polymorphism. The central interface exposed to application code is `Ui<B: Backend>`, parameterized over a trait `B` representing the target platform. When an application compiles for Windows, Cargo feature flags select the Win32 backend; on Linux, they select GTK4; on macOS, they select Cocoa; and in test harnesses, they select a headless mock implementation. This abstraction uses static dispatch throughout. There is no dynamic vtable dispatch between the UI manager and the operating system calls, no secondary thread hopping for basic mutations, and no hidden scene graph maintained in parallel with the operating system window hierarchy.
+Achieving cross-platform uniformity without sacrificing native identity requires a clean architectural boundary. In `native-gui`, this is accomplished through compile-time backend polymorphism. The central interface exposed to application code is `Ui<B: Backend>`, parameterized over a trait `B` representing the target platform. When an application compiles for Windows, Cargo feature flags select the Win32 backend; on Linux, they select GTK4; on macOS, they select Cocoa; and in test harnesses, they select a headless mock implementation. This abstraction uses static dispatch throughout. There is no dynamic vtable dispatch between the UI manager and the operating system calls, no secondary thread hopping for basic mutations, and no hidden scene graph maintained in parallel with the operating system window hierarchy.
 
 The core library strictly separates high-level widget coordination from platform foreign function interfaces (FFI). Across the core codebase (`src/ui.rs`, `src/widgets.rs`, `src/events.rs`, `src/focus.rs`, `src/access.rs`), there are zero `unsafe` blocks. Platform-specific unsafe interactions—such as calling Win32 API functions or manipulating GTK C pointers—are quarantined entirely within their respective backend implementations. Furthermore, the codebase adheres to strict defensive programming standards, containing only two `unwrap()` calls in production code, both bounded to infallible constant conversions. Incoming platform notifications (such as Windows window procedures or GTK signal handlers) are normalized into a unified enumeration of 45 typed `UiEvent` variants, delivering a predictable event-driven loop to application logic.
 
 Application lifecycle management is handled via the `App<B: Backend>` trait and the `app::run` runner. The interface separates initial construction from state transition logic, while typed routes map widget triggers directly to application messages:
 
 ```rust
-use nrg::prelude::*;
+use native-gui::prelude::*;
 
 #[derive(Clone)]
 enum Msg {
@@ -86,7 +86,7 @@ In this architecture, `App::build` defines the layout hierarchy once, returning 
 
 ## The Honesty Commitment
 
-What distinguishes `nrg` from previous cross-platform native initiatives is not the scope of its ambition, but the rigor of its boundaries. Historically, libraries attempting to wrap native controls have suffered from vague semantic compromises: features that work on Windows quietly fail on Linux, or methods silently execute as empty no-ops when an operating system lacks a direct API counterpart. In `nrg`, silent omission is treated as a compiler-grade defect. When an application requests an operation that the underlying backend does not implement or cannot faithfully represent, the library returns an explicit, typed error: `GuiError::UnsupportedCapability(String)`. Application code can inspect the capability name programmatically and degrade cleanly, ensuring that platform divergences are handled intentionally rather than discovered as silent UI bugs in production. A claim without a boundary is marketing.
+What distinguishes `native-gui` from previous cross-platform native initiatives is not the scope of its ambition, but the rigor of its boundaries. Historically, libraries attempting to wrap native controls have suffered from vague semantic compromises: features that work on Windows quietly fail on Linux, or methods silently execute as empty no-ops when an operating system lacks a direct API counterpart. In `native-gui`, silent omission is treated as a compiler-grade defect. When an application requests an operation that the underlying backend does not implement or cannot faithfully represent, the library returns an explicit, typed error: `GuiError::UnsupportedCapability(String)`. Application code can inspect the capability name programmatically and degrade cleanly, ensuring that platform divergences are handled intentionally rather than discovered as silent UI bugs in production. A claim without a boundary is marketing.
 
 To verify this contract without depending on fragile end-to-end desktop automation, the project uses `MockBackend` as a semantic oracle. `MockBackend` is an in-memory implementation of the 80-method `Backend` trait, written in safe Rust with no platform dependencies. It tracks the complete tree of widgets, layout constraints, property values, focus states, and queued events. Because the core library is backend-polymorphic, complex component logic can be tested thoroughly in headless environments without a display server or virtual framebuffer. Furthermore, every capability in the project documentation is tied to a strict hierarchy of five evidence tiers:
 
@@ -126,7 +126,7 @@ Maintaining technical credibility requires being explicit about current limitati
 
 ## Getting Started
 
-To evaluate `nrg`, start by running one of the platform examples or exploring the starter template.
+To evaluate `native-gui`, start by running one of the platform examples or exploring the starter template.
 
 Run a native button example on Windows:
 

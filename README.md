@@ -8,7 +8,7 @@
 
 **Write once. Ship native. Test anywhere.**
 
-If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `nrg` gives you a shared widget model while leaving rendering and interaction to the native backend.
+If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `native-gui` gives you a shared widget model while leaving rendering and interaction to the native backend.
 
 It provides one shared desktop widget API backed by each platform's native controls:
 
@@ -19,7 +19,7 @@ It provides one shared desktop widget API backed by each platform's native contr
 
 📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, and macOS lanes, with pending or in-progress cells marked as such.
 
-Want to explore before writing code? Start the [Example Browser](docs/README.md#try-nrg-before-building-run-the-example-browser)
+Want to explore before writing code? Start the [Example Browser](docs/README.md#try-native-gui-before-building-run-the-example-browser)
 from the repository root to browse and launch the examples. For your first app,
 follow the [tutorial](docs/guides/tutorial.md). Use the
 [testing matrix](docs/quality/testing-matrix.md) and
@@ -48,7 +48,7 @@ No public donation checkout is verified or active yet.
 cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs
 ```
 
-`nrg` is the canonical package name, but it is
+`native-gui` is the canonical package name, but it is
 not yet published on crates.io. Install from GitHub as shown above; Cargo.lock
 records the resolved Git revision for reproducible builds. Enable the matching
 native backend feature when you are ready to open a window.
@@ -169,7 +169,7 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 
 ## Quick start
 
-*(Note: `native-gui`; `nrg` is the canonical package)*
+*(Note: `native-gui`; `native-gui` is the canonical package)*
 
 ### 1) Validate your environment
 
@@ -251,7 +251,7 @@ for native backend selection and fields that cannot yet be projected.
 
 ## Architecture
 
-`nrg` keeps the entire widget model backend-agnostic: applications build a widget graph through `Ui<B: Backend>`, each backend translates that graph into genuine platform controls, and native events are normalized back into `UiEvent`.
+`native-gui` keeps the entire widget model backend-agnostic: applications build a widget graph through `Ui<B: Backend>`, each backend translates that graph into genuine platform controls, and native events are normalized back into `UiEvent`.
 
 ### Layered architecture
 
@@ -388,7 +388,7 @@ flowchart TB
 
 ## How Native GUI compares
 
-| | **nrg** | iced | egui | Slint | Tauri |
+| | **native-gui** | iced | egui | Slint | Tauri |
 |---|---|---|---|---|---|
 | Rendering | **Native OS widgets** (Win32 / GTK4 / Cocoa) | Software (GPU) | Immediate-mode (GPU) | Native *or* software | **Webview** (web UI) |
 | Architecture & IPC | **Zero-IPC, direct FFI** (in-process native controls) | Direct GPU | Direct GPU | Direct FFI / GPU | **Async IPC bridge** (JSON over IPC to webview) |
@@ -400,13 +400,13 @@ flowchart TB
 
 ### Key differentiators
 
-- **Zero-IPC, direct-FFI native control advantage:** Unlike webview wrappers (such as Tauri or Electron) that run application logic in one process and serialize state over an asynchronous IPC bridge to a multi-process browser engine, `nrg` invokes platform controls directly via in-process FFI (`windows-rs`, `gtk4-rs`, `objc2`). There is zero IPC serialization overhead, zero DOM reconciliation latency, and no background browser process consuming hundreds of megabytes of RAM.
+- **Zero-IPC, direct-FFI native control advantage:** Unlike webview wrappers (such as Tauri or Electron) that run application logic in one process and serialize state over an asynchronous IPC bridge to a multi-process browser engine, `native-gui` invokes platform controls directly via in-process FFI (`windows-rs`, `gtk4-rs`, `objc2`). There is zero IPC serialization overhead, zero DOM reconciliation latency, and no background browser process consuming hundreds of megabytes of RAM.
 - **Authentic native controls:** Your buttons, text inputs, file dialogs, menus, and scrollbars are genuine OS controls rendered and managed by the operating system, with automatic platform keyboard shortcuts, IME text input, high-DPI scaling, and native accessibility (MSAA/UI Automation on Windows, AT-SPI2 on Linux, NSAccessibility on macOS).
-- **Deterministic headless CI testing:** Unlike browser-based frameworks that require heavy headless browser binaries, WebDriver harnesses, or virtual X11 servers (`Xvfb`), `nrg` applications can run their entire UI suite headlessly via the built-in `MockBackend` in pure Rust `cargo test` runs on standard CI runners in milliseconds.
+- **Deterministic headless CI testing:** Unlike browser-based frameworks that require heavy headless browser binaries, WebDriver harnesses, or virtual X11 servers (`Xvfb`), `native-gui` applications can run their entire UI suite headlessly via the built-in `MockBackend` in pure Rust `cargo test` runs on standard CI runners in milliseconds.
 
 ### Lean & embeddable
 
-Embedding a GUI into a systems tool, CLI utility, or background daemon should not require bundling a 150 MB browser runtime. `nrg` binds directly to system libraries (`user32.dll`, GTK4, AppKit) via direct FFI:
+Embedding a GUI into a systems tool, CLI utility, or background daemon should not require bundling a 150 MB browser runtime. `native-gui` binds directly to system libraries (`user32.dll`, GTK4, AppKit) via direct FFI:
 
 - **Compact binary footprint:** Single-window binaries compile to **~0.9 MB** (tools/size-probe 2026-10-03 baseline; Linux GTK4 release-small 0.90 MB) with size-optimized release profiles (`opt-level = "s"`, LTO, abort, strip), fitting comfortably inside the `< 2.0 MB` CI budget.
 - **Low runtime overhead:** Operates at **~16 MB RSS** without a multi-process browser engine or heavyweight canvas backing store.
@@ -476,7 +476,7 @@ See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for targ
 - `gui_notepad` — minimal notepad clone (backend-agnostic document core, File/Edit menus, open/save, undo/redo, find & replace, recent files). Headless twin: `mock_notepad`.
 - `gui_todo_board` — kanban TODO board (To Do / In Progress / Done) built as the project-template starting point: backend-agnostic app core, JSON persistence, native menus, progress tracking. Headless coverage via Mock backend tests.
 - `gui_file_manager` — cross-platform file manager built entirely on the shared widget API (browse, open, copy/move, trash, filter, places, status bar). PRD: `docs/prds/prd-file-manager.md`; headless twin: `mock_file_manager`.
-- `gui_wysiwyg_editor` — WYSIWYG visual designer shell (grouped palette, retained Canvas grid, click-to-place widgets, hit-test selection, inspector, undo/redo, live preview) built on the library itself; versioned `.ngrs-design.json` round-trip. Headless twin: `mock_wysiwyg_editor`.
+- `gui_wysiwyg_editor` — WYSIWYG visual designer shell (grouped palette, retained Canvas grid, click-to-place widgets, hit-test selection, inspector, undo/redo, live preview) built on the library itself; versioned `.native-gui-design.json` round-trip. Headless twin: `mock_wysiwyg_editor`.
 - `gui_controls_lab` — searchable, categorized browser of every portable widget kind with a live preview, inspector controls (text/value/enabled/visible), and an event log. Headless twin: `mock_controls_lab`.
 - `gui_preferences` — tabbed preferences dialog (General/Editor/Advanced) with a collapsible advanced section, per-field validation, dirty tracking, and versioned atomic persistence under `Ui::app_data_dir()`. Headless twin: `mock_preferences`.
 - `gui_wizard` — composition-only setup wizard (no `WidgetKind::Wizard`): per-page validation, blocked forward navigation, conditional routing that skips billing for a free plan, Back mirroring the same route, and a review page whose commit finishes the flow with a masked summary. Headless twin: `mock_wizard`.
@@ -486,7 +486,7 @@ See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for targ
 - `gui_download_manager` — HTTP downloads on a worker thread through `UiProxy`: byte/percent progress, cancel (the partial file is removed) and retry, and a persisted completed-downloads list; a std-only local demo server serves three paced files (the example-level client builds without TLS). Headless twin: `mock_download_manager`.
 - `gui_socket_chat` — event-driven TCP chat against an in-process std echo server: socket reads and the UI outbox are drained on one worker loop into a transcript through `UiProxy`, with connection status, Disconnect, and Reconnect over a transcript that survives the session. Headless twin: `mock_socket_chat`.
 - `gui_paint` — MS Paint-style raster editor: toolbar tools with keyboard shortcuts, brush size, a 16-color palette, pointer drawing on a retained Canvas surface with undo/redo, Save/Save As through the in-window prompt, and the unsaved-changes close guard. Headless twin: `mock_paint`.
-- `gui_photo_gallery` — keyboard-first photo lighttable: paged thumbnail grid with search/filters/sorts, star ratings and favorites persisted under `Ui::app_data_dir()`, a full-area viewer (fit/1:1), a slideshow, and a live inspector; `NGRS_GALLERY_SELF_DEMO=viewer|slideshow` opens the panes for capture tooling. Headless twin: `mock_photo_gallery`.
+- `gui_photo_gallery` — keyboard-first photo lighttable: paged thumbnail grid with search/filters/sorts, star ratings and favorites persisted under `Ui::app_data_dir()`, a full-area viewer (fit/1:1), a slideshow, and a live inspector; `NATIVE_GUI_GALLERY_SELF_DEMO=viewer|slideshow` opens the panes for capture tooling. Headless twin: `mock_photo_gallery`.
 - `gui_background_tasks` — worker threads report progress through a `UiProxy` without ever touching `Ui`; the UI thread drains commands on its event loop, cancels jobs cooperatively, and joins workers on window close. Headless twin: `mock_background_tasks`.
 - `gui_taborder` — CAP-002 focus traversal over a small form: creation-order tab order that skips disabled widgets, non-focusable kinds, and `set_focusable(false)` overrides, with a live status line and focus-event log. Headless twin: `mock_taborder`.
 - `gui_keyboard` — CAP-002c keyboard/IME stream: focus the message field and watch `KeyDown` → `Char` → `KeyUp` ordering, `CompositionChanged` preedits, commits, and contract guards in the log and counters. Headless twin: `mock_keyboard`.
@@ -495,7 +495,7 @@ See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for targ
 
 ## Contributing
 
-`nrg` is built in the open, and contributions are what turn a solid core into the definitive native-GUI layer for Rust. Great first steps:
+`native-gui` is built in the open, and contributions are what turn a solid core into the definitive native-GUI layer for Rust. Great first steps:
 
 Start here:
 
@@ -528,7 +528,7 @@ Donations do not buy support commitments or priority fixes.
 
 **Open-source freedom. A commercial engineering partnership.**
 
-Need help evaluating nrg, preparing a release, investigating an integration issue,
+Need help evaluating Native GUI, preparing a release, investigating an integration issue,
 or funding a capability your application needs? **Chris Liebert** is developing
 [Native GUI Assurance](docs/business/native-gui-assurance.md) around four scoped offers:
 
@@ -547,7 +547,7 @@ commercial use whether or not you buy Assurance.
 
 ## License
 
-MIT © `nrg` contributors.
+MIT © `native-gui` contributors.
 
 ### Tool binary
 

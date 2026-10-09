@@ -39,7 +39,7 @@ and W8 govern these capabilities:
 - **W8 (Local content):** Custom schemes or virtual-host mapping, MIME metadata, traversal-safe
   routing, streaming responses, and fuzz/abuse resilience.
 
-This document resolves: **How does nrg provide an ergonomic, high-performance script and
+This document resolves: **How does native-gui provide an ergonomic, high-performance script and
 asset bridge across WebView2, WebKitGTK 6, and WKWebView while strictly eliminating UI reentrancy,
 origin spoofing, directory traversal, and host process deadlocks?**
 

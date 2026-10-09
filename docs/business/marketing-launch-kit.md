@@ -26,7 +26,7 @@ not automatically shipped, and no support commitment arises from campaign copy.
 
 Core statement:
 
-nrg (canonical crate `nrg` 1.0, formerly nrg) lets Rust developers write one widget API and build genuine native desktop UIs on Windows and Linux, with macOS Cocoa in development and a headless Mock backend for fast tests and CI.
+Native GUI (canonical crate `native-gui` 1.0) lets Rust developers write one widget API and build genuine native desktop UIs on Windows and Linux, with macOS Cocoa in development and a headless Mock backend for fast tests and CI.
 
 Differentiators:
 
@@ -70,7 +70,7 @@ Week 3:
 
 Post 1:
 
-We built nrg (canonical crate `nrg` 1.0, formerly nrg) around a simple idea:
+We built Native GUI (canonical crate `native-gui` 1.0) around a simple idea:
 write one Rust UI API, ship true native widgets on each desktop OS.
 
 No webview shell.
@@ -111,7 +111,7 @@ Read the docs on GitHub and try the desktop core today:
 
 ### LinkedIn
 
-nrg (canonical crate `nrg` 1.0, formerly nrg) is a Rust GUI library focused on genuine native desktop UX.
+Native GUI (canonical crate `native-gui` 1.0) is a Rust GUI library focused on genuine native desktop UX.
 
 Instead of shipping a webview shell or a custom GPU renderer that breaks platform conventions, it maps a shared widget API to platform-native controls on Windows (Win32) and Linux (GTK4), with macOS Cocoa in development and a headless Mock backend for fast CI.
 
@@ -125,7 +125,7 @@ Subject: Native Rust GUI roadmap partnership (Desktop Workstation Focus)
 
 Hi <name>,
 
-I maintain nrg (canonical crate `nrg` 1.0, formerly nrg), a Rust GUI library that provides a shared API mapped to native platform controls (Win32, GTK4, Cocoa), plus a headless Mock backend for CI.
+I maintain Native GUI (canonical crate `native-gui` 1.0), a Rust GUI library that provides a shared API mapped to native platform controls (Win32, GTK4, Cocoa), plus a headless Mock backend for CI.
 
 We are dedicated 100% to desktop workstation perfection, expanding backend parity, Canvas drawing, and delivering Advanced Enterprise Controls like PropertyGrid, Scintilla-backed StyledText, and secure WebViews.
 

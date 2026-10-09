@@ -19,7 +19,7 @@ the core desktop experience.
 ### The wedge (why we exist)
 
 Tauri ships a webview shell. Immediate-mode toolkits and custom renderers make
-different tradeoffs. nrg focuses on a narrower promise: the app uses
+different tradeoffs. native-gui focuses on a narrower promise: the app uses
 real Win32/GTK4 controls on the active desktop backends, and the same UI model
 can run through the headless `Mock` backend in CI. That combination is the
 brand.
@@ -37,15 +37,15 @@ Archetype: **The Craftsperson** (maker-grade quality), with a dash of
 
 ## 2. Name
 
-**Keep the name: `nrg`.** It is descriptive, searchable, consistent
+**Keep the name: `native-gui`.** It is descriptive, searchable, consistent
 with the repo, and the crates.io name is currently unclaimed.
 
 | Element | Rule |
 |---|---|
-| Canonical name | `nrg` (lowercase, hyphenated) — everywhere |
-| Stylized form | **nrg** (bold, no re-casing) |
-| Do NOT use | `NativeGUI`, `NGR`, "ngrs", or any camel/Pascal casing |
-| Crate name | `nrg` (reserve on crates.io now — currently unpublished) |
+| Canonical name | `native-gui` (lowercase, hyphenated) — everywhere |
+| Stylized form | **native-gui** (bold, no re-casing) |
+| Do NOT use | `NativeGUI`, `NGR`, "native_gui", or any camel/Pascal casing |
+| Crate name | `native-gui` (reserve on crates.io now — currently unpublished) |
 | Short-hand in prose | "the native GUI toolkit for Rust" |
 
 ### Alternate brand names (rejected, for the record)
@@ -56,7 +56,7 @@ with the repo, and the crates.io name is currently unclaimed.
 | NativeCore | Overlaps "native code" phrasing, weak trademark |
 | Genuine | Generic word, weak trademark |
 
-> ⚠️ Before any commercial launch: run a trademark search on "nrg"
+> ⚠️ Before any commercial launch: run a trademark search on "native-gui"
 > in your jurisdiction and register the mark for the paid tier. Not legal
 > advice — confirm with counsel.
 
@@ -68,7 +68,7 @@ with the repo, and the crates.io name is currently unclaimed.
 | **Primary tagline** | **Write once. Ship native. Test anywhere.** |
 | Alternate tagline | Real controls. Real tests. |
 | One-liner (25 words) | One shared Rust API for genuine Windows and Linux controls, with a headless Mock backend that makes desktop UI flows testable in CI. |
-| Elevator (50 words) | nrg is a shared Rust UI API for real OS widgets — not a webview shell and not a custom replacement toolkit. Define a Button, DataGrid, or VulkanCanvas once and use native Windows/Linux backends with a headless Mock test backend. macOS is in development. |
+| Elevator (50 words) | native-gui is a shared Rust UI API for real OS widgets — not a webview shell and not a custom replacement toolkit. Define a Button, DataGrid, or VulkanCanvas once and use native Windows/Linux backends with a headless Mock test backend. macOS is in development. |
 
 ### The three pillars (use everywhere, in this order)
 
@@ -88,7 +88,7 @@ with the repo, and the crates.io name is currently unclaimed.
 ## 4. Brand story
 
 *Every Rust GUI toolkit today makes the same trade: a webview that feels like a
-website, or a GPU renderer that only approximates the platform. nrg
+website, or a GPU renderer that only approximates the platform. native-gui
 refuses the trade. It maps one shared API to each OS's genuine controls — the
 same buttons, menus, and dialogs users have trusted for decades — and pairs
 them with a headless backend so your UI is testable in CI like any other code.
@@ -171,7 +171,7 @@ design rather than separate premium or platform-specific variants.
 ```markdown
 **Your Rust desktop app ships a web browser. Does it need to?**
 
-`nrg` is the shared UI API that renders **genuine OS controls** — not a webview,
+`native-gui` is the shared UI API that renders **genuine OS controls** — not a webview,
 not a software renderer — with a **headless Mock backend** that makes desktop UI
 testable in CI. Write once. Ship native. Test anywhere.
 
@@ -183,8 +183,8 @@ testable in CI. Write once. Ship native. Test anywhere.
 
 ### Social bios
 
-- **X / Twitter:** `nrg: Write once. Ship native. Test anywhere. Real Win32/GTK4/Cocoa controls for Rust — no webview, with a headless Mock backend for CI.`
-- **LinkedIn:** `nrg — native controls for Rust desktop. One shared API across Win32, GTK4, and the shipped Cocoa core. MIT public core; proposed, scoped Assurance engineering services.`
+- **X / Twitter:** `native-gui: Write once. Ship native. Test anywhere. Real Win32/GTK4/Cocoa controls for Rust — no webview, with a headless Mock backend for CI.`
+- **LinkedIn:** `native-gui — native controls for Rust desktop. One shared API across Win32, GTK4, and the shipped Cocoa core. MIT public core; proposed, scoped Assurance engineering services.`
 - **GitHub tagline:** `Write once. Ship native. Test anywhere.`
 
 ### Deck title slide
@@ -207,7 +207,7 @@ testable in CI. Write once. Ship native. Test anywhere.
 
 ## 9. Rollout checklist
 
-- [ ] Reserve `nrg` on crates.io (name currently free).
+- [ ] Reserve `native-gui` on crates.io (name currently free).
 - [ ] Update README hero + badges (MIT core + Premium gold badge).
 - [ ] Apply palette to `docs/business/business-plan-deck.md` (Marp theme variables).
 - [ ] Create social profiles with the bios above.

@@ -25,11 +25,11 @@ Desktop software accessibility is not merely an optional polish item; it is a fu
 - **Screen Magnifiers & Contrast Modifiers**: Windows Magnifier, macOS Zoom, High Contrast and Contrast Themes.
 - **Alternative Input Systems**: Switch access devices, head tracking, eye-gaze pointers, and pure keyboard navigation.
 
-### The `nrg` Approach: Native-First Parity
+### The `native-gui` Approach: Native-First Parity
 
 Many cross-platform toolkits attempt to simulate accessibility by synthesizing an artificial, parallel document object model in userspace, or worse, completely ignore native accessibility APIs in custom rendered canvas scenes. This results in lagging announcements, missing parent-child hierarchies, broken screen reader cursors, and broken focus rings.
 
-In `nrg`, accessibility follows the core library philosophy: **one shared, backend-agnostic semantic contract compiling down to 100% native platform accessibility bridges**.
+In `native-gui`, accessibility follows the core library philosophy: **one shared, backend-agnostic semantic contract compiling down to 100% native platform accessibility bridges**.
 
 ```
                            +-------------------------------------+
@@ -58,7 +58,7 @@ In `nrg`, accessibility follows the core library philosophy: **one shared, backe
 ```
 
 1. **Windows (`crates/native-gui-win32/src/lib.rs`)**:
-   - Every control answers `WM_GETOBJECT` for `OBJID_CLIENT` with an `IAccessible` implementation (`NrgAccessible`).
+   - Every control answers `WM_GETOBJECT` for `OBJID_CLIENT` with an `IAccessible` implementation (`NativeGuiAccessible`).
    - Standard controls (`BUTTON`, `EDIT`, `COMBOBOX`) are subclassed so their system accessibility objects inherit the shared accessible metadata without breaking system-level hit-testing, bounding rectangles, or native action triggers.
    - Backend-owned window classes (`Window`, `Container`, `SplitPane`, `Canvas`, `DataGrid`) expose direct UI Automation root fragment providers (`IRawElementProviderFragmentRoot`, `IRawElementProviderSimple`).
 2. **Linux (`crates/native-gui-gtk/src/lib.rs`)**:
@@ -590,7 +590,7 @@ Apple provides the `Accessibility Inspector` directly inside Xcode.
      ```
 2. **Inspection Pointer Mode**:
    - Click the **Target** crosshair icon in the top left of the inspector toolbar.
-   - Hover the mouse over any widget in your running `nrg` application window.
+   - Hover the mouse over any widget in your running `native-gui` application window.
    - The inspector will immediately lock onto the underlying `NSView` and display:
      - **Role**: `Button`, `Check Box`, `Text Field`, etc.
      - **Title / Label**: Value of `accessibilityLabel`.
@@ -616,7 +616,7 @@ Apple provides the `Accessibility Inspector` directly inside Xcode.
 
 ### 7.4 Headless CI Verification: Automated Oracle Tests (`MockBackend`)
 
-To ensure that accessibility regressions never enter the codebase, `nrg` enables writing fast, headless unit tests using [`MockBackend`](../../crates/native-gui-mock/src/lib.rs).
+To ensure that accessibility regressions never enter the codebase, `native-gui` enables writing fast, headless unit tests using [`MockBackend`](../../crates/native-gui-mock/src/lib.rs).
 
 ```rust
 #[cfg(test)]

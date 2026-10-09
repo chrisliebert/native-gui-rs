@@ -16,7 +16,7 @@ The strategic wedge is real and defensible: **genuine OS controls + a headless t
 
 But the session surfaced **three gaps between the commercial story and the product that are actively suppressing adoption and conversion**, and they are fixable without new architecture:
 
-1. **Branding split (adoption blocker).** The published crate is [`nrg`](../../Cargo.toml) v1.0.0, but the DX-008 starter template, the marketing launch kit, and the webview-tax page all still point users at the deprecated `nrg` name. A first-time user following the "first-run success" path is steered to the wrong crate.
+1. **Branding split (adoption blocker).** The published crate is [`native-gui`](../../Cargo.toml) v1.0.0, but the DX-008 starter template, the marketing launch kit, and the webview-tax page all still point users at the deprecated `native-gui` name. A first-time user following the "first-run success" path is steered to the wrong crate.
 2. **The anchor product is not built.** The two controls that drive ~90% of enterprise willingness-to-pay — `DataGrid` (5.0/5.0) and `PropertyGrid` (4.7/5.0) — are **empty feature placeholders** in [`Cargo.toml`](../../Cargo.toml). The commercial deck sells them as the Enterprise anchor; the code does not yet ship them.
 3. **macOS status was inconsistent across surfaces at audit time.** B-676 reconciled the README to shipped Cocoa core status. The current gallery is 56/61, with two Vulkan cells unsupported and three captures pending (B-696); the testing matrix is the current evidence source. macOS remains an adoption question in the validation study, so public status and capability boundaries must stay aligned.
 	- Reconciles public macOS status with the shipped core; refreshes older evidence totals to the current 56/61 gallery count (B-676, B-696).
@@ -29,9 +29,9 @@ The plan below sequences fixes in the order that maximizes adoption and conversi
 
 ### 2.1 The field
 
-| Framework | Rendering | Native OS controls? | Headless/CI backend | License | Primary weakness vs. nrg |
+| Framework | Rendering | Native OS controls? | Headless/CI backend | License | Primary weakness vs. native-gui |
 |:---|:---|:---|:---|:---|:---|
-| **nrg** | Native OS controls (Win32 / GTK4 / Cocoa) | ✅ yes — wraps real `HWND`/`GtkWidget`/`NSView` | ✅ built-in `Mock` | MIT | Anchor controls (DataGrid/PropertyGrid) not yet shipped |
+| **native-gui** | Native OS controls (Win32 / GTK4 / Cocoa) | ✅ yes — wraps real `HWND`/`GtkWidget`/`NSView` | ✅ built-in `Mock` | MIT | Anchor controls (DataGrid/PropertyGrid) not yet shipped |
 | **Slint** | Native *or* software renderer | ⚠ native renderer exists, but custom-drawn | ⚠ via test harness | Tri-license (GPLv3 / Ambassador / Commercial) | Forces `.slint` DSL; commercial license for proprietary desktop; no headless test backend |
 | **Tauri** | Webview (system browser) | ❌ no — web UI | ❌ needs a browser | MIT (core) | The Webview Tax; IPC serialization; not native controls |
 | **egui** | Immediate-mode GPU | ❌ no | ⚠ via egui | MIT | Non-native; egui's own README: *"If you want a GUI that looks native, egui is not for you."* |
@@ -50,11 +50,11 @@ The prior positioning leaned on "native vs. webview." That is necessary but **no
 
 **Marketing implication:** lead with the *intersection*, not any single axis. The one-liner should be:
 
-> **nrg is the only Rust GUI that wraps real OS controls, ships a headless test backend, and is MIT-licensed — so your UI is native, testable in CI, and free to ship.**
+> **native-gui is the only Rust GUI that wraps real OS controls, ships a headless test backend, and is MIT-licensed — so your UI is native, testable in CI, and free to ship.**
 
 ### 2.3 Where the wedge is under-marketed today
 
-- The headless `Mock` backend is the strongest enterprise differentiator but is buried in the README's "Why nrg?" list. It deserves its own section and a dedicated deep-dive (the launch kit already plans one — ship it).
+- The headless `Mock` backend is the strongest enterprise differentiator but is buried in the README's "Why Native GUI?" list. It deserves its own section and a dedicated deep-dive (the launch kit already plans one — ship it).
 - The "zero IPC / UI-is-the-backend" claim is the cleanest technical differentiator vs. Tauri/Electron and is currently only in [`the-webview-tax.md`](../audits/the-webview-tax.md). It should be promoted into the README comparison table.
 - The "no Rust component vendor exists" gap (DataGrid/PropertyGrid/StyledText) is the biggest *revenue* opportunity and is currently only implied. It should be a named, dated commitment (see §4).
 
@@ -68,18 +68,18 @@ The crate was rebranded to `native-gui` v1.0.0, with a deprecated shim left for 
 
 | Surface | References | Status |
 |:---|:---|:---|
-| [`Cargo.toml`](../../Cargo.toml) | `name = "nrg"`, `version = "1.0.0"` | ✅ correct |
+| [`Cargo.toml`](../../Cargo.toml) | `name = "native-gui"`, `version = "1.0.0"` | ✅ correct |
 | [`README.md`](../../README.md) | `cargo add native-gui` | ✅ correct |
-| [`crates/nrg_shim/src/lib.rs`](../../crates/nrg_shim/src/lib.rs) | `#[deprecated]` re-export of `native-gui` | ✅ correct (migration path) |
-| [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) | `nrg = { version = "0.1" }` | ❌ **wrong crate + wrong version** |
+| [`crates/native_gui_shim/src/lib.rs`](../../crates/native_gui_shim/src/lib.rs) | `#[deprecated]` re-export of `native-gui` | ✅ correct (migration path) |
+| [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) | `native-gui = { version = "0.1" }` | ❌ **wrong crate + wrong version** |
 | [`starter-template/src/main.rs`](../../starter-template/src/main.rs) | `use native_gui::prelude::*;` | ❌ **deprecated name** |
 | [`marketing-launch-kit.md`](marketing-launch-kit.md) | `cargo add native-gui` | ❌ **deprecated name** |
 | [`the-webview-tax.md`](../audits/the-webview-tax.md) | `cargo add native-gui` | ❌ **deprecated name** |
 
-**Why this matters:** the DX-008 starter template is the literal "first-run success" KPI (≥80% README→`mock_demo`). A new user who copies the template gets a dependency on the deprecated `nrg` shim at version `0.1`, which does not match the published `nrg` `1.0.0`. This is a trust and correctness failure at the exact moment of first contact.
+**Why this matters:** the DX-008 starter template is the literal "first-run success" KPI (≥80% README→`mock_demo`). A new user who copies the template gets a dependency on the deprecated `native-gui` shim at version `0.1`, which does not match the published `native-gui` `1.0.0`. This is a trust and correctness failure at the exact moment of first contact.
 
 **Fix (small, high-leverage):**
-- Point [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) at `nrg = { version = "1.0", default-features = false }` and update the feature re-exports to `nrg/...`.
+- Point [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) at `native-gui = { version = "1.0", default-features = false }` and update the feature re-exports to `native-gui/...`.
 - Change [`starter-template/src/main.rs`](../../starter-template/src/main.rs) to `use native_gui::prelude::*;`.
 - Replace every `cargo add native-gui` in [`marketing-launch-kit.md`](marketing-launch-kit.md) and [`the-webview-tax.md`](../audits/the-webview-tax.md) with `cargo add native-gui`.
 - Add a one-line "`native-gui`" note in the README so search traffic on the old name still lands correctly.
@@ -120,7 +120,7 @@ Prioritization rule: **adoption and conversion per unit of effort**, weighted by
 
 | # | Action | Why | Evidence / owner |
 |:---|:---|:---|:---|
-| P0-1 | Fix the branding split: point the starter template + marketing + webview-tax page at `nrg` `1.0` | First-contact correctness; the "first-run success" KPI currently routes to the deprecated crate | [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml), [`marketing-launch-kit.md`](marketing-launch-kit.md) |
+| P0-1 | Fix the branding split: point the starter template + marketing + webview-tax page at `native-gui` `1.0` | First-contact correctness; the "first-run success" KPI currently routes to the deprecated crate | [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml), [`marketing-launch-kit.md`](marketing-launch-kit.md) |
 | P0-2 | Reconcile macOS status: README ↔ roadmap, cite B-632/B-645, keep the honest CAP-026 caveat | #1 enterprise objection; inconsistent status erodes trust | [`README.md`](../../README.md), [`product-improvements-roadmap.md`](../roadmaps/product-improvements-roadmap.md) |
 | P0-3 | Publish a dated, gated commitment for `DataGrid`/`PropertyGrid` (the Enterprise anchor) with an explicit acceptance criterion | The revenue anchor must be a *dated commitment*, not an implied availability | [`Cargo.toml`](../../Cargo.toml), [`business-plan-deck.md`](business-plan-deck.md) |
 
@@ -162,7 +162,7 @@ P0 removes the things that *actively suppress* adoption (wrong crate, inconsiste
 
 ## 6. Concrete action items (file-level)
 
-- [ ] [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) (tracked via B-674) — depend on `nrg = { version = "1.0", default-features = false }`; re-export `nrg/...` features.
+- [ ] [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) (tracked via B-674) — depend on `native-gui = { version = "1.0", default-features = false }`; re-export `native-gui/...` features.
 - [ ] [`starter-template/src/main.rs`](../../starter-template/src/main.rs) (tracked via B-674) — `use native_gui::prelude::*;`.
 - [ ] [`marketing-launch-kit.md`](marketing-launch-kit.md) (tracked via B-675) — `cargo add native-gui` (all occurrences).
 - [ ] [`the-webview-tax.md`](../audits/the-webview-tax.md) (tracked via B-675) — `cargo add native-gui`.

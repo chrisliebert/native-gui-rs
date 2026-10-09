@@ -28,7 +28,7 @@ conformance.
 
 Each family receives one disposition:
 
-- **Covered**: an existing nrg example, widget, or tracked program
+- **Covered**: an existing native-gui example, widget, or tracked program
   already teaches the portable lesson.
 - **Add now**: a useful native/Mock example pair (or a widget built from the
   current shared API) can be delivered without new platform services.
@@ -79,7 +79,7 @@ resizable-chart and zoom/pan acceptance scenarios named in B-131.
 
 ## Disposition matrix
 
-| Qt example / family | What it demonstrates | Disposition | nrg coverage or next action |
+| Qt example / family | What it demonstrates | Disposition | native-gui coverage or next action |
 |---|---|---|---|
 | Application | Main-window skeleton, settings, geometry save/restore | **API first** | WSTATE-001 files window-state persistence (roadmap M14). |
 | Address Book | Form + list + persistence tutorial | **Covered** | Module boundaries live in `apps/native-gui-examples/examples/common/` cores (notepad, todo, preferences); a second address-book shell would duplicate them. |
@@ -171,5 +171,5 @@ resizable-chart and zoom/pan acceptance scenarios named in B-131.
   library with Mock, GTK, and Win32 parity first.
 - Do not count stored metadata as native behavior: new capabilities need native
   evidence or a typed `UnsupportedCapability` error where a backend cannot comply.
-- Qt Quick patterns are not an argument for a renderer; nrg wraps
+- Qt Quick patterns are not an argument for a renderer; native-gui wraps
   native controls by design.

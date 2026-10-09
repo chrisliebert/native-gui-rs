@@ -18,12 +18,12 @@ ASSET="${ROOT_DIR}/apps/native-gui-examples/examples/assets/image.png"
 # string expansion makes `-screen` the value of `-s` and breaks xvfb-run.
 XVFB_ARGS=(-a -s "-screen 0 1440x900x24")
 
-if [[ -z "${NGRS_SCREENSHOT_UNDER_XVFB:-}" ]]; then
+if [[ -z "${NATIVE_GUI_SCREENSHOT_UNDER_XVFB:-}" ]]; then
   command -v xvfb-run >/dev/null 2>&1 || {
     echo "xvfb-run is required for GTK canvas evidence" >&2
     exit 1
   }
-  export NGRS_SCREENSHOT_UNDER_XVFB=1
+  export NATIVE_GUI_SCREENSHOT_UNDER_XVFB=1
   # `bash "$0"`: the script is not required to carry the exec bit in git.
   exec xvfb-run "${XVFB_ARGS[@]}" bash "$0" "$OUTPUT_DIR"
 fi
@@ -46,8 +46,8 @@ EXE="${TARGET_DIR}/debug/examples/gui_paint"
 
 (
   cd "${ROOT_DIR}"
-  export NGRS_PAINT_SELF_DEMO="${ASSET}"
-  export NGRS_PAINT_AUTOCLOSE_MS=30000
+  export NATIVE_GUI_PAINT_SELF_DEMO="${ASSET}"
+  export NATIVE_GUI_PAINT_AUTOCLOSE_MS=30000
   exec "${EXE}"
 ) >"${OUTPUT_DIR}/gui_paint.log" 2>&1 &
 APP_PID=$!

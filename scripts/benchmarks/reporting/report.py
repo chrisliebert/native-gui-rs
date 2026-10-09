@@ -239,21 +239,21 @@ def lifecycle_slope(values: list[float]) -> float:
                          (index - center) ** 2 for index in range(len(values)))
 
 
-def metrics(nrg: float, comparator: float, kpi: dict[str, Any]) -> dict[str, Any]:
-    delta = nrg - comparator
+def metrics(native-gui: float, comparator: float, kpi: dict[str, Any]) -> dict[str, Any]:
+    delta = native-gui - comparator
     direction = kpi["direction"]
-    benefit = comparator - nrg if direction == "lower" else delta
+    benefit = comparator - native-gui if direction == "lower" else delta
     duration = kpi["id"] in {"startup", "visible_latency", "task",
                              "delivery_age", "reopen", "build"}
     return {
-        "nrg": nrg, "comparator": comparator, "absolute_delta": delta,
+        "native-gui": native-gui, "comparator": comparator, "absolute_delta": delta,
         "signed_percent_delta": 100 * delta / comparator if comparator else None,
         "benefit": benefit if direction in {"lower", "higher"} else None,
         "relative_benefit": (benefit / comparator if comparator else None)
         if direction in {"lower", "higher"} else None,
-        "speedup": comparator / nrg if duration and nrg else None,
+        "speedup": comparator / native-gui if duration and Native GUI else None,
         "undefined": ([ "percent: zero comparator" ] if not comparator else [])
-        + ([ "speedup: zero nrg duration" ] if duration and not nrg else [])
+        + ([ "speedup: zero native-gui duration" ] if duration and not native-gui else [])
         + ([ "speedup: not an equivalent-task duration" ] if not duration else []),
     }
 
@@ -261,9 +261,9 @@ def metrics(nrg: float, comparator: float, kpi: dict[str, Any]) -> dict[str, Any
 def paired_statistics(pairs: list[tuple[float, float]], kpi: dict[str, Any],
                       policy: dict[str, Any]) -> dict[str, Any]:
     """Resample independent whole pairs, never actions or unpaired launches."""
-    nrg = statistics.median(pair[0] for pair in pairs)
+    native-gui = statistics.median(pair[0] for pair in pairs)
     comparator = statistics.median(pair[1] for pair in pairs)
-    point = metrics(nrg, comparator, kpi)
+    point = metrics(native-gui, comparator, kpi)
     if kpi["direction"] == "exact":
         point.update(intervals={key: None for key in (
             "absolute_delta", "signed_percent_delta", "benefit", "relative_benefit", "speedup")},
@@ -525,7 +525,7 @@ def validate_cell(cell: Any, contract: dict[str, Any], artifacts: Artifacts) -> 
         raise ValidationError("Tauri provenance on non-Tauri cell")
     if not isinstance(cell["attempts"], list):
         raise ValidationError("attempts: expected list")
-    if (base in {"W5", "W6"} and cell["framework"] not in {"nrg", "tauri"}
+    if (base in {"W5", "W6"} and cell["framework"] not in {"native-gui", "tauri"}
             and any(attempt.get("status") != "not-run" for attempt in cell["attempts"])):
         raise ValidationError("W5/W6 other frameworks must remain explicit optional not-run cells")
 
@@ -745,7 +745,7 @@ def generate(bundle: dict[str, Any], root: Path,
         ordinals.add(ordinal)
         dates.add(session["started_utc"])
         for name, frameworks in (("orders", contract["frameworks"]),
-                                 ("pair_orders", ["nrg", "tauri"])):
+                                 ("pair_orders", ["native-gui", "tauri"])):
             expected = [expanded_order(frameworks, block, ordinal)
                         for block in range(contract["sampling"]["blocks"])]
             if session[name] != expected:
@@ -827,7 +827,7 @@ def generate(bundle: dict[str, Any], root: Path,
         kpi = next((k for k in contract["kpis"] if k["id"] == kpi_id), None)
         for comparator in contract["frameworks"][1:]:
             identity = (scenario, kpi_id, statistic, operation, profile, cache)
-            left = cells.get(identity + ("nrg",))
+            left = cells.get(identity + ("native-gui",))
             right = cells.get(identity + (comparator,))
             for session_id in sorted(sessions):
                 identifier = ":".join((*identity, comparator, session_id))
@@ -841,7 +841,7 @@ def generate(bundle: dict[str, Any], root: Path,
                        "practical": None, "verdict": "unscorable", "claim": False}
                 comparisons.append(row)
                 if not left or not right or kpi is None:
-                    reasons.append("missing nrg/comparator cell")
+                    reasons.append("missing native-gui/comparator cell")
                     continue
                 reasons.extend(left["issues"] + right["issues"])
                 if left["cell"].get("config") != right["cell"].get("config"):

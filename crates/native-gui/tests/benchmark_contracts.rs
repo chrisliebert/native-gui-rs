@@ -213,13 +213,13 @@ fn specimen(framework: &str) -> Value {
 
 #[test]
 fn schema_rejects_unequal_work_missing_provenance_and_invalid_cells() {
-    for framework in ["nrg", "eframe", "iced", "slint", "fltk-rs", "tauri"] {
+    for framework in ["native-gui", "eframe", "iced", "slint", "fltk-rs", "tauri"] {
         validate_specimen(specimen(framework), true).unwrap();
         assert!(validate_specimen(specimen(framework), false).is_err());
     }
     let cases: Value = serde_json::from_str(REJECTIONS).unwrap();
     for case in cases.as_array().unwrap() {
-        let mut value = specimen("nrg");
+        let mut value = specimen("native-gui");
         *value
             .pointer_mut(case["pointer"].as_str().unwrap())
             .expect("mutation must address an existing field") = case["value"].clone();
@@ -231,7 +231,7 @@ fn schema_rejects_unequal_work_missing_provenance_and_invalid_cells() {
     }
     let c = contract();
     for key in c["provenance_keys"].as_array().unwrap() {
-        let mut value = specimen("nrg");
+        let mut value = specimen("native-gui");
         value["provenance"]
             .as_object_mut()
             .unwrap()
@@ -252,7 +252,7 @@ fn schema_rejects_unequal_work_missing_provenance_and_invalid_cells() {
         ("seed", json!(-1)),
         ("unexpected", json!(true)),
     ] {
-        let mut value = specimen("nrg");
+        let mut value = specimen("native-gui");
         value[key] = bad;
         assert!(validate_specimen(value, true).is_err());
     }
@@ -263,7 +263,7 @@ fn feasibility_has_every_framework_task_scale_and_profile_without_support_claims
     let c = contract();
     assert_eq!(
         c["frameworks"],
-        json!(["nrg", "eframe", "iced", "slint", "fltk-rs", "tauri"])
+        json!(["native-gui", "eframe", "iced", "slint", "fltk-rs", "tauri"])
     );
     let mut base = BTreeSet::new();
     for row in c["base_feasibility"].as_array().unwrap() {
@@ -272,7 +272,7 @@ fn feasibility_has_every_framework_task_scale_and_profile_without_support_claims
             let f = f.as_str().unwrap();
             let expected = if row["task"] == "W4"
                 || ((row["task"].as_str().unwrap().starts_with("W5/") || row["task"] == "W6")
-                    && f != "nrg"
+                    && f != "native-gui"
                     && f != "tauri")
             {
                 "not-run"
@@ -1082,7 +1082,7 @@ fn w2_large_grid_admission_rejects_unsupported_evidence_and_row_count_only() {
             }
         }
     }
-    let mut row_count_only = grid_claim("nrg", 1000000, 8, "lazy");
+    let mut row_count_only = grid_claim("native-gui", 1000000, 8, "lazy");
     *row_count_only.get_mut("evidence").unwrap() = json!({
         "full_order_digest": null,
         "viewport_checkpoint": false,
@@ -1097,7 +1097,7 @@ fn w2_large_grid_admission_rejects_unsupported_evidence_and_row_count_only() {
         "lazy row_count-only support must be rejected for that reason, got: {error}"
     );
     for case in w["rejections"].as_array().unwrap() {
-        let mut claim = grid_claim("nrg", 10000, 8, "resident");
+        let mut claim = grid_claim("native-gui", 10000, 8, "resident");
         apply_grid_patch(&mut claim, &case["patch"]);
         assert!(
             validate_grid_claim(&claim).is_err(),
@@ -1114,7 +1114,7 @@ fn w2_large_grid_admission_rejects_unsupported_evidence_and_row_count_only() {
         ("declared_row_count", json!(10001)),
         ("evidence", json!(null)),
     ] {
-        let mut claim = grid_claim("nrg", 10000, 8, "resident");
+        let mut claim = grid_claim("native-gui", 10000, 8, "resident");
         claim[pointer] = bad;
         assert!(
             validate_grid_claim(&claim).is_err(),
@@ -1124,9 +1124,9 @@ fn w2_large_grid_admission_rejects_unsupported_evidence_and_row_count_only() {
 }
 
 #[test]
-fn w2_large_grid_nrg_audit_records_limits_without_a_support_claim() {
+fn w2_large_grid_native_gui_audit_records_limits_without_a_support_claim() {
     let c = contract();
-    let audit = &c["w2_large_grid"]["nrg_source_audit"];
+    let audit = &c["w2_large_grid"]["native_gui_source_audit"];
     assert_eq!(audit["lazy_profile_supported"], false);
     assert_eq!(audit["resident_1m_supported"], false);
     assert_eq!(audit["million_row_claim_permitted"], false);

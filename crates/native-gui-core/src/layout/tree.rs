@@ -1,4 +1,4 @@
-//! NRG owned layout tree, mutation invariants, and cache lifecycle (B-1089 / B-1080).
+//! Native GUI owned layout tree, mutation invariants, and cache lifecycle (B-1089 / B-1080).
 //!
 //! Provides an original arena-based layout tree with generational node IDs,
 //! validated structural mutations (failure atomicity), multiple root isolation,

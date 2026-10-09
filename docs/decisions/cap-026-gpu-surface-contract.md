@@ -31,7 +31,7 @@
 This decision record specifies the **Cross-Platform GPU Surface Degradation and
 Capability Discovery Contract** (`CAP-026`), partially implemented in B-719.
 
-In `nrg`, high-performance graphics viewports (3D CAD, simulation,
+In `native-gui`, high-performance graphics viewports (3D CAD, simulation,
 custom shader visualization) are modeled through the shared widget taxonomy.
 Win32 and Linux GTK4 expose host handles for `WidgetKind::VulkanCanvas`. Cocoa
 reports no Vulkan surface and returns
@@ -322,7 +322,7 @@ When `GpuDegradationPolicy::Canvas2DFallback` is selected:
 
 ## 6. Forward-Looking Architecture: Native Metal Surface Bridging
 
-To achieve first-class GPU acceleration on macOS without requiring third-party translation layers, `nrg` defines the normative architecture for direct **Metal Surface Bridging**.
+To achieve first-class GPU acceleration on macOS without requiring third-party translation layers, `native-gui` defines the normative architecture for direct **Metal Surface Bridging**.
 
 ### 6.1 The `MetalCanvas` Abstraction
 
@@ -344,11 +344,11 @@ pub enum WidgetKind {
 In `crates/native-gui-cocoa/src/lib.rs`, `MetalCanvas` is realized as a layer-backed `NSView`:
 
 ```objc
-@interface NRGMetalView : NSView
+@interface NativeGuiMetalView : NSView
 @property (nonatomic, strong) CAMetalLayer *metalLayer;
 @end
 
-@implementation NRGMetalView
+@implementation NativeGuiMetalView
 - (instancetype)initWithFrame:(NSRect)frame {
     self = [super initWithFrame:frame];
     if (self) {

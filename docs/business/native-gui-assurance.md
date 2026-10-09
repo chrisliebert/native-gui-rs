@@ -28,7 +28,7 @@ Related deliverables:
 Native GUI Assurance is a proposed commercial support and engineering service for teams
 building desktop applications with Native GUI. The value is accountable assistance:
 named contacts, agreed coverage, reproducible issue investigation, and delivery
-against written scope. Customers do not buy permission to use nrg.
+against written scope. Customers do not buy permission to use native-gui.
 
 The shared Rust API maps to native Windows, Linux, and macOS backends, with a
 headless Mock backend for deterministic application-flow tests. Coverage is
@@ -57,7 +57,7 @@ environments, hours, and deliverables in the order form.
 
 | Offer | Buying trigger | Proposed deliverables | Commercial model |
 |---|---|---|---|
-| **Assurance Readiness Review** | "Can nrg meet our release requirements?" | Requirements workshop; version/platform/capability assessment; prioritized risk register; written adoption or remediation recommendation | One-time, fixed-scope quote |
+| **Assurance Readiness Review** | "Ca Native GUI meet our release requirements?" | Requirements workshop; version/platform/capability assessment; prioritized risk register; written adoption or remediation recommendation | One-time, fixed-scope quote |
 | **Assurance Team** | "We need an escalation path while building." | Covered issue intake; reproduction and triage; scheduled engineering guidance; agreed status updates | Recurring service quote with defined capacity |
 | **Assurance Release** | "We need help validating and maintaining a shipping app." | Team services plus an agreed release-validation plan, migration review, and scoped backport assessment | Recurring service quote; release work separately bounded |
 | **Sponsored Engineering** | "We need a specific capability delivered." | Feasibility assessment; design; implementation; tests; documentation; milestone acceptance evidence | Separately quoted project or reserved engineering capacity |
@@ -73,7 +73,7 @@ terms are approved. There are no approved dollar prices in this suite.
 
 A quote identifies:
 - Currency, taxes, payment schedule, service term, renewal and cancellation rules.
-- Applications, authorized support contacts, nrg versions, OS versions,
+- Applications, authorized support contacts, native-gui versions, OS versions,
   architectures, and third-party runtime versions covered.
 - Included engineering hours or issue limits, meeting cadence, and overage policy.
 - Whether unused capacity expires or carries over.
@@ -115,7 +115,7 @@ Before signing, agree on one coverage record:
 | Field | Required detail |
 |---|---|
 | Application | Named product, repository/access arrangement, and project owner |
-| Software | Exact nrg release or commit, enabled features, toolchain |
+| Software | Exact native-gui release or commit, enabled features, toolchain |
 | Environments | OS versions, CPU architectures, GTK/runtime versions where relevant |
 | Capabilities | Covered widgets and workflows; known gaps and exclusions |
 | Contact | Customer's authorized contacts and provider's accountable contact |

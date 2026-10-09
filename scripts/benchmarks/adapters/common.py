@@ -572,8 +572,8 @@ class LogState:
 
 # Framework metadata for Linux
 FRAMEWORK_METADATA: dict[str, dict[str, Any]] = {
-    "nrg": {
-        "framework": "nrg",
+    "native-gui": {
+        "framework": "native-gui",
         "backend": "gtk4",
         "renderer": "native-gtk",
         "native_dependencies": ["libgtk-4-dev", "glib-2.0", "gobject-2.0"],

@@ -426,7 +426,7 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         .parent()
         .and_then(|p| p.parent())
         .unwrap_or(manifest_dir);
-    let checkout = repo_root.join("crates").join("nrg");
+    let checkout = repo_root.join("crates").join("native-gui");
     let export = preview_project(&document(), &project, &checkout)
         .expect("project preview uses the current checkout");
     assert_eq!(export.kind, ExportKind::Project);
@@ -439,12 +439,12 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         .find(|file| file.path == Path::new("Cargo.toml"))
         .unwrap()
         .contents;
-    assert!(cargo_toml.contains("nrg = { path = \""));
+    assert!(cargo_toml.contains("native-gui = { path = \""));
     assert!(cargo_toml.contains("default-features = false"));
     assert!(cargo_toml.contains("default = [\"mock\"]"));
-    assert!(cargo_toml.contains("mock = [\"nrg/mock\"]"));
+    assert!(cargo_toml.contains("mock = [\"native-gui/mock\"]"));
     for feature in ["windows-backend", "gtk-backend", "cocoa-backend"] {
-        assert!(cargo_toml.contains(&format!("{feature} = [\"nrg/{feature}\"]")));
+        assert!(cargo_toml.contains(&format!("{feature} = [\"native-gui/{feature}\"]")));
     }
     let generated_source = &export
         .files
@@ -552,7 +552,7 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
 fn invalid_schema_properties_and_export_collisions_are_refused() {
     let invalid_schema = json::save(&document())
         .unwrap()
-        .replace("\"schema\": \"ngrs-design\"", "\"schema\": \"other\"");
+        .replace("\"schema\": \"native-gui-design\"", "\"schema\": \"other\"");
     let errors = json::load(&invalid_schema).expect_err("unknown schema is rejected");
     assert_eq!(errors[0].path, "schema");
 

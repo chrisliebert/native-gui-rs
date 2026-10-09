@@ -106,9 +106,9 @@ fi
 
 # Xvfb is required: a live desktop can leak the editor/terminal into a capture.
 # Re-exec inside xvfb-run when available; refuse to continue when it is not.
-if [[ -z "${NGRS_SCREENSHOT_UNDER_XVFB:-}" ]]; then
+if [[ -z "${NATIVE_GUI_SCREENSHOT_UNDER_XVFB:-}" ]]; then
   if command -v xvfb-run >/dev/null 2>&1; then
-    export NGRS_SCREENSHOT_UNDER_XVFB=1
+    export NATIVE_GUI_SCREENSHOT_UNDER_XVFB=1
     if [[ "${#ORIGINAL_ARGS[@]}" -gt 0 ]]; then
       exec xvfb-run "${XVFB_ARGS[@]}" bash "$0" "${ORIGINAL_ARGS[@]}"
     fi
@@ -321,7 +321,7 @@ for example in "${examples[@]}"; do
   echo "[run] ${exe}"
   (
     cd "${ROOT_DIR}"
-    exec env NGRS_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}" "${exe}"
+    exec env NATIVE_GUI_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}" "${exe}"
   ) >"${log_file}" 2>&1 &
   app_pid=$!
 

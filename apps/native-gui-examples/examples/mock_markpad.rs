@@ -22,7 +22,7 @@ fn temp_dir() -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .expect("clock should be after the epoch")
         .as_nanos();
-    std::env::temp_dir().join(format!("ngrs_mock_markpad_{nanos}"))
+    std::env::temp_dir().join(format!("native_gui_mock_markpad_{nanos}"))
 }
 
 fn check(name: &str, ok: bool, passed: &mut i32, failed: &mut i32) {

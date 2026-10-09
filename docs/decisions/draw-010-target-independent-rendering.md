@@ -25,7 +25,7 @@ In desktop GUI applications (especially those migrating from wxWidgets, Qt, or M
 4. **Vector document export:** Emitting resolution-independent SVG files and paginated PDF documents for publication.
 5. **Native printing & print preview:** Feeding paginated pages into the host OS print subsystem (consuming CAP-017 / B-170).
 
-### The wxWidgets Paradigm vs. `nrg` Architecture
+### The wxWidgets Paradigm vs. `native-gui` Architecture
 
 In classic wxWidgets code, an application writes a polymorphic drawing function:
 ```cpp
@@ -36,7 +36,7 @@ void DrawDocument(wxDC& dc, const Document& doc) {
 ```
 This function is passed a `wxPaintDC` for on-screen painting, a `wxMemoryDC` for bitmap rendering, a `wxPrinterDC` for printing, or a `wxSVGFileDC` for vector export. While conceptually simple, this pattern couples drawing commands directly to live, stateful, platform-specific device contexts, resulting in non-portable coordinate behaviors, leaks of `StartDoc`/`StartPage` lifecycle, and impossible headless testing.
 
-`nrg` enforces a strict architectural boundary:
+`native-gui` enforces a strict architectural boundary:
 
 ```mermaid
 flowchart TD

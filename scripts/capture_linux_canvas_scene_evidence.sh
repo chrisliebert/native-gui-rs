@@ -8,12 +8,12 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT_DIR="${1:-${ROOT_DIR}/target/canvas-evidence/gtk-scene}"
 XVFB_ARGS=(-a -s "-screen 0 1440x900x24")
 
-if [[ -z "${NGRS_SCREENSHOT_UNDER_XVFB:-}" ]]; then
+if [[ -z "${NATIVE_GUI_SCREENSHOT_UNDER_XVFB:-}" ]]; then
   command -v xvfb-run >/dev/null 2>&1 || {
     echo "xvfb-run is required for GTK CanvasScene evidence" >&2
     exit 1
   }
-  export NGRS_SCREENSHOT_UNDER_XVFB=1
+  export NATIVE_GUI_SCREENSHOT_UNDER_XVFB=1
   # `bash "$0"`: the script is not required to carry the exec bit in git.
   exec xvfb-run "${XVFB_ARGS[@]}" bash "$0" "$OUTPUT_DIR"
 fi
@@ -37,7 +37,7 @@ EXE="${TARGET_DIR}/debug/examples/gui_wysiwyg_editor"
 
 (
   cd "${ROOT_DIR}"
-  export NGRS_CANVAS_EVIDENCE=1
+  export NATIVE_GUI_CANVAS_EVIDENCE=1
   exec "${EXE}"
 ) >"${OUTPUT_DIR}/gui_wysiwyg_editor.log" 2>&1 &
 APP_PID=$!

@@ -153,10 +153,10 @@ fn test_localized_strings_resolution() {
     let rendered = strings::render(
         &mut localizer,
         keys::STATUS_SAVED,
-        &[("path", "/designs/report.ngrs-design.json")],
+        &[("path", "/designs/report.native-gui-design.json")],
     );
     assert!(
-        rendered.contains("report.ngrs-design.json"),
+        rendered.contains("report.native-gui-design.json"),
         "Rendered string must contain substituted path"
     );
 }

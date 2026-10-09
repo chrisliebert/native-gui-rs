@@ -1,4 +1,4 @@
-# Support nrg: Donations and Sponsorship Setup
+# Support native-gui: Donations and Sponsorship Setup
 
 **Recipient/operator:** Chris Liebert
 
@@ -36,7 +36,7 @@ Chris completes these steps directly; never put account secrets in the repo.
 1. [Create a Ko-fi page](https://ko-fi.com/account/register) using your chosen
    account email. `https://github.com/chrisliebert/native-gui-rs/issues` is your public project contact; decide
    separately whether to use it for sign-in.
-2. Select an available handle and page name such as **Support nrg**. No handle
+2. Select an available handle and page name such as **Support native-gui**. No handle
    is reserved or assumed by this document.
 3. Connect PayPal, Stripe, or both in Payment Settings. Complete any required
    identity/business verification and receiving-account setup.
@@ -46,7 +46,7 @@ Chris completes these steps directly; never put account secrets in the repo.
    and Standard; Free has no platform fee on one-time tips, while Standard applies
    a platform fee. Processor and currency fees still apply. New accounts may
    start with fee-bearing features enabled; inspect settings rather than assuming.
-6. Add the profile and thank-you copy below; use nrg-owned artwork.
+6. Add the profile and thank-you copy below; use native-gui-owned artwork.
 7. Review what name, email, business details, and statement descriptor supporters
    see through PayPal/Stripe. Do not assume a personal account hides your identity.
 8. Open the public page signed out and verify the amount, currency, recurrence,
@@ -68,7 +68,7 @@ payments can actually be received, not just that a public profile renders.
 4. Complete the actual identity, bank/payment, and tax prompts and enable
    two-factor authentication. Submit sensitive details only through official
    authenticated forms, never through a repository issue or this chat.
-5. Complete the profile and feature the actual nrg repository. Use the supporter
+5. Complete the profile and feature the actual native-gui repository. Use the supporter
    copy below and describe general maintenance rather than guaranteed services.
 6. Enable one-time support as well as monthly support where appropriate.
    Tier publication is optional; suggested amounts below are not binding.
@@ -106,7 +106,7 @@ an email address is not a donation checkout.
 
 ### Profile headline
 
-**Help keep nrg native, tested, and open.**
+**Help keep native-gui native, tested, and open.**
 
 ### Short bio
 
@@ -116,11 +116,11 @@ Your voluntary support helps sustain the work behind the public project.
 
 ### Profile introduction
 
-nrg is built around native desktop controls and a shared Rust API. Keeping that
+native-gui is built around native desktop controls and a shared Rust API. Keeping that
 work useful takes ongoing maintenance, regression testing, documentation, and
 platform-specific investigation.
 
-If nrg helps you, consider a one-time tip or recurring sponsorship. Contributions
+If native-gui helps you, consider a one-time tip or recurring sponsorship. Contributions
 support my time maintaining the public project and related development expenses.
 They are not restricted grants to a particular feature unless we separately
 agree otherwise.
@@ -145,7 +145,7 @@ process exists.
 
 ### Thank-you message
 
-Thank you for supporting nrg and my open-source maintenance work.
+Thank you for supporting native-gui and my open-source maintenance work.
 Your contribution is voluntary and does not change the MIT license or create
 a support entitlement. For payment questions, contact
 [Official GitHub Issue Tracker](https://github.com/chrisliebert/native-gui-rs/issues); please do not send card details.
@@ -154,7 +154,7 @@ a support entitlement. For payment questions, contact
 
 **Publish only after checkout verification.**
 
-If nrg helps you build native Rust desktop apps, you can now support its ongoing
+If native-gui helps you build native Rust desktop apps, you can now support its ongoing
 maintenance with a one-time tip or recurring sponsorship: [verified public
 payment link].
 

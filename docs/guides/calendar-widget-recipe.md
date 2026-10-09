@@ -6,7 +6,7 @@
 
 In desktop user interfaces, date entry takes two distinct forms: compact transient popups and embedded persistent month grids. While simple forms (such as date of birth entry) work well with a compact single-line [`DatePicker`](../reference/widget-reference.md#datepicker), productivity applications—such as flight and hotel booking systems, shift schedulers, event organizers, and time-tracking dashboards—require an **in-place 2D month-view calendar grid** (`WidgetKind::Calendar`).
 
-This guide details how to embed, configure, and wire `nrg`'s cross-platform [`WidgetKind::Calendar`](../../crates/native-gui-core/src/widgets.rs) control across Windows, Linux, macOS, and headless Mock test environments.
+This guide details how to embed, configure, and wire `native-gui`'s cross-platform [`WidgetKind::Calendar`](../../crates/native-gui-core/src/widgets.rs) control across Windows, Linux, macOS, and headless Mock test environments.
 
 ---
 
@@ -207,7 +207,7 @@ match event {
 
 ## Platform-Specific Architecture
 
-`nrg` ensures pixel-perfect native fidelity by binding directly to the platform's native calendar controls rather than rendering a custom simulation.
+`native-gui` ensures pixel-perfect native fidelity by binding directly to the platform's native calendar controls rather than rendering a custom simulation.
 
 ```mermaid
 flowchart TD
@@ -434,7 +434,7 @@ fn main() -> GuiResult<()> {
 
 ## Headless Unit & Integration Testing
 
-Because `nrg` maintains a pure headless `MockBackend`, calendar interactions can be fully tested in automated CI pipelines without requiring a display or window manager:
+Because `native-gui` maintains a pure headless `MockBackend`, calendar interactions can be fully tested in automated CI pipelines without requiring a display or window manager:
 
 ```rust
 #[cfg(test)]

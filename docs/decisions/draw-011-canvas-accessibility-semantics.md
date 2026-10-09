@@ -31,7 +31,7 @@ In native desktop GUI applications, standard native controls (buttons, checkboxe
   - **Decorative canvas:** A purely visual element (e.g. static background gradient, decorative logo, illustration) requires only top-level accessible metadata (`name` and `description` via `WidgetSpec.accessibility`) or an explicit indication that it is decorative and should be skipped by assistive navigation.
   - **Interactive canvas:** A custom surface featuring selectable, actionable, or navigable elements (e.g. data chart with inspectable bars, CAD viewport, diagram editor) requires an explicit, separate `CanvasSemantics` tree populated with stable virtual children.
 - **Top-left DIP coordinate alignment:** Semantic bounding boxes (`Rect`) are specified in the exact same logical Device-Independent Pixel (DIP) space as drawing commands in `CanvasScene`. Backends automatically handle scaling to physical pixels and mapping to screen coordinates.
-- **Bi-directional event flow:** Assistive technologies must not only read state; they must be able to perform actions (click, toggle, adjust, focus) on virtual semantic nodes, which nrg bridges into portable `UiEvent`s delivered to the application event loop.
+- **Bi-directional event flow:** Assistive technologies must not only read state; they must be able to perform actions (click, toggle, adjust, focus) on virtual semantic nodes, which native-gui bridges into portable `UiEvent`s delivered to the application event loop.
 
 ---
 
@@ -335,7 +335,7 @@ In GTK4, accessibility is built around `GtkAccessible`. For custom drawing areas
 
 On macOS AppKit:
 
-1. **Child Array:** The `NRGCanvasView` (subclass of `NSView`) overrides `accessibilityChildren` to return an `NSArray` of `NSAccessibilityElement` instances corresponding to the top-level nodes of `CanvasSemantics`.
+1. **Child Array:** The `NativeGuiCanvasView` (subclass of `NSView`) overrides `accessibilityChildren` to return an `NSArray` of `NSAccessibilityElement` instances corresponding to the top-level nodes of `CanvasSemantics`.
 2. **Element Attributes:** Each `NSAccessibilityElement` defines:
    - `accessibilityRole`: mapped from `CanvasSemanticRole` (e.g. `NSAccessibilityButtonRole`, `NSAccessibilitySliderRole`, `NSAccessibilityGroupRole`).
    - `accessibilityLabel`: node `label`.
@@ -447,7 +447,7 @@ In accordance with `docs/quality/test-plan.md` (Level 4: Visual, interaction, an
 
 ### L3: Native Provider Probes (Win32 / GTK / Cocoa)
 - **Win32:** Call `WM_GETOBJECT` with `OBJID_CLIENT`; query `IRawElementProviderFragmentRoot`. Walk children via `Navigate(NavigateDirection_FirstChild)`; assert returned child count and properties match `CanvasSemantics`. Verify `ElementProviderFromPoint` returns expected node COM pointer.
-- **Cocoa:** Query `accessibilityChildren` on `NRGCanvasView`; verify array length and inspect `accessibilityLabel` of children.
+- **Cocoa:** Query `accessibilityChildren` on `NativeGuiCanvasView`; verify array length and inspect `accessibilityLabel` of children.
 - **GTK:** Inspect AT-SPI component interface over D-Bus test fixture.
 
 ### L4: End-to-End Assistive Scenarios

@@ -2,6 +2,14 @@
 
 ## Maintenance updates
 
+### Remaining identity residue (2026-10-09 UTC, B-1111)
+
+- Current book prose that still said `nrg`, `NRG_*`, or `WM_NRG_WAKE` now uses
+  Native GUI / `NATIVE_GUI_*` / `WM_NATIVE_GUI_WAKE`. Historical polish entries
+  and defense snapshots were left unchanged so they still describe the tree
+  they reviewed.
+- Page counts are unchanged; this is a naming correction, not a new chapter.
+
 ### Canonical Native GUI naming and crate paths (2026-10-09 UTC, B-1083)
 
 - Chapters 1–40, appendices A–F, front matter, and meta sources updated to canonical Native GUI identity: crate `native-gui`, core `native-gui-core`, backends `native-gui-{mock,gtk,win32,cocoa}`, examples `native-gui-examples`, builder `native-gui-builder`, tool `native-gui-mcp`, and repository `native-gui-rs`.

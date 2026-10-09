@@ -1,6 +1,6 @@
 ---
 name: go-live
-description: 'Resume and drive the Native GUI go-live: split this private monorepo into public nrg (core), native-gui-apps, nrg-tools, nrg-template repos under a GitHub organization, while this repository stays private as the lab (book, reviews, business, backlog). Detects the current phase with scripts/go_live_status.py, executes the next bounded chunk of that phase, and tells the user exactly what comes next. Use for "/go-live", "continue the go-live", "repo split", "make nrg public", "publish to crates.io", or "where are we on going public".'
+description: 'Resume and drive the Native GUI go-live: split this private monorepo into public Native GUI (core), native-gui-apps, native-gui-tools, native-gui-template repos under a GitHub organization, while this repository stays private as the lab (book, reviews, business, backlog). Detects the current phase with scripts/go_live_status.py, executes the next bounded chunk of that phase, and tells the user exactly what comes next. Use for "/go-live", "continue the go-live", "repo split", "make Native GUI public", "publish to crates.io", or "where are we on going public".'
 argument-hint: '(none — detects the current phase) or a phase number to inspect'
 ---
 
@@ -23,7 +23,7 @@ documents; do not follow a stale instruction.
 
 ## Decisions (locked 2026-10-05 by the maintainer)
 
-1. **Option A** — the public `nrg` repo is canonical for library code. External PRs land
+1. **Option A** — the public `native-gui` repo is canonical for library code. External PRs land
    there; the lab (this repo) consumes it as a submodule.
 2. **Strip backlog ids** (`B-nnn`) from everything public — code comments, docs, manifests.
 3. **Screenshots leave core** — the gallery and `docs/screenshots/` move to `native-gui-apps`.
@@ -33,10 +33,10 @@ documents; do not follow a stale instruction.
 5. **The book is private** (possible commercial publication). No public file may link to it,
    name it, or mention the review archive.
 
-6. **This repository stays the private lab** (2026-10-05): `chrisliebert/nrg` keeps its
+6. **This repository stays the private lab** (2026-10-05): `chrisliebert/native-gui-rs` keeps its
    name, history, and visibility. Nothing is renamed or transferred.
-7. **Public repos live under a GitHub organization** (candidates `nrg-project`,
-   `nrg-foundation`; recorded with `--org`). "Foundation" is reserved for the display
+7. **Public repos live under a GitHub organization** (candidates `native-gui-project`,
+   `native-gui-foundation`; recorded with `--org`). "Foundation" is reserved for the display
    name only once a legal entity or fiscal host exists.
 
 Public repos start from a **fresh snapshot commit**, never filtered history: older revisions
@@ -46,11 +46,11 @@ of public files contain review links and backlog ids. Full history stays private
 
 | Repo | Visibility | Contents |
 |---|---|---|
-| `nrg` | public | `crates/*` (core, mock + `e2e` feature, gtk, win32, cocoa), a few `gui_widget_*` examples in `crates/native-gui/examples/`, public docs (reference, guides, platforms, decisions, quality), core CI and hygiene scripts |
+| `native-gui` | public | `crates/*` (core, mock + `e2e` feature, gtk, win32, cocoa), a few `gui_widget_*` examples in `crates/native-gui/examples/`, public docs (reference, guides, platforms, decisions, quality), core CI and hygiene scripts |
 | `native-gui-apps` | public | `apps/native-gui-examples` (+ `common/`), `apps/native-gui-builder` (WYSIWYG), screenshots + gallery, capture scripts |
-| `nrg-tools` | public | `tools/mcp`, `tools/python-mcp-server`, `tools/size-probe` |
-| `nrg-template` | public | `starter-template` (cargo-generate) |
-| lab = `chrisliebert/nrg` (this repo) | **private** | everything else: `private/` (book, reviews, business, marketing, blog), backlog + archive, lab-only skills, this skill and script; the four public repos as submodules; `.cargo/config.toml` `[patch]` pointing git deps at the local `nrg/` submodule |
+| `native-gui-tools` | public | `tools/mcp`, `tools/python-mcp-server`, `tools/size-probe` |
+| `native-gui-template` | public | `starter-template` (cargo-generate) |
+| lab = `chrisliebert/native-gui-rs` (this repo) | **private** | everything else: `private/` (book, reviews, business, marketing, blog), backlog + archive, lab-only skills, this skill and script; the four public repos as submodules; `.cargo/config.toml` `[patch]` pointing git deps at the local `native-gui/` submodule |
 
 ## Every invocation
 
@@ -146,16 +146,16 @@ Phase 6, not guessed from candidate names.
    `apps/screenshot-gallery.md`; fix `update_screenshot_gallery.py`, capture scripts,
    `verify_screenshot_manifest.sh`, and the MCP `gallery_verify` tool.
 3. Make `tools/*/Cargo.toml` use `workspace = true` instead of `path = "../../crates/…"`
-   (including the `nrg_shim`/`native-gui-rs` compat crate — decide core vs tools).
-4. Write `private/go-live/export-map.json` — `{"repos": {"nrg": [...], "native-gui-apps":
-   [{"from": "apps/", "to": ""}, ...], "nrg-tools": [{"from": "tools/", "to": ""}],
-   "nrg-template": [{"from": "starter-template/", "to": ""}], "lab": [...]}}`. Rules are
+   (including the `native_gui_shim`/`native-gui-rs` compat crate — decide core vs tools).
+4. Write `private/go-live/export-map.json` — `{"repos": {"native-gui": [...], "native-gui-apps":
+   [{"from": "apps/", "to": ""}, ...], "native-gui-tools": [{"from": "tools/", "to": ""}],
+   "native-gui-template": [{"from": "starter-template/", "to": ""}], "lab": [...]}}`. Rules are
    exact paths, `dir/` prefixes, fnmatch globs, or relocations; lab-only content goes under `"lab"`. Every tracked file must
    match exactly once; classify `scripts/` into core hygiene, apps capture, tools, or lab.
-5. Overlays per public repo: root `Cargo.toml` (nrg: crates-only workspace; native-gui-apps and
-   nrg-tools: their own workspace with `nrg = { git = "https://github.com/<org>/nrg" }`),
+5. Overlays per public repo: root `Cargo.toml` (native-gui: crates-only workspace; native-gui-apps and
+   native-gui-tools: their own workspace with `native-gui = { git = "https://github.com/<org>/native-gui" }`),
    `README.md`, `LICENSE`, `.github/workflows/ci.yml`, public `AGENTS.md`.
-6. Governance for public `nrg` (root or overlay): `GOVERNANCE.md` (BDFL model: maintainer
+6. Governance for public `native-gui` (root or overlay): `GOVERNANCE.md` (BDFL model: maintainer
    decides, path to a steering group later), `SECURITY.md` (private reporting via GitHub
    security advisories), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), and a DCO
    section in `CONTRIBUTING.md` requiring `Signed-off-by:` (enforced by the DCO GitHub app).
@@ -174,20 +174,20 @@ Assign the lab-only skill folders (both `.agents/` and `.github/` trees),
 `AGENTS.md`, `CONTRIBUTING.md`, `.github/agents/*` and `check_all.py` of references to the
 backlog and lab-only skills. Write `private/AGENTS.md` (becomes the lab's root `AGENTS.md`:
 backlog protocol, dev-cycle, book upkeep, submodule workflow). Make `tools/mcp` read the
-backlog from `NRG_BACKLOG_PATH` and disable the backlog tools when it is unset, so public
-`nrg-tools` never mentions the lab backlog.
+backlog from `NATIVE_GUI_BACKLOG_PATH` and disable the backlog tools when it is unset, so public
+`native-gui-tools` never mentions the lab backlog.
 
 ### Phase 5 — Trial export
 
 Plan: [Phase 5](../../../docs/roadmaps/go-live/go-live-plan.md#phase-5--trial-export).
 Risk gates: [R-01, R-08, R-12](../../../docs/roadmaps/go-live/risk-assessment.md).
 
-`python3 scripts/go_live_status.py --export /tmp/nrg-go-live` copies each public repo
+`python3 scripts/go_live_status.py --export /tmp/native-gui-go-live` copies each public repo
 (map + overlays) and leak-scans it; it must report `leaks=0` everywhere. Then in each
 export: `git init -q`, `cargo build --all-targets`, `cargo test`, `cargo check --examples`.
-For `native-gui-apps`/`nrg-tools` point the git dep at the local export:
-`cargo --config 'patch."https://github.com/<org>/nrg".nrg.path="/tmp/nrg-go-live/nrg/crates/native-gui"' test`.
-For `nrg`: `cargo package --workspace` (or `cargo publish --dry-run -p native-gui-core`). Run a
+For `native-gui-apps`/`native-gui-tools` point the git dep at the local export:
+`cargo --config 'patch."https://github.com/<org>/native-gui".native-gui.path="/tmp/native-gui-go-live/native-gui/crates/native-gui"' test`.
+For `native-gui`: `cargo package --workspace` (or `cargo publish --dry-run -p native-gui-core`). Run a
 secret scan (`gitleaks detect --no-git` if installed, otherwise grep for keys/tokens). When
 all are green: `--mark trial-export --note "<summary>"` and commit the state file.
 
@@ -195,17 +195,17 @@ all are green: `--mark trial-export --note "<summary>"` and commit the state fil
 
 Plan: [Phase 6](../../../docs/roadmaps/go-live/go-live-plan.md#phase-6--cutover-confirmation-required-for-each-external-step).
 Risk gate: [R-06](../../../docs/roadmaps/go-live/risk-assessment.md). Keep this repository
-(`chrisliebert/nrg`) private and unchanged; create public repos under the selected org.
+(`chrisliebert/native-gui-rs`) private and unchanged; create public repos under the selected org.
 The organization name is not yet selected. Never rename this repository.
 
 Prereqs: `gh` installed and authenticated; the maintainer has selected and created the
 organization in the GitHub UI and recorded it with
-`python3 scripts/go_live_status.py --org <org>`. Candidate names are `nrg-project` and
-`nrg-foundation`; neither is selected. Stop if the org is unset. Re-run the export at the
-final HEAD first. This repo is **not** renamed — it stays `chrisliebert/nrg`.
+`python3 scripts/go_live_status.py --org <org>`. Candidate names are `native-gui-project` and
+`native-gui-foundation`; neither is selected. Stop if the org is unset. Re-run the export at the
+final HEAD first. This repo is **not** renamed — it stays `chrisliebert/native-gui-rs`.
 
 1. Org settings: require 2FA, default member permission *read*, the maintainer as sole owner.
-2. `gh repo create <org>/<repo> --private` for Native GUI, native-gui-apps, nrg-tools, nrg-template
+2. `gh repo create <org>/<repo> --private` for Native GUI, native-gui-apps, native-gui-tools, native-gui-template
    (private until phase 7).
 3. Per export: `git init -b main && git add -A && git commit -m "Initial public release"`,
    add the remote, push `main`. Enable branch protection.
@@ -213,9 +213,9 @@ final HEAD first. This repo is **not** renamed — it stays `chrisliebert/nrg`.
    export map assigns to public repos (never lab/private paths), then
    `git submodule add git@github.com:<org>/<repo>.git <repo>` for all four; move
    `private/AGENTS.md` to the root; add `.cargo/config.toml` with
-   `[patch."https://github.com/<org>/nrg"] nrg = { path = "nrg/crates/native-gui" }`;
-   symlink public skills from `nrg/.agents/skills/*` into the lab's `.agents/skills/`; set
-   `NRG_BACKLOG_PATH` in the lab's `.vscode/mcp.json`; give the lab its own CI.
+   `[patch."https://github.com/<org>/native-gui"] native-gui = { path = "native-gui/crates/native-gui" }`;
+   symlink public skills from `native-gui/.agents/skills/*` into the lab's `.agents/skills/`; set
+   `NATIVE_GUI_BACKLOG_PATH` in the lab's `.vscode/mcp.json`; give the lab its own CI.
 5. From now on, library changes are PRs to `native-gui`; the lab bumps submodule pointers.
 
 ### Phase 7 — Final review and flip public
@@ -230,7 +230,7 @@ Fresh-clone each public repo to a temp dir and run
 `python3 scripts/go_live_status.py --scan-root <clone>` (must be 0), a secret scan, and a
 README/LICENSE/links review. Then `--mark final-scan`. With confirmation:
 `gh repo edit <org>/<repo> --visibility public --accept-visibility-change-consequences`
-for the four public repos. `chrisliebert/nrg` (the lab) stays private.
+for the four public repos. `chrisliebert/native-gui-rs` (the lab) stays private.
 
 ### Phase 8 — Publish crates
 
@@ -241,10 +241,10 @@ all six crates are published and verified.
 
 After explicit confirmation for each external command, `cargo login`, then publish in
 dependency order, waiting for each to index: `native-gui-core` → `native-gui-mock` → `native-gui-gtk`,
-`native-gui-win32`, `native-gui-cocoa` → `nrg`. Check docs.rs. With confirmation, add a crates.io
+`native-gui-win32`, `native-gui-cocoa` → `native-gui`. Check docs.rs. With confirmation, add a crates.io
 owner team (`cargo owner --add github:<org>:<team>`) so ownership is not tied only to a
 personal account and can move to a future legal entity.
-Switch `native-gui-apps`/`nrg-tools` from the git dep to `nrg = "1.0"`, switch `nrg-template`
+Switch `native-gui-apps`/`native-gui-tools` from the git dep to `native-gui = "1.0"`, switch `native-gui-template`
 to the crates.io release, then `--mark template-on-crates-io`. Announce.
 
 ## Output

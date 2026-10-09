@@ -56,7 +56,7 @@ def manifest(command: list[str]) -> dict:
     mode = "process-cold/warm-filesystem-cache"
     return {
         "task": "W1",
-        "framework": "nrg",
+        "framework": "native-gui",
         "backend": "gtk4",
         "renderer": "native-gtk",
         "cache_mode": mode,
@@ -136,12 +136,12 @@ def marker_script(*, include_complete: bool = True) -> str:
 class RunnerTests(unittest.TestCase):
     def test_paired_order_is_reproducible_and_task_specific(self) -> None:
         first = runner.paired_order("W1", 7, 1)
-        self.assertEqual(first, ["fltk-rs", "slint", "iced", "tauri", "nrg", "eframe"])
+        self.assertEqual(first, ["fltk-rs", "slint", "iced", "tauri", "native-gui", "eframe"])
         self.assertEqual(first, runner.paired_order("W1", 7, 1))
-        self.assertEqual(set(first), {"nrg", "eframe", "iced", "slint", "fltk-rs", "tauri"})
+        self.assertEqual(set(first), {"native-gui", "eframe", "iced", "slint", "fltk-rs", "tauri"})
         self.assertEqual(
             set(runner.paired_order("W5", 7, 1)),
-            {"nrg", "tauri"},
+            {"native-gui", "tauri"},
         )
         self.assertNotEqual(first, runner.paired_order("W1", 7, 0))
         with self.assertRaises(runner.RunnerError):
@@ -336,7 +336,7 @@ class RunnerTests(unittest.TestCase):
 
     def test_form_adapter_execution_for_all_frameworks(self) -> None:
         from scripts.benchmarks.adapters.form_adapter import FormTaskAdapter
-        for fw in ["nrg", "egui", "eframe", "iced", "slint", "fltk-rs"]:
+        for fw in ["native-gui", "egui", "eframe", "iced", "slint", "fltk-rs"]:
             with tempfile.TemporaryDirectory() as tmpdir:
                 adapter = FormTaskAdapter(fw, output_dir=Path(tmpdir))
                 result = adapter.run({"run_id": f"test-{fw}", "task": "W1", "framework": fw, "synthetic": True})
@@ -352,7 +352,7 @@ class RunnerTests(unittest.TestCase):
             command = [
                 sys.executable, "-m",
                 "scripts.benchmarks.adapters.form_adapter",
-                "--framework", "nrg",
+                "--framework", "native-gui",
                 "--output-dir", directory,
             ]
             config = manifest(command)
@@ -398,7 +398,7 @@ class RunnerTests(unittest.TestCase):
 
     def test_table_adapter_execution_for_all_frameworks(self) -> None:
         from scripts.benchmarks.adapters.table_adapter import TableTaskAdapter
-        for fw in ["nrg", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"]:
+        for fw in ["native-gui", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"]:
             with tempfile.TemporaryDirectory() as tmpdir:
                 adapter = TableTaskAdapter(fw, rows=10000, columns=8, output_dir=Path(tmpdir))
                 result = adapter.run({"run_id": f"test-table-{fw}", "task": "W2", "framework": fw, "synthetic": True})
@@ -414,7 +414,7 @@ class RunnerTests(unittest.TestCase):
             command = [
                 sys.executable, "-m",
                 "scripts.benchmarks.adapters.table_adapter",
-                "--framework", "nrg",
+                "--framework", "native-gui",
                 "--rows", "10000",
                 "--columns", "8",
                 "--output-dir", directory,
@@ -451,7 +451,7 @@ class RunnerTests(unittest.TestCase):
 
     def test_log_adapter_execution_for_all_frameworks(self) -> None:
         from scripts.benchmarks.adapters.log_adapter import LogTaskAdapter
-        for fw in ["nrg", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"]:
+        for fw in ["native-gui", "egui", "eframe", "iced", "slint", "fltk-rs", "tauri"]:
             with tempfile.TemporaryDirectory() as tmpdir:
                 adapter = LogTaskAdapter(fw, initial_lines=100000, output_dir=Path(tmpdir))
                 result = adapter.run({"run_id": f"test-log-{fw}", "task": "W3", "framework": fw, "synthetic": True})
@@ -469,7 +469,7 @@ class RunnerTests(unittest.TestCase):
             command = [
                 sys.executable, "-m",
                 "scripts.benchmarks.adapters.log_adapter",
-                "--framework", "nrg",
+                "--framework", "native-gui",
                 "--initial-lines", "100000",
                 "--output-dir", directory,
             ]
@@ -554,7 +554,7 @@ class RustFormCoreTests(unittest.TestCase):
 
 class SyntheticAdapterAdmissionTests(unittest.TestCase):
     def test_standalone_form_entrypoints_refuse_native_admission(self) -> None:
-        frameworks = ("nrg", "egui", "iced", "slint", "fltk")
+        frameworks = ("native-gui", "egui", "iced", "slint", "fltk")
         with tempfile.TemporaryDirectory() as directory:
             fixture = Path(directory)
             manifest_text = (
@@ -614,7 +614,7 @@ class SyntheticAdapterAdmissionTests(unittest.TestCase):
                 with self.subTest(adapter=adapter_type.__name__, synthetic=flag):
                     with tempfile.TemporaryDirectory() as directory:
                         output = StringIO()
-                        adapter = adapter_type("nrg", output_dir=Path(directory))
+                        adapter = adapter_type("native-gui", output_dir=Path(directory))
                         with redirect_stdout(output), self.assertRaisesRegex(
                             ValueError, "synthetic"
                         ):
@@ -665,7 +665,7 @@ class SyntheticAdapterAdmissionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = StringIO()
             with redirect_stdout(output):
-                FormTaskAdapter("nrg", output_dir=Path(directory)).run(
+                FormTaskAdapter("native-gui", output_dir=Path(directory)).run(
                     {"synthetic": True, "observer_kind": "external-changed-region"}
                 )
             markers = [json.loads(line) for line in output.getvalue().splitlines()]

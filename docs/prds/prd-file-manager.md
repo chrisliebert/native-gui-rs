@@ -1,10 +1,10 @@
-# PRD: nrg File Manager Example
+# PRD: native-gui File Manager Example
 
 ## 1. Product overview
 
 ### 1.1 Document title and version
 
-- PRD: nrg file manager example
+- PRD: native-gui file manager example
 - Version: 1.0
 - Date: 2026-09-07
 
@@ -22,7 +22,7 @@ Like the notepad and calculator, the file manager ships as a paired native and h
 
 ### 2.1 Business goals
 
-- Prove that `nrg` can build a real, daily-drivable application, not just per-widget demos.
+- Prove that `native-gui` can build a real, daily-drivable application, not just per-widget demos.
 - Create a showcase application for the README, the screenshot gallery, and launch material (`docs/business/launch-blog-post.md`).
 - Exercise all 26 widgets in one realistic app, exposing library gaps as prioritized, doc-first roadmap items.
 - Attract contributors and adopters by shipping a file manager that feels native and polished on Linux and Windows.

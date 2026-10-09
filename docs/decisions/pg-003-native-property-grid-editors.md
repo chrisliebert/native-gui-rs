@@ -66,7 +66,7 @@ Each `PropertyEditor` variant specifies an inline editing experience composed fr
 | 5. Slider                    | [===|======]  42                                    |
 | 6. Color                     | [ #3A86FF ] [Sw] [ ... ] (Native ColorDialog)       |
 | 7. Date                      | [ 2026-09-28                      | Cal ] (Picker)  |
-| 8. Path (File / Directory)   | [ /etc/nrg/config.toml  | ... ] (Browse)  |
+| 8. Path (File / Directory)   | [ /etc/native-gui/config.toml  | ... ] (Browse)  |
 | 9. Composite (Aggregate)     | (v) [12, 48, 1024, 768] (Collapsible Sub-Tree / [...])|
 +------------------------------------------------------------------------------------+
 ```

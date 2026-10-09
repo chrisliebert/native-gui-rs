@@ -12,8 +12,8 @@
 # retried instead of being kept, so committed assets always show active chrome.
 #
 # Every launch is also bounded by the example's own autoclose hook (B-442):
-# the runner exports NGRS_<APP>_AUTOCLOSE_MS plus the shared
-# NGRS_EXAMPLE_AUTOCLOSE_MS fallback, so an example that runs its event loop
+# the runner exports NATIVE_GUI_<APP>_AUTOCLOSE_MS plus the shared
+# NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS fallback, so an example that runs its event loop
 # unattended ends by itself once the budget elapses instead of depending on
 # the script's kill. The budget must stay above the capture window (window
 # discovery + --delay + the extra gallery delay); --autoclose-ms tunes it.
@@ -42,7 +42,7 @@ SHOWCASE="0"
 SHOWCASE_STEPS=()
 # B-442: per-example autoclose budget (ms) exported to each launch. Kept well
 # above the capture window (20s discovery + 2.5s delay + 3s gallery delay).
-AUTOCLOSE_MS="${NGRS_MACOS_AUTOCLOSE_MS:-45000}"
+AUTOCLOSE_MS="${NATIVE_GUI_MACOS_AUTOCLOSE_MS:-45000}"
 # How long the runner waits for an example to end its own run before
 # stopping it, so the log shows which examples honored the hook.
 SELF_EXIT_WAIT_SECONDS="3"
@@ -67,12 +67,12 @@ Options:
   --output-dir <path>                  Output directory (default: docs/screenshots/macos)
   --delay <seconds>                    Startup delay before screenshot (default: 2.5)
   --autoclose-ms <ms>                  Per-example autoclose budget exported as
-                                       NGRS_<APP>_AUTOCLOSE_MS (default: 45000;
-                                       env NGRS_MACOS_AUTOCLOSE_MS)
+                                       NATIVE_GUI_<APP>_AUTOCLOSE_MS (default: 45000;
+                                       env NATIVE_GUI_MACOS_AUTOCLOSE_MS)
   --list                               Print the examples this run would capture
                                        (one per line) and exit
   --showcase                           Capture every action of each example's
-                                       showcase tour (NGRS_SHOWCASE_STEP) into
+                                       showcase tour (NATIVE_GUI_SHOWCASE_STEP) into
                                        <output-dir>/showcase/<example>/<step>.png;
                                        without --example, every example that
                                        defines a tour
@@ -674,7 +674,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     prepare_gallery_fixture
     extra_capture_delay="5"
     gallery_env=(
-      "NGRS_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}"
+      "NATIVE_GUI_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}"
       "HOME=${GALLERY_APPDATA_DIR}/macos-home"
     )
   elif [[ "${example}" == "gui_file_manager" ]]; then
@@ -689,10 +689,10 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   autoclose_slug="${example#gui_}"
   autoclose_slug="${autoclose_slug#mock_}"
   autoclose_slug="$(printf '%s' "${autoclose_slug}" | tr '[:lower:]' '[:upper:]')"
-  autoclose_var="NGRS_${autoclose_slug}_AUTOCLOSE_MS"
+  autoclose_var="NATIVE_GUI_${autoclose_slug}_AUTOCLOSE_MS"
   autoclose_env=(
     "${autoclose_var}=${AUTOCLOSE_MS}"
-    "NGRS_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS}"
+    "NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS}"
   )
 
   echo "[build] cargo build --features ${FEATURE} --example ${example}"
@@ -742,9 +742,9 @@ for example in "${examples[@]+"${examples[@]}"}"; do
         [[ "${wanted}" == "1" ]] || continue
       fi
       steps+=("${step_id}")
-    done < <(NGRS_SHOWCASE_LIST=1 "${staged_exe}" 2>/dev/null)
+    done < <(NATIVE_GUI_SHOWCASE_LIST=1 "${staged_exe}" 2>/dev/null)
     if [[ "${#steps[@]}" -eq 0 ]]; then
-      echo "[skip] ${example}: no showcase tour (NGRS_SHOWCASE_LIST printed nothing)"
+      echo "[skip] ${example}: no showcase tour (NATIVE_GUI_SHOWCASE_LIST printed nothing)"
       continue
     fi
     mkdir -p "${OUTPUT_DIR}/showcase/${example}"
@@ -753,14 +753,14 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   for step_id in "${steps[@]}"; do
   showcase_env=()
   if [[ -n "${step_id}" ]]; then
-    showcase_env=("NGRS_SHOWCASE_STEP=${step_id}")
+    showcase_env=("NATIVE_GUI_SHOWCASE_STEP=${step_id}")
     dest_file="${OUTPUT_DIR}/showcase/${example}/${step_id}.png"
   fi
 
   # Launch the staged binary directly so its PID owns the window we capture.
   # The subshell keeps the working directory at the repo root and 'exec' keeps
   # the PID identical to the example process.
-  echo "[run] ${exe} ${step_id:+(step ${step_id}) }(${autoclose_var}=${AUTOCLOSE_MS}, NGRS_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS})"
+  echo "[run] ${exe} ${step_id:+(step ${step_id}) }(${autoclose_var}=${AUTOCLOSE_MS}, NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS})"
   launch_example
 
   # Capture exactly the located window (after it appears and settles), then
@@ -807,7 +807,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     failures=$((failures + 1))
   fi
 
-  # B-442: let the example end its own run (NGRS_<APP>_AUTOCLOSE_MS) before
+  # B-442: let the example end its own run (NATIVE_GUI_<APP>_AUTOCLOSE_MS) before
   # the runner steps in, and say which of the two actually stopped it.
   self_exit=0
   exit_deadline=$((SECONDS + SELF_EXIT_WAIT_SECONDS))

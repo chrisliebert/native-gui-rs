@@ -27,7 +27,7 @@ from typing import Any, Iterable
 ROOT = Path(__file__).resolve().parents[3]
 CONTRACT_MD = ROOT / "docs/prds/competitive-task-benchmarks/contract-v1.md"
 CONTRACT_JSON = ROOT / "docs/prds/competitive-task-benchmarks/contract-v1.json"
-RUNNER_SCHEMA = "nrg-bench-runner/1.0.0"
+RUNNER_SCHEMA = "native-gui-bench-runner/1.0.0"
 CLOCK_DOMAIN = "CLOCK_MONOTONIC_RAW"
 CACHE_MODES = {
     "process-cold/warm-filesystem-cache",
@@ -78,7 +78,7 @@ def paired_order(task: str, block: int, session: int) -> list[str]:
         raise RunnerError("paired block index is outside the frozen 30-block design")
     if type(session) is not int or not 0 <= session < contract["sampling"]["sessions"]:
         raise RunnerError("paired session index is outside the frozen two-session design")
-    frameworks = ("nrg", "tauri") if task in {"W5", "W6"} else contract["frameworks"]
+    frameworks = ("native-gui", "tauri") if task in {"W5", "W6"} else contract["frameworks"]
     order = list(frameworks)
     state = mix64(770, block, session) & 0xFFFFFFFF
     for index in range(len(order) - 1, 0, -1):
