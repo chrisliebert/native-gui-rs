@@ -458,6 +458,8 @@ pub struct MockBackend {
     /// into `WidgetSpec::data_grid_rows`, so a fixture can prove a virtual
     /// grid stayed virtual.
     pub data_grid_models: HashMap<WidgetId, RetainedDataGridModel>,
+    /// Cell selections recorded by `set_data_grid_selection`.
+    pub data_grid_selections: HashMap<WidgetId, Vec<(usize, usize)>>,
     /// Advanced family hosts recorded by `host_advanced_control` (ADV-002b).
     #[cfg(feature = "property-grid")]
     pub advanced_hosts: std::collections::HashSet<WidgetId>,
@@ -1609,6 +1611,11 @@ impl MockBackend {
             .map(|model| model.is_row_resident(row))
     }
 
+    /// Cell selection recorded by `set_data_grid_selection`.
+    pub fn data_grid_selection(&self, widget_id: WidgetId) -> Option<&[(usize, usize)]> {
+        self.data_grid_selections.get(&widget_id).map(|s| s.as_slice())
+    }
+
     /// Injects the reported OS light/dark preference (CAP-004c).
     ///
     /// The Mock never reads the operating system. Fixtures call this to model
@@ -2727,12 +2734,14 @@ impl Backend for MockBackend {
     fn set_data_grid_selection(
         &mut self,
         widget_id: WidgetId,
-        _selection: &[(usize, usize)],
+        selection: &[(usize, usize)],
     ) -> GuiResult<()> {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.ensure_property(WidgetProperty::DataGridSelection)?;
+        self.data_grid_selections
+            .insert(widget_id, selection.to_vec());
         Ok(())
     }
 
@@ -3781,3 +3790,152 @@ impl nrg_core::advanced::PropertyGridBackend for MockBackend {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_programmatic_setters_are_silent() {
+        let mut backend = MockBackend::default();
+
+        // 1. Text input & text area: set_text is silent
+        let text_input = WidgetId(101);
+        backend
+            .create_widget(&WidgetSpec::new(text_input, WidgetKind::TextInput))
+            .unwrap();
+        backend.set_text(text_input, "initial").unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+
+        let text_area = WidgetId(102);
+        backend
+            .create_widget(&WidgetSpec::new(text_area, WidgetKind::TextArea))
+            .unwrap();
+        backend.set_text(text_area, "multiline content").unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+
+        // 2. Numeric / value widgets: set_value is silent
+        let slider = WidgetId(201);
+        backend
+            .create_widget(&WidgetSpec::new(slider, WidgetKind::Slider))
+            .unwrap();
+        backend.set_value(slider, 42).unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+
+        let spin_box = WidgetId(202);
+        backend
+            .create_widget(&WidgetSpec::new(spin_box, WidgetKind::SpinBox))
+            .unwrap();
+        backend.set_value(spin_box, 99).unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+
+        let progress = WidgetId(203);
+        backend
+            .create_widget(&WidgetSpec::new(progress, WidgetKind::ProgressBar))
+            .unwrap();
+        backend.set_value(progress, 75).unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+
+        // 3. Checkbox and radio: set_checked is silent
+        let checkbox = WidgetId(301);
+        backend
+            .create_widget(&WidgetSpec::new(checkbox, WidgetKind::Checkbox))
+            .unwrap();
+        backend.set_checked(checkbox, true).unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+
+        let radio = WidgetId(302);
+        backend
+            .create_widget(&WidgetSpec::new(radio, WidgetKind::RadioButton))
+            .unwrap();
+        backend.set_checked(radio, true).unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+
+        // 4. Selection widgets: set_selected_index & set_selected_indices are silent
+        let combo = WidgetId(401);
+        backend
+            .create_widget(&WidgetSpec::new(combo, WidgetKind::ComboBox))
+            .unwrap();
+        backend.set_selected_index(combo, 2).unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+
+        let datalist = WidgetId(402);
+        backend
+            .create_widget(&WidgetSpec::new(datalist, WidgetKind::DataList))
+            .unwrap();
+        backend.set_selected_index(datalist, 1).unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+        backend.set_selected_indices(datalist, &[0, 2]).unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+
+        // 5. Other property setters: range, step, date, link
+        backend.set_range(slider, 0, 100).unwrap();
+        backend.set_step(slider, 5).unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+
+        let date_picker = WidgetId(501);
+        backend
+            .create_widget(&WidgetSpec::new(date_picker, WidgetKind::DatePicker))
+            .unwrap();
+        backend.set_date_value(date_picker, "2026-10-08").unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+
+        let link = WidgetId(502);
+        backend
+            .create_widget(&WidgetSpec::new(link, WidgetKind::LinkLabel))
+            .unwrap();
+        backend.set_link_url(link, "https://example.com").unwrap();
+        assert_eq!(backend.poll_event().unwrap(), None);
+    }
+
+    #[test]
+    fn test_interaction_and_focus_transitions_emit_events() {
+        let mut backend = MockBackend::default();
+
+        let button = WidgetId(601);
+        backend
+            .create_widget(&WidgetSpec::new(button, WidgetKind::Button))
+            .unwrap();
+        backend.activate(button).unwrap();
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::Clicked { widget_id: button })
+        );
+
+        // Focus transition reports FocusChanged
+        let input1 = WidgetId(602);
+        let input2 = WidgetId(603);
+        backend
+            .create_widget(&WidgetSpec::new(input1, WidgetKind::TextInput))
+            .unwrap();
+        backend
+            .create_widget(&WidgetSpec::new(input2, WidgetKind::TextInput))
+            .unwrap();
+
+        backend.set_focus(input1).unwrap();
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::FocusChanged {
+                widget_id: input1,
+                focused: true
+            })
+        );
+
+        backend.set_focus(input2).unwrap();
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::FocusChanged {
+                widget_id: input1,
+                focused: false
+            })
+        );
+        assert_eq!(
+            backend.poll_event().unwrap(),
+            Some(UiEvent::FocusChanged {
+                widget_id: input2,
+                focused: true
+            })
+        );
+    }
+}
+
