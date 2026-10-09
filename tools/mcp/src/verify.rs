@@ -16,10 +16,10 @@
 //!   its PASS/FAIL summary. `gui_*` names are refused: this tier never
 //!   launches interactive windows unattended.
 //! - [`e2e_run`] — exec: runs the opt-in `e2e` library or reference suite with
-//!   an optional scenario filter and a `NRG_E2E_BACKEND` override.
+//!   an optional scenario filter and a `NATIVE_GUI_E2E_BACKEND` override.
 //! - [`e2e_screenshot`] / [`e2e_tree`] / [`e2e_artifacts`] — exec: inspect a
 //!   scenario's failure artifact bundle (running it first when absent) under
-//!   the harness artifacts root, honouring `NRG_E2E_ARTIFACTS_DIR`.
+//!   the harness artifacts root, honouring `NATIVE_GUI_E2E_ARTIFACTS_DIR`.
 //! - [`e2e_scenarios`] — pure: registered scenario names from a static scan of
 //!   the library and reference suite sources.
 //!
@@ -1305,10 +1305,10 @@ fn validate_scenario_name(name: &str, allow_colon: bool) -> Result<(), ToolError
     Ok(())
 }
 
-/// The E2E artifact root, matching `HarnessConfig`: `NRG_E2E_ARTIFACTS_DIR`
-/// (relative to the repository root when not absolute), else `target/nrg-e2e`.
+/// The E2E artifact root, matching `HarnessConfig`: `NATIVE_GUI_E2E_ARTIFACTS_DIR`
+/// (relative to the repository root when not absolute), else `target/native-gui-e2e`.
 pub fn e2e_artifacts_root(repo_root: &Path) -> PathBuf {
-    match std::env::var("NRG_E2E_ARTIFACTS_DIR") {
+    match std::env::var("NATIVE_GUI_E2E_ARTIFACTS_DIR") {
         Ok(dir) if !dir.trim().is_empty() => {
             let path = PathBuf::from(dir);
             if path.is_absolute() {
@@ -1317,7 +1317,7 @@ pub fn e2e_artifacts_root(repo_root: &Path) -> PathBuf {
                 repo_root.join(path)
             }
         }
-        _ => repo_root.join("target").join("nrg-e2e"),
+        _ => repo_root.join("target").join("native-gui-e2e"),
     }
 }
 
@@ -1354,7 +1354,7 @@ pub fn e2e_run(repo_root: &Path, arguments: &Value) -> ToolResult {
     if let Some(b) = backend {
         let b_lower = b.to_ascii_lowercase();
         match b_lower.as_str() {
-            "mock" | "gtk" | "win32" | "cocoa" => envs.push(("NRG_E2E_BACKEND", b)),
+            "mock" | "gtk" | "win32" | "cocoa" => envs.push(("NATIVE_GUI_E2E_BACKEND", b)),
             _ => {
                 return Err(ToolError::InvalidArguments(format!(
                     "invalid backend '{b}': expected 'mock', 'gtk', 'win32', or 'cocoa'"
@@ -1492,7 +1492,7 @@ pub fn e2e_tree(repo_root: &Path, arguments: &Value) -> ToolResult {
 /// bundle and previews the error report and event log.
 ///
 /// Runs the scenario first when the bundle is missing, matching
-/// [`e2e_screenshot`] and [`e2e_tree`]. Honours `NRG_E2E_ARTIFACTS_DIR`.
+/// [`e2e_screenshot`] and [`e2e_tree`]. Honours `NATIVE_GUI_E2E_ARTIFACTS_DIR`.
 pub fn e2e_artifacts(repo_root: &Path, arguments: &Value) -> ToolResult {
     let scenario = optional_str(arguments, "scenario")?
         .ok_or_else(|| ToolError::InvalidArguments("scenario is required".to_owned()))?;
@@ -1938,20 +1938,20 @@ mod tests {
     #[test]
     fn workspace_commands_and_original_timeouts_are_exact() {
         let cases = [
-            ("mock_tests", "cargo test -p native-gui-core -p native-gui-mock -p nrg -p native-gui-examples", 1200),
-            ("nextest_ci", "cargo nextest run -p native-gui-core -p native-gui-mock -p nrg -p native-gui-examples --profile ci", 1200),
+            ("mock_tests", "cargo test -p native-gui-core -p native-gui-mock -p native-gui -p native-gui-examples", 1200),
+            ("nextest_ci", "cargo nextest run -p native-gui-core -p native-gui-mock -p native-gui -p native-gui-examples --profile ci", 1200),
             ("check_examples", "cargo check -p native-gui-examples --examples", 900),
-            ("lib_tests_win32", "cargo test -p native-gui-win32 -p nrg --features native-gui/windows-backend --lib", 1800),
+            ("lib_tests_win32", "cargo test -p native-gui-win32 -p native-gui --features native-gui/windows-backend --lib", 1800),
             ("check_examples_win32", "cargo check -p native-gui-examples --examples --features windows-backend", 900),
-            ("check_tests_win32", "cargo check -p native-gui-core -p native-gui-mock -p native-gui-win32 -p nrg -p native-gui-examples --target x86_64-pc-windows-msvc --features native-gui/windows-backend,native-gui-examples/windows-backend --tests", 900),
+            ("check_tests_win32", "cargo check -p native-gui-core -p native-gui-mock -p native-gui-win32 -p native-gui -p native-gui-examples --target x86_64-pc-windows-msvc --features native-gui/windows-backend,native-gui-examples/windows-backend --tests", 900),
             ("e2e_lib_tests", "cargo test -p native-gui-mock --features e2e --lib", 1800),
             ("e2e_reference_suites", "cargo test -p native-gui-examples --features e2e --test e2e_reference_suites", 900),
             ("e2e_examples_check", "cargo check -p native-gui-examples --examples --features e2e", 900),
-            ("gtk_lib_check", "cargo check -p native-gui-gtk -p nrg --features native-gui/gtk-backend --lib", 900),
+            ("gtk_lib_check", "cargo check -p native-gui-gtk -p native-gui --features native-gui/gtk-backend --lib", 900),
             ("gtk_examples_check", "cargo check -p native-gui-examples --examples --features gtk-backend", 900),
-            ("gtk_e2e_contract", "xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture", 1800),
-            ("cocoa_cross_check", "cargo check -p native-gui-cocoa -p nrg --target aarch64-apple-darwin --lib --features native-gui/cocoa-backend", 1200),
-            ("clippy", "cargo clippy -p native-gui-core -p native-gui-mock -p nrg -p native-gui-examples --all-targets -- -D warnings", 1200),
+            ("gtk_e2e_contract", "xvfb-run -a cargo test -p native-gui --features gtk-backend,e2e --test gtk_contracts -- --nocapture", 1800),
+            ("cocoa_cross_check", "cargo check -p native-gui-cocoa -p native-gui --target aarch64-apple-darwin --lib --features native-gui/cocoa-backend", 1200),
+            ("clippy", "cargo clippy -p native-gui-core -p native-gui-mock -p native-gui -p native-gui-examples --all-targets -- -D warnings", 1200),
             ("example_run:mock_notepad", "cargo run -p native-gui-examples --example mock_notepad", 600),
         ];
         for (id, command, timeout) in cases {
@@ -2024,7 +2024,7 @@ mod tests {
         assert_eq!(contract.program, "xvfb-run");
         assert_eq!(
             contract.command_line(),
-            "xvfb-run -a cargo test -p nrg --features gtk-backend,e2e --test gtk_contracts -- --nocapture"
+            "xvfb-run -a cargo test -p native-gui --features gtk-backend,e2e --test gtk_contracts -- --nocapture"
         );
         assert!(!contract.command_line().contains(';'));
     }
