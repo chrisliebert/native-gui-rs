@@ -138,7 +138,7 @@ fn run_tool_cli(server: &Server, name: &str, raw_arguments: &str) -> ExitCode {
 
 fn print_usage() {
     println!(
-        "native-gui-mcp {} — MCP stdio server for Native GUI development tooling\n\
+        "native-gui-mcp {} — MCP stdio server for nrg development tooling\n\
          \n\
          Usage:\n\
            native-gui-mcp                       serve MCP over stdio (default)\n\

@@ -1,6 +1,6 @@
-# Native GUI starter template
+# NRG starter template
 
-A minimal cross-platform application built with [Native GUI](../README.md):
+A minimal cross-platform application built with [nrg](../README.md):
 one `main`, no `#[cfg]`, and no backend types in application code. `app::run`
 selects the compile-time backend and owns the event loop, and the counter
 example wires its button through typed [`Routes`](../docs/guides/cookbook.md#route-events-to-typed-messages)
@@ -12,22 +12,22 @@ With [cargo-generate](https://github.com/cargo-generate/cargo-generate)
 (which substitutes `{{project-name}}`):
 
 ```bash
-cargo generate --path path/to/native-gui-rs/starter-template
+cargo generate --path path/to/nrg/starter-template
 ```
 
 Or manually: copy this directory, replace `{{project-name}}` with your
 package name in `Cargo.toml` and `src/main.rs`. The template uses the GitHub
-dependency below because `native-gui` is not yet published on crates.io:
+dependency below because `nrg` is not yet published on crates.io:
 
 ```toml
-native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-features = false }
+nrg = { git = "https://github.com/chrisliebert/nrg", default-features = false }
 ```
 
 Cargo.lock records the resolved Git revision. While developing against a local
 checkout, replace that dependency with:
 
 ```toml
-native-gui = { path = "path/to/native-gui-rs", default-features = false }
+nrg = { path = "path/to/nrg", default-features = false }
 ```
 
 ## Run it

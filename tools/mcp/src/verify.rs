@@ -1986,6 +1986,7 @@ mod tests {
         let err = resolve_lane(&root, "example_run:mock_old").unwrap_err();
         assert!(err
             .message()
+            .replace('\\', "/")
             .contains("apps/native-gui-examples/examples/mock_old.rs"));
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -2208,7 +2209,7 @@ mod tests {
     #[test]
     fn summarize_extracts_cargo_test_failures() {
         let log = "\
-   Compiling nrg v0.1.1
+   Compiling native-gui v0.1.1
     Finished `test` profile
 running 3 tests
 test alpha ... ok
@@ -2381,13 +2382,13 @@ mock_notepad FAIL — 1 scenario(s) failed
 
     #[test]
     fn e2e_artifacts_lists_and_previews_a_bundle() {
-        // The tool reads NRG_E2E_ARTIFACTS_DIR when set; skip rather than
+        // The tool reads NATIVE_GUI_E2E_ARTIFACTS_DIR when set; skip rather than
         // assert against a redirected root.
-        if std::env::var_os("NRG_E2E_ARTIFACTS_DIR").is_some() {
+        if std::env::var_os("NATIVE_GUI_E2E_ARTIFACTS_DIR").is_some() {
             return;
         }
         let root = std::env::temp_dir().join(format!("native-gui-mcp-artifacts-{}", std::process::id()));
-        let dir = root.join("target").join("nrg-e2e").join("demo_flow");
+        let dir = root.join("target").join("native-gui-e2e").join("demo_flow");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("error.txt"),
@@ -2549,14 +2550,14 @@ fn helper() {}
     }
 
     #[test]
-    fn e2e_artifacts_root_defaults_to_target_nrg_e2e() {
-        if std::env::var_os("NRG_E2E_ARTIFACTS_DIR").is_some() {
+    fn e2e_artifacts_root_defaults_to_target_native_gui_e2e() {
+        if std::env::var_os("NATIVE_GUI_E2E_ARTIFACTS_DIR").is_some() {
             return;
         }
         let root = PathBuf::from("C:/repo");
         assert_eq!(
             e2e_artifacts_root(&root),
-            root.join("target").join("nrg-e2e")
+            root.join("target").join("native-gui-e2e")
         );
     }
 }

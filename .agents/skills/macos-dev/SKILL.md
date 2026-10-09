@@ -1,6 +1,6 @@
 ---
 name: macos-dev
-description: 'Plan and execute native macOS/Cocoa work in Native GUI. Use when a Mac becomes available, choosing the next macOS issue, modernizing the Objective-C bindings to objc2, implementing AppKit backend work, or running live Cocoa verification and screenshots.'
+description: 'Plan and execute native macOS/Cocoa work in nrg. Use when a Mac becomes available, choosing the next macOS issue, modernizing the Objective-C bindings to objc2, implementing AppKit backend work, or running live Cocoa verification and screenshots.'
 argument-hint: '[optional focus: ObjC2 migration, backlog triage, runtime smoke, or screenshots]'
 ---
 
@@ -19,7 +19,7 @@ Use this workflow for a real macOS session. It selects work from the live backlo
 ## Work Priority
 
 1. Resolve an active P0 that blocks the Mac build or required verification.
-2. Make the Objective-C 2 migration the first strategic Cocoa work item. Inspect `Cargo.toml` and `crates/native-gui-cocoa/src/lib.rs`; do not treat the old deprecation-lint workaround or an archived decision as a completed migration. If no active ObjC2 migration row exists, file a focused P1 row, re-read the backlog, and claim it before implementation.
+2. Make the Objective-C 2 migration the first strategic Cocoa work item. Inspect `Cargo.toml` and `crates/nrg-cocoa/src/lib.rs`; do not treat the old deprecation-lint workaround or an archived decision as a completed migration. If no active ObjC2 migration row exists, file a focused P1 row, re-read the backlog, and claim it before implementation.
 3. After the migration is completed or explicitly blocked with evidence, select the highest-priority eligible open macOS row. Respect dependencies and platform gates; do not choose a parent tracker or work outside its acceptance criteria.
 4. Do not mix the ObjC2 migration with an unrelated runtime smoke, widget port, or screenshot repair. Keep each backlog item independently verifiable.
 
