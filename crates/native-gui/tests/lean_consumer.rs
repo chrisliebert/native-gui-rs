@@ -51,7 +51,7 @@ fn core_features(features: Option<&str>) -> Vec<String> {
         .as_array()
         .unwrap()
         .iter()
-        .find(|package| package["name"] == "native-gui-core")
+        .find(|package| package["name"] == "nrg-core")
         .unwrap()["id"];
     let core = metadata["resolve"]["nodes"]
         .as_array()
@@ -70,31 +70,31 @@ fn core_features(features: Option<&str>) -> Vec<String> {
 #[test]
 fn no_default_consumer_does_not_pull_mock_or_core_modules() {
     let bare = tree(None);
-    assert!(bare.contains("native-gui-core v"), "{bare}");
+    assert!(bare.contains("nrg-core v"), "{bare}");
     for unwanted in [
-        "native-gui-mock",
+        "nrg-mock",
         "serde",
-        "native-gui-core feature \"default\"",
-        "native-gui-core feature \"full\"",
-        "native-gui-core feature \"i18n\"",
-        "native-gui-core feature \"window-state\"",
-        "native-gui-core feature \"bindings\"",
-        "native-gui-core feature \"routes\"",
-        "native-gui-core feature \"async\"",
-        "native-gui-core feature \"displays\"",
-        "native-gui-core feature \"declarative\"",
+        "nrg-core feature \"default\"",
+        "nrg-core feature \"full\"",
+        "nrg-core feature \"i18n\"",
+        "nrg-core feature \"window-state\"",
+        "nrg-core feature \"bindings\"",
+        "nrg-core feature \"routes\"",
+        "nrg-core feature \"async\"",
+        "nrg-core feature \"displays\"",
+        "nrg-core feature \"declarative\"",
     ] {
         assert!(!bare.contains(unwanted), "unexpected {unwanted}:\n{bare}");
     }
 
     let mock = tree(Some("mock"));
-    assert!(mock.contains("native-gui-mock v"), "{mock}");
-    assert!(mock.contains("native-gui-core feature \"displays\""), "{mock}");
-    assert!(!mock.contains("native-gui-core feature \"full\""), "{mock}");
+    assert!(mock.contains("nrg-mock v"), "{mock}");
+    assert!(mock.contains("nrg-core feature \"displays\""), "{mock}");
+    assert!(!mock.contains("nrg-core feature \"full\""), "{mock}");
     assert!(!mock.contains("serde"), "{mock}");
 
     let full = tree(Some("full"));
-    assert!(full.contains("native-gui-mock v"), "{full}");
+    assert!(full.contains("nrg-mock v"), "{full}");
     assert!(!full.contains("serde"), "{full}");
     let serde = tree(Some("serde"));
     assert!(serde.contains("serde"), "{serde}");
@@ -130,10 +130,10 @@ fn no_default_consumer_does_not_pull_mock_or_core_modules() {
 #[test]
 fn cocoa_only_consumer_does_not_pull_mock_or_full_core() {
     let cocoa = tree(Some("cocoa-backend"));
-    assert!(cocoa.contains("native-gui-cocoa v"), "{cocoa}");
-    assert!(cocoa.contains("native-gui-core feature \"displays\""), "{cocoa}");
-    assert!(!cocoa.contains("native-gui-mock"), "{cocoa}");
+    assert!(cocoa.contains("nrg-cocoa v"), "{cocoa}");
+    assert!(cocoa.contains("nrg-core feature \"displays\""), "{cocoa}");
+    assert!(!cocoa.contains("nrg-mock"), "{cocoa}");
     assert!(!cocoa.contains("serde"), "{cocoa}");
-    assert!(!cocoa.contains("native-gui-core feature \"full\""), "{cocoa}");
+    assert!(!cocoa.contains("nrg-core feature \"full\""), "{cocoa}");
     assert_eq!(core_features(Some("cocoa-backend")), ["displays"]);
 }

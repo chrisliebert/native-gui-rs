@@ -3530,24 +3530,24 @@ fn functional_autoclose_env_contract_bounds_a_mock_run() {
     let resolved = native_gui::autoclose::resolve(
         Some("gui_todo_board"),
         env(&[
-            ("NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS", "30"),
-            ("NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS", "45000"),
+            ("NGRS_TODO_BOARD_AUTOCLOSE_MS", "30"),
+            ("NGRS_EXAMPLE_AUTOCLOSE_MS", "45000"),
         ]),
     )
     .expect("the runner's environment must resolve a budget");
     assert_eq!(resolved.budget(), std::time::Duration::from_millis(30));
-    assert_eq!(resolved.source(), "NATIVE_GUI_TODO_BOARD_AUTOCLOSE_MS");
+    assert_eq!(resolved.source(), "NGRS_TODO_BOARD_AUTOCLOSE_MS");
 
     let fallback_only = native_gui::autoclose::resolve(
         Some("gui_todo_board"),
-        env(&[("NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS", "45000")]),
+        env(&[("NGRS_EXAMPLE_AUTOCLOSE_MS", "45000")]),
     )
     .expect("the shared fallback bounds the batch");
     assert_eq!(
         fallback_only.budget(),
         std::time::Duration::from_millis(45000)
     );
-    assert_eq!(fallback_only.source(), "NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS");
+    assert_eq!(fallback_only.source(), "NGRS_EXAMPLE_AUTOCLOSE_MS");
 
     assert_eq!(
         native_gui::autoclose::resolve(Some("gui_todo_board"), env(&[])),

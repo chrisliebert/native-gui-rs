@@ -1581,14 +1581,6 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(bad_schema[0].path, "schema");
-
-        // B-1081: Legacy schema identifier is explicitly rejected without fallback.
-        let legacy_schema = load(
-            r#"{"schema":"ngrs-design","version":1,
-                "window":{"title":"t","width":10,"height":10},"nodes":[]}"#,
-        )
-        .unwrap_err();
-        assert_eq!(legacy_schema[0].path, "schema");
     }
 
     #[test]

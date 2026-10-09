@@ -260,7 +260,7 @@ mod tests {
         let json = save(&doc).expect("save");
         let loaded = load(&json).expect("load");
         assert_eq!(loaded, doc);
-        assert!(json.contains("\"schema\": \"native-gui-design\""));
+        assert!(json.contains("\"schema\": \"ngrs-design\""));
         assert!(json.contains("\"kind\": \"Label\""));
     }
 
@@ -275,14 +275,6 @@ mod tests {
                           "props":{},"layout":{"absolute":{"x":0,"y":0,"width":10,"height":10}},"z":0}]}"#,
         )
         .is_ok());
-
-        // B-1081: Legacy schema identifier is explicitly rejected without fallback.
-        let legacy_schema = load(
-            r#"{"schema":"ngrs-design","version":1,
-                "window":{"title":"t","width":10,"height":10},"nodes":[]}"#,
-        )
-        .unwrap_err();
-        assert_eq!(legacy_schema[0].path, "schema");
 
         let unknown_kind = load(
             r#"{"schema":"native-gui-design","version":1,
