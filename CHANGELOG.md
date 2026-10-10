@@ -20,6 +20,10 @@ The format is based on Keep a Changelog.
   The repository-owned layout engine (`LayoutTree`, `box_sizing`, `flex`, `wrap`, `grid`) in `crates/native-gui-core/src/layout/` is now the sole solver for `Ui<B>`. Removed dual-engine bridge code, runtime selector, and converter methods.
 - Replaced legacy layout dependency and sanitized active project references (B-1119):
   Removed `taffy` from workspace manifests and lockfiles across all crates and tools. Sanitized all active code comments, tests, examples, tools, and documentation across `crates/`, `apps/`, `tools/`, and `docs/`. Preserved frozen fixture corpus and historical records without rewriting Git history.
+- Removed obsolete `nrg` branding from active project surfaces (B-1120):
+  Sanitized size-probe lockfile, DX metrics test harness, showcase asset fixtures,
+  window state contract identifiers, and active backlog entries to use canonical
+  Native GUI / `native-gui` naming without legacy brand residue.
 
 ### Removed
 - Removed external `taffy` dependency from all workspace packages, examples, tools, and lockfiles (B-1100, B-1119).
