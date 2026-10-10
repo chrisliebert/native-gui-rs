@@ -494,7 +494,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nrg"
+name = "native-gui"
 version = "1.0.0"
 dependencies = [
  "gdk4-wayland",
@@ -794,7 +794,7 @@ dependencies = [
 name = "size-probe"
 version = "0.1.0"
 dependencies = [
- "nrg",
+ "native-gui",
 ]
 
 [[package]]
