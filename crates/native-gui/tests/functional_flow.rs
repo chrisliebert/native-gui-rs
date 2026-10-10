@@ -2360,7 +2360,7 @@ fn functional_logical_pointer_projection_round_trips_on_mock() {
 
 /// EVENT-009 (B-526): pointer input is isomorphic across lanes — the shared
 /// `Ui` inverts the display scale before dispatch, so an app hit-tests against
-/// the same logical space Taffy lays out on every backend. A lane that reports
+/// the same logical space the layout engine lays out on every backend. A lane that reports
 /// physical pixels (Win32 under Per-Monitor v2, simulated here by a Mock
 /// display fixture) delivers divided coordinates; a lane that already reports
 /// logical coordinates (`1.0`) delivers them untouched.
@@ -2395,7 +2395,7 @@ fn functional_pointer_events_arrive_in_the_logical_space() {
     );
 
     // A 125 % primary display: the lane now reports physical pixels, and the
-    // shared dispatcher projects them back onto Taffy's logical targets.
+    // shared dispatcher projects them back onto the logical layout targets.
     ui.backend_mut().set_displays(vec![DisplayInfo::new(
         1,
         "mock-primary",
@@ -2523,8 +2523,6 @@ fn functional_calendar_round_trips_on_mock() {
 
 #[test]
 fn functional_multiple_layout_roots_recompute_independently() {
-    use taffy::style::{Dimension, Style};
-
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
@@ -2537,15 +2535,15 @@ fn functional_multiple_layout_roots_recompute_independently() {
         .expect("main button created");
     ui.attach(main_window, main_btn).expect("main attached");
 
-    if let Some(&node) = ui.taffy_nodes.get(&main_btn) {
-        let style = Style {
-            size: taffy::geometry::Size {
-                width: Dimension::length(120.0),
-                height: Dimension::length(32.0),
+    if let Some(&node) = ui.layout_nodes.get(&main_btn) {
+        let style = native_gui::layout::Style {
+            size: native_gui::layout::Size {
+                width: native_gui::layout::Dimension::length(120.0),
+                height: native_gui::layout::Dimension::length(32.0),
             },
             ..Default::default()
         };
-        let _ = ui.taffy.set_style(node, style);
+        let _ = ui.layout_tree.set_style(node, style);
     }
 
     // 2. Create secondary dialog window with child button
@@ -2558,15 +2556,15 @@ fn functional_multiple_layout_roots_recompute_independently() {
     ui.attach(dialog_window, dialog_btn)
         .expect("dialog attached");
 
-    if let Some(&node) = ui.taffy_nodes.get(&dialog_btn) {
-        let style = Style {
-            size: taffy::geometry::Size {
-                width: Dimension::length(80.0),
-                height: Dimension::length(28.0),
+    if let Some(&node) = ui.layout_nodes.get(&dialog_btn) {
+        let style = native_gui::layout::Style {
+            size: native_gui::layout::Size {
+                width: native_gui::layout::Dimension::length(80.0),
+                height: native_gui::layout::Dimension::length(28.0),
             },
             ..Default::default()
         };
-        let _ = ui.taffy.set_style(node, style);
+        let _ = ui.layout_tree.set_style(node, style);
     }
 
     // 3. Register both windows as layout roots (B-648)
@@ -2613,15 +2611,15 @@ fn functional_multiple_layout_roots_recompute_independently() {
     assert_eq!(ui.layout_roots().len(), 1);
 
     // Modify dialog style to prove resize doesn't trigger layout
-    if let Some(&node) = ui.taffy_nodes.get(&dialog_btn) {
-        let style = Style {
-            size: taffy::geometry::Size {
-                width: Dimension::length(150.0),
-                height: Dimension::length(50.0),
+    if let Some(&node) = ui.layout_nodes.get(&dialog_btn) {
+        let style = native_gui::layout::Style {
+            size: native_gui::layout::Size {
+                width: native_gui::layout::Dimension::length(150.0),
+                height: native_gui::layout::Dimension::length(50.0),
             },
             ..Default::default()
         };
-        let _ = ui.taffy.set_style(node, style);
+        let _ = ui.layout_tree.set_style(node, style);
     }
     ui.backend_mut().push_event(UiEvent::WindowResized {
         widget_id: dialog_window,
