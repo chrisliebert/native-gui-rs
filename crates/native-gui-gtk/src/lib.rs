@@ -1092,7 +1092,8 @@ fn selected_indices_of(widget: Option<&gtk::Widget>) -> Vec<usize> {
 }
 
 fn map_gtk_key_token(token: &str) -> Option<String> {
-    match token {
+    let lower = token.to_ascii_lowercase();
+    match lower.as_str() {
         "enter" | "return" => Some("Return".to_owned()),
         "esc" | "escape" => Some("Escape".to_owned()),
         "tab" => Some("Tab".to_owned()),
@@ -1327,8 +1328,18 @@ fn apply_widget_background_color(
         // highlight is not painted over by the list's own fill.
         format!(".{class}, .{class} > *:not(row)")
     };
+    let fg_clause = if matches!(native, NativeWidget::Label(_)) {
+        let lum = (color.r as f32 * 0.299 + color.g as f32 * 0.587 + color.b as f32 * 0.114) as u8;
+        if lum < 128 {
+            " color: #f8fafc;"
+        } else {
+            " color: #0f172a;"
+        }
+    } else {
+        ""
+    };
     let css = format!(
-        "{selector} {{ background-color: rgb({r}, {g}, {b}); background-image: none; }}",
+        "{selector} {{ background-color: rgb({r}, {g}, {b}); background-image: none;{fg_clause} }}",
         r = color.r,
         g = color.g,
         b = color.b,
@@ -3178,6 +3189,35 @@ impl GtkBackend {
         Ok(())
     }
 
+    /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
+    pub fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::Monospace)?;
+        match widget {
+            NativeWidget::TextArea(view) | NativeWidget::RichText(view) => {
+                view.set_monospace(monospace);
+            }
+            NativeWidget::TextInput(entry) => {
+                if monospace {
+                    entry.add_css_class("monospace");
+                } else {
+                    entry.remove_css_class("monospace");
+                }
+            }
+            NativeWidget::Label(label) => {
+                if monospace {
+                    label.add_css_class("monospace");
+                } else {
+                    label.remove_css_class("monospace");
+                }
+            }
+            _ => return Err(GuiError::UnsupportedWidget("set_monospace")),
+        }
+        Ok(())
+    }
+
     /// Captures a GTK widget by widget id to RGBA pixels without external tools (B-758).
     pub fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
         let Some(native) = self.widgets.get(&widget_id) else {
@@ -4388,6 +4428,9 @@ impl Backend for GtkBackend {
                     gtk::Align::Fill
                 });
                 apply_gtk_label_wrap(&label, spec.label_wrap);
+                if spec.monospace {
+                    label.add_css_class("monospace");
+                }
                 self.label_wrap_modes.insert(spec.id, spec.label_wrap);
                 NativeWidget::Label(label)
             }
@@ -4824,6 +4867,12 @@ impl Backend for GtkBackend {
                 if let Some(text) = &spec.text {
                     entry.set_text(text);
                 }
+                if let Some(placeholder) = &spec.placeholder_text {
+                    entry.set_placeholder_text(Some(placeholder.as_str()));
+                }
+                if spec.monospace {
+                    entry.add_css_class("monospace");
+                }
                 let widget_id = spec.id;
                 let changed_events = Rc::clone(&events);
                 let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
@@ -4849,6 +4898,9 @@ impl Backend for GtkBackend {
             WidgetKind::TextArea => {
                 let text_area = gtk::TextView::new();
                 text_area.set_wrap_mode(gtk::WrapMode::WordChar);
+                if spec.monospace {
+                    text_area.set_monospace(true);
+                }
                 if let Some(text) = &spec.text {
                     text_area.buffer().set_text(text);
                 }
@@ -4866,6 +4918,9 @@ impl Backend for GtkBackend {
             WidgetKind::RichText => {
                 let text_view = gtk::TextView::new();
                 text_view.set_wrap_mode(gtk::WrapMode::WordChar);
+                if spec.monospace {
+                    text_view.set_monospace(true);
+                }
                 if let Some(text) = &spec.text {
                     text_view.buffer().set_text(text);
                 }
@@ -6245,6 +6300,14 @@ impl Backend for GtkBackend {
         };
         apply_rich_text_runs(view, runs)?;
         Ok(())
+    }
+
+    fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        self.set_placeholder_text(widget_id, text)
+    }
+
+    fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
+        self.set_monospace(widget_id, monospace)
     }
 
     fn set_accessible_name(&mut self, widget_id: WidgetId, name: &str) -> GuiResult<()> {
@@ -13721,6 +13784,31 @@ mod tests {
         assert_eq!(to_gtk_accelerator("Ctrl+/"), Some("<Primary>slash".to_owned()));
         assert_eq!(to_gtk_accelerator("Ctrl+S"), Some("<Primary>S".to_owned()));
         assert_eq!(to_gtk_accelerator("Alt+F4"), Some("<Alt>F4".to_owned()));
+        assert_eq!(to_gtk_accelerator("Esc"), Some("Escape".to_owned()));
+        assert_eq!(to_gtk_accelerator("Escape"), Some("Escape".to_owned()));
+        assert_eq!(to_gtk_accelerator("Enter"), Some("Return".to_owned()));
+        assert_eq!(to_gtk_accelerator("Ctrl+Esc"), Some("<Primary>Escape".to_owned()));
+    }
+
+    /// Tests monospace font and placeholder text support on GTK backend.
+    #[test]
+    fn gtk_set_monospace_and_placeholder_text() {
+        let mut backend = backend();
+        let text_input = create(&mut backend, 91054, WidgetKind::TextInput, Some("Input"));
+        let text_area = create(&mut backend, 91055, WidgetKind::TextArea, Some("Area"));
+        let label = create(&mut backend, 91056, WidgetKind::Label, Some("Label"));
+        let button = create(&mut backend, 91057, WidgetKind::Button, Some("Btn"));
+
+        backend.set_placeholder_text(text_input, "Search here").unwrap();
+        backend.set_monospace(text_input, true).unwrap();
+        backend.set_monospace(text_area, true).unwrap();
+        backend.set_monospace(label, true).unwrap();
+        backend.set_monospace(text_input, false).unwrap();
+
+        assert!(matches!(
+            backend.set_monospace(button, true),
+            Err(GuiError::UnsupportedWidget("set_monospace"))
+        ));
     }
 
     /// B-1013: Backend::set_min_size sets size request, records floor, and (0, 0) resets it.
