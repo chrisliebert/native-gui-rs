@@ -31,9 +31,8 @@ pub use wysiwyg::{
     workspace::{RecentDesigns, Workspace},
 };
 
-// Public convenience re-exports for consumers that only need the high-level types.
 pub use native_gui::WidgetKind;
-pub use taffy::prelude::Size; // used by LayoutProps
+pub use native_gui::layout::Size; // used by LayoutProps
 
 #[cfg(test)]
 mod tests {

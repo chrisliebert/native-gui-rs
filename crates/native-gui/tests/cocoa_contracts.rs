@@ -1184,85 +1184,26 @@ fn cocoa_system_tray_contract(ui: &mut Ui<MacosBackend>) {
 ///
 /// Proves that the repository-owned layout engine fulfills the AppKit runtime
 /// contracts on macOS Cocoa:
-/// 1. Differential parity: LayoutEngine::Taffy vs LayoutEngine::Owned produces
-///    identical native AppKit frames within <= 0.01 px.
-/// 2. Native geometry invariants: All child frames have positive dimensions,
+/// 1. Native geometry invariants: All child frames have positive dimensions,
 ///    stack/flow without overlapping, and stay within window boundaries.
-/// 3. Dynamic window resize reflow: Resizing the window recomputes child frames,
+/// 2. Dynamic window resize reflow: Resizing the window recomputes child frames,
 ///    expanding flex-grow children proportionally.
-/// 4. Dynamic hide/show slot collapse: Hiding a child collapses its slot to 0x0,
+/// 3. Dynamic hide/show slot collapse: Hiding a child collapses its slot to 0x0,
 ///    subsequent children reflow into the vacated space, and showing it restores
 ///    the exact original geometry.
-/// 5. Multiple root isolation: Multiple windows registered as layout roots
+/// 4. Multiple root isolation: Multiple windows registered as layout roots
 ///    compute independently without state leakage or cross-root interference.
-/// 6. Retina backing-scale invariance: Validates that display scale factor
+/// 5. Retina backing-scale invariance: Validates that display scale factor
 ///    (e.g. 2.0x on Retina) maps coordinates accurately without cumulative drift.
-/// 7. Native window RGBA capture: Window buffer captures produce valid, non-blank
+/// 6. Native window RGBA capture: Window buffer captures produce valid, non-blank
 ///    pixel buffers matching the backing store.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn cocoa_owned_layout_engine_contract(ui: &mut Ui<MacosBackend>) {
-    use native_gui::layout::LayoutEngine;
     use native_gui::ContainerDirection;
 
     let frame = |ui: &Ui<MacosBackend>, id| ui.backend().native_frame(id).expect("frame");
 
-    // 1. Differential Parity: Taffy vs Owned produces matching live AppKit frames
-    let run_differential_case = |ui: &mut Ui<MacosBackend>, engine: LayoutEngine| {
-        ui.set_layout_engine(engine);
-        let win = ui.create(WidgetKind::Window, Some("DiffParity")).expect("win");
-        ui.set_size(win, 600, 400).expect("win size");
-        let root = ui.create(WidgetKind::Container, None).expect("root");
-        let b1 = ui.create(WidgetKind::Button, Some("B1")).expect("b1");
-        let b2 = ui.create(WidgetKind::Button, Some("B2")).expect("b2");
-        let b3 = ui.create(WidgetKind::Button, Some("B3")).expect("b3");
-
-        ui.attach(win, root).expect("attach root");
-        ui.attach(root, b1).expect("attach b1");
-        ui.attach(root, b2).expect("attach b2");
-        ui.attach(root, b3).expect("attach b3");
-
-        ui.set_container_direction(root, ContainerDirection::Horizontal).expect("dir");
-        ui.set_container_gap(root, 10).expect("gap");
-        ui.set_container_padding(root, 12).expect("padding");
-
-        ui.set_size(b1, 100, 40).expect("b1 size");
-        ui.set_flex_grow(b2, 1.0).expect("b2 grow");
-        ui.set_flex_grow(b3, 2.0).expect("b3 grow");
-
-        ui.compute_layout(win, 600.0, 400.0).expect("compute layout");
-
-        let f_root = frame(ui, root);
-        let f_b1 = frame(ui, b1);
-        let f_b2 = frame(ui, b2);
-        let f_b3 = frame(ui, b3);
-
-        ui.remove(win).expect("remove win");
-        (f_root, f_b1, f_b2, f_b3)
-    };
-
-    let (r_taffy, b1_taffy, b2_taffy, b3_taffy) = run_differential_case(ui, LayoutEngine::Taffy);
-    let (r_owned, b1_owned, b2_owned, b3_owned) = run_differential_case(ui, LayoutEngine::Owned);
-
-    let assert_frame_close = |(x1, y1, w1, h1): (i32, i32, i32, i32),
-                              (x2, y2, w2, h2): (i32, i32, i32, i32),
-                              tol: i32,
-                              name: &str| {
-        assert!(
-            (x1 - x2).abs() <= tol
-                && (y1 - y2).abs() <= tol
-                && (w1 - w2).abs() <= tol
-                && (h1 - h2).abs() <= tol,
-            "{name} frame mismatch beyond {tol} px tolerance: Taffy=({x1}, {y1}, {w1}, {h1}) vs Owned=({x2}, {y2}, {w2}, {h2})"
-        );
-    };
-
-    assert_eq!(r_taffy, r_owned, "Root container frame must match exactly between Taffy and Owned");
-    assert_eq!(b1_taffy, b1_owned, "Fixed-size B1 native frame must match exactly between Taffy and Owned");
-    assert_eq!(b2_taffy, b2_owned, "B2 native frame must match exactly between Taffy and Owned");
-    assert_frame_close(b3_taffy, b3_owned, 1, "B3 native frame (AC-6 1px platform tolerance)");
-
-    // 2. Native Geometry Invariants under LayoutEngine::Owned
-    ui.set_layout_engine(LayoutEngine::Owned);
+    // 1. Native Geometry Invariants under Owned Layout Engine
     let window = ui.create(WidgetKind::Window, Some("Owned Layout Contract")).expect("create window");
     ui.set_size(window, 600, 400).expect("window size");
     let root = ui.create(WidgetKind::Container, None).expect("create container");
@@ -1392,8 +1333,7 @@ fn cocoa_owned_layout_engine_contract(ui: &mut Ui<MacosBackend>) {
     );
 
     ui.remove(window).expect("remove contract window");
-    ui.set_layout_engine(LayoutEngine::Taffy);
-    eprintln!("PASS Cocoa owned layout engine contract (differential parity, invariants, reflow, collapse, multi-root, Retina, capture)");
+    eprintln!("PASS Cocoa owned layout engine contract (invariants, reflow, collapse, multi-root, Retina, capture)");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
