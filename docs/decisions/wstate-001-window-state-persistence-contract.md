@@ -247,7 +247,7 @@ Before applying any persisted `WindowState`, `apply_window_state` executes the n
 - **Normal Bounds Capture:**
   - Query `[window frame]` and convert to logical points.
   - Coordinate Inversion: Cocoa uses bottom-left origin; `native-gui` normalizes to top-left origin:
-    `y_nrg = screen_height - (frame.origin.y + frame.size.height)`.
+    `y_native_gui = screen_height - (frame.origin.y + frame.size.height)`.
   - Maximized state: `[window isZoomed]`.
   - Fullscreen state: `([window styleMask] & NSWindowStyleMaskFullScreen) != 0`.
 - **Restoration:**
