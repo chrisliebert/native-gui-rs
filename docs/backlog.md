@@ -1814,4 +1814,49 @@ Containment applied:
 - **Stop reason:** Quiescence — all host-dispatchable items completed. Remaining items are platform-gated (Linux GTK B-1098, macOS Cocoa B-1099, cutover B-1100) or operator-gated (B-1086, B-1090).
 - **Record rules followed:** No git commits or pushes performed; reviewable diff preserved in working tree for operator sign-off; single contiguous table preserved.
 
+## Development cycle (2026-10-09, session 3 — 5-iteration request & benchmark adapter closeout)
 
+**Inputs:**
+- Iterations: 5 requested (sequential dev-cycle runs)
+- Host: Windows (x86_64-pc-windows-msvc); Mock + Win32 native available; GTK and Cocoa runtime evidence host-gated.
+- Review scope: Benchmark adapter fidelity, Win32 modal picker contracts, and repository integrity.
+- Phase controls: all on.
+
+### Iteration 1 of 5
+
+- **Phase 0 — Preflight & baseline:** HEAD clean; `cargo nextest run --profile ci` passed all 701 tests; runner unit tests passed 20/20 runnable (7 skipped for Linux `/proc`); `update_screenshot_gallery.py --verify` clean; `check_all.py` 25/25 passed; `check_backlog.py` 0 issues.
+- **Phase 1 — Adversarial review (phd-review):** Convened doctoral review board; dissertation `docs/defense/phd-defense-examination-2026-10-09.md` indexed in `docs/defense/README.md` and `docs/README.md`. Weighted score 4.90/5.00 (Pass with High Distinction).
+- **Phase 2 — Screenshot collection:** Gallery verification confirmed 73/73 Windows captures valid; authentic native Win32 controls without mock seeders.
+- **Phase 3 — Visual triage (gallery-review):** Confirmed all 73 Windows captures authentic; zero defects on current Windows code.
+- **Phase 4 — Backlog triage & gating:** Evaluated active backlog rows. All 5 W1 benchmark adapters (B-1113..B-1117) closed and verified in Wave 29. Remaining open rows: parent trackers (B-753, B-920, B-1037, B-1068, B-1077, B-1080), Linux GTK runtime-gated (B-970, B-438, B-993, B-1063, B-1098), macOS Cocoa runtime-gated (B-1099, B-1100), and operator-gated (B-1086, B-1090). Dispatchable set on this host: 0.
+- **Phase 5 — Wave loop (dispatch-wave):** Wave 29 completed remaining benchmark form adapters. 0 dispatchable items remain on host.
+- **Phase 6 — Between-wave gate:** Nextest 701/701 passed; hygiene 25/25 passed; corruption and content-shrink guards clean.
+- **Phase 7 — Post-wave bug hunt:** Verified feature gating (`native-adapter`), standalone offline admission stub compilation, atomic fsync writes, protocol marker formatting, and Win32 picker status in `docs/reference/widget-reference.md`.
+- **Phase 8 — Re-capture & closeout:** Gallery verify passed; CHANGELOG.md unreleased section updated; docs/reference/widget-reference.md synchronized.
+- **Phase 9 — Re-examination:** Skipped (no unresolved P0/P1 review findings).
+- **Phase 10 — Blocker resolution audit:** Classified all open rows:
+  - B-1086: Operator-gated (local folder and GitHub remote cutover coordinate with repository owner).
+  - B-1090: Operator-gated (optional git history rewrite requires explicit approval).
+  - B-1098: Host-gated (Linux GTK4 runtime allocation/captures).
+  - B-1099: Host-gated (macOS Cocoa runtime frames/retina).
+  - B-1100: Host-gated (cutover to owned layout engine depends on B-1098 & B-1099).
+  - B-970, B-438, B-993, B-1063: Host-gated (Linux GTK4 display host required).
+  - B-1047: Host-gated (native drag sessions across GTK/Cocoa/Win32).
+  - All trackers (B-753, B-920, B-1037, B-1068, B-1077, B-1080) tracked cleanly.
+- **Stop reason:** Early stop on host quiescence (dispatchable set empty, only platform-gated rows remain open, 0 new findings filed). Per skill rules ("Stop early when there is nothing to do. If an iteration finds an empty dispatchable set and files no new findings, report 'no further work' and stop the run rather than spinning empty iterations"), concluded run after Iteration 1 without spinning empty Iterations 2–5.
+
+## Concurrent workstream dispatch (2026-10-09, Wave 30) — host quiescence confirmation
+
+- **Mode:** rolling drain per dispatch-wave SKILL (N=12 ceiling requested). **Host:** Windows (x86_64-pc-windows-msvc); Mock + Win32 native active; GTK and Cocoa runtime evidence host-gated.
+- **Preconditions (SKILL Step 1):** Re-read newest dispatch section (Wave 29 / Dev Cycle Session 3). Re-read entire active backlog. `python scripts/check_backlog.py` (64 rows, 0 issues, 19 archive warnings only); no live sibling claims conflicting with dispatchable work.
+- **Backlog inventory & classification (27 active rows):**
+  - **Parent epics & trackers (9 rows):** B-753 (nrg-e2e), B-920 (system tray), B-1037 (action showcase), B-1068 (benchmark non-Tauri remainder; W1 children B-1113..B-1117 done), B-1077 (rename epic), B-1080 (owned layout epic), B-573 (CAP-008 extended windows parent), B-575 (CAP-009 drag parent), B-576 (CAP-010 motion/timers parent). All tracker rows; do not claim.
+  - **Linux GTK-gated (5 rows):** B-970 (gui_keyboard allocation), B-438 (GTK visual triage), B-993 (GTK CanvasSurface evidence), B-1063 (GTK widget/app rendering), B-1098 (owned layout GTK runtime allocation). Requires Linux GTK4 display host.
+  - **macOS Cocoa-gated (2 rows):** B-1099 (owned layout Cocoa frames/Retina), B-1100 (owned layout cutover; depends on B-1098 & B-1099). Requires macOS runtime host.
+  - **Benchmark hardware & comparative lanes (7 rows):** B-776 (Win32/Cocoa task measurement campaigns), B-777 (competitive report publication), B-778 (canvas comparison extension), B-780 (Tauri task adapters), B-781 (nrg vs Tauri sustained responsiveness), B-784 (large-grid adapters), B-785 (reproducible proof bundles). Awaiting prerequisite campaign completion.
+  - **Multi-platform cross-backend (2 rows):** B-1023 (widget-family feature slicing; requires simultaneous GTK/Win32/Cocoa implementations), B-1047 (CAP-009 Phase 2 native drag sessions; requires GTK/Cocoa/Win32 native drag integration).
+  - **Operator-gated (2 rows):** B-1086 (local checkout directory and GitHub remote cutover; claimed by GitHub Copilot), B-1090 (optional destructive git history rewrite).
+- **Lanes dispatched:** 0. Concurrency ceiling N=12 requested; 0 host-dispatchable items exist on this Windows host. As required by SKILL Step 1 & Step 3: *"Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it."*
+- **Gates run:** `python scripts/check_backlog.py` (0 issues); `python scripts/check_all.py` (25/25 passed); `cargo check --examples` (clean); `git diff --check` (clean).
+- **Stop reason:** **Quiescence** — all host-dispatchable work on this host is complete. No open, unblocked, non-tracker rows remain.
+- **Record rules followed:** No git commits or pushes performed; reviewable diff preserved in working tree for operator sign-off; single contiguous table preserved.
