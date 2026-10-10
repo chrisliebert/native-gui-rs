@@ -143,11 +143,6 @@ pub use properties::{
 };
 #[cfg(feature = "routes")]
 pub use routes::Routes;
-#[deprecated(
-    since = "1.1.0",
-    note = "use native_gui_core::layout::* instead of direct taffy re-exports; scheduled for removal in 2.0.0 (B-1100)"
-)]
-pub use taffy;
 pub use theme::{
     HighContrastPreset, Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride,
     ThemeSpacing, ThemeTypography,

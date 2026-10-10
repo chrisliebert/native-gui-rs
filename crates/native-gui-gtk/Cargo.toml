@@ -14,7 +14,6 @@ include = [
 
 [dependencies]
 native-gui-core = { workspace = true, default-features = false, features = ["displays"] }
-taffy = { workspace = true }
 gtk4 = { workspace = true }
 gdk4-wayland = { workspace = true }
 gdk4-x11 = { workspace = true }
