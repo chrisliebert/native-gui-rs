@@ -73,6 +73,8 @@ fn main() {
     cocoa_system_tray_contract(&mut ui);
     cocoa_run_loop_wake_contract(&mut ui);
     cocoa_owned_layout_engine_contract(&mut ui);
+    #[cfg(feature = "e2e")]
+    cocoa_interactive_event_loop_and_e2e_contract();
 }
 
 #[cfg(all(
@@ -1334,6 +1336,135 @@ fn cocoa_owned_layout_engine_contract(ui: &mut Ui<MacosBackend>) {
 
     ui.remove(window).expect("remove contract window");
     eprintln!("PASS Cocoa owned layout engine contract (invariants, reflow, collapse, multi-root, Retina, capture)");
+}
+
+#[cfg(all(
+    target_os = "macos",
+    feature = "cocoa-backend",
+    feature = "e2e"
+))]
+fn cocoa_interactive_event_loop_and_e2e_contract() {
+    use native_gui::e2e::{Capability, Driver, InputMode, Locator, Operation, CaptureTarget};
+    use native_gui::LoopFlow;
+    use std::rc::Rc;
+    use std::cell::RefCell;
+
+    let backend = MacosBackend::new().expect("create backend");
+    let mut ui = Ui::new(backend);
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Cocoa Interactive Contract"))
+        .expect("create window");
+    ui.set_size(window, 640, 480).expect("set initial window size");
+
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("create container");
+    ui.attach(window, container).expect("attach container");
+
+    let button = ui
+        .create(WidgetKind::Button, Some("Action Button"))
+        .expect("create button");
+    ui.attach(container, button).expect("attach button");
+
+    let entry = ui
+        .create(WidgetKind::TextInput, None)
+        .expect("create text input");
+    ui.attach(container, entry).expect("attach text input");
+
+    let area = ui
+        .create(WidgetKind::TextArea, None)
+        .expect("create text area");
+    ui.attach(container, area).expect("attach text area");
+
+    let check = ui
+        .create(WidgetKind::Checkbox, Some("Agree"))
+        .expect("create checkbox");
+    ui.attach(container, check).expect("attach checkbox");
+
+    ui.show(window).expect("show window");
+
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let observed = Rc::clone(&events);
+    let mut driver = Driver::new(ui, move |_ui: &mut Ui<MacosBackend>, event: UiEvent| {
+        observed.borrow_mut().push(event);
+        Ok(LoopFlow::Continue)
+    });
+
+    let button_elem = driver.expect_one(&Locator::id(button)).expect("locate button");
+    let entry_elem = driver.expect_one(&Locator::id(entry)).expect("locate text input");
+    let area_elem = driver.expect_one(&Locator::id(area)).expect("locate text area");
+    let check_elem = driver.expect_one(&Locator::id(check)).expect("locate checkbox");
+
+    // 1. Capability Queries
+    assert_eq!(
+        driver.capability(&button_elem, Operation::Click).expect("button click cap"),
+        Capability::Supported { mode: InputMode::SemanticNative }
+    );
+    assert_eq!(
+        driver.capability(&entry_elem, Operation::TypeText).expect("entry type text cap"),
+        Capability::Supported { mode: InputMode::SemanticNative }
+    );
+    assert_eq!(
+        driver.capability(&check_elem, Operation::Check).expect("check cap"),
+        Capability::Supported { mode: InputMode::SemanticNative }
+    );
+    assert!(matches!(
+        driver.capability(&button_elem, Operation::TypeText).expect("unsupported op"),
+        Capability::Unsupported { .. }
+    ));
+
+    // 2. Interactive Click Action -> UiEvent::Clicked
+    button_elem.click(&mut driver).expect("click button");
+    assert_eq!(button_elem.text(&driver).expect("button text"), "Action Button");
+    assert!(
+        events.borrow().iter().any(|event| matches!(event, UiEvent::Clicked { widget_id } if *widget_id == button)),
+        "AppKit button click delivered UiEvent::Clicked"
+    );
+
+    // 3. Interactive Text Input -> AppKit field editor & readback
+    entry_elem.type_text(&mut driver, "Typed String").expect("type text into entry");
+    assert_eq!(entry_elem.text(&driver).expect("entry text readback"), "Typed String");
+
+    area_elem.type_text(&mut driver, "Multiline Area").expect("type text into area");
+    assert_eq!(area_elem.text(&driver).expect("area text readback"), "Multiline Area");
+
+    // Invalid argument refusal (NUL byte rejected by Cocoa)
+    assert!(
+        driver.ui_mut().backend_mut().e2e_type_text(entry, "invalid\0nul").is_err(),
+        "Cocoa rejects NUL bytes in text input"
+    );
+
+    // 4. Interactive Checkbox Toggle -> State & Event
+    check_elem.check(&mut driver, true).expect("check checkbox");
+    assert!(check_elem.is_checked(&driver).expect("checkbox is checked"));
+    assert!(
+        events.borrow().iter().any(|event| matches!(event, UiEvent::Clicked { widget_id } if *widget_id == check)),
+        "AppKit checkbox toggle delivered UiEvent::Clicked"
+    );
+    check_elem.check(&mut driver, false).expect("uncheck checkbox");
+    assert!(!check_elem.is_checked(&driver).expect("checkbox is unchecked"));
+
+    // 5. Focus Traversal
+    driver.ui_mut().focus(entry).expect("set focus to entry");
+    driver.ui_mut().focus(button).expect("set focus to button");
+
+    // 6. Window Resize and Layout Reflow
+    driver.ui_mut().set_size(window, 800, 600).expect("resize window");
+    driver.ui_mut().compute_layout(window, 800.0, 600.0).expect("recompute layout");
+
+    // 7. Screenshots via E2E Driver
+    let elem_shot = driver.screenshot(CaptureTarget::Element(Locator::id(button))).expect("element screenshot");
+    assert!(elem_shot.width() > 0 && elem_shot.height() > 0);
+    assert_eq!(elem_shot.data().len(), (elem_shot.width() * elem_shot.height() * 4) as usize);
+
+    let win_shot = driver.screenshot(CaptureTarget::Window(window)).expect("window screenshot");
+    assert!(win_shot.width() > 0 && win_shot.height() > 0);
+    assert_eq!(win_shot.data().len(), (win_shot.width() * win_shot.height() * 4) as usize);
+
+    // Teardown
+    driver.ui_mut().remove(window).expect("remove window");
+    eprintln!("PASS Cocoa live interactive event loop and E2E contract (click, type_text, check, focus, resize, screenshot)");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]

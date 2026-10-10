@@ -7,6 +7,8 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- Verified live interactive Cocoa window event loop and E2E contract on macOS (B-1121):
+  Implemented `cocoa_interactive_event_loop_and_e2e_contract` in `tests/cocoa_contracts.rs` covering AppKit event bridge click dispatch to `UiEvent::Clicked`, interactive text input across `TextInput` and `TextArea` with text readback, invalid NUL byte rejection contract, checkbox interactive toggle and click events, keyboard focus traversal, dynamic window resize reflow, and E2E element/window RGBA screenshot capture.
 - Fixed the Cocoa Calendar picker showing time/clock elements instead of a date
   grid by configuring AppKit's year-month-day date elements (B-1124).
 - Refreshed macOS screenshot capture suite across all supported examples and synchronized visual gallery (B-1123):
