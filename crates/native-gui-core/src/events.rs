@@ -332,7 +332,7 @@ pub enum UiEvent {
     /// Pointer input on a canvas widget.
     ///
     /// Coordinate contract (EVENT-009, B-526): `x` and `y` are **logical**
-    /// (96-DPI) coordinates matching the space Taffy lays the widget out in.
+    /// (96-DPI) coordinates matching the space the layout engine lays the widget out in.
     /// A lane that receives physical pixels from the OS (Win32 under
     /// Per-Monitor v2) reports its display scale through
     /// [`crate::Backend::widget_scale_factor`]; [`crate::Ui`] inverts that

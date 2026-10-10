@@ -56,7 +56,7 @@ fn main() {
         .render(&mut app)
         .expect("Failed to render declarative UI");
 
-    // Compute a padded, spaced layout using Taffy and apply bounds natively.
+    // Compute a padded, spaced layout and apply bounds natively.
     ui.set_size(root_id, 520, 160)
         .expect("size declarative window");
     ui.compute_layout(root_id, 520.0, 160.0)

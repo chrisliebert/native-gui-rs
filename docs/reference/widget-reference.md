@@ -7,7 +7,7 @@ you need. This reference covers all 32 shared `WidgetKind` variants in `native-g
 [Native appearance](#one-api-native-appearance) ·
 [Composition](#compose-a-widget-tree) ·
 [Shared APIs](#shared-option-model) ·
-[Layout Node Field Mapping](#layout-node-field-mapping-native-gui--taffy--wxsizer-equivalent) ·
+[Layout Node Field Mapping](#layout-node-field-mapping-native-gui--layout-engine--wxsizer-equivalent) ·
 [Widget details](#widget-details) ·
 [Run an example](#try-a-widget)
 
@@ -180,7 +180,7 @@ and the Mock implementation, not in screenshots or native capability flags.
 Most widgets can use these shared APIs:
 - `Ui::set_size(widget_id, width, height)`
 - `Ui::set_flex_grow(widget_id, grow)` — share of the parent container's spare main-axis space on each layout pass (imperative twin of `Node::flex_grow`, B-810); a `set_size` request becomes the basis, so pinned panes still grow when a layout-root window is enlarged
-- `Ui::set_min_size(widget_id, width, height)` / `Ui::min_size(widget_id)` — a layout minimum that, unlike `set_size`, pins neither axis: the pane keeps at least this footprint when the window shrinks and still stretches when it grows; `(0, 0)` clears it (B-819, see `docs/guides/resize-guidelines.md`). The floor reaches the backend (B-883): the shared taffy pass honours it on every backend, and the Win32 **automatic** layout (used when the window is not a layout root, so taffy never runs) now applies it as a `max(natural, minimum)` size floor too, including through its cross-axis cap, main-axis shrink and split-ratio stages. **Divergence:** the GTK and Cocoa native flow layouts size a child from `set_size` or its natural size and do not consult `set_min_size`, so on a non-layout-root window in those lanes a min-size-only widget falls back to its natural size — pin the geometry with `set_size` there. Layout roots also re-run their layout pass at the last window size before the next event poll after `show`/`hide`/`set_size`/`attach` invalidations
+- `Ui::set_min_size(widget_id, width, height)` / `Ui::min_size(widget_id)` — a layout minimum that, unlike `set_size`, pins neither axis: the pane keeps at least this footprint when the window shrinks and still stretches when it grows; `(0, 0)` clears it (B-819, see `docs/guides/resize-guidelines.md`). The floor reaches the backend (B-883): the shared layout pass honours it on every backend, and the Win32 **automatic** layout (used when the window is not a layout root, so layout never runs) now applies it as a `max(natural, minimum)` size floor too, including through its cross-axis cap, main-axis shrink and split-ratio stages. **Divergence:** the GTK and Cocoa native flow layouts size a child from `set_size` or its natural size and do not consult `set_min_size`, so on a non-layout-root window in those lanes a min-size-only widget falls back to its natural size — pin the geometry with `set_size` there. Layout roots also re-run their layout pass at the last window size before the next event poll after `show`/`hide`/`set_size`/`attach` invalidations
 - `Ui::set_position(widget_id, x, y)`
 - `Ui::set_background_color(widget_id, Color::rgb(r, g, b))` — GTK paints via CSS, Win32 paints child controls via `WM_CTLCOLOR*` brush props (B-011) and flips push buttons to owner-draw so the face actually paints (B-360), Mock records the color.
 - `Ui::set_text(widget_id, text)`
@@ -345,11 +345,11 @@ core is the reference adopter: its former per-column dirty flags are now
 `Bindings`, with `mock_todo_board` asserting zero idle writes before and after
 mutations.
 
-## Layout Node Field Mapping (native-gui → taffy → wxSizer equivalent)
+## Layout Node Field Mapping (native-gui → layout engine → wxSizer equivalent)
 
-The declarative layout API (`native_gui::declarative::Node`, rendered via `DeclarativeUi::render`) combines flexbox and CSS Grid layout algorithms (backed by `taffy`) with native container property forwarding. Desktop developers familiar with wxWidgets sizers (`wxBoxSizer`, `wxWrapSizer`, `wxGridBagSizer`, `wxFlexGridSizer`) can map concepts directly to `Node` fields and builder methods:
+The declarative layout API (`native_gui::declarative::Node`, rendered via `DeclarativeUi::render`) combines flexbox and CSS Grid layout algorithms (backed by the repository-owned layout engine) with native container property forwarding. Desktop developers familiar with wxWidgets sizers (`wxBoxSizer`, `wxWrapSizer`, `wxGridBagSizer`, `wxFlexGridSizer`) can map concepts directly to `Node` fields and builder methods:
 
-| native-gui `Node` Builder / Field | Taffy `Style` Property | wxWidgets Equivalent | Description & Behavior |
+| native-gui `Node` Builder / Field | `Style` Property | wxWidgets Equivalent | Description & Behavior |
 |---|---|---|---|
 | `.size(w, h)` | `style.size` + `Ui::set_size` for Window | `wxWindow::SetSize` / fixed sizer dimensions | A Window with two explicit lengths forwards rounded positive logical pixels to the native backend before show. Invalid/non-finite/out-of-range window lengths fail before creation. Child lengths, auto/percentage windows and mixed relative/length window sizes retain layout-only behavior (B-1059; app cleanup/native capture remains B-1055). |
 | `.align_self(AlignSelf)` / `align_self` | `style.align_self` | `wxALIGN_NOT`, `wxALIGN_CENTER`, `wxALIGN_RIGHT`, `wxALIGN_BOTTOM`, `wxEXPAND` in `wxSizer::Add(..., flags)` | Overrides cross-axis alignment for an individual child within flexbox/grid containers. |
@@ -525,7 +525,7 @@ does not imply every backend supports every option.
   - `Ui::set_container_padding(...)` (uniform inset between the edges and the flow children)
   - `Ui::attach(parent, child)`
 - Events: none container-specific.
-- Layout mapping (DX-006b): the model keeps the taffy tree in sync on both axes; GTK maps the gap to the container box's `spacing` and the padding to a per-widget CSS rule, the Win32 planner replaces its default 8 px flow gap and insets the content box, and position-driven lanes honour the computed layout. `SplitPane` keeps its ratio semantics and refuses both setters with the typed `UnsupportedWidget` guard.
+- Layout mapping (DX-006b): the model keeps the layout tree in sync on both axes; GTK maps the gap to the container box's `spacing` and the padding to a per-widget CSS rule, the Win32 planner replaces its default 8 px flow gap and insets the content box, and position-driven lanes honour the computed layout. `SplitPane` keeps its ratio semantics and refuses both setters with the typed `UnsupportedWidget` guard.
 - GTK computed-layout note (B-744): non-scrolling container viewports bound
   descendant minima without showing scrollbars; explicitly enabled scrolling
   retains its native policy. Manual unsized containers keep natural sizing.
@@ -679,7 +679,7 @@ does not imply every backend supports every option.
   - `Ui::min_tabs_height(tabs)` / `Ui::tabs_min_height(tabs)` — resolves the dynamic minimum height floor for the tab strip
 - Layout & natural sizing:
   - Dynamic DPI/typography-aware natural height resolution (B-662): `min_tabs_height` queries the active backend via `backend.natural_size(id)`, dynamically honoring platform typography metrics, font scaling, and display density for native tab bars (e.g. GTK header bars, Win32 tab controls, Cocoa segmented controls).
-  - Fallback floor: When the backend reports no natural measurement or returns zero (e.g. childless tabs or headless Mock), the tab strip enforces a 30.0pt minimum height floor (`MIN_TABS_HEIGHT`) preventing empty tab pages from collapsing the tab bar to zero height or distorting downstream Taffy layout. Updating tab labels via `Ui::set_tab_items` triggers layout invalidation to re-evaluate dynamic tab strip bounds.
+  - Fallback floor: When the backend reports no natural measurement or returns zero (e.g. childless tabs or headless Mock), the tab strip enforces a 30.0pt minimum height floor (`MIN_TABS_HEIGHT`) preventing empty tab pages from collapsing the tab bar to zero height or distorting downstream layout. Updating tab labels via `Ui::set_tab_items` triggers layout invalidation to re-evaluate dynamic tab strip bounds.
 - Events: `UiEvent::SelectionChanged`.
 - Example: [gui_widget_tabs.rs](../../apps/native-gui-examples/examples/gui_widget_tabs.rs)
 
@@ -1182,7 +1182,7 @@ shows text overlapping column boundaries, tracked as B-670.*
 ### System Tray and Status Icons
 
 - Capability: Application-level notification area / system status bar icon service (CAP-006, CAP-007, B-920, B-957, B-958).
-- Architecture: System tray icons are owned directly by `Ui<B>` outside the hierarchical layout tree; they do not have a `WidgetId` and do not participate in Taffy layout.
+- Architecture: System tray icons are owned directly by `Ui<B>` outside the hierarchical layout tree; they do not have a `WidgetId` and do not participate in hierarchical layout.
 - Key specification: `TrayIconSpec { id, tooltip, menu, visible, icon_bytes }`.
 - Icon encoding contract: `icon_bytes` is one shared payload, not a per-lane format. Its portable shape is a **square straight-alpha RGBA raster** — `side * side * 4` bytes in row-major order, the same layout as `StockIcon` (CAP-006 section 4.3); Win32 consumes exactly that shape and premultiplies it into a `HICON`. A lane whose native image loader recognises container formats may *additionally* accept an **encoded image** (Cocoa sniffs PNG, TIFF, ICNS, JPEG, GIF, BMP and the ISO base media `ftyp` family and hands the bytes to `NSImage`). A payload that fits neither shape is refused with a typed error rather than silently replaced by default art, and `None` leaves the icon on the platform default image. Cocoa also premultiplies the raster, mirroring the canvas surface path.
 - Common APIs:

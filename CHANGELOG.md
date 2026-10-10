@@ -16,9 +16,14 @@ The format is based on Keep a Changelog.
   Historical backlog, defense records, and changelog entries keep the old name
   where changing them would falsify the record. The local checkout folder and
   GitHub remote rename remain operator actions (B-1086).
-- Serde and `serde_json` are no longer enabled by the default `full` feature.
-  Enable `serde` explicitly for serialization derives and JSON window-state
-  helpers; the geometry model and display-clamping APIs remain available without it.
+- Cut over to repository-owned layout engine as sole solver (B-1100):
+  The repository-owned layout engine (`LayoutTree`, `box_sizing`, `flex`, `wrap`, `grid`) in `crates/native-gui-core/src/layout/` is now the sole solver for `Ui<B>`. Removed dual-engine bridge code, runtime selector, and converter methods.
+- Replaced legacy layout dependency and sanitized active project references (B-1119):
+  Removed `taffy` from workspace manifests and lockfiles across all crates and tools. Sanitized all active code comments, tests, examples, tools, and documentation across `crates/`, `apps/`, `tools/`, and `docs/`. Preserved frozen fixture corpus and historical records without rewriting Git history.
+
+### Removed
+- Removed external `taffy` dependency from all workspace packages, examples, tools, and lockfiles (B-1100, B-1119).
+- Removed deprecated `LayoutEngine` enum, `set_layout_engine` bridge API, and dual-engine adapter code (B-1100).
 
 ### Added
 - Win32 ChooseColorW and ChooseFontW native common dialog integration (B-1118): implemented native Windows dialog pickers in `crates/native-gui-win32/src/lib.rs` for `ColorDialog` and `FontDialog`, unblocking authentic OS picker display and retirement of mock screenshot seeders in the Windows screenshot gallery (B-1110).
