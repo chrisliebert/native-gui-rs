@@ -35,18 +35,16 @@ The desktop roadmap provides the architectural foundation: M4 establishes the UI
 | M17 | Embedded GPU & Canvas degradation | GPU surface capability discovery, degradation contract, and Metal bridge (CAP-022, CAP-026) | P3 | M | Planned |
 | M18 | Competitive task benchmarks | Equivalent forms, data-table and live-log jobs versus Rust GUI alternatives; reproducible KPI deltas and evidence-gated reports | P1 | L | Planned |
 | M19 | Native end-to-end automation | Owned in-process driver, locators, native actions, bounded waits and window/widget/dialog captures behind opt-in `e2e` feature | P1 | XL | In progress (core and initial native adapters) |
-| M20 | Original owned layout engine | Replace Taffy with repository-owned Rust algorithms and public types; verified flex/grid, native allocation and versioned migration | P1 | XL | Planned |
+| M20 | Original owned layout engine | Delivered repository-owned Rust algorithms and public types; verified flex/grid, native allocation and clean dependency removal | P1 | XL | Completed |
 
 **M20 scope:** the [owned layout engine specification](../design/owned-layout-engine.md)
-and epic B-1080 define the approved direction: original code, not a vendored
-Taffy fork or replacement external solver. B-1082 freezes the supported
-contract and raw-API migration; B-1084/B-1087 establish the API boundary and
-independent corpus/baselines. B-1089, B-1091-B-1096 implement and gate the solver;
-B-1097-B-1099 require separate Win32, GTK4 and Cocoa runtime evidence.
-B-1100 removes the dependency, temporary oracle and compatibility exports only
-after those gates pass. Taffy remains the current engine; planning does not
-establish implementation or parity. Performance/tolerance budgets and breaking
-version policy are approval gates, not measured guarantees or a delivery date.
+and epic B-1080 delivered the approved direction: original code, replacing
+the external solver with repository-owned algorithms across all platforms.
+B-1082 froze the supported contract; B-1084/B-1087 established the API boundary
+and independent corpus/baselines; B-1089, B-1091-B-1096 implemented and gated the
+solver; B-1097-B-1099 provided separate Win32, GTK4 and Cocoa runtime evidence;
+B-1100 and B-1119 completed full cutover and removed the external dependency,
+bridge code, and active references.
 
 **M18 scope:** the [Competitive Task Benchmark Epic](../prds/competitive-task-benchmarks/epic.md)
 defines Linux-first comparisons against egui, iced, Slint, fltk-rs and required
@@ -276,7 +274,7 @@ Deliverables:
 
 - Proposed pre-flight capability discovery: `Ui::supports_capability("vulkan_surface")` and typed `GpuSurfaceCapabilities` (CAP-026).
 - Proposed error taxonomy replacing `UnsupportedWidget("vulkan_canvas")` with `GuiError::UnsupportedCapability("vulkan_surface")` across the backends.
-- Proposed degradation policy (`StrictFail`, `DiagnosticPlaceholder`, `Canvas2DFallback`) to preserve Taffy layout geometry when hardware acceleration is unavailable.
+- Proposed degradation policy (`StrictFail`, `DiagnosticPlaceholder`, `Canvas2DFallback`) to preserve layout geometry when hardware acceleration is unavailable.
 - Proposed diagnostic-placeholder rendering contract with theme-aware borders and platform diagnostic badges.
 - Native Apple Silicon Metal surface bridging (`MetalCanvas` / `CAMetalLayer` with `raw-window-handle` v0.6 support).
 - Headless Mock bisimulation allowing programmatic capability toggling in CI.

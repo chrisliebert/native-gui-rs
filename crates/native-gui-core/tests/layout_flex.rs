@@ -1,7 +1,7 @@
 //! Comprehensive test suite for single-line flex layout engine (B-1092 / B-1080).
 //!
 //! Validates:
-//! - All 12 frozen flex fixtures FIX-FLX-001 through FIX-FLX-012 against hand-derived and Taffy oracle geometry.
+//! - All 12 frozen flex fixtures FIX-FLX-001 through FIX-FLX-012 against hand-derived and frozen oracle geometry.
 //! - Row, Column, RowReverse, ColumnReverse ordering.
 //! - Iterative constrained flex grow with max-size freezing (FIX-FLX-003).
 //! - Iterative constrained flex shrink with min-size floor freezing and zero-shrink items (FIX-FLX-004, FIX-FLX-005).

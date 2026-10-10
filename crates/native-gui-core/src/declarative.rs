@@ -143,7 +143,7 @@ impl<'a> Node<'a> {
     /// also forwarded to the backend container's flow spacing ([`Ui::set_container_gap`])
     /// during [`DeclarativeUi::render`]. This aligns native flow containers (such as
     /// GTK4, whose flow containers pack children into a `GtkBox` ignoring
-    /// computed Taffy coordinates) with the shared layout model.
+    /// computed layout coordinates) with the shared layout model.
     pub fn gap(mut self, width: f32, height: f32) -> Self {
         let flow_gap = match self.direction {
             Some(ContainerDirection::Vertical) => height,
@@ -353,7 +353,7 @@ impl Button {
 ///
 /// GTK flow containers (`Container`, `GroupBox`) lay their flow children out
 /// natively using an internal `gtk::Box` container rather than placing each
-/// child at Taffy-computed absolute coordinates. Because of this:
+/// child at layout-computed absolute coordinates. Because of this:
 ///
 /// 1. Spacing between flow children is governed by the box spacing
 ///    ([`Ui::set_container_gap`]).
@@ -362,7 +362,7 @@ impl Button {
 ///
 /// During [`DeclarativeUi::render`], [`Node::padding`] and [`Node::gap`]
 /// are forwarded directly to these backend container properties, ensuring that
-/// the native GTK box and the shared Taffy layout agree on child spacing and
+/// the native GTK box and the shared layout agree on child spacing and
 /// margins across all supported backends (Mock, GTK4, Win32).
 pub trait DeclarativeUi {
     /// Renders a declarative [`Node`] tree into the `Ui` engine, creating and
@@ -740,8 +740,8 @@ impl DataGrid {
 /// message, the same way an unknown kind does: a wrong attribute is a
 /// programming error, not a runtime condition. `gap`/`padding` are uniform
 /// flow-container spacing; in dynamic trees, [`Node::gap`] and [`Node::padding`]
-/// forward flow spacing to backend container properties while configuring Taffy
-/// flexbox styles.
+/// forward flow spacing to backend container properties while configuring flexbox
+/// layout styles.
 ///
 /// # `ui!` versus `Node`
 ///

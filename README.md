@@ -268,7 +268,7 @@ flowchart TB
         MODEL["WidgetKind / WidgetSpec / WidgetId / Color"]
         EVENTS["UiEvent + dispatch_events / run_until_closed"]
         MENUS["Menus - MenuId / MenuItemId"]
-        LAYOUT["declarative.rs + Taffy layout"]
+        LAYOUT["declarative.rs + layout engine"]
         STATE["state.rs - reactive signals (Signal&lt;T&gt;)"]
     end
 

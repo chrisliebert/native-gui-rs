@@ -52,7 +52,7 @@ The model has exactly one coordinate space, and it is logical:
 
 - Everything an application or the shared model expresses is in **logical pixels** —
   `WidgetSpec` size/position/gap/padding (`crates/native-gui-core/src/widgets.rs`), theme spacing
-  (`crates/native-gui-core/src/theme.rs`), and `Ui::compute_layout`, which runs the shared Taffy engine
+  (`crates/native-gui-core/src/theme.rs`), and `Ui::compute_layout`, which runs the shared layout engine
   over the logical tree (`crates/native-gui-core/src/ui.rs`).
 - Physical values exist only at the boundary — for example `DisplayInfo` bounds are
   physical pixels (`crates/native-gui-core/src/displays.rs`), and the Win32 grid's row/column overrides are
@@ -72,7 +72,7 @@ Per lane, the mapping is one-way, logical → device, applied at rendering time:
   repeated layout cannot accumulate drift. The real-scale drift run is B-548's
   `win32_layout_scaling_real_dpi_end_to_end` + `dpi_awareness_is_declared_for_backend_windows`;
   the explicit 150% only needs a true-scaled host (B-558).
-- **GTK4** speaks logical CSS pixels: Taffy's output maps 1:1 and physical scaling is
+- **GTK4** speaks logical CSS pixels: the layout engine's output maps 1:1 and physical scaling is
   the compositor's job. The lane reads monitor scale factors for display metrics
   (`crates/native-gui-gtk/src/lib.rs`).
 
@@ -80,7 +80,7 @@ The reverse input direction is normalized by the shared `Ui` event path (EVENT-0
 B-526): before returning each `PointerDown`, `PointerMove`, or `PointerUp` from
 `wait_event`/`poll_event`, it divides the backend-provided `x` and `y` by
 `max(Backend::widget_scale_factor(widget_id), 1.0)`. Applications receive widget-local
-logical pixels at the 96-DPI baseline, matching Taffy's layout space. The backend
+logical pixels at the 96-DPI baseline, matching the layout space. The backend
 method defaults to `1.0`; a lane that does not report physical-pixel pointer input
 therefore leaves coordinates unchanged, and scales below `1.0` are also treated as
 identity. `Ui::logical_pointer_projection` remains available for raw positions that

@@ -373,7 +373,7 @@ fn main() {
     // B-878: the menu bar lives in the window's non-client frame, so it must
     // exist before the content size is applied. Sizing first expands the frame
     // for a menu-less window; adding the menu then shrinks the client area
-    // below the taffy layout computed for `editor_height`, clipping the bottom
+    // below the layout computed for `editor_height`, clipping the bottom
     // bar (Apply/Toggle) and letting the status overlap it. Re-applying the
     // size now that the menu is attached grows the frame so the client area is
     // exactly `editor_width` × `editor_height` again.

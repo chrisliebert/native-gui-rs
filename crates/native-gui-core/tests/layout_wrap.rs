@@ -1,7 +1,7 @@
 //! Comprehensive test suite for flex wrapping and nested reflow engine (B-1093 / B-1080).
 //!
 //! Validates:
-//! - All 6 frozen wrapping fixtures FIX-WRP-001 through FIX-WRP-006 against hand-derived and Taffy oracle geometry.
+//! - All 6 frozen wrapping fixtures FIX-WRP-001 through FIX-WRP-006 against hand-derived and frozen oracle geometry.
 //! - Multi-line row wrapping with main/cross gaps (FIX-WRP-001).
 //! - Multi-line column wrapping (FIX-WRP-002).
 //! - FlexWrap::WrapReverse cross stacking inversion (FIX-WRP-003).

@@ -5,7 +5,7 @@
 //!
 //! Tray icons are application-level services owned directly by [`Ui`](crate::Ui),
 //! outside the hierarchical layout tree: they do not have a `WidgetId` and do
-//! not participate in Taffy layout.
+//! not participate in hierarchical layout.
 
 use std::fmt;
 
