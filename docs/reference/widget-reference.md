@@ -767,6 +767,8 @@ does not imply every backend supports every option.
   - `link_url` (target URL)
 - Common APIs: `Ui::set_link_url(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::LinkActivated`.
+- Cocoa clicks also ask `NSWorkspace` to open the configured URL with the default
+  application; a launch failure is logged and `LinkActivated` is still emitted.
 - Example: [gui_widget_link_label.rs](../../apps/native-gui-examples/examples/gui_widget_link_label.rs)
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa |

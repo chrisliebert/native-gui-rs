@@ -322,6 +322,10 @@ const NS_MODAL_RESPONSE_OK: i64 = 1;
 const NS_ALERT_STYLE_WARNING: i64 = 0;
 const NS_ALERT_STYLE_INFORMATIONAL: i64 = 1;
 const NS_ALERT_STYLE_CRITICAL: i64 = 2;
+/// `NSDatePickerStyleClockAndCalendar`.
+const NS_DATE_PICKER_STYLE_CLOCK_AND_CALENDAR: u64 = 1;
+/// `NSDatePickerElementFlagYearMonthDay`; excludes the time-of-day elements.
+const NS_DATE_PICKER_ELEMENTS_YEAR_MONTH_DAY: u64 = 0x00e0;
 /// `NSCompositingOperationSourceOver`, used when drawing canvas images.
 const NS_COMPOSITING_OPERATION_SOURCE_OVER: i64 = 2;
 /// Pasteboard type for plain UTF-8 text (`NSPasteboardTypeString`).
@@ -887,6 +891,38 @@ fn push_bridged_event(event: UiEvent) {
     BRIDGED_EVENTS.with(|queue| queue.borrow_mut().push_back(event));
 }
 
+fn link_action_event(
+    widget_id: u64,
+    open_url: impl FnOnce(&str) -> Result<(), String>,
+) -> Option<UiEvent> {
+    let url = LINK_URLS.with(|urls| urls.borrow().get(&widget_id).cloned())?;
+    if let Err(error) = open_url(&url) {
+        eprintln!("Cocoa LinkLabel could not open {url:?}: {error}");
+    }
+    Some(UiEvent::LinkActivated {
+        widget_id: WidgetId(widget_id),
+        url,
+    })
+}
+
+fn open_link_url(url: &str) -> Result<(), String> {
+    // SAFETY: AppKit calls this on its main thread, ownership is balanced, and selectors match their ABI.
+    unsafe {
+        let url_string = make_nsstring(url);
+        let native_url: id = msg_send![class!(NSURL), URLWithString: url_string];
+        release_object(url_string);
+        if native_url == nil {
+            return Err("NSURL rejected the destination".to_owned());
+        }
+        let workspace: id = msg_send![class!(NSWorkspace), sharedWorkspace];
+        let opened: Bool = msg_send![workspace, openURL: native_url];
+        if opened == NO {
+            return Err("NSWorkspace did not open the destination".to_owned());
+        }
+        Ok(())
+    }
+}
+
 fn drain_bridged_events() -> Vec<UiEvent> {
     BRIDGED_EVENTS.with(|queue| queue.borrow_mut().drain(..).collect())
 }
@@ -913,11 +949,8 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
             ACTION_KIND_TRAY_CLICK => UiEvent::Clicked {
                 widget_id: WidgetId(first),
             },
-            ACTION_KIND_LINK => match LINK_URLS.with(|urls| urls.borrow().get(&first).cloned()) {
-                Some(url) => UiEvent::LinkActivated {
-                    widget_id: WidgetId(first),
-                    url,
-                },
+            ACTION_KIND_LINK => match link_action_event(first, open_link_url) {
+                Some(event) => event,
                 None => return,
             },
             ACTION_KIND_FILE_CHOOSER => {
@@ -8591,8 +8624,9 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 let selected_date = appkit_calendar_date(selected_date)?;
                 let picker: id = msg_send![class!(NSDatePicker), alloc];
                 let picker: id = msg_send![picker, initWithFrame: rect];
-                let _: () = msg_send![picker, setDatePickerStyle: 1u64];
-                let _: () = msg_send![picker, setDatePickerElements: 0x000eu64];
+                let _: () =
+                    msg_send![picker, setDatePickerStyle: NS_DATE_PICKER_STYLE_CLOCK_AND_CALENDAR];
+                let _: () = msg_send![picker, setDatePickerElements: NS_DATE_PICKER_ELEMENTS_YEAR_MONTH_DAY];
                 if let Some(date) = min_date {
                     let _: () = msg_send![picker, setMinDate: date];
                 }
@@ -13199,38 +13233,34 @@ mod tests {
         }
     }
 
-    /// The link bridge reports `LinkActivated` with the URL registered for
-    /// the widget and stays silent for a link without one.
+    /// The link bridge opens its registered destination and reports
+    /// `LinkActivated`, without opening anything when no URL is registered.
     #[test]
-    fn link_action_reports_the_registered_url() {
-        let _guard = class_registration_guard();
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        unsafe {
-            LINK_URLS.with(|urls| {
-                urls.borrow_mut()
-                    .insert(11, "https://example.com/native".to_owned());
-            });
-
-            let target = make_action_target(ACTION_KIND_LINK, 11, 0);
-            let _: () = msg_send![target, nativeGuiHandleAction: nil];
-            assert_eq!(
-                drain_bridged_events(),
-                vec![UiEvent::LinkActivated {
-                    widget_id: WidgetId(11),
-                    url: "https://example.com/native".to_owned(),
-                }],
-            );
-            release_object(target);
-
-            LINK_URLS.with(|urls| urls.borrow_mut().remove(&11));
-            let missing = make_action_target(ACTION_KIND_LINK, 12, 0);
-            let _: () = msg_send![missing, nativeGuiHandleAction: nil];
-            assert!(
-                drain_bridged_events().is_empty(),
-                "an unregistered link must not report an activation"
-            );
-            release_object(missing);
-        }
+    fn link_action_opens_and_reports_the_registered_url() {
+        LINK_URLS.with(|urls| {
+            urls.borrow_mut()
+                .insert(11, "https://example.com/native".to_owned());
+        });
+        let mut opened_url = None;
+        let event = link_action_event(11, |url| {
+            opened_url = Some(url.to_owned());
+            Ok(())
+        });
+        assert_eq!(opened_url.as_deref(), Some("https://example.com/native"));
+        assert_eq!(
+            event,
+            Some(UiEvent::LinkActivated {
+                widget_id: WidgetId(11),
+                url: "https://example.com/native".to_owned(),
+            })
+        );
+        LINK_URLS.with(|urls| {
+            urls.borrow_mut().remove(&11);
+        });
+        assert!(
+            link_action_event(12, |_| panic!("unregistered link must not be opened")).is_none(),
+            "an unregistered link must not report an activation"
+        );
     }
 
     /// The image click-gesture bridge reports `Activated` (PG-101 parity).
@@ -14036,6 +14066,14 @@ mod tests {
         let spec = WidgetSpec::new(WidgetId(1), WidgetKind::Calendar)
             .with_calendar_selected_dates(vec![CalendarDate::new(2026, 10, 7)]);
         backend.create_widget(&spec).unwrap();
+        let picker = backend.widgets.get(&WidgetId(1)).unwrap().view;
+        // SAFETY: the backend retains this picker on the main test thread, and both selectors return NSUInteger.
+        unsafe {
+            let style: u64 = msg_send![picker, datePickerStyle];
+            let elements: u64 = msg_send![picker, datePickerElements];
+            assert_eq!(style, NS_DATE_PICKER_STYLE_CLOCK_AND_CALENDAR);
+            assert_eq!(elements, NS_DATE_PICKER_ELEMENTS_YEAR_MONTH_DAY);
+        }
 
         // 1. Calendar single selection mode is supported natively on NSDatePicker
         assert!(backend
@@ -14759,4 +14797,3 @@ mod tests {
         let _ = backend.cancel_timer(t1);
     }
 }
-

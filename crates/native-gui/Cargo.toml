@@ -78,7 +78,10 @@ win32 = ["dep:native-gui-win32"]
 windows-backend = ["win32"]
 cocoa = ["dep:native-gui-cocoa"]
 cocoa-backend = ["cocoa"]
-vulkan-demo = ["native-gui-core/vulkan-demo"]
+# `vulkan-demo` gates only the renderer examples in apps/native-gui-examples,
+# which take `ash` directly behind their own `vulkan-demo` feature; core no
+# longer depends on `ash`, so this flag is a no-op compatibility shim (B-1126).
+vulkan-demo = []
 property-grid = [
     "native-gui-core/property-grid",
     "native-gui-mock?/property-grid",

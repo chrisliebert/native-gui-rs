@@ -1164,6 +1164,7 @@ dependencies = [
 name = "native-gui-examples"
 version = "1.0.0"
 dependencies = [
+ "ash",
  "csv",
  "csv-core",
  "dirs",
