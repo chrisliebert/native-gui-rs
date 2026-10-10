@@ -1154,7 +1154,6 @@ dependencies = [
 name = "native-gui-core"
 version = "1.0.0"
 dependencies = [
- "ash",
  "native-gui-mock",
  "serde",
  "serde_json",

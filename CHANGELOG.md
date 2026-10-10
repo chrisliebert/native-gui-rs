@@ -7,9 +7,6 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
-- `native-gui-core` `serde` feature now enables only `serde`; `serde_json`
-  moved to core dev-dependencies (used solely by its `#[cfg(feature = "serde")]`
-  round-trip tests), so opting into serialization adds no JSON dependency (B-1126).
 - Fixed the Cocoa Calendar picker showing time/clock elements instead of a date
   grid by configuring AppKit's year-month-day date elements (B-1124).
 - Refreshed macOS screenshot capture suite across all supported examples and synchronized visual gallery (B-1123):
@@ -39,7 +36,7 @@ The format is based on Keep a Changelog.
   `native-gui-core` — core never referenced `ash` (`VulkanCanvasHandle` is plain
   integer handles). Vulkan renderer examples now take `ash` directly in
   `native-gui-examples` behind their `vulkan-demo` feature; the facade keeps
-  `vulkan-demo` as a no-op compatibility flag (B-1126).
+  `vulkan-demo` as a no-op compatibility flag (B-1127).
 - Removed external `taffy` dependency from all workspace packages, examples, tools, and lockfiles (B-1100, B-1119).
 - Removed deprecated `LayoutEngine` enum, `set_layout_engine` bridge API, and dual-engine adapter code (B-1100).
 
