@@ -164,7 +164,7 @@ impl DisplayCapabilities {
 /// `scale` is the display's scale factor relative to 96 DPI (`1.0` = 100 %,
 /// `1.25` = 125 %, …). Lanes that emit pointer coordinates in physical
 /// pixels (Win32 under Per-Monitor v2) divide by the scale to recover the
-/// logical position Taffy lays out against; lanes that already emit logical
+/// logical position the layout engine lays out against; lanes that already emit logical
 /// coordinates (GTK4 gestures, the Mock backend) report a scale of `1.0`,
 /// making this the identity. A scale at or below `1.0` is clamped to `1.0`
 /// so a hostile or unreported scale can never amplify a coordinate.

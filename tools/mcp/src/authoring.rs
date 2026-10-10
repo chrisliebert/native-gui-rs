@@ -912,7 +912,7 @@ pub(crate) fn ui_snippet(arguments: &Value) -> ToolResult {
         ]
     } else {
         vec![
-            "Dynamic tree: `Node` carries taffy style and re-renders per call; ids are bound through `bind_id`.",
+            "Dynamic tree: `Node` carries layout style and re-renders per call; ids are bound through `bind_id`.",
             "Attributes without a `Node` builder (tooltip/enabled/checked/value) are applied after `render` on the bound ids.",
             "Generated calls assume `ui` is a `&mut Ui<B>` (for example `App::build`'s parameter).",
         ]

@@ -51,7 +51,7 @@ capability flags until they have lane evidence.
 **Declarative window dimensions (B-1059, shared slice of B-1055).** A Window
 node with two explicit length dimensions must forward its rounded positive
 logical-pixel size through `Ui::set_size` before presentation, not only set
-Taffy style. Reject non-finite, non-positive or out-of-range length sizes
+layout style. Reject non-finite, non-positive or out-of-range length sizes
 before creating widgets. Auto/percentage windows and child flex sizing keep
 their existing behavior. CSV workaround cleanup and native capture acceptance
 remain in the parent after the showcase scope is released.
@@ -1201,15 +1201,15 @@ parenting via `spec.parent` already works and `attach` remains the declarative r
 ## Container gap and padding (DX-006b, B-389)
 
 **Problem.** Flow containers space their children with a fixed 8 px gap on the Win32
-auto-layout lane, GTK boxes carry the toolkit default, and the taffy tree starts from
+auto-layout lane, GTK boxes carry the toolkit default, and the layout tree starts from
 `Style::default()`. An app that wants tighter or airier spacing has to switch from `ui!`
-to the dynamic `Node` path (which owns flexbox `gap`/`padding` on the taffy style) or
+to the dynamic `Node` path (which owns flexbox `gap`/`padding` on the layout style) or
 drop to per-lane code - the exact fallback the declarative path exists to avoid. The
 DX-006 attribute vocabulary maps one-to-one onto `Ui::set_*` calls and no runtime setter
 existed, so `gap`/`padding` were deferred (B-389).
 
 **Design.** Two shared runtime properties, uniform in logical pixels (one value for both
-axes / all four sides; the axis-pair `Node::gap(width, height)` stays the taffy-level
+axes / all four sides; the axis-pair `Node::gap(width, height)` stays the layout-level
 option):
 
 ```rust
@@ -1228,13 +1228,13 @@ impl<B: Backend> Ui<B> {
   typed `UnsupportedWidget` error through the shared applicability table.
 - Negative values clamp to 0: the shared error set has no "reasonable but odd input"
   variant, and clamping is the documented behavior.
-- `Ui` keeps the taffy tree in sync exactly like `set_container_direction`
+- `Ui` keeps the layout tree in sync exactly like `set_container_direction`
   (`style.gap` on both axes, `style.padding` on all sides) so `compute_layout` and the
   imperative API agree.
 - Per-lane mapping: GTK sets the container box's `spacing` and adds a CSS padding class;
   Win32 replaces the fixed `AUTO_LAYOUT_GAP` with the stored gap and insets the content
   box by the padding in `layout_plan` (reflow on change); Mock records the spec;
-  position-driven lanes (Cocoa) need only the taffy sync because children receive
+  position-driven lanes (Cocoa) need only the layout sync because children receive
   computed positions - the same contract as `set_container_direction`.
 
 **`ui!` attributes.** `gap: <i32 expr>` and `padding: <i32 expr>` map onto those setters,
@@ -1260,7 +1260,7 @@ delivered vocabulary.
 
 **Open points.** (1) Per-axis gaps (width/height pairs) remain `Node`-only until an app
 needs them; the uniform API keeps GTK's single `spacing` honest. (2) Padding is uniform;
-per-edge taffy `Rect` values can follow the same pattern if a layout wants them.
+per-edge layout `Rect` values can follow the same pattern if a layout wants them.
 
 ## `TextInput` completion (INPUT-001, B-267)
 
@@ -1356,10 +1356,10 @@ multi-word/fuzzy matching beyond the lane's native filter.
 
 **Problem.** `Ui::compute_layout` re-derived the whole tree on every pass. It
 re-measured every leaf through `Backend::natural_size`, re-wrote `min_size` for
-every node, `set_style`d the root and every re-seeded leaf (clearing taffy's
+every node, `set_style`d the root and every re-seeded leaf (clearing
 per-node layout caches and forcing a full-tree recompute), and then pushed
 `set_size`/`set_position` for every widget. A one-branch change therefore cost
-O(N) backend FFI calls plus an O(N) taffy recompute - the asymptotic layout risk
+O(N) backend FFI calls plus an O(N) layout recompute - the asymptotic layout risk
 identified by the 2026 architecture review.
 
 **Design: strict topological dirty flags.** `Ui` keeps a
@@ -1381,10 +1381,10 @@ identified by the 2026 architecture review.
   branches are never re-measured.
 - **Style writes are value-guarded.** Every style write (root sizing,
   window-child fill nudge, seeding) compares first and skips no-op writes, so
-  clean branches keep their taffy caches and taffy recomputes only nodes whose
+  clean branches keep their layout caches and the layout engine recomputes only nodes whose
   styles or inputs actually changed.
 - **Geometry application is change-guarded and component-wise.** The pass still
-  reads the computed layout of every node (taffy can shift siblings of a
+  reads the computed layout of every node (the layout engine can shift siblings of a
   changed branch), but writes `set_size`/`set_position` only for the widgets
   whose values differ from the last applied pass; a non-positive computed size
   is skipped exactly like the pre-existing `set_size` validation refused it. An
@@ -1404,13 +1404,13 @@ entry.
 **Acceptance.** (1) Mock bound tests: an unchanged pass performs no
 `natural_size` probes and no geometry writes; adding one leaf probes exactly
 that leaf; the schedule stays ancestor-free (marking a descendant of a
-scheduled branch adds no entry); after a pass no node is taffy-dirty and a
+scheduled branch adds no entry); after a pass no node is layout-dirty and a
 repeat pass writes nothing ("recomputed once"). (2) The existing layout,
 example, and walkthrough suites still produce identical geometry (the pass's
 observable outputs are value-identical). (3) Win32/GTK compile lanes stay
 green.
 
-**Non-goals.** Incremental per-subtree taffy compute (taffy computes from the
+**Non-goals.** Incremental per-subtree layout compute (layout computes from the
 root by design; the caches bound the internal work), sub-pixel geometry
 diffs (values are compared after the same `as i32` conversion the write path
 used), and any public API change.

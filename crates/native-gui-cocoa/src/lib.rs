@@ -6059,7 +6059,7 @@ pub struct MacosBackend {
     explicit_positions: HashSet<WidgetId>,
     /// Widgets with an explicit positive `set_size` (or creation-time size).
     explicit_sizes: HashMap<WidgetId, (i32, i32)>,
-    /// Geometry owned by a shared Taffy layout pass, not the native flow planner.
+    /// Geometry owned by a shared computed layout pass, not the native flow planner.
     layout_managed: HashSet<WidgetId>,
     /// Layout size floors recorded by `set_min_size` (B-971). The automatic
     /// flow raises an auto-sized child to this floor per axis and never
@@ -9721,7 +9721,7 @@ impl MacosBackend {
 
 impl native_gui_core::ui::TextMeasure for MacosBackend {
     /// Measures text dimensions for Cocoa layout, returning `None` to delegate
-    /// to Taffy natural text measurement fallback (mirroring GTK and Win32).
+    /// to natural text measurement fallback (mirroring GTK and Win32).
     fn measure_text(
         &self,
         widget_id: native_gui_core::widgets::WidgetId,
@@ -11426,7 +11426,7 @@ impl Backend for MacosBackend {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::ContainerGap)?;
         // The automatic flow spaces children by this gap (B-650); the shared
-        // taffy sync in `Ui::set_container_gap` covers computed layouts.
+        // layout sync in `Ui::set_container_gap` covers computed layouts.
         self.container_gaps.insert(widget_id, gap.max(0));
         self.reflow_from(widget_id);
         Ok(())
