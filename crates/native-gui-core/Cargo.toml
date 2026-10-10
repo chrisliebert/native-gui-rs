@@ -15,7 +15,6 @@ include = [
 [dependencies]
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-ash = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Path-only (no `version`) so cargo strips this dev-dependency from the
@@ -30,7 +29,8 @@ full = [
     "i18n", "window-state", "bindings", "routes", "async",
     "displays", "declarative",
 ]
-# Serialization derives and JSON persistence; intentionally not part of `full`.
+# Serialization derives and window-state JSON persistence; intentionally not
+# part of `full`, so default builds stay dependency-free (B-1127).
 serde = ["dep:serde", "dep:serde_json"]
 i18n = []
 window-state = ["displays"]
@@ -41,7 +41,6 @@ displays = []
 declarative = []
 # The embedded test backend implements display enumeration.
 mock = ["displays"]
-vulkan-demo = ["dep:ash"]
 property-grid = []
 styled-text = []
 webview = []
