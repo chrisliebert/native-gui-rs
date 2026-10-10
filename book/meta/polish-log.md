@@ -2,6 +2,26 @@
 
 ## Maintenance updates
 
+### Cocoa LinkLabel opens configured URL (2026-10-10 UTC, B-1125)
+
+- Cocoa LinkLabel activation now asks `NSWorkspace` to open the registered URL
+  and still emits `LinkActivated`; invalid or refused destinations are logged.
+  Updated the macOS runbook, widget reference, Chapter 21, its source map, and
+  the changelog. The regression test injects a harmless opener so tests do not
+  launch a browser.
+- Verification: Cocoa LinkLabel unit test and all 56 Cocoa backend unit tests,
+  `cargo test`, `cargo check --examples`, `cargo test --features cocoa`,
+  LinkLabel example build, Cocoa SAFETY scan, and `scripts/check_book.py` pass.
+
+### Cocoa Calendar date elements (2026-10-10 UTC, B-1124)
+
+- Cocoa `Calendar` now configures AppKit's year-month-day elements for its
+  graphical date picker, rather than hour/minute/second clock elements. Updated
+  the macOS mapping guide, Chapter 21, and the Cocoa unit contract.
+- Verification: Cocoa Calendar unit contract, `cargo test`,
+  `cargo check --examples`, `cargo test --features cocoa`,
+  `cargo build --features cocoa --examples`, and `scripts/check_book.py` pass.
+
 ### Remaining identity residue (2026-10-09 UTC, B-1111)
 
 - Current book prose that still said `nrg`, `NRG_*`, or `WM_NRG_WAKE` now uses
