@@ -286,7 +286,7 @@ class ManifestTests(unittest.TestCase):
             repo = Path(tmp)
             files = {
                 check_dx_metrics.MAIN_RS: CLEAN_MAIN,
-                check_dx_metrics.MANIFEST: '[dependencies]\nnrg = "1.0"\n',
+                check_dx_metrics.MANIFEST: '[dependencies]\nnative-gui = "1.0"\n',
                 check_dx_metrics.TUTORIAL: tutorial_with_sample("fn main() {}"),
                 check_dx_metrics.COOKBOOK: "\n".join(check_dx_metrics.COOKBOOK_SECTIONS),
                 check_dx_metrics.EXAMPLES_INDEX: check_dx_metrics.EXAMPLES_INDEX_SECTION,
@@ -303,7 +303,7 @@ class ManifestTests(unittest.TestCase):
             repo = Path(tmp)
             path = repo / check_dx_metrics.MANIFEST
             path.parent.mkdir(parents=True)
-            path.write_text('[dependencies]\nnrg = "1.0"\n', encoding="utf-8")
+            path.write_text('[dependencies]\nnative-gui = "1.0"\n', encoding="utf-8")
             issues, _ = check_dx_metrics.check_cargo(repo, run=True)
             self.assertTrue(any("crates.io" in issue for issue in issues), issues)
 
