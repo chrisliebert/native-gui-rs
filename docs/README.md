@@ -82,10 +82,9 @@ python scripts/update_screenshot_gallery.py
 
 ## 📐 Architecture, RFCs & Design Specifications
 
-- [Original owned layout engine](design/owned-layout-engine.md) — Planned
-  Taffy replacement epic B-1080: owned API/algorithms, compatibility inventory,
-  independent geometry/performance gates and separate native runtime acceptance.
-  Taffy remains the current engine until the cutover gates pass.
+- [Original owned layout engine](design/owned-layout-engine.md) — Delivered
+  layout engine (Epic B-1080): owned API/algorithms, compatibility inventory,
+  independent geometry/performance gates, and completed dependency cutover (B-1100, B-1119).
 - [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants, cross-linked to Book Chapters 8, 17, 19, and 20 (BOOK-012 / B-512).
 - [Widget Expansion Roadmap](roadmaps/widget-expansion-roadmap.md) — Canonical doc-first design specifications for shared widgets, new `WidgetKind` variants, and cross-backend parity gates.
 - [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.

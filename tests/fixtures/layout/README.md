@@ -16,17 +16,16 @@ The layout corpus defines hand-derived, independent geometric ground truth acros
 ## Invariant Rules & Tolerances
 
 - **Coordinate System**: Parent-local logical pixels using `f32`. Origin `(0.0, 0.0)` is the top-left corner of the parent content box.
-- **Floating-point Oracle Tolerance**: **0.01 logical pixels**. Computed results must match expected hand-derived geometry and Taffy 0.14 oracle output within this threshold.
+- **Floating-point Oracle Tolerance**: **0.01 logical pixels**. Computed results must match expected hand-derived geometry within this threshold.
 - **Physical Pixel Rasterization**: `(logical * scale).round() as i32`, with native boundary tolerance of **1 physical pixel**.
 - **Numerical Invariants**:
   - Every computed layout dimension and coordinate must be finite (`f32::is_finite()`).
   - Dimensions must be non-negative (`width >= 0.0`, `height >= 0.0`).
   - Idempotency: repeated passes over an unchanged tree must produce identical results with zero additional measurements.
 
-## Pinned Taffy Oracle Comparison
+## Independent Oracle Ground Truth
 
-During the migration phases (B-1087 through B-1100), Taffy 0.14 serves as a temporary differential validation oracle.
-Test execution compares owned solver layouts against Taffy 0.14 outputs. Where Taffy has documented upstream quirks (e.g. historical `seed_branch` forcing `Display::Flex` over `Display::Grid`), hand-derived independent expectations are authoritative.
+During the migration phases (B-1087 through B-1100), differential validation was performed against frozen oracle baseline outputs. Hand-derived independent expectations in `fixtures.json` remain authoritative for all solver assertions.
 
 ## Baseline Benchmarks
 

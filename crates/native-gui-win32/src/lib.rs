@@ -2096,7 +2096,7 @@ impl Win32Backend {
         let horizontal = direction == ContainerDirection::Horizontal;
 
         // DX-006b: the container's uniform flow spacing and content inset.
-        // Unset values keep the historical behaviour (taffy-free 8 px gap,
+        // Unset values keep the historical behaviour (default 8 px gap,
         // no inset).
         let gap = self
             .container_gaps
@@ -2182,7 +2182,7 @@ impl Win32Backend {
                 // Anchored children keep their position and explicit size,
                 // but an auto-sized anchor must still respect the box its
                 // parent assigned: `Ui::compute_layout` anchors a widget at
-                // taffy's non-zero position while leaving its size at 0x0,
+                // computed layout's non-zero position while leaving its size at 0x0,
                 // and the widget then kept its stale natural width - a
                 // 360 px folder tree inside a 303 px column spilled over the
                 // sibling pane (B-482).
@@ -2213,7 +2213,7 @@ impl Win32Backend {
         }
 
         // Anchored siblings are pinned by `Ui::compute_layout` (they carry
-        // taffy's non-zero positions), so a flow child that would run into
+        // computed layout's non-zero positions), so a flow child that would run into
         // one is bounded by it: shrink the flow child to end at the anchor's
         // start instead of painting over it (B-482: the file manager's split
         // pane inflated across the anchored progress/status row). Doing this
@@ -2434,7 +2434,7 @@ impl Win32Backend {
                     // A container with exactly one child stretches it to fill
                     // the assigned box (GTK box parity). Anchored siblings
                     // (explicit positions, including the positions
-                    // `Ui::compute_layout` derives from taffy) keep their own
+                    // `Ui::compute_layout` derives from layout) keep their own
                     // rects, so a lone flow child must not be inflated over
                     // them - that hid the In Progress/Done columns of
                     // `gui_todo_board` under a full-width To Do column.
@@ -2539,7 +2539,7 @@ impl Win32Backend {
     /// Size a widget occupies in automatic layout: an explicit `set_size`
     /// wins; containers size to their laid-out content; other widgets use
     /// their natural size. Non-positive explicit sizes are "no preference"
-    /// (GTK parity): `Ui::compute_layout` emits `0x0` for nodes taffy cannot
+    /// (GTK parity): `Ui::compute_layout` emits `0x0` for nodes layout cannot
     /// measure, which must not collapse the native window.
     fn preferred_size(&self, widget_id: WidgetId) -> GuiResult<(i32, i32)> {
         if let Some((width, height)) = self.explicit_sizes.get(&widget_id).copied() {
@@ -2621,7 +2621,7 @@ impl Win32Backend {
             self.reflow_children(root)?;
         }
         // Tab pages are child windows placed by `layout_tab_pages`, but the
-        // shared layout pass (`Ui::compute_layout`) also writes taffy-derived
+        // shared layout pass (`Ui::compute_layout`) also writes computed
         // geometry for every node, pages included. Reassert the
         // strip-relative placement after every reflow so a control that was
         // just resized keeps its pages inside the display area instead of on
@@ -8196,7 +8196,7 @@ impl Backend for Win32Backend {
         }
         // Non-positive dimensions mean "no preference" (GTK parity: a zero
         // `set_size_request` is not a size). `Ui::compute_layout` emits `0x0`
-        // for nodes taffy cannot measure, which must not collapse the native
+        // for nodes layout cannot measure, which must not collapse the native
         // window; those widgets fall back to automatic layout instead.
         if width <= 0 && height <= 0 {
             return Ok(());
@@ -8206,8 +8206,8 @@ impl Backend for Win32Backend {
             if widget.kind == WidgetKind::Window {
                 // Window sizes are content sizes (GTK parity): expand to the
                 // frame the current window style requires so the client area
-                // matches the requested size and taffy layouts computed for
-                // it fit exactly (no clipped bottom/right edges).
+                // matches the requested size and computed layouts fit
+                // exactly (no clipped bottom/right edges).
                 let mut rect = RECT {
                     left: 0,
                     top: 0,
@@ -8280,7 +8280,7 @@ impl Backend for Win32Backend {
     /// The automatic [`Self::layout_plan`] honours an explicit `set_size` box
     /// and a non-zero `set_position` anchor, but a widget sized *only* with a
     /// minimum used to fall back to its natural size - on a window that is
-    /// not a layout root (so the taffy pass never runs, B-877) that let a
+    /// not a layout root (so the layout pass never runs, B-877) that let a
     /// min-sized list cover its neighbours. The floor stored here is applied
     /// as `max(natural, minimum)` per axis, including through the cross-axis
     /// cap, the main-axis fit shrink, and the split-ratio clamp, so a
@@ -8909,7 +8909,7 @@ impl Backend for Win32Backend {
         };
         // Pages hosted by a `Tabs` control are placed by `layout_tab_pages`
         // inside the control's display area, not by the shared layout; a
-        // taffy-derived position would drag the page over the tab strip and
+        // computed position would drag the page over the tab strip and
         // hide the headers (B-862).
         if self.is_tab_page(widget_id) {
             return Ok(());
@@ -10072,7 +10072,7 @@ impl Backend for Win32Backend {
     /// widget's window, as an effective-DPI-over-96 factor. Win32 pointer
     /// events carry physical pixels under Per-Monitor v2; `Ui` automatically
     /// divides by this scale factor during pointer event dispatch so handlers
-    /// receive logical coordinates matching Taffy layout space. A missing
+    /// receive logical coordinates matching layout space. A missing
     /// widget (or a DPI read that fails) falls back to `1.0`, the identity.
     fn widget_scale_factor(&self, widget_id: WidgetId) -> f64 {
         let Some(widget) = self.widgets.get(&widget_id) else {
@@ -12778,7 +12778,7 @@ impl Win32Backend {
 
     /// Whether `widget_id` is a page hosted by a `Tabs` control. Such pages
     /// are positioned and sized exclusively by `layout_tab_pages` inside the
-    /// control's display area, so the shared layout's taffy-derived geometry
+    /// control's display area, so the shared layout's computed geometry
     /// must not move them over the tab strip (B-862). A child of a `Tabs`
     /// widget is always one of its registered pages, so the parent lookup is
     /// exact and O(1).
@@ -16435,7 +16435,7 @@ mod tests {
     }
 
     /// Contract test for B-883: on a window that is not a layout root (so the
-    /// shared taffy pass never runs and the Win32 automatic plan owns all
+    /// shared layout pass never runs and the Win32 automatic plan owns all
     /// geometry), a widget sized *only* with `set_min_size` lays out at least
     /// its minimum instead of falling back to the control's natural size.
     ///
@@ -17469,7 +17469,7 @@ mod tests {
     }
 
     /// B-456 regression evidence: `Ui::compute_layout` anchors every child
-    /// whose taffy position is non-origin, so a row can end up with a single
+    /// whose layout position is non-origin, so a row can end up with a single
     /// flow child; that child must keep its own size instead of stretching
     /// over its anchored siblings (the To Do column used to cover the
     /// In Progress/Done columns of `gui_todo_board`).
@@ -17495,7 +17495,7 @@ mod tests {
         ui.attach(board, second).expect("attach second");
         ui.attach(board, third).expect("attach third");
 
-        // Mirror the taffy result: three explicit column sizes, with the
+        // Mirror the layout result: three explicit column sizes, with the
         // second and third anchored at their computed (non-origin) offsets.
         ui.set_size(first, 304, 200).expect("first size");
         ui.set_size(second, 304, 200).expect("second size");
@@ -21582,7 +21582,7 @@ mod tests {
     }
 
     /// LAYOUT-004 (B-510): the Win32 boundary maps logical layout to device
-    /// pixels with one rounding per metric, so Taffy's sub-pixel output
+    /// pixels with one rounding per metric, so layout's sub-pixel output
     /// cannot accumulate drift.
     ///
     /// Proven here: (1) the lane's scaling function - the same
@@ -21595,7 +21595,7 @@ mod tests {
     /// accumulate-mapped-sizes policy this test guards against drifts by
     /// hundreds of pixels over the same run; (3) the real window path feeds
     /// its own DPI into that function (`GetDpiForWindow` ->
-    /// `data_grid_window_dpi`) and the shared Taffy pass applied to real
+    /// `data_grid_window_dpi`) and the shared layout pass applied to real
     /// windows is repeatable - a second `compute_layout` lands on identical
     /// rectangles, and the fractional shares it produces (a 451-px row split
     /// three ways) tile the row with no overlap and no gap beyond the single
@@ -21690,7 +21690,7 @@ mod tests {
         );
 
         // (3) The real path: the window's own DPI feeds the same mapping, and
-        // the shared Taffy pass applied to real windows is repeatable.
+        // the shared layout pass applied to real windows is repeatable.
         let backend = Win32Backend::new("NativeGuiScalingDriftSmoke").expect("backend");
         let mut ui = Ui::new(backend);
         let mut window = WidgetId(0);
@@ -21765,7 +21765,7 @@ mod tests {
         let first_pass: Vec<RECT> = children.iter().map(|id| rect_of(&ui, *id)).collect();
 
         // The fractional shares tile the row: no overlap, and no gap beyond
-        // the single truncation pixel Taffy's float output loses per boundary.
+        // the single truncation pixel layout's float output loses per boundary.
         let row_rect = rect_of(&ui, row);
         assert_eq!(
             first_pass[0].left, row_rect.left,
@@ -21962,7 +21962,7 @@ mod tests {
 
     /// B-526 (EVENT-009) runtime evidence: `widget_scale_factor` reports the
     /// window's real display scale and `logical_pointer_projection` inverts
-    /// it, so a physical-pixel pointer lands on the logical (Taffy) target.
+    /// it, so a physical-pixel pointer lands on the logical layout target.
     ///
     /// Since B-559 the process declares Per-Monitor v2 before any window
     /// exists, so a window created through the backend reports the display's

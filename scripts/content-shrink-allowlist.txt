@@ -50,3 +50,5 @@ a452c111b crates/native-gui-win32/src/lib.rs 2026-10-07 incident 13: crates/nati
 a452c111b crates/native-gui-gtk/src/lib.rs 2026-10-07 incident 13: crates/native-gui-gtk/src/lib.rs truncated in commit (12222 lines); restored to 13530 lines and committed in a6390a6a via recover_worktree.py
 efc01aa52  2026-10-09 reviewed rename (docs + crate internals): 'refactor(docs): replace native-gui abbreviation with native-gui in filenames' — legitimate mass rename, files restored to correct size from ae07a14b8; recorded so guard fails only on NEW damage
 99cb218db docs/backlog.md 2026-10-09 B-896 archive_backlog_done: archived completed tail (B-969..B-1109) to docs/archive/backlog-archive.md
+35c999f43  2026-10-10 B-1100/B-1119 cutover to repository-owned layout engine: deliberate removal of Taffy bridge code and redundant dual-engine converter tests; owned engine is sole implementation and passes full test matrix
+

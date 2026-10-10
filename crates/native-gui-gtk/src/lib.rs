@@ -6817,7 +6817,7 @@ impl Backend for GtkBackend {
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let widget = self.widgets.get(&widget_id)?;
         // B-746 measures notebook/toolbar chrome; B-809 adds the fixed-height
-        // leaf controls, which otherwise seed taffy with zero height so auto
+        // leaf controls, which otherwise seed layout with zero height so auto
         // rows collapse and their flow boxes keep GTK's default expansion.
         // Scrolling composites and containers stay unmeasured (`None`).
         if !matches!(
@@ -9448,7 +9448,7 @@ mod tests {
         };
         assert!(content.can_target(), "the flow panel starts in the overlay");
 
-        // The shared layout sizes and pins the flow child (taffy's rect for
+        // The shared layout sizes and pins the flow child (computed rect for
         // `gui_keyboard`'s detail panel: 800x144 at y=376).
         backend
             .set_layout_size(panel, 800, 144, true, true)
@@ -13379,7 +13379,7 @@ mod tests {
     }
 
     /// B-809: a declarative Task Board tree (auto-height rows of labels,
-    /// entries, and buttons) must allocate natively where taffy computed it.
+    /// entries, and buttons) must allocate natively where layout computed it.
     /// Unmeasured leaves used to seed zero heights, so every row kept GTK's
     /// default expansion and the spare height was split into equal bands;
     /// declarative padding never reached the native flow boxes either.
