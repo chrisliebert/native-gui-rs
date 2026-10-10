@@ -19,7 +19,7 @@ open = "5"
 trash = "5"
 # The vulkan renderer examples use `ash` directly; it must be a direct
 # dependency of this package (Rust 2018 extern prelude) and stays optional so
-# default builds are dependency-light (B-1126).
+# default builds are dependency-light (B-1127).
 ash = { workspace = true, optional = true }
 ureq = { version = "2", default-features = false }
 image = { version = "0.25", default-features = false, features = [
