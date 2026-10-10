@@ -101,7 +101,12 @@ clipboard uses `NSPasteboard`.
 B-190 added the basic-control catalog (Slider, SpinBox, Separator, GroupBox,
 ProgressBar, TextArea, ComboBox, Tabs, Image, DatePicker, LinkLabel) with real
 AppKit controls and their setters, including tab pages from attached children
-and a link registry feeding `LinkActivated`.
+and a link registry feeding `LinkActivated`; clicking a `LinkLabel` asks
+`NSWorkspace` to open its configured URL in the default application.
+`Calendar` uses
+`NSDatePickerStyleClockAndCalendar` with the `NSDatePickerElementFlagYearMonthDay`
+elements, so the graphical picker displays dates rather than time-of-day or a
+clock face (B-1124).
 
 B-191 added the dialog/canvas catalog: `SplitPane` (`NSSplitView`, with
 `set_container_direction` driving `NSSplitView.vertical`), `FileChooserDialog`

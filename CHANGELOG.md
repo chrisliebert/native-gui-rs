@@ -7,6 +7,15 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- `native-gui-core` `serde` feature now enables only `serde`; `serde_json`
+  moved to core dev-dependencies (used solely by its `#[cfg(feature = "serde")]`
+  round-trip tests), so opting into serialization adds no JSON dependency (B-1126).
+- Fixed the Cocoa Calendar picker showing time/clock elements instead of a date
+  grid by configuring AppKit's year-month-day date elements (B-1124).
+- Refreshed macOS screenshot capture suite across all supported examples and synchronized visual gallery (B-1123):
+  Captured native window assets with verified active chrome and geometry bounds, updated cross-platform manifest, and validated gallery manifest without errors.
+- Cocoa LinkLabel clicks now open the configured URL with the default
+  application and continue to emit `LinkActivated` (B-1125).
 - Size measurement now looks for `libnative_gui.rlib`, the artifact Cargo emits
   for the `native-gui` package (B-1112). The old `libnrg.rlib` path would miss
   the release library.
@@ -26,6 +35,11 @@ The format is based on Keep a Changelog.
   Native GUI / `native-gui` naming without legacy brand residue.
 
 ### Removed
+- Removed the unused `ash` optional dependency and `vulkan-demo` feature from
+  `native-gui-core` — core never referenced `ash` (`VulkanCanvasHandle` is plain
+  integer handles). Vulkan renderer examples now take `ash` directly in
+  `native-gui-examples` behind their `vulkan-demo` feature; the facade keeps
+  `vulkan-demo` as a no-op compatibility flag (B-1126).
 - Removed external `taffy` dependency from all workspace packages, examples, tools, and lockfiles (B-1100, B-1119).
 - Removed deprecated `LayoutEngine` enum, `set_layout_engine` bridge API, and dual-engine adapter code (B-1100).
 

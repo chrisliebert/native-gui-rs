@@ -139,7 +139,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `Tabs` | `NSTabView` | `addTabViewItem:`, `selectTabViewItemAtIndex:` | Tabbed notebook; child containers added via `attach_view` become page views. The selected index is bounds-checked against `numberOfTabViewItems` before the send, because an out-of-range index raises an uncatchable `NSRangeException` (B-1017); if you set a page index, attach that page first. |
 | `Image` | `NativeGuiImageView` (`NSImageView`) | `setImageScaling:`, custom `drawRect:` for `Cover`, `addGestureRecognizer:` | Custom subclass with click/double-click gesture recognizers; `Cover` uses a centered source crop. |
 | `DatePicker` | `NSDatePicker` | `setDateValue:`, `NSDateFormatter ("yyyy-MM-dd")` | Calendar/text date input formatted according to ISO 8601 strings. |
-| `LinkLabel` | `NSButton` | `setBordered:NO`, `setAttributedTitle:` | Unbordered button with link color and underline (B-651); clicks resolve URL from registry and emit `UiEvent::LinkActivated`. |
+| `LinkLabel` | `NSButton` | `setBordered:NO`, `setAttributedTitle:`, `NSWorkspace.openURL:` | Unbordered button with link color and underline (B-651); clicks open the registered URL in the default application and emit `UiEvent::LinkActivated`. |
 | `Separator` | `NSBox` | `setBoxType:NSBoxSeparator` (2) | Standard horizontal dividing rule. |
 | `GroupBox` | `NSBox` | `setTitle:`, `setBoxType:NSBoxPrimary` | Titled frame border grouping related controls. |
 | `SplitPane` | `NSSplitView` | `initWithFrame:`, `setDividerStyle:` | Movable splitter container; lays out two resizable child panes. |
@@ -154,7 +154,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `VulkanCanvas` | *None* | *Returns typed error* | Reports no `vulkan_surface` capability and returns `Err(GuiError::UnsupportedCapability("vulkan_surface"))`; native fallback and Metal remain planned. |
 | `ColorDialog` | `NSButton` + shared `NSColorPanel` | Button target-action opens the panel; panel `changeColor:` | Push button that opens the shared color panel. Emits live `ColorChanged`, then exactly one `ColorSelected` when the panel closes (`Some` if edited, else `None`) (B-691). |
 | `FontDialog` | `NSButton` + shared `NSFontPanel` | Button target-action opens the panel; `changeFont:` | Push button that opens the shared font panel. Emits live `FontChanged` (size clamped), then exactly one `FontSelected` when the panel closes (B-691). |
-| `Calendar` | `NSDatePicker` (graphical style) | `setDateValue:`, `setMinDate:`/`setMaxDate:` | Single selected date, bounds, and weekday convention. `CalendarDateSelected` fires on selection; `CalendarMonthChanged` fires only when the selection crosses a month. Multi-date selection is a typed refusal (B-716). |
+| `Calendar` | `NSDatePicker` (`NSDatePickerStyleClockAndCalendar`) | `NSDatePickerElementFlagYearMonthDay`, `setDateValue:`, `setMinDate:`/`setMaxDate:` | Graphical date-only calendar (no clock/time elements), with one selected date, bounds, and weekday convention. `CalendarDateSelected` fires on selection; `CalendarMonthChanged` fires only when the selection crosses a month. Multi-date selection is a typed refusal (B-716). |
 
 Every single `WidgetKind` variant is accounted for. There are no silent omissions or default
 fallbacks that produce unmapped dummy pointers.
@@ -784,7 +784,8 @@ in PR descriptions and backlog claims.
 ---
 
 *Sources:* `crates/native-gui-cocoa/src/lib.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
-`docs/decisions/cap-026-gpu-surface-contract.md`, `crates/native-gui/tests/cocoa_contracts.rs`,
+`docs/reference/widget-reference.md`, `docs/decisions/cap-026-gpu-surface-contract.md`,
+`crates/native-gui/tests/cocoa_contracts.rs`,
 `docs/quality/testing-matrix.md`, `.github/skills/macos-verify/SKILL.md`, `docs/backlog.md`
 (`MATRIX-007`, `B-150`, `B-152`, `B-178`, `B-179`, `B-190`, `B-440`, `B-463`, `B-632`,
 `B-645`, `B-650`, `B-651`, `B-652`, `B-653`, `B-654`, `B-655`, `B-656`, `B-657`).
