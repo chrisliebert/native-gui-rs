@@ -21,6 +21,8 @@ The format is based on Keep a Changelog.
   helpers; the geometry model and display-clamping APIs remain available without it.
 
 ### Added
+- Win32 ChooseColorW and ChooseFontW native common dialog integration (B-1118): implemented native Windows dialog pickers in `crates/native-gui-win32/src/lib.rs` for `ColorDialog` and `FontDialog`, unblocking authentic OS picker display and retirement of mock screenshot seeders in the Windows screenshot gallery (B-1110).
+- Multi-framework comparative benchmark form adapters (B-1113..B-1117): implemented authentic in-process UI control trees across Native GUI, egui, iced, Slint, and FLTK over the frozen `benchmark-task-core` engine with atomic fsync persistence and protocol marker calibration.
 - Planned original Native GUI-owned layout engine epic (B-1080, M20): dependency-ordered
   API, solver, independent correctness/performance and native runtime gates,
   followed by complete Taffy removal and versioned migration. Planning only;
