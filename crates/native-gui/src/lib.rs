@@ -29,11 +29,6 @@ pub mod app;
 pub mod prelude;
 
 pub use app::{App, AppFlow};
-#[deprecated(
-    since = "1.1.0",
-    note = "use native_gui::layout::* instead of direct native_gui::taffy; scheduled for removal in 2.0.0 (B-1100)"
-)]
-pub use native_gui_core::taffy;
 #[cfg(feature = "mock")]
 pub use native_gui_mock::MockUiExt;
 

@@ -268,7 +268,7 @@ fn apply_props<B: Backend>(
     }
 
     // Geometry: absolute nodes get explicit positions/sizes; flow nodes let
-    // the library's taffy engine do the measuring.
+    // the library's layout engine do the measuring.
     if let super::document::LayoutProps::Absolute {
         x,
         y,

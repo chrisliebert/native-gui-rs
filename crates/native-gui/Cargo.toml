@@ -35,7 +35,6 @@ native-gui-cocoa = { workspace = true, optional = true }
 pretty_assertions = "1.4"
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-taffy = { workspace = true }
 
 # B-986: `tests/cocoa_contracts.rs` drives AppKit selectors directly
 # (`msg_send!`, `sel!`, `class!` and `objc2::runtime::AnyObject`), so the test

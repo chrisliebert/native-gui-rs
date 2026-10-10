@@ -95,7 +95,7 @@ impl Default for WindowProps {
     }
 }
 
-/// Geometry of a node: absolute canvas rectangles or taffy flow styles.
+/// Geometry of a node: absolute canvas rectangles or layout flow styles.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum LayoutProps {

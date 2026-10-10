@@ -17,7 +17,6 @@ native-gui-core = { workspace = true, default-features = false, features = ["dis
 objc2 = { workspace = true }
 objc2-foundation = { workspace = true }
 objc2-app-kit = { workspace = true }
-taffy = { workspace = true }
 
 [features]
 # B-906/B-909: opt-in live E2E adapter. Enables the `Backend::e2e_*`

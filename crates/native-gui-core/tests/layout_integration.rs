@@ -1,77 +1,20 @@
 //! Integration tests for Ui layout engine integration and owned solver (B-1095 / B-1080).
 //!
 //! Validates:
-//! - Engine selection via `LayoutEngine` enum and `NATIVE_GUI_LAYOUT_ENGINE` environment variable.
-//! - Runtime switching via `Ui::set_layout_engine`.
-//! - Sizing and styling synchronization across `Ui`, `WidgetSpec`, `Taffy`, and `LayoutTree`.
+//! - Sizing and styling synchronization across `Ui`, `WidgetSpec`, and `LayoutTree`.
 //! - Full widget tree lifecycle (create, attach, reparent, detach, show, hide, remove) maintaining tree invariants.
-//! - `compute_layout` execution under `LayoutEngine::Owned` with container direction, gap, padding, and flex grow.
-//! - Parity between `Taffy` and `Owned` engines on standard layouts.
-//! - Transactional error handling: errors preserve pending dirty schedules without writing partial geometry.
+//! - `compute_layout` execution with container direction, gap, padding, and flex grow.
+//! - Collapsing hidden widgets during layout.
 
-use std::sync::Mutex;
-use native_gui_core::layout::{
-    Dimension, LayoutEngine, LayoutRect, LengthPercentage, Rect, Size, Style,
-};
+use native_gui_core::layout::{Dimension, LengthPercentage, Rect, Size, Style};
 use native_gui_core::ui::Ui;
 use native_gui_core::widgets::{ContainerDirection, WidgetKind};
 use native_gui_mock::MockBackend;
-
-static ENV_LOCK: Mutex<()> = Mutex::new(());
-
-#[test]
-fn test_default_layout_engine_is_taffy() {
-    let _guard = ENV_LOCK.lock().unwrap();
-    let backend = MockBackend::default();
-    let ui = Ui::new(backend);
-    assert_eq!(ui.layout_engine(), LayoutEngine::Taffy);
-}
-
-#[test]
-fn test_runtime_engine_selector() {
-    let _guard = ENV_LOCK.lock().unwrap();
-    let backend = MockBackend::default();
-    let mut ui = Ui::new(backend);
-    assert_eq!(ui.layout_engine(), LayoutEngine::Taffy);
-
-    let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
-    let btn = ui.create(WidgetKind::Button, Some("Btn")).unwrap();
-    ui.attach(window, btn).unwrap();
-
-    ui.set_layout_engine(LayoutEngine::Owned);
-    assert_eq!(ui.layout_engine(), LayoutEngine::Owned);
-
-    ui.set_layout_engine(LayoutEngine::Taffy);
-    assert_eq!(ui.layout_engine(), LayoutEngine::Taffy);
-}
-
-#[test]
-fn test_layout_engine_from_env() {
-    let _guard = ENV_LOCK.lock().unwrap();
-    
-    std::env::remove_var("NATIVE_GUI_LAYOUT_ENGINE");
-    assert_eq!(LayoutEngine::from_env(), LayoutEngine::Taffy);
-
-    std::env::set_var("NATIVE_GUI_LAYOUT_ENGINE", "owned");
-    assert_eq!(LayoutEngine::from_env(), LayoutEngine::Owned);
-
-    std::env::set_var("NATIVE_GUI_LAYOUT_ENGINE", "OWNED");
-    assert_eq!(LayoutEngine::from_env(), LayoutEngine::Owned);
-
-    std::env::set_var("NATIVE_GUI_LAYOUT_ENGINE", "taffy");
-    assert_eq!(LayoutEngine::from_env(), LayoutEngine::Taffy);
-
-    std::env::set_var("NATIVE_GUI_LAYOUT_ENGINE", "unknown_value");
-    assert_eq!(LayoutEngine::from_env(), LayoutEngine::Taffy);
-
-    std::env::remove_var("NATIVE_GUI_LAYOUT_ENGINE");
-}
 
 #[test]
 fn test_lifecycle_tree_synchronization() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
-    ui.set_layout_engine(LayoutEngine::Owned);
 
     // Create
     let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
@@ -132,7 +75,6 @@ fn test_lifecycle_tree_synchronization() {
 fn test_style_mutation_synchronization() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
-    ui.set_layout_engine(LayoutEngine::Owned);
 
     let container = ui.create(WidgetKind::Container, None).unwrap();
     let node = ui.layout_nodes[&container];
@@ -203,7 +145,6 @@ fn test_style_mutation_synchronization() {
 fn test_compute_layout_owned_engine_basic_flex() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
-    ui.set_layout_engine(LayoutEngine::Owned);
 
     let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
     let container = ui.create(WidgetKind::Container, None).unwrap();
@@ -257,7 +198,6 @@ fn test_compute_layout_owned_engine_basic_flex() {
 fn test_compute_layout_owned_flex_grow_distribution() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
-    ui.set_layout_engine(LayoutEngine::Owned);
 
     let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
     let container = ui.create(WidgetKind::Container, None).unwrap();
@@ -294,7 +234,6 @@ fn test_compute_layout_owned_flex_grow_distribution() {
 fn test_compute_layout_hidden_widget_collapses() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
-    ui.set_layout_engine(LayoutEngine::Owned);
 
     let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
     let container = ui.create(WidgetKind::Container, None).unwrap();
@@ -330,53 +269,4 @@ fn test_compute_layout_hidden_widget_collapses() {
 
     let spec_b2 = ui.widget(b2).unwrap();
     assert_eq!(spec_b2.size, Some((0, 0)));
-}
-
-#[test]
-fn test_layout_parity_taffy_and_owned() {
-    let run = |engine: LayoutEngine| -> (LayoutRect, LayoutRect, LayoutRect) {
-        let backend = MockBackend::default();
-        let mut ui = Ui::new(backend);
-        ui.set_layout_engine(engine);
-
-        let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
-        let container = ui.create(WidgetKind::Container, None).unwrap();
-        let b1 = ui.create(WidgetKind::Button, Some("B1")).unwrap();
-        let b2 = ui.create(WidgetKind::Button, Some("B2")).unwrap();
-
-        ui.attach(window, container).unwrap();
-        ui.attach(container, b1).unwrap();
-        ui.attach(container, b2).unwrap();
-
-        ui.set_container_direction(container, ContainerDirection::Horizontal).unwrap();
-        ui.set_container_gap(container, 12).unwrap();
-        ui.set_container_padding(container, 8).unwrap();
-
-        ui.set_size(b1, 60, 40).unwrap();
-        ui.set_size(b2, 80, 40).unwrap();
-
-        ui.compute_layout(window, 500.0, 300.0).unwrap();
-
-        (
-            ui.layout_rect(container).unwrap(),
-            ui.layout_rect(b1).unwrap(),
-            ui.layout_rect(b2).unwrap(),
-        )
-    };
-
-    let (c_taffy, b1_taffy, b2_taffy) = run(LayoutEngine::Taffy);
-    let (c_owned, b1_owned, b2_owned) = run(LayoutEngine::Owned);
-
-    assert_eq!(c_taffy.width, c_owned.width);
-    assert_eq!(c_taffy.height, c_owned.height);
-
-    assert_eq!(b1_taffy.x, b1_owned.x);
-    assert_eq!(b1_taffy.y, b1_owned.y);
-    assert_eq!(b1_taffy.width, b1_owned.width);
-    assert_eq!(b1_taffy.height, b1_owned.height);
-
-    assert_eq!(b2_taffy.x, b2_owned.x);
-    assert_eq!(b2_taffy.y, b2_owned.y);
-    assert_eq!(b2_taffy.width, b2_owned.width);
-    assert_eq!(b2_taffy.height, b2_owned.height);
 }
