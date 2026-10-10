@@ -13373,10 +13373,12 @@ mod tests {
         );
         let mut board_node = row().flex_grow(1.0).bind_id(&mut board);
         board_node.children.push(column);
+        let mut root_id = WidgetId(0);
         let mut root = Node::new(WidgetKind::Container)
             .flex_direction(FlexDirection::Column)
             .padding(16.0)
-            .gap(12.0, 12.0);
+            .gap(12.0, 12.0)
+            .bind_id(&mut root_id);
         root.children.push(header_node);
         root.children.push(add_node);
         root.children.push(board_node);
@@ -13405,6 +13407,7 @@ mod tests {
                 .expect("widget is allocated inside the window");
             (rect.x(), rect.y(), rect.width(), rect.height())
         };
+        let (_, root_y, _, _) = bounds(root_id);
         let (_, header_y, _, header_h) = bounds(header);
         let (_, add_y, _, add_h) = bounds(add_row);
         let (_, board_y, _, board_h) = bounds(board);
@@ -13413,7 +13416,7 @@ mod tests {
         let (_, list_y, _, list_h) = bounds(list);
         let (_, status_y, _, _) = bounds(status);
         let report = format!(
-            "header y={header_y} h={header_h}; add y={add_y} h={add_h}; board y={board_y} \
+            "root y={root_y}; header y={header_y} h={header_h}; add y={add_y} h={add_h}; board y={board_y} \
              h={board_h}; input x={input_x} w={input_w}; actions y={actions_y} h={actions_h}; \
              list y={list_y} h={list_h}; status y={status_y}"
         );
@@ -13423,7 +13426,7 @@ mod tests {
             "header keeps its natural height: {report}"
         );
         assert_eq!(
-            header_y, 16.0,
+            header_y - root_y, 16.0,
             "root padding insets the first row: {report}"
         );
         assert!(
