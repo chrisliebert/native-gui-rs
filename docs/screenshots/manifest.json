@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-09T23:20:03.977319+00:00",
+  "last_updated": "2026-10-10T17:02:00.515492+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -155,7 +155,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_calculator.png",
-          "size_bytes": 2402
+          "size_bytes": 10856
         }
       }
     },
@@ -467,7 +467,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_job_runner.png",
-          "size_bytes": 48199
+          "size_bytes": 48162
         }
       }
     },
@@ -587,7 +587,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_multi_state_tabs.png",
-          "size_bytes": 15084
+          "size_bytes": 17964
         }
       }
     },
@@ -659,7 +659,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_paint.png",
-          "size_bytes": 18249
+          "size_bytes": 17821
         }
       }
     },
@@ -827,7 +827,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_sqlite_explorer.png",
-          "size_bytes": 72605
+          "size_bytes": 85749
         }
       }
     },
@@ -889,7 +889,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_tray_icon.png",
-          "size_bytes": 11481
+          "size_bytes": 13458
         },
         "macos": {
           "status": "captured",
@@ -899,7 +899,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_tray_icon.png",
-          "size_bytes": 17190
+          "size_bytes": 16130
         }
       }
     },
