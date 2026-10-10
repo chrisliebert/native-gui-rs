@@ -1280,13 +1280,8 @@ mod tests {
         state
     }
 
+    #[derive(Default)]
     struct Ratings(BTreeMap<String, u8>, BTreeSet<String>);
-
-    impl Default for Ratings {
-        fn default() -> Self {
-            Self(BTreeMap::new(), BTreeSet::new())
-        }
-    }
 
     impl RatingLookup for Ratings {
         fn rating(&self, id: &PhotoId) -> u8 {

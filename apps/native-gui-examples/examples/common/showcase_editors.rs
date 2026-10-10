@@ -1049,28 +1049,26 @@ impl WysiwygApp {
             }
             UiEvent::PointerDown { widget_id, x, y, .. } => {
                 if widget_id == self.canvas {
-                    if let Some(cmd) = self
+                    if let Some(native_gui_builder::wysiwyg::commands::EditorCommand::AddNode {
+                        nodes,
+                        ..
+                    }) = self
                         .workspace
                         .active_shell_mut()
                         .pointer_down((x.round() as i32, y.round() as i32))
+                        .as_ref()
                     {
-                        if let native_gui_builder::wysiwyg::commands::EditorCommand::AddNode {
-                            nodes,
-                            ..
-                        } = &cmd
-                        {
-                            let id = nodes[0].id;
-                            let _ = ui.set_text(self.status, &format!("Placed node {}", id.0));
-                            Self::rebuild_tree_internal(
-                                ui,
-                                self.tree_list,
-                                &self.workspace.active_shell().doc,
-                            );
-                            let _ = ui.set_canvas_scene(
-                                self.canvas,
-                                &self.workspace.active_shell().scene(),
-                            );
-                        }
+                        let id = nodes[0].id;
+                        let _ = ui.set_text(self.status, &format!("Placed node {}", id.0));
+                        Self::rebuild_tree_internal(
+                            ui,
+                            self.tree_list,
+                            &self.workspace.active_shell().doc,
+                        );
+                        let _ = ui.set_canvas_scene(
+                            self.canvas,
+                            &self.workspace.active_shell().scene(),
+                        );
                     }
                 }
             }

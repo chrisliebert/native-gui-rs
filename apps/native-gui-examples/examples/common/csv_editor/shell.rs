@@ -585,15 +585,14 @@ impl CsvEditorApp {
                     .as_ref()
                     .map_or(0, CsvEditorDocument::indexed_records)
             };
-            if !self.viewport.next_page(total) {
-                if self
+            if !self.viewport.next_page(total)
+                && (self
                     .document
                     .as_ref()
                     .is_some_and(CsvEditorDocument::is_complete)
-                    || self.active_projection.is_some()
-                {
-                    self.status = "End of view".to_owned();
-                }
+                    || self.active_projection.is_some())
+            {
+                self.status = "End of view".to_owned();
             }
         } else {
             self.viewport.prev_page();

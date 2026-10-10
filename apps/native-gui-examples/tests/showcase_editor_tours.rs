@@ -9,7 +9,6 @@
 mod showcase;
 
 #[path = "../examples/common/showcase_editors.rs"]
-#[allow(dead_code)]
 mod showcase_editors;
 
 use std::collections::BTreeSet;

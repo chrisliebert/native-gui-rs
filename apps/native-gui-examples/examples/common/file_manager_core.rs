@@ -1957,7 +1957,7 @@ mod tests {
 
         // Moving a folder into itself is refused.
         let err = model
-            .move_paths_to(&archive, &[archive.clone()], &mut |_, _| {})
+            .move_paths_to(&archive, std::slice::from_ref(&archive), &mut |_, _| {})
             .unwrap_err();
         assert!(matches!(err, FsError::InvalidName));
     }
@@ -2392,7 +2392,7 @@ mod tests {
 
         assert!(outcome.cancelled, "the walk stops at the next boundary");
         assert!(
-            progress.len() >= 1 && progress[0].0 >= SEARCH_PROGRESS_EVERY,
+            !progress.is_empty() && progress[0].0 >= SEARCH_PROGRESS_EVERY,
             "progress arrives before the walk ends: {progress:?}"
         );
         assert!(

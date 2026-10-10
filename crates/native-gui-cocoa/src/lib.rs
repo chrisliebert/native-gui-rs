@@ -1421,14 +1421,6 @@ fn action_target_class() -> &'static Class {
             handle_action as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
-            sel!(nativeGuiHandleAction:),
-            handle_action as unsafe extern "C-unwind" fn(id, Sel, id),
-        );
-        decl.add_method(
-            sel!(nativeGuiHandleImageActivated:),
-            handle_image_activated as unsafe extern "C-unwind" fn(id, Sel, id),
-        );
-        decl.add_method(
             sel!(nativeGuiHandleImageActivated:),
             handle_image_activated as unsafe extern "C-unwind" fn(id, Sel, id),
         );
@@ -14641,15 +14633,17 @@ mod tests {
             },
         );
 
-        let mut child_opts = WindowOptions::default();
-        child_opts.decorations = false;
-        child_opts.stacking = Stacking::AlwaysOnTop;
-        child_opts.opacity = 0.85;
-        child_opts.transient_for = Some(parent_id);
+        let child_opts = WindowOptions {
+            decorations: false,
+            stacking: Stacking::AlwaysOnTop,
+            opacity: 0.85,
+            transient_for: Some(parent_id),
+            ..Default::default()
+        };
 
         backend.set_window_options(child_id, &child_opts).expect("apply window options");
         let recorded = backend.window_options(child_id).expect("window options recorded");
-        assert_eq!(recorded.decorations, false);
+        assert!(!recorded.decorations);
         assert_eq!(recorded.stacking, Stacking::AlwaysOnTop);
         assert_eq!(recorded.opacity, 0.85);
         assert_eq!(recorded.transient_for, Some(parent_id));

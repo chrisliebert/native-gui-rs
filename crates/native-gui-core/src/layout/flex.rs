@@ -426,11 +426,7 @@ pub fn compute_multi_line_flex(
         for item in line.iter_mut() {
             let cross_dim = if is_row { item.style.size.height } else { item.style.size.width };
             if !cross_dim.is_auto() {
-                let resolved = if is_row {
-                    resolve_dimension(cross_dim, AvailableSpace::Definite(inner_cross))
-                } else {
-                    resolve_dimension(cross_dim, AvailableSpace::Definite(inner_cross))
-                };
+                let resolved = resolve_dimension(cross_dim, AvailableSpace::Definite(inner_cross));
                 if let Some(val) = resolved {
                     item.target_cross = BoxConstraints::clamp_dimension(
                         val,
@@ -955,6 +951,7 @@ fn calculate_main_axis_positions(
     main_positions
 }
 
+#[allow(clippy::too_many_arguments)]
 fn position_flex_items(
     items: &[FlexItem],
     container_style: &Style,

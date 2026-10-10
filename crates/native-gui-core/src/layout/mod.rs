@@ -271,9 +271,10 @@ impl LayoutRect {
 }
 
 /// Sizing dimension supporting auto, explicit length, or percentage.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Dimension {
+    #[default]
     Auto,
     Length(f32),
     Percent(f32),
@@ -324,12 +325,6 @@ impl Dimension {
                 }
             }
         }
-    }
-}
-
-impl Default for Dimension {
-    fn default() -> Self {
-        Self::Auto
     }
 }
 
@@ -393,9 +388,10 @@ impl Default for LengthPercentage {
 }
 
 /// Inset dimension supporting auto, length, or percentage.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum LengthPercentageAuto {
+    #[default]
     Auto,
     Length(f32),
     Percent(f32),
@@ -452,12 +448,6 @@ impl LengthPercentageAuto {
                 }
             }
         }
-    }
-}
-
-impl Default for LengthPercentageAuto {
-    fn default() -> Self {
-        Self::Auto
     }
 }
 
