@@ -245,19 +245,17 @@ impl<B: Backend> App<B> for ShowcaseFileManagerApp {
             UiEvent::SelectionChanged {
                 widget_id,
                 selected: _,
-                index,
+                index: Some(idx),
             } if widget_id == ids.places_list => {
-                if let Some(idx) = index {
-                    let target = match idx {
-                        1 => self.root_dir.join("Documents"),
-                        2 => self.root_dir.join("Photos"),
-                        3 => self.root_dir.join("Source"),
-                        4 => self.root_dir.join("Archive"),
-                        _ => self.root_dir.clone(),
-                    };
-                    let _ = self.model.navigate_to(target);
-                    self.refresh_grid(ui, &ids)?;
-                }
+                let target = match idx {
+                    1 => self.root_dir.join("Documents"),
+                    2 => self.root_dir.join("Photos"),
+                    3 => self.root_dir.join("Source"),
+                    4 => self.root_dir.join("Archive"),
+                    _ => self.root_dir.clone(),
+                };
+                let _ = self.model.navigate_to(target);
+                self.refresh_grid(ui, &ids)?;
             }
             UiEvent::SelectionChanged {
                 widget_id,
@@ -540,7 +538,7 @@ impl ShowcasePhotoGalleryApp {
                 }
             }
         }
-        photos.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
+        photos.sort_by_key(|a| a.file_name());
 
         if let Some(photo) = photos.first() {
             ratings.set_rating(&photo.id, 5);
@@ -710,36 +708,32 @@ impl<B: Backend> App<B> for ShowcasePhotoGalleryApp {
             UiEvent::SelectionChanged {
                 widget_id,
                 selected: _,
-                index,
+                index: Some(idx),
             } if widget_id == ids.filter_combo => {
-                if let Some(idx) = index {
-                    self.model.filter = match idx {
-                        1 => Filter::Favorites,
-                        2 => Filter::MinRating(5),
-                        3 => Filter::MinRating(4),
-                        _ => Filter::All,
-                    };
-                    self.refresh_grid(ui, &ids)?;
-                    let visible = self.model.visible(&self.ratings);
-                    ui.set_text(ids.status, &format!("Filtered: {} photos", visible.len()))?;
-                }
+                self.model.filter = match idx {
+                    1 => Filter::Favorites,
+                    2 => Filter::MinRating(5),
+                    3 => Filter::MinRating(4),
+                    _ => Filter::All,
+                };
+                self.refresh_grid(ui, &ids)?;
+                let visible = self.model.visible(&self.ratings);
+                ui.set_text(ids.status, &format!("Filtered: {} photos", visible.len()))?;
             }
             UiEvent::SelectionChanged {
                 widget_id,
                 selected: _,
-                index,
+                index: Some(idx),
             } if widget_id == ids.sort_combo => {
-                if let Some(idx) = index {
-                    self.model.sort = match idx {
-                        1 => SortKey::Modified,
-                        2 => SortKey::Size,
-                        3 => SortKey::Rating,
-                        _ => SortKey::Name,
-                    };
-                    self.refresh_grid(ui, &ids)?;
-                    let visible = self.model.visible(&self.ratings);
-                    ui.set_text(ids.status, &format!("Sorted: {} photos", visible.len()))?;
-                }
+                self.model.sort = match idx {
+                    1 => SortKey::Modified,
+                    2 => SortKey::Size,
+                    3 => SortKey::Rating,
+                    _ => SortKey::Name,
+                };
+                self.refresh_grid(ui, &ids)?;
+                let visible = self.model.visible(&self.ratings);
+                ui.set_text(ids.status, &format!("Sorted: {} photos", visible.len()))?;
             }
             UiEvent::SelectionChanged {
                 widget_id,
@@ -1259,12 +1253,10 @@ impl<B: Backend> App<B> for ShowcaseDownloadManagerApp {
             }
             UiEvent::SelectionChanged {
                 widget_id,
-                selected,
+                selected: Some(item),
                 index: _,
             } if widget_id == ids.completed => {
-                if let Some(item) = selected {
-                    ui.set_text(ids.status, &format!("Selected history: {item}"))?;
-                }
+                ui.set_text(ids.status, &format!("Selected history: {item}"))?;
             }
             _ => {}
         }

@@ -911,12 +911,14 @@ impl Default for ShowcasePreferencesApp {
 
 impl ShowcasePreferencesApp {
     pub fn new() -> Self {
-        let mut settings = Settings::default();
-        settings.theme = Theme::Dark;
-        settings.font_size = 16;
-        settings.recent_files = 15;
-        settings.advanced_logging = true;
-        settings.log_level = LogLevel::Debug;
+        let settings = Settings {
+            theme: Theme::Dark,
+            font_size: 16,
+            recent_files: 15,
+            advanced_logging: true,
+            log_level: LogLevel::Debug,
+            ..Default::default()
+        };
         Self {
             prefs: Preferences::with_settings(settings),
             path: PathBuf::from("preferences.json"),

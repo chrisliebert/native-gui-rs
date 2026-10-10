@@ -10,7 +10,6 @@
 mod showcase;
 
 #[path = "../examples/common/showcase_forms.rs"]
-#[allow(dead_code)]
 mod showcase_forms;
 
 use std::collections::BTreeSet;
