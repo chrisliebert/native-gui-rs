@@ -568,7 +568,7 @@ impl TextMeasurementCache {
         let res = match max_w {
             Some(w) if w < natural_width && w > 0.0 => {
                 let chars_per_line = ((w / char_width).floor() as usize).max(1);
-                let lines = (text.len() + chars_per_line - 1) / chars_per_line;
+                let lines = text.len().div_ceil(chars_per_line);
                 Size::new(w, lines as f32 * line_height)
             }
             _ => Size::new(natural_width, line_height),

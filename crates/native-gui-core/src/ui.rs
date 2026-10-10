@@ -4036,18 +4036,21 @@ impl<B: Backend> Ui<B> {
                     root_style.align_items = Some(crate::layout::AlignItems::Stretch);
                     let _ = self.layout_tree.set_style(root_owned_node, root_style);
                 }
-                if let Ok(children) = self.layout_tree.children(root_owned_node) {
-                    for child in children.to_vec() {
-                        if let Ok(mut style) = self.layout_tree.style(child).cloned() {
-                            let auto_size = style.size.width == crate::layout::Dimension::Auto
-                                && style.size.height == crate::layout::Dimension::Auto;
-                            if auto_size && style.flex_grow == 0.0 {
-                                style.flex_grow = 1.0;
-                                style.align_self = Some(crate::layout::AlignSelf::Stretch);
-                                style.min_size.width = crate::layout::Dimension::length(0.0);
-                                style.min_size.height = crate::layout::Dimension::length(0.0);
-                                let _ = self.layout_tree.set_style(child, style);
-                            }
+                let children: Vec<LayoutNodeId> = self
+                    .layout_tree
+                    .children(root_owned_node)
+                    .map(|c| c.to_vec())
+                    .unwrap_or_default();
+                for child in children {
+                    if let Ok(mut style) = self.layout_tree.style(child).cloned() {
+                        let auto_size = style.size.width == crate::layout::Dimension::Auto
+                            && style.size.height == crate::layout::Dimension::Auto;
+                        if auto_size && style.flex_grow == 0.0 {
+                            style.flex_grow = 1.0;
+                            style.align_self = Some(crate::layout::AlignSelf::Stretch);
+                            style.min_size.width = crate::layout::Dimension::length(0.0);
+                            style.min_size.height = crate::layout::Dimension::length(0.0);
+                            let _ = self.layout_tree.set_style(child, style);
                         }
                     }
                 }

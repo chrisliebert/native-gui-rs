@@ -367,7 +367,6 @@ fn classify_track(
         TrackSizingFunction::MinMax(min, max) => {
             let min_res = resolve_definite(min, base, content)?;
             if let TrackSizingFunction::Flex(fr) = **max {
-                let fr = fr;
                 if !fr.is_finite() || fr < 0.0 {
                     return Err(GuiError::InvalidNumericInput);
                 }
@@ -387,6 +386,7 @@ fn classify_track(
 ///
 /// `horizontal` selects the column tracks (inline axis); otherwise the row
 /// tracks (block axis). `base` is the container's content size on that axis.
+#[allow(clippy::too_many_arguments)]
 fn size_axis_tracks(
     total: usize,
     template: &[TrackSizingFunction],
@@ -410,9 +410,10 @@ fn size_axis_tracks(
         } else {
             (p.row_start, p.row_span, hypo.height)
         };
-        for t in start..(start + span) {
-            if t < total {
-                content[t] = content[t].max(len);
+        let end = (start + span).min(total);
+        if start < total {
+            for c in &mut content[start..end] {
+                *c = c.max(len);
             }
         }
     }
@@ -497,10 +498,7 @@ fn area_size(
     if end <= start {
         return 0.0;
     }
-    let mut total = 0.0f32;
-    for t in start..end {
-        total += sizes[t];
-    }
+    let total: f32 = sizes[start..end].iter().sum();
     total + (span.saturating_sub(1) as f32) * gap
 }
 
