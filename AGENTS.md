@@ -13,7 +13,7 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
   - `crates/native-gui-gtk/src/lib.rs` — gated by `cfg(target_os = "linux")` + feature `gtk`.
   - `crates/native-gui-win32/src/lib.rs` — gated by `cfg(target_os = "windows")` + feature `win32`.
   - `crates/native-gui-cocoa/src/lib.rs` — gated by `cfg(target_os = "macos")`, in development.
-- **Cargo features** (`crates/native-gui/Cargo.toml`): `default = ["serde"]`; `gtk`, `win32`, `vulkan-demo`, `cocoa`. No backend is enabled by default — only the Mock backend compiles.
+- **Cargo features** (`crates/native-gui/Cargo.toml`): `default = ["full"]` (module features + the Mock backend); `serde`, `gtk`, `win32`, `cocoa`, `vulkan-demo`, `bench` are opt-in. `native-gui-core` compiles with **zero** external dependencies — its only dependency is opt-in `serde`.
 
 ## Build & test
 
@@ -50,6 +50,7 @@ Full CI matrix: `.github/workflows/ci.yml`.
 - **Mock first, then parity.** New behavior must work in `mock.rs` + at least one native backend. `CONTRIBUTING.md` expects Mock + GTK + Win32 parity before a widget is considered done.
 - **`Ui::set_*` pattern.** Look up the `WidgetSpec`, validate the widget kind, update the field, then forward to `self.backend.set_*(...)`. Backend methods repeat the kind guard and return `GuiError::UnsupportedWidget`.
 - **Additive changes.** Keep the public API small and backend-agnostic; prefer new `WidgetKind` variants + `WidgetSpec` metadata over per-backend APIs.
+- **Pure core — no new third-party dependencies.** `native-gui-core` must stay dependency-free by default: its only dependency is opt-in `serde` (derives), and `serde_json` is a dev-dependency used solely by core round-trip tests. Do **not** add any new third-party crate to `native-gui-core` (or to the `native-gui` facade default feature graph) — this project is pure Rust at its core. Prefer std implementations; when a capability genuinely needs an external crate, put it in a leaf crate (a backend, an example, or a tool) behind an opt-in feature, and file a `docs/backlog.md` row for maintainer approval before the code lands (B-1126).
 - **Native examples + headless tests.** One native example per capability (`apps/native-gui-examples/examples/gui_widget_<name>.rs`); headless coverage lives in `#[cfg(test)]` modules and `crates/native-gui/tests/functional_flow.rs` (Mock backend) — no `mock_*` example binaries.
 - **Platform work lives in the library, never in examples.** Example code may only use the shared `Ui`/`Backend` API. If an app needs behavior the API doesn't provide (Win32 message handling, GTK CSS, layout-on-resize, …), build it into the library with Mock + GTK + Win32 parity first, then consume it from the example. No `#[cfg(target_os = ...)]` workarounds inside examples.
 - **App examples share a backend-agnostic core in `apps/native-gui-examples/examples/common/`.** Put state, layout, rendering, and persistence in a shared module (e.g. `common/todo_board.rs`), with thin native (`gui_*`) and headless (`mock_*`) entry points — the same pattern as `common/platform_backend.rs`. This separates infrastructure/native concerns from application concerns.
