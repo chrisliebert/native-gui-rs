@@ -120,6 +120,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
         let start = ui.create(WidgetKind::Button, Some("Download"))?;
         ui.attach(url_row, start)?;
         ui.set_size(start, 100, 28)?;
+        ui.set_icon(start, Some(IconRole::Play))?;
 
         let hint = ui.create(
             WidgetKind::Label,
@@ -141,12 +142,12 @@ impl<B: Backend> App<B> for DownloadManagerApp {
         let cancel = ui.create(WidgetKind::Button, Some("Cancel"))?;
         ui.attach(button_row, cancel)?;
         ui.set_size(cancel, 100, 28)?;
+        ui.set_icon(cancel, Some(IconRole::Stop))?;
 
         let retry = ui.create(WidgetKind::Button, Some("Retry last"))?;
         ui.attach(button_row, retry)?;
         ui.set_size(retry, 110, 28)?;
-        // ARTPROV-UI-005 (B-586): the retry action carries the stock
-        // refresh art; Download/Cancel have no shipped role describing them.
+        // ARTPROV-UI-005 (B-586, B-1149): action icons across download, cancel, and retry.
         ui.set_icon(retry, Some(IconRole::Refresh))?;
 
         let history_label = ui.create(

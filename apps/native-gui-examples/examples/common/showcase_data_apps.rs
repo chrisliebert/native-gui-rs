@@ -31,8 +31,8 @@ use std::time::Duration;
 
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, Color, ContainerDirection, GuiResult, TaskEvent, Ui, UiEvent, UiProxy, WidgetId,
-    WidgetKind,
+    Backend, Color, ContainerDirection, GuiResult, IconRole, TaskEvent, Ui, UiEvent, UiProxy,
+    WidgetId, WidgetKind,
 };
 
 // ============================================================================
@@ -1224,10 +1224,12 @@ impl ProcessMonitorApp {
         let start_button = ui.create(WidgetKind::Button, Some("Start"))?;
         ui.attach(controls_row, start_button)?;
         ui.set_size(start_button, 140, 32)?;
+        ui.set_icon(start_button, Some(IconRole::Play))?;
 
         let cancel_button = ui.create(WidgetKind::Button, Some("Cancel"))?;
         ui.attach(controls_row, cancel_button)?;
         ui.set_size(cancel_button, 140, 32)?;
+        ui.set_icon(cancel_button, Some(IconRole::Stop))?;
         ui.set_enabled(cancel_button, false)?;
 
         let status = ui.create(WidgetKind::Label, Some("exited 0 — 6 line(s)"))?;
