@@ -37,7 +37,7 @@ use background_jobs::{
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui::{ContainerDirection, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::{ContainerDirection, IconRole, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -141,6 +141,8 @@ fn main() {
         .expect("position start button");
     ui.set_min_size(start_button, 140, 32)
         .expect("size start button");
+    ui.set_icon(start_button, Some(IconRole::Play))
+        .expect("start button icon");
 
     let cancel_button = ui
         .create(WidgetKind::Button, Some("Cancel"))
@@ -151,6 +153,8 @@ fn main() {
         .expect("position cancel button");
     ui.set_min_size(cancel_button, 140, 32)
         .expect("size cancel button");
+    ui.set_icon(cancel_button, Some(IconRole::Stop))
+        .expect("cancel button icon");
     ui.set_enabled(cancel_button, false)
         .expect("disable cancel button");
 

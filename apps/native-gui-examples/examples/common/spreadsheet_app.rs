@@ -6,7 +6,9 @@
 pub mod spreadsheet_core;
 
 use native_gui::app::{App, AppFlow};
-use native_gui::{Backend, ContainerDirection, GuiError, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::{
+    Backend, ContainerDirection, GuiError, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
+};
 use spreadsheet_core::{Sheet, COL_ITEM, COL_PRICE, COL_QTY, COL_TAXABLE, COL_TOTAL};
 
 #[derive(Clone, Copy)]
@@ -75,6 +77,7 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         let copy = ui.create(WidgetKind::Button, Some("Copy cells"))?;
         ui.attach(toolbar, copy)?;
         ui.set_size(copy, 120, 30)?;
+        ui.set_icon(copy, Some(IconRole::Copy))?;
         let hint = ui.create(
             WidgetKind::Label,
             Some("Drag or Shift-click to select; Ctrl-click toggles; Ctrl+C copies"),

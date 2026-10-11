@@ -20,8 +20,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use native_gui::{
-    Backend, ContainerDirection, GuiError, GuiResult, TaskEvent, TaskId, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, ContainerDirection, GuiError, GuiResult, IconRole, TaskEvent, TaskId, Ui, UiEvent,
+    WidgetId, WidgetKind,
 };
 
 /// Supported HTTP request methods.
@@ -1421,15 +1421,18 @@ impl InspectorApp {
 
         let send_btn = ui.create(WidgetKind::Button, Some("Send"))?;
         ui.set_min_size(send_btn, 72, 32)?;
+        ui.set_icon(send_btn, Some(IconRole::Play))?;
         ui.attach(bar, send_btn)?;
 
         let cancel_btn = ui.create(WidgetKind::Button, Some("Cancel"))?;
         ui.set_min_size(cancel_btn, 72, 32)?;
+        ui.set_icon(cancel_btn, Some(IconRole::Stop))?;
         ui.set_enabled(cancel_btn, false)?;
         ui.attach(bar, cancel_btn)?;
 
         let save_btn = ui.create(WidgetKind::Button, Some("Save"))?;
         ui.set_min_size(save_btn, 72, 32)?;
+        ui.set_icon(save_btn, Some(IconRole::Save))?;
         ui.attach(bar, save_btn)?;
 
         // Progress bar
@@ -1481,10 +1484,12 @@ impl InspectorApp {
 
         let add_header_btn = ui.create(WidgetKind::Button, Some("Add Header"))?;
         ui.set_min_size(add_header_btn, 100, 28)?;
+        ui.set_icon(add_header_btn, Some(IconRole::New))?;
         ui.attach(header_row, add_header_btn)?;
 
         let clear_headers_btn = ui.create(WidgetKind::Button, Some("Clear"))?;
         ui.set_min_size(clear_headers_btn, 60, 28)?;
+        ui.set_icon(clear_headers_btn, Some(IconRole::Delete))?;
         ui.attach(header_row, clear_headers_btn)?;
 
         let headers_list = ui.create(WidgetKind::DataList, None)?;
@@ -1513,14 +1518,17 @@ impl InspectorApp {
 
         let load_req_btn = ui.create(WidgetKind::Button, Some("Load Selected"))?;
         ui.set_min_size(load_req_btn, 120, 28)?;
+        ui.set_icon(load_req_btn, Some(IconRole::Open))?;
         ui.attach(col_btn_row, load_req_btn)?;
 
         let del_req_btn = ui.create(WidgetKind::Button, Some("Delete Selected"))?;
         ui.set_min_size(del_req_btn, 120, 28)?;
+        ui.set_icon(del_req_btn, Some(IconRole::Delete))?;
         ui.attach(col_btn_row, del_req_btn)?;
 
         let export_col_btn = ui.create(WidgetKind::Button, Some("Export JSON"))?;
         ui.set_min_size(export_col_btn, 110, 28)?;
+        ui.set_icon(export_col_btn, Some(IconRole::Save))?;
         ui.attach(col_btn_row, export_col_btn)?;
 
         let collection_list = ui.create(WidgetKind::DataList, None)?;

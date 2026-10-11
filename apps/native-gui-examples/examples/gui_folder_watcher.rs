@@ -13,7 +13,9 @@ use folder_watcher_core::{
     prepare_demo_folder, spawn_pump, write_sample_file, PumpHandle, SnapshotSource,
 };
 use native_gui::app::{self, App, AppFlow};
-use native_gui::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::{
+    Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
+};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -77,12 +79,15 @@ impl<B: Backend> App<B> for FolderWatcherApp {
         let pause = ui.create(WidgetKind::Button, Some("Pause"))?;
         ui.attach(button_row, pause)?;
         ui.set_size(pause, 100, 30)?;
+        ui.set_icon(pause, Some(IconRole::Stop))?;
         let clear = ui.create(WidgetKind::Button, Some("Clear"))?;
         ui.attach(button_row, clear)?;
         ui.set_size(clear, 100, 30)?;
+        ui.set_icon(clear, Some(IconRole::Delete))?;
         let sample = ui.create(WidgetKind::Button, Some("Add sample file"))?;
         ui.attach(button_row, sample)?;
         ui.set_size(sample, 150, 30)?;
+        ui.set_icon(sample, Some(IconRole::File))?;
 
         let status = ui.create(WidgetKind::Label, Some("Starting watcher..."))?;
         ui.attach(root, status)?;
