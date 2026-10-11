@@ -58,7 +58,7 @@ The backend will use `nextEventMatchingMask` on `NSApplication` to poll events n
 | `Window` | `NSWindow` |
 | `Button` | `NSButton` (PushStyle) |
 | `Label` | `NSTextField` (LabelStyle) |
-| `TextInput` | `NSTextField` |
+| `TextInput` | Editable `NSTextField`; a retained delegate reports live edits as `TextChanged` and provides optional completions |
 | `TextArea` | `NSTextView` |
 | `Checkbox` | `NSButton` (SwitchStyle) |
 | `RadioButton`| `NSButton` (RadioStyle) |
@@ -75,6 +75,8 @@ The core milestone (backlog B-178) replaced the earlier free-function stub with
 - Widget creation for `Window` (`NSWindow`), `Container` (`NSView`),
   `Button`/`Checkbox`/`RadioButton` (`NSButton`), and `Label`/`TextInput`
   (`NSTextField`, label styled non-editable/non-bezeled).
+- Each `TextInput` retains its field delegate for live `TextChanged` events;
+  disabling optional completion suggestions does not detach that event bridge.
 - Lifecycle: `add_child`/`reparent`, `show`/`hide`/`remove`, `set_text`,
   `set_checked`, `set_enabled`, `set_size`, `set_position`, `set_tooltip`,
   `activate`, `data_dir`, and queue-backed `poll_event`/`wait_event` that pumps
@@ -118,9 +120,13 @@ sync), and `Canvas` (an `NativeGuiCanvasView` ObjC subclass registered at runtim
 `isFlipped` gives top-left scene coordinates and `drawRect:` replays
 `CanvasScene` Rect/Line/Text/Image primitives with
 `NSBezierPath`/`NSColor`/`NSString`/`NSImage`; `set_canvas_scene` stores the
-scene and requests a redraw). `set_background_color` paints through a
-layer-backed view, and `VulkanCanvas` returns a structured `UnsupportedWidget`
-because macOS has no portable Vulkan equivalent.
+scene and requests a redraw; mouse down, drag, release, and tracked movement
+bridge as logical-coordinate `PointerDown`/`PointerMove`/`PointerUp` events).
+The pointer bridge lets `gui_paint` route native strokes into its shared raster
+engine and repaint the resulting `CanvasSurface` (B-1135).
+`set_background_color` paints through a layer-backed view, and `VulkanCanvas`
+returns a structured `UnsupportedWidget` because macOS has no portable Vulkan
+equivalent.
 
 The `NSTableView`/`NSOutlineView` collection bridge (ListView, TreeView,
 DataList, and DataGrid) and the macOS arm of `platform_backend.rs` are
@@ -339,7 +345,7 @@ Run the smallest smoke first, then widen the surface. Keep one process per smoke
 3. **Events:** click a button, toggle controls, edit text, submit text with Return, resize the window, and close it. Record the exact `UiEvent` sequence.
 4. **Collections:** run `gui_widget_list_view`, `gui_widget_data_list`, `gui_widget_tree_view`, and `gui_widget_data_grid`. Verify populated rows, selection, activation, multi-selection, and row drag/drop.
 5. **Dialogs and menus:** run the file chooser, alert/confirm, menu, clipboard, and context-menu flows. Verify cancel paths as well as successful paths.
-6. **Canvas and images:** verify scene paint, replacement, resize, background, and typed unsupported paths. Do not treat a stored scene or a successful `set_*` call as paint evidence.
+6. **Canvas and images:** drag on the canvas and verify `PointerDown`/`PointerMove`/`PointerUp`, visible stroke pixels, scene paint, replacement, resize, background, and typed unsupported paths. Do not treat a stored scene or a successful `set_*` call as paint evidence.
 7. **Accessibility:** read back accessible name, description, role, and state after creation and after a live setter update. Run VoiceOver checks for at least one button, text field, collection, and canvas.
 
 The current high-risk smoke is the table bridge. AppKit selectors for `NSTableView`/`NSOutlineView` are compile-valid but can still be wired incorrectly at runtime.

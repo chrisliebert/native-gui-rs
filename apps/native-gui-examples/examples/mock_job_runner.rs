@@ -214,6 +214,39 @@ fn test_concurrency_limit_adjustment() {
 }
 
 #[test]
+fn test_user_configured_job_runs_its_command_in_showcase_mode() {
+    let mut runner = JobRunner::new(Vec::new(), 1);
+    runner.set_use_simulated(true);
+    runner
+        .add_job(
+            "missing-command-check",
+            "__native_gui_missing_command_for_test__",
+            "",
+        )
+        .expect("add configured job");
+
+    runner.start_all(None);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while runner.is_running || runner.active_count() > 0 {
+        runner.drain_messages(None);
+        assert!(
+            Instant::now() < deadline,
+            "configured command launch test timed out"
+        );
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    assert_eq!(runner.failed_count(), 1);
+    assert_eq!(
+        runner
+            .selected_job()
+            .expect("configured job remains selected")
+            .status,
+        JobStatus::Failed
+    );
+}
+
+#[test]
 fn test_headless_mock_ui_creation_and_refresh() {
     let mut ui = Ui::new(MockBackend::default());
     let runner = JobRunner::new(default_demo_jobs(), 2);

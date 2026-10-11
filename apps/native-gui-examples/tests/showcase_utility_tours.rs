@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 
 use native_gui::app::App;
 use native_gui::backend::mock::MockBackend;
-use native_gui::{GuiResult, Ui, UiEvent, WidgetId};
+use native_gui::{ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 use showcase::Tour;
 use showcase_utils::*;
 
@@ -146,6 +146,88 @@ fn photo_gallery_tour_replays_with_expected_results() {
 }
 
 #[test]
+fn photo_gallery_layout_keeps_sidebar_and_rating_rows_separate() {
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui
+        .create(WidgetKind::Window, Some("Photo Gallery"))
+        .unwrap();
+    let root = ui.create(WidgetKind::Container, None).unwrap();
+    let main_row = ui.create(WidgetKind::Container, None).unwrap();
+    let sidebar = ui.create(WidgetKind::Container, None).unwrap();
+    let places = ui.create(WidgetKind::DataList, None).unwrap();
+    let collections = ui.create(WidgetKind::TreeView, None).unwrap();
+    let content_row = ui.create(WidgetKind::Container, None).unwrap();
+    let gallery = ui.create(WidgetKind::Container, None).unwrap();
+    let inspector = ui.create(WidgetKind::Container, None).unwrap();
+
+    ui.set_container_direction(root, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_padding(root, 10).unwrap();
+    ui.set_container_direction(main_row, ContainerDirection::Horizontal)
+        .unwrap();
+    ui.set_container_gap(main_row, 10).unwrap();
+    ui.set_flex_grow(main_row, 1.0).unwrap();
+    ui.set_container_direction(sidebar, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_min_size(sidebar, 210, 0).unwrap();
+    ui.set_size(places, 210, 170).unwrap();
+    ui.set_size(collections, 210, 330).unwrap();
+    ui.set_container_direction(content_row, ContainerDirection::Horizontal)
+        .unwrap();
+    ui.set_container_gap(content_row, 12).unwrap();
+    ui.set_flex_grow(content_row, 1.0).unwrap();
+    ui.set_container_direction(gallery, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_flex_grow(gallery, 1.0).unwrap();
+    ui.set_size(inspector, 226, 620).unwrap();
+    ui.set_container_direction(inspector, ContainerDirection::Vertical)
+        .unwrap();
+
+    ui.attach(window, root).unwrap();
+    ui.attach(root, main_row).unwrap();
+    ui.attach(main_row, sidebar).unwrap();
+    ui.attach(sidebar, places).unwrap();
+    ui.attach(sidebar, collections).unwrap();
+    ui.attach(main_row, content_row).unwrap();
+    ui.attach(content_row, gallery).unwrap();
+    ui.attach(content_row, inspector).unwrap();
+    let mut rating_rows = Vec::new();
+    for _ in 0..3 {
+        let row = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .unwrap();
+        ui.set_container_gap(row, 4).unwrap();
+        ui.set_min_size(row, 0, 32).unwrap();
+        ui.attach(inspector, row).unwrap();
+        rating_rows.push(row);
+    }
+
+    ui.set_layout_root(window).unwrap();
+    ui.compute_layout(window, 1100.0, 740.0).unwrap();
+
+    let sidebar_rect = ui.layout_rect(sidebar).unwrap();
+    let content_rect = ui.layout_rect(content_row).unwrap();
+    assert!(sidebar_rect.width >= 210.0);
+    assert!(
+        content_rect.x >= sidebar_rect.x + sidebar_rect.width + 10.0,
+        "sidebar {sidebar_rect:?} overlaps content {content_rect:?}"
+    );
+    let rows: Vec<_> = rating_rows
+        .iter()
+        .map(|id| ui.layout_rect(*id).unwrap())
+        .collect();
+    assert_eq!(rows.len(), 3);
+    for pair in rows.windows(2) {
+        assert!(
+            pair[1].y >= pair[0].y + pair[0].height,
+            "rating rows overlap: {:?} and {:?}",
+            pair[0],
+            pair[1]
+        );
+    }
+}
+
+#[test]
 fn folder_watcher_tour_replays_with_expected_results() {
     check_expectations(
         folder_watcher_tour(),
@@ -170,4 +252,3 @@ fn download_manager_tour_replays_with_expected_results() {
         |app, ui, event| app.update(ui, event).map(|_| ()),
     );
 }
-

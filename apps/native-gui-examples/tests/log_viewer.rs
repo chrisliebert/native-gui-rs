@@ -2,8 +2,9 @@
 mod log_viewer;
 
 use log_viewer::*;
+use native_gui::app::App;
 use native_gui::backend::mock::MockBackend;
-use native_gui::{RowKey, RowSet, Ui, UiEvent, WidgetKind};
+use native_gui::{IconRole, RowKey, RowSet, Ui, UiEvent, WidgetKind};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
@@ -303,6 +304,57 @@ fn real_worker_10000_burst_has_bounded_queue_with_explicit_losses() {
     assert!(model.retained_text_bytes() <= RING_ENTRIES * ENTRY_BYTES);
     assert_eq!(worker.drain(&mut model, 1), 0);
     worker.stop().unwrap();
+}
+
+#[test]
+fn shell_uses_stock_icons_and_formats_log_rows_cleanly() {
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = log_viewer::shell::LogViewerApp::default();
+    App::build(&mut app, &mut ui).unwrap();
+    let controls = app.controls.unwrap();
+
+    for (widget, role) in [
+        (controls.file_chooser, IconRole::Open),
+        (controls.pause_btn, IconRole::Stop),
+        (controls.sev_all, IconRole::ListBulleted),
+        (controls.sev_info, IconRole::Information),
+        (controls.sev_warn, IconRole::Warning),
+        (controls.sev_error, IconRole::Error),
+        (controls.copy_btn, IconRole::Copy),
+    ] {
+        assert_eq!(ui.widget(widget).and_then(|spec| spec.icon), Some(role));
+    }
+    assert_eq!(
+        ui.widget(controls.filter_input)
+            .and_then(|spec| spec.placeholder_text.as_deref()),
+        Some("Filter log messages...")
+    );
+
+    app.model
+        .apply(line(0, "[INFO] Cluster manager initialized"));
+    app.refresh_views(&mut ui).unwrap();
+    assert_eq!(
+        ui.widget(controls.rows).unwrap().data_list_items,
+        vec!["#0001  [INFO]  Cluster manager initialized"]
+    );
+
+    App::update(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: controls.pause_btn,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        ui.widget(controls.pause_btn).and_then(|spec| spec.icon),
+        Some(IconRole::Play)
+    );
+    assert_eq!(
+        ui.widget(controls.pause_btn)
+            .and_then(|spec| spec.text.as_deref()),
+        Some("Resume")
+    );
 }
 
 #[test]
