@@ -5,7 +5,7 @@
 
 ## Dissertation: *Action Showcases, Temporal Virtualization, and Native Affordance Bisimulation in Multi-Backend Graphical Runtimes*
 
-**Candidate:** The `nrg` Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `Native GUI` Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** 2026-10-07  

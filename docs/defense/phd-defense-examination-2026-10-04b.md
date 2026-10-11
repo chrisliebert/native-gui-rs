@@ -5,7 +5,7 @@
 
 ## Dissertation: *Provenance Integrity and Build-Surface Coverage under Autonomous Agent Writes*
 
-**Candidate:** The `nrg` Core Architecture & Runtime Systems Working Group
+**Candidate:** The `Native GUI` Core Architecture & Runtime Systems Working Group
 **Academic Body:** Department of Computer Science & Software Systems Engineering
 **Degree Sought:** Doctor of Philosophy in Computer Science
 **Date of Examination:** 2026-10-04
@@ -26,7 +26,7 @@
 
 # Part I: Doctoral Thesis
 
-The candidate submits that `nrg` maintains an **integrity contract** with its own history, expressed in three claims:
+The candidate submits that `Native GUI` maintains an **integrity contract** with its own history, expressed in three claims:
 
 1. **C1 — Detection.** Content destruction enters the tree only in ways the corruption guard (`scripts/check_corruption.py`) will flag. The guard is wired into `check_all.py`, the CI hygiene job, and the `dev-cycle` skill at Phase 0 and after every wave.
 2. **C2 — Gate coverage.** A commit that makes the workspace unbuildable will fail CI, so `main` is never red.
@@ -53,7 +53,7 @@ Commit `9c14dea` destroyed content **without using any of those tokens**. It rep
 | `apps/native-gui-examples/examples/mock_wysiwyg_editor.rs` | 973 lines | 17 lines |
 | `book/part-5-case-studies/ch-32-wysiwyg-builder.md` | 385 lines | 12 lines |
 
-with *forward-looking stubs* that read as ordinary refactor prose ("Now uses the `nrg_builder` library (the complete application module) instead of duplicating logic in examples/"). 3623 deletions against 78 insertions. The guard reported **`OK: no placeholder-content signatures found`** at Phase 0 — it passed on a tree whose entire WYSIWYG application had been deleted.
+with *forward-looking stubs* that read as ordinary refactor prose ("Now uses the `native_gui_builder` library (the complete application module) instead of duplicating logic in examples/"). 3623 deletions against 78 insertions. The guard reported **`OK: no placeholder-content signatures found`** at Phase 0 — it passed on a tree whose entire WYSIWYG application had been deleted.
 
 The claim that content destruction "only enters in ways the guard will flag" is therefore **falsified at L2**: a reproducible case exists.
 

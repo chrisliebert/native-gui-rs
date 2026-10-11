@@ -1,9 +1,9 @@
 ---
-goal: Cross-Platform Testing Strategy and CI Test Matrix for nrg
+goal: Cross-Platform Testing Strategy and CI Test Matrix for Native GUI
 version: 1.1
 date_created: 2026-09-07
 last_updated: 2026-09-07
-owner: nrg maintainers
+owner: Native GUI maintainers
 status: 'Archived'
 tags: [infrastructure, testing, ci, feature]
 ---
@@ -14,7 +14,7 @@ tags: [infrastructure, testing, ci, feature]
 
 ![Status: Planned](https://img.shields.io/badge/status-Planned-blue)
 
-This plan establishes a well-defined, multi-level testing strategy for `nrg` and encodes it into the GitHub Actions pipeline as a platform/backend test matrix. The driving problem: code that passed on Windows failed on the GTK backend, and the current CI did not catch it because the Linux job only runs Mock-backend tests (`cargo test`) and `cargo check --examples` **without** any backend feature flag — so the GTK4 backend is never compiled or executed in CI.
+This plan establishes a well-defined, multi-level testing strategy for `Native GUI` and encodes it into the GitHub Actions pipeline as a platform/backend test matrix. The driving problem: code that passed on Windows failed on the GTK backend, and the current CI did not catch it because the Linux job only runs Mock-backend tests (`cargo test`) and `cargo check --examples` **without** any backend feature flag — so the GTK4 backend is never compiled or executed in CI.
 
 The strategy has three pillars: (1) a single **testing matrix document** (`docs/quality/testing-matrix.md`) that lists every tested platform/backend cell **and embeds a screenshot for every widget/feature**; (2) an **automated screenshot capture step** in CI that produces one screenshot per feature and validates the set against a manifest; and (3) **removal of the Mock example binaries** — their coverage is promoted into unit tests and functional tests instead of duplicated example code.
 

@@ -5,7 +5,7 @@
 
 ## Dissertation: *Adversarial Examination of Rich-Text Substrates, Caret-Projected Ingress, and State Transitions in Heterogeneous Native Runtimes*
 
-**Candidate:** The `nrg` Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `Native GUI` Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** October 4, 2026  

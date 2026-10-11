@@ -1,6 +1,6 @@
 # Doctoral Dissertation Defense Examination (Session 2026-10-07c)
 
-**Candidate:** nrg Core Architecture & Native Platform Parity Working Group  
+**Candidate:** Native GUI Core Architecture & Native Platform Parity Working Group  
 **Dissertation:** *Uniformity Across Native Affordances: Formal Operational Semantics for Portable GUI Runtimes with Host-Mediated Event Dispatch*  
 **Date:** 2026-10-07  
 **Examination Board:**
@@ -49,7 +49,7 @@ On paper, this appears to be a deterministic finite automaton. However, host win
 - In AppKit, `[sender draggingPasteboard]` allows inspecting available `NSPasteboardType` identifiers without reading the payload bytes.
 - In GTK4, `GdkDrop` uses asynchronous `gdk_drop_read_async` streams.
 
-How does nrg reconcile these differing host contracts into a uniform, non-blocking API without triggering synchronous IPC lockups during hover?"
+How does Native GUI reconcile these differing host contracts into a uniform, non-blocking API without triggering synchronous IPC lockups during hover?"
 
 **Candidate Defense:**  
 "The library enforces a strict two-phase inspection contract:
@@ -65,9 +65,9 @@ How does nrg reconcile these differing host contracts into a uniform, non-blocki
 
 **Prof. Finch:**  
 "Consider a drag-and-drop scenario where a dropped item triggers a confirmation modal dialog (e.g., 'Do you want to overwrite this existing file?').
-Under nrg's re-entrant modal loop design (analyzed in Session 2026-10-07b), the application spins an inner modal pump while handling the drop event:
+Under Native GUI's re-entrant modal loop design (analyzed in Session 2026-10-07b), the application spins an inner modal pump while handling the drop event:
 1. If the host platform's drag session has not formally acknowledged completion to the OS pasteboard service, does spinning a modal loop cause the host drag manager to deadlock waiting for the target's drop outcome?
-2. How does nrg guarantee that the drag transaction is finalized *before* application event handlers trigger downstream UI flows?"
+2. How does Native GUI guarantee that the drag transaction is finalized *before* application event handlers trigger downstream UI flows?"
 
 **Candidate Defense:**  
 "The candidate acknowledges this critical ordering requirement:

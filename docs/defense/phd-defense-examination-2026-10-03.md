@@ -38,7 +38,7 @@ Prior defenses proved properties *inside* the repository: layout invariants, wak
 | Lint | `cargo clippy --all-targets --features cocoa-backend -- -D warnings` | clean |
 | Docs gates | `check_claims.py`, `check_book.py`, `check_example_coverage.py`, `check_dx_metrics.py --run`, gallery `--verify` | pass |
 | Rustdoc | `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --features cocoa-backend` | **fail — 5 unresolved links** |
-| Registry | `GET https://crates.io/api/v1/crates/nrg` | **crate does not exist** |
+| Registry | `GET https://crates.io/api/v1/crates/native-gui` | **crate does not exist** |
 | Packaging | `cargo package --list` | **826 files, ~10.1 MB of PNGs** |
 
 ---
@@ -47,7 +47,7 @@ Prior defenses proved properties *inside* the repository: layout invariants, wak
 
 ### Round 1: The Phantom Crate (Prof. Thorne)
 
-**Thorne:** Your README shows a crates.io badge, tells me to run `cargo add native-gui`, your tutorial pins `nrg = { version = "1.0" }`, and your starter template calls it a "Published crate". I queried the registry. There is no such crate. How does your DX-008 metric pass?
+**Thorne:** Your README shows a crates.io badge, tells me to run `cargo add native-gui`, your tutorial pins `Native GUI = { version = "1.0" }`, and your starter template calls it a "Published crate". I queried the registry. There is no such crate. How does your DX-008 metric pass?
 
 **Candidate:** `check_dx_metrics.py --run` renders the template and rewrites the dependency to a path before building.
 

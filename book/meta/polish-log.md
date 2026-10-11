@@ -24,7 +24,7 @@
 
 ### Remaining identity residue (2026-10-09 UTC, B-1111)
 
-- Current book prose that still said `nrg`, `NRG_*`, or `WM_NRG_WAKE` now uses
+- Current book prose that still said `Native GUI`, `NATIVE_GUI_*`, or `WM_NATIVE_GUI_WAKE` now uses
   Native GUI / `NATIVE_GUI_*` / `WM_NATIVE_GUI_WAKE`. Historical polish entries
   and defense snapshots were left unchanged so they still describe the tree
   they reviewed.
@@ -827,10 +827,10 @@
   deleted, never-compiled `theme_listener.rs` module. It points to B-832 for OS high-contrast
   detection. Verification: `cargo test --lib` (338 passed), `python scripts/check_book.py`.
 
-### `NRG_*` window-property prefix correction (2026-10-04 UTC)
+### `NATIVE_GUI_*` window-property prefix correction (2026-10-04 UTC)
 
 - Trigger: B-867. The Win32 backend has always installed and consumed window
-  properties under the `NRG_*` prefix (all 26 distinct names verified in
+  properties under the `NATIVE_GUI_*` prefix (all 26 distinct names verified in
   `crates/native-gui-win32/src/lib.rs`); live documentation still named them `NGRS_*`.
   Corrected the window-property names only (no prose or claim changes) in
   `part-2-building-applications/ch-12-themes-styling-artprov.md` (1) and
@@ -867,7 +867,7 @@
   the blocker, so `part-5-case-studies/ch-32-wysiwyg-builder.md` is restored
   byte-exact from `842cd91` (= `9c14dea^`): 49 lines back to 385. No content was
   written to replace it - the stub's claim that the WYSIWYG core had moved into a
-  reusable `nrg_builder` library described a commit that deleted the code rather
+  reusable `native_gui_builder` library described a commit that deleted the code rather
   than moving it (see B-886 for the extraction that was actually intended).
 - `book/meta/OUTLINE.md` re-measured: 55 files, **114,266 words ≈ 380.9 pages**
   (was recorded as 114,152 / 380.5). Section rows refreshed to the measured
@@ -897,14 +897,14 @@
 
 ### WYSIWYG core extraction completes (2026-10-05 UTC, wave 25 / B-886)
 
-- Trigger: B-886 completed - the editor core is now the reusable `nrg_builder` library
+- Trigger: B-886 completed - the editor core is now the reusable `native_gui_builder` library
   (`apps/native-gui-builder/src/wysiwyg/`), examples and tests are thin consumers, and the retired
   `examples/common/wysiwyg_editor/` tree is gone. The book still described the old layout.
 - Chapter 32's layer map now points at `apps/native-gui-builder/src/wysiwyg/` and calls it the reusable
   library; the responsive-reflow section references the library path and
-  `nrg_builder::wysiwyg::layout`. Chapter 14's canvas note, the chapter-32 row in
+  `native_gui_builder::wysiwyg::layout`. Chapter 14's canvas note, the chapter-32 row in
   `book/meta/SOURCES.md`, the editor design doc, the tutorial's loading sample (now
-  `use nrg_builder::wysiwyg::json;` with the path-dependency note), the fuzzing audit and the
+  `use native_gui_builder::wysiwyg::json;` with the path-dependency note), the fuzzing audit and the
   five-year plan were retargeted; a dated `Landed 2026-09-24` roadmap record keeps its
   historical path on purpose.
 - Verification: `python scripts/check_book.py` (0 issues); `python scripts/check_mojibake.py`
