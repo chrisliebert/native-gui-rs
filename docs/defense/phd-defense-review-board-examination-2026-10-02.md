@@ -9,7 +9,7 @@
 **Academic Body:** Department of Computer Science & Software Systems Engineering, Systems Programming Division  
 **Degree Sought:** Doctor of Philosophy in Computer Science (Systems Architecture & Graphical Systems Engineering)  
 **Date of Examination:** October 2, 2026  
-**Context:** Formal post-Wave 6 Doctoral Review Board Examination convened following the successful deployment and verification of the Wave 5 Cocoa visual defect resolutions ([B-650](file:///Users/chris/Documents/nrg/docs/backlog.md)–[B-656](file:///Users/chris/Documents/nrg/docs/backlog.md)) and the Wave 6 shared layout-root Taffy calculus refactors ([B-657](file:///Users/chris/Documents/nrg/docs/backlog.md)–[B-658](file:///Users/chris/Documents/nrg/docs/backlog.md)). This session constitutes the adversarial confirmation review of the unified layout model, modern `objc2` AppKit runtime convergence, live contract verification, and remaining cross-platform concurrency invariants.
+**Context:** Formal post-Wave 6 Doctoral Review Board Examination convened following the successful deployment and verification of the Wave 5 Cocoa visual defect resolutions ([B-650](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)–[B-656](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)) and the Wave 6 shared layout-root Taffy calculus refactors ([B-657](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)–[B-658](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md)). This session constitutes the adversarial confirmation review of the unified layout model, modern `objc2` AppKit runtime convergence, live contract verification, and remaining cross-platform concurrency invariants.
 
 ---
 
@@ -158,7 +158,7 @@ The board verified the current system against the canonical L0–L4 test matrix 
 "Dr. Chen, this addresses the core engineering breakthrough landed in Wave 5:
 
 1. **Top-Left Coordinate Isomorphism via `isFlipped`:**  
-   In `src/backend/macos_cocoa.rs`, every container and custom view created by `native-gui` (`NRGContainerView`, `NRGWindowView`, `NRGImageView`, `NRGCanvasView`) implements `isFlipped -> YES`:
+   In `src/backend/macos_cocoa.rs`, every container and custom view created by `native-gui` (`NativeGuiContainerView`, `NativeGuiWindowView`, `NativeGuiImageView`, `NativeGuiCanvasView`) implements `isFlipped -> YES`:
    ```objc
    -(BOOL)isFlipped { return YES; }
    ```
@@ -185,7 +185,7 @@ The board verified the current system against the canonical L0–L4 test matrix 
 ### Round 3: Observational Bisimulation & Asynchronous Task Concurrency
 **Examiner:** *Prof. Elena Rostova, Ph.D. (Formal Methods & Concurrency)*
 
-> **Prof. Rostova:** "Candidate, let us inspect your threading contract ([M15](file:///Users/chris/Documents/nrg/docs/roadmaps/product-improvements-roadmap.md), `src/async_ui.rs`, `src/ui.rs`). You claim that `Ui<B>` is `!Send + !Sync`, confining all native widget interactions to the host OS UI thread, while `UiProxy` provides thread-safe, cloneable `Send + Sync` communication across worker threads with bounded backpressure.
+> **Prof. Rostova:** "Candidate, let us inspect your threading contract ([M15](file:///Users/chris/Documents/native-gui-rs/docs/roadmaps/product-improvements-roadmap.md), `src/async_ui.rs`, `src/ui.rs`). You claim that `Ui<B>` is `!Send + !Sync`, confining all native widget interactions to the host OS UI thread, while `UiProxy` provides thread-safe, cloneable `Send + Sync` communication across worker threads with bounded backpressure.
 >
 > In `src/backend/windows_win32.rs`, when a worker calls `proxy.send_lossless(...)`, your backend executes `PostMessageW(hwnd, WM_NATIVE_GUI_WAKE, 0, 0)`, waking the Windows message loop (`GetMessageW`) from its blocking wait.
 > 
@@ -287,7 +287,7 @@ $$ t_1 \prec_{\text{enqueue}} t_2 \implies t_1 \prec_{\text{dispatch}} t_2 $$
 
 # Part IV: Review Board Remediation Mandate & Work Orders
 
-The Review Board identifies four concrete residual technical debts and orders their immediate filing into [`docs/backlog.md`](file:///Users/chris/Documents/nrg/docs/backlog.md):
+The Review Board identifies four concrete residual technical debts and orders their immediate filing into [`docs/backlog.md`](file:///Users/chris/Documents/native-gui-rs/docs/backlog.md):
 
 ```
 +----------------------------------------------------------------------------------------------------+

@@ -5,7 +5,7 @@
 
 ## Dissertation: *The Zero-Warning Invariant Across the Full Build Surface — Library, Examples, Tests, and Doctests*
 
-**Candidate:** The `nrg` Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `Native GUI` Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** 2026-10-05  
@@ -41,7 +41,7 @@
 | Examples check | `cargo check --examples` | **exit 0** | 0 warnings |
 | Rustdoc graph | `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` | **exit 0** | 0 warnings (fixed in B-935/B-936) |
 | Test compilation | `cargo test --no-run` | **exit 0, 3 warnings** | `native-gui-examples` test targets `csv_storage`, `batch_renamer`, `spreadsheet_selection` each emit 1 warning |
-| **Clippy gate (CI Mock cell)** | `cargo clippy --all-targets --features bench -- -D warnings` | **FAIL (exit 101)** | **13+ `clippy::` errors across 6 targets** in `crates/nrg` and `apps/native-gui-examples` |
+| **Clippy gate (CI Mock cell)** | `cargo clippy --all-targets --features bench -- -D warnings` | **FAIL (exit 101)** | **13+ `clippy::` errors across 6 targets** in `crates/native-gui` and `apps/native-gui-examples` |
 
 **Exact diagnostics (reproduced at HEAD `4b00a61`):**
 

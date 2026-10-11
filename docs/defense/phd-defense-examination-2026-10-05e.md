@@ -5,7 +5,7 @@
 
 ## Dissertation: *Empirical Verification Fidelity and Continuous Integration Liveness in Modularized Native Workspace Architectures*
 
-**Candidate:** The `nrg` Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `Native GUI` Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** 2026-10-05  
@@ -64,7 +64,7 @@ The test suite is entirely empty! How does the candidate reconcile the recorded 
 - name: Check native-gui-builder targets (B-887)
   run: cargo check -p native-gui-builder --all-targets
 ```
-Notice that this runs `cargo check`, which performs type-checking but **executes zero tests**. The 96 unit tests in `apps/native-gui-builder/src/lib.rs` and any new integration tests in `tests/` are completely omitted from CI execution. If a runtime logic regression is introduced into `nrg_builder`, CI will remain green. Why is `cargo test -p native-gui-builder` not executed on the Mock CI cells?"
+Notice that this runs `cargo check`, which performs type-checking but **executes zero tests**. The 96 unit tests in `apps/native-gui-builder/src/lib.rs` and any new integration tests in `tests/` are completely omitted from CI execution. If a runtime logic regression is introduced into `native_gui_builder`, CI will remain green. Why is `cargo test -p native-gui-builder` not executed on the Mock CI cells?"
 
 ### Candidate Response:
 "Step B-887 was originally introduced as a minimal compilation check when `native-gui-builder` was first extracted. Now that `native-gui-builder` has an explicit `[lib]` target and comprehensive unit and integration suites, running `cargo test -p native-gui-builder` in CI is essential. We will update `.github/workflows/ci.yml` accordingly."
@@ -83,7 +83,7 @@ The board establishes three prioritized work orders:
 
 | Item | Priority | Target Subsystem | Action Plan | Success Criteria |
 |---|---|---|---|---|
-| **B-929** | **P1** | `apps/native-gui-builder/tests/library_contract.rs` | Implement genuine integration test suite exercising public `nrg_builder` APIs: `EditorShell` lifecycle, `validate_structure` / `validate_node`, `TemplateCatalog` soundness, and localized strings. | `cargo test -p native-gui-builder --test library_contract` executes >= 4 passing tests. |
+| **B-929** | **P1** | `apps/native-gui-builder/tests/library_contract.rs` | Implement genuine integration test suite exercising public `native_gui_builder` APIs: `EditorShell` lifecycle, `validate_structure` / `validate_node`, `TemplateCatalog` soundness, and localized strings. | `cargo test -p native-gui-builder --test library_contract` executes >= 4 passing tests. |
 | **B-930** | **P2** | `.github/workflows/ci.yml` | Add `cargo test -p native-gui-builder` to CI Mock testing cells alongside `cargo check -p native-gui-builder --all-targets`. | CI workflow explicitly executes builder unit and integration tests. |
 | **B-931** | **P3** | `apps/native-gui-builder/Cargo.toml` | Align package metadata (`description`, `license.workspace`, `edition.workspace`, `rust-version.workspace`). | `cargo check -p native-gui-builder` clean; metadata consistent with workspace standards. |
 

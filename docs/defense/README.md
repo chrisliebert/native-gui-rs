@@ -12,7 +12,7 @@
 
 ## Overview & Methodology
 
-The documents in this directory represent snapshots of a multi-perspective, adversarial auditing methodology developed for [`nrg`](../../README.md).
+The documents in this directory represent snapshots of a multi-perspective, adversarial auditing methodology developed for [`Native GUI`](../../README.md).
 
 Snapshots dated before 2026-10-03 are preserved verbatim as historical records. Some embed machine-specific absolute links (a `file:` URL under a contributor's home directory) that do not resolve in another checkout; the current methodology and links live in the [`phd-review` skill](../../.agents/skills/phd-review/SKILL.md).
 

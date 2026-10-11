@@ -5,7 +5,7 @@
 
 ## Dissertation: *Cartographic Integrity — Does the Multi-Crate Restructure Preserve the Shared-Contract Invariant Across Code, Documentation, and Tooling?*
 
-**Candidate:** The `nrg` Core Architecture & Runtime Systems Working Group
+**Candidate:** The `Native GUI` Core Architecture & Runtime Systems Working Group
 **Academic Body:** Department of Computer Science & Software Systems Engineering
 **Degree Sought:** Doctor of Philosophy in Computer Science
 **Date of Examination:** 2026-10-04
@@ -19,7 +19,7 @@ The predecessor examination (2026-10-04) audited rich-text substrates, caret-pro
 
 B-829 replaced a single flat `src/` crate with a multi-crate workspace:
 
-- `crates/nrg` (facade), `crates/native-gui-core` (Ui, Backend, widgets, events, layout, theme, access, focus)
+- `crates/native-gui` (facade), `crates/native-gui-core` (Ui, Backend, widgets, events, layout, theme, access, focus)
 - `crates/native-gui-gtk`, `crates/native-gui-win32`, `crates/native-gui-cocoa`, `crates/native-gui-mock`
 - `apps/native-gui-builder`, `apps/native-gui-examples`, `tools/mcp`, `tools/size-probe`
 

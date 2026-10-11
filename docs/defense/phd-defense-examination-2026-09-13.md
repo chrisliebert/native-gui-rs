@@ -3,7 +3,7 @@
 > [!NOTE]
 > **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
-## Dissertation: *nrg — A Compile-Time Backend-Polymorphic Architecture for Genuinely Native Cross-Platform Desktop GUI in Rust*
+## Dissertation: *Native GUI — A Compile-Time Backend-Polymorphic Architecture for Genuinely Native Cross-Platform Desktop GUI in Rust*
 
 **Candidate:** Chris Liebert
 **Date of Defense:** September 13, 2026
@@ -26,7 +26,7 @@
 
 ## I. Dissertation Abstract
 
-> This dissertation presents `nrg`, a Rust library that reconciles three historically competing forces in cross-platform GUI development: **native OS fidelity**, **developer productivity**, and **headless testability**. The core contribution is a *compile-time backend-polymorphic architecture* in which a single, backend-agnostic retained widget model (`Ui<B: Backend>`) is statically dispatched at compile time to genuine operating system controls — Win32 `HWND` hierarchies on Windows, GTK4 `GtkWidget` trees on Linux, and AppKit `NSView` hierarchies on macOS — while an always-available headless `MockBackend` serves as the semantic reference implementation and CI test oracle.
+> This dissertation presents `Native GUI`, a Rust library that reconciles three historically competing forces in cross-platform GUI development: **native OS fidelity**, **developer productivity**, and **headless testability**. The core contribution is a *compile-time backend-polymorphic architecture* in which a single, backend-agnostic retained widget model (`Ui<B: Backend>`) is statically dispatched at compile time to genuine operating system controls — Win32 `HWND` hierarchies on Windows, GTK4 `GtkWidget` trees on Linux, and AppKit `NSView` hierarchies on macOS — while an always-available headless `MockBackend` serves as the semantic reference implementation and CI test oracle.
 >
 > The system defines 27 widget kinds, a 55-method `Backend` trait contract, and a normalized `UiEvent` stream that abstracts over fundamentally different platform event models (Win32 message pumps, GLib main loops, NSRunLoop). Supporting substrates address accessibility (Win32 COM `IAccessible`, GTK AT-SPI, macOS `NSAccessibility`), internationalization (CLDR-lite plural rules, locale-aware formatting), theming (system light/dark detection with portable token resolution), and asynchronous UI-thread marshaling (bounded `UiProxy` channels with platform-native wake primitives).
 >
@@ -40,7 +40,7 @@
 >
 > The Rust ecosystem in 2026 presents application developers with an uncomfortable choice. **Webview wrappers** like Tauri and Electron deliver cross-platform reach but impose a 50–150 MB memory tax, IPC serialization overhead, and an uncanny non-native user experience. **Custom renderers** like egui, iced, and Slint achieve visual consistency through GPU rasterization but sacrifice native OS accessibility trees, system typography, platform text selection semantics, and input method editor (IME) integration. Neither approach produces applications that *feel* like they belong on the host operating system.
 >
-> `nrg` takes a third path: compile a shared Rust widget model directly to genuine operating system controls. A `Button` on Windows is a real Win32 `BUTTON` class control. A `TextArea` on Linux is a real GTK `TextView`. A `ComboBox` on macOS is a real `NSPopUpButton`. The result is zero-overhead native fidelity — applications that inherit the host OS's accessibility infrastructure, input handling, font rendering, and visual theme without any intermediary.
+> `Native GUI` takes a third path: compile a shared Rust widget model directly to genuine operating system controls. A `Button` on Windows is a real Win32 `BUTTON` class control. A `TextArea` on Linux is a real GTK `TextView`. A `ComboBox` on macOS is a real `NSPopUpButton`. The result is zero-overhead native fidelity — applications that inherit the host OS's accessibility infrastructure, input handling, font rendering, and visual theme without any intermediary.
 >
 > The key intellectual contribution is the **`Backend` trait seam**: a 55-method contract that cleanly separates the *what* (widget metadata, layout, event semantics) from the *how* (platform-specific control creation, message routing, and rendering). This seam enables the `MockBackend` — a zero-dependency, allocation-minimal, headless implementation that makes the entire widget graph testable in CI without a display server.
 >
@@ -86,7 +86,7 @@ The closed-enum design is **deliberately chosen** and well-defended:
 
 2. **Canary tests as the safety net**: Tests like `functional_all_widget_kinds_create_attach_show`, `every_widget_kind_maps_to_the_expected_role`, and `every_widget_kind_has_a_builder` enumerate all variants and fail loudly if any is missing. This creates a contractual obligation: adding a variant is a *visible, traceable event* that forces simultaneous updates across the entire stack.
 
-3. **Widget count is bounded**: Unlike a plugin system where third parties add widgets, `nrg` targets a fixed vocabulary of 25–35 standard OS controls. The set grows slowly (RadioButton, Slider, SpinBox, etc. added in tiers), and each addition represents weeks of cross-platform implementation work. An open extension system would create "phantom widgets" — kinds that compile but have no native backing on any platform.
+3. **Widget count is bounded**: Unlike a plugin system where third parties add widgets, `Native GUI` targets a fixed vocabulary of 25–35 standard OS controls. The set grows slowly (RadioButton, Slider, SpinBox, etc. added in tiers), and each addition represents weeks of cross-platform implementation work. An open extension system would create "phantom widgets" — kinds that compile but have no native backing on any platform.
 
 **Critique:** The tight coupling means that a contributor adding a single widget must touch 6–10 files minimum (enum, spec, mock, gtk, win32, cocoa, tests, declarative builder, focus defaults, accessible roles). The `CONTRIBUTING.md` documents this, and the doc-first workflow in `widget-expansion-roadmap.md` explicitly sequences the work, but the activation energy is high.
 
@@ -128,7 +128,7 @@ But the costs are real:
 
 **Assessment:**
 
-The event normalization is one of the dissertation's **strongest contributions**. The approach works because `nrg` deliberately targets *application-level* semantics, not raw OS event forwarding:
+The event normalization is one of the dissertation's **strongest contributions**. The approach works because `Native GUI` deliberately targets *application-level* semantics, not raw OS event forwarding:
 
 1. **Lossy but correct abstraction**: The library does not expose raw Win32 `MSG` or GTK `GtkEvent` objects. Instead, each backend translates platform events into the shared `UiEvent` vocabulary at the point of capture. A `WM_COMMAND` with `BN_CLICKED` notification code becomes `UiEvent::Clicked { widget_id }`. A GTK `GestureClick::released` signal becomes the same. The application never sees the difference.
 
@@ -494,7 +494,7 @@ quadrantChart
     quadrant-2 Native but Hard
     quadrant-3 Neither
     quadrant-4 Easy but Non-Native
-    nrg: [0.55, 0.92]
+    Native GUI: [0.55, 0.92]
     gtk-rs (direct): [0.35, 0.80]
     Tauri: [0.75, 0.30]
     egui: [0.80, 0.15]
@@ -506,7 +506,7 @@ quadrantChart
 
 **Key differentiators vs. prior art:**
 
-| Dimension | `nrg` | Closest Competitor | Advantage |
+| Dimension | `Native GUI` | Closest Competitor | Advantage |
 |---|---|---|---|
 | Headless CI testing | Built-in `MockBackend`, zero dependencies | egui: in-memory harness (limited) | **Strong** — Mock covers full widget tree, events, a11y, theming |
 | Win32 accessibility | Custom `IAccessible` COM implementation | None in Rust ecosystem | **Unique** — No other Rust GUI framework implements MSAA |
@@ -518,9 +518,9 @@ quadrantChart
 
 The comparative toolkit audits ([wxwidgets-sample-audit.md](../audits/wxwidgets-sample-audit.md), [qt-sample-audit.md](../audits/qt-sample-audit.md), [gtk-sample-audit.md](../audits/gtk-sample-audit.md)) provide honest benchmarking:
 
-- **wxWidgets** (30+ years): 300+ samples, 80+ control types. `nrg` covers ~27 widget kinds — roughly 30% of wxWidgets' vocabulary, but the most commonly used 80%.
-- **Qt** (29 years): 600+ examples, deep platform integration. `nrg` is not a Qt competitor in breadth but offers Rust's memory safety guarantees and zero-dependency headless testing.
-- **GTK4** (evolved from GTK+ 1.0, 1998): Mature accessibility and i18n. `nrg`'s GTK backend inherits these capabilities but adds cross-platform portability.
+- **wxWidgets** (30+ years): 300+ samples, 80+ control types. `Native GUI` covers ~27 widget kinds — roughly 30% of wxWidgets' vocabulary, but the most commonly used 80%.
+- **Qt** (29 years): 600+ examples, deep platform integration. `Native GUI` is not a Qt competitor in breadth but offers Rust's memory safety guarantees and zero-dependency headless testing.
+- **GTK4** (evolved from GTK+ 1.0, 1998): Mature accessibility and i18n. `Native GUI`'s GTK backend inherits these capabilities but adds cross-platform portability.
 
 ---
 
@@ -553,7 +553,7 @@ The comparative toolkit audits ([wxwidgets-sample-audit.md](../audits/wxwidgets-
 
 ### Decision: **PASS WITH REVISIONS**
 
-The committee unanimously recognizes `nrg` as a **substantial and original contribution** to the field of cross-platform systems programming. The backend-polymorphic architecture, headless Mock oracle methodology, and three-backend native implementation demonstrate both intellectual depth and engineering rigor at doctoral level.
+The committee unanimously recognizes `Native GUI` as a **substantial and original contribution** to the field of cross-platform systems programming. The backend-polymorphic architecture, headless Mock oracle methodology, and three-backend native implementation demonstrate both intellectual depth and engineering rigor at doctoral level.
 
 The following **mandatory revisions** are required before the degree is conferred:
 

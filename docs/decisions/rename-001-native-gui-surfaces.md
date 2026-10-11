@@ -3,7 +3,7 @@
 - **Backlog epic:** B-1077 (RENAME-EPIC: Replace the Native GUI identity everywhere with Native GUI).
 - **Backlog row:** B-1078 (RENAME-001: Reserve and finalize the Native GUI naming surfaces before repository edits).
 - **Status:** **Accepted / Finalized (2026-10-08).**
-- **Decision:** Establish **Native GUI** as the canonical product identity, reserve public namespaces, define the exhaustive machine/code/file surface map, and specify the migration plan for child rows B-1079 through B-1090. No legacy shims, forwarding crates, compatibility aliases, or transitional "formerly nrg" narratives will be preserved in the current tree.
+- **Decision:** Establish **Native GUI** as the canonical product identity, reserve public namespaces, define the exhaustive machine/code/file surface map, and specify the migration plan for child rows B-1079 through B-1090. No legacy shims, forwarding crates, compatibility aliases, or transitional narratives will be preserved in the current tree.
 
 ---
 
@@ -11,7 +11,7 @@
 
 Following the project governance decision dated 2026-10-07, the project is executing a complete identity replacement across all packages, code symbols, runtime contracts, design formats, tooling, documentation, and external distribution channels.
 
-The project identity transitions from the working name `nrg` (and its ecosystem token `ngrs`) to **Native GUI**. The public repository becomes `native-gui-rs`, published under `github.com/chrisliebert/native-gui-rs`, and the public Rust facade crate becomes `native-gui` (`crates.io/crates/native-gui`), imported as `native_gui`.
+The project identity transitions from the working name the legacy working name to **Native GUI**. The public repository becomes `native-gui-rs`, published under `github.com/chrisliebert/native-gui-rs`, and the public Rust facade crate becomes `native-gui` (`crates.io/crates/native-gui`), imported as `native_gui`.
 
 This document records:
 1. Formal verification and reservation status of external namespaces on crates.io and GitHub.
@@ -43,7 +43,7 @@ All target package names return HTTP 404 (unregistered, unreserved by third part
 **Reservation Protocol:**
 - Primary publish target is `native-gui`.
 - Internal backend crates and utilities will be published or maintained within the workspace using the `native-gui-*` naming scheme.
-- No legacy `nrg` packages will be published to crates.io; the initial public release will debut natively under `native-gui`.
+- No legacy `Native GUI` packages will be published to crates.io; the initial public release will debut natively under `native-gui`.
 
 ### 2.2 GitHub Repository Namespace
 
@@ -55,7 +55,7 @@ Verification conducted against the `chrisliebert` namespace:
 | `github.com/chrisliebert/native-gui` | HTTP 404 (Available) | Secondary vanity/redirect candidate |
 
 **Cutover Protocol:**
-- In task B-1086, the existing GitHub repository `chrisliebert/nrg` will be renamed to `chrisliebert/native-gui-rs`.
+- In task B-1086, the existing GitHub repository `chrisliebert/Native GUI` will be renamed to `chrisliebert/native-gui-rs`.
 - GitHub's native redirect automatically routes incoming traffic, clones, and web requests from the former URL to `chrisliebert/native-gui-rs`.
 
 ---
@@ -68,7 +68,7 @@ Every occurrence of `native-gui` and `ngrs` across the repository is classified 
 
 | Scope | Old Identifier | Canonical Identifier | Notes |
 |---|---|---|---|
-| Product Name | `nrg` / `NRG` | **Native GUI** | Capitalized in prose; "Native GUI" |
+| Product Name | `Native GUI` / `Native GUI` | **Native GUI** | Capitalized in prose; "Native GUI" |
 | Tagline / Slogan | Cross-platform native GUI in Rust | Cross-platform native GUI in Rust | Preserved |
 | Commercial Support | `Native GUI Assurance` | **Native GUI Assurance** | Enterprise support offering |
 | Contact Email | `https://github.com/chrisliebert/native-gui-rs/issues` | `https://github.com/chrisliebert/native-gui-rs/issues` / project contact | Replace legacy token with public repository issue tracker or official maintainer contact |
@@ -77,7 +77,7 @@ Every occurrence of `native-gui` and `ngrs` across the repository is classified 
 
 | Workspace Component | Old Path / Package | Canonical Path / Package | Import Path / Binary |
 |---|---|---|---|
-| Facade Crate | `crates/nrg` (`nrg`) | `crates/native-gui` (`native-gui`) | `use native_gui::*` |
+| Facade Crate | `crates/native-gui` (`Native GUI`) | `crates/native-gui` (`native-gui`) | `use native_gui::*` |
 | Core Engine | `crates/native-gui-core` (`native-gui-core`) | `crates/native-gui-core` (`native-gui-core`) | `use native_gui_core::*` |
 | Mock Backend | `crates/native-gui-mock` (`native-gui-mock`) | `crates/native-gui-mock` (`native-gui-mock`) | `use native_gui_mock::*` |
 | GTK4 Backend | `crates/native-gui-gtk` (`native-gui-gtk`) | `crates/native-gui-gtk` (`native-gui-gtk`) | `use native_gui_gtk::*` |
@@ -86,27 +86,27 @@ Every occurrence of `native-gui` and `ngrs` across the repository is classified 
 | Builder App | `apps/native-gui-builder` (`native-gui-builder`) | `apps/native-gui-builder` (`native-gui-builder`) | binary: `native-gui-builder` |
 | Examples App | `apps/native-gui-examples` (`native-gui-examples`) | `apps/native-gui-examples` (`native-gui-examples`) | binary suite |
 | MCP Tool | `tools/mcp` (`native-gui-mcp`) | `tools/mcp` (`native-gui-mcp`) | binary: `native-gui-mcp` |
-| Benchmark App | `scripts/benchmarks/apps/native-gui-form` (`nrg-form`) | `scripts/benchmarks/apps/native-gui-form` (`native-gui-form`) | binary: `native-gui-form` |
-| Starter Template | `starter-template` (`dependency = nrg`) | `starter-template` (`dependency = native-gui`) | `use native_gui::prelude::*` |
+| Benchmark App | `scripts/benchmarks/apps/native-gui-form` (`native-gui-form`) | `scripts/benchmarks/apps/native-gui-form` (`native-gui-form`) | binary: `native-gui-form` |
+| Starter Template | `starter-template` (`dependency = Native GUI`) | `starter-template` (`dependency = native-gui`) | `use native_gui::prelude::*` |
 
 ### 3.3 Code Symbols and Types
 
 | Category | Old Convention | Canonical Convention | Examples |
 |---|---|---|---|
-| Rust Types / Structs | `Nrg*` | `NativeGui*` | `NrgApp` -> `NativeGuiApp`<br>`NrgError` -> `NativeGuiError`<br>`NrgBuilder` -> `NativeGuiBuilder`<br>`NrgContext` -> `NativeGuiContext` |
-| Rust Modules | `nrg_*` | `native_gui_*` | `native_gui_core::layout` -> `native_gui_core::layout`<br>`native_gui_mock::MockBackend` -> `native_gui_mock::MockBackend` |
+| Rust Types / Structs | `NativeGui*` | `NativeGui*` | `NativeGuiApp` -> `NativeGuiApp`<br>`NativeGuiError` -> `NativeGuiError`<br>`NativeGuiBuilder` -> `NativeGuiBuilder`<br>`NativeGuiContext` -> `NativeGuiContext` |
+| Rust Modules | `native_gui_*` | `native_gui_*` | `native_gui_core::layout` -> `native_gui_core::layout`<br>`native_gui_mock::MockBackend` -> `native_gui_mock::MockBackend` |
 | Public Prelude | `native_gui::prelude::*` | `native_gui::prelude::*` | Exported facade symbols |
 
 ### 3.4 Runtime Identifiers, Environment Variables, and OS Atoms
 
 | Surface | Old Form | Canonical Form | Purpose |
 |---|---|---|---|
-| Environment Variables | `NRG_*` | `NATIVE_GUI_*` | E.g. `NATIVE_GUI_BACKEND`, `NATIVE_GUI_LOG`, `NATIVE_GUI_DISABLE_TIMERS`, `NATIVE_GUI_DISABLE_EXTENDED_WINDOWS`, `NATIVE_GUI_FORCE_MOCK` |
-| Win32 Window Class / Atoms | `NRG_*` / `ngrs_*` | `NATIVE_GUI_*` / `native_gui_*` | Win32 class registration atom, internal property brushes (`NATIVE_GUI_BG_BRUSH`) |
+| Environment Variables | `NATIVE_GUI_*` | `NATIVE_GUI_*` | E.g. `NATIVE_GUI_BACKEND`, `NATIVE_GUI_LOG`, `NATIVE_GUI_DISABLE_TIMERS`, `NATIVE_GUI_DISABLE_EXTENDED_WINDOWS`, `NATIVE_GUI_FORCE_MOCK` |
+| Win32 Window Class / Atoms | `NATIVE_GUI_*` / `ngrs_*` | `NATIVE_GUI_*` / `native_gui_*` | Win32 class registration atom, internal property brushes (`NATIVE_GUI_BG_BRUSH`) |
 | GTK CSS Class Names | `ngrs-*` | `native-gui-*` | Custom widget styling nodes, CSS class names |
 | Cocoa Accessibility Identifiers | `ngrs.*` / `ngrs_*` | `native_gui.*` / `native_gui_*` | AppKit view hierarchy accessibility tags |
 | MCP Config Server Key | `native-gui-mcp` | `native-gui-mcp` (or `native-gui`) | `.vscode/mcp.json` server identifier |
-| Temp / Cache File Prefixes | `nrg-*` / `ngrs-*` | `native-gui-*` | Temporary test fixtures, cache stores |
+| Temp / Cache File Prefixes | `Native GUI-*` / `ngrs-*` | `native-gui-*` | Temporary test fixtures, cache stores |
 
 ### 3.5 File Formats and Design Assets
 
@@ -137,7 +137,7 @@ flowchart TD
 ### Phase 1: Workspace and Code Migration (B-1079)
 
 - [ ] Execute directory renames via `git mv`:
-  - `crates/nrg` -> `crates/native-gui`
+  - `crates/native-gui` -> `crates/native-gui`
   - `crates/native-gui-core` -> `crates/native-gui-core`
   - `crates/native-gui-mock` -> `crates/native-gui-mock`
   - `crates/native-gui-gtk` -> `crates/native-gui-gtk`
@@ -148,7 +148,7 @@ flowchart TD
   - `scripts/benchmarks/apps/native-gui-form` -> `scripts/benchmarks/apps/native-gui-form`
 - [ ] Update root `Cargo.toml` workspace members and default members.
 - [ ] Rename Cargo packages:
-  - `name = "nrg"` -> `name = "native-gui"`
+  - `name = "Native GUI"` -> `name = "native-gui"`
   - `name = "native-gui-core"` -> `name = "native-gui-core"`
   - `name = "native-gui-mock"` -> `name = "native-gui-mock"`
   - `name = "native-gui-gtk"` -> `name = "native-gui-gtk"`
@@ -176,14 +176,14 @@ flowchart TD
 
 ### Phase 2: Runtime and Machine Contracts (B-1081)
 
-- [ ] Rename all `NRG_*` environment variables to `NATIVE_GUI_*` across core, mock, backends, and tests.
-- [ ] Rename `Nrg*` structs/enums to `NativeGui*` (e.g. `NativeGuiError`, `NativeGuiApp`).
+- [ ] Rename all `NATIVE_GUI_*` environment variables to `NATIVE_GUI_*` across core, mock, backends, and tests.
+- [ ] Rename `NativeGui*` structs/enums to `NativeGui*` (e.g. `NativeGuiError`, `NativeGuiApp`).
 - [ ] Replace `ngrs` identifiers in GTK CSS, Win32 atoms/classes, and Cocoa accessibility tags with `native_gui`.
 - [ ] Update design file extensions in builder and export machinery:
   - `.ngrs` / `.ngrs.json` -> `*.native-gui-design.json`.
 - [ ] Update MCP server naming in `tools/mcp/` and `.vscode/mcp.json`.
 - [ ] Update test fixture prefixes and temporary directory factories to `native-gui-*`.
-- [ ] Add explicit rejection tests: confirm old `NRG_*` variables and old design file extensions are rejected without fallback.
+- [ ] Add explicit rejection tests: confirm old `NATIVE_GUI_*` variables and old design file extensions are rejected without fallback.
 - [ ] Verification gate:
   - Unit and integration tests for environment variable parsing.
   - Design file import/export contract tests.
@@ -229,11 +229,11 @@ flowchart TD
 
 ### Phase 5: Hosted Repository Cutover (B-1086)
 
-- [ ] Rename GitHub repository `chrisliebert/nrg` to `chrisliebert/native-gui-rs`.
+- [ ] Rename GitHub repository `chrisliebert/Native GUI` to `chrisliebert/native-gui-rs`.
 - [ ] Update git remote `origin` in local workspace:
   - `git remote set-url origin git@github.com:chrisliebert/native-gui-rs.git`
 - [ ] Update CI workflow files (`.github/workflows/ci.yml`) and badges.
-- [ ] Rename local checkout root directory if required (`nrg` -> `native-gui-rs`).
+- [ ] Rename local checkout root directory if required (`Native GUI` -> `native-gui-rs`).
 - [ ] Verification gate:
   - `git remote -v`
   - Verify CI triggers on new remote.
@@ -242,7 +242,7 @@ flowchart TD
 
 - [ ] Run zero-residue grep sweeps (case-insensitive) across the active tree:
   - Search for `native-gui` and `ngrs` in tracked files (excluding historical defense transcripts explicitly approved as immutable archival records).
-  - Search for `NRG_*`, `Nrg*`, `*.ngrs`.
+  - Search for `NATIVE_GUI_*`, `NativeGui*`, `*.ngrs`.
 - [ ] Run the complete verification matrix:
   - `cargo metadata --no-deps`
   - `cargo test --all`
@@ -269,7 +269,7 @@ flowchart TD
 
 ## 5. Invariants and Guardrails
 
-1. **No Shims:** No legacy compatibility crates (e.g. dummy `nrg` crate re-exporting `native-gui`) will be published or checked in.
+1. **No Shims:** No legacy compatibility crates (e.g. dummy `Native GUI` crate re-exporting `native-gui`) will be published or checked in.
 2. **No "Formerly" Lore:** Current documentation and marketing copy will describe the framework purely as Native GUI.
 3. **Atomic Cutover:** Identifiers within code and machine contracts will be switched cleanly in Phase 1 and Phase 2 before documentation closeout.
 4. **Disjoint Workstreams:** Epic B-1077 must remain isolated from concurrent widget feature work to prevent merge collisions during directory moves.

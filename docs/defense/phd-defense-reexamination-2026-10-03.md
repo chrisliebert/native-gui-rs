@@ -20,7 +20,7 @@ follow the install instructions without being told that an unpublished crate is
 available?
 
 **Finding — B-692 resolved.** The [README](../../README.md) uses the GitHub
-dependency command and states that `nrg` is not yet published. The
+dependency command and states that `Native GUI` is not yet published. The
 [tutorial](../guides/tutorial.md) and
 [starter template](../../starter-template/Cargo.toml) likewise state the
 publication boundary and use the repository source. The DX checker no longer
