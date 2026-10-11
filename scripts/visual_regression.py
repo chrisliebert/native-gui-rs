@@ -65,13 +65,12 @@ POLICY_DOC = ROOT / "docs" / "quality" / "visual-regression.md"
 # self-test before the comparison, so the document is the reviewed source of
 # truth while the constants are the machine-enforced copy.
 # ---------------------------------------------------------------------------
-BLOCKING_LANES = ("linux", "windows")
-LANE_THRESHOLDS = {"linux": 6, "windows": 6}
+BLOCKING_LANES = ("linux", "windows", "macos")
+LANE_THRESHOLDS = {"linux": 6, "windows": 6, "macos": 6}
 
 # Per-platform exceptions. Rationale, reviewer, and re-instatement steps live
 # in docs/quality/visual-regression.md; `--self-test` asserts each lane is named there.
 EXEMPT_LANES = {
-    "macos": "capture set pending stabilization (B-441/B-447); re-instate with --update --lanes macos",
     "blog": "marketing composites, no automated capture pipeline (B-344)",
     "brand": "brand art, not application captures",
     "logs": "capture logs, not images",
@@ -192,8 +191,8 @@ def decode_png(data: bytes) -> Image:
     )
     if width == 0 or height == 0:
         raise PNGDecodeError("zero-sized image")
-    if depth != 8:
-        raise PNGDecodeError(f"unsupported bit depth {depth} (only 8-bit)")
+    if depth != 8 and not (color_type == 3 and depth in (1, 2, 4)):
+        raise PNGDecodeError(f"unsupported bit depth {depth} (only 8-bit or 1/2/4-bit palette)")
     if interlace != 0:
         raise PNGDecodeError("interlaced PNGs are not supported")
     if compression != 0 or filter_method != 0:
@@ -211,7 +210,7 @@ def decode_png(data: bytes) -> Image:
     except zlib.error as exc:
         raise PNGDecodeError(f"IDAT inflate failed: {exc}") from exc
 
-    stride = width * channels
+    stride = (width * depth * channels + 7) // 8 if depth < 8 else width * channels
     rows = _unfilter_rows(raw, height, stride, channels)
 
     rgb = bytearray(width * height * 3)
@@ -242,9 +241,31 @@ def decode_png(data: bytes) -> Image:
             rgb[y * width * 3:(y + 1) * width * 3] = row
     else:  # color_type == 3
         for y, line in enumerate(rows):
+            if depth == 8:
+                indices = line[:width]
+            elif depth == 4:
+                unpacked = bytearray()
+                for b in line:
+                    unpacked.append(b >> 4)
+                    unpacked.append(b & 0x0F)
+                indices = unpacked[:width]
+            elif depth == 2:
+                unpacked = bytearray()
+                for b in line:
+                    unpacked.append((b >> 6) & 3)
+                    unpacked.append((b >> 4) & 3)
+                    unpacked.append((b >> 2) & 3)
+                    unpacked.append(b & 3)
+                indices = unpacked[:width]
+            elif depth == 1:
+                unpacked = bytearray()
+                for b in line:
+                    for shift in range(7, -1, -1):
+                        unpacked.append((b >> shift) & 1)
+                indices = unpacked[:width]
             row = bytearray(width * 3)
-            for x in range(width):
-                p = line[x] * 3
+            for x, idx in enumerate(indices):
+                p = idx * 3
                 if p + 3 > len(palette):
                     raise PNGDecodeError("palette index outside the PLTE chunk")
                 row[x * 3:x * 3 + 3] = palette[p:p + 3]
