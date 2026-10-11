@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-11T05:24:15.104843+00:00",
+  "last_updated": "2026-10-11T05:32:06.169463+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -870,7 +870,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_todo_board.png",
-          "size_bytes": 105842
+          "size_bytes": 166243
         },
         "linux": {
           "status": "captured",
