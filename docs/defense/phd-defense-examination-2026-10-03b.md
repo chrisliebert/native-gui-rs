@@ -5,7 +5,7 @@
 
 ## Dissertation: *Cross-Platform Test-Compilation Integrity and Behavioral Parity in a Unified Native Desktop Toolkit*
 
-**Candidate:** The `nrg` Core Architecture & Runtime Systems Working Group
+**Candidate:** The `Native GUI` Core Architecture & Runtime Systems Working Group
 **Academic Body:** Department of Computer Science & Software Systems Engineering
 **Degree Sought:** Doctor of Philosophy in Computer Science
 **Date of Examination:** October 3, 2026 (second defense of the day; dev-cycle continuation)

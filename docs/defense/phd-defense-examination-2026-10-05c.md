@@ -5,7 +5,7 @@
 
 ## Dissertation: *Architectural Maturity Under Scale — Contract Drift, Safety Model Rigour, and Invisible Test Mass in a 128-Method Native GUI Framework*
 
-**Candidate:** The `nrg` Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `Native GUI` Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** 2026-10-05  
@@ -28,7 +28,7 @@
 
 ## 1.1 Abstract
 
-The `nrg` project proposes a zero-cost native convergence architecture: a single Rust API (`Ui<B: Backend>`) compiling to authentic native controls on Windows (Win32), Linux (GTK4), and macOS (Cocoa/AppKit), with a headless Mock backend for deterministic CI. The candidate thesis asserts five properties:
+The `Native GUI` project proposes a zero-cost native convergence architecture: a single Rust API (`Ui<B: Backend>`) compiling to authentic native controls on Windows (Win32), Linux (GTK4), and macOS (Cocoa/AppKit), with a headless Mock backend for deterministic CI. The candidate thesis asserts five properties:
 
 | Thesis | Claim | Verdict |
 |---|---|---|

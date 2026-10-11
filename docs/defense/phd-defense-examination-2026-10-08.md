@@ -5,7 +5,7 @@
 
 ## Dissertation: *Bounded Tabular Storage, Lexicographic Ordering, and the Presentation/Model Divergence of the CSV Workbench*
 
-**Candidate:** The `nrg` Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `Native GUI` Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** 2026-10-08  
