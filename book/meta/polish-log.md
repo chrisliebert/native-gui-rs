@@ -2,6 +2,17 @@
 
 ## Maintenance updates
 
+### Flex cross-axis defaults (2026-10-11 UTC, B-1139)
+
+- The owned flex solver now stretches auto-sized cross axes by default without
+  overriding positive intrinsic dimensions or aspect-ratio sizes. Explicit
+  stretch remains effective for measured and constrained panes. Chapter 8 and
+  the changelog describe the behavior.
+- Verification: full `cargo test -p native-gui-core`, default
+  `cargo check --examples`, and `scripts/check_book.py --pages` passed; reference
+  E2E suites passed (27/27). No Taffy references were found in the workspace
+  manifests or source tree.
+
 ### TODO Board row sizing (2026-10-11 UTC, B-1138)
 
 - The Task Board now reserves 36 logical pixels for its title/progress header
@@ -9,10 +20,11 @@
   map, page count, and the changelog describe the layout constraint and Mock
   geometry regression.
 - Verification: focused Task Board geometry regression, full `cargo test`,
-  `cargo check --examples`,
-  `cargo check -p native-gui-examples --examples --features cocoa`, and
-  `scripts/check_book.py --pages` (0 issues). Live Cocoa rendering was not
-  re-captured; the Cocoa check verifies compilation only.
+  Cocoa-feature unit/integration tests (`cargo test --features cocoa --lib
+  --tests`), default and Cocoa-feature example checks, and
+  `scripts/check_book.py --pages` (0 issues). The full Cocoa-feature test command
+  fails in doctests because rustdoc cannot resolve `native_gui_mock` and
+  `native_gui_cocoa`; live Cocoa rendering was not re-captured.
 
 ### Cocoa live TextInput edits (2026-10-11 UTC, B-1137)
 

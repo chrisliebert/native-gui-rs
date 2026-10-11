@@ -21,6 +21,9 @@ The format is based on Keep a Changelog.
   preserves the current document (B-1133).
 - Fixed TODO Board content overlap by reserving minimum heights for its
   title/progress header and add-task row (B-1138).
+- Flex layout now defaults to cross-axis stretch without replacing positive
+  intrinsic sizes; explicit stretch still fills the available space, and
+  aspect-ratio sizing remains intact (B-1139).
 - Shared layout now normalizes nested rectangles to parent-local coordinates
   and applies changed frames parent-before-child (B-1129). Cocoa coordinate
   conversion therefore uses each parent's final bounds, fixing calculator
