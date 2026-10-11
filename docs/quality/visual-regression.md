@@ -29,6 +29,7 @@ The checker compares one *lane* at a time - a directory under
 |---|---|---|---|
 | `linux` | blocking | 6 | exact |
 | `windows` | blocking | 6 | exact |
+| `macos` | blocking | 6 | exact |
 
 The threshold table above is **machine-pinned**: `python
 scripts/visual_regression.py --self-test` parses it and fails if it disagrees
@@ -141,7 +142,7 @@ evidence of what changed when.
 
 | Lane / directory | Status | Rationale | Re-instatement |
 |---|---|---|---|
-| `macos` | exempt | Capture set still stabilizing (B-441 live captures, B-447 empty cells); the 2x Retina assets are large and no stable golden set exists yet | After the Mac lane stabilizes: `python scripts/visual_regression.py --update --lanes macos`, then a tested threshold change in this table and in the checker |
+| `macos` | blocking | Graduated to blocking lane (B-1142); 107 captures guarded against content drift | Active blocking lane |
 | `blog` | exempt | Marketing composites assembled out of captures (B-344), not lane output | Not planned; re-bless manually if it ever becomes automated |
 | `brand` | exempt | Brand art, not application captures | Not planned |
 | `logs` | n/a | Capture logs, not images | Not applicable |
