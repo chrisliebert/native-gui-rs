@@ -253,6 +253,14 @@ fn check_app(root: &Path, report: &mut Report) {
         }),
         "summary, about, and widget labels use WordChar",
     );
+    report.check(
+        "action buttons have stock icons configured",
+        ui.widget(ids.launch).and_then(|spec| spec.icon) == Some(native_gui::IconRole::Play)
+            && ui.widget(ids.copy).and_then(|spec| spec.icon) == Some(native_gui::IconRole::Copy)
+            && ui.widget(ids.source).and_then(|spec| spec.icon) == Some(native_gui::IconRole::File)
+            && ui.widget(ids.docs).and_then(|spec| spec.icon) == Some(native_gui::IconRole::Help),
+        "launch (Play), copy (Copy), source (File), docs (Help)",
+    );
 
     let rows = ui
         .widget(ids.list)
