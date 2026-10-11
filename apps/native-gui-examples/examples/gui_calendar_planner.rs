@@ -67,6 +67,7 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.attach(root, add)?;
     ui.set_position(add, 20, 345)?;
     ui.set_min_size(add, 140, 32)?;
+    ui.set_icon(add, Some(IconRole::New))?;
     let delete = ui.create(WidgetKind::Button, Some("Delete selected"))?;
     ui.attach(root, delete)?;
     ui.set_position(delete, 170, 345)?;
