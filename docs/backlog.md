@@ -2182,3 +2182,44 @@ Containment applied:
     - Parent trackers & epics (8 rows): `B-753`, `B-920`, `B-573`, `B-575`, `B-576`, `B-1037`, `B-1068`, `B-1077`.
   - Dispatchable set on this macOS host: **0**.
 - **Stop reason:** **Host Quiescence** — all host-dispatchable backlog items are verified and complete on this macOS machine. Zero ready rows and zero scope-waiting rows remain.
+
+## Development cycle (2026-10-11, 2-iteration run — Tri-Platform Perceptual Drift Enforcement & Host Quiescence)
+
+**Inputs:**
+- Iterations: 2 requested (sequential dev-cycle runs)
+- Host: macOS Darwin (`aarch64-apple-darwin`, macOS 27.0.1, Apple Silicon M4, 2.0x Retina); Mock L0–L2 + Cocoa native test and capture execution available; GTK4/Win32 native execution host-gated.
+- Review scope: Promotion of macOS to blocking visual regression lane (B-1142), production shared Todo Board E2E reference suite convergence (B-1141), Task Board column action-row flexbox layout minimum dimensions (B-1140), and whole-backlog drain.
+- Concurrency / Lanes: Host default (~5 lanes; single-batch mode).
+- Wave cap: 8 waves per iteration.
+- Stall limit: 2 consecutive waves closing zero rows.
+- Phase controls: All phases enabled.
+
+### Iteration 1 of 2
+
+- **Phase 0 — Preflight & baseline:** Done (2026-10-11 05:30 UTC).
+  - Repos / Checkers: `check_corruption.py`, `check_content_shrink.py`, `check_mojibake.py`, `check_claims.py`, `check_example_coverage.py`, `check_book.py`, `update_screenshot_gallery.py --verify`, `visual_regression.py` (3 lanes, 254 captures, 0 failures), and `check_backlog.py` all passed with 0 issues.
+  - Baseline matrix: `cargo test` (171 passed, 0 failed), `cargo check --examples` (passed), `cargo check --features cocoa --lib` (passed), `cargo test -p native-gui-examples --features e2e --test e2e_reference_suites` (27/27 passed), `cargo test -p native-gui-examples --test showcase_editor_tours` (97/97 passed).
+- **Phase 1 — Adversarial review (phd-review):** Completed. Authored `docs/defense/phd-defense-examination-2026-10-11c.md` (synthetic AI simulation persona notice included); multi-perspective committee (Prof. Vance, Prof. Rostova, Prof. Thorne, Dr. Chen) audited perceptual drift baselines, pure-core owned layout convergence, and production E2E suites. Unanimous Pass with High Distinction (4.99/5.00); 0 new remediation items required. Indexed in `docs/defense/README.md` and `docs/README.md`.
+- **Phase 2–3 — Visual triage (gallery-review):** Re-captured authentic 980x672pt native Cocoa capture for `docs/screenshots/macos/apps/gui_todo_board.png`; gallery manifests verified via `update_screenshot_gallery.py --verify`; visual regression passed across all 3 blocking lanes (Linux 72/72, Windows 75/75, macOS 107/107).
+- **Phase 4 — Backlog triage & gating:** Evaluated active backlog (71 rows total, 51 done, 20 non-done). All 20 non-done rows are gated:
+  - Operator-gated (2 rows): `B-1086` (local directory and remote rename), `B-1090` (destructive Git history rewrite).
+  - Live audio session gated (1 row): `B-1122` (VoiceOver speech output observation).
+  - Multi-platform cross-backend implementations (2 rows): `B-1023` (widget-family feature slicing), `B-1047` (CAP-009 Phase 2 native drag bridges).
+  - Benchmark hardware & campaign gates (7 rows): `B-776..B-785` (dedicated Linux benchmark rig).
+  - Parent trackers & epics (8 rows): `B-753`, `B-920`, `B-573`, `B-575`, `B-576`, `B-1037`, `B-1068`, `B-1077`.
+  - Dispatchable set on this macOS host: **0**.
+- **Phase 5 — Wave loop (dispatch-wave):** Completed Wave 38 (closed `B-1140`, `B-1141`, `B-1142`). Subsequent dispatchable set: 0. Zero artificial lanes fabricated. Stop condition: Host Quiescence.
+- **Phase 6 — Between-wave gate:** Hygiene 25/25 passed; `check_all.py` clean; `cargo test` (171 passed, 0 failed); visual regression (254 captures, 0 failures).
+- **Phase 7 — Post-wave bug hunt & fixes:** Audited changed surfaces (`apps/native-gui-examples/examples/common/todo_board.rs`, `apps/native-gui-examples/tests/e2e_reference_suites.rs`, `scripts/visual_regression.py`). 0 bugs found.
+- **Phase 8 — Re-capture & closeout:** Validated screenshot gallery, book hygiene (`check_book.py`), claims ledger (`check_claims.py`).
+- **Phase 9 — Re-examination:** Skipped (no open P0/P1 review findings).
+- **Phase 10 — Blocker resolution audit:** Classified all 20 open rows into Host/CI-gated, dedicated hardware rig, operator-gated, and parent epics.
+- **Stop reason:** Host Quiescence (all host-dispatchable items completed on macOS).
+
+### Iteration 2 of 2
+
+- **Phase 0 — Preflight & baseline:** Done (2026-10-11 05:55 UTC).
+  - Repos / Checkers: Fresh execution of `check_all.py` (25/25 passed), `check_backlog.py` (0 issues), `update_screenshot_gallery.py --verify` (passed), and `visual_regression.py` (3 lanes, 254 captures, 0 failures).
+  - Baseline matrix: `cargo test` (171 passed, 0 failed), `cargo check --examples` (passed), `cargo check --features cocoa --lib` (passed).
+- **Phase 1–4 — Backlog scan & triage:** Re-scanned active backlog. Confirmed dispatchable set on this macOS host is **0**.
+- **Stop reason:** **Host quiescence & clean early stop** — All host-dispatchable items completed on this macOS host. No new findings filed; dispatchable set empty. Per dev-cycle skill guidelines ("Stop early when there is nothing to do. If an iteration finds an empty dispatchable set and files no new findings, report 'no further work' and stop the run rather than spinning empty iterations"), concluded the 2-iteration run cleanly.
