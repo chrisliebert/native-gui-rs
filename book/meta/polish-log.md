@@ -2,6 +2,18 @@
 
 ## Maintenance updates
 
+### Parent-first layout frame application (2026-10-11 UTC, B-1129)
+
+- Shared layout updates now apply parent frames before descendants so Cocoa
+  converts child positions against the final parent height; the core now
+  normalizes nested engine rectangles into parent-local coordinates. Chapter 8
+  documents the owned layout engine and frame contract; its source map includes
+  the owned layout implementation. The changelog records the calculator fix.
+- Verification: nested core geometry test, full `cargo test`, Cocoa contract
+  (`PASS Cocoa nested calculator keypad geometry`), `cargo check --examples`,
+  live 636 x 708 Cocoa calculator capture, and `scripts/check_book.py --pages`
+  (0 issues).
+
 ### Cocoa LinkLabel opens configured URL (2026-10-10 UTC, B-1125)
 
 - Cocoa LinkLabel activation now asks `NSWorkspace` to open the registered URL

@@ -12,7 +12,7 @@ write to widgets only when the value changed.
 - Your model: where it lives and how it talks to the UI thread.
 - `Signal<T>`: reactive state for the UI thread, and its bridge to widgets.
 - The application lifecycle: build, show, loop, close, finish.
-- The layout engine: Taffy behind `compute_layout` and `set_layout_root`.
+- The owned layout engine behind `compute_layout` and `set_layout_root`.
 - The declarative builder: describing a window as data (`ui.render`).
 - The sync discipline: dirty flags, `Bindings`, and per-frame costs.
 - DPI, scaling, and multi-monitor: PerMonitorV2, Retina, Wayland, and live scale transitions.
@@ -133,12 +133,12 @@ Three lifecycle details to know beyond the shape:
 
 ## Layout
 
-Layout spans three layers you meet in this order: the Taffy engine, the
+Layout spans three layers you meet in this order: the owned layout model, the
 `Ui::compute_layout` entry point, and the `declarative` builder that hides both.
 
 A declarative `Window::new(...).size(w, h)` now applies its two explicit
 length dimensions through `Ui::set_size` before presentation, as well as
-recording its Taffy style. This keeps the requested native client size aligned
+recording its layout style. This keeps the requested native client size aligned
 with the root layout instead of opening a backend-default window around a
 larger layout (B-1059). Lengths round to positive `i32` logical pixels; invalid,
 non-finite or out-of-range window lengths fail before any widget is created.
@@ -148,27 +148,18 @@ the main-thread Cocoa contract reads an actual 1100 by 760 client area both
 before and after show. CSV workaround removal, app capture and fresh GTK/Win32
 runtime evidence remain B-1055.
 
-### The engine
+### The owned engine
 
-> **Honesty.** You still use Taffy in the current implementation. The
-> [owned layout engine plan](../../docs/design/owned-layout-engine.md)
-> (M20, B-1080) schedules original Native GUI algorithms and owned public types,
-> not a vendored fork. Its contract inventory, independent geometry and
-> performance gates, and Win32/GTK4/Cocoa runtime checks precede dependency
-> removal. Direct Taffy style/tree callers need a versioned migration;
-> planning does not change the API or establish replacement parity.
-
-The library embeds [Taffy](https://github.com/DioxusLabs/taffy), a flexbox-style
-layout engine with a Rust API. Each `WidgetSpec` that participates in layout gets a
-Taffy node; `Ui::compute_layout(root, width, height)` resolves the tree to concrete
-rectangles and applies them to the backend:
+The library owns its layout styles, tree, and flex/grid algorithms under
+`crates/native-gui-core/src/layout/`. Each participating `WidgetSpec` maps to a
+node in that tree; `Ui::compute_layout(root, width, height)` resolves concrete
+rectangles and applies changed frames to the backend:
 
 ```rust
 ui.compute_layout(window_id, 600.0, 480.0)?;   // resolve at this viewport size
 ```
 
-You rarely call this yourself — but knowing it exists explains two behaviors you
-will observe:
+You rarely call this yourself — but knowing it exists explains several behaviors:
 
 - **Resizes recompute automatically for registered roots.** The runner checks for
   pending `WindowResized` events and calls `compute_layout` for the matching root
@@ -182,11 +173,17 @@ will observe:
   This is layout's version of the same rule: a lane that cannot measure
   returns `None` and the flex style stands.
 - **App-requested sizes survive the pass.** `Ui::set_size` pins the request into
-  the widget's Taffy style, so a later `compute_layout` pass keeps it — computed
+  the widget's layout style, so a later `compute_layout` pass keeps it — computed
   geometry is pass output and never overwrites an app request, and imperative,
   creation-time, and declarative sizing all lay out alike (`B-552`).
+- **Rectangles are parent-local, and parents are applied first.** The shared
+  model lowers each nested rectangle relative to its parent, then writes
+  changed frames in widget-tree order. A backend that converts child
+  coordinates using the parent's current bounds therefore sees the newly
+  computed parent size. This matters on Cocoa, where AppKit uses a bottom-left
+  coordinate origin.
 - **Native layout receives computed intent, not duplicated commands.** Backends
-  may map Taffy's computed size and expansion separately from imperative
+  may map computed size and expansion separately from imperative
   `set_size`/`set_position`; GTK applies expansion to native controls and lets
   flow containers place their children. Its window allocation events also replace
   the construction-time seed with the mapped client size before layout runs.
@@ -196,9 +193,9 @@ will observe:
 `crates/native-gui-core/src/declarative.rs` is a small builder that turns a whole window into data and
 lowers it into `create`/`attach` calls. You have seen it in the notepad example; here
 is its anatomy. A `Node` carries a kind, optional text, children, an optional id
-output slot, an optional background color, a container direction, and a full Taffy
-`Style` — exposed through builder methods that name layout concepts rather than
-Taffy enum paths:
+output slot, an optional background color, a container direction, and a
+`native_gui::layout::Style` — exposed through builder methods that name layout
+concepts rather than low-level enum paths:
 
 ```rust
 use native_gui::declarative::{Container, DeclarativeUi, Label, TextArea, Window};
@@ -220,16 +217,16 @@ let mut app = Window::new("Declarative Demo")
 ui.render(&mut app)?;   // creates and attaches every node, fills bound ids
 ```
 
-The method vocabulary is deliberately Taffy-shaped, and each method is one flex
+The method vocabulary mirrors the owned layout model, and each method is one flex
 concept: `size` / `percent_size` (dimensions), `flex_grow`, `flex_direction`,
 `flex_wrap`, `align_items`, `justify_content`, `align_content`, `gap`, `padding`.
 `bind_id(&mut id)` is the escape hatch you will use constantly: it captures the
 generated `WidgetId` into a local so your event code can compare against it.
 
-`Node` also accepts raw Taffy styles for anything the builders do not cover; the
-`style` field is public. When a layout idea is expressible in Taffy but not yet in
-the builder language, you are never blocked — and "the builder gained a method for
-it" is a perfectly good library improvement to file.
+`Node` also accepts a raw `Style` for anything the builders do not cover; the
+`style` field is public. When a layout idea is expressible by the owned model but
+not yet in the builder language, you are never blocked — and "the builder gained
+a method for it" is a perfectly good library improvement to file.
 
 ### The `ui!` and `menu!` macros
 
@@ -293,7 +290,7 @@ the next poll, so a panel that is revealed lays out without a resize. The rules
 every example follows are collected in `docs/guides/resize-guidelines.md`.
 `gap`/`padding` are the exception because the shared
 model now owns them: uniform logical pixels on flow containers (`Container`,
-`GroupBox`), with the taffy tree kept in sync so computed layouts agree, GTK box
+`GroupBox`), with the owned layout tree kept in sync so computed layouts agree, GTK box
 `spacing` plus a CSS padding rule on the Linux lane, and the Win32 planner's flow
 gap and content inset (Chapter 19). And because `ui!` is
 `macro_rules!`, its mistakes are token-level: the compiler points at the offending
@@ -302,8 +299,8 @@ dynamic API and the macros are an ergonomic layer over it, not a replacement.
 
 ### The Coordinate Space Isomorphism
 
-A critical complexity in the layout lifecycle is the impedance mismatch between the platform coordinate spaces. `Native GUI` uses a **Strict Logical Pixel** model in its layout engine (Taffy). However:
-- **Win32** uses physical pixels by default and relies on Per-Monitor (v2) DPI awareness — the embedded example manifest declares `dpiAware`/`dpiAwareness` PerMonitorV2 and `Win32Backend::new` applies `SetProcessDpiAwarenessContext` best-effort for library hosts and test binaries, so a window reports the display's DPI (`B-559`) — meaning the `Backend` must scale Taffy's logical output by the specific `HWND`'s DPI scaling factor at rendering time. Sub-pixel remainders are rounded according to the "Coordinate Space Isomorphism Theorem" to prevent cumulative gap drift.
+A critical complexity in the layout lifecycle is the impedance mismatch between the platform coordinate spaces. `Native GUI` uses a **Strict Logical Pixel** model in its owned layout engine. However:
+- **Win32** uses physical pixels by default and relies on Per-Monitor (v2) DPI awareness — the embedded example manifest declares `dpiAware`/`dpiAwareness` PerMonitorV2 and `Win32Backend::new` applies `SetProcessDpiAwarenessContext` best-effort for library hosts and test binaries, so a window reports the display's DPI (`B-559`) — meaning the `Backend` must scale logical output by the specific `HWND`'s DPI scaling factor at rendering time. Sub-pixel remainders are rounded according to the "Coordinate Space Isomorphism Theorem" to prevent cumulative gap drift.
 - **GTK4** strictly uses logical CSS pixels, so the layout engine's coordinates map 1:1, delegating all physical scaling to the Wayland/X11 compositor.
 The layout mapping is one-way at `apply_layout`: user-supplied values such as
 `set_position(x, y)` stay logical, and the backend converts computed geometry to
@@ -321,7 +318,7 @@ shared event contract does not imply native parity.
 > are `gtk::Box` inside `gtk::ScrolledWindow` (scrolling via `set_container_scroll`),
 > Cocoa containers wrap their `NSView` in an `NSScrollView` when either scroll axis
 > is enabled, while Win32 containers are custom-class windows re-laid-out on resize.
-> Gap and padding remain shared Taffy geometry; Cocoa applies the resulting child
+> Gap and padding remain shared layout geometry; Cocoa applies the resulting child
 > rectangles in the same top-left `Frame` model. The rectangles computed are
 > identical — the engine is shared — but *when* native layout runs differs, which
 > is why the layout-root mechanism exists at all.
@@ -386,8 +383,8 @@ count scales proportionally while the logical coordinate space remains stable:
 | **200%** | 192 DPI | 2.0 px | 13"/15" 4K displays, Apple Retina displays (2×) |
 | **300%** | 288 DPI | 3.0 px | Ultra-dense workstation displays, 8K panels |
 
-When you declare a widget width of `240.0` or a button height of `32.0` in a Taffy
-style or `WidgetSpec`, you are specifying DIPs. You never multiply by an ad-hoc
+When you declare a widget width of `240.0` or a button height of `32.0` in a
+`Style` or `WidgetSpec`, you are specifying DIPs. You never multiply by an ad-hoc
 `scale_factor` in your application logic. The layout engine solves flexbox and grid
 constraints in DIPs, ensuring that element proportions, line wraps, and hierarchy
 remain mathematically identical regardless of the target monitor density.
@@ -414,7 +411,7 @@ flowchart TD
 
     subgraph Core ["Shared Model (crates/native-gui-core)"]
         DIP["96-DPI Logical Coordinates (DIPs)"]
-        TaffyLayout["Taffy compute_layout Engine"]
+        LayoutEngine["Owned compute_layout Engine"]
         DisplayEvent["UiEvent::DisplayChanged(scale)"]
     end
 
@@ -426,7 +423,7 @@ flowchart TD
     GtkLane -->|CSS & Cairo surface units| DIP
     CocoaLane -->|Point-to-DIP identity| DIP
 
-    DIP --> TaffyLayout
+    DIP --> LayoutEngine
     DIP --> DisplayEvent
 ```
 
@@ -514,7 +511,7 @@ During a cross-monitor drag:
                     2. Backend updates scale factor and control fonts
                     3. Backend repositions window to suggested bounds
                     4. Backend emits UiEvent::DisplayChanged { scale: 2.0 }
-                    5. Taffy recomputes layout at new viewport dimensions
+                    5. The layout engine recomputes at new viewport dimensions
 ```
 
 1. **The midpoint crossing.** The operating system decides which monitor "owns" the window
@@ -549,14 +546,14 @@ while let Some(event) = ui.poll_event() {
 }
 ```
 
-### Layout integration: DIPs in Taffy
+### Layout integration: DIPs in the owned engine
 
-`Native GUI` delegates flexbox and grid calculations to the Taffy layout engine (`crates/native-gui-core/src/ui.rs`).
-Taffy operates strictly on floating-point numbers without knowledge of physical screen
-pixels. This abstraction provides clean separation of concerns:
+`Native GUI` resolves flexbox and grid calculations with its owned layout engine
+(`crates/native-gui-core/src/layout/`). The engine operates in logical DIPs without
+knowledge of physical screen pixels. This abstraction provides clean separation of concerns:
 
 - **Style declaration.** Padding, margin, gap, and dimension properties (`Dimension::Length`,
-  `Dimension::Percent`) are fed to Taffy directly as DIPs.
+  `Dimension::Percent`) are expressed directly as DIPs.
 - **Intrinsic sizing.** Widgets that report intrinsic sizes (such as labels measuring text
   extents via `natural_size`) calculate their measurements in DIPs using the backend's
   font metrics.
@@ -642,10 +639,10 @@ developers building production applications should observe three rules:
   through a proxy when updates may originate off-thread.
 - Lifecycle: build (unshown) → show → loop → close/exit → finish; register every
   layout root during construction; close interception is opt-in and capability-checked.
-- Layout is Taffy-based; `compute_layout` resolves rectangles, multiple registered
+- Layout uses the owned engine; `compute_layout` resolves rectangles, multiple registered
   roots make window resizes automatic, and `natural_size` lets lanes supply intrinsic sizes.
 - The declarative builder lowers a window description to `create`/`attach` calls;
-  `bind_id` captures generated ids; raw Taffy styles remain available.
+  `bind_id` captures generated ids; raw owned `Style` values remain available.
 - `ui!` declares the static half of a tree (its attributes map onto `Ui::set_*`)
   and `menu!` does the same for a menu bar; dynamic layout stays on `Node`.
 - Sync discipline: dirty flags in the model, change-only writes via `Bindings`,
