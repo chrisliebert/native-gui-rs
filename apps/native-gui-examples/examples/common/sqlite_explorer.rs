@@ -11,7 +11,8 @@
 //!   `DataGrid`, buttons, and status bar.
 
 use native_gui::{
-    Backend, ContainerDirection, GuiResult, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 use std::collections::HashMap;
 use std::fs;
@@ -1688,10 +1689,12 @@ impl SqliteExplorerApp {
         let btn_mode_details = ui.create(WidgetKind::Button, Some("Schema Details"))?;
         ui.attach(mode_buttons_row, btn_mode_details)?;
         ui.set_size(btn_mode_details, 130, 28)?;
+        ui.set_icon(btn_mode_details, Some(IconRole::File))?;
 
         let btn_mode_diagram = ui.create(WidgetKind::Button, Some("ER Diagram"))?;
         ui.attach(mode_buttons_row, btn_mode_diagram)?;
         ui.set_size(btn_mode_diagram, 130, 28)?;
+        ui.set_icon(btn_mode_diagram, Some(IconRole::InsertTable))?;
 
         let initial_schema_text = match &self.selected_table {
             Some(t) => self.db.table_schema_summary(t),
@@ -1710,10 +1713,12 @@ impl SqliteExplorerApp {
         let btn_quick_select = ui.create(WidgetKind::Button, Some("SELECT *"))?;
         ui.attach(left_quick_row, btn_quick_select)?;
         ui.set_size(btn_quick_select, 120, 28)?;
+        ui.set_icon(btn_quick_select, Some(IconRole::Search))?;
 
         let btn_quick_pragma = ui.create(WidgetKind::Button, Some("PRAGMA info"))?;
         ui.attach(left_quick_row, btn_quick_pragma)?;
         ui.set_size(btn_quick_pragma, 120, 28)?;
+        ui.set_icon(btn_quick_pragma, Some(IconRole::Information))?;
 
         // --- Right Pane: Query Editor & Tabular Results ---
         let right_pane = ui.create(WidgetKind::Container, None)?;
@@ -1737,14 +1742,17 @@ impl SqliteExplorerApp {
         let btn_run = ui.create(WidgetKind::Button, Some("Run Query"))?;
         ui.attach(query_bar, btn_run)?;
         ui.set_size(btn_run, 100, 28)?;
+        ui.set_icon(btn_run, Some(IconRole::Play))?;
 
         let btn_cancel = ui.create(WidgetKind::Button, Some("Cancel"))?;
         ui.attach(query_bar, btn_cancel)?;
         ui.set_size(btn_cancel, 80, 28)?;
+        ui.set_icon(btn_cancel, Some(IconRole::Stop))?;
 
         let btn_clear = ui.create(WidgetKind::Button, Some("Clear"))?;
         ui.attach(query_bar, btn_clear)?;
         ui.set_size(btn_clear, 80, 28)?;
+        ui.set_icon(btn_clear, Some(IconRole::Delete))?;
 
         let btn_sample_join = ui.create(WidgetKind::Button, Some("Sample: Join"))?;
         ui.attach(query_bar, btn_sample_join)?;
@@ -1762,10 +1770,12 @@ impl SqliteExplorerApp {
         let btn_first_page = ui.create(WidgetKind::Button, Some("<<"))?;
         ui.attach(page_bar, btn_first_page)?;
         ui.set_size(btn_first_page, 40, 26)?;
+        ui.set_icon(btn_first_page, Some(IconRole::NavigateBack))?;
 
         let btn_prev_page = ui.create(WidgetKind::Button, Some("< Prev"))?;
         ui.attach(page_bar, btn_prev_page)?;
         ui.set_size(btn_prev_page, 70, 26)?;
+        ui.set_icon(btn_prev_page, Some(IconRole::NavigateBack))?;
 
         let lbl_page_info = ui.create(WidgetKind::Label, Some("Page 1 of 1 (0 rows)"))?;
         ui.attach(page_bar, lbl_page_info)?;
@@ -1774,14 +1784,17 @@ impl SqliteExplorerApp {
         let btn_next_page = ui.create(WidgetKind::Button, Some("Next >"))?;
         ui.attach(page_bar, btn_next_page)?;
         ui.set_size(btn_next_page, 70, 26)?;
+        ui.set_icon(btn_next_page, Some(IconRole::NavigateForward))?;
 
         let btn_last_page = ui.create(WidgetKind::Button, Some(">>"))?;
         ui.attach(page_bar, btn_last_page)?;
         ui.set_size(btn_last_page, 40, 26)?;
+        ui.set_icon(btn_last_page, Some(IconRole::NavigateForward))?;
 
         let btn_page_size = ui.create(WidgetKind::Button, Some("Size: 10"))?;
         ui.attach(page_bar, btn_page_size)?;
         ui.set_size(btn_page_size, 85, 26)?;
+        ui.set_icon(btn_page_size, Some(IconRole::Refresh))?;
 
         // Tabular Results Grid
         let results_grid = ui.create(WidgetKind::DataGrid, None)?;

@@ -14,7 +14,7 @@
 mod sqlite_explorer;
 
 use native_gui::backend::mock::MockBackend;
-use native_gui::{GuiResult, Ui, UiEvent};
+use native_gui::{GuiResult, IconRole, Ui, UiEvent};
 use sqlite_explorer::{
     create_sample_database, create_sqlite3_fixture_file, execute_query, PaginationState,
     SchemaViewMode, SqlError, SqlValue, SqliteExplorerApp,
@@ -453,6 +453,20 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         ui.widget_count() >= 20,
         "explorer UI builds split pane, list, buttons, text areas, data grid, and status label"
     );
+
+    // ARTPROV action icons (B-1149).
+    assert_eq!(ui.widget(ids.btn_run).and_then(|w| w.icon), Some(IconRole::Play));
+    assert_eq!(ui.widget(ids.btn_cancel).and_then(|w| w.icon), Some(IconRole::Stop));
+    assert_eq!(ui.widget(ids.btn_clear).and_then(|w| w.icon), Some(IconRole::Delete));
+    assert_eq!(ui.widget(ids.btn_first_page).and_then(|w| w.icon), Some(IconRole::NavigateBack));
+    assert_eq!(ui.widget(ids.btn_prev_page).and_then(|w| w.icon), Some(IconRole::NavigateBack));
+    assert_eq!(ui.widget(ids.btn_next_page).and_then(|w| w.icon), Some(IconRole::NavigateForward));
+    assert_eq!(ui.widget(ids.btn_last_page).and_then(|w| w.icon), Some(IconRole::NavigateForward));
+    assert_eq!(ui.widget(ids.btn_page_size).and_then(|w| w.icon), Some(IconRole::Refresh));
+    assert_eq!(ui.widget(ids.btn_quick_select).and_then(|w| w.icon), Some(IconRole::Search));
+    assert_eq!(ui.widget(ids.btn_quick_pragma).and_then(|w| w.icon), Some(IconRole::Information));
+    assert_eq!(ui.widget(ids.btn_mode_details).and_then(|w| w.icon), Some(IconRole::File));
+    assert_eq!(ui.widget(ids.btn_mode_diagram).and_then(|w| w.icon), Some(IconRole::InsertTable));
 
     // Compute layout
     ui.set_layout_root(window)?;
