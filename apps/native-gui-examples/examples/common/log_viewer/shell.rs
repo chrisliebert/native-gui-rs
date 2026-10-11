@@ -1,14 +1,14 @@
 //! Native Log Viewer Application Shell (B-712).
 //!
 //! Provides a responsive, live-tailing log viewer with file chooser,
-//! pause/resume, severity/literal filtering, DataList keyed updates,
+//! pause/resume, severity/literal filtering, color-coded clickable rows,
 //! detail inspection, and clipboard copy.
 
 use super::{Model, Severity, Worker};
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, FileChooserMode, GuiResult, IconRole, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, Color, ContainerDirection, FileChooserMode, GuiError, GuiResult, IconRole, Ui,
+    UiEvent, WidgetId, WidgetKind,
 };
 use std::path::PathBuf;
 use std::time::Duration;
@@ -39,6 +39,7 @@ pub struct LogViewerApp {
     pub following_tail: bool,
     pub filter_text: String,
     pub filter_severity: Option<Severity>,
+    row_widgets: Vec<(WidgetId, WidgetId, u64)>,
 }
 
 impl Default for LogViewerApp {
@@ -53,6 +54,7 @@ impl Default for LogViewerApp {
             following_tail: true,
             filter_text: String::new(),
             filter_severity: None,
+            row_widgets: Vec::new(),
         }
     }
 }
@@ -69,12 +71,34 @@ fn child<B: Backend>(
     Ok(id)
 }
 
+fn severity_color(severity: Severity) -> Color {
+    match severity {
+        Severity::Info => Color::rgb(226, 239, 255),
+        Severity::Warn => Color::rgb(255, 244, 199),
+        Severity::Error => Color::rgb(255, 224, 224),
+    }
+}
+
+fn severity_label(severity: Severity) -> &'static str {
+    match severity {
+        Severity::Info => "[INFO]",
+        Severity::Warn => "[WARN]",
+        Severity::Error => "[ERROR]",
+    }
+}
+
 impl LogViewerApp {
     pub fn with_file(path: Option<PathBuf>) -> Self {
         Self {
             path,
             ..Self::default()
         }
+    }
+
+    pub fn row_widget_for_entry(&self, entry_id: u64) -> Option<WidgetId> {
+        self.row_widgets
+            .iter()
+            .find_map(|(_, widget, id)| (*id == entry_id).then_some(*widget))
     }
 
     pub fn open_file<B: Backend>(&mut self, ui: &mut Ui<B>, path: PathBuf) -> GuiResult<()> {
@@ -127,25 +151,59 @@ impl LogViewerApp {
             return Ok(());
         };
 
-        // Render visible rows
         let visible_ids = self.model.visible_ids().to_vec();
-        let mut row_strings = Vec::with_capacity(visible_ids.len());
-        for &id in &visible_ids {
-            if let Some(entry) = self.model.rows().iter().find(|e| e.id == id) {
-                let sev_str = match entry.severity {
-                    Severity::Info => "[INFO]",
-                    Severity::Warn => "[WARN]",
-                    Severity::Error => "[ERROR]",
-                };
-                let first_line = entry.text.lines().next().unwrap_or("");
-                let message = first_line
-                    .strip_prefix(sev_str)
-                    .unwrap_or(first_line)
-                    .trim_start();
-                row_strings.push(format!("#{:04}  {:<7} {message}", entry.id, sev_str));
+        let entries: Vec<_> = visible_ids
+            .iter()
+            .filter_map(|id| self.model.rows().iter().find(|entry| entry.id == *id))
+            .collect();
+        let desired_ids: Vec<_> = entries.iter().map(|entry| entry.id).collect();
+        let current_ids: Vec<_> = self.row_widgets.iter().map(|(_, _, id)| *id).collect();
+
+        if desired_ids != current_ids {
+            let append_from = if desired_ids.starts_with(&current_ids) {
+                Some(current_ids.len())
+            } else if current_ids.len() > desired_ids.len()
+                && current_ids[current_ids.len() - desired_ids.len()..] == desired_ids
+            {
+                let removed = current_ids.len() - desired_ids.len();
+                for (row, _, _) in self.row_widgets.drain(..removed) {
+                    ui.remove(row)?;
+                }
+                Some(current_ids.len() - removed)
+            } else {
+                for (row, _, _) in self.row_widgets.drain(..) {
+                    ui.remove(row)?;
+                }
+                Some(0)
+            };
+
+            if let Some(start) = append_from {
+                for entry in entries.iter().skip(start) {
+                    let label = severity_label(entry.severity);
+                    let first_line = entry.text.lines().next().unwrap_or("");
+                    let message = first_line
+                        .strip_prefix(label)
+                        .unwrap_or(first_line)
+                        .trim_start();
+                    let row_name = format!("Log entry row {}", entry.id);
+                    let row = child(ui, c.rows, WidgetKind::Container, &row_name)?;
+                    ui.set_container_direction(row, ContainerDirection::Horizontal)?;
+                    ui.set_container_gap(row, 8)?;
+
+                    let severity_indicator =
+                        child(ui, row, WidgetKind::Container, &format!("{label} severity"))?;
+                    ui.set_size(severity_indicator, 10, 30)?;
+                    ui.set_background_color(severity_indicator, severity_color(entry.severity))?;
+
+                    let name = format!("Log entry {}", entry.id);
+                    let button = child(ui, row, WidgetKind::Button, &name)?;
+                    ui.set_text(button, &format!("#{:04}  {:<7} {message}", entry.id, label))?;
+                    ui.set_size(button, 900, 30)?;
+                    ui.set_tooltip(button, &entry.text)?;
+                    self.row_widgets.push((row, button, entry.id));
+                }
             }
         }
-        ui.set_data_list_items(c.rows, &row_strings)?;
 
         // Update detail view if an entry is selected
         if let Some(entry) = self.model.selected() {
@@ -243,7 +301,10 @@ impl<B: Backend> App<B> for LogViewerApp {
         ui.set_container_gap(split, 8)?;
 
         child(ui, split, WidgetKind::Label, "LIVE LOG")?;
-        let rows = child(ui, split, WidgetKind::DataList, "Log entries")?;
+        let rows = child(ui, split, WidgetKind::Container, "Log entries")?;
+        ui.set_container_direction(rows, ContainerDirection::Vertical)?;
+        ui.set_container_gap(rows, 2)?;
+        ui.set_container_scroll(rows, true, false)?;
         ui.set_size(rows, 936, 400)?;
 
         let detail_header = child(ui, split, WidgetKind::Container, "DetailHeader")?;
@@ -369,6 +430,19 @@ impl<B: Backend> App<B> for LogViewerApp {
             } if widget_id == c.rows => {
                 let _ = self.model.select_visible(index);
                 self.refresh_views(ui)?;
+                Ok(AppFlow::Continue)
+            }
+            UiEvent::Clicked { widget_id } => {
+                if let Some(index) = self
+                    .row_widgets
+                    .iter()
+                    .position(|(_, button, _)| *button == widget_id)
+                {
+                    self.model
+                        .select_visible(Some(index))
+                        .map_err(|error| GuiError::Backend(error.to_string()))?;
+                    self.refresh_views(ui)?;
+                }
                 Ok(AppFlow::Continue)
             }
             _ => Ok(AppFlow::Continue),

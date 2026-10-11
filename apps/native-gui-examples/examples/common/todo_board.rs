@@ -12,7 +12,7 @@ use std::path::Path;
 
 use native_gui::declarative::{DeclarativeUi, Node};
 use native_gui::{
-    Backend, Bindings, Color, GuiError, GuiResult, MenuItemId, Routes, Theme, ThemeMode,
+    Backend, Bindings, Color, GuiError, GuiResult, IconRole, MenuItemId, Routes, Theme, ThemeMode,
     ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use native_gui::layout::FlexDirection;
@@ -330,16 +330,19 @@ fn column_node<'a>(col: Column, theme: &Theme, widgets: &'a mut ColumnWidgets) -
     action_row.children.push(
         Node::new(WidgetKind::Button)
             .text("←")
+            .icon(IconRole::NavigateBack)
             .bind_id(&mut widgets.move_left),
     );
     action_row.children.push(
         Node::new(WidgetKind::Button)
             .text("→")
+            .icon(IconRole::NavigateForward)
             .bind_id(&mut widgets.move_right),
     );
     action_row.children.push(
         Node::new(WidgetKind::Button)
             .text("✕")
+            .icon(IconRole::Delete)
             .bind_id(&mut widgets.delete),
     );
     node.children.push(action_row);
@@ -492,11 +495,13 @@ impl TodoBoard {
         add_row.children.push(
             Node::new(WidgetKind::Button)
                 .text("Add Task")
+                .icon(IconRole::New)
                 .bind_id(&mut widgets.add_button),
         );
         add_row.children.push(
             Node::new(WidgetKind::Button)
                 .text("Clear Done")
+                .icon(IconRole::Delete)
                 .bind_id(&mut widgets.clear_done_button),
         );
         root.children.push(add_row);

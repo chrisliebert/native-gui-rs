@@ -1,5 +1,6 @@
 #![allow(clippy::new_ret_no_self)]
 
+use crate::artprov::IconRole;
 use crate::{Backend, Color, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
 pub use crate::layout::AlignSelf;
 pub use crate::layout::{
@@ -11,6 +12,7 @@ pub use crate::layout::{
 pub struct Node<'a> {
     pub kind: WidgetKind,
     pub text: Option<String>,
+    pub icon: Option<IconRole>,
     pub children: Vec<Node<'a>>,
     pub id_out: Option<&'a mut WidgetId>,
     pub bg_color: Option<Color>,
@@ -36,6 +38,7 @@ impl<'a> Node<'a> {
         Self {
             kind,
             text: None,
+            icon: None,
             children: Vec::new(),
             id_out: None,
             bg_color: None,
@@ -55,6 +58,18 @@ impl<'a> Node<'a> {
 
     pub fn text(mut self, text: impl Into<String>) -> Self {
         self.text = Some(text.into());
+        self
+    }
+
+    /// Sets an optional stock-art icon (B-1149).
+    pub fn icon(mut self, icon: IconRole) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// Sets or clears the stock-art icon with an optional value (B-1149).
+    pub fn optional_icon(mut self, icon: Option<IconRole>) -> Self {
+        self.icon = icon;
         self
     }
 
@@ -349,6 +364,10 @@ impl Button {
     pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
         Node::new(WidgetKind::Button).text(text)
     }
+
+    pub fn with_icon<'a>(text: impl Into<String>, icon: IconRole) -> Node<'a> {
+        Node::new(WidgetKind::Button).text(text).icon(icon)
+    }
 }
 
 /// Extension trait to add declarative rendering to the `Ui` engine.
@@ -410,6 +429,10 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
 
         if let Some(color) = node.bg_color {
             let _ = self.set_background_color(id, color);
+        }
+
+        if let Some(icon) = node.icon {
+            let _ = self.set_icon(id, Some(icon));
         }
 
         if let Some(dir) = node.direction {
