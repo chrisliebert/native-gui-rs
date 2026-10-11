@@ -458,6 +458,7 @@ impl TodoBoard {
         // Header: title, progress bar, percentage.
         let mut header = Node::new(WidgetKind::Container)
             .flex_direction(FlexDirection::Row)
+            .min_height(36.0)
             .gap(spacing.md as f32, spacing.md as f32);
         header.children.push(
             Node::new(WidgetKind::Label)
@@ -480,6 +481,7 @@ impl TodoBoard {
         // Add-task row.
         let mut add_row = Node::new(WidgetKind::Container)
             .flex_direction(FlexDirection::Row)
+            .min_height(36.0)
             .gap(spacing.md as f32, spacing.md as f32);
         add_row.children.push(
             Node::new(WidgetKind::TextInput)

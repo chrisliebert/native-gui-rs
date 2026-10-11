@@ -523,7 +523,6 @@ pub fn compute_multi_line_flex(
     }
 
     // 5. Position items within each line
-    let container_align = container_style.align_items;
     let mut results = Vec::with_capacity(children.len());
 
     for (line_idx, line) in lines.iter_mut().enumerate() {
@@ -532,10 +531,10 @@ pub fn compute_multi_line_flex(
 
         // Apply item cross stretch within this line
         for item in line.iter_mut() {
-            let item_align = item.style.align_self.or_else(|| container_align.map(to_align_self));
+            let item_align = effective_align_self(&item.style, container_style);
             let cross_dim = if is_row { item.style.size.height } else { item.style.size.width };
 
-            if cross_dim.is_auto() && item_align == Some(AlignSelf::Stretch) && line_cross_sz > 0.0 {
+            if cross_dim.is_auto() && item_align == AlignSelf::Stretch && line_cross_sz > 0.0 {
                 let margin_cross = if is_row {
                     item.margin.top + item.margin.bottom
                 } else {
@@ -570,22 +569,22 @@ pub fn compute_multi_line_flex(
                 (item.margin.left, item.margin.right)
             };
 
-            let align = item.style.align_self.or_else(|| container_align.map(to_align_self));
+            let align = effective_align_self(&item.style, container_style);
             let pos_in_line = if !is_wrap_reverse {
                 match align {
-                    None | Some(AlignSelf::Start) | Some(AlignSelf::Stretch) | Some(AlignSelf::Baseline) => c_start,
-                    Some(AlignSelf::End) => (line_cross_sz - c_end - item.target_cross).max(0.0),
-                    Some(AlignSelf::Center) => {
+                    AlignSelf::Start | AlignSelf::Stretch | AlignSelf::Baseline => c_start,
+                    AlignSelf::End => (line_cross_sz - c_end - item.target_cross).max(0.0),
+                    AlignSelf::Center => {
                         c_start + (line_cross_sz - item.target_cross - c_start - c_end) / 2.0
                     }
                 }
             } else {
                 match align {
-                    None | Some(AlignSelf::Start) | Some(AlignSelf::Stretch) | Some(AlignSelf::Baseline) => {
+                    AlignSelf::Start | AlignSelf::Stretch | AlignSelf::Baseline => {
                         (line_cross_sz - c_end - item.target_cross).max(0.0)
                     }
-                    Some(AlignSelf::End) => c_start,
-                    Some(AlignSelf::Center) => {
+                    AlignSelf::End => c_start,
+                    AlignSelf::Center => {
                         c_start + (line_cross_sz - item.target_cross - c_start - c_end) / 2.0
                     }
                 }
@@ -827,11 +826,9 @@ fn resolve_cross_axis_sizes(
     is_row: bool,
     available_space: Size<AvailableSpace>,
 ) {
-    let container_align = container_style.align_items;
-
     for item in items.iter_mut() {
         let cross_dim = if is_row { item.style.size.height } else { item.style.size.width };
-        let item_align = item.style.align_self.or_else(|| container_align.map(to_align_self));
+        let item_align = effective_align_self(&item.style, container_style);
 
         if !cross_dim.is_auto() {
             let resolved = if is_row {
@@ -849,7 +846,7 @@ fn resolve_cross_axis_sizes(
             }
         }
 
-        if item_align == Some(AlignSelf::Stretch) && inner_cross > 0.0 {
+        if item_align == AlignSelf::Stretch && inner_cross > 0.0 {
             let margin_cross = if is_row {
                 item.margin.top + item.margin.bottom
             } else {
@@ -971,7 +968,6 @@ fn position_flex_items(
         is_reverse,
     );
 
-    let container_align = container_style.align_items;
     let mut results = Vec::with_capacity(items.len());
 
     for (idx, item) in items.iter().enumerate() {
@@ -983,11 +979,11 @@ fn position_flex_items(
             (item.margin.left, item.margin.right)
         };
 
-        let align = item.style.align_self.or_else(|| container_align.map(to_align_self));
+        let align = effective_align_self(&item.style, container_style);
         let pos_cross = match align {
-            None | Some(AlignSelf::Start) | Some(AlignSelf::Stretch) | Some(AlignSelf::Baseline) => c_start,
-            Some(AlignSelf::End) => (inner_cross - c_end - item.target_cross).max(0.0),
-            Some(AlignSelf::Center) => {
+            AlignSelf::Start | AlignSelf::Stretch | AlignSelf::Baseline => c_start,
+            AlignSelf::End => (inner_cross - c_end - item.target_cross).max(0.0),
+            AlignSelf::Center => {
                 c_start + (inner_cross - item.target_cross - c_start - c_end) / 2.0
             }
         };
@@ -1014,3 +1010,9 @@ fn position_flex_items(
     results
 }
 
+fn effective_align_self(item_style: &Style, container_style: &Style) -> AlignSelf {
+    item_style
+        .align_self
+        .or_else(|| container_style.align_items.map(to_align_self))
+        .unwrap_or(AlignSelf::Stretch)
+}

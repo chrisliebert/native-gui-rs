@@ -12,10 +12,12 @@ mod showcase;
 mod showcase_editors;
 
 use std::collections::BTreeSet;
+use std::fs;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use native_gui::app::App;
 use native_gui::backend::mock::MockBackend;
-use native_gui::{GuiResult, Ui, UiEvent, WidgetId};
+use native_gui::{Backend, GuiResult, Ui, UiEvent, WidgetId};
 use showcase::Tour;
 use showcase_editors::markpad::MarkPad;
 use showcase_editors::{
@@ -106,6 +108,97 @@ fn markpad_tour_replays_with_expected_results() {
 }
 
 #[test]
+fn markpad_open_actions_activate_chooser_and_load_selected_file() {
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = MarkPad::new();
+    App::<MockBackend>::build(&mut app, &mut ui).expect("build MarkPad");
+    let widgets = app.widgets.expect("MarkPad widgets");
+    let menus = app.menu_items.expect("MarkPad menus");
+    assert!(!ui.is_visible(widgets.open_file_chooser));
+
+    App::<MockBackend>::update(
+        &mut app,
+        &mut ui,
+        UiEvent::MenuItemSelected {
+            menu_id: menus.file_menu,
+            item_id: menus.item_open,
+        },
+    )
+    .expect("menu Open should activate the chooser");
+    assert!(matches!(
+        ui.backend_mut().poll_event().expect("poll menu activation"),
+        Some(UiEvent::Clicked { widget_id }) if widget_id == widgets.open_file_chooser
+    ));
+
+    App::<MockBackend>::update(
+        &mut app,
+        &mut ui,
+        UiEvent::ToolActivated {
+            widget_id: widgets.toolbar,
+            tool_id: showcase_editors::markpad::TOOL_OPEN,
+        },
+    )
+    .expect("toolbar Open should activate the chooser");
+    assert!(matches!(
+        ui.backend_mut().poll_event().expect("poll toolbar activation"),
+        Some(UiEvent::Clicked { widget_id }) if widget_id == widgets.open_file_chooser
+    ));
+
+    App::<MockBackend>::update(
+        &mut app,
+        &mut ui,
+        UiEvent::KeyDown {
+            widget_id: widgets.editor,
+            key: "o".to_owned(),
+            ctrl: true,
+            shift: false,
+            alt: false,
+        },
+    )
+    .expect("Ctrl+O should activate the chooser");
+    assert!(matches!(
+        ui.backend_mut().poll_event().expect("poll shortcut activation"),
+        Some(UiEvent::Clicked { widget_id }) if widget_id == widgets.open_file_chooser
+    ));
+
+    App::<MockBackend>::update(
+        &mut app,
+        &mut ui,
+        UiEvent::SelectionChanged {
+            widget_id: widgets.open_file_chooser,
+            selected: None,
+            index: None,
+        },
+    )
+    .expect("cancelling the chooser should be a no-op");
+    assert!(app.path().is_none());
+    assert!(app.text().is_empty());
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock should be after the epoch")
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!("native_gui_markpad_open_{nanos}.md"));
+    let contents = "# Opened from picker\n\nDocument contents.";
+    fs::write(&path, contents).expect("write test document");
+
+    App::<MockBackend>::update(
+        &mut app,
+        &mut ui,
+        UiEvent::SelectionChanged {
+            widget_id: widgets.open_file_chooser,
+            selected: Some(path.to_string_lossy().into_owned()),
+            index: None,
+        },
+    )
+    .expect("selected document should load");
+
+    assert_eq!(app.text(), contents);
+    assert_eq!(app.path(), Some(path.as_path()));
+    fs::remove_file(path).expect("remove test document");
+}
+
+#[test]
 fn wysiwyg_tour_replays_with_expected_results() {
     check_expectations(
         wysiwyg_tour(),
@@ -133,6 +226,55 @@ fn todo_board_tour_replays_with_expected_results() {
             Ok(app)
         },
         |app, ui, ev| App::<MockBackend>::update(app, ui, ev).map(|_| ()),
+    );
+}
+
+#[test]
+fn todo_board_layout_keeps_header_and_add_row_above_columns() {
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = TodoBoardApp::new();
+    App::<MockBackend>::build(&mut app, &mut ui).expect("build TODO board");
+    let board = app.board.expect("TODO board state");
+
+    let rect = |widget| ui.layout_rect(widget).expect("widget layout");
+    let parent = |widget| {
+        ui.widget(widget)
+            .and_then(|spec| spec.parent)
+            .expect("widget parent")
+    };
+    let title = rect(board.widgets.title);
+    let progress = rect(board.widgets.progress);
+    let input = rect(board.widgets.input);
+    let add = rect(board.widgets.add_button);
+    let clear = rect(board.widgets.clear_done_button);
+    let column_header = rect(board.widgets.todo.header);
+    let column_list = rect(board.widgets.todo.list);
+
+    assert!(title.height >= 36.0, "header collapsed: {title:?}");
+    assert!(
+        progress.height >= 36.0,
+        "progress row collapsed: {progress:?}"
+    );
+    assert!(input.height >= 36.0, "add-task row collapsed: {input:?}");
+    assert!(add.height >= 36.0, "Add Task control collapsed: {add:?}");
+    assert!(
+        clear.height >= 36.0,
+        "Clear Done control collapsed: {clear:?}"
+    );
+    let header_row = rect(parent(board.widgets.title));
+    let add_row = rect(parent(board.widgets.input));
+    let board_row = rect(parent(parent(board.widgets.todo.header)));
+    assert!(
+        add_row.y >= header_row.y + header_row.height,
+        "add-task row {add_row:?} overlaps header row {header_row:?}"
+    );
+    assert!(
+        board_row.y >= add_row.y + add_row.height,
+        "board row {board_row:?} overlaps add-task row {add_row:?}"
+    );
+    assert!(
+        column_list.y >= column_header.y + column_header.height,
+        "column list {column_list:?} overlaps its header {column_header:?}"
     );
 }
 

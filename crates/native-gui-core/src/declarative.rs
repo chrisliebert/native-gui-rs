@@ -29,13 +29,17 @@ pub struct Node<'a> {
 
 impl<'a> Node<'a> {
     pub fn new(kind: WidgetKind) -> Self {
+        let mut style = Style::default();
+        if matches!(kind, WidgetKind::Container | WidgetKind::Window) {
+            style.align_items = Some(AlignItems::Stretch);
+        }
         Self {
             kind,
             text: None,
             children: Vec::new(),
             id_out: None,
             bg_color: None,
-            style: Style::default(),
+            style,
             direction: None,
             gap: None,
             padding: None,
@@ -1168,6 +1172,44 @@ mod tests {
         let mixed_window = ui.render(&mut mixed).unwrap();
         assert_eq!(ui.widget(mixed_window).unwrap().size, None);
         assert!(ui.backend().size_writes.is_empty());
+    }
+
+    #[test]
+    fn declarative_container_stretches_nested_rows_across_their_parent() {
+        let mut ui = Ui::new(crate::test_support::MockBackend::default());
+        let mut column_id = WidgetId(0);
+        let mut row_id = WidgetId(0);
+        let mut button_id = WidgetId(0);
+        let mut grid_id = WidgetId(0);
+        let mut node = Window::new("Nested layout").size(400.0, 300.0).child(
+            Container::vertical()
+                .flex_grow(1.0)
+                .bind_id(&mut column_id)
+                .child(
+                    Container::horizontal()
+                        .min_height(30.0)
+                        .bind_id(&mut row_id)
+                        .child(Button::new("Open").size(80.0, 30.0).bind_id(&mut button_id)),
+                )
+                .child(DataGrid::new().flex_grow(1.0).bind_id(&mut grid_id)),
+        );
+        let window = ui.render(&mut node).unwrap();
+        ui.set_layout_root(window).unwrap();
+        ui.compute_layout(window, 400.0, 300.0).unwrap();
+
+        let column = ui.layout_rect(column_id).unwrap();
+        let row = ui.layout_rect(row_id).unwrap();
+        let button = ui.layout_rect(button_id).unwrap();
+        let grid = ui.layout_rect(grid_id).unwrap();
+        assert_eq!(column.width, 400.0);
+        assert_eq!(row.width, column.width);
+        assert_eq!(row.height, 30.0);
+        assert_eq!(button.width, 80.0);
+        assert!(grid.y >= row.y + row.height, "row={row:?}, grid={grid:?}");
+        assert_eq!(
+            ui.layout_style(column_id).unwrap().align_items,
+            Some(AlignItems::Stretch)
+        );
     }
 
     /// Every `WidgetKind` must be constructible through a declarative builder.

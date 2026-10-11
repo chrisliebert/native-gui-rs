@@ -334,6 +334,59 @@ fn test_fix_flx_010_align_items_center() {
 }
 
 #[test]
+fn default_align_items_stretches_children_across_flex_cross_axis() {
+    let mut row_tree = LayoutTree::new();
+    let row_child = row_tree.create_node(Style {
+        size: Size::new(Dimension::length(50.0), Dimension::auto()),
+        ..Default::default()
+    });
+    let row = row_tree.create_node(Style {
+        flex_direction: FlexDirection::Row,
+        size: Size::from_lengths(200.0, 100.0),
+        ..Default::default()
+    });
+    row_tree.attach_child(row, row_child).unwrap();
+    row_tree
+        .compute_layout(
+            row,
+            Size::new(
+                AvailableSpace::Definite(200.0),
+                AvailableSpace::Definite(100.0),
+            ),
+        )
+        .unwrap();
+    assert_rect(row_tree.layout(row_child).unwrap(), 0.0, 0.0, 50.0, 100.0);
+
+    let mut column_tree = LayoutTree::new();
+    let column_child = column_tree.create_node(Style {
+        size: Size::new(Dimension::auto(), Dimension::length(50.0)),
+        ..Default::default()
+    });
+    let column = column_tree.create_node(Style {
+        flex_direction: FlexDirection::Column,
+        size: Size::from_lengths(200.0, 100.0),
+        ..Default::default()
+    });
+    column_tree.attach_child(column, column_child).unwrap();
+    column_tree
+        .compute_layout(
+            column,
+            Size::new(
+                AvailableSpace::Definite(200.0),
+                AvailableSpace::Definite(100.0),
+            ),
+        )
+        .unwrap();
+    assert_rect(
+        column_tree.layout(column_child).unwrap(),
+        0.0,
+        0.0,
+        200.0,
+        50.0,
+    );
+}
+
+#[test]
 fn test_fix_flx_011_align_self_override() {
     let mut tree = LayoutTree::new();
     let c1 = tree.create_node(Style {

@@ -487,6 +487,11 @@ fn main() {
     ui.set_container_direction(left, ContainerDirection::Vertical)
         .expect("left direction");
     ui.set_container_gap(left, 8).expect("left gap");
+    // Keep the sidebar's layout box as wide as its fixed-size children;
+    // otherwise the flex row can shrink the empty container and place the
+    // content column on top of the places list.
+    ui.set_min_size(left, 210, 0)
+        .expect("sidebar minimum width");
 
     let places_list = ui
         .create(WidgetKind::DataList, None)
@@ -663,6 +668,8 @@ fn main() {
             ui.set_container_direction(row, ContainerDirection::Horizontal)
                 .expect("rating row direction");
             ui.set_container_gap(row, 4).expect("rating row gap");
+            ui.set_min_size(row, 0, 32)
+                .expect("rating row minimum height");
             row
         })
         .collect();

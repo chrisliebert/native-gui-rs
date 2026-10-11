@@ -82,12 +82,14 @@ Mechanics that matter:
 
 Two layout facts shape the grid:
 
-**Wrapping grids are a layout-engine feature.** A gallery grid is children in rows
-that wrap at the viewport edge; the declarative builder's `flex_wrap` plus
-`align_items`/`justify_content`/`gap` express it (Chapter 8), and the Taffy engine
-resolves it. The app does not compute cell coordinates; it declares a wrapping
-container of fixed-size cells and lets the engine place them — which is also what
-makes resize reflow automatically under a layout root.
+**The gallery fits a reusable grid to the live viewport.** The native example
+measures the grid after `compute_layout`, then `fit_tile_grid` chooses the number
+of columns and rows and resizes a fixed pool of tile widgets until the fit
+stabilizes. Parent containers also need their own minimum dimensions: the sidebar
+reserves its 210-pixel width so its fixed-size lists cannot overlap the gallery,
+and the inspector's rating rows reserve 32 pixels of height so stacked button
+rows remain distinct. The geometry regression test runs headlessly alongside the
+utility showcase tours.
 
 **Layout should lag the model, not block on it.** When a folder opens, the model
 knows the item count immediately (names + metadata), while thumbnails arrive later.
@@ -150,8 +152,8 @@ would hide behind fast hardware.
   before code.
 - Decoding is off-thread; results arrive via the bounded `UiProxy` queue; visible-
   first scheduling is app policy; cancellation is cooperative flags.
-- Wrapping grids come from the layout engine (`flex_wrap`, gaps, alignment), and
-  layout runs on placeholders while content streams in.
+- The native gallery refits a reusable tile pool to the live viewport; minimum
+  dimensions on the sidebar and inspector rows keep adjacent controls separate.
 - Selection: positional in the widget, keyed in the core; batch actions ride the
   multi-select contract.
 - The twin tests scale behavior (2,000-item folders in memory) and surfaces
@@ -164,9 +166,10 @@ would hide behind fast hardware.
    confirm the timing scales linearly (a slope test, Chapter 26's idea, in miniature).
 2. Sketch the priority rule you would add for "visible-first" on your own screen,
    and identify where the policy would live (core) versus the transport (proxy).
-3. Take the placeholder-upgrade pattern to a list you own: does it show structure
-   before content? If every row waits on the slowest data, you have the inverse of
-   this chapter's design.
+3. Run `cargo test -p native-gui-examples --test showcase_utility_tours
+   photo_gallery_layout_keeps_sidebar_and_rating_rows_separate` and inspect the
+   parent-local geometry assertions. Then take the placeholder-upgrade pattern to
+   a list you own: does it show structure before content?
 
 *Sources:* `docs/prds/prd-photo-gallery.md`, `examples/gui_photo_gallery.rs`,
 `examples/mock_photo_gallery.rs`, `Cargo.toml` (codec policy comment),

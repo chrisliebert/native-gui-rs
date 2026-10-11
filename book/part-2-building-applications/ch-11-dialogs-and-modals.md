@@ -51,6 +51,12 @@ Three practical notes:
 - **Deferred action applies.** Selection handling belongs in the translate-then-act
   pattern (Chapter 6): record the path, apply it after the pass.
 
+MarkPad keeps its open-file chooser hidden and calls `Ui::activate` on it from
+File → Open, the toolbar's Open tool, and Ctrl+O. The chooser still uses the native
+picker; an accepted path loads through `Document::open`, while cancellation leaves
+the current document unchanged. See `apps/native-gui-examples/examples/common/markpad.rs`
+for the shared app flow.
+
 ### Folder picks
 
 Some flows want a directory, not a file. `Ui::set_file_chooser_mode(id,
@@ -297,8 +303,10 @@ Three properties fall out of that split, and they are the reason to copy it:
 
 > **Platform note.** Because the flow is composition, it needs no new widget kind and
 > no per-lane code: the same core drives the native window and the headless
-> walkthrough, and the only platform sensitivity is the usual one — widget positions
-> and sizes are hints the lane may interpret slightly differently.
+> walkthrough. Text edits drive validation and refresh the Next button as you type;
+> Cocoa reports those edits through a retained `NSTextField` delegate, whether or
+> not you enable completion suggestions. Widget positions and sizes remain hints
+> the lane may interpret slightly differently.
 
 ## How modal behavior differs per lane
 
@@ -357,6 +365,7 @@ tokens, not as dialog choreography.
 *Sources:* `crates/native-gui-core/src/ui.rs` (`show_confirm_dialog`, close guard, choosers, alerts),
 `crates/native-gui-core/src/events.rs` (`DialogResponse`, `CloseRequested`), `examples/gui_widget_file_chooser_dialog.rs`,
 `examples/gui_widget_alert_dialog.rs`, `examples/common/file_manager_ops.rs`,
-`docs/reference/widget-reference.md`.
+`apps/native-gui-examples/examples/common/markpad.rs`,
+`apps/native-gui-examples/tests/showcase_editor_tours.rs`, `docs/reference/widget-reference.md`.
 
 **Next:** [Chapter 12 — Themes, Styling, and Stock Art](ch-12-themes-styling-artprov.md) →

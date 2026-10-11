@@ -1031,6 +1031,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                         Container::horizontal()
                             .gap(8.0, 0.0)
                             .flex_wrap(native_gui::layout::FlexWrap::Wrap)
+                            .min_height(34.0)
                             .child(
                                 FileChooserDialog::new("Open CSV…")
                                     .size(140.0, 34.0)
@@ -1056,6 +1057,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                         Container::horizontal()
                             .gap(8.0, 0.0)
                             .flex_wrap(native_gui::layout::FlexWrap::Wrap)
+                            .min_height(32.0)
                             .child(
                                 TextInput::new("")
                                     .flex_grow(1.0)
@@ -1097,6 +1099,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                         Container::horizontal()
                             .gap(8.0, 0.0)
                             .flex_wrap(native_gui::layout::FlexWrap::Wrap)
+                            .min_height(32.0)
                             .child(
                                 TextInput::new("")
                                     .flex_grow(1.0)

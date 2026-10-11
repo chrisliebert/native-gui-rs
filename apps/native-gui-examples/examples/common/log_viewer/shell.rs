@@ -7,7 +7,8 @@
 use super::{Model, Severity, Worker};
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, FileChooserMode, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, FileChooserMode, GuiResult, IconRole, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 use std::path::PathBuf;
 use std::time::Duration;
@@ -90,6 +91,7 @@ impl LogViewerApp {
                 self.paused = false;
                 if let Some(c) = self.controls {
                     ui.set_text(c.pause_btn, "Pause")?;
+                    ui.set_icon(c.pause_btn, Some(IconRole::Stop))?;
                     ui.set_text(c.status, &format!("Tailing {}", path.display()))?;
                 }
             }
@@ -136,7 +138,11 @@ impl LogViewerApp {
                     Severity::Error => "[ERROR]",
                 };
                 let first_line = entry.text.lines().next().unwrap_or("");
-                row_strings.push(format!("#{} {} {}", entry.id, sev_str, first_line));
+                let message = first_line
+                    .strip_prefix(sev_str)
+                    .unwrap_or(first_line)
+                    .trim_start();
+                row_strings.push(format!("#{:04}  {:<7} {message}", entry.id, sev_str));
             }
         }
         ui.set_data_list_items(c.rows, &row_strings)?;
@@ -175,50 +181,82 @@ impl LogViewerApp {
 
 impl<B: Backend> App<B> for LogViewerApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-        let window = ui.create(WidgetKind::Window, Some("Native Log Viewer"))?;
-        ui.set_size(window, 960, 720)?;
+        let window = ui.create(WidgetKind::Window, Some("Log Viewer"))?;
+        ui.set_size(window, 960, 780)?;
 
         let root = child(ui, window, WidgetKind::Container, "Root")?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
-        ui.set_container_gap(root, 6)?;
-        ui.set_container_padding(root, 10)?;
+        ui.set_container_gap(root, 8)?;
+        ui.set_container_padding(root, 12)?;
 
-        // Toolbar
-        let toolbar = child(ui, root, WidgetKind::Container, "Toolbar")?;
+        let heading = child(ui, root, WidgetKind::Container, "Heading")?;
+        ui.set_container_direction(heading, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(heading, 12)?;
+        child(ui, heading, WidgetKind::Label, "LOG VIEWER")?;
+        child(
+            ui,
+            heading,
+            WidgetKind::Label,
+            "Follow a live file, filter events, and inspect details",
+        )?;
+
+        let toolbar = child(ui, root, WidgetKind::Container, "Actions")?;
         ui.set_container_direction(toolbar, ContainerDirection::Horizontal)?;
         ui.set_container_gap(toolbar, 8)?;
 
         let file_chooser = child(ui, toolbar, WidgetKind::FileChooserDialog, "Open Log File")?;
         ui.set_file_chooser_mode(file_chooser, FileChooserMode::OpenFile)?;
+        ui.set_size(file_chooser, 180, 32)?;
+        ui.set_icon(file_chooser, Some(IconRole::Open))?;
+        ui.set_tooltip(file_chooser, "Choose a log file to follow")?;
 
         let pause_btn = child(ui, toolbar, WidgetKind::Button, "Pause")?;
-        ui.set_size(pause_btn, 80, 28)?;
+        ui.set_size(pause_btn, 104, 32)?;
+        ui.set_icon(pause_btn, Some(IconRole::Stop))?;
+        ui.set_tooltip(pause_btn, "Pause or resume the live tail")?;
 
-        let sev_all = child(ui, toolbar, WidgetKind::Button, "All")?;
-        let sev_info = child(ui, toolbar, WidgetKind::Button, "Info")?;
-        let sev_warn = child(ui, toolbar, WidgetKind::Button, "Warn")?;
-        let sev_error = child(ui, toolbar, WidgetKind::Button, "Error")?;
+        let filters = child(ui, root, WidgetKind::Container, "Filters")?;
+        ui.set_container_direction(filters, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(filters, 8)?;
+        child(ui, filters, WidgetKind::Label, "SEVERITY")?;
 
-        let filter_input = child(ui, toolbar, WidgetKind::TextInput, "")?;
-        ui.set_accessible_name(filter_input, "Filter text")?;
-        ui.set_size(filter_input, 220, 28)?;
+        let sev_all = child(ui, filters, WidgetKind::Button, "All")?;
+        let sev_info = child(ui, filters, WidgetKind::Button, "Info")?;
+        let sev_warn = child(ui, filters, WidgetKind::Button, "Warn")?;
+        let sev_error = child(ui, filters, WidgetKind::Button, "Error")?;
+        for button in [sev_all, sev_info, sev_warn, sev_error] {
+            ui.set_size(button, 76, 32)?;
+        }
+        ui.set_icon(sev_all, Some(IconRole::ListBulleted))?;
+        ui.set_icon(sev_info, Some(IconRole::Information))?;
+        ui.set_icon(sev_warn, Some(IconRole::Warning))?;
+        ui.set_icon(sev_error, Some(IconRole::Error))?;
+
+        let filter_input = child(ui, filters, WidgetKind::TextInput, "")?;
+        ui.set_accessible_name(filter_input, "Filter log messages")?;
+        ui.set_placeholder_text(filter_input, "Filter log messages...")?;
+        ui.set_size(filter_input, 260, 32)?;
 
         // Main content
         let split = child(ui, root, WidgetKind::Container, "Content")?;
         ui.set_container_direction(split, ContainerDirection::Vertical)?;
-        ui.set_container_gap(split, 6)?;
+        ui.set_container_gap(split, 8)?;
 
+        child(ui, split, WidgetKind::Label, "LIVE LOG")?;
         let rows = child(ui, split, WidgetKind::DataList, "Log entries")?;
-        ui.set_size(rows, 940, 420)?;
+        ui.set_size(rows, 936, 400)?;
 
         let detail_header = child(ui, split, WidgetKind::Container, "DetailHeader")?;
         ui.set_container_direction(detail_header, ContainerDirection::Horizontal)?;
-        child(ui, detail_header, WidgetKind::Label, "Entry Details:")?;
-        let copy_btn = child(ui, detail_header, WidgetKind::Button, "Copy Details")?;
-        ui.set_size(copy_btn, 110, 26)?;
+        ui.set_container_gap(detail_header, 8)?;
+        child(ui, detail_header, WidgetKind::Label, "ENTRY DETAILS")?;
+        let copy_btn = child(ui, detail_header, WidgetKind::Button, "Copy")?;
+        ui.set_size(copy_btn, 104, 30)?;
+        ui.set_icon(copy_btn, Some(IconRole::Copy))?;
+        ui.set_tooltip(copy_btn, "Copy the selected entry details")?;
 
         let detail = child(ui, split, WidgetKind::TextArea, "")?;
-        ui.set_size(detail, 940, 160)?;
+        ui.set_size(detail, 936, 140)?;
 
         // Status bar
         let status = child(
@@ -274,11 +312,13 @@ impl<B: Backend> App<B> for LogViewerApp {
                 if let Some(ref w) = self.worker {
                     w.pause(self.paused);
                 }
-                if self.paused {
-                    ui.set_text(c.pause_btn, "Resume")?;
+                let (label, icon) = if self.paused {
+                    ("Resume", IconRole::Play)
                 } else {
-                    ui.set_text(c.pause_btn, "Pause")?;
-                }
+                    ("Pause", IconRole::Stop)
+                };
+                ui.set_text(c.pause_btn, label)?;
+                ui.set_icon(c.pause_btn, Some(icon))?;
                 Ok(AppFlow::Continue)
             }
             UiEvent::Clicked { widget_id } if widget_id == c.copy_btn => {

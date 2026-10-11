@@ -172,6 +172,17 @@ You rarely call this yourself — but knowing it exists explains several behavio
   styles with it so auto-sized rows and labels get real heights instead of zero.
   This is layout's version of the same rule: a lane that cannot measure
   returns `None` and the flex style stands.
+- **Auto-sized containers need an explicit main-axis floor.** The engine seeds
+  natural sizes on leaves; it does not infer an auto-sized container's main-axis
+  basis by recursively measuring descendants. Give a stacked control row
+  `.min_height(...)` when it must reserve space for the following row. Declarative
+  `Container` and `Window` nodes keep the shared `Stretch` cross-axis default,
+  while `.align_items(...)` lets you choose another alignment. The
+  [CSV Workbench](../../apps/native-gui-examples/examples/common/csv_editor/shell.rs)
+  and [File Manager](../../apps/native-gui-examples/examples/gui_file_manager.rs)
+  show explicit floors on their toolbar and navigation rows. The Task Board
+  reserves 36 logical pixels for both its title/progress header and add-task row;
+  its Mock geometry test checks that the board columns start below those rows.
 - **App-requested sizes survive the pass.** `Ui::set_size` pins the request into
   the widget's layout style, so a later `compute_layout` pass keeps it — computed
   geometry is pass output and never overwrites an app request, and imperative,
@@ -641,6 +652,8 @@ developers building production applications should observe three rules:
   layout root during construction; close interception is opt-in and capability-checked.
 - Layout uses the owned engine; `compute_layout` resolves rectangles, multiple registered
   roots make window resizes automatic, and `natural_size` lets lanes supply intrinsic sizes.
+- Declarative containers stretch across their cross axis by default; auto-sized
+  stacked rows use `min_height` so following content starts below them.
 - The declarative builder lowers a window description to `create`/`attach` calls;
   `bind_id` captures generated ids; raw owned `Style` values remain available.
 - `ui!` declares the static half of a tree (its attributes map onto `Ui::set_*`)
@@ -667,6 +680,10 @@ developers building production applications should observe three rules:
 `crates/native-gui-win32/src/lib.rs` (PerMonitorV2 DPI), `crates/native-gui-gtk/src/lib.rs`,
 `crates/native-gui-cocoa/src/lib.rs`, `examples/gui_declarative_demo.rs`,
 `examples/mock_ui_macro.rs`, `examples/gui_menu_example.rs`,
-`examples/common/todo_board.rs`.
+`apps/native-gui-examples/examples/common/csv_editor/shell.rs`,
+`apps/native-gui-examples/examples/gui_file_manager.rs`,
+`apps/native-gui-examples/examples/common/todo_board.rs`,
+`apps/native-gui-examples/examples/gui_todo_board.rs`,
+`apps/native-gui-examples/tests/showcase_editor_tours.rs`.
 
 **Next:** [Chapter 9 — Events and Input](ch-09-events-and-input.md) →
