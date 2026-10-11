@@ -218,6 +218,22 @@ the child — remote work needs a boundary the flag can interrupt, not just a fl
 ![Process monitor streaming child process output](../../docs/screenshots/windows/widgets/gui_process_monitor.png)
 *Figure 15.3: Child process execution and output log streamed safely through UiProxy on Windows Win32 (gui_process_monitor).*
 
+### Define and edit queued commands
+
+The Job Runner & Build Dashboard example makes the process queue configurable:
+select a job to edit its name, executable, and space-separated arguments, or clear
+the editor and add another job. Saving a stopped job resets its previous status and
+log; configuration changes are disabled while workers are active so a late output
+message cannot be attributed to a new command. Arguments are passed directly to
+`std::process::Command` without a shell, so shell quoting and expansions are not
+interpreted. The six seeded showcase jobs use scripted output, while jobs you add or
+edit run the configured executable when you choose **Run All**. Definitions remain
+in memory for the lifetime of this example; it does not save them across launches.
+The shared model, editor, and Mock interaction test live in
+`apps/native-gui-examples/examples/common/job_runner.rs`,
+`apps/native-gui-examples/examples/common/showcase_data_apps.rs`, and
+`apps/native-gui-examples/tests/showcase_data_tours.rs`.
+
 ### Streaming from the filesystem
 
 The folder-watcher pair (`gui_folder_watcher` / `mock_folder_watcher`) adds the
@@ -238,15 +254,15 @@ a platform watcher behind the same `WatcherSource` trait when you want immediacy
 The B-712 foundation in `examples/common/log_viewer/` tests bounded entry
 storage and worker queues, explicit drop counts, partial UTF-8 lines,
 generation rejection, pause/resume and cancellation with real temporary
-files. `apps/native-gui-examples/tests/log_viewer.rs` includes a 10,000-entry burst and Mock selection
-and clipboard workflows.
-
-This is not yet a native live-tail application. A top-row anchor cannot tell
-you whether the viewport is at the end; B-737 owns that portable observation
-and scroll-preserving update contract. B-738 owns verified file identity
-across rotation, and B-741 owns measured native input latency and interaction
-evidence. Do not infer follow-tail correctness or responsiveness from bounded
-core tests alone.
+files. The `gui_log_viewer` shell opens and tails a selected file, filters by
+severity or literal text, and lets you inspect and copy a selected multiline
+entry. Its controls use stock-art roles for opening, pause/resume, severity,
+and copy actions; each displayed row includes a single severity label.
+`apps/native-gui-examples/tests/log_viewer.rs` includes a 10,000-entry burst,
+Mock selection and clipboard workflows, and a shell check for icon roles,
+pause/resume state, and row formatting. The native-host interaction acceptance
+is tracked separately from these Mock contracts; bounded core tests alone do
+not establish native latency.
 
 ## Why there is no async runtime
 
@@ -281,6 +297,8 @@ the design:
 - Patterns: coarse progress, cancellation via lifetime + flags, debounced
   background saves, external processes behind a spawn trait, values (not formatted
   strings) across the seam.
+- The Job Runner example edits in-memory command definitions and runs user-configured
+  executables directly, without shell parsing or durable persistence.
 - No async runtime, on purpose: blocking platform loops, a small dependency set, and
   a mechanism apps can compose runtimes above.
 
@@ -294,10 +312,15 @@ the design:
 3. Convert a blocking operation in one of your examples into the debounce pattern:
    idle timer → serialize → background write → status on failure. Keep widget
    access entirely on the UI thread.
+4. Try adding and editing a Job Runner command, then run
+   `cargo test -p native-gui-examples --test showcase_data_tours job_runner` to
+   verify both interactions on Mock.
 
 *Sources:* `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs` (`task_proxy`, `drain_task_commands`),
 `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs` (wake hooks), `examples/gui_background_tasks.rs`,
 `examples/mock_background_tasks.rs`, `examples/gui_process_monitor.rs`,
-`examples/mock_process_monitor.rs`.
+`examples/mock_process_monitor.rs`, `examples/gui_job_runner.rs`,
+`examples/mock_job_runner.rs`, `examples/common/job_runner.rs`,
+`examples/common/showcase_data_apps.rs`.
 
 **Next:** [Chapter 16 — Persistence and Settings](ch-16-persistence-settings.md) →

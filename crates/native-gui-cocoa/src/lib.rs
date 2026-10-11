@@ -11,7 +11,8 @@
 // the OS clipboard (`NSPasteboard`), `SplitPane` (`NSSplitView`),
 // `FileChooserDialog` (`NSOpenPanel`), `AlertDialog` (`NSAlert` by level), and
 // `Canvas` (an `NativeGuiCanvasView` subclass that replays `CanvasScene`
-// primitives in `drawRect:`). CAP-026 reports that no Vulkan surface is
+// primitives in `drawRect:` and bridges AppKit pointer events). CAP-026
+// reports that no Vulkan surface is
 // available and refuses `VulkanCanvas` with
 // `UnsupportedCapability("vulkan_surface")`.
 //
@@ -266,8 +267,8 @@ use native_gui_core::pickers::{
     ColorDialogData, FontDescriptor, FontDialogData, FontEffects, FontWeight, Rgba,
 };
 use native_gui_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
-use native_gui_core::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
 use native_gui_core::timer::{TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy};
+use native_gui_core::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
 use native_gui_core::tray::{TrayIconId, TrayIconSpec};
 use native_gui_core::ui::{Backend, VulkanCanvasHandle};
 use native_gui_core::widgets::{
@@ -308,6 +309,9 @@ const NS_VARIABLE_STATUS_ITEM_LENGTH: f64 = -1.0;
 /// type is 2, so the mask is 4): the click a menu-less status item reports.
 /// An item that carries a menu lets AppKit pop that menu instead (B-980).
 const NS_EVENT_MASK_LEFT_MOUSE_UP: u64 = 1 << 2;
+const NS_TRACKING_AREA_MOUSE_MOVED: u64 = 1 << 1;
+const NS_TRACKING_AREA_ACTIVE_IN_KEY_WINDOW: u64 = 1 << 4;
+const NS_TRACKING_AREA_IN_VISIBLE_RECT: u64 = 1 << 7;
 /// Largest accepted edge (in pixels) of a raw square icon raster, so a
 /// mis-detected buffer cannot ask AppKit for an absurd bitmap (B-980).
 const TRAY_ICON_MAX_SIDE: u32 = 1024;
@@ -2153,6 +2157,106 @@ unsafe extern "C-unwind" fn draw_canvas_rect(this: id, _cmd: Sel, _dirty: Canvas
     }
 }
 
+#[derive(Clone, Copy)]
+enum CanvasPointerPhase {
+    Down(u8),
+    Move,
+    Up(u8),
+}
+
+fn native_canvas_button(button_number: i64) -> u8 {
+    button_number.saturating_add(1).clamp(1, i64::from(u8::MAX)) as u8
+}
+
+fn queue_canvas_pointer_event(widget_id: WidgetId, x: f32, y: f32, phase: CanvasPointerPhase) {
+    let event = match phase {
+        CanvasPointerPhase::Down(button) => UiEvent::PointerDown {
+            widget_id,
+            x,
+            y,
+            button,
+        },
+        CanvasPointerPhase::Move => UiEvent::PointerMove { widget_id, x, y },
+        CanvasPointerPhase::Up(button) => UiEvent::PointerUp {
+            widget_id,
+            x,
+            y,
+            button,
+        },
+    };
+    push_bridged_event(event);
+}
+
+unsafe fn bridge_canvas_pointer_event(this: id, event: id, phase: CanvasPointerPhase) {
+    // SAFETY: AppKit invokes these callbacks on the main thread with live view/event objects; both selectors return NSPoint-compatible values.
+    unsafe {
+        let widget_id = WidgetId(*this.get_ivar("nativeGuiWidgetId"));
+        let window_point: NSPoint = msg_send![event, locationInWindow];
+        let point: NSPoint = msg_send![this, convertPoint: window_point, fromView: nil];
+        queue_canvas_pointer_event(widget_id, point.x as f32, point.y as f32, phase);
+    }
+}
+
+unsafe extern "C-unwind" fn canvas_pointer_input(this: id, command: Sel, event: id) {
+    // SAFETY: AppKit invokes these selectors on the main thread with live canvas/event objects; the selector-specific ABI matches each registration.
+    unsafe {
+        let phase = if command == sel!(mouseDown:) {
+            let window: id = msg_send![this, window];
+            if window != nil {
+                let _: BOOL = msg_send![window, makeFirstResponder: this];
+            }
+            CanvasPointerPhase::Down(1)
+        } else if command == sel!(mouseUp:) {
+            CanvasPointerPhase::Up(1)
+        } else if command == sel!(rightMouseDown:) {
+            CanvasPointerPhase::Down(2)
+        } else if command == sel!(rightMouseUp:) {
+            CanvasPointerPhase::Up(2)
+        } else if command == sel!(otherMouseDown:) {
+            CanvasPointerPhase::Down(native_canvas_button(msg_send![event, buttonNumber]))
+        } else if command == sel!(otherMouseUp:) {
+            CanvasPointerPhase::Up(native_canvas_button(msg_send![event, buttonNumber]))
+        } else {
+            CanvasPointerPhase::Move
+        };
+        bridge_canvas_pointer_event(this, event, phase);
+        if command == sel!(rightMouseDown:) {
+            let _: () = msg_send![super(this, class!(NSView)), rightMouseDown: event];
+        }
+    }
+}
+
+unsafe extern "C-unwind" fn canvas_view_did_move_to_window(this: id, _cmd: Sel) {
+    // SAFETY: AppKit invokes this callback on the main thread with the canvas alive.
+    unsafe {
+        let _: () = msg_send![super(this, class!(NSView)), viewDidMoveToWindow];
+        let window: id = msg_send![this, window];
+        if window != nil {
+            let _: () = msg_send![window, setAcceptsMouseMovedEvents: YES];
+        }
+    }
+}
+
+unsafe fn install_canvas_tracking_area(view: id) {
+    // SAFETY: AppKit is on the main thread and retains the tracking area added to this live view.
+    unsafe {
+        let bounds = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
+        let options = NS_TRACKING_AREA_MOUSE_MOVED
+            | NS_TRACKING_AREA_ACTIVE_IN_KEY_WINDOW
+            | NS_TRACKING_AREA_IN_VISIBLE_RECT;
+        let area: id = msg_send![class!(NSTrackingArea), alloc];
+        let area: id = msg_send![
+            area,
+            initWithRect: bounds,
+            options: options,
+            owner: view,
+            userInfo: nil
+        ];
+        let _: () = msg_send![view, addTrackingArea: area];
+        release_object(area);
+    }
+}
+
 /// Reports a top-left origin for the canvas view so scene coordinates apply
 /// directly.
 unsafe extern "C-unwind" fn canvas_is_flipped(_this: id, _cmd: Sel) -> BOOL {
@@ -2306,6 +2410,50 @@ fn canvas_view_class() -> &'static Class {
         decl.add_method(
             sel!(keyUp:),
             canvas_key_up as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(mouseDown:),
+            canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(mouseDragged:),
+            canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(mouseUp:),
+            canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(rightMouseDown:),
+            canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(rightMouseDragged:),
+            canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(rightMouseUp:),
+            canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(otherMouseDown:),
+            canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(otherMouseDragged:),
+            canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(otherMouseUp:),
+            canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(mouseMoved:),
+            canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(viewDidMoveToWindow),
+            canvas_view_did_move_to_window as unsafe extern "C-unwind" fn(id, Sel),
         );
     }
     decl.register()
@@ -3076,16 +3224,28 @@ unsafe extern "C-unwind" fn handle_completions(
 unsafe extern "C-unwind" fn handle_completion_text_changed(this: id, _cmd: Sel, notification: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
-        let text_view: id = if notification == nil {
+        let control: id = if notification == nil {
             nil
         } else {
             msg_send![notification, object]
         };
-        if text_view == nil {
+        if control == nil {
             return;
         }
         let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
-        let marked: BOOL = msg_send![text_view, hasMarkedText];
+        let value: id = msg_send![control, stringValue];
+        let text = nsstring_to_string(value);
+        push_bridged_event(UiEvent::TextChanged {
+            widget_id: WidgetId(widget_id),
+            text: text.clone(),
+        });
+
+        let editor: id = msg_send![control, currentEditor];
+        let marked: BOOL = if editor == nil {
+            NO
+        } else {
+            msg_send![editor, hasMarkedText]
+        };
         if marked == YES {
             let outcome = COMPLETIONS.with(|map| {
                 map.borrow_mut()
@@ -3097,8 +3257,6 @@ unsafe extern "C-unwind" fn handle_completion_text_changed(this: id, _cmd: Sel, 
             }
             return;
         }
-        let value: id = msg_send![text_view, string];
-        let text = nsstring_to_string(value);
         let outcome = COMPLETIONS.with(|map| {
             let mut map = map.borrow_mut();
             let wiring = map.get_mut(&widget_id)?;
@@ -6068,8 +6226,8 @@ pub struct MacosBackend {
     /// Retained `NativeGuiDisplayObserver` per shown window (CAP-005c); the
     /// default notification center does not retain its observers either.
     screen_observers: HashMap<WidgetId, id>,
-    /// Retained `NativeGuiCompletionDelegate` per completion-enabled `TextInput`
-    /// (INPUT-001c); AppKit's control delegate reference is not retaining.
+    /// Retained `NativeGuiCompletionDelegate` per `TextInput` (live edits and
+    /// INPUT-001c); AppKit's control delegate reference is not retaining.
     completion_delegates: HashMap<WidgetId, id>,
     /// Native `Toolbar` state per widget (NPC-008c); the toolbar itself is
     /// window-owned, so the entry also remembers where it is attached.
@@ -8581,6 +8739,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 let view: id = msg_send![view, initWithFrame: rect];
                 (*view).set_ivar("nativeGuiWidgetId", spec.id.0);
                 apply_canvas_page_shadow(view);
+                install_canvas_tracking_area(view);
                 if let Some(scene) = &spec.canvas_scene {
                     CANVAS_SCENES
                         .with(|scenes| scenes.borrow_mut().insert(spec.id.0, scene.clone()));
@@ -9821,6 +9980,14 @@ impl Backend for MacosBackend {
                 companion,
             },
         );
+        if spec.kind == WidgetKind::TextInput {
+            // SAFETY: AppKit is on the main thread; the control is live and retains its delegate until removal.
+            unsafe {
+                let delegate = make_completion_delegate(spec.id);
+                let _: () = msg_send![view, setDelegate: delegate];
+                self.completion_delegates.insert(spec.id, delegate);
+            }
+        }
         if spec.position.is_some() {
             self.explicit_positions.insert(spec.id);
         }
@@ -9917,10 +10084,8 @@ impl Backend for MacosBackend {
             let _: () = msg_send![submenu, setAutoenablesItems: false];
             // macOS menus have no mnemonic underlines; strip the shared
             // `&` access-key marker so the title stays clean (FS-312).
-            let plain = native_gui_core::menus::translate_access_keys(
-                text,
-                native_gui_core::menus::AccessKeyStyle::Plain,
-            );
+            let plain =
+                native_gui_core::menus::translate_access_keys(text, native_gui_core::menus::AccessKeyStyle::Plain);
             let title = make_nsstring(&plain);
             let _: () = msg_send![item, setTitle: title];
             release_object(title);
@@ -9968,8 +10133,10 @@ impl Backend for MacosBackend {
                 item_id.0
             )));
         };
-        let plain =
-            native_gui_core::menus::translate_access_keys(text, native_gui_core::menus::AccessKeyStyle::Plain);
+        let plain = native_gui_core::menus::translate_access_keys(
+            text,
+            native_gui_core::menus::AccessKeyStyle::Plain,
+        );
         // SAFETY: AppKit stays on the main thread; the temporary NSString is retained until released below.
         let title = unsafe { make_nsstring(&plain) };
         // SAFETY: AppKit stays on the main thread; the item and temporary title are live for the message.
@@ -10271,16 +10438,9 @@ impl Backend for MacosBackend {
         ensure_property(kind, WidgetProperty::TextCompletion)?;
         let view = self.native(widget_id)?.view;
         if items.is_empty() {
-            // An empty list turns completion off (shared contract): the
-            // wiring and the field's delegate go away too.
+            // An empty list turns completion off, but the delegate remains
+            // installed to report ordinary text edits.
             COMPLETIONS.with(|map| map.borrow_mut().remove(&widget_id.0));
-            if let Some(delegate) = self.completion_delegates.remove(&widget_id) {
-                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-                unsafe {
-                    let _: () = msg_send![view, setDelegate: nil];
-                    release_object(delegate);
-                }
-            }
             return Ok(());
         }
         COMPLETIONS.with(|map| {
@@ -13077,6 +13237,123 @@ mod tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    #[test]
+    fn canvas_view_registers_native_pointer_callbacks() {
+        let _guard = class_registration_guard();
+        let class = canvas_view_class();
+        // SAFETY: The registered class is process-lived, and these selectors are queried without invoking them.
+        unsafe {
+            for selector in [
+                sel!(mouseDown:),
+                sel!(mouseDragged:),
+                sel!(mouseUp:),
+                sel!(rightMouseDown:),
+                sel!(otherMouseDown:),
+                sel!(mouseMoved:),
+            ] {
+                let responds: BOOL = msg_send![class, instancesRespondToSelector: selector];
+                assert_eq!(responds, YES, "canvas should implement {selector:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn canvas_mouse_callbacks_bridge_appkit_events() {
+        let _guard = class_registration_guard();
+        let _ = drain_bridged_events();
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        let widget_id = WidgetId(812);
+        backend
+            .create_widget(&WidgetSpec::new(widget_id, WidgetKind::Canvas))
+            .expect("create canvas");
+        let view = backend.widgets.get(&widget_id).expect("native canvas").view;
+
+        // SAFETY: AppKit creates autoreleased NSEvents and the native canvas remains owned by the backend throughout callback delivery.
+        unsafe {
+            let make_event = |event_type: usize, x: f64, y: f64| -> id {
+                msg_send![
+                    class!(NSEvent),
+                    mouseEventWithType: event_type,
+                    location: NSPoint::new(x, y),
+                    modifierFlags: NSEventModifierFlags::empty(),
+                    timestamp: 0.0f64,
+                    windowNumber: 0isize,
+                    context: nil,
+                    eventNumber: 0isize,
+                    clickCount: 1isize,
+                    pressure: 1.0f32
+                ]
+            };
+            canvas_pointer_input(view, sel!(mouseDown:), make_event(1, 12.5, 23.25));
+            canvas_pointer_input(view, sel!(mouseDragged:), make_event(6, 18.0, 29.0));
+            canvas_pointer_input(view, sel!(mouseUp:), make_event(2, 18.0, 29.0));
+        }
+
+        let events = drain_bridged_events();
+        backend.remove(widget_id).expect("remove canvas");
+        assert_eq!(events.len(), 3);
+        assert!(matches!(
+            events[0],
+            UiEvent::PointerDown {
+                widget_id: WidgetId(812),
+                button: 1,
+                ..
+            }
+        ));
+        assert!(matches!(
+            events[1],
+            UiEvent::PointerMove {
+                widget_id: WidgetId(812),
+                ..
+            }
+        ));
+        assert!(matches!(
+            events[2],
+            UiEvent::PointerUp {
+                widget_id: WidgetId(812),
+                button: 1,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn canvas_pointer_queue_preserves_stroke_coordinates_and_buttons() {
+        let _guard = class_registration_guard();
+        let _ = drain_bridged_events();
+        let widget_id = WidgetId(813);
+        queue_canvas_pointer_event(widget_id, 12.5, 23.25, CanvasPointerPhase::Down(1));
+        queue_canvas_pointer_event(widget_id, 18.0, 29.0, CanvasPointerPhase::Move);
+        queue_canvas_pointer_event(widget_id, 18.0, 29.0, CanvasPointerPhase::Up(1));
+
+        let events = drain_bridged_events();
+        assert!(matches!(
+            events.as_slice(),
+            [
+                UiEvent::PointerDown {
+                    widget_id: WidgetId(813),
+                    x: 12.5,
+                    y: 23.25,
+                    button: 1,
+                },
+                UiEvent::PointerMove {
+                    widget_id: WidgetId(813),
+                    x: 18.0,
+                    y: 29.0,
+                },
+                UiEvent::PointerUp {
+                    widget_id: WidgetId(813),
+                    x: 18.0,
+                    y: 29.0,
+                    button: 1,
+                },
+            ]
+        ));
+        assert_eq!(native_canvas_button(0), 1);
+        assert_eq!(native_canvas_button(1), 2);
+        assert_eq!(native_canvas_button(2), 3);
+    }
+
     /// Widget-creation metadata covers every kind in `ALL_KINDS`: default
     /// frames are positive, windows open at the library origin while controls
     /// sit at (20, 20), and explicit spec geometry always wins. This is the
@@ -13542,6 +13819,51 @@ mod tests {
             assert!(drain_bridged_events().is_empty());
             release_object(delegate);
         }
+    }
+
+    #[test]
+    fn text_input_delegate_reports_edits_with_completions_disabled() {
+        let _guard = class_registration_guard();
+        let _ = drain_bridged_events();
+        let widget_id = WidgetId(77);
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        backend
+            .create_widget(&WidgetSpec::new(widget_id, WidgetKind::TextInput))
+            .expect("text input should be created");
+        backend
+            .set_text_completion_items(widget_id, &["Ada".to_owned()])
+            .expect("completion items should be installed");
+        backend
+            .set_text_completion_items(widget_id, &[])
+            .expect("completions should be disabled");
+        let delegate = *backend
+            .completion_delegates
+            .get(&widget_id)
+            .expect("the edit delegate remains installed");
+        let control = backend.native(widget_id).expect("text input").view;
+
+        // SAFETY: The native objects are live on AppKit's main thread and the notification uses the selector's expected ABI.
+        unsafe {
+            let value = make_nsstring("Ada Lovelace");
+            let _: () = msg_send![control, setStringValue: value];
+            release_object(value);
+            let name = make_nsstring("NativeGuiTextInputChanged");
+            let notification: id =
+                msg_send![class!(NSNotification), notificationWithName: name, object: control];
+            release_object(name);
+            handle_completion_text_changed(delegate, sel!(controlTextDidChange:), notification);
+        }
+
+        assert_eq!(
+            drain_bridged_events(),
+            vec![UiEvent::TextChanged {
+                widget_id,
+                text: "Ada Lovelace".to_owned(),
+            }]
+        );
+        backend
+            .remove(widget_id)
+            .expect("text input should be removed");
     }
 
     /// NPC-008c: identifiers mint per `(widget, tool)` and only lane-minted
@@ -14712,7 +15034,9 @@ mod tests {
             coalesce: true,
         };
         let t1 = TimerId(701);
-        backend.start_timer(t1, spec_oneshot).expect("start timer 701");
+        backend
+            .start_timer(t1, spec_oneshot)
+            .expect("start timer 701");
         assert!(
             backend.start_timer(t1, spec_oneshot).is_err(),
             "duplicate timer must fail"

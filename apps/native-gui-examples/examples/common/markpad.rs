@@ -29,7 +29,9 @@ use native_gui::artprov::IconRole;
 use native_gui::theme::{Theme, ThemeMode};
 use native_gui::toolbar::{ToolDisplay, ToolId, ToolSpec, ToolbarItem};
 use native_gui::widgets::{Color, ContainerDirection, TextRun, TextStyle};
-use native_gui::{Backend, GuiResult, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::{
+    Backend, FileChooserMode, GuiResult, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
+};
 
 use markdown_core::{
     is_markdown_file, Document, DropPayload, InlineFormat, LinePrefix, Role, Span, Stats,
@@ -221,6 +223,7 @@ pub struct MarkPadWidgets {
     pub window: WidgetId,
     pub container: WidgetId,
     pub toolbar: WidgetId,
+    pub open_file_chooser: WidgetId,
     pub editor: WidgetId,
     pub status_bar: WidgetId,
     pub status_words: WidgetId,
@@ -840,6 +843,11 @@ impl<B: Backend> App<B> for MarkPad {
         })?;
         ui.attach(root, toolbar)?;
 
+        let open_file_chooser = ui.create(WidgetKind::FileChooserDialog, Some("Open document"))?;
+        ui.set_file_chooser_mode(open_file_chooser, FileChooserMode::OpenFile)?;
+        ui.attach(root, open_file_chooser)?;
+        ui.hide(open_file_chooser)?;
+
         let editor = ui.create_with(WidgetKind::RichText, |spec| {
             spec.text = Some(self.doc.text().to_owned());
             spec.rich_text_runs = self.active_runs.clone();
@@ -934,6 +942,7 @@ impl<B: Backend> App<B> for MarkPad {
             window,
             container: root,
             toolbar,
+            open_file_chooser,
             editor,
             status_bar,
             status_words,
@@ -1002,10 +1011,7 @@ impl<B: Backend> App<B> for MarkPad {
                 widget_id, tool_id, ..
             } if widget_id == widgets.toolbar => match tool_id {
                 TOOL_NEW => self.new_document(ui)?,
-                TOOL_OPEN => {
-                    self.status_message = Some("Open file: use File -> Open or drop file".into());
-                    self.sync_chrome(ui)?;
-                }
+                TOOL_OPEN => ui.activate(widgets.open_file_chooser)?,
                 TOOL_SAVE => self.save(ui)?,
                 TOOL_UNDO => self.undo(ui)?,
                 TOOL_REDO => self.redo(ui)?,
@@ -1034,9 +1040,7 @@ impl<B: Backend> App<B> for MarkPad {
                     if item_id == menus.item_new {
                         self.new_document(ui)?;
                     } else if item_id == menus.item_open {
-                        self.status_message =
-                            Some("Open: choose a file or drag & drop onto editor".into());
-                        self.sync_chrome(ui)?;
+                        ui.activate(widgets.open_file_chooser)?;
                     } else if item_id == menus.item_save {
                         self.save(ui)?;
                     } else if item_id == menus.item_save_as {
@@ -1122,6 +1126,19 @@ impl<B: Backend> App<B> for MarkPad {
                 }
             }
 
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if widget_id == widgets.open_file_chooser => {
+                self.open_file(ui, Path::new(&path))?;
+            }
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: None,
+                ..
+            } if widget_id == widgets.open_file_chooser => {}
+
             // Drag and drop
             UiEvent::FilesDropped {
                 widget_id: _,
@@ -1183,6 +1200,8 @@ impl<B: Backend> App<B> for MarkPad {
             } => {
                 if key.eq_ignore_ascii_case("n") {
                     self.new_document(ui)?;
+                } else if key.eq_ignore_ascii_case("o") {
+                    ui.activate(widgets.open_file_chooser)?;
                 } else if key.eq_ignore_ascii_case("s") {
                     self.save(ui)?;
                 } else if key.eq_ignore_ascii_case("z") {

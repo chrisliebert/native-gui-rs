@@ -626,8 +626,9 @@ saved collections, and 200 OK JSON responses with timeline latency metrics.",
 // ============================================================================
 
 use job_runner::{
-    build_job_runner_ui, default_simulated_scripts, refresh_job_runner_ui, Job, JobId,
-    JobRunner, JobRunnerWidgetIds, JobStatus, LogEntry, StreamKind,
+    build_job_runner_ui, default_simulated_scripts, load_selected_job_editor,
+    refresh_job_runner_ui, Job, JobId, JobRunner, JobRunnerWidgetIds, JobStatus, LogEntry,
+    StreamKind,
 };
 
 /// Builds realistic seeded jobs spanning all execution states.
@@ -712,8 +713,25 @@ impl JobRunnerApp {
     pub fn build<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let ids = build_job_runner_ui(ui, &self.runner)?;
         refresh_job_runner_ui(ui, &ids, &self.runner)?;
+        load_selected_job_editor(ui, &ids, &self.runner)?;
         self.ids = Some(ids);
         Ok(ids.window)
+    }
+
+    fn editor_values<B: Backend>(
+        ui: &Ui<B>,
+        ids: &JobRunnerWidgetIds,
+    ) -> (String, String, String) {
+        let text = |id| {
+            ui.widget(id)
+                .and_then(|spec| spec.text.clone())
+                .unwrap_or_default()
+        };
+        (
+            text(ids.job_name_input),
+            text(ids.job_command_input),
+            text(ids.job_args_input),
+        )
     }
 
     pub fn handle_event<B: Backend>(&mut self, ui: &mut Ui<B>, event: &UiEvent) -> GuiResult<()> {
@@ -738,6 +756,34 @@ impl JobRunnerApp {
                 self.runner.reset_all();
                 refresh_job_runner_ui(ui, &ids, &self.runner)?;
             }
+            UiEvent::Clicked { widget_id } if *widget_id == ids.new_job_btn => {
+                ui.set_text(ids.job_name_input, "")?;
+                ui.set_text(ids.job_command_input, "")?;
+                ui.set_text(ids.job_args_input, "")?;
+                ui.set_text(ids.status_label, "Enter a name, command, and optional arguments.")?;
+            }
+            UiEvent::Clicked { widget_id } if *widget_id == ids.add_job_btn => {
+                let (name, command, args) = Self::editor_values(ui, &ids);
+                match self.runner.add_job(&name, &command, &args) {
+                    Ok(id) => {
+                        refresh_job_runner_ui(ui, &ids, &self.runner)?;
+                        load_selected_job_editor(ui, &ids, &self.runner)?;
+                        ui.set_text(ids.status_label, &format!("Added job #{}.", id.0))?;
+                    }
+                    Err(message) => ui.set_text(ids.status_label, message)?,
+                }
+            }
+            UiEvent::Clicked { widget_id } if *widget_id == ids.save_job_btn => {
+                let (name, command, args) = Self::editor_values(ui, &ids);
+                match self.runner.update_selected_job(&name, &command, &args) {
+                    Ok(()) => {
+                        refresh_job_runner_ui(ui, &ids, &self.runner)?;
+                        load_selected_job_editor(ui, &ids, &self.runner)?;
+                        ui.set_text(ids.status_label, "Saved job configuration.")?;
+                    }
+                    Err(message) => ui.set_text(ids.status_label, message)?,
+                }
+            }
             UiEvent::Clicked { widget_id } if *widget_id == ids.dec_concurrency_btn => {
                 let limit = self.runner.concurrency_limit.saturating_sub(1);
                 self.runner.set_concurrency_limit(limit);
@@ -755,6 +801,7 @@ impl JobRunnerApp {
             } if *widget_id == ids.jobs_list => {
                 self.runner.select(*index);
                 refresh_job_runner_ui(ui, &ids, &self.runner)?;
+                load_selected_job_editor(ui, &ids, &self.runner)?;
             }
             UiEvent::Task(_) => {
                 refresh_job_runner_ui(ui, &ids, &self.runner)?;
@@ -816,6 +863,46 @@ doc build (pending), and backlog check (succeeded).",
                 expect: Some(Expect {
                     widget: |app| jr_ids(app).log_header_label.into(),
                     contains: "clippy-lint",
+                }),
+            },
+            Step {
+                id: "add-job",
+                title: "Define a new build job",
+                trigger: "New › enter job details › Add Job",
+                description: "Adds a configured command with space-separated arguments to the in-memory queue.",
+                script: |app| {
+                    let ids = jr_ids(app);
+                    vec![
+                        Input::Click(ids.new_job_btn),
+                        Input::Type(ids.job_name_input, "docs-check".to_string()),
+                        Input::Type(ids.job_command_input, "cargo".to_string()),
+                        Input::Type(ids.job_args_input, "doc --workspace --no-deps".to_string()),
+                        Input::Click(ids.add_job_btn),
+                    ]
+                },
+                expect: Some(Expect {
+                    widget: |app| jr_ids(app).status_label.into(),
+                    contains: "Added job #7",
+                }),
+            },
+            Step {
+                id: "edit-job",
+                title: "Edit a configured job",
+                trigger: "Select a job › edit its fields › Save Changes",
+                description: "Updates a stopped job's name, executable, and arguments, resetting its old status and log.",
+                script: |app| {
+                    let ids = jr_ids(app);
+                    vec![
+                        Input::Select(ids.jobs_list, 4, None),
+                        Input::Type(ids.job_name_input, "docs-check".to_string()),
+                        Input::Type(ids.job_command_input, "cargo".to_string()),
+                        Input::Type(ids.job_args_input, "doc --workspace".to_string()),
+                        Input::Click(ids.save_job_btn),
+                    ]
+                },
+                expect: Some(Expect {
+                    widget: |app| jr_ids(app).log_header_label.into(),
+                    contains: "docs-check",
                 }),
             },
             Step {

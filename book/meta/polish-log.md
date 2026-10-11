@@ -2,6 +2,109 @@
 
 ## Maintenance updates
 
+### TODO Board row sizing (2026-10-11 UTC, B-1138)
+
+- The Task Board now reserves 36 logical pixels for its title/progress header
+  and add-task row, keeping the board columns below both. Chapter 8, its source
+  map, page count, and the changelog describe the layout constraint and Mock
+  geometry regression.
+- Verification: focused Task Board geometry regression, full `cargo test`,
+  `cargo check --examples`,
+  `cargo check -p native-gui-examples --examples --features cocoa`, and
+  `scripts/check_book.py --pages` (0 issues). Live Cocoa rendering was not
+  re-captured; the Cocoa check verifies compilation only.
+
+### Cocoa live TextInput edits (2026-10-11 UTC, B-1137)
+
+- Cocoa now emits `TextChanged` from its retained text-field delegate for every
+  `TextInput`; disabling completion suggestions leaves ordinary edit events
+  wired, so the setup wizard can enable Next as soon as its fields validate.
+  Chapter 11, the Cocoa platform notes, the chapter page ledger, and the
+  changelog describe the behavior.
+- Verification passed: Cocoa backend tests (59/59), workspace `cargo test`,
+  wizard E2E tests (14/14), default `cargo check --examples`, Apple Silicon
+  Cocoa checks for the library/examples/tests, and `check_book.py --pages`
+  (0 issues). A later re-run was blocked by a concurrent syntax error in the
+  unrelated `crates/native-gui-core/src/layout/flex.rs` at lines 989/996.
+
+### Photo Gallery layout constraints (2026-10-11 UTC, B-1136)
+
+- The gallery reserves its sidebar width and inspector rating-row height at the
+  parent containers, preventing adjacent controls from overlapping. Chapter 31
+  now describes the live tile-pool fit and its geometry regression test; the
+  source map and page count are synchronized.
+- Verification: targeted photo gallery layout regression passed; full
+  `cargo test`, default `cargo check --examples`, Cocoa-feature example check,
+  and `scripts/check_book.py --pages` passed (0 book issues).
+
+### Cocoa Canvas pointer input (2026-10-11 UTC, B-1135)
+
+- Cocoa `Canvas` now translates AppKit mouse down, drag, release, and tracked
+  movement into logical-coordinate pointer events. Chapter 21 documents the
+  native input bridge and keeps live pixel capture as the acceptance criterion.
+- Verification: Cocoa unit suite (59 passed before the new callback test),
+  `canvas_mouse_callbacks_bridge_appkit_events` (pass), Cocoa cross-target
+  check and `clippy -D warnings`, Mock tests, default example check, and
+  `scripts/check_book.py --pages` (0 issues). A later full Cocoa rerun is
+  blocked by an unrelated syntax error in the concurrently edited layout
+  engine. The Cocoa safety scan also reports a missing adjacent comment in a
+  concurrent TextInput change. Live graphical stroke capture remains unverified.
+
+### Notepad stock-art toolbar (2026-10-11 UTC, B-1134)
+
+- Notepad now uses a native toolbar with stock-art tools for file and edit
+  actions; Undo and Redo follow document history. Chapter 6, its source map,
+  page count, and the changelog describe the new toolbar and hidden file-chooser
+  activation targets.
+- Verification: Notepad Cocoa-feature build passed; its focused example tests
+  passed (24/24); default `cargo check --examples` and `scripts/check_book.py
+  --pages` passed (0 book issues). Full `cargo test` passed after the
+  photo-gallery layout regression test was corrected (B-1136).
+
+### MarkPad open-file actions (2026-10-11 UTC, B-1133)
+
+- MarkPad's File → Open menu item, toolbar tool, and Ctrl+O shortcut now activate
+  the same hidden native file chooser. Accepted paths load through the document
+  engine; cancellation preserves the current document. Chapter 11 and its source
+  map describe the shared chooser flow, and the changelog records the fix.
+- Verification: focused MarkPad open-action regression, all 96 editor showcase
+  tests, full `cargo test`, default example check, Cocoa-feature example check,
+  and `scripts/check_book.py --pages` (0 issues).
+
+### Log Viewer interface polish (2026-10-11 UTC, B-1132)
+
+- The native log viewer now separates file actions, severity filters, the live
+  stream, and entry details; stock-art icons identify open, pause/resume,
+  severity, and copy actions. Log rows display one severity label instead of
+  repeating it. Chapter 15 and the changelog describe the shell and its Mock UI
+  contract.
+- Verification: focused log-viewer tests (10/10), full `cargo test`,
+  `cargo check --examples`, the native-gui-examples default and Cocoa example
+  checks, Cocoa screenshot capture (0 failures), `scripts/check_book.py --pages`
+  (0 issues), and screenshot gallery verification all pass.
+
+### Configurable Job Runner commands (2026-10-11 UTC, B-1131)
+
+- The Job Runner example now adds and edits in-memory command definitions, blocks
+  edits while workers remain active, resets a saved job's old run state, and runs
+  user-configured commands directly without shell parsing. Chapter 15, its source
+  map, and the changelog describe the controls, execution boundary, and lack of
+  durable persistence.
+- Verification: Job Runner showcase tests (3/3), Mock Job Runner tests (10/10),
+  full `cargo test`, `cargo check -p native-gui-examples --examples`, and
+  `scripts/check_book.py --pages` (0 issues).
+
+### Cocoa app-bar overlap (2026-10-11 UTC, B-1130)
+
+- Declarative containers now retain the shared stretch default, and the CSV
+  Workbench and File Manager reserve minimum heights for their stacked control
+  bars. Chapter 8 documents the sizing contract and the example source map.
+- Verification: nested declarative layout regression, CSV interaction tests
+  (31/31), Cocoa contracts (3 PASS), `cargo check --examples`, live Cocoa
+  captures on macOS 27.0.1, and `check_book.py --pages` (0 issues). Full
+  `cargo test` hit two unrelated Download Manager failures:
+  `completed_log_round_trips_and_caps` and `unique_name_never_clashes`.
+
 ### Parent-first layout frame application (2026-10-11 UTC, B-1129)
 
 - Shared layout updates now apply parent frames before descendants so Cocoa

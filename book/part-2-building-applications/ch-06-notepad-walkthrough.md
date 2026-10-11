@@ -187,8 +187,8 @@ cargo test --example mock_notepad -- notepad_core
 ## The shell: `gui_notepad`
 
 The native entry point builds a declarative tree using the module's small builder
-API — `Window`, `Container`, `FileChooserDialog`, `Button`, `TextArea`, `Label` — and
-binds captured ids as it goes:
+API — `Window`, `Container`, `TextArea`, and `Label` — and binds captured ids as it
+goes. The tree reserves a horizontal row for the toolbar:
 
 ```rust
 let mut app = Window::new("Notepad Clone")
@@ -198,35 +198,53 @@ let mut app = Window::new("Notepad Clone")
         Container::vertical()
             .percent_size(1.0, 1.0)
             .child(
-                Container::horizontal().padding(8.0).gap(8.0, 8.0)
-                    .child(FileChooserDialog::new("Open File...")
-                        .bind_id(&mut open_btn).size(120.0, 32.0))
-                    .child(Button::new("Save").bind_id(&mut save_btn).size(100.0, 32.0))
-                    .child(FileChooserDialog::new("Save As...")
-                        .bind_id(&mut save_as_btn).size(120.0, 32.0)),
+                Container::horizontal()
+                    .bind_id(&mut toolbar_row)
+                    .padding(8.0)
+                    .gap(8.0, 8.0),
             )
             .child(TextArea::new("").bind_id(&mut text_area).flex_grow(1.0))
             .child(Label::new("").bind_id(&mut status_label).padding(6.0)),
     );
 
 ui.render(&mut app).expect("failed to render declarative UI");
-
-// Native art beside the file-action labels (Chapter 12); Save As stays
-// text-only because no shipped role describes it.
-ui.set_icon(open_btn, Some(IconRole::Open)).expect("open icon");
-ui.set_icon(save_btn, Some(IconRole::Save)).expect("save icon");
 ```
 
+The shell then attaches a real `WidgetKind::Toolbar` to that row. Its tools use
+portable stock-art roles instead of hand-drawn images:
+
+```rust
+let toolbar = ui
+    .create_with(WidgetKind::Toolbar, |spec| {
+        spec.toolbar_items = notepad_toolbar_items(false, false);
+    })
+    .expect("create toolbar");
+ui.attach(toolbar_row, toolbar).expect("attach toolbar");
+
+ToolbarItem::Tool(
+    ToolSpec::new(TOOL_OPEN, "Open")
+        .with_icon(IconRole::Open)
+        .with_display(ToolDisplay::IconOnly)
+        .with_tooltip("Open a file"),
+)
+```
+
+The toolbar has New, Open, Save, Save As, Undo, Redo, and Find actions. Their
+portable roles are New, Open, Save, Save, Undo, Redo, and Search; labels remain
+accessible names and tooltips explain the icon-only controls. `ToolActivated`
+feeds the same deferred action flags as the File and Edit menus, so each command
+has one behavior path. Undo and Redo are disabled until `Document::can_undo` or
+`can_redo` says they can change the document. The file chooser widgets remain
+attached as hidden activation targets; Save As uses `FileChooserMode::SaveFile`.
+
 Chapter 8 explains this declarative layer (`crates/native-gui-core/src/declarative.rs`) in full — the
-`Node` builder, the Taffy style fields exposed as methods (`padding`, `gap`,
+`Node` builder, the layout style fields exposed as methods (`padding`, `gap`,
 `flex_grow`, `percent_size`, `flex_wrap`, alignment), and how `render` lowers the
 tree into `Ui::create`/`attach` calls. For this chapter, note what the tree *says*:
-a window containing a vertical stack of a toolbar row (three buttons), a growing
-text area, and a status label. The layout intent is declarative; the native widgets
-underneath are whatever the lane builds. The file row is also where the app opts
-into the stock art provider (Chapter 12): the Open and Save actions carry their
-roles beside their labels, so the two most common file verbs look the way the OS
-renders them.
+a window containing a vertical stack of a native toolbar, a growing text area, and
+a status label. The layout intent is declarative; the native widgets underneath
+are whatever the lane builds. The toolbar opts into the stock art provider
+(Chapter 12), so the platform resolves the familiar file and edit actions.
 
 Next comes the menu bar, built imperatively because menus are not widgets:
 
@@ -503,6 +521,9 @@ cargo run --features gtk-backend --example gui_notepad   # or windows-backend
 
 *Sources:* `examples/common/notepad_core.rs`, `examples/gui_notepad.rs`,
 `examples/mock_notepad.rs`, `crates/native-gui-core/src/declarative.rs` (introduction),
+`crates/native-gui-core/src/toolbar.rs`, `crates/native-gui-core/src/artprov.rs`,
+`crates/native-gui-core/src/events.rs` (`ToolActivated`),
+`crates/native-gui-core/src/widgets.rs` (`FileChooserMode`),
 `crates/native-gui-core/src/ui.rs` (`compute_layout`), `crates/native-gui-gtk/src/lib.rs`,
 `crates/native-gui/tests/gtk_contracts.rs`, `docs/backlog.md` (`B-727`),
 `docs/defense/notepad-calculator-defense-analysis.md`.

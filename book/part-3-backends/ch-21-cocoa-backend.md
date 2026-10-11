@@ -146,7 +146,7 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `FileChooserDialog` | `NSButton` → `NSOpenPanel` | `runModal`, `setCanChooseFiles:`, `setCanChooseDirectories:` | Button triggers modal `NSOpenPanel` / `NSSavePanel`; emits `SelectionChanged`. |
 | `AlertDialog` | `NSButton` → `NSAlert` | `setAlertStyle:`, `addButtonWithTitle:`, `runModal` | Button triggers modal alert dialog; styled according to `AlertLevel`. |
 | `Toolbar` | `NSView` + `NSToolbar` | `[window setToolbar:]`, `NSToolbarDelegate` | Window-owned toolbar; view serves as layout anchor, and tool icons use the shared Cocoa stock-art resolver (SF Symbols with named-image fallbacks); text-only tools get a titled bezel (B-651). |
-| `Canvas` | `NativeGuiCanvasView` (`NSView`) | `isFlipped:YES`, `drawRect:`, `acceptsFirstResponder:YES` | Custom retained-mode drawing view; renders `CanvasScene` and `CanvasSurface`. |
+| `Canvas` | `NativeGuiCanvasView` (`NSView`) | `isFlipped:YES`, `drawRect:`, mouse down/drag/up and tracking-area callbacks | Custom drawing view; renders `CanvasScene` and `CanvasSurface`, and stages logical-coordinate pointer events for canvas tools. |
 | `ListView` | `NSScrollView` + `NSTableView` | Driven by `NativeGuiTableBridge` (`NSTableViewDataSource`) | Single-column list with selection and drag/drop support. |
 | `DataList` | `NSScrollView` + `NSTableView` | Driven by `NativeGuiTableBridge` (`NSTableViewDataSource`) | Multi-column list with `ColumnSpec` headers and arbitrary rows. |
 | `DataGrid` | `NSScrollView` + `NSTableView` | `setGridStyleMask:NS_TABLE_GRID_LINES`, `setHasHorizontalScroller:YES` | Tabular data grid with string matrix or virtual `DataGridModel`. |
@@ -433,6 +433,14 @@ extern "C" fn canvas_is_flipped(_this: &Object, _cmd: Sel) -> BOOL {
 Returning `YES` causes AppKit to invert the graphics context coordinate space for that view,
 aligning `(0, 0)` at the top-left and allowing canvas display lists to replay verbatim without
 coordinate modification.
+
+The same flipped view converts `NSEvent.locationInWindow` into local coordinates before it
+stages `PointerDown`, `PointerMove`, and `PointerUp` in the Cocoa bridge queue. Mouse-drag
+callbacks continue a stroke outside the original press point; a tracking area reports movement
+while the pointer hovers over the canvas. The `gui_paint` shell consumes those shared events,
+updates its raster document, then calls `set_canvas_surface` to request a redraw. The Cocoa
+backend tests the selector registration and event payload mapping; live Mac acceptance must
+still confirm that a drag changes captured canvas pixels.
 
 ---
 
@@ -764,6 +772,8 @@ in PR descriptions and backlog claims.
   and distribute free space around native divider thickness.
 - Empty collection views and text areas configure `NSBezelBorder` to maintain native boundaries
   against macOS's white window background; `Canvas` receives an `NSShadow` document page shadow.
+- Canvas mouse input now reaches the shared pointer-event contract, allowing native paint tools
+  to drive document updates and raster-surface redraws.
 - Toolbar stock icons map to native SF Symbols, text-only tools receive titled push-button bezels,
   and compound `SpinBox` views pair an `NSTextField` with an `NSStepper`.
 - The `macos-verify` workflow allows any contributor on Windows or Linux to cross-compile and
@@ -783,11 +793,12 @@ in PR descriptions and backlog claims.
 
 ---
 
-*Sources:* `crates/native-gui-cocoa/src/lib.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
+*Sources:* `crates/native-gui-cocoa/src/lib.rs`, `apps/native-gui-examples/examples/gui_paint.rs`,
+`apps/native-gui-examples/examples/common/paint_core.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
 `docs/reference/widget-reference.md`, `docs/decisions/cap-026-gpu-surface-contract.md`,
 `crates/native-gui/tests/cocoa_contracts.rs`,
 `docs/quality/testing-matrix.md`, `.github/skills/macos-verify/SKILL.md`, `docs/backlog.md`
 (`MATRIX-007`, `B-150`, `B-152`, `B-178`, `B-179`, `B-190`, `B-440`, `B-463`, `B-632`,
-`B-645`, `B-650`, `B-651`, `B-652`, `B-653`, `B-654`, `B-655`, `B-656`, `B-657`).
+`B-645`, `B-650`, `B-651`, `B-652`, `B-653`, `B-654`, `B-655`, `B-656`, `B-657`, `B-1135`).
 
 **Next:** [Chapter 22 — Parity, Capabilities, and the Platform Matrix](ch-22-parity-and-capabilities.md) →
