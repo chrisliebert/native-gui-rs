@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-11T05:32:06.169463+00:00",
+  "last_updated": "2026-10-11T15:47:25.118782+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -222,7 +222,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_csv_editor.png",
-          "size_bytes": 101240
+          "size_bytes": 158348
         },
         "linux": {
           "status": "captured",
@@ -822,7 +822,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_sqlite_explorer.png",
-          "size_bytes": 184039
+          "size_bytes": 407808
         },
         "linux": {
           "status": "captured",
