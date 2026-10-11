@@ -400,12 +400,12 @@ impl LayoutTree {
         Ok(())
     }
 
-    /// Returns the computed layout rectangle for a node.
+    /// Returns the computed layout rectangle for a node in layout-root-relative coordinates.
     pub fn layout(&self, node: LayoutNodeId) -> GuiResult<LayoutRect> {
         Ok(self.node(node)?.layout)
     }
 
-    /// Returns the unrounded computed layout rectangle for a node.
+    /// Returns the unrounded rectangle in layout-root-relative coordinates.
     pub fn unrounded_layout(&self, node: LayoutNodeId) -> GuiResult<LayoutRect> {
         Ok(self.node(node)?.unrounded_layout)
     }
