@@ -216,6 +216,18 @@ fn check_coverage<A: Harness>() {
         ) {
             continue;
         }
+        let is_log_entry = spec
+            .parent
+            .and_then(|row| ui.widget(row))
+            .and_then(|row| row.parent)
+            .and_then(|parent| ui.widget(parent))
+            .is_some_and(|parent| {
+                parent.kind == WidgetKind::Container
+                    && parent.text.as_deref() == Some("Log entries")
+            });
+        if is_log_entry {
+            continue;
+        }
         let label = spec.text.clone().unwrap_or_default();
         if !clicks.contains(&spec.id) && !twin(&label) && !excluded(&label) {
             missing.push(format!("{:?} '{label}'", spec.kind));
@@ -404,9 +416,15 @@ fn showcase_data_sample_fixtures_are_rich() {
         "Job runner requires >= 5 jobs, found {}",
         jobs.len()
     );
-    assert!(jobs.iter().any(|j| j.status == job_runner::JobStatus::Succeeded));
-    assert!(jobs.iter().any(|j| j.status == job_runner::JobStatus::Running));
-    assert!(jobs.iter().any(|j| j.status == job_runner::JobStatus::Failed));
+    assert!(jobs
+        .iter()
+        .any(|j| j.status == job_runner::JobStatus::Succeeded));
+    assert!(jobs
+        .iter()
+        .any(|j| j.status == job_runner::JobStatus::Running));
+    assert!(jobs
+        .iter()
+        .any(|j| j.status == job_runner::JobStatus::Failed));
 
     let tour_ss = spreadsheet_tour();
     assert!(

@@ -2,6 +2,17 @@
 
 ## Maintenance updates
 
+### Log Viewer severity colors (2026-10-11 UTC, B-1151)
+
+- Log entries now use severity-colored markers (blue for Info, yellow for Warn,
+  red for Error); clicking a row preserves the full-detail and copy flow.
+  Chapter 15 and the changelog describe the updated interface, and the Mock
+  showcase clicks a real data row.
+- Verification: Log Viewer tests (10/10), showcase data tours (35/35), full
+  `cargo test`, default `cargo check --examples`, Cocoa-feature example check,
+  and `scripts/check_book.py --pages` (0 issues) passed. Chapter 15 remains
+  8.4 pages.
+
 ### Flex cross-axis defaults (2026-10-11 UTC, B-1139)
 
 - The owned flex solver now stretches auto-sized cross axes by default without

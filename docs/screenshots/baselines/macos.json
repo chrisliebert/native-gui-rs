@@ -24,9 +24,9 @@
     },
     "apps/gui_csv_editor.png": {
       "height": 1504,
-      "mean_gray": 254.0,
-      "phash": "c7a0c7e0e3f0e0f1",
-      "sha256": "9ddc2a830dd91440cc4d092ca20ffd64c044bfc7785c90dfb66ddd47d69dffcc",
+      "mean_gray": 251.6,
+      "phash": "c1e9cde0cce0ccf1",
+      "sha256": "b61e1511a9e45619fbaf803679c2dc1ca1a54e16179b02b7eded545e997797b4",
       "width": 2080
     },
     "apps/gui_example_browser.png": {
@@ -101,9 +101,9 @@
     },
     "apps/gui_sqlite_explorer.png": {
       "height": 1464,
-      "mean_gray": 252.2,
-      "phash": "fce024f02ce0ffa1",
-      "sha256": "f883ea33ff1144d1f5aac2698705845acf6d2b951510470d9293917520f68563",
+      "mean_gray": 248.1,
+      "phash": "33f4f8e43fad8041",
+      "sha256": "f2ba9ae86571789c32c51819e1d559babd1ecac41c7ad1d6c0e79d92e773fae9",
       "width": 2048
     },
     "apps/gui_todo_board.png": {
@@ -751,7 +751,7 @@
       "width": 1600
     }
   },
-  "generated": "2026-10-11T05:47:10Z",
+  "generated": "2026-10-11T15:47:32Z",
   "generator": "scripts/visual_regression.py",
   "lane": "macos",
   "schema": "native-gui-visual-baselines/1",
