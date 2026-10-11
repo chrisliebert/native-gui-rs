@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-10T19:29:55.162695+00:00",
+  "last_updated": "2026-10-11T04:14:27.097683+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1014,7 +1014,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_calendar.png",
-          "size_bytes": 123625
+          "size_bytes": 134156
         },
         "linux": {
           "status": "captured",

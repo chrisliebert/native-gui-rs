@@ -202,7 +202,10 @@ impl Rect<LengthPercentageAuto> {
     }
 }
 
-/// Computed layout rectangle in parent-local logical coordinates.
+/// Computed layout rectangle in logical coordinates.
+///
+/// [`Ui::layout_rect`](crate::Ui::layout_rect) exposes widget rectangles in
+/// parent-local coordinates; raw [`LayoutTree`] results are layout-root-relative.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct LayoutRect {

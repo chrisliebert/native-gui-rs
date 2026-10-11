@@ -73,6 +73,7 @@ fn main() {
     cocoa_system_tray_contract(&mut ui);
     cocoa_run_loop_wake_contract(&mut ui);
     cocoa_owned_layout_engine_contract(&mut ui);
+    cocoa_nested_vertical_layout_uses_updated_parent_frames(&mut ui);
     #[cfg(feature = "e2e")]
     cocoa_interactive_event_loop_and_e2e_contract();
 }
@@ -1336,6 +1337,103 @@ fn cocoa_owned_layout_engine_contract(ui: &mut Ui<MacosBackend>) {
 
     ui.remove(window).expect("remove contract window");
     eprintln!("PASS Cocoa owned layout engine contract (invariants, reflow, collapse, multi-root, Retina, capture)");
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_nested_vertical_layout_uses_updated_parent_frames(ui: &mut Ui<MacosBackend>) {
+    use native_gui::ContainerDirection;
+
+    let frame = |ui: &Ui<MacosBackend>, id| ui.backend().native_frame(id).expect("frame");
+    let window = ui
+        .create(WidgetKind::Window, Some("Nested Calculator Layout"))
+        .expect("create window");
+    ui.set_size(window, 318, 322).expect("window size");
+    let root = ui.create(WidgetKind::Container, None).expect("root");
+    let display = ui.create(WidgetKind::Label, Some("0")).expect("display");
+    let status = ui
+        .create(WidgetKind::Label, Some("Standard"))
+        .expect("status");
+    let keypad = ui.create(WidgetKind::Container, None).expect("keypad");
+
+    ui.set_container_direction(root, ContainerDirection::Vertical)
+        .expect("root direction");
+    ui.set_container_padding(root, 16).expect("root padding");
+    ui.set_container_gap(root, 8).expect("root gap");
+    ui.set_min_size(display, 0, 48).expect("display minimum");
+    ui.set_min_size(status, 0, 20).expect("status minimum");
+    ui.set_flex_grow(keypad, 1.0).expect("keypad grows");
+    ui.set_container_direction(keypad, ContainerDirection::Vertical)
+        .expect("keypad direction");
+    ui.set_container_gap(keypad, 8).expect("keypad gap");
+    ui.attach(window, root).expect("attach root");
+    ui.attach(root, display).expect("attach display");
+    ui.attach(root, status).expect("attach status");
+    ui.attach(root, keypad).expect("attach keypad");
+
+    let rows: &[&[&str]] = &[
+        &["7", "8", "9", "÷", "Undo", "Clear"],
+        &["4", "5", "6", "×", "(", ")"],
+        &["1", "2", "3", "−", "x²", "√"],
+        &["0", ".", "%", "+", "＝"],
+    ];
+    let mut row_ids = Vec::new();
+    let mut button_rows = Vec::new();
+    for tokens in rows {
+        let row = ui.create(WidgetKind::Container, None).expect("row");
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .expect("row direction");
+        ui.set_container_gap(row, 4).expect("row gap");
+        ui.set_min_size(row, 0, 32).expect("row minimum");
+        ui.set_flex_grow(row, 1.0).expect("row grows");
+        ui.attach(keypad, row).expect("attach row");
+        row_ids.push(row);
+
+        let mut buttons = Vec::new();
+        for token in *tokens {
+            let button = ui.create(WidgetKind::Button, Some(token)).expect("button");
+            ui.set_min_size(button, 28, 28).expect("button minimum");
+            ui.set_flex_grow(button, 1.0).expect("button grows");
+            ui.attach(row, button).expect("attach button");
+            buttons.push(button);
+        }
+        button_rows.push(buttons);
+    }
+
+    ui.compute_layout(window, 318.0, 322.0)
+        .expect("compute nested keypad layout");
+
+    let root_frame = frame(ui, root);
+    let keypad_frame = frame(ui, keypad);
+    assert_eq!(root_frame, (0, 0, 318, 322), "root fills the window");
+    let mut previous_row_bottom = 0;
+    for (index, (row, buttons)) in row_ids.iter().zip(&button_rows).enumerate() {
+        let row_frame = frame(ui, *row);
+        let computed_row = ui.layout_rect(*row).expect("computed row rectangle");
+        assert!(
+            row_frame.0 >= 0
+                && row_frame.1 >= previous_row_bottom
+                && row_frame.0 + row_frame.2 <= keypad_frame.2
+                && row_frame.1 + row_frame.3 <= keypad_frame.3,
+            "keypad row {index} must stay inside its parent: row={row_frame:?}, computed={computed_row:?}, keypad={keypad_frame:?}"
+        );
+        previous_row_bottom = row_frame.1 + row_frame.3;
+
+        let mut previous_button_right = 0;
+        for button in buttons {
+            let button_frame = frame(ui, *button);
+            assert!(
+                button_frame.0 >= previous_button_right
+                    && button_frame.1 >= 0
+                    && button_frame.0 + button_frame.2 <= row_frame.2
+                    && button_frame.1 + button_frame.3 <= row_frame.3,
+                "button {button:?} must stay aligned inside row {index}: button={button_frame:?}, row={row_frame:?}"
+            );
+            previous_button_right = button_frame.0 + button_frame.2;
+        }
+    }
+
+    ui.remove(window).expect("remove nested calculator window");
+    eprintln!("PASS Cocoa nested calculator keypad geometry");
 }
 
 #[cfg(all(
