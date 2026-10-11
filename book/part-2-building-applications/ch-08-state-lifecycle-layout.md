@@ -177,7 +177,9 @@ You rarely call this yourself — but knowing it exists explains several behavio
   basis by recursively measuring descendants. Give a stacked control row
   `.min_height(...)` when it must reserve space for the following row. Declarative
   `Container` and `Window` nodes keep the shared `Stretch` cross-axis default,
-  while `.align_items(...)` lets you choose another alignment. The
+  while `.align_items(...)` lets you choose another alignment. Under the implicit
+  default, a positive intrinsic cross size is preserved; explicit `Stretch` fills
+  the available cross axis, except where an aspect ratio constrains the size. The
   [CSV Workbench](../../apps/native-gui-examples/examples/common/csv_editor/shell.rs)
   and [File Manager](../../apps/native-gui-examples/examples/gui_file_manager.rs)
   show explicit floors on their toolbar and navigation rows. The Task Board

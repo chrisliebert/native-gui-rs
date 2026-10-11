@@ -536,6 +536,8 @@ pub fn compute_multi_line_flex(
 
             if cross_dim.is_auto()
                 && item.style.aspect_ratio.is_none()
+                && (has_explicit_stretch_alignment(&item.style, container_style)
+                    || item.target_cross <= 0.0)
                 && item_align == AlignSelf::Stretch
                 && line_cross_sz > 0.0
             {
@@ -851,6 +853,8 @@ fn resolve_cross_axis_sizes(
         }
 
         if item.style.aspect_ratio.is_none()
+            && (has_explicit_stretch_alignment(&item.style, container_style)
+                || item.target_cross <= 0.0)
             && item_align == AlignSelf::Stretch
             && inner_cross > 0.0
         {
@@ -1022,4 +1026,9 @@ fn effective_align_self(item_style: &Style, container_style: &Style) -> AlignSel
         .align_self
         .or_else(|| container_style.align_items.map(to_align_self))
         .unwrap_or(AlignSelf::Stretch)
+}
+
+fn has_explicit_stretch_alignment(item_style: &Style, container_style: &Style) -> bool {
+    item_style.align_self == Some(AlignSelf::Stretch)
+        || container_style.align_items == Some(AlignItems::Stretch)
 }
