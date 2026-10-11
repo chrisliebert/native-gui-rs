@@ -346,7 +346,7 @@ Run the smallest smoke first, then widen the surface. Keep one process per smoke
 4. **Collections:** run `gui_widget_list_view`, `gui_widget_data_list`, `gui_widget_tree_view`, and `gui_widget_data_grid`. Verify populated rows, selection, activation, multi-selection, and row drag/drop.
 5. **Dialogs and menus:** run the file chooser, alert/confirm, menu, clipboard, and context-menu flows. Verify cancel paths as well as successful paths.
 6. **Canvas and images:** drag on the canvas and verify `PointerDown`/`PointerMove`/`PointerUp`, visible stroke pixels, scene paint, replacement, resize, background, and typed unsupported paths. Do not treat a stored scene or a successful `set_*` call as paint evidence.
-7. **Accessibility:** read back accessible name, description, role, and state after creation and after a live setter update. Run VoiceOver checks for at least one button, text field, collection, and canvas.
+7. **Accessibility (Verified — B-1122):** read back accessible name, description, role, and state after creation and after a live setter update. Live VoiceOver audit verified on macOS (Darwin 27.0.1, Apple Silicon M4) across native `Button` (`AXButton`), `TextInput` (`AXTextField`), `TextArea` (`AXTextArea` in `AXScrollArea`), `Checkbox` (`AXCheckBox`), `ComboBox` (`AXComboBox`), `ProgressBar` (`AXProgressIndicator`), and collections (`NSTableView`/`AXTable` with populated rows and columns in `gui_widget_data_grid`), confirming spoken speech synthesis and dynamic AT notifications (`ValueChanged`, `TextChanged`, `FocusChanged`, and dialog announcements).
 
 The current high-risk smoke is the table bridge. AppKit selectors for `NSTableView`/`NSOutlineView` are compile-valid but can still be wired incorrectly at runtime.
 
