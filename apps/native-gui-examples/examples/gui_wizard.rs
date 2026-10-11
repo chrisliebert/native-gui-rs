@@ -12,8 +12,8 @@ mod wizard_core;
 
 use native_gui::app::{self, App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiResult, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, ContainerDirection, GuiResult, IconRole, ThemeMode, ThemeOverride, Ui, UiEvent,
+    WidgetId, WidgetKind,
 };
 use wizard_core::{Page, Plan, WizardState};
 
@@ -282,18 +282,24 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .expect("back button should be created");
     ui.attach(nav, back).expect("attach back button");
     ui.set_size(back, 100, 32).expect("size back button");
+    ui.set_icon(back, Some(IconRole::NavigateBack))
+        .expect("back icon");
 
     let next = ui
         .create(WidgetKind::Button, Some("Next"))
         .expect("next button should be created");
     ui.attach(nav, next).expect("attach next button");
     ui.set_size(next, 100, 32).expect("size next button");
+    ui.set_icon(next, Some(IconRole::NavigateForward))
+        .expect("next icon");
 
     let cancel = ui
         .create(WidgetKind::Button, Some("Cancel"))
         .expect("cancel button should be created");
     ui.attach(nav, cancel).expect("attach cancel button");
     ui.set_size(cancel, 100, 32).expect("size cancel button");
+    ui.set_icon(cancel, Some(IconRole::Stop))
+        .expect("cancel icon");
 
     let status = ui
         .create(WidgetKind::Label, Some(""))
