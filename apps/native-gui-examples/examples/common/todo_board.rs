@@ -325,6 +325,7 @@ fn column_node<'a>(col: Column, theme: &Theme, widgets: &'a mut ColumnWidgets) -
 
     let mut action_row = Node::new(WidgetKind::Container)
         .flex_direction(FlexDirection::Row)
+        .min_height(32.0)
         .gap(spacing.sm as f32, spacing.sm as f32);
     action_row.children.push(
         Node::new(WidgetKind::Button)
