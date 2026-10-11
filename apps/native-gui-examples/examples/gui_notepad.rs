@@ -22,16 +22,21 @@ use std::time::Duration;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui::declarative::{
-    Button, Container, DeclarativeUi, FileChooserDialog, Label, TextArea, Window,
-};
+use native_gui::declarative::{Container, DeclarativeUi, Label, TextArea, Window};
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+use native_gui::toolbar::{ToolDisplay, ToolId, ToolSpec, ToolUpdate, ToolbarItem};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui::{
-    Backend, Color, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, Color, ContainerDirection, FileChooserMode, GuiResult, IconRole, Ui, UiEvent,
+    WidgetId, WidgetKind,
 };
 
 #[cfg(any(
@@ -49,6 +54,107 @@ mod platform_backend;
 ))]
 #[path = "common/notepad_core.rs"]
 mod notepad_core;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_NEW: ToolId = ToolId(1);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_OPEN: ToolId = ToolId(2);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_SAVE: ToolId = ToolId(3);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_SAVE_AS: ToolId = ToolId(4);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_UNDO: ToolId = ToolId(5);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_REDO: ToolId = ToolId(6);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_FIND: ToolId = ToolId(7);
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn notepad_toolbar_items(can_undo: bool, can_redo: bool) -> Vec<ToolbarItem> {
+    let tool = |id, label, icon, tooltip, enabled| {
+        ToolbarItem::Tool(
+            ToolSpec::new(id, label)
+                .with_icon(icon)
+                .with_display(ToolDisplay::IconOnly)
+                .with_tooltip(tooltip)
+                .with_enabled(enabled),
+        )
+    };
+    vec![
+        tool(TOOL_NEW, "New", IconRole::New, "New document", true),
+        tool(TOOL_OPEN, "Open", IconRole::Open, "Open a file", true),
+        tool(
+            TOOL_SAVE,
+            "Save",
+            IconRole::Save,
+            "Save the current file",
+            true,
+        ),
+        tool(
+            TOOL_SAVE_AS,
+            "Save As",
+            IconRole::Save,
+            "Save the document as a new file",
+            true,
+        ),
+        ToolbarItem::Separator,
+        tool(
+            TOOL_UNDO,
+            "Undo",
+            IconRole::Undo,
+            "Undo the last edit",
+            can_undo,
+        ),
+        tool(
+            TOOL_REDO,
+            "Redo",
+            IconRole::Redo,
+            "Redo the last edit",
+            can_redo,
+        ),
+        ToolbarItem::Separator,
+        tool(
+            TOOL_FIND,
+            "Find",
+            IconRole::Search,
+            "Find or replace text",
+            true,
+        ),
+    ]
+}
 
 /// Widgets of the Find & Replace prompt (APP-001, B-274).
 ///
@@ -354,9 +460,8 @@ fn main() {
     let mut ui = Ui::new(backend);
 
     let mut window_id = WidgetId(0);
-    let mut open_btn = WidgetId(0);
-    let mut save_btn = WidgetId(0);
-    let mut save_as_btn = WidgetId(0);
+    let mut content_id = WidgetId(0);
+    let mut toolbar_row = WidgetId(0);
     let mut text_area = WidgetId(0);
     let mut status_label = WidgetId(0);
 
@@ -365,24 +470,15 @@ fn main() {
         .bg_color(Color::rgb(240, 240, 240))
         .child(
             Container::vertical()
+                .bind_id(&mut content_id)
                 .percent_size(1.0, 1.0)
                 .bg_color(Color::rgb(240, 240, 240))
                 .child(
                     Container::horizontal()
+                        .bind_id(&mut toolbar_row)
                         .padding(8.0)
                         .gap(8.0, 8.0)
-                        .bg_color(Color::rgb(220, 220, 220))
-                        .child(
-                            FileChooserDialog::new("Open File...")
-                                .bind_id(&mut open_btn)
-                                .size(120.0, 32.0),
-                        )
-                        .child(Button::new("Save").bind_id(&mut save_btn).size(100.0, 32.0))
-                        .child(
-                            FileChooserDialog::new("Save As...")
-                                .bind_id(&mut save_as_btn)
-                                .size(120.0, 32.0),
-                        ),
+                        .bg_color(Color::rgb(220, 220, 220)),
                 )
                 .child(TextArea::new("").bind_id(&mut text_area).flex_grow(1.0))
                 .child(Label::new("").bind_id(&mut status_label).padding(6.0)),
@@ -391,13 +487,29 @@ fn main() {
     ui.render(&mut app)
         .expect("failed to render declarative UI");
 
-    // ARTPROV-UI-005 (B-586): the file row shows native art from the stock
-    // provider beside its labels, so Open/Save read like the OS file actions
-    // they are. Save As stays text-only because no shipped role describes it.
-    ui.set_icon(open_btn, Some(IconRole::Open))
-        .expect("open icon");
-    ui.set_icon(save_btn, Some(IconRole::Save))
-        .expect("save icon");
+    let toolbar = ui
+        .create_with(WidgetKind::Toolbar, |spec| {
+            spec.toolbar_items = notepad_toolbar_items(false, false);
+        })
+        .expect("create toolbar");
+    ui.attach(toolbar_row, toolbar).expect("attach toolbar");
+
+    // Keep native chooser widgets as hidden activation targets for the
+    // toolbar and menu commands.
+    let open_btn = ui
+        .create(WidgetKind::FileChooserDialog, Some("Open File..."))
+        .expect("create Open chooser");
+    let save_as_btn = ui
+        .create(WidgetKind::FileChooserDialog, Some("Save As..."))
+        .expect("create Save As chooser");
+    ui.attach(content_id, open_btn)
+        .expect("attach Open chooser");
+    ui.attach(content_id, save_as_btn)
+        .expect("attach Save As chooser");
+    ui.set_file_chooser_mode(save_as_btn, FileChooserMode::SaveFile)
+        .expect("configure Save As chooser");
+    ui.hide(open_btn).expect("hide Open chooser");
+    ui.hide(save_as_btn).expect("hide Save As chooser");
 
     // Add a basic menu bar as well
     let menu_id = ui.create_menu().expect("create menu");
@@ -528,10 +640,20 @@ fn main() {
                         recent_selection = selected;
                     }
                 }
+                UiEvent::ToolActivated { widget_id, tool_id } if widget_id == toolbar => {
+                    match tool_id {
+                        TOOL_NEW => new_document = true,
+                        TOOL_OPEN => open_chooser = true,
+                        TOOL_SAVE => save_file = true,
+                        TOOL_SAVE_AS => save_as_chooser = true,
+                        TOOL_UNDO => undo_request = true,
+                        TOOL_REDO => redo_request = true,
+                        TOOL_FIND => find_request = true,
+                        _ => {}
+                    }
+                }
                 UiEvent::Clicked { widget_id } => {
-                    if widget_id == save_btn {
-                        save_file = true;
-                    } else if widget_id == find_prompt.find_next {
+                    if widget_id == find_prompt.find_next {
                         find_next_request = true;
                     } else if widget_id == find_prompt.replace_next {
                         replace_next_request = true;
@@ -921,6 +1043,20 @@ fn main() {
         let redo_enabled = doc.borrow().can_redo();
         let _ = ui.set_menu_item_enabled(mi_undo, undo_enabled);
         let _ = ui.set_menu_item_enabled(mi_redo, redo_enabled);
+        if let Err(error) = ui.update_tool(
+            toolbar,
+            TOOL_UNDO,
+            ToolUpdate::new().with_enabled(undo_enabled),
+        ) {
+            eprintln!("failed to update Undo toolbar tool: {error}");
+        }
+        if let Err(error) = ui.update_tool(
+            toolbar,
+            TOOL_REDO,
+            ToolUpdate::new().with_enabled(redo_enabled),
+        ) {
+            eprintln!("failed to update Redo toolbar tool: {error}");
+        }
 
         // Reflect the dirty state in the window title.
         let title = if doc.borrow().is_dirty() {
@@ -943,4 +1079,67 @@ fn main() {
 )))]
 fn main() {
     eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");
+}
+
+#[cfg(all(
+    test,
+    any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )
+))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toolbar_tools_use_stock_art_and_track_history_availability() {
+        let items = notepad_toolbar_items(false, false);
+        let tools: Vec<_> = items.iter().filter_map(ToolbarItem::tool_spec).collect();
+        let icons: Vec<_> = tools.iter().map(|tool| (tool.id, tool.icon)).collect();
+
+        assert_eq!(
+            icons,
+            vec![
+                (TOOL_NEW, Some(IconRole::New)),
+                (TOOL_OPEN, Some(IconRole::Open)),
+                (TOOL_SAVE, Some(IconRole::Save)),
+                (TOOL_SAVE_AS, Some(IconRole::Save)),
+                (TOOL_UNDO, Some(IconRole::Undo)),
+                (TOOL_REDO, Some(IconRole::Redo)),
+                (TOOL_FIND, Some(IconRole::Search)),
+            ]
+        );
+        assert!(
+            !tools
+                .iter()
+                .find(|tool| tool.id == TOOL_UNDO)
+                .unwrap()
+                .enabled
+        );
+        assert!(
+            !tools
+                .iter()
+                .find(|tool| tool.id == TOOL_REDO)
+                .unwrap()
+                .enabled
+        );
+
+        let items = notepad_toolbar_items(true, true);
+        let tools: Vec<_> = items.iter().filter_map(ToolbarItem::tool_spec).collect();
+        assert!(
+            tools
+                .iter()
+                .find(|tool| tool.id == TOOL_UNDO)
+                .unwrap()
+                .enabled
+        );
+        assert!(
+            tools
+                .iter()
+                .find(|tool| tool.id == TOOL_REDO)
+                .unwrap()
+                .enabled
+        );
+    }
 }

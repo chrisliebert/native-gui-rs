@@ -933,12 +933,14 @@ fn main() {
             .child(
                 Container::horizontal()
                     .bind_id(&mut tab_bar)
-                    .gap(spacing.sm as f32, 0.0),
+                    .gap(spacing.sm as f32, 0.0)
+                    .min_height(32.0),
             )
             .child(
                 Container::horizontal()
                     .bind_id(&mut toolbar_row)
                     .gap(spacing.sm as f32, 0.0)
+                    .min_height(32.0)
                     // Note: Toolbar is attached imperatively below
                     .child(
                         Node::new(WidgetKind::TextInput)
@@ -954,12 +956,14 @@ fn main() {
             .child(
                 Container::horizontal()
                     .bind_id(&mut crumb_bar)
-                    .gap(spacing.sm as f32, 0.0),
+                    .gap(spacing.sm as f32, 0.0)
+                    .min_height(28.0),
             )
             .child(
                 Container::horizontal()
                     .bind_id(&mut search_banner)
                     .gap(spacing.sm as f32, 0.0)
+                    .min_height(32.0)
                     .child(
                         Node::new(WidgetKind::Label)
                             .bind_id(&mut search_banner_label)

@@ -7,10 +7,31 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- Fixed Cocoa `TextInput` edits not reaching applications as `TextChanged`.
+  The retained field delegate now keeps wizard validation and the Next button
+  synchronized while typing, even when completion suggestions are disabled
+  (B-1137).
+- Fixed Cocoa canvas input: mouse presses, drags, releases, and hover movement
+  now reach the shared pointer-event queue, so `gui_paint` tools update the
+  displayed raster surface (B-1135).
+- Polished the native Log Viewer with stock-art controls, clearer filter and
+  detail sections, and deduplicated severity labels in log rows (B-1132).
+- MarkPad's File → Open menu item, toolbar action, and Ctrl+O shortcut now
+  activate a native file chooser and load the selected document; cancelling
+  preserves the current document (B-1133).
+- Fixed TODO Board content overlap by reserving minimum heights for its
+  title/progress header and add-task row (B-1138).
 - Shared layout now normalizes nested rectangles to parent-local coordinates
   and applies changed frames parent-before-child (B-1129). Cocoa coordinate
   conversion therefore uses each parent's final bounds, fixing calculator
   keypad rows being placed outside the window.
+- Declarative `Container` and `Window` nodes retain the shared stretch
+  cross-axis default, and the CSV Workbench and File Manager now reserve
+  minimum heights for stacked control bars so they no longer overlap adjacent
+  content on Cocoa (B-1130).
+- The Photo Gallery reserves the sidebar width and inspector rating-row height
+  at their parent containers, preventing the lists and rating buttons from
+  overlapping neighboring content (B-1136).
 - Verified live interactive Cocoa window event loop and E2E contract on macOS (B-1121):
   Implemented `cocoa_interactive_event_loop_and_e2e_contract` in `tests/cocoa_contracts.rs` covering AppKit event bridge click dispatch to `UiEvent::Clicked`, interactive text input across `TextInput` and `TextArea` with text readback, invalid NUL byte rejection contract, checkbox interactive toggle and click events, keyboard focus traversal, dynamic window resize reflow, and E2E element/window RGBA screenshot capture.
 - Fixed the Cocoa Calendar picker showing time/clock elements instead of a date
@@ -48,6 +69,13 @@ The format is based on Keep a Changelog.
 - Removed deprecated `LayoutEngine` enum, `set_layout_engine` bridge API, and dual-engine adapter code (B-1100).
 
 ### Added
+- Notepad now uses a native toolbar with portable stock-art icons for file and
+  edit actions; Undo and Redo availability follows the document history
+  (B-1134).
+- Job Runner & Build Dashboard now lets you add jobs and edit a selected job's
+  name, executable, and space-separated arguments; saving resets the old run
+  state, and user-configured jobs execute directly without shell parsing. Mock
+  showcase coverage exercises create, edit, and validation paths (B-1131).
 - Win32 ChooseColorW and ChooseFontW native common dialog integration (B-1118): implemented native Windows dialog pickers in `crates/native-gui-win32/src/lib.rs` for `ColorDialog` and `FontDialog`, unblocking authentic OS picker display and retirement of mock screenshot seeders in the Windows screenshot gallery (B-1110).
 - Multi-framework comparative benchmark form adapters (B-1113..B-1117): implemented authentic in-process UI control trees across Native GUI, egui, iced, Slint, and FLTK over the frozen `benchmark-task-core` engine with atomic fsync persistence and protocol marker calibration.
 - Planned original Native GUI-owned layout engine epic (B-1080, M20): dependency-ordered

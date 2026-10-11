@@ -422,6 +422,7 @@ pub struct Job {
     pub name: String,
     pub command: String,
     pub args: Vec<String>,
+    simulation_override: Option<bool>,
     pub status: JobStatus,
     pub start_time: Option<Instant>,
     pub duration: Duration,
@@ -438,6 +439,7 @@ impl Job {
             name: name.to_owned(),
             command: command.to_owned(),
             args: args.iter().map(|s| s.to_string()).collect(),
+            simulation_override: None,
             status: JobStatus::Pending,
             start_time: None,
             duration: Duration::ZERO,
@@ -843,6 +845,61 @@ impl JobRunner {
         self.jobs.iter_mut().find(|j| j.id == id)
     }
 
+    /// Adds a configured job and selects it for editing.
+    pub fn add_job(
+        &mut self,
+        name: &str,
+        command: &str,
+        args: &str,
+    ) -> Result<JobId, &'static str> {
+        if self.is_running || self.active_count() > 0 {
+            return Err("Wait for running jobs to stop before changing the job list");
+        }
+
+        let (name, command, args) = validate_job_config(name, command, args)?;
+        let next_id = self
+            .jobs
+            .iter()
+            .map(|job| job.id.0)
+            .max()
+            .unwrap_or(0)
+            .checked_add(1)
+            .ok_or("No job identifiers remain")?;
+        let mut job = Job::new(JobId(next_id), &name, &command, &[]);
+        job.args = args;
+        job.simulation_override = Some(false);
+        self.jobs.push(job);
+        self.selected_index = self.jobs.len() - 1;
+        Ok(JobId(next_id))
+    }
+
+    /// Replaces the selected job configuration and resets its previous run state.
+    pub fn update_selected_job(
+        &mut self,
+        name: &str,
+        command: &str,
+        args: &str,
+    ) -> Result<(), &'static str> {
+        if self.is_running || self.active_count() > 0 {
+            return Err("Wait for running jobs to stop before editing a job");
+        }
+
+        let (name, command, args) = validate_job_config(name, command, args)?;
+        let job = self
+            .selected_job_mut()
+            .ok_or("Select a job before saving its configuration")?;
+        if job.status == JobStatus::Running {
+            return Err("A running job cannot be edited");
+        }
+
+        job.reset();
+        job.name = name;
+        job.command = command;
+        job.args = args;
+        job.simulation_override = Some(false);
+        Ok(())
+    }
+
     /// Starts all pending jobs subject to the bounded concurrency limit.
     pub fn start_all(&mut self, proxy: Option<UiProxy>) {
         self.is_running = true;
@@ -890,11 +947,14 @@ impl JobRunner {
             let id = job.id;
             job.status = JobStatus::Running;
             job.start_time = Some(Instant::now());
+            let use_simulated = job
+                .simulation_override
+                .unwrap_or(self.use_simulated || self.simulated_scripts.contains_key(&id));
 
             let cancel_flag = Arc::new(AtomicBool::new(false));
             let token_opt = proxy.as_ref().map(|p| (p.clone(), p.start_task()));
 
-            let join_handle = if self.use_simulated || self.simulated_scripts.contains_key(&id) {
+            let join_handle = if use_simulated {
                 let (steps, code) = self.simulated_scripts.get(&id).cloned().unwrap_or_else(|| {
                     (
                         vec![
@@ -1210,6 +1270,26 @@ pub fn default_simulated_scripts() -> HashMap<JobId, (Vec<ScriptStep>, i32)> {
     map
 }
 
+fn validate_job_config(
+    name: &str,
+    command: &str,
+    args: &str,
+) -> Result<(String, String, Vec<String>), &'static str> {
+    let name = name.trim();
+    let command = command.trim();
+    if name.is_empty() {
+        return Err("Enter a job name");
+    }
+    if command.is_empty() {
+        return Err("Enter a command or executable");
+    }
+    Ok((
+        name.to_owned(),
+        command.to_owned(),
+        args.split_whitespace().map(str::to_owned).collect(),
+    ))
+}
+
 /// Widget IDs for the job runner view.
 #[derive(Debug, Clone, Copy)]
 pub struct JobRunnerWidgetIds {
@@ -1223,6 +1303,12 @@ pub struct JobRunnerWidgetIds {
     pub concurrency_label: WidgetId,
     pub inc_concurrency_btn: WidgetId,
     pub jobs_header_label: WidgetId,
+    pub job_name_input: WidgetId,
+    pub job_command_input: WidgetId,
+    pub job_args_input: WidgetId,
+    pub new_job_btn: WidgetId,
+    pub add_job_btn: WidgetId,
+    pub save_job_btn: WidgetId,
     pub jobs_list: WidgetId,
     pub log_header_label: WidgetId,
     pub selected_status_label: WidgetId,
@@ -1236,7 +1322,7 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     runner: &JobRunner,
 ) -> GuiResult<JobRunnerWidgetIds> {
     let window = ui.create(WidgetKind::Window, Some("Job Runner & Build Dashboard"))?;
-    ui.set_size(window, 880, 600)?;
+    ui.set_size(window, 960, 640)?;
 
     let root = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -1308,9 +1394,61 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.attach(left_col, jobs_header_label)?;
     ui.set_size(jobs_header_label, 200, 20)?;
 
+    let selected_job = runner.selected_job();
+    let name_row = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(name_row, ContainerDirection::Horizontal)?;
+    ui.set_container_gap(name_row, 6)?;
+    ui.attach(left_col, name_row)?;
+    let name_label = ui.create(WidgetKind::Label, Some("Name:"))?;
+    ui.attach(name_row, name_label)?;
+    ui.set_size(name_label, 74, 26)?;
+    let job_name_input = ui.create(
+        WidgetKind::TextInput,
+        selected_job.map(|job| job.name.as_str()),
+    )?;
+    ui.attach(name_row, job_name_input)?;
+    ui.set_flex_grow(job_name_input, 1.0)?;
+
+    let command_row = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(command_row, ContainerDirection::Horizontal)?;
+    ui.set_container_gap(command_row, 6)?;
+    ui.attach(left_col, command_row)?;
+    let command_label = ui.create(WidgetKind::Label, Some("Command:"))?;
+    ui.attach(command_row, command_label)?;
+    ui.set_size(command_label, 74, 26)?;
+    let job_command_input = ui.create(
+        WidgetKind::TextInput,
+        selected_job.map(|job| job.command.as_str()),
+    )?;
+    ui.attach(command_row, job_command_input)?;
+    ui.set_flex_grow(job_command_input, 1.0)?;
+
+    let args_row = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(args_row, ContainerDirection::Horizontal)?;
+    ui.set_container_gap(args_row, 6)?;
+    ui.attach(left_col, args_row)?;
+    let args_label = ui.create(WidgetKind::Label, Some("Args (space-separated):"))?;
+    ui.attach(args_row, args_label)?;
+    ui.set_size(args_label, 150, 26)?;
+    let args_text = selected_job.map_or_else(String::new, |job| job.args.join(" "));
+    let job_args_input = ui.create(WidgetKind::TextInput, Some(&args_text))?;
+    ui.attach(args_row, job_args_input)?;
+    ui.set_flex_grow(job_args_input, 1.0)?;
+
+    let editor_buttons = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(editor_buttons, ContainerDirection::Horizontal)?;
+    ui.set_container_gap(editor_buttons, 6)?;
+    ui.attach(left_col, editor_buttons)?;
+    let new_job_btn = ui.create(WidgetKind::Button, Some("New"))?;
+    ui.attach(editor_buttons, new_job_btn)?;
+    let add_job_btn = ui.create(WidgetKind::Button, Some("Add Job"))?;
+    ui.attach(editor_buttons, add_job_btn)?;
+    let save_job_btn = ui.create(WidgetKind::Button, Some("Save Changes"))?;
+    ui.attach(editor_buttons, save_job_btn)?;
+
     let jobs_list = ui.create(WidgetKind::DataList, None)?;
     ui.attach(left_col, jobs_list)?;
-    ui.set_min_size(jobs_list, 380, 400)?;
+    ui.set_min_size(jobs_list, 380, 300)?;
     ui.set_flex_grow(jobs_list, 1.0)?;
     ui.set_data_list_items(jobs_list, &runner.display_rows())?;
 
@@ -1353,6 +1491,12 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
         concurrency_label,
         inc_concurrency_btn,
         jobs_header_label,
+        job_name_input,
+        job_command_input,
+        job_args_input,
+        new_job_btn,
+        add_job_btn,
+        save_job_btn,
         jobs_list,
         log_header_label,
         selected_status_label,
@@ -1384,6 +1528,13 @@ pub fn refresh_job_runner_ui<B: native_gui::Backend>(
     )?;
     ui.set_enabled(ids.stop_btn, runner.is_running || runner.active_count() > 0)?;
     ui.set_enabled(ids.clear_btn, !runner.is_running)?;
+    let can_edit_jobs = !runner.is_running && runner.active_count() == 0;
+    ui.set_enabled(ids.new_job_btn, can_edit_jobs)?;
+    ui.set_enabled(ids.add_job_btn, can_edit_jobs)?;
+    ui.set_enabled(
+        ids.save_job_btn,
+        can_edit_jobs && runner.selected_job().is_some(),
+    )?;
 
     if let Some(job) = runner.selected_job() {
         let header = format!("Log: #{} {} {}", job.id.0, job.name, job.status.pill());
@@ -1419,5 +1570,23 @@ pub fn refresh_job_runner_ui<B: native_gui::Backend>(
     };
     ui.set_text(ids.status_label, &status_bar_msg)?;
 
+    Ok(())
+}
+
+/// Loads the selected job's configuration into the editor fields.
+pub fn load_selected_job_editor<B: native_gui::Backend>(
+    ui: &mut Ui<B>,
+    ids: &JobRunnerWidgetIds,
+    runner: &JobRunner,
+) -> GuiResult<()> {
+    if let Some(job) = runner.selected_job() {
+        ui.set_text(ids.job_name_input, &job.name)?;
+        ui.set_text(ids.job_command_input, &job.command)?;
+        ui.set_text(ids.job_args_input, &job.args.join(" "))?;
+    } else {
+        ui.set_text(ids.job_name_input, "")?;
+        ui.set_text(ids.job_command_input, "")?;
+        ui.set_text(ids.job_args_input, "")?;
+    }
     Ok(())
 }

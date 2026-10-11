@@ -271,6 +271,80 @@ fn job_runner_tour_covers_every_action() {
     check_coverage::<JobRunnerApp>();
 }
 
+#[test]
+fn job_runner_defines_and_edits_jobs() {
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = JobRunnerApp::fresh(&mut ui).expect("fresh build");
+    let ids = app.ids.expect("job runner UI IDs");
+
+    app.handle_event(
+        &mut ui,
+        &UiEvent::Clicked {
+            widget_id: ids.new_job_btn,
+        },
+    )
+    .expect("start new job");
+    let original_count = app.runner.jobs.len();
+    app.handle_event(
+        &mut ui,
+        &UiEvent::Clicked {
+            widget_id: ids.add_job_btn,
+        },
+    )
+    .expect("reject blank job");
+    assert_eq!(app.runner.jobs.len(), original_count);
+    assert!(text_of(&ui, ids.status_label).contains("Enter a job name"));
+
+    ui.set_text(ids.job_name_input, "docs-check")
+        .expect("set job name");
+    ui.set_text(ids.job_command_input, "cargo")
+        .expect("set job command");
+    ui.set_text(ids.job_args_input, "doc --workspace --no-deps")
+        .expect("set job arguments");
+    app.handle_event(
+        &mut ui,
+        &UiEvent::Clicked {
+            widget_id: ids.add_job_btn,
+        },
+    )
+    .expect("add job");
+
+    let added = app.runner.selected_job().expect("new job selected");
+    assert_eq!(added.id, job_runner::JobId(7));
+    assert_eq!(added.name, "docs-check");
+    assert_eq!(added.command, "cargo");
+    assert_eq!(added.args, ["doc", "--workspace", "--no-deps"]);
+
+    app.handle_event(
+        &mut ui,
+        &UiEvent::SelectionChanged {
+            widget_id: ids.jobs_list,
+            selected: None,
+            index: Some(2),
+        },
+    )
+    .expect("select existing job");
+    ui.set_text(ids.job_name_input, "clippy-strict")
+        .expect("set edited name");
+    ui.set_text(ids.job_command_input, "cargo")
+        .expect("set edited command");
+    ui.set_text(ids.job_args_input, "clippy --workspace")
+        .expect("set edited arguments");
+    app.handle_event(
+        &mut ui,
+        &UiEvent::Clicked {
+            widget_id: ids.save_job_btn,
+        },
+    )
+    .expect("save job");
+
+    let edited = app.runner.selected_job().expect("edited job selected");
+    assert_eq!(edited.name, "clippy-strict");
+    assert_eq!(edited.args, ["clippy", "--workspace"]);
+    assert_eq!(edited.status, job_runner::JobStatus::Pending);
+    assert!(edited.log_buffer.is_empty());
+}
+
 // ----------------------------------------------------------------------------
 // Tests: Spreadsheet
 // ----------------------------------------------------------------------------
