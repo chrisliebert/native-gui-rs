@@ -42,6 +42,8 @@ use crate::windowing::{
     WindowRole, WindowShape,
 };
 
+type LayoutUpdate = (WidgetId, Option<(i32, i32)>, Option<(i32, i32)>);
+
 /// Native handle information for a `WidgetKind::VulkanCanvas`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VulkanCanvasHandle {
@@ -2820,7 +2822,33 @@ impl<B: Backend> Ui<B> {
         let Some(&node) = self.layout_nodes.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        self.layout_tree.layout(node)
+        let rect = self.layout_tree.layout(node)?;
+        self.parent_local_layout_rect(widget_id, rect)
+    }
+
+    fn parent_local_layout_rect(
+        &self,
+        widget_id: WidgetId,
+        rect: crate::layout::LayoutRect,
+    ) -> GuiResult<crate::layout::LayoutRect> {
+        let spec = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let Some(parent_id) = spec.parent else {
+            return Ok(rect);
+        };
+        let parent_node = self
+            .layout_nodes
+            .get(&parent_id)
+            .ok_or(GuiError::WidgetNotFound(parent_id.0))?;
+        let parent_rect = self.layout_tree.layout(*parent_node)?;
+        Ok(crate::layout::LayoutRect::new(
+            rect.x - parent_rect.x,
+            rect.y - parent_rect.y,
+            rect.width,
+            rect.height,
+        ))
     }
 
     /// Sets the minimum dimensions for a top-level window (B-820).
@@ -3942,12 +3970,13 @@ impl<B: Backend> Ui<B> {
             return Err(err);
         }
 
-        let mut widget_updates = Vec::new();
+        let mut widget_updates: Vec<LayoutUpdate> = Vec::new();
         for (id, node) in &self.layout_nodes {
             if *id == root_id {
                 continue;
             }
             if let Ok(layout) = self.layout_tree.layout(*node) {
+                let layout = self.parent_local_layout_rect(*id, layout)?;
                 let is_hidden = self.is_effectively_hidden(*id);
                 let (w, h) = if is_hidden {
                     (0, 0)
@@ -3972,6 +4001,8 @@ impl<B: Backend> Ui<B> {
                 }
             }
         }
+        // Native coordinate conversion can depend on the parent's current size.
+        self.sort_layout_updates_parent_first(&mut widget_updates);
         for (id, size, position) in widget_updates {
             if let Some((w, h)) = size {
                 let (expand_width, expand_height) = self.computed_layout_expansion(id);
@@ -3982,6 +4013,18 @@ impl<B: Backend> Ui<B> {
             }
         }
         Ok(())
+    }
+
+    fn sort_layout_updates_parent_first(&self, updates: &mut [LayoutUpdate]) {
+        updates.sort_by_key(|(widget_id, _, _)| {
+            let mut depth = 0;
+            let mut parent = self.widgets.get(widget_id).and_then(|spec| spec.parent);
+            while let Some(parent_id) = parent {
+                depth += 1;
+                parent = self.widgets.get(&parent_id).and_then(|spec| spec.parent);
+            }
+            depth
+        });
     }
 
     /// Schedules a widget's branch for style seeding at the next layout pass
@@ -6755,6 +6798,54 @@ mod tests {
             .expect_err("non-window should be rejected");
 
         assert_eq!(err, GuiError::UnsupportedWidget("window_callback"));
+    }
+
+    #[test]
+    fn computed_layout_updates_apply_parent_frames_before_descendants() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let root = ui.create(WidgetKind::Container, None).expect("root");
+        let keypad = ui.create(WidgetKind::Container, None).expect("keypad");
+        let row = ui.create(WidgetKind::Container, None).expect("row");
+        let button = ui.create(WidgetKind::Button, Some("7")).expect("button");
+        ui.attach(window, root).expect("attach root");
+        ui.attach(root, keypad).expect("attach keypad");
+        ui.attach(keypad, row).expect("attach row");
+        ui.attach(row, button).expect("attach button");
+
+        let mut updates = vec![
+            (button, Some((40, 30)), Some((0, 0))),
+            (row, Some((200, 40)), Some((0, 0))),
+            (keypad, Some((200, 160)), Some((0, 0))),
+            (root, Some((300, 300)), Some((0, 0))),
+        ];
+        ui.sort_layout_updates_parent_first(&mut updates);
+
+        assert_eq!(
+            updates.iter().map(|(id, _, _)| *id).collect::<Vec<_>>(),
+            vec![root, keypad, row, button]
+        );
+
+        ui.set_container_direction(root, ContainerDirection::Vertical)
+            .expect("root direction");
+        ui.set_container_padding(root, 16).expect("root padding");
+        ui.set_container_direction(keypad, ContainerDirection::Vertical)
+            .expect("keypad direction");
+        ui.set_flex_grow(keypad, 1.0).expect("keypad grows");
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .expect("row direction");
+        ui.set_flex_grow(row, 1.0).expect("row grows");
+        ui.set_min_size(button, 28, 28).expect("button minimum");
+        ui.set_flex_grow(button, 1.0).expect("button grows");
+        ui.compute_layout(window, 318.0, 322.0)
+            .expect("compute nested layout");
+
+        assert_eq!(ui.layout_rect(keypad).unwrap().x, 16.0);
+        assert_eq!(ui.layout_rect(keypad).unwrap().y, 16.0);
+        assert_eq!(ui.layout_rect(row).unwrap().x, 0.0);
+        assert_eq!(ui.layout_rect(row).unwrap().y, 0.0);
+        assert_eq!(ui.layout_rect(button).unwrap().x, 0.0);
+        assert_eq!(ui.layout_rect(button).unwrap().y, 0.0);
     }
 
     #[test]
