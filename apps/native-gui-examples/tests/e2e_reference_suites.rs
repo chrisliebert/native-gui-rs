@@ -6,8 +6,13 @@
 
 #![cfg(feature = "e2e")]
 
+#[allow(dead_code)]
 #[path = "../examples/common/notepad_core.rs"]
 mod notepad_core;
+
+#[allow(dead_code)]
+#[path = "../examples/common/todo_board.rs"]
+mod todo_board;
 
 use std::time::Duration;
 
@@ -213,246 +218,35 @@ fn run_notepad_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
 // 2. Todo Board E2E Flow
 // ============================================================================
 
-#[derive(Clone)]
-struct TodoTaskItem {
-    #[allow(dead_code)]
-    id: u64,
-    title: String,
-    completed: bool,
-    checkbox_id: WidgetId,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TodoFilter {
-    All,
-    Active,
-    Completed,
-}
-
 struct TodoAppState {
-    #[allow(dead_code)]
-    window: WidgetId,
-    task_input: WidgetId,
-    add_btn: WidgetId,
-    filter_all_btn: WidgetId,
-    filter_active_btn: WidgetId,
-    filter_completed_btn: WidgetId,
-    data_list: WidgetId,
-    status_label: WidgetId,
-    tasks_container: WidgetId,
-    tasks: Vec<TodoTaskItem>,
-    next_task_id: u64,
-    filter: TodoFilter,
+    board: todo_board::TodoBoard,
     last_event_idx: usize,
 }
 
 impl TodoAppState {
     fn build(ctx: &mut ScenarioContext) -> GuiResult<Self> {
-        let window = ctx
-            .driver
-            .ui_mut()
-            .create(WidgetKind::Window, Some("Todo Board"))?;
-        let root = ctx.driver.ui_mut().create(WidgetKind::Container, None)?;
+        let mut board = todo_board::TodoBoard::build(ctx.driver.ui_mut())?;
+        board.render(ctx.driver.ui_mut())?;
+        ctx.driver.ui_mut().show(board.widgets.window)?;
         ctx.driver
             .ui_mut()
-            .set_container_direction(root, ContainerDirection::Vertical)?;
-
-        // Input row
-        let input_row = ctx.driver.ui_mut().create(WidgetKind::Container, None)?;
-        ctx.driver
-            .ui_mut()
-            .set_container_direction(input_row, ContainerDirection::Horizontal)?;
-        let task_input = ctx
-            .driver
-            .ui_mut()
-            .create(WidgetKind::TextInput, Some(""))?;
-        let add_btn = ctx
-            .driver
-            .ui_mut()
-            .create(WidgetKind::Button, Some("Add Task"))?;
-        ctx.driver.ui_mut().attach(input_row, task_input)?;
-        ctx.driver.ui_mut().attach(input_row, add_btn)?;
-
-        // Filter row
-        let filter_row = ctx.driver.ui_mut().create(WidgetKind::Container, None)?;
-        ctx.driver
-            .ui_mut()
-            .set_container_direction(filter_row, ContainerDirection::Horizontal)?;
-        let filter_all_btn = ctx
-            .driver
-            .ui_mut()
-            .create(WidgetKind::Button, Some("All"))?;
-        let filter_active_btn = ctx
-            .driver
-            .ui_mut()
-            .create(WidgetKind::Button, Some("Active"))?;
-        let filter_completed_btn = ctx
-            .driver
-            .ui_mut()
-            .create(WidgetKind::Button, Some("Completed"))?;
-        ctx.driver.ui_mut().attach(filter_row, filter_all_btn)?;
-        ctx.driver.ui_mut().attach(filter_row, filter_active_btn)?;
-        ctx.driver
-            .ui_mut()
-            .attach(filter_row, filter_completed_btn)?;
-
-        // DataList for filtered summary view
-        let data_list = ctx.driver.ui_mut().create(WidgetKind::DataList, None)?;
-
-        // Dynamic checkboxes container
-        let tasks_container = ctx.driver.ui_mut().create(WidgetKind::Container, None)?;
-        ctx.driver
-            .ui_mut()
-            .set_container_direction(tasks_container, ContainerDirection::Vertical)?;
-
-        // Status label
-        let status_label = ctx.driver.ui_mut().create(
-            WidgetKind::Label,
-            Some("Total: 0 tasks (0 active, 0 completed)"),
-        )?;
-
-        ctx.driver.ui_mut().attach(window, root)?;
-        ctx.driver.ui_mut().attach(root, input_row)?;
-        ctx.driver.ui_mut().attach(root, filter_row)?;
-        ctx.driver.ui_mut().attach(root, status_label)?;
-        ctx.driver.ui_mut().attach(root, data_list)?;
-        ctx.driver.ui_mut().attach(root, tasks_container)?;
-
-        ctx.driver.ui_mut().show(window)?;
-        ctx.driver.ui_mut().show(input_row)?;
-        ctx.driver.ui_mut().show(task_input)?;
-        ctx.driver.ui_mut().show(add_btn)?;
-        ctx.driver.ui_mut().show(filter_row)?;
-        ctx.driver.ui_mut().show(filter_all_btn)?;
-        ctx.driver.ui_mut().show(filter_active_btn)?;
-        ctx.driver.ui_mut().show(filter_completed_btn)?;
-        ctx.driver.ui_mut().show(status_label)?;
-        ctx.driver.ui_mut().show(data_list)?;
-        ctx.driver.ui_mut().show(tasks_container)?;
-
+            .compute_layout(board.widgets.window, 980.0, 640.0)?;
         Ok(Self {
-            window,
-            task_input,
-            add_btn,
-            filter_all_btn,
-            filter_active_btn,
-            filter_completed_btn,
-            data_list,
-            status_label,
-            tasks_container,
-            tasks: Vec::new(),
-            next_task_id: 1,
-            filter: TodoFilter::All,
+            board,
             last_event_idx: 0,
         })
-    }
-
-    fn refresh_view(&self, ctx: &mut ScenarioContext) -> GuiResult<()> {
-        let visible_items: Vec<String> = self
-            .tasks
-            .iter()
-            .filter(|t| match self.filter {
-                TodoFilter::All => true,
-                TodoFilter::Active => !t.completed,
-                TodoFilter::Completed => t.completed,
-            })
-            .map(|t| t.title.clone())
-            .collect();
-
-        // Update task checkbox visibility
-        for task in &self.tasks {
-            let visible = match self.filter {
-                TodoFilter::All => true,
-                TodoFilter::Active => !task.completed,
-                TodoFilter::Completed => task.completed,
-            };
-            if visible {
-                ctx.driver.ui_mut().show(task.checkbox_id)?;
-            } else {
-                ctx.driver.ui_mut().hide(task.checkbox_id)?;
-            }
-        }
-
-        // Update DataList items
-        ctx.driver
-            .ui_mut()
-            .set_data_list_items(self.data_list, &visible_items)?;
-
-        // Update status label
-        let active_count = self.tasks.iter().filter(|t| !t.completed).count();
-        let completed_count = self.tasks.iter().filter(|t| t.completed).count();
-        let status_msg = match self.filter {
-            TodoFilter::All => format!(
-                "Total: {} tasks ({} active, {} completed)",
-                self.tasks.len(),
-                active_count,
-                completed_count
-            ),
-            TodoFilter::Active => format!("Showing {} active task(s)", visible_items.len()),
-            TodoFilter::Completed => format!("Showing {} completed task(s)", visible_items.len()),
-        };
-        ctx.driver
-            .ui_mut()
-            .set_text(self.status_label, &status_msg)?;
-
-        Ok(())
     }
 
     fn sync(&mut self, ctx: &mut ScenarioContext) -> GuiResult<()> {
         let events = ctx.events();
         for ev in &events[self.last_event_idx..] {
-            match ev {
-                UiEvent::Clicked { widget_id } if *widget_id == self.add_btn => {
-                    let input_text = ctx
-                        .driver
-                        .ui()
-                        .widget(self.task_input)
-                        .and_then(|s| s.text.clone())
-                        .unwrap_or_default();
-                    if !input_text.trim().is_empty() {
-                        let id = self.next_task_id;
-                        self.next_task_id += 1;
-                        let cb = ctx
-                            .driver
-                            .ui_mut()
-                            .create(WidgetKind::Checkbox, Some(&input_text))?;
-                        ctx.driver.ui_mut().attach(self.tasks_container, cb)?;
-                        ctx.driver.ui_mut().show(cb)?;
-                        self.tasks.push(TodoTaskItem {
-                            id,
-                            title: input_text.clone(),
-                            completed: false,
-                            checkbox_id: cb,
-                        });
-                        ctx.driver.ui_mut().set_text(self.task_input, "")?;
-                        ctx.driver
-                            .ui_mut()
-                            .set_text_selection(self.task_input, 0, 0)?;
-                        self.refresh_view(ctx)?;
-                    }
-                }
-                UiEvent::Toggled { widget_id, checked } => {
-                    if let Some(task) = self.tasks.iter_mut().find(|t| t.checkbox_id == *widget_id)
-                    {
-                        task.completed = *checked;
-                        self.refresh_view(ctx)?;
-                    }
-                }
-                UiEvent::Clicked { widget_id } if *widget_id == self.filter_all_btn => {
-                    self.filter = TodoFilter::All;
-                    self.refresh_view(ctx)?;
-                }
-                UiEvent::Clicked { widget_id } if *widget_id == self.filter_active_btn => {
-                    self.filter = TodoFilter::Active;
-                    self.refresh_view(ctx)?;
-                }
-                UiEvent::Clicked { widget_id } if *widget_id == self.filter_completed_btn => {
-                    self.filter = TodoFilter::Completed;
-                    self.refresh_view(ctx)?;
-                }
-                _ => {}
-            }
+            let actions = self.board.handle_event(ev.clone());
+            self.board.apply(&actions);
         }
+        self.board.render(ctx.driver.ui_mut())?;
+        ctx.driver
+            .ui_mut()
+            .compute_layout(self.board.widgets.window, 980.0, 640.0)?;
         self.last_event_idx = events.len();
         Ok(())
     }
@@ -462,31 +256,49 @@ fn run_todo_board_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     ctx.step("Launch todo board application state");
     let mut app = TodoAppState::build(ctx)?;
 
+    // Initial state verification
+    let win = ctx.driver.expect_one(&Locator::kind(WidgetKind::Window))?;
+    assert_eq!(win.text(ctx.driver)?, "Task Board — Native GUI");
+    let initial_status = ctx
+        .driver
+        .expect_one(&Locator::id(app.board.widgets.status))?;
+    assert_eq!(
+        initial_status.text(ctx.driver)?,
+        todo_board::status_text(&app.board.state)
+    );
+    let initial_progress = ctx.driver.expect_one(&Locator::text("0%"))?;
+    assert_eq!(initial_progress.text(ctx.driver)?, "0%");
+
+    ctx.step("Add first task item");
     let input = ctx
         .driver
         .expect_one(&Locator::kind(WidgetKind::TextInput))?;
     let add_btn = ctx.driver.expect_one(&Locator::text("Add Task"))?;
 
-    ctx.step("Add first task item");
     input.type_text(ctx.driver, "Write reference e2e tests")?;
     add_btn.click(ctx.driver)?;
     app.sync(ctx)?;
 
-    // Verify task item created
-    let cb1 = ctx
+    assert_eq!(app.board.state.todo.len(), 1);
+    assert_eq!(app.board.state.todo[0].title, "Write reference e2e tests");
+    let status = ctx
         .driver
-        .expect_one(&Locator::text("Write reference e2e tests"))?;
-    assert_eq!(cb1.is_checked(ctx.driver)?, false);
-    assert_eq!(app.tasks.len(), 1);
+        .expect_one(&Locator::id(app.board.widgets.status))?;
+    assert_eq!(
+        status.text(ctx.driver)?,
+        todo_board::status_text(&app.board.state)
+    );
 
-    // Verify data list count and items
-    let list_spec = ctx
+    let todo_list = ctx
+        .driver
+        .expect_one(&Locator::id(app.board.widgets.todo.list))?;
+    let todo_list_spec = ctx
         .driver
         .ui()
-        .widget(app.data_list)
-        .expect("data list spec");
+        .widget(app.board.widgets.todo.list)
+        .expect("todo list spec");
     assert_eq!(
-        list_spec.data_list_items,
+        todo_list_spec.data_list_items,
         vec!["Write reference e2e tests".to_string()]
     );
 
@@ -495,105 +307,89 @@ fn run_todo_board_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     add_btn.click(ctx.driver)?;
     app.sync(ctx)?;
 
-    let cb2 = ctx
+    assert_eq!(app.board.state.todo.len(), 2);
+    let status2 = ctx
         .driver
-        .expect_one(&Locator::text("Ship Native GUI release"))?;
-    assert_eq!(cb2.is_checked(ctx.driver)?, false);
-    assert_eq!(app.tasks.len(), 2);
-
-    let list_spec = ctx
-        .driver
-        .ui()
-        .widget(app.data_list)
-        .expect("data list spec");
+        .expect_one(&Locator::id(app.board.widgets.status))?;
     assert_eq!(
-        list_spec.data_list_items,
-        vec![
-            "Write reference e2e tests".to_string(),
-            "Ship Native GUI release".to_string()
-        ]
+        status2.text(ctx.driver)?,
+        todo_board::status_text(&app.board.state)
     );
 
-    ctx.step("Toggle completion checkbox on first task");
-    cb1.check(ctx.driver, true)?;
-    app.sync(ctx)?;
-    assert_eq!(cb1.is_checked(ctx.driver)?, true);
-    assert_eq!(cb2.is_checked(ctx.driver)?, false);
-
-    let status = ctx
-        .driver
-        .expect_one(&Locator::text("Total: 2 tasks (1 active, 1 completed)"))?;
-    assert_eq!(
-        status.text(ctx.driver)?,
-        "Total: 2 tasks (1 active, 1 completed)"
-    );
-
-    ctx.step("Filter active tasks and verify visible items update");
-    let active_filter = ctx.driver.expect_one(&Locator::text("Active"))?;
-    active_filter.click(ctx.driver)?;
+    ctx.step("Move first task from To Do to In Progress");
+    todo_list.select(ctx.driver, 0)?;
     app.sync(ctx)?;
 
-    assert_eq!(cb1.is_visible(ctx.driver)?, false);
-    assert_eq!(cb2.is_visible(ctx.driver)?, true);
-
-    let list_spec = ctx
+    let todo_move_right = ctx
         .driver
-        .ui()
-        .widget(app.data_list)
-        .expect("data list spec");
-    assert_eq!(
-        list_spec.data_list_items,
-        vec!["Ship Native GUI release".to_string()]
-    );
-    let active_status = ctx
-        .driver
-        .expect_one(&Locator::text("Showing 1 active task(s)"))?;
-    assert_eq!(active_status.text(ctx.driver)?, "Showing 1 active task(s)");
-
-    ctx.step("Filter completed tasks and verify visible items update");
-    let completed_filter = ctx.driver.expect_one(&Locator::text("Completed"))?;
-    completed_filter.click(ctx.driver)?;
+        .expect_one(&Locator::id(app.board.widgets.todo.move_right))?;
+    todo_move_right.click(ctx.driver)?;
     app.sync(ctx)?;
 
-    assert_eq!(cb1.is_visible(ctx.driver)?, true);
-    assert_eq!(cb2.is_visible(ctx.driver)?, false);
-
-    let list_spec = ctx
-        .driver
-        .ui()
-        .widget(app.data_list)
-        .expect("data list spec");
+    assert_eq!(app.board.state.todo.len(), 1);
+    assert_eq!(app.board.state.in_progress.len(), 1);
     assert_eq!(
-        list_spec.data_list_items,
-        vec!["Write reference e2e tests".to_string()]
-    );
-    let completed_status = ctx
-        .driver
-        .expect_one(&Locator::text("Showing 1 completed task(s)"))?;
-    assert_eq!(
-        completed_status.text(ctx.driver)?,
-        "Showing 1 completed task(s)"
+        app.board.state.in_progress[0].title,
+        "Write reference e2e tests"
     );
 
-    ctx.step("Filter all tasks and verify all items visible");
-    let all_filter = ctx.driver.expect_one(&Locator::text("All"))?;
-    all_filter.click(ctx.driver)?;
+    ctx.step("Move task from In Progress to Done");
+    let in_progress_list = ctx
+        .driver
+        .expect_one(&Locator::id(app.board.widgets.in_progress.list))?;
+    in_progress_list.select(ctx.driver, 0)?;
     app.sync(ctx)?;
 
-    assert_eq!(cb1.is_visible(ctx.driver)?, true);
-    assert_eq!(cb2.is_visible(ctx.driver)?, true);
-
-    let list_spec = ctx
+    let in_progress_move_right = ctx
         .driver
-        .ui()
-        .widget(app.data_list)
-        .expect("data list spec");
+        .expect_one(&Locator::id(app.board.widgets.in_progress.move_right))?;
+    in_progress_move_right.click(ctx.driver)?;
+    app.sync(ctx)?;
+
+    assert_eq!(app.board.state.in_progress.len(), 0);
+    assert_eq!(app.board.state.done.len(), 1);
+    assert_eq!(app.board.state.done[0].title, "Write reference e2e tests");
+
+    let progress_label = ctx.driver.expect_one(&Locator::text("50%"))?;
+    assert_eq!(progress_label.text(ctx.driver)?, "50%");
+
+    ctx.step("Clear Done tasks and verify board state");
+    let clear_done_btn = ctx.driver.expect_one(&Locator::text("Clear Done"))?;
+    clear_done_btn.click(ctx.driver)?;
+    app.sync(ctx)?;
+
+    assert_eq!(app.board.state.done.len(), 0);
+    assert_eq!(app.board.state.todo.len(), 1);
+    let final_status = ctx
+        .driver
+        .expect_one(&Locator::id(app.board.widgets.status))?;
     assert_eq!(
-        list_spec.data_list_items,
-        vec![
-            "Write reference e2e tests".to_string(),
-            "Ship Native GUI release".to_string()
-        ]
+        final_status.text(ctx.driver)?,
+        todo_board::status_text(&app.board.state)
+    );
+
+    ctx.step("Verify key rendered layout invariants on TodoBoard");
+    let ui = ctx.driver.ui();
+    let parent = |widget| {
+        ui.widget(widget)
+            .and_then(|spec| spec.parent)
+            .expect("widget parent")
+    };
+    let title_rect = ui.layout_rect(app.board.widgets.title)?;
+    let add_rect = ui.layout_rect(app.board.widgets.add_button)?;
+    let todo_header = ui.layout_rect(app.board.widgets.todo.header)?;
+    let todo_action = ui.layout_rect(parent(app.board.widgets.todo.move_left))?;
+    let todo_list_rect = ui.layout_rect(app.board.widgets.todo.list)?;
+
+    assert!(title_rect.height >= 36.0, "header collapsed: {title_rect:?}");
+    assert!(add_rect.height >= 36.0, "add row collapsed: {add_rect:?}");
+    assert!(
+        todo_action.y >= todo_header.y + todo_header.height,
+        "action row overlaps header"
+    );
+    assert!(
+        todo_list_rect.y >= todo_action.y + todo_action.height,
+        "task list overlaps action row"
     );
 
     Ok(())
