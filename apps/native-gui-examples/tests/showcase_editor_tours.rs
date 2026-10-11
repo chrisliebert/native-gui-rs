@@ -276,6 +276,40 @@ fn todo_board_layout_keeps_header_and_add_row_above_columns() {
         column_list.y >= column_header.y + column_header.height,
         "column list {column_list:?} overlaps its header {column_header:?}"
     );
+
+    for col in [board.widgets.todo, board.widgets.in_progress, board.widgets.done] {
+        let header = rect(col.header);
+        let action_row = rect(parent(col.move_left));
+        let move_left = rect(col.move_left);
+        let move_right = rect(col.move_right);
+        let delete = rect(col.delete);
+        let list = rect(col.list);
+
+        assert!(
+            action_row.height >= 32.0,
+            "column action row collapsed: {action_row:?}"
+        );
+        assert!(
+            action_row.y >= header.y + header.height,
+            "column action row {action_row:?} overlaps header {header:?}"
+        );
+        assert!(
+            list.y >= action_row.y + action_row.height,
+            "column list {list:?} overlaps action row {action_row:?}"
+        );
+        assert!(
+            move_left.height >= 24.0,
+            "move_left button collapsed: {move_left:?}"
+        );
+        assert!(
+            move_right.height >= 24.0,
+            "move_right button collapsed: {move_right:?}"
+        );
+        assert!(
+            delete.height >= 24.0,
+            "delete button collapsed: {delete:?}"
+        );
+    }
 }
 
 #[test]
