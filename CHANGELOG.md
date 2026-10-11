@@ -7,6 +7,8 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- Verified live VoiceOver screen reader accessibility and dynamic AT notification hierarchy on macOS (B-1122):
+  Audited live AppKit accessibility element exposure across native controls (`Button`, `Label`, `TextInput`, `TextArea`, `Checkbox`, `ComboBox`, `ProgressBar`, and `DataGrid`), verified dynamic value/text/focus/announcement notifications, and confirmed spoken speech synthesis with VoiceOver active.
 - Fixed Cocoa `TextInput` edits not reaching applications as `TextChanged`.
   The retained field delegate now keeps wizard validation and the Next button
   synchronized while typing, even when completion suggestions are disabled
