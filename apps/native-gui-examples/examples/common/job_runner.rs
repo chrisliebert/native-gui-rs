@@ -10,8 +10,8 @@
 #![allow(dead_code)]
 
 use native_gui::{
-    Color, ContainerDirection, GuiResult, TaskToken, TextRun, TextStyle, Ui, UiProxy, WidgetId,
-    WidgetKind,
+    Color, ContainerDirection, GuiResult, IconRole, TaskToken, TextRun, TextStyle, Ui, UiProxy,
+    WidgetId, WidgetKind,
 };
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
@@ -1354,14 +1354,17 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     let run_btn = ui.create(WidgetKind::Button, Some("▶ Run All"))?;
     ui.attach(toolbar_row, run_btn)?;
     ui.set_size(run_btn, 100, 28)?;
+    ui.set_icon(run_btn, Some(IconRole::Play))?;
 
     let stop_btn = ui.create(WidgetKind::Button, Some("⏹ Stop All"))?;
     ui.attach(toolbar_row, stop_btn)?;
     ui.set_size(stop_btn, 100, 28)?;
+    ui.set_icon(stop_btn, Some(IconRole::Stop))?;
 
     let clear_btn = ui.create(WidgetKind::Button, Some("🗑 Clear / Reset"))?;
     ui.attach(toolbar_row, clear_btn)?;
     ui.set_size(clear_btn, 120, 28)?;
+    ui.set_icon(clear_btn, Some(IconRole::Delete))?;
 
     let dec_concurrency_btn = ui.create(WidgetKind::Button, Some("[-]"))?;
     ui.attach(toolbar_row, dec_concurrency_btn)?;
@@ -1440,10 +1443,13 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.set_container_gap(editor_buttons, 6)?;
     ui.attach(left_col, editor_buttons)?;
     let new_job_btn = ui.create(WidgetKind::Button, Some("New"))?;
+    ui.set_icon(new_job_btn, Some(IconRole::New))?;
     ui.attach(editor_buttons, new_job_btn)?;
     let add_job_btn = ui.create(WidgetKind::Button, Some("Add Job"))?;
+    ui.set_icon(add_job_btn, Some(IconRole::New))?;
     ui.attach(editor_buttons, add_job_btn)?;
     let save_job_btn = ui.create(WidgetKind::Button, Some("Save Changes"))?;
+    ui.set_icon(save_job_btn, Some(IconRole::Save))?;
     ui.attach(editor_buttons, save_job_btn)?;
 
     let jobs_list = ui.create(WidgetKind::DataList, None)?;

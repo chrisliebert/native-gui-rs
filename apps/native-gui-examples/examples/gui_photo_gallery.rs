@@ -41,8 +41,8 @@ fn main() {
     use std::time::{Duration, Instant};
 
     use native_gui::{
-        Backend, Color, ContainerDirection, FileChooserMode, ImageFit, RowSet, TaskEvent, Ui,
-        UiEvent, WidgetId, WidgetKind,
+        Backend, Color, ContainerDirection, FileChooserMode, IconRole, ImageFit, RowSet,
+        TaskEvent, Ui, UiEvent, WidgetId, WidgetKind,
     };
     use photo_gallery::library::{PhotoId, PhotoSource, RealPhotoSource, ScanOutcome};
     use photo_gallery::ratings::{RatingsStore, StoreLoad};
@@ -697,6 +697,8 @@ fn main() {
         .expect("create clear rating");
     ui.set_accessible_name(clear_rating, "Clear rating")
         .expect("clear rating name");
+    ui.set_icon(clear_rating, Some(IconRole::Delete))
+        .expect("clear rating icon");
     let favorite_check = ui
         .create(WidgetKind::Checkbox, Some("Favorite"))
         .expect("create favorite");
@@ -749,16 +751,22 @@ fn main() {
         .expect("create viewer prev");
     ui.set_tooltip(viewer_prev, "← Previous (Left arrow)")
         .expect("prev tooltip");
+    ui.set_icon(viewer_prev, Some(IconRole::NavigateBack))
+        .expect("prev icon");
     let viewer_play = ui
         .create(WidgetKind::Button, Some("Play"))
         .expect("create viewer play");
     ui.set_tooltip(viewer_play, "Play / pause the slideshow (Space)")
         .expect("play tooltip");
+    ui.set_icon(viewer_play, Some(IconRole::Play))
+        .expect("play icon");
     let viewer_next = ui
         .create(WidgetKind::Button, Some("→"))
         .expect("create viewer next");
     ui.set_tooltip(viewer_next, "Next (Right arrow)")
         .expect("next tooltip");
+    ui.set_icon(viewer_next, Some(IconRole::NavigateForward))
+        .expect("next icon");
     let viewer_fit = ui
         .create(WidgetKind::Button, Some("Fit"))
         .expect("create viewer fit");
@@ -796,19 +804,27 @@ fn main() {
         .expect("create open chooser");
     ui.set_file_chooser_mode(open_chooser, FileChooserMode::PickFolder)
         .expect("folder picker");
+    ui.set_icon(open_chooser, Some(IconRole::Folder))
+        .expect("open icon");
     ui.set_size(open_chooser, 130, 28)
         .expect("open chooser size");
     let rescan_btn = ui
         .create(WidgetKind::Button, Some("Rescan"))
         .expect("create rescan");
+    ui.set_icon(rescan_btn, Some(IconRole::Refresh))
+        .expect("rescan icon");
     ui.set_size(rescan_btn, 80, 28).expect("rescan size");
     let prev_btn = ui
         .create(WidgetKind::Button, Some("<"))
         .expect("create prev page");
+    ui.set_icon(prev_btn, Some(IconRole::NavigateBack))
+        .expect("prev icon");
     ui.set_size(prev_btn, 36, 28).expect("prev size");
     let next_btn = ui
         .create(WidgetKind::Button, Some(">"))
         .expect("create next page");
+    ui.set_icon(next_btn, Some(IconRole::NavigateForward))
+        .expect("next icon");
     ui.set_size(next_btn, 36, 28).expect("next size");
     let page_label = ui
         .create(WidgetKind::Label, Some("Page 1 / 1"))

@@ -14,7 +14,8 @@ mod socket_chat_core;
 
 use native_gui::app::{self, App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiError, GuiResult, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiError, GuiResult, IconRole, TaskEvent, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 use socket_chat_core::{
     shared_transcript, spawn_chat, ChatConfig, ChatHandle, ChatTargets, EchoServer,
@@ -137,6 +138,7 @@ impl<B: Backend> App<B> for SocketChatApp {
         let send = ui.create(WidgetKind::Button, Some("Send"))?;
         ui.attach(input_row, send)?;
         ui.set_size(send, 74, 28)?;
+        ui.set_icon(send, Some(IconRole::Play))?;
 
         let action_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(action_row, ContainerDirection::Horizontal)?;
@@ -145,10 +147,12 @@ impl<B: Backend> App<B> for SocketChatApp {
         let disconnect = ui.create(WidgetKind::Button, Some("Disconnect"))?;
         ui.attach(action_row, disconnect)?;
         ui.set_size(disconnect, 110, 28)?;
+        ui.set_icon(disconnect, Some(IconRole::Stop))?;
 
         let reconnect = ui.create(WidgetKind::Button, Some("Reconnect"))?;
         ui.attach(action_row, reconnect)?;
         ui.set_size(reconnect, 110, 28)?;
+        ui.set_icon(reconnect, Some(IconRole::Refresh))?;
 
         let hint = ui.create(
             WidgetKind::Label,

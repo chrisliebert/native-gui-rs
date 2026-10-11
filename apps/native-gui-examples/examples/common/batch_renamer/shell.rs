@@ -8,8 +8,8 @@ use super::{
 };
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, FileChooserMode, GuiError, GuiResult, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, ContainerDirection, FileChooserMode, GuiError, GuiResult, IconRole, Ui, UiEvent,
+    WidgetId, WidgetKind,
 };
 use std::path::{Path, PathBuf};
 
@@ -233,6 +233,7 @@ impl<B: Backend> App<B> for RenamerApp {
             "Choose one directory",
         )?;
         ui.set_file_chooser_mode(folder, FileChooserMode::PickFolder)?;
+        ui.set_icon(folder, Some(IconRole::Folder))?;
         child(
             ui,
             root,
@@ -258,9 +259,13 @@ impl<B: Backend> App<B> for RenamerApp {
         ui.set_container_direction(actions, ContainerDirection::Horizontal)?;
         ui.set_container_gap(actions, 8)?;
         let preview = child(ui, actions, WidgetKind::Button, "Preview")?;
+        ui.set_icon(preview, Some(IconRole::Search))?;
         let recheck = child(ui, actions, WidgetKind::Button, "Recheck metadata only")?;
+        ui.set_icon(recheck, Some(IconRole::Refresh))?;
         let clear = child(ui, actions, WidgetKind::Button, "Discard preview")?;
+        ui.set_icon(clear, Some(IconRole::Delete))?;
         let apply = child(ui, actions, WidgetKind::Button, "Apply (guarded)")?;
+        ui.set_icon(apply, Some(IconRole::Play))?;
         ui.set_enabled(apply, false)?;
         ui.set_accessible_description(apply, APPLY_GATE)?;
         let rows = child(
