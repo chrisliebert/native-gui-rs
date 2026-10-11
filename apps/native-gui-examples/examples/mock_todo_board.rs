@@ -4,6 +4,7 @@
 //! Proves the state machine and render sync without a display — this is
 //! what CI runs.
 
+use native_gui::artprov::IconRole;
 use native_gui::backend::mock::MockBackend;
 use native_gui::{Ui, UiEvent};
 
@@ -20,6 +21,28 @@ fn main() {
     ui.set_layout_root(board.widgets.window)
         .expect("layout root");
     ui.show(board.widgets.window).expect("show");
+
+    // ARTPROV action icons (B-1149).
+    assert_eq!(
+        ui.widget(board.widgets.add_button).and_then(|w| w.icon),
+        Some(IconRole::New)
+    );
+    assert_eq!(
+        ui.widget(board.widgets.clear_done_button).and_then(|w| w.icon),
+        Some(IconRole::Delete)
+    );
+    assert_eq!(
+        ui.widget(board.widgets.column(Column::ToDo).move_left).and_then(|w| w.icon),
+        Some(IconRole::NavigateBack)
+    );
+    assert_eq!(
+        ui.widget(board.widgets.column(Column::ToDo).move_right).and_then(|w| w.icon),
+        Some(IconRole::NavigateForward)
+    );
+    assert_eq!(
+        ui.widget(board.widgets.column(Column::ToDo).delete).and_then(|w| w.icon),
+        Some(IconRole::Delete)
+    );
 
     // Seed three tasks.
     let (mutations, quit) = board.apply(&[

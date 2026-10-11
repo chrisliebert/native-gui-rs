@@ -257,12 +257,13 @@ generation rejection, pause/resume and cancellation with real temporary
 files. The `gui_log_viewer` shell opens and tails a selected file, filters by
 severity or literal text, and lets you inspect and copy a selected multiline
 entry. Its controls use stock-art roles for opening, pause/resume, severity,
-and copy actions; each displayed row includes a single severity label.
+and copy actions; informational, warning, and error rows use blue, yellow, and
+red severity markers respectively. Clicking a row selects its full multiline detail.
 `apps/native-gui-examples/tests/log_viewer.rs` includes a 10,000-entry burst,
-Mock selection and clipboard workflows, and a shell check for icon roles,
-pause/resume state, and row formatting. The native-host interaction acceptance
-is tracked separately from these Mock contracts; bounded core tests alone do
-not establish native latency.
+Mock selection and clipboard workflows, and shell checks for icon roles,
+severity colors, pause/resume state, and row selection. The native-host
+interaction acceptance is tracked separately from these Mock contracts;
+bounded core tests alone do not establish native latency.
 
 ## Why there is no async runtime
 
