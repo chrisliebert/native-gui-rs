@@ -15,8 +15,8 @@ use native_gui::declarative::{
     Button, Container, DeclarativeUi, Image, Label, ListView, TextInput, Window,
 };
 use native_gui::{
-    Backend, Color, ColumnSpec, GuiError, GuiResult, ImageFit, LabelWrap, TaskEvent, TaskId, Theme,
-    ThemeMode, ThemeOverride, Ui, UiEvent, UiProxy, WidgetId,
+    Backend, Color, ColumnSpec, GuiError, GuiResult, IconRole, ImageFit, LabelWrap, TaskEvent,
+    TaskId, Theme, ThemeMode, ThemeOverride, Ui, UiEvent, UiProxy, WidgetId,
 };
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
@@ -518,24 +518,28 @@ impl<B: Backend> App<B> for ExampleBrowser {
                                                 Button::new("▶  Launch example")
                                                     .size(190.0, 38.0)
                                                     .bg_color(PLATFORM_BLUE)
+                                                    .icon(IconRole::Play)
                                                     .bind_id(&mut ids.launch),
                                             )
                                             .child(
                                                 Button::new("Copy command")
                                                     .size(140.0, 38.0)
                                                     .bg_color(SURFACE_RAISED)
+                                                    .icon(IconRole::Copy)
                                                     .bind_id(&mut ids.copy),
                                             )
                                             .child(
                                                 Button::new("View source")
                                                     .size(130.0, 38.0)
                                                     .bg_color(SURFACE_RAISED)
+                                                    .icon(IconRole::File)
                                                     .bind_id(&mut ids.source),
                                             )
                                             .child(
                                                 Button::new("Widget docs")
                                                     .size(130.0, 38.0)
                                                     .bg_color(SURFACE_RAISED)
+                                                    .icon(IconRole::Help)
                                                     .bind_id(&mut ids.docs),
                                             ),
                                     )
