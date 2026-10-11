@@ -534,7 +534,11 @@ pub fn compute_multi_line_flex(
             let item_align = effective_align_self(&item.style, container_style);
             let cross_dim = if is_row { item.style.size.height } else { item.style.size.width };
 
-            if cross_dim.is_auto() && item_align == AlignSelf::Stretch && line_cross_sz > 0.0 {
+            if cross_dim.is_auto()
+                && item.style.aspect_ratio.is_none()
+                && item_align == AlignSelf::Stretch
+                && line_cross_sz > 0.0
+            {
                 let margin_cross = if is_row {
                     item.margin.top + item.margin.bottom
                 } else {
@@ -846,7 +850,10 @@ fn resolve_cross_axis_sizes(
             }
         }
 
-        if item_align == AlignSelf::Stretch && inner_cross > 0.0 {
+        if item.style.aspect_ratio.is_none()
+            && item_align == AlignSelf::Stretch
+            && inner_cross > 0.0
+        {
             let margin_cross = if is_row {
                 item.margin.top + item.margin.bottom
             } else {
