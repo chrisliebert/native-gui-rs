@@ -275,10 +275,10 @@
       "width": 798
     },
     "widgets/gui_tray_icon.png": {
-      "height": 352,
-      "mean_gray": 210.7,
-      "phash": "a9aba9a181abfe05",
-      "sha256": "0a9e3ae7754e4521261f6a8963010a55f14ee28a28ae0f9f3fa562bba84cf62f",
+      "height": 359,
+      "mean_gray": 207.4,
+      "phash": "a5ab2ba181abfe05",
+      "sha256": "798691b75947e45c1b413cf33db440da61f4cb956af996523420f9397b3f4bde",
       "width": 562
     },
     "widgets/gui_vulkan_paint.png": {
@@ -324,11 +324,11 @@
       "width": 626
     },
     "widgets/gui_widget_color_dialog.png": {
-      "height": 240,
-      "mean_gray": 241.2,
-      "phash": "b8b8b8b8b8b8b8a9",
-      "sha256": "72671a202382a0fc122e169d6a5f4083033719e9550803b59b011bdb45f00856",
-      "width": 420
+      "height": 259,
+      "mean_gray": 244.1,
+      "phash": "070498b8fbfefc01",
+      "sha256": "d08cf197761b45ec1a82345e10a418bca809581e932f3d2df64867cdc822b6ba",
+      "width": 422
     },
     "widgets/gui_widget_combo_box.png": {
       "height": 473,
@@ -387,11 +387,11 @@
       "width": 626
     },
     "widgets/gui_widget_font_dialog.png": {
-      "height": 240,
-      "mean_gray": 241.3,
-      "phash": "f0f0f0f0f0f0f0a9",
-      "sha256": "9e0976cbfb2e88ce1b5e56f669b6162768ff1835dae28cd5a6006f1e66840612",
-      "width": 420
+      "height": 259,
+      "mean_gray": 243.9,
+      "phash": "0704d8d8bbfefc01",
+      "sha256": "3f0d1982e2ec687c45e6ad520469294335f13bbd2541b42fb5cbe737eb1b67d3",
+      "width": 422
     },
     "widgets/gui_widget_group_box.png": {
       "height": 473,
@@ -527,7 +527,7 @@
       "width": 626
     }
   },
-  "generated": "2026-10-09T19:09:36Z",
+  "generated": "2026-10-11T05:48:56Z",
   "generator": "scripts/visual_regression.py",
   "lane": "windows",
   "schema": "native-gui-visual-baselines/1",
