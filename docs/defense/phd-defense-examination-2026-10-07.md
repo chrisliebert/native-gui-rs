@@ -5,7 +5,7 @@
 
 ## Dissertation: *Cocoa Event-Loop Feedback Invariants, Sizing Contract Homomorphism, and Typography Affordance Soundness*
 
-**Candidate:** The `nrg` Core Architecture & Runtime Systems Working Group  
+**Candidate:** The `Native GUI` Core Architecture & Runtime Systems Working Group  
 **Academic Body:** Department of Computer Science & Software Systems Engineering  
 **Degree Sought:** Doctor of Philosophy in Computer Science  
 **Date of Examination:** 2026-10-07  
@@ -72,7 +72,7 @@ This restored `gui_photo_gallery`'s sidebar to full 180px width and rating butto
 "In `apps/native-gui-examples/examples/common/sqlite_explorer.rs`, two distinct visual defects degrade user experience:
 1. **Focus Ring Clipping (B-1053):** On Cocoa, `NSTableView` draws a 3px blue focus ring outside its content bounds. Because `table_list` had no container gap and unreserved height, the focus ring overlapped the adjacent `Schema Details` and `ER Diagram` buttons.
 2. **Diagrammatic Typography Alignment (B-1054):** The SQLite Explorer ER diagram generates box-drawing ASCII diagrams (`+---+`, `|   |`). Because `schema_info` is an ordinary `TextArea`, Cocoa and GTK render it in proportional system fonts (`Helvetica` / `San Francisco`), causing borders and table columns to misalign hopelessly.
-Why does `nrg` lack a portable `set_monospace` property on text-bearing widgets, and how should it be structured across backends?"
+Why does `Native GUI` lack a portable `set_monospace` property on text-bearing widgets, and how should it be structured across backends?"
 
 **Candidate Defense:**  
 "Prof. Thorne identifies a critical gap in text rendering. We propose:

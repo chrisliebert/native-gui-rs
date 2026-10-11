@@ -3,7 +3,7 @@
 > [!NOTE]
 > **Synthetic AI Adversarial Review Notice:** All "Doctoral Dissertations", "PhD Defenses", "Examination Boards", "Academic Bodies", and named "Professors" in this document are **fictional, synthetic evaluation personas created via AI system prompts**. They do not represent real human beings, accredited academic institutions, or genuine doctoral degree proceedings. This simulation is an internal AI engineering evaluation methodology (formalized in `.agents/skills/phd-review/SKILL.md`) designed to conduct rigorous, multi-perspective adversarial code audits and derive actionable backlog items.
 
-## Dissertation: *nrg — A Compile-Time Backend-Polymorphic Architecture for Genuinely Native Cross-Platform Desktop GUI in Rust*
+## Dissertation: *Native GUI — A Compile-Time Backend-Polymorphic Architecture for Genuinely Native Cross-Platform Desktop GUI in Rust*
 
 **Candidate:** Chris Liebert
 **Date of Re-Examination:** September 16, 2026
@@ -449,7 +449,7 @@ Eight issues were found in the book review (B-402 through B-409), including a "2
 
 | System | Architecture | Test Oracle | Native Controls | Widget Count | Book/Docs |
 |---|---|---|---|---|---|
-| **nrg** | Compile-time backend polymorphism; 80-method trait | MockBackend (489 tests); L0–L4 matrix | Win32, GTK4, Cocoa (dev) | 30 | 240-page book + widget reference |
+| **Native GUI** | Compile-time backend polymorphism; 80-method trait | MockBackend (489 tests); L0–L4 matrix | Win32, GTK4, Cocoa (dev) | 30 | 240-page book + widget reference |
 | **wxWidgets** | Runtime C++ inheritance; platform factories | cppunit; no headless oracle | Win32, GTK, Cocoa, Qt | ~80 | Extensive wiki + wxBook |
 | **Qt** | MOC-compiled signals/slots; QPA abstraction | QTestLib; limited headless | Extensive; Qt Quick draws its own | ~200 | Commercial-grade docs |
 | **GTK4** | GObject type system; CSS styling | GLib test framework | GTK only | ~100 | Reference docs |

@@ -28,7 +28,7 @@
 
 ## 1.1 Abstract
 
-This dissertation presents `nrg`, a cross-platform native GUI library in Rust that compiles a single shared widget API down to native Win32 (Windows), GTK4 (Linux), and Cocoa/AppKit (macOS) controls, plus a headless `MockBackend` for deterministic testing. The architecture resolves the *Native Convergence Trilemma*: achieving genuine OS-native controls, cross-platform behavioral parity, and zero-cost compile-time backend dispatch simultaneously — without recourse to web engines, canvas rendering, or inter-process communication.
+This dissertation presents `Native GUI`, a cross-platform native GUI library in Rust that compiles a single shared widget API down to native Win32 (Windows), GTK4 (Linux), and Cocoa/AppKit (macOS) controls, plus a headless `MockBackend` for deterministic testing. The architecture resolves the *Native Convergence Trilemma*: achieving genuine OS-native controls, cross-platform behavioral parity, and zero-cost compile-time backend dispatch simultaneously — without recourse to web engines, canvas rendering, or inter-process communication.
 
 ## 1.2 The Semantic Substrate
 
@@ -283,7 +283,7 @@ In practice, `Taffy::new_leaf` with a valid `Style` does not fail under normal c
 >
 > None of these dynamic notification paths exist in any backend. The `Backend` trait has no `post_accessible_notification` method. The `Ui::set_value` method updates `WidgetSpec.value` and calls `backend.set_value()` to update the native control, but it does not post any AT event.
 >
-> This means: nrg's controls are **invisible to screen readers during dynamic state changes.** A blind user operating a long-running task with a progress bar will hear nothing until they manually re-inspect the control."
+> This means: Native GUI's controls are **invisible to screen readers during dynamic state changes.** A blind user operating a long-running task with a progress bar will hear nothing until they manually re-inspect the control."
 
 **Candidate Rebuttal:**
 "Prof. Thorne's critique identifies the most consequential accessibility gap in the system.
@@ -373,7 +373,7 @@ $$\frac{\partial \mathcal{L}(T(r_j))}{\partial \Delta(r_i)} = \mathbf{0} \quad (
 
 Let $\mathcal{W}_B$ be the native wake primitive for backend $B$:
 
-$$\mathcal{W}_B = \begin{cases} \operatorname{PostMessageW}(\text{HWND}, \text{WM\_NRG\_WAKE}) & B = \text{Win32} \\ \operatorname{CFRunLoopWakeUp}(\operatorname{CFRunLoopGetMain}()) & B = \text{Cocoa} \\ \textbf{MISSING} & B = \text{GTK4} \\ \operatorname{AtomicBool::store}(\text{true}) & B = \text{Mock} \end{cases}$$
+$$\mathcal{W}_B = \begin{cases} \operatorname{PostMessageW}(\text{HWND}, \text{WM\_NATIVE\_GUI\_WAKE}) & B = \text{Win32} \\ \operatorname{CFRunLoopWakeUp}(\operatorname{CFRunLoopGetMain}()) & B = \text{Cocoa} \\ \textbf{MISSING} & B = \text{GTK4} \\ \operatorname{AtomicBool::store}(\text{true}) & B = \text{Mock} \end{cases}$$
 
 The liveness assertion:
 

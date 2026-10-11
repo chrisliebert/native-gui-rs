@@ -1,7 +1,7 @@
 # Doctoral Dissertation Defense Examination: Extended Windowing Capabilities, Modal Loops, and Transient Lifecycle Invariants (CAP-008 / B-1046)
 
 **Date:** 2026-10-07  
-**Candidate Architecture:** `nrg` Cross-Platform Native GUI Library (Rust)  
+**Candidate Architecture:** `Native GUI` Cross-Platform Native GUI Library (Rust)  
 **Document Series:** Formal Doctoral Defense Archive (`docs/defense/`)  
 **Scope:** Extended Windowing Capabilities, Re-Entrant Modal Loops, Transient Popup Lifecycle, and Observational Bisimulation (CAP-008 / B-1046 / B-573)
 
@@ -17,14 +17,14 @@
 
 ## 1. Executive Summary & Thesis Statement
 
-The candidate system, `nrg`, provides a shared, backend-agnostic GUI architecture in Rust compiling down to headless Mock, native Win32, native GTK4, and native Cocoa/AppKit controls. Following the foundational completion of the shared windowing contracts (CAP-008 Phase 1, B-1026) and Mock modal loops, the project now confronts the implementation of **CAP-008 Phase 2 Native Window Support (B-1046)** across Cocoa, Win32, and GTK.
+The candidate system, `Native GUI`, provides a shared, backend-agnostic GUI architecture in Rust compiling down to headless Mock, native Win32, native GTK4, and native Cocoa/AppKit controls. Following the foundational completion of the shared windowing contracts (CAP-008 Phase 1, B-1026) and Mock modal loops, the project now confronts the implementation of **CAP-008 Phase 2 Native Window Support (B-1046)** across Cocoa, Win32, and GTK.
 
 ### The Candidate Thesis
 > *A unified, cross-platform window management abstraction can support arbitrary nesting of modal loops, transient tool popups, and non-blocking splash screens while preserving affine Rust ownership safety (`!Send Ui`), deterministically bounded event dispatch, and observational bisimulation between headless Mock execution and native OS windowing runtimes.*
 
 ### The Board's Adversarial Inquest
 The Examination Board convened to stress-test the theoretical and empirical foundations of this thesis. Key tensions evaluated:
-1. **Re-Entrant Modal Loops vs. Cooperative Task Queues:** Native modal loops (Win32 `GetMessage` pumps, AppKit `runModalForWindow:`) hijack the thread's call stack. How does `nrg` ensure that asynchronous background tasks posted through `UiProxy` do not suffer starvation or out-of-order execution during modal sessions?
+1. **Re-Entrant Modal Loops vs. Cooperative Task Queues:** Native modal loops (Win32 `GetMessage` pumps, AppKit `runModalForWindow:`) hijack the thread's call stack. How does `Native GUI` ensure that asynchronous background tasks posted through `UiProxy` do not suffer starvation or out-of-order execution during modal sessions?
 2. **Formal Bisimulation Gap:** Does the synchronous in-memory model in `crates/native-gui-mock/tests/modal_loops.rs` bisimulate native asynchronous window manager messages (DWM, AppKit Window Server, Wayland compositors)?
 3. **Transient Popup and Sheet Destruction Invariants:** What ensures parent-child window close ordering and prevents dangling native window handles under abnormal termination?
 
@@ -50,7 +50,7 @@ The Examination Board convened to stress-test the theoretical and empirical foun
 If your main thread is trapped inside an AppKit or Win32 native modal loop, your top-level `Ui::run` event pump is suspended on the call stack. How do your asynchronous task queue closures get dispatched? If they are not dispatched, background tasks suffer latency starvation. If you hook native timer callbacks to pump the task queue inside the modal loop, what prevents re-entrant state mutations from clobbering widgets that the modal dialog was meant to isolate?"
 
 **Candidate Rebuttal:**  
-"The `nrg` architecture separates the *outer event pump* from the *backend modal hook*. Under the CAP-008 contract:
+"The `Native GUI` architecture separates the *outer event pump* from the *backend modal hook*. Under the CAP-008 contract:
 1. On `MockBackend`, modal loops park the outer event queue and drain only modal-scoped events until the terminator signal arrives (`tests/modal_loops.rs::run_modal_loop_dispatches_reentrantly_and_parks_the_outer_queue`).
 2. On native backends, modal dialogs must not spin untracked blocking C-level loops that starve the Rust executor. In Cocoa, rather than blocking on synchronous `[NSApp runModalForWindow:]` (which wedges GCD and custom runloop observers), `MacosBackend` will utilize AppKit modal sheets (`[NSWindow beginSheet:completionHandler:]`) or bounded `[NSApp runModalSession:]` iterations integrated into the existing `Ui::wait_event` pump.
 3. Every pump iteration evaluates `wake_handle` posts, ensuring task proxy closures execute strictly in FIFO order even while a modal window remains active."
@@ -104,7 +104,7 @@ Furthermore, in `crates/native-gui-cocoa/src/lib.rs`, `MacosBackend::remove` tea
 If a VoiceOver user navigates through your modal window, what prevents them from moving the VoiceOver cursor out onto the darkened, inactive owner window behind it?"
 
 **Candidate Rebuttal:**  
-"In `nrg`, accessibility metadata is unified under `native_gui_core::WidgetProperty::AccessibleName` and platform-specific role bridges:
+"In `Native GUI`, accessibility metadata is unified under `native_gui_core::WidgetProperty::AccessibleName` and platform-specific role bridges:
 1. In Cocoa, presenting a modal window or sheet posts `NSAccessibilityFocusedUIElementChangedNotification` to the root view of the modal window. Concurrently, setting the parent window's modal session causes AppKit's accessibility server to mark the parent window as non-accessible (`NSAccessibilityRole: AXGroup` with `accessibilityElement = NO`), effectively hiding its controls from VoiceOver traversal.
 2. On Win32, UI Automation automatically bounds focus when `WS_DISABLED` is asserted on the owner window via `EnableWindow(owner, FALSE)`.
 3. In Phase 2 implementation, we will verify this with automated screen-reader inspection hooks in the E2E adapter suite."
