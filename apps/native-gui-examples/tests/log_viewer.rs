@@ -4,7 +4,7 @@ mod log_viewer;
 use log_viewer::*;
 use native_gui::app::App;
 use native_gui::backend::mock::MockBackend;
-use native_gui::{IconRole, RowKey, RowSet, Ui, UiEvent, WidgetKind};
+use native_gui::{Color, IconRole, RowKey, RowSet, Ui, UiEvent, WidgetKind};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
@@ -307,7 +307,7 @@ fn real_worker_10000_burst_has_bounded_queue_with_explicit_losses() {
 }
 
 #[test]
-fn shell_uses_stock_icons_and_formats_log_rows_cleanly() {
+fn shell_uses_stock_icons_and_color_codes_log_rows() {
     let mut ui = Ui::new(MockBackend::default());
     let mut app = log_viewer::shell::LogViewerApp::default();
     App::build(&mut app, &mut ui).unwrap();
@@ -332,10 +332,67 @@ fn shell_uses_stock_icons_and_formats_log_rows_cleanly() {
 
     app.model
         .apply(line(0, "[INFO] Cluster manager initialized"));
+    app.model
+        .apply(line(1, "[WARN] Retry limit nearly reached"));
+    app.model.apply(line(
+        2,
+        "[ERROR] Cluster manager unavailable\n  connection refused",
+    ));
     app.refresh_views(&mut ui).unwrap();
+    let rows: Vec<_> = ui
+        .backend()
+        .created
+        .values()
+        .filter(|spec| {
+            spec.kind == WidgetKind::Button
+                && spec
+                    .parent
+                    .and_then(|parent| ui.widget(parent))
+                    .is_some_and(|parent| parent.parent == Some(controls.rows))
+        })
+        .collect();
+    assert_eq!(rows.len(), 3);
+    let row_for = |severity: &str| {
+        rows.iter()
+            .find(|spec| {
+                spec.text
+                    .as_deref()
+                    .is_some_and(|text| text.contains(severity))
+            })
+            .copied()
+            .unwrap()
+    };
+    let info = row_for("[INFO]");
     assert_eq!(
-        ui.widget(controls.rows).unwrap().data_list_items,
-        vec!["#0001  [INFO]  Cluster manager initialized"]
+        info.text.as_deref(),
+        Some("#0001  [INFO]  Cluster manager initialized")
+    );
+    let indicator_for = |severity: &str| {
+        ui.backend()
+            .created
+            .values()
+            .find(|spec| spec.text.as_deref() == Some(severity))
+            .and_then(|spec| spec.background_color)
+            .unwrap()
+    };
+    assert_eq!(indicator_for("[INFO] severity"), Color::rgb(226, 239, 255));
+    assert_eq!(indicator_for("[WARN] severity"), Color::rgb(255, 244, 199));
+    let error = row_for("[ERROR]");
+    assert_eq!(indicator_for("[ERROR] severity"), Color::rgb(255, 224, 224));
+    let error_id = error.id;
+
+    App::update(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: error_id,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        ui.widget(controls.detail)
+            .and_then(|spec| spec.text.as_deref()),
+        Some("[ERROR] Cluster manager unavailable\n  connection refused")
     );
 
     App::update(

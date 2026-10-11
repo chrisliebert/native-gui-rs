@@ -7,6 +7,8 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- Refreshed macOS Cocoa screenshot captures for CSV Editor and SQLite Explorer to reflect B-1130 layout fixes (B-1146):
+  Re-captured authentic 1040x752pt `gui_csv_editor` and 1024x732pt `gui_sqlite_explorer` windows on macOS with active chrome, showing full toolbar controls and query components, and re-blessed the macOS visual regression baseline in `docs/screenshots/baselines/macos.json`.
 - Verified live VoiceOver screen reader accessibility and dynamic AT notification hierarchy on macOS (B-1122):
   Audited live AppKit accessibility element exposure across native controls (`Button`, `Label`, `TextInput`, `TextArea`, `Checkbox`, `ComboBox`, `ProgressBar`, and `DataGrid`), verified dynamic value/text/focus/announcement notifications, and confirmed spoken speech synthesis with VoiceOver active.
 - Fixed Cocoa `TextInput` edits not reaching applications as `TextChanged`.
@@ -18,6 +20,8 @@ The format is based on Keep a Changelog.
   displayed raster surface (B-1135).
 - Polished the native Log Viewer with stock-art controls, clearer filter and
   detail sections, and deduplicated severity labels in log rows (B-1132).
+- Added blue, yellow, and red severity markers to informational, warning, and
+  error Log Viewer rows; selecting a row opens its full details (B-1151).
 - MarkPad's File → Open menu item, toolbar action, and Ctrl+O shortcut now
   activate a native file chooser and load the selected document; cancelling
   preserves the current document (B-1133).

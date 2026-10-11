@@ -173,7 +173,13 @@ manager and API gateway with Info, Warn, and Error severities and detailed stack
                 title: "Inspect multiline error detail",
                 trigger: "Log entries › Row selection",
                 description: "Selecting a database timeout error displays the full multiline stack trace in the detail panel.",
-                script: |app| vec![Input::Select(lv_controls(app).rows, 9, None)],
+                script: |app| {
+                    vec![Input::Click(
+                        app.inner
+                            .row_widget_for_entry(10)
+                            .expect("showcase timeout row is rendered"),
+                    )]
+                },
                 expect: Some(Expect {
                     widget: |app| lv_controls(app).detail.into(),
                     contains: "Database connection pool timed out",
@@ -186,7 +192,11 @@ manager and API gateway with Info, Warn, and Error severities and detailed stack
                 description: "Copies the selected entry's multiline content to the system clipboard.",
                 script: |app| {
                     vec![
-                        Input::Select(lv_controls(app).rows, 9, None),
+                        Input::Click(
+                            app.inner
+                                .row_widget_for_entry(10)
+                                .expect("showcase timeout row is rendered"),
+                        ),
                         Input::Click(lv_controls(app).copy_btn),
                     ]
                 },
