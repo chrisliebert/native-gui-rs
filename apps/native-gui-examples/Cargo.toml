@@ -38,6 +38,10 @@ windows = { workspace = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk4 = { workspace = true, optional = true }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { workspace = true, optional = true }
+objc2-foundation = { workspace = true, optional = true }
+
 [features]
 default = ["serde"]
 serde = ["native-gui/serde"]
@@ -46,8 +50,8 @@ gtk = ["native-gui/gtk", "dep:gtk4"]
 gtk-backend = ["native-gui/gtk-backend", "dep:gtk4", "e2e"]
 win32 = ["native-gui/win32"]
 windows-backend = ["native-gui/windows-backend"]
-cocoa = ["native-gui/cocoa"]
-cocoa-backend = ["native-gui/cocoa-backend"]
+cocoa = ["native-gui/cocoa", "dep:objc2", "dep:objc2-foundation"]
+cocoa-backend = ["native-gui/cocoa-backend", "dep:objc2", "dep:objc2-foundation"]
 vulkan-demo = ["dep:ash", "native-gui/vulkan-demo"]
 property-grid = ["native-gui/property-grid"]
 styled-text = ["native-gui/styled-text"]

@@ -7598,6 +7598,21 @@ impl MacosBackend {
                         None => NSPoint::new(frame.x as f64, frame.y as f64),
                     };
                     let _: () = msg_send![view, setFrameOrigin: origin];
+                    if kind == WidgetKind::MetalCanvas {
+                        let layer: id = msg_send![view, layer];
+                        if layer != nil {
+                            let window: id = msg_send![view, window];
+                            let scale: f64 = if window != nil {
+                                let s: f64 = msg_send![window, backingScaleFactor];
+                                if s > 0.0 { s } else { 1.0 }
+                            } else {
+                                1.0
+                            };
+                            let _: () = msg_send![layer, setContentsScale: scale];
+                            let drawable_size = NSSize::new(frame.width as f64 * scale, frame.height as f64 * scale);
+                            let _: () = msg_send![layer, setDrawableSize: drawable_size];
+                        }
+                    }
                 }
 
                 if let Some(parent_id) = parent {
@@ -8823,30 +8838,26 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 return Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()));
             }
             WidgetKind::MetalCanvas => {
-                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-                let view: id = unsafe {
-                    let view: id = msg_send![class!(NSView), alloc];
-                    let view: id = msg_send![view, initWithFrame: rect];
-                    let metal_layer: id = msg_send![class!(CAMetalLayer), layer];
-                    let device: *mut std::ffi::c_void = MTLCreateSystemDefaultDevice();
-                    if !device.is_null() {
-                        let _: () = msg_send![metal_layer, setDevice: device as id];
-                    }
-                    let _: () = msg_send![metal_layer, setPixelFormat: 80u64];
-                    let _: () = msg_send![metal_layer, setFramebufferOnly: YES];
-                    let _: () = msg_send![view, setLayer: metal_layer];
-                    let _: () = msg_send![view, setWantsLayer: YES];
+                let view: id = msg_send![class!(NSView), alloc];
+                let view: id = msg_send![view, initWithFrame: rect];
+                let metal_layer: id = msg_send![class!(CAMetalLayer), layer];
+                let device: *mut std::ffi::c_void = MTLCreateSystemDefaultDevice();
+                if !device.is_null() {
+                    let _: () = msg_send![metal_layer, setDevice: device as id];
+                }
+                let _: () = msg_send![metal_layer, setPixelFormat: 80u64];
+                let _: () = msg_send![metal_layer, setFramebufferOnly: YES];
+                let _: () = msg_send![view, setLayer: metal_layer];
+                let _: () = msg_send![view, setWantsLayer: YES];
 
-                    let handle = native_gui_core::ui::MetalCanvasHandle {
-                        ns_view: view as usize,
-                        ca_metal_layer: metal_layer as usize,
-                        mtl_device: device as usize,
-                    };
-                    METAL_CANVAS_HANDLES.with(|handles| {
-                        handles.borrow_mut().insert(spec.id.0, handle);
-                    });
-                    view
+                let handle = native_gui_core::ui::MetalCanvasHandle {
+                    ns_view: view as usize,
+                    ca_metal_layer: metal_layer as usize,
+                    mtl_device: device as usize,
                 };
+                METAL_CANVAS_HANDLES.with(|handles| {
+                    handles.borrow_mut().insert(spec.id.0, handle);
+                });
                 view
             }
             WidgetKind::Calendar => {
@@ -11817,7 +11828,45 @@ impl Backend for MacosBackend {
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::DrawDemoCube)?;
-        Err(Self::not_implemented("draw_demo_cube"))
+        if kind == WidgetKind::MetalCanvas {
+            let handle = self.metal_canvas_handle(widget_id)?;
+            if handle.ca_metal_layer != 0 && handle.mtl_device != 0 {
+                // SAFETY: AppKit and Metal stay on the main thread; receivers are live and selector ABIs match.
+                unsafe {
+                    let layer = handle.ca_metal_layer as id;
+                    let device = handle.mtl_device as id;
+                    let drawable: id = msg_send![layer, nextDrawable];
+                    if drawable != nil {
+                        let texture: id = msg_send![drawable, texture];
+                        if texture != nil {
+                            let pass_desc: id =
+                                msg_send![class!(MTLRenderPassDescriptor), renderPassDescriptor];
+                            let color_attachments: id = msg_send![pass_desc, colorAttachments];
+                            let attachment: id =
+                                msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
+                            let _: () = msg_send![attachment, setTexture: texture];
+                            let _: () = msg_send![attachment, setLoadAction: 2u64];
+                            let _: () = msg_send![attachment, setStoreAction: 1u64];
+                            let queue: id = msg_send![device, newCommandQueue];
+                            if queue != nil {
+                                let cmd_buf: id = msg_send![queue, commandBuffer];
+                                let encoder: id = msg_send![
+                                    cmd_buf,
+                                    renderCommandEncoderWithDescriptor: pass_desc
+                                ];
+                                let _: () = msg_send![encoder, endEncoding];
+                                let _: () = msg_send![cmd_buf, presentDrawable: drawable];
+                                let _: () = msg_send![cmd_buf, commit];
+                                release_object(queue);
+                            }
+                        }
+                    }
+                }
+            }
+            Ok(())
+        } else {
+            Err(Self::not_implemented("draw_demo_cube"))
+        }
     }
 
     fn set_canvas_scene(
@@ -11862,6 +11911,21 @@ impl Backend for MacosBackend {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::NativeHandle)?;
         Err(Self::not_implemented("native_handle"))
+    }
+
+    fn metal_canvas_handle(
+        &self,
+        widget_id: WidgetId,
+    ) -> GuiResult<native_gui_core::ui::MetalCanvasHandle> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::MetalHandle)?;
+        METAL_CANVAS_HANDLES.with(|handles| {
+            handles
+                .borrow()
+                .get(&widget_id.0)
+                .copied()
+                .ok_or_else(|| GuiError::WidgetNotFound(widget_id.0))
+        })
     }
 
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
@@ -11978,6 +12042,7 @@ impl Backend for MacosBackend {
         CALENDAR_VISIBLE_MONTHS.with(|months| months.borrow_mut().remove(&widget_id.0));
         COLOR_DIALOG_DATA.with(|map| map.borrow_mut().remove(&widget_id.0));
         FONT_DIALOG_DATA.with(|map| map.borrow_mut().remove(&widget_id.0));
+        METAL_CANVAS_HANDLES.with(|handles| handles.borrow_mut().remove(&widget_id.0));
         picker_widget_removed(widget_id);
         COMPLETIONS.with(|map| map.borrow_mut().remove(&widget_id.0));
         let toolbar_wiring = TOOLBARS.with(|map| map.borrow_mut().remove(&widget_id.0));
@@ -12225,7 +12290,14 @@ impl Backend for MacosBackend {
     }
 
     fn gpu_surface_capabilities(&self) -> native_gui_core::GpuSurfaceCapabilities {
-        native_gui_core::GpuSurfaceCapabilities::none()
+        native_gui_core::GpuSurfaceCapabilities {
+            vulkan_surface: false,
+            metal_surface: true,
+            directx_surface: false,
+            raw_window_handle: false,
+            diagnostic_placeholder: false,
+            headless_emulation: false,
+        }
     }
 
     fn displays(&self) -> GuiResult<Vec<native_gui_core::DisplayInfo>> {
