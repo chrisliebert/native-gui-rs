@@ -326,6 +326,22 @@ fn main() {
             >= 2,
         "node frame plus handle squares"
     );
+    // B-1153: Node label text is positioned inside node bounds, and separators omit text primitives.
+    for primitive in &shell_scene.primitives {
+        if let CanvasPrimitive::Text { pos, text, .. } = primitive {
+            assert!(
+                !text.starts_with("Separator #"),
+                "separators do not draw overlapping label text across canvas"
+            );
+            if text.starts_with("Button #") {
+                assert!(
+                    pos.1 >= 24 && pos.1 <= 56,
+                    "button label y ({}) is positioned inside button vertical bounds 24..56",
+                    pos.1
+                );
+            }
+        }
+    }
 
     // 17. Autosave journal kill-test (PLAN-003 / B-294): a session commits
     // edits, flushes at rest, and "crashes" without saving; recovery returns
