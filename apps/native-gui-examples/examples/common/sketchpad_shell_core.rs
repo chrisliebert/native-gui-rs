@@ -171,7 +171,7 @@ pub fn chrome_texts(doc: &PaintDocument) -> (String, String) {
     let mark = if doc.dirty() { " *" } else { "" };
     let state = if doc.dirty() { "modified" } else { "saved" };
     (
-        format!("Paint — {name}{mark}"),
+        format!("SketchPad — {name}{mark}"),
         format!(
             "{}×{} · {} · {name} · {state}",
             doc.width(),
@@ -469,7 +469,7 @@ mod tests {
     fn chrome_text_tracks_name_dirty_state_and_tool() {
         let mut doc = PaintDocument::new(64, 48).expect("doc");
         let (title, status) = chrome_texts(&doc);
-        assert_eq!(title, "Paint — Untitled");
+        assert_eq!(title, "SketchPad — Untitled");
         assert_eq!(status, "64×48 · Pencil · Untitled · saved");
 
         doc.set_tool(PaintTool::Line);
@@ -478,7 +478,7 @@ mod tests {
         doc.stroke_to(10, 10);
         doc.end_stroke().expect("line commits");
         let (title, status) = chrome_texts(&doc);
-        assert_eq!(title, "Paint — Untitled *");
+        assert_eq!(title, "SketchPad — Untitled *");
         assert!(status.ends_with("· modified"), "{status}");
         assert!(status.contains("Line"), "{status}");
 

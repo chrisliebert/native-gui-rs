@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-12T03:20:13.111561+00:00",
+  "last_updated": "2026-10-12T03:24:00.172637+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -702,7 +702,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_sketchpad.png",
-          "size_bytes": 528317
+          "size_bytes": 540600
         },
         "linux": {
           "status": "captured",
@@ -846,7 +846,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_textpad.png",
-          "size_bytes": 366428
+          "size_bytes": 363825
         },
         "linux": {
           "status": "captured",

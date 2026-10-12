@@ -313,7 +313,7 @@ fn main() {
 ))]
 fn native_main() {
     let backend =
-        platform_backend::make_backend("NativeGuiRsPaint").expect("backend should be created");
+        platform_backend::make_backend("NativeGuiRsSketchpad").expect("backend should be created");
     let mut ui = Ui::new(backend);
     let mut doc = PaintDocument::new(800, 600).expect("document should be created");
     doc.set_brush_size(3);
@@ -375,7 +375,7 @@ fn native_main() {
 
     let help_menu = ui.add_submenu(menu_bar, "Help").expect("help menu");
     let item_about = ui
-        .add_menu_item(help_menu, "About Paint")
+        .add_menu_item(help_menu, "About SketchPad")
         .expect("about item");
     ui.attach_menu_to_window(window, menu_bar)
         .expect("attach menu bar");
@@ -968,7 +968,7 @@ fn handle_menu(
     } else if item_id == item_about {
         let _ = ui.set_text(
             status,
-            "Paint — native MS Paint-style editor on Native GUI (PA-101b)",
+            "SketchPad — native drawing editor on Native GUI (PA-101b)",
         );
         return;
     }
@@ -1057,7 +1057,7 @@ fn request_close<B: Backend>(
         }
         CloseIntent::Confirm => match ui.show_confirm_dialog(
             "Unsaved changes",
-            "Close Paint and discard the unsaved changes?",
+            "Close SketchPad and discard the unsaved changes?",
         ) {
             Ok(token) => *pending = Some(token),
             Err(error) => {
