@@ -11,7 +11,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shared or private target directory instead of the in-tree one.
 TARGET_DIR="${CARGO_TARGET_DIR:-${ROOT_DIR}/target}"
 OUTPUT_DIR="${1:-${TARGET_DIR}/canvas-evidence/gtk}"
-OUTPUT_FILE="${OUTPUT_DIR}/gui_paint_surface.png"
+OUTPUT_FILE="${OUTPUT_DIR}/gui_sketchpad_surface.png"
 ASSET="${ROOT_DIR}/apps/native-gui-examples/examples/assets/image.png"
 [[ -f "${ASSET}" ]] || ASSET="${ROOT_DIR}/examples/assets/image.png"
 # Bash array so the multi-word server args stay one `-s` value; a plain
@@ -41,15 +41,17 @@ export GDK_BACKEND="${GDK_BACKEND:-x11}"
 export GSK_RENDERER="${GSK_RENDERER:-cairo}"
 export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
 
-(cd "${ROOT_DIR}" && cargo build --features gtk-backend --example gui_paint)
-EXE="${TARGET_DIR}/debug/examples/gui_paint"
+(cd "${ROOT_DIR}" && cargo build --features gtk-backend --example gui_sketchpad)
+EXE="${TARGET_DIR}/debug/examples/gui_sketchpad"
 
 (
   cd "${ROOT_DIR}"
+  export NATIVE_GUI_SKETCHPAD_SELF_DEMO="${ASSET}"
   export NATIVE_GUI_PAINT_SELF_DEMO="${ASSET}"
+  export NATIVE_GUI_SKETCHPAD_AUTOCLOSE_MS=30000
   export NATIVE_GUI_PAINT_AUTOCLOSE_MS=30000
   exec "${EXE}"
-) >"${OUTPUT_DIR}/gui_paint.log" 2>&1 &
+) >"${OUTPUT_DIR}/gui_sketchpad.log" 2>&1 &
 APP_PID=$!
 cleanup() {
   kill -INT "${APP_PID}" >/dev/null 2>&1 || true
@@ -63,7 +65,7 @@ for _ in {1..60}; do
   [[ -n "${WINDOW}" ]] && break
   sleep 0.25
 done
-[[ -n "${WINDOW}" ]] || { echo "gui_paint window was not found" >&2; exit 1; }
+[[ -n "${WINDOW}" ]] || { echo "gui_sketchpad window was not found" >&2; exit 1; }
 
 sleep 1
 WIN_ID="$(printf '0x%x' "${WINDOW}")"
@@ -72,8 +74,8 @@ import -window "${WIN_ID}" "${OUTPUT_FILE}"
 BYTES="$(wc -c <"${OUTPUT_FILE}")"
 [[ "${BYTES}" -gt 1024 ]] || { echo "canvas evidence is too small: ${BYTES} bytes" >&2; exit 1; }
 
-grep -q "canvas surface applied" "${OUTPUT_DIR}/gui_paint.log" || {
-  echo "gui_paint did not report a successful CanvasSurface application" >&2
+grep -q "canvas surface applied" "${OUTPUT_DIR}/gui_sketchpad.log" || {
+  echo "gui_sketchpad did not report a successful CanvasSurface application" >&2
   exit 1
 }
 
@@ -157,7 +159,7 @@ xdotool mousemove --window "${WINDOW}" "${CLICK_WX}" "${CLICK_WY}"
 sleep 0.3
 xdotool click 1
 sleep 0.8
-POST_FILE="${OUTPUT_DIR}/gui_paint_surface_post_click.png"
+POST_FILE="${OUTPUT_DIR}/gui_sketchpad_surface_post_click.png"
 import -window "${WIN_ID}" "${POST_FILE}"
 convert "${POST_FILE}" -crop "24x24+$((CLICK_WX - 12))+$((CLICK_WY - 12))" +repage \
   "${OUTPUT_DIR}/probe_click_post.png"
