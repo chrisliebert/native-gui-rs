@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-12T00:57:03.574721+00:00",
+  "last_updated": "2026-10-12T01:18:03.143207+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -222,7 +222,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_csv_editor.png",
-          "size_bytes": 158348
+          "size_bytes": 570735
         },
         "linux": {
           "status": "captured",
@@ -438,7 +438,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_http_inspector.png",
-          "size_bytes": 172378
+          "size_bytes": 222067
         },
         "linux": {
           "status": "captured",
