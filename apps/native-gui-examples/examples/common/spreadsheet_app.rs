@@ -7,9 +7,17 @@ pub mod spreadsheet_core;
 
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiError, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiError, GuiResult, IconRole, MenuId, MenuItemId, Ui, UiEvent,
+    WidgetId, WidgetKind,
 };
 use spreadsheet_core::{Sheet, COL_ITEM, COL_PRICE, COL_QTY, COL_TAXABLE, COL_TOTAL};
+
+#[derive(Clone, Copy)]
+pub struct SpreadsheetMenuIds {
+    pub mi_exit: MenuItemId,
+    pub mi_copy: MenuItemId,
+    pub mi_about: MenuItemId,
+}
 
 #[derive(Clone, Copy)]
 struct Ids {
@@ -17,6 +25,7 @@ struct Ids {
     status: WidgetId,
     selection_status: WidgetId,
     copy: WidgetId,
+    menu: SpreadsheetMenuIds,
 }
 
 pub struct SpreadsheetApp {
@@ -37,6 +46,10 @@ impl SpreadsheetApp {
             metrics_note: None,
             cell_selection: true,
         }
+    }
+
+    pub fn menu_ids(&self) -> Option<SpreadsheetMenuIds> {
+        self.ids.map(|ids| ids.menu)
     }
 
     fn status_text(&self) -> String {
@@ -139,11 +152,27 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         ui.set_min_size(status, 0, 24)?;
         ui.set_layout_root(window)?;
 
+        let menu_bar = ui.create_menu()?;
+        let file = ui.add_submenu(menu_bar, "File")?;
+        let mi_exit = ui.add_menu_item_with_shortcut(file, "Exit", Some("Ctrl+Q"))?;
+        let edit = ui.add_submenu(menu_bar, "Edit")?;
+        let mi_copy = ui.add_menu_item_with_shortcut(edit, "Copy Cells", Some("Ctrl+C"))?;
+        let help = ui.add_submenu(menu_bar, "Help")?;
+        let mi_about = ui.add_menu_item(help, "About Spreadsheet")?;
+        ui.attach_menu_to_window(window, menu_bar)?;
+
+        let menu = SpreadsheetMenuIds {
+            mi_exit,
+            mi_copy,
+            mi_about,
+        };
+
         self.ids = Some(Ids {
             grid,
             status,
             selection_status,
             copy,
+            menu,
         });
         Ok(window)
     }
@@ -176,6 +205,19 @@ impl<B: Backend> App<B> for SpreadsheetApp {
             UiEvent::Clicked { widget_id } if widget_id == ids.copy => {
                 self.copy(ui);
                 true
+            }
+            UiEvent::MenuItemSelected { item_id, .. } => {
+                if item_id == ids.menu.mi_copy {
+                    self.copy(ui);
+                    true
+                } else if item_id == ids.menu.mi_exit {
+                    return Ok(AppFlow::Exit);
+                } else if item_id == ids.menu.mi_about {
+                    self.metrics_note = Some("Native GUI Spreadsheet 1.0".to_owned());
+                    true
+                } else {
+                    false
+                }
             }
             UiEvent::KeyDown {
                 widget_id,
@@ -295,6 +337,55 @@ mod tests {
         )
         .unwrap();
         assert!(app.sheet.selection().is_empty());
+    }
+
+    #[test]
+    fn menu_bar_provides_paired_commands_and_shortcuts() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = SpreadsheetApp::new();
+        let window = app.build(&mut ui).unwrap();
+        assert!(ui.widget(window).is_some());
+        let menu = app.menu_ids().expect("menu ids recorded");
+
+        // Menu bar has File, Edit, Help submenus
+        assert!(ui.backend().menus.len() >= 3, "menu bar and submenus attached");
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&menu.mi_copy).map(String::as_str),
+            Some("Ctrl+C")
+        );
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&menu.mi_exit).map(String::as_str),
+            Some("Ctrl+Q")
+        );
+
+        // Selecting a cell and using menu Copy performs copy
+        app.sheet.select_cell(1, 0);
+        let flow = app
+            .update(
+                &mut ui,
+                UiEvent::MenuItemSelected {
+                    menu_id: MenuId(0),
+                    item_id: menu.mi_copy,
+                },
+            )
+            .unwrap();
+        assert_eq!(flow, AppFlow::Continue);
+        assert_eq!(
+            ui.backend_mut().clipboard_text().unwrap(),
+            app.sheet.selected_tsv()
+        );
+
+        // Exit menu command returns AppFlow::Exit
+        let flow = app
+            .update(
+                &mut ui,
+                UiEvent::MenuItemSelected {
+                    menu_id: MenuId(0),
+                    item_id: menu.mi_exit,
+                },
+            )
+            .unwrap();
+        assert_eq!(flow, AppFlow::Exit);
     }
 
     #[cfg(all(target_os = "linux", feature = "gtk-backend"))]

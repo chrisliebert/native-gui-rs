@@ -129,6 +129,24 @@ const TOOL_UP: ToolId = ToolId(3);
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 const TOOL_HOME: ToolId = ToolId(4);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_NEW_FOLDER: ToolId = ToolId(5);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_DELETE: ToolId = ToolId(6);
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+const TOOL_REFRESH: ToolId = ToolId(7);
 
 /// Navigation tools for the file manager's `WidgetKind::Toolbar` (B-394,
 /// ARTPROV-UI-003): art-provider icons with word labels, replacing the
@@ -156,6 +174,25 @@ fn nav_toolbar_items() -> Vec<ToolbarItem> {
         ),
         tool(TOOL_UP, "Up", IconRole::NavigateUp, "Up one folder"),
         tool(TOOL_HOME, "Home", IconRole::Home, "Home folder"),
+        ToolbarItem::Separator,
+        tool(
+            TOOL_NEW_FOLDER,
+            "New Folder",
+            IconRole::Folder,
+            "Create new folder (Ctrl+Shift+N)",
+        ),
+        tool(
+            TOOL_DELETE,
+            "Delete",
+            IconRole::Delete,
+            "Delete selected (Delete)",
+        ),
+        tool(
+            TOOL_REFRESH,
+            "Refresh",
+            IconRole::Refresh,
+            "Refresh directory (F5)",
+        ),
     ]
 }
 
@@ -1382,6 +1419,12 @@ fn main() {
                         actions.push(Action::Up);
                     } else if tool_id == TOOL_HOME {
                         actions.push(Action::Home);
+                    } else if tool_id == TOOL_NEW_FOLDER {
+                        actions.push(Action::NewFolderRequest);
+                    } else if tool_id == TOOL_DELETE {
+                        actions.push(Action::DeleteRequest);
+                    } else if tool_id == TOOL_REFRESH {
+                        actions.push(Action::Refresh);
                     }
                 }
                 UiEvent::SelectionChanged {

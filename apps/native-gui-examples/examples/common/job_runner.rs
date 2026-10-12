@@ -10,8 +10,8 @@
 #![allow(dead_code)]
 
 use native_gui::{
-    Color, ContainerDirection, GuiResult, IconRole, TaskToken, TextRun, TextStyle, Ui, UiProxy,
-    WidgetId, WidgetKind,
+    Color, ContainerDirection, GuiResult, IconRole, MenuItemId, TaskToken, TextRun, TextStyle, Ui,
+    UiProxy, WidgetId, WidgetKind,
 };
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
@@ -1290,6 +1290,19 @@ fn validate_job_config(
     ))
 }
 
+/// Menu item IDs for the job runner view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JobRunnerMenuIds {
+    pub mi_new_job: MenuItemId,
+    pub mi_add_job: MenuItemId,
+    pub mi_save_job: MenuItemId,
+    pub mi_exit: MenuItemId,
+    pub mi_run: MenuItemId,
+    pub mi_stop: MenuItemId,
+    pub mi_clear: MenuItemId,
+    pub mi_about: MenuItemId,
+}
+
 /// Widget IDs for the job runner view.
 #[derive(Debug, Clone, Copy)]
 pub struct JobRunnerWidgetIds {
@@ -1314,6 +1327,7 @@ pub struct JobRunnerWidgetIds {
     pub selected_status_label: WidgetId,
     pub log_text_area: WidgetId,
     pub status_label: WidgetId,
+    pub menu: JobRunnerMenuIds,
 }
 
 /// Builds the dashboard UI layout on any [`Backend`].
@@ -1486,6 +1500,31 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.attach(root, status_label)?;
     ui.set_min_size(status_label, 0, 22)?;
 
+    let menu_bar = ui.create_menu()?;
+    let file = ui.add_submenu(menu_bar, "File")?;
+    let mi_new_job = ui.add_menu_item_with_shortcut(file, "New Job", Some("Ctrl+N"))?;
+    let mi_add_job = ui.add_menu_item(file, "Add Job")?;
+    let mi_save_job = ui.add_menu_item_with_shortcut(file, "Save Changes", Some("Ctrl+S"))?;
+    let mi_exit = ui.add_menu_item_with_shortcut(file, "Exit", Some("Ctrl+Q"))?;
+    let run = ui.add_submenu(menu_bar, "Run")?;
+    let mi_run = ui.add_menu_item_with_shortcut(run, "Run All", Some("F5"))?;
+    let mi_stop = ui.add_menu_item_with_shortcut(run, "Stop All", Some("Esc"))?;
+    let mi_clear = ui.add_menu_item(run, "Clear / Reset")?;
+    let help = ui.add_submenu(menu_bar, "Help")?;
+    let mi_about = ui.add_menu_item(help, "About Job Runner")?;
+    ui.attach_menu_to_window(window, menu_bar)?;
+
+    let menu = JobRunnerMenuIds {
+        mi_new_job,
+        mi_add_job,
+        mi_save_job,
+        mi_exit,
+        mi_run,
+        mi_stop,
+        mi_clear,
+        mi_about,
+    };
+
     let ids = JobRunnerWidgetIds {
         window,
         title_label,
@@ -1508,6 +1547,7 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
         selected_status_label,
         log_text_area,
         status_label,
+        menu,
     };
 
     ui.set_layout_root(window)?;
@@ -1541,6 +1581,22 @@ pub fn refresh_job_runner_ui<B: native_gui::Backend>(
         ids.save_job_btn,
         can_edit_jobs && runner.selected_job().is_some(),
     )?;
+
+    let _ = ui.set_menu_item_enabled(
+        ids.menu.mi_run,
+        !runner.is_running && runner.pending_count() > 0,
+    );
+    let _ = ui.set_menu_item_enabled(
+        ids.menu.mi_stop,
+        runner.is_running || runner.active_count() > 0,
+    );
+    let _ = ui.set_menu_item_enabled(ids.menu.mi_clear, !runner.is_running);
+    let _ = ui.set_menu_item_enabled(ids.menu.mi_new_job, can_edit_jobs);
+    let _ = ui.set_menu_item_enabled(ids.menu.mi_add_job, can_edit_jobs);
+    let _ = ui.set_menu_item_enabled(
+        ids.menu.mi_save_job,
+        can_edit_jobs && runner.selected_job().is_some(),
+    );
 
     if let Some(job) = runner.selected_job() {
         let header = format!("Log: #{} {} {}", job.id.0, job.name, job.status.pill());
