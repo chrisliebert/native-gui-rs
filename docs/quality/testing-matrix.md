@@ -185,7 +185,7 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 |---|---|---|
 | TODO board | `gui_todo_board` | `mock_todo_board` |
 | File manager | `gui_file_manager` | `mock_file_manager` |
-| Notepad | `gui_notepad` | `mock_notepad` |
+| TextPad | `gui_textpad` | `mock_textpad` |
 | Calculator | `gui_calculator` | `mock_calculator` |
 | WYSIWYG designer | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
 | Controls lab | `gui_controls_lab` | `mock_controls_lab` |
@@ -195,7 +195,7 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | Spreadsheet | `gui_spreadsheet` | `mock_spreadsheet` |
 | Example browser | `gui_example_browser` | `mock_example_browser` |
 | Folder watcher | `gui_folder_watcher` | `mock_folder_watcher` |
-| Paint | `gui_paint` | `mock_paint` |
+| SketchPad | `gui_sketchpad` | `mock_sketchpad` |
 | Photo gallery | `gui_photo_gallery` | `mock_photo_gallery` |
 | Background tasks | `gui_background_tasks` | `mock_background_tasks` |
 | Process monitor | `gui_process_monitor` | `mock_process_monitor` |
@@ -371,9 +371,9 @@ results), and the versioned recent-files MRU (dedupe, cap, persistence, foreign
 schema rejection). The focused checks are:
 
 ```bash
-cargo check --example gui_notepad --features gtk-backend
-cargo run --example mock_notepad
-cargo test --example mock_notepad -- notepad_core
+cargo check --example gui_textpad --features gtk-backend
+cargo run --example mock_textpad
+cargo test --example mock_textpad -- textpad_core
 xvfb-run -a cargo test --no-default-features --features gtk-backend --lib computed_notepad_layout_expands_editor_without_flow_offset
 ```
 
