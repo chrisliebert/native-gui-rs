@@ -14,9 +14,11 @@ fn main() -> GuiResult<()> {
         return Ok(());
     }
     let folder = std::env::var_os("NATIVE_GUI_BATCH_RENAMER_FOLDER").map(std::path::PathBuf::from);
+    let sample = folder.is_none();
     app::run(
         "Batch Renamer",
         batch_renamer::shell::RenamerApp::with_startup_folder(folder.as_deref())
+            .with_sample_data(sample)
             .with_mutation(true),
     )
 }

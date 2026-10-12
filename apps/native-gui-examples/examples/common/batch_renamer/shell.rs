@@ -40,6 +40,7 @@ pub struct RenamerApp {
     pub mutation_allowed: bool,
     startup_folder: Option<PathBuf>,
     preview_inputs: Vec<(WidgetId, String)>,
+    sample_data: bool,
 }
 
 fn widget_text<B: Backend>(ui: &Ui<B>, id: WidgetId) -> GuiResult<String> {
@@ -86,9 +87,14 @@ impl RenamerApp {
         self
     }
 
-    #[allow(dead_code)]
     pub fn enable_mutation(&mut self, allowed: bool) {
         self.mutation_allowed = allowed;
+    }
+
+    #[allow(dead_code)]
+    pub fn with_sample_data(mut self, enabled: bool) -> Self {
+        self.sample_data = enabled;
+        self
     }
 
     fn project_startup_fixture<B: Backend>(
@@ -165,17 +171,78 @@ impl RenamerApp {
         )
     }
 
+    fn seed_sample_preview<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        let Some(ids) = self.controls else {
+            return Ok(());
+        };
+        let sample_files = [
+            "DSC_4821_RAW.cr2",
+            "DSC_4822_RAW.cr2",
+            "DSC_4823_RAW.cr2",
+            "DSC_4824_RAW.cr2",
+            "DSC_4825_RAW.cr2",
+            "DSC_4826_RAW.cr2",
+        ];
+        ui.set_text(ids.selection, &sample_files.join("\n"))?;
+        ui.set_text(ids.prefix, "2026_field_")?;
+        ui.set_text(ids.find, "_RAW")?;
+        ui.set_text(ids.replace, "")?;
+        ui.set_text(ids.number, "1")?;
+        ui.set_text(ids.width, "3")?;
+
+        match self.make_preview(ui, ids) {
+            Ok(plan) => {
+                ui.set_data_list_items(ids.rows, &plan.rows())?;
+                ui.set_text(
+                    ids.status,
+                    "Sample preview: 6 files staged (prefix: '2026_field_', remove '_RAW', start #001). Ready.",
+                )?;
+                self.plan = Some(plan);
+                self.preview_inputs = [
+                    ids.selection,
+                    ids.prefix,
+                    ids.suffix,
+                    ids.find,
+                    ids.replace,
+                    ids.number,
+                    ids.width,
+                ]
+                .into_iter()
+                .filter_map(|id| widget_text(ui, id).ok().map(|text| (id, text)))
+                .collect();
+            }
+            Err(e) => {
+                ui.set_text(ids.status, &e.to_string())?;
+            }
+        }
+        Ok(())
+    }
+
     fn make_preview<B: Backend>(&self, ui: &Ui<B>, ids: Controls) -> Result<Preview, Error> {
-        let directory = self
-            .directory
-            .as_ref()
-            .ok_or_else(|| Error("Choose one directory first".into()))?;
         let input = |id| widget_text(ui, id).map_err(|error| Error(error.to_string()));
         let selected = input(ids.selection)?
             .lines()
             .filter(|line| !line.is_empty())
             .map(str::to_owned)
             .collect::<Vec<_>>();
+        let snapshot = if let Some(dir) = self.directory.as_ref() {
+            scan(dir)?
+        } else if self.sample_data {
+            super::Snapshot {
+                directory: PathBuf::from("/Users/chris/Pictures/Field_Trip_2026"),
+                entries: selected
+                    .iter()
+                    .map(|name| super::Entry {
+                        name: name.clone(),
+                        kind: super::EntryKind::File,
+                        len: 18_420_192,
+                        modified: std::time::SystemTime::now(),
+                    })
+                    .collect(),
+            }
+        } else {
+            return Err(Error("Choose one directory first".into()));
+        };
         let find = input(ids.find)?;
         let replace = input(ids.replace)?;
         if find.is_empty() && !replace.is_empty() {
@@ -205,7 +272,7 @@ impl RenamerApp {
             })
         };
         preview(
-            scan(directory)?,
+            snapshot,
             &selected,
             &Rules {
                 prefix: input(ids.prefix)?,
@@ -294,7 +361,11 @@ impl<B: Backend> App<B> for RenamerApp {
             status,
         });
         let startup_folder = self.startup_folder.take();
-        self.project_startup_fixture(ui, startup_folder.as_deref())?;
+        if let Some(folder) = startup_folder.as_deref() {
+            self.project_startup_fixture(ui, Some(folder))?;
+        } else if self.sample_data {
+            self.seed_sample_preview(ui)?;
+        }
         Ok(window)
     }
 

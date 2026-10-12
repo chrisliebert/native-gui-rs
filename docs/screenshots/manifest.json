@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-12T01:18:03.143207+00:00",
+  "last_updated": "2026-10-12T01:47:23.416379+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -30,7 +30,7 @@
       "total": 73
     },
     "macos": {
-      "captured": 71,
+      "captured": 70,
       "total": 73
     },
     "linux": {
@@ -126,7 +126,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_batch_renamer.png",
-          "size_bytes": 177337
+          "size_bytes": 294985
         },
         "linux": {
           "status": "captured",
@@ -198,7 +198,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_controls_lab.png",
-          "size_bytes": 166460
+          "size_bytes": 173730
         },
         "linux": {
           "status": "captured",
@@ -222,7 +222,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_csv_editor.png",
-          "size_bytes": 570735
+          "size_bytes": 570745
         },
         "linux": {
           "status": "captured",
@@ -438,7 +438,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_http_inspector.png",
-          "size_bytes": 222067
+          "size_bytes": 220408
         },
         "linux": {
           "status": "captured",
@@ -510,7 +510,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_log_viewer.png",
-          "size_bytes": 315032
+          "size_bytes": 329100
         },
         "linux": {
           "status": "captured",
@@ -1758,7 +1758,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_wizard.png",
-          "size_bytes": 77282
+          "size_bytes": 86264
         },
         "linux": {
           "status": "captured",
@@ -1780,9 +1780,9 @@
           "size_bytes": 21928
         },
         "macos": {
-          "status": "captured",
-          "path": "screenshots/macos/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 169454
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         },
         "linux": {
           "status": "captured",
