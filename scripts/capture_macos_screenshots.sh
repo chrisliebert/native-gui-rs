@@ -172,16 +172,15 @@ APP_EXAMPLES=(
 DEMO_EXAMPLES=(
   gui_access gui_artprov gui_background_tasks gui_calendar_planner gui_declarative_demo
   gui_download_manager gui_event_dispatch gui_folder_watcher gui_form_validation
-  gui_keyboard gui_menu_example gui_multi_state_tabs gui_multi_widget gui_process_monitor
-  gui_socket_chat gui_spin_control gui_spreadsheet gui_taborder gui_tray_icon
+  gui_gpu_paint gui_keyboard gui_menu_example gui_multi_state_tabs gui_multi_widget
+  gui_process_monitor gui_socket_chat gui_spin_control gui_spreadsheet gui_taborder gui_tray_icon
 )
 # Widget-category examples that the `gui_widget_*` glob does not reach.
 EXTRA_WIDGET_EXAMPLES=(gui_dialog_confirm)
-# `gui_vulkan_paint` / `gui_widget_vulkan_canvas` need the separate
-# `vulkan-demo` feature and have no Cocoa surface, so
-# `update_screenshot_gallery.py` records them as `unsupported` on macOS; the
-# lane skips them rather than reporting a permanent failure.
-MACOS_UNSUPPORTED_EXAMPLES=(gui_vulkan_paint gui_widget_vulkan_canvas)
+# `gui_widget_vulkan_canvas` needs the separate `vulkan-demo` feature and has no Cocoa surface, so
+# `update_screenshot_gallery.py` records it as `unsupported` on macOS; the
+# lane skips it rather than reporting a permanent failure.
+MACOS_UNSUPPORTED_EXAMPLES=(gui_widget_vulkan_canvas)
 
 # True when the argument is one of the macOS-unsupported examples.
 is_unsupported_example() {

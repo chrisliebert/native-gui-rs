@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-12T03:24:00.172637+00:00",
+  "last_updated": "2026-10-12T03:57:52.170374+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -26,16 +26,16 @@
   ],
   "summary": {
     "windows": {
-      "captured": 73,
-      "total": 73
+      "captured": 72,
+      "total": 74
     },
     "macos": {
-      "captured": 71,
-      "total": 73
+      "captured": 73,
+      "total": 74
     },
     "linux": {
-      "captured": 71,
-      "total": 73
+      "captured": 70,
+      "total": 74
     }
   },
   "entries": [
@@ -420,6 +420,30 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_form_validation.png",
           "size_bytes": 18998
+        }
+      }
+    },
+    {
+      "id": "gui_gpu_paint",
+      "title": "GPU Paint Surface",
+      "category": "demo",
+      "description": "High-performance GPU rendering canvas embedding native GPU graphics commands (Metal on macOS, Vulkan on Windows/Linux) within a standard native window frame.",
+      "widget_doc": "examples-index.md#application-and-api-demonstrations",
+      "platforms": {
+        "windows": {
+          "status": "pending",
+          "path": null,
+          "size_bytes": 0
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_gpu_paint.png",
+          "size_bytes": 300711
+        },
+        "linux": {
+          "status": "pending",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -904,30 +928,6 @@
       }
     },
     {
-      "id": "gui_vulkan_paint",
-      "title": "Vulkan Paint Surface",
-      "category": "demo",
-      "description": "High-performance GPU rendering canvas embedding Vulkan graphics commands within a standard native window frame.",
-      "widget_doc": "examples-index.md#application-and-api-demonstrations",
-      "platforms": {
-        "windows": {
-          "status": "captured",
-          "path": "screenshots/windows/widgets/gui_vulkan_paint.png",
-          "size_bytes": 8481
-        },
-        "macos": {
-          "status": "unsupported",
-          "path": null,
-          "size_bytes": 0
-        },
-        "linux": {
-          "status": "captured",
-          "path": "screenshots/linux/widgets/gui_vulkan_paint.png",
-          "size_bytes": 7434
-        }
-      }
-    },
-    {
       "id": "gui_widget_alert_dialog",
       "title": "AlertDialog",
       "category": "widget",
@@ -1404,6 +1404,30 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_list_view.png",
           "size_bytes": 2443
+        }
+      }
+    },
+    {
+      "id": "gui_widget_metal_canvas",
+      "title": "MetalCanvas",
+      "category": "widget",
+      "description": "Embedded Apple Metal rendering target integrated seamlessly into the native macOS widget tree.",
+      "widget_doc": "reference/widget-reference.md#metalcanvas",
+      "platforms": {
+        "windows": {
+          "status": "unsupported",
+          "path": null,
+          "size_bytes": 0
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_metal_canvas.png",
+          "size_bytes": 227346
+        },
+        "linux": {
+          "status": "unsupported",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },

@@ -101,6 +101,11 @@
       "status": "captured"
     },
     {
+      "feature": "gui_widget_metal_canvas",
+      "screenshot": "screenshots/linux/widgets/gui_widget_metal_canvas.png",
+      "status": "pending"
+    },
+    {
       "feature": "gui_widget_progress_bar",
       "screenshot": "screenshots/linux/widgets/gui_widget_progress_bar.png",
       "status": "captured"
