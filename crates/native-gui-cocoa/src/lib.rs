@@ -7485,9 +7485,17 @@ impl MacosBackend {
             let bounds: NSRect = msg_send![clip_view, bounds];
             let max_x = (width as f64 - bounds.size.width).max(0.0);
             let max_y = (height as f64 - bounds.size.height).max(0.0);
+            let is_flipped: BOOL = msg_send![entry.view, isFlipped];
+            let target_y = if is_flipped == YES {
+                bounds.origin.y.clamp(0.0, max_y)
+            } else if bounds.origin.y <= 0.0 {
+                max_y
+            } else {
+                bounds.origin.y.clamp(0.0, max_y)
+            };
             let point = NSPoint::new(
                 bounds.origin.x.clamp(0.0, max_x),
-                bounds.origin.y.clamp(0.0, max_y),
+                target_y,
             );
             let _: () = msg_send![clip_view, scrollToPoint: point];
             let _: () = msg_send![scroll_view, reflectScrolledClipView: clip_view];
