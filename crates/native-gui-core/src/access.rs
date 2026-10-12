@@ -75,7 +75,7 @@ impl AccessibleRole {
             WidgetKind::AlertDialog => Self::Alert,
             WidgetKind::TextInput => Self::TextInput,
             WidgetKind::TextArea => Self::TextArea,
-            WidgetKind::VulkanCanvas => Self::Canvas,
+            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => Self::Canvas,
             WidgetKind::Checkbox => Self::CheckBox,
             WidgetKind::ComboBox => Self::ComboBox,
             WidgetKind::ProgressBar => Self::ProgressBar,

@@ -253,6 +253,12 @@ unsafe extern "C-unwind" {
     );
 }
 
+#[link(name = "Metal", kind = "framework")]
+#[link(name = "QuartzCore", kind = "framework")]
+unsafe extern "C" {
+    fn MTLCreateSystemDefaultDevice() -> *mut std::ffi::c_void;
+}
+
 fn class_get(name: &str) -> Option<&'static AnyClass> {
     let c_name = std::ffi::CString::new(name).ok()?;
     AnyClass::get(&c_name)
@@ -867,6 +873,9 @@ thread_local! {
         RefCell::new(HashMap::new());
     /// Latest raster surface per canvas widget id (PA-101a).
     static CANVAS_SURFACES: RefCell<HashMap<u64, native_gui_core::CanvasSurface>> =
+        RefCell::new(HashMap::new());
+    /// Native Metal canvas handles per widget id.
+    static METAL_CANVAS_HANDLES: RefCell<HashMap<u64, native_gui_core::ui::MetalCanvasHandle>> =
         RefCell::new(HashMap::new());
 }
 
@@ -8812,6 +8821,33 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             }
             WidgetKind::VulkanCanvas => {
                 return Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()));
+            }
+            WidgetKind::MetalCanvas => {
+                // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+                let view: id = unsafe {
+                    let view: id = msg_send![class!(NSView), alloc];
+                    let view: id = msg_send![view, initWithFrame: rect];
+                    let metal_layer: id = msg_send![class!(CAMetalLayer), layer];
+                    let device: *mut std::ffi::c_void = MTLCreateSystemDefaultDevice();
+                    if !device.is_null() {
+                        let _: () = msg_send![metal_layer, setDevice: device as id];
+                    }
+                    let _: () = msg_send![metal_layer, setPixelFormat: 80u64];
+                    let _: () = msg_send![metal_layer, setFramebufferOnly: YES];
+                    let _: () = msg_send![view, setLayer: metal_layer];
+                    let _: () = msg_send![view, setWantsLayer: YES];
+
+                    let handle = native_gui_core::ui::MetalCanvasHandle {
+                        ns_view: view as usize,
+                        ca_metal_layer: metal_layer as usize,
+                        mtl_device: device as usize,
+                    };
+                    METAL_CANVAS_HANDLES.with(|handles| {
+                        handles.borrow_mut().insert(spec.id.0, handle);
+                    });
+                    view
+                };
+                view
             }
             WidgetKind::Calendar => {
                 if spec.calendar_selection_mode != CalendarSelectionMode::Single {
