@@ -451,12 +451,15 @@ impl EditorShell {
                 }),
                 stroke_width: if is_selected { 2 } else { 1 },
             });
-            scene.primitives.push(CanvasPrimitive::Text {
-                pos: (x + 6, y + 18),
-                text: format!("{:?} #{}", node.kind, node.id.0),
-                color: Color::rgb(30, 40, 52),
-                size: 12,
-            });
+            if node.kind != WidgetKind::Separator && height > 14 {
+                let text_y = y + ((height - 12) / 2).max(2).min(8);
+                scene.primitives.push(CanvasPrimitive::Text {
+                    pos: (x + 6, text_y),
+                    text: format!("{:?} #{}", node.kind, node.id.0),
+                    color: Color::rgb(30, 40, 52),
+                    size: 12,
+                });
+            }
             if is_selected {
                 for (handle_x, handle_y) in [
                     (x, y),
