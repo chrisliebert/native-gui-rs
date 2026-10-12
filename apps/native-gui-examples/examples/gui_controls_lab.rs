@@ -241,6 +241,9 @@ fn relayout<B: Backend>(ui: &mut Ui<B>, ids: Ids, width: i32, height: i32) {
 impl<B: Backend> App<B> for ControlsLabApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let ids = build_widgets(ui, &self.lab)?;
+        self.lab.select_kind(WidgetKind::Button);
+        rebuild_preview(ui, ids.preview_container, &mut self.preview, &self.lab);
+        let _ = ui.set_text(ids.status, &self.lab.status_line());
         relayout(ui, ids, 900, 620);
         self.ids = Some(ids);
         Ok(ids.window)
