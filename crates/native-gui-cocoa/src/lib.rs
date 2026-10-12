@@ -3600,9 +3600,10 @@ unsafe fn apply_rich_text_runs(text_view: id, runs: &[TextRun]) {
 // Toolbar (NPC-008c): window-owned NSToolbar + shared-rule click bridge
 // ---------------------------------------------------------------------------
 
-/// `NSToolbarSeparatorItemIdentifier`'s string value; AppKit mints the
-/// separator item itself, and repeated standard identifiers are supported
-/// (the same case as space items).
+/// `NSToolbarSeparatorItemIdentifier`'s string value. AppKit does not mint
+/// the separator item when the delegate returns nil (verified 2026-10-12),
+/// so the delegate creates an `NSToolbarSeparatorItem` for this identifier;
+/// repeated standard identifiers are supported (the same case as space items).
 const TOOLBAR_SEPARATOR_IDENTIFIER: &str = "NSToolbarSeparatorItemIdentifier";
 
 thread_local! {
@@ -3675,9 +3676,10 @@ unsafe fn make_toolbar_delegate(widget_id: WidgetId) -> id {
 }
 
 /// `toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:` (NPC-008c):
-/// builds the AppKit item for one shared row. Standard identifiers (and any
-/// identifier this lane did not mint) answer `nil`, so AppKit supplies its
-/// own item - that is how separators stay native.
+/// builds the AppKit item for one shared row. The separator identifier
+/// returns a native `NSToolbarSeparatorItem` (AppKit does not synthesize it
+/// when the delegate answers `nil`); any other identifier this lane did not
+/// mint answers `nil`.
 unsafe extern "C-unwind" fn handle_toolbar_item_for_identifier(
     _this: id,
     _cmd: Sel,
@@ -3687,8 +3689,21 @@ unsafe extern "C-unwind" fn handle_toolbar_item_for_identifier(
 ) -> id {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
+        let identifier_str = nsstring_to_string(identifier);
+        if identifier_str == TOOLBAR_SEPARATOR_IDENTIFIER {
+            // AppKit does not synthesize the separator item when the delegate
+            // returns nil (verified by debug logging 2026-10-12); create it
+            // explicitly so the toolbar shows native separators.
+            let class: &Class = class_get("NSToolbarSeparatorItem")
+                .unwrap_or_else(|| class!(NSToolbarItem));
+            let value = make_nsstring(TOOLBAR_SEPARATOR_IDENTIFIER);
+            let item: id = msg_send![class, alloc];
+            let item: id = msg_send![item, initWithItemIdentifier: value];
+            release_object(value);
+            return item;
+        }
         let Some((widget_id, tool_id)) =
-            parse_toolbar_tool_identifier(&nsstring_to_string(identifier))
+            parse_toolbar_tool_identifier(&identifier_str)
         else {
             return nil;
         };
