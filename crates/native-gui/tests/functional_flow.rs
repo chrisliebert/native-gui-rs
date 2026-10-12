@@ -3617,18 +3617,18 @@ fn functional_toolbar_button_labels_sufficient_geometry_b_1143() {
     // Verify widget specs retain their assigned sizes and non-truncated labels
     let open_spec = ui.widget(open_btn).unwrap();
     assert_eq!(open_spec.text.as_deref(), Some("Open CSV…"));
-    assert!(open_spec.size.0 >= 150);
+    assert!(open_spec.size.unwrap().0 >= 150);
 
     let export_spec = ui.widget(export_btn).unwrap();
     assert_eq!(export_spec.text.as_deref(), Some("Export visible…"));
-    assert!(export_spec.size.0 >= 150);
+    assert!(export_spec.size.unwrap().0 >= 150);
 
     let clear_spec = ui.widget(clear_btn).unwrap();
     assert_eq!(clear_spec.text.as_deref(), Some("🗑 Clear / Reset"));
-    assert!(clear_spec.size.0 >= 145);
+    assert!(clear_spec.size.unwrap().0 >= 145);
 
     let args_spec = ui.widget(args_label).unwrap();
     assert_eq!(args_spec.text.as_deref(), Some("Args (space-separated):"));
-    assert!(args_spec.size.0 >= 180);
+    assert!(args_spec.size.unwrap().0 >= 180);
 }
 
