@@ -507,6 +507,11 @@ fn main() {
         .metal_canvas_handle(canvas)
         .expect("metal canvas handle should be available after show");
     println!("Metal canvas host handle: {:?}", handle);
+    ui.compute_layout(window, 960.0, 640.0).expect("compute layout");
+    println!("title: {:?}", ui.widget(title).map(|w| (w.position, w.size)));
+    println!("checkbox: {:?}", ui.widget(spin_checkbox).map(|w| (w.position, w.size)));
+    println!("spin_speed: {:?}", ui.widget(spin_speed).map(|w| (w.position, w.size)));
+    println!("canvas: {:?}", ui.widget(canvas).map(|w| (w.position, w.size)));
 
     let mut renderer = match metal_cube::create_cube_renderer(handle) {
         Ok(value) => value,
