@@ -3843,14 +3843,20 @@ unsafe fn rebuild_toolbar_items(widget_id: WidgetId, toolbar: id, rows: &[Toolba
                 let _: () = msg_send![toolbar, removeItemAtIndex: 0i64];
             }
         }
-        for (index, row) in rows.iter().enumerate() {
+        for row in rows {
             let identifier = match row {
                 ToolbarItem::Tool(tool) => toolbar_tool_identifier(widget_id, tool.id),
                 ToolbarItem::Separator => TOOLBAR_SEPARATOR_IDENTIFIER.to_owned(),
             };
+            let current_items: id = msg_send![toolbar, items];
+            let current_count: usize = if current_items != nil {
+                msg_send![current_items, count]
+            } else {
+                0
+            };
             let value = make_nsstring(&identifier);
             let _: () =
-                msg_send![toolbar, insertItemWithItemIdentifier: value, atIndex: index as i64];
+                msg_send![toolbar, insertItemWithItemIdentifier: value, atIndex: current_count as i64];
             release_object(value);
         }
     }
