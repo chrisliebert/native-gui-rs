@@ -309,6 +309,12 @@ const ACTION_KIND_TOOLBAR_TOOL: u64 = 5;
 /// StatusNotifierItem `Activate` handler uses, because the portable event has
 /// no tray-specific variant.
 const ACTION_KIND_TRAY_CLICK: u64 = 9;
+/// SpinBox stepper action (companion text field pointer in `second`).
+const ACTION_KIND_SPIN_BOX: u64 = 10;
+/// SpinBox text field action (stepper pointer in `second`).
+const ACTION_KIND_SPIN_BOX_FIELD: u64 = 11;
+/// Slider value change action.
+const ACTION_KIND_SLIDER: u64 = 12;
 /// `NSVariableStatusItemLength`: the status item sizes itself to its content.
 const NS_VARIABLE_STATUS_ITEM_LENGTH: f64 = -1.0;
 /// `NSEventMaskLeftMouseUp`, i.e. `1 << NSEventTypeLeftMouseUp` (the event
@@ -1004,6 +1010,35 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
                     handle_toolbar_tool_click(widget_id, tool_id);
                 }
                 return;
+            }
+            ACTION_KIND_SPIN_BOX => {
+                let field = second as usize as id;
+                if field != nil {
+                    let _: () = msg_send![field, takeIntegerValueFrom: sender];
+                }
+                let value: i64 = msg_send![sender, integerValue];
+                UiEvent::ValueChanged {
+                    widget_id: WidgetId(first),
+                    value: value as i32,
+                }
+            }
+            ACTION_KIND_SPIN_BOX_FIELD => {
+                let stepper = second as usize as id;
+                if stepper != nil {
+                    let _: () = msg_send![stepper, takeIntegerValueFrom: sender];
+                }
+                let value: i64 = msg_send![sender, integerValue];
+                UiEvent::ValueChanged {
+                    widget_id: WidgetId(first),
+                    value: value as i32,
+                }
+            }
+            ACTION_KIND_SLIDER => {
+                let value: i64 = msg_send![sender, integerValue];
+                UiEvent::ValueChanged {
+                    widget_id: WidgetId(first),
+                    value: value as i32,
+                }
             }
             _ => return,
         };
@@ -5962,6 +5997,12 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![text_view, setDelegate: delegate];
                 Ok(Some(delegate))
             }
+            WidgetKind::Slider => {
+                let target = make_action_target(ACTION_KIND_SLIDER, spec.id.0, 0);
+                let _: () = msg_send![view, setTarget: target];
+                let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
+                Ok(Some(target))
+            }
             _ => Ok(None),
         }
     }
@@ -6214,6 +6255,10 @@ impl NativeWidget {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             if let Some(companion) = self.companion {
+                let target: id = msg_send![companion, target];
+                if target != nil {
+                    release_object(target);
+                }
                 release_object(companion);
             }
             if let Some(wrapper) = self.wrapper {
@@ -10069,12 +10114,25 @@ impl Backend for MacosBackend {
         let view = unsafe { create_native_view(spec, frame)? };
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let event_object = unsafe { wire_events(spec, view)? };
-        let (wrapper, companion) = if spec.kind == WidgetKind::SpinBox {
+        let (wrapper, companion, event_object) = if spec.kind == WidgetKind::SpinBox {
             // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             let (wrapper, field) = unsafe { compose_spin_box(view, frame) };
-            (Some(wrapper), Some(field))
+            // SAFETY: Wire stepper and text field to action targets so user clicks and edits emit ValueChanged.
+            let spin_target = unsafe {
+                let stepper_target =
+                    make_action_target(ACTION_KIND_SPIN_BOX, spec.id.0, field as usize as u64);
+                let _: () = msg_send![view, setTarget: stepper_target];
+                let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
+                let field_target =
+                    make_action_target(ACTION_KIND_SPIN_BOX_FIELD, spec.id.0, view as usize as u64);
+                let _: () = msg_send![field, setTarget: field_target];
+                let _: () = msg_send![field, setAction: sel!(nativeGuiHandleAction:)];
+                let _: id = msg_send![field_target, retain];
+                stepper_target
+            };
+            (Some(wrapper), Some(field), Some(spin_target))
         } else {
-            (None, None)
+            (None, None, event_object)
         };
         self.widgets.insert(
             spec.id,
