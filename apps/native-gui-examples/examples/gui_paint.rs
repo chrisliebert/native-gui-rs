@@ -359,12 +359,13 @@ fn native_main() {
     let mut tool_menu_items = Vec::new();
     for tool in PaintTool::all() {
         let shortcut = match tool {
-            PaintTool::Brush => Some("Ctrl+1"),
+            PaintTool::Pencil => Some("Ctrl+1"),
             PaintTool::Line => Some("Ctrl+2"),
             PaintTool::Rectangle => Some("Ctrl+3"),
             PaintTool::Ellipse => Some("Ctrl+4"),
             PaintTool::Eraser => Some("Ctrl+5"),
-            PaintTool::Fill => Some("Ctrl+6"),
+            PaintTool::FloodFill => Some("Ctrl+6"),
+            _ => None,
         };
         let item = ui
             .add_menu_item_with_shortcut(tools_menu, tool.label(), shortcut)
