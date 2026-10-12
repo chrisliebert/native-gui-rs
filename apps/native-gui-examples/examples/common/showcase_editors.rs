@@ -11,14 +11,16 @@
 
 use crate::showcase::{Expect, Input, Step, Tour};
 
-#[path = "notepad_core.rs"]
-pub mod notepad_core;
+#[path = "textpad_core.rs"]
+pub mod textpad_core;
+pub use textpad_core as notepad_core;
 
 #[path = "markpad.rs"]
 pub mod markpad;
 
-#[path = "paint_core.rs"]
-pub mod paint_core;
+#[path = "sketchpad_core.rs"]
+pub mod sketchpad_core;
+pub use sketchpad_core as paint_core;
 
 #[path = "todo_board.rs"]
 pub mod todo_board;
@@ -96,9 +98,17 @@ pub fn sample_wysiwyg_document() -> native_gui_builder::wysiwyg::document::Desig
     })
 }
 
+pub fn sample_textpad_text() -> &'static str {
+    sample_notepad_text()
+}
+
 /// Sample pre-drawn raster painting for Paint: 800×600 canvas with sky,
 /// ground, geometric house, sun ellipse, and tree strokes.
 pub fn sample_paint_document() -> paint_core::PaintDocument {
+    sample_sketchpad_document()
+}
+
+pub fn sample_sketchpad_document() -> paint_core::PaintDocument {
     let mut doc = paint_core::PaintDocument::new(800, 600).expect("create paint document");
     doc.set_brush_size(4);
 
@@ -611,10 +621,12 @@ impl NotepadApp {
     }
 }
 
-pub fn notepad_tour() -> Tour<NotepadApp> {
+pub type TextpadApp = NotepadApp;
+
+pub fn textpad_tour() -> Tour<TextpadApp> {
     Tour {
-        app: "gui_notepad",
-        title: "Notepad Clone",
+        app: "gui_textpad",
+        title: "TextPad",
         sample_data: "Multi-paragraph technical document covering native-gui architecture and features with frequent occurrences of 'native', 'platform', and 'Rust'.",
         steps: vec![
             Step {
@@ -706,6 +718,10 @@ pub fn notepad_tour() -> Tour<NotepadApp> {
         exclusions: Vec::new(),
         twins: Vec::new(),
     }
+}
+
+pub fn notepad_tour() -> Tour<NotepadApp> {
+    textpad_tour()
 }
 
 // ===========================================================================
@@ -1480,10 +1496,12 @@ impl PaintApp {
     }
 }
 
-pub fn paint_tour() -> Tour<PaintApp> {
+pub type SketchpadApp = PaintApp;
+
+pub fn sketchpad_tour() -> Tour<SketchpadApp> {
     Tour {
-        app: "gui_paint",
-        title: "Paint",
+        app: "gui_sketchpad",
+        title: "SketchPad",
         sample_data: "800×600 canvas initialized with pre-drawn landscape illustration (sky, grass, house, sun, trees).",
         steps: vec![
             Step {
@@ -1570,6 +1588,10 @@ pub fn paint_tour() -> Tour<PaintApp> {
         exclusions: Vec::new(),
         twins: Vec::new(),
     }
+}
+
+pub fn paint_tour() -> Tour<PaintApp> {
+    sketchpad_tour()
 }
 
 // ===========================================================================

@@ -449,11 +449,17 @@ fn main() {
                 Some(&localizer.tr(keys::RECOVERY_TITLE)),
             )
             .expect("create recovery window");
+        ui.set_size(prompt_window, 520, 160)
+            .expect("set recovery window size");
         let prompt_col = ui
             .create(WidgetKind::Container, None)
             .expect("create recovery column");
         ui.set_container_direction(prompt_col, ContainerDirection::Vertical)
             .expect("recovery column direction");
+        ui.set_container_padding(prompt_col, 16)
+            .expect("recovery column padding");
+        ui.set_container_gap(prompt_col, 12)
+            .expect("recovery column gap");
         let origin = found
             .snapshot
             .design_path
@@ -478,6 +484,8 @@ fn main() {
             .expect("create recovery row");
         ui.set_container_direction(prompt_row, ContainerDirection::Horizontal)
             .expect("recovery row direction");
+        ui.set_container_gap(prompt_row, 10)
+            .expect("recovery row gap");
         let recover_btn = ui
             .create(
                 WidgetKind::Button,
@@ -496,6 +504,9 @@ fn main() {
                 Some(&localizer.tr(keys::RECOVERY_LATER)),
             )
             .expect("create later button");
+        ui.set_size(recover_btn, 140, 32).expect("recover button size");
+        ui.set_size(discard_btn, 140, 32).expect("discard button size");
+        ui.set_size(later_btn, 120, 32).expect("later button size");
         ui.attach(prompt_window, prompt_col)
             .expect("attach recovery column");
         ui.attach(prompt_col, prompt_label)
@@ -508,6 +519,8 @@ fn main() {
             .expect("attach discard button");
         ui.attach(prompt_row, later_btn)
             .expect("attach later button");
+        ui.compute_layout(prompt_window, 520.0, 160.0)
+            .expect("compute recovery window layout");
         ui.show(prompt_window).expect("show recovery prompt");
         recovery_window = Some(prompt_window);
         recovery_buttons = Some((recover_btn, discard_btn, later_btn));

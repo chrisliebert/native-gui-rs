@@ -1,10 +1,10 @@
-//! Backend-agnostic notepad document model (defense review R-01, backlog
+//! Backend-agnostic textpad document model (defense review R-01, backlog
 //! B-039; polish pack APP-001, backlog B-274). Pure Rust — no
 //! `native-gui` dependency — so the whole document workflow (open, save,
 //! dirty tracking, undo/redo, find & replace, recent files) is unit-testable
 //! headlessly.
 //!
-//! The GUI entry point (`gui_notepad`) stays a thin shell: widgets + event
+//! The GUI entry point (`gui_textpad`) stays a thin shell: widgets + event
 //! loop; all file and state semantics live here.
 //!
 //! # Undo model
@@ -58,7 +58,7 @@ pub const MAX_HISTORY: usize = 128;
 /// Upper bound on the recent-files list.
 pub const MAX_RECENT_FILES: usize = 10;
 
-/// A single notepad document: where it lives, what it says, whether it has
+/// A single textpad document: where it lives, what it says, whether it has
 /// unsaved changes, and the edit history behind the current text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Document {
@@ -404,7 +404,7 @@ impl RecentFiles {
     pub fn default_path(data_dir: &Path) -> PathBuf {
         data_dir
             .join("native-gui")
-            .join("notepad")
+            .join("textpad")
             .join("recent.json")
     }
 
@@ -463,7 +463,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("native_gui_notepad_core_{nanos}.txt"))
+        std::env::temp_dir().join(format!("native_gui_textpad_core_{nanos}.txt"))
     }
 
     fn temp_dir() -> PathBuf {
@@ -471,7 +471,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("native_gui_notepad_recent_{nanos}"));
+        let dir = std::env::temp_dir().join(format!("native_gui_textpad_recent_{nanos}"));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -822,7 +822,7 @@ mod tests {
         let file = RecentFiles::default_path(&dir);
         assert_eq!(
             file,
-            dir.join("native-gui").join("notepad").join("recent.json")
+            dir.join("native-gui").join("textpad").join("recent.json")
         );
         let mut recent = RecentFiles::default();
         recent.record(Path::new("/tmp/one.txt"));
