@@ -654,8 +654,39 @@ fn main() {
     file_manager_ops::hide_dialog(&mut ui, &dialog).expect("hide");
     assert!(!dialog.is_visible());
 
+    // 21. Column alignment & SplitPane split_ratio regression (B-1145):
+    // Headers and rows must align column start positions, and DeclarativeUi
+    // SplitPane with split_ratio must set WidgetSpec.split_ratio.
+    use native_gui::declarative::{DeclarativeUi, SplitPane};
+    let mut split_id = native_gui::WidgetId(0);
+    let mut split_node = SplitPane::with_ratio(28).bind_id(&mut split_id);
+    let rendered_split = ui.render(&mut split_node).expect("render split");
+    assert_eq!(
+        ui.widget(rendered_split).and_then(|w| w.split_ratio),
+        Some(28),
+        "B-1145: Declarative SplitPane with split_ratio must populate WidgetSpec"
+    );
+
+    let max_size = file_manager_core::compute_max_size_width(fixture().list(&home).unwrap().iter());
+    assert!(max_size >= 6);
+    let header = file_manager_core::format_aligned_file_header(max_size);
+    let row1 = file_manager_core::format_aligned_file_row("dir", "-", "2026-01-10 09:30:00", "Documents", max_size);
+    let row2 = file_manager_core::format_aligned_file_row("txt", "4.0 KB", "2026-01-10 09:30:00", "notes.txt", max_size);
+    // Find column start indices:
+    let header_mod_idx = header.find("Modified").expect("Modified in header");
+    let row1_mod_idx = row1.find("2026-01-10").expect("Modified in row1");
+    let row2_mod_idx = row2.find("2026-01-10").expect("Modified in row2");
+    assert_eq!(header_mod_idx, row1_mod_idx, "Modified column must align with header");
+    assert_eq!(row1_mod_idx, row2_mod_idx, "Modified column must align across rows");
+
+    let header_name_idx = header.find("Name").expect("Name in header");
+    let row1_name_idx = row1.find("Documents").expect("Name in row1");
+    let row2_name_idx = row2.find("notes.txt").expect("Name in row2");
+    assert_eq!(header_name_idx, row1_name_idx, "Name column must align with header");
+    assert_eq!(row1_name_idx, row2_name_idx, "Name column must align across rows");
+
     println!(
-        "mock_file_manager PASS — 20 scenarios, {} widgets, {} visible entries, status: {}",
+        "mock_file_manager PASS — 21 scenarios, {} widgets, {} visible entries, status: {}",
         ui.widget_count(),
         rows.len(),
         model.status_text()
