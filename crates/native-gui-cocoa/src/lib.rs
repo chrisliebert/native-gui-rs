@@ -7479,20 +7479,17 @@ impl MacosBackend {
         unsafe {
             let _: () = msg_send![
                 entry.view,
-                setFrameSize: NSSize::new(width as f64, height as f64)
+                setFrame: NSRect::new(
+                    NSPoint::new(0.0, 0.0),
+                    NSSize::new(width as f64, height as f64),
+                )
             ];
             let clip_view: id = msg_send![scroll_view, contentView];
             let bounds: NSRect = msg_send![clip_view, bounds];
             let max_x = (width as f64 - bounds.size.width).max(0.0);
             let max_y = (height as f64 - bounds.size.height).max(0.0);
             let is_flipped: BOOL = msg_send![entry.view, isFlipped];
-            let target_y = if is_flipped == YES {
-                bounds.origin.y.clamp(0.0, max_y)
-            } else if bounds.origin.y <= 0.0 {
-                max_y
-            } else {
-                bounds.origin.y.clamp(0.0, max_y)
-            };
+            let target_y = if is_flipped == YES { 0.0 } else { max_y };
             let point = NSPoint::new(
                 bounds.origin.x.clamp(0.0, max_x),
                 target_y,
@@ -11690,6 +11687,7 @@ impl Backend for MacosBackend {
                     setHasHorizontalScroller: if horizontal { YES } else { NO }
                 ];
                 let _: () = msg_send![scroll, setDrawsBackground: NO];
+                let _: () = msg_send![view, setFrameOrigin: NSPoint::new(0.0, 0.0)];
                 let _: () = msg_send![scroll, setDocumentView: view];
                 if superview != nil {
                     let _: () = msg_send![superview, addSubview: scroll];

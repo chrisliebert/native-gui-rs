@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-12T02:53:50.155412+00:00",
+  "last_updated": "2026-10-12T03:20:13.111561+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1782,7 +1782,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 291029
+          "size_bytes": 321199
         },
         "linux": {
           "status": "captured",
