@@ -92,16 +92,16 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Dual-pane desktop file browser with folder navigation tree, path breadcrumbs, file operations, and bookmark bar.",
         "widget_doc": "prds/prd-file-manager.md",
     },
-    "gui_notepad": {
-        "title": "Notepad",
+    "gui_textpad": {
+        "title": "TextPad",
         "category": "application",
         "description": "Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators.",
         "widget_doc": "examples-index.md#app-style-applications",
     },
-    "gui_paint": {
-        "title": "Paint",
+    "gui_sketchpad": {
+        "title": "SketchPad",
         "category": "application",
-        "description": "MS Paint-style raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
+        "description": "SketchPad raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
         "widget_doc": "prds/prd-paint-app.md",
     },
     "gui_photo_gallery": {
@@ -554,7 +554,7 @@ def build_manifest_data(examples: List[str]) -> Dict[str, Any]:
     for ex_id in examples:
         meta = EXAMPLE_METADATA.get(ex_id, {
             "title": ex_id.replace("gui_widget_", "").replace("gui_", "").replace("_", " ").title(),
-            "category": "widget" if ex_id.startswith("gui_widget_") else ("application" if "notepad" in ex_id or "calculator" in ex_id or "file_manager" in ex_id or "todo" in ex_id or "wysiwyg" in ex_id else "demo"),
+            "category": "widget" if ex_id.startswith("gui_widget_") else ("application" if "notepad" in ex_id or "textpad" in ex_id or "sketchpad" in ex_id or "calculator" in ex_id or "file_manager" in ex_id or "todo" in ex_id or "wysiwyg" in ex_id else "demo"),
             "description": "Example demonstration.",
             "widget_doc": "reference/widget-reference.md",
         })
