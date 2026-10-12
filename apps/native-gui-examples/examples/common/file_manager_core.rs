@@ -1459,8 +1459,24 @@ impl SearchResults {
         self.entries.get(row)
     }
 
-    /// Display rows for the file grid: size/kind, name, and full path.
+    /// Display rows for the search results: size/kind, name, and full path,
+    /// computed with column widths from the widest cell content (B-1145).
     pub fn rows(&self) -> Vec<String> {
+        let max_size = self
+            .entries
+            .iter()
+            .map(|e| if e.is_dir { 3 } else { human_size(e.size).len() })
+            .max()
+            .unwrap_or(4)
+            .max(4);
+        let max_name = self
+            .entries
+            .iter()
+            .map(|e| e.name.len())
+            .max()
+            .unwrap_or(4)
+            .max(4);
+
         self.entries
             .iter()
             .map(|entry| {
@@ -1469,7 +1485,7 @@ impl SearchResults {
                 } else {
                     human_size(entry.size)
                 };
-                format!("{size:<8} {:<60} {}", entry.name, entry.path.display())
+                format!("{size:<max_size}  {:<max_name}  {}", entry.name, entry.path.display())
             })
             .collect()
     }
@@ -1482,6 +1498,36 @@ impl SearchResults {
             self.entries.len()
         )
     }
+}
+
+/// Computes aligned file column formatting (B-1145): formats a single entry row
+/// using the supplied size column width so rows align vertically across entries.
+pub fn format_aligned_file_row(
+    tag: &str,
+    size: &str,
+    modified: &str,
+    name: &str,
+    size_width: usize,
+) -> String {
+    format!("{tag:<4} {size:>size_width}  {modified}  {name}")
+}
+
+/// Computes the aligned header row for a file listing (B-1145).
+pub fn format_aligned_file_header(size_width: usize) -> String {
+    format!("{:<4} {:>size_width}  {:<19}  {}", "Type", "Size", "Modified", "Name")
+}
+
+/// Computes the maximum size string width across the given entries (B-1145).
+pub fn compute_max_size_width<'a, I>(entries: I) -> usize
+where
+    I: IntoIterator<Item = &'a Entry>,
+{
+    entries
+        .into_iter()
+        .map(|e| if e.is_dir { 1 } else { human_size(e.size).len() })
+        .max()
+        .unwrap_or(6)
+        .max(6)
 }
 
 /// One tab's browse view: the model plus an optional search-results overlay

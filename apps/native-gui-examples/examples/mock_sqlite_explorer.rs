@@ -485,6 +485,32 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         .unwrap_or_default();
     assert!(status_text.contains("5 rows returned"));
 
+    // B-1144 regression: data grid column widths are configured so all 6 columns
+    // (id, username, email, role, avatar, created_at) fit within the right pane without clipping.
+    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 0)), Some(&50));
+    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 1)), Some(&130));
+    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 2)), Some(&165));
+    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 3)), Some(&75));
+    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 4)), Some(&95)); // avatar
+    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 5)), Some(&135)); // created_at
+    let total_cols_w: i32 = (0..6)
+        .map(|c| ui.backend().data_grid_col_widths.get(&(ids.results_grid, c)).copied().unwrap_or(0))
+        .sum();
+    assert_eq!(total_cols_w, 650);
+    assert!(
+        total_cols_w <= 680,
+        "all columns must fit within right pane without clipping (B-1144)"
+    );
+
+    let grid_geom = ui
+        .layout_rect(ids.results_grid)
+        .expect("results grid layout geometry");
+    assert!(
+        grid_geom.width >= 640.0,
+        "results grid width must be at least 640px, got {}",
+        grid_geom.width
+    );
+
     // 1. Simulate table selection change in table list (select products)
     app.handle_event(
         &mut ui,
