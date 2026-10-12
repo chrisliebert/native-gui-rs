@@ -22,8 +22,8 @@ this library, so it is worth studying slowly.
 
 ## The shape: core + shell + twin
 
-![TextPad running with native Windows controls](../../docs/screenshots/windows/apps/gui_textpad.png)
-*Figure 6.1: The repository's TextPad example running on Windows Win32 (gui_textpad).* 
+![Text Editor running with native Windows controls](../../docs/screenshots/windows/apps/gui_text_editor.png)
+*Figure 6.1: The repository's Text Editor example running on Windows Win32 (gui_text_editor).* 
 
 The repository's application examples — notepad, calculator, todo board, file
 manager, paint, photo gallery, and the WYSIWYG builder — all share one structure:
