@@ -457,20 +457,20 @@ $AppExamples = @(
     'gui_todo_board',
     'gui_file_manager',
     'gui_batch_renamer',
-    'gui_textpad',
+    'gui_text_editor',
     'gui_calculator',
     'gui_wysiwyg_editor',
     'gui_controls_lab',
     'gui_preferences',
     'gui_wizard',
-    'gui_sketchpad',
+    'gui_drawing_board',
     'gui_photo_gallery',
     'gui_example_browser',
     'gui_csv_editor',
     'gui_http_inspector',
     'gui_job_runner',
     'gui_log_viewer',
-    'gui_markpad',
+    'gui_markdown_editor',
     'gui_sqlite_explorer'
 )
 

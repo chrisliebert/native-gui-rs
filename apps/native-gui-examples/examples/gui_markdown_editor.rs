@@ -1,4 +1,4 @@
-//! Native MarkPad Markdown word processor demo (B-801, MD-006).
+//! Native Markdown Editor word processor demo (B-801, MD-006).
 //!
 //! Provides a WordPad-style live Markdown word processor with:
 //! - RichText editor displaying styled runs (bold, italic, code, headings, etc.)
@@ -6,23 +6,23 @@
 //! - Word count, line/column tracking, and status bar
 //! - Drag & drop handling and close guard
 //!
-//! Shared core is in `examples/common/markpad.rs`; headless tests in
-//! `examples/mock_markpad.rs`.
+//! Shared core is in `examples/common/markdown_editor.rs`; headless tests in
+//! `examples/mock_markdown_editor.rs`.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-#[path = "common/markpad.rs"]
-mod markpad;
+#[path = "common/markdown_editor.rs"]
+mod markdown_editor;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use markpad::MarkPad;
+use markdown_editor::MarkdownEditor;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -36,9 +36,9 @@ use native_gui::app;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
-    let app = MarkPad::with_sample();
-    if let Err(e) = app::run("MarkPad", app) {
-        eprintln!("MarkPad error: {e}");
+    let app = MarkdownEditor::with_sample();
+    if let Err(e) = app::run("Markdown Editor", app) {
+        eprintln!("Markdown Editor error: {e}");
     }
 }
 
@@ -48,5 +48,5 @@ fn main() {
     all(target_os = "macos", feature = "cocoa-backend"),
 )))]
 fn main() {
-    println!("gui_markpad requires a native backend feature (gtk-backend, windows-backend, cocoa-backend)");
+    println!("gui_markdown_editor requires a native backend feature (gtk-backend, windows-backend, cocoa-backend)");
 }

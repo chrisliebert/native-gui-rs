@@ -119,7 +119,7 @@ impl RecentFiles {
     }
 
     pub fn default_path(data_dir: &Path) -> PathBuf {
-        data_dir.join("native-gui").join("markpad").join("recent.json")
+        data_dir.join("native-gui").join("markdown_editor").join("recent.json")
     }
 
     pub fn load(file: &Path) -> Self {
@@ -288,10 +288,10 @@ pub struct MarkPadMenuItems {
 }
 
 // ---------------------------------------------------------------------------
-// MarkPad Application State
+// MarkdownEditor Application State
 // ---------------------------------------------------------------------------
 
-/// Full application state and shell logic for MarkPad.
+/// Full application state and shell logic for MarkdownEditor.
 pub struct MarkPad {
     pub doc: Document,
     pub active_runs: Vec<TextRun>,
@@ -306,6 +306,10 @@ pub struct MarkPad {
     pub status_message: Option<String>,
 }
 
+pub type MarkdownEditor = MarkPad;
+pub type MarkdownEditorWidgets = MarkPadWidgets;
+pub type MarkdownEditorMenuItems = MarkPadMenuItems;
+
 impl Default for MarkPad {
     fn default() -> Self {
         Self::new()
@@ -315,7 +319,7 @@ impl Default for MarkPad {
 pub const SAMPLE_MARKDOWN: &str = "# Release Notes — Native GUI 1.0\n\n\
 Welcome to **Native GUI**, the modern cross-platform GUI framework for Rust.\n\n\
 ## Live WYSIWYG Word Processor\n\n\
-MarkPad renders your Markdown *live while you type* with real native controls:\n\
+Markdown Editor renders your Markdown *live while you type* with real native controls:\n\
 - **Win32** controls on Windows\n\
 - **GTK4** widgets on Linux\n\
 - **Cocoa / AppKit** on macOS\n\n\
@@ -333,8 +337,8 @@ MarkPad renders your Markdown *live while you type* with real native controls:\n
 | Linux    | GTK4            | AT-SPI            |\n\n\
 ```rust\n\
 fn main() {\n\
-    let app = MarkPad::with_sample();\n\
-    native_gui::app::run(\"MarkPad\", app).unwrap();\n\
+    let app = MarkdownEditor::with_sample();\n\
+    native_gui::app::run(\"Markdown Editor\", app).unwrap();\n\
 }\n\
 ```\n\n\
 ---\n\
@@ -901,7 +905,7 @@ impl<B: Backend> App<B> for MarkPad {
         ui.attach(window, root)?;
 
         let toolbar = ui.create_with(WidgetKind::Toolbar, |spec| {
-            spec.text = Some("MarkPad Toolbar".to_owned());
+            spec.text = Some("Markdown Editor Toolbar".to_owned());
             spec.toolbar_items = Self::default_toolbar_items();
         })?;
         ui.attach(root, toolbar)?;
@@ -996,7 +1000,7 @@ impl<B: Backend> App<B> for MarkPad {
             ui.add_menu_item_with_shortcut(view_menu, "Word Wrap", Some("Ctrl+W"))?;
 
         let help_menu = ui.add_submenu(menu_bar, "Help")?;
-        let item_about = ui.add_menu_item_with_shortcut(help_menu, "About MarkPad", Some("F1"))?;
+        let item_about = ui.add_menu_item_with_shortcut(help_menu, "About Markdown Editor", Some("F1"))?;
 
         ui.attach_menu_to_window(window, menu_bar)?;
 
@@ -1186,7 +1190,7 @@ impl<B: Backend> App<B> for MarkPad {
                         self.sync_chrome(ui)?;
                     } else if item_id == menus.item_about {
                         self.status_message =
-                            Some("MarkPad v1.0 — Live Markdown Word Processor".to_owned());
+                            Some("Markdown Editor v1.0 — Live Markdown Word Processor".to_owned());
                         self.sync_chrome(ui)?;
                     }
                 }
