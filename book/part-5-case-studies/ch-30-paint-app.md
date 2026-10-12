@@ -44,8 +44,8 @@ deterministically without an active display server.
 
 ## 1. The Shape and Component Topology
 
-![Paint case study on Windows](../../docs/screenshots/windows/apps/gui_paint.png)
-*Figure 30.1: The Paint application running on Windows Win32, demonstrating native toolbar controls, palette swatches, and high-DPI canvas integration (`gui_paint`).*
+![Paint case study on Windows](../../docs/screenshots/windows/apps/gui_sketchpad.png)
+*Figure 30.1: The Paint application running on Windows Win32, demonstrating native toolbar controls, palette swatches, and high-DPI canvas integration (`gui_sketchpad`).*
 
 The paint application is split into four decoupled components across the repository:
 
