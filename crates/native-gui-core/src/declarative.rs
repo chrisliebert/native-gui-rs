@@ -27,6 +27,7 @@ pub struct Node<'a> {
     pub max_height: Option<f32>,
     pub flex_shrink: Option<f32>,
     pub flex_basis: Option<Dimension>,
+    pub split_ratio: Option<u8>,
 }
 
 impl<'a> Node<'a> {
@@ -53,7 +54,14 @@ impl<'a> Node<'a> {
             max_height: None,
             flex_shrink: None,
             flex_basis: None,
+            split_ratio: None,
         }
+    }
+
+    /// Sets the split ratio percentage (0..=100) for `SplitPane` widgets (B-1145).
+    pub fn split_ratio(mut self, ratio: u8) -> Self {
+        self.split_ratio = Some(ratio.min(100));
+        self
     }
 
     pub fn text(mut self, text: impl Into<String>) -> Self {
@@ -417,7 +425,15 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
         } else {
             None
         };
-        let id = self.create(node.kind, node.text.as_deref())?;
+        let id = if let Some(ratio) = node.split_ratio {
+            let text = node.text.clone();
+            self.create_with(node.kind, |spec| {
+                spec.text = text;
+                spec.split_ratio = Some(ratio);
+            })?
+        } else {
+            self.create(node.kind, node.text.as_deref())?
+        };
 
         if let Some((width, height)) = window_size {
             self.set_size(id, width, height)?;
@@ -685,6 +701,10 @@ pub struct SplitPane;
 impl SplitPane {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::SplitPane)
+    }
+
+    pub fn with_ratio(ratio: u8) -> Node<'static> {
+        Node::new(WidgetKind::SplitPane).split_ratio(ratio)
     }
 }
 

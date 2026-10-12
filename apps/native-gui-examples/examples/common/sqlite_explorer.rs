@@ -1759,8 +1759,8 @@ impl SqliteExplorerApp {
         ui.set_container_direction(left_pane, ContainerDirection::Vertical)?;
         ui.set_container_gap(left_pane, 6)?;
         ui.attach(split_pane, left_pane)?;
-        ui.set_min_size(left_pane, 300, 0)?;
-        ui.set_flex_grow(left_pane, 0.35)?;
+        ui.set_min_size(left_pane, 250, 0)?;
+        ui.set_flex_grow(left_pane, 0.28)?;
 
         let schema_title = ui.create(WidgetKind::Label, Some("Tables in Database:"))?;
         ui.attach(left_pane, schema_title)?;
@@ -1768,8 +1768,8 @@ impl SqliteExplorerApp {
         let table_list = ui.create(WidgetKind::ListView, None)?;
         ui.attach(left_pane, table_list)?;
         ui.set_data_list_items(table_list, &self.db.table_order)?;
-        ui.set_size(table_list, 280, 140)?;
-        ui.set_min_size(table_list, 280, 140)?;
+        ui.set_size(table_list, 240, 140)?;
+        ui.set_min_size(table_list, 240, 140)?;
 
         let mode_buttons_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(mode_buttons_row, ContainerDirection::Horizontal)?;
@@ -1779,12 +1779,12 @@ impl SqliteExplorerApp {
 
         let btn_mode_details = ui.create(WidgetKind::Button, Some("Schema Details"))?;
         ui.attach(mode_buttons_row, btn_mode_details)?;
-        ui.set_size(btn_mode_details, 130, 28)?;
+        ui.set_size(btn_mode_details, 115, 28)?;
         ui.set_icon(btn_mode_details, Some(IconRole::File))?;
 
         let btn_mode_diagram = ui.create(WidgetKind::Button, Some("ER Diagram"))?;
         ui.attach(mode_buttons_row, btn_mode_diagram)?;
-        ui.set_size(btn_mode_diagram, 130, 28)?;
+        ui.set_size(btn_mode_diagram, 115, 28)?;
         ui.set_icon(btn_mode_diagram, Some(IconRole::InsertTable))?;
 
         let initial_schema_text = match &self.selected_table {
@@ -1794,7 +1794,7 @@ impl SqliteExplorerApp {
         let schema_info = ui.create(WidgetKind::TextArea, Some(&initial_schema_text))?;
         ui.attach(left_pane, schema_info)?;
         ui.set_monospace(schema_info, true)?;
-        ui.set_min_size(schema_info, 280, 260)?;
+        ui.set_min_size(schema_info, 240, 260)?;
         ui.set_flex_grow(schema_info, 1.0)?;
 
         let left_quick_row = ui.create(WidgetKind::Container, None)?;
@@ -1805,12 +1805,12 @@ impl SqliteExplorerApp {
 
         let btn_quick_select = ui.create(WidgetKind::Button, Some("SELECT *"))?;
         ui.attach(left_quick_row, btn_quick_select)?;
-        ui.set_size(btn_quick_select, 120, 28)?;
+        ui.set_size(btn_quick_select, 115, 28)?;
         ui.set_icon(btn_quick_select, Some(IconRole::Search))?;
 
         let btn_quick_pragma = ui.create(WidgetKind::Button, Some("PRAGMA info"))?;
         ui.attach(left_quick_row, btn_quick_pragma)?;
-        ui.set_size(btn_quick_pragma, 120, 28)?;
+        ui.set_size(btn_quick_pragma, 115, 28)?;
         ui.set_icon(btn_quick_pragma, Some(IconRole::Information))?;
 
         // --- Right Pane: Query Editor & Tabular Results ---
@@ -1818,8 +1818,8 @@ impl SqliteExplorerApp {
         ui.set_container_direction(right_pane, ContainerDirection::Vertical)?;
         ui.set_container_gap(right_pane, 6)?;
         ui.attach(split_pane, right_pane)?;
-        ui.set_min_size(right_pane, 540, 0)?;
-        ui.set_flex_grow(right_pane, 0.65)?;
+        ui.set_min_size(right_pane, 640, 0)?;
+        ui.set_flex_grow(right_pane, 0.72)?;
 
         let query_lbl = ui.create(WidgetKind::Label, Some("SQL Query (Read-Only):"))?;
         ui.attach(right_pane, query_lbl)?;
@@ -1897,7 +1897,7 @@ impl SqliteExplorerApp {
         // Tabular Results Grid
         let results_grid = ui.create(WidgetKind::DataGrid, None)?;
         ui.attach(right_pane, results_grid)?;
-        ui.set_min_size(results_grid, 520, 300)?;
+        ui.set_min_size(results_grid, 640, 300)?;
         ui.set_flex_grow(results_grid, 1.0)?;
         let _ = ui.set_data_grid_frozen_panes(results_grid, 1, 0);
 
@@ -2399,6 +2399,29 @@ impl SqliteExplorerApp {
 
         let rows = self.pagination.format_grid_rows(&self.query_result);
         ui.set_data_grid_rows(ids.results_grid, &rows)?;
+
+        // Apply column widths so all columns fit without clipping (B-1144).
+        for (col_idx, col_name) in self.query_result.columns.iter().enumerate() {
+            let col_lower = col_name.to_lowercase();
+            let width = match col_lower.as_str() {
+                "id" | "cid" | "pk" => 50,
+                "username" | "name" | "title" => 130,
+                "email" => 165,
+                "role" | "status" | "type" => 75,
+                "avatar" | "blob" | "image" => 95,
+                "created_at" | "updated_at" | "date" | "timestamp" => 135,
+                _ => {
+                    let max_len = rows
+                        .iter()
+                        .map(|r| r.get(col_idx).map(|s| s.len()).unwrap_or(0))
+                        .max()
+                        .unwrap_or(col_name.len())
+                        .max(col_name.len());
+                    ((max_len as i32) * 8 + 20).clamp(50, 240)
+                }
+            };
+            let _ = ui.set_data_grid_col_width(ids.results_grid, col_idx, width);
+        }
 
         let total_rows = self.query_result.rows.len();
         let total_pages = self.pagination.total_pages(total_rows);
