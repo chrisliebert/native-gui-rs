@@ -36,8 +36,7 @@ use native_gui::app;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
-    let app = MarkPad::from_file(std::path::Path::new("README.md"))
-        .unwrap_or_else(|_| MarkPad::new());
+    let app = MarkPad::with_sample();
     if let Err(e) = app::run("MarkPad", app) {
         eprintln!("MarkPad error: {e}");
     }

@@ -206,7 +206,13 @@ pub fn spans_to_text_runs(spans: &[Span], mode: ThemeMode) -> Vec<TextRun> {
                 Role::TableHead => TextStyle::new().bold(true).monospace(true),
                 Role::Html => TextStyle::new().monospace(true).fg_color(colors.text_muted),
                 Role::Marker | Role::ListMarker | Role::TaskMarker { .. } => {
-                    TextStyle::new().dimmed(true)
+                    TextStyle::new()
+                        .dimmed(true)
+                        .scale(0.85)
+                        .fg_color(match mode {
+                            ThemeMode::Light => Color::rgb(180, 186, 194),
+                            ThemeMode::Dark => Color::rgb(90, 96, 105),
+                        })
                 }
             };
             TextRun::new(span.range.clone(), style)
@@ -306,9 +312,43 @@ impl Default for MarkPad {
     }
 }
 
+pub const SAMPLE_MARKDOWN: &str = "# Release Notes — Native GUI 1.0\n\n\
+Welcome to **Native GUI**, the modern cross-platform GUI framework for Rust.\n\n\
+## Live WYSIWYG Word Processor\n\n\
+MarkPad renders your Markdown *live while you type* with real native controls:\n\
+- **Win32** controls on Windows\n\
+- **GTK4** widgets on Linux\n\
+- **Cocoa / AppKit** on macOS\n\n\
+### Supported Formatting\n\n\
+- **Bold text**, *italic text*, and ~~strikethrough~~\n\
+- Inline `code` and multi-line syntax blocks\n\
+- Task lists with `- [x]` completion markers\n\
+- [Documentation Links](https://github.com/chrisliebert/native-gui-rs) and image syntax\n\n\
+> \"Cross-platform without compromise: native widgets, zero webview emulation.\"\n\n\
+### Architecture Overview\n\n\
+| Platform | Native Controls | Accessibility API |\n\
+|----------|-----------------|-------------------|\n\
+| macOS    | Cocoa / AppKit  | NSAccessibility   |\n\
+| Windows  | Win32 Controls  | UI Automation     |\n\
+| Linux    | GTK4            | AT-SPI            |\n\n\
+```rust\n\
+fn main() {\n\
+    let app = MarkPad::with_sample();\n\
+    native_gui::app::run(\"MarkPad\", app).unwrap();\n\
+}\n\
+```\n\n\
+---\n\
+*Thank you for building native desktop software with Native GUI.*";
+
 impl MarkPad {
     pub fn new() -> Self {
         Self::from_text("")
+    }
+
+    pub fn with_sample() -> Self {
+        let mut app = Self::from_text(SAMPLE_MARKDOWN);
+        app.status_message = Some("Sample document loaded — 89 words".to_owned());
+        app
     }
 
     pub fn from_text(text: &str) -> Self {
