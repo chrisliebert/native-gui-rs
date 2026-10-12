@@ -48,7 +48,8 @@ MOCK_RUNNERS = ("run_mock_widget_examples.sh",)
 INTENTIONAL_EXCLUSIONS: dict[str, str] = {
     "gui_demo": "legacy scratch demo kept for manual checks only",
     "mock_demo": "legacy scratch demo kept for manual checks only",
-    "gui_vulkan_paint": "requires the vulkan-demo feature; covered by the screenshot lanes",
+    "gui_gpu_paint": "GPU rendering demo; covered by the screenshot lanes",
+    "gui_widget_metal_canvas": "macOS Metal canvas demo; covered by the macOS screenshot lane",
 }
 
 # Example stem -> known gap with a tracking reference (warns, never fails).
