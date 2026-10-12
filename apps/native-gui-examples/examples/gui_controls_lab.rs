@@ -51,7 +51,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     let window = ui
         .create(WidgetKind::Window, Some("Controls Lab"))
         .expect("window should be created");
-    ui.set_size(window, 900, 620).expect("size window");
+    ui.set_size(window, 960, 680).expect("size window");
 
     // Filter row.
     let search = ui
@@ -66,7 +66,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     )
     .expect("tooltip search");
 
-    // Category list: "All" + every category (8 items fit without clipping at 185px).
+    // Category list: "All" + every category (all items fit without clipping at 210px).
     let categories = ui
         .create(WidgetKind::DataList, None)
         .expect("category list should be created");
@@ -81,7 +81,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("category rows should be set");
     ui.set_position(categories, 20, 60)
         .expect("position categories");
-    ui.set_min_size(categories, 200, 185)
+    ui.set_min_size(categories, 210, 210)
         .expect("size categories");
     ui.set_flex_grow(categories, 0.6)
         .expect("categories should grow");
@@ -91,8 +91,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .create(WidgetKind::DataList, None)
         .expect("entry list should be created");
     ui.attach(window, entries).expect("attach entries");
-    ui.set_position(entries, 240, 60).expect("position entries");
-    ui.set_min_size(entries, 400, 185).expect("size entries");
+    ui.set_position(entries, 250, 60).expect("position entries");
+    ui.set_min_size(entries, 420, 210).expect("size entries");
     ui.set_flex_grow(entries, 1.0).expect("entries should grow");
     refresh_entries(ui, entries, lab);
 
@@ -102,7 +102,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("preview container should be created");
     ui.attach(window, preview_container)
         .expect("attach preview container");
-    ui.set_position(preview_container, 20, 260)
+    ui.set_position(preview_container, 20, 285)
         .expect("position preview container");
     ui.set_min_size(preview_container, 620, 160)
         .expect("size preview container");
@@ -222,12 +222,12 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
 
 fn relayout<B: Backend>(ui: &mut Ui<B>, ids: Ids, width: i32, height: i32) {
     let content_width = (width - 40).max(620);
-    let left_width = 200;
+    let left_width = 210;
     let inspector_width = 220;
     let center_width = (content_width - left_width - inspector_width - 40).max(260);
-    let list_height = ((height - 350) / 2).max(185);
+    let list_height = ((height - 350) / 2).max(210);
     let preview_y = 60 + list_height + 15;
-    let preview_height = (height - preview_y - 170).max(140);
+    let preview_height = (height - preview_y - 170).max(150);
     let log_y = preview_y + preview_height + 30;
     let _ = ui.set_size(ids.search, content_width, 28);
     let _ = ui.set_size(ids.categories, left_width, list_height);
