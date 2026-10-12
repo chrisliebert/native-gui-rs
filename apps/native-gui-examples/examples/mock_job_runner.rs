@@ -390,3 +390,39 @@ fn main() -> GuiResult<()> {
 
     Ok(())
 }
+
+#[test]
+fn test_job_runner_paired_menu_bar_and_shortcuts() -> GuiResult<()> {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let runner = JobRunner::new(default_demo_jobs(), 2);
+    let ids = build_job_runner_ui(&mut ui, &runner)?;
+
+    // Menu bar attached and contains submenus
+    assert!(ui.backend().menus.len() >= 3, "menu bar and submenus attached");
+
+    // Paired shortcuts match documented commands
+    assert_eq!(
+        ui.backend().menu_shortcuts.get(&ids.menu.mi_new_job).map(String::as_str),
+        Some("Ctrl+N")
+    );
+    assert_eq!(
+        ui.backend().menu_shortcuts.get(&ids.menu.mi_save_job).map(String::as_str),
+        Some("Ctrl+S")
+    );
+    assert_eq!(
+        ui.backend().menu_shortcuts.get(&ids.menu.mi_exit).map(String::as_str),
+        Some("Ctrl+Q")
+    );
+    assert_eq!(
+        ui.backend().menu_shortcuts.get(&ids.menu.mi_run).map(String::as_str),
+        Some("F5")
+    );
+    assert_eq!(
+        ui.backend().menu_shortcuts.get(&ids.menu.mi_stop).map(String::as_str),
+        Some("Esc")
+    );
+
+    Ok(())
+}
+

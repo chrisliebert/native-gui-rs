@@ -7,7 +7,7 @@ pub mod spreadsheet_core;
 
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiError, GuiResult, IconRole, MenuId, MenuItemId, Ui, UiEvent,
+    Backend, ContainerDirection, GuiError, GuiResult, IconRole, MenuItemId, Ui, UiEvent,
     WidgetId, WidgetKind,
 };
 use spreadsheet_core::{Sheet, COL_ITEM, COL_PRICE, COL_QTY, COL_TAXABLE, COL_TOTAL};
@@ -283,6 +283,7 @@ impl<B: Backend> App<B> for SpreadsheetApp {
 mod tests {
     use super::*;
     use native_gui::backend::mock::MockBackend;
+    use native_gui::MenuId;
 
     #[test]
     fn row_only_backend_fallback_counts_and_copies_complete_rows() {

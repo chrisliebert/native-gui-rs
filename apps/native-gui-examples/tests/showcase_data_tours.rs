@@ -78,6 +78,25 @@ impl Harness for JobRunnerApp {
     fn tour() -> Tour<Self> {
         job_runner_tour()
     }
+
+    fn menu_twin(&self, item: MenuItemId) -> Option<WidgetId> {
+        let ids = self.ids?;
+        if item == ids.menu.mi_run {
+            Some(ids.run_btn)
+        } else if item == ids.menu.mi_stop {
+            Some(ids.stop_btn)
+        } else if item == ids.menu.mi_clear {
+            Some(ids.clear_btn)
+        } else if item == ids.menu.mi_new_job {
+            Some(ids.new_job_btn)
+        } else if item == ids.menu.mi_add_job {
+            Some(ids.add_job_btn)
+        } else if item == ids.menu.mi_save_job {
+            Some(ids.save_job_btn)
+        } else {
+            None
+        }
+    }
 }
 
 impl Harness for ShowcaseSpreadsheetApp {
@@ -93,6 +112,15 @@ impl Harness for ShowcaseSpreadsheetApp {
 
     fn tour() -> Tour<Self> {
         spreadsheet_tour()
+    }
+
+    fn menu_twin(&self, item: MenuItemId) -> Option<WidgetId> {
+        let menu = self.inner.menu_ids()?;
+        if item == menu.mi_copy {
+            self.copy
+        } else {
+            None
+        }
     }
 }
 

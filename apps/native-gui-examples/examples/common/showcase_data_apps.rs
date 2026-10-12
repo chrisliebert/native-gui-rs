@@ -1012,7 +1012,16 @@ doc build (pending), and backlog check (succeeded).",
                 expect: None,
             },
         ],
-        exclusions: Vec::new(),
+        exclusions: vec![
+            Exclusion {
+                label: "Exit",
+                reason: "Exits the application; not a documented screenshot state.",
+            },
+            Exclusion {
+                label: "About Job Runner",
+                reason: "Informational status message; separate help entry.",
+            },
+        ],
         twins: Vec::new(),
     }
 }
@@ -1179,7 +1188,16 @@ and grand total.",
                 }),
             },
         ],
-        exclusions: Vec::new(),
+        exclusions: vec![
+            Exclusion {
+                label: "Exit",
+                reason: "Exits the application; not a documented screenshot state.",
+            },
+            Exclusion {
+                label: "About Spreadsheet",
+                reason: "Informational status message; separate help entry.",
+            },
+        ],
         twins: Vec::new(),
     }
 }
