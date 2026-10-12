@@ -4,8 +4,20 @@ mod calendar_planner_core;
 
 use calendar_planner_core::CalendarPlanner;
 use native_gui::app::{self, App, AppFlow};
-use native_gui::{Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::{
+    Backend, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
+    WidgetKind,
+};
 use std::path::PathBuf;
+
+#[derive(Clone, Copy)]
+struct PlannerMenuIds {
+    mi_save: MenuItemId,
+    mi_exit: MenuItemId,
+    mi_add: MenuItemId,
+    mi_delete: MenuItemId,
+    mi_about: MenuItemId,
+}
 
 #[derive(Clone, Copy)]
 struct Ids {
@@ -18,6 +30,7 @@ struct Ids {
     delete: WidgetId,
     save: WidgetId,
     status: WidgetId,
+    menu: PlannerMenuIds,
 }
 
 struct PlannerApp {
@@ -84,6 +97,26 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.set_position(status, 20, 395)?;
     ui.set_min_size(status, 580, 32)?;
     ui.set_layout_root(window)?;
+
+    let menu_bar = ui.create_menu()?;
+    let file = ui.add_submenu(menu_bar, "File")?;
+    let mi_save = ui.add_menu_item_with_shortcut(file, "Save", Some("Ctrl+S"))?;
+    let mi_exit = ui.add_menu_item_with_shortcut(file, "Exit", Some("Ctrl+Q"))?;
+    let edit = ui.add_submenu(menu_bar, "Edit")?;
+    let mi_add = ui.add_menu_item_with_shortcut(edit, "Add / Update", Some("Ctrl+N"))?;
+    let mi_delete = ui.add_menu_item_with_shortcut(edit, "Delete Selected", Some("Delete"))?;
+    let help = ui.add_submenu(menu_bar, "Help")?;
+    let mi_about = ui.add_menu_item(help, "About Calendar Planner")?;
+    ui.attach_menu_to_window(window, menu_bar)?;
+
+    let menu = PlannerMenuIds {
+        mi_save,
+        mi_exit,
+        mi_add,
+        mi_delete,
+        mi_about,
+    };
+
     Ok(Ids {
         window,
         date,
@@ -94,6 +127,7 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
         delete,
         save,
         status,
+        menu,
     })
 }
 
@@ -106,6 +140,8 @@ fn refresh<B: Backend>(ui: &mut Ui<B>, ids: Ids, planner: &CalendarPlanner) {
     };
     let _ = ui.set_text(ids.window, title);
     let _ = ui.set_text(ids.status, &planner.message);
+    let _ = ui.set_menu_item_enabled(ids.menu.mi_save, planner.is_dirty());
+    let _ = ui.set_menu_item_enabled(ids.menu.mi_delete, planner.selected_id().is_some());
 }
 
 fn relayout<B: Backend>(ui: &mut Ui<B>, ids: Ids, width: i32, height: i32) {
@@ -192,6 +228,42 @@ impl<B: Backend> App<B> for PlannerApp {
                     self.planner.message = format!("Save failed: {error}");
                 }
             }
+            UiEvent::MenuItemSelected { item_id, .. } => {
+                let menu = ids.menu;
+                if item_id == menu.mi_save {
+                    if let Err(error) = self.planner.save_to(&self.path) {
+                        self.planner.message = format!("Save failed: {error}");
+                    }
+                } else if item_id == menu.mi_exit {
+                    return Ok(AppFlow::Exit);
+                } else if item_id == menu.mi_add {
+                    let title = ui
+                        .widget(ids.title)
+                        .and_then(|spec| spec.text.clone())
+                        .unwrap_or_default();
+                    let notes = ui
+                        .widget(ids.notes)
+                        .and_then(|spec| spec.text.clone())
+                        .unwrap_or_default();
+                    let outcome = self
+                        .planner
+                        .selected_id()
+                        .map(|id| self.planner.edit(id, &title, &notes))
+                        .unwrap_or_else(|| self.planner.add(&title, &notes).map(|_| ()));
+                    if let Err(error) = outcome {
+                        self.planner.message = error.to_string();
+                    } else {
+                        let _ = ui.set_text(ids.title, "");
+                        let _ = ui.set_text(ids.notes, "");
+                    }
+                } else if item_id == menu.mi_delete {
+                    if let Err(error) = self.planner.remove_selected() {
+                        self.planner.message = error.to_string();
+                    }
+                } else if item_id == menu.mi_about {
+                    self.planner.message = "Calendar Planner v1.0 — Native GUI".to_owned();
+                }
+            }
             UiEvent::WindowResized { width, height, .. } if width > 0 && height > 0 => {
                 relayout(ui, ids, width, height);
             }
@@ -210,4 +282,78 @@ fn main() -> GuiResult<()> {
         return Ok(());
     }
     app::run("Calendar Planner", PlannerApp::new())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+
+    #[test]
+    fn calendar_planner_paired_menu_bar_and_actions() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = PlannerApp::new();
+        let window = app.build(&mut ui).unwrap();
+        assert!(ui.widget(window).is_some());
+        let ids = app.ids.unwrap();
+
+        // Menu bar has File, Edit, Help submenus attached
+        assert!(ui.backend().menus.len() >= 3, "menu bar and submenus attached");
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&ids.menu.mi_save).map(String::as_str),
+            Some("Ctrl+S")
+        );
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&ids.menu.mi_add).map(String::as_str),
+            Some("Ctrl+N")
+        );
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&ids.menu.mi_delete).map(String::as_str),
+            Some("Delete")
+        );
+
+        // Edit menu Add / Update triggers appointment addition
+        ui.set_text(ids.title, "Team Standup").unwrap();
+        ui.set_text(ids.notes, "Room 101").unwrap();
+        let flow = app
+            .update(
+                &mut ui,
+                UiEvent::MenuItemSelected {
+                    menu_id: MenuId(0),
+                    item_id: ids.menu.mi_add,
+                },
+            )
+            .unwrap();
+        assert_eq!(flow, AppFlow::Continue);
+        assert_eq!(app.planner.appointments().len(), 1);
+        assert_eq!(app.planner.appointments()[0].title, "Team Standup");
+
+        // Menu Save persists dirty appointment
+        let tmp = std::env::temp_dir().join(format!("test-cal-{}.tsv", std::process::id()));
+        app.path = tmp.clone();
+        let flow = app
+            .update(
+                &mut ui,
+                UiEvent::MenuItemSelected {
+                    menu_id: MenuId(0),
+                    item_id: ids.menu.mi_save,
+                },
+            )
+            .unwrap();
+        assert_eq!(flow, AppFlow::Continue);
+        assert!(!app.planner.is_dirty());
+        let _ = std::fs::remove_file(tmp);
+
+        // Menu Exit returns AppFlow::Exit
+        let flow = app
+            .update(
+                &mut ui,
+                UiEvent::MenuItemSelected {
+                    menu_id: MenuId(0),
+                    item_id: ids.menu.mi_exit,
+                },
+            )
+            .unwrap();
+        assert_eq!(flow, AppFlow::Exit);
+    }
 }
