@@ -36,7 +36,15 @@ use native_gui::app;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
-    let app = MarkPad::new();
+    let app = if let Ok(readme) = std::fs::read_to_string("README.md") {
+        let mut mp = MarkPad::from_text(&readme);
+        mp.doc.path = Some(std::path::PathBuf::from("README.md"));
+        mp.doc.is_dirty = false;
+        mp.status_message = Some(format!("README.md — {} words", mp.doc.stats().words));
+        mp
+    } else {
+        MarkPad::new()
+    };
     if let Err(e) = app::run("MarkPad", app) {
         eprintln!("MarkPad error: {e}");
     }
