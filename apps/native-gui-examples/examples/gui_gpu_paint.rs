@@ -1906,6 +1906,7 @@ fn main() {
         let mut closed = false;
         let mut frames = 0;
         while !closed {
+            let mut resize_to = None;
             ui.dispatch_events(|event| match event {
                 native_gui::UiEvent::WindowClosed { widget_id } => {
                     if widget_id == window {
@@ -1915,7 +1916,7 @@ fn main() {
                 native_gui::UiEvent::WindowResized { widget_id, width, height }
                     if widget_id == window =>
                 {
-                    let _ = ui.compute_layout(window, width as f32, height as f32);
+                    resize_to = Some((width as f32, height as f32));
                 }
                 native_gui::UiEvent::Toggled {
                     widget_id,
@@ -1931,6 +1932,10 @@ fn main() {
                 _ => {}
             })
             .expect("dispatch events should succeed");
+
+            if let Some((w, h)) = resize_to {
+                let _ = ui.compute_layout(window, w, h);
+            }
 
             if !closed {
                 if let Err(err) = renderer.draw_frame() {
