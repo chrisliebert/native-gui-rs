@@ -165,8 +165,8 @@ declare -a examples=()
 # what lets `--category all` cover every example (B-976).
 APP_EXAMPLES=(
   gui_batch_renamer gui_calculator gui_controls_lab gui_csv_editor gui_example_browser
-  gui_file_manager gui_http_inspector gui_job_runner gui_log_viewer gui_markpad
-  gui_textpad gui_sketchpad gui_photo_gallery gui_preferences gui_sqlite_explorer
+  gui_file_manager gui_http_inspector gui_job_runner gui_log_viewer gui_markdown_editor
+  gui_text_editor gui_drawing_board gui_photo_gallery gui_preferences gui_sqlite_explorer
   gui_todo_board gui_wizard gui_wysiwyg_editor
 )
 DEMO_EXAMPLES=(

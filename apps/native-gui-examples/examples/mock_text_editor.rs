@@ -12,17 +12,17 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use native_gui::backend::mock::MockBackend;
 use native_gui::{Ui, WidgetKind};
 
-#[path = "common/textpad_core.rs"]
-mod textpad_core;
+#[path = "common/text_editor_core.rs"]
+mod text_editor_core;
 
-use textpad_core::{Document, RecentFiles, MAX_RECENT_FILES};
+use text_editor_core::{Document, RecentFiles, MAX_RECENT_FILES};
 
 fn temp_file() -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    std::env::temp_dir().join(format!("native_gui_mock_textpad_{nanos}.txt"))
+    std::env::temp_dir().join(format!("native_gui_mock_text_editor_{nanos}.txt"))
 }
 
 fn temp_dir() -> PathBuf {
@@ -30,7 +30,7 @@ fn temp_dir() -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let dir = std::env::temp_dir().join(format!("native_gui_mock_textpad_dir_{nanos}"));
+    let dir = std::env::temp_dir().join(format!("native_gui_mock_text_editor_dir_{nanos}"));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -243,7 +243,7 @@ fn main() {
     // 15. Mirror the textpad widget graph through the Mock backend.
     let mut ui = Ui::new(MockBackend::default());
     let window = ui
-        .create(WidgetKind::Window, Some("TextPad (Mock)"))
+        .create(WidgetKind::Window, Some("Text Editor (Mock)"))
         .expect("window");
     let container = ui.create(WidgetKind::Container, None).expect("container");
     let text_area = ui
@@ -271,8 +271,8 @@ fn main() {
     );
 
     if failed > 0 {
-        println!("mock_textpad FAIL — {failed} scenario(s) failed");
+        println!("mock_text_editor FAIL — {failed} scenario(s) failed");
         std::process::exit(1);
     }
-    println!("mock_textpad PASS — {passed} scenarios");
+    println!("mock_text_editor PASS — {passed} scenarios");
 }

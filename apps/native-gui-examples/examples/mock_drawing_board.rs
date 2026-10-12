@@ -7,10 +7,10 @@
 //! close-guard flows of `examples/common/paint_shell_core.rs` (PA-101e /
 //! B-305). Design: `docs/prds/prd-paint-app.md`.
 
-#[path = "common/sketchpad_core.rs"]
+#[path = "common/drawing_board_core.rs"]
 mod paint_core;
 
-#[path = "common/sketchpad_shell_core.rs"]
+#[path = "common/drawing_board_shell_core.rs"]
 mod paint_shell_core;
 
 use std::path::PathBuf;
@@ -23,7 +23,7 @@ fn temp_path(name: &str) -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .expect("clock should be after the epoch")
         .as_nanos();
-    std::env::temp_dir().join(format!("native_gui_mock_sketchpad_{nanos}_{name}"))
+    std::env::temp_dir().join(format!("native_gui_mock_drawing_board_{nanos}_{name}"))
 }
 
 fn red() -> [u8; 4] {
@@ -550,10 +550,10 @@ fn main() {
 
     println!();
     if failed == 0 {
-        println!("mock_sketchpad PASS — {passed} scenarios");
+        println!("mock_drawing_board PASS — {passed} scenarios");
     } else {
         eprintln!(
-            "mock_sketchpad FAIL — {failed} of {} scenarios failed",
+            "mock_drawing_board FAIL — {failed} of {} scenarios failed",
             passed + failed
         );
         std::process::exit(1);

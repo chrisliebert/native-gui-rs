@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
 /// Application name used in window titles.
-pub const APP_NAME: &str = "MarkPad";
+pub const APP_NAME: &str = "Markdown Editor";
 
 /// Image extensions that become `![alt](path)` when dropped.
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"];
@@ -1382,14 +1382,14 @@ mod tests {
 
     #[test]
     fn open_save_round_trip_is_byte_identical_and_tracks_dirty() {
-        let dir = std::env::temp_dir().join(format!("markpad-core-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("markdown-editor-core-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("doc.md");
         let original = "# T\r\n\r\n*x*  \r\ntrailing\r\n";
         fs::write(&path, original).unwrap();
         let mut doc = Document::open(&path).unwrap();
         assert!(!doc.is_dirty());
-        assert_eq!(doc.title(), "doc.md — MarkPad");
+        assert_eq!(doc.title(), "doc.md — Markdown Editor");
         doc.save().unwrap();
         assert_eq!(fs::read(&path).unwrap(), original.as_bytes());
         doc.set_selection(0..0);

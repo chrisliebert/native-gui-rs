@@ -404,7 +404,7 @@ impl RecentFiles {
     pub fn default_path(data_dir: &Path) -> PathBuf {
         data_dir
             .join("native-gui")
-            .join("textpad")
+            .join("text_editor")
             .join("recent.json")
     }
 
@@ -463,7 +463,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("native_gui_textpad_core_{nanos}.txt"))
+        std::env::temp_dir().join(format!("native_gui_text_editor_core_{nanos}.txt"))
     }
 
     fn temp_dir() -> PathBuf {
@@ -471,7 +471,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("native_gui_textpad_recent_{nanos}"));
+        let dir = std::env::temp_dir().join(format!("native_gui_text_editor_recent_{nanos}"));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -822,7 +822,7 @@ mod tests {
         let file = RecentFiles::default_path(&dir);
         assert_eq!(
             file,
-            dir.join("native-gui").join("textpad").join("recent.json")
+            dir.join("native-gui").join("text_editor").join("recent.json")
         );
         let mut recent = RecentFiles::default();
         recent.record(Path::new("/tmp/one.txt"));
