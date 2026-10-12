@@ -1171,6 +1171,8 @@ dependencies = [
  "image",
  "native-gui",
  "native-gui-builder",
+ "objc2",
+ "objc2-foundation",
  "open",
  "pretty_assertions",
  "pulldown-cmark",
