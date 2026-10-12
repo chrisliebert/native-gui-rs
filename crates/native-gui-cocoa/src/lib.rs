@@ -253,6 +253,7 @@ unsafe extern "C-unwind" {
     );
 }
 
+#[allow(clippy::duplicated_attributes)]
 #[link(name = "Metal", kind = "framework")]
 #[link(name = "QuartzCore", kind = "framework")]
 unsafe extern "C" {
@@ -12010,7 +12011,7 @@ impl Backend for MacosBackend {
                 .borrow()
                 .get(&widget_id.0)
                 .copied()
-                .ok_or_else(|| GuiError::WidgetNotFound(widget_id.0))
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))
         })
     }
 

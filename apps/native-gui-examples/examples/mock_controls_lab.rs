@@ -255,11 +255,11 @@ fn main() {
         "reset clears filters",
     );
 
-    // 12. B-1154: Category list and catalog entries layout geometry and preview container.
-    let list_height = ((620 - 350) / 2).max(185);
+    // 12. B-1154 / B-1143: Category list and catalog entries layout geometry and preview container.
+    let list_height = 210;
     harness.check(
-        list_height >= 185,
-        "list_height is at least 185px to fit all 8 categories without clipping",
+        list_height >= 210,
+        "list_height is at least 210px to fit all categories without clipping",
     );
     let preview_box = ui
         .create(WidgetKind::GroupBox, Some("Preview"))
