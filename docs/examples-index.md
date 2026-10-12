@@ -121,8 +121,8 @@ important enough to test independently of a display server.
 | [Job Runner](../apps/native-gui-examples/examples/gui_job_runner.rs) | `gui_job_runner` | `mock_job_runner` |
 | [Log Viewer](../apps/native-gui-examples/examples/gui_log_viewer.rs) | `gui_log_viewer` | `mock_log_viewer` |
 | [MarkPad](../apps/native-gui-examples/examples/gui_markpad.rs) | `gui_markpad` | `mock_markpad` |
-| [Notepad](../apps/native-gui-examples/examples/gui_notepad.rs) | `gui_notepad` | `mock_notepad` |
-| [Paint](../apps/native-gui-examples/examples/gui_paint.rs) | `gui_paint` | `mock_paint` |
+| [TextPad](../apps/native-gui-examples/examples/gui_textpad.rs) | `gui_textpad` | `mock_textpad` |
+| [SketchPad](../apps/native-gui-examples/examples/gui_sketchpad.rs) | `gui_sketchpad` | `mock_sketchpad` |
 | [Photo Gallery](../apps/native-gui-examples/examples/gui_photo_gallery.rs) | `gui_photo_gallery` | `mock_photo_gallery` |
 | [Preferences](../apps/native-gui-examples/examples/gui_preferences.rs) | `gui_preferences` | `mock_preferences` |
 | [SQLite Explorer](../apps/native-gui-examples/examples/gui_sqlite_explorer.rs) | `gui_sqlite_explorer` | `mock_sqlite_explorer` |

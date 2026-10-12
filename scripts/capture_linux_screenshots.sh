@@ -246,7 +246,7 @@ else
     fi
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "apps" ]]; then
-    for app in gui_todo_board gui_file_manager gui_batch_renamer gui_notepad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_paint gui_photo_gallery gui_example_browser gui_csv_editor gui_http_inspector gui_job_runner gui_log_viewer gui_markpad gui_sqlite_explorer; do
+    for app in gui_todo_board gui_file_manager gui_batch_renamer gui_textpad gui_calculator gui_wysiwyg_editor gui_controls_lab gui_preferences gui_wizard gui_sketchpad gui_photo_gallery gui_example_browser gui_csv_editor gui_http_inspector gui_job_runner gui_log_viewer gui_markpad gui_sqlite_explorer; do
       if [[ -f "${EXAMPLES_DIR}/${app}.rs" ]]; then
         examples+=("${app}")
       fi
@@ -574,7 +574,7 @@ prepare_gallery_fixture() {
 }
 
 for example in "${examples[@]}"; do
-  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_batch_renamer|gui_notepad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_paint|gui_photo_gallery|gui_example_browser|gui_csv_editor|gui_http_inspector|gui_job_runner|gui_log_viewer|gui_markpad|gui_sqlite_explorer)$ ]]; then
+  if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_batch_renamer|gui_textpad|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_sketchpad|gui_photo_gallery|gui_example_browser|gui_csv_editor|gui_http_inspector|gui_job_runner|gui_log_viewer|gui_markpad|gui_sqlite_explorer)$ ]]; then
     dest_file="${OUTPUT_DIR}/apps/${example}.png"
   else
     dest_file="${OUTPUT_DIR}/widgets/${example}.png"

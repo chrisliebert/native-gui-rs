@@ -71,14 +71,14 @@
       "sha256": "2a83cb918bfd16aa9fb617c7bf84e36f921cdf905ce7f052b5f6dde03a9f0f92",
       "width": 1920
     },
-    "apps/gui_notepad.png": {
+    "apps/gui_textpad.png": {
       "height": 1092,
       "mean_gray": 229.1,
       "phash": "ac3c72a95e2523b5",
       "sha256": "f0b8fd49ab897b5467179768a1f6cd2eff3ed2c63d689886bcd11a2f7e25d250",
       "width": 1200
     },
-    "apps/gui_paint.png": {
+    "apps/gui_sketchpad.png": {
       "height": 1624,
       "mean_gray": 243.9,
       "phash": "33c6e631f88507d9",

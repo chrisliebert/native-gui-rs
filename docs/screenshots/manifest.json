@@ -616,49 +616,49 @@
       }
     },
     {
-      "id": "gui_notepad",
-      "title": "Notepad",
+      "id": "gui_textpad",
+      "title": "TextPad",
       "category": "application",
       "description": "Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators.",
       "widget_doc": "examples-index.md#app-style-applications",
       "platforms": {
         "windows": {
           "status": "captured",
-          "path": "screenshots/windows/apps/gui_notepad.png",
+          "path": "screenshots/windows/apps/gui_textpad.png",
           "size_bytes": 7005
         },
         "macos": {
           "status": "captured",
-          "path": "screenshots/macos/apps/gui_notepad.png",
+          "path": "screenshots/macos/apps/gui_textpad.png",
           "size_bytes": 366428
         },
         "linux": {
           "status": "captured",
-          "path": "screenshots/linux/apps/gui_notepad.png",
+          "path": "screenshots/linux/apps/gui_textpad.png",
           "size_bytes": 5916
         }
       }
     },
     {
-      "id": "gui_paint",
-      "title": "Paint",
+      "id": "gui_sketchpad",
+      "title": "SketchPad",
       "category": "application",
-      "description": "MS Paint-style raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
+      "description": "SketchPad raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
       "widget_doc": "prds/prd-paint-app.md",
       "platforms": {
         "windows": {
           "status": "captured",
-          "path": "screenshots/windows/apps/gui_paint.png",
+          "path": "screenshots/windows/apps/gui_sketchpad.png",
           "size_bytes": 20056
         },
         "macos": {
           "status": "captured",
-          "path": "screenshots/macos/apps/gui_paint.png",
+          "path": "screenshots/macos/apps/gui_sketchpad.png",
           "size_bytes": 528317
         },
         "linux": {
           "status": "captured",
-          "path": "screenshots/linux/apps/gui_paint.png",
+          "path": "screenshots/linux/apps/gui_sketchpad.png",
           "size_bytes": 17821
         }
       }
