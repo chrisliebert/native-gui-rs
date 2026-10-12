@@ -10873,6 +10873,9 @@ impl Backend for MacosBackend {
         if entry.kind == WidgetKind::Toolbar {
             return Some((0, 0));
         }
+        if entry.kind == WidgetKind::Tabs {
+            return Some((self.leaf_size(entry).0, 30));
+        }
         Some(self.leaf_size(entry))
     }
 

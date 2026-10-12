@@ -8229,9 +8229,13 @@ impl Backend for Win32Backend {
     }
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
-        self.widgets
-            .get(&widget_id)
-            .map(|widget| Self::leaf_size(self, widget))
+        let widget = self.widgets.get(&widget_id)?;
+        if widget.kind == WidgetKind::Tabs {
+            // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
+            let inset = unsafe { tab_strip_inset(widget.hwnd) };
+            return Some((Self::default_widget_size(widget.kind).0, inset));
+        }
+        Some(Self::leaf_size(self, widget))
     }
 
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
