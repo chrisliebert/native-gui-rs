@@ -13,7 +13,9 @@ use crate::showcase::{Expect, Input, Step, Tour};
 
 #[path = "text_editor_core.rs"]
 pub mod text_editor_core;
+#[allow(unused_imports)]
 pub use text_editor_core as textpad_core;
+#[allow(unused_imports)]
 pub use text_editor_core as notepad_core;
 
 #[path = "markdown_editor.rs"]
@@ -22,7 +24,9 @@ pub use markdown_editor as markpad;
 
 #[path = "drawing_board_core.rs"]
 pub mod drawing_board_core;
+#[allow(unused_imports)]
 pub use drawing_board_core as sketchpad_core;
+#[allow(unused_imports)]
 pub use drawing_board_core as paint_core;
 
 #[path = "todo_board.rs"]
