@@ -38,6 +38,7 @@ examples=(
   mock_widget_text_input
   mock_widget_text_area
   mock_widget_vulkan_canvas
+  mock_widget_metal_canvas
   mock_widget_checkbox
   mock_widget_combo_box
   mock_widget_alert_dialog
