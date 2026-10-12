@@ -52,8 +52,8 @@ use std::path::Path;
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 use native_gui::{
-    Backend, CanvasSurface, Color, ContainerDirection, FileChooserMode, GuiResult, MenuItemId, Ui,
-    UiEvent, WidgetId, WidgetKind,
+    Backend, CanvasSurface, Color, ContainerDirection, FileChooserMode, GuiResult, IconRole,
+    MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 #[cfg(any(
@@ -84,6 +84,7 @@ struct MenuItems {
     redo: MenuItemId,
     clear: MenuItemId,
     about: MenuItemId,
+    tools: Vec<(MenuItemId, PaintTool)>,
 }
 
 /// Widgets of the Save As prompt (GH-056). The window is created once and
@@ -353,6 +354,24 @@ fn native_main() {
         .add_menu_item_with_shortcut(edit_menu, "Redo", Some("Ctrl+Y"))
         .expect("redo item");
     let item_clear = ui.add_menu_item(edit_menu, "Clear").expect("clear item");
+
+    let tools_menu = ui.add_submenu(menu_bar, "Tools").expect("tools menu");
+    let mut tool_menu_items = Vec::new();
+    for tool in PaintTool::all() {
+        let shortcut = match tool {
+            PaintTool::Brush => Some("Ctrl+1"),
+            PaintTool::Line => Some("Ctrl+2"),
+            PaintTool::Rectangle => Some("Ctrl+3"),
+            PaintTool::Ellipse => Some("Ctrl+4"),
+            PaintTool::Eraser => Some("Ctrl+5"),
+            PaintTool::Fill => Some("Ctrl+6"),
+        };
+        let item = ui
+            .add_menu_item_with_shortcut(tools_menu, tool.label(), shortcut)
+            .expect("tool item");
+        tool_menu_items.push((item, tool));
+    }
+
     let help_menu = ui.add_submenu(menu_bar, "Help").expect("help menu");
     let item_about = ui
         .add_menu_item(help_menu, "About Paint")
@@ -368,6 +387,7 @@ fn native_main() {
         redo: item_redo,
         clear: item_clear,
         about: item_about,
+        tools: tool_menu_items,
     };
 
     // Toolbar: tools, brush size, open chooser.
@@ -376,8 +396,34 @@ fn native_main() {
         .expect("toolbar should be created");
     ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
         .expect("toolbar direction");
+    ui.set_container_gap(toolbar, 4).expect("toolbar gap");
     ui.set_min_size(toolbar, 0, 40).expect("toolbar size");
     ui.attach(root, toolbar).expect("attach toolbar");
+
+    let btn_new = ui.create(WidgetKind::Button, Some("New")).expect("new button");
+    ui.set_size(btn_new, 60, 30).expect("new size");
+    ui.set_icon(btn_new, Some(IconRole::New)).expect("new icon");
+    ui.attach(toolbar, btn_new).expect("attach new");
+
+    let btn_save = ui.create(WidgetKind::Button, Some("Save")).expect("save button");
+    ui.set_size(btn_save, 60, 30).expect("save size");
+    ui.set_icon(btn_save, Some(IconRole::Save)).expect("save icon");
+    ui.attach(toolbar, btn_save).expect("attach save");
+
+    let btn_undo = ui.create(WidgetKind::Button, Some("Undo")).expect("undo button");
+    ui.set_size(btn_undo, 60, 30).expect("undo size");
+    ui.set_icon(btn_undo, Some(IconRole::Undo)).expect("undo icon");
+    ui.attach(toolbar, btn_undo).expect("attach undo");
+
+    let btn_redo = ui.create(WidgetKind::Button, Some("Redo")).expect("redo button");
+    ui.set_size(btn_redo, 60, 30).expect("redo size");
+    ui.set_icon(btn_redo, Some(IconRole::Redo)).expect("redo icon");
+    ui.attach(toolbar, btn_redo).expect("attach redo");
+
+    let btn_clear = ui.create(WidgetKind::Button, Some("Clear")).expect("clear button");
+    ui.set_size(btn_clear, 60, 30).expect("clear size");
+    ui.set_icon(btn_clear, Some(IconRole::Delete)).expect("clear icon");
+    ui.attach(toolbar, btn_clear).expect("attach clear");
 
     // The palette gets its own row: 16 swatches plus the tool buttons, size
     // control, and chooser do not fit one 1100 px row, and overflowing flow
@@ -474,6 +520,8 @@ fn native_main() {
         // actionable (typed unsupported on lanes without a mapping).
         let _ = ui.set_menu_item_enabled(menu_items.undo, doc.can_undo());
         let _ = ui.set_menu_item_enabled(menu_items.redo, doc.can_redo());
+        let _ = ui.set_enabled(btn_undo, doc.can_undo());
+        let _ = ui.set_enabled(btn_redo, doc.can_redo());
     };
 
     let report_surface_error = |ui: &mut Ui<platform_backend::NativeBackend>, error: String| {
@@ -551,6 +599,81 @@ fn native_main() {
                     if widget_id == prompt.cancel {
                         let _ = ui.hide(prompt.window);
                         let _ = ui.set_text(status, "Save As cancelled");
+                        continue;
+                    }
+                    if widget_id == btn_new {
+                        handle_menu(
+                            &mut ui,
+                            &mut doc,
+                            canvas,
+                            window,
+                            status,
+                            menu_items.new,
+                            &menu_items,
+                            open_chooser,
+                            &prompt,
+                        );
+                        sync_chrome(&mut ui, &doc);
+                        continue;
+                    }
+                    if widget_id == btn_save {
+                        handle_menu(
+                            &mut ui,
+                            &mut doc,
+                            canvas,
+                            window,
+                            status,
+                            menu_items.save,
+                            &menu_items,
+                            open_chooser,
+                            &prompt,
+                        );
+                        sync_chrome(&mut ui, &doc);
+                        continue;
+                    }
+                    if widget_id == btn_undo {
+                        handle_menu(
+                            &mut ui,
+                            &mut doc,
+                            canvas,
+                            window,
+                            status,
+                            menu_items.undo,
+                            &menu_items,
+                            open_chooser,
+                            &prompt,
+                        );
+                        sync_chrome(&mut ui, &doc);
+                        continue;
+                    }
+                    if widget_id == btn_redo {
+                        handle_menu(
+                            &mut ui,
+                            &mut doc,
+                            canvas,
+                            window,
+                            status,
+                            menu_items.redo,
+                            &menu_items,
+                            open_chooser,
+                            &prompt,
+                        );
+                        sync_chrome(&mut ui, &doc);
+                        continue;
+                    }
+                    if widget_id == btn_clear {
+                        handle_menu(
+                            &mut ui,
+                            &mut doc,
+                            canvas,
+                            window,
+                            status,
+                            menu_items.clear,
+                            &menu_items,
+                            open_chooser,
+                            &prompt,
+                        );
+                        sync_chrome(&mut ui, &doc);
                         continue;
                     }
                     if let Some((_, tool)) = tool_buttons.iter().find(|(id, _)| *id == widget_id) {
@@ -800,7 +923,15 @@ fn handle_menu(
         redo: item_redo,
         clear: item_clear,
         about: item_about,
+        ref tools,
     } = *menu_items;
+    if let Some((_, tool)) = tools.iter().find(|(id, _)| *id == item_id) {
+        doc.set_tool(*tool);
+        let (title, status_text) = paint_shell_core::chrome_texts(doc);
+        let _ = ui.set_text(window, &title);
+        let _ = ui.set_text(status, &status_text);
+        return;
+    }
     if item_id == item_open {
         let _ = ui.activate(open_chooser);
         return;

@@ -7,6 +7,8 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- Added stock art-provider icons across example applications and declarative buttons (B-1149):
+  Added `Node::icon`, `Node::optional_icon`, and `Button::with_icon` to the declarative API with automatic rendering in `DeclarativeUi::render`. Added context-appropriate `IconRole` icons to action buttons across Todo Board, SQLite Explorer, Download Manager, Showcase Data Apps, Batch Renamer, HTTP Inspector, Job Runner, Photo Gallery, Spreadsheet, Folder Watcher, Socket Chat, Wizard, Background Tasks, Example Browser, and Calendar Planner.
 - Refreshed macOS Cocoa screenshot captures for CSV Editor and SQLite Explorer to reflect B-1130 layout fixes (B-1146):
   Re-captured authentic 1040x752pt `gui_csv_editor` and 1024x732pt `gui_sqlite_explorer` windows on macOS with active chrome, showing full toolbar controls and query components, and re-blessed the macOS visual regression baseline in `docs/screenshots/baselines/macos.json`.
 - Verified live VoiceOver screen reader accessibility and dynamic AT notification hierarchy on macOS (B-1122):
