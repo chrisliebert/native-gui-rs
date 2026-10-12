@@ -8610,7 +8610,9 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
                 let uninit: id = msg_send![class!(NSButton), alloc];
                 let button: id = msg_send![uninit, initWithFrame: rect];
-                let _: () = msg_send![button, setBezelStyle: NSBezelStyle::Push];
+                if spec.kind == WidgetKind::Button {
+                    let _: () = msg_send![button, setBezelStyle: NSBezelStyle::Push];
+                }
                 match spec.kind {
                     WidgetKind::Checkbox => {
                         let _: () = msg_send![button, setButtonType: NS_BUTTON_TYPE_SWITCH];
