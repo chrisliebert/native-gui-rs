@@ -301,10 +301,11 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
     impl MetalCubeRenderer {
         pub fn set_spinning(&mut self, spinning: bool) {
             self.spinning = spinning;
+            self.last_frame = Instant::now();
         }
 
         pub fn set_spin_speed(&mut self, speed: f32) {
-            self.spin_speed = speed;
+            self.spin_speed = speed.max(0.0);
         }
 
         #[allow(dead_code)]
@@ -402,7 +403,8 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                     msg_send![cmd_buf, renderCommandEncoderWithDescriptor: pass_desc];
                 let _: () = msg_send![encoder, setRenderPipelineState: self.pipeline_state];
                 let _: () = msg_send![encoder, setDepthStencilState: self.depth_state];
-                let _: () = msg_send![encoder, setCullMode: 0u64]; // MTLCullModeNone
+                let _: () = msg_send![encoder, setCullMode: 2u64]; // MTLCullModeBack
+                let _: () = msg_send![encoder, setFrontFacingWinding: 0u64]; // MTLWindingClockwise
                 let _: () = msg_send![
                     encoder,
                     setVertexBuffer: self.vertex_buffer,
@@ -468,11 +470,23 @@ fn main() {
         )
         .expect("label should be created");
 
+    let controls = ui
+        .create(WidgetKind::Container, None)
+        .expect("controls container should be created");
+    ui.set_container_direction(controls, ContainerDirection::Horizontal)
+        .expect("controls direction should be set");
+    ui.set_container_gap(controls, 16)
+        .expect("controls gap should be set");
+
     let spin_checkbox = ui
         .create(WidgetKind::Checkbox, Some("Spin cube"))
         .expect("checkbox should be created");
     ui.set_checked(spin_checkbox, true)
         .expect("checkbox state should be set");
+
+    let speed_label = ui
+        .create(WidgetKind::Label, Some("Speed:"))
+        .expect("speed label should be created");
 
     let spin_speed = ui
         .create(WidgetKind::SpinBox, None)
@@ -483,6 +497,8 @@ fn main() {
         .expect("set spin speed step");
     ui.set_value(spin_speed, 1)
         .expect("set spin speed value");
+    ui.set_size(spin_speed, 70, 24)
+        .expect("set spin speed size");
 
     let canvas = ui
         .create(WidgetKind::MetalCanvas, None)
@@ -493,22 +509,20 @@ fn main() {
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, title).expect("attach label");
-    ui.attach(container, spin_checkbox).expect("attach checkbox");
-    ui.attach(container, spin_speed).expect("attach spin speed spinner");
+    ui.attach(container, controls).expect("attach controls");
+    ui.attach(controls, spin_checkbox).expect("attach checkbox");
+    ui.attach(controls, speed_label).expect("attach speed label");
+    ui.attach(controls, spin_speed).expect("attach spin speed spinner");
     ui.attach(container, canvas).expect("attach canvas");
 
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
+    ui.compute_layout(window, 960.0, 640.0).expect("compute layout");
 
     let handle = ui
         .metal_canvas_handle(canvas)
         .expect("metal canvas handle should be available after show");
     println!("Metal canvas host handle: {:?}", handle);
-    ui.compute_layout(window, 960.0, 640.0).expect("compute layout");
-    println!("title: {:?}", ui.widget(title).map(|w| (w.position, w.size)));
-    println!("checkbox: {:?}", ui.widget(spin_checkbox).map(|w| (w.position, w.size)));
-    println!("spin_speed: {:?}", ui.widget(spin_speed).map(|w| (w.position, w.size)));
-    println!("canvas: {:?}", ui.widget(canvas).map(|w| (w.position, w.size)));
 
     let mut renderer = match metal_cube::create_cube_renderer(handle) {
         Ok(value) => value,
@@ -531,6 +545,11 @@ fn main() {
                 if widget_id == window {
                     closed = true;
                 }
+            }
+            native_gui::UiEvent::WindowResized { widget_id, width, height }
+                if widget_id == window =>
+            {
+                let _ = ui.compute_layout(window, width as f32, height as f32);
             }
             native_gui::UiEvent::Toggled { widget_id, checked } if widget_id == spin_checkbox => {
                 renderer.set_spinning(checked);
