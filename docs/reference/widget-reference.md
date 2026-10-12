@@ -1171,15 +1171,15 @@ shows text overlapping column boundaries, tracked as B-670.*
 - Common APIs: `Ui::set_canvas_scene(...)`, `Ui::set_canvas_surface(...)` (RGBA8 surface painted beneath the scene; transparent pixels show the canvas background).
 - Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, `KeyUp`, `Char` (IME commit and direct typing), and `CompositionChanged` (IME preedit lifecycle). Pointer `x`/`y` arrive at the application as widget-local logical pixels (96-DPI), projected once by `Ui` using the backend's scale factor; the default factor is `1.0`. Native-lane conformance remains under B-1020.
 - Example consumers: [WYSIWYG Designer](../../apps/native-gui-examples/examples/gui_wysiwyg_editor.rs)
-  (editor overlays) and [Paint](../../apps/native-gui-examples/examples/gui_paint.rs) (raster surface).
+  (editor overlays) and [SketchPad](../../apps/native-gui-examples/examples/gui_sketchpad.rs) (raster surface).
 - Backend coverage: Mock stores the scene; GTK draws it through Cairo (a backend-injected white background and grid are scheduled for removal in B-202); Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NativeGuiCanvasView` `drawRect:` override (B-191). A `CanvasSurface` raster layer (PA-101a, B-272) composites over the white background and paints beneath the scene on Mock (recorded), Win32 (DIB blit from a window property; runtime probe `canvas_surface_paints_pixels_and_scene_overlays`), GTK (premultiplied Cairo surface; grid dots are suppressed while a surface is present; Linux CI lane pending) and Cocoa (premultiplied `NSBitmapImageRep`; cross-target check green).
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
 |---|---|---|
-| [<img src="../screenshots/windows/apps/gui_paint.png" alt="Win32 Paint application with a canvas and drawing controls" width="240">](../screenshots/windows/apps/gui_paint.png) | [<img src="../screenshots/linux/apps/gui_paint.png" alt="GTK4 Paint application with a canvas and drawing controls" width="240">](../screenshots/linux/apps/gui_paint.png) | [<img src="../screenshots/macos/apps/gui_paint.png" alt="Cocoa Paint application with a canvas and drawing controls" width="240">](../screenshots/macos/apps/gui_paint.png) |
+| [<img src="../screenshots/windows/apps/gui_sketchpad.png" alt="Win32 SketchPad application with a canvas and drawing controls" width="240">](../screenshots/windows/apps/gui_sketchpad.png) | [<img src="../screenshots/linux/apps/gui_sketchpad.png" alt="GTK4 SketchPad application with a canvas and drawing controls" width="240">](../screenshots/linux/apps/gui_sketchpad.png) | [<img src="../screenshots/macos/apps/gui_sketchpad.png" alt="Cocoa SketchPad application with a canvas and drawing controls" width="240">](../screenshots/macos/apps/gui_sketchpad.png) |
 
 *Preview: Canvas in an application, with drawing controls around the surface
-(Windows Win32, Linux GTK4, and macOS Cocoa; `gui_paint`). This is a composite application, not an isolated widget.*
+(Windows Win32, Linux GTK4, and macOS Cocoa; `gui_sketchpad`). This is a composite application, not an isolated widget.*
 
 ### System Tray and Status Icons
 
