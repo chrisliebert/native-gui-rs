@@ -428,7 +428,7 @@ ObjC.import("AppKit");
 function run(argv) {
   var app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(parseInt(argv[0], 10));
   if (!app || app.isNil()) return "no-app";
-  try { app.activate(); } catch (e) {}
+  try { app.activateWithOptions($.NSApplicationActivateIgnoringOtherApps); } catch (e) {}
   return "sent";
 }' "${pid}" >/dev/null 2>&1 || true
   return 0

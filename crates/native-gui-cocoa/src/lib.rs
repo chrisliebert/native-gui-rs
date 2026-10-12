@@ -3722,9 +3722,11 @@ unsafe extern "C-unwind" fn handle_toolbar_allowed_identifiers(
                     wiring
                         .rows
                         .iter()
-                        .filter_map(|row| {
-                            row.tool_spec()
-                                .map(|tool| toolbar_tool_identifier(WidgetId(widget_id), tool.id))
+                        .map(|row| match row {
+                            ToolbarItem::Tool(tool) => {
+                                toolbar_tool_identifier(WidgetId(widget_id), tool.id)
+                            }
+                            ToolbarItem::Separator => TOOLBAR_SEPARATOR_IDENTIFIER.to_owned(),
                         })
                         .collect()
                 })
@@ -13984,13 +13986,15 @@ mod tests {
             );
             let count: usize = msg_send![identifiers, count];
             assert_eq!(
-                count, 2,
-                "tool rows mint identifiers; separators stay standard"
+                count, 3,
+                "tool rows and standard separators mint allowed identifiers"
             );
             let first: id = msg_send![identifiers, objectAtIndex: 0usize];
             assert_eq!(nsstring_to_string(first), "native_gui.tool.21.1");
             let second: id = msg_send![identifiers, objectAtIndex: 1usize];
-            assert_eq!(nsstring_to_string(second), "native_gui.tool.21.2");
+            assert_eq!(nsstring_to_string(second), TOOLBAR_SEPARATOR_IDENTIFIER);
+            let third: id = msg_send![identifiers, objectAtIndex: 2usize];
+            assert_eq!(nsstring_to_string(third), "native_gui.tool.21.2");
             release_object(delegate);
         }
         TOOLBARS.with(|map| map.borrow_mut().remove(&21));
