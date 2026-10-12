@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-11T15:47:25.118782+00:00",
+  "last_updated": "2026-10-12T00:36:49.992828+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -30,7 +30,7 @@
       "total": 73
     },
     "macos": {
-      "captured": 71,
+      "captured": 69,
       "total": 73
     },
     "linux": {
@@ -366,7 +366,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_file_manager.png",
-          "size_bytes": 125597
+          "size_bytes": 181853
         },
         "linux": {
           "status": "captured",
@@ -534,7 +534,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_markpad.png",
-          "size_bytes": 125778
+          "size_bytes": 606280
         },
         "linux": {
           "status": "captured",
@@ -628,9 +628,9 @@
           "size_bytes": 7005
         },
         "macos": {
-          "status": "captured",
-          "path": "screenshots/macos/apps/gui_notepad.png",
-          "size_bytes": 49997
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         },
         "linux": {
           "status": "captured",
@@ -654,7 +654,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_paint.png",
-          "size_bytes": 437681
+          "size_bytes": 528317
         },
         "linux": {
           "status": "captured",
@@ -1780,9 +1780,9 @@
           "size_bytes": 21928
         },
         "macos": {
-          "status": "captured",
-          "path": "screenshots/macos/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 160389
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         },
         "linux": {
           "status": "captured",
