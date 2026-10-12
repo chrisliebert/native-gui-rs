@@ -575,7 +575,7 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_builder_app` (`--bin`) | MVP GUI builder with live preview, generated Rust UI code, and JSON save/load | GTK, Win32 |
 | `gui_todo_board` | Kanban TODO app template (shared core, persistence, menus) | GTK, Win32 (+ Mock twin) |
 | `gui_file_manager` | Cross-platform file manager (shared core, native menus, OS trash) | GTK, Win32 (+ Mock twin) |
-| `gui_notepad` | Minimal notepad app template (shared core, menus, open/save) | GTK, Win32 (+ Mock twin) |
+| `gui_textpad` | Minimal text editor app template (shared core, menus, open/save) | GTK, Win32 (+ Mock twin) |
 | `gui_wysiwyg_editor` | WYSIWYG designer shell (Canvas placement/selection, widget tree, inspector, JSON design docs) | GTK, Win32 (+ Mock twin) |
 | `gui_example_browser` | Branded launcher: browse, read about, preview, and launch every example | GTK (+ Mock twin); Win32/Cocoa not yet verified |
 | `gui_controls_lab` | Controls lab (searchable catalog, live preview, inspector, event log) | GTK, Win32 (+ Mock twin) |
@@ -586,7 +586,7 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_folder_watcher` | Debounced folder-change stream into a live log via `UiProxy` (pause/resume, coalescing, stale rejection) | GTK, Win32 (+ Mock twin) |
 | `gui_download_manager` | HTTP downloads through `UiProxy`: byte/percent progress, cancel/retry with partial-file cleanup, persisted completed list (std-only demo server) | GTK, Win32 (+ Mock twin) |
 | `gui_socket_chat` | Event-driven TCP chat via `UiProxy` against an in-process echo server: status, Disconnect/Reconnect, transcript surviving reconnects | GTK, Win32 (+ Mock twin) |
-| `gui_paint` | MS Paint-style editor: tools, brush size, palette, retained canvas surface, undo/redo, Save/Save As, close guard | GTK, Win32 (+ Mock twin); palette swatch backgrounds are colored on GTK/Mock, white on Win32 until B-360 |
+| `gui_sketchpad` | Raster drawing editor: tools, brush size, palette, retained canvas surface, undo/redo, Save/Save As, close guard | GTK, Win32 (+ Mock twin); palette swatch backgrounds are colored on GTK/Mock, white on Win32 until B-360 |
 | `gui_photo_gallery` | Photo lighttable: paged thumbnails, filters/search/sorts, ratings/favorites, viewer, slideshow, inspector | GTK, Win32 (+ Mock twin) |
 | `gui_background_tasks` | Worker threads post progress through `UiProxy` (non-blocking, cancellable) | Win32 (+ Mock twin); GTK/Cocoa event-loop wake pending ASYNC-002 |
 | `gui_taborder` | Focus traversal: creation order, disabled/non-focusable skipping, overrides, wrap-around | GTK, Win32 (+ Mock twin) |
