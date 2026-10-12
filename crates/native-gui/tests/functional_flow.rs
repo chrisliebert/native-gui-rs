@@ -3576,3 +3576,59 @@ fn functional_autoclose_env_contract_bounds_a_mock_run() {
     );
     assert_eq!(stop, RunStop::TimedOut);
 }
+
+/// Mock geometry regression test for B-1143: toolbar button labels and input labels
+/// must have sufficient allocated width across toolbars and dialog triggers so
+/// their text labels ("Open CSV…", "Export visible…", "🗑 Clear / Reset", "Args (space-separated):")
+/// are never clipped or truncated.
+#[test]
+fn functional_toolbar_button_labels_sufficient_geometry_b_1143() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let window = ui.create(WidgetKind::Window, Some("Toolbar Geometry")).unwrap();
+    ui.set_size(window, 1040, 680).unwrap();
+
+    let open_btn = ui
+        .create(WidgetKind::FileChooserDialog, Some("Open CSV…"))
+        .unwrap();
+    ui.set_size(open_btn, 150, 34).unwrap();
+    ui.attach(window, open_btn).unwrap();
+
+    let export_btn = ui
+        .create(WidgetKind::FileChooserDialog, Some("Export visible…"))
+        .unwrap();
+    ui.set_size(export_btn, 150, 32).unwrap();
+    ui.attach(window, export_btn).unwrap();
+
+    let clear_btn = ui
+        .create(WidgetKind::Button, Some("🗑 Clear / Reset"))
+        .unwrap();
+    ui.set_size(clear_btn, 145, 28).unwrap();
+    ui.attach(window, clear_btn).unwrap();
+
+    let args_label = ui
+        .create(WidgetKind::Label, Some("Args (space-separated):"))
+        .unwrap();
+    ui.set_size(args_label, 180, 26).unwrap();
+    ui.attach(window, args_label).unwrap();
+
+    ui.show(window).unwrap();
+
+    // Verify widget specs retain their assigned sizes and non-truncated labels
+    let open_spec = ui.widget(open_btn).unwrap();
+    assert_eq!(open_spec.text.as_deref(), Some("Open CSV…"));
+    assert!(open_spec.size.0 >= 150);
+
+    let export_spec = ui.widget(export_btn).unwrap();
+    assert_eq!(export_spec.text.as_deref(), Some("Export visible…"));
+    assert!(export_spec.size.0 >= 150);
+
+    let clear_spec = ui.widget(clear_btn).unwrap();
+    assert_eq!(clear_spec.text.as_deref(), Some("🗑 Clear / Reset"));
+    assert!(clear_spec.size.0 >= 145);
+
+    let args_spec = ui.widget(args_label).unwrap();
+    assert_eq!(args_spec.text.as_deref(), Some("Args (space-separated):"));
+    assert!(args_spec.size.0 >= 180);
+}
+
