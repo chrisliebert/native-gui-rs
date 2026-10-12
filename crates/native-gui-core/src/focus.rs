@@ -155,6 +155,7 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::ProgressBar
         | WidgetKind::SplitPane
         | WidgetKind::VulkanCanvas
+        | WidgetKind::MetalCanvas
         | WidgetKind::Toolbar => false,
         WidgetKind::Button
         | WidgetKind::Checkbox
