@@ -541,7 +541,12 @@ fn native_main() {
         doc.set_tool(PaintTool::Line);
         doc.begin_stroke(8, 8);
         doc.stroke_to(doc.width() as i32 - 8, doc.height() as i32 - 8);
-        doc.end_stroke();
+        let _ = doc.end_stroke();
+    } else {
+        // B-1152: Seed initial canvas with representative artwork showing multiple tools
+        // (shapes, lines, brush strokes) and colors so screenshots and initial launches
+        // show populated, meaningful content rather than a blank empty sheet.
+        seed_representative_artwork(&mut doc);
     }
     match apply_surface(&mut ui, canvas, &doc) {
         Ok(()) => println!(
@@ -972,6 +977,60 @@ fn handle_menu(
 }
 
 /// GH-056: routes a close request through the unsaved-changes guard — clean
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+))]
+fn seed_representative_artwork(doc: &mut PaintDocument) {
+    // 1. A blue filled rectangle representing a window / card
+    doc.set_tool(PaintTool::Rectangle);
+    doc.set_shape_filled(true);
+    doc.set_primary([36, 114, 200, 255]);
+    doc.begin_stroke(60, 60);
+    doc.stroke_to(360, 260);
+    let _ = doc.end_stroke();
+
+    // 2. An inner light-blue rectangle
+    doc.set_primary([200, 230, 255, 255]);
+    doc.begin_stroke(80, 80);
+    doc.stroke_to(340, 240);
+    let _ = doc.end_stroke();
+
+    // 3. A golden/yellow filled circle
+    doc.set_tool(PaintTool::Ellipse);
+    doc.set_shape_filled(true);
+    doc.set_primary([245, 200, 40, 255]);
+    doc.begin_stroke(440, 70);
+    doc.stroke_to(560, 190);
+    let _ = doc.end_stroke();
+
+    // 4. Green landscape line
+    doc.set_tool(PaintTool::Line);
+    doc.set_brush_size(6);
+    doc.set_primary([35, 170, 70, 255]);
+    doc.begin_stroke(40, 380);
+    doc.stroke_to(760, 380);
+    let _ = doc.end_stroke();
+
+    // 5. A red wavy stroke
+    doc.set_tool(PaintTool::Pencil);
+    doc.set_brush_size(4);
+    doc.set_primary([220, 40, 40, 255]);
+    doc.begin_stroke(100, 320);
+    doc.stroke_to(180, 300);
+    doc.stroke_to(260, 330);
+    doc.stroke_to(340, 290);
+    let _ = doc.end_stroke();
+
+    // Reset tool and color for user interaction
+    doc.set_tool(PaintTool::Line);
+    doc.set_brush_size(3);
+    doc.set_primary([0, 0, 0, 255]);
+    doc.set_shape_filled(false);
+}
+
+/// Closes the window, consulting the close guard (PA-105): clean
 /// documents close immediately, dirty ones ask first (Yes approves the
 /// close, No keeps the window open). Menu Exit and the window's X button
 /// share this path.
