@@ -424,6 +424,8 @@ fn layout_dialog<B: Backend>(ui: &mut Ui<B>, dialog: &DialogWidgets) -> GuiResul
         ui.set_size(dialog.cancel, 84, 32)?;
         ui.set_position(dialog.cancel, content_width - 84, 0)?;
         ui.set_position(dialog.ok, content_width - 178, 0)?;
+    } else {
+        ui.set_position(dialog.cancel, -1000, -1000)?;
     }
     for (index, line_id) in dialog.message_lines.borrow().iter().copied().enumerate() {
         ui.set_size(line_id, content_width, 20)?;
