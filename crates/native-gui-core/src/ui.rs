@@ -57,6 +57,17 @@ pub enum VulkanCanvasHandle {
     Mock { token: usize },
 }
 
+/// Native handle information for a `WidgetKind::MetalCanvas`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MetalCanvasHandle {
+    /// AppKit `NSView` pointer.
+    pub ns_view: usize,
+    /// AppKit `CAMetalLayer` pointer.
+    pub ca_metal_layer: usize,
+    /// System default `MTLDevice` pointer.
+    pub mtl_device: usize,
+}
+
 /// Control-flow answer for the UI event runners (`*_with` variants).
 ///
 /// [`LoopFlow::Continue`] keeps the runner going; [`LoopFlow::Exit`] stops
@@ -785,6 +796,10 @@ pub trait Backend: TextMeasure {
     /// Returns backend-native handle information for a Vulkan canvas widget.
     type NativeHandle;
     fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle>;
+    /// Returns backend-native handle information for a Metal canvas widget.
+    fn metal_canvas_handle(&self, _widget_id: WidgetId) -> GuiResult<MetalCanvasHandle> {
+        Err(GuiError::UnsupportedCapability("metal_surface".to_owned()))
+    }
     /// Adds a child widget to a parent widget.
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()>;
     /// Reparents an existing child to a new parent.
@@ -1508,17 +1523,25 @@ impl<B: Backend> Ui<B> {
         // exactly like an `attach` would (B-525).
         let configured_parent = spec.parent;
 
-        let gpu_capabilities = if spec.kind == WidgetKind::VulkanCanvas {
+        let (is_gpu_canvas, capability_name) = match spec.kind {
+            WidgetKind::VulkanCanvas => (true, "vulkan_surface"),
+            WidgetKind::MetalCanvas => (true, "metal_surface"),
+            _ => (false, ""),
+        };
+        let gpu_capabilities = if is_gpu_canvas {
             self.backend.gpu_surface_capabilities()
         } else {
             GpuSurfaceCapabilities::none()
         };
-        let gpu_degraded =
-            spec.kind == WidgetKind::VulkanCanvas && !gpu_capabilities.vulkan_surface;
+        let gpu_degraded = match spec.kind {
+            WidgetKind::VulkanCanvas => !gpu_capabilities.vulkan_surface,
+            WidgetKind::MetalCanvas => !gpu_capabilities.metal_surface,
+            _ => false,
+        };
         if gpu_degraded {
             match self.gpu_degradation_policy {
                 GpuDegradationPolicy::StrictFail => {
-                    return Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()));
+                    return Err(GuiError::UnsupportedCapability(capability_name.to_owned()));
                 }
                 policy => {
                     if !gpu_capabilities.supports("gpu_degradation_fallback") {
@@ -2964,6 +2987,14 @@ impl<B: Backend> Ui<B> {
     /// Returns backend-native handle information for a Vulkan canvas widget.
     pub fn vulkan_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<B::NativeHandle> {
         self.native_handle(widget_id)
+    }
+
+    /// Returns backend-native handle information for a Metal canvas widget.
+    pub fn metal_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<MetalCanvasHandle> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::MetalHandle)?;
+
+        self.backend.metal_canvas_handle(widget_id)
     }
 
     /// Sets items for a data list widget.
@@ -11278,6 +11309,9 @@ mod tests {
         }
         fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
             self.inner.native_handle(widget_id)
+        }
+        fn metal_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<MetalCanvasHandle> {
+            self.inner.metal_canvas_handle(widget_id)
         }
         fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
             self.inner.add_child(parent, child)

@@ -2906,13 +2906,18 @@ impl Backend for MockBackend {
     }
 
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        if self.gpu_fallbacks.contains_key(&widget_id) {
-            return Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()));
-        }
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.ensure_property(WidgetProperty::DrawDemoCube)?;
+        if self.gpu_fallbacks.contains_key(&widget_id) {
+            let cap = if spec.kind == WidgetKind::MetalCanvas {
+                "metal_surface"
+            } else {
+                "vulkan_surface"
+            };
+            return Err(GuiError::UnsupportedCapability(cap.to_owned()));
+        }
         Ok(())
     }
 
@@ -2921,7 +2926,7 @@ impl Backend for MockBackend {
         spec: &WidgetSpec,
         policy: GpuDegradationPolicy,
     ) -> GuiResult<()> {
-        if spec.kind != WidgetKind::VulkanCanvas {
+        if spec.kind != WidgetKind::VulkanCanvas && spec.kind != WidgetKind::MetalCanvas {
             return Err(GuiError::UnsupportedWidget("vulkan_canvas"));
         }
         let capabilities = self.gpu_surface_capabilities();
@@ -2982,6 +2987,25 @@ impl Backend for MockBackend {
         }
 
         Ok(widget_id.0 as usize)
+    }
+
+    fn metal_canvas_handle(
+        &self,
+        widget_id: WidgetId,
+    ) -> GuiResult<native_gui_core::ui::MetalCanvasHandle> {
+        let Some(spec) = self.created.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::MetalHandle)?;
+        if self.gpu_fallbacks.contains_key(&widget_id) {
+            return Err(GuiError::UnsupportedCapability("metal_surface".to_owned()));
+        }
+
+        Ok(native_gui_core::ui::MetalCanvasHandle {
+            ns_view: widget_id.0 as usize,
+            ca_metal_layer: widget_id.0 as usize,
+            mtl_device: widget_id.0 as usize,
+        })
     }
 
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {

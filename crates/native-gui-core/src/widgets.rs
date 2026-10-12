@@ -114,6 +114,8 @@ pub enum WidgetKind {
     TextInput,
     TextArea,
     VulkanCanvas,
+    /// Native Apple Metal rendering surface backed by `CAMetalLayer` on macOS.
+    MetalCanvas,
     Checkbox,
     ComboBox,
     ProgressBar,
@@ -163,6 +165,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::TextInput,
     WidgetKind::TextArea,
     WidgetKind::VulkanCanvas,
+    WidgetKind::MetalCanvas,
     WidgetKind::Checkbox,
     WidgetKind::ComboBox,
     WidgetKind::ProgressBar,
@@ -321,6 +324,8 @@ pub enum WidgetProperty {
     RichTextImages,
     /// Monospace (code/fixed-pitch) font rendering (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
     Monospace,
+    /// Backend-native Metal handle (`MetalCanvas`).
+    MetalHandle,
 }
 
 impl WidgetProperty {
@@ -383,6 +388,7 @@ impl WidgetProperty {
         WidgetProperty::PlaceholderText,
         WidgetProperty::RichTextImages,
         WidgetProperty::Monospace,
+        WidgetProperty::MetalHandle,
     ];
 
     /// The kinds this property accepts — the single source of truth for every
@@ -452,9 +458,8 @@ impl WidgetProperty {
             WidgetProperty::CloseGuard
             | WidgetProperty::LayoutRoot
             | WidgetProperty::WindowCallback => &[WidgetKind::Window],
-            WidgetProperty::NativeHandle | WidgetProperty::DrawDemoCube => {
-                &[WidgetKind::VulkanCanvas]
-            }
+            WidgetProperty::NativeHandle => &[WidgetKind::VulkanCanvas],
+            WidgetProperty::DrawDemoCube => &[WidgetKind::VulkanCanvas, WidgetKind::MetalCanvas],
             WidgetProperty::CopyToClipboard | WidgetProperty::PasteFromClipboard => &[
                 WidgetKind::DataList,
                 WidgetKind::ListView,
@@ -490,6 +495,7 @@ impl WidgetProperty {
                 WidgetKind::Label,
                 WidgetKind::RichText,
             ],
+            WidgetProperty::MetalHandle => &[WidgetKind::MetalCanvas],
         }
     }
 
@@ -554,6 +560,7 @@ impl WidgetProperty {
             WidgetProperty::PlaceholderText => "set_placeholder_text",
             WidgetProperty::RichTextImages => "set_rich_text_images",
             WidgetProperty::Monospace => "set_monospace",
+            WidgetProperty::MetalHandle => "metal_canvas_handle",
         }
     }
 
@@ -3201,6 +3208,7 @@ mod tests {
             WidgetProperty::PlaceholderText => 54,
             WidgetProperty::RichTextImages => 55,
             WidgetProperty::Monospace => 56,
+            WidgetProperty::MetalHandle => 57,
         }
     }
 
