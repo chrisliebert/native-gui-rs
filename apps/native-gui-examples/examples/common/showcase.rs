@@ -211,6 +211,14 @@ impl<A: 'static> Showcased<A> {
         };
         Self { inner, tour, step }
     }
+
+    /// When no step was requested via environment, fall back to `default_step`.
+    pub fn with_default_step(mut self, default_step: &str) -> Self {
+        if self.step.is_none() {
+            self.step = Some(default_step.to_owned());
+        }
+        self
+    }
 }
 
 impl<B: Backend, A: App<B> + 'static> App<B> for Showcased<A> {
