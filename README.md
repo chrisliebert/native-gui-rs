@@ -41,7 +41,7 @@ No public donation checkout is verified or active yet.
 - **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
 - **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a fraction of the memory footprint of webview shells (~16 MB RSS vs 150+ MB).
 - **Native control behavior:** Win32, GTK4, and Cocoa own control rendering, font rasterization, keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, AT-SPI2, NSAccessibility).
-- **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; Cocoa currently rejects it. CAP-026 capability-discovery and degradation APIs are implemented (B-719).
+- **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS; CAP-026 capability-discovery and degradation APIs are implemented (B-719).
 - **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
 ```bash
@@ -63,7 +63,7 @@ dependency graph. No native backend is enabled by default.
 ## What you get
 
 - **Deterministic headless Mock backend:** Built-in headless backend enabling 100% deterministic UI testing in CI without a display server. Test widgets, layouts, menus, and event flows with zero display dependencies.
-- Shared widget model (32 kinds: `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, `Toolbar`, `Calendar`, `RichText`)
+- Shared widget model (33 kinds: `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `MetalCanvas`, `Checkbox`, `ComboBox`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, `Toolbar`, `Calendar`, `RichText`)
 - Shared event model (`UiEvent`) with polling and dispatch
 - Window callbacks (`on_window_close`, `on_window_resize`)
 - Native menu APIs with selection callbacks
@@ -152,6 +152,12 @@ match handle {
 Notes:
 - Win32 and Linux (Wayland/X11) are returned explicitly via `VulkanCanvasHandle` variants.
 - The Vulkan demo example (`gui_widget_vulkan_canvas`) now sets up instance/surface/device/swapchain/pipeline and renders an animated cube when `vulkan-demo` is enabled.
+
+### Metal canvas (macOS)
+
+- Use `MetalCanvas` as a native drawable host area for Apple Metal rendering on macOS (`cocoa` backend).
+- Retrieve native Metal handles with `Ui::metal_canvas_handle(widget_id)` returning `MetalCanvasHandle { ns_view, ca_metal_layer, mtl_device }`.
+- See `apps/native-gui-examples/examples/gui_widget_metal_canvas.rs` and `apps/native-gui-examples/examples/gui_gpu_paint.rs` for real-time 3D Metal cube rendering.
 
 ### Menu shortcut formats
 
@@ -572,6 +578,8 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_multi_widget` | Generic multi-widget baseline | GTK, Win32 |
 | `gui_spin_control` | Spin checkbox + speed selector pattern | GTK, Win32 |
 | `gui_widget_vulkan_canvas` | Vulkan host canvas and renderer integration | GTK, Win32 (`vulkan-demo` for animated cube) |
+| `gui_widget_metal_canvas` | Apple Metal host canvas and cube renderer integration | Cocoa (+ Mock twin) |
+| `gui_gpu_paint` | Interactive hardware-accelerated 3D GPU viewport (Metal on macOS, Vulkan on Win32/GTK) | Cocoa, GTK, Win32 |
 | `gui_builder_app` (`--bin`) | MVP GUI builder with live preview, generated Rust UI code, and JSON save/load | GTK, Win32 |
 | `gui_todo_board` | Kanban TODO app template (shared core, persistence, menus) | GTK, Win32 (+ Mock twin) |
 | `gui_file_manager` | Cross-platform file manager (shared core, native menus, OS trash) | GTK, Win32 (+ Mock twin) |

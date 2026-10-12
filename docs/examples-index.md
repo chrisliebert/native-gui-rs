@@ -154,6 +154,7 @@ five-lane comparisons live in the
 | [`gui_event_dispatch`](../apps/native-gui-examples/examples/gui_event_dispatch.rs) | — |
 | [`gui_folder_watcher`](../apps/native-gui-examples/examples/gui_folder_watcher.rs) | `mock_folder_watcher` |
 | [`gui_form_validation`](../apps/native-gui-examples/examples/gui_form_validation.rs) | `mock_form_validation` |
+| [`gui_gpu_paint`](../apps/native-gui-examples/examples/gui_gpu_paint.rs) | — |
 | [`gui_keyboard`](../apps/native-gui-examples/examples/gui_keyboard.rs) | `mock_keyboard` |
 | [`gui_menu_example`](../apps/native-gui-examples/examples/gui_menu_example.rs) | — |
 | [`gui_multi_state_tabs`](../apps/native-gui-examples/examples/gui_multi_state_tabs.rs) | `mock_multi_state_tabs` |
@@ -164,7 +165,6 @@ five-lane comparisons live in the
 | [`gui_spreadsheet`](../apps/native-gui-examples/examples/gui_spreadsheet.rs) | `mock_spreadsheet` |
 | [`gui_taborder`](../apps/native-gui-examples/examples/gui_taborder.rs) | `mock_taborder` |
 | [`gui_tray_icon`](../apps/native-gui-examples/examples/gui_tray_icon.rs) | — |
-| [`gui_vulkan_paint`](../apps/native-gui-examples/examples/gui_vulkan_paint.rs) | — |
 <!-- END GENERATED:demo-examples -->
 
 ## Widget examples
@@ -198,6 +198,7 @@ Matrix](screenshot-gallery.md#core-widget-matrix).
 | [`gui_widget_label`](../apps/native-gui-examples/examples/gui_widget_label.rs) | `mock_widget_label` |
 | [`gui_widget_link_label`](../apps/native-gui-examples/examples/gui_widget_link_label.rs) | `mock_widget_link_label` |
 | [`gui_widget_list_view`](../apps/native-gui-examples/examples/gui_widget_list_view.rs) | `mock_widget_list_view` |
+| [`gui_widget_metal_canvas`](../apps/native-gui-examples/examples/gui_widget_metal_canvas.rs) | `mock_widget_metal_canvas` |
 | [`gui_widget_progress_bar`](../apps/native-gui-examples/examples/gui_widget_progress_bar.rs) | `mock_widget_progress_bar` |
 | [`gui_widget_radio_button`](../apps/native-gui-examples/examples/gui_widget_radio_button.rs) | `mock_widget_radio_button` |
 | [`gui_widget_separator`](../apps/native-gui-examples/examples/gui_widget_separator.rs) | `mock_widget_separator` |
