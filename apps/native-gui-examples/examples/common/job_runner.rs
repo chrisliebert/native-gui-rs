@@ -471,7 +471,7 @@ impl Job {
             format!("{} {}", self.command, self.args.join(" "))
         };
         format!(
-            "#{:<2} {:<16} {:<12} {:>6}  {}",
+            "#{:<2} {:<13} {:<10} {:>5}  {}",
             self.id.0,
             self.name,
             self.status.pill(),
@@ -1336,7 +1336,7 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     runner: &JobRunner,
 ) -> GuiResult<JobRunnerWidgetIds> {
     let window = ui.create(WidgetKind::Window, Some("Job Runner & Build Dashboard"))?;
-    ui.set_size(window, 960, 640)?;
+    ui.set_size(window, 1040, 680)?;
 
     let root = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -1377,7 +1377,7 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
 
     let clear_btn = ui.create(WidgetKind::Button, Some("🗑 Clear / Reset"))?;
     ui.attach(toolbar_row, clear_btn)?;
-    ui.set_size(clear_btn, 120, 28)?;
+    ui.set_size(clear_btn, 145, 28)?;
     ui.set_icon(clear_btn, Some(IconRole::Delete))?;
 
     let dec_concurrency_btn = ui.create(WidgetKind::Button, Some("[-]"))?;
@@ -1446,7 +1446,7 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.attach(left_col, args_row)?;
     let args_label = ui.create(WidgetKind::Label, Some("Args (space-separated):"))?;
     ui.attach(args_row, args_label)?;
-    ui.set_size(args_label, 150, 26)?;
+    ui.set_size(args_label, 180, 26)?;
     let args_text = selected_job.map_or_else(String::new, |job| job.args.join(" "));
     let job_args_input = ui.create(WidgetKind::TextInput, Some(&args_text))?;
     ui.attach(args_row, job_args_input)?;
@@ -1468,7 +1468,7 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
 
     let jobs_list = ui.create(WidgetKind::DataList, None)?;
     ui.attach(left_col, jobs_list)?;
-    ui.set_min_size(jobs_list, 380, 300)?;
+    ui.set_min_size(jobs_list, 420, 300)?;
     ui.set_flex_grow(jobs_list, 1.0)?;
     ui.set_data_list_items(jobs_list, &runner.display_rows())?;
 
