@@ -115,7 +115,7 @@ macOS capture lands with the next capture run, and it remains a partial native c
 
 | Kind | Rendered control (Win32 reference lane) |
 |---|---|
-| `Canvas` | ![Canvas inside the sketchpad app](../../docs/screenshots/windows/apps/gui_sketchpad.png) |
+| `Canvas` | ![Canvas inside the drawing board app](../../docs/screenshots/windows/apps/gui_drawing_board.png) |
 | `Image` | ![Image](../../docs/screenshots/windows/widgets/gui_widget_image.png) |
 | `VulkanCanvas` | ![VulkanCanvas](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png) |
 

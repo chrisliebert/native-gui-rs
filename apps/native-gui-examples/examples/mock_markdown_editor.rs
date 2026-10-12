@@ -22,7 +22,7 @@ fn temp_dir() -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .expect("clock should be after the epoch")
         .as_nanos();
-    std::env::temp_dir().join(format!("native_gui_mock_markpad_{nanos}"))
+    std::env::temp_dir().join(format!("native_gui_mock_markdown_editor_{nanos}"))
 }
 
 fn check(name: &str, ok: bool, passed: &mut i32, failed: &mut i32) {
@@ -43,12 +43,12 @@ fn main() {
     let original = "# Notes\r\n\r\nSome *text* here.\r\n";
     fs::write(&path, original).expect("seed file");
 
-    println!("mock_markpad: open → format → drop → undo → save → reopen");
+    println!("mock_markdown_editor: open → format → drop → undo → save → reopen");
 
     let mut doc = Document::open(&path).expect("open");
     check(
         "open is clean",
-        !doc.is_dirty() && doc.title() == "notes.md — MarkPad",
+        !doc.is_dirty() && doc.title() == "notes.md — Markdown Editor",
         &mut passed,
         &mut failed,
     );
@@ -162,10 +162,10 @@ fn main() {
 
     fs::remove_dir_all(&dir).ok();
     if failed == 0 {
-        println!("mock_markpad PASS — {passed} scenarios");
+        println!("mock_markdown_editor PASS — {passed} scenarios");
     } else {
         println!(
-            "mock_markpad FAIL — {failed} of {} scenarios failed",
+            "mock_markdown_editor FAIL — {failed} of {} scenarios failed",
             passed + failed
         );
         std::process::exit(1);

@@ -28,7 +28,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-#[path = "common/sketchpad_core.rs"]
+#[path = "common/drawing_board_core.rs"]
 mod paint_core;
 
 #[cfg(any(
@@ -36,7 +36,7 @@ mod paint_core;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-#[path = "common/sketchpad_shell_core.rs"]
+#[path = "common/drawing_board_shell_core.rs"]
 mod paint_shell_core;
 
 #[cfg(any(
@@ -313,14 +313,14 @@ fn main() {
 ))]
 fn native_main() {
     let backend =
-        platform_backend::make_backend("NativeGuiRsSketchpad").expect("backend should be created");
+        platform_backend::make_backend("NativeGuiRsDrawingBoard").expect("backend should be created");
     let mut ui = Ui::new(backend);
     let mut doc = PaintDocument::new(800, 600).expect("document should be created");
     doc.set_brush_size(3);
 
     // Window and root column.
     let window = ui
-        .create(WidgetKind::Window, Some("SketchPad"))
+        .create(WidgetKind::Window, Some("Drawing Board"))
         .expect("window should be created");
     ui.set_size(window, 1120, 780).expect("window size");
     let root = ui
@@ -375,7 +375,7 @@ fn native_main() {
 
     let help_menu = ui.add_submenu(menu_bar, "Help").expect("help menu");
     let item_about = ui
-        .add_menu_item(help_menu, "About SketchPad")
+        .add_menu_item(help_menu, "About Drawing Board")
         .expect("about item");
     ui.attach_menu_to_window(window, menu_bar)
         .expect("attach menu bar");
@@ -968,7 +968,7 @@ fn handle_menu(
     } else if item_id == item_about {
         let _ = ui.set_text(
             status,
-            "SketchPad — native drawing editor on Native GUI (PA-101b)",
+            "Drawing Board — native drawing editor on Native GUI (PA-101b)",
         );
         return;
     }
@@ -1057,7 +1057,7 @@ fn request_close<B: Backend>(
         }
         CloseIntent::Confirm => match ui.show_confirm_dialog(
             "Unsaved changes",
-            "Close SketchPad and discard the unsaved changes?",
+            "Close Drawing Board and discard the unsaved changes?",
         ) {
             Ok(token) => *pending = Some(token),
             Err(error) => {

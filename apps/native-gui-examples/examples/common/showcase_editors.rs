@@ -11,16 +11,19 @@
 
 use crate::showcase::{Expect, Input, Step, Tour};
 
-#[path = "textpad_core.rs"]
-pub mod textpad_core;
-pub use textpad_core as notepad_core;
+#[path = "text_editor_core.rs"]
+pub mod text_editor_core;
+pub use text_editor_core as textpad_core;
+pub use text_editor_core as notepad_core;
 
-#[path = "markpad.rs"]
-pub mod markpad;
+#[path = "markdown_editor.rs"]
+pub mod markdown_editor;
+pub use markdown_editor as markpad;
 
-#[path = "sketchpad_core.rs"]
-pub mod sketchpad_core;
-pub use sketchpad_core as paint_core;
+#[path = "drawing_board_core.rs"]
+pub mod drawing_board_core;
+pub use drawing_board_core as sketchpad_core;
+pub use drawing_board_core as paint_core;
 
 #[path = "todo_board.rs"]
 pub mod todo_board;
@@ -621,12 +624,13 @@ impl NotepadApp {
     }
 }
 
-pub type TextpadApp = NotepadApp;
+pub type TextEditorApp = NotepadApp;
+pub type TextpadApp = TextEditorApp;
 
-pub fn textpad_tour() -> Tour<TextpadApp> {
+pub fn text_editor_tour() -> Tour<TextEditorApp> {
     Tour {
-        app: "gui_textpad",
-        title: "TextPad",
+        app: "gui_text_editor",
+        title: "Text Editor",
         sample_data: "Multi-paragraph technical document covering native-gui architecture and features with frequent occurrences of 'native', 'platform', and 'Rust'.",
         steps: vec![
             Step {
@@ -720,25 +724,29 @@ pub fn textpad_tour() -> Tour<TextpadApp> {
     }
 }
 
+pub fn textpad_tour() -> Tour<TextpadApp> {
+    text_editor_tour()
+}
+
 pub fn notepad_tour() -> Tour<NotepadApp> {
-    textpad_tour()
+    text_editor_tour()
 }
 
 // ===========================================================================
-// App 2: MarkPad Tour
+// App 2: Markdown Editor Tour
 // ===========================================================================
 
-pub fn markpad_tour() -> Tour<markpad::MarkPad> {
+pub fn markdown_editor_tour() -> Tour<markdown_editor::MarkdownEditor> {
     Tour {
-        app: "gui_markpad",
-        title: "MarkPad",
+        app: "gui_markdown_editor",
+        title: "Markdown Editor",
         sample_data: "Rich markdown document with level 1-3 headings, bold, italic, code, task list, table, and quote.",
         steps: vec![
             Step {
                 id: "overview",
                 title: "Markdown document overview",
                 trigger: "Launch",
-                description: "MarkPad opened with rich formatted markdown text, showing word count and styled headings/lists.",
+                description: "Markdown Editor opened with rich formatted markdown text, showing word count and styled headings/lists.",
                 script: |_| Vec::new(),
                 expect: Some(Expect {
                     widget: |app| app.widgets.as_ref().map(|w| w.status_words),
@@ -804,7 +812,7 @@ pub fn markpad_tour() -> Tour<markpad::MarkPad> {
             Step {
                 id: "about",
                 title: "About dialog",
-                trigger: "Help › About MarkPad",
+                trigger: "Help › About Markdown Editor",
                 description: "Shows product version and summary in the status bar.",
                 script: |app| {
                     let items = app.menu_items.expect("menus exist");
@@ -812,13 +820,17 @@ pub fn markpad_tour() -> Tour<markpad::MarkPad> {
                 },
                 expect: Some(Expect {
                     widget: |app| app.widgets.as_ref().map(|w| w.status_msg),
-                    contains: "MarkPad",
+                    contains: "Markdown Editor",
                 }),
             },
         ],
         exclusions: Vec::new(),
         twins: Vec::new(),
     }
+}
+
+pub fn markpad_tour() -> Tour<markpad::MarkPad> {
+    markdown_editor_tour()
 }
 
 // ===========================================================================
@@ -1496,12 +1508,13 @@ impl PaintApp {
     }
 }
 
-pub type SketchpadApp = PaintApp;
+pub type DrawingBoardApp = PaintApp;
+pub type SketchpadApp = DrawingBoardApp;
 
-pub fn sketchpad_tour() -> Tour<SketchpadApp> {
+pub fn drawing_board_tour() -> Tour<DrawingBoardApp> {
     Tour {
-        app: "gui_sketchpad",
-        title: "SketchPad",
+        app: "gui_drawing_board",
+        title: "Drawing Board",
         sample_data: "800×600 canvas initialized with pre-drawn landscape illustration (sky, grass, house, sun, trees).",
         steps: vec![
             Step {
@@ -1590,8 +1603,12 @@ pub fn sketchpad_tour() -> Tour<SketchpadApp> {
     }
 }
 
+pub fn sketchpad_tour() -> Tour<SketchpadApp> {
+    drawing_board_tour()
+}
+
 pub fn paint_tour() -> Tour<PaintApp> {
-    sketchpad_tour()
+    drawing_board_tour()
 }
 
 // ===========================================================================

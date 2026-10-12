@@ -171,7 +171,7 @@ pub fn chrome_texts(doc: &PaintDocument) -> (String, String) {
     let mark = if doc.dirty() { " *" } else { "" };
     let state = if doc.dirty() { "modified" } else { "saved" };
     (
-        format!("SketchPad — {name}{mark}"),
+        format!("Drawing Board — {name}{mark}"),
         format!(
             "{}×{} · {} · {name} · {state}",
             doc.width(),
@@ -349,7 +349,7 @@ mod tests {
     use super::*;
 
     fn temp_path(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("native_gui_sketchpad_shell_{}_{name}", std::process::id()))
+        std::env::temp_dir().join(format!("native_gui_drawing_board_shell_{}_{name}", std::process::id()))
     }
 
     #[test]
@@ -469,7 +469,7 @@ mod tests {
     fn chrome_text_tracks_name_dirty_state_and_tool() {
         let mut doc = PaintDocument::new(64, 48).expect("doc");
         let (title, status) = chrome_texts(&doc);
-        assert_eq!(title, "SketchPad — Untitled");
+        assert_eq!(title, "Drawing Board — Untitled");
         assert_eq!(status, "64×48 · Pencil · Untitled · saved");
 
         doc.set_tool(PaintTool::Line);
@@ -478,7 +478,7 @@ mod tests {
         doc.stroke_to(10, 10);
         doc.end_stroke().expect("line commits");
         let (title, status) = chrome_texts(&doc);
-        assert_eq!(title, "SketchPad — Untitled *");
+        assert_eq!(title, "Drawing Board — Untitled *");
         assert!(status.ends_with("· modified"), "{status}");
         assert!(status.contains("Line"), "{status}");
 

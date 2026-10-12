@@ -92,16 +92,16 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Dual-pane desktop file browser with folder navigation tree, path breadcrumbs, file operations, and bookmark bar.",
         "widget_doc": "prds/prd-file-manager.md",
     },
-    "gui_textpad": {
-        "title": "TextPad",
+    "gui_text_editor": {
+        "title": "Text Editor",
         "category": "application",
         "description": "Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators.",
         "widget_doc": "examples-index.md#app-style-applications",
     },
-    "gui_sketchpad": {
-        "title": "SketchPad",
+    "gui_drawing_board": {
+        "title": "Drawing Board",
         "category": "application",
-        "description": "SketchPad raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
+        "description": "Drawing Board raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
         "widget_doc": "prds/prd-paint-app.md",
     },
     "gui_photo_gallery": {
@@ -170,8 +170,8 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "High-throughput streaming log viewer with regex search, level filtering, autoscroll, and time deltas.",
         "widget_doc": "examples-index.md#app-style-applications",
     },
-    "gui_markpad": {
-        "title": "MarkPad",
+    "gui_markdown_editor": {
+        "title": "Markdown Editor",
         "category": "application",
         "description": "Markdown editor with live preview, syntax formatting commands, accelerator shortcuts, and document statistics.",
         "widget_doc": "examples-index.md#app-style-applications",
