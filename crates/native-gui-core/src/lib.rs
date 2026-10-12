@@ -154,7 +154,8 @@ pub use toolbar::{
 };
 pub use tray::{TrayEvent, TrayIconId, TrayIconSpec};
 pub use ui::{
-    Backend, Capability, InputMode, LoopFlow, Operation, RunStop, Ui, VulkanCanvasHandle,
+    Backend, Capability, InputMode, LoopFlow, MetalCanvasHandle, Operation, RunStop, Ui,
+    VulkanCanvasHandle,
 };
 pub use widgets::{
     abstractable_widget_types, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
