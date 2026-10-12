@@ -1485,7 +1485,7 @@ impl SearchResults {
                 } else {
                     human_size(entry.size)
                 };
-                format!("{size:<max_size}  {:<max_name}  {}", entry.name, entry.path.display())
+                format!("{size:<max_size$}  {:<max_name$}  {}", entry.name, entry.path.display())
             })
             .collect()
     }
@@ -1509,12 +1509,12 @@ pub fn format_aligned_file_row(
     name: &str,
     size_width: usize,
 ) -> String {
-    format!("{tag:<4} {size:>size_width}  {modified}  {name}")
+    format!("{tag:<4} {size:>size_width$}  {modified}  {name}")
 }
 
 /// Computes the aligned header row for a file listing (B-1145).
 pub fn format_aligned_file_header(size_width: usize) -> String {
-    format!("{:<4} {:>size_width}  {:<19}  {}", "Type", "Size", "Modified", "Name")
+    format!("{:<4} {:>size_width$}  {:<19}  {}", "Type", "Size", "Modified", "Name")
 }
 
 /// Computes the maximum size string width across the given entries (B-1145).
