@@ -214,7 +214,15 @@ fn nav_toolbar_items() -> Vec<ToolbarItem> {
 fn grid_rows(model: &file_manager_core::FileManagerModel) -> (Vec<String>, Vec<Option<usize>>) {
     let mut texts = Vec::new();
     let mut indices = Vec::new();
-    for (index, entry) in model.visible_entries() {
+    let visible = model.visible_entries();
+    let size_width = visible
+        .iter()
+        .map(|(_, e)| if e.is_dir { 1 } else { file_manager_core::human_size(e.size).len() })
+        .max()
+        .unwrap_or(6)
+        .max(6);
+
+    for (index, entry) in visible {
         let size = if entry.is_dir {
             "-".to_owned()
         } else {
@@ -225,7 +233,13 @@ fn grid_rows(model: &file_manager_core::FileManagerModel) -> (Vec<String>, Vec<O
             .map(format_epoch)
             .unwrap_or_else(|| "-".to_owned());
         let tag = file_manager_ops::type_tag(&entry.name, entry.is_dir);
-        texts.push(format!("{tag:<4} {size:>10}  {modified}  {}", entry.name));
+        texts.push(file_manager_core::format_aligned_file_row(
+            tag,
+            &size,
+            &modified,
+            &entry.name,
+            size_width,
+        ));
         indices.push(Some(index));
     }
     (texts, indices)
@@ -1015,6 +1029,7 @@ fn main() {
             .child(
                 Node::new(WidgetKind::SplitPane)
                     .bind_id(&mut split)
+                    .split_ratio(28)
                     .flex_grow(1.0)
                     .child(
                         Container::vertical()
