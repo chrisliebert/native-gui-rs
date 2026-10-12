@@ -349,7 +349,7 @@ mod tests {
     use super::*;
 
     fn temp_path(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("native_gui_paint_shell_{}_{name}", std::process::id()))
+        std::env::temp_dir().join(format!("native_gui_sketchpad_shell_{}_{name}", std::process::id()))
     }
 
     #[test]

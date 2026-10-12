@@ -28,7 +28,7 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-#[path = "common/paint_core.rs"]
+#[path = "common/sketchpad_core.rs"]
 mod paint_core;
 
 #[cfg(any(
@@ -36,7 +36,7 @@ mod paint_core;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-#[path = "common/paint_shell_core.rs"]
+#[path = "common/sketchpad_shell_core.rs"]
 mod paint_shell_core;
 
 #[cfg(any(
@@ -320,7 +320,7 @@ fn native_main() {
 
     // Window and root column.
     let window = ui
-        .create(WidgetKind::Window, Some("Paint"))
+        .create(WidgetKind::Window, Some("SketchPad"))
         .expect("window should be created");
     ui.set_size(window, 1120, 780).expect("window size");
     let root = ui

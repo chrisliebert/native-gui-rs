@@ -1,9 +1,9 @@
-//! Headless walkthrough of the notepad document model (default features, no
-//! display needed). Exercises `examples/common/notepad_core.rs` (backlog
-//! B-039; polish pack APP-001, backlog B-274) and mirrors the notepad widget
+//! Headless walkthrough of the textpad document model (default features, no
+//! display needed). Exercises `examples/common/textpad_core.rs` (backlog
+//! B-039; polish pack APP-001, backlog B-274) and mirrors the textpad widget
 //! graph through the Mock backend.
 //!
-//! Consumes the notepad half of B-040 (`mock_notepad.rs`); the calculator half
+//! Consumes the textpad half of B-040 (`mock_textpad.rs`); the calculator half
 //! was delivered as `mock_calculator.rs` under B-033.
 
 use std::path::PathBuf;
@@ -12,17 +12,17 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use native_gui::backend::mock::MockBackend;
 use native_gui::{Ui, WidgetKind};
 
-#[path = "common/notepad_core.rs"]
-mod notepad_core;
+#[path = "common/textpad_core.rs"]
+mod textpad_core;
 
-use notepad_core::{Document, RecentFiles, MAX_RECENT_FILES};
+use textpad_core::{Document, RecentFiles, MAX_RECENT_FILES};
 
 fn temp_file() -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    std::env::temp_dir().join(format!("native_gui_mock_notepad_{nanos}.txt"))
+    std::env::temp_dir().join(format!("native_gui_mock_textpad_{nanos}.txt"))
 }
 
 fn temp_dir() -> PathBuf {
@@ -30,7 +30,7 @@ fn temp_dir() -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let dir = std::env::temp_dir().join(format!("native_gui_mock_notepad_dir_{nanos}"));
+    let dir = std::env::temp_dir().join(format!("native_gui_mock_textpad_dir_{nanos}"));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -240,10 +240,10 @@ fn main() {
         &mut failed,
     );
 
-    // 15. Mirror the notepad widget graph through the Mock backend.
+    // 15. Mirror the textpad widget graph through the Mock backend.
     let mut ui = Ui::new(MockBackend::default());
     let window = ui
-        .create(WidgetKind::Window, Some("Notepad (Mock)"))
+        .create(WidgetKind::Window, Some("TextPad (Mock)"))
         .expect("window");
     let container = ui.create(WidgetKind::Container, None).expect("container");
     let text_area = ui
@@ -271,8 +271,8 @@ fn main() {
     );
 
     if failed > 0 {
-        println!("mock_notepad FAIL — {failed} scenario(s) failed");
+        println!("mock_textpad FAIL — {failed} scenario(s) failed");
         std::process::exit(1);
     }
-    println!("mock_notepad PASS — {passed} scenarios");
+    println!("mock_textpad PASS — {passed} scenarios");
 }
