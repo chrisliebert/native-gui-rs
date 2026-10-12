@@ -873,7 +873,10 @@ impl<B: Backend> App<B> for MarkPad {
             Some(&format!("Ln {}, Col {}", stats.line, stats.column)),
         )?;
         let status_dirty = ui.create(WidgetKind::Label, Some("Saved"))?;
-        let status_msg = ui.create(WidgetKind::Label, Some(""))?;
+        let status_msg = ui.create(
+            WidgetKind::Label,
+            Some(self.status_message.as_deref().unwrap_or("")),
+        )?;
         ui.set_flex_grow(status_words, 1.0)?;
 
         ui.attach(status_bar, status_words)?;

@@ -465,6 +465,25 @@ fn main() {
     let mut text_area = WidgetId(0);
     let mut status_label = WidgetId(0);
 
+    let initial_path = if std::path::Path::new("README.md").exists() {
+        Some(PathBuf::from("README.md"))
+    } else {
+        None
+    };
+    let initial_text = initial_path
+        .as_ref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .unwrap_or_default();
+    let initial_status = if initial_text.is_empty() {
+        "Ready".to_string()
+    } else {
+        format!(
+            "README.md — {} lines, {} bytes",
+            initial_text.lines().count(),
+            initial_text.len()
+        )
+    };
+
     let mut app = Window::new("Notepad Clone")
         .bind_id(&mut window_id)
         .bg_color(Color::rgb(240, 240, 240))
@@ -480,8 +499,8 @@ fn main() {
                         .gap(8.0, 8.0)
                         .bg_color(Color::rgb(220, 220, 220)),
                 )
-                .child(TextArea::new("").bind_id(&mut text_area).flex_grow(1.0))
-                .child(Label::new("").bind_id(&mut status_label).padding(6.0)),
+                .child(TextArea::new(&initial_text).bind_id(&mut text_area).flex_grow(1.0))
+                .child(Label::new(&initial_status).bind_id(&mut status_label).padding(6.0)),
         );
 
     ui.render(&mut app)
@@ -559,8 +578,13 @@ fn main() {
     })
     .expect("register close callback");
 
-    let doc: Rc<RefCell<notepad_core::Document>> =
-        Rc::new(RefCell::new(notepad_core::Document::new()));
+    let mut initial_doc = notepad_core::Document::new();
+    if !initial_text.is_empty() {
+        initial_doc.set_text(initial_text);
+        initial_doc.set_path(initial_path);
+        initial_doc.reset_clean();
+    }
+    let doc: Rc<RefCell<notepad_core::Document>> = Rc::new(RefCell::new(initial_doc));
 
     // Find & Replace and Open Recent live in their own create-once windows.
     let find_prompt = build_find_prompt(&mut ui).expect("build find prompt");
