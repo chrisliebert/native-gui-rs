@@ -58,7 +58,7 @@ examples=(
   mock_multi_state_tabs
   mock_todo_board
   mock_file_manager
-  mock_textpad
+  mock_text_editor
   mock_calculator
   mock_wysiwyg_editor
   mock_controls_lab
@@ -79,11 +79,11 @@ examples=(
   mock_taborder
   mock_keyboard
   mock_access
-  mock_sketchpad
+  mock_drawing_board
   mock_artprov
   mock_photo_gallery
   mock_example_browser
-  mock_markpad
+  mock_markdown_editor
   mock_http_inspector
   mock_job_runner
   mock_sqlite_explorer

@@ -52,8 +52,8 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-#[path = "common/textpad_core.rs"]
-mod textpad_core;
+#[path = "common/text_editor_core.rs"]
+mod text_editor_core;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -103,7 +103,7 @@ const TOOL_FIND: ToolId = ToolId(7);
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-fn textpad_toolbar_items(can_undo: bool, can_redo: bool) -> Vec<ToolbarItem> {
+fn text_editor_toolbar_items(can_undo: bool, can_redo: bool) -> Vec<ToolbarItem> {
     let tool = |id, label, icon, tooltip, enabled| {
         ToolbarItem::Tool(
             ToolSpec::new(id, label)
@@ -296,7 +296,7 @@ fn build_recent_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<RecentPrompt> {
 fn recent_store_path<B: Backend>(ui: &Ui<B>) -> Option<std::path::PathBuf> {
     ui.app_data_dir()
         .ok()
-        .map(|dir| textpad_core::RecentFiles::default_path(&dir))
+        .map(|dir| text_editor_core::RecentFiles::default_path(&dir))
 }
 
 /// Repopulates the Open Recent picker from the model.
@@ -308,7 +308,7 @@ fn recent_store_path<B: Backend>(ui: &Ui<B>) -> Option<std::path::PathBuf> {
 fn refresh_recent_list<B: Backend>(
     ui: &mut Ui<B>,
     prompt: &RecentPrompt,
-    recent: &textpad_core::RecentFiles,
+    recent: &text_editor_core::RecentFiles,
 ) {
     let items: Vec<String> = recent
         .files()
@@ -337,7 +337,7 @@ fn refresh_recent_menu<B: Backend>(
     status: WidgetId,
     item_ids: &mut Vec<native_gui::MenuItemId>,
     item_paths: &mut std::collections::HashMap<native_gui::MenuItemId, String>,
-    recent: &textpad_core::RecentFiles,
+    recent: &text_editor_core::RecentFiles,
 ) {
     let update: GuiResult<()> = (|| {
         let paths: Vec<String> = recent
@@ -385,7 +385,7 @@ fn refresh_recent_menu<B: Backend>(
 ))]
 fn record_recent<B: Backend>(
     ui: &mut Ui<B>,
-    recent: &mut textpad_core::RecentFiles,
+    recent: &mut text_editor_core::RecentFiles,
     store: Option<&std::path::Path>,
     path: &std::path::Path,
     status: WidgetId,
@@ -411,7 +411,7 @@ fn record_recent<B: Backend>(
 fn perform_find_next<B: Backend>(
     ui: &mut Ui<B>,
     prompt: &FindPrompt,
-    doc: &textpad_core::Document,
+    doc: &text_editor_core::Document,
     cursor: &mut usize,
     status: WidgetId,
 ) {
@@ -456,7 +456,7 @@ fn perform_find_next<B: Backend>(
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiRsTextpad").expect("create backend");
+    let backend = platform_backend::make_backend("NativeGuiRsTextEditor").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let mut window_id = WidgetId(0);
@@ -465,7 +465,7 @@ fn main() {
     let mut text_area = WidgetId(0);
     let mut status_label = WidgetId(0);
 
-    let mut doc_state = textpad_core::Document::new();
+    let mut doc_state = text_editor_core::Document::new();
     let _ = doc_state.open(std::path::Path::new("README.md"));
     let initial_text = doc_state.text().to_owned();
     let initial_status = if initial_text.is_empty() {
@@ -478,7 +478,7 @@ fn main() {
         )
     };
 
-    let mut app = Window::new("TextPad")
+    let mut app = Window::new("Text Editor")
         .bind_id(&mut window_id)
         .bg_color(Color::rgb(240, 240, 240))
         .child(
@@ -502,7 +502,7 @@ fn main() {
 
     let toolbar = ui
         .create_with(WidgetKind::Toolbar, |spec| {
-            spec.toolbar_items = textpad_toolbar_items(false, false);
+            spec.toolbar_items = text_editor_toolbar_items(false, false);
         })
         .expect("create toolbar");
     ui.attach(toolbar_row, toolbar).expect("attach toolbar");
@@ -572,15 +572,15 @@ fn main() {
     })
     .expect("register close callback");
 
-    let doc: Rc<RefCell<textpad_core::Document>> = Rc::new(RefCell::new(doc_state));
+    let doc: Rc<RefCell<text_editor_core::Document>> = Rc::new(RefCell::new(doc_state));
 
     // Find & Replace and Open Recent live in their own create-once windows.
     let find_prompt = build_find_prompt(&mut ui).expect("build find prompt");
     let recent_prompt = build_recent_prompt(&mut ui).expect("build recent prompt");
     let recent_store = recent_store_path(&ui);
     let mut recent = match &recent_store {
-        Some(path) => textpad_core::RecentFiles::load(path),
-        None => textpad_core::RecentFiles::default(),
+        Some(path) => text_editor_core::RecentFiles::load(path),
+        None => text_editor_core::RecentFiles::default(),
     };
     let mut recent_menu_items = Vec::new();
     let mut recent_menu_paths = std::collections::HashMap::new();
@@ -1072,9 +1072,9 @@ fn main() {
 
         // Reflect the dirty state in the window title.
         let title = if doc.borrow().is_dirty() {
-            "TextPad *".to_owned()
+            "Text Editor *".to_owned()
         } else {
-            "TextPad".to_owned()
+            "Text Editor".to_owned()
         };
         let _ = ui.set_text(window_id, &title);
 
@@ -1106,7 +1106,7 @@ mod tests {
 
     #[test]
     fn toolbar_tools_use_stock_art_and_track_history_availability() {
-        let items = textpad_toolbar_items(false, false);
+        let items = text_editor_toolbar_items(false, false);
         let tools: Vec<_> = items.iter().filter_map(ToolbarItem::tool_spec).collect();
         let icons: Vec<_> = tools.iter().map(|tool| (tool.id, tool.icon)).collect();
 
@@ -1137,7 +1137,7 @@ mod tests {
                 .enabled
         );
 
-        let items = textpad_toolbar_items(true, true);
+        let items = text_editor_toolbar_items(true, true);
         let tools: Vec<_> = items.iter().filter_map(ToolbarItem::tool_spec).collect();
         assert!(
             tools

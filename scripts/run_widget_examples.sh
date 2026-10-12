@@ -68,7 +68,7 @@ examples=(
   gui_batch_renamer
   gui_log_viewer
   gui_wysiwyg_editor
-  gui_textpad
+  gui_text_editor
   gui_controls_lab
   gui_preferences
   gui_wizard
@@ -86,8 +86,8 @@ examples=(
   gui_artprov
   gui_photo_gallery
   gui_example_browser
-  gui_sketchpad
-  gui_markpad
+  gui_drawing_board
+  gui_markdown_editor
   gui_http_inspector
   gui_job_runner
   gui_sqlite_explorer

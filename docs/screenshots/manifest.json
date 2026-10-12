@@ -544,25 +544,25 @@
       }
     },
     {
-      "id": "gui_markpad",
-      "title": "MarkPad",
+      "id": "gui_markdown_editor",
+      "title": "Markdown Editor",
       "category": "application",
       "description": "Markdown editor with live preview, syntax formatting commands, accelerator shortcuts, and document statistics.",
       "widget_doc": "examples-index.md#app-style-applications",
       "platforms": {
         "windows": {
           "status": "captured",
-          "path": "screenshots/windows/apps/gui_markpad.png",
+          "path": "screenshots/windows/apps/gui_markdown_editor.png",
           "size_bytes": 15352
         },
         "macos": {
           "status": "captured",
-          "path": "screenshots/macos/apps/gui_markpad.png",
+          "path": "screenshots/macos/apps/gui_markdown_editor.png",
           "size_bytes": 578613
         },
         "linux": {
           "status": "captured",
-          "path": "screenshots/linux/apps/gui_markpad.png",
+          "path": "screenshots/linux/apps/gui_markdown_editor.png",
           "size_bytes": 7022
         }
       }
@@ -712,25 +712,25 @@
       }
     },
     {
-      "id": "gui_sketchpad",
-      "title": "SketchPad",
+      "id": "gui_drawing_board",
+      "title": "Drawing Board",
       "category": "application",
-      "description": "SketchPad raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
+      "description": "Drawing Board raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
       "widget_doc": "prds/prd-paint-app.md",
       "platforms": {
         "windows": {
           "status": "captured",
-          "path": "screenshots/windows/apps/gui_sketchpad.png",
+          "path": "screenshots/windows/apps/gui_drawing_board.png",
           "size_bytes": 20056
         },
         "macos": {
           "status": "captured",
-          "path": "screenshots/macos/apps/gui_sketchpad.png",
+          "path": "screenshots/macos/apps/gui_drawing_board.png",
           "size_bytes": 540600
         },
         "linux": {
           "status": "captured",
-          "path": "screenshots/linux/apps/gui_sketchpad.png",
+          "path": "screenshots/linux/apps/gui_drawing_board.png",
           "size_bytes": 17821
         }
       }
@@ -856,25 +856,25 @@
       }
     },
     {
-      "id": "gui_textpad",
-      "title": "TextPad",
+      "id": "gui_text_editor",
+      "title": "Text Editor",
       "category": "application",
       "description": "Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators.",
       "widget_doc": "examples-index.md#app-style-applications",
       "platforms": {
         "windows": {
           "status": "captured",
-          "path": "screenshots/windows/apps/gui_textpad.png",
+          "path": "screenshots/windows/apps/gui_text_editor.png",
           "size_bytes": 7005
         },
         "macos": {
           "status": "captured",
-          "path": "screenshots/macos/apps/gui_textpad.png",
+          "path": "screenshots/macos/apps/gui_text_editor.png",
           "size_bytes": 363825
         },
         "linux": {
           "status": "captured",
-          "path": "screenshots/linux/apps/gui_textpad.png",
+          "path": "screenshots/linux/apps/gui_text_editor.png",
           "size_bytes": 5916
         }
       }
