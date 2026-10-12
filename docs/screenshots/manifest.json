@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-12T01:59:41.136368+00:00",
+  "last_updated": "2026-10-12T02:53:50.155412+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -534,7 +534,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_markpad.png",
-          "size_bytes": 606280
+          "size_bytes": 578613
         },
         "linux": {
           "status": "captured",
@@ -616,54 +616,6 @@
       }
     },
     {
-      "id": "gui_textpad",
-      "title": "TextPad",
-      "category": "application",
-      "description": "Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators.",
-      "widget_doc": "examples-index.md#app-style-applications",
-      "platforms": {
-        "windows": {
-          "status": "captured",
-          "path": "screenshots/windows/apps/gui_textpad.png",
-          "size_bytes": 7005
-        },
-        "macos": {
-          "status": "captured",
-          "path": "screenshots/macos/apps/gui_textpad.png",
-          "size_bytes": 366428
-        },
-        "linux": {
-          "status": "captured",
-          "path": "screenshots/linux/apps/gui_textpad.png",
-          "size_bytes": 5916
-        }
-      }
-    },
-    {
-      "id": "gui_sketchpad",
-      "title": "SketchPad",
-      "category": "application",
-      "description": "SketchPad raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
-      "widget_doc": "prds/prd-paint-app.md",
-      "platforms": {
-        "windows": {
-          "status": "captured",
-          "path": "screenshots/windows/apps/gui_sketchpad.png",
-          "size_bytes": 20056
-        },
-        "macos": {
-          "status": "captured",
-          "path": "screenshots/macos/apps/gui_sketchpad.png",
-          "size_bytes": 528317
-        },
-        "linux": {
-          "status": "captured",
-          "path": "screenshots/linux/apps/gui_sketchpad.png",
-          "size_bytes": 17821
-        }
-      }
-    },
-    {
       "id": "gui_photo_gallery",
       "title": "Photo Gallery",
       "category": "application",
@@ -732,6 +684,30 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_process_monitor.png",
           "size_bytes": 16368
+        }
+      }
+    },
+    {
+      "id": "gui_sketchpad",
+      "title": "SketchPad",
+      "category": "application",
+      "description": "SketchPad raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
+      "widget_doc": "prds/prd-paint-app.md",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_sketchpad.png",
+          "size_bytes": 20056
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_sketchpad.png",
+          "size_bytes": 528317
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_sketchpad.png",
+          "size_bytes": 17821
         }
       }
     },
@@ -822,7 +798,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_sqlite_explorer.png",
-          "size_bytes": 407808
+          "size_bytes": 468505
         },
         "linux": {
           "status": "captured",
@@ -852,6 +828,30 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_taborder.png",
           "size_bytes": 21632
+        }
+      }
+    },
+    {
+      "id": "gui_textpad",
+      "title": "TextPad",
+      "category": "application",
+      "description": "Native text editor with New/Open/Save flows, dirty document tracking, clipboard integration, and status indicators.",
+      "widget_doc": "examples-index.md#app-style-applications",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_textpad.png",
+          "size_bytes": 7005
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_textpad.png",
+          "size_bytes": 366428
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_textpad.png",
+          "size_bytes": 5916
         }
       }
     },
@@ -1782,7 +1782,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 291031
+          "size_bytes": 291029
         },
         "linux": {
           "status": "captured",
