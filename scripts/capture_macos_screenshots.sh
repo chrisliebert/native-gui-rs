@@ -679,6 +679,8 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     )
   elif [[ "${example}" == "gui_file_manager" ]]; then
     extra_capture_delay="3"
+  elif [[ "${example}" == "gui_wysiwyg_editor" ]]; then
+    rm -f "${HOME}/Library/Application Support/native-gui/wysiwyg-editor/autosave.native-gui-journal.json"* 2>/dev/null || true
   fi
 
   # B-442: bound the launch with the example's own autoclose hook. The
