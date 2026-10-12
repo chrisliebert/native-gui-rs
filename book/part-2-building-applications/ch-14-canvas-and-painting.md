@@ -18,8 +18,8 @@ beside ordinary controls.
 
 ## The retained scene: `CanvasScene`
 
-![SketchPad application with native chrome and canvas](../../docs/screenshots/windows/apps/gui_sketchpad.png)
-*Figure 14.1: The SketchPad example combines native Windows controls with a Canvas drawing surface (gui_sketchpad).* 
+![Drawing Board application with native chrome and canvas](../../docs/screenshots/windows/apps/gui_drawing_board.png)
+*Figure 14.1: The Drawing Board example combines native Windows controls with a Canvas drawing surface (gui_drawing_board).* 
 
 A canvas scene is a **logical drawing surface** described as data:
 

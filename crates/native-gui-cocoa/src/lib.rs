@@ -315,6 +315,8 @@ const ACTION_KIND_SPIN_BOX: u64 = 10;
 const ACTION_KIND_SPIN_BOX_FIELD: u64 = 11;
 /// Slider value change action.
 const ACTION_KIND_SLIDER: u64 = 12;
+/// Checkbox and RadioButton toggle action.
+const ACTION_KIND_TOGGLED: u64 = 13;
 /// `NSVariableStatusItemLength`: the status item sizes itself to its content.
 const NS_VARIABLE_STATUS_ITEM_LENGTH: f64 = -1.0;
 /// `NSEventMaskLeftMouseUp`, i.e. `1 << NSEventTypeLeftMouseUp` (the event
@@ -957,6 +959,23 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
         let event = match kind {
             ACTION_KIND_CLICKED => UiEvent::Clicked {
                 widget_id: WidgetId(first),
+            },
+            ACTION_KIND_TOGGLED => {
+                let target_view = if sender != nil {
+                    sender
+                } else {
+                    second as usize as id
+                };
+                let checked = if target_view != nil {
+                    let state: i64 = msg_send![target_view, state];
+                    state == NS_CONTROL_STATE_ON
+                } else {
+                    false
+                };
+                UiEvent::Toggled {
+                    widget_id: WidgetId(first),
+                    checked,
+                }
             },
             ACTION_KIND_MENU_ITEM => UiEvent::MenuItemSelected {
                 menu_id: MenuId(first),
@@ -5875,8 +5894,15 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
     // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
     unsafe {
         match spec.kind {
-            WidgetKind::Button | WidgetKind::Checkbox | WidgetKind::RadioButton => {
+            WidgetKind::Button => {
                 let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
+                let _: () = msg_send![view, setTarget: target];
+                let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
+                Ok(Some(target))
+            }
+            WidgetKind::Checkbox | WidgetKind::RadioButton => {
+                let target =
+                    make_action_target(ACTION_KIND_TOGGLED, spec.id.0, view as usize as u64);
                 let _: () = msg_send![view, setTarget: target];
                 let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
@@ -13774,6 +13800,13 @@ mod tests {
             let _: () = msg_send![click, nativeGuiHandleAction: nil];
             let menu = make_action_target(ACTION_KIND_MENU_ITEM, 3, 9);
             let _: () = msg_send![menu, nativeGuiHandleAction: nil];
+            let btn_uninit: id = msg_send![class!(NSButton), alloc];
+            let btn: id = msg_send![btn_uninit, initWithFrame: NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(100.0, 30.0))];
+            let _: () = msg_send![btn, setState: NS_CONTROL_STATE_ON];
+            let toggle = make_action_target(ACTION_KIND_TOGGLED, 14, btn as usize as u64);
+            let _: () = msg_send![toggle, nativeGuiHandleAction: btn];
+            let _: () = msg_send![btn, setState: NS_CONTROL_STATE_OFF];
+            let _: () = msg_send![toggle, nativeGuiHandleAction: btn];
             let unknown = make_action_target(70, 1, 1);
             let _: () = msg_send![unknown, nativeGuiHandleAction: nil];
 
@@ -13787,11 +13820,21 @@ mod tests {
                         menu_id: MenuId(3),
                         item_id: MenuItemId(9),
                     },
+                    UiEvent::Toggled {
+                        widget_id: WidgetId(14),
+                        checked: true,
+                    },
+                    UiEvent::Toggled {
+                        widget_id: WidgetId(14),
+                        checked: false,
+                    },
                 ],
             );
 
             release_object(click);
             release_object(menu);
+            release_object(btn);
+            release_object(toggle);
             release_object(unknown);
         }
     }
