@@ -459,3 +459,4 @@ fn main() {
 fn main() {
     eprintln!("This example requires macOS and the cocoa-backend feature: cargo run --features cocoa-backend --example gui_widget_metal_canvas");
 }
+
