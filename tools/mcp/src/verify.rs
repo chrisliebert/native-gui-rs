@@ -2172,10 +2172,10 @@ mod tests {
         assert_eq!(err.kind(), "invalid_arguments");
 
         // A valid mock walkthrough resolves to a pinned cargo command.
-        let lane = resolve_lane(&repo(), "example_run:mock_notepad").expect("lane resolves");
+        let lane = resolve_lane(&repo(), "example_run:mock_textpad").expect("lane resolves");
         assert_eq!(
             lane.command_line(),
-            "cargo run -p native-gui-examples --example mock_notepad"
+            "cargo run -p native-gui-examples --example mock_textpad"
         );
         assert_eq!(lane.program, "cargo");
     }
@@ -2433,7 +2433,7 @@ mock_notepad FAIL — 1 scenario(s) failed
             .filter_map(Value::as_str)
             .collect();
         // Runnable cargo filter names, including the reference suite tests.
-        assert!(tests.contains(&"e2e_reference_notepad_suite"), "{tests:?}");
+        assert!(tests.contains(&"e2e_reference_textpad_suite"), "{tests:?}");
         assert!(
             tests.contains(&"e2e_reference_todo_board_suite"),
             "{tests:?}"
@@ -2455,7 +2455,7 @@ mock_notepad FAIL — 1 scenario(s) failed
             .iter()
             .filter_map(Value::as_str)
             .collect();
-        assert!(registry.contains(&"notepad_e2e_flow"), "{registry:?}");
+        assert!(registry.contains(&"textpad_e2e_flow"), "{registry:?}");
         assert!(registry.contains(&"todo_board_e2e_flow"), "{registry:?}");
         assert!(registry.contains(&"dialog_flows_e2e"), "{registry:?}");
         assert_eq!(reference["path"], E2E_REFERENCE_SOURCE);

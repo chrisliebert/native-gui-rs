@@ -196,7 +196,7 @@ add `mock_tests` + `check_examples` + `clippy`; E2E driver paths
 (`crates/native-gui-mock/src/e2e.rs`, `crates/native-gui-mock/src/e2e/**`)
 also add the opt-in `e2e_lib_tests` + `e2e_examples_check` lanes.
 `apps/native-gui-examples/tests/e2e_reference_suites.rs` adds `e2e_reference_suites`
-(and the shared `apps/native-gui-examples/examples/common/notepad_core.rs` it
+(and the shared `apps/native-gui-examples/examples/common/textpad_core.rs` it
 imports adds the e2e lanes plus the shared-core lanes).
 `crates/native-gui/tests/gtk_contracts.rs` adds the Linux-only
 `gtk_e2e_contract`; a backend file adds its platform lane
