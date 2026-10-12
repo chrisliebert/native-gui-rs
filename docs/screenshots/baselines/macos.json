@@ -38,9 +38,9 @@
     },
     "apps/gui_file_manager.png": {
       "height": 1396,
-      "mean_gray": 31.6,
-      "phash": "401f1c7cf07f070f",
-      "sha256": "67936e34e9b322848240c18f45dc2631fa65139444c8b04ce25db6a221e4c07b",
+      "mean_gray": 33.4,
+      "phash": "a13d39208c8fe33f",
+      "sha256": "06dcf15e73a08625a019c2458a44ff0322d4b784238a2ff699c6917e98b23eec",
       "width": 1600
     },
     "apps/gui_http_inspector.png": {
@@ -66,23 +66,23 @@
     },
     "apps/gui_markpad.png": {
       "height": 1476,
-      "mean_gray": 254.0,
-      "phash": "dc88dc8a9e8a9e8b",
-      "sha256": "bdf6472fa70776b05fbcab0aefce228ea1c2017eb220cb0882414099d07ca04f",
+      "mean_gray": 236.0,
+      "phash": "a7936b46990707d9",
+      "sha256": "2a83cb918bfd16aa9fb617c7bf84e36f921cdf905ce7f052b5f6dde03a9f0f92",
       "width": 1920
     },
     "apps/gui_notepad.png": {
-      "height": 1024,
-      "mean_gray": 245.0,
-      "phash": "f9a9f888f8213333",
-      "sha256": "64e74a30e4ce4ab9b4f5685fd79c577e487179849af3e47e41f7e727dd0c6daa",
+      "height": 1092,
+      "mean_gray": 229.1,
+      "phash": "ac3c72a95e2523b5",
+      "sha256": "f0b8fd49ab897b5467179768a1f6cd2eff3ed2c63d689886bcd11a2f7e25d250",
       "width": 1200
     },
     "apps/gui_paint.png": {
       "height": 1624,
-      "mean_gray": 249.8,
-      "phash": "67e7e6a4cc848c4b",
-      "sha256": "19711e7cdb9f0991a552915c11bbb623373f656bfb77b76c12658dedcb1bacc7",
+      "mean_gray": 243.9,
+      "phash": "33c6e631f88507d9",
+      "sha256": "bbd8ca0e598068775e639b839ac28169db5c9a34604eefd95a03efa44178a22c",
       "width": 2240
     },
     "apps/gui_photo_gallery.png": {
@@ -122,9 +122,9 @@
     },
     "apps/gui_wysiwyg_editor.png": {
       "height": 1332,
-      "mean_gray": 250.8,
-      "phash": "d912f8d209f3fc11",
-      "sha256": "ad60e1f42fc527432ab45586fa0f5548a5f49432fa23c5bccf070d5ed2bb7186",
+      "mean_gray": 250.0,
+      "phash": "f300f96609eafb05",
+      "sha256": "7f773d13029006fc46e1708c05965c3f2ddd94e8705e6de58b1b145fe8e6afd3",
       "width": 1920
     },
     "showcase/gui_csv_editor/apply-cell.png": {
@@ -751,7 +751,7 @@
       "width": 1600
     }
   },
-  "generated": "2026-10-11T15:47:32Z",
+  "generated": "2026-10-12T00:44:58Z",
   "generator": "scripts/visual_regression.py",
   "lane": "macos",
   "schema": "native-gui-visual-baselines/1",
