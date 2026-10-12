@@ -7509,7 +7509,12 @@ impl MacosBackend {
             let clip_view: id = msg_send![scroll_view, contentView];
             let bounds: NSRect = msg_send![clip_view, bounds];
             let document_frame: NSRect = msg_send![entry.view, frame];
-            let top = (document_frame.size.height - bounds.size.height).max(0.0);
+            let is_flipped: BOOL = msg_send![entry.view, isFlipped];
+            let top = if is_flipped == YES {
+                0.0
+            } else {
+                (document_frame.size.height - bounds.size.height).max(0.0)
+            };
             let _: () = msg_send![
                 clip_view,
                 scrollToPoint: NSPoint::new(bounds.origin.x, top)
@@ -10092,6 +10097,9 @@ impl Backend for MacosBackend {
         }
         if spec.monospace && WidgetProperty::Monospace.supports(spec.kind) {
             let _ = self.set_monospace(spec.id, true);
+        }
+        if spec.kind == WidgetKind::RichText && !spec.rich_text_runs.is_empty() {
+            let _ = self.set_rich_text_runs(spec.id, &spec.rich_text_runs);
         }
         Ok(())
     }

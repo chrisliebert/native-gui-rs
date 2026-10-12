@@ -10,6 +10,7 @@
 //! - Full UI shell built with `WidgetKind::SplitPane`, `ListView`, `TextArea`,
 //!   `DataGrid`, buttons, and status bar.
 
+use native_gui::toolbar::{ToolDisplay, ToolId, ToolSpec, ToolbarItem};
 use native_gui::{
     Backend, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
     WidgetKind,
@@ -1445,6 +1446,8 @@ pub struct ExplorerWidgetIds {
     pub btn_page_size: WidgetId,
     pub results_grid: WidgetId,
     pub status_label: WidgetId,
+    #[allow(dead_code)]
+    pub toolbar: WidgetId,
 }
 
 /// Explorer view modes for the left schema pane.
@@ -1491,6 +1494,17 @@ pub struct ExplorerMenuIds {
     pub item_page_size: MenuItemId,
     pub item_about: MenuItemId,
 }
+
+pub const TOOL_OPEN_SAMPLE: ToolId = ToolId(1);
+pub const TOOL_REFRESH: ToolId = ToolId(2);
+pub const TOOL_EXPORT: ToolId = ToolId(3);
+pub const TOOL_RUN: ToolId = ToolId(4);
+pub const TOOL_CANCEL: ToolId = ToolId(5);
+pub const TOOL_CLEAR: ToolId = ToolId(6);
+pub const TOOL_DETAILS: ToolId = ToolId(7);
+pub const TOOL_DIAGRAM: ToolId = ToolId(8);
+pub const TOOL_SAMPLE_JOIN: ToolId = ToolId(9);
+pub const TOOL_SAMPLE_TRICKY: ToolId = ToolId(10);
 
 /// One explorer command, reachable from a toolbar button and a menu item
 /// alike. Both entry points dispatch through `run_action`, so the two
@@ -1629,6 +1643,75 @@ impl SqliteExplorerApp {
         self.menu_ids
     }
 
+    /// Default set of toolbar items for the native SQLite Explorer toolbar.
+    pub fn default_toolbar_items() -> Vec<ToolbarItem> {
+        vec![
+            ToolbarItem::Tool(
+                ToolSpec::new(TOOL_OPEN_SAMPLE, "Open")
+                    .with_icon(IconRole::Open)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_tooltip("Open sample database"),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(TOOL_REFRESH, "Refresh")
+                    .with_icon(IconRole::Refresh)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_tooltip("Refresh database"),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(TOOL_EXPORT, "Export")
+                    .with_icon(IconRole::Save)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_tooltip("Export query results to CSV"),
+            ),
+            ToolbarItem::Separator,
+            ToolbarItem::Tool(
+                ToolSpec::new(TOOL_RUN, "Run")
+                    .with_icon(IconRole::Play)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_tooltip("Run SQL query (F5 / Ctrl+Enter)"),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(TOOL_CANCEL, "Cancel")
+                    .with_icon(IconRole::Stop)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_tooltip("Cancel query execution"),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(TOOL_CLEAR, "Clear")
+                    .with_icon(IconRole::Delete)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_tooltip("Clear SQL query"),
+            ),
+            ToolbarItem::Separator,
+            ToolbarItem::Tool(
+                ToolSpec::new(TOOL_DETAILS, "Schema")
+                    .with_icon(IconRole::File)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_tooltip("View table schema details"),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(TOOL_DIAGRAM, "ER Diagram")
+                    .with_icon(IconRole::InsertTable)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_tooltip("View ER relationship diagram"),
+            ),
+            ToolbarItem::Separator,
+            ToolbarItem::Tool(
+                ToolSpec::new(TOOL_SAMPLE_JOIN, "Sample Join")
+                    .with_icon(IconRole::Search)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_tooltip("Load sample JOIN query"),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(TOOL_SAMPLE_TRICKY, "Tricky IDs")
+                    .with_icon(IconRole::Information)
+                    .with_display(ToolDisplay::IconOnly)
+                    .with_tooltip("Load sample tricky identifiers query"),
+            ),
+        ]
+    }
+
     /// Builds the UI layout using `Ui<B>`.
     pub fn build<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let window = ui.create(WidgetKind::Window, Some("SQLite Explorer (Read-Only)"))?;
@@ -1638,6 +1721,12 @@ impl SqliteExplorerApp {
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.attach(window, root)?;
         ui.set_flex_grow(root, 1.0)?;
+
+        let toolbar = ui.create_with(WidgetKind::Toolbar, |spec| {
+            spec.text = Some("SQLite Explorer Toolbar".to_owned());
+            spec.toolbar_items = Self::default_toolbar_items();
+        })?;
+        ui.attach(root, toolbar)?;
 
         // Top Header
         let header = ui.create(WidgetKind::Container, None)?;
@@ -1684,6 +1773,8 @@ impl SqliteExplorerApp {
 
         let mode_buttons_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(mode_buttons_row, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(mode_buttons_row, 6)?;
+        ui.set_min_size(mode_buttons_row, 0, 30)?;
         ui.attach(left_pane, mode_buttons_row)?;
 
         let btn_mode_details = ui.create(WidgetKind::Button, Some("Schema Details"))?;
@@ -1708,6 +1799,8 @@ impl SqliteExplorerApp {
 
         let left_quick_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(left_quick_row, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(left_quick_row, 6)?;
+        ui.set_min_size(left_quick_row, 0, 30)?;
         ui.attach(left_pane, left_quick_row)?;
 
         let btn_quick_select = ui.create(WidgetKind::Button, Some("SELECT *"))?;
@@ -1723,6 +1816,7 @@ impl SqliteExplorerApp {
         // --- Right Pane: Query Editor & Tabular Results ---
         let right_pane = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(right_pane, ContainerDirection::Vertical)?;
+        ui.set_container_gap(right_pane, 6)?;
         ui.attach(split_pane, right_pane)?;
         ui.set_min_size(right_pane, 540, 0)?;
         ui.set_flex_grow(right_pane, 0.65)?;
@@ -1737,6 +1831,8 @@ impl SqliteExplorerApp {
 
         let query_bar = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(query_bar, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(query_bar, 6)?;
+        ui.set_min_size(query_bar, 0, 32)?;
         ui.attach(right_pane, query_bar)?;
 
         let btn_run = ui.create(WidgetKind::Button, Some("Run Query"))?;
@@ -1765,6 +1861,8 @@ impl SqliteExplorerApp {
         // Pagination Bar
         let page_bar = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(page_bar, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(page_bar, 6)?;
+        ui.set_min_size(page_bar, 0, 30)?;
         ui.attach(right_pane, page_bar)?;
 
         let btn_first_page = ui.create(WidgetKind::Button, Some("<<"))?;
@@ -1832,6 +1930,7 @@ impl SqliteExplorerApp {
             btn_page_size,
             results_grid,
             status_label,
+            toolbar,
         };
         self.ids = Some(ids);
 
@@ -1932,6 +2031,26 @@ impl SqliteExplorerApp {
                     ui.set_text(ids.query_input, &self.current_query)?;
                     self.pagination.first_page();
                     self.run_query_internal(ui)?;
+                }
+            }
+
+            // Native toolbar tool activation
+            UiEvent::ToolActivated { tool_id, .. } => {
+                let action = match tool_id {
+                    TOOL_OPEN_SAMPLE => Some(ExplorerAction::OpenSampleDatabase),
+                    TOOL_REFRESH => Some(ExplorerAction::RefreshData),
+                    TOOL_EXPORT => Some(ExplorerAction::ExportResults),
+                    TOOL_RUN => Some(ExplorerAction::RunQuery),
+                    TOOL_CANCEL => Some(ExplorerAction::CancelQuery),
+                    TOOL_CLEAR => Some(ExplorerAction::ClearQuery),
+                    TOOL_DETAILS => Some(ExplorerAction::SchemaDetails),
+                    TOOL_DIAGRAM => Some(ExplorerAction::ErDiagram),
+                    TOOL_SAMPLE_JOIN => Some(ExplorerAction::SampleJoin),
+                    TOOL_SAMPLE_TRICKY => Some(ExplorerAction::SampleTricky),
+                    _ => None,
+                };
+                if let Some(act) = action {
+                    self.run_action(ui, act)?;
                 }
             }
 

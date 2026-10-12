@@ -1,14 +1,14 @@
 //! End-to-end reference test suites (B-766, E2E-013).
 //!
-//! Executes reference scenarios across Notepad, Todo Board, and dialog flows
+//! Executes reference scenarios across TextPad, Todo Board, and dialog flows
 //! using the unified `native_gui::e2e` framework. Can be run directly via `cargo test`
 //! on the Mock backend, GTK4 (under Xvfb), Win32, or Cocoa runners.
 
 #![cfg(feature = "e2e")]
 
 #[allow(dead_code)]
-#[path = "../examples/common/notepad_core.rs"]
-mod notepad_core;
+#[path = "../examples/common/textpad_core.rs"]
+mod textpad_core;
 
 #[allow(dead_code)]
 #[path = "../examples/common/todo_board.rs"]
@@ -23,26 +23,26 @@ use native_gui::{
 };
 
 // ============================================================================
-// 1. Notepad E2E Flow
+// 1. TextPad E2E Flow
 // ============================================================================
 
-struct NotepadAppState {
+struct TextpadAppState {
     window: WidgetId,
     text_area: WidgetId,
     status_label: WidgetId,
     open_btn: WidgetId,
     save_btn: WidgetId,
     save_as_btn: WidgetId,
-    doc: notepad_core::Document,
+    doc: textpad_core::Document,
     last_event_idx: usize,
 }
 
-impl NotepadAppState {
+impl TextpadAppState {
     fn build(ctx: &mut ScenarioContext) -> GuiResult<Self> {
         let window = ctx
             .driver
             .ui_mut()
-            .create(WidgetKind::Window, Some("Notepad Clone"))?;
+            .create(WidgetKind::Window, Some("TextPad"))?;
         let root_cont = ctx.driver.ui_mut().create(WidgetKind::Container, None)?;
         ctx.driver
             .ui_mut()
@@ -115,7 +115,7 @@ impl NotepadAppState {
             open_btn,
             save_btn,
             save_as_btn,
-            doc: notepad_core::Document::new(),
+            doc: textpad_core::Document::new(),
             last_event_idx: 0,
         })
     }
@@ -131,9 +131,9 @@ impl NotepadAppState {
                         .ui_mut()
                         .set_text(self.status_label, &format!("{count} characters"))?;
                     let title = if self.doc.is_dirty() {
-                        "Notepad Clone *".to_string()
+                        "TextPad *".to_string()
                     } else {
-                        "Notepad Clone".to_string()
+                        "TextPad".to_string()
                     };
                     ctx.driver.ui_mut().set_text(self.window, &title)?;
                 }
@@ -144,13 +144,13 @@ impl NotepadAppState {
                         std::sync::atomic::AtomicU64::new(1);
                     let seq = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let temp_path = std::env::temp_dir()
-                        .join(format!("native_gui_e2e_notepad_{}_{seq}.tmp", std::process::id()));
+                        .join(format!("native_gui_e2e_textpad_{}_{seq}.tmp", std::process::id()));
                     let _ = self.doc.save_as(&temp_path);
                     let _ = std::fs::remove_file(&temp_path);
                     let title = if self.doc.is_dirty() {
-                        "Notepad Clone *".to_string()
+                        "TextPad *".to_string()
                     } else {
-                        "Notepad Clone".to_string()
+                        "TextPad".to_string()
                     };
                     ctx.driver.ui_mut().set_text(self.window, &title)?;
                 }
@@ -162,14 +162,14 @@ impl NotepadAppState {
     }
 }
 
-fn run_notepad_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
-    ctx.step("Launch notepad application state with text area");
-    let mut app = NotepadAppState::build(ctx)?;
+fn run_textpad_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
+    ctx.step("Launch textpad application state with text area");
+    let mut app = TextpadAppState::build(ctx)?;
 
     // Initial state verification
     assert!(!app.doc.is_dirty());
     let initial_win = ctx.driver.expect_one(&Locator::kind(WidgetKind::Window))?;
-    assert_eq!(initial_win.text(ctx.driver)?, "Notepad Clone");
+    assert_eq!(initial_win.text(ctx.driver)?, "TextPad");
     let initial_status = ctx.driver.expect_one(&Locator::kind(WidgetKind::Label))?;
     assert_eq!(initial_status.text(ctx.driver)?, "0 characters");
 
@@ -202,14 +202,14 @@ fn run_notepad_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     ctx.step("Verify document dirty state and title change");
     assert!(app.doc.is_dirty());
     let dirty_win = ctx.driver.expect_one(&Locator::kind(WidgetKind::Window))?;
-    assert_eq!(dirty_win.text(ctx.driver)?, "Notepad Clone *");
+    assert_eq!(dirty_win.text(ctx.driver)?, "TextPad *");
 
     ctx.step("Save document and verify title reverts to clean");
     save_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert!(!app.doc.is_dirty());
     let clean_win = ctx.driver.expect_one(&Locator::kind(WidgetKind::Window))?;
-    assert_eq!(clean_win.text(ctx.driver)?, "Notepad Clone");
+    assert_eq!(clean_win.text(ctx.driver)?, "TextPad");
 
     Ok(())
 }
@@ -589,17 +589,17 @@ fn run_dialog_flows_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
 // ============================================================================
 
 #[test]
-fn e2e_reference_notepad_suite() {
+fn e2e_reference_textpad_suite() {
     let config = HarnessConfig {
         backend: BackendType::from_env(),
         default_timeout: Duration::from_secs(10),
         step_timeout: Duration::from_secs(5),
-        artifacts_root: std::env::temp_dir().join("native-gui-e2e-notepad"),
+        artifacts_root: std::env::temp_dir().join("native-gui-e2e-textpad"),
     };
     let mut registry = ScenarioRegistry::new().with_config(config);
     registry.register(
-        Scenario::new("notepad_e2e_flow", run_notepad_scenario)
-            .with_description("Notepad flow: typing, char count, menus, dirty tracking, saving"),
+        Scenario::new("textpad_e2e_flow", run_textpad_scenario)
+            .with_description("TextPad flow: typing, char count, menus, dirty tracking, saving"),
     );
 
     let report = registry.run_all();
@@ -659,7 +659,7 @@ fn e2e_reference_suites_aggregate_harness_run() {
     };
     let mut registry = ScenarioRegistry::new().with_config(config);
 
-    registry.register(Scenario::new("notepad_reference", run_notepad_scenario));
+    registry.register(Scenario::new("textpad_reference", run_textpad_scenario));
     registry.register(Scenario::new(
         "todo_board_reference",
         run_todo_board_scenario,
@@ -677,7 +677,7 @@ fn e2e_reference_suites_aggregate_harness_run() {
     // Verify JUnit XML generation
     let junit = report.to_junit_xml();
     assert!(junit.contains("<testsuites tests=\"3\" failures=\"0\""));
-    assert!(junit.contains("name=\"notepad_reference\""));
+    assert!(junit.contains("name=\"textpad_reference\""));
     assert!(junit.contains("name=\"todo_board_reference\""));
     assert!(junit.contains("name=\"dialog_flows_reference\""));
 
