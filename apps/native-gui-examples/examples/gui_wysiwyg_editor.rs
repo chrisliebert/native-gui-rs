@@ -433,8 +433,7 @@ fn main() {
         // B-1152: Start the initial tab from the first-party dialog form template and select
         // a representative control so screenshots and fresh launches show populated UI controls,
         // widget tree hierarchy, inspector properties, and canvas graphics rather than an empty designer.
-        if let Some(template) = templates::template(0) {
-            let doc = (template.build)();
+        if let Some(doc) = templates::build(0) {
             workspace.active_shell_mut().open_unsaved(doc);
             if let Some(first_child) = workspace.active_shell().doc.nodes.first().map(|n| n.id) {
                 workspace.active_shell_mut().select(Some(first_child));

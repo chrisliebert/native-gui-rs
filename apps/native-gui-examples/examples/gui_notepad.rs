@@ -465,15 +465,9 @@ fn main() {
     let mut text_area = WidgetId(0);
     let mut status_label = WidgetId(0);
 
-    let initial_path = if std::path::Path::new("README.md").exists() {
-        Some(PathBuf::from("README.md"))
-    } else {
-        None
-    };
-    let initial_text = initial_path
-        .as_ref()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .unwrap_or_default();
+    let mut doc_state = notepad_core::Document::new();
+    let _ = doc_state.open(std::path::Path::new("README.md"));
+    let initial_text = doc_state.text().to_owned();
     let initial_status = if initial_text.is_empty() {
         "Ready".to_string()
     } else {
@@ -578,13 +572,7 @@ fn main() {
     })
     .expect("register close callback");
 
-    let mut initial_doc = notepad_core::Document::new();
-    if !initial_text.is_empty() {
-        initial_doc.set_text(initial_text);
-        initial_doc.set_path(initial_path);
-        initial_doc.reset_clean();
-    }
-    let doc: Rc<RefCell<notepad_core::Document>> = Rc::new(RefCell::new(initial_doc));
+    let doc: Rc<RefCell<notepad_core::Document>> = Rc::new(RefCell::new(doc_state));
 
     // Find & Replace and Open Recent live in their own create-once windows.
     let find_prompt = build_find_prompt(&mut ui).expect("build find prompt");
