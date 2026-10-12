@@ -388,7 +388,8 @@ mod vulkan_cube {
                 self.spin_phase_seconds += delta * self.spin_speed;
             }
 
-            let push_constants = build_push_constants(0.0, self.swapchain_extent);
+            let push_constants =
+                build_push_constants(self.spin_phase_seconds, self.swapchain_extent);
 
             let acquired = unsafe {
                 self.swapchain_loader.acquire_next_image(
@@ -1378,54 +1379,83 @@ mod metal_cube {
         color: [f32; 3],
     }
 
-    const BASE_CUBE_VERTICES: [CubeVertex; 8] = [
-        CubeVertex {
-            pos: [-1.0, -1.0, -1.0],
-            color: [1.0, 0.0, 0.0],
-        },
-        CubeVertex {
-            pos: [1.0, -1.0, -1.0],
-            color: [0.0, 1.0, 0.0],
-        },
-        CubeVertex {
-            pos: [1.0, 1.0, -1.0],
-            color: [0.0, 0.0, 1.0],
-        },
-        CubeVertex {
-            pos: [-1.0, 1.0, -1.0],
-            color: [1.0, 1.0, 0.0],
-        },
-        CubeVertex {
-            pos: [-1.0, -1.0, 1.0],
-            color: [1.0, 0.0, 1.0],
-        },
-        CubeVertex {
-            pos: [1.0, -1.0, 1.0],
-            color: [0.0, 1.0, 1.0],
-        },
-        CubeVertex {
-            pos: [1.0, 1.0, 1.0],
-            color: [1.0, 1.0, 1.0],
-        },
-        CubeVertex {
-            pos: [-1.0, 1.0, 1.0],
-            color: [0.2, 0.2, 0.2],
-        },
+    // 6 faces * 4 vertices = 24 vertices with per-face flat colors
+    const BASE_CUBE_VERTICES: [CubeVertex; 24] = [
+        // Front face (+Z): Red (235, 72, 87)
+        CubeVertex { pos: [-1.0, -1.0,  1.0], color: [0.92, 0.28, 0.34] },
+        CubeVertex { pos: [ 1.0, -1.0,  1.0], color: [0.92, 0.28, 0.34] },
+        CubeVertex { pos: [ 1.0,  1.0,  1.0], color: [0.92, 0.28, 0.34] },
+        CubeVertex { pos: [-1.0,  1.0,  1.0], color: [0.92, 0.28, 0.34] },
+
+        // Back face (-Z): Light Blue (64, 184, 245)
+        CubeVertex { pos: [ 1.0, -1.0, -1.0], color: [0.25, 0.72, 0.96] },
+        CubeVertex { pos: [-1.0, -1.0, -1.0], color: [0.25, 0.72, 0.96] },
+        CubeVertex { pos: [-1.0,  1.0, -1.0], color: [0.25, 0.72, 0.96] },
+        CubeVertex { pos: [ 1.0,  1.0, -1.0], color: [0.25, 0.72, 0.96] },
+
+        // Left face (-X): Green (77, 217, 133)
+        CubeVertex { pos: [-1.0, -1.0, -1.0], color: [0.30, 0.85, 0.52] },
+        CubeVertex { pos: [-1.0, -1.0,  1.0], color: [0.30, 0.85, 0.52] },
+        CubeVertex { pos: [-1.0,  1.0,  1.0], color: [0.30, 0.85, 0.52] },
+        CubeVertex { pos: [-1.0,  1.0, -1.0], color: [0.30, 0.85, 0.52] },
+
+        // Right face (+X): Yellow (250, 181, 64)
+        CubeVertex { pos: [ 1.0, -1.0,  1.0], color: [0.98, 0.71, 0.25] },
+        CubeVertex { pos: [ 1.0, -1.0, -1.0], color: [0.98, 0.71, 0.25] },
+        CubeVertex { pos: [ 1.0,  1.0, -1.0], color: [0.98, 0.71, 0.25] },
+        CubeVertex { pos: [ 1.0,  1.0,  1.0], color: [0.98, 0.71, 0.25] },
+
+        // Top face (+Y): Purple (184, 112, 245)
+        CubeVertex { pos: [-1.0,  1.0,  1.0], color: [0.72, 0.44, 0.96] },
+        CubeVertex { pos: [ 1.0,  1.0,  1.0], color: [0.72, 0.44, 0.96] },
+        CubeVertex { pos: [ 1.0,  1.0, -1.0], color: [0.72, 0.44, 0.96] },
+        CubeVertex { pos: [-1.0,  1.0, -1.0], color: [0.72, 0.44, 0.96] },
+
+        // Bottom face (-Y): Orange (250, 138, 77)
+        CubeVertex { pos: [-1.0, -1.0, -1.0], color: [0.98, 0.54, 0.30] },
+        CubeVertex { pos: [ 1.0, -1.0, -1.0], color: [0.98, 0.54, 0.30] },
+        CubeVertex { pos: [ 1.0, -1.0,  1.0], color: [0.98, 0.54, 0.30] },
+        CubeVertex { pos: [-1.0, -1.0,  1.0], color: [0.98, 0.54, 0.30] },
     ];
 
-    const CUBE_INDICES: [u16; 36] = [
-        0, 1, 2, 2, 3, 0, // front
-        1, 5, 6, 6, 2, 1, // right
-        5, 4, 7, 7, 6, 5, // back
-        4, 0, 3, 3, 7, 4, // left
-        3, 2, 6, 6, 7, 3, // top
-        4, 5, 1, 1, 0, 4, // bottom
+    const BASE_CUBE_INDICES: [u16; 36] = [
+        0, 1, 2, 2, 3, 0,       // Front
+        4, 5, 6, 6, 7, 4,       // Back
+        8, 9, 10, 10, 11, 8,    // Left
+        12, 13, 14, 14, 15, 12, // Right
+        16, 17, 18, 18, 19, 16, // Top
+        20, 21, 22, 22, 23, 20, // Bottom
     ];
 
     #[repr(C)]
     #[derive(Clone, Copy)]
     struct Uniforms {
-        mvp: [[f32; 4]; 4],
+        time: f32,
+        aspect: f32,
+        pad0: f32,
+        pad1: f32,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct MTLClearColor {
+        red: f64,
+        green: f64,
+        blue: f64,
+        alpha: f64,
+    }
+
+    // SAFETY: MTLClearColor is a C struct of 4 f64 fields matching the Apple Metal MTLClearColor encoding ({?=dddd}).
+    unsafe impl objc2::encode::Encode for MTLClearColor {
+        const ENCODING: objc2::encode::Encoding = objc2::encode::Encoding::Struct(
+            "?",
+            &[
+                objc2::encode::Encoding::Double,
+                objc2::encode::Encoding::Double,
+                objc2::encode::Encoding::Double,
+                objc2::encode::Encoding::Double,
+            ],
+        );
     }
 
     const SHADER_SOURCE: &str = r#"
@@ -1433,8 +1463,8 @@ mod metal_cube {
 using namespace metal;
 
 struct VertexIn {
-    float3 position;
-    float3 color;
+    packed_float3 position;
+    packed_float3 color;
 };
 
 struct VertexOut {
@@ -1443,15 +1473,56 @@ struct VertexOut {
 };
 
 struct Uniforms {
-    float4x4 mvp;
+    float time;
+    float aspect;
+    float pad0;
+    float pad1;
 };
 
 vertex VertexOut vertex_main(const device VertexIn* vertices [[buffer(0)]],
                              constant Uniforms& uniforms [[buffer(1)]],
                              uint vid [[vertex_id]]) {
+    float t = uniforms.time;
+    float aspect = max(uniforms.aspect, 0.0001);
+
+    float cy = cos(t * 0.9);
+    float sy = sin(t * 0.9);
+    float cx = cos(t * 0.6);
+    float sx = sin(t * 0.6);
+
+    float3x3 rot_y = float3x3(
+        float3(cy, 0.0, sy),
+        float3(0.0, 1.0, 0.0),
+        float3(-sy, 0.0, cy)
+    );
+
+    float3x3 rot_x = float3x3(
+        float3(1.0, 0.0, 0.0),
+        float3(0.0, cx, -sx),
+        float3(0.0, sx, cx)
+    );
+
+    float3 in_pos = float3(vertices[vid].position);
+    float3 in_col = float3(vertices[vid].color);
+
+    float3 world = rot_y * (rot_x * in_pos);
+    float3 view = world + float3(0.0, 0.0, -5.0);
+
+    float fov = 45.0 * 3.14159265358979323846 / 180.0;
+    float f = 1.0 / tan(fov * 0.5);
+    float near = 0.1;
+    float far = 20.0;
+
+    float4x4 proj = float4x4(
+        float4(f / aspect, 0.0, 0.0, 0.0),
+        float4(0.0, f, 0.0, 0.0),
+        float4(0.0, 0.0, far / (near - far), -1.0),
+        float4(0.0, 0.0, (near * far) / (near - far), 0.0)
+    );
+
     VertexOut out;
-    out.position = uniforms.mvp * float4(vertices[vid].position, 1.0);
-    out.color = float4(vertices[vid].color, 1.0);
+    out.position = proj * float4(view, 1.0);
+    out.color = float4(in_col, 1.0);
     return out;
 }
 
@@ -1460,70 +1531,20 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
 }
 "#;
 
-    fn perspective_matrix(fov_y_rad: f32, aspect: f32, near: f32, far: f32) -> [[f32; 4]; 4] {
-        let f = 1.0 / (fov_y_rad / 2.0).tan();
-        [
-            [f / aspect, 0.0, 0.0, 0.0],
-            [0.0, f, 0.0, 0.0],
-            [0.0, 0.0, far / (near - far), -1.0],
-            [0.0, 0.0, (near * far) / (near - far), 0.0],
-        ]
-    }
-
-    fn mat4_mul(a: &[[f32; 4]; 4], b: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
-        let mut out = [[0.0f32; 4]; 4];
-        for col in 0..4 {
-            for row in 0..4 {
-                out[col][row] = a[0][row] * b[col][0]
-                    + a[1][row] * b[col][1]
-                    + a[2][row] * b[col][2]
-                    + a[3][row] * b[col][3];
-            }
-        }
-        out
-    }
-
-    fn rotation_matrix_x(rad: f32) -> [[f32; 4]; 4] {
-        let c = rad.cos();
-        let s = rad.sin();
-        [
-            [1.0, 0.0, 0.0, 0.0],
-            [0.0, c, s, 0.0],
-            [0.0, -s, c, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-        ]
-    }
-
-    fn rotation_matrix_y(rad: f32) -> [[f32; 4]; 4] {
-        let c = rad.cos();
-        let s = rad.sin();
-        [
-            [c, 0.0, -s, 0.0],
-            [0.0, 1.0, 0.0, 0.0],
-            [s, 0.0, c, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-        ]
-    }
-
-    fn translation_matrix(x: f32, y: f32, z: f32) -> [[f32; 4]; 4] {
-        [
-            [1.0, 0.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0, 0.0],
-            [0.0, 0.0, 1.0, 0.0],
-            [x, y, z, 1.0],
-        ]
-    }
-
     pub struct MetalCubeRenderer {
         layer: Id,
-        _device: Id,
+        device: Id,
         command_queue: Id,
         pipeline_state: Id,
+        depth_state: Id,
+        depth_texture: Id,
+        depth_width: usize,
+        depth_height: usize,
         vertex_buffer: Id,
         index_buffer: Id,
         spinning: bool,
         spin_speed: f32,
-        angle: f32,
+        spin_phase_seconds: f32,
         last_frame: Instant,
     }
 
@@ -1553,14 +1574,19 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
             let vert_fn: Id = msg_send![library, newFunctionWithName: &*vert_name];
             let frag_fn: Id = msg_send![library, newFunctionWithName: &*frag_name];
 
-            let pipe_desc_class = AnyClass::get(std::ffi::CStr::from_bytes_with_nul(b"MTLRenderPipelineDescriptor\0").unwrap())
-                .ok_or_else(|| GuiError::Backend("missing MTLRenderPipelineDescriptor class".to_owned()))?;
+            let pipe_desc_class = AnyClass::get(
+                std::ffi::CStr::from_bytes_with_nul(b"MTLRenderPipelineDescriptor\0").unwrap(),
+            )
+            .ok_or_else(|| {
+                GuiError::Backend("missing MTLRenderPipelineDescriptor class".to_owned())
+            })?;
             let pipe_desc: Id = msg_send![pipe_desc_class, new];
             let _: () = msg_send![pipe_desc, setVertexFunction: vert_fn];
             let _: () = msg_send![pipe_desc, setFragmentFunction: frag_fn];
             let color_attachments: Id = msg_send![pipe_desc, colorAttachments];
             let color_att: Id = msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
-            let _: () = msg_send![color_att, setPixelFormat: 80u64];
+            let _: () = msg_send![color_att, setPixelFormat: 80u64]; // MTLPixelFormatBGRA8Unorm
+            let _: () = msg_send![pipe_desc, setDepthAttachmentPixelFormat: 252u64]; // MTLPixelFormatDepth32Float
 
             let mut pipe_err: Id = std::ptr::null_mut();
             let pipeline_state: Id = msg_send![
@@ -1569,12 +1595,32 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 error: &mut pipe_err
             ];
             if pipeline_state.is_null() {
-                return Err(GuiError::Backend("failed to create Metal pipeline state".to_owned()));
+                return Err(GuiError::Backend(
+                    "failed to create Metal pipeline state".to_owned(),
+                ));
+            }
+
+            let ds_desc_class = AnyClass::get(
+                std::ffi::CStr::from_bytes_with_nul(b"MTLDepthStencilDescriptor\0").unwrap(),
+            )
+            .ok_or_else(|| {
+                GuiError::Backend("missing MTLDepthStencilDescriptor class".to_owned())
+            })?;
+            let ds_desc: Id = msg_send![ds_desc_class, new];
+            let _: () = msg_send![ds_desc, setDepthCompareFunction: 1u64]; // MTLCompareFunctionLess
+            let _: () = msg_send![ds_desc, setDepthWriteEnabled: true];
+            let depth_state: Id = msg_send![device, newDepthStencilStateWithDescriptor: ds_desc];
+            if depth_state.is_null() {
+                return Err(GuiError::Backend(
+                    "failed to create Metal depth stencil state".to_owned(),
+                ));
             }
 
             let command_queue: Id = msg_send![device, newCommandQueue];
             if command_queue.is_null() {
-                return Err(GuiError::Backend("failed to create Metal command queue".to_owned()));
+                return Err(GuiError::Backend(
+                    "failed to create Metal command queue".to_owned(),
+                ));
             }
 
             let vertex_buffer: Id = msg_send![
@@ -1585,21 +1631,25 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
             ];
             let index_buffer: Id = msg_send![
                 device,
-                newBufferWithBytes: CUBE_INDICES.as_ptr() as *const c_void,
-                length: std::mem::size_of_val(&CUBE_INDICES),
+                newBufferWithBytes: BASE_CUBE_INDICES.as_ptr() as *const c_void,
+                length: std::mem::size_of_val(&BASE_CUBE_INDICES),
                 options: 0u64
             ];
 
             Ok(MetalCubeRenderer {
                 layer,
-                _device: device,
+                device,
                 command_queue,
                 pipeline_state,
+                depth_state,
+                depth_texture: std::ptr::null_mut(),
+                depth_width: 0,
+                depth_height: 0,
                 vertex_buffer,
                 index_buffer,
                 spinning: true,
                 spin_speed: 1.0,
-                angle: 0.0,
+                spin_phase_seconds: 0.0,
                 last_frame: Instant::now(),
             })
         }
@@ -1624,7 +1674,7 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
             let dt = (now - self.last_frame).as_secs_f32();
             self.last_frame = now;
             if self.spinning {
-                self.angle += self.spin_speed * dt * 1.5;
+                self.spin_phase_seconds += dt * self.spin_speed;
             }
 
             // SAFETY: Metal commands are submitted to the valid CAMetalLayer and command queue on the main thread.
@@ -1638,32 +1688,84 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                     return Ok(());
                 }
 
-                let pass_desc_class = AnyClass::get(std::ffi::CStr::from_bytes_with_nul(b"MTLRenderPassDescriptor\0").unwrap())
-                    .ok_or_else(|| GuiError::Backend("missing MTLRenderPassDescriptor class".to_owned()))?;
-                let pass_desc: Id = msg_send![pass_desc_class, renderPassDescriptor];
-                let color_attachments: Id = msg_send![pass_desc, colorAttachments];
-                let color_att: Id = msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
-                let _: () = msg_send![color_att, setTexture: texture];
-                let _: () = msg_send![color_att, setLoadAction: 2u64];
-                let _: () = msg_send![color_att, setStoreAction: 1u64];
-
                 let width: usize = msg_send![texture, width];
                 let height: usize = msg_send![texture, height];
-                let aspect = (width as f32) / (height as f32).max(1.0);
 
-                let proj = perspective_matrix(std::f32::consts::FRAC_PI_4, aspect, 0.1, 100.0);
-                let view = translation_matrix(0.0, 0.0, -4.5);
-                let rot_x = rotation_matrix_x(self.angle * 0.7);
-                let rot_y = rotation_matrix_y(self.angle);
-                let model = mat4_mul(&rot_x, &rot_y);
-                let view_model = mat4_mul(&view, &model);
-                let mvp = mat4_mul(&proj, &view_model);
-                let uniforms = Uniforms { mvp };
+                if self.depth_texture.is_null()
+                    || self.depth_width != width
+                    || self.depth_height != height
+                {
+                    if !self.depth_texture.is_null() {
+                        let _: () = msg_send![self.depth_texture, release];
+                    }
+                    let tex_desc_class = AnyClass::get(
+                        std::ffi::CStr::from_bytes_with_nul(b"MTLTextureDescriptor\0").unwrap(),
+                    )
+                    .ok_or_else(|| {
+                        GuiError::Backend("missing MTLTextureDescriptor class".to_owned())
+                    })?;
+                    let depth_desc: Id = msg_send![
+                        tex_desc_class,
+                        texture2DDescriptorWithPixelFormat: 252u64,
+                        width: width,
+                        height: height,
+                        mipmapped: false
+                    ];
+                    let _: () = msg_send![depth_desc, setUsage: 4u64];
+                    let _: () = msg_send![depth_desc, setStorageMode: 2u64];
+                    self.depth_texture =
+                        msg_send![self.device, newTextureWithDescriptor: depth_desc];
+                    self.depth_width = width;
+                    self.depth_height = height;
+                }
+
+                let pass_desc_class = AnyClass::get(
+                    std::ffi::CStr::from_bytes_with_nul(b"MTLRenderPassDescriptor\0").unwrap(),
+                )
+                .ok_or_else(|| {
+                    GuiError::Backend("missing MTLRenderPassDescriptor class".to_owned())
+                })?;
+                let pass_desc: Id = msg_send![pass_desc_class, renderPassDescriptor];
+                let color_attachments: Id = msg_send![pass_desc, colorAttachments];
+                let color_att: Id =
+                    msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
+                let _: () = msg_send![color_att, setTexture: texture];
+                let _: () = msg_send![color_att, setLoadAction: 2u64]; // MTLLoadActionClear
+                let _: () = msg_send![color_att, setStoreAction: 1u64]; // MTLStoreActionStore
+                let clear_color = MTLClearColor {
+                    red: 0.08,
+                    green: 0.10,
+                    blue: 0.14,
+                    alpha: 1.0,
+                };
+                let _: () = msg_send![color_att, setClearColor: clear_color];
+
+                let depth_att: Id = msg_send![pass_desc, depthAttachment];
+                let _: () = msg_send![depth_att, setTexture: self.depth_texture];
+                let _: () = msg_send![depth_att, setLoadAction: 2u64]; // MTLLoadActionClear
+                let _: () = msg_send![depth_att, setStoreAction: 0u64]; // MTLStoreActionDontCare
+                let _: () = msg_send![depth_att, setClearDepth: 1.0f64];
+
+                let aspect = (width as f32) / (height as f32).max(1.0);
+                let uniforms = Uniforms {
+                    time: self.spin_phase_seconds,
+                    aspect,
+                    pad0: 0.0,
+                    pad1: 0.0,
+                };
 
                 let cmd_buf: Id = msg_send![self.command_queue, commandBuffer];
-                let encoder: Id = msg_send![cmd_buf, renderCommandEncoderWithDescriptor: pass_desc];
+                let encoder: Id =
+                    msg_send![cmd_buf, renderCommandEncoderWithDescriptor: pass_desc];
                 let _: () = msg_send![encoder, setRenderPipelineState: self.pipeline_state];
-                let _: () = msg_send![encoder, setVertexBuffer: self.vertex_buffer, offset: 0usize, atIndex: 0usize];
+                let _: () = msg_send![encoder, setDepthStencilState: self.depth_state];
+                let _: () = msg_send![encoder, setCullMode: 0u64]; // MTLCullModeNone
+                let _: () = msg_send![
+                    encoder,
+                    setVertexBuffer: self.vertex_buffer,
+                    offset: 0usize,
+                    atIndex: 0usize
+                ];
                 let _: () = msg_send![
                     encoder,
                     setVertexBytes: &uniforms as *const Uniforms as *const c_void,
@@ -1685,19 +1787,17 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
             Ok(())
         }
     }
-}
 
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-    all(target_os = "macos", feature = "cocoa-backend"),
-))]
-fn parse_spin_speed(selection: &str) -> Option<f32> {
-    let normalized = selection.trim().trim_end_matches('x').trim();
-    normalized
-        .parse::<f32>()
-        .ok()
-        .filter(|speed| speed.is_finite() && *speed >= 0.0)
+    impl Drop for MetalCubeRenderer {
+        fn drop(&mut self) {
+            // SAFETY: Clean up retained Metal resources.
+            unsafe {
+                if !self.depth_texture.is_null() {
+                    let _: () = msg_send![self.depth_texture, release];
+                }
+            }
+        }
+    }
 }
 
 #[cfg(any(
@@ -1738,8 +1838,11 @@ fn main() {
         .expect("checkbox state should be set");
 
     let spin_speed = ui
-        .create(WidgetKind::ComboBox, Some("1.0x|0.5x|0.25x|2.0x|4.0x"))
-        .expect("spin speed combo should be created");
+        .create(WidgetKind::SpinBox, None)
+        .expect("spin speed spinbox should be created");
+    ui.set_range(spin_speed, 1, 10).expect("spin range");
+    ui.set_step(spin_speed, 1).expect("spin step");
+    ui.set_value(spin_speed, 1).expect("spin value");
 
     #[cfg(target_os = "macos")]
     let canvas = ui
@@ -1760,7 +1863,7 @@ fn main() {
     ui.attach(window, container).expect("attach container");
     ui.attach(container, title).expect("attach label");
     ui.attach(container, spin_checkbox).expect("attach checkbox");
-    ui.attach(container, spin_speed).expect("attach spin speed combo");
+    ui.attach(container, spin_speed).expect("attach spin speed spinbox");
     ui.attach(container, canvas).expect("attach canvas");
 
     ui.set_layout_root(window).expect("layout root");
@@ -1800,14 +1903,10 @@ fn main() {
                 } if widget_id == spin_checkbox => {
                     renderer.set_spinning(checked);
                 }
-                native_gui::UiEvent::SelectionChanged {
-                    widget_id,
-                    selected,
-                    index: _,
-                } if widget_id == spin_speed => {
-                    if let Some(value) = selected.and_then(|text| parse_spin_speed(&text)) {
-                        renderer.set_spin_speed(value);
-                    }
+                native_gui::UiEvent::ValueChanged { widget_id, value }
+                    if widget_id == spin_speed =>
+                {
+                    renderer.set_spin_speed(value as f32);
                 }
                 _ => {}
             })
@@ -1870,14 +1969,10 @@ fn main() {
                 } if widget_id == spin_checkbox => {
                     renderer.set_spinning(checked);
                 }
-                native_gui::UiEvent::SelectionChanged {
-                    widget_id,
-                    selected,
-                    index: _,
-                } if widget_id == spin_speed => {
-                    if let Some(value) = selected.and_then(|text| parse_spin_speed(&text)) {
-                        renderer.set_spin_speed(value);
-                    }
+                native_gui::UiEvent::ValueChanged { widget_id, value }
+                    if widget_id == spin_speed =>
+                {
+                    renderer.set_spin_speed(value as f32);
                 }
                 _ => {}
             })

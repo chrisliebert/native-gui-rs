@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-12T04:18:59.126850+00:00",
+  "last_updated": "2026-10-12T04:29:38.168386+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -438,7 +438,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_gpu_paint.png",
-          "size_bytes": 300711
+          "size_bytes": 102923
         },
         "linux": {
           "status": "pending",
@@ -1422,7 +1422,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_metal_canvas.png",
-          "size_bytes": 363305
+          "size_bytes": 111135
         },
         "linux": {
           "status": "unsupported",
