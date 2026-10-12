@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-12T00:44:43.459252+00:00",
+  "last_updated": "2026-10-12T00:57:03.574721+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -126,7 +126,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_batch_renamer.png",
-          "size_bytes": 172676
+          "size_bytes": 177337
         },
         "linux": {
           "status": "captured",
@@ -150,7 +150,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_calculator.png",
-          "size_bytes": 37009
+          "size_bytes": 54048
         },
         "linux": {
           "status": "captured",
@@ -342,7 +342,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_example_browser.png",
-          "size_bytes": 312350
+          "size_bytes": 608699
         },
         "linux": {
           "status": "captured",
@@ -438,7 +438,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_http_inspector.png",
-          "size_bytes": 217328
+          "size_bytes": 172378
         },
         "linux": {
           "status": "captured",
@@ -462,7 +462,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_job_runner.png",
-          "size_bytes": 255501
+          "size_bytes": 308810
         },
         "linux": {
           "status": "captured",
@@ -510,7 +510,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_log_viewer.png",
-          "size_bytes": 376004
+          "size_bytes": 315032
         },
         "linux": {
           "status": "captured",
@@ -678,7 +678,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_photo_gallery.png",
-          "size_bytes": 357905
+          "size_bytes": 340822
         },
         "linux": {
           "status": "captured",
@@ -702,7 +702,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_preferences.png",
-          "size_bytes": 114528
+          "size_bytes": 126948
         },
         "linux": {
           "status": "captured",
@@ -1758,7 +1758,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_wizard.png",
-          "size_bytes": 76395
+          "size_bytes": 77282
         },
         "linux": {
           "status": "captured",
