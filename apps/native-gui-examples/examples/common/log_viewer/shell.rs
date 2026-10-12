@@ -7,8 +7,8 @@
 use super::{Model, Severity, Worker};
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, Color, ContainerDirection, FileChooserMode, GuiError, GuiResult, IconRole, Ui,
-    UiEvent, WidgetId, WidgetKind,
+    Backend, Color, ContainerDirection, FileChooserMode, GuiError, GuiResult, IconRole,
+    LabelAlignment, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use std::path::PathBuf;
 use std::time::Duration;
@@ -199,6 +199,7 @@ impl LogViewerApp {
                     let button = child(ui, row, WidgetKind::Button, &name)?;
                     ui.set_text(button, &format!("#{:04}  {:<7} {message}", entry.id, label))?;
                     ui.set_size(button, 900, 30)?;
+                    ui.set_label_alignment(button, LabelAlignment::Left)?;
                     ui.set_tooltip(button, &entry.text)?;
                     self.row_widgets.push((row, button, entry.id));
                 }
@@ -326,6 +327,7 @@ impl<B: Backend> App<B> for LogViewerApp {
             WidgetKind::Label,
             "Ready. Open a log file to begin.",
         )?;
+        ui.set_size(status, 936, 24)?;
 
         let controls = Controls {
             window,

@@ -93,6 +93,7 @@ pub fn seed_log_viewer<B: Backend>(app: &mut LogViewerApp, ui: &mut Ui<B>) -> Gu
     for envelope in create_showcase_log_envelopes() {
         app.model.apply(envelope);
     }
+    let _ = app.model.select_visible(Some(0));
     app.refresh_views(ui)?;
     Ok(())
 }

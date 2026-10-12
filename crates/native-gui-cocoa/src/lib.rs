@@ -273,8 +273,8 @@ use native_gui_core::tray::{TrayIconId, TrayIconSpec};
 use native_gui_core::ui::{Backend, VulkanCanvasHandle};
 use native_gui_core::widgets::{
     AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, CanvasPrimitive,
-    CanvasRect, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, TextRun,
-    TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    CanvasRect, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, LabelAlignment,
+    LabelWrap, TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 use native_gui_core::windowing::{Stacking, WindowCapabilities, WindowOptions};
 
@@ -8528,6 +8528,14 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                     };
                     let _: () = msg_send![button, setState: state];
                 }
+                if spec.kind == WidgetKind::Button && spec.label_alignment != LabelAlignment::Center {
+                    let alignment_val: i64 = match spec.label_alignment {
+                        LabelAlignment::Left => 0,
+                        LabelAlignment::Right => 1,
+                        LabelAlignment::Center => 2,
+                    };
+                    let _: () = msg_send![button, setAlignment: alignment_val];
+                }
                 button
             }
             WidgetKind::Label => {
@@ -8541,6 +8549,29 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                     let value = make_nsstring(text);
                     let _: () = msg_send![label, setStringValue: value];
                     release_object(value);
+                }
+                let alignment_val: i64 = match spec.label_alignment {
+                    LabelAlignment::Left => 0,
+                    LabelAlignment::Right => 1,
+                    LabelAlignment::Center => 2,
+                };
+                let _: () = msg_send![label, setAlignment: alignment_val];
+                match spec.label_wrap {
+                    LabelWrap::None => {
+                        let cell: id = msg_send![label, cell];
+                        let _: () = msg_send![cell, setWraps: false];
+                        let _: () = msg_send![cell, setLineBreakMode: 2i64];
+                    }
+                    LabelWrap::Word | LabelWrap::WordChar => {
+                        let cell: id = msg_send![label, cell];
+                        let _: () = msg_send![cell, setWraps: true];
+                        let _: () = msg_send![cell, setLineBreakMode: 0i64];
+                    }
+                    LabelWrap::Char => {
+                        let cell: id = msg_send![label, cell];
+                        let _: () = msg_send![cell, setWraps: true];
+                        let _: () = msg_send![cell, setLineBreakMode: 1i64];
+                    }
                 }
                 label
             }
@@ -10520,6 +10551,55 @@ impl Backend for MacosBackend {
 
     fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
         self.set_monospace(widget_id, monospace)
+    }
+
+    fn set_label_alignment(
+        &mut self,
+        widget_id: WidgetId,
+        alignment: LabelAlignment,
+    ) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::LabelAlignment)?;
+        let align_val: i64 = match alignment {
+            LabelAlignment::Left => 0,
+            LabelAlignment::Right => 1,
+            LabelAlignment::Center => 2,
+        };
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let _: () = msg_send![view, setAlignment: align_val];
+        }
+        Ok(())
+    }
+
+    fn set_label_wrap(&mut self, widget_id: WidgetId, wrap: LabelWrap) -> GuiResult<()> {
+        let (view, kind) = {
+            let entry = self.native(widget_id)?;
+            (entry.view, entry.kind)
+        };
+        ensure_property(kind, WidgetProperty::LabelWrap)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let cell: id = msg_send![view, cell];
+            match wrap {
+                LabelWrap::None => {
+                    let _: () = msg_send![cell, setWraps: false];
+                    let _: () = msg_send![cell, setLineBreakMode: 2i64];
+                }
+                LabelWrap::Word | LabelWrap::WordChar => {
+                    let _: () = msg_send![cell, setWraps: true];
+                    let _: () = msg_send![cell, setLineBreakMode: 0i64];
+                }
+                LabelWrap::Char => {
+                    let _: () = msg_send![cell, setWraps: true];
+                    let _: () = msg_send![cell, setLineBreakMode: 1i64];
+                }
+            }
+        }
+        Ok(())
     }
 
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {

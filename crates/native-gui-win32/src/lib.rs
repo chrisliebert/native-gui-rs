@@ -149,8 +149,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor,
     SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
     ShowWindow, SystemParametersInfoW, TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK,
-    BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_DEFPUSHBUTTON, BS_GROUPBOX, BS_OWNERDRAW,
-    BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER,
+    BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CENTER, BS_DEFPUSHBUTTON, BS_GROUPBOX,
+    BS_LEFT, BS_OWNERDRAW, BS_RIGHT, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER,
     GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV,
     HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY, LR_SHARED,
     MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING,
@@ -616,6 +616,49 @@ fn apply_label_static_style(
                 let error = GetLastError();
                 if error.0 != 0 {
                     return Err(windows_error("SetWindowLongPtrW(label style)", error.0));
+                }
+            }
+            SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            )
+            .map_err(|error| GuiError::Backend(error.to_string()))?;
+        }
+    }
+    Ok(())
+}
+
+fn button_alignment_style_bits(alignment: LabelAlignment) -> u32 {
+    match alignment {
+        LabelAlignment::Left => BS_LEFT as u32,
+        LabelAlignment::Center => BS_CENTER as u32,
+        LabelAlignment::Right => BS_RIGHT as u32,
+    }
+}
+
+fn apply_button_alignment_style(
+    hwnd: HWND,
+    alignment: LabelAlignment,
+) -> GuiResult<()> {
+    let mask = (BS_LEFT | BS_RIGHT | BS_CENTER) as u32;
+    // SAFETY: `hwnd` is a live button control owned by this backend; style reads/writes and frame recalculation run synchronously on the UI thread.
+    unsafe {
+        let current = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
+        let next = (current & !mask) | button_alignment_style_bits(alignment);
+        if next != current {
+            SetLastError(WIN32_ERROR(0));
+            let previous = SetWindowLongPtrW(hwnd, GWL_STYLE, next as isize);
+            if previous == 0 {
+                let err = GetLastError();
+                if err != WIN32_ERROR(0) {
+                    return Err(GuiError::Backend(format!(
+                        "failed to set button alignment style: {err:?}"
+                    )));
                 }
             }
             SetWindowPos(
@@ -6233,9 +6276,14 @@ impl Backend for Win32Backend {
                 ),
                 WidgetKind::Button => {
                     let (button_width, button_height) = spec.size.unwrap_or((96, 40));
+                    let alignment_style = if spec.label_alignment != LabelAlignment::Center {
+                        button_alignment_style_bits(spec.label_alignment)
+                    } else {
+                        0
+                    };
                     (
                         w!("BUTTON"),
-                        WS_CHILD | WS_VISIBLE,
+                        WS_CHILD | WS_VISIBLE | WINDOW_STYLE(alignment_style),
                         self.parent_hwnd(spec.parent)?,
                         spec.position.map(|value| value.0).unwrap_or(0),
                         spec.position.map(|value| value.1).unwrap_or(0),
@@ -7470,6 +7518,9 @@ impl Backend for Win32Backend {
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         widget.ensure_property(WidgetProperty::LabelAlignment)?;
         let hwnd = widget.hwnd;
+        if widget.kind == WidgetKind::Button {
+            return apply_button_alignment_style(hwnd, alignment);
+        }
         let state = self.label_states.get(&widget_id).ok_or_else(|| {
             GuiError::Backend(format!("missing label state for widget {}", widget_id.0))
         })?;
