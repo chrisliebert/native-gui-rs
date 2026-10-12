@@ -329,6 +329,29 @@ impl MarkPad {
         }
     }
 
+    pub fn from_file(path: &Path) -> io::Result<Self> {
+        let doc = Document::open(path)?;
+        let runs = spans_to_text_runs(&doc.spans(), ThemeMode::Light);
+        let words = doc.stats().words;
+        let filename = path
+            .file_name()
+            .and_then(|f| f.to_str())
+            .unwrap_or("document");
+        Ok(Self {
+            doc,
+            active_runs: runs,
+            recent_files: RecentFiles::default(),
+            theme_mode: ThemeMode::Light,
+            follow_system_theme: true,
+            word_wrap: true,
+            close_guarded: true,
+            pending_close_token: None,
+            widgets: None,
+            menu_items: None,
+            status_message: Some(format!("{filename} — {words} words")),
+        })
+    }
+
     pub fn text(&self) -> &str {
         self.doc.text()
     }
