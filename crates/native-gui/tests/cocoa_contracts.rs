@@ -73,6 +73,7 @@ fn main() {
     cocoa_system_tray_contract(&mut ui);
     cocoa_run_loop_wake_contract(&mut ui);
     cocoa_owned_layout_engine_contract(&mut ui);
+    cocoa_metal_canvas_contract(&mut ui);
     cocoa_nested_vertical_layout_uses_updated_parent_frames(&mut ui);
     #[cfg(feature = "e2e")]
     cocoa_interactive_event_loop_and_e2e_contract();
@@ -1563,6 +1564,52 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
     // Teardown
     driver.ui_mut().remove(window).expect("remove window");
     eprintln!("PASS Cocoa live interactive event loop and E2E contract (click, type_text, check, focus, resize, screenshot)");
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_metal_canvas_contract(ui: &mut Ui<MacosBackend>) {
+    // 1. Discovery
+    assert!(
+        ui.supports_capability("metal_surface"),
+        "Cocoa must report metal_surface support"
+    );
+    assert!(
+        !ui.supports_capability("vulkan_surface"),
+        "Cocoa must refuse vulkan_surface"
+    );
+
+    // 2. Vulkan refusal
+    let vulkan_err = ui.create(WidgetKind::VulkanCanvas, None);
+    assert_eq!(
+        vulkan_err,
+        Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned())),
+        "Cocoa must reject VulkanCanvas with UnsupportedCapability"
+    );
+
+    // 3. Creation and layout
+    let window = ui
+        .create(WidgetKind::Window, Some("Metal Test"))
+        .expect("create window");
+    let canvas = ui
+        .create(WidgetKind::MetalCanvas, None)
+        .expect("create metal canvas");
+    ui.set_size(canvas, 400, 300).expect("set canvas size");
+    ui.attach(window, canvas).expect("attach canvas");
+    ui.show(window).expect("show window");
+
+    // 4. Handle vending
+    let handle = ui.metal_canvas_handle(canvas).expect("metal canvas handle");
+    assert_ne!(handle.ns_view, 0, "ns_view must be valid");
+    assert_ne!(handle.ca_metal_layer, 0, "ca_metal_layer must be valid");
+    assert_ne!(handle.mtl_device, 0, "mtl_device must be valid");
+
+    // 5. Demo cube draw
+    ui.draw_demo_cube(canvas)
+        .expect("draw demo cube on metal canvas");
+
+    // 6. Cleanup
+    ui.remove(window).expect("remove window");
+    eprintln!("PASS Cocoa Metal canvas contract (discovery, creation, handle vending, demo cube draw, removal)");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
