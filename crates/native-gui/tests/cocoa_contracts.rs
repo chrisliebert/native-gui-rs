@@ -1543,6 +1543,10 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
     );
     check_elem.check(&mut driver, false).expect("uncheck checkbox");
     assert!(!check_elem.is_checked(&driver).expect("checkbox is unchecked"));
+    assert!(
+        events.borrow().iter().any(|event| matches!(event, UiEvent::Toggled { widget_id, checked: false } if *widget_id == check)),
+        "AppKit checkbox uncheck delivered UiEvent::Toggled false"
+    );
 
     // 5. Focus Traversal
     driver.ui_mut().focus(entry).expect("set focus to entry");
