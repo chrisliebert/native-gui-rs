@@ -35,7 +35,7 @@ native preview where captures exist.
 | Set a number or date | [Slider](#slider), [SpinBox](#spinbox), [DatePicker](#datepicker), [Calendar](#calendar) (partial native contract) |
 | Report task progress | [ProgressBar](#progressbar) |
 | Browse records | [DataList](#datalist) for simple rows, [ListView](#listview) for optional columns, [TreeView](#treeview) for hierarchy, [DataGrid](#datagrid) for cell-oriented tables |
-| Display or draw media | [Image](#image), [Canvas](#canvas), [VulkanCanvas](#vulkancanvas) (GPU/lane-dependent) |
+| Display or draw media | [Image](#image), [Canvas](#canvas), [VulkanCanvas](#vulkancanvas), [MetalCanvas](#metalcanvas) (GPU/lane-dependent) |
 | Ask for a file or show an alert | [FileChooserDialog](#filechooserdialog), [AlertDialog](#alertdialog) |
 | Model a color or font picker | [ColorDialog](#colordialog), [FontDialog](#fontdialog) (Mock contracts; Cocoa and Win32 pickers landed, GTK pending) |
 | System notification area / daemon | [System Tray & Status Icons](#system-tray-and-status-icons) (CAP-006 service owned by Ui) |
@@ -1043,6 +1043,28 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
 *Preview: The cube demonstration (Windows Win32 and Linux GTK4; `gui_widget_vulkan_canvas`).
 The manifest records the Cocoa cell as unsupported, so there is no macOS capture.
 A captured demo frame is not proof of GPU availability on another host.*
+
+### MetalCanvas
+
+- Kind: `WidgetKind::MetalCanvas`
+- Purpose: drawable host for Apple Metal graphics and native `CAMetalLayer` / `MTLDevice`
+  surface access on macOS; backed by Mock for headless tests.
+- Key options: `size`, `position`.
+- Common APIs:
+  - `Ui::metal_canvas_handle(...)`
+  - `Ui::draw_demo_cube(...)`
+- Current platform boundary: Native implementation is on macOS via Cocoa/AppKit;
+  Win32 and GTK4 backends reject creation with `GuiError::UnsupportedCapability("metal_surface")`.
+- CAP-026 discovery: `Ui::gpu_surface_capabilities()` returns `metal_surface: true`
+  on macOS Cocoa and in the default Mock profile.
+- Events: none canvas-specific.
+- Example: [gui_widget_metal_canvas.rs](../../apps/native-gui-examples/examples/gui_widget_metal_canvas.rs)
+
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
+|---|---|---|
+| Not captured: Win32 reports `UnsupportedCapability("metal_surface")` | Not captured: GTK4 reports `UnsupportedCapability("metal_surface")` | [<img src="../screenshots/macos/widgets/gui_widget_metal_canvas.png" alt="macOS MetalCanvas demo showing a colored cube" width="240">](../screenshots/macos/widgets/gui_widget_metal_canvas.png) |
+
+*Preview: The Metal cube demonstration (macOS Cocoa; `gui_widget_metal_canvas`).*
 
 ### Checkbox
 

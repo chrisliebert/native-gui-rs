@@ -214,10 +214,10 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Top-level application menu bars, cascading submenus, checkable items, accelerators, and event callbacks.",
         "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
-    "gui_vulkan_paint": {
-        "title": "Vulkan Paint Surface",
+    "gui_gpu_paint": {
+        "title": "GPU Paint Surface",
         "category": "demo",
-        "description": "High-performance GPU rendering canvas embedding Vulkan graphics commands within a standard native window frame.",
+        "description": "High-performance GPU rendering canvas embedding native GPU graphics commands (Metal on macOS, Vulkan on Windows/Linux) within a standard native window frame.",
         "widget_doc": "examples-index.md#application-and-api-demonstrations",
     },
     "gui_background_tasks": {
@@ -511,6 +511,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Embedded Vulkan rendering target integrated seamlessly into the native widget tree.",
         "widget_doc": "reference/widget-reference.md#vulkancanvas",
     },
+    "gui_widget_metal_canvas": {
+        "title": "MetalCanvas",
+        "category": "widget",
+        "description": "Embedded Apple Metal rendering target integrated seamlessly into the native macOS widget tree.",
+        "widget_doc": "reference/widget-reference.md#metalcanvas",
+    },
 }
 
 def discover_examples() -> List[str]:
@@ -571,7 +577,13 @@ def build_manifest_data(examples: List[str]) -> Dict[str, Any]:
                     "size_bytes": abs_path.stat().st_size,
                 }
                 platform_stats[pid]["captured"] += 1
-            elif pid == "macos" and ex_id in ("gui_widget_vulkan_canvas", "gui_vulkan_paint"):
+            elif pid == "macos" and ex_id == "gui_widget_vulkan_canvas":
+                platform_records[pid] = {
+                    "status": "unsupported",
+                    "path": None,
+                    "size_bytes": 0,
+                }
+            elif pid in ("windows", "linux") and ex_id == "gui_widget_metal_canvas":
                 platform_records[pid] = {
                     "status": "unsupported",
                     "path": None,

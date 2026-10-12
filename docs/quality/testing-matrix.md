@@ -448,7 +448,7 @@ walkthrough's own PASS/FAIL totals, run with default features):
 
 Demo-only natives without a headless twin — `gui_declarative_demo`,
 `gui_event_dispatch`, `gui_menu_example`, `gui_multi_widget`, `gui_spin_control`,
-and `gui_vulkan_paint` — are reported by the coverage checker as warnings, not
+and `gui_gpu_paint` — are reported by the coverage checker as warnings, not
 errors: each renders a single feature and is covered by the widget/feature
 walkthroughs it points at. PRD §7.1's pairing metric counts widget examples plus
 the app pairs listed above; it is not a blanket claim over every `gui_*` binary.
