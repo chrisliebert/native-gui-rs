@@ -438,7 +438,14 @@ fn main() {
         // widget tree hierarchy, inspector properties, and canvas graphics rather than an empty designer.
         if let Some(doc) = templates::build(0) {
             workspace.active_shell_mut().open_unsaved(doc);
-            if let Some(first_child) = workspace.active_shell().doc.nodes.first().map(|n| n.id) {
+            if let Some(first_child) = workspace
+                .active_shell()
+                .doc
+                .nodes
+                .iter()
+                .find(|n| n.parent.is_some() && n.kind != WidgetKind::Separator)
+                .map(|n| n.id)
+            {
                 workspace.active_shell_mut().select(Some(first_child));
             }
         }
@@ -824,6 +831,28 @@ fn main() {
     .expect("lay out initial document");
     ui.set_canvas_scene(canvas, &workspace.active_shell().scene())
         .expect("seed canvas scene");
+    let initial_inspector_body = inspector_text(
+        &mut localizer,
+        &workspace.active_shell().doc,
+        workspace.active_shell().selected,
+    );
+    let _ = ui.set_text(inspector, &initial_inspector_body);
+    if let Some(selected_id) = workspace.active_shell().selected {
+        if let Some(node) = workspace.active_shell().doc.find_node(selected_id) {
+            if let Some(text) = &node.props.text {
+                let _ = ui.set_text(inspector_input, text);
+            }
+        }
+        if let Some(row_index) = workspace
+            .active_shell()
+            .doc
+            .nodes
+            .iter()
+            .position(|n| n.id == selected_id)
+        {
+            let _ = ui.set_selected_index(tree_list, row_index);
+        }
+    }
 
     // Menu items re-render on a locale switch (PLAN-010). Submenu titles stay
     // in the startup locale: the shared `Ui` has no `set_submenu_text`, which

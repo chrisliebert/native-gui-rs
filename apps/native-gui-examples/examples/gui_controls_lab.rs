@@ -7,7 +7,7 @@
 #[path = "common/controls_lab.rs"]
 mod controls_lab;
 
-use controls_lab::{Category, LabState};
+use controls_lab::{Category, LabState, CATALOG};
 use native_gui::app::{self, App, AppFlow};
 use native_gui::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
@@ -19,6 +19,7 @@ struct Ids {
     categories: WidgetId,
     entries: WidgetId,
     preview_container: WidgetId,
+    text_label: WidgetId,
     text_input: WidgetId,
     value_slider: WidgetId,
     enabled_toggle: WidgetId,
@@ -65,7 +66,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     )
     .expect("tooltip search");
 
-    // Category list: "All" + every category.
+    // Category list: "All" + every category (8 items fit without clipping at 185px).
     let categories = ui
         .create(WidgetKind::DataList, None)
         .expect("category list should be created");
@@ -80,7 +81,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("category rows should be set");
     ui.set_position(categories, 20, 60)
         .expect("position categories");
-    ui.set_min_size(categories, 200, 140)
+    ui.set_min_size(categories, 200, 185)
         .expect("size categories");
     ui.set_flex_grow(categories, 0.6)
         .expect("categories should grow");
@@ -91,13 +92,13 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("entry list should be created");
     ui.attach(window, entries).expect("attach entries");
     ui.set_position(entries, 240, 60).expect("position entries");
-    ui.set_min_size(entries, 400, 140).expect("size entries");
+    ui.set_min_size(entries, 400, 185).expect("size entries");
     ui.set_flex_grow(entries, 1.0).expect("entries should grow");
     refresh_entries(ui, entries, lab);
 
-    // Preview area.
+    // Preview area: titled GroupBox provides an explicit container border.
     let preview_container = ui
-        .create(WidgetKind::Container, None)
+        .create(WidgetKind::GroupBox, Some("Preview"))
         .expect("preview container should be created");
     ui.attach(window, preview_container)
         .expect("attach preview container");
@@ -109,6 +110,15 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("preview should grow");
 
     // Inspector controls.
+    let text_label = ui
+        .create(WidgetKind::Label, Some("Preview text:"))
+        .expect("text label should be created");
+    ui.attach(window, text_label).expect("attach text label");
+    ui.set_position(text_label, 660, 38)
+        .expect("position text label");
+    ui.set_min_size(text_label, 220, 18)
+        .expect("size text label");
+
     let text_input = ui
         .create(WidgetKind::TextInput, Some(lab.text()))
         .expect("text input should be created");
@@ -199,6 +209,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         categories,
         entries,
         preview_container,
+        text_label,
         text_input,
         value_slider,
         enabled_toggle,
@@ -214,19 +225,22 @@ fn relayout<B: Backend>(ui: &mut Ui<B>, ids: Ids, width: i32, height: i32) {
     let left_width = 200;
     let inspector_width = 220;
     let center_width = (content_width - left_width - inspector_width - 40).max(260);
-    let list_height = ((height - 340) / 2).max(140);
-    let preview_y = 80 + list_height;
+    let list_height = ((height - 350) / 2).max(185);
+    let preview_y = 60 + list_height + 15;
     let preview_height = (height - preview_y - 170).max(140);
-    let log_y = preview_y + preview_height + 40;
+    let log_y = preview_y + preview_height + 30;
     let _ = ui.set_size(ids.search, content_width, 28);
     let _ = ui.set_size(ids.categories, left_width, list_height);
     let _ = ui.set_size(ids.entries, center_width, list_height);
+    let _ = ui.set_position(ids.preview_container, 20, preview_y);
     let _ = ui.set_size(
         ids.preview_container,
         content_width - inspector_width - 20,
         preview_height,
     );
     let inspector_x = 20 + content_width - inspector_width;
+    let _ = ui.set_position(ids.text_label, inspector_x, 38);
+    let _ = ui.set_size(ids.text_label, inspector_width, 18);
     let _ = ui.set_position(ids.text_input, inspector_x, 60);
     let _ = ui.set_position(ids.value_slider, inspector_x, 100);
     let _ = ui.set_position(ids.enabled_toggle, inspector_x, 140);
@@ -234,14 +248,24 @@ fn relayout<B: Backend>(ui: &mut Ui<B>, ids: Ids, width: i32, height: i32) {
     let _ = ui.set_position(ids.reset_button, inspector_x, 210);
     let _ = ui.set_position(ids.status, 20, log_y);
     let _ = ui.set_size(ids.status, content_width, 20);
-    let _ = ui.set_position(ids.log_label, 20, log_y + 30);
-    let _ = ui.set_size(ids.log_label, content_width, (height - log_y - 46).max(80));
+    let _ = ui.set_position(ids.log_label, 20, log_y + 26);
+    let _ = ui.set_size(ids.log_label, content_width, (height - log_y - 42).max(80));
 }
 
 impl<B: Backend> App<B> for ControlsLabApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let ids = build_widgets(ui, &self.lab)?;
         self.lab.select_kind(WidgetKind::Button);
+        if let Some(entry) = self.lab.selected_entry() {
+            if let Some(pos) = self
+                .lab
+                .visible_entries()
+                .iter()
+                .position(|&idx| CATALOG[idx].kind == entry.kind)
+            {
+                let _ = ui.set_selected_index(ids.entries, pos);
+            }
+        }
         rebuild_preview(ui, ids.preview_container, &mut self.preview, &self.lab);
         let _ = ui.set_text(ids.status, &self.lab.status_line());
         relayout(ui, ids, 900, 620);
@@ -391,10 +415,18 @@ fn rebuild_preview<B: Backend>(
 
     ui.attach(preview_container, widget)
         .expect("preview should attach");
-    ui.set_position(widget, 10, 10).expect("position preview");
-    ui.set_min_size(widget, 320, 140).expect("size preview");
-    ui.set_flex_grow(widget, 1.0)
-        .expect("preview widget should grow");
+    let (w, h) = match entry.kind {
+        WidgetKind::Button => (160, 34),
+        WidgetKind::Checkbox | WidgetKind::RadioButton => (180, 26),
+        WidgetKind::TextInput => (240, 28),
+        WidgetKind::Slider | WidgetKind::ProgressBar => (240, 24),
+        WidgetKind::Label => (240, 24),
+        WidgetKind::SpinBox => (120, 28),
+        _ => (280, 120),
+    };
+    ui.set_position(widget, 20, 30).expect("position preview");
+    ui.set_size(widget, w, h).expect("size preview");
+    ui.set_min_size(widget, w, h).expect("min size preview");
     let _ = ui.set_value(widget, lab.value());
     let _ = ui.set_checked(widget, lab.checked());
     let _ = ui.set_enabled(widget, lab.enabled());
