@@ -30,7 +30,7 @@ Platform backends behind the desktop lanes (captured: Windows, Linux; in develop
 | Platform | Target Backend | Status | Screenshots Captured | Completion |
 |---|---|---|---|---|
 | **Windows** | Win32 | Live / In-Progress | 73 / 73 | 100.0% |
-| **macOS** | Cocoa | In Development | 70 / 73 | 95.9% |
+| **macOS** | Cocoa | In Development | 71 / 73 | 97.3% |
 | **Linux** | GTK4 | Live Reference | 71 / 73 | 97.3% |
 
 ## Application Examples Matrix
@@ -56,7 +56,7 @@ Full-fledged native desktop applications built on top of `native-gui`, exercisin
 | [SQLite Explorer](examples-index.md#app-style-applications)<br/>`gui_sqlite_explorer` | SQLite database explorer with table navigation, SQL query runner, schema inspector, and pagination. | [<img src="screenshots/windows/apps/gui_sqlite_explorer.png" alt="SQLite Explorer Windows" width="240">](screenshots/windows/apps/gui_sqlite_explorer.png) | [<img src="screenshots/macos/apps/gui_sqlite_explorer.png" alt="SQLite Explorer macOS" width="240">](screenshots/macos/apps/gui_sqlite_explorer.png) | [<img src="screenshots/linux/apps/gui_sqlite_explorer.png" alt="SQLite Explorer Linux" width="240">](screenshots/linux/apps/gui_sqlite_explorer.png) |
 | [TODO Board](examples-index.md#app-style-applications)<br/>`gui_todo_board` | Multi-column Kanban board with task management, persistent state, custom menus, and dynamic layout. | [<img src="screenshots/windows/apps/gui_todo_board.png" alt="TODO Board Windows" width="240">](screenshots/windows/apps/gui_todo_board.png) | [<img src="screenshots/macos/apps/gui_todo_board.png" alt="TODO Board macOS" width="240">](screenshots/macos/apps/gui_todo_board.png) | [<img src="screenshots/linux/apps/gui_todo_board.png" alt="TODO Board Linux" width="240">](screenshots/linux/apps/gui_todo_board.png) |
 | [Setup Wizard](examples-index.md#app-style-applications)<br/>`gui_wizard` | Composition-only multi-page setup flow with per-page validation, blocked forward navigation, conditional routing that skips billing, and a review page whose commit finishes the wizard. | [<img src="screenshots/windows/apps/gui_wizard.png" alt="Setup Wizard Windows" width="240">](screenshots/windows/apps/gui_wizard.png) | [<img src="screenshots/macos/apps/gui_wizard.png" alt="Setup Wizard macOS" width="240">](screenshots/macos/apps/gui_wizard.png) | [<img src="screenshots/linux/apps/gui_wizard.png" alt="Setup Wizard Linux" width="240">](screenshots/linux/apps/gui_wizard.png) |
-| [WYSIWYG Designer](design/wysiwyg-editor-design.md)<br/>`gui_wysiwyg_editor` | Visual UI designer built directly on Native GUI with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization. | [<img src="screenshots/windows/apps/gui_wysiwyg_editor.png" alt="WYSIWYG Designer Windows" width="240">](screenshots/windows/apps/gui_wysiwyg_editor.png) | *In Development (Cocoa)* | [<img src="screenshots/linux/apps/gui_wysiwyg_editor.png" alt="WYSIWYG Designer Linux" width="240">](screenshots/linux/apps/gui_wysiwyg_editor.png) |
+| [WYSIWYG Designer](design/wysiwyg-editor-design.md)<br/>`gui_wysiwyg_editor` | Visual UI designer built directly on Native GUI with canvas hit-testing, drag-and-drop placement, property inspector, and JSON serialization. | [<img src="screenshots/windows/apps/gui_wysiwyg_editor.png" alt="WYSIWYG Designer Windows" width="240">](screenshots/windows/apps/gui_wysiwyg_editor.png) | [<img src="screenshots/macos/apps/gui_wysiwyg_editor.png" alt="WYSIWYG Designer macOS" width="240">](screenshots/macos/apps/gui_wysiwyg_editor.png) | [<img src="screenshots/linux/apps/gui_wysiwyg_editor.png" alt="WYSIWYG Designer Linux" width="240">](screenshots/linux/apps/gui_wysiwyg_editor.png) |
 
 ## Demonstrations & Composite Patterns Matrix
 
@@ -168,4 +168,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-12T01:58:14.513609+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-10-12T01:59:41.136368+00:00 UTC.*
