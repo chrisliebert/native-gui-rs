@@ -166,7 +166,7 @@ declare -a examples=()
 APP_EXAMPLES=(
   gui_batch_renamer gui_calculator gui_controls_lab gui_csv_editor gui_example_browser
   gui_file_manager gui_http_inspector gui_job_runner gui_log_viewer gui_markpad
-  gui_notepad gui_paint gui_photo_gallery gui_preferences gui_sqlite_explorer
+  gui_textpad gui_sketchpad gui_photo_gallery gui_preferences gui_sqlite_explorer
   gui_todo_board gui_wizard gui_wysiwyg_editor
 )
 DEMO_EXAMPLES=(
