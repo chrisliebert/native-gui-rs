@@ -478,7 +478,8 @@ impl WidgetProperty {
             | WidgetProperty::CalendarBounds
             | WidgetProperty::CalendarFirstDayOfWeek
             | WidgetProperty::CalendarSelectionMode => &[WidgetKind::Calendar],
-            WidgetProperty::LabelAlignment | WidgetProperty::LabelWrap => &[WidgetKind::Label],
+            WidgetProperty::LabelAlignment => &[WidgetKind::Label, WidgetKind::Button],
+            WidgetProperty::LabelWrap => &[WidgetKind::Label],
             WidgetProperty::RichTextRuns | WidgetProperty::RichTextImages => {
                 &[WidgetKind::RichText]
             }
@@ -2224,7 +2225,10 @@ impl WidgetSpec {
             calendar_max_date: None,
             calendar_first_day_of_week: CalendarFirstDayOfWeek::default(),
             calendar_selection_mode: CalendarSelectionMode::default(),
-            label_alignment: LabelAlignment::default(),
+            label_alignment: match kind {
+                WidgetKind::Button => LabelAlignment::Center,
+                _ => LabelAlignment::default(),
+            },
             label_wrap: LabelWrap::default(),
             rich_text_runs: Vec::new(),
             rich_text_images: Vec::new(),
@@ -2678,7 +2682,7 @@ mod tests {
         assert_eq!(spec.link_url, None);
         assert_eq!(spec.tooltip, None);
         assert_eq!(spec.split_ratio, None);
-        assert_eq!(spec.label_alignment, LabelAlignment::Left);
+        assert_eq!(spec.label_alignment, LabelAlignment::Center);
         assert_eq!(spec.label_wrap, LabelWrap::None);
 
         let spec = spec.with_tooltip("Helpful hint");
@@ -3030,10 +3034,9 @@ mod tests {
             .ensure_property(WidgetProperty::LabelWrap)
             .is_ok());
         let button_spec = WidgetSpec::new(WidgetId(28), WidgetKind::Button);
-        assert_eq!(
-            button_spec.ensure_property(WidgetProperty::LabelAlignment),
-            Err(GuiError::UnsupportedWidget("set_label_alignment"))
-        );
+        assert!(button_spec
+            .ensure_property(WidgetProperty::LabelAlignment)
+            .is_ok());
         assert_eq!(
             button_spec.ensure_property(WidgetProperty::LabelWrap),
             Err(GuiError::UnsupportedWidget("set_label_wrap"))

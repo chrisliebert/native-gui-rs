@@ -391,6 +391,9 @@ fn main() {
     let mut workspace = Workspace::new(RecentDesigns::load(RecentDesigns::store_path(
         &app_data_root,
     )));
+    if let Some(template_doc) = native_gui_builder::wysiwyg::templates::build(0) {
+        workspace.active_shell_mut().open_unsaved(template_doc);
+    }
     let mut preview_windows: Vec<WidgetId> = Vec::new();
     let mut preview_session: Option<PreviewSession> = None;
     let mut inspector_draft = String::new();
@@ -839,7 +842,7 @@ fn main() {
 
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
     let mut tree_dirty = true;
-    let mut scene_dirty = false;
+    let mut scene_dirty = true;
     // Dirty-guard correlation: one modal confirm at a time (PLAN-003).
     let mut confirm_token: Option<u64> = None;
     let mut confirm_action: Option<Action> = None;

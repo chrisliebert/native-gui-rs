@@ -6194,24 +6194,36 @@ impl Backend for GtkBackend {
         widget_id: WidgetId,
         alignment: LabelAlignment,
     ) -> GuiResult<()> {
-        let Some(NativeWidget::Label(label)) = self.widgets.get(&widget_id) else {
-            return if self.widgets.contains_key(&widget_id) {
-                Err(GuiError::UnsupportedWidget("set_label_alignment"))
-            } else {
-                Err(GuiError::WidgetNotFound(widget_id.0))
-            };
-        };
-        label.set_xalign(match alignment {
-            LabelAlignment::Left => 0.0,
-            LabelAlignment::Center => 0.5,
-            LabelAlignment::Right => 1.0,
-        });
-        label.set_halign(if alignment == LabelAlignment::Left {
-            gtk::Align::Start
-        } else {
-            gtk::Align::Fill
-        });
-        Ok(())
+        match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Label(label)) => {
+                label.set_xalign(match alignment {
+                    LabelAlignment::Left => 0.0,
+                    LabelAlignment::Center => 0.5,
+                    LabelAlignment::Right => 1.0,
+                });
+                label.set_halign(if alignment == LabelAlignment::Left {
+                    gtk::Align::Start
+                } else {
+                    gtk::Align::Fill
+                });
+                Ok(())
+            }
+            Some(NativeWidget::Button(button)) => {
+                let xalign = match alignment {
+                    LabelAlignment::Left => 0.0,
+                    LabelAlignment::Center => 0.5,
+                    LabelAlignment::Right => 1.0,
+                };
+                if let Some(child) = button.child() {
+                    if let Ok(label) = child.downcast::<gtk::Label>() {
+                        label.set_xalign(xalign);
+                    }
+                }
+                Ok(())
+            }
+            Some(_) => Err(GuiError::UnsupportedWidget("set_label_alignment")),
+            None => Err(GuiError::WidgetNotFound(widget_id.0)),
+        }
     }
 
     fn set_label_wrap(&mut self, widget_id: WidgetId, wrap: LabelWrap) -> GuiResult<()> {
