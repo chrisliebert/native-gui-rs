@@ -1034,7 +1034,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                             .min_height(34.0)
                             .child(
                                 FileChooserDialog::new("Open CSV…")
-                                    .size(140.0, 34.0)
+                                    .size(150.0, 34.0)
                                     .bind_id(&mut ids.open),
                             )
                             .child(
@@ -1086,7 +1086,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                             )
                             .child(
                                 FileChooserDialog::new("Export visible…")
-                                    .size(130.0, 32.0)
+                                    .size(150.0, 32.0)
                                     .bind_id(&mut ids.export_button),
                             ),
                     )
