@@ -5,7 +5,7 @@ mod calendar_planner_core;
 use calendar_planner_core::CalendarPlanner;
 use native_gui::app::{self, App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
+    Backend, ContainerDirection, GuiResult, IconRole, MenuItemId, Ui, UiEvent, WidgetId,
     WidgetKind,
 };
 use std::path::PathBuf;
@@ -288,6 +288,7 @@ fn main() -> GuiResult<()> {
 mod tests {
     use super::*;
     use native_gui::backend::mock::MockBackend;
+    use native_gui::MenuId;
 
     #[test]
     fn calendar_planner_paired_menu_bar_and_actions() {

@@ -7,6 +7,8 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- Provided paired menus and toolbars with shortcuts across example applications (B-1150):
+  Audited command surfaces across native example applications and shared app modules. Added paired toolbar actions to File Manager (New Folder, Delete, Refresh) matching File/View menus; added paired Tools menu and action toolbar buttons to Paint; attached full paired menu bars with standard shortcuts to Calendar Planner (Save, Exit, Add, Delete, About), Spreadsheet (Exit, Copy Cells, About), and Job Runner (New Job, Add Job, Save Changes, Exit, Run All, Stop All, Clear / Reset, About); wired action handlers and added Mock coverage for paired menu bars and shortcuts.
 - Added stock art-provider icons across example applications and declarative buttons (B-1149):
   Added `Node::icon`, `Node::optional_icon`, and `Button::with_icon` to the declarative API with automatic rendering in `DeclarativeUi::render`. Added context-appropriate `IconRole` icons to action buttons across Todo Board, SQLite Explorer, Download Manager, Showcase Data Apps, Batch Renamer, HTTP Inspector, Job Runner, Photo Gallery, Spreadsheet, Folder Watcher, Socket Chat, Wizard, Background Tasks, Example Browser, and Calendar Planner.
 - Refreshed macOS Cocoa screenshot captures for CSV Editor and SQLite Explorer to reflect B-1130 layout fixes (B-1146):
