@@ -816,6 +816,46 @@ impl JobRunnerApp {
             UiEvent::Task(_) => {
                 refresh_job_runner_ui(ui, &ids, &self.runner)?;
             }
+            UiEvent::MenuItemSelected { item_id, .. } => {
+                let menu = ids.menu;
+                if *item_id == menu.mi_run {
+                    self.runner.start_all(self.proxy.clone());
+                    refresh_job_runner_ui(ui, &ids, &self.runner)?;
+                } else if *item_id == menu.mi_stop {
+                    self.runner.stop_all();
+                    refresh_job_runner_ui(ui, &ids, &self.runner)?;
+                } else if *item_id == menu.mi_clear {
+                    self.runner.reset_all();
+                    refresh_job_runner_ui(ui, &ids, &self.runner)?;
+                } else if *item_id == menu.mi_new_job {
+                    ui.set_text(ids.job_name_input, "")?;
+                    ui.set_text(ids.job_command_input, "")?;
+                    ui.set_text(ids.job_args_input, "")?;
+                    ui.set_text(ids.status_label, "Enter a name, command, and optional arguments.")?;
+                } else if *item_id == menu.mi_add_job {
+                    let (name, command, args) = Self::editor_values(ui, &ids);
+                    match self.runner.add_job(&name, &command, &args) {
+                        Ok(id) => {
+                            refresh_job_runner_ui(ui, &ids, &self.runner)?;
+                            load_selected_job_editor(ui, &ids, &self.runner)?;
+                            ui.set_text(ids.status_label, &format!("Added job #{}.", id.0))?;
+                        }
+                        Err(message) => ui.set_text(ids.status_label, message)?,
+                    }
+                } else if *item_id == menu.mi_save_job {
+                    let (name, command, args) = Self::editor_values(ui, &ids);
+                    match self.runner.update_selected_job(&name, &command, &args) {
+                        Ok(()) => {
+                            refresh_job_runner_ui(ui, &ids, &self.runner)?;
+                            load_selected_job_editor(ui, &ids, &self.runner)?;
+                            ui.set_text(ids.status_label, "Saved job configuration.")?;
+                        }
+                        Err(message) => ui.set_text(ids.status_label, message)?,
+                    }
+                } else if *item_id == menu.mi_about {
+                    ui.set_text(ids.status_label, "Job Runner Dashboard v1.0 — Native GUI")?;
+                }
+            }
             _ => {}
         }
         Ok(())
