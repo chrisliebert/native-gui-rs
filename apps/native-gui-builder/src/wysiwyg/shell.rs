@@ -452,7 +452,7 @@ impl EditorShell {
                 stroke_width: if is_selected { 2 } else { 1 },
             });
             if node.kind != WidgetKind::Separator && height > 14 {
-                let text_y = y + ((height - 12) / 2).max(2).min(8);
+                let text_y = y + ((height - 12) / 2).clamp(2, 8);
                 scene.primitives.push(CanvasPrimitive::Text {
                     pos: (x + 6, text_y),
                     text: format!("{:?} #{}", node.kind, node.id.0),
