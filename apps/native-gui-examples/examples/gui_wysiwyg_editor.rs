@@ -99,6 +99,7 @@ fn main() {
     use native_gui_builder::wysiwyg::preview::PreviewSession;
     use native_gui_builder::wysiwyg::shell::{EditorShell, ShellNotice};
     use native_gui_builder::wysiwyg::strings::{self, keys, LocaleStore};
+    use native_gui_builder::wysiwyg::templates;
     use native_gui_builder::wysiwyg::workspace::{RecentDesigns, Workspace};
 
     let backend = platform_backend::make_backend("NativeGuiRsWysiwyg").expect("create backend");
@@ -428,7 +429,18 @@ fn main() {
     };
     let mut recovery_window: Option<WidgetId> = None;
     let mut recovery_buttons: Option<(WidgetId, WidgetId, WidgetId)> = None;
-    if let Some(found) = &recovery {
+    if recovery.is_none() {
+        // B-1152: Start the initial tab from the first-party dialog form template and select
+        // a representative control so screenshots and fresh launches show populated UI controls,
+        // widget tree hierarchy, inspector properties, and canvas graphics rather than an empty designer.
+        if let Some(template) = templates::template(0) {
+            let doc = (template.build)();
+            workspace.active_shell_mut().open_unsaved(doc);
+            if let Some(first_child) = workspace.active_shell().doc.nodes.first().map(|n| n.id) {
+                workspace.active_shell_mut().select(Some(first_child));
+            }
+        }
+    } else if let Some(found) = &recovery {
         let prompt_window = ui
             .create(
                 WidgetKind::Window,
