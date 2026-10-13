@@ -124,7 +124,7 @@ impl TrayIconArt {
     /// length is derived from the buffer and anything that is not a whole
     /// square of pixels is rejected with the contract's typed error.
     pub(crate) fn from_rgba(bytes: &[u8]) -> GuiResult<Self> {
-        if bytes.len() % 4 != 0 {
+        if !bytes.len().is_multiple_of(4) {
             return Err(GuiError::Backend("Invalid tray icon dimensions".to_owned()));
         }
         let Some(side) = square_side(bytes.len() / 4) else {
@@ -171,7 +171,7 @@ impl TrayIconArt {
         }
         // Monochrome AND mask: all-zero scan lines let the color bitmap's
         // alpha channel decide every pixel. 1-bpp scan lines are WORD aligned.
-        let mask_stride = ((side as usize + 15) / 16) * 2;
+        let mask_stride = (side as usize).div_ceil(16) * 2;
         let mask_bits = vec![0u8; mask_stride * side as usize];
         let mask_ptr = mask_bits.as_ptr().cast::<c_void>();
         // SAFETY: `mask_ptr` points at one WORD-aligned, zeroed scan line per row as `CreateBitmap` expects for a `side` x `side` 1-bpp bitmap, and the buffer outlives the synchronous call (the system copies the bits).
@@ -303,7 +303,7 @@ impl Win32Backend {
     pub fn tray_icon_is_registered(&self, id: TrayIconId) -> bool {
         self.tray_icons
             .get(&id)
-            .map_or(false, |icon| icon.registered)
+            .is_some_and(|icon| icon.registered)
     }
 
     /// Raw icon bytes stored for the given tray icon, if present (GTK / Cocoa parity).

@@ -11,13 +11,6 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use std::time::Duration;
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-    all(target_os = "macos", feature = "cocoa-backend"),
-))]
 use native_gui::{Color, ContainerDirection, Ui, WidgetKind};
 
 #[cfg(all(
@@ -1944,7 +1937,7 @@ fn main() {
                 }
                 frames += 1;
                 // In headless capture or automated runners with timeout, tick gracefully
-                std::thread::sleep(Duration::from_millis(16));
+                std::thread::sleep(std::time::Duration::from_millis(16));
                 if std::env::var("NATIVE_GUI_SCREENSHOT_MODE").is_ok() && frames >= 60 {
                     break;
                 }
@@ -2022,7 +2015,7 @@ fn main() {
                     break;
                 }
                 frames += 1;
-                std::thread::sleep(Duration::from_millis(16));
+                std::thread::sleep(std::time::Duration::from_millis(16));
                 if std::env::var("NATIVE_GUI_SCREENSHOT_MODE").is_ok() && frames >= 60 {
                     break;
                 }

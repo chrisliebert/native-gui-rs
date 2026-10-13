@@ -47,10 +47,23 @@ fn main() {
     let list_view = ui.create(WidgetKind::ListView, None).unwrap();
     ui.attach(window, container).unwrap();
     ui.attach(container, list_view).unwrap();
+    ui.set_min_size(list_view, 320, 180).unwrap();
+    ui.set_flex_grow(container, 1.0).unwrap();
+    ui.set_flex_grow(list_view, 1.0).unwrap();
+    ui.set_layout_root(window).unwrap();
+    ui.set_size(window, 480, 280).unwrap();
     ui.show(window).unwrap();
     harness.check(
         ui.widget_count() == 3,
         "tree builds the window, container, and ListView",
+    );
+    harness.check(
+        ui.flex_grow(container) == Ok(1.0) && ui.flex_grow(list_view) == Ok(1.0),
+        "container and ListView absorb main-axis space via flex-grow",
+    );
+    harness.check(
+        ui.widget(window).and_then(|w| w.size) == Some((480, 280)),
+        "window explicit size is recorded",
     );
 
     // 2. Shipped single-column contract first: items plus selection.

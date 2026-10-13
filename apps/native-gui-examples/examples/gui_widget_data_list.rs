@@ -37,6 +37,8 @@ fn main() {
     ui.attach(container, data_list).expect("attach data list");
     ui.set_min_size(data_list, 320, 180)
         .expect("data list minimum size");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
     ui.set_flex_grow(data_list, 1.0)
         .expect("data list should grow");
 
@@ -57,6 +59,7 @@ fn main() {
         .expect("paste list data from clipboard");
 
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 480, 280).expect("set window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

@@ -514,7 +514,7 @@ mod tests {
         let err_missing = backend.cancel_timer(TimerId(99999)).unwrap_err();
         assert_eq!(
             err_missing,
-            GuiError::Backend(format!("Timer not found: 99999"))
+            GuiError::Backend("Timer not found: 99999".to_string())
         );
     }
 
@@ -664,7 +664,7 @@ mod tests {
         let err_cancel = backend.cancel_timer(TimerId(901)).unwrap_err();
         assert_eq!(
             err_cancel,
-            GuiError::Backend(format!("Timer not found: 901"))
+            GuiError::Backend("Timer not found: 901".to_string())
         );
 
         std::env::remove_var("NATIVE_GUI_DISABLE_TIMERS");
