@@ -22,6 +22,11 @@ fn main() {
         .expect("container should be attached to window");
     ui.attach(container, grid)
         .expect("grid should be attached to container");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
+    ui.set_flex_grow(grid, 1.0).expect("grid should grow");
+    ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 640, 320).expect("set window size");
 
     let mut table = data_grid_demo::TaskTable::sample();
     ui.set_data_grid_rows(grid, &table.rows())
@@ -79,6 +84,10 @@ fn main() {
     }
 
     ui.show(window).expect("window should be shown");
+
+    assert_eq!(ui.flex_grow(container), Ok(1.0));
+    assert_eq!(ui.flex_grow(grid), Ok(1.0));
+    assert_eq!(ui.widget(window).and_then(|w| w.size), Some((640, 320)));
 
     println!(
         "mock_widget_data_grid PASS — {} widgets, {} filtered tasks, {}",

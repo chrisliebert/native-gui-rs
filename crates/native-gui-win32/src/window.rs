@@ -28,7 +28,7 @@ pub(crate) const WM_BRIDGED_POPUP_DISMISSED: u32 = 0x8033;
 /// If `NATIVE_GUI_DISABLE_EXTENDED_WINDOWS=1` is set in the environment, returns `none()`
 /// to enable deterministic testing of capability-gating refusal paths.
 pub fn window_capabilities() -> WindowCapabilities {
-    if std::env::var("NATIVE_GUI_DISABLE_EXTENDED_WINDOWS").map_or(false, |val| val == "1") {
+    if std::env::var("NATIVE_GUI_DISABLE_EXTENDED_WINDOWS").is_ok_and(|val| val == "1") {
         return WindowCapabilities::none();
     }
     WindowCapabilities {
@@ -159,9 +159,9 @@ pub fn apply_window_options(
 
         // 7. Popup role and focus dismissal tags
         if options.role == WindowRole::Popup {
-            let _ = SetPropW(hwnd, w!("NATIVE_GUI_POPUP_WINDOW"), Some(windows::Win32::Foundation::HANDLE(1 as *mut _)));
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_POPUP_WINDOW"), Some(windows::Win32::Foundation::HANDLE(std::ptr::dangling_mut())));
             if options.dismiss_on_focus_loss {
-                let _ = SetPropW(hwnd, w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"), Some(windows::Win32::Foundation::HANDLE(1 as *mut _)));
+                let _ = SetPropW(hwnd, w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"), Some(windows::Win32::Foundation::HANDLE(std::ptr::dangling_mut())));
             } else {
                 let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(hwnd, w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"));
             }
@@ -178,6 +178,11 @@ pub fn apply_window_options(
 ///
 /// Resolves anchor and popup dimensions, flips if preferred edge clips off the work area,
 /// and clamps within the monitor's usable work bounds.
+///
+/// # Safety
+///
+/// The caller must ensure that `anchor_hwnd` and `popup_hwnd` are valid, live window handles
+/// on the current thread and will remain valid for the duration of this call.
 pub unsafe fn calculate_anchored_position(
     anchor_hwnd: HWND,
     popup_hwnd: HWND,
@@ -248,6 +253,11 @@ pub unsafe fn calculate_anchored_position(
 }
 
 /// Applies animated show or hide effect if specified, otherwise standard ShowWindow.
+///
+/// # Safety
+///
+/// The caller must ensure that `hwnd` is a valid, live window handle on the current thread
+/// and will remain valid for the duration of this call.
 pub unsafe fn show_window_with_effect(hwnd: HWND, effect: ShowEffect, show: bool) {
     // SAFETY: Live HWND is used synchronously; animation flags adhere to Win32 AnimateWindow contract.
     unsafe {
@@ -328,15 +338,17 @@ mod tests {
         let win_spec = WidgetSpec::new(win_id, WidgetKind::Window);
         backend.create_widget(&win_spec).expect("create window");
 
-        let mut opts = WindowOptions::default();
-        opts.decorations = false;
-        opts.stacking = Stacking::AlwaysOnTop;
-        opts.opacity = 0.85;
-        opts.shape = WindowShape::Rounded { radius: 12 };
+        let opts = WindowOptions {
+            decorations: false,
+            stacking: Stacking::AlwaysOnTop,
+            opacity: 0.85,
+            shape: WindowShape::Rounded { radius: 12 },
+            ..Default::default()
+        };
 
         backend.set_window_options(win_id, &opts).expect("set options");
         let recorded = backend.window_options(win_id).expect("recorded options");
-        assert_eq!(recorded.decorations, false);
+        assert!(!recorded.decorations);
         assert_eq!(recorded.stacking, Stacking::AlwaysOnTop);
         assert_eq!(recorded.opacity, 0.85);
         assert_eq!(recorded.shape, WindowShape::Rounded { radius: 12 });
@@ -357,14 +369,16 @@ mod tests {
         let popup_spec = WidgetSpec::new(popup_id, WidgetKind::Window);
         backend.create_widget(&popup_spec).expect("create popup");
 
-        let mut popup_opts = WindowOptions::default();
-        popup_opts.role = WindowRole::Popup;
-        popup_opts.transient_for = Some(owner_id);
-        popup_opts.dismiss_on_focus_loss = true;
-        popup_opts.placement = WindowPlacement::Anchored {
-            widget_id: owner_id,
-            edge: AnchorEdge::Below,
-            offset: (0, 4),
+        let popup_opts = WindowOptions {
+            role: WindowRole::Popup,
+            transient_for: Some(owner_id),
+            dismiss_on_focus_loss: true,
+            placement: WindowPlacement::Anchored {
+                widget_id: owner_id,
+                edge: AnchorEdge::Below,
+                offset: (0, 4),
+            },
+            ..Default::default()
         };
 
         backend.set_window_options(popup_id, &popup_opts).expect("set popup options");
@@ -392,14 +406,16 @@ mod tests {
         let mut ui = Ui::new(backend);
 
         let win = ui.create(WidgetKind::Window, Some("Window Contract")).expect("create");
-        let mut opts = WindowOptions::default();
-        opts.decorations = false;
-        opts.stacking = Stacking::AlwaysOnTop;
-        opts.opacity = 0.9;
+        let opts = WindowOptions {
+            decorations: false,
+            stacking: Stacking::AlwaysOnTop,
+            opacity: 0.9,
+            ..Default::default()
+        };
 
         ui.set_window_options(win, opts).expect("set options");
         let recorded = ui.window_options(win).expect("get options");
-        assert_eq!(recorded.decorations, false);
+        assert!(!recorded.decorations);
         assert_eq!(recorded.stacking, Stacking::AlwaysOnTop);
         assert_eq!(recorded.opacity, 0.9);
 

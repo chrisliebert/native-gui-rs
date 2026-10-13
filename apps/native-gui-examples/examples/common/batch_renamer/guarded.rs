@@ -17,7 +17,6 @@
 
 #![allow(dead_code)]
 
-use std::ffi::CString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
@@ -242,6 +241,7 @@ impl AnchoredDirectory {
 
         #[cfg(target_os = "linux")]
         {
+            use std::ffi::CString;
             use std::os::unix::io::AsRawFd;
             const RENAME_NOREPLACE: std::os::raw::c_uint = 1;
 
@@ -291,6 +291,7 @@ impl AnchoredDirectory {
 
         #[cfg(target_os = "macos")]
         {
+            use std::ffi::CString;
             use std::os::unix::io::AsRawFd;
             const RENAME_EXCL: std::os::raw::c_uint = 0x00000004;
 
