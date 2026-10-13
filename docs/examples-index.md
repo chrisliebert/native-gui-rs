@@ -115,17 +115,17 @@ important enough to test independently of a display server.
 | [Calculator](../apps/native-gui-examples/examples/gui_calculator.rs) | `gui_calculator` | `mock_calculator` |
 | [Controls Lab](../apps/native-gui-examples/examples/gui_controls_lab.rs) | `gui_controls_lab` | `mock_controls_lab` |
 | [CSV Workbench](../apps/native-gui-examples/examples/gui_csv_editor.rs) | `gui_csv_editor` | `mock_csv_editor` |
+| [Drawing Board](../apps/native-gui-examples/examples/gui_drawing_board.rs) | `gui_drawing_board` | `mock_drawing_board` |
 | [Example Browser](../apps/native-gui-examples/examples/gui_example_browser.rs) | `gui_example_browser` | `mock_example_browser` |
 | [File Manager](../apps/native-gui-examples/examples/gui_file_manager.rs) | `gui_file_manager` | `mock_file_manager` |
 | [HTTP Inspector](../apps/native-gui-examples/examples/gui_http_inspector.rs) | `gui_http_inspector` | `mock_http_inspector` |
 | [Job Runner](../apps/native-gui-examples/examples/gui_job_runner.rs) | `gui_job_runner` | `mock_job_runner` |
 | [Log Viewer](../apps/native-gui-examples/examples/gui_log_viewer.rs) | `gui_log_viewer` | `mock_log_viewer` |
-| [MarkPad](../apps/native-gui-examples/examples/gui_markpad.rs) | `gui_markpad` | `mock_markpad` |
+| [Markdown Editor](../apps/native-gui-examples/examples/gui_markdown_editor.rs) | `gui_markdown_editor` | `mock_markdown_editor` |
 | [Photo Gallery](../apps/native-gui-examples/examples/gui_photo_gallery.rs) | `gui_photo_gallery` | `mock_photo_gallery` |
 | [Preferences](../apps/native-gui-examples/examples/gui_preferences.rs) | `gui_preferences` | `mock_preferences` |
-| [SketchPad](../apps/native-gui-examples/examples/gui_sketchpad.rs) | `gui_sketchpad` | `mock_sketchpad` |
 | [SQLite Explorer](../apps/native-gui-examples/examples/gui_sqlite_explorer.rs) | `gui_sqlite_explorer` | `mock_sqlite_explorer` |
-| [TextPad](../apps/native-gui-examples/examples/gui_textpad.rs) | `gui_textpad` | `mock_textpad` |
+| [Text Editor](../apps/native-gui-examples/examples/gui_text_editor.rs) | `gui_text_editor` | `mock_text_editor` |
 | [TODO Board](../apps/native-gui-examples/examples/gui_todo_board.rs) | `gui_todo_board` | `mock_todo_board` |
 | [Setup Wizard](../apps/native-gui-examples/examples/gui_wizard.rs) | `gui_wizard` | `mock_wizard` |
 | [WYSIWYG Designer](../apps/native-gui-examples/examples/gui_wysiwyg_editor.rs) | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
