@@ -29,6 +29,13 @@
       "sha256": "91ff9dc1d9c13d0f88cd6e90f07efeb5a2f655da4726c9d607285fd8a59d568c",
       "width": 1042
     },
+    "apps/gui_drawing_board.png": {
+      "height": 827,
+      "mean_gray": 242.3,
+      "phash": "737673644da40d8b",
+      "sha256": "e660cb6e4dcc2dff5f5ee6217d7e887ef7732efb3dcb43d978ee4c02b0ce9a52",
+      "width": 1138
+    },
     "apps/gui_example_browser.png": {
       "height": 832,
       "mean_gray": 111.4,
@@ -64,26 +71,12 @@
       "sha256": "5b8cf737a7986c5d79ca1c5e78a2009f174360398133ee263fd2ec62f1f6d975",
       "width": 978
     },
-    "apps/gui_markpad.png": {
+    "apps/gui_markdown_editor.png": {
       "height": 687,
       "mean_gray": 243.2,
       "phash": "4f545dd45dd45d01",
       "sha256": "46b92cd0fdecb539f62db6d9f5355ed3a9cb4ec1ff1be704703dff369972fd84",
       "width": 978
-    },
-    "apps/gui_textpad.png": {
-      "height": 544,
-      "mean_gray": 245.2,
-      "phash": "293d29fcf1f4f001",
-      "sha256": "ce9803fbf291dbf49e588f2e42478040fa0b90d9b4ab579426b8a8438d402956",
-      "width": 602
-    },
-    "apps/gui_sketchpad.png": {
-      "height": 827,
-      "mean_gray": 242.3,
-      "phash": "737673644da40d8b",
-      "sha256": "e660cb6e4dcc2dff5f5ee6217d7e887ef7732efb3dcb43d978ee4c02b0ce9a52",
-      "width": 1138
     },
     "apps/gui_photo_gallery.png": {
       "height": 812,
@@ -105,6 +98,13 @@
       "phash": "33f45ff6015c4d81",
       "sha256": "eafb6c77939ec0fe07c64998db4cfffe11319cdea8499350682546fa566f0016",
       "width": 1042
+    },
+    "apps/gui_text_editor.png": {
+      "height": 544,
+      "mean_gray": 245.2,
+      "phash": "293d29fcf1f4f001",
+      "sha256": "ce9803fbf291dbf49e588f2e42478040fa0b90d9b4ab579426b8a8438d402956",
+      "width": 602
     },
     "apps/gui_todo_board.png": {
       "height": 692,
@@ -527,7 +527,7 @@
       "width": 626
     }
   },
-  "generated": "2026-10-11T05:48:56Z",
+  "generated": "2026-10-13T05:38:49Z",
   "generator": "scripts/visual_regression.py",
   "lane": "windows",
   "schema": "native-gui-visual-baselines/1",
