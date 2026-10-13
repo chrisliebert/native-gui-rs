@@ -39,7 +39,16 @@ pub struct LogViewerApp {
     pub following_tail: bool,
     pub filter_text: String,
     pub filter_severity: Option<Severity>,
-    row_widgets: Vec<(WidgetId, WidgetId, u64)>,
+    row_widgets: Vec<RowWidget>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct RowWidget {
+    row: WidgetId,
+    severity_indicator: WidgetId,
+    button: WidgetId,
+    id: u64,
+    visible: bool,
 }
 
 impl Default for LogViewerApp {
@@ -98,7 +107,7 @@ impl LogViewerApp {
     pub fn row_widget_for_entry(&self, entry_id: u64) -> Option<WidgetId> {
         self.row_widgets
             .iter()
-            .find_map(|(_, widget, id)| (*id == entry_id).then_some(*widget))
+            .find_map(|rw| (rw.id == entry_id && rw.visible).then_some(rw.button))
     }
 
     pub fn open_file<B: Backend>(&mut self, ui: &mut Ui<B>, path: PathBuf) -> GuiResult<()> {
@@ -155,54 +164,64 @@ impl LogViewerApp {
         let entries: Vec<_> = visible_ids
             .iter()
             .filter_map(|id| self.model.rows().iter().find(|entry| entry.id == *id))
+            .take(25)
             .collect();
-        let desired_ids: Vec<_> = entries.iter().map(|entry| entry.id).collect();
-        let current_ids: Vec<_> = self.row_widgets.iter().map(|(_, _, id)| *id).collect();
+        for (i, entry) in entries.iter().enumerate() {
+            let label = severity_label(entry.severity);
+            let first_line = entry.text.lines().next().unwrap_or("");
+            let message = first_line
+                .strip_prefix(label)
+                .unwrap_or(first_line)
+                .trim_start();
+            let button_text = format!("#{:04}  {:<7} {message}", entry.id, label);
 
-        if desired_ids != current_ids {
-            let append_from = if desired_ids.starts_with(&current_ids) {
-                Some(current_ids.len())
-            } else if current_ids.len() > desired_ids.len()
-                && current_ids[current_ids.len() - desired_ids.len()..] == desired_ids
-            {
-                let removed = current_ids.len() - desired_ids.len();
-                for (row, _, _) in self.row_widgets.drain(..removed) {
-                    ui.remove(row)?;
+            if i < self.row_widgets.len() {
+                let row_item = &mut self.row_widgets[i];
+                row_item.id = entry.id;
+                ui.set_text(row_item.button, &button_text)?;
+                ui.set_background_color(
+                    row_item.severity_indicator,
+                    severity_color(entry.severity),
+                )?;
+                ui.set_tooltip(row_item.button, &entry.text)?;
+                if !row_item.visible {
+                    ui.show(row_item.row)?;
+                    row_item.visible = true;
                 }
-                Some(current_ids.len() - removed)
             } else {
-                for (row, _, _) in self.row_widgets.drain(..) {
-                    ui.remove(row)?;
-                }
-                Some(0)
-            };
+                let row_name = format!("Log entry row {}", entry.id);
+                let row = child(ui, c.rows, WidgetKind::Container, &row_name)?;
+                ui.set_container_direction(row, ContainerDirection::Horizontal)?;
+                ui.set_container_gap(row, 8)?;
 
-            if let Some(start) = append_from {
-                for entry in entries.iter().skip(start) {
-                    let label = severity_label(entry.severity);
-                    let first_line = entry.text.lines().next().unwrap_or("");
-                    let message = first_line
-                        .strip_prefix(label)
-                        .unwrap_or(first_line)
-                        .trim_start();
-                    let row_name = format!("Log entry row {}", entry.id);
-                    let row = child(ui, c.rows, WidgetKind::Container, &row_name)?;
-                    ui.set_container_direction(row, ContainerDirection::Horizontal)?;
-                    ui.set_container_gap(row, 8)?;
+                let severity_indicator =
+                    child(ui, row, WidgetKind::Container, &format!("{label} severity"))?;
+                ui.set_size(severity_indicator, 10, 30)?;
+                ui.set_background_color(
+                    severity_indicator,
+                    severity_color(entry.severity),
+                )?;
 
-                    let severity_indicator =
-                        child(ui, row, WidgetKind::Container, &format!("{label} severity"))?;
-                    ui.set_size(severity_indicator, 10, 30)?;
-                    ui.set_background_color(severity_indicator, severity_color(entry.severity))?;
+                let name = format!("Log entry {}", entry.id);
+                let button = child(ui, row, WidgetKind::Button, &name)?;
+                ui.set_text(button, &button_text)?;
+                ui.set_size(button, 900, 30)?;
+                ui.set_label_alignment(button, LabelAlignment::Left)?;
+                ui.set_tooltip(button, &entry.text)?;
+                self.row_widgets.push(RowWidget {
+                    row,
+                    severity_indicator,
+                    button,
+                    id: entry.id,
+                    visible: true,
+                });
+            }
+        }
 
-                    let name = format!("Log entry {}", entry.id);
-                    let button = child(ui, row, WidgetKind::Button, &name)?;
-                    ui.set_text(button, &format!("#{:04}  {:<7} {message}", entry.id, label))?;
-                    ui.set_size(button, 900, 30)?;
-                    ui.set_label_alignment(button, LabelAlignment::Left)?;
-                    ui.set_tooltip(button, &entry.text)?;
-                    self.row_widgets.push((row, button, entry.id));
-                }
+        for row_item in self.row_widgets.iter_mut().skip(entries.len()) {
+            if row_item.visible {
+                ui.hide(row_item.row)?;
+                row_item.visible = false;
             }
         }
 
@@ -438,7 +457,8 @@ impl<B: Backend> App<B> for LogViewerApp {
                 if let Some(index) = self
                     .row_widgets
                     .iter()
-                    .position(|(_, button, _)| *button == widget_id)
+                    .filter(|rw| rw.visible)
+                    .position(|rw| rw.button == widget_id)
                 {
                     self.model
                         .select_visible(Some(index))

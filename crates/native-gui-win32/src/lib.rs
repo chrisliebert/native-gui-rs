@@ -19129,6 +19129,7 @@ mod tests {
         ui.hide(grid2).expect("grid2 hidden");
         ui.set_layout_root(window).expect("layout root");
         ui.set_size(window, 960, 600).expect("window size");
+        ui.set_flex_grow(split, 1.0).expect("split flex");
         ui.show(window).expect("show");
 
         ui.set_data_list_items(
