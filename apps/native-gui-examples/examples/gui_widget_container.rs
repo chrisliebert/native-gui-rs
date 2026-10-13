@@ -42,8 +42,11 @@ fn main() {
     ui.attach(window, container).expect("attach container");
     ui.attach(container, label).expect("attach label");
     ui.attach(container, button).expect("attach button");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
     ui.set_flex_grow(label, 1.0).expect("label should grow");
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 480, 200).expect("set window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

@@ -125,8 +125,11 @@ fn main() {
     ui.attach(toolbar_row, toolbar).expect("attach toolbar");
     ui.attach(container, grid).expect("attach grid");
     ui.attach(container, status).expect("attach status");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
+    ui.set_flex_grow(grid, 1.0).expect("grid should grow");
     ui.set_layout_root(window).expect("set layout root");
-    ui.set_size(window, 860, 520).expect("set window size");
+    ui.set_size(window, 640, 320).expect("set window size");
 
     let mut table = TaskTable::sample();
     ui.set_data_grid_rows(grid, &table.rows())
