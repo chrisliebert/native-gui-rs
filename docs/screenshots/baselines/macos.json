@@ -2,10 +2,10 @@
   "algorithm": "phash-dct-64-g32",
   "files": {
     "apps/gui_batch_renamer.png": {
-      "height": 1664,
-      "mean_gray": 251.6,
-      "phash": "3c23e1e0fc3bd0e1",
-      "sha256": "9939d8f80a78401d7433924f78956d2117e76982d3ca2e30f02399f15dc3bb1b",
+      "height": 1670,
+      "mean_gray": 247.6,
+      "phash": "0f3e3f4bb443c1a1",
+      "sha256": "cb54871be867a7ab8dcee09e042120027ece4cb6b98fb0b25b483bb8f593746e",
       "width": 1600
     },
     "apps/gui_calculator.png": {
@@ -17,17 +17,24 @@
     },
     "apps/gui_controls_lab.png": {
       "height": 1304,
-      "mean_gray": 251.0,
-      "phash": "c40ff133b1a0cecd",
-      "sha256": "94d5d2aca11be922a557e56f1e1b6ff79b49699c07d28e60061ba1d14d93d44a",
+      "mean_gray": 250.6,
+      "phash": "8c8373b3b1a0cecd",
+      "sha256": "f25511c475d180a1cd6cb60870bf32593b3edd39de6dbc85824e84f255c9060f",
       "width": 1800
     },
     "apps/gui_csv_editor.png": {
       "height": 1504,
-      "mean_gray": 251.6,
-      "phash": "c1e9cde0cce0ccf1",
-      "sha256": "b61e1511a9e45619fbaf803679c2dc1ca1a54e16179b02b7eded545e997797b4",
+      "mean_gray": 244.9,
+      "phash": "07e1ed88f9f14c07",
+      "sha256": "2b8c16ce67970cc21431898bbe076f187f75d4f2fd56e2fe559f70fee0076376",
       "width": 2080
+    },
+    "apps/gui_drawing_board.png": {
+      "height": 1624,
+      "mean_gray": 243.7,
+      "phash": "7307c627f88507d9",
+      "sha256": "e66231bc6d41bb984ae51ff9f81605fbd5d73ec5f8774f52f07d9ed12bc4bd65",
+      "width": 2240
     },
     "apps/gui_example_browser.png": {
       "height": 1664,
@@ -45,9 +52,9 @@
     },
     "apps/gui_http_inspector.png": {
       "height": 1424,
-      "mean_gray": 250.4,
-      "phash": "b4f0e90c2e2ef4a5",
-      "sha256": "9cfaae87d2f2a832313f8708574aa8df6380fa59162580afef04c87113ead0ca",
+      "mean_gray": 248.0,
+      "phash": "f4f1e13fc00a5ec1",
+      "sha256": "c9e054853c919b91f99f33bfc3daef8e8c51e05bb8493c519d36215d48d633f9",
       "width": 1760
     },
     "apps/gui_job_runner.png": {
@@ -59,31 +66,17 @@
     },
     "apps/gui_log_viewer.png": {
       "height": 1624,
-      "mean_gray": 241.8,
-      "phash": "cf8cf9cb39e10415",
-      "sha256": "990770cb4e582e364a386ed30efbf00b9f9327cd4bc3148b2ab0fe896665fba2",
+      "mean_gray": 241.4,
+      "phash": "eed8bbec010344dd",
+      "sha256": "134655fcbe1cf94deb5b823a8c1707e8c64e5cdfb4cf4e2873b9856aacc4516f",
       "width": 1920
     },
-    "apps/gui_markpad.png": {
+    "apps/gui_markdown_editor.png": {
       "height": 1476,
-      "mean_gray": 236.0,
-      "phash": "a7936b46990707d9",
-      "sha256": "2a83cb918bfd16aa9fb617c7bf84e36f921cdf905ce7f052b5f6dde03a9f0f92",
+      "mean_gray": 241.2,
+      "phash": "8e0361837e0f99f9",
+      "sha256": "2852357809fed21e6e884e982c0d9eb660a144bcde9f33d54a6d717079995f32",
       "width": 1920
-    },
-    "apps/gui_textpad.png": {
-      "height": 1092,
-      "mean_gray": 229.1,
-      "phash": "ac3c72a95e2523b5",
-      "sha256": "f0b8fd49ab897b5467179768a1f6cd2eff3ed2c63d689886bcd11a2f7e25d250",
-      "width": 1200
-    },
-    "apps/gui_sketchpad.png": {
-      "height": 1624,
-      "mean_gray": 243.9,
-      "phash": "33c6e631f88507d9",
-      "sha256": "bbd8ca0e598068775e639b839ac28169db5c9a34604eefd95a03efa44178a22c",
-      "width": 2240
     },
     "apps/gui_photo_gallery.png": {
       "height": 1544,
@@ -100,11 +93,18 @@
       "width": 1280
     },
     "apps/gui_sqlite_explorer.png": {
-      "height": 1464,
-      "mean_gray": 248.1,
-      "phash": "33f4f8e43fad8041",
-      "sha256": "f2ba9ae86571789c32c51819e1d559babd1ecac41c7ad1d6c0e79d92e773fae9",
+      "height": 1532,
+      "mean_gray": 247.0,
+      "phash": "3332f6e036bf8845",
+      "sha256": "9dd68fd243a7b6dde19b1d18f8ea75de077666cf3409322f6b6df6b42ebe73b9",
       "width": 2048
+    },
+    "apps/gui_text_editor.png": {
+      "height": 1092,
+      "mean_gray": 229.2,
+      "phash": "ac3872a9de21a3b5",
+      "sha256": "39cb26b38953cd3703688332ca8ee55ebbef2d7552dc8c50a9475861aa2d01e8",
+      "width": 1200
     },
     "apps/gui_todo_board.png": {
       "height": 1344,
@@ -115,16 +115,16 @@
     },
     "apps/gui_wizard.png": {
       "height": 1104,
-      "mean_gray": 31.4,
-      "phash": "87f8078c070f1f1f",
-      "sha256": "4585193372b4215fabcec60694c3818a0c7a82b5ae8c80d36137882c99214186",
+      "mean_gray": 32.0,
+      "phash": "9f3c0788e10f1f0f",
+      "sha256": "bb9952b4d52383a102a8e5db90b8a02f66275dfdf2ff5780e1167df4b4fab91c",
       "width": 1440
     },
     "apps/gui_wysiwyg_editor.png": {
       "height": 1332,
-      "mean_gray": 250.0,
-      "phash": "f300f96609eafb05",
-      "sha256": "7f773d13029006fc46e1708c05965c3f2ddd94e8705e6de58b1b145fe8e6afd3",
+      "mean_gray": 248.7,
+      "phash": "802619f6f1f3db05",
+      "sha256": "671fb7113c5709b2a361465705710f64a349eb1c040f04b2f3604cb2258aeea1",
       "width": 1920
     },
     "showcase/gui_csv_editor/apply-cell.png": {
@@ -449,6 +449,13 @@
       "sha256": "be0a3e5cbad938eeb8e257a322439b7b19139f5c0433c469d90055ea75757e9d",
       "width": 1600
     },
+    "widgets/gui_gpu_paint.png": {
+      "height": 1344,
+      "mean_gray": 116.5,
+      "phash": "5c3930abe38dad51",
+      "sha256": "581b939edad87cac1d44998bd05b74cff0ea336c97646476c3c882c60ff5e0c0",
+      "width": 1920
+    },
     "widgets/gui_keyboard.png": {
       "height": 1264,
       "mean_gray": 248.2,
@@ -659,6 +666,13 @@
       "sha256": "f4f99715418ab1580fb695eb6be0560727f5bdad1eae34807dd571329fad66d0",
       "width": 1600
     },
+    "widgets/gui_widget_metal_canvas.png": {
+      "height": 1344,
+      "mean_gray": 114.6,
+      "phash": "44a330abb38faf51",
+      "sha256": "74df0cd200e5dfac02101f650326eb11f1f61309492736c9da1667b2f9e5bd7a",
+      "width": 1920
+    },
     "widgets/gui_widget_progress_bar.png": {
       "height": 1264,
       "mean_gray": 254.5,
@@ -751,7 +765,7 @@
       "width": 1600
     }
   },
-  "generated": "2026-10-12T00:55:28Z",
+  "generated": "2026-10-13T05:38:49Z",
   "generator": "scripts/visual_regression.py",
   "lane": "macos",
   "schema": "native-gui-visual-baselines/1",
