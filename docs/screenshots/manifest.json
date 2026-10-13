@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-12T04:29:38.168386+00:00",
+  "last_updated": "2026-10-13T05:28:31.156560+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -300,6 +300,30 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_download_manager.png",
           "size_bytes": 21557
+        }
+      }
+    },
+    {
+      "id": "gui_drawing_board",
+      "title": "Drawing Board",
+      "category": "application",
+      "description": "Drawing Board raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
+      "widget_doc": "prds/prd-paint-app.md",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/apps/gui_drawing_board.png",
+          "size_bytes": 20056
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/apps/gui_drawing_board.png",
+          "size_bytes": 540600
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/apps/gui_drawing_board.png",
+          "size_bytes": 17821
         }
       }
     },
@@ -708,30 +732,6 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_process_monitor.png",
           "size_bytes": 16368
-        }
-      }
-    },
-    {
-      "id": "gui_drawing_board",
-      "title": "Drawing Board",
-      "category": "application",
-      "description": "Drawing Board raster editor: tool palette, brush size, color swatches, a retained drawing surface with undo/redo, Save/Save As flows, and the unsaved-changes close guard.",
-      "widget_doc": "prds/prd-paint-app.md",
-      "platforms": {
-        "windows": {
-          "status": "captured",
-          "path": "screenshots/windows/apps/gui_drawing_board.png",
-          "size_bytes": 20056
-        },
-        "macos": {
-          "status": "captured",
-          "path": "screenshots/macos/apps/gui_drawing_board.png",
-          "size_bytes": 540600
-        },
-        "linux": {
-          "status": "captured",
-          "path": "screenshots/linux/apps/gui_drawing_board.png",
-          "size_bytes": 17821
         }
       }
     },
