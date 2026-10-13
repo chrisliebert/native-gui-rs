@@ -37,6 +37,8 @@ fn main() {
     ui.attach(container, list_view).expect("attach list view");
     ui.set_min_size(list_view, 320, 180)
         .expect("list view minimum size");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
     ui.set_flex_grow(list_view, 1.0)
         .expect("list view should grow");
     ui.set_data_list_items(
@@ -47,6 +49,7 @@ fn main() {
     ui.set_selected_index(list_view, 1)
         .expect("set list view selection");
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 480, 280).expect("set window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

@@ -817,7 +817,7 @@ const PFM_STARTINDENT: u32 = 0x0000_0001;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
-#[allow(non_snake_case)]
+#[allow(non_snake_case, clippy::upper_case_acronyms)]
 struct CHARRANGE {
     cpMin: i32,
     cpMax: i32,
@@ -849,7 +849,7 @@ struct CHARFORMAT2W {
 }
 
 #[repr(C)]
-#[allow(non_snake_case)]
+#[allow(non_snake_case, clippy::upper_case_acronyms)]
 struct PARAFORMAT {
     cbSize: u32,
     dwMask: u32,
@@ -4758,9 +4758,11 @@ impl IRawElementProviderSimple_Impl for NativeGuiUiaProvider_Impl {
                 let text =
                 // SAFETY: The HWND is live on the UI thread; window_text returns owned Rust String.
                 unsafe { window_text(self.handle()) };
-                (!text.is_empty())
-                    .then(|| variant_bstr(&text))
-                    .unwrap_or_default()
+                if !text.is_empty() {
+                    variant_bstr(&text)
+                } else {
+                    Default::default()
+                }
             }
             _ => VARIANT::default(),
         };
@@ -5844,7 +5846,7 @@ impl Win32Backend {
 
     /// Reports native timer capabilities, supporting `NATIVE_GUI_DISABLE_TIMERS=1` override.
     pub fn timer_capabilities_impl(&self) -> TimerCapabilities {
-        if std::env::var("NATIVE_GUI_DISABLE_TIMERS").map_or(false, |val| val == "1") {
+        if std::env::var("NATIVE_GUI_DISABLE_TIMERS").is_ok_and(|val| val == "1") {
             TimerCapabilities::none()
         } else {
             TimerCapabilities {
@@ -6016,7 +6018,7 @@ impl Win32Backend {
             anchor_hwnd,
         )?;
 
-        self.window_options.insert(widget_id, options.clone());
+        self.window_options.insert(widget_id, *options);
         if let Some(owner_id) = options.transient_for {
             self.transient_parents.insert(widget_id, owner_id);
         } else {
@@ -7505,6 +7507,10 @@ impl Backend for Win32Backend {
             uia_notify_text_changed(hwnd, &text);
         }
         Ok(())
+    }
+
+    fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        self.set_placeholder_text(widget_id, text)
     }
 
     fn set_label_alignment(
@@ -15993,7 +15999,7 @@ const SF_RTF: usize = 0x0002;
 const SFF_SELECTION: usize = 0x8000;
 
 #[repr(C, packed(4))]
-#[allow(non_snake_case)]
+#[allow(non_snake_case, clippy::upper_case_acronyms)]
 struct EDITSTREAM {
     dwCookie: usize,
     dwError: u32,
@@ -19167,9 +19173,13 @@ mod tests {
             a.0 < b.2 && b.0 < a.2 && a.1 < b.3 && b.1 < a.3
         };
 
+        for child in [tab_bar, toolbar, split, progress, status] {
+            println!("{:?}: {:?}", child, ui.widget(child).map(|w| (w.kind, w.position, w.size)));
+        }
         let split_rect = rect_of(&ui, split);
         let progress_rect = rect_of(&ui, progress);
         let status_rect = rect_of(&ui, status);
+        println!("split: {split_rect:?}, progress: {progress_rect:?}, status: {status_rect:?}");
         assert!(
             !overlaps(split_rect, progress_rect),
             "split {split_rect:?} must not cover the progress bar {progress_rect:?}"
@@ -24290,14 +24300,14 @@ mod tests {
             if answer.0 == 0 {
                 0
             } else {
-                image_list.himl.0 as isize
+                image_list.himl.0
             }
         };
         let tracked = |ui: &Ui<Win32Backend>, widget_id: WidgetId| {
             ui.backend()
                 .button_icons
                 .get(&widget_id)
-                .map(|list| list.0 as isize)
+                .map(|list| list.0)
                 .unwrap_or_default()
         };
 
@@ -24655,7 +24665,7 @@ mod tests {
             .rich_text_images
             .is_empty());
 
-        ui.set_rich_text_images(rich_text, &[img.clone()])
+        ui.set_rich_text_images(rich_text, std::slice::from_ref(&img))
             .expect("set images");
 
         let spec = ui.widget(rich_text).expect("widget");
