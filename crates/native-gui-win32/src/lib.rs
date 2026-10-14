@@ -261,6 +261,19 @@ fn to_wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// Win32 string APIs stop at the first UTF-16 NUL. Callers must reject an
+/// embedded NUL before [`to_wide`], or `SetWindowTextW` / `EM_SETCUEBANNER`
+/// silently drop the suffix (B-1159).
+fn reject_embedded_nul(text: &str) -> GuiResult<()> {
+    if text.contains('\0') {
+        Err(GuiError::Backend(
+            "text cannot contain an embedded NUL".to_owned(),
+        ))
+    } else {
+        Ok(())
+    }
+}
+
 /// `TBBUTTON.fsStyle` for one toolbar row (NPC-008a): auto-sized buttons that
 /// show their text unless the tool is icon-only and has real art (B-483);
 /// checkable tools add `BTNS_CHECK`, radio members add `BTNS_GROUP` so the
@@ -7436,6 +7449,9 @@ impl Backend for Win32Backend {
     }
 
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        // Before any owned copy or native encode: a NUL would truncate the
+        // control while the caller still believes the suffix was stored.
+        reject_embedded_nul(text)?;
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -13813,6 +13829,8 @@ impl Win32Backend {
         if widget.kind != WidgetKind::TextInput {
             return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
         }
+        // EM_SETCUEBANNER is a NUL-terminated wide string; reject before encode.
+        reject_embedded_nul(text)?;
         let wide = to_wide(text);
         // SAFETY: The edit HWND is live on the UI thread; synchronous EM_SETCUEBANNER parameters obey that control message's ABI and the null-terminated wide string remains valid through the call.
         unsafe {
@@ -16235,6 +16253,24 @@ pub(crate) unsafe fn capture_hwnd_rgba(
 mod tests {
     use super::*;
     use native_gui_core::{CanvasRect, Ui};
+
+    #[test]
+    fn embedded_nul_is_rejected_before_native_encode() {
+        let err = reject_embedded_nul("visible\0hidden").expect_err("NUL must be rejected");
+        assert!(
+            matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")),
+            "unexpected error: {err:?}"
+        );
+        assert!(reject_embedded_nul("visible").is_ok());
+        assert!(reject_embedded_nul("line\nbreak").is_ok());
+        // The encode itself still terminates; the guard is what stops a
+        // suffix from being dropped by SetWindowTextW / EM_SETCUEBANNER.
+        assert_eq!(to_wide("visible"), {
+            let mut units: Vec<u16> = "visible".encode_utf16().collect();
+            units.push(0);
+            units
+        });
+    }
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Accessibility::AccessibleObjectFromWindow;
     use windows::Win32::UI::Controls::LVM_GETCOLUMNW;
