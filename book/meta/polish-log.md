@@ -2,6 +2,28 @@
 
 ## Maintenance updates
 
+### MetalCanvas sync and input-hardening entries (2026-10-14 UTC, B-1155 / B-1159 / B-1160)
+
+- The book now describes `WidgetKind::MetalCanvas` as a shipped native Apple
+  Silicon surface (`CAMetalLayer`, `metal_surface` capability,
+  `Ui::metal_canvas_handle`): Chapter 14's GPU-boundary section, Chapter 21's
+  intro plus its AppKit mapping table (now 33 variants — the stale "27-variant"
+  count missed `MetalCanvas` entirely and also dropped `RichText`, which is
+  listed as not-yet-mapped rather than omitted), the CAP-026 rows of Chapters
+  22 and 35, a new Appendix A row, and the Cocoa and CAP-026 rows of Appendix
+  C. Work that is still planned is now consistently worded as the
+  `VulkanCanvas`-to-Metal fallback bridge (M17).
+- Chapter 17 records the transactional string-setter contract, and Chapters
+  39/40 document the core's rejection of user-supplied strings containing an
+  embedded NUL (B-1159/B-1160), the Win32 `WM_DROPFILES` null-handle guard,
+  and the `pen-test` skill — now in Chapter 34's skill table and the source
+  map — with Chapter 40 linking the 2026-10-14 security-audit record.
+- Verification: `scripts/check_book.py` (0 issues), `--pages` re-measurement
+  (120,176 words / 400.6 pages) reflected in the OUTLINE per-chapter rows
+  (Chapters 14/17/21/34/35/39/40, Appendix A) and section totals; source map
+  rows updated for Chapters 14/17/21/34/39/40; `book/README.md` last-synced
+  date updated to 2026-10-14.
+
 ### Log Viewer severity colors (2026-10-11 UTC, B-1151)
 
 - Log entries now use severity-colored markers (blue for Info, yellow for Warn,
