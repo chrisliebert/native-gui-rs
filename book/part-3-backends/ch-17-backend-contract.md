@@ -154,6 +154,19 @@ GTK) derives from the table today. A method that
 *cannot exist* on a lane yet — like a folder picker or an image fit mode — takes a
 **capability-refusing default**, discussed below.
 
+Beyond the per-call guards, the shared core gives the string setters
+**transactional semantics** (B-1159, B-1160): `Ui::set_text`,
+`Ui::set_placeholder_text`, `Ui::set_tab_items`, `Ui::set_image_source`,
+`Ui::set_tooltip`, `Ui::set_accessible_name`, and `Ui::set_accessible_description`
+capture the previous `WidgetSpec` value and restore it when the backend call
+fails, so a refused or failed update never leaves the model holding a string the
+control never received. The same core layer validates user-supplied strings
+before any backend sees them: an embedded NUL byte — which native string APIs
+such as `SetWindowTextW`, GTK C strings, and `NSString` silently truncate — is
+rejected with an error naming the violation. The Win32 lane repeats the
+validation at its own entry points and refuses a null drop handle in
+`WM_DROPFILES`; Chapter 40 covers the audit behind these rules.
+
 Two newer families belong to this group by name: the **tool-strip setters**
 (`set_toolbar_items`, `set_toolbar_orientation` — NPC-007; refusal-by-default until a
 lane composes a toolbar, Chapter 5) and the **picker data setters**
@@ -247,10 +260,13 @@ fn set_canvas_scene(&mut self, id: WidgetId, scene: &CanvasScene) -> GuiResult<(
 fn set_canvas_surface(&mut self, id: WidgetId, surface: &CanvasSurface) -> GuiResult<()>; // default: UnsupportedWidget
 fn draw_demo_cube(&mut self, id: WidgetId) -> GuiResult<()>;
 fn get_vulkan_canvas_handle(&self, id: WidgetId) -> GuiResult<VulkanCanvasHandle>;
+fn metal_canvas_handle(&self, id: WidgetId) -> GuiResult<MetalCanvasHandle>;
 ```
 
 The handle enum is where platform difference becomes data (Chapter 14) — one
-variant per native surface kind plus Mock's token.
+variant per native surface kind plus Mock's token. The `MetalCanvas` handle is
+a struct instead of an enum — `NSView`, `CAMetalLayer`, and `MTLDevice`
+pointers — because the surface is Cocoa-only (Chapter 21).
 
 Display and monitor metrics ride the same group: `display_capabilities()`,
 `displays()`, and `primary_display()` (CAP-005) report monitor work areas and scale
