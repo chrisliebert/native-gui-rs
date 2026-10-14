@@ -46,18 +46,54 @@ impl FileIdentity {
         })
     }
 
-    #[cfg(windows)]
-    pub fn from_metadata(meta: &fs::Metadata) -> Option<Self> {
-        use std::os::windows::fs::MetadataExt;
-        Some(Self {
-            dev: meta.creation_time(),
-            ino: meta.last_write_time(),
-        })
-    }
-
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(not(unix))]
     pub fn from_metadata(_meta: &fs::Metadata) -> Option<Self> {
         None
+    }
+
+    #[cfg(windows)]
+    pub fn from_file(file: &File) -> io::Result<Self> {
+        use std::os::windows::io::AsRawHandle;
+
+        #[repr(C)]
+        #[derive(Default)]
+        struct ByHandleFileInformation {
+            dw_file_attributes: u32,
+            ft_creation_time_low: u32,
+            ft_creation_time_high: u32,
+            ft_last_access_time_low: u32,
+            ft_last_access_time_high: u32,
+            ft_last_write_time_low: u32,
+            ft_last_write_time_high: u32,
+            dw_volume_serial_number: u32,
+            n_file_size_high: u32,
+            n_file_size_low: u32,
+            n_number_of_links: u32,
+            n_file_index_high: u32,
+            n_file_index_low: u32,
+        }
+
+        extern "system" {
+            fn GetFileInformationByHandle(
+                handle: *mut std::ffi::c_void,
+                info: *mut ByHandleFileInformation,
+            ) -> i32;
+        }
+
+        let mut info = ByHandleFileInformation::default();
+        let handle = file.as_raw_handle();
+        // SAFETY: `handle` is an open OS handle borrowed from `file`;
+        // `info` points to a valid, stack-allocated `ByHandleFileInformation` struct.
+        let success = unsafe { GetFileInformationByHandle(handle as *mut _, &mut info) };
+        if success == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let file_index =
+            ((info.n_file_index_high as u64) << 32) | (info.n_file_index_low as u64);
+        Ok(Self {
+            dev: info.dw_volume_serial_number as u64,
+            ino: file_index,
+        })
     }
 
     pub fn from_path_no_follow(path: &Path) -> Result<Self, GuardedRenameError> {
@@ -71,11 +107,38 @@ impl FileIdentity {
         if meta.file_type().is_symlink() {
             return Err(GuardedRenameError::SymlinkRejected(path.to_path_buf()));
         }
-        Self::from_metadata(&meta).ok_or_else(|| {
-            GuardedRenameError::UnsupportedCapability(
-                "File identity not supported on this platform/volume".into(),
-            )
-        })
+
+        #[cfg(unix)]
+        {
+            Self::from_metadata(&meta).ok_or_else(|| {
+                GuardedRenameError::UnsupportedCapability(
+                    "File identity not supported on this platform/volume".into(),
+                )
+            })
+        }
+
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+            const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+
+            let file = OpenOptions::new()
+                .read(true)
+                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+                .open(path)
+                .map_err(|e| GuardedRenameError::Io(format!("Open for identity {}: {e}", path.display())))?;
+            Self::from_file(&file).map_err(|e| GuardedRenameError::Io(format!("Get identity {}: {e}", path.display())))
+        }
+
+        #[cfg(not(any(unix, windows)))]
+        {
+            Self::from_metadata(&meta).ok_or_else(|| {
+                GuardedRenameError::UnsupportedCapability(
+                    "File identity not supported on this platform/volume".into(),
+                )
+            })
+        }
     }
 }
 
@@ -166,6 +229,9 @@ impl AnchoredDirectory {
                 ));
             }
             ancestor.push(component);
+            if matches!(component, Component::Prefix(_)) {
+                continue;
+            }
             let meta = fs::symlink_metadata(&ancestor).map_err(|e| {
                 if e.kind() == io::ErrorKind::NotFound {
                     GuardedRenameError::DirectoryNotFound(ancestor.clone())
@@ -178,6 +244,21 @@ impl AnchoredDirectory {
             }
         }
 
+        #[cfg(windows)]
+        let dir_file = {
+            use std::os::windows::fs::OpenOptionsExt;
+            const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+            OpenOptions::new()
+                .read(true)
+                .write(true)
+                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                .open(path)
+        }
+        .map_err(|e| {
+            GuardedRenameError::Io(format!("Open directory {}: {e}", path.display()))
+        })?;
+
+        #[cfg(not(windows))]
         let dir_file = File::open(path).map_err(|e| {
             GuardedRenameError::Io(format!("Open directory {}: {e}", path.display()))
         })?;
@@ -412,9 +493,7 @@ impl AnchoredDirectory {
             )));
         }
 
-        let identity_before = FileIdentity::from_metadata(&meta_before).ok_or_else(|| {
-            GuardedRenameError::UnsupportedCapability("File identity unavailable".into())
-        })?;
+        let identity_before = FileIdentity::from_path_no_follow(&src_path)?;
 
         if let Some(expected) = expected_identity {
             if expected != identity_before {
@@ -434,9 +513,10 @@ impl AnchoredDirectory {
         let meta_after = fs::symlink_metadata(&dst_path).map_err(|e| {
             GuardedRenameError::Io(format!("Inspect destination {destination_name}: {e}"))
         })?;
-        let identity_after = FileIdentity::from_metadata(&meta_after).ok_or_else(|| {
-            GuardedRenameError::UnsupportedCapability("File identity unavailable".into())
-        })?;
+        if meta_after.file_type().is_symlink() {
+            return Err(GuardedRenameError::SymlinkRejected(dst_path));
+        }
+        let identity_after = FileIdentity::from_path_no_follow(&dst_path)?;
 
         if identity_after != identity_before {
             return Err(GuardedRenameError::SourceReplaced(format!(
