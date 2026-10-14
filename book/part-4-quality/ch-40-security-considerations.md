@@ -81,6 +81,23 @@ converting strings to native encodings or allocating buffers proportional to
 untrusted lengths. Never assume a control's native behavior is a substitute
 for application policy.
 
+Native GUI enforces this rule where the risk is sharpest. Native string APIs
+(`SetWindowTextW`, GTK C strings, `NSString`) truncate at the first NUL, so the
+shared core rejects user-supplied strings containing an embedded NUL before they
+reach a backend: `Ui::create` (text, placeholder, tooltip, image source), menu
+mutation (`add_submenu`, `create_menu_item`, `set_menu_item_text`),
+`show_confirm_dialog`, tray tooltips, `set_text`, `set_placeholder_text`,
+`set_tooltip`, `set_image_source`, `set_tab_items`, and the accessible-string
+setters all fail with an error naming the rejection (B-1159, B-1160). The string
+setters are transactional — they restore the previous `WidgetSpec` value when
+the backend call fails — so the model never holds a suffix the control never
+showed (Chapter 17). The Win32 lane repeats the validation at its own entry
+points and refuses a null drop handle in `WM_DROPFILES`. The repository records
+this audit in the [security audit entry](../../memories/repo/security-audit-2026-10-14.md)
+and re-runs it as an adversarial pass through the `pen-test` skill
+(Chapter 34). Your application policy still owns the rest: bidirectional
+control characters, length limits, and what counts as acceptable content.
+
 Image and document decoders expand attacker-controlled bytes into structured
 data and often large allocations. Keep decoder dependencies out of the shared
 GUI core unless the library itself needs them. For application-level image

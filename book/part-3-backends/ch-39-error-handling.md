@@ -103,6 +103,16 @@ These errors reflect external system failures outside the application's immediat
 
 These errors must be captured, logged, and surfaced to the user without corrupting application state.
 
+One `Backend`-shaped error is a validation answer rather than a system
+failure: the shared core rejects user-supplied strings containing an embedded
+NUL byte with `GuiError::Backend` at widget creation, menu mutation,
+`show_confirm_dialog`, tray tooltips, `set_tooltip`, `set_image_source`,
+`set_tab_items`, `set_placeholder_text`, `set_text`, and the accessible-string
+setters (B-1159, B-1160). Because the string setters restore the previous
+`WidgetSpec` value on any backend failure (Chapter 17), the model never stores
+a truncated string. Chapter 40 gives the input-validation guidance behind this
+rule.
+
 ---
 
 ## 4. Resource Exhaustion and Handle Limits

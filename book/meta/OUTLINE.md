@@ -40,7 +40,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 9.3 | polished* |
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 15.1 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 10.0 | polished* |
-| 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 5.6 | polished* |
+| 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 5.8 | polished* |
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 8.4 | polished* |
 | 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 6.5 | polished* |
 | 36 | Packaging, Distribution, and Shipping | `part-2-building-applications/ch-36-packaging-and-shipping.md` | 14 | 8.6 | draft |
@@ -50,14 +50,14 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 11.4 | polished* |
+| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 11.9 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 6.7 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 8.6 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 11.4 | polished* |
-| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 19.1 | polished* |
+| 21 | Cocoa: The Road to macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 19.5 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.5 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.9 | polished* |
-| 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 5.5 | draft |
+| 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 5.7 | draft |
 
 ## Part IV — Quality and Operations
 
@@ -69,7 +69,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.4 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.3 | polished* |
 | 38 | Debugging and Diagnostics | `part-4-quality/ch-38-debugging-and-diagnostics.md` | 14 | 6.5 | draft |
-| 40 | Security Considerations | `part-4-quality/ch-40-security-considerations.md` | 14 | 5.6 | polished* |
+| 40 | Security Considerations | `part-4-quality/ch-40-security-considerations.md` | 14 | 6.2 | polished* |
 
 ## Part V — Case Studies
 
@@ -85,14 +85,14 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 8.6 | current |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 7.9 | current |
+| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 8.7 | current |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 8.1 | current |
 
 ## Appendices
 
 | # | Appendix | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 4.5 | polished* |
+| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 4.6 | polished* |
 | B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 10.5 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 2.9 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |

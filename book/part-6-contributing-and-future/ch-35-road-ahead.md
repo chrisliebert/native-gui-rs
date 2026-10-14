@@ -219,7 +219,7 @@ without an appropriate legal basis.
   Vulkan is absent, and `WidgetKind::VulkanCanvas` returns
   `GuiError::UnsupportedCapability("vulkan_surface")`. CAP-026 capability
   discovery and policy APIs are implemented, and the native `MetalCanvas`
-  rendering and Metal remain planned; see the
+  surface has shipped on Cocoa (B-1155); the native diagnostic/2D fallback renderers for `VulkanCanvas` remain planned; see the
   [decision record](../../docs/decisions/cap-026-gpu-surface-contract.md).
   On macOS, plan core desktop controls as equal and verified, and treat GPU
   degradation as Mock-only until native fallback work lands.
