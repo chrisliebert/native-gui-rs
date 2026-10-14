@@ -118,8 +118,8 @@ and the planned competitive task benchmark epic with required Tauri and
 large-grid proof-point scope
 (B-769/B-779/B-782; B-770-B-778, B-780/B-781, B-783-B-785):
 40 chapters + 6 appendices + front matter + part intros = 55 content files,
-118,349 words ≈ **394.5 pages** (`python scripts/check_book.py --pages` is
-authoritative; re-measured 2026-10-07 after the EVENT-009 normalized pointer
+118,349 words ≈ **394.5 pages**; the current measurement is
+**120,176 words ≈ 400.6 pages** (`python scripts/check_book.py --pages` is authoritative; re-measured 2026-10-14 after the `MetalCanvas` sync (B-1155) and the input-hardening and pen-test entries (B-1159, B-1160); the 2026-10-07 EVENT-009 normalized pointer
 contract sync in Chapters 8/9/14/17 and Appendix B (B-1019), following the
 SAFETY-checker scope resync in Chapters 19/21, the toolbar accessible-name and
 tray-icon API sync in Chapters 5/37 and Appendices A/B, and the Cocoa
@@ -155,14 +155,14 @@ Part IV and book totals were re-measured after the additions.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.7 |
-| Part I | 68 | 38.1 |
-| Part II | 138 | 126.4 |
-| Part III | 104 | 74.7 |
-| Part IV | 68 | 64.5 |
-| Part V | 74 | 42.2 |
-| Part VI | 26 | 17.3 |
-| Appendices | 35 | 24.3 |
-| **Total** | **523** | **395.3** |
+| Part I | 68 | 38.4 |
+| Part II | 138 | 128.7 |
+| Part III | 104 | 76.4 |
+| Part IV | 68 | 65.3 |
+| Part V | 74 | 42.4 |
+| Part VI | 26 | 17.5 |
+| Appendices | 35 | 24.5 |
+| **Total** | **523** | **400.6** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

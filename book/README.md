@@ -6,7 +6,7 @@
 |---|---|
 | **Edition** | First edition, living manuscript |
 | **Tracks** | Native GUI `1.0.0` |
-| **Last synced** | 2026-10-02 |
+| **Last synced** | 2026-10-14 |
 | **Format** | Plain Markdown (`.md`), mdBook-compatible layout |
 | **License** | MIT, same as the project |
 
