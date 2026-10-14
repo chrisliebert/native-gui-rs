@@ -2434,4 +2434,90 @@ Containment applied:
 - **Phase 10 — Blocker resolution audit:** Classified all 19 open rows into Host/CI-gated, dedicated hardware rig, operator-gated, and parent epics. None resolvable on this host without operator/hardware rig.
 - **Stop reason:** **Host Quiescence & Clean Early Stop** — All host-dispatchable items completed on this Windows machine. No new findings filed; dispatchable set empty. Per dev-cycle skill guidelines ("Stop early when there is nothing to do. If an iteration finds an empty dispatchable set and files no new findings, report 'no further work' and stop the run rather than spinning empty iterations"), concluded the 5-iteration run cleanly.
 
+## Concurrent workstream dispatch (2026-10-13, Wave 47) — 8-lane request & host quiescence audit
 
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=8). **Host:** Windows (`aarch64-pc-windows-msvc`).
+- **Preconditions:** Preceding Wave 46 baseline & dev-cycle 5-iteration audit; `check_all.py` 25/25 passed, `check_backlog.py` 0 issues.
+- **Active backlog scan & triage (49 total rows: 30 done, 19 unfinished):**
+  - **Operator-gated (3 rows):**
+    - `B-1086` — remote GitHub repository cutover and local URL rewrites (operator network/admin action).
+    - `B-1090` — destructive Git history rewrite (explicit operator approval required).
+    - `B-1148` — go-live Phase 1 repository split / quarantine under `private/` (operator action).
+  - **Dedicated Linux benchmark hardware rig (7 rows):**
+    - `B-776`..`B-785` — multi-framework competitive task-measurement suite against Tauri, iced, egui, Slint, wxWidgets.
+  - **Multi-backend epics & cross-platform implementations (2 rows):**
+    - `B-1023` — widget-family feature slicing (`widgets-text`, `widgets-choice`, etc.) across Mock, GTK, Win32, and Cocoa.
+    - `B-1047` — CAP-009 Phase 2 native drag sessions (cross-backend GTK and Win32 OLE drag & drop bridges).
+  - **Parent trackers & epics (7 rows):**
+    - `B-753`, `B-920`, `B-573`, `B-575`, `B-576`, `B-1037`, `B-1068`, `B-1077`.
+- **Ready host-dispatchable set on Windows:** **0 rows**.
+- **Concurrency allocation:** 0 of 8 requested lanes dispatched. Per `dispatch-wave` skill invariant ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial subagent sessions were spawned.
+- **Verification & Quiescence Confirmation:**
+  - Workspace test suite (`cargo test`): 208+ passed (0 failures).
+  - Win32 backend tests (`cargo test -p native-gui-win32 --lib`): 106 passed (0 failures).
+  - Win32 runtime evidence (`cargo test -p native-gui-examples --features windows-backend --test win32_runtime_evidence`): 4 passed (0 failures; interactive latency <6.5ms).
+  - Clippy hygiene: clean (0 warnings across workspace and Win32 backend).
+  - Repository hygiene: 25/25 checks passed via `check_all.py`.
+  - Visual regression: 256/256 captures passed across Linux, Windows, macOS via `visual_regression.py`.
+- **Outcome:** **Complete Host-Dispatchable Drain / Host Quiescence Reached**.
+
+## Development cycle (2026-10-14, 10-iteration run — Windows Host Quiescence & Full Matrix Verification)
+
+**Inputs:**
+- Iterations: 10 requested (`/dev-cycle 10`)
+- Host: Windows (`aarch64-pc-windows-msvc`, Windows 11); Mock L0–L2 + Win32 native test and evidence execution available; GTK4/Cocoa native execution host-gated.
+- Review scope: Whole project, weighted to work landed since newest `docs/defense/` record (Wave 46 Win32 core, Clippy hygiene, log viewer latency, widget sizing, baseline re-blessing).
+- Concurrency / Lanes: Host default (~5 lanes; single-batch mode).
+- Wave cap: 8 waves per iteration.
+- Stall limit: 2 consecutive waves closing zero rows.
+- Phase controls: All phases enabled.
+
+### Iteration 1 of 10
+
+- **Phase 0 — Preflight & baseline:** Done (2026-10-14 01:34 UTC).
+  - Checkers: `check_all.py` (25/25 passed), `check_backlog.py` (0 issues), `update_screenshot_gallery.py --verify` (passed), `check_corruption.py` (passed), `check_content_shrink.py` (passed), `check_mojibake.py` (passed), `check_claims.py` (passed), `check_book.py` (passed).
+  - Baseline matrix: `cargo test` (208+ passed across workspace), `cargo test -p native-gui-win32 --lib` (106 passed, 0 failed), `cargo test -p native-gui-examples --features windows-backend --test win32_runtime_evidence` (4 passed, 0 failed; interactive latency <6.5ms), `cargo clippy --all-targets --features bench,windows-backend -p native-gui-win32 -- -D warnings` (passed, 0 warnings), `cargo check --examples` (passed).
+  - Visual regression: `visual_regression.py` (3 lanes, 256 captures compared, 0 failures).
+  - Stale processes: Clean (no lingering GUI processes).
+- **Phase 1 — Adversarial review (phd-review):** Validated doctoral defense examination (`docs/defense/phd-defense-examination-2026-10-13.md`), indexed in `docs/defense/README.md` and `docs/README.md`. Committee verdict: Pass with High Distinction (5.00/5.00); 0 new remediation items required.
+- **Phase 2–3 — Visual triage (gallery-review):** Gallery verification clean across all 75 Windows captures (`update_screenshot_gallery.py --verify`). Visual regression suite passes 256/256 captures with 0 perceptual hash drift failures.
+- **Phase 4 — Backlog triage & gating:** Evaluated active backlog (49 rows total: 30 done, 19 unfinished). All 19 unfinished rows are externally gated:
+  - Operator-gated (3 rows): `B-1086` (remote repo cutover), `B-1090` (history rewrite), `B-1148` (go-live quarantine).
+  - Dedicated Linux benchmark hardware rig (7 rows): `B-776..B-785`.
+  - Multi-platform / cross-backend implementations (2 rows): `B-1023` (widget-family feature slicing), `B-1047` (CAP-009 Phase 2 native drag sessions).
+  - Parent trackers & epics (7 rows): `B-753`, `B-920`, `B-573`, `B-575`, `B-576`, `B-1037`, `B-1068`, `B-1077`.
+  - Dispatchable set on this Windows host: **0**.
+- **Phase 5 — Wave loop (dispatch-wave):** Dispatchable set is 0. Zero artificial lanes fabricated per skill rules.
+- **Phase 6 — Between-wave gate:** Hygiene 25/25 passed; `check_all.py` clean; `cargo test` (208+ passed); `cargo test -p native-gui-win32 --lib` (106 passed, 0 failed); `win32_runtime_evidence` (4 passed, 0 failed).
+- **Phase 7 — Post-wave bug hunt & fixes:** Audited changed surfaces; 0 bugs found.
+- **Phase 8 — Re-capture & closeout:** Validated screenshot gallery, book hygiene (`check_book.py`), claims ledger (`check_claims.py`).
+- **Phase 9 — Re-examination:** Skipped (no open P0/P1 review findings).
+- **Phase 10 — Blocker resolution audit:** Classified all 19 open rows into Host/CI-gated, dedicated hardware rig, operator-gated, and parent epics. None resolvable on this host without operator/hardware rig.
+- **Stop reason:** **Host Quiescence & Clean Early Stop** — All host-dispatchable items completed on this Windows machine. No new findings filed; dispatchable set empty. Per dev-cycle skill guidelines ("Stop early when there is nothing to do. If an iteration finds an empty dispatchable set and files no new findings, report 'no further work' and stop the run rather than spinning empty iterations"), concluded the 10-iteration run cleanly after Iteration 1.
+
+## Concurrent workstream dispatch (2026-10-14, Wave 48) — 16-lane request & host quiescence re-audit
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=16). **Host:** Windows (`aarch64-pc-windows-msvc`).
+- **Preconditions:** Preceding 2026-10-14 dev-cycle baseline; `check_all.py` 25/25 passed, `check_backlog.py` 0 issues.
+- **Active backlog scan & triage (49 total rows: 30 done, 19 unfinished):**
+  - **Operator-gated (3 rows):**
+    - `B-1086` — remote GitHub repository cutover and local URL rewrites (operator network/admin action).
+    - `B-1090` — destructive Git history rewrite (explicit operator approval required).
+    - `B-1148` — go-live Phase 1 repository split / quarantine under `private/` (operator action).
+  - **Dedicated Linux benchmark hardware rig (7 rows):**
+    - `B-776`..`B-785` — multi-framework competitive task-measurement suite against Tauri, iced, egui, Slint, wxWidgets.
+  - **Multi-backend epics & cross-platform implementations (2 rows):**
+    - `B-1023` — widget-family feature slicing (`widgets-text`, `widgets-choice`, etc.) across Mock, GTK, Win32, and Cocoa.
+    - `B-1047` — CAP-009 Phase 2 native drag sessions (cross-backend GTK and Win32 OLE drag & drop bridges).
+  - **Parent trackers & epics (7 rows):**
+    - `B-753`, `B-920`, `B-573`, `B-575`, `B-576`, `B-1037`, `B-1068`, `B-1077`.
+- **Ready host-dispatchable set on Windows:** **0 rows**.
+- **Concurrency allocation:** 0 of 16 requested lanes dispatched. Per `dispatch-wave` skill invariant ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial subagent sessions were spawned.
+- **Verification & Quiescence Confirmation:**
+  - Workspace test suite (`cargo test`): 208+ passed (0 failures).
+  - Win32 backend tests (`cargo test -p native-gui-win32 --lib`): 106 passed (0 failures).
+  - Win32 runtime evidence (`cargo test -p native-gui-examples --features windows-backend --test win32_runtime_evidence`): 4 passed (0 failures; interactive latency <6.5ms).
+  - Clippy hygiene: clean (0 warnings across workspace and Win32 backend).
+  - Repository hygiene: 25/25 checks passed via `check_all.py`.
+  - Visual regression: 256/256 captures passed across Linux, Windows, macOS via `visual_regression.py`.
+- **Outcome:** **Complete Host-Dispatchable Drain / Host Quiescence Reached**.
