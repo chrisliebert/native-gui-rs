@@ -1519,6 +1519,19 @@ impl<B: Backend> Ui<B> {
         configure(&mut spec);
         spec.id = id;
 
+        if let Some(ref text) = spec.text {
+            Self::reject_embedded_nul(text)?;
+        }
+        if let Some(ref placeholder) = spec.placeholder_text {
+            Self::reject_embedded_nul(placeholder)?;
+        }
+        if let Some(ref tooltip) = spec.tooltip {
+            Self::reject_embedded_nul(tooltip)?;
+        }
+        if let Some(ref source) = spec.image_source {
+            Self::reject_embedded_nul(source)?;
+        }
+
         // A parent configured at creation time joins the adjacency index
         // exactly like an `attach` would (B-525).
         let configured_parent = spec.parent;
@@ -1619,6 +1632,7 @@ impl<B: Backend> Ui<B> {
     }
 
     pub fn add_submenu(&mut self, parent_id: MenuId, text: &str) -> GuiResult<MenuId> {
+        Self::reject_embedded_nul(text)?;
         let submenu_id = MenuId(self.next_menu_id);
         self.next_menu_id += 1;
         let slot_id = MenuItemId(self.next_menu_item_id);
@@ -1649,6 +1663,10 @@ impl<B: Backend> Ui<B> {
         text: &str,
         shortcut: Option<&str>,
     ) -> GuiResult<MenuItemId> {
+        Self::reject_embedded_nul(text)?;
+        if let Some(shortcut_text) = shortcut {
+            Self::reject_embedded_nul(shortcut_text)?;
+        }
         if !self.menus.contains_key(&menu_id) {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         }
@@ -1697,6 +1715,7 @@ impl<B: Backend> Ui<B> {
     /// item must already exist; a lane without a native mapping answers the
     /// typed `dynamic_menu_items` capability error.
     pub fn set_menu_item_text(&mut self, item_id: MenuItemId, text: &str) -> GuiResult<()> {
+        Self::reject_embedded_nul(text)?;
         if !self.menu_item_to_menu.contains_key(&item_id) {
             return Err(GuiError::Backend(format!(
                 "Menu item not found: {}",
@@ -1728,6 +1747,10 @@ impl<B: Backend> Ui<B> {
         text: &str,
         shortcut: Option<&str>,
     ) -> GuiResult<MenuItemId> {
+        Self::reject_embedded_nul(text)?;
+        if let Some(shortcut_text) = shortcut {
+            Self::reject_embedded_nul(shortcut_text)?;
+        }
         if !self.menus.contains_key(&menu_id) {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         }
@@ -1862,6 +1885,7 @@ impl<B: Backend> Ui<B> {
         tooltip: &str,
         icon_bytes: Option<Vec<u8>>,
     ) -> GuiResult<TrayIconId> {
+        Self::reject_embedded_nul(tooltip)?;
         let id = TrayIconId(self.next_tray_icon_id);
         self.next_tray_icon_id += 1;
         let mut spec = TrayIconSpec::new(id, tooltip);
@@ -1880,6 +1904,7 @@ impl<B: Backend> Ui<B> {
 
     /// Updates the hover tooltip for a system tray icon.
     pub fn set_tray_icon_tooltip(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()> {
+        Self::reject_embedded_nul(tooltip)?;
         self.backend.set_tray_icon_tooltip(id, tooltip)?;
         if let Some(spec) = self.tray_icons.get_mut(&id) {
             spec.tooltip = tooltip.to_owned();
@@ -1944,6 +1969,8 @@ impl<B: Backend> Ui<B> {
     /// assistive technology receives an announcement before the modal backend
     /// call begins.
     pub fn show_confirm_dialog(&mut self, title: &str, message: &str) -> GuiResult<u64> {
+        Self::reject_embedded_nul(title)?;
+        Self::reject_embedded_nul(message)?;
         let announcement_target = self
             .focused
             .filter(|widget_id| self.widgets.contains_key(widget_id))
@@ -2310,16 +2337,30 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Updates text content for a widget.
+    ///
+    /// An embedded NUL is rejected before the spec or the backend changes.
+    /// Native string APIs (`SetWindowTextW`, GTK C strings, `NSString`)
+    /// truncate at the first NUL, so accepting one would store a suffix the
+    /// control never shows (B-1159).
     pub fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        Self::reject_embedded_nul(text)?;
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        let previous_text = spec.text.clone();
+        let previous_selection = spec.text_selection;
         spec.text = Some(text.to_owned());
         if let Some((start, end)) = spec.text_selection {
             let len = text.chars().count();
             spec.text_selection = Some((start.min(len), end.min(len)));
         }
-        self.backend.set_text(widget_id, text)?;
+        if let Err(error) = self.backend.set_text(widget_id, text) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.text = previous_text;
+                spec.text_selection = previous_selection;
+            }
+            return Err(error);
+        }
         self.backend
             .post_accessible_notification(widget_id, AccessibleNotification::TextChanged)
     }
@@ -2405,14 +2446,26 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Sets placeholder/hint text on a `TextInput` widget (B-806).
+    ///
+    /// An embedded NUL is rejected before the spec or the backend changes:
+    /// cue-banner APIs (`EM_SETCUEBANNER`, GTK placeholder, AppKit
+    /// `setPlaceholderString:`) truncate at the first NUL (B-1159).
     pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        Self::reject_embedded_nul(text)?;
         let spec = self.require_property(widget_id, WidgetProperty::PlaceholderText)?;
+        let previous = spec.placeholder_text.clone();
         spec.placeholder_text = if text.is_empty() {
             None
         } else {
             Some(text.to_owned())
         };
-        self.backend.set_placeholder_text(widget_id, text)
+        if let Err(error) = self.backend.set_placeholder_text(widget_id, text) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.placeholder_text = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
@@ -5808,6 +5861,19 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
+    /// Native string APIs truncate at the first NUL. Reject before the spec
+    /// or a backend buffer is built so the stored text cannot diverge from
+    /// the control (B-1159).
+    fn reject_embedded_nul(text: &str) -> GuiResult<()> {
+        if text.contains('\0') {
+            Err(GuiError::Backend(
+                "text cannot contain an embedded NUL".to_owned(),
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
     /// Looks up a widget by id, returning the shared typed error when missing.
     fn widget_spec(&self, widget_id: WidgetId) -> GuiResult<&WidgetSpec> {
         self.widgets
@@ -6051,6 +6117,39 @@ mod tests {
         assert_eq!(
             ui.widget(text_area).and_then(|spec| spec.text.as_deref()),
             Some("line 1\nline 2")
+        );
+    }
+
+    #[test]
+    fn set_text_and_placeholder_reject_embedded_nul_without_mutating_spec() {
+        let mut ui = Ui::new(MockBackend::default());
+        let input = ui
+            .create(WidgetKind::TextInput, Some("visible"))
+            .expect("text input should be created");
+        ui.set_placeholder_text(input, "hint")
+            .expect("placeholder should be accepted");
+
+        let err = ui
+            .set_text(input, "visible\0hidden")
+            .expect_err("embedded NUL must be rejected");
+        assert!(
+            matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")),
+            "unexpected error: {err:?}"
+        );
+        assert_eq!(
+            ui.widget(input).and_then(|spec| spec.text.as_deref()),
+            Some("visible"),
+            "a rejected set_text must not store the truncated suffix"
+        );
+
+        let err = ui
+            .set_placeholder_text(input, "hint\0hidden")
+            .expect_err("embedded NUL must be rejected");
+        assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
+        assert_eq!(
+            ui.widget(input)
+                .and_then(|spec| spec.placeholder_text.as_deref()),
+            Some("hint")
         );
     }
 

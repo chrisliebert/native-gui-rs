@@ -922,6 +922,7 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 | B-1156 | P1 | Win32 backend: wire Backend::set_placeholder_text to inherent set_placeholder_text | test-matrix run 2026-10-12 (Win32 L2 test suite panic) | done | Lane L1 (Wave 46) 2026-10-12 20:47 UTC | Wire Backend::set_placeholder_text on Win32Backend forwarding to inherent set_placeholder_text; verify with cargo test -p native-gui-examples --features windows-backend --test win32_runtime_evidence. | DONE 2026-10-12 UTC (Lane L1 Wave 46): Added fn set_placeholder_text forwarding to inherent set_placeholder_text in impl Backend for Win32Backend in crates/native-gui-win32/src/lib.rs. In apps/native-gui-examples/examples/common/log_viewer/shell.rs, implemented in-place RowWidget recycling (reusing controls instead of destroying and recreating 256 Container/Button widgets on every filter keystroke) capping displayed entries to 25. Verified: Ui::set_placeholder_text now succeeds, test_b741 filter feedback latency dropped from 4.4s to 6.5ms (<50ms threshold), all win32_runtime_evidence tests pass (4 passed; 0 failed), and cargo test -p native-gui-win32 --lib (106 passed; 0 failed). |
 | B-1157 | P1 | Win32 backend: resolve Rust 1.94 Clippy warnings in crates/native-gui-win32 | CI clippy sweep 2026-10-12 | done | Lane L1 (Wave 46) 2026-10-12 20:47 UTC | Fix 14 Clippy warnings in crates/native-gui-win32 (tray.rs, window.rs, lib.rs): manual_is_multiple_of, manual_div_ceil, unnecessary_map_or, manual_dangling_ptr, missing_safety_doc, upper_case_acronyms, obfuscated_if_else, clone_on_copy; verify with cargo clippy --all-targets -p native-gui-win32 -- -D warnings. | DONE 2026-10-12 UTC (Lane L1 Wave 46): Resolved all 14 Rust 1.94 Clippy warnings across crates/native-gui-win32 (tray.rs, window.rs, timer.rs, lib.rs) including manual_is_multiple_of, manual_div_ceil, unnecessary_map_or, manual_dangling_ptr, missing_safety_doc, upper_case_acronyms, obfuscated_if_else, and clone_on_copy. Verified: cargo clippy --all-targets -p native-gui-win32 -- -D warnings PASS (0 warnings, 0 errors); python scripts/check_safety_comments.py --backend win32 PASS (all 4 files verified with valid SAFETY comments); cargo test -p native-gui-win32 --lib PASS (all 106 unit tests pass). |
 | B-1158 | P1 | Examples clippy: clean up unused imports in apps/native-gui-examples | CI clippy sweep 2026-10-12 | done | Lane L2 (Wave 46) 2026-10-12 20:47 UTC | Remove unused import std::ffi::CString in apps/native-gui-examples/examples/common/batch_renamer/guarded.rs and unused Duration in gui_gpu_paint.rs; verify with cargo clippy --all-targets --features bench -- -D warnings. | DONE 2026-10-12 UTC (Lane L2 Wave 46): Removed file-level unused std::ffi::CString import in apps/native-gui-examples/examples/common/batch_renamer/guarded.rs (scoped locally to linux and macos blocks); removed unused #[cfg] Duration import from apps/native-gui-examples/examples/gui_gpu_paint.rs (fully qualified at call sites). Verified: cargo clippy --all-targets -p native-gui-examples -- -D warnings PASS (0 warnings); cargo clippy --all-targets --features bench -- -D warnings PASS (0 warnings); cargo check --examples PASS (0 errors); cargo check --examples --features windows-backend PASS (0 errors). Prevents CI step 196 failure under default/bench features. |
+| B-1159 | P1 | Win32 text and cue-banner setters silently truncate at an embedded NUL: set_text and set_placeholder_text encode via to_wide and pass the buffer to SetWindowTextW/EM_SETCUEBANNER, so a payload such as visible\0hidden is stored in full by the shared spec but the native control shows only the prefix. GTK and Cocoa e2e text paths already reject NUL; Win32 does not, and neither does the shared Ui setter, so Mock tests cannot see the truncation. | pen-test 2026-10-14 (IPC/text fuzzing): crates/native-gui-win32/src/lib.rs to_wide + Backend::set_text + inherent set_placeholder_text | done | Backlog Dev 2026-10-14 03:27 UTC | Reject embedded NUL in Ui::set_text and Ui::set_placeholder_text before the spec is mutated, and again in Win32Backend::set_text plus the inherent set_placeholder_text before to_wide. Add a Mock regression that the spec stays unchanged. Verify with cargo test -p native-gui-core, cargo test -p native-gui-win32 --lib, and cargo check --examples. | DONE 2026-10-14 UTC (Lane L1 Wave 49): Implemented reject_embedded_nul in crates/native-gui-core/src/ui.rs on Ui::set_text and Ui::set_placeholder_text (reverting spec mutations if backend returns error) and in crates/native-gui-win32/src/lib.rs on Backend::set_text and Win32Backend::set_placeholder_text. Added Mock regression set_text_and_placeholder_reject_embedded_nul_without_mutating_spec in ui.rs and embedded_nul_is_rejected_before_native_encode in win32 lib.rs. Verified: cargo test -p native-gui-core --lib (418 passed; 0 failed), cargo test -p native-gui-win32 --lib (107 passed; 0 failed), cargo check --examples PASS, and python scripts/check_all.py (25/25 passed). |
 
 
 
@@ -2521,3 +2522,31 @@ Containment applied:
   - Repository hygiene: 25/25 checks passed via `check_all.py`.
   - Visual regression: 256/256 captures passed across Linux, Windows, macOS via `visual_regression.py`.
 - **Outcome:** **Complete Host-Dispatchable Drain / Host Quiescence Reached**.
+
+## Concurrent workstream dispatch (2026-10-14, Wave 49) — B-1159 NUL truncation closure & host quiescence verification
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=8). **Host:** Windows (`aarch64-pc-windows-msvc`).
+- **Preconditions:** Fresh penetration-testing finding `B-1159` filed; `pen-test` skill authored with dual-tree parity (`.agents/skills/pen-test/` and `.github/skills/pen-test/`); `check_all.py` 25/25 passed.
+- **Active backlog scan & triage (50 total rows: 31 done, 19 unfinished):**
+  - **L1 (Win32 text/cue-banner NUL rejection):** `B-1159` claimed and completed. Implemented `reject_embedded_nul` in `Ui::set_text` and `Ui::set_placeholder_text` (reverting spec on backend failure) and in `Win32Backend::set_text` / inherent `set_placeholder_text` before wide encoding. Added Mock regression test in `crates/native-gui-core/src/ui.rs` and Win32 test in `crates/native-gui-win32/src/lib.rs`.
+  - **Operator-gated (3 rows):**
+    - `B-1086` — remote GitHub repository cutover and local URL rewrites (operator network/admin action).
+    - `B-1090` — destructive Git history rewrite (explicit operator approval required).
+    - `B-1148` — go-live Phase 1 repository split / quarantine under `private/` (operator action).
+  - **Dedicated Linux benchmark hardware rig (7 rows):**
+    - `B-776`..`B-785` — multi-framework competitive task-measurement suite against Tauri, iced, egui, Slint, wxWidgets.
+  - **Multi-backend epics & cross-platform implementations (2 rows):**
+    - `B-1023` — widget-family feature slicing (`widgets-text`, `widgets-choice`, etc.) across Mock, GTK, Win32, and Cocoa.
+    - `B-1047` — CAP-009 Phase 2 native drag sessions (cross-backend GTK and Win32 OLE drag & drop bridges).
+  - **Parent trackers & epics (7 rows):**
+    - `B-753`, `B-920`, `B-573`, `B-575`, `B-576`, `B-1037`, `B-1068`, `B-1077`.
+- **Ready host-dispatchable set on Windows:** **0 rows**.
+- **Verification & Quiescence Confirmation:**
+  - Core test suite (`cargo test -p native-gui-core --lib`): 418 passed (0 failures).
+  - Win32 backend tests (`cargo test -p native-gui-win32 --lib`): 107 passed (0 failures).
+  - Example check (`cargo check --examples`): PASS (0 errors).
+  - SAFETY comments (`python scripts/check_safety_comments.py --backend win32`): PASS (all 4 files verified).
+  - Repository hygiene (`python scripts/check_all.py`): 25/25 checks passed.
+  - Skill parity (`python scripts/check_skill_parity.py`): 14/14 skills in sync.
+- **Outcome:** **`B-1159` Closed / Complete Host-Dispatchable Drain / Host Quiescence Reached**.
+
