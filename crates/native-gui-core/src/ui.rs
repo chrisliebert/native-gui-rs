@@ -2552,10 +2552,20 @@ impl<B: Backend> Ui<B> {
     /// label keep the backend placeholder header. The WYSIWYG inspector and
     /// app code can now drive `WidgetSpec.tab_items` at runtime.
     pub fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        for item in items {
+            Self::reject_embedded_nul(item)?;
+        }
         let spec = self.require_property(widget_id, WidgetProperty::TabItems)?;
+        let previous = spec.tab_items.clone();
         spec.tab_items = items.to_vec();
         self.invalidate_layout(widget_id);
-        self.backend.set_tab_items(widget_id, items)
+        if let Err(error) = self.backend.set_tab_items(widget_id, items) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.tab_items = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Resolves the dynamic minimum height floor for a `Tabs` widget strip (B-657, B-662).
@@ -3543,9 +3553,17 @@ impl<B: Backend> Ui<B> {
 
     /// Sets image source for an image widget.
     pub fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+        Self::reject_embedded_nul(source)?;
         let spec = self.require_property(widget_id, WidgetProperty::ImageSource)?;
+        let previous = spec.image_source.clone();
         spec.image_source = Some(source.to_owned());
-        self.backend.set_image_source(widget_id, source)
+        if let Err(error) = self.backend.set_image_source(widget_id, source) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.image_source = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Reports bounded in-memory RGBA image-resource support on this backend.
@@ -4774,11 +4792,19 @@ impl<B: Backend> Ui<B> {
 
     /// Sets tooltip text for a widget.
     pub fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        Self::reject_embedded_nul(text)?;
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        let previous = spec.tooltip.clone();
         spec.tooltip = Some(text.to_owned());
-        self.backend.set_tooltip(widget_id, text)
+        if let Err(error) = self.backend.set_tooltip(widget_id, text) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.tooltip = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets the accessible name announced by assistive technology (CAP-001).
@@ -4788,11 +4814,19 @@ impl<B: Backend> Ui<B> {
     /// [`GuiError::UnsupportedCapability`] instead of silently ignoring the
     /// request.
     pub fn set_accessible_name(&mut self, widget_id: WidgetId, name: &str) -> GuiResult<()> {
+        Self::reject_embedded_nul(name)?;
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        let previous = spec.accessibility.name.clone();
         spec.accessibility.name = Some(name.to_owned());
-        self.backend.set_accessible_name(widget_id, name)
+        if let Err(error) = self.backend.set_accessible_name(widget_id, name) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.accessibility.name = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets the accessible description announced after the name (CAP-001).
@@ -4801,12 +4835,19 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         description: &str,
     ) -> GuiResult<()> {
+        Self::reject_embedded_nul(description)?;
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        let previous = spec.accessibility.description.clone();
         spec.accessibility.description = Some(description.to_owned());
-        self.backend
-            .set_accessible_description(widget_id, description)
+        if let Err(error) = self.backend.set_accessible_description(widget_id, description) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.accessibility.description = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Returns the accessibility metadata of a widget, when it exists.
@@ -6151,6 +6192,65 @@ mod tests {
                 .and_then(|spec| spec.placeholder_text.as_deref()),
             Some("hint")
         );
+    }
+
+    #[test]
+    fn comprehensive_embedded_nul_rejection_and_transactional_rollback() {
+        let mut ui = Ui::new(MockBackend::default());
+        // Creation text rejection
+        let err = ui
+            .create(WidgetKind::Label, Some("visible\0hidden"))
+            .expect_err("embedded NUL in creation text must be rejected");
+        assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
+
+        let label = ui
+            .create(WidgetKind::Label, Some("status"))
+            .expect("clean label");
+        let img = ui
+            .create(WidgetKind::Image, None)
+            .expect("clean image");
+        let tabs = ui
+            .create(WidgetKind::Tabs, None)
+            .expect("clean tabs");
+
+        // Tooltip rejection
+        let err = ui
+            .set_tooltip(label, "info\0hidden")
+            .expect_err("embedded NUL in tooltip must be rejected");
+        assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
+        assert_eq!(ui.widget(label).and_then(|s| s.tooltip.as_deref()), None);
+
+        // Image source rejection
+        let err = ui
+            .set_image_source(img, "art\0hidden.png")
+            .expect_err("embedded NUL in image source must be rejected");
+        assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
+        assert_eq!(ui.widget(img).and_then(|s| s.image_source.as_deref()), None);
+
+        // Tab items rejection
+        let err = ui
+            .set_tab_items(tabs, &["Tab 1".to_owned(), "Tab 2\0hidden".to_owned()])
+            .expect_err("embedded NUL in tab items must be rejected");
+        assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
+        assert!(ui.widget(tabs).unwrap().tab_items.is_empty());
+
+        // Confirm dialog rejection
+        let err = ui
+            .show_confirm_dialog("Delete?\0hidden", "Are you sure?")
+            .expect_err("embedded NUL in dialog title must be rejected");
+        assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
+
+        // Menu rejection
+        let menu = ui.create_menu().expect("menu");
+        let err = ui
+            .add_submenu(menu, "Sub\0hidden")
+            .expect_err("embedded NUL in submenu must be rejected");
+        assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
+
+        let err = ui
+            .add_menu_item(menu, "Item\0hidden")
+            .expect_err("embedded NUL in menu item must be rejected");
+        assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
     }
 
     #[test]

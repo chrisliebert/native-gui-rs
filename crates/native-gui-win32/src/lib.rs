@@ -6223,6 +6223,7 @@ impl Backend for Win32Backend {
         } else {
             display_text
         };
+        reject_embedded_nul(&text_owned)?;
         let text_w = to_wide(&text_owned);
 
         // SAFETY: This COM/UIA method runs with a live provider/interface reference; outputs are initialized for the declared ABI and returned interfaces/arrays follow COM ownership.
@@ -7015,6 +7016,7 @@ impl Backend for Win32Backend {
                 return Err(windows_error("CreatePopupMenu", GetLastError().0));
             }
 
+            reject_embedded_nul(text)?;
             let text_w = to_wide(text);
             AppendMenuW(
                 parent_handle,
@@ -7040,6 +7042,10 @@ impl Backend for Win32Backend {
         text: &str,
         shortcut: Option<&str>,
     ) -> GuiResult<()> {
+        reject_embedded_nul(text)?;
+        if let Some(shortcut_val) = shortcut {
+            reject_embedded_nul(shortcut_val)?;
+        }
         let Some(menu) = self.menus.get(&menu_id) else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
@@ -7116,6 +7122,8 @@ impl Backend for Win32Backend {
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
         // MessageBoxW is modal and returns the button that was pressed; the
         // response is queued and surfaced through `poll_event`/`wait_event`.
+        reject_embedded_nul(title)?;
+        reject_embedded_nul(message)?;
         let parent = self.last_window_hwnd.unwrap_or(HWND(null_mut()));
         let title_w = to_wide(title);
         let message_w = to_wide(message);
@@ -7216,6 +7224,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
 
+        reject_embedded_nul(text)?;
         let shortcut = self.menu_item_shortcuts.get(&item_id).cloned();
         let display = self.menu_display_text(menu_id, text, shortcut.as_deref());
         let text_w = to_wide(&display);
@@ -7247,6 +7256,10 @@ impl Backend for Win32Backend {
     ) -> GuiResult<()> {
         use windows::Win32::UI::WindowsAndMessaging::{InsertMenuW, MF_BYPOSITION, MF_STRING};
 
+        reject_embedded_nul(text)?;
+        if let Some(shortcut_val) = shortcut {
+            reject_embedded_nul(shortcut_val)?;
+        }
         let Some(menu) = self.menus.get(&menu_id).copied() else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
@@ -8104,6 +8117,9 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         widget.ensure_property(WidgetProperty::TabItems)?;
+        for item in items {
+            reject_embedded_nul(item)?;
+        }
         let tabs_hwnd = widget.hwnd;
         self.tab_items.insert(widget_id, items.to_vec());
 
@@ -10349,6 +10365,7 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        reject_embedded_nul(text)?;
         let hwnd = widget.hwnd;
         let wide = to_wide(text);
 
@@ -11126,6 +11143,7 @@ fn ensure_gdiplus() -> GuiResult<()> {
 /// Decodes a PNG/JPEG/GIF/BMP file into a GDI bitmap; missing or undecodable
 /// files produce a typed error instead of a silent placeholder.
 fn decode_image(path: &str) -> GuiResult<ImageAsset> {
+    reject_embedded_nul(path)?;
     ensure_gdiplus()?;
 
     let path_w = to_wide(path);
@@ -13512,7 +13530,13 @@ impl Win32Backend {
 
             const WM_DROPFILES: u32 = 0x0233;
             if msg.message == WM_DROPFILES {
+                if msg.wParam.0 == 0 {
+                    return None;
+                }
                 let hdrop = HDROP(msg.wParam.0 as _);
+                if hdrop.0.is_null() {
+                    return None;
+                }
                 let count = DragQueryFileW(hdrop, 0xFFFFFFFF, None);
                 let mut paths = Vec::with_capacity(count as usize);
                 for i in 0..count {
@@ -16270,6 +16294,10 @@ mod tests {
             units.push(0);
             units
         });
+        assert!(matches!(
+            decode_image("malicious.png\0ignored"),
+            Err(GuiError::Backend(ref msg)) if msg.contains("NUL")
+        ));
     }
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Accessibility::AccessibleObjectFromWindow;
