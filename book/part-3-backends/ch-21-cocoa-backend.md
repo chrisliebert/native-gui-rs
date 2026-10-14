@@ -8,11 +8,13 @@ cells are explicitly unsupported), powered by a modern
 `objc2` runtime (B-632), live AppKit contract tests (`crates/native-gui/tests/cocoa_contracts.rs`), an automatic
 container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
 that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
-What remains in development: direct GPU surfaces,
-and continuous visual regression sweeps. Cocoa reports `vulkan_surface` unavailable
-through CAP-026 and returns `UnsupportedCapability("vulkan_surface")` when a
-`VulkanCanvas` is created. Native diagnostic/2D fallback rendering and Metal
-surfaces are not implemented; see the
+What remains in development: the diagnostic/2D fallback renderers for a refused
+`VulkanCanvas`, and continuous visual regression sweeps. Cocoa reports
+`vulkan_surface` unavailable through CAP-026 and returns
+`UnsupportedCapability("vulkan_surface")` when a `VulkanCanvas` is created, while
+native Metal surfaces do exist: `WidgetKind::MetalCanvas` renders into a
+`CAMetalLayer`, exposed through the `metal_surface` capability and
+`Ui::metal_canvas_handle` (B-1155). See the
 [CAP-026 decision record](../../docs/decisions/cap-026-gpu-surface-contract.md).
 
 Read this chapter as an architectural deep dive and an engineering runbook. We examine how a
@@ -24,7 +26,8 @@ split-view ratios are computed, and where the exact boundaries of support lie.
 **In this chapter:**
 
 - Where the lane stands: current matrix status, gates, and evidence tiers.
-- The complete 27-variant `WidgetKind` AppKit mapping table.
+- The complete 33-variant `WidgetKind` AppKit mapping table, including the
+  not-yet-mapped `RichText` row.
 - Event-bridge architecture: `NativeGuiActionTarget`, delegates, notification observers, and the event pump.
 - A worked event trace: from physical hardware mouse-down to `UiEvent::Clicked`.
 - Memory management and lifetime discipline in an Objective-C runtime world.
@@ -120,7 +123,7 @@ Section 7 details the mathematics and runtime architecture of these convergence 
 
 `MacosBackend::create_widget` inspects the incoming `WidgetSpec` and constructs the matching
 native AppKit view hierarchy in `create_native_view`. Table 21.2 specifies the complete
-exhaustive mapping across all 27 `WidgetKind` variants:
+exhaustive mapping across all 33 `WidgetKind` variants:
 
 | `WidgetKind` | Native AppKit Control | Key Configuration & Selectors | Operational Notes |
 |---|---|---|---|
@@ -151,12 +154,15 @@ exhaustive mapping across all 27 `WidgetKind` variants:
 | `DataList` | `NSScrollView` + `NSTableView` | Driven by `NativeGuiTableBridge` (`NSTableViewDataSource`) | Multi-column list with `ColumnSpec` headers and arbitrary rows. |
 | `DataGrid` | `NSScrollView` + `NSTableView` | `setGridStyleMask:NS_TABLE_GRID_LINES`, `setHasHorizontalScroller:YES` | Tabular data grid with string matrix or virtual `DataGridModel`. |
 | `TreeView` | `NSScrollView` + `NSOutlineView` | Driven by `NativeGuiTableBridge` (`NSOutlineViewDataSource`) | Hierarchical outline view with expandable tree nodes and node identities; indented `text` builds the tree when no `tree_items` are given, and the outline starts fully expanded (B-650). |
-| `VulkanCanvas` | *None* | *Returns typed error* | Reports no `vulkan_surface` capability and returns `Err(GuiError::UnsupportedCapability("vulkan_surface"))`; native fallback and Metal remain planned. |
+| `VulkanCanvas` | *None* | *Returns typed error* | Reports no `vulkan_surface` capability and returns `Err(GuiError::UnsupportedCapability("vulkan_surface"))`; the Vulkan-to-Metal fallback bridge (M17) remains planned, while native Metal content uses `WidgetKind::MetalCanvas`. |
+| `MetalCanvas` | `NSView` + `CAMetalLayer` + `MTLDevice` | `metal_canvas_handle`, `draw_demo_cube` | Native Apple Silicon Metal surface (B-1155): `Ui::metal_canvas_handle` returns the `NSView`, `CAMetalLayer`, and `MTLDevice` pointers behind the `metal_surface` capability. |
 | `ColorDialog` | `NSButton` + shared `NSColorPanel` | Button target-action opens the panel; panel `changeColor:` | Push button that opens the shared color panel. Emits live `ColorChanged`, then exactly one `ColorSelected` when the panel closes (`Some` if edited, else `None`) (B-691). |
 | `FontDialog` | `NSButton` + shared `NSFontPanel` | Button target-action opens the panel; `changeFont:` | Push button that opens the shared font panel. Emits live `FontChanged` (size clamped), then exactly one `FontSelected` when the panel closes (B-691). |
 | `Calendar` | `NSDatePicker` (`NSDatePickerStyleClockAndCalendar`) | `NSDatePickerElementFlagYearMonthDay`, `setDateValue:`, `setMinDate:`/`setMaxDate:` | Graphical date-only calendar (no clock/time elements), with one selected date, bounds, and weekday convention. `CalendarDateSelected` fires on selection; `CalendarMonthChanged` fires only when the selection crosses a month. Multi-date selection is a typed refusal (B-716). |
+| `RichText` | *Not yet mapped* | — | The styled-run editor (MD-003a, B-795) has no Cocoa mapping in `crates/native-gui-cocoa`; Win32 and Mock implement it. The table keeps its honesty rule: every variant gets a row, including unverified ones. |
 
-Every single `WidgetKind` variant is accounted for. There are no silent omissions or default
+Every one of the 33 `WidgetKind` variants is accounted for — including `RichText`, listed as
+not-yet-mapped rather than omitted. There are no silent omissions or default
 fallbacks that produce unmapped dummy pointers.
 
 ---
@@ -715,7 +721,7 @@ Table 21.3 documents the exact capability boundary on macOS today:
 
 | Feature / Operation | Behavior on macOS | Underlying Technical Reason |
 |---|---|---|
-| `WidgetKind::VulkanCanvas` | `Err(GuiError::UnsupportedCapability("vulkan_surface"))` | Cocoa advertises no Vulkan host surface; MoltenVK is not bundled and no native Metal bridge exists. |
+| `WidgetKind::VulkanCanvas` | `Err(GuiError::UnsupportedCapability("vulkan_surface"))` | Cocoa advertises no Vulkan host surface; MoltenVK is not bundled and the Vulkan-to-Metal fallback bridge (M17) remains planned. Native Metal content is supported through `WidgetKind::MetalCanvas`. |
 | `ToolbarOrientation::Vertical` | `Err(GuiError::UnsupportedCapability("toolbar_vertical"))` | `NSToolbar` is strictly window-pinned and horizontal in AppKit. |
 | `DataGrid` Frozen Panes | `Err(GuiError::UnsupportedCapability("data_grid_frozen_panes"))` | `NSTableView` has no native frozen columns or split-pane pinning mechanism. |
 | `Canvas` IME Composition | Silent text commit | `CompositionChanged` preedit events await full `NSTextInputClient` conformance (B-155). |

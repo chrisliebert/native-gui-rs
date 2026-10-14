@@ -147,7 +147,16 @@ app. Query `ui.gpu_surface_capabilities()` or
 surface unavailable and returns `UnsupportedCapability("vulkan_surface")`, rather
 than treating the known `WidgetKind` as unsupported. CAP-026 also provides
 `GpuDegradationPolicy`; only Mock currently simulates placeholder and 2D fallback
-creation. Native fallback renderers and the Apple Metal path remain unimplemented.
+creation, and the native fallback renderers for a refused `VulkanCanvas` remain
+unimplemented.
+Apple Silicon gets native GPU content through a first-class widget instead:
+`WidgetKind::MetalCanvas` renders into a `CAMetalLayer`. Query
+`ui.supports_capability("metal_surface")` before creating one — Cocoa implements
+it, and `ui.metal_canvas_handle(id)` returns the `NSView`, `CAMetalLayer`, and
+`MTLDevice` pointers — while the Win32 and GTK4 lanes report `metal_surface`
+unavailable and refuse creation with `UnsupportedCapability("metal_surface")`.
+`Ui::draw_demo_cube` works on both canvas kinds, and the repository ships the
+Metal cube demos `gui_gpu_paint` and `gui_widget_metal_canvas` (B-1155).
 See the [decision record](../../docs/decisions/cap-026-gpu-surface-contract.md)
 and [current testing matrix](../../docs/quality/testing-matrix.md#gpu-surface-capability-status).
 
