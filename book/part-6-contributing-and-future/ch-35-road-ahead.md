@@ -218,7 +218,7 @@ without an appropriate legal basis.
   unsupported. The remaining platform disparity on macOS is embedded 3D acceleration:
   Vulkan is absent, and `WidgetKind::VulkanCanvas` returns
   `GuiError::UnsupportedCapability("vulkan_surface")`. CAP-026 capability
-  discovery and policy APIs are implemented, but native diagnostic/2D fallback
+  discovery and policy APIs are implemented, and the native `MetalCanvas`
   rendering and Metal remain planned; see the
   [decision record](../../docs/decisions/cap-026-gpu-surface-contract.md).
   On macOS, plan core desktop controls as equal and verified, and treat GPU
