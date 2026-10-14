@@ -124,17 +124,22 @@ core.
 **In progress, with named gaps.** CAP-026 now ships the shared GPU capability
 report, `Ui::supports_capability`, and strict/diagnostic/2D degradation policy
 surface. Cocoa reports no Vulkan surface and returns
-`GuiError::UnsupportedCapability("vulkan_surface")`; Mock simulates the
-non-strict paths, but native placeholder/2D renderers are not shipped.
+`GuiError::UnsupportedCapability("vulkan_surface")` for `VulkanCanvas`; Mock
+simulates the non-strict paths, but native placeholder/2D renderers are not
+shipped. What is shipped on Cocoa is the native Metal surface itself:
+`WidgetKind::MetalCanvas` renders into a `CAMetalLayer` behind the
+`metal_surface` capability (B-1155).
 See the [CAP-026 decision record](../../docs/decisions/cap-026-gpu-surface-contract.md)
 and the [testing matrix](../../docs/quality/testing-matrix.md#gpu-surface-capability-status).
-Native Apple Silicon `CAMetalLayer` bridging remains planned under M17;
+The remaining Apple Silicon work is the `VulkanCanvas`-to-Metal fallback bridge
+under M17;
 advanced-controls families
 (property model landed; hosting spike proven Mock+Win32; GTK hosting pending);
 DataGrid richness across lanes; tree expansion models; broader UI Automation support.
 
-**Planned, not built.** Native Apple Silicon Metal surface bridge (`CAMetalLayer`
-under M17 / CAP-026); StyledText and WebView engines; wider UIA adoption;
+**Planned, not built.** The `VulkanCanvas`-to-Metal fallback bridge (`CAMetalLayer`
+under M17 / CAP-026; the native `MetalCanvas` widget itself has shipped on Cocoa);
+StyledText and WebView engines; wider UIA adoption;
 the builder's code-export tiers; anything a reader cannot find a row for in
 `docs/backlog.md`. If it is not in the backlog with a source, it is imagination —
 treat it accordingly.
@@ -268,10 +273,12 @@ know exactly what that contract is, what it covers, and what it does not.
 - Desktop focus: engineering is directed toward workstation ergonomics and native
   operating-system control fidelity.
 - Maturity ledger: shipped (desktop core across Mock, GTK4, Win32, and Cocoa;
-  window state M14, async threading M15 with B-666 UI-thread wake hooks, and
-  native accessibility bridges), in progress (proposed CAP-026 GPU surface
+  window state M14, async threading M15 with B-666 UI-thread wake hooks,
+  native accessibility bridges, and the native `MetalCanvas` surface on Cocoa),
+  in progress (proposed CAP-026 GPU surface
   degradation APIs, not implemented,
-  advanced families), planned (M17 Metal bridge, engines, wider UIA)
+  advanced families), planned (the `VulkanCanvas`-to-Metal fallback bridge (M17),
+  engines, wider UIA)
   — anything not in the backlog with a source is imagination.
 - Capacity is the dominant constraint and is published; the reduced plan sequences
   families instead of over-promising.
