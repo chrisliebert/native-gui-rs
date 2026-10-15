@@ -45,6 +45,33 @@ layer a pure function of the one above until the very end. The shell translates
 `UiEvent`s into interaction calls; interaction emits commands; commands mutate the
 document; the shell renders the document. No layer reaches past its neighbor.
 
+```mermaid
+flowchart LR
+    subgraph SHELL["1. Native Shell (gui_wysiwyg_editor.rs)"]
+        UI_EV["Palette Click / Canvas Drag / Inspector Input\n(UiEvent)"]
+    end
+
+    subgraph INTERACT["2. Interaction State Machine (interaction.rs)"]
+        DRAG["Tool Selection & Pointer Tracker\nDragStart -> Dragging -> DragEnd"]
+    end
+
+    subgraph CMDS["3. Command History (commands.rs)"]
+        CMD["Command Execution\nInsertNode | MoveNode | UpdateProp\nUndo and Redo Stack"]
+    end
+
+    subgraph DOC["4. Document Arena (document.rs)"]
+        ARENA["DesignDocument Arena\nValidated Schema & Node Graph"]
+        CODE_GEN["Code Generator\nEmits Runnable Rust Source"]
+        ARENA --> CODE_GEN
+    end
+
+    UI_EV --> DRAG
+    DRAG --> CMD
+    CMD --> ARENA
+    ARENA -.->|sync preview| SHELL
+```
+*Figure 32.2: The WYSIWYG Builder Layered Pipeline: unidirectional flow from native UI interactions through command history and document arena to Rust code generation.*
+
 ## The document: nodes, invariants, versioning
 
 `DesignDocument` holds a flat arena of nodes with parent references — a tree you can

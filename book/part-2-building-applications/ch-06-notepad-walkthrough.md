@@ -36,6 +36,31 @@ examples/gui_<app>.rs             native shell: widgets, events, presentation
 examples/mock_<app>.rs            headless walkthrough: exercises the core
 ```
 
+```mermaid
+flowchart TD
+    subgraph APP_CORE["Shared Application Core (examples/common/notepad_core.rs)"]
+        DOC["NotepadDocument\nText buffer, dirty flag, undo/redo stack"]
+        ACTIONS["Pure Document Actions\nopen(), save(), type_char(), find_replace()"]
+        DOC --- ACTIONS
+    end
+
+    subgraph NATIVE_SHELL["Native Shell (examples/gui_notepad.rs)"]
+        UI["Ui(B: Backend)\nWindow, TextArea, Menus, Dialogs"]
+        EV["Event Loop & Routes\nDispatch UiEvent to Actions"]
+        UI --- EV
+    end
+
+    subgraph HEADLESS_TWIN["Headless Twin (tests / mock_notepad)"]
+        MOCK["MockBackend\nDeterministic In-Memory Assertions"]
+        SCENARIOS["15 Functional Scenarios\nOpen/Save, Dirty Guards, Undo"]
+        MOCK --- SCENARIOS
+    end
+
+    NATIVE_SHELL -->|mutates & reads| APP_CORE
+    HEADLESS_TWIN -->|exercises & asserts| APP_CORE
+```
+*Figure 6.2: The Core + Shell + Twin Architecture: decoupling pure document state from native shell presentation and headless verification walkthroughs.*
+
 The core file deliberately has **no `Native GUI` dependency**. Look at the header
 of `examples/common/notepad_core.rs`:
 

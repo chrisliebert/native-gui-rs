@@ -61,6 +61,29 @@ pass (defense review items `B-020`, `B-016`) and emerged with a four-part patter
 that every other application in the repository now approximates. Adopt all four
 parts; each one exists because its absence caused a real defect.
 
+```mermaid
+flowchart TD
+    subgraph APP["Application State (Dirty Document or Window Bounds)"]
+        STATE["In-Memory State\n(tasks.json, window_geometry)"]
+    end
+
+    subgraph DURABLE["Atomic Durable Save Pattern"]
+        TMP["1. Write to Temp File\n(board.json.tmp.pid)"]
+        FLUSH["2. Flush & fsync\n(Commit buffer to storage)"]
+        RENAME["3. Atomic Rename\n(std::fs::rename tmp -> target)"]
+        TMP --> FLUSH
+        FLUSH --> RENAME
+    end
+
+    subgraph STORAGE["Platform Application Data Directory"]
+        DIR["app_data_dir()\nWin32: %APPDATA%\nLinux: $XDG_CONFIG_HOME\nmacOS: ~/Library/Application Support\nMock: std::env::temp_dir()"]
+    end
+
+    STATE --> TMP
+    RENAME --> DIR
+```
+*Figure 16.2: The Atomic Durable Save Pipeline: isolating in-progress writes in a temporary file and atomically replacing production targets in platform-canonical directories.*
+
 ### 1. Version the schema, and gate on it
 
 ```rust

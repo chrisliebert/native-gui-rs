@@ -35,6 +35,23 @@ Both are serious engineering achievements. Both carry costs that are structural
 rather than incidental, and neither cost disappears with a faster machine or a newer
 release.
 
+```mermaid
+flowchart TD
+    subgraph WEB["Approach 1: Webview Shell"]
+        W_UI["HTML / CSS / DOM Tree"] --> W_IPC["IPC Serialization Bridge"]
+        W_IPC --> W_SYS["Embedded Browser Engine (WebView2, WebKitGTK)"]
+    end
+    subgraph GPU["Approach 2: Custom GPU Painter"]
+        G_UI["Custom Immediate / Retained Model"] --> G_REN["Framework Vector & Glyph Rasterizer"]
+        G_REN --> G_PIX["Synthetic Canvas Pixels (HIG Uncanny Valley)"]
+    end
+    subgraph NAT["Approach 3: Native GUI"]
+        N_UI["Shared Backend-Agnostic Model"] --> N_SEAM["Zero-Cost Backend Trait Seam"]
+        N_SEAM --> N_OS["Genuine OS Controls (Win32 HWND, GTK4, Cocoa NSView)"]
+    end
+```
+*Figure 1.1: The Desktop GUI Trilemma: architectural tradeoffs between embedded web engines, custom GPU renderers, and genuine platform controls.*
+
 ## The webview tax
 
 When you ship a webview application, you ship a browser. Even in Tauri's efficient

@@ -42,6 +42,36 @@ Keep these responsibilities distinct:
 | Application model | Validation and policy for files, user content, permissions, and actions. | Isolation from other processes or the host operating system. |
 | OS sandbox | Process-level restrictions configured by packaging and entitlements. | Correct application-level validation or safe handling of granted resources. |
 
+```mermaid
+flowchart TD
+    subgraph EXT["External Untrusted Inputs"]
+        U_FILE["User Files and Drop Paths"]
+        U_STR["Clipboard & Raw Text"]
+        U_SET["Persisted Config (JSON / settings)"]
+    end
+
+    subgraph SANIT["Sanitization and Transactional Layer (Core)"]
+        S_NUL["Embedded NUL Byte Rejection (B-1159/B-1160)"]
+        S_PATH["Canonical Path & Reparse Point Checks"]
+        S_BOUNDS["Bounded Allocation & FIFO Queue Limits"]
+    end
+
+    subgraph CORE_SAFE["Safe Shared Model (Ui, WidgetSpec)"]
+        WIDGETS["Retained State & Typed Signals"]
+        DISPATCH["Non-Reentrant Event Dispatch"]
+    end
+
+    subgraph FFI_SEAM["FFI and Native Platform Boundary"]
+        SAFETY["Mandatory // SAFETY: Comments & Scoped Pointers"]
+        OS_CTL["OS Controls (HWND, GtkWidget, NSView)"]
+    end
+
+    EXT --> SANIT
+    SANIT --> CORE_SAFE
+    CORE_SAFE --> FFI_SEAM
+```
+*Figure 40.1: Defense-in-Depth Trust Boundaries: input sanitization, bounded model invariants, and auditable FFI boundaries.*
+
 The native boundary deserves focused review whenever code changes a pointer
 lifetime, transfers ownership to a callback, accepts a native handle, or maps a
 user-controlled value into an OS API. Read [Safety Evidence](../../docs/quality/safety-evidence.md)

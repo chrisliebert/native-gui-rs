@@ -83,6 +83,35 @@ The fields, by category:
 | Behavior | `row_drag_source`, `row_drop_target`, `file_drop_target` |
 | Platform integration | `accessibility`, `focusable` |
 
+```mermaid
+flowchart TD
+    subgraph UI_MGR["Ui Manager (Shared Retained Model)"]
+        W1["WidgetId(1): Window\nWidgetSpec(kind: Window)"]
+        W2["WidgetId(2): Container\nWidgetSpec(kind: Container, dir: Vertical)"]
+        W3["WidgetId(3): Button\nWidgetSpec(kind: Button, text: 'Save')"]
+        W4["WidgetId(4): TextInput\nWidgetSpec(kind: TextInput, text: '...')"]
+
+        W1 -->|parent of| W2
+        W2 -->|parent of| W3
+        W2 -->|parent of| W4
+    end
+
+    subgraph SEAM["Backend Trait Seam"]
+        CALLS["create_widget(spec)\nset_text(id, text)\nset_enabled(id, bool)"]
+    end
+
+    subgraph OS_LAYER["Platform Controls"]
+        WIN["Win32: HWND Controls"]
+        GTK["GTK4: GtkWidget Hierarchy"]
+        MAC["Cocoa: NSView / NSWindow Tree"]
+        MCK["Mock: In-Memory Shadow Graph"]
+    end
+
+    UI_MGR --> SEAM
+    SEAM --> OS_LAYER
+```
+*Figure 5.2: The Retained Widget Spec Graph: integer-identified `WidgetSpec` nodes dispatched across the Backend trait seam to native OS controls.*
+
 ### Label alignment and wrapping
 
 Labels keep the same native control and add two portable presentation fields:

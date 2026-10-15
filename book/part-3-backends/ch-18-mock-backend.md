@@ -43,6 +43,29 @@ Its internal model is deliberately simple and inspectable:
 The mock backend's own docs describe the philosophy in one line: *treat Mock as the
 semantic oracle — when backends disagree, the Mock test is the contract.*
 
+```mermaid
+flowchart TD
+    subgraph TEST["Automated Test Harness (CI or cargo test)"]
+        ASSERT["Deterministic Assertions\nwidget_count(), backend().shown, backend().events()"]
+        INJECT["Synthesize Interactions\nui.activate(id), backend.push_event(ev)"]
+    end
+
+    subgraph MOCK["MockBackend (Headless In-Memory Oracle)"]
+        STORE["Widget Store: HashMap<WidgetId, WidgetSpec>\nFull properties, zero unsafe, zero OS handles"]
+        SHOWN["Shown Set: HashSet<WidgetId>\nTracks visible window/widget topology"]
+        QUEUE["Event Queue: VecDeque<UiEvent>\nFIFO queue simulating OS message pump"]
+        RECORD["State Audit Records\nContext menus, dialog tokens, row drag flags"]
+        
+        STORE --- SHOWN
+        SHOWN --- QUEUE
+        QUEUE --- RECORD
+    end
+
+    TEST -->|drives and injects| MOCK
+    MOCK -->|observable telemetry| TEST
+```
+*Figure 18.2: The Mock Semantic Oracle Architecture: full behavioral inspection without display servers, GPU drivers, or unsafe OS message procedures.*
+
 For CAP-026, Mock reports every GPU capability by default; a test can replace
 that profile with `set_gpu_surface_capabilities`. When a fixture disables
 `vulkan_surface`, `Ui::set_gpu_degradation_policy` selects strict failure,

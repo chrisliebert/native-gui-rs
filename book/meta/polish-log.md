@@ -2,6 +2,35 @@
 
 ## Maintenance updates
 
+### Comprehensive architectural visualization enrichment (2026-10-15 UTC)
+
+- Authored and integrated 17 new Mermaid architectural, workflow, and state diagrams across Parts I through V of *The Native Contract*:
+  - **Part I (Foundations):**
+    - `ch-01-why-native.md`: *Figure 1.1: The Desktop GUI Trilemma* (Webview vs Custom GPU Renderer vs Native GUI across cold-start latency, memory overhead, OS design cohesion, and implementation complexity).
+    - `ch-05-widget-model.md`: *Figure 5.2: The Retained Widget Spec Graph & Backend Seam Dispatch* (flowchart illustrating `Ui<B>` spec graph mutation, layout resolution, and dispatch to backend control trees).
+  - **Part II (Building Applications):**
+    - `ch-06-notepad-walkthrough.md`: *Figure 6.2: The Core + Shell + Twin Architecture* (visualizing the separation between pure headless app logic, shell wrappers, and platform runner twins).
+    - `ch-09-events-and-input.md`: *Figure 9.2: Event Normalization & Non-Reentrant Dispatch Lifecycle* (sequence diagram tracing native OS event loops to `UiEvent` translation, non-reentrant dispatch, and state update queueing).
+    - `ch-11-dialogs-and-modals.md`: *Figure 11.2: Programmatic Confirm Dialog Lifecycle & Token Pairing* (`stateDiagram-v2` showing dialog state machine transitions, nonce tracking, and event emission).
+    - `ch-13-data-widgets.md`: *Figure 13.4: Virtualized DataGrid Viewport & Row Slicing Pipeline* (flowchart detailing visible window calculation, slice extraction, and native row recycling).
+    - `ch-14-canvas-and-painting.md`: *Figure 14.3: Retained Canvas & Platform GPU Context Architecture* (visualizing native swapchain handles, Direct3D/Vulkan/Metal rendering surfaces, and the UI event bridge).
+    - `ch-16-persistence-settings.md`: *Figure 16.2: Atomic Durable Save Pipeline* (sequence diagram illustrating atomic staging file write, fsync, and atomic rename pattern).
+  - **Part III (The Backends):**
+    - `ch-18-mock-backend.md`: *Figure 18.2: Mock Semantic Oracle Architecture* (flowchart showing the headless oracle verification pipeline for state assertion without display servers).
+    - `ch-19-win32-backend.md`: *Figure 19.2: Win32 Bridging Pattern Sequence Diagram* (sequence diagram tracing `WM_COMMAND`/`WM_NOTIFY` messages through custom `WM_BRIDGED_*` window messages to `UiEvent` queueing).
+    - `ch-20-gtk-backend.md`: *Figure 20.1: GTK4 Signal Mediation Architecture* (flowchart mapping GObject signals through `Rc<RefCell<VecDeque<UiEvent>>>` mediation into the shared `Ui` event pump).
+    - `ch-22-parity-and-capabilities.md`: *Figure 22.3: Four-Backend Parity Gate Workflow* (flowchart mapping the PR submission pipeline across Mock, Win32, GTK4, and Cocoa parity gates).
+  - **Part IV (Quality and Operations):**
+    - `ch-26-performance.md`: *Figure 26.5: Headless Benchmark Verification Pipeline* (flowchart of Criterion L1 headless benchmark execution against regression thresholds).
+    - `ch-27-pitfalls-field-guide.md`: *Figure 27.1: Desktop GUI Defect Triage Decision Tree* (flowchart guiding developers through systematic debugging of cross-platform GUI anomalies).
+    - `ch-40-security-considerations.md`: *Figure 40.1: Defense-in-Depth Trust Boundaries* (flowchart demarcating untrusted inputs, bounded IPC, FFI boundary isolation, and the pure-Rust core).
+  - **Part V (Case Studies):**
+    - `ch-29-file-manager.md`: *Figure 29.2: File Manager Dual-Pane & Async Scanning Architecture* (flowchart illustrating background directory crawler threads communicating via mpsc channels to the UI thread).
+    - `ch-32-wysiwyg-builder.md`: *Figure 32.2: WYSIWYG Builder Layered Pipeline* (flowchart tracing declarative component hierarchy, drag-and-drop hit-testing, live canvas rendering, and code generation).
+- Re-measured book metrics via `python scripts/check_book.py --pages`: 55 files, 122,412 words, 408.0 pages (+1,648 words / +5.5 pages).
+- Updated `book/meta/OUTLINE.md` chapter rows and section summary table.
+- Verified all 25 hygiene and consistency checks pass via `python scripts/check_all.py`.
+
 ### Taffy reference eradication and owned layout engine synchronization (2026-10-15 UTC)
 
 - Eradicated all references to Taffy across the book, updating prose, tables,
