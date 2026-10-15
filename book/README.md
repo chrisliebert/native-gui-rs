@@ -16,7 +16,7 @@
 
 This is the technical book for **Native GUI**, a cross-platform GUI library for Rust
 that compiles one shared widget API down to genuine OS controls — real Win32 controls on
-Windows, real GTK4 controls on Linux, AppKit on macOS (in development) — plus a headless
+Windows, real GTK4 controls on Linux, AppKit on macOS — plus a headless
 `Mock` backend that makes the whole widget graph testable without a display server.
 
 The book's name comes from its subject. Every widget in this library is a **contract**:

@@ -53,7 +53,7 @@ Screen Recording permissions, not Xvfb.
 reason it exists.
 
 1. **Mock first, then parity.** New behavior must work on Mock and at least one
-   native lane; a widget is "done" at Mock + GTK4 + Win32 parity. *Why:* the Mock
+   native lane; a widget is "done" at Mock + GTK4 + Win32 + Cocoa parity. *Why:* the Mock
    layer is the semantic oracle; parity without a reference lane is guesswork.
 2. **The `Ui::set_*` pattern.** Look up the spec, validate the kind, update the
    field, forward to the backend; the backend repeats the guard. *Why:* one

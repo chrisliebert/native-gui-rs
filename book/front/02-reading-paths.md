@@ -111,6 +111,6 @@ its sources do. When a code appears without surrounding context, look it up here
 Two callouts recur inside chapters and mean exactly this:
 
 - **Platform note** — behavior that differs between backends, with the reason.
-- **Honesty** — a capability that is partial or in development, with its tracker.
+- **Honesty** — a capability that is partial or tracked, with its backlog reference.
 
 **Next:** [Chapter 1 — Why Native](../part-1-foundations/ch-01-why-native.md) →

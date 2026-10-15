@@ -2,6 +2,22 @@
 
 ## Maintenance updates
 
+### Cocoa full native parity and in-development reference eradication (2026-10-15 UTC)
+
+- Completed a comprehensive sweep across all 55 book files to eradicate all references
+  to Cocoa / macOS as being "in development", "developing lane", or "outside the gate".
+- Chapter 21 retitled to "Cocoa: Real Controls on macOS" across the book, SUMMARY, and
+  OUTLINE; Part 3 intro and chapter links updated.
+- Chapter 22 (Parity and Capabilities), Chapter 23 (Porting a Widget), Chapter 24 (Test
+  Matrix), Chapter 25 (Screenshots & Visual QA), Chapter 34 (Working in the Repo),
+  Appendix D (Glossary), and STYLE.md now define the core parity contract explicitly as
+  Mock + GTK4 + Win32 + Cocoa, supported by live MATRIX-007 test and screenshot evidence.
+- Updated `book/README.md`, `book/part-1-foundations/ch-01-why-native.md`, `ch-02`, `ch-03`,
+  and `ch-04` architecture diagrams/text removing in-development labels.
+- Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_all.py`
+  (25/25 checks passed), `python scripts/check_book.py --pages` (120,770 words / 402.6 pages)
+  re-measured and synchronized into `book/meta/OUTLINE.md`.
+
 ### Three-platform screenshot coverage across the book (2026-10-15 UTC)
 
 - Synchronized all generic widget, container, event, dialog, theme, data-widget,

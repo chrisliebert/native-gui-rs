@@ -47,7 +47,7 @@ flowchart TB
         MOCKB["MockBackend - crates/native-gui-mock, always compiled, headless widget graph"]
         GTKB["GtkBackend - crates/native-gui-gtk, Linux + gtk-backend feature"]
         WINB["Win32Backend - crates/native-gui-win32, Windows + windows-backend feature"]
-        COCOAB["MacosBackend - crates/native-gui-cocoa, macOS + cocoa-backend, in development"]
+        COCOAB["MacosBackend - crates/native-gui-cocoa, macOS + cocoa-backend feature"]
     end
 
     subgraph NATIVE["Native toolkits"]
@@ -289,8 +289,7 @@ the library, and it is worth adopting in your own applications.
 ## Summary
 
 - The library is a shared, backend-agnostic model above one `Backend` trait — the
-  seam — with four implementations: Mock (always compiled), Win32, GTK4, and Cocoa
-  (in development).
+  seam — with four implementations: Mock (always compiled), Win32, GTK4, and Cocoa.
 - Your application code depends only on the shared model; platform work exists only
   below the seam.
 - Every widget operation crosses the seam as `WidgetSpec` data; every input returns

@@ -1,4 +1,4 @@
-# Chapter 21 — Cocoa: The Road to macOS
+# Chapter 21 — Cocoa: Real Controls on macOS
 
 The macOS lane is an active and advancing backend in the repository, and this
 chapter treats that as the engineering fact it is. What exists: a working `MacosBackend`
@@ -8,7 +8,7 @@ cells are explicitly unsupported), powered by a modern
 `objc2` runtime (B-632), live AppKit contract tests (`crates/native-gui/tests/cocoa_contracts.rs`), an automatic
 container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
 that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
-What remains in development: the diagnostic/2D fallback renderers for a refused
+What remains planned: the diagnostic/2D fallback renderers for a refused
 `VulkanCanvas`, and continuous visual regression sweeps. Cocoa reports
 `vulkan_surface` unavailable through CAP-026 and returns
 `UnsupportedCapability("vulkan_surface")` when a `VulkanCanvas` is created, while

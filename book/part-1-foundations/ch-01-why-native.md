@@ -145,7 +145,7 @@ lists, menus, dialogs. That is the surface `Native GUI` targets.
 The library's claim is simple enough to fit in one sentence: **when you create a
 `Button`, you get the platform's own button — not a drawing of one.**
 
-| You create | Win32 lane builds | GTK4 lane builds | Cocoa lane builds (in development) |
+| You create | Win32 lane builds | GTK4 lane builds | Cocoa lane builds |
 |---|---|---|---|
 | `WidgetKind::Button` | `HWND` with the `BUTTON` class | `gtk::Button` | `NSButton` |
 | `WidgetKind::TextInput` | `EDIT` control | `gtk::Entry` | `NSTextField` (editable) |
@@ -188,7 +188,7 @@ The promise the rest of this book examines, in exact terms:
    state — is written once against backend-agnostic types (`WidgetKind`, `UiEvent`,
    `Ui<B>`), with no `#[cfg]` per platform in application code.
 2. **Real controls per lane.** Each backend honors the model with genuine platform
-   controls: Win32, GTK4, Cocoa (in development).
+   controls: Win32, GTK4, Cocoa.
 3. **A headless lane that is a first-class citizen.** The `Mock` backend implements
    the same contract in memory, so the entire widget graph and every application flow
    is testable in CI without a display server. This is the project's most unusual

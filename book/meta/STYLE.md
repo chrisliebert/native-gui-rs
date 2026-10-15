@@ -11,7 +11,7 @@ sessions. These rules are binding for every chapter and every maintenance update
   reader is a competent Rust developer; do not explain what a `struct` is, do explain
   why the shared model looks the way it does.
 - **Honest.** Never describe a capability as working if it is partial, Mock-only, or
-  in development. Every such statement carries either an inline note or a pointer to
+  unimplemented. Every such statement carries either an inline note or a pointer to
   `docs/backlog.md` IDs and the platform matrix.
 - **No self-congratulation.** Do not announce the book's own honesty in prose
   ("honestly", "the honest choice", "the honesty machinery"). State the fact
@@ -31,9 +31,9 @@ sessions. These rules are binding for every chapter and every maintenance update
 | The headless test backend | **Mock** (`MockBackend`) | Always capitalized as a proper name |
 | Native Windows backend | **Win32** | Windows API controls via `windows-rs` |
 | Native Linux backend | **GTK4** | GTK 4 via `gtk4-rs` |
-| macOS backend | **Cocoa** | AppKit via `objc2` / `objc2-app-kit` — "in development" until GA |
+| macOS backend | **Cocoa** | AppKit via `objc2` / `objc2-app-kit` |
 | A property of a backend that may be missing | **capability** | Missing capabilities surface as `GuiError::UnsupportedCapability` |
-| Consistent behavior across lanes | **parity** | A widget is "done" at Mock + GTK4 + Win32 parity |
+| Consistent behavior across lanes | **parity** | Consistent behavior across Mock, GTK4, Win32, and Cocoa |
 
 ## Code samples
 

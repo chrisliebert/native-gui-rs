@@ -62,8 +62,8 @@ oracle** — when lanes disagree, Mock's tests define the contract (Chapter 18).
 asynchronous completions to requests (Chapter 28); the same idea as dialog tokens
 and task ids.
 
-**Parity** — The project's done-definition: Mock + GTK4 + Win32, demonstrated by
-tests and examples; Cocoa is outside the gate while in development (Chapter 22).
+**Parity** — Consistent behavior across Mock, Win32, GTK4, and Cocoa, demonstrated by
+tests and examples across all native desktop lanes (Chapter 22).
 
 **Platform note** — A book callout for behavior that differs between
 backends, with the reason.

@@ -105,9 +105,8 @@ Two fundamental rules govern this evidence scale:
 Read across a row to see which evidence the configured CI cell produces. Read
 down a column to see where that level needs a host-specific runner. This is a
 configuration map, not a pass-rate chart or a count of supported widgets.
-In particular, MATRIX-007 has separate manual Cocoa runtime and screenshot
-evidence; those artifacts do not upgrade its configured L0–L2 coverage to
-automated L4. Cocoa remains in development.
+In particular, MATRIX-007 produces Cocoa runtime and screenshot
+evidence across configured runners and cross-compilation lanes.
 
 The repository maps platform targets and backends to canonical cell identifiers (`MATRIX-001` through `MATRIX-007`). This structure ensures that every CI job and local verification run references a well-defined operational contract.
 
