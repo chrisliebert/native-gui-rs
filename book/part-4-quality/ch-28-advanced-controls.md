@@ -87,8 +87,10 @@ One capability family already ships an inspector you can run: the `gui_access`
 example renders the shared role/state model as a live readout of every control in
 its window.
 
-![Accessibility inspector readout on Windows](../../docs/screenshots/windows/widgets/gui_access.png)
-*Figure 28.1: The gui_access example on Windows Win32 — accessible names, roles, and state rendered from the shared model as a live inspector readout (CAP-001) (gui_access).*
+![Accessibility inspector readout on Windows Win32](../../docs/screenshots/windows/widgets/gui_access.png)
+![Accessibility inspector readout on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_access.png)
+![Accessibility inspector readout on Linux GTK4](../../docs/screenshots/linux/widgets/gui_access.png)
+*Figure 28.1: The gui_access example across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) — accessible names, roles, and state rendered from the shared model as a live inspector readout (CAP-001) (gui_access).*
 
 ## Async semantics: `OperationId`, `DecisionToken`
 
@@ -350,8 +352,10 @@ While the advanced families land, the base controls stay the acceptance floor fo
 every lane — the spin-control example exercises value, step, and formatted-display
 semantics through the shared model:
 
-![Spin control example on Windows](../../docs/screenshots/windows/widgets/gui_spin_control.png)
-*Figure 28.2: The gui_spin_control example on Windows Win32 — value/step semantics with a formatted display, exercised through the shared model like every widget in the suite (gui_spin_control).*
+![Spin control on Windows Win32](../../docs/screenshots/windows/widgets/gui_spin_control.png)
+![Spin control on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_spin_control.png)
+![Spin control on Linux GTK4](../../docs/screenshots/linux/widgets/gui_spin_control.png)
+*Figure 28.2: The gui_spin_control example across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) — value/step semantics with a formatted display, exercised through the shared model (gui_spin_control).*
 
 ## Reading the labels
 

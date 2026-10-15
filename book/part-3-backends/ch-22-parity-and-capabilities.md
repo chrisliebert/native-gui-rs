@@ -36,16 +36,18 @@ observe:
    while a *capability* (say, native accessibility bridging) is partial across all
    lanes. The capability model below exists for exactly this second dimension.
 
-Point 2 is easiest to see in practice: the figures below are the same example
-binaries running on the two gate lanes.
+Point 2 is easiest to see in practice: the figures below show the same example
+binaries running across all three native desktop platforms (Windows Win32, macOS Cocoa, and Linux GTK4).
 
 ![Button on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_button.png)
+![Button on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_button.png)
 ![Button on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_button.png)
-*Figure 22.1: The same gui_widget_button example on Windows Win32 (top) and Linux GTK4 (bottom): one shared API, authentic per-platform styling (gui_widget_button).*
+*Figure 22.1: The same gui_widget_button example on Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom): one shared API, authentic per-platform styling (gui_widget_button).*
 
 ![Slider on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_slider.png)
+![Slider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_slider.png)
 ![Slider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_slider.png)
-*Figure 22.2: The same gui_widget_slider example on Win32 (top) and GTK4 (bottom): the classic trackbar versus the Adwaita scale, both driving the same ValueChanged contract (gui_widget_slider).*
+*Figure 22.2: The same gui_widget_slider example across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom): the classic trackbar, Aqua slider, and Adwaita scale, all driving the same ValueChanged contract (gui_widget_slider).*
 
 ## The matrix: cells and levels
 

@@ -19,8 +19,10 @@ interception — and the patterns that keep flows coherent across lanes.
 
 ## `FileChooserDialog`
 
-![Native file chooser trigger on Windows](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png)
-*Figure 11.1: The FileChooserDialog control before it opens the platform picker on Windows Win32 (gui_widget_file_chooser_dialog).* 
+![Native file chooser on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png)
+![Native file chooser on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_file_chooser_dialog.png)
+![Native file chooser on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_file_chooser_dialog.png)
+*Figure 11.1: The FileChooserDialog control across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) before opening the platform picker (gui_widget_file_chooser_dialog).* 
 
 The file chooser is a **widget**: you create it, place it in your layout like any
 other control (usually a toolbar button), and the platform presents the native
@@ -81,8 +83,10 @@ wears the platform's warning dress — the alert looks like the OS's alert becau
 is one. Alert dialogs are fire-and-forget by design (there is no response event);
 the moment you need an *answer*, you want the confirm flow below.
 
-![Native message dialog on Windows](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png)
-*Figure 11.2: Native alert dialog presenting an information prompt on Windows Win32 (gui_widget_alert_dialog).*
+![Native message dialog on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png)
+![Native message dialog on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_alert_dialog.png)
+![Native message dialog on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png)
+*Figure 11.2: Native alert dialog presenting an information prompt across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_widget_alert_dialog).*
 
 > **Honesty.** Because `AlertDialog` has no response channel, anything requiring a
 > Yes/No or OK/Cancel decision uses `show_confirm_dialog` (with its
