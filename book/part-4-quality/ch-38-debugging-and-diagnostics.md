@@ -27,7 +27,7 @@ flowchart TD
 ```
 *Figure 38.1: Diagnostic triage: isolating application logic from platform message loops.*
 
-1. **Shared model defects:** An event handler updates application state incorrectly, a widget ID is dropped, or a layout constraint in Taffy produces an unexpected rectangle. Because the shared model is backend-agnostic, these bugs reproduce identically on `MockBackend`.
+1. **Shared model defects:** An event handler updates application state incorrectly, a widget ID is dropped, or a layout constraint produces an unexpected rectangle. Because the shared model is backend-agnostic, these bugs reproduce identically on `MockBackend`.
 2. **Platform substrate defects:** A control fails to repaint due to a missing `WM_PAINT` or `InvalidateRect`, GTK reports a CSS constraint warning, or a subpixel rounding error clips an edit control on a 150% scaled display. These bugs are specific to an operating system's native window procedure.
 
 By testing first against `MockBackend`, you eliminate 80% of GUI debugging overhead before launching a native platform debugger.
@@ -244,7 +244,7 @@ Before filing a bug or debugging deep native FFI code, run through this verifica
 | Check | Tool / Command | What It Proves |
 |---|---|---|
 | **Does it reproduce on Mock?** | `cargo test --test functional_flow` | Confirms bug is in shared Rust logic, not native OS |
-| **Are layout sizes valid?** | Check for `NaN`, `<= 0.0`, or unbounded flex | Prevents Taffy constraint panics |
+| **Are layout sizes valid?** | Check for `NaN`, `<= 0.0`, or unbounded flex | Prevents layout constraint panics |
 | **Is the event loop draining?** | `ui.run_until_closed()` or trace loop | Verifies `UiEvent`s are not being starved |
 | **Are window IDs unique?** | Check `WidgetId` allocation | Prevents messages routing to stale or reused handles |
 | **Is High-DPI scaling active?** | Inspect with Accessibility Insights | Verifies PerMonitorV2 manifest is loaded |

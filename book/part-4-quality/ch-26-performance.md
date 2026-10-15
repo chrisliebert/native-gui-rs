@@ -26,7 +26,7 @@ CI-able:
 |---|---|---|
 | `widget_creation` | Create/build cost per widget kind, graph construction scaling | Catches regressions in `Ui` bookkeeping and spec handling |
 | `event_dispatch` | Drain/dispatch throughput, callback and routing overhead | Watches the hot path: every input event flows here |
-| `layout_computation` | Taffy resolve time at various tree sizes and viewports | Guards the resize feel of real apps |
+| `layout_computation` | Layout resolve time at various tree sizes and viewports | Guards the resize feel of real apps |
 | `memory_footprint` | Rough per-graph allocations across widget counts | Complements the OS-level memory script below |
 
 They deliberately measure **the framework's costs**, not a platform's — Mock removes

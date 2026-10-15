@@ -25,7 +25,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.5 | polished* |
 | 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.1 | polished* |
 | 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 6.0 | polished* |
-| 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 7.6 | polished* |
+| 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 7.7 | polished* |
 | 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 11.3 | polished* |
 
 ## Part II — Building Applications
@@ -86,7 +86,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 8.7 | current |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 8.1 | current |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 8.0 | current |
 
 ## Appendices
 
@@ -133,9 +133,8 @@ and Mock RGBA resources and motion in Chapters 17/18 and Appendix B
 Fixture-only task benchmark admission was clarified in Chapter 26 (B-1067).
 The shared Rust W1 form computation and independent checkpoint acceptance
 were added there in B-1069; native adapters remain separate work.
-Owned layout planning (2026-10-08, B-1076/B-1080) adds M20's planned
-replacement and migration gates to Chapters 8/35 without changing current
-Taffy behavior. Re-measured: Chapter 8 5,060 words / 16.9 pages; Chapter 35
+Owned layout planning (2026-10-08, B-1076/B-1080) adds M20's replacement
+and migration gates to Chapters 8/35 for the owned layout engine. Re-measured: Chapter 8 5,060 words / 16.9 pages; Chapter 35
 2,379 words / 7.9 pages; book 118,579 words / 395.3 pages.
 Per-chapter rows
 and section totals below match this measurement.
@@ -155,14 +154,14 @@ Part IV and book totals were re-measured after the additions.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 7.7 |
-| Part I | 68 | 38.5 |
-| Part II | 138 | 130.1 |
-| Part III | 104 | 76.5 |
+| Part I | 68 | 38.6 |
+| Part II | 138 | 130.3 |
+| Part III | 104 | 76.4 |
 | Part IV | 68 | 65.3 |
 | Part V | 74 | 42.6 |
-| Part VI | 26 | 17.5 |
-| Appendices | 35 | 24.6 |
-| **Total** | **523** | **402.8** |
+| Part VI | 26 | 17.4 |
+| Appendices | 35 | 24.5 |
+| **Total** | **523** | **402.5** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

@@ -88,11 +88,11 @@ The Win32 lane lays out each container itself (`layout_plan`), and two kinds of
 child meet there. *Flow* children are the auto-stacked ones: each is placed one
 `AUTO_LAYOUT_GAP` after the previous flow child and fills the cross axis.
 *Anchored* children carry an explicit position — either set with `set_position` or
-derived by `Ui::compute_layout` from taffy's non-zero locations — and keep it.
+derived by `Ui::compute_layout` from the layout engine's non-zero locations — and keep it.
 
 The rule that keeps the two apart: a flow child is bounded by the next anchored
 sibling and shrinks to end where that sibling begins (`B-482`). Without it, a
-`SplitPane` that taffy sized for an earlier column height could paint straight over
+`SplitPane` sized for an earlier column height could paint straight over
 a pinned progress/status row. Flexible growth obeys the same boundary — the pane
 never inflates into an anchored sibling's space — and an auto-sized anchored child
 is still clamped to its parent's box, so a pinned widget without an explicit size

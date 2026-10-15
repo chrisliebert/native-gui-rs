@@ -37,7 +37,7 @@ flowchart TB
         MODEL["WidgetKind / WidgetSpec / WidgetId / Color"]
         EVENTS["UiEvent + dispatch_events / run_until_closed"]
         MENUS["Menus - MenuId / MenuItemId"]
-        LAYOUT["declarative.rs + Taffy layout"]
+        LAYOUT["declarative.rs + owned layout"]
         STATE["state.rs - reactive signals (Signal(T))"]
     end
 
@@ -111,7 +111,7 @@ the facade's own modules in `crates/native-gui/src/`. The modules you will actua
 | `crates/native-gui-core/src/events.rs` | `UiEvent` — every normalized input and lifecycle event |
 | `crates/native-gui-core/src/menus.rs` | `MenuId`, `MenuItemId` — menu identity across lanes |
 | `crates/native-gui-core/src/error.rs` | `GuiError`, `GuiResult` |
-| `crates/native-gui-core/src/declarative.rs` | Layout tree declaration mapped onto Taffy |
+| `crates/native-gui-core/src/declarative.rs` | Declarative layout tree mapped onto the owned layout engine |
 | `crates/native-gui-core/src/state.rs` | `Signal<T>` — UI-thread reactive state with subscription |
 | `crates/native-gui-core/src/routes.rs` | `Routes<M>` — typed event→message mapping |
 | `crates/native-gui-core/src/bindings.rs` | `Bindings` — change-only widget writers (no idle churn) |
@@ -274,8 +274,7 @@ events. Hardware input, capture, and dialog automation remain separate gates.
 **Backends are optional crates, not vendored code.** `gtk4`, `windows`,
 `objc2`/`objc2-foundation`/`objc2-app-kit`, and `ash` (for the Vulkan demo) are
 optional dependencies of their own adapter crates and are never pulled into a
-default build. The default facade graph includes `native-gui-core`, `native-gui-mock`, and
-`taffy`; `serde` and `serde_json` enter the graph only when you enable `serde`.
+default build. The default facade graph includes `native-gui-core` (with its owned zero-dependency layout engine) and `native-gui-mock`; `serde` and `serde_json` enter the graph only when you enable `serde`.
 Your application pays for exactly the platform and optional integrations it targets.
 
 **Application code is compiled once, conceptually.** The `App<B>` pattern means the

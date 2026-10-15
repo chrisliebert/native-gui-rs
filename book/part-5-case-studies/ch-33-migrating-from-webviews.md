@@ -110,7 +110,7 @@ result, and *Blocked* rows.
 | wxWidgets | Here | Notes |
 |---|---|---|
 | `wxFrame` / `wxDialog` / `wxPanel` | `Window` / dialog windows / `Container` | Create-once dialogs, show/hide (Chapter 11) |
-| Sizers (`wxBoxSizer`, `wxFlexGridSizer`) | Containers + Taffy styles (`flex_grow`, `flex_wrap`, `gap`, alignment) | Layout is declared, resolver is shared (Chapter 8) |
+| Sizers (`wxBoxSizer`, `wxFlexGridSizer`) | Containers + layout styles (`flex_grow`, `flex_wrap`, `gap`, alignment) | Layout is declared, resolver is shared (Chapter 8) |
 | `wxButton`, `wxTextCtrl`, `wxListCtrl`, `wxTreeCtrl`, `wxGrid` | `Button`, `TextInput`/`TextArea`, `ListView`/`DataList`, `TreeView`, `DataGrid` | Grid caveats live in Chapters 13/29 |
 | `wxPropertyGrid` | *In progress*: property model landed; grid UI gated (Chapter 28) | Do not schedule on it without checking the lane matrix |
 | Menus/accelerators | Menu APIs + shortcut grammar | Accelerator contract (Chapter 9) |

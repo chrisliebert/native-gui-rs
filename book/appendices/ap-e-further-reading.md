@@ -63,8 +63,8 @@ maintained entry point. The parts of it this book draws on most:
 The platforms and crates this library builds on — read their docs for lane-level
 mechanics:
 
-- **Taffy** (layout engine) — `taffy 0.14`, `docs.rs/taffy`; the style vocabulary
-  the declarative builder exposes.
+- **CSS Flexbox and Grid Specifications** — W3C CSS Flexible Box Layout and CSS
+  Grid Layout; the style vocabulary and semantics the owned layout engine implements.
 - **GTK4 / gtk-rs** — `gtk4 0.11`; the GNOME developer documentation for control
   behavior and CSS.
 - **windows-rs** — `windows 0.62`; the Win32 API bindings used by the Windows lane.

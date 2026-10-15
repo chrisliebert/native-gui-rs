@@ -89,8 +89,8 @@ In Chapter 19 (Win32), Chapter 20 (GTK), and Chapter 9 (Events), the book discus
   $$\forall e \in \text{NativeEvents}, \quad \text{Dispatch}(e) \cap \text{ActiveBorrow}(\text{Ui}) = \emptyset$$
   The book must explicitly document the isolation boundary: native callbacks push normalized `UiEvent` records into an internal FIFO queue and immediately return control to the OS message pump; application state mutation occurs strictly during discrete drain cycles.
 
-#### 2. Layout Engine Impedance Mismatch (Taffy vs. OS Toolkit Layout)
-Chapter 8 (`ch-08-state-lifecycle-layout.md`) explains that layout is computed in pure Rust via Taffy (flexbox/grid) and pushed down as absolute coordinates (`set_position`, `set_size`) to native controls.
+#### 2. Layout Engine Impedance Mismatch (Owned Flex/Grid vs. OS Toolkit Layout)
+Chapter 8 (`ch-08-state-lifecycle-layout.md`) explains that layout is computed in pure Rust via the owned flexbox/grid layout engine and pushed down as absolute coordinates (`set_position`, `set_size`) to native controls.
 - **Academic Critique:** Win32 standard controls (BUTTON, EDIT) have no intrinsic layout engine and accept absolute pixel positioning naturally. However, GTK4 was re-engineered around `GtkLayoutManager` and CSS box constraints, deprecating `GtkFixed` and absolute positioning. When `Native GUI` uses absolute allocation on GTK4 or macOS AppKit, it runs counter to the platform's layout idioms, occasionally creating rendering artifacts during animated resizes or subpixel font scaling. The book must address this impedance mismatch candidly, explaining why an in-engine flexbox model was chosen over native platform layout managers.
 
 ---

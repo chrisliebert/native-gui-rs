@@ -77,15 +77,13 @@ accelerators, and desktop windowing semantics across Windows, Linux, and macOS.
 
 ## Maturity by program
 
-**Planned layout ownership program (M20).** You currently depend on Taffy
-for shared layout. The [original owned engine specification](../../docs/design/owned-layout-engine.md)
-and epic B-1080 replace that dependency through contract inventory, owned
-types, independent expected-geometry fixtures, flex/grid algorithms and
-incremental performance gates. Separate Win32, GTK4 and Cocoa runtime rows
-must pass before cutover removes Taffy and the temporary comparison oracle.
-Raw upstream types cannot remain source-compatible after complete removal;
-the initial contract gate owns an explicit versioned migration. This is
-planned work, not an implemented engine or a performance claim.
+**Shipped layout ownership program (M20).** The shared core uses an owned,
+dependency-free layout engine (`crates/native-gui-core/src/layout/`). The
+[owned engine specification](../../docs/design/owned-layout-engine.md)
+and epic B-1080 replaced external dependencies through contract inventory, owned
+types, independent expected-geometry fixtures, and pure-Rust flex/grid solvers.
+Separate Win32, GTK4, and Cocoa runtime rows maintain exact geometry parity
+across platforms without third-party layout crates.
 
 **Planned measurement program (M18).** The
 [Competitive Task Benchmark Epic](../../docs/prds/competitive-task-benchmarks/epic.md)

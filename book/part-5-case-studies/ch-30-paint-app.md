@@ -331,7 +331,7 @@ $$\text{Patch Size} = (\Delta x_{\max} - \Delta x_{\min} + 1) \times (\Delta y_{
 ### Decision 4: Coordinate Space Reconciliation Across High-DPI
 
 - **Context:** Desktop operating systems scale user interfaces at fractional DPI
-  multipliers (100%, 125%, 150%, 200%). `Native GUI` UI layout (via Taffy) and
+  multipliers (100%, 125%, 150%, 200%). `Native GUI` UI layout (via the owned layout engine) and
   `UiEvent::Pointer*` positions are delivered in **logical Device-Independent
   Pixels (DIPs)** at a 96-DPI baseline. However, the canvas image document is a
   fixed-resolution **physical pixel array** (e.g., an unscaled 800×600 PNG).

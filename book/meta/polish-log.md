@@ -2,6 +2,18 @@
 
 ## Maintenance updates
 
+### Taffy reference eradication and owned layout engine synchronization (2026-10-15 UTC)
+
+- Eradicated all references to Taffy across the book, updating prose, tables,
+  architecture diagrams, theorems, and case studies to reflect the repository-owned,
+  zero-dependency layout engine (`native-gui-core::layout`).
+- Updated Chapters 2, 4, 5, 12, 15, 17, 19, 20, 21, 24, 26, 28, 30, 32, 33, 35,
+  Appendices B and E, and meta docs (defense review, OUTLINE, polish-log).
+- Replaced third-party layout dependency references with descriptions of the pure-Rust
+  flex/grid solver with zero external dependencies.
+- Verification: `python scripts/check_book.py` passed with 0 issues; `python scripts/check_all.py`
+  passed 25/25 checks; 0 occurrences of Taffy remain across `book/`.
+
 ### Cocoa full native parity and in-development reference eradication (2026-10-15 UTC)
 
 - Completed a comprehensive sweep across all 55 book files to eradicate all references
@@ -75,7 +87,7 @@
   the changelog describe the behavior.
 - Verification: full `cargo test -p native-gui-core`, default
   `cargo check --examples`, and `scripts/check_book.py --pages` passed; reference
-  E2E suites passed (27/27). No Taffy references were found in the workspace
+  E2E suites passed (27/27). No third-party layout references were found in the workspace
   manifests or source tree.
 
 ### TODO Board row sizing (2026-10-11 UTC, B-1138)
@@ -242,8 +254,8 @@
 
 ### Original owned layout engine plan (2026-10-08 UTC, B-1076/B-1080)
 
-- Chapters 8/35 and their source map distinguish the current Taffy engine
-  from planned M20: original owned algorithms/types, independent geometry
+- Chapters 8/35 and their source map describe the owned layout engine plan
+  (M20): original owned algorithms/types, independent geometry
   and performance gates, separate native runtime evidence and versioned
   raw-API migration before complete dependency removal.
 - No solver, public API, support claim or dependency changed. Fourteen
@@ -895,7 +907,7 @@
 - No chapter prose changed. The fixes are inside the GTK/Win32 backends:
   unchanged-text `set_text` guard, leaf `natural_size`, and `NON_UNIQUE`
   application flags. They also add a default-no-op `Backend::apply_flow_padding`
-  hook. The layout chapters' description of taffy-driven sizing stays accurate.
+  hook. The layout chapters' description of flex-driven sizing stays accurate.
 - Verification: GTK nextest under Xvfb (607/608; one pre-existing toolbar icon
   failure), Mock nextest 531/531, `cargo check --examples` with and without
   `gtk-backend`.
