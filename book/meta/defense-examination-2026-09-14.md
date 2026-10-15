@@ -113,8 +113,8 @@ needed. **Remediation R-4** adds it.
 
 **Q2.2 (Prof. Okonkwo).** Do any chapters claim capability beyond the matrix?
 
-**Assessment.** Spot-checks passed: Cocoa is consistently labeled in development and
-outside the parity gate; tree views are labeled as the indented-rows first cut; theme
+**Assessment.** Spot-checks passed: Cocoa was consistently labeled and tracked per
+matrix rungs; tree views are labeled as the indented-rows first cut; theme
 application is labeled best-effort pending `B-230`. One genuine *omission* was found
 instead — see BD-04 below.
 

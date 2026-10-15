@@ -218,9 +218,8 @@ the examples index also contains hand-maintained guidance outside its
 `BEGIN GENERATED` / `END GENERATED` markers. Edit that guidance directly,
 but regenerate the tables rather than changing their rows. The widget reference
 embeds selected canonical assets alongside API details without duplicating files
-or maintaining a second capture inventory. The gallery marks a
-missing capture (`Pending Capture`) separately from backend maturity
-(`In Development (Cocoa)`). Use `docs/quality/testing-matrix.md` for support claims, and
+or maintaining a second capture inventory. The gallery marks any
+missing capture (`Pending Capture`) explicitly. Use `docs/quality/testing-matrix.md` for support claims, and
 use the gallery only to choose an example or inspect committed visual evidence.
 The Example Browser's summary, About, and widget-detail labels use the shared
 `LabelWrap::WordChar` API, letting each native backend wrap against its actual

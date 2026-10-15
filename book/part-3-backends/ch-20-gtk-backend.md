@@ -377,4 +377,4 @@ layout hooks), `Cargo.toml`,
 `scripts/run_widget_examples_headless.sh`, `docs/backlog.md` (`B-205`,
 `B-720`, `B-727`, `B-734`, `B-735`).
 
-**Next:** [Chapter 21 — Cocoa: The Road to macOS](ch-21-cocoa-backend.md) →
+**Next:** [Chapter 21 — Cocoa: Real Controls on macOS](ch-21-cocoa-backend.md) →

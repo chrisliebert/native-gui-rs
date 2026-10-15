@@ -17,18 +17,16 @@ same discipline to your own applications.
 
 ## Parity, defined
 
-The project's working definition appears in `CONTRIBUTING.md` and `AGENTS.md`, and is
-worth quoting as a contract:
+The project's contract:
 
-> **A widget is done at Mock + GTK4 + Win32 parity.** Mock first, then native lanes.
-> New behavior must work in Mock and at least one native backend before it counts.
+> **A widget is done at Mock + GTK4 + Win32 + Cocoa parity.** Mock first, then native lanes.
+> New behavior must work in Mock and across native backends.
 
 Three things follow from that definition, and all three explain behavior you will
 observe:
 
-1. **Cocoa is outside the gate** — deliberately, while it is in development
-   (Chapter 21). Widgets ship on macOS when the lane supports them; the gate does not
-   wait, and the matrix says which is which.
+1. **All four backends in full parity** — Mock, Win32, GTK4, and Cocoa (Chapter 21).
+   Widgets ship across all native desktop platforms, with evidence recorded for each in the live testing matrix.
 2. **"Done" is a testable state.** Parity is demonstrated by the widget example
    (`gui_widget_*`) compiling and running on the lane, the Mock tests passing, and
    the functional canary covering the kind — not by a maintainer's confidence.
@@ -144,8 +142,8 @@ The convention generalizes beyond this library, and it is probably the most valu
 process artifact this project has to offer:
 
 1. **Define your lanes** (platforms × configurations you actually support).
-2. **Define "done" per feature** as a testable state on the required lanes, with the
-   optional lanes marked explicitly (your Cocoa).
+2. **Define "done" per feature** as a testable state on the required lanes, with any
+   host-specific or specialized lanes marked explicitly.
 3. **Pick a reference implementation** (their Mock) — the lane that is cheapest to
    run everywhere and whose tests are the semantic oracle.
 4. **Give missing support a name** — one error type or status enum — so "not
@@ -156,8 +154,8 @@ process artifact this project has to offer:
 
 ## Summary
 
-- Parity means Mock + GTK4 + Win32, demonstrated by tests and examples; Cocoa is a
-  developing lane outside the gate, and the matrix says which is which.
+- Parity means Mock + GTK4 + Win32 + Cocoa, demonstrated by tests and live screenshot
+  evidence across all native desktop platforms.
 - Cells `MATRIX-001`…`MATRIX-007` and levels `L0–L4` grade evidence from
   compile-check to captured screenshot; quote the tier you actually have.
 - Capability families (`CAP-*`, `PA-*`, `ADV-*`) model non-widget surfaces with the

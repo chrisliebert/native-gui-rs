@@ -81,7 +81,7 @@ auditable and regressions of quality have a place to be caught.
 - **The code is the source of truth.** When prose and code disagree, fix the prose
   and log it.
 - **Never overstate.** Partial capabilities carry their status and a backlog pointer;
-  "in development" means in development.
+  state actual evidence rather than aspirational readiness.
 - **Never invent API.** If a sample cannot be verified against the crates, rewrite it to
   the verified fragment.
 - **Keep the overhang.** The outline targets slightly above 500 pages so expansion

@@ -70,7 +70,7 @@ Concretely, the library occupies this position:
 
 | Property | Native GUI's answer |
 |---|---|
-| Who renders? | The OS toolkit per lane: Win32, GTK4, Cocoa (in development) |
+| Who renders? | The OS toolkit per lane: Win32, GTK4, Cocoa |
 | API model | Retained widget graph, imperative setters, id-based events |
 | Event loop | The library owns a blocking loop (`app::run` / `Ui::run_until_closed`) with an event-returning iterator API underneath |
 | State ownership | Your application owns its state; the `Ui` owns the widget graph and forwards changes |

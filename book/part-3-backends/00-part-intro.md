@@ -18,9 +18,8 @@ falls short, and *how the project proves the difference*.
   per-window properties, subclassing, painting, and accessibility on Windows.
 - **Chapter 20 — GTK4.** GTK's object model, signal wiring, CSS-based styling, and
   the lifecycle differences that surprise Win32 developers.
-- **Chapter 21 — Cocoa.** The macOS lane's status — in development — its architecture,
-  and how the project plans and verifies the work (including verification from
-  non-Mac hosts).
+- **Chapter 21 — Cocoa.** The macOS lane's architecture, AppKit control mapping, and
+  how the project verifies the work across native and cross-host environments.
 - **Chapter 22 — Parity and Capabilities.** How per-lane gaps are tracked, how
   capability queries and the tile matrix work, and how to read the evidence.
 - **Chapter 23 — Porting a Widget End to End.** A complete walkthrough of the
@@ -38,6 +37,6 @@ design argument ends.
 - [Chapter 18: The Mock Backend](ch-18-mock-backend.md)
 - [Chapter 19: Win32: Real Controls on Windows](ch-19-win32-backend.md)
 - [Chapter 20: GTK4: Real Controls on Linux](ch-20-gtk-backend.md)
-- [Chapter 21: Cocoa: The Road to macOS](ch-21-cocoa-backend.md)
+- [Chapter 21: Cocoa: Real Controls on macOS](ch-21-cocoa-backend.md)
 - [Chapter 22: Parity, Capabilities, and the Platform Matrix](ch-22-parity-and-capabilities.md)
 - [Chapter 23: Porting a Widget End to End](ch-23-porting-a-widget.md)

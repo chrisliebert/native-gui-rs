@@ -11,7 +11,7 @@ each step's artifacts, not just its instructions.
 
 - Step 0: doc-first design in the roadmap.
 - Steps 1–3: shared model, `Ui` accessor, trait method.
-- Steps 4–6: Mock, GTK4, and Win32 implementations.
+- Steps 4–6: Mock, GTK4, Win32, and Cocoa implementations.
 - Steps 7–8: examples, coverage wiring, and the canary test.
 - Step 9: docs sync and status accuracy.
 - The verification ladder, and what "done" means.
@@ -247,7 +247,7 @@ documentation language differ.
 ## Summary
 
 - The porting process is nine artifacts: roadmap design, model types, `Ui` accessor,
-  trait method, Mock, GTK4, Win32, examples + coverage, tests (incl. the canary),
+  trait method, Mock, GTK4, Win32, Cocoa, examples + coverage, tests (incl. the canary),
   docs sync.
 - Guards are repeated in every layer; Mock is not exempt — the oracle must reject.
 - First-cut scope cuts are designed in the roadmap and stated in the docs, never an

@@ -141,7 +141,7 @@ waiting to happen; the features are intended one per build:
 ```bash
 cargo run --features windows-backend --example first_app   # Windows: HWND + real controls
 cargo run --features gtk-backend --example first_app       # Linux: GTK4 window
-cargo run --features cocoa-backend --example first_app     # macOS: AppKit (in development)
+cargo run --features cocoa-backend --example first_app     # macOS: AppKit window
 cargo run --example first_app                              # No feature: Mock, builds and exits
 ```
 
