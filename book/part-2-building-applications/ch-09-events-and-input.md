@@ -144,6 +144,27 @@ act**: the handler records what should happen into local flags or your model, an
 side effects run after the dispatch pass returns. Chapter 6's notepad loop is the
 reference implementation.
 
+```mermaid
+sequenceDiagram
+    participant OS as "Operating System (WinProc / GDK / AppKit)"
+    participant BE as "Platform Backend"
+    participant Q as "Ui Event Queue (FIFO)"
+    participant UI as "Ui::dispatch_events"
+    participant APP as "Application Handler"
+
+    OS->>BE: Native Event (WM_COMMAND / key-press / mouse-down)
+    BE->>BE: Normalize to UiEvent enum
+    BE->>Q: push_back(UiEvent)
+    Note over BE,Q: Fast return to OS pump (Zero Re-entrancy)
+    
+    UI->>Q: drain()
+    loop For each queued event
+        UI->>APP: on_event(&mut self, event)
+        APP->>APP: Translate to App Action / Mutate State
+    end
+```
+*Figure 9.2: The Event Normalization and Non-Reentrant Dispatch Lifecycle: OS message pumps push normalized `UiEvent` records to an internal FIFO queue before user handlers execute.*
+
 ## Keyboard
 
 Two ordering contracts govern keyboard input, and they are the kind of detail this

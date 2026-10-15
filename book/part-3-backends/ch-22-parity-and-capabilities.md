@@ -34,6 +34,26 @@ observe:
    while a *capability* (say, native accessibility bridging) is partial across all
    lanes. The capability model below exists for exactly this second dimension.
 
+```mermaid
+flowchart TD
+    SPEC["New Widget or Capability Spec"] --> MOCK_GATE["Phase 1: Mock Backend Gate\nDeterministic Unit & Functional Tests"]
+    MOCK_GATE --> NATIVE_GATE["Phase 2: Tri-Native Implementation Gate"]
+    
+    subgraph NATIVE_LANES["Native Parity Trio"]
+        W32["Win32 (Windows)\nHWND + Message Bridge"]
+        GTK["GTK4 (Linux)\nGObject Signals + Flow"]
+        MAC["Cocoa (macOS)\nAppKit NSView + Plan Flow"]
+    end
+    
+    NATIVE_GATE --> W32
+    NATIVE_GATE --> GTK
+    NATIVE_GATE --> MAC
+    
+    W32 & GTK & MAC --> L4_GATE["Phase 3: Visual & Contract Ground Truth\nScreenshots + Matrix Verification"]
+    L4_GATE --> PARITY_DONE["Widget Shipped at 4-Backend Parity\n(Mock + Win32 + GTK4 + Cocoa)"]
+```
+*Figure 22.3: The Four-Backend Parity Gate Workflow: staged verification from Mock semantic oracle through the native platform trio to visual ground truth.*
+
 Point 2 is easiest to see in practice: the figures below show the same example
 binaries running across all three native desktop platforms (Windows Win32, macOS Cocoa, and Linux GTK4).
 

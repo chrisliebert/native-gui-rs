@@ -46,6 +46,30 @@ the numbers live next to the methodology, and the methodology includes the host.
 That file is the canonical performance evidence (part of the project's benchmark
 workstream).
 
+```mermaid
+flowchart LR
+    subgraph BENCH["Criterion Suites (crates/native-gui/benches)"]
+        B1["widget_creation\n(Creation cost scaling)"]
+        B2["event_dispatch\n(Drain throughput)"]
+        B3["layout_computation\n(Flex & Grid solver time)"]
+        B4["memory_footprint\n(Heap allocations)"]
+    end
+
+    subgraph ORACLE["MockBackend Oracle"]
+        DET["Deterministic Execution\nNo OS variance, headless CI"]
+    end
+
+    subgraph BUDGET["Budget & Verdict Guard"]
+        BUD["Budget Verification\nSub-150ns dispatch\nSub-1.5ms 10k layout\nPrivate Commit < 3 MiB"]
+        PASS["CI Regression Gate\nPass or Fail Verdict"]
+    end
+
+    BENCH --> ORACLE
+    ORACLE --> BUDGET
+    BUDGET --> PASS
+```
+*Figure 26.5: Headless Benchmark Verification Pipeline: isolating framework runtime costs from toolkit variance via MockBackend and gating performance budgets.*
+
 ## System measurements: memory and binary size
 
 ### Layout and heap scaling at a glance

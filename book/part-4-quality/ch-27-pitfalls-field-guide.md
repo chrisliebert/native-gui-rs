@@ -9,6 +9,25 @@ a documented gotcha. Field guides beat war stories; keep this one nearby.
 whether the pattern is already a convention in your codebase — most of them should
 be, and the fastest fix is often to make the *class* of bug impossible.
 
+```mermaid
+flowchart TD
+    START["Observe Defect or Bug"] --> Q_MOCK{"Does it reproduce on MockBackend?"}
+    
+    Q_MOCK -- "Yes" --> SHARED["Shared Model Defect\nState, spec validation, event routing, or layout bounds"]
+    SHARED --> FIX_CORE["Fix in Pure Rust (crates/native-gui-core)\nAdd unit and regression test in Mock suite"]
+    
+    Q_MOCK -- "No" --> Q_PLAT{"Is it specific to one OS?"}
+    
+    Q_PLAT -- "Win32" --> WIN_DIAG["Win32 Substrate Defect\nWNDPROC re-entrancy, WM_PAINT, PerMonitorV2 manifest, or DPI font scaling"]
+    Q_PLAT -- "GTK4" --> GTK_DIAG["GTK Substrate Defect\nGtkAllocation timing, CSS box constraints, or GMainContext signal loops"]
+    Q_PLAT -- "Cocoa" --> MAC_DIAG["Cocoa Substrate Defect\nAppKit NSRunLoop, NSView isFlipped coordinate, or auto container reflow"]
+    
+    WIN_DIAG --> FIX_NATIVE["Fix in Backend Crate\nVerify with L3 native tests and screenshot gallery"]
+    GTK_DIAG --> FIX_NATIVE
+    MAC_DIAG --> FIX_NATIVE
+```
+*Figure 27.1: The Desktop GUI Defect Triage Decision Tree: isolating pure-Rust model defects from platform substrate and message loop anomalies.*
+
 ## State and rendering
 
 ### 1. Per-frame writes destroy interaction state

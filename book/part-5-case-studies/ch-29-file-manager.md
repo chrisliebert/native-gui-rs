@@ -30,6 +30,34 @@ examples/gui_file_manager.rs              the native shell (menus, panes, grid, 
 examples/mock_file_manager.rs             the headless walkthrough (13 scenarios)
 ```
 
+```mermaid
+flowchart TD
+    subgraph MODEL["File Manager Core (common/file_manager_core.rs)"]
+        FMM["FileManagerModel\nCurrent Dir, Selection, History, Bookmarks"]
+        FS["Fs Trait\nlist(), rename(), copy(), delete()"]
+        RFS["RealFs (std::fs)"]
+        MFS["MockFs (In-Memory Tree)"]
+        
+        FMM --> FS
+        FS -.-> RFS
+        FS -.-> MFS
+    end
+
+    subgraph WORKER["Background Scanner"]
+        PROXY["UiProxy (Bounded Channel)\nStreams directory entries without UI freeze"]
+    end
+
+    subgraph SHELL["Dual-Pane Native Shell (gui_file_manager.rs)"]
+        TREE["Left Pane: TreeView / Places\n(Hierarchical navigation)"]
+        GRID["Right Pane: DataGrid / ListView\n(Virtualized entry list)"]
+        MENU["Menus & Native Context Actions\n(Copy, Paste, Trash, Rename)"]
+    end
+
+    MODEL --> PROXY
+    PROXY --> SHELL
+```
+*Figure 29.2: File Manager Architecture: decoupling filesystem operations behind the `Fs` trait with asynchronous directory streaming into dual-pane native presentation.*
+
 The core line count is modest and the test count is not: eighteen `#[cfg(test)]`
 scenarios in the core alone. That ratio — model small, tests heavy — is the case
 study's first and most important number.

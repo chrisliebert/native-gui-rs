@@ -128,6 +128,27 @@ The file manager's delete flow is the canonical example: confirm → run the tra
 operation → on `TrashFailed`, show a *second* confirm ("permanently delete?") →
 proceed or cancel. Two tokens, one action, no modal call stacks.
 
+```mermaid
+stateDiagram-v2
+    [*] --> Idle: Application Running
+    Idle --> ModalActive: Ui::show_confirm_dialog(title, msg)
+    note right of ModalActive
+        Monotonic Token allocated
+        OS Modal or Sheet presented
+        Parent window interaction locked
+    end note
+
+    ModalActive --> EventQueued: User selects Yes or OK
+    ModalActive --> EventQueued: User selects No or Cancel
+    note right of EventQueued
+        UiEvent::DialogResponse(token, confirmed)
+        pushed to Ui queue
+    end note
+
+    EventQueued --> Idle: Ui::dispatch_events drains response
+```
+*Figure 11.2: Programmatic Confirm Dialog Lifecycle: token-associated request dispatch, OS modal suspension, and asynchronous event response pairing.*
+
 ## Prompt dialogs
 
 For text input beyond a confirm — new folder name, rename, search query — the

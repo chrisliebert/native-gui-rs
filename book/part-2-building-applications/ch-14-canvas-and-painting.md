@@ -55,6 +55,33 @@ GTK DrawingArea, Win32 GDI, AppKit `NSView` — without forcing a reentrant call
 contract into the shared model. You update the scene when the data changes (dirty
 flags again), not every frame.
 
+```mermaid
+flowchart TD
+    subgraph SHARED["Shared Canvas Abstraction (Data, No Paint Callbacks)"]
+        SCENE["CanvasScene (Logical Dimensions)"]
+        PRIMS["CanvasPrimitive\nRect | Line | Text | Image"]
+        SCENE --> PRIMS
+    end
+
+    subgraph SEAM["Backend Trait"]
+        HOOK["set_canvas_scene(id, scene)"]
+    end
+
+    subgraph RENDERERS["Native Platform Graphics Substrates"]
+        W32["Win32: GDI / Direct2D\nWM_PAINT & BitBlt Surface"]
+        GTK["GTK4: Cairo Context\nGtkDrawingArea Draw Signal"]
+        COCOA["macOS: CoreGraphics / Metal\nNSView drawRect & CAMetalLayer"]
+        MOCK["Mock: In-Memory Scene Capture\nDeterministic Coordinate Verification"]
+    end
+
+    SHARED --> HOOK
+    HOOK --> W32
+    HOOK --> GTK
+    HOOK --> COCOA
+    HOOK --> MOCK
+```
+*Figure 14.3: The Retained Canvas Architecture: declarative scene primitives mapped down to native 2D platform contexts and hardware-isolated GPU surfaces.*
+
 > **Honesty.** GDI's limitations are *declared, not hidden*: a Win32 scene containing
 > `CanvasPrimitive::Image` is rejected with
 > `UnsupportedWidget("canvas_image")` rather than silently dropping the image

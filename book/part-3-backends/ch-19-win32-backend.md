@@ -128,6 +128,23 @@ it with `PostThreadMessageW` (creating the thread's message queue if needed, so 
 fresh worker never drops its first wake), and the blocked `GetMessageW` returns,
 letting the queue drain (Chapter 15).
 
+```mermaid
+sequenceDiagram
+    participant CHILD as "Child Control (BUTTON / EDIT HWND)"
+    participant PARENT as "Parent Window Procedure (WNDPROC)"
+    participant BRIDGE as "Message Bridger (0x8001..0x8011)"
+    participant DISPATCH as "map_message_to_event"
+    participant QUEUE as "Ui Event Queue"
+
+    CHILD->>PARENT: WM_COMMAND / WM_NOTIFY (BN_CLICKED / EN_CHANGE)
+    PARENT->>BRIDGE: PostMessageW(WM_BRIDGED_CLICK, widget_id, 0)
+    Note over PARENT,BRIDGE: Decouples OS callback from active Ui borrow
+    
+    BRIDGE->>DISPATCH: Window message loop receives 0x8001..0x8011
+    DISPATCH->>QUEUE: UiEvent::Clicked(widget_id)
+```
+*Figure 19.2: The Win32 Bridging Pattern: re-posting raw child HWND notifications as private bridged messages (`0x8001`..`0x8011`) for uniform, re-entrancy-free event mapping.*
+
 ## Window properties: crossing the static-procedure boundary
 
 The Win32 source now requires explicit unsafe scopes inside unsafe functions

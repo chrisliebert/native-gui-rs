@@ -139,6 +139,28 @@ The optional-method design is the same additive-contract instinct as the `Backen
 trait, one level down: implement three methods and you have a grid; implement
 seven and you have a spreadsheet.
 
+```mermaid
+flowchart LR
+    subgraph MODEL["DataGridModel (1,000,000 Logical Rows)"]
+        R_ALL["Row 0 .. Row 999,999\nrow_count(), col_count(), value_at()"]
+    end
+
+    subgraph VIEWPORT["Visible Viewport Window (e.g. 25 Rows Visible)"]
+        direction TB
+        V_SLICING["Viewport Offset Calculator\nComputes first_visible_row and row_extent"]
+        V_ROWS["Rendered Native Grid Cells\nRows 1,420 .. 1,445 (+2 Overscan Rows)"]
+        V_SLICING --> V_ROWS
+    end
+
+    subgraph OS_SURFACE["Native Toolkit Display"]
+        OS_GRID["Win32 Grid / GTK TreeView / NSTableView"]
+    end
+
+    MODEL -->|lazy on-demand queries| V_SLICING
+    V_ROWS -->|draw and bind| OS_GRID
+```
+*Figure 13.4: Virtualized DataGrid Architecture: decoupling millions of logical rows in `DataGridModel` from the bounded visible cell window on native OS tables.*
+
 ### The spreadsheet shape (worked)
 
 The `gui_spreadsheet` example pair (`examples/common/spreadsheet_core.rs`) turns that

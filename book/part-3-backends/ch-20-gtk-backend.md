@@ -27,6 +27,43 @@ which the application iterates to dispatch events. There is no per-window proced
 and no message queue of your own — the context *is* the loop. Everything below
 follows from those three facts.
 
+```mermaid
+flowchart TD
+    subgraph GTK_TREE["GTK4 GObject Hierarchy (Main Context)"]
+        WIN["gtk::ApplicationWindow"]
+        BOX["gtk::Box (Flow Container)"]
+        BTN["gtk::Button"]
+        ENTRY["gtk::Entry"]
+        
+        WIN --> BOX
+        BOX --> BTN
+        BOX --> ENTRY
+    end
+
+    subgraph SIGNALS["GObject Signals and Controllers"]
+        S_CLK["connect_clicked"]
+        S_CHG["connect_changed"]
+        S_ACT["connect_activate"]
+        
+        BTN --> S_CLK
+        ENTRY --> S_CHG
+        ENTRY --> S_ACT
+    end
+
+    subgraph ADAPTER["GtkBackend Event Adapter"]
+        QUEUE["Rc<RefCell<VecDeque<UiEvent>>>"]
+        S_CLK -->|push Clicked| QUEUE
+        S_CHG -->|push TextChanged| QUEUE
+        S_ACT -->|push TextSubmitted| QUEUE
+    end
+
+    subgraph CORE["Native GUI Core"]
+        DRAIN["Ui::dispatch_events()"]
+        QUEUE --> DRAIN
+    end
+```
+*Figure 20.1: GTK4 Signal Mediation Architecture: connecting GObject signals and event controllers into the single-threaded `UiEvent` FIFO queue.*
+
 ## The widget mapping
 
 The backend's `create_widget` is a match over `WidgetKind`. The verified mappings
