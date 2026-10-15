@@ -1,6 +1,6 @@
 # Native GUI — Agent Guidelines
 
-Cross-platform native GUI library in Rust. One shared widget API compiles down to native Win32 (Windows), GTK4 (Linux), and Cocoa (macOS, in development) controls, plus a headless `Mock` backend for tests and CI.
+Cross-platform native GUI library in Rust. One shared widget API compiles down to native Win32 (Windows), GTK4 (Linux), and Cocoa (macOS) controls, plus a headless `Mock` backend for tests and CI.
 
 ## Architecture
 
@@ -12,7 +12,7 @@ Cross-platform native GUI library in Rust. One shared widget API compiles down t
   - `crates/native-gui-mock/src/lib.rs` — always compiled, headless, the test backend.
   - `crates/native-gui-gtk/src/lib.rs` — gated by `cfg(target_os = "linux")` + feature `gtk`.
   - `crates/native-gui-win32/src/lib.rs` — gated by `cfg(target_os = "windows")` + feature `win32`.
-  - `crates/native-gui-cocoa/src/lib.rs` — gated by `cfg(target_os = "macos")`, in development.
+  - `crates/native-gui-cocoa/src/lib.rs` — gated by `cfg(target_os = "macos")` + feature `cocoa`.
 - **Cargo features** (`crates/native-gui/Cargo.toml`): `default = ["full"]` (module features + the Mock backend); `serde`, `gtk`, `win32`, `cocoa`, `vulkan-demo`, `bench` are opt-in. `native-gui-core` compiles with **zero** external dependencies — its only dependencies are opt-in `serde`/`serde_json` behind the `serde` feature.
 
 ## Build & test

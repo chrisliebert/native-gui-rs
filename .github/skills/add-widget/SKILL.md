@@ -26,9 +26,9 @@ Query the read-only tools first: `widget_catalog` (the portable kinds) and `exam
 8. **Tests** — add the new kind to `functional_all_widget_kinds_create_attach_show` in `crates/native-gui/tests/functional_flow.rs`; add `#[cfg(test)]` coverage in `crates/native-gui-core/src/widgets.rs`/`crates/native-gui-core/src/ui.rs` for new `set_*` accessors (positive + `WidgetNotFound`/`UnsupportedWidget` paths) using `MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, asserting via `widget_count()`, `widget(...)`, `backend().shown`.
 9. **Docs** — update `docs/reference/widget-reference.md`, the README widget table, and mark the widget done in `docs/roadmaps/widget-expansion-roadmap.md`.
 
-## Cocoa (macOS, in development)
+## Cocoa (macOS)
 
-Cocoa is not yet part of the Mock + GTK + Win32 parity gate. For macOS behavior use the `cocoa-backend` skill (AppKit mapping table, `MacosBackend` architecture, objc2 vs deprecated cocoa decision) and the `macos-verify` skill (cross-target checks that run from Windows/Linux).
+Cocoa is an active first-class backend alongside Mock, GTK4, and Win32. For macOS behavior use the `cocoa-backend` skill (AppKit mapping table, `MacosBackend` architecture, objc2 vs deprecated cocoa decision) and the `macos-verify` skill (cross-target checks that run from Windows/Linux).
 
 ## Validate
 
