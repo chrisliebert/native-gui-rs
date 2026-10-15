@@ -2,6 +2,16 @@
 
 ## Maintenance updates
 
+### Visual style consistency & 3-platform comparison slide cards (2026-10-15 UTC)
+
+- Addressed visual style disparity between marketing slide cards (`docs/screenshots/blog/`) and raw screenshot dumps:
+  - Created `scripts/generate_comparison_card.py` to composite 1400x860 px dark-themed presentation slide cards featuring Windows (Win32), macOS (Cocoa), and Linux (GTK4) native windows side-by-side with platform pill badges, title/subtitle typography, and category accent stripes.
+  - Generated and integrated 3-platform comparison slide cards into Chapters 3 and 5:
+    - `book/part-1-foundations/ch-03-hello-window.md`: *Figure 3.1: A minimal native window frame initialized with genuine system chrome across Windows Win32 (left), macOS Cocoa (center), and Linux GTK4 (right)* (`docs/screenshots/comparisons/card_widget_window.png`).
+    - `book/part-1-foundations/ch-03-hello-window.md`: *Figure 3.2: Native push button control across Windows Win32 (left), macOS Cocoa (center), and Linux GTK4 (right)* (`docs/screenshots/comparisons/card_widget_button.png`).
+    - `book/part-1-foundations/ch-05-widget-model.md`: *Figure 5.3: Composite native window exercising buttons, labels, text inputs, and choice widgets across Windows Win32 (left), macOS Cocoa (center), and Linux GTK4 (right)* (`docs/screenshots/comparisons/card_multi_widget.png`). Fixed duplicate Figure 5.2 numbering.
+- Verified via `scripts/check_book.py --pages` (0 issues, 122,729 words, 409.1 pages) and `scripts/check_all.py` (25/25 checks passed).
+
 ### Comprehensive book audit of screenshots, variant counts, and platform claims (2026-10-15 UTC)
 
 - Audited and updated *The Native Contract* across all 55 content files to eliminate outdated screenshots, stale `WidgetKind` variant counts, and outdated platform claims:

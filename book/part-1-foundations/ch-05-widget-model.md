@@ -447,10 +447,8 @@ fn build_settings<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 ```
 
-![Multi-widget baseline composite layout on Windows Win32](../../docs/screenshots/windows/widgets/gui_multi_widget.png)
-![Multi-widget baseline composite layout on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_multi_widget.png)
-![Multi-widget baseline composite layout on Linux GTK4](../../docs/screenshots/linux/widgets/gui_multi_widget.png)
-*Figure 5.2: Composite native window exercising buttons, labels, text inputs, and choice widgets across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_multi_widget).*
+![Composite native controls composition across Windows Win32, macOS Cocoa, and Linux GTK4](../../docs/screenshots/comparisons/card_multi_widget.png)
+*Figure 5.3: Composite native window exercising buttons, labels, text inputs, and choice widgets across Windows Win32 (left), macOS Cocoa (center), and Linux GTK4 (right) (gui_multi_widget).*
 
 Reading the listing against this chapter's rules:
 
