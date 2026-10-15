@@ -78,7 +78,8 @@ let about = ui.create(WidgetKind::AlertDialog, Some("About this app"))?;
 ui.set_alert_level(about, AlertLevel::Info)?;    // Info | Warning | Error
 ```
 
-GTK and Win32 map the levels to system message types/icons, so a `Warning` alert
+Win32, GTK, and Cocoa map the levels to system message types/icons (such as
+`NSAlertStyle` on macOS), so a `Warning` alert
 wears the platform's warning dress — the alert looks like the OS's alert because it
 is one. Alert dialogs are fire-and-forget by design (there is no response event);
 the moment you need an *answer*, you want the confirm flow below.

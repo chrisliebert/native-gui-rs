@@ -1,6 +1,6 @@
 # Appendix A — Widget Quick Reference
 
-One table for the whole vocabulary at the tracked version (`Native GUI 0.1.1`).
+One table for the whole vocabulary at the tracked version (`Native GUI 1.0.0`).
 For full per-widget detail, use the
 [visual Widget Reference](../../docs/reference/widget-reference.md), with its
 task-oriented chooser, native previews, composition diagrams, and runnable-example
@@ -33,6 +33,7 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `LinkLabel` | Hyperlink text | `set_text`, `set_link_url` | `LinkActivated` | `SysLink`-class / `LinkButton` / `NSButton` (link style) |
 | `TextInput` | Single-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged`, `TextSubmitted` | `EDIT` (subclassed for Enter) / `Entry` / `NSTextField` |
 | `TextArea` | Multi-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged` | `EDIT (ES_MULTILINE)` / `TextView`+`ScrolledWindow` / `NSTextView` |
+| `RichText` | Editable text with styled runs and inline images | `set_text`, `set_rich_text_runs`, `set_rich_text_images`, `set_monospace` | `TextChanged`, `TextSubmitted` | `RichEdit` / `TextView` (rich tags) / `NSTextView` (attributed string) |
 | `ComboBox` | Choice from list | `set_data_list_items`, `set_selected_index` | `SelectionChanged` | `COMBOBOX` / `DropDown` / `NSPopUpButton` |
 | `DataList` | Simple list | `set_data_list_items`, `set_selected_index`, `set_selected_indices`, `set_row_drag` | `SelectionChanged`, `MultiSelectionChanged`, `Activated`, `DragStarted`/`Dropped` | `LISTBOX` / `ListBox` / `NSTableView`-class |
 | `ListView` | Multi-column list | as `DataList` + `set_list_columns`/`set_list_rows` (column model; native mappings tracked as `B-562`–`B-564`) | as `DataList` | `LISTBOX`/list-view variants / `ListBox` / `NSTableView` |
@@ -52,73 +53,74 @@ representative control per lane; exact mappings live in Chapters 18–21.
 
 ## Visual atlas
 
-Captured kinds rendered as the native control the reference lane draws, grouped by the
-same categories the Controls Lab catalog uses. The captures are the repository's
-own Windows Win32 screenshots (the full per-lane set lives in
-`docs/screenshot-gallery.md`); ColorDialog and FontDialog rows state the remaining
-GTK/Win32 mappings instead of showing placeholders. Calendar has a dedicated `gui_widget_calendar` example (B-716); its
-macOS capture lands with the next capture run, and it remains a partial native contract; see its
-[reference entry](../../docs/reference/widget-reference.md#calendar).
+Captured kinds rendered as native controls across all three desktop platforms side-by-side
+(Windows Win32, macOS Cocoa, and Linux GTK4). The captures are the repository's
+own screenshots (the complete per-lane gallery lives in `docs/screenshot-gallery.md`).
+ColorDialog and FontDialog have native macOS Cocoa and Windows Win32 implementations,
+with GTK4 mappings tracked. VulkanCanvas is supported on Windows and Linux, while
+macOS provides the native MetalCanvas surface (B-1155).
 
 ### Layout
 
-| Kind | Rendered control (Win32 reference lane) |
-|---|---|
-| `Window` | ![Window](../../docs/screenshots/windows/widgets/gui_widget_window.png) |
-| `Container` | ![Container](../../docs/screenshots/windows/widgets/gui_widget_container.png) |
-| `Separator` | ![Separator](../../docs/screenshots/windows/widgets/gui_widget_separator.png) |
-| `GroupBox` | ![GroupBox](../../docs/screenshots/windows/widgets/gui_widget_group_box.png) |
-| `SplitPane` | ![SplitPane](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png) |
-| `Tabs` | ![Tabs](../../docs/screenshots/windows/widgets/gui_widget_tabs.png) |
-| `Toolbar` | ![Toolbar](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png) |
+| Kind | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
+|---|---|---|---|
+| `Window` | ![Window (Win32)](../../docs/screenshots/windows/widgets/gui_widget_window.png) | ![Window (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_window.png) | ![Window (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_window.png) |
+| `Container` | ![Container (Win32)](../../docs/screenshots/windows/widgets/gui_widget_container.png) | ![Container (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_container.png) | ![Container (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_container.png) |
+| `Separator` | ![Separator (Win32)](../../docs/screenshots/windows/widgets/gui_widget_separator.png) | ![Separator (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_separator.png) | ![Separator (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_separator.png) |
+| `GroupBox` | ![GroupBox (Win32)](../../docs/screenshots/windows/widgets/gui_widget_group_box.png) | ![GroupBox (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_group_box.png) | ![GroupBox (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_group_box.png) |
+| `SplitPane` | ![SplitPane (Win32)](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png) | ![SplitPane (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_split_pane.png) | ![SplitPane (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_split_pane.png) |
+| `Tabs` | ![Tabs (Win32)](../../docs/screenshots/windows/widgets/gui_widget_tabs.png) | ![Tabs (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_tabs.png) | ![Tabs (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_tabs.png) |
+| `Toolbar` | ![Toolbar (Win32)](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png) | ![Toolbar (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png) | ![Toolbar (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png) |
 
 ### Text and choice
 
-| Kind | Rendered control (Win32 reference lane) |
-|---|---|
-| `Label` | ![Label](../../docs/screenshots/windows/widgets/gui_widget_label.png) |
-| `LinkLabel` | ![LinkLabel](../../docs/screenshots/windows/widgets/gui_widget_link_label.png) |
-| `Button` | ![Button](../../docs/screenshots/windows/widgets/gui_widget_button.png) |
-| `Checkbox` | ![Checkbox](../../docs/screenshots/windows/widgets/gui_widget_checkbox.png) |
-| `RadioButton` | ![RadioButton](../../docs/screenshots/windows/widgets/gui_widget_radio_button.png) |
+| Kind | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
+|---|---|---|---|
+| `Label` | ![Label (Win32)](../../docs/screenshots/windows/widgets/gui_widget_label.png) | ![Label (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_label.png) | ![Label (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_label.png) |
+| `LinkLabel` | ![LinkLabel (Win32)](../../docs/screenshots/windows/widgets/gui_widget_link_label.png) | ![LinkLabel (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_link_label.png) | ![LinkLabel (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_link_label.png) |
+| `Button` | ![Button (Win32)](../../docs/screenshots/windows/widgets/gui_widget_button.png) | ![Button (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_button.png) | ![Button (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_button.png) |
+| `Checkbox` | ![Checkbox (Win32)](../../docs/screenshots/windows/widgets/gui_widget_checkbox.png) | ![Checkbox (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_checkbox.png) | ![Checkbox (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_checkbox.png) |
+| `RadioButton` | ![RadioButton (Win32)](../../docs/screenshots/windows/widgets/gui_widget_radio_button.png) | ![RadioButton (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_radio_button.png) | ![RadioButton (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_radio_button.png) |
 
 ### Input
 
-| Kind | Rendered control (Win32 reference lane) |
-|---|---|
-| `TextInput` | ![TextInput](../../docs/screenshots/windows/widgets/gui_widget_text_input.png) |
-| `TextArea` | ![TextArea](../../docs/screenshots/windows/widgets/gui_widget_text_area.png) |
-| `Slider` | ![Slider](../../docs/screenshots/windows/widgets/gui_widget_slider.png) |
-| `SpinBox` | ![SpinBox](../../docs/screenshots/windows/widgets/gui_widget_spin_box.png) |
-| `DatePicker` | ![DatePicker](../../docs/screenshots/windows/widgets/gui_widget_date_picker.png) |
-| `ComboBox` | ![ComboBox](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png) |
+| Kind | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
+|---|---|---|---|
+| `TextInput` | ![TextInput (Win32)](../../docs/screenshots/windows/widgets/gui_widget_text_input.png) | ![TextInput (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_text_input.png) | ![TextInput (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_text_input.png) |
+| `TextArea` | ![TextArea (Win32)](../../docs/screenshots/windows/widgets/gui_widget_text_area.png) | ![TextArea (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_text_area.png) | ![TextArea (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_text_area.png) |
+| `Slider` | ![Slider (Win32)](../../docs/screenshots/windows/widgets/gui_widget_slider.png) | ![Slider (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_slider.png) | ![Slider (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_slider.png) |
+| `SpinBox` | ![SpinBox (Win32)](../../docs/screenshots/windows/widgets/gui_widget_spin_box.png) | ![SpinBox (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_spin_box.png) | ![SpinBox (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_spin_box.png) |
+| `DatePicker` | ![DatePicker (Win32)](../../docs/screenshots/windows/widgets/gui_widget_date_picker.png) | ![DatePicker (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_date_picker.png) | ![DatePicker (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_date_picker.png) |
+| `Calendar` | ![Calendar (Win32)](../../docs/screenshots/windows/widgets/gui_widget_calendar.png) | ![Calendar (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_calendar.png) | ![Calendar (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_calendar.png) |
+| `ComboBox` | ![ComboBox (Win32)](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png) | ![ComboBox (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_combo_box.png) | ![ComboBox (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png) |
 
 ### Data
 
-| Kind | Rendered control (Win32 reference lane) |
-|---|---|
-| `DataList` | ![DataList](../../docs/screenshots/windows/widgets/gui_widget_data_list.png) |
-| `ListView` | ![ListView](../../docs/screenshots/windows/widgets/gui_widget_list_view.png) |
-| `TreeView` | ![TreeView](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png) |
-| `DataGrid` | ![DataGrid](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png) |
+| Kind | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
+|---|---|---|---|
+| `DataList` | ![DataList (Win32)](../../docs/screenshots/windows/widgets/gui_widget_data_list.png) | ![DataList (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_data_list.png) | ![DataList (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_data_list.png) |
+| `ListView` | ![ListView (Win32)](../../docs/screenshots/windows/widgets/gui_widget_list_view.png) | ![ListView (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_list_view.png) | ![ListView (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_list_view.png) |
+| `TreeView` | ![TreeView (Win32)](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png) | ![TreeView (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_tree_view.png) | ![TreeView (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_tree_view.png) |
+| `DataGrid` | ![DataGrid (Win32)](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png) | ![DataGrid (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png) | ![DataGrid (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png) |
 
 ### Feedback and dialogs
 
-| Kind | Rendered control (Win32 reference lane) |
-|---|---|
-| `ProgressBar` | ![ProgressBar](../../docs/screenshots/windows/widgets/gui_widget_progress_bar.png) |
-| `AlertDialog` | ![AlertDialog](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png) |
-| `FileChooserDialog` | ![FileChooserDialog](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png) |
-| `ColorDialog` | *Pending*: shared model + Mock reference only today; native mappings tracked as B-095 |
-| `FontDialog` | *Pending*: shared model + Mock reference only today; native mappings tracked as B-097 |
+| Kind | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
+|---|---|---|---|
+| `ProgressBar` | ![ProgressBar (Win32)](../../docs/screenshots/windows/widgets/gui_widget_progress_bar.png) | ![ProgressBar (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_progress_bar.png) | ![ProgressBar (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_progress_bar.png) |
+| `AlertDialog` | ![AlertDialog (Win32)](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png) | ![AlertDialog (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_alert_dialog.png) | ![AlertDialog (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png) |
+| `FileChooserDialog` | ![FileChooserDialog (Win32)](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png) | ![FileChooserDialog (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_file_chooser_dialog.png) | ![FileChooserDialog (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_file_chooser_dialog.png) |
+| `ColorDialog` | ![ColorDialog (Win32)](../../docs/screenshots/windows/widgets/gui_widget_color_dialog.png) | ![ColorDialog (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_color_dialog.png) | *Pending mapping (B-095)* |
+| `FontDialog` | ![FontDialog (Win32)](../../docs/screenshots/windows/widgets/gui_widget_font_dialog.png) | ![FontDialog (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_font_dialog.png) | *Pending mapping (B-097)* |
 
 ### Drawing
 
-| Kind | Rendered control (Win32 reference lane) |
-|---|---|
-| `Canvas` | ![Canvas inside the drawing board app](../../docs/screenshots/windows/apps/gui_drawing_board.png) |
-| `Image` | ![Image](../../docs/screenshots/windows/widgets/gui_widget_image.png) |
-| `VulkanCanvas` | ![VulkanCanvas](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png) |
+| Kind | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |
+|---|---|---|---|
+| `Canvas` | ![Canvas inside drawing board](../../docs/screenshots/windows/apps/gui_drawing_board.png) | ![Canvas inside drawing board](../../docs/screenshots/macos/apps/gui_drawing_board.png) | ![Canvas inside drawing board](../../docs/screenshots/linux/apps/gui_drawing_board.png) |
+| `Image` | ![Image (Win32)](../../docs/screenshots/windows/widgets/gui_widget_image.png) | ![Image (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_image.png) | ![Image (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_image.png) |
+| `VulkanCanvas` | ![VulkanCanvas (Win32)](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png) | *Unsupported (Vulkan; see MetalCanvas)* | ![VulkanCanvas (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png) |
+| `MetalCanvas` | *Unavailable (Metal; see VulkanCanvas)* | ![MetalCanvas (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_metal_canvas.png) | *Unavailable (Metal; see VulkanCanvas)* |
 
 `Canvas` has no dedicated widget capture yet: the row links the paint case study
 (Chapter 30), where the retained scene plus raster surface drives the editor — the

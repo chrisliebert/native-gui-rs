@@ -272,7 +272,7 @@ The following table documents the verified accessibility status across all suppo
 
 | Capability | Mock Backend | Win32 Backend | GTK4 Backend | Cocoa Backend |
 |---|---|---|---|---|
-| **Role mapping (`AccessibleRole`)** | Complete (all 29 kinds) | Mapped via UIA / MSAA | Mapped via `GtkAccessibleRole` | Supported (`NSAccessibilityRole`, B-663) |
+| **Role mapping (`AccessibleRole`)** | Complete (all 33 kinds) | Mapped via UIA / MSAA | Mapped via `GtkAccessibleRole` | Supported (`NSAccessibilityRole`, B-663) |
 | **Custom accessible names (`set_accessible_name`)** | Verified in memory | Supported (`WM_GETOBJECT`) | Supported (`GtkAccessible`) | Supported (`accessibilityLabel`, B-663) |
 | **Custom descriptions (`set_accessible_description`)** | Verified in memory | Supported (HelpText) | Supported (Description) | Supported (`accessibilityHelp`, B-663) |
 | **State projection (enabled, checked, selected)** | Verified via unit tests | Native control state | Native control state | Native AppKit control state |

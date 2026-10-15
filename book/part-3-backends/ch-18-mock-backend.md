@@ -19,7 +19,7 @@ and the project's single most load-bearing quality instrument.
 
 ## What Mock is
 
-`crates/native-gui-mock/src/lib.rs` implements the same `Backend` trait as Win32 and GTK4 — all of
+`crates/native-gui-mock/src/lib.rs` implements the same `Backend` trait as Win32, GTK4, and Cocoa — all of
 it, with no display server, no toolkit, and no unsafe. The facade's `full`
 default selects `mock`, so default tests exercise a real backend, not a stub.
 A no-default consumer explicitly selects `mock` when it needs this lane.

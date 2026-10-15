@@ -105,8 +105,8 @@ A three-tier ledger at the tracked version:
 
 **Shipped and evidenced (desktop core).** The shared model; Mock, GTK4, Win32, and
 Cocoa desktop lanes with the test matrix and screenshots (M1 Cocoa core runtime
-verified on Apple Silicon; 56/61 window-scoped screenshot examples captured, with
-two Vulkan cells unsupported and three captures pending; B-632, B-645, B-696);
+verified on Apple Silicon; 73/74 window-scoped screenshot examples captured (98.6%),
+with VulkanCanvas unsupported on macOS and MetalCanvas supported instead via B-1155; B-632, B-645, B-696);
 window state and geometry persistence (M14; the CAP-025 window-state contract,
 `crates/native-gui-core/src/window_state.rs`, B-269);
 threading contract hardening and concurrency model (M15; `crates/native-gui-core/src/async_ui.rs`,
@@ -209,11 +209,9 @@ without an appropriate legal basis.
 
 - **Capacity** (above): the dominant risk. Long horizons with small teams slip;
   the gate structure exists to make slips visible early.
-## Risks, named
 - **Cocoa parity and GPU convergence.** The macOS Cocoa core desktop lane has converged
-  and shipped (M1; 56/61 screenshot examples captured; B-632, B-645, B-696,
-  B-650..B-656). Three capture cells remain pending and two Vulkan cells are
-  unsupported. The remaining platform disparity on macOS is embedded 3D acceleration:
+  and shipped (M1; 73/74 screenshot examples captured, 98.6%; B-632, B-645, B-696,
+  B-650..B-656). The remaining platform disparity on macOS is embedded 3D acceleration:
   Vulkan is absent, and `WidgetKind::VulkanCanvas` returns
   `GuiError::UnsupportedCapability("vulkan_surface")`. CAP-026 capability
   discovery and policy APIs are implemented, and the native `MetalCanvas`

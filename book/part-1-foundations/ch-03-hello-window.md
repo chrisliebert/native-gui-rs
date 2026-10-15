@@ -128,9 +128,9 @@ native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-fe
 
 [features]
 default = []
-windows-backend = ["Native GUI/windows-backend"]
-gtk-backend = ["Native GUI/gtk-backend"]
-cocoa-backend = ["Native GUI/cocoa-backend"]
+windows-backend = ["native-gui/windows-backend"]
+gtk-backend = ["native-gui/gtk-backend"]
+cocoa-backend = ["native-gui/cocoa-backend"]
 ```
 
 The backend features resolve to platform-specific dependencies through target gates

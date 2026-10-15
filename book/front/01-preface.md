@@ -27,7 +27,7 @@ each platform:
 
 - **Win32** controls on Windows, through `windows-rs`;
 - **GTK4** controls on Linux, through `gtk4-rs`;
-- **Cocoa/AppKit** on macOS, in active development;
+- **Cocoa/AppKit** on macOS, through modern `objc2`;
 - and a headless **Mock** backend that implements the same contract in memory, so the
   entire widget graph, every event, and every application flow can be tested in CI
   without a display server.

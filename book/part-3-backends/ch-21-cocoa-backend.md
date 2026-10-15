@@ -1,10 +1,10 @@
 # Chapter 21 — Cocoa: Real Controls on macOS
 
-The macOS lane is an active and advancing backend in the repository, and this
+The macOS lane is a first-class native backend in the repository, and this
 chapter treats that as the engineering fact it is. What exists: a working `MacosBackend`
-behind the `cocoa-backend` Cargo feature running on real Mac hardware (71 of the 73
-matrix examples have window-scoped Retina captures after B-976; the two Vulkan
-cells are explicitly unsupported), powered by a modern
+behind the `cocoa-backend` Cargo feature running on real Mac hardware (73 of the 74
+matrix examples have window-scoped Retina captures after B-976 and B-1155; one Vulkan
+cell is explicitly unsupported while native MetalCanvas is shipped), powered by a modern
 `objc2` runtime (B-632), live AppKit contract tests (`crates/native-gui/tests/cocoa_contracts.rs`), an automatic
 container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
 that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
@@ -96,7 +96,7 @@ The operational reality of the backend is summarized in Table 21.1:
 | Backend module | `crates/native-gui-cocoa/src/lib.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
 | Dependencies | `objc2 = "0.6.4"`, `objc2-foundation = "0.3.2"`, `objc2-app-kit = "0.3.2"` (migrated in `B-632`; deprecated `cocoa`/`objc` removed) | `B-150`, `B-632` |
 | Widget coverage | Cocoa core and collection controls map to native views; support remains capability-specific, with current gaps listed in the testing matrix | `MATRIX-007`, `B-719` |
-| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/native-gui/tests/cocoa_contracts.rs`), and 71/73 screenshot examples captured | `MATRIX-007`, `B-645`, `B-976` |
+| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/native-gui/tests/cocoa_contracts.rs`), and 73/74 screenshot examples captured (98.6%) | `MATRIX-007`, `B-645`, `B-976`, `B-1155` |
 | Parity gate | Core verified on Apple Silicon; two Vulkan cells remain unsupported, and screenshot presence does not prove all shared capabilities | `MATRIX-007`, `B-976`, `B-719` |
 | Documentation | `docs/platforms/macos.md` (normative spec, AppKit mappings, test plan, bounty ledger) | `B-152` |
 
@@ -164,6 +164,11 @@ exhaustive mapping across all 33 `WidgetKind` variants:
 Every one of the 33 `WidgetKind` variants is accounted for — including `RichText`, listed as
 not-yet-mapped rather than omitted. There are no silent omissions or default
 fallbacks that produce unmapped dummy pointers.
+
+![Cocoa GroupBox framing child controls on macOS](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)
+![Native NSTextField single-line entry with macOS focus ring](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)
+![Native NSPopUpButton dropdown on macOS](../../docs/screenshots/macos/widgets/gui_widget_combo_box.png)
+*Figure 21.2: Native AppKit controls on macOS Cocoa: NSBox titled frame (top), NSTextField with native focus ring (middle), and NSPopUpButton dropdown (bottom).*
 
 ---
 
@@ -753,8 +758,8 @@ cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D 
 - **`L3` Live Contract Verification**: Runs on live macOS hardware via `crates/native-gui/tests/cocoa_contracts.rs`,
   asserting live `NSView` geometry, refusal taxonomy, outline hierarchies, and native affordances.
 - **`L4` Hardware & Screenshot Smoke**: Requires a physical Mac display or virtual window session
-  (`scripts/capture_macos_screenshots.sh`). 71 of the 73 examples have verified
-  window-scoped Retina PNGs after B-976; the two Vulkan cells remain unsupported.
+  (`scripts/capture_macos_screenshots.sh`). 73 of the 74 examples have verified
+  window-scoped Retina PNGs after B-976 and B-1155; one Vulkan canvas example remains unsupported.
 
 Never describe a cross-compiled patch as "tested on macOS." Always state the exact evidence level
 in PR descriptions and backlog claims.
