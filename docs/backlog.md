@@ -2571,3 +2571,40 @@ Containment applied:
   - Skill parity (`python scripts/check_skill_parity.py`): 14/14 skills in sync.
 - **Outcome:** **`B-1159` Closed / Complete Host-Dispatchable Drain / Host Quiescence Reached**.
 
+## Concurrent workstream dispatch (2026-10-15, Wave 50) — 8-lane request & host quiescence verification
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=8). **Host:** Windows (`x86_64-pc-windows-msvc`, Windows 11).
+- **Preconditions:** Preceding Wave 49 baseline; doctoral defense examination `docs/defense/phd-defense-examination-2026-10-13b.md` indexed and clean; `check_all.py` 25/25 passed, `check_backlog.py` 0 issues.
+- **Active backlog scan & triage (51 total rows: 37 done, 14 unfinished):**
+  - **Dedicated Linux benchmark hardware rig (7 rows):**
+    - `B-776`..`B-785` — multi-framework competitive task-measurement suite against Tauri, iced, egui, Slint, wxWidgets.
+  - **Multi-backend epics & cross-platform implementations (2 rows):**
+    - `B-1023` — widget-family feature slicing (`widgets-text`, `widgets-choice`, etc.) across Mock, GTK, Win32, and Cocoa.
+    - `B-1047` — CAP-009 Phase 2 native drag sessions (cross-backend GTK and Win32 OLE drag & drop bridges).
+  - **Parent trackers & host-gated runtime epics (4 rows):**
+    - `B-573` — CAP-008 extended window capabilities parent tracker (Phase 1 Mock B-1026 and Phase 2 Win32 B-1046 done; remaining phases need GTK 4.14 runtime and Cocoa runtime).
+    - `B-575` — CAP-009 drag-and-drop completion parent tracker (Phase 1 B-1027, B-1036, B-1048 done; parent of B-1047).
+    - `B-576` — CAP-010 motion/timers/animated images parent tracker (Phase 1 B-1028, Phase 2 Win32 B-1049, Phase 3 B-1050, Phase 4 B-1051 done; remaining native phases need GTK and Cocoa native runtimes).
+    - `B-1068` — BENCH native-adapter implementation remainder for 5 non-Tauri competitors.
+  - **Operator-directed specialized flow (1 row):**
+    - `B-1148` — go-live Phase 1 repository split / quarantine under `private/` (tracked under `/go-live` skill and `scripts/go_live_status.py`).
+- **Ready host-dispatchable set on Windows:** **0 rows**.
+- **Concurrency allocation:** 0 of 8 requested lanes dispatched. Per `dispatch-wave` skill invariant ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial subagent sessions were spawned.
+- **Win32 Test Suite Remediation & Verification:**
+  - Resolved display-metrics sensitivity in `crates/native-gui-win32/src/lib.rs`:
+    1. In `auto_layout_packs_nested_containers_inside_their_boxes`, updated split pane height assertion threshold to `>= 210` to account for Windows 11 title bar and border padding metrics.
+    2. In `dpi_awareness_is_declared_for_backend_windows`, verified single-scale invariance against `single_scale` instead of hardcoding an authoring-machine base font height of 12 (now supporting high-DPI text scaling configurations).
+  - Core test suite (`cargo test -p native-gui-core`): 526 passed (0 failures).
+  - Mock backend test suite (`cargo test -p native-gui-mock`): 25 passed (0 failures).
+  - Functional flow suite (`cargo test -p native-gui --test functional_flow`): 56 passed (0 failures).
+  - Win32 backend test suite (`cargo test -p native-gui-win32 --lib`): 107 passed (0 failures).
+  - Win32 native contract suite (`cargo test --features "windows-backend e2e" --test win32_contracts`): 4 passed (0 failures).
+  - Win32 runtime evidence suite (`cargo test -p native-gui-examples --features windows-backend --test win32_runtime_evidence`): 4 passed (0 failures).
+  - Examples compilation (`cargo check --examples`): PASS (0 errors).
+  - Builder check (`cargo check -p native-gui-builder --all-targets`): PASS (0 errors).
+  - Win32 Clippy hygiene (`cargo clippy --all-targets -p native-gui-win32 -- -D warnings`): PASS (0 warnings).
+  - Win32 SAFETY comments (`python scripts/check_safety_comments.py --backend win32`): PASS (all 4 files verified).
+  - Repository hygiene (`python scripts/check_all.py`): 25/25 checks passed.
+  - Gallery verification (`python scripts/update_screenshot_gallery.py --verify --stats`): 100% manifest integrity (72/74 Win32, 73/74 Cocoa, 70/74 GTK).
+- **Outcome:** **Complete Host-Dispatchable Drain / Host Quiescence Reached**.
+
