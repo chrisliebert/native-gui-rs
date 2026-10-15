@@ -277,7 +277,7 @@ To preserve the rigorous proof environment:
 
 ## BiDi Shaping and Typography Isomorphism
 
-While the layout engine (Taffy) computes strict logical bounding boxes, complex text shaping (ligatures, Bidirectional/BiDi reordering, grapheme clustering) is delegated to the native platform (DirectWrite on Win32, Pango on GTK4, CoreText on Cocoa). The mathematical contract lacks a **BiDi Shaping Isomorphism**: without a unified text-measurement boundary in the shared model, line-breaks and cursor-selection offsets inevitably diverge between the logical Taffy tree and the physical native surface. The framework must implement a unified text-shaping metric abstraction (e.g., a `TextMeasure` trait interface) to guarantee rendering parity.
+While the owned layout engine computes strict logical bounding boxes, complex text shaping (ligatures, Bidirectional/BiDi reordering, grapheme clustering) is delegated to the native platform (DirectWrite on Win32, Pango on GTK4, CoreText on Cocoa). The mathematical contract lacks a **BiDi Shaping Isomorphism**: without a unified text-measurement boundary in the shared model, line-breaks and cursor-selection offsets inevitably diverge between the logical layout tree and the physical native surface. The framework must implement a unified text-shaping metric abstraction (e.g., a `TextMeasure` trait interface) to guarantee rendering parity.
 
 At the tracked version the shared model, its rules, its events, and the deterministic
 Mock reference are in place, and two lanes compose the real control: Win32

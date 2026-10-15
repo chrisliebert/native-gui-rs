@@ -279,7 +279,7 @@ the design:
   are the event sources; they are not `Future`s and cannot be made one without a
   wrapper runtime.
 - **The shared model stays dependency-light.** The default build does not include
-  Serde; the core's layout dependency is `taffy`. A runtime would ride into every
+  Serde; the core's layout engine is an owned, zero-dependency pure Rust implementation. A runtime would ride into every
   build.
 - **Threads plus a bounded queue are enough.** The guarantees above (FIFO, bounded,
   closed-means-stop) cover the entire UI-worker interaction surface. Applications

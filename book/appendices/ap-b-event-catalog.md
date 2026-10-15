@@ -386,7 +386,7 @@ UiEvent::WindowResized {
     height: i32,
 }
 ```
-- **Produced By:** Top-level windows. Automatically triggers Taffy layout recomputations when a layout root
+- **Produced By:** Top-level windows. Automatically triggers owned layout recomputations when a layout root
   is registered on the window via `Ui::set_layout_root`.
 
 ### `CloseRequested`

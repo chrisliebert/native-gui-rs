@@ -113,7 +113,7 @@ advancing the backend to native visual parity:
 - **Toolbar affordances and SF Symbols**: Stock icon roles resolve to macOS system SF Symbols; text-only tools get push-button bezels without empty circular placeholders (B-651, B-655).
 - **Compound SpinBox architecture**: A compound `NSView` wrapper couples an `NSTextField` and an `NSStepper` with bidirectional value synchronization (B-650).
 - **TreeView outline reload**: Indented text automatically converts to hierarchical `TreeItem` nodes, immediately expanded via `reloadData` (B-650).
-- **Shared Taffy layout fixes**: Hidden widgets take zero layout volume (`Display::None`), and tab strips maintain an enforced height floor (`MIN_TABS_HEIGHT = 30.0 pt`) preventing collapse (B-657).
+- **Shared layout fixes**: Hidden widgets take zero layout volume (`Display::None`), and tab strips maintain an enforced height floor (`MIN_TABS_HEIGHT = 30.0 pt`) preventing collapse (B-657).
 
 Section 7 details the mathematics and runtime architecture of these convergence systems.
 
@@ -487,7 +487,7 @@ Key invariant properties of `plan_flow`:
    preventing visual clipping or boundary overrun.
 4. **Decoupled Layout Authority (Anchoring)**: When an application uses `Ui::compute_layout` (or
    assigns an explicit position), `child.anchored` is set. `plan_flow` bypasses anchored views,
-   preventing double-layout jitter between Taffy's multi-root output and AppKit's native flow.
+   preventing double-layout jitter between the layout engine's multi-root output and AppKit's native flow.
 5. **Win32 Parity for `(0, 0)`**: In accordance with the Win32 parity convention, assigning
    position `(0, 0)` is treated as unanchored. This permits declarative container layouts to flow
    organically without requiring manual geometry coordinates.
@@ -570,12 +570,12 @@ text instead of an explicit `TreeItem` graph:
   recursive `expandItem:expandChildren:YES`. This guarantees that tree hierarchies are fully
   populated and expanded upon initial window display.
 
-### 7.7 Shared Taffy Layout Invariants (B-657)
+### 7.7 Shared Layout Invariants (B-657)
 
-In parallel with Cocoa-specific fixes, Wave 6 established two core invariants in the shared Taffy
-layout engine (`crates/native-gui-core/src/ui.rs`):
+In parallel with Cocoa-specific fixes, Wave 6 established two core invariants in the shared layout
+engine (`crates/native-gui-core/src/ui.rs`):
 - **Dynamic Visibility Pruning**: When a widget is hidden (`Ui::hide` or `set_visible(false)`),
-  its style in Taffy is updated to `display: Display::None`, and `Ui::compute_layout` clamps its
+  its layout style is updated to `display: Display::None`, and `Ui::compute_layout` clamps its
   bounding box to `(0, 0)`. Hidden controls consume zero layout volume and cause zero displacement
   to adjacent siblings.
 - **Tab Strip Minimum Height Floor**: Childless `Tabs` widgets or tabs hosting empty container

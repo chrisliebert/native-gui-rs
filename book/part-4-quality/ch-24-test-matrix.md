@@ -375,9 +375,9 @@ The script verifies:
 
 In October 2026, the project convened a formal Doctoral Review Board Examination (`docs/defense/phd-defense-review-board-examination-2026-10-02.md`) evaluating heterogeneous native toolkit convergence. The examination audited the mathematical soundness of the unified retained-declarative abstract machine across layout, concurrency, and platform coordinate spaces, formalizing four core theorems:
 
-### Theorem 1: Dynamic Visibility Monotonicity in Taffy Layout
+### Theorem 1: Dynamic Visibility Monotonicity in Layout
 
-Let $G = (V, E)$ be the retained widget tree with layout root $r \in V$. Let $\mathcal{T} : V \to \text{TaffyNode}$ be the bijective embedding into the Taffy layout graph. Let $v : V \to \{\text{true}, \text{false}\}$ denote explicit widget visibility (`Ui::show` / `Ui::hide`).
+Let $G = (V, E)$ be the retained widget tree with layout root $r \in V$. Let $\mathcal{T} : V \to \text{LayoutNode}$ be the bijective embedding into the layout graph. Let $v : V \to \{\text{true}, \text{false}\}$ denote explicit widget visibility (`Ui::show` / `Ui::hide`).
 
 **Definition 1 (Effective Visibility):**
 A node $u \in V$ is effectively visible, denoted $\mathcal{V}(u) = \text{true}$, if and only if every ancestor on the path to root $r$ is explicitly visible:
@@ -389,7 +389,7 @@ $$ \operatorname{Area}(\operatorname{Box}(u)) = \operatorname{Width}(u) \times \
 and node $u$ contributes zero displacement to any adjacent sibling $w \in \operatorname{Siblings}(u)$ along the container's primary layout axis:
 $$ \operatorname{Offset}_{\text{axis}}(w) = \sum_{k < w, \, \mathcal{V}(k) = \text{true}} \left(\operatorname{Size}_{\text{axis}}(k) + \operatorname{Gap}\right) $$
 
-*Proof and Realization (B-657):* In `crates/native-gui-core/src/ui.rs`, `Ui::is_effectively_hidden` recursively evaluates the ancestor chain. When $\mathcal{V}(u) = \text{false}$, Taffy sets `display: Display::None`. By CSS flexbox specification, nodes with `Display::None` generate no layout box and contribute zero dimension to the parent flex stream. In `Ui::compute_layout`, effective visibility clamps dimensions to $(0, 0)$ and suppresses child frame emission, eliminating ghost spacing and sibling displacement.
+*Proof and Realization (B-657):* In `crates/native-gui-core/src/ui.rs`, `Ui::is_effectively_hidden` recursively evaluates the ancestor chain. When $\mathcal{V}(u) = \text{false}$, the layout engine sets `display: Display::None`. By the flexbox specification, nodes with `Display::None` generate no layout box and contribute zero dimension to the parent flex stream. In `Ui::compute_layout`, effective visibility clamps dimensions to $(0, 0)$ and suppresses child frame emission, eliminating ghost spacing and sibling displacement.
 
 ### Theorem 2: Disjoint Multi-Root Layout Isolation
 
@@ -401,7 +401,7 @@ $$ \forall r_1, r_2 \in R \quad (r_1 \ne r_2 \implies V_{r_1} \cap V_{r_2} = \em
 then any resize perturbation $\Delta(w, h)$ applied to $r_1$ leaves the layout of $T(r_2)$ strictly invariant:
 $$ \frac{\partial \operatorname{Layout}(u)}{\partial \operatorname{Size}(r_1)} = 0, \quad \forall u \in V_{r_2} $$
 
-*Proof and Realization (B-648):* Secondary dialogs, floating palettes, and inspector windows register as separate layout roots via `Ui::add_layout_root`. In `Ui::compute_layout(r, w, h)`, Taffy layout recomputation is strictly scoped to the perturbed node $\mathcal{T}(r)$ and its descendants. Because disjoint subtrees share no layout edges in the Taffy graph, secondary window resize operations cannot alter the geometry or trigger unintended re-layouts of the primary application window.
+*Proof and Realization (B-648):* Secondary dialogs, floating palettes, and inspector windows register as separate layout roots via `Ui::add_layout_root`. In `Ui::compute_layout(r, w, h)`, layout recomputation is strictly scoped to the perturbed node $\mathcal{T}(r)$ and its descendants. Because disjoint subtrees share no layout edges in the layout graph, secondary window resize operations cannot alter the geometry or trigger unintended re-layouts of the primary application window.
 
 ### Theorem 3: Bounded Mailbox Backpressure and Liveness
 
@@ -520,7 +520,7 @@ When introducing a new operating system target, containerized runtime, or distin
 - `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 56/61 Cocoa screenshot examples captured; two Vulkan cells are unsupported and three newer captures remain pending.
 - **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
-- The 2026-10-02 Doctoral Review Board Examination established formal proofs for four runtime invariants: dynamic visibility monotonicity (Taffy `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, and uniform top-left coordinate isomorphism via `isFlipped`.
+- The 2026-10-02 Doctoral Review Board Examination established formal proofs for four runtime invariants: dynamic visibility monotonicity (layout `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, and uniform top-left coordinate isomorphism via `isFlipped`.
 - Operational hygiene guards like `check_stale_target_processes.ps1` and Nextest's `ci` profile eliminate binary locks and flake noise in CI.
 - When an automated test turns red, always follow the four-step triage ladder: shared model → platform compilation → native smoke → visual capture.
 

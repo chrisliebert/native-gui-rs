@@ -84,7 +84,7 @@ When `Ui::set_close_guard` is active, the same `close-request` signal instead
 queues `CloseRequested` and stops GTK's default close action; without the guard,
 the native close proceeds and reports `WindowClosed`.
 
-Taffy layout output is distinct from an app's explicit size/position requests.
+The layout engine's output is distinct from an app's explicit size/position requests.
 The GTK backend applies computed expansion flags to native widgets, and leaves
 child ordering/placement to GTK flow containers rather than translating each
 computed offset into another margin. Explicit `set_size` and `set_position`

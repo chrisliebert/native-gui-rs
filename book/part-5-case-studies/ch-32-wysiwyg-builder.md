@@ -276,13 +276,13 @@ Action::WindowResized { width, height } => {
 }
 ```
 
-The outer column uses percent-sized, shrinking Taffy styles rather than a
+The outer column uses percent-sized, shrinking layout styles rather than a
 fixed native minimum: a 600px window must not become 627px when its menu is
 added. The full 720x480 design canvas stays inside a scrollable viewport;
 inspector input, Apply Text and Toggle Checked remain outside it. At smaller
 allocations the panes scroll instead of rescaling design coordinates.
 
-You use the shared Ui sizing/scrolling methods and public Taffy tree; the
+You use the shared Ui sizing/scrolling methods and public layout tree; the
 example contains no platform layout workaround. Mock regressions in
 `apps/native-gui-examples/tests/dialog_layout_regression.rs` include an actual notebook page, root
 growth/shrink policy and status bounds. A separate GTK4 capture verifies the

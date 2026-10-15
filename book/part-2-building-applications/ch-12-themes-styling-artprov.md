@@ -427,7 +427,7 @@ let status = format!("تم حفظ الملف {isolated_name} بنجاح");
 Directional isolates treat the enclosed string as an autonomous paragraph for the purpose of
 bidi reordering, completely preventing spillover into surrounding sentences.
 
-#### Container layout and Taffy flexbox mirroring
+#### Container layout and flexbox mirroring
 
 In a complete RTL user interface, container geometry mirrors:
 - Main-axis flex rows flow from right to left.
@@ -435,7 +435,7 @@ In a complete RTL user interface, container geometry mirrors:
 - Hierarchy tree indents start from the right margin.
 
 The library maintains a clear separation between **application layout** and **toolkit controls**:
-- Taffy flexbox layout computes logical geometry. For RTL layouts, containers should set
+- The owned flexbox layout engine computes logical geometry. For RTL layouts, containers should set
   `flex_direction: RowReverse` or mirror explicit start/end margin tokens.
 - Native controls (`Button`, `TextInput`, `TreeView`) query the active OS locale or window style:
   Win32 sets the extended window style `WS_EX_LAYOUTRTL`, GTK4 sets `gtk_widget_set_direction(GTK_TEXT_DIR_RTL)`,

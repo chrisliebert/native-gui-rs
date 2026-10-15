@@ -74,7 +74,7 @@ Concretely, the library occupies this position:
 | API model | Retained widget graph, imperative setters, id-based events |
 | Event loop | The library owns a blocking loop (`app::run` / `Ui::run_until_closed`) with an event-returning iterator API underneath |
 | State ownership | Your application owns its state; the `Ui` owns the widget graph and forwards changes |
-| Layout | Declarative layout via a Taffy-backed engine, plus explicit `set_position`/`set_size` when you want absolute control |
+| Layout | Declarative layout via an owned flex/grid engine, plus explicit `set_position`/`set_size` when you want absolute control |
 | Testability | First-class headless lane (`MockBackend`) implementing the same contract |
 | Unsafe code | Confined to backends; the shared model and your application code are safe Rust |
 | Platform parity | Tracked per-widget in a live matrix with test levels `L0–L4` |
