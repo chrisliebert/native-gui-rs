@@ -24,8 +24,10 @@ three, and states exactly where native support stands today.
 
 ## The token model
 
-![Theme tokens applied to native controls on Windows](../../docs/screenshots/windows/widgets/gui_widget_theme.png)
-*Figure 12.1: Theme demonstration rendered through Windows Win32 controls (gui_widget_theme).* 
+![Theme tokens on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_theme.png)
+![Theme tokens on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_theme.png)
+![Theme tokens on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_theme.png)
+*Figure 12.1: Theme demonstration rendered across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) controls (gui_widget_theme).* 
 
 `crates/native-gui-core/src/theme.rs` defines a **fully resolved theme**: no variables, no cascade, no
 lookup indirection — just the values your code uses directly.
@@ -157,8 +159,10 @@ The repository uses one gear-window mark across its logo assets and Example
 Browser. `docs/screenshots/brand/mark.svg` is the canonical artwork; the
 Example Browser's `examples/assets/native_gui_mark.png` is its 96px raster version.
 
-![Background colors applied per widget](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)
-*Figure 12.2: Dynamic background color customization across container and control hierarchy on Windows Win32 (gui_widget_background_colors).*
+![Background colors on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)
+![Background colors on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_background_colors.png)
+![Background colors on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)
+*Figure 12.2: Dynamic background color customization across container and control hierarchy across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_widget_background_colors).*
 
 ## Stock art: the icon story
 
@@ -218,8 +222,10 @@ let icon = if art.native_stock_icons {
 };
 ```
 
-![Stock art provider demonstration showing DPI-aware icons](../../docs/screenshots/windows/widgets/gui_artprov.png)
-*Figure 12.3: Stock art provider resolving small/large raster variants and theme palettes on Windows Win32 (gui_artprov).*
+![Stock art provider on Windows Win32](../../docs/screenshots/windows/widgets/gui_artprov.png)
+![Stock art provider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_artprov.png)
+![Stock art provider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_artprov.png)
+*Figure 12.3: Stock art provider resolving small/large raster variants and theme palettes across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_artprov).*
 
 ### Putting icons into a UI
 

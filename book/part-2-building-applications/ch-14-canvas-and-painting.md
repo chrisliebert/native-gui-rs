@@ -18,8 +18,10 @@ beside ordinary controls.
 
 ## The retained scene: `CanvasScene`
 
-![Drawing Board application with native chrome and canvas](../../docs/screenshots/windows/apps/gui_drawing_board.png)
-*Figure 14.1: The Drawing Board example combines native Windows controls with a Canvas drawing surface (gui_drawing_board).* 
+![Drawing Board on Windows Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)
+![Drawing Board on macOS Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)
+![Drawing Board on Linux GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)
+*Figure 14.1: The Drawing Board example combines native platform controls with a Canvas drawing surface across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_drawing_board).* 
 
 A canvas scene is a **logical drawing surface** described as data:
 
@@ -173,8 +175,9 @@ match ui.vulkan_canvas_handle(canvas)? {
 }
 ```
 
-![Vulkan paint surface embedded inside native window](../../docs/screenshots/windows/widgets/gui_vulkan_paint.png)
-*Figure 14.2: High-performance Vulkan canvas embedded alongside native desktop controls on Windows Win32 (gui_vulkan_paint).*
+![Vulkan paint surface on Windows Win32](../../docs/screenshots/windows/widgets/gui_vulkan_paint.png)
+![Vulkan paint surface on Linux GTK4](../../docs/screenshots/linux/widgets/gui_vulkan_paint.png)
+*Figure 14.2: High-performance Vulkan canvas embedded alongside native desktop controls on Windows Win32 (top) and Linux GTK4 (bottom); on macOS Cocoa, the platform GPU target is MetalCanvas via CAMetalLayer (gui_vulkan_paint).*
 
 The handle enum is the chapter's other big idea: **platform differences as data.**
 Your surface-creation code matches once and owns one branch per native variant;

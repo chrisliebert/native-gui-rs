@@ -2,6 +2,22 @@
 
 ## Maintenance updates
 
+### Three-platform screenshot coverage across the book (2026-10-15 UTC)
+
+- Synchronized all generic widget, container, event, dialog, theme, data-widget,
+  background process, settings, and application case-study figures across the
+  book (Chapters 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 22, 25, 28, 29, 30,
+  31, 32) to display all three native desktop platforms (Windows Win32, macOS Cocoa,
+  and Linux GTK4) side-by-side / stacked, rather than single-platform frames or
+  Win32+GTK-only comparisons.
+- Maintained the platform-specific GPU surface target exception in Chapter 14
+  (Figure 14.2 VulkanCanvas on Win32/GTK4 with the note documenting macOS MetalCanvas
+  via CAMetalLayer per CAP-026).
+- Verification: `python scripts/check_book.py` passed with 0 broken links and 0
+  broken images across all 55 book files; `--pages` re-measured 120,827 words / 402.8
+  pages and reflected in `book/meta/OUTLINE.md`; `python scripts/check_all.py` passed
+  25/25 checks.
+
 ### MetalCanvas sync and input-hardening entries (2026-10-14 UTC, B-1155 / B-1159 / B-1160)
 
 - The book now describes `WidgetKind::MetalCanvas` as a shipped native Apple

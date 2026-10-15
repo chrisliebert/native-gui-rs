@@ -195,8 +195,10 @@ runners — `dispatch_events`, `dispatch_events_with`, `run_until_closed`,
 `run_until_closed_with`, `run_routed`, `dispatch_routed` — is cataloged with its
 ordering contracts in Chapter 9.
 
-![Declarative UI demo running with typed message routing](../../docs/screenshots/windows/widgets/gui_declarative_demo.png)
-*Figure 7.2: Declarative UI application tree demonstrating typed routing and reactive bindings on Windows Win32 (gui_declarative_demo).*
+![Declarative UI demo on Windows Win32](../../docs/screenshots/windows/widgets/gui_declarative_demo.png)
+![Declarative UI demo on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_declarative_demo.png)
+![Declarative UI demo on Linux GTK4](../../docs/screenshots/linux/widgets/gui_declarative_demo.png)
+*Figure 7.2: Declarative UI application tree demonstrating typed routing and reactive bindings across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_declarative_demo).*
 
 ## `Bindings`: zero-churn idle frames
 

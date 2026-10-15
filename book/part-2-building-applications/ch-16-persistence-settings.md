@@ -162,11 +162,15 @@ render the settings, the settings load/save independently, and the headless twin
 proves the round trip. If your settings live only in widget values, you cannot test
 them and you cannot migrate them.
 
-![Preferences settings dialog with tabs and validation](../../docs/screenshots/windows/apps/gui_preferences.png)
-*Figure 16.1: Tabbed preferences settings dialog with field validation on Windows Win32 (gui_preferences).*
+![Preferences settings dialog on Windows Win32](../../docs/screenshots/windows/apps/gui_preferences.png)
+![Preferences settings dialog on macOS Cocoa](../../docs/screenshots/macos/apps/gui_preferences.png)
+![Preferences settings dialog on Linux GTK4](../../docs/screenshots/linux/apps/gui_preferences.png)
+*Figure 16.1: Tabbed preferences settings dialog with field validation across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_preferences).*
 
-![Multi-page setup wizard with step validation](../../docs/screenshots/windows/apps/gui_wizard.png)
-*Figure 16.2: Multi-page setup wizard demonstrating forward-navigation gates and review summary on Windows Win32 (gui_wizard).*
+![Multi-page setup wizard on Windows Win32](../../docs/screenshots/windows/apps/gui_wizard.png)
+![Multi-page setup wizard on macOS Cocoa](../../docs/screenshots/macos/apps/gui_wizard.png)
+![Multi-page setup wizard on Linux GTK4](../../docs/screenshots/linux/apps/gui_wizard.png)
+*Figure 16.2: Multi-page setup wizard demonstrating forward-navigation gates and review summary across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_wizard).*
 
 ### Calendar planner
 

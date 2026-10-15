@@ -20,8 +20,10 @@ end-to-end; keep it near you whenever an interaction "doesn't fire."
 
 ## The event catalog
 
-![Keyboard and IME event stream on Windows](../../docs/screenshots/windows/widgets/gui_keyboard.png)
-*Figure 9.1: The keyboard and IME demonstration on Windows Win32 exposes the normalized event stream (gui_keyboard).* 
+![Keyboard and IME event stream on Windows Win32](../../docs/screenshots/windows/widgets/gui_keyboard.png)
+![Keyboard and IME event stream on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_keyboard.png)
+![Keyboard and IME event stream on Linux GTK4](../../docs/screenshots/linux/widgets/gui_keyboard.png)
+*Figure 9.1: The keyboard and IME demonstration exposes the normalized event stream across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_keyboard).* 
 
 `crates/native-gui-core/src/events.rs` defines `UiEvent` as a single enum. At the tracked version its
 variants group into seven families. The table names each variant, the widget or
@@ -234,8 +236,10 @@ the shared layer, per `crates/native-gui-core/src/focus.rs` and the `Ui` API:
 > described in `docs/guides/backend-development.md`. The API returns
 > `UnsupportedCapability` on a lane that cannot honor it rather than pretending.
 
-![Focus traversal and tab order demonstration](../../docs/screenshots/windows/widgets/gui_taborder.png)
-*Figure 9.2: Form focus traversal showing creation-order navigation skipping disabled and non-focusable controls on Windows Win32 (gui_taborder).*
+![Focus traversal and tab order on Windows Win32](../../docs/screenshots/windows/widgets/gui_taborder.png)
+![Focus traversal and tab order on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_taborder.png)
+![Focus traversal and tab order on Linux GTK4](../../docs/screenshots/linux/widgets/gui_taborder.png)
+*Figure 9.2: Form focus traversal showing creation-order navigation skipping disabled and non-focusable controls across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_taborder).*
 
 ## Dialogs, drops, and lifecycle payloads in practice
 

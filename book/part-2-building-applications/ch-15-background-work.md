@@ -33,8 +33,10 @@ sequenceDiagram
 
 *Figure 15.1: Background workers communicate only through the bounded `UiProxy` queue; widget mutation remains on the UI thread.*
 
-![Background task progress on Windows](../../docs/screenshots/windows/widgets/gui_background_tasks.png)
-*Figure 15.2: The background-task demonstration reporting progress through the UI on Windows Win32 (gui_background_tasks).* 
+![Background task progress on Windows Win32](../../docs/screenshots/windows/widgets/gui_background_tasks.png)
+![Background task progress on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_background_tasks.png)
+![Background task progress on Linux GTK4](../../docs/screenshots/linux/widgets/gui_background_tasks.png)
+*Figure 15.2: The background-task demonstration reporting progress through the UI across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_background_tasks).* 
 
 Background threads never touch `Ui`, never borrow widgets, never hold a `Signal`.
 They hold a cloneable, `Send` handle — `UiProxy` — and post `TaskCommand` values
@@ -215,8 +217,10 @@ instead of depending on a shell: fake the boundary, not the pipe. Second,
 cancellation polls the token every 50 ms while output is quiet, then kills and reaps
 the child — remote work needs a boundary the flag can interrupt, not just a flag.
 
-![Process monitor streaming child process output](../../docs/screenshots/windows/widgets/gui_process_monitor.png)
-*Figure 15.3: Child process execution and output log streamed safely through UiProxy on Windows Win32 (gui_process_monitor).*
+![Process monitor on Windows Win32](../../docs/screenshots/windows/widgets/gui_process_monitor.png)
+![Process monitor on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_process_monitor.png)
+![Process monitor on Linux GTK4](../../docs/screenshots/linux/widgets/gui_process_monitor.png)
+*Figure 15.3: Child process execution and output log streamed safely through UiProxy across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_process_monitor).*
 
 ### Define and edit queued commands
 

@@ -44,8 +44,10 @@ deterministically without an active display server.
 
 ## 1. The Shape and Component Topology
 
-![Paint case study on Windows](../../docs/screenshots/windows/apps/gui_drawing_board.png)
-*Figure 30.1: The Paint application running on Windows Win32, demonstrating native toolbar controls, palette swatches, and high-DPI canvas integration (`gui_drawing_board`).*
+![Paint case study on Windows Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)
+![Paint case study on macOS Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)
+![Paint case study on Linux GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)
+*Figure 30.1: The Paint application running across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom), demonstrating native toolbar controls, palette swatches, and high-DPI canvas integration (`gui_drawing_board`).*
 
 The paint application is split into four decoupled components across the repository:
 

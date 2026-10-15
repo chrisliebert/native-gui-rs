@@ -233,8 +233,10 @@ that boundary).
 Beyond the widget grid, the gallery carries application captures — among them the
 Controls Lab, the interactive widget preview with a live event readout:
 
-![Controls Lab with widget list and live preview on Windows](../../docs/screenshots/windows/apps/gui_controls_lab.png)
-*Figure 25.2: The Controls Lab application on Windows Win32 — the interactive widget preview with a live event readout whose captures enter the same gallery and manifest system (gui_controls_lab).*
+![Controls Lab on Windows Win32](../../docs/screenshots/windows/apps/gui_controls_lab.png)
+![Controls Lab on macOS Cocoa](../../docs/screenshots/macos/apps/gui_controls_lab.png)
+![Controls Lab on Linux GTK4](../../docs/screenshots/linux/apps/gui_controls_lab.png)
+*Figure 25.2: The Controls Lab application across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) — the interactive widget preview with a live event readout entering the same gallery and manifest system (gui_controls_lab).*
 
 ## Action showcases: one capture per action
 

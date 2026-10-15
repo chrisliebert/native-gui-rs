@@ -18,8 +18,10 @@ keyboard handlers will and will not observe.
 
 ## Menu identity
 
-![Native menu bar and shortcuts on Windows](../../docs/screenshots/windows/widgets/gui_menu_example.png)
-*Figure 10.1: Native menu bar, submenu, and accelerator presentation on Windows Win32 (gui_menu_example).* 
+![Native menu bar and shortcuts on Windows Win32](../../docs/screenshots/windows/widgets/gui_menu_example.png)
+![Native menu bar and shortcuts on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_menu_example.png)
+![Native menu bar and shortcuts on Linux GTK4](../../docs/screenshots/linux/widgets/gui_menu_example.png)
+*Figure 10.1: Native menu bar, submenu, and accelerator presentation across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_menu_example).* 
 
 Menus are not widgets, and the library models them accordingly: three values cross
 the seam, defined in `crates/native-gui-core/src/menus.rs`:
@@ -171,8 +173,10 @@ the model end to end — including each lane's answer for a runtime orientation
 switch — while Cocoa still refuses the kind with the typed
 `UnsupportedWidget("toolbar")` error until its composition lands (Chapter 5).
 
-![Native Toolbar control with icon tools](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)
-*Figure 10.2: Native toolbar strip composed on Windows Win32 with checkable, radio, and push tools (gui_widget_toolbar).*
+![Native Toolbar on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)
+![Native Toolbar on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)
+![Native Toolbar on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)
+*Figure 10.2: Native toolbar strip composed across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) with checkable, radio, and push tools (gui_widget_toolbar).*
 
 ### State-dependent commands
 
