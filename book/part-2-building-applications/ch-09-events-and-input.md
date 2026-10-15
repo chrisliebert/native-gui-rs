@@ -270,7 +270,8 @@ Three payload-bearing families from the catalog, with their practical contracts:
   message)?` returns a token; the answer arrives later as an event with that token.
   Multiple dialogs can be in flight; the token is how you know which one was
   answered. On GTK the dialog is a modal `gtk::AlertDialog` parented to the first
-  window; on Win32 it is a blocking `MessageBoxW` answer queued as an event — same
+  window; on Win32 it is a blocking `MessageBoxW` answer queued as an event; on
+  Cocoa it presents a native `NSAlert` modal — same
   contract, different mechanics.
 - **`DragStarted` / `Dropped`** — payloads carry *indices*, never objects. The app
   translates indices through its own model and performs the move; see the file

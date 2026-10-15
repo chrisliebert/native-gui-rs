@@ -193,7 +193,7 @@ backends where attachment order determines visual order — records it. Attachin
 how a window becomes a tree; there is no separate "add to window" concept.
 `InvalidParentChild` protects the tree's invariants; `reparent(child, new_parent)`
 relocates an existing child (its default implementation delegates to `add_child`;
-GTK and Win32 override with real moves).
+Win32, GTK, and Cocoa override with real moves).
 
 ### Show, hide, enable
 
@@ -203,8 +203,8 @@ ui.hide(field)?;         // keep it alive, take it off screen
 ui.set_enabled(save_button, false)?;   // grey out; native disabled state
 ```
 
-The trio is uniform across backends: Win32 `ShowWindow`/`EnableWindow`, GTK
-`set_visible`/`set_sensitive`, Mock flags on the spec. A disabled widget still
+The quartet is uniform across backends: Win32 `ShowWindow`/`EnableWindow`, GTK
+`set_visible`/`set_sensitive`, Cocoa `setHidden:`/`setEnabled:`, Mock flags on the spec. A disabled widget still
 exists, still holds its state, and still appears in the graph — it simply does not
 respond.
 
@@ -299,7 +299,7 @@ Five properties of the model are worth internalising before you use it:
 
 ## The Extensibility Boundary and Closed-World Soundness
 
-The `WidgetKind` enum is a closed set (currently 30 variants). This is a deliberate, mathematically necessary constraint known as the **Closed-World Soundness Theorem**. If applications could define arbitrary custom widget variants that the `MockBackend` didn't know about, the mock oracle could no longer exhaustively prove property layout, interaction routing, and cross-platform equivalency without false negatives. 
+The `WidgetKind` enum is a closed set (currently 33 variants). This is a deliberate, mathematically necessary constraint known as the **Closed-World Soundness Theorem**. If applications could define arbitrary custom widget variants that the `MockBackend` didn't know about, the mock oracle could no longer exhaustively prove property layout, interaction routing, and cross-platform equivalency without false negatives. 
 To preserve the rigorous proof environment:
 1. Native-rendered custom controls must be composed of existing primitives (Canvas, Containers) rather than FFI-injected custom HWNDs/GObjects.
 2. An escape hatch exists only through the advanced `BackendCapabilities` extension traits (Chapter 28) for explicitly non-portable, unsafe extensions.
@@ -309,12 +309,11 @@ To preserve the rigorous proof environment:
 While the owned layout engine computes strict logical bounding boxes, complex text shaping (ligatures, Bidirectional/BiDi reordering, grapheme clustering) is delegated to the native platform (DirectWrite on Win32, Pango on GTK4, CoreText on Cocoa). The mathematical contract lacks a **BiDi Shaping Isomorphism**: without a unified text-measurement boundary in the shared model, line-breaks and cursor-selection offsets inevitably diverge between the logical layout tree and the physical native surface. The framework must implement a unified text-shaping metric abstraction (e.g., a `TextMeasure` trait interface) to guarantee rendering parity.
 
 At the tracked version the shared model, its rules, its events, and the deterministic
-Mock reference are in place, and two lanes compose the real control: Win32
-(NPC-008a, B-390) and GTK4 (B-435). Win32 keeps a creation-time-only orientation
+Mock reference are in place, and all three native lanes compose the real control: Win32
+(NPC-008a, B-390), GTK4 (B-435), and Cocoa window-owned `NSToolbar` (NPC-008c, B-483). Win32 keeps a creation-time-only orientation
 rule — a vertical spec becomes a `CCS_VERT` toolbar, while a switch after creation
-reports the typed `toolbar_vertical` capability instead of approximating. Cocoa still
-refuses the kind with `UnsupportedWidget("toolbar")` until its `NSToolbar` composition
-lands (NPC-008, B-099), rather than faking a tool strip. The
+reports the typed `toolbar_vertical` capability instead of approximating; Cocoa implements
+horizontal window toolbars with authentic button bezels. The
 `gui_widget_toolbar`/`mock_widget_toolbar` pair (B-393) is the executable walkthrough
 for that contract: the same `ToolbarItem` list drives a native composition and the
 deterministic Mock reference, and its `New`/`Open`/`Save` rows demonstrate the three
@@ -475,7 +474,7 @@ container placement fields — and nothing platform-specific has been typed yet.
 
 ## Summary
 
-- `WidgetKind` is a closed vocabulary of 30 variants grouped by role; the kind
+- `WidgetKind` is a closed vocabulary of 33 variants grouped by role; the kind
   selects the native control, the setter surface, and per-kind defaults.
 - `WidgetSpec` is the complete data description of a widget; fluent builders for
   construction, `Ui::set_*` for mutation, `Ui::widget(id)` for inspection.

@@ -259,8 +259,8 @@ documentation language differ.
 
 ## Try it
 
-1. Pick a `WidgetKind` and trace its nine artifacts in the repository (roadmap
-   section, spec fields, accessor, trait method, three backend implementations,
+1. Pick a `WidgetKind` and trace its artifacts in the repository (roadmap
+   section, spec fields, accessor, trait method, four backend implementations (Mock, Win32, GTK4, Cocoa),
    example, tests, reference docs). Time yourself; the trace is the map for your
    first port.
 2. Add a tiny capability-guarded setter end to end (for example

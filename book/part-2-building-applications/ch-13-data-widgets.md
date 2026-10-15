@@ -188,8 +188,8 @@ beside the backend's rendering model.
 
 The shell in `examples/common/spreadsheet_app.rs` keeps a separate selection
 line below the grid, so an edit or copy message cannot hide the selected addresses
-and unique cell count. On GTK4 and Win32, click selects one cell, Shift-click
-extends a rectangle, Ctrl-click toggles individual cells, and dragging selects
+and unique cell count. On Win32, GTK4, and Cocoa, click selects one cell, Shift-click
+extends a rectangle, Ctrl/Cmd-click toggles individual cells, and dragging selects
 a rectangle. `GridSelectionChanged` supplies the complete cell set. A rectangle
 is displayed as `A2:C3`; disconnected cells are listed individually.
 
@@ -201,11 +201,10 @@ including computed totals. Empty selections and clipboard errors produce a
 status message without overwriting the selection line.
 
 > **Platform note.** GTK mouse gestures and exact clipboard text are verified by
-> the ignored X11 test in `apps/native-gui-examples/tests/spreadsheet_selection.rs` (run explicitly under
-> Xvfb with xdotool). Win32 is cross-target compile-checked on Linux; its native
-> runtime check remains a Windows-host task. Cocoa still selects whole rows and
-> the shell says so rather than presenting row highlights as cell selection
-> (B-818).
+> the test in `apps/native-gui-examples/tests/spreadsheet_selection.rs` (run explicitly under
+> Xvfb with xdotool). Win32 is verified on Windows workstations. Cocoa achieves full
+> cell-range selection, editing, and attribute formatting parity through its
+> `NSTableView` column/cell selection bridge (`DataGridModel` / `GridCellAttr`, B-874, B-1052).
 
 The CSV workbench example pair (`gui_csv_editor` and `mock_csv_editor`) uses a
 disk-backed document core in `examples/common/csv_editor/`. It previews a

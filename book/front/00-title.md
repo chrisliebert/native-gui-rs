@@ -6,7 +6,7 @@
 
 **First edition — living manuscript**
 
-Tracks Native GUI `1.0.0` · Last synced 2026-10-03
+Tracks Native GUI `1.0.0` · Last synced 2026-10-15
 
 ---
 

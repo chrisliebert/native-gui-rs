@@ -2,6 +2,21 @@
 
 ## Maintenance updates
 
+### Comprehensive book audit of screenshots, variant counts, and platform claims (2026-10-15 UTC)
+
+- Audited and updated *The Native Contract* across all 55 content files to eliminate outdated screenshots, stale `WidgetKind` variant counts, and outdated platform claims:
+  - **Three-Platform Visual Parity Enforcement:**
+    - Updated Appendix A (`ap-a-widget-quick-reference.md`) Visual Atlas from single-column Win32 tables to full 3-platform side-by-side comparison tables (`Windows (Win32) | macOS (Cocoa) | Linux (GTK4)`) across Layout, Text and Choice, Input, Data, Feedback and Dialogs, and Drawing categories, showing verified screenshots on all three desktop targets (with documented exceptions only for GPU-specific targets `VulkanCanvas` on Win32/GTK4 vs `MetalCanvas` on macOS Cocoa).
+    - Injected Figure 21.2 into Chapter 21 (`ch-21-cocoa-backend.md`) showing native macOS Cocoa controls (`gui_widget_group_box.png`, `gui_widget_text_input.png`, `gui_widget_combo_box.png`), mirroring Chapter 19 (Win32) and Chapter 20 (GTK4).
+    - Updated book authoring style guide (`book/meta/STYLE.md`) to formally require three-platform visual parity across all screenshot figures and comparison tables.
+  - **Platform Maturity & Status Updates:**
+    - Eradicated all references to Cocoa/macOS as being "in development" or "developing lane"; established Cocoa as a first-class shipping backend throughout the book (preface, Chapter 5, Chapter 9, Chapter 11, Chapter 13, Chapter 17, Chapter 18, Chapter 21, Chapter 23, Chapter 24, Chapter 35, Appendices A and C).
+    - Synchronized screenshot capture metrics across Chapter 21, Chapter 24, Chapter 35, and Appendix C to 73/74 captures (98.6%) with `VulkanCanvas` unsupported on macOS and native `MetalCanvas` supported instead (B-1155).
+    - Updated Chapter 5, Chapter 17, Chapter 37, and Appendix A to state the exact closed vocabulary of 33 `WidgetKind` variants (including `RichText` and `MetalCanvas`), and added `RichText` to Appendix A's master reference table.
+    - Corrected Cargo features in Chapter 3, Chapter 27, and Appendix C to state `default = ["full"]` (headless Mock by default).
+- Re-measured book metrics via `python scripts/check_book.py --pages`: 55 files, 122,744 words, 409.1 pages (+332 words / +1.1 pages).
+- Updated `book/meta/OUTLINE.md` chapter rows, total word and page counts, and section summary table.
+
 ### Comprehensive architectural visualization enrichment (2026-10-15 UTC)
 
 - Authored and integrated 17 new Mermaid architectural, workflow, and state diagrams across Parts I through V of *The Native Contract*:

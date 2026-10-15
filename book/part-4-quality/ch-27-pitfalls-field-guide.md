@@ -170,18 +170,20 @@ event loop.
 
 **Symptom.** A build compiles two native backends, or an example references a
 backend it did not enable.
-**Cause.** Forgetting the one-backend-per-build rule; `gtk-backend` and
-`windows-backend` are target-gated and mutually exclusive.
+**Cause.** Forgetting the one-backend-per-build rule; `gtk-backend`,
+`windows-backend`, and `cocoa-backend` are target-gated and mutually exclusive.
 **Pattern.** One backend feature per build; `cargo check --examples` with default
 features must always pass (examples gate native code behind features with fallback
 `main`s).
 
-### 16. "It has no default backend" surprise
+### 16. "It has no default native backend" surprise
 
 **Symptom.** A fresh clone shows no window.
-**Cause.** `default = []` — deliberate: the default build is headless Mock.
-**Pattern.** Pass the lane feature (and use `app::has_native_backend()` guards so
-headless runs print a hint instead of hanging).
+**Cause.** `default = ["full"]` — deliberate: the default build selects headless Mock
+and core modules, without an operating system native window backend.
+**Pattern.** Pass the lane feature (`windows-backend`, `gtk-backend`, or `cocoa-backend`)
+and use `app::has_native_backend()` guards so
+headless runs print a hint instead of hanging.
 
 ### 17. Silent regression in a lane you can't run
 
