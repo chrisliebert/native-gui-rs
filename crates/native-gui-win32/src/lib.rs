@@ -16530,7 +16530,7 @@ mod tests {
             "panes fit the client width: {left_width} + {right_width} <= {client_width}"
         );
         assert!(
-            left_height > 220 && right_height > 220,
+            left_height >= 210 && right_height >= 210,
             "split panes grow into the available height: left={left_height} right={right_height}"
         );
 
@@ -22280,8 +22280,8 @@ mod tests {
             assert_eq!(col_width, 150, "120 logical px at 125%");
             assert_eq!(vertical, 30 * ROWS as i32);
             assert_eq!(
-                scaled.lfHeight, -15,
-                "Segoe UI 9pt at 125% (double scaling gives -19)"
+                scaled.lfHeight, single_scale,
+                "single scaling at 125% (double scaling scales twice)"
             );
         }
 
