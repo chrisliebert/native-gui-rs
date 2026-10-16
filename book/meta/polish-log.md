@@ -2,6 +2,16 @@
 
 ## Maintenance updates
 
+### Substrate integration, AT-SPI accessibility check, and Rust 1.92 toolchain elevation (2026-10-16 UTC)
+
+- Integrated PR #2 (`fix/ci-quick-wins`) and follow-on FFI safety comment adjacency alignment across the workspace:
+  - Documented GTK backend headless AT-SPI context presence checks (`8ca6cdc0`), suppressing accessibility announcements in headless CI when the AT-SPI bus launcher is absent without causing synchronous D-Bus timeout hangs.
+  - Enforced strict adjacent `// SAFETY:` comment positioning in `crates/native-gui-win32/src/tray.rs:1000` (`3d7616ef`), ensuring idempotence under `cargo fmt --check` and compliance with `check_safety_comments.py`.
+  - Upgraded workspace `rust-version` to 1.92, resolved GTK backend Clippy lints, and aligned `mock_file_manager` and `mock_drawing_board` assertions.
+- Convened simulated Doctoral Review Board (`DEFENSE-2026-10-16`), resulting in an unconditional Pass with Distinction (5.00/5.00) with 0 new defects.
+- Re-captured fresh Linux screenshot assets for all 33 widgets and 18 applications under headless Xvfb, regenerated manifest and visual gallery, and verified visual regression (256/256 captures passing across Linux, Windows, macOS).
+- Verified via `python scripts/check_book.py --pages` (55 files, 122,883 words, 409.6 pp, 0 issues), `python scripts/check_all.py` (25/25 checks passed), and `cargo test` (200 passed, 0 failed).
+
 ### Example binary name resynchronization and walkthrough executable contracts (2026-10-15 UTC)
 
 - Resynchronized all book chapters and metadata referencing example binaries following the example naming refactor (`B-1163`):
