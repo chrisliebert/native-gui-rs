@@ -2,6 +2,15 @@
 
 ## Maintenance updates
 
+### Example binary name resynchronization and walkthrough executable contracts (2026-10-15 UTC)
+
+- Resynchronized all book chapters and metadata referencing example binaries following the example naming refactor (`B-1163`):
+  - Updated `gui_notepad` -> `gui_text_editor`, `mock_notepad` -> `mock_text_editor`, and `notepad_core` -> `text_editor_core` across Chapters 5, 6, 10, 18, 24, 25, 34, 36, 37, 38, and `book/meta/SOURCES.md`.
+  - Updated `gui_paint` -> `gui_drawing_board`, `mock_paint` -> `mock_drawing_board`, `paint_core` -> `drawing_board_core`, and `paint_shell_core` -> `drawing_board_shell_core` across Chapters 14, 18, 21, 24, 30, and `book/meta/SOURCES.md`.
+  - Updated `markpad` -> `markdown_editor` across Chapter 11 and `book/meta/SOURCES.md`.
+  - Updated canvas surface evidence artifact names in Chapter 24 (`gui_drawing_board_surface.png`, `gui_drawing_board_surface_post_click.png`).
+- Verified via `scripts/check_book.py --pages` (55 files, 122,883 words, 409.6 pp, 0 issues), `python scripts/check_all.py` (25/25 checks passed), and confirmed zero obsolete example names remain across all 55 book files.
+
 ### GTK4 security hardening, CSS provider lifecycle, and clipboard isolation (2026-10-15 UTC)
 
 - Synchronized Chapters 20 and 40 with GTK backend security and lifecycle remediations (`B-961`..`B-964`):
