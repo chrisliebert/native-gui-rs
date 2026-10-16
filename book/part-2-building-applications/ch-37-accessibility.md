@@ -336,7 +336,7 @@ This ensures that missing accessible labels are caught in automated CI pipelines
 ## Try it
 
 1. **Verify accessible name projection in the Mock backend.** Write a test using `MockBackend` that creates an icon-only button, attaches `IconRole::Save`, sets an accessible name `"Save Project"`, and asserts that `spec.accessibility.name == Some("Save Project".to_string())`.
-2. **Inspect Win32 controls with Accessibility Insights.** On Windows, download the free *Accessibility Insights for Windows* tool. Launch `cargo run --example gui_notepad --features windows-backend`. Hover over the Open and Save buttons to verify that the UIA Name and ControlType properties match their visual representations.
+2. **Inspect Win32 controls with Accessibility Insights.** On Windows, download the free *Accessibility Insights for Windows* tool. Launch `cargo run --example gui_text_editor --features windows-backend`. Hover over the Open and Save buttons to verify that the UIA Name and ControlType properties match their visual representations.
 3. **Inspect GTK dynamic accessibility through AT-SPI.** Run `xvfb-run -a cargo test --no-default-features --features gtk-backend --test gtk_contracts` on Linux with GTK 4.14+. With a PyAT-SPI listener registered, inspect the text/value queries and focus/announcement events. This verifies the AT-SPI bridge, not Orca's spoken output.
 4. **Verify live AppKit accessibility contracts on macOS.** On macOS, run `cargo test --test cocoa_contracts --features cocoa-backend`. Inspect `accessibility_attribute_propagation_contract` in `crates/native-gui/tests/cocoa_contracts.rs` to observe how `LiveAccessibilitySnapshot` queries live `accessibilityLabel`, `accessibilityHelp`, and `accessibilityRole` directly through the Objective-C runtime.
 

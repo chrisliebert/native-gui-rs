@@ -264,7 +264,7 @@ designed so you never pay one before you need it.
 
 *Sources:* `crates/native-gui-core/src/widgets.rs` (`CanvasScene`, `CanvasPrimitive`, `CanvasSurface`),
 `crates/native-gui-core/src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`, `vulkan_canvas_handle`),
-`examples/gui_paint.rs`, `examples/canvas_api_prototype.rs`,
+`examples/gui_drawing_board.rs`, `examples/canvas_api_prototype.rs`,
 `docs/design/canvas-api-rfc.md`, `docs/prds/prd-paint-app.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `docs/quality/testing-matrix.md`,
 `README.md` (ash sketch).

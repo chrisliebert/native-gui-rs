@@ -56,7 +56,7 @@ Three practical notes:
 MarkPad keeps its open-file chooser hidden and calls `Ui::activate` on it from
 File → Open, the toolbar's Open tool, and Ctrl+O. The chooser still uses the native
 picker; an accepted path loads through `Document::open`, while cancellation leaves
-the current document unchanged. See `apps/native-gui-examples/examples/common/markpad.rs`
+the current document unchanged. See `apps/native-gui-examples/examples/common/markdown_editor.rs`
 for the shared app flow.
 
 ### Folder picks
@@ -391,7 +391,7 @@ tokens, not as dialog choreography.
 *Sources:* `crates/native-gui-core/src/ui.rs` (`show_confirm_dialog`, close guard, choosers, alerts),
 `crates/native-gui-core/src/events.rs` (`DialogResponse`, `CloseRequested`), `examples/gui_widget_file_chooser_dialog.rs`,
 `examples/gui_widget_alert_dialog.rs`, `examples/common/file_manager_ops.rs`,
-`apps/native-gui-examples/examples/common/markpad.rs`,
+`apps/native-gui-examples/examples/common/markdown_editor.rs`,
 `apps/native-gui-examples/tests/showcase_editor_tours.rs`, `docs/reference/widget-reference.md`.
 
 **Next:** [Chapter 12 — Themes, Styling, and Stock Art](ch-12-themes-styling-artprov.md) →

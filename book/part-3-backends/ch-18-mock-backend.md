@@ -175,8 +175,8 @@ the suite, which keeps the "new kind" checklist accurate (Chapter 23, step 8).
 ### Level 3: application walkthroughs
 
 The `mock_*` example binaries are the third level: they drive extracted application
-cores (`mock_notepad`, `mock_calculator`, `mock_todo_board`, `mock_file_manager`,
-`mock_paint`, `mock_photo_gallery`, `mock_wysiwyg_editor`, `mock_preferences`,
+cores (`mock_text_editor`, `mock_calculator`, `mock_todo_board`, `mock_file_manager`,
+`mock_drawing_board`, `mock_photo_gallery`, `mock_wysiwyg_editor`, `mock_preferences`,
 `mock_wizard`, …)
 with PASS/FAIL scenario output and non-zero exit on failure. They run in CI with
 default features — no toolkit, no display — and they are the reason this book can

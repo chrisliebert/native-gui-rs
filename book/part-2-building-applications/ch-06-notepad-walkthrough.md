@@ -13,11 +13,11 @@ this library, so it is worth studying slowly.
 - Why application logic should not know the library exists.
 - The `Document` core: fields, operations, undo history, find & replace, and its
   unit tests.
-- The declarative shell: how `gui_notepad` builds its window, toolbar, and menus.
+- The declarative shell: how `gui_text_editor` builds its window, toolbar, and menus.
 - The event loop: routing text changes, chooser selections, and menu items.
 - Dirty tracking, status feedback, and Save As.
 - Undo/redo, find & replace, and the recent-files list (the `APP-001` polish pack).
-- The headless twin: `mock_notepad` and its fifteen scenarios.
+- The headless twin: `mock_text_editor` and its fifteen scenarios.
 - The lessons the project learned doing this twice (see also `mock_calculator`).
 
 ## The shape: core + shell + twin
@@ -38,19 +38,19 @@ examples/mock_<app>.rs            headless walkthrough: exercises the core
 
 ```mermaid
 flowchart TD
-    subgraph APP_CORE["Shared Application Core (examples/common/notepad_core.rs)"]
+    subgraph APP_CORE["Shared Application Core (examples/common/text_editor_core.rs)"]
         DOC["NotepadDocument\nText buffer, dirty flag, undo/redo stack"]
         ACTIONS["Pure Document Actions\nopen(), save(), type_char(), find_replace()"]
         DOC --- ACTIONS
     end
 
-    subgraph NATIVE_SHELL["Native Shell (examples/gui_notepad.rs)"]
+    subgraph NATIVE_SHELL["Native Shell (examples/gui_text_editor.rs)"]
         UI["Ui(B: Backend)\nWindow, TextArea, Menus, Dialogs"]
         EV["Event Loop & Routes\nDispatch UiEvent to Actions"]
         UI --- EV
     end
 
-    subgraph HEADLESS_TWIN["Headless Twin (tests / mock_notepad)"]
+    subgraph HEADLESS_TWIN["Headless Twin (tests / mock_text_editor)"]
         MOCK["MockBackend\nDeterministic In-Memory Assertions"]
         SCENARIOS["15 Functional Scenarios\nOpen/Save, Dirty Guards, Undo"]
         MOCK --- SCENARIOS
@@ -62,7 +62,7 @@ flowchart TD
 *Figure 6.2: The Core + Shell + Twin Architecture: decoupling pure document state from native shell presentation and headless verification walkthroughs.*
 
 The core file deliberately has **no `Native GUI` dependency**. Look at the header
-of `examples/common/notepad_core.rs`:
+of `examples/common/text_editor_core.rs`:
 
 ```rust
 //! Backend-agnostic notepad document model (defense review R-01, backlog
@@ -76,10 +76,10 @@ That one sentence encodes an architectural bet with three payoffs:
 
 1. **The rules are tested without a GUI.** Dirty tracking, save semantics, and error
    paths run as ordinary `cargo test` unit tests on every platform, in milliseconds.
-2. **The shell stays thin.** `gui_notepad` contains widgets and event translation —
+2. **The shell stays thin.** `gui_text_editor` contains widgets and event translation —
    and almost no logic. When you find a bug in the *rules*, you fix it in one place
    that has tests.
-3. **The headless twin is faithful.** `mock_notepad` drives the same core through the
+3. **The headless twin is faithful.** `mock_text_editor` drives the same core through the
    same operations the native app performs, so "it works headlessly" is a statement
    about application behavior, not about widget plumbing.
 
@@ -208,10 +208,10 @@ replace-next, replace-all-as-one-step, non-ASCII offsets), and two recent-files 
 missing-file cases). Twenty-two tests, no GUI, run everywhere:
 
 ```bash
-cargo test --example mock_notepad -- notepad_core
+cargo test --example mock_text_editor -- text_editor_core
 ```
 
-## The shell: `gui_notepad`
+## The shell: `gui_text_editor`
 
 The native entry point builds a declarative tree using the module's small builder
 API — `Window`, `Container`, `TextArea`, and `Label` — and binds captured ids as it
@@ -320,8 +320,8 @@ improvement loop from `AGENTS.md`, in action.
 The document lives in an `Rc<RefCell<Document>>` referenced by the closures:
 
 ```rust
-let doc: Rc<RefCell<notepad_core::Document>> =
-    Rc::new(RefCell::new(notepad_core::Document::new()));
+let doc: Rc<RefCell<text_editor_core::Document>> =
+    Rc::new(RefCell::new(text_editor_core::Document::new()));
 ```
 
 Is `Rc<RefCell<...>>` the *recommended* pattern for production applications? It is
@@ -463,9 +463,9 @@ reachable through `Open Recent...` where a backend returns the typed
 `dynamic_menu_items` capability refusal. This keeps the model and fallback consistent
 while Win32 and Mock exercise the mutable-row contract (B-395).
 
-## The headless twin: `mock_notepad`
+## The headless twin: `mock_text_editor`
 
-`examples/mock_notepad.rs` runs with **default features** — no display, no toolkit —
+`examples/mock_text_editor.rs` runs with **default features** — no display, no toolkit —
 and walks the core through fifteen scenarios: fresh state, editing, dirty flag
 behavior, save-without-target, save-as round-trip, open, failed open leaving the
 document intact, undo/redo stepping, typing-burst grouping, save-point dirty
@@ -484,8 +484,8 @@ the native shell uses, so a regression that breaks the core fails in a lane that
 runs everywhere, in seconds.
 
 ```bash
-cargo run --example mock_notepad        # headless, default features
-cargo run --features gtk-backend --example gui_notepad    # real window (Linux)
+cargo run --example mock_text_editor        # headless, default features
+cargo run --features gtk-backend --example gui_text_editor    # real window (Linux)
 ```
 
 ## The lessons
@@ -526,7 +526,7 @@ tests, a shell with widgets, a twin with scenarios.
 - Undo/redo, find & replace, and the recent-files list (the `APP-001` polish pack)
   added no new widgets: history, search, and persistence are *core rules*, and the
   shell only presents them — one create-once prompt window and one picker window.
-- `mock_notepad` exercises the core headlessly with PASS/FAIL scenarios — the
+- `mock_text_editor` exercises the core headlessly with PASS/FAIL scenarios — the
   repository's standard twin.
 - Real revisions produced the design: extraction, status feedback, and a documented
   gap (confirm dialogs) rather than silent debt.
@@ -536,8 +536,8 @@ tests, a shell with widgets, a twin with scenarios.
 1. Run both entry points and compare the experiences:
 
 ```bash
-cargo run --example mock_notepad
-cargo run --features gtk-backend --example gui_notepad   # or windows-backend
+cargo run --example mock_text_editor
+cargo run --features gtk-backend --example gui_text_editor   # or windows-backend
 ```
 
 2. Add a "word count" feature the core way: a `word_count()` method on `Document`
@@ -546,8 +546,8 @@ cargo run --features gtk-backend --example gui_notepad   # or windows-backend
 3. Deliberately break the dirty rule (`set_text` marks dirty unconditionally), run
    `cargo test`, and confirm the core tests catch it without a GUI. Restore.
 
-*Sources:* `examples/common/notepad_core.rs`, `examples/gui_notepad.rs`,
-`examples/mock_notepad.rs`, `crates/native-gui-core/src/declarative.rs` (introduction),
+*Sources:* `examples/common/text_editor_core.rs`, `examples/gui_text_editor.rs`,
+`examples/mock_text_editor.rs`, `crates/native-gui-core/src/declarative.rs` (introduction),
 `crates/native-gui-core/src/toolbar.rs`, `crates/native-gui-core/src/artprov.rs`,
 `crates/native-gui-core/src/events.rs` (`ToolActivated`),
 `crates/native-gui-core/src/widgets.rs` (`FileChooserMode`),

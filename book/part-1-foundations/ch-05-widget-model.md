@@ -495,7 +495,7 @@ container placement fields — and nothing platform-specific has been typed yet.
 2. Build a `WidgetSpec::new(WidgetId(1), WidgetKind::AlertDialog)` and inspect its
    `alert_level` and `accessibility` fields. Then construct the same spec for
    `WidgetKind::Container` and compare `container_direction`.
-3. Find every place in `examples/gui_notepad.rs` where the app matches a
+3. Find every place in `examples/gui_text_editor.rs` where the app matches a
    `SelectionChanged` by text rather than by `index`, and decide (with Chapter 9 as
    reference) whether each is safe. (There may be none — the rule is exactly that
    strict.)

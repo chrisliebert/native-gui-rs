@@ -97,7 +97,7 @@ two captures had zero differing pixels. After the B-730 gate, the canonical
 Todo Board and File Manager frames were refreshed and the gallery checks passed;
 the larger display is still necessary for complete visual inspection.
 
-The B-727 canonical Linux `gui_notepad` recapture was made after the GTK
+The B-727 canonical Linux `gui_text_editor` recapture was made after the GTK
 allocation and layout regressions passed. Visual inspection confirmed that the
 editor now fills the client area below the toolbar, without the former
 600-by-420 top-left rectangle and surrounding gutters. The refreshed 600-by-988
@@ -409,7 +409,7 @@ let a stale image speak for current code.
 `scripts/verify_screenshot_manifest.sh`, `scripts/update_screenshot_gallery.py`,
 `scripts/capture_*.{ps1,sh}`, `docs/screenshot-gallery.md`,
 `docs/examples-index.md`, `docs/quality/testing-matrix.md`,
-`docs/screenshots/linux/apps/gui_notepad.png`, `docs/screenshots/manifest.json`,
+`docs/screenshots/linux/apps/gui_text_editor.png`, `docs/screenshots/manifest.json`,
 `.github/skills/gallery-review/SKILL.md`.
 
 **Next:** [Chapter 26 — Performance and Benchmarks](ch-26-performance.md) →
