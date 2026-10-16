@@ -345,7 +345,11 @@ fn sample_editor_fixtures_are_rich() {
     assert_eq!(paint.height(), 600);
     let pixels = paint.image().pixels();
     // Verify non-white pixels are present
-    let non_white = pixels.chunks_exact(4).any(|p| p != [255, 255, 255, 255]);
+    let non_white = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|p| p != &[255, 255, 255, 255]);
     assert!(
         non_white,
         "paint canvas must contain drawn shapes, not empty white"
