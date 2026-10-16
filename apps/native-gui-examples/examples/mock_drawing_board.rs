@@ -352,9 +352,9 @@ fn main() {
     let (dirty_title, dirty_status) = paint_shell_core::chrome_texts(&chrome);
     check(
         "chrome text tracks the document name, tool, and dirty marker",
-        fresh_title == "Paint — Untitled"
+        fresh_title == "Drawing Board — Untitled"
             && fresh_status == "64×48 · Pencil · Untitled · saved"
-            && dirty_title == "Paint — Untitled *"
+            && dirty_title == "Drawing Board — Untitled *"
             && dirty_status.ends_with("· modified")
             && dirty_status.contains("Rectangle")
             && paint_shell_core::status_with_pointer(&chrome, 5, 7).ends_with("pos 5,7"),
