@@ -79,7 +79,7 @@ When debugging on Windows (`--features windows-backend`), you interact directly 
 
 Every widget in *Native GUI* on Windows is a real `HWND`. Tools such as Microsoft's **Spy++** (included with Visual Studio) let you inspect live window trees:
 
-1. Launch your application: `cargo run --example gui_notepad --features windows-backend`.
+1. Launch your application: `cargo run --example gui_text_editor --features windows-backend`.
 2. In Spy++, choose **Spy -> Find Window** and drag the crosshairs over your application.
 3. Inspect the window class (`NATIVE_GUI_Window`, `BUTTON`, `EDIT`, `SysListView32`).
 4. Select **Messages** to view live Win32 messages (`WM_COMMAND`, `WM_NOTIFY`, `WM_SIZE`, `WM_PAINT`) flowing into the window procedure in real time.
@@ -97,7 +97,7 @@ Win32 functions report failures via `GetLastError()`. In *Native GUI*, native fa
 
 ```cmd
 # Running under WinDbg
-windbg target\debug\examples\gui_notepad.exe
+windbg target\debug\examples\gui_text_editor.exe
 ```
 
 In WinDbg, you can break on window creation failures by evaluating `eax`/`rax` after `CreateWindowExW`:
@@ -117,7 +117,7 @@ On Linux (`--features gtk-backend`), the GTK4 toolkit provides sophisticated bui
 GTK4 includes a full interactive DOM-style inspector. You can launch any *Native GUI* application with the inspector enabled by setting the `GTK_DEBUG` environment variable:
 
 ```bash
-GTK_DEBUG=interactive cargo run --example gui_notepad --features gtk-backend
+GTK_DEBUG=interactive cargo run --example gui_text_editor --features gtk-backend
 ```
 
 The inspector window opens alongside your application, providing:
@@ -140,10 +140,10 @@ If GTK fails to initialize a display, crashes on Wayland, or prints warnings abo
 
 ```bash
 # Log all GLib and GTK messages
-G_MESSAGES_DEBUG=all cargo run --example gui_notepad --features gtk-backend
+G_MESSAGES_DEBUG=all cargo run --example gui_text_editor --features gtk-backend
 
 # Trace layout and constraint solving
-GTK_DEBUG=layout,size-allocate cargo run --example gui_notepad --features gtk-backend
+GTK_DEBUG=layout,size-allocate cargo run --example gui_text_editor --features gtk-backend
 ```
 
 ### 3. Running Under GDB
@@ -151,7 +151,7 @@ GTK_DEBUG=layout,size-allocate cargo run --example gui_notepad --features gtk-ba
 To catch memory violations or inspect native backtraces:
 
 ```bash
-gdb --args target/debug/examples/gui_notepad
+gdb --args target/debug/examples/gui_text_editor
 (gdb) run
 (gdb) bt
 ```
@@ -167,7 +167,7 @@ On macOS (`--features cocoa-backend`), AppKit applications execute within the Da
 Launch your application under LLDB to trace AppKit exceptions and view stack frames:
 
 ```bash
-lldb target/debug/examples/gui_notepad
+lldb target/debug/examples/gui_text_editor
 (lldb) breakpoint set --name -[NSApplication run]
 (lldb) run
 ```
@@ -263,7 +263,7 @@ Before filing a bug or debugging deep native FFI code, run through this verifica
 
 ## Try it
 
-1. **Launch the GTK Interactive Inspector.** On Linux (or WSL with X11/Wayland), execute `GTK_DEBUG=interactive cargo run --example gui_notepad --features gtk-backend`. Explore the Object tab and highlight the main text view to inspect its margin and padding nodes.
+1. **Launch the GTK Interactive Inspector.** On Linux (or WSL with X11/Wayland), execute `GTK_DEBUG=interactive cargo run --example gui_text_editor --features gtk-backend`. Explore the Object tab and highlight the main text view to inspect its margin and padding nodes.
 2. **Trace headless mock events.** In a unit test, create a `Ui<MockBackend>`, attach an event callback, simulate a series of button clicks using `backend().push_event(...)`, and assert that the callback receives each event in exact FIFO order.
 3. **Inspect Win32 window properties.** On Windows, run `cargo run --example gui_widget_button --features windows-backend`. Open PowerShell and inspect the process using `Get-Process gui_widget_button | Select-Object MainWindowTitle, MainWindowHandle`.
 
