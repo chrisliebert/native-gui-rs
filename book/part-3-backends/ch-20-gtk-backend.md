@@ -272,6 +272,11 @@ tokens) through CSS on the widget tree. Consequences you can *see*:
 - `GtkPopoverMenuBar` exposes the `menubar` CSS node. Targeting a guessed node name
   leaves the menu strip in the desktop theme while the popover follows the app's
   theme; target the real node and its `item` children.
+- **Scoped provider lifecycle (`B-962`).** To prevent memory leaks when widgets are
+  dynamically styled or removed, the backend retains per-widget provider maps
+  (`bg_providers`, `padding_providers`, `flow_padding_providers`, `theme_override_providers`,
+  `fit_providers`) and reloads them in place. On widget teardown, `remove()` unregisters
+  each provider from the display with `style_context_remove_provider_for_display`.
 
 ![GTK4 ComboBox (DropDown) in default Adwaita style on Linux](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)
 *Figure 20.2: A ComboBox — a `gtk::DropDown` since the GTK 4.10 migration — in the default Adwaita style: CSS owns the visuals that Win32 paints with brushes and WM_CTLCOLOR messages (gui_widget_combo_box).*
@@ -304,12 +309,13 @@ use the GTK 4.14 API, so the GTK backend now requires GTK 4.14 or newer.
   `EventControllerFocus` enter/leave transitions report `FocusChanged`. As with
   Win32, the shared record stays truthful because the lane reports transitions as
   events (Chapter 9).
-- **Clipboard (`B-052`)**. Real OS clipboard via
+- **Clipboard (`B-052`, `B-963`)**. Real OS clipboard via
   `Display::default().clipboard()` — `set_text` for copy, `read_text_async` driven
-  by a bounded main-context iteration for headless-safe paste. That last phrase is
-  borrowed from the implementation because it matters: clipboard reads are
-  asynchronous in GTK4, and the backend resolves them without blocking the loop
-  forever.
+  by a bounded main-context iteration for headless-safe paste. To eliminate re-entrant
+  nested event loop pumping during paste operations, local clipboard copies populate an
+  internal cache (`cached_clipboard_text`) so in-process reads return synchronously
+  without iteration, while external reads pump an isolated thread-default `MainContext`
+  capped at 50 iterations.
 - **Dialogs.** The confirm flow builds a modal `gtk::AlertDialog` (`Yes`/`No`
   buttons, Yes first so its response index 0 is the confirmation) parented to the
   first window; `choose`'s callback pushes `UiEvent::DialogResponse`. The 4.10
@@ -343,7 +349,7 @@ integration surface in one table (verified against `linux_gtk.rs`):
 
 | GTK signal | Widgets | UiEvent produced |
 |---|---|---|
-| `clicked` | Button, LinkButton (activation) | `Clicked` / `LinkActivated` |
+| `clicked` / `activate-link` | Button, LinkButton (activation) | `Clicked` / `LinkActivated` |
 | `toggled` | CheckButton (checkbox/radio) | `Toggled { checked }` |
 | `value-changed` | Scale, SpinButton | `ValueChanged { value }` |
 | `day-selected` | DatePicker popover | `DateChanged { iso_date }`; matching programmatic sync is silent |
@@ -357,6 +363,12 @@ integration surface in one table (verified against `linux_gtk.rs`):
 | `notify::default-width` / `notify::default-height` | ApplicationWindow | `WindowResized` |
 | gesture controllers (`GestureClick`, focus controllers) | DrawingArea (Canvas), grid views | `PointerDown/Move/Up`, `KeyDown/KeyUp`, focus transitions |
 | drop/drag controllers | row widgets with `set_row_drag` | `DragStarted` / `Dropped` |
+
+LinkButton connects GTK's `activate-link` signal and returns `glib::Propagation::Stop`,
+ensuring that the application receives `LinkActivated` while preventing uninspected,
+arbitrary URI launches by the host desktop shell (`B-961`). Canvas teardown under X11
+invokes `destroy_x11_child_window()` with an explicit `XDestroyWindow` call to guarantee
+that embedded native X11 window resources are freed synchronously on removal (`B-964`).
 
 The row-drag controllers handle a GTK detail that is easy to miss. A
 `GtkListBox` selects a row on button *release*, and a drag cancels that

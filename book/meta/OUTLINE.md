@@ -53,7 +53,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 11.9 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 7.0 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 8.9 | polished* |
-| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 11.7 | polished* |
+| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 12.1 | polished* |
 | 21 | Cocoa: Real Controls on macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 19.7 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 5.9 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.9 | polished* |
@@ -69,7 +69,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.9 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.4 | polished* |
 | 38 | Debugging and Diagnostics | `part-4-quality/ch-38-debugging-and-diagnostics.md` | 14 | 6.5 | draft |
-| 40 | Security Considerations | `part-4-quality/ch-40-security-considerations.md` | 14 | 6.5 | polished* |
+| 40 | Security Considerations | `part-4-quality/ch-40-security-considerations.md` | 14 | 6.6 | polished* |
 
 ## Part V — Case Studies
 
@@ -156,12 +156,12 @@ Part IV and book totals were re-measured after the additions.
 | Front matter | 10 | 7.7 |
 | Part I | 68 | 39.1 |
 | Part II | 138 | 132.0 |
-| Part III | 104 | 77.8 |
-| Part IV | 68 | 66.4 |
+| Part III | 104 | 78.2 |
+| Part IV | 68 | 66.5 |
 | Part V | 74 | 43.3 |
 | Part VI | 26 | 17.4 |
 | Appendices | 35 | 25.5 |
-| **Total** | **523** | **409.1** |
+| **Total** | **523** | **409.6** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
