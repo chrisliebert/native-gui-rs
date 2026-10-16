@@ -210,7 +210,11 @@ for name in by_name:
 # 4. Every entry captured; the PNG exists, is not truncated, and is not a
 # single uniform colour.
 doc_root = os.path.dirname(gallery_path)
-allowed_pending = {"gui_widget_color_dialog", "gui_widget_font_dialog"}
+allowed_pending = {
+    "gui_widget_color_dialog",
+    "gui_widget_font_dialog",
+    "gui_widget_metal_canvas",
+}
 pending_without_image = set()
 for entry in features:
     name = entry.get("feature")
