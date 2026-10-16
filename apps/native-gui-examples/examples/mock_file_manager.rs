@@ -640,12 +640,24 @@ fn main() {
     );
 
     // Geometry verification: action controls must not collide if laid out.
-    if let (Some(ok_spec), Some(cancel_spec)) = (ui.widget(dialog.ok), ui.widget(dialog.cancel)) {
-        if let (Some((ox, _)), Some((cx, _)), Some((ow, _))) =
-            (ok_spec.position, cancel_spec.position, ok_spec.size)
-        {
+    // The message presentation hides Cancel, so only compare when it is shown.
+    if !ui.is_visible(dialog.cancel) {
+        assert_eq!(
+            ui.widget(dialog.cancel).and_then(|spec| spec.size),
+            Some((0, 0)),
+            "hidden cancel button takes no space"
+        );
+    } else if let (Some(ok_spec), Some(cancel_spec)) =
+        (ui.widget(dialog.ok), ui.widget(dialog.cancel))
+    {
+        if let (Some((ox, _)), Some((cx, _)), Some((ow, _)), Some((cw, _))) = (
+            ok_spec.position,
+            cancel_spec.position,
+            ok_spec.size,
+            cancel_spec.size,
+        ) {
             assert!(
-                ox + ow <= cx || cx + ow <= ox,
+                ox + ow <= cx || cx + cw <= ox,
                 "dialog action buttons must not collide horizontally"
             );
         }
