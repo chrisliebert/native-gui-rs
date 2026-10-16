@@ -1,6 +1,6 @@
 ---
 name: dev-cycle
-description: 'Run the full composite development cycle for Native GUI end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review`, backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, then re-capture, docs/book/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
+description: 'Run the full composite development cycle for Native GUI end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review`, backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, an adversarial `pen-test` security pass over the changed surfaces, then re-capture, docs/book/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
 argument-hint: 'Optional: iteration count, review scope, lane count, wave cap, phase controls — e.g. "iterations: 10", "scope: Cocoa layout; 4 lanes; max 6 waves; skip review", or "resume"'
 ---
 
@@ -222,7 +222,16 @@ actually touched, not another architecture defense or screenshot review.
    host/lane. Do not fabricate a fix or reopen a full dispatch wave at
    closeout. New work that cannot be completed in this bounded pass remains
    queued for the next cycle.
-5. Finish with the relevant verification gate for all paths changed by this
+5. **Security hardening.** Load `pen-test` and run its workflow scoped to the
+   surfaces this cycle changed (asset ingestion, IPC/message handling,
+   clipboard/DnD, resource exhaustion, MCP tooling): run the named adversarial
+   tests where they exist, audit the changed backend code for the skill's
+   invariants, and file every finding as a `docs/backlog.md` row using the
+   pentest reporting format (category, severity, repro, remediation). Fix
+   actionable P0/P1 findings in this pass with a regression test each; leave
+   host-gated findings open with their closing host/CI lane. If skipped,
+   record why.
+6. Finish with the relevant verification gate for all paths changed by this
    phase, `git diff --check`, and a clean backlog check. Record the inspected
    scope, findings filed/fixed or gated, commands and results in the cycle
    section. If explicitly skipped, record that and why.
@@ -268,6 +277,7 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
 - **Phase results**: review document path + IDs filed; lanes captured; gallery IDs filed
 - **Waves**: per wave — lanes, rows closed/released/split, gate result
 - **Post-wave bug hunt**: inspected scope, bugs fixed/filed/gated, regression tests and verification
+- **Pen-test**: surfaces audited, tests run, findings by severity, fixes with regression tests, residue with closing lane
 - **Blockers**: what Phase 10 classified, what it fixed (with the verification command), and the residue with its closing host/CI lane — or an explicit statement that nothing is blocked
 - **Remaining**: gated rows (with closing host/CI lane), open rows if stopped early
 - **Verification**: final matrix cells and checker results
@@ -282,6 +292,7 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
 - [ ] Every wave's lanes were claim-verified and finished before the next wave.
 - [ ] Between-wave gate green after every wave.
 - [ ] Post-wave bug hunt completed or explicitly skipped; findings fixed with regression coverage or left gated/open with evidence.
+- [ ] `pen-test` pass ran over the cycle's changed surfaces (or was explicitly skipped with a reason); security findings filed with category/severity/repro, P0/P1 fixed with regression tests, host-gated findings named with their closing lane.
 - [ ] Stop reason recorded; gated rows listed with their closing lane.
 - [ ] Phase 10 ran: every recorded blocker was classified, the resolvable and stale ones were fixed with dated evidence, and each remaining blocker names its class and closing host/CI lane (or the report states explicitly that nothing is blocked).
 - [ ] No row claimed by another live session was edited while fixing blockers.
@@ -295,4 +306,5 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
 - `gallery-review` — Phase 3 and capture conventions.
 - `dispatch-wave` — Phase 5 wave mechanics.
 - `test-matrix`, `macos-verify` — Phase 0 baseline, Phase 6 gates, and Phase 7 fix verification.
+- `pen-test` — Phase 7 security hardening pass over the changed surfaces.
 - `add-widget`, `cocoa-backend`, `book-update` — routed from lane briefs.
