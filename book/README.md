@@ -8,9 +8,11 @@
 | **Tracks** | Native GUI `1.0.0` |
 | **Last synced** | 2026-10-14 |
 | **Format** | Plain Markdown (`.md`), mdBook-compatible layout |
-| **License** | MIT, same as the project |
+| **License** | Commercial / All Rights Reserved (Proprietary publication; not open source) |
 
 ---
+
+> **Notice:** *The Native Contract* is a proprietary commercial publication. All rights are reserved. While the Native GUI library and codebase are open source under the MIT License, this book is sold separately and is not licensed under the MIT License or open source terms.
 
 ## What this book is
 

@@ -30,8 +30,8 @@ you build with it.
 
 ---
 
-*MIT License. The book is documentation for an MIT-licensed project and is distributed
-under the same terms. The library's code is the source of truth for everything the book
-describes; where the two disagree, the code wins and the book is corrected.*
+*Copyright © 2026 Chris Liebert. All rights reserved. Commercial publication.*
+
+*This book is a proprietary commercial publication and is sold separately. It is not open source, public domain, or freely redistributable; no part of this publication may be reproduced, distributed, scanned, stored in a retrieval system, or transmitted in any form or by any means without prior written permission from the author. The accompanying Native GUI library code is open source under the MIT License and remains the source of truth for everything the book describes; where the two disagree, the code wins and the book is corrected.*
 
 **Next:** [Preface](01-preface.md) →

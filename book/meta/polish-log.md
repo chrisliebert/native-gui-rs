@@ -2,6 +2,18 @@
 
 ## Maintenance updates
 
+### Commercial publication and proprietary licensing cutover (2026-10-16 UTC)
+
+- Transitioned *The Native Contract* monograph from MIT license to a proprietary commercial publication:
+  - Updated `book/front/00-title.md` and `book/README.md` with explicit copyright reservation (Copyright © 2026 Chris Liebert, All Rights Reserved), declaring the book as a commercial product sold separately and not open source or MIT-licensed.
+  - Formally demarcated the licensing boundary: the accompanying Native GUI codebase, crates, tools, and examples remain open source under the MIT License, while the book is proprietary and commercial.
+  - Updated root `LICENSE` with an explicit exclusion note for the `book/` directory.
+  - Updated `.agents/skills/book-update/SKILL.md` and `.github/skills/book-update/SKILL.md` (and verified skill parity) to reflect that the book is a proprietary commercial publication.
+  - Updated `book/meta/STYLE.md` and `book/appendices/ap-f-book-maintenance.md` to document the proprietary licensing boundary and authoring rules.
+  - Re-measured book metrics via `scripts/check_book.py --pages`: 55 files, 122,942 words, 409.8 pp (+59 words / +0.2 pp).
+  - Updated `book/meta/OUTLINE.md` front-matter row (`front/00-title.md` -> 0.8 pp, Front matter -> 7.9 pp, total -> 409.8 pp).
+- Verified via `scripts/check_book.py --pages` (0 issues), `scripts/check_skill_parity.py` (0 issues), and `scripts/check_all.py` (25/25 checks passed).
+
 ### Substrate integration, AT-SPI accessibility check, and Rust 1.92 toolchain elevation (2026-10-16 UTC)
 
 - Integrated PR #2 (`fix/ci-quick-wins`) and follow-on FFI safety comment adjacency alignment across the workspace:

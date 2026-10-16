@@ -130,3 +130,6 @@ exempt from the Summary/Try-it requirements.
   GitHub and in mdBook.
 - Every maintenance update ends with a `polish-log.md` entry: date, files, reason,
   and the backlog ID or source that triggered it.
+- The book is a proprietary commercial publication (All Rights Reserved) accompanying an
+  open-source MIT library. Keep copyright and proprietary publication notices intact; do
+  not state or imply that the book is open source or MIT-licensed.
