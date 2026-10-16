@@ -996,8 +996,8 @@ mod tests {
         assert!(!art.handle().is_invalid());
 
         // Read back the pixels from the native HICON to prove the pixels reached the native image.
-        // SAFETY: `art.handle()` is a valid live HICON; `icon_to_rgba` allocates GDI resources and cleans them up before returning.
         let (width, height, readback) =
+            // SAFETY: `art.handle()` is a valid live HICON; `icon_to_rgba` allocates GDI resources and cleans them up before returning.
             unsafe { crate::icon_to_rgba(art.handle(), 2).expect("icon_to_rgba readback") };
         assert_eq!((width, height), (2, 2));
         assert_eq!(readback, raster_bytes);
