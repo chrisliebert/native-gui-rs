@@ -7,6 +7,7 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- Transitioned *The Native Contract* monograph from MIT license to a proprietary commercial publication (Copyright © 2026 Chris Liebert, All Rights Reserved), formally establishing that the book is sold separately and is not open source, while the Native GUI library, crates, tools, and examples remain open source under the MIT License.
 - Integrated PR #2 substrate quick wins and workspace toolchain elevation:
   Elevated workspace `rust-version` to 1.92, resolved GTK backend Clippy lints (`bool_assert_comparison`, `collapsible_match`), added an AT-SPI accessibility context check in GTK backend to gracefully skip announcements when no assistive technology bus is bound in headless CI, repaired `mock_drawing_board` window title and `mock_file_manager` Cancel button geometric assertions, and enforced adjacent `// SAFETY:` comment formatting in Win32 `tray.rs`.
 - Seeded representative content across example applications on launch (B-1152):
