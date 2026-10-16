@@ -98,7 +98,10 @@ fn main() {
                 break;
             }
             UiEvent::MenuItemSelected { item_id, .. }
-                if app.ids.map(|ids| item_id == ids.menu.mi_exit).unwrap_or(false) =>
+                if app
+                    .ids
+                    .map(|ids| item_id == ids.menu.mi_exit)
+                    .unwrap_or(false) =>
             {
                 app.stop();
                 break;

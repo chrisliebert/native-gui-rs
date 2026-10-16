@@ -375,4 +375,3 @@ mod tests {
         assert!(!default_caps.animation_decode);
     }
 }
-

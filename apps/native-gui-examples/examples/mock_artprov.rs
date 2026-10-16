@@ -99,7 +99,8 @@ fn main() {
         for size in IconSize::ALL {
             for mode in [ThemeMode::Light, ThemeMode::Dark] {
                 let first = native_gui::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
-                let second = native_gui::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
+                let second =
+                    native_gui::artprov::render_stock_icon(role, size, mode, PREVIEW_SCALE);
                 coverage &= first.width == size.pixels() * PREVIEW_SCALE
                     && first.height == size.pixels() * PREVIEW_SCALE
                     && first.has_visible_pixels()

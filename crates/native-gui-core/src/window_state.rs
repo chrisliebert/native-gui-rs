@@ -400,7 +400,8 @@ mod tests {
     #[test]
     #[cfg(feature = "serde")]
     fn atomic_save_and_load_round_trip() {
-        let temp_dir = std::env::temp_dir().join(format!("native_gui_test_geom_{}", std::process::id()));
+        let temp_dir =
+            std::env::temp_dir().join(format!("native_gui_test_geom_{}", std::process::id()));
         let state_path = temp_dir.join("test_window_state.json");
         let displays = sample_displays();
 

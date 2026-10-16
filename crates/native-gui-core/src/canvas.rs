@@ -326,11 +326,7 @@ impl CanvasBufferCost {
 
     /// Computes estimated copy duration in milliseconds given an effective single-threaded
     /// `memcpy` throughput in GiB/s.
-    pub fn estimated_copy_duration_ms(
-        width: u32,
-        height: u32,
-        throughput_gib_per_sec: f64,
-    ) -> f64 {
+    pub fn estimated_copy_duration_ms(width: u32, height: u32, throughput_gib_per_sec: f64) -> f64 {
         if throughput_gib_per_sec <= 0.0 {
             return f64::INFINITY;
         }
@@ -355,11 +351,7 @@ impl CanvasBufferCost {
 
     /// Computes the factor by which partial damage reduces buffer copy volume compared
     /// to a full surface clone.
-    pub fn copy_reduction_factor(
-        canvas_width: u32,
-        canvas_height: u32,
-        rect: &CanvasRect,
-    ) -> f64 {
+    pub fn copy_reduction_factor(canvas_width: u32, canvas_height: u32, rect: &CanvasRect) -> f64 {
         let ratio = Self::damage_area_ratio(canvas_width, canvas_height, rect);
         if ratio <= 0.0 {
             f64::INFINITY
@@ -609,8 +601,7 @@ mod tests {
         let stroke_bytes = CanvasBufferCost::damage_buffer_bytes(&stroke_damage);
         assert_eq!(stroke_bytes, 6_400); // 6.4 KB
 
-        let factor =
-            CanvasBufferCost::copy_reduction_factor(4000, 3000, &stroke_damage);
+        let factor = CanvasBufferCost::copy_reduction_factor(4000, 3000, &stroke_damage);
         assert_eq!(factor, 7500.0); // 7,500x copy volume reduction!
     }
 

@@ -28,19 +28,23 @@ fn main() {
         Some(IconRole::New)
     );
     assert_eq!(
-        ui.widget(board.widgets.clear_done_button).and_then(|w| w.icon),
+        ui.widget(board.widgets.clear_done_button)
+            .and_then(|w| w.icon),
         Some(IconRole::Delete)
     );
     assert_eq!(
-        ui.widget(board.widgets.column(Column::ToDo).move_left).and_then(|w| w.icon),
+        ui.widget(board.widgets.column(Column::ToDo).move_left)
+            .and_then(|w| w.icon),
         Some(IconRole::NavigateBack)
     );
     assert_eq!(
-        ui.widget(board.widgets.column(Column::ToDo).move_right).and_then(|w| w.icon),
+        ui.widget(board.widgets.column(Column::ToDo).move_right)
+            .and_then(|w| w.icon),
         Some(IconRole::NavigateForward)
     );
     assert_eq!(
-        ui.widget(board.widgets.column(Column::ToDo).delete).and_then(|w| w.icon),
+        ui.widget(board.widgets.column(Column::ToDo).delete)
+            .and_then(|w| w.icon),
         Some(IconRole::Delete)
     );
 

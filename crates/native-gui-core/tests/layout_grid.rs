@@ -82,7 +82,10 @@ fn grd_002_fractional_tracks() {
     let c2 = tree.create_node(leaf(Size::new(100.0, 40.0)));
     let root = tree.create_node(Style {
         display: Display::Grid,
-        grid_template_columns: vec![TrackSizingFunction::Flex(1.0), TrackSizingFunction::Flex(2.0)],
+        grid_template_columns: vec![
+            TrackSizingFunction::Flex(1.0),
+            TrackSizingFunction::Flex(2.0),
+        ],
         size: Size::from_lengths(300.0, 100.0),
         ..Default::default()
     });
@@ -145,7 +148,10 @@ fn grd_005_multi_column_span() {
     });
     let root = tree.create_node(Style {
         display: Display::Grid,
-        grid_template_columns: vec![TrackSizingFunction::Fixed(100.0), TrackSizingFunction::Fixed(100.0)],
+        grid_template_columns: vec![
+            TrackSizingFunction::Fixed(100.0),
+            TrackSizingFunction::Fixed(100.0),
+        ],
         size: Size::from_lengths(200.0, 100.0),
         ..Default::default()
     });
@@ -173,7 +179,10 @@ fn grd_006_explicit_cell_placement() {
             TrackSizingFunction::Fixed(100.0),
             TrackSizingFunction::Fixed(100.0),
         ],
-        grid_template_rows: vec![TrackSizingFunction::Fixed(50.0), TrackSizingFunction::Fixed(50.0)],
+        grid_template_rows: vec![
+            TrackSizingFunction::Fixed(50.0),
+            TrackSizingFunction::Fixed(50.0),
+        ],
         size: Size::from_lengths(300.0, 100.0),
         ..Default::default()
     });
@@ -191,8 +200,14 @@ fn grd_007_grid_gaps() {
     let c2 = tree.create_node(leaf(Size::new(100.0, 50.0)));
     let root = tree.create_node(Style {
         display: Display::Grid,
-        grid_template_columns: vec![TrackSizingFunction::Fixed(100.0), TrackSizingFunction::Fixed(100.0)],
-        gap: Size::new(LengthPercentage::Length(10.0), LengthPercentage::Length(10.0)),
+        grid_template_columns: vec![
+            TrackSizingFunction::Fixed(100.0),
+            TrackSizingFunction::Fixed(100.0),
+        ],
+        gap: Size::new(
+            LengthPercentage::Length(10.0),
+            LengthPercentage::Length(10.0),
+        ),
         size: Size::from_lengths(300.0, 100.0),
         ..Default::default()
     });
@@ -244,7 +259,10 @@ fn grid_hidden_child_collapses_and_does_not_displace_siblings() {
     let b = tree.create_node(leaf(Size::new(100.0, 40.0)));
     let root = tree.create_node(Style {
         display: Display::Grid,
-        grid_template_columns: vec![TrackSizingFunction::Fixed(100.0), TrackSizingFunction::Fixed(100.0)],
+        grid_template_columns: vec![
+            TrackSizingFunction::Fixed(100.0),
+            TrackSizingFunction::Fixed(100.0),
+        ],
         size: Size::from_lengths(200.0, 100.0),
         ..Default::default()
     });
@@ -269,7 +287,10 @@ fn grid_column_flow_placement() {
     let root = tree.create_node(Style {
         display: Display::Grid,
         grid_auto_flow: GridAutoFlow::Column,
-        grid_template_rows: vec![TrackSizingFunction::Fixed(50.0), TrackSizingFunction::Fixed(50.0)],
+        grid_template_rows: vec![
+            TrackSizingFunction::Fixed(50.0),
+            TrackSizingFunction::Fixed(50.0),
+        ],
         size: Size::from_lengths(200.0, 100.0),
         ..Default::default()
     });

@@ -303,7 +303,9 @@ fn load_builder_items(path: &str) -> Result<Vec<BuilderItem>, String> {
 fn render_builder_code(items: &[BuilderItem]) -> String {
     let mut output = String::new();
     output.push_str("use native_gui::{ContainerDirection, Ui, WidgetKind};\n\n");
-    output.push_str("fn build_ui<B: native_gui::Backend>(ui: &mut Ui<B>) -> native_gui::GuiResult<()> {\n");
+    output.push_str(
+        "fn build_ui<B: native_gui::Backend>(ui: &mut Ui<B>) -> native_gui::GuiResult<()> {\n",
+    );
     output.push_str("    let window = ui.create(WidgetKind::Window, Some(\"Generated UI\"))?;\n");
     output.push_str("    let container = ui.create(WidgetKind::Container, None)?;\n");
     output.push_str("    ui.set_container_direction(container, ContainerDirection::Vertical)?;\n");

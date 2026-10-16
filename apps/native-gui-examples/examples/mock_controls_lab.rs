@@ -264,12 +264,15 @@ fn main() {
     let preview_box = ui
         .create(WidgetKind::GroupBox, Some("Preview"))
         .expect("preview GroupBox creates");
-    ui.attach(window, preview_box).expect("attach preview GroupBox");
+    ui.attach(window, preview_box)
+        .expect("attach preview GroupBox");
     let preview_btn = ui
         .create(WidgetKind::Button, Some("Preview text"))
         .expect("preview button creates");
-    ui.attach(preview_box, preview_btn).expect("attach preview button");
-    ui.set_min_size(preview_btn, 160, 34).expect("min size preview button");
+    ui.attach(preview_box, preview_btn)
+        .expect("attach preview button");
+    ui.set_min_size(preview_btn, 160, 34)
+        .expect("min size preview button");
     harness.check(
         ui.backend().min_sizes.get(&preview_btn) == Some(&(160, 34)),
         "preview button is styled with crisp 160x34 bounds inside GroupBox",

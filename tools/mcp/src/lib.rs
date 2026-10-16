@@ -55,7 +55,8 @@ mod verify;
 
 /// Repository-relative homes shared by discovery, scaffolding, and execution.
 pub(crate) const EXAMPLES_DIR: &str = "apps/native-gui-examples/examples";
-pub(crate) const E2E_REFERENCE_SOURCE: &str = "apps/native-gui-examples/tests/e2e_reference_suites.rs";
+pub(crate) const E2E_REFERENCE_SOURCE: &str =
+    "apps/native-gui-examples/tests/e2e_reference_suites.rs";
 
 /// Pinned MCP protocol revision reported by `initialize`.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -697,7 +698,8 @@ mod tests {
     }
 
     fn temp_repo(tag: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("native-gui-mcp-test-{tag}-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("native-gui-mcp-test-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join(EXAMPLES_DIR)).expect("examples dir");
         std::fs::create_dir_all(root.join("docs")).expect("docs dir");
@@ -903,8 +905,10 @@ mod tests {
 
     #[test]
     fn example_parity_requires_workspace_examples_not_retired_root_fixtures() {
-        let root =
-            std::env::temp_dir().join(format!("native-gui-mcp-missing-parity-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!(
+            "native-gui-mcp-missing-parity-{}",
+            std::process::id()
+        ));
         std::fs::create_dir_all(root.join("examples")).unwrap();
         std::fs::write(root.join("examples/gui_old.rs"), "").unwrap();
         std::fs::write(root.join("examples/mock_old.rs"), "").unwrap();

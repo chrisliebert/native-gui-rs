@@ -1,22 +1,21 @@
 use windows::core::w;
 use windows::Win32::Foundation::{COLORREF, HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
-    CreateRoundRectRgn, GetMonitorInfoW, MonitorFromRect, SetWindowRgn,
-    MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    CreateRoundRectRgn, GetMonitorInfoW, MonitorFromRect, SetWindowRgn, MONITORINFO,
+    MONITOR_DEFAULTTONEAREST,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AnimateWindow, GetCursorPos, GetWindowLongPtrW, GetWindowRect,
-    SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    AW_BLEND, AW_HIDE, GWLP_HWNDPARENT, GWL_EXSTYLE, GWL_STYLE,
-    HWND_NOTOPMOST, HWND_TOPMOST, LWA_ALPHA, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, WS_CAPTION, WS_EX_LAYERED, WS_MAXIMIZEBOX,
-    WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+    AnimateWindow, GetCursorPos, GetWindowLongPtrW, GetWindowRect, SetLayeredWindowAttributes,
+    SetPropW, SetWindowLongPtrW, SetWindowPos, ShowWindow, AW_BLEND, AW_HIDE, GWLP_HWNDPARENT,
+    GWL_EXSTYLE, GWL_STYLE, HWND_NOTOPMOST, HWND_TOPMOST, LWA_ALPHA, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, WS_CAPTION,
+    WS_EX_LAYERED, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
 };
 
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::windowing::{
-    AnchorEdge, ShowEffect, Stacking, WindowCapabilities, WindowOptions,
-    WindowPlacement, WindowRole, WindowShape,
+    AnchorEdge, ShowEffect, Stacking, WindowCapabilities, WindowOptions, WindowPlacement,
+    WindowRole, WindowShape,
 };
 use native_gui_core::WidgetId;
 
@@ -64,7 +63,8 @@ pub fn apply_window_options(
 
         // 2. Decorations / Style mask
         let mut style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
-        let decoration_flags = WS_CAPTION.0 | WS_THICKFRAME.0 | WS_MINIMIZEBOX.0 | WS_MAXIMIZEBOX.0 | WS_SYSMENU.0;
+        let decoration_flags =
+            WS_CAPTION.0 | WS_THICKFRAME.0 | WS_MINIMIZEBOX.0 | WS_MAXIMIZEBOX.0 | WS_SYSMENU.0;
         if options.decorations {
             style |= decoration_flags;
             style &= !WS_POPUP.0;
@@ -105,8 +105,9 @@ pub fn apply_window_options(
             ex_style |= WS_EX_LAYERED.0;
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex_style as isize);
             let alpha = (options.opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
-            SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA)
-                .map_err(|e| GuiError::Backend(format!("SetLayeredWindowAttributes failed: {e}")))?;
+            SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA).map_err(|e| {
+                GuiError::Backend(format!("SetLayeredWindowAttributes failed: {e}"))
+            })?;
         } else if ex_style & WS_EX_LAYERED.0 != 0 {
             let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
         }
@@ -159,15 +160,32 @@ pub fn apply_window_options(
 
         // 7. Popup role and focus dismissal tags
         if options.role == WindowRole::Popup {
-            let _ = SetPropW(hwnd, w!("NATIVE_GUI_POPUP_WINDOW"), Some(windows::Win32::Foundation::HANDLE(std::ptr::dangling_mut())));
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_POPUP_WINDOW"),
+                Some(windows::Win32::Foundation::HANDLE(std::ptr::dangling_mut())),
+            );
             if options.dismiss_on_focus_loss {
-                let _ = SetPropW(hwnd, w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"), Some(windows::Win32::Foundation::HANDLE(std::ptr::dangling_mut())));
+                let _ = SetPropW(
+                    hwnd,
+                    w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"),
+                    Some(windows::Win32::Foundation::HANDLE(std::ptr::dangling_mut())),
+                );
             } else {
-                let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(hwnd, w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"));
+                let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(
+                    hwnd,
+                    w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"),
+                );
             }
         } else {
-            let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(hwnd, w!("NATIVE_GUI_POPUP_WINDOW"));
-            let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(hwnd, w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"));
+            let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(
+                hwnd,
+                w!("NATIVE_GUI_POPUP_WINDOW"),
+            );
+            let _ = windows::Win32::UI::WindowsAndMessaging::RemovePropW(
+                hwnd,
+                w!("NATIVE_GUI_POPUP_DISMISS_FOCUS"),
+            );
         }
     }
 
@@ -201,8 +219,14 @@ pub unsafe fn calculate_anchored_position(
 
         let (mut x, mut y) = match edge {
             AnchorEdge::Below => (anchor_rect.left + offset.0, anchor_rect.bottom + offset.1),
-            AnchorEdge::Above => (anchor_rect.left + offset.0, anchor_rect.top - popup_h + offset.1),
-            AnchorEdge::LeftOf => (anchor_rect.left - popup_w + offset.0, anchor_rect.top + offset.1),
+            AnchorEdge::Above => (
+                anchor_rect.left + offset.0,
+                anchor_rect.top - popup_h + offset.1,
+            ),
+            AnchorEdge::LeftOf => (
+                anchor_rect.left - popup_w + offset.0,
+                anchor_rect.top + offset.1,
+            ),
             AnchorEdge::RightOf => (anchor_rect.right + offset.0, anchor_rect.top + offset.1),
             AnchorEdge::Pointer => {
                 let mut pt = POINT::default();
@@ -263,11 +287,7 @@ pub unsafe fn show_window_with_effect(hwnd: HWND, effect: ShowEffect, show: bool
     unsafe {
         match effect {
             ShowEffect::Fade { duration_ms } => {
-                let flags = if show {
-                    AW_BLEND
-                } else {
-                    AW_BLEND | AW_HIDE
-                };
+                let flags = if show { AW_BLEND } else { AW_BLEND | AW_HIDE };
                 let _ = AnimateWindow(hwnd, duration_ms, flags);
             }
             _ => {
@@ -318,7 +338,9 @@ mod tests {
         // 2. Non-window widget returns UnsupportedWidget
         let win_id = WidgetId(8880);
         let win_spec = WidgetSpec::new(win_id, WidgetKind::Window);
-        backend.create_widget(&win_spec).expect("create parent window");
+        backend
+            .create_widget(&win_spec)
+            .expect("create parent window");
 
         let btn_id = WidgetId(8882);
         let mut btn_spec = WidgetSpec::new(btn_id, WidgetKind::Button);
@@ -346,7 +368,9 @@ mod tests {
             ..Default::default()
         };
 
-        backend.set_window_options(win_id, &opts).expect("set options");
+        backend
+            .set_window_options(win_id, &opts)
+            .expect("set options");
         let recorded = backend.window_options(win_id).expect("recorded options");
         assert!(!recorded.decorations);
         assert_eq!(recorded.stacking, Stacking::AlwaysOnTop);
@@ -381,7 +405,9 @@ mod tests {
             ..Default::default()
         };
 
-        backend.set_window_options(popup_id, &popup_opts).expect("set popup options");
+        backend
+            .set_window_options(popup_id, &popup_opts)
+            .expect("set popup options");
         assert!(backend.active_popups.contains(&popup_id));
         assert_eq!(backend.transient_parents.get(&popup_id), Some(&owner_id));
 
@@ -405,7 +431,9 @@ mod tests {
         let backend = Win32Backend::new("NativeGuiTestUiWin").expect("backend");
         let mut ui = Ui::new(backend);
 
-        let win = ui.create(WidgetKind::Window, Some("Window Contract")).expect("create");
+        let win = ui
+            .create(WidgetKind::Window, Some("Window Contract"))
+            .expect("create");
         let opts = WindowOptions {
             decorations: false,
             stacking: Stacking::AlwaysOnTop,

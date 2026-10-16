@@ -1208,19 +1208,30 @@ fn cocoa_owned_layout_engine_contract(ui: &mut Ui<MacosBackend>) {
     let frame = |ui: &Ui<MacosBackend>, id| ui.backend().native_frame(id).expect("frame");
 
     // 1. Native Geometry Invariants under Owned Layout Engine
-    let window = ui.create(WidgetKind::Window, Some("Owned Layout Contract")).expect("create window");
+    let window = ui
+        .create(WidgetKind::Window, Some("Owned Layout Contract"))
+        .expect("create window");
     ui.set_size(window, 600, 400).expect("window size");
-    let root = ui.create(WidgetKind::Container, None).expect("create container");
-    let b1 = ui.create(WidgetKind::Button, Some("Fixed")).expect("create b1");
-    let b2 = ui.create(WidgetKind::Button, Some("Flex1")).expect("create b2");
-    let b3 = ui.create(WidgetKind::Button, Some("Flex2")).expect("create b3");
+    let root = ui
+        .create(WidgetKind::Container, None)
+        .expect("create container");
+    let b1 = ui
+        .create(WidgetKind::Button, Some("Fixed"))
+        .expect("create b1");
+    let b2 = ui
+        .create(WidgetKind::Button, Some("Flex1"))
+        .expect("create b2");
+    let b3 = ui
+        .create(WidgetKind::Button, Some("Flex2"))
+        .expect("create b3");
 
     ui.attach(window, root).expect("attach root");
     ui.attach(root, b1).expect("attach b1");
     ui.attach(root, b2).expect("attach b2");
     ui.attach(root, b3).expect("attach b3");
 
-    ui.set_container_direction(root, ContainerDirection::Horizontal).expect("horizontal");
+    ui.set_container_direction(root, ContainerDirection::Horizontal)
+        .expect("horizontal");
     ui.set_container_gap(root, 10).expect("gap 10");
     ui.set_container_padding(root, 12).expect("padding 12");
 
@@ -1228,9 +1239,14 @@ fn cocoa_owned_layout_engine_contract(ui: &mut Ui<MacosBackend>) {
     ui.set_flex_grow(b2, 1.0).expect("b2 grow");
     ui.set_flex_grow(b3, 2.0).expect("b3 grow");
 
-    ui.compute_layout(window, 600.0, 400.0).expect("compute layout");
+    ui.compute_layout(window, 600.0, 400.0)
+        .expect("compute layout");
 
-    assert_eq!(frame(ui, root), (0, 0, 600, 400), "root container fills window");
+    assert_eq!(
+        frame(ui, root),
+        (0, 0, 600, 400),
+        "root container fills window"
+    );
     let fb1 = frame(ui, b1);
     let fb2 = frame(ui, b2);
     let fb3 = frame(ui, b3);
@@ -1245,12 +1261,20 @@ fn cocoa_owned_layout_engine_contract(ui: &mut Ui<MacosBackend>) {
     assert_eq!(fb1.2, 100, "b1 fixed width");
     assert_eq!(fb2.0, fb1.0 + fb1.2 + 10, "b2 starts after b1 + gap");
     assert_eq!(fb3.0, fb2.0 + fb2.2 + 10, "b3 starts after b2 + gap");
-    assert!((fb3.0 + fb3.2 + 12 - 600).abs() <= 1, "b3 reaches container trailing padding within 1px");
+    assert!(
+        (fb3.0 + fb3.2 + 12 - 600).abs() <= 1,
+        "b3 reaches container trailing padding within 1px"
+    );
 
     // 3. Dynamic Window Resize Reflow
-    ui.set_size(window, 900, 600).expect("resize window to 900x600");
-    ui.compute_layout(window, 900.0, 600.0).expect("compute layout on resize");
-    assert_eq!(ui.backend().native_window_content_size(window), Some((900, 600)));
+    ui.set_size(window, 900, 600)
+        .expect("resize window to 900x600");
+    ui.compute_layout(window, 900.0, 600.0)
+        .expect("compute layout on resize");
+    assert_eq!(
+        ui.backend().native_window_content_size(window),
+        Some((900, 600))
+    );
     assert_eq!(frame(ui, root), (0, 0, 900, 600));
 
     let fb1_resized = frame(ui, b1);
@@ -1260,18 +1284,31 @@ fn cocoa_owned_layout_engine_contract(ui: &mut Ui<MacosBackend>) {
     assert_eq!(fb1_resized.2, 100, "b1 remains fixed width 100");
     assert!(fb2_resized.2 > fb2.2, "b2 expanded on resize");
     assert!(fb3_resized.2 > fb3.2, "b3 expanded on resize");
-    assert!((fb3_resized.0 + fb3_resized.2 + 12 - 900).abs() <= 1, "b3 reaches trailing padding on resized window within 1px");
+    assert!(
+        (fb3_resized.0 + fb3_resized.2 + 12 - 900).abs() <= 1,
+        "b3 reaches trailing padding on resized window within 1px"
+    );
 
     // 4. Dynamic Hide/Show Reflow (Slot Collapse)
     ui.hide(b2).expect("hide b2");
-    ui.compute_layout(window, 900.0, 600.0).expect("compute layout after hide");
-    assert_eq!(ui.widget(b2).expect("spec").size, Some((0, 0)), "hidden widget collapsed");
+    ui.compute_layout(window, 900.0, 600.0)
+        .expect("compute layout after hide");
+    assert_eq!(
+        ui.widget(b2).expect("spec").size,
+        Some((0, 0)),
+        "hidden widget collapsed"
+    );
 
     let fb3_hidden = frame(ui, b3);
-    assert_eq!(fb3_hidden.0, fb1_resized.0 + fb1_resized.2 + 10, "b3 collapses into vacated slot");
+    assert_eq!(
+        fb3_hidden.0,
+        fb1_resized.0 + fb1_resized.2 + 10,
+        "b3 collapses into vacated slot"
+    );
 
     ui.show(b2).expect("show b2");
-    ui.compute_layout(window, 900.0, 600.0).expect("compute layout after show");
+    ui.compute_layout(window, 900.0, 600.0)
+        .expect("compute layout after show");
     assert_eq!(frame(ui, b2), fb2_resized, "b2 geometry restored");
     assert_eq!(frame(ui, b3), fb3_resized, "b3 geometry restored");
 
@@ -1302,16 +1339,24 @@ fn cocoa_owned_layout_engine_contract(ui: &mut Ui<MacosBackend>) {
     let c2_frame_before = frame(ui, child2);
     // Mutate and recompute only win1
     ui.set_size(win1, 450, 320).expect("resize win1");
-    ui.compute_layout(win1, 450.0, 320.0).expect("layout win1 resize");
+    ui.compute_layout(win1, 450.0, 320.0)
+        .expect("layout win1 resize");
 
     // win2 must be completely unaffected
-    assert_eq!(frame(ui, child2), c2_frame_before, "win2 geometry isolated from win1 recomputation");
+    assert_eq!(
+        frame(ui, child2),
+        c2_frame_before,
+        "win2 geometry isolated from win1 recomputation"
+    );
     ui.remove(win1).expect("remove win1");
     ui.remove(win2).expect("remove win2");
 
     // 6. Retina Display Backing-Scale Invariance
     let displays = ui.displays().expect("displays query");
-    assert!(!displays.is_empty(), "displays must be available on macOS Cocoa");
+    assert!(
+        !displays.is_empty(),
+        "displays must be available on macOS Cocoa"
+    );
     let primary = displays.iter().find(|d| d.primary).unwrap_or(&displays[0]);
     let scale = primary.scale_factor;
     assert!(scale >= 1.0, "scale factor must be >= 1.0 (got {scale})");
@@ -1319,13 +1364,22 @@ fn cocoa_owned_layout_engine_contract(ui: &mut Ui<MacosBackend>) {
     for logical in [100.0, 152.0, 252.0, 600.0] {
         let physical = (logical * scale).round() as i32;
         let reconstructed = physical as f64 / scale;
-        assert!((reconstructed - logical).abs() < 1.0, "rasterization roundtrip within 1 px");
+        assert!(
+            (reconstructed - logical).abs() < 1.0,
+            "rasterization roundtrip within 1 px"
+        );
     }
 
     // 7. Native Window RGBA Capture
     ui.show(window).expect("show window for capture");
-    let (cap_w, cap_h, buffer) = ui.backend().capture_window_rgba(window, false).expect("capture window RGBA");
-    assert!(cap_w > 0 && cap_h > 0, "capture dimensions must be positive");
+    let (cap_w, cap_h, buffer) = ui
+        .backend()
+        .capture_window_rgba(window, false)
+        .expect("capture window RGBA");
+    assert!(
+        cap_w > 0 && cap_h > 0,
+        "capture dimensions must be positive"
+    );
     assert_eq!(
         buffer.len(),
         (cap_w as usize) * (cap_h as usize) * 4,
@@ -1437,16 +1491,12 @@ fn cocoa_nested_vertical_layout_uses_updated_parent_frames(ui: &mut Ui<MacosBack
     eprintln!("PASS Cocoa nested calculator keypad geometry");
 }
 
-#[cfg(all(
-    target_os = "macos",
-    feature = "cocoa-backend",
-    feature = "e2e"
-))]
+#[cfg(all(target_os = "macos", feature = "cocoa-backend", feature = "e2e"))]
 fn cocoa_interactive_event_loop_and_e2e_contract() {
-    use native_gui::e2e::{Capability, Driver, InputMode, Locator, Operation, CaptureTarget};
+    use native_gui::e2e::{Capability, CaptureTarget, Driver, InputMode, Locator, Operation};
     use native_gui::LoopFlow;
-    use std::rc::Rc;
     use std::cell::RefCell;
+    use std::rc::Rc;
 
     let backend = MacosBackend::new().expect("create backend");
     let mut ui = Ui::new(backend);
@@ -1454,7 +1504,8 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
     let window = ui
         .create(WidgetKind::Window, Some("Cocoa Interactive Contract"))
         .expect("create window");
-    ui.set_size(window, 640, 480).expect("set initial window size");
+    ui.set_size(window, 640, 480)
+        .expect("set initial window size");
 
     let container = ui
         .create(WidgetKind::Container, None)
@@ -1490,47 +1541,89 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
         Ok(LoopFlow::Continue)
     });
 
-    let button_elem = driver.expect_one(&Locator::id(button)).expect("locate button");
-    let entry_elem = driver.expect_one(&Locator::id(entry)).expect("locate text input");
-    let area_elem = driver.expect_one(&Locator::id(area)).expect("locate text area");
-    let check_elem = driver.expect_one(&Locator::id(check)).expect("locate checkbox");
+    let button_elem = driver
+        .expect_one(&Locator::id(button))
+        .expect("locate button");
+    let entry_elem = driver
+        .expect_one(&Locator::id(entry))
+        .expect("locate text input");
+    let area_elem = driver
+        .expect_one(&Locator::id(area))
+        .expect("locate text area");
+    let check_elem = driver
+        .expect_one(&Locator::id(check))
+        .expect("locate checkbox");
 
     // 1. Capability Queries
     assert_eq!(
-        driver.capability(&button_elem, Operation::Click).expect("button click cap"),
-        Capability::Supported { mode: InputMode::SemanticNative }
+        driver
+            .capability(&button_elem, Operation::Click)
+            .expect("button click cap"),
+        Capability::Supported {
+            mode: InputMode::SemanticNative
+        }
     );
     assert_eq!(
-        driver.capability(&entry_elem, Operation::TypeText).expect("entry type text cap"),
-        Capability::Supported { mode: InputMode::SemanticNative }
+        driver
+            .capability(&entry_elem, Operation::TypeText)
+            .expect("entry type text cap"),
+        Capability::Supported {
+            mode: InputMode::SemanticNative
+        }
     );
     assert_eq!(
-        driver.capability(&check_elem, Operation::Check).expect("check cap"),
-        Capability::Supported { mode: InputMode::SemanticNative }
+        driver
+            .capability(&check_elem, Operation::Check)
+            .expect("check cap"),
+        Capability::Supported {
+            mode: InputMode::SemanticNative
+        }
     );
     assert!(matches!(
-        driver.capability(&button_elem, Operation::TypeText).expect("unsupported op"),
+        driver
+            .capability(&button_elem, Operation::TypeText)
+            .expect("unsupported op"),
         Capability::Unsupported { .. }
     ));
 
     // 2. Interactive Click Action -> UiEvent::Clicked
     button_elem.click(&mut driver).expect("click button");
-    assert_eq!(button_elem.text(&driver).expect("button text"), "Action Button");
+    assert_eq!(
+        button_elem.text(&driver).expect("button text"),
+        "Action Button"
+    );
     assert!(
-        events.borrow().iter().any(|event| matches!(event, UiEvent::Clicked { widget_id } if *widget_id == button)),
+        events
+            .borrow()
+            .iter()
+            .any(|event| matches!(event, UiEvent::Clicked { widget_id } if *widget_id == button)),
         "AppKit button click delivered UiEvent::Clicked"
     );
 
     // 3. Interactive Text Input -> AppKit field editor & readback
-    entry_elem.type_text(&mut driver, "Typed String").expect("type text into entry");
-    assert_eq!(entry_elem.text(&driver).expect("entry text readback"), "Typed String");
+    entry_elem
+        .type_text(&mut driver, "Typed String")
+        .expect("type text into entry");
+    assert_eq!(
+        entry_elem.text(&driver).expect("entry text readback"),
+        "Typed String"
+    );
 
-    area_elem.type_text(&mut driver, "Multiline Area").expect("type text into area");
-    assert_eq!(area_elem.text(&driver).expect("area text readback"), "Multiline Area");
+    area_elem
+        .type_text(&mut driver, "Multiline Area")
+        .expect("type text into area");
+    assert_eq!(
+        area_elem.text(&driver).expect("area text readback"),
+        "Multiline Area"
+    );
 
     // Invalid argument refusal (NUL byte rejected by Cocoa)
     assert!(
-        driver.ui_mut().backend_mut().e2e_type_text(entry, "invalid\0nul").is_err(),
+        driver
+            .ui_mut()
+            .backend_mut()
+            .e2e_type_text(entry, "invalid\0nul")
+            .is_err(),
         "Cocoa rejects NUL bytes in text input"
     );
 
@@ -1541,8 +1634,12 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
         events.borrow().iter().any(|event| matches!(event, UiEvent::Toggled { widget_id, checked: true } if *widget_id == check)),
         "AppKit checkbox toggle delivered UiEvent::Toggled"
     );
-    check_elem.check(&mut driver, false).expect("uncheck checkbox");
-    assert!(!check_elem.is_checked(&driver).expect("checkbox is unchecked"));
+    check_elem
+        .check(&mut driver, false)
+        .expect("uncheck checkbox");
+    assert!(!check_elem
+        .is_checked(&driver)
+        .expect("checkbox is unchecked"));
     assert!(
         events.borrow().iter().any(|event| matches!(event, UiEvent::Toggled { widget_id, checked: false } if *widget_id == check)),
         "AppKit checkbox uncheck delivered UiEvent::Toggled false"
@@ -1553,17 +1650,33 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
     driver.ui_mut().focus(button).expect("set focus to button");
 
     // 6. Window Resize and Layout Reflow
-    driver.ui_mut().set_size(window, 800, 600).expect("resize window");
-    driver.ui_mut().compute_layout(window, 800.0, 600.0).expect("recompute layout");
+    driver
+        .ui_mut()
+        .set_size(window, 800, 600)
+        .expect("resize window");
+    driver
+        .ui_mut()
+        .compute_layout(window, 800.0, 600.0)
+        .expect("recompute layout");
 
     // 7. Screenshots via E2E Driver
-    let elem_shot = driver.screenshot(CaptureTarget::Element(Locator::id(button))).expect("element screenshot");
+    let elem_shot = driver
+        .screenshot(CaptureTarget::Element(Locator::id(button)))
+        .expect("element screenshot");
     assert!(elem_shot.width() > 0 && elem_shot.height() > 0);
-    assert_eq!(elem_shot.data().len(), (elem_shot.width() * elem_shot.height() * 4) as usize);
+    assert_eq!(
+        elem_shot.data().len(),
+        (elem_shot.width() * elem_shot.height() * 4) as usize
+    );
 
-    let win_shot = driver.screenshot(CaptureTarget::Window(window)).expect("window screenshot");
+    let win_shot = driver
+        .screenshot(CaptureTarget::Window(window))
+        .expect("window screenshot");
     assert!(win_shot.width() > 0 && win_shot.height() > 0);
-    assert_eq!(win_shot.data().len(), (win_shot.width() * win_shot.height() * 4) as usize);
+    assert_eq!(
+        win_shot.data().len(),
+        (win_shot.width() * win_shot.height() * 4) as usize
+    );
 
     // Teardown
     driver.ui_mut().remove(window).expect("remove window");

@@ -25,4 +25,3 @@ fn main() {
 
     println!("MetalCanvas example created {} widgets", ui.widget_count());
 }
-

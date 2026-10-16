@@ -126,13 +126,15 @@ fn main() {
     // 8. Preview pipeline: the document lowers to an ordered operation list
     // and builds the same widget graph on the Mock backend.
     let mut ui = native_gui::Ui::new(native_gui::backend::mock::MockBackend::default());
-    let ids = native_gui_builder::wysiwyg::preview::apply_preview(&mut ui, &doc).expect("preview applies");
+    let ids = native_gui_builder::wysiwyg::preview::apply_preview(&mut ui, &doc)
+        .expect("preview applies");
     assert_eq!(ids.len(), doc.nodes.len());
     assert_eq!(ui.widget_count(), doc.nodes.len());
     let ops = native_gui_builder::wysiwyg::preview::preview_ops(&doc);
-    assert!(ops
-        .iter()
-        .any(|op| matches!(op, native_gui_builder::wysiwyg::preview::PreviewOp::Show { .. })));
+    assert!(ops.iter().any(|op| matches!(
+        op,
+        native_gui_builder::wysiwyg::preview::PreviewOp::Show { .. }
+    )));
 
     // 9. The editor surface is a real shared Canvas on Mock: scenes and
     // pointer events use the same public API as the native shell.
@@ -347,7 +349,8 @@ fn main() {
     // edits, flushes at rest, and "crashes" without saving; recovery returns
     // the exact committed document with zero loss.
     use native_gui_builder::wysiwyg::journal;
-    let kill_dir = std::env::temp_dir().join(format!("native-gui-wysiwyg-kill-{}", std::process::id()));
+    let kill_dir =
+        std::env::temp_dir().join(format!("native-gui-wysiwyg-kill-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&kill_dir);
     let kill_journal = journal::journal_path(&kill_dir);
     let kill_design = kill_dir.join("design.native-gui-design.json");
@@ -470,7 +473,9 @@ fn main() {
     // 20. Save and load clear the journal; reset journals the fresh document.
     {
         let life_journal = journal::journal_path(&kill_dir.join("lifecycle"));
-        let life_design = kill_dir.join("lifecycle").join("design.native-gui-design.json");
+        let life_design = kill_dir
+            .join("lifecycle")
+            .join("design.native-gui-design.json");
         let mut editor = EditorShell::new("Lifecycle");
         editor.enable_autosave(life_journal.clone(), Some(life_design.clone()), 10);
         editor.arm(WidgetKind::Button);
@@ -691,8 +696,9 @@ fn main() {
             .expect("text refresh");
 
         let mut oracle_ui = native_gui::Ui::new(native_gui::backend::mock::MockBackend::default());
-        let oracle_ids = native_gui_builder::wysiwyg::preview::apply_preview(&mut oracle_ui, &conv.doc)
-            .expect("oracle");
+        let oracle_ids =
+            native_gui_builder::wysiwyg::preview::apply_preview(&mut oracle_ui, &conv.doc)
+                .expect("oracle");
         assert_eq!(conv_session.node_count(), conv.doc.nodes.len());
         for node in &conv.doc.nodes {
             let live_widget = conv_session.widget_id(node.id).expect("projected");
@@ -716,8 +722,10 @@ fn main() {
     // undo history, selection, and dirty state, and switching tabs restores
     // them instead of sharing one document.
     use native_gui_builder::wysiwyg::workspace::{RecentDesigns, Workspace};
-    let workspace_dir =
-        std::env::temp_dir().join(format!("native-gui-wysiwyg-workspace-{}", std::process::id()));
+    let workspace_dir = std::env::temp_dir().join(format!(
+        "native-gui-wysiwyg-workspace-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&workspace_dir);
     std::fs::create_dir_all(&workspace_dir).expect("workspace dir");
     let recents_store = RecentDesigns::store_path(&workspace_dir);
@@ -862,8 +870,10 @@ fn main() {
     // the versioned schema, and previews on Mock within covered capabilities.
     use native_gui_builder::wysiwyg::templates;
     assert_eq!(templates::templates().len(), 6, "six first-party templates");
-    let template_home =
-        std::env::temp_dir().join(format!("native-gui-wysiwyg-templates-{}", std::process::id()));
+    let template_home = std::env::temp_dir().join(format!(
+        "native-gui-wysiwyg-templates-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&template_home);
     std::fs::create_dir_all(&template_home).expect("template dir");
     let mut gallery = Workspace::new(RecentDesigns::load(RecentDesigns::store_path(
@@ -887,7 +897,8 @@ fn main() {
         assert_eq!(gallery.active_shell().doc, document);
         let saved = json::save(&document).expect("template passes the design schema");
         assert_eq!(json::load(&saved).expect("template reloads"), document);
-        let mut template_ui = native_gui::Ui::new(native_gui::backend::mock::MockBackend::default());
+        let mut template_ui =
+            native_gui::Ui::new(native_gui::backend::mock::MockBackend::default());
         let ids = native_gui_builder::wysiwyg::preview::apply_preview(&mut template_ui, &document)
             .expect("template previews on Mock");
         assert_eq!(ids.len(), document.nodes.len());

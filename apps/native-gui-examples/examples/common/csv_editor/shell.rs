@@ -1752,8 +1752,16 @@ mod tests {
         let clipboard = app.clipboard.clone();
         let lines: Vec<&str> = clipboard.lines().collect();
         assert_eq!(lines.len(), 2, "copied TSV has 2 rows");
-        assert_eq!(lines[0].split('\t').count(), 2, "copied TSV has 2 columns in row 1");
-        assert_eq!(lines[1].split('\t').count(), 2, "copied TSV has 2 columns in row 2");
+        assert_eq!(
+            lines[0].split('\t').count(),
+            2,
+            "copied TSV has 2 columns in row 1"
+        );
+        assert_eq!(
+            lines[1].split('\t').count(),
+            2,
+            "copied TSV has 2 columns in row 2"
+        );
 
         // Sorting: selection must be preserved in model
         app.run_sort(&mut ui).unwrap();
