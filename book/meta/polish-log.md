@@ -2,6 +2,19 @@
 
 ## Maintenance updates
 
+### GTK4 security hardening, CSS provider lifecycle, and clipboard isolation (2026-10-15 UTC)
+
+- Synchronized Chapters 20 and 40 with GTK backend security and lifecycle remediations (`B-961`..`B-964`):
+  - `book/part-3-backends/ch-20-gtk-backend.md`:
+    - Documented scoped `CssProvider` lifecycle management (`B-962`): per-widget provider maps (`bg_providers`, `padding_providers`, etc.) reloaded in place and explicitly unregistered via `style_context_remove_provider_for_display` upon `remove()`.
+    - Documented clipboard reentrancy hardening (`B-963`): in-process reads served from `cached_clipboard_text` without loop pumping; external reads isolated in a thread-default `MainContext` capped at 50 iterations.
+    - Updated signal wiring catalog to document `activate-link` returning `glib::Propagation::Stop` for application URL control (`B-961`), and synchronous X11 child window destruction on canvas teardown (`B-964`).
+  - `book/part-4-quality/ch-40-security-considerations.md`:
+    - Linked Linux GTK LinkButton URI authorization control (`B-961`) and nested loop pump isolation (`B-963`) to the defense-in-depth model.
+- Re-measured book metrics via `scripts/check_book.py --pages`: 55 files, 122,881 words, 409.6 pages (+152 words / +0.5 pages).
+- Updated `book/meta/OUTLINE.md` chapter rows (Ch 20 -> 12.1 pp, Ch 40 -> 6.6 pp) and summary table (Part III -> 78.2 pp, Part IV -> 66.5 pp, Total -> 409.6 pp).
+- Verified via `scripts/check_book.py` (0 issues) and `scripts/check_all.py` (25/25 checks passed).
+
 ### Visual style consistency & 3-platform comparison slide cards (2026-10-15 UTC)
 
 - Addressed visual style disparity between marketing slide cards (`docs/screenshots/blog/`) and raw screenshot dumps:
