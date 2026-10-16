@@ -7,6 +7,8 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed
+- Integrated PR #2 substrate quick wins and workspace toolchain elevation:
+  Elevated workspace `rust-version` to 1.92, resolved GTK backend Clippy lints (`bool_assert_comparison`, `collapsible_match`), added an AT-SPI accessibility context check in GTK backend to gracefully skip announcements when no assistive technology bus is bound in headless CI, repaired `mock_drawing_board` window title and `mock_file_manager` Cancel button geometric assertions, and enforced adjacent `// SAFETY:` comment formatting in Win32 `tray.rs`.
 - Seeded representative content across example applications on launch (B-1152):
   Ensured applications present meaningful, populated states rather than initial blank views for screenshots and interactive launches. MarkPad and Notepad automatically load `README.md` with document statistics; CSV Workbench defaults to the bundled `sales_pipeline.csv` sample import with populated grid rows; Paint initializes its canvas with representative colored shapes, lines, and brush strokes; WYSIWYG Editor seeds fresh sessions from the first-party dialog form template with selected component and widget tree hierarchy.
 - Provided paired menus and toolbars with shortcuts across example applications (B-1150):
