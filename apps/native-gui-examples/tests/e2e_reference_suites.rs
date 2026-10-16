@@ -16,7 +16,9 @@ mod todo_board;
 
 use std::time::Duration;
 
-use native_gui::e2e::{BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry};
+use native_gui::e2e::{
+    BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry,
+};
 use native_gui::{
     ColorDialogData, ContainerDirection, FontDescriptor, FontDialogData, GuiResult, Rgba, UiEvent,
     WidgetId, WidgetKind,
@@ -143,8 +145,10 @@ impl TextpadAppState {
                     static COUNTER: std::sync::atomic::AtomicU64 =
                         std::sync::atomic::AtomicU64::new(1);
                     let seq = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let temp_path = std::env::temp_dir()
-                        .join(format!("native_gui_e2e_textpad_{}_{seq}.tmp", std::process::id()));
+                    let temp_path = std::env::temp_dir().join(format!(
+                        "native_gui_e2e_textpad_{}_{seq}.tmp",
+                        std::process::id()
+                    ));
                     let _ = self.doc.save_as(&temp_path);
                     let _ = std::fs::remove_file(&temp_path);
                     let title = if self.doc.is_dirty() {
@@ -381,7 +385,10 @@ fn run_todo_board_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     let todo_action = ui.layout_rect(parent(app.board.widgets.todo.move_left))?;
     let todo_list_rect = ui.layout_rect(app.board.widgets.todo.list)?;
 
-    assert!(title_rect.height >= 36.0, "header collapsed: {title_rect:?}");
+    assert!(
+        title_rect.height >= 36.0,
+        "header collapsed: {title_rect:?}"
+    );
     assert!(add_rect.height >= 36.0, "add row collapsed: {add_rect:?}");
     assert!(
         todo_action.y >= todo_header.y + todo_header.height,

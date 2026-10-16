@@ -5,8 +5,7 @@ mod calendar_planner_core;
 use calendar_planner_core::CalendarPlanner;
 use native_gui::app::{self, App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiResult, IconRole, MenuItemId, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, ContainerDirection, GuiResult, IconRole, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use std::path::PathBuf;
 
@@ -299,17 +298,29 @@ mod tests {
         let ids = app.ids.unwrap();
 
         // Menu bar has File, Edit, Help submenus attached
-        assert!(ui.backend().menus.len() >= 3, "menu bar and submenus attached");
+        assert!(
+            ui.backend().menus.len() >= 3,
+            "menu bar and submenus attached"
+        );
         assert_eq!(
-            ui.backend().menu_shortcuts.get(&ids.menu.mi_save).map(String::as_str),
+            ui.backend()
+                .menu_shortcuts
+                .get(&ids.menu.mi_save)
+                .map(String::as_str),
             Some("Ctrl+S")
         );
         assert_eq!(
-            ui.backend().menu_shortcuts.get(&ids.menu.mi_add).map(String::as_str),
+            ui.backend()
+                .menu_shortcuts
+                .get(&ids.menu.mi_add)
+                .map(String::as_str),
             Some("Ctrl+N")
         );
         assert_eq!(
-            ui.backend().menu_shortcuts.get(&ids.menu.mi_delete).map(String::as_str),
+            ui.backend()
+                .menu_shortcuts
+                .get(&ids.menu.mi_delete)
+                .map(String::as_str),
             Some("Delete")
         );
 

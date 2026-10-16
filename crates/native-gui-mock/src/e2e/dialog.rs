@@ -208,10 +208,9 @@ impl DialogHandle {
                         .ui
                         .widget(self.widget_id)
                         .and_then(|s| s.font_dialog_data.clone());
-                    let desc = data
-                        .as_ref()
-                        .map(|d| d.initial.clone())
-                        .unwrap_or_else(|| native_gui_core::FontDescriptor::new("sans-serif", 12.0));
+                    let desc = data.as_ref().map(|d| d.initial.clone()).unwrap_or_else(|| {
+                        native_gui_core::FontDescriptor::new("sans-serif", 12.0)
+                    });
                     let effects = data.as_ref().map(|d| d.effects).unwrap_or_default();
                     let any_mut: &mut dyn std::any::Any = driver.ui.backend_mut();
                     if let Some(mock) = any_mut.downcast_mut::<MockBackend>() {

@@ -42,7 +42,11 @@ impl TempFixture {
     fn new() -> Self {
         let base = fs::canonicalize(std::env::temp_dir()).expect("canonical temp dir");
         let id = FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
-        let path = base.join(format!("native-gui-mock-renamer-{}-{}", std::process::id(), id));
+        let path = base.join(format!(
+            "native-gui-mock-renamer-{}-{}",
+            std::process::id(),
+            id
+        ));
         fs::create_dir(&path).expect("create temp fixture dir");
         Self {
             root: path,

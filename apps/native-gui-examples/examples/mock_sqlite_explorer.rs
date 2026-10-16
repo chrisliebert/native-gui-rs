@@ -27,7 +27,10 @@ static FIXTURE_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 fn temp_fixture_path() -> PathBuf {
     let id = FIXTURE_COUNTER.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!("native-gui-sqlite-fixture-{}-{id}.db", std::process::id()))
+    std::env::temp_dir().join(format!(
+        "native-gui-sqlite-fixture-{}-{id}.db",
+        std::process::id()
+    ))
 }
 
 fn test_schema_loading() {
@@ -455,18 +458,54 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
     );
 
     // ARTPROV action icons (B-1149).
-    assert_eq!(ui.widget(ids.btn_run).and_then(|w| w.icon), Some(IconRole::Play));
-    assert_eq!(ui.widget(ids.btn_cancel).and_then(|w| w.icon), Some(IconRole::Stop));
-    assert_eq!(ui.widget(ids.btn_clear).and_then(|w| w.icon), Some(IconRole::Delete));
-    assert_eq!(ui.widget(ids.btn_first_page).and_then(|w| w.icon), Some(IconRole::NavigateBack));
-    assert_eq!(ui.widget(ids.btn_prev_page).and_then(|w| w.icon), Some(IconRole::NavigateBack));
-    assert_eq!(ui.widget(ids.btn_next_page).and_then(|w| w.icon), Some(IconRole::NavigateForward));
-    assert_eq!(ui.widget(ids.btn_last_page).and_then(|w| w.icon), Some(IconRole::NavigateForward));
-    assert_eq!(ui.widget(ids.btn_page_size).and_then(|w| w.icon), Some(IconRole::Refresh));
-    assert_eq!(ui.widget(ids.btn_quick_select).and_then(|w| w.icon), Some(IconRole::Search));
-    assert_eq!(ui.widget(ids.btn_quick_pragma).and_then(|w| w.icon), Some(IconRole::Information));
-    assert_eq!(ui.widget(ids.btn_mode_details).and_then(|w| w.icon), Some(IconRole::File));
-    assert_eq!(ui.widget(ids.btn_mode_diagram).and_then(|w| w.icon), Some(IconRole::InsertTable));
+    assert_eq!(
+        ui.widget(ids.btn_run).and_then(|w| w.icon),
+        Some(IconRole::Play)
+    );
+    assert_eq!(
+        ui.widget(ids.btn_cancel).and_then(|w| w.icon),
+        Some(IconRole::Stop)
+    );
+    assert_eq!(
+        ui.widget(ids.btn_clear).and_then(|w| w.icon),
+        Some(IconRole::Delete)
+    );
+    assert_eq!(
+        ui.widget(ids.btn_first_page).and_then(|w| w.icon),
+        Some(IconRole::NavigateBack)
+    );
+    assert_eq!(
+        ui.widget(ids.btn_prev_page).and_then(|w| w.icon),
+        Some(IconRole::NavigateBack)
+    );
+    assert_eq!(
+        ui.widget(ids.btn_next_page).and_then(|w| w.icon),
+        Some(IconRole::NavigateForward)
+    );
+    assert_eq!(
+        ui.widget(ids.btn_last_page).and_then(|w| w.icon),
+        Some(IconRole::NavigateForward)
+    );
+    assert_eq!(
+        ui.widget(ids.btn_page_size).and_then(|w| w.icon),
+        Some(IconRole::Refresh)
+    );
+    assert_eq!(
+        ui.widget(ids.btn_quick_select).and_then(|w| w.icon),
+        Some(IconRole::Search)
+    );
+    assert_eq!(
+        ui.widget(ids.btn_quick_pragma).and_then(|w| w.icon),
+        Some(IconRole::Information)
+    );
+    assert_eq!(
+        ui.widget(ids.btn_mode_details).and_then(|w| w.icon),
+        Some(IconRole::File)
+    );
+    assert_eq!(
+        ui.widget(ids.btn_mode_diagram).and_then(|w| w.icon),
+        Some(IconRole::InsertTable)
+    );
 
     // Compute layout
     ui.set_layout_root(window)?;
@@ -487,14 +526,50 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
 
     // B-1144 regression: data grid column widths are configured so all 6 columns
     // (id, username, email, role, avatar, created_at) fit within the right pane without clipping.
-    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 0)), Some(&50));
-    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 1)), Some(&130));
-    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 2)), Some(&165));
-    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 3)), Some(&75));
-    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 4)), Some(&95)); // avatar
-    assert_eq!(ui.backend().data_grid_col_widths.get(&(ids.results_grid, 5)), Some(&135)); // created_at
+    assert_eq!(
+        ui.backend()
+            .data_grid_col_widths
+            .get(&(ids.results_grid, 0)),
+        Some(&50)
+    );
+    assert_eq!(
+        ui.backend()
+            .data_grid_col_widths
+            .get(&(ids.results_grid, 1)),
+        Some(&130)
+    );
+    assert_eq!(
+        ui.backend()
+            .data_grid_col_widths
+            .get(&(ids.results_grid, 2)),
+        Some(&165)
+    );
+    assert_eq!(
+        ui.backend()
+            .data_grid_col_widths
+            .get(&(ids.results_grid, 3)),
+        Some(&75)
+    );
+    assert_eq!(
+        ui.backend()
+            .data_grid_col_widths
+            .get(&(ids.results_grid, 4)),
+        Some(&95)
+    ); // avatar
+    assert_eq!(
+        ui.backend()
+            .data_grid_col_widths
+            .get(&(ids.results_grid, 5)),
+        Some(&135)
+    ); // created_at
     let total_cols_w: i32 = (0..6)
-        .map(|c| ui.backend().data_grid_col_widths.get(&(ids.results_grid, c)).copied().unwrap_or(0))
+        .map(|c| {
+            ui.backend()
+                .data_grid_col_widths
+                .get(&(ids.results_grid, c))
+                .copied()
+                .unwrap_or(0)
+        })
         .sum();
     assert_eq!(total_cols_w, 650);
     assert!(

@@ -312,8 +312,8 @@ fn main() {
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn native_main() {
-    let backend =
-        platform_backend::make_backend("NativeGuiRsDrawingBoard").expect("backend should be created");
+    let backend = platform_backend::make_backend("NativeGuiRsDrawingBoard")
+        .expect("backend should be created");
     let mut ui = Ui::new(backend);
     let mut doc = PaintDocument::new(800, 600).expect("document should be created");
     doc.set_brush_size(3);
@@ -401,29 +401,43 @@ fn native_main() {
     ui.set_min_size(toolbar, 0, 40).expect("toolbar size");
     ui.attach(root, toolbar).expect("attach toolbar");
 
-    let btn_new = ui.create(WidgetKind::Button, Some("New")).expect("new button");
+    let btn_new = ui
+        .create(WidgetKind::Button, Some("New"))
+        .expect("new button");
     ui.set_size(btn_new, 60, 30).expect("new size");
     ui.set_icon(btn_new, Some(IconRole::New)).expect("new icon");
     ui.attach(toolbar, btn_new).expect("attach new");
 
-    let btn_save = ui.create(WidgetKind::Button, Some("Save")).expect("save button");
+    let btn_save = ui
+        .create(WidgetKind::Button, Some("Save"))
+        .expect("save button");
     ui.set_size(btn_save, 60, 30).expect("save size");
-    ui.set_icon(btn_save, Some(IconRole::Save)).expect("save icon");
+    ui.set_icon(btn_save, Some(IconRole::Save))
+        .expect("save icon");
     ui.attach(toolbar, btn_save).expect("attach save");
 
-    let btn_undo = ui.create(WidgetKind::Button, Some("Undo")).expect("undo button");
+    let btn_undo = ui
+        .create(WidgetKind::Button, Some("Undo"))
+        .expect("undo button");
     ui.set_size(btn_undo, 60, 30).expect("undo size");
-    ui.set_icon(btn_undo, Some(IconRole::Undo)).expect("undo icon");
+    ui.set_icon(btn_undo, Some(IconRole::Undo))
+        .expect("undo icon");
     ui.attach(toolbar, btn_undo).expect("attach undo");
 
-    let btn_redo = ui.create(WidgetKind::Button, Some("Redo")).expect("redo button");
+    let btn_redo = ui
+        .create(WidgetKind::Button, Some("Redo"))
+        .expect("redo button");
     ui.set_size(btn_redo, 60, 30).expect("redo size");
-    ui.set_icon(btn_redo, Some(IconRole::Redo)).expect("redo icon");
+    ui.set_icon(btn_redo, Some(IconRole::Redo))
+        .expect("redo icon");
     ui.attach(toolbar, btn_redo).expect("attach redo");
 
-    let btn_clear = ui.create(WidgetKind::Button, Some("Clear")).expect("clear button");
+    let btn_clear = ui
+        .create(WidgetKind::Button, Some("Clear"))
+        .expect("clear button");
     ui.set_size(btn_clear, 60, 30).expect("clear size");
-    ui.set_icon(btn_clear, Some(IconRole::Delete)).expect("clear icon");
+    ui.set_icon(btn_clear, Some(IconRole::Delete))
+        .expect("clear icon");
     ui.attach(toolbar, btn_clear).expect("attach clear");
 
     // The palette gets its own row: 16 swatches plus the tool buttons, size

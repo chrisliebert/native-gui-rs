@@ -19,8 +19,8 @@ use native_gui::{ContainerDirection, Ui, WidgetKind};
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
-    let backend =
-        platform_backend::make_backend("com.example.native-gui.multi_widget").expect("create backend");
+    let backend = platform_backend::make_backend("com.example.native-gui.multi_widget")
+        .expect("create backend");
     let mut ui = Ui::new(backend);
 
     let window = ui

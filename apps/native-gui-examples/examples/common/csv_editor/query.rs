@@ -1062,8 +1062,8 @@ mod tests {
     impl TempFixture {
         fn new(bytes: &[u8]) -> Self {
             let id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
-            let dir =
-                std::env::temp_dir().join(format!("native-gui-query-test-{}-{id}", std::process::id()));
+            let dir = std::env::temp_dir()
+                .join(format!("native-gui-query-test-{}-{id}", std::process::id()));
             fs::create_dir_all(&dir).expect("create test temp dir");
             let file_path = dir.join("test.csv");
             File::create(&file_path)
@@ -1329,14 +1329,11 @@ mod tests {
     #[test]
     fn sort_numeric_column_orders_by_value_not_lexicographically() {
         // Numeric column with 10, 2, 9 (and negatives/floats)
-        let (_fix, scratch, mut doc) = open_test_doc(
-            b"id,val\n1,10\n2,2\n3,9\n4,-5\n5,100\n",
-        );
+        let (_fix, scratch, mut doc) = open_test_doc(b"id,val\n1,10\n2,2\n3,9\n4,-5\n5,100\n");
         let cancellation = CancellationToken::new();
 
         // Ascending sort: -5, 2, 9, 10, 100 (RecordIds 4, 2, 3, 1, 5)
-        let mut job =
-            SortJob::new(&doc, &scratch, 1, SortDirection::Ascending).expect("sort job");
+        let mut job = SortJob::new(&doc, &scratch, 1, SortDirection::Ascending).expect("sort job");
         while !job.step(&mut doc, 10, &cancellation).unwrap().complete {}
         let mut proj = job.into_projection().unwrap();
         assert_eq!(proj.len(), 5);
@@ -1363,15 +1360,13 @@ mod tests {
     fn sort_mixed_column_orders_numbers_then_text_then_blanks() {
         // Mixed column: majority numbers with text and blank
         // Records: 1: "10", 2: "apple", 3: "", 4: "2", 5: "9", 6: "banana"
-        let (_fix, scratch, mut doc) = open_test_doc(
-            b"id,val\n1,10\n2,apple\n3,\n4,2\n5,9\n6,banana\n",
-        );
+        let (_fix, scratch, mut doc) =
+            open_test_doc(b"id,val\n1,10\n2,apple\n3,\n4,2\n5,9\n6,banana\n");
         let cancellation = CancellationToken::new();
 
         // Ascending sort: numbers (2, 9, 10) -> text (apple, banana) -> blank ("")
         // Expected RecordIds: 4 (2), 5 (9), 1 (10), 2 (apple), 6 (banana), 3 ("")
-        let mut job =
-            SortJob::new(&doc, &scratch, 1, SortDirection::Ascending).expect("sort job");
+        let mut job = SortJob::new(&doc, &scratch, 1, SortDirection::Ascending).expect("sort job");
         while !job.step(&mut doc, 10, &cancellation).unwrap().complete {}
         let mut proj = job.into_projection().unwrap();
         assert_eq!(proj.len(), 6);
@@ -1397,4 +1392,3 @@ mod tests {
         assert_eq!(proj_desc.get(5, &cancellation).unwrap(), RecordId::new(3)); // ""
     }
 }
-

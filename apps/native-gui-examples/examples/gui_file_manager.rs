@@ -217,7 +217,13 @@ fn grid_rows(model: &file_manager_core::FileManagerModel) -> (Vec<String>, Vec<O
     let visible = model.visible_entries();
     let size_width = visible
         .iter()
-        .map(|(_, e)| if e.is_dir { 1 } else { file_manager_core::human_size(e.size).len() })
+        .map(|(_, e)| {
+            if e.is_dir {
+                1
+            } else {
+                file_manager_core::human_size(e.size).len()
+            }
+        })
         .max()
         .unwrap_or(6)
         .max(6);
@@ -1244,7 +1250,11 @@ fn main() {
     // Bookmarked folders (versioned JSON under the app-data dir).
     let bookmarks_file = ui
         .app_data_dir()
-        .map(|dir| dir.join("native-gui").join("file-manager").join("bookmarks.json"))
+        .map(|dir| {
+            dir.join("native-gui")
+                .join("file-manager")
+                .join("bookmarks.json")
+        })
         .unwrap_or_else(|_| PathBuf::from("bookmarks.json"));
     let mut bookmarks = file_manager_bookmarks::Bookmarks::load(&bookmarks_file);
 

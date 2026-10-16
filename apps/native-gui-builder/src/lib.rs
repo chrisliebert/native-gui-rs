@@ -31,8 +31,8 @@ pub use wysiwyg::{
     workspace::{RecentDesigns, Workspace},
 };
 
-pub use native_gui::WidgetKind;
-pub use native_gui::layout::Size; // used by LayoutProps
+pub use native_gui::layout::Size;
+pub use native_gui::WidgetKind; // used by LayoutProps
 
 #[cfg(test)]
 mod tests {

@@ -301,9 +301,7 @@ impl Win32Backend {
     /// Win32 counterpart of the GTK backend's D-Bus registration check (GTK
     /// parity).
     pub fn tray_icon_is_registered(&self, id: TrayIconId) -> bool {
-        self.tray_icons
-            .get(&id)
-            .is_some_and(|icon| icon.registered)
+        self.tray_icons.get(&id).is_some_and(|icon| icon.registered)
     }
 
     /// Raw icon bytes stored for the given tray icon, if present (GTK / Cocoa parity).
@@ -513,11 +511,8 @@ impl Win32Backend {
 
         if icon.registered {
             if let Some(host) = self.tray_host {
-                let payload = icon_update_payload(
-                    host,
-                    id,
-                    new_art.as_ref().map(TrayIconArt::handle),
-                );
+                let payload =
+                    icon_update_payload(host, id, new_art.as_ref().map(TrayIconArt::handle));
                 // SAFETY: `payload` addresses the registered icon on the live host window; `Shell_NotifyIconW` synchronously copies the icon handle and retains no pointer into the struct.
                 unsafe {
                     let _ = Shell_NotifyIconW(NIM_MODIFY, &payload);
@@ -718,13 +713,19 @@ impl Win32Backend {
             Err(_) => {
                 // SAFETY: reads the calling thread's error slot immediately after the failed creation call and before any other API.
                 let code = unsafe { GetLastError().0 };
-                return Err(creation_failure("CreateWindowExW (NativeGuiTrayHost)", code));
+                return Err(creation_failure(
+                    "CreateWindowExW (NativeGuiTrayHost)",
+                    code,
+                ));
             }
         };
         if host.0.is_null() {
             // SAFETY: same thread-local error read as above, still immediately after the failed creation call.
             let code = unsafe { GetLastError().0 };
-            return Err(creation_failure("CreateWindowExW (NativeGuiTrayHost)", code));
+            return Err(creation_failure(
+                "CreateWindowExW (NativeGuiTrayHost)",
+                code,
+            ));
         }
         self.tray_host = Some(host);
         Ok(host)
@@ -996,9 +997,8 @@ mod tests {
 
         // Read back the pixels from the native HICON to prove the pixels reached the native image.
         // SAFETY: `art.handle()` is a valid live HICON; `icon_to_rgba` allocates GDI resources and cleans them up before returning.
-        let (width, height, readback) = unsafe {
-            crate::icon_to_rgba(art.handle(), 2).expect("icon_to_rgba readback")
-        };
+        let (width, height, readback) =
+            unsafe { crate::icon_to_rgba(art.handle(), 2).expect("icon_to_rgba readback") };
         assert_eq!((width, height), (2, 2));
         assert_eq!(readback, raster_bytes);
 
@@ -1032,7 +1032,9 @@ mod tests {
             visible: true,
             icon_bytes: Some(initial_red.clone()),
         };
-        backend.create_tray_icon_impl(&spec).expect("create tray icon");
+        backend
+            .create_tray_icon_impl(&spec)
+            .expect("create tray icon");
 
         // 1. Initial state has red pixels
         assert_eq!(

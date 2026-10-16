@@ -30,7 +30,6 @@ pub use tree::{
     LayoutTree,
 };
 
-
 /// Available space passed to intrinsic measurement passes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
