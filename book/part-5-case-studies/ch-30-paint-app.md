@@ -12,8 +12,8 @@ drawing surface must execute custom, low-latency, pixel-level manipulation at 60
 to 120 frames per second without stuttering, memory thrashing, or breaking
 cross-platform consistency.
 
-This case study dissects the architecture of `gui_paint` and its headless twin
-`mock_paint`. We examine how the application divides responsibilities across
+This case study dissects the architecture of `gui_drawing_board` and its headless twin
+`mock_drawing_board`. We examine how the application divides responsibilities across
 three tiers—native UI chrome, a pure-Rust engine core, and a backend-agnostic
 drawing bridge—and explore how this division maps onto the library's dual-mode
 drawing primitives: `CanvasScene` and `CanvasSurface`. We also scrutinize five
@@ -52,10 +52,10 @@ deterministically without an active display server.
 The paint application is split into four decoupled components across the repository:
 
 ```text
-examples/common/paint_core.rs        Pure-Rust document model, tools, and raster operations
-examples/common/paint_shell_core.rs  Platform-neutral shell commands, shortcuts, and state
-examples/gui_paint.rs               Native GUI shell: menu bar, tool palette, canvas bridge
-examples/mock_paint.rs              Headless automated test twin exercising 23+ scenarios
+examples/common/drawing_board_core.rs        Pure-Rust document model, tools, and raster operations
+examples/common/drawing_board_shell_core.rs  Platform-neutral shell commands, shortcuts, and state
+examples/gui_drawing_board.rs               Native GUI shell: menu bar, tool palette, canvas bridge
+examples/mock_drawing_board.rs              Headless automated test twin exercising 23+ scenarios
 docs/prds/prd-paint-app.md          PRD: requirements, engine architecture, and acceptance gates
 ```
 
@@ -68,7 +68,7 @@ governed by typed command pipelines and event streams.
 
 ```text
 +-----------------------------------------------------------------------------------+
-|                               UI Shell (gui_paint.rs)                             |
+|                               UI Shell (gui_drawing_board.rs)                     |
 |                                                                                   |
 |  [Menu Bar: File | Edit | View | Image | Help]                                   |
 |  +--------------------------+  +-----------------------------------------------+  |
@@ -89,7 +89,7 @@ governed by typed command pipelines and event streams.
             (Pointer, Key, UI) |                     | (set_canvas_scene / surface)
                                v                     |
 +-----------------------------------------------------------------------------------+
-|                        Engine Core (common/paint_core.rs)                         |
+|                        Engine Core (common/drawing_board_core.rs)                 |
 |                                                                                   |
 |  +--------------------+   +---------------------+   +--------------------------+  |
 |  | ToolState Machine  |   | Document Model      |   | Undo / Redo History      |  |
@@ -111,14 +111,14 @@ governed by typed command pipelines and event streams.
 
 ```mermaid
 graph TD
-    subgraph UIShell ["Native GUI Shell (gui_paint.rs)"]
+    subgraph UIShell ["Native GUI Shell (gui_drawing_board.rs)"]
         Menu["Native MenuBar"]
         Toolbar["Tool & Palette Controls"]
         CanvasWidget["WidgetKind::Canvas"]
         StatusBar["Status Bar"]
     end
 
-    subgraph CoreEngine ["Paint Engine Core (paint_core.rs)"]
+    subgraph CoreEngine ["Paint Engine Core (drawing_board_core.rs)"]
         ToolFSM["Tool State Machine"]
         DocModel["Document Model (RGBA8)"]
         RasterOps["Raster Operations Engine"]
@@ -146,9 +146,9 @@ graph TD
     DocModel -->|Status Metrics| StatusBar
 ```
 
-The shell (`gui_paint.rs`) knows how to construct native buttons, wire callbacks,
+The shell (`gui_drawing_board.rs`) knows how to construct native buttons, wire callbacks,
 and forward `UiEvent` variants. It delegates every drawing calculation, stroke
-aggregation, and file operation to `paint_core.rs`. The engine core is strictly
+aggregation, and file operation to `drawing_board_core.rs`. The engine core is strictly
 free of GUI toolkit dependencies: it can be compiled into a headless test binary,
 driven by a command-line script, or connected to an alternative renderer without
 altering a single line of paint logic.
@@ -203,7 +203,7 @@ known as **"surface under, scene over"**:
    this retained scene directly on top of the underlying raster surface.
 
 ```rust
-// Listing 30.1: Event loop dual-path interaction in gui_paint.rs
+// Listing 30.1: Event loop dual-path interaction in gui_drawing_board.rs
 match event {
     UiEvent::PointerDown { widget_id, x, y, button, .. } if widget_id == canvas => {
         if button == MouseButton::Left {
@@ -249,7 +249,7 @@ hot loop.
 
 Building a production-ready paint application reveals architectural pressures that
 do not appear in simpler database-entry or dashboard programs. Below are five
-fundamental design decisions made in `gui_paint`, their underlying rationales, and
+fundamental design decisions made in `gui_drawing_board`, their underlying rationales, and
 their operational tradeoffs.
 
 ### Decision 1: "Surface Under, Scene Over" Dual-Tier Rendering
@@ -371,7 +371,7 @@ one pixel away from where the ink actually settles.
     vectorizes 32-bit RGBA pixel stores, and optimizes memory bounds checks outside
     the loop body.
   - *Costs:* Adding a new tool requires modifying the central `ToolKind` enum in
-    `paint_core.rs` rather than dynamically loading external tool plugins at runtime.
+    `drawing_board_core.rs` rather than dynamically loading external tool plugins at runtime.
 
 ---
 
@@ -415,7 +415,7 @@ the paint application and its drawing backends.
 - **The Remediation:** String tables were placed behind strict mechanical hygiene
   tests. The dialog manager in `crates/native-gui-win32/src/lib.rs` was refactored to ensure
   that modal dialog creation explicitly delegates first-responder status to the
-  initial editable child widget. Furthermore, headless test scenarios in `mock_paint.rs`
+  initial editable child widget. Furthermore, headless test scenarios in `mock_drawing_board.rs`
   were added to assert that mnemonic shortcuts (`Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`)
   remain functional across all modes.
 
@@ -458,7 +458,7 @@ This guarantees that damage rectangles strictly enclose fractional sub-pixel ext
 
 ## 5. What I Would Do Differently
 
-Reviewing the evolution of `gui_paint` reveals several areas where initial design
+Reviewing the evolution of `gui_drawing_board` reveals several areas where initial design
 choices could be improved in a future revision:
 
 1. **A Unified `CanvasLayer` Stack Rather Than Fixed Surface/Scene Tiers.**
@@ -489,7 +489,7 @@ choices could be improved in a future revision:
 ## 6. Headless Verification: The Mock Paint Twin
 
 A core architectural principle of `Native GUI` is that **behavioral testing must
-not require a display server**. In `examples/mock_paint.rs`, the entire paint document
+not require a display server**. In `examples/mock_drawing_board.rs`, the entire paint document
 lifecycle is validated using `MockBackend`.
 
 The headless test runner exercises over 20 distinct end-to-end scenarios, verifying:
@@ -507,7 +507,7 @@ $$\text{Restore}(\text{Apply}(\text{Doc}, \text{Op}), \text{Patch}) \equiv \text
   and zero-sized canvas allocations return typed `PaintError` variants without panicking.
 
 ```rust
-// Listing 30.2: Extract from mock_paint.rs headless verification suite
+// Listing 30.2: Extract from mock_drawing_board.rs headless verification suite
 #[test]
 fn test_undo_invertibility_round_trip() {
     let mut doc = PaintDocument::new(64, 64, Color::WHITE);
@@ -558,7 +558,7 @@ long before visual screenshot manifests are reviewed.
 1. **Run the Headless Twin:**
    Execute the headless verification suite from your terminal:
    ```bash
-   cargo run --example mock_paint
+   cargo run --example mock_drawing_board
    ```
    Observe the automated test output as it validates stroke commits, undo stacks,
    and file conversions across 23 distinct scenarios.
@@ -567,23 +567,23 @@ long before visual screenshot manifests are reviewed.
    Launch the interactive paint application on your host platform:
    ```bash
    # On Windows:
-   cargo run --features windows-backend --example gui_paint
+   cargo run --features windows-backend --example gui_drawing_board
 
    # On Linux (requires GTK4):
-   cargo run --features gtk-backend --example gui_paint
+   cargo run --features gtk-backend --example gui_drawing_board
    ```
    Select different tools, draw overlapping shapes, test the color palette, and
    verify that `Ctrl+Z` reliably undoes entire strokes.
 
 3. **Extend the Engine with a Custom Tool:**
-   Open `examples/common/paint_core.rs` and implement a new `ToolKind::Highlighter`
+   Open `examples/common/drawing_board_core.rs` and implement a new `ToolKind::Highlighter`
    variant that draws translucent 50% alpha strokes. Add a corresponding headless
-   unit test in `mock_paint.rs` ensuring that drawing over a black pixel produces
+   unit test in `mock_drawing_board.rs` ensuring that drawing over a black pixel produces
    the expected composite RGBA value.
 
 ---
 
-*Sources:* `docs/prds/prd-paint-app.md`, `examples/gui_paint.rs`, `examples/mock_paint.rs`,
-`examples/common/paint_core.rs`, `examples/common/paint_shell_core.rs`, `docs/design/canvas-api-rfc.md`.
+*Sources:* `docs/prds/prd-paint-app.md`, `examples/gui_drawing_board.rs`, `examples/mock_drawing_board.rs`,
+`examples/common/drawing_board_core.rs`, `examples/common/drawing_board_shell_core.rs`, `docs/design/canvas-api-rfc.md`.
 
 **Next:** [Chapter 31 — Case Study: A Photo Gallery](ch-31-photo-gallery.md) →

@@ -207,7 +207,7 @@ documented lanes:
 
 ```bash
 cargo test -p native-gui-core -p native-gui-mock -p native-gui -p native-gui-examples
-cargo run -p native-gui-examples --example mock_notepad
+cargo run -p native-gui-examples --example mock_text_editor
 cargo test -p native-gui-mock --features e2e --lib
 cargo test -p native-gui-examples --features e2e --test e2e_reference_suites
 ```
