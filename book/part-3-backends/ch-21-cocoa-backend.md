@@ -448,7 +448,7 @@ coordinate modification.
 The same flipped view converts `NSEvent.locationInWindow` into local coordinates before it
 stages `PointerDown`, `PointerMove`, and `PointerUp` in the Cocoa bridge queue. Mouse-drag
 callbacks continue a stroke outside the original press point; a tracking area reports movement
-while the pointer hovers over the canvas. The `gui_paint` shell consumes those shared events,
+while the pointer hovers over the canvas. The `gui_drawing_board` shell consumes those shared events,
 updates its raster document, then calls `set_canvas_surface` to request a redraw. The Cocoa
 backend tests the selector registration and event payload mapping; live Mac acceptance must
 still confirm that a drag changes captured canvas pixels.
@@ -804,8 +804,8 @@ in PR descriptions and backlog claims.
 
 ---
 
-*Sources:* `crates/native-gui-cocoa/src/lib.rs`, `apps/native-gui-examples/examples/gui_paint.rs`,
-`apps/native-gui-examples/examples/common/paint_core.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
+*Sources:* `crates/native-gui-cocoa/src/lib.rs`, `apps/native-gui-examples/examples/gui_drawing_board.rs`,
+`apps/native-gui-examples/examples/common/drawing_board_core.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
 `docs/reference/widget-reference.md`, `docs/decisions/cap-026-gpu-surface-contract.md`,
 `crates/native-gui/tests/cocoa_contracts.rs`,
 `docs/quality/testing-matrix.md`, `.github/skills/macos-verify/SKILL.md`, `docs/backlog.md`

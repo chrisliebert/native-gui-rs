@@ -145,11 +145,11 @@ SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64
 
 [Files]
-Source: "target\release\gui_notepad.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "target\release\gui_text_editor.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Notepad Clone"; Filename: "{app}\gui_notepad.exe"
-Name: "{autodesktop}\Notepad Clone"; Filename: "{app}\gui_notepad.exe"; Tasks: desktopicon
+Name: "{group}\Notepad Clone"; Filename: "{app}\gui_text_editor.exe"
+Name: "{autodesktop}\Notepad Clone"; Filename: "{app}\gui_text_editor.exe"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -174,7 +174,7 @@ runtime-version: '46'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
-command: gui_notepad
+command: gui_text_editor
 
 finish-args:
   - --socket=wayland
@@ -188,7 +188,7 @@ modules:
     build-commands:
       - cargo --offline fetch --manifest-path Cargo.toml
       - cargo build --release --features gtk-backend
-      - install -Dm755 target/release/gui_notepad /app/bin/gui_notepad
+      - install -Dm755 target/release/gui_text_editor /app/bin/gui_text_editor
       - install -Dm644 assets/notepad.desktop /app/share/applications/org.nativegui.Notepad.desktop
       - install -Dm644 assets/icon-128.png /app/share/icons/hicolor/128x128/apps/org.nativegui.Notepad.png
     sources:
@@ -223,7 +223,7 @@ depends = "libgtk-4-1 (>= 4.6.0), libc6 (>= 2.34)"
 section = "utils"
 priority = "optional"
 assets = [
-    ["target/release/gui_notepad", "usr/bin/", "755"],
+    ["target/release/gui_text_editor", "usr/bin/", "755"],
     ["assets/notepad.desktop", "usr/share/applications/", "644"],
     ["assets/icon.png", "usr/share/icons/hicolor/128x128/apps/notepad.png", "644"],
 ]
@@ -264,7 +264,7 @@ The critical file is `Contents/Info.plist`, which informs macOS how to launch an
     <key>CFBundleDisplayName</key>
     <string>Notepad</string>
     <key>CFBundleExecutable</key>
-    <string>gui_notepad</string>
+    <string>gui_text_editor</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>
@@ -410,8 +410,8 @@ The following checklist summarizes the division of responsibility:
 
 ## Try it
 
-1. **Inspect an executable's manifest on Windows.** Build any example in release mode with `cargo build --release --example gui_notepad --features windows-backend`. Run the Microsoft SDK tool `mt.exe -inputresource:target\release\examples\gui_notepad.exe;#1 -out:extracted.manifest` and verify that the manifest contains the Common Controls v6 and Per-Monitor V2 DPI elements embedded by `build.rs`.
-2. **Verify dependency linkage on Linux.** Build the GTK backend example `cargo build --release --example gui_notepad --features gtk-backend`. Run `ldd target/release/examples/gui_notepad` and verify that `libgtk-4.so` is listed among the resolved dynamic dependencies.
+1. **Inspect an executable's manifest on Windows.** Build any example in release mode with `cargo build --release --example gui_text_editor --features windows-backend`. Run the Microsoft SDK tool `mt.exe -inputresource:target\release\examples\gui_text_editor.exe;#1 -out:extracted.manifest` and verify that the manifest contains the Common Controls v6 and Per-Monitor V2 DPI elements embedded by `build.rs`.
+2. **Verify dependency linkage on Linux.** Build the GTK backend example `cargo build --release --example gui_text_editor --features gtk-backend`. Run `ldd target/release/examples/gui_text_editor` and verify that `libgtk-4.so` is listed among the resolved dynamic dependencies.
 3. **Simulate an application bundle on macOS.** In a macOS terminal, create a directory `Test.app/Contents/MacOS`, copy your compiled release binary into it, add a minimal `Info.plist`, and launch it with `open Test.app`. Observe that the app appears cleanly in the macOS Dock with full menu bar focus.
 
 ---

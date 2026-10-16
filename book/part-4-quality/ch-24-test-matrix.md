@@ -195,8 +195,8 @@ On Linux, headless canvas verification executes under Xvfb using `scripts/captur
   bash scripts/capture_linux_canvas_surface_evidence.sh
   ```
 - **Artifacts**: Saved under `target/canvas-evidence/gtk/`:
-  - `gui_paint_surface_base.png`: Validates base canvas surface loading.
-  - `gui_paint_surface_post_click.png`: Validates pointer coordinate mapping and raster mutation.
+  - `gui_drawing_board_surface.png`: Validates base canvas surface loading.
+  - `gui_drawing_board_surface_post_click.png`: Validates pointer coordinate mapping and raster mutation.
 - **Verification Method**: Rather than simple non-blank heuristics, the script enforces three exact criteria:
   1. Detects a continuous connected-component diagonal stroke spanning `(8, 8)` to `(312, 192)`.
   2. Asserts that an unpainted 120×40 region matches `examples/assets/image.png` byte-for-byte (verifying clean alpha compositing and the absence of extraneous background grid interference).
@@ -337,7 +337,7 @@ The repository maintains 18 production application twins covering all major UI p
 |---|---|---|---|
 | **TODO Board** | `gui_todo_board` | `mock_todo_board` | Kanban columns, drag-and-drop, state persistence, bindings |
 | **File Manager** | `gui_file_manager` | `mock_file_manager` | Directory trees, file grids, path breadcrumbs, sorting |
-| **Notepad** | `gui_notepad` | `mock_notepad` | Multi-line text editing, undo/redo stack, dirty guards, Find/Replace |
+| **Text Editor** | `gui_text_editor` | `mock_text_editor` | Multi-line text editing, undo/redo stack, dirty guards, Find/Replace |
 | **Calculator** | `gui_calculator` | `mock_calculator` | Grid layout, keyboard accelerators, mathematical state engine |
 | **WYSIWYG Designer** | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` | Canvas placement, drag-resize handles, properties inspector, autosave |
 | **Controls Lab** | `gui_controls_lab` | `mock_controls_lab` | Full portable widget catalog including Calendar, filtering, dynamic widget mutation, event stream logging |
@@ -347,7 +347,7 @@ The repository maintains 18 production application twins covering all major UI p
 | **Spreadsheet** | `gui_spreadsheet` | `mock_spreadsheet` | DataGrid inline editors, cell formatting, dynamic formula totals |
 | **Example Browser** | `gui_example_browser` | `mock_example_browser` | Manifest-driven catalog, search and category chips, detail card with screenshot fallback, dry-run launches |
 | **Folder Watcher** | `gui_folder_watcher` | `mock_folder_watcher` | Background thread I/O via `UiProxy`, debounced filesystem events |
-| **Paint** | `gui_paint` | `mock_paint` | Vector drawing, raster surface overlay, color swatches, tool palette |
+| **Drawing Board** | `gui_drawing_board` | `mock_drawing_board` | Vector drawing, raster surface overlay, color swatches, tool palette |
 | **Photo Gallery** | `gui_photo_gallery` | `mock_photo_gallery` | Thumbnail grid, image decoding, aspect ratio letterboxing |
 | **Background Tasks** | `gui_background_tasks` | `mock_background_tasks` | Worker thread channels, progress bars, cancellation tokens |
 | **Process Monitor** | `gui_process_monitor` | `mock_process_monitor` | High-frequency table updates, CPU/memory metric streaming |
