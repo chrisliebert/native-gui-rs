@@ -71,5 +71,5 @@ plumbing, backlog bookkeeping).
   verified fragment instead of guessing.
 - Keep the page overhang: the OUTLINE targets ≈ 500 pages total, so expansions and
   retirements both have room.
-- The book is MIT-licensed documentation of an MIT-licensed project — keep attribution
-  and licensing statements intact.
+- The book is a proprietary commercial publication (All Rights Reserved) accompanying an
+  open-source MIT-licensed codebase — preserve copyright, commercial reservation, and licensing boundaries intact.

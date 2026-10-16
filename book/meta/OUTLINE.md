@@ -14,7 +14,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | File | Target pp | Current pp | Status |
 |---|---|---|---|
-| `front/00-title.md` | 1 | 0.6 | draft |
+| `front/00-title.md` | 1 | 0.8 | draft |
 | `front/01-preface.md` | 5 | 4.3 | draft |
 | `front/02-reading-paths.md` | 4 | 2.8 | draft |
 
@@ -153,7 +153,7 @@ Part IV and book totals were re-measured after the additions.
 
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
-| Front matter | 10 | 7.7 |
+| Front matter | 10 | 7.9 |
 | Part I | 68 | 39.1 |
 | Part II | 138 | 132.0 |
 | Part III | 104 | 78.2 |
@@ -161,7 +161,7 @@ Part IV and book totals were re-measured after the additions.
 | Part V | 74 | 43.3 |
 | Part VI | 26 | 17.4 |
 | Appendices | 35 | 25.5 |
-| **Total** | **523** | **409.6** |
+| **Total** | **523** | **409.8** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

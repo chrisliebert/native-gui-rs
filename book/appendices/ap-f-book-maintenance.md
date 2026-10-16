@@ -9,7 +9,7 @@ updating the book, or if you want to copy the pattern for your own project's doc
 
 | File | Job |
 |---|---|
-| `book/README.md` | What the book is; status; reading instructions; tracked version |
+| `book/README.md` | What the book is; status; commercial license notice; reading instructions; tracked version |
 | `book/SUMMARY.md` | Table of contents (mdBook-compatible) |
 | `book/meta/OUTLINE.md` | Full chapter list with page targets (≈500-page first edition) and current progress |
 | `book/meta/STYLE.md` | Voice, terminology, sample rules, chapter skeleton, page accounting |
