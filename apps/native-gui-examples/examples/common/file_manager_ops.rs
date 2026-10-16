@@ -661,13 +661,7 @@ mod tests {
             "resizing must preserve focus"
         );
 
-        show_message(
-            &mut ui,
-            &dialog,
-            "About",
-            "Native file manager example\n",
-        )
-        .expect("message");
+        show_message(&mut ui, &dialog, "About", "Native file manager example\n").expect("message");
         resize_dialog(&mut ui, &dialog, 460, 240).expect("widen message");
         assert_eq!(dialog.message_lines.borrow().len(), 2);
         assert_eq!(ui.focused(), Some(dialog.ok));

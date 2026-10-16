@@ -357,7 +357,8 @@ pub fn demo_pages() -> Vec<DemoPage> {
         DemoPage {
             path: "/notes.txt".to_owned(),
             content_type: "text/plain; charset=utf-8".to_owned(),
-            bytes: b"native-gui download-manager demo\nserved by a std::net::TcpListener\n".to_vec(),
+            bytes: b"native-gui download-manager demo\nserved by a std::net::TcpListener\n"
+                .to_vec(),
         },
     ]
 }

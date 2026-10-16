@@ -13,7 +13,9 @@ mod calendar_planner_core;
 use std::time::Duration;
 
 use calendar_planner_core::CalendarPlanner;
-use native_gui::e2e::{BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry};
+use native_gui::e2e::{
+    BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry,
+};
 use native_gui::{ContainerDirection, GuiError, GuiResult, UiEvent, WidgetId, WidgetKind};
 
 struct PlannerAppState {

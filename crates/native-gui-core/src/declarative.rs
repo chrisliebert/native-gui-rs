@@ -1,12 +1,12 @@
 #![allow(clippy::new_ret_no_self)]
 
 use crate::artprov::IconRole;
-use crate::{Backend, Color, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
 pub use crate::layout::AlignSelf;
 pub use crate::layout::{
     AlignContent, AlignItems, Dimension, Display, FlexDirection, FlexWrap, JustifyContent,
     LengthPercentage, LengthPercentageAuto, Rect, Size, Style,
 };
+use crate::{Backend, Color, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
 
 /// A declarative representation of a UI widget tree.
 pub struct Node<'a> {
@@ -463,26 +463,22 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
         // controls (Ui::set_container_gap and Ui::set_container_padding).
         if matches!(node.kind, WidgetKind::Container | WidgetKind::GroupBox) {
             let flow_gap = match node.direction {
-                Some(ContainerDirection::Vertical) => {
-                    node.gap.or_else(|| {
-                        let h = node.style.gap.height.to_i32_pixels();
-                        if h > 0 {
-                            Some(h)
-                        } else {
-                            None
-                        }
-                    })
-                }
-                Some(ContainerDirection::Horizontal) => {
-                    node.gap.or_else(|| {
-                        let w = node.style.gap.width.to_i32_pixels();
-                        if w > 0 {
-                            Some(w)
-                        } else {
-                            None
-                        }
-                    })
-                }
+                Some(ContainerDirection::Vertical) => node.gap.or_else(|| {
+                    let h = node.style.gap.height.to_i32_pixels();
+                    if h > 0 {
+                        Some(h)
+                    } else {
+                        None
+                    }
+                }),
+                Some(ContainerDirection::Horizontal) => node.gap.or_else(|| {
+                    let w = node.style.gap.width.to_i32_pixels();
+                    if w > 0 {
+                        Some(w)
+                    } else {
+                        None
+                    }
+                }),
                 None => match node.style.flex_direction {
                     FlexDirection::Column | FlexDirection::ColumnReverse => {
                         node.gap.or_else(|| {
@@ -494,16 +490,14 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
                             }
                         })
                     }
-                    _ => {
-                        node.gap.or_else(|| {
-                            let w = node.style.gap.width.to_i32_pixels();
-                            if w > 0 {
-                                Some(w)
-                            } else {
-                                None
-                            }
-                        })
-                    }
+                    _ => node.gap.or_else(|| {
+                        let w = node.style.gap.width.to_i32_pixels();
+                        if w > 0 {
+                            Some(w)
+                        } else {
+                            None
+                        }
+                    }),
                 },
             };
 
@@ -1594,9 +1588,9 @@ mod tests {
 
     #[test]
     fn flex_wrap_reflows_children_on_resize() {
+        use crate::layout::FlexWrap;
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use crate::layout::FlexWrap;
 
         let mut ui = Ui::new(MockBackend::default());
         let mut chip_a = WidgetId(0);
@@ -1657,9 +1651,9 @@ mod tests {
 
     #[test]
     fn justify_content_and_align_items_shape_the_row() {
+        use crate::layout::{AlignItems, JustifyContent};
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use crate::layout::{AlignItems, JustifyContent};
 
         let mut ui = Ui::new(MockBackend::default());
         let mut container = WidgetId(0);
@@ -1808,9 +1802,9 @@ mod tests {
     /// flow gap forwarded to backend container properties.
     #[test]
     fn declarative_node_flex_direction_updates_flow_gap() {
+        use crate::layout::FlexDirection;
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use crate::layout::FlexDirection;
 
         let mut ui = Ui::new(MockBackend::default());
         let mut col_id = WidgetId(0);
@@ -1846,9 +1840,9 @@ mod tests {
     /// B-790: `align_self`, `flex_shrink`, and `flex_basis` roundtrip into layout style.
     #[test]
     fn declarative_node_align_self_and_flex_properties_roundtrip() {
+        use crate::layout::{AlignSelf, Dimension};
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use crate::layout::{AlignSelf, Dimension};
 
         let mut ui = Ui::new(MockBackend::default());
         let mut child_id = WidgetId(0);
@@ -1887,9 +1881,9 @@ mod tests {
     /// styles and forward minimums to `Ui::set_min_size`.
     #[test]
     fn declarative_node_min_max_size_and_set_min_size_forwarding() {
+        use crate::layout::Dimension;
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use crate::layout::Dimension;
 
         let mut ui = Ui::new(MockBackend::default());
         let mut child1_id = WidgetId(0);
@@ -1946,9 +1940,9 @@ mod tests {
     /// distribute free space like `wxSizer::AddStretchSpacer`.
     #[test]
     fn declarative_spacer_and_grid_helpers() {
+        use crate::layout::{Dimension, Display};
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use crate::layout::{Dimension, Display};
 
         // Static node construction assertions
         let stretch = Spacer::new();
@@ -2019,9 +2013,9 @@ mod tests {
     /// B-790: `align_self` overrides container alignment on the cross axis.
     #[test]
     fn declarative_align_self_positions_child_on_cross_axis() {
+        use crate::layout::AlignSelf;
         use crate::test_support::MockBackend;
         use crate::Ui;
-        use crate::layout::AlignSelf;
 
         let mut ui = Ui::new(MockBackend::default());
         let mut top_id = WidgetId(0);

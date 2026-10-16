@@ -41,8 +41,8 @@ fn main() {
     use std::time::{Duration, Instant};
 
     use native_gui::{
-        Backend, Color, ContainerDirection, FileChooserMode, IconRole, ImageFit, RowSet,
-        TaskEvent, Ui, UiEvent, WidgetId, WidgetKind,
+        Backend, Color, ContainerDirection, FileChooserMode, IconRole, ImageFit, RowSet, TaskEvent,
+        Ui, UiEvent, WidgetId, WidgetKind,
     };
     use photo_gallery::library::{PhotoId, PhotoSource, RealPhotoSource, ScanOutcome};
     use photo_gallery::ratings::{RatingsStore, StoreLoad};
@@ -1012,7 +1012,11 @@ fn main() {
     // --- Persistence + initial state ------------------------------------
     let store_path = ui
         .app_data_dir()
-        .map(|dir| dir.join("native-gui").join("photo-gallery").join("gallery.json"))
+        .map(|dir| {
+            dir.join("native-gui")
+                .join("photo-gallery")
+                .join("gallery.json")
+        })
         .unwrap_or_else(|_| PathBuf::from("gallery.json"));
     let (mut store, mut notice) = match RatingsStore::load_from(&store_path) {
         StoreLoad::Loaded(store) => (store, None),

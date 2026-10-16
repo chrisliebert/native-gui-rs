@@ -531,7 +531,10 @@ impl ShowcasePhotoGalleryApp {
         if let Ok(entries) = std::fs::read_dir(&fixture_dir) {
             for entry in entries.flatten() {
                 let path = entry.path();
-                if path.extension().is_some_and(|ext| ext == "png" || ext == "jpg") {
+                if path
+                    .extension()
+                    .is_some_and(|ext| ext == "png" || ext == "jpg")
+                {
                     let meta = entry.metadata().ok();
                     let size = meta.as_ref().map(|m| m.len()).unwrap_or(4860);
                     photos.push(Photo::from_parts(&path, size, Some(1728300000)));
@@ -627,10 +630,7 @@ impl<B: Backend> App<B> for ShowcasePhotoGalleryApp {
         ui.attach(top_row, sort_label)?;
         ui.set_size(sort_label, 40, 28)?;
 
-        let sort_combo = ui.create(
-            WidgetKind::ComboBox,
-            Some("Name|Modified|Size|Rating"),
-        )?;
+        let sort_combo = ui.create(WidgetKind::ComboBox, Some("Name|Modified|Size|Rating"))?;
         ui.attach(top_row, sort_combo)?;
         ui.set_size(sort_combo, 110, 28)?;
 
@@ -703,7 +703,10 @@ impl<B: Backend> App<B> for ShowcasePhotoGalleryApp {
                 self.model.search = text.clone();
                 self.refresh_grid(ui, &ids)?;
                 let visible = self.model.visible(&self.ratings);
-                ui.set_text(ids.status, &format!("{} photos match '{text}'", visible.len()))?;
+                ui.set_text(
+                    ids.status,
+                    &format!("{} photos match '{text}'", visible.len()),
+                )?;
             }
             UiEvent::SelectionChanged {
                 widget_id,
@@ -987,7 +990,10 @@ impl<B: Backend> App<B> for ShowcaseFolderWatcherApp {
                 self.sample_counter += 1;
                 let name = format!("sample_{:03}.txt", self.sample_counter);
                 let _ = std::fs::write(self.folder.join(&name), b"sample change");
-                let current = ui.widget(ids.log).and_then(|w| w.text.clone()).unwrap_or_default();
+                let current = ui
+                    .widget(ids.log)
+                    .and_then(|w| w.text.clone())
+                    .unwrap_or_default();
                 let updated = if current.is_empty() {
                     format!("[added] {name}")
                 } else {

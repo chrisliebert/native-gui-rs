@@ -42,8 +42,8 @@ use native_gui::declarative::{
 };
 use native_gui::toolbar::{ToolId, ToolSpec, ToolbarItem};
 use native_gui::{
-    Backend, CanvasSurface, Color, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId,
-    Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, CanvasSurface, Color, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, Ui,
+    UiEvent, WidgetId, WidgetKind,
 };
 
 // ===========================================================================
@@ -559,7 +559,11 @@ impl NotepadApp {
             return;
         }
         let total = self.doc.borrow().match_count(&needle, false);
-        match self.doc.borrow().find_next(&needle, self.find_cursor, false) {
+        match self
+            .doc
+            .borrow()
+            .find_next(&needle, self.find_cursor, false)
+        {
             Some(index) => {
                 self.find_cursor = index + needle.len();
                 let ord = self
@@ -592,10 +596,10 @@ impl NotepadApp {
         if needle.is_empty() {
             return;
         }
-        if let Some(index) = self
-            .doc
-            .borrow_mut()
-            .replace_next(&needle, &replacement, self.find_cursor, false)
+        if let Some(index) =
+            self.doc
+                .borrow_mut()
+                .replace_next(&needle, &replacement, self.find_cursor, false)
         {
             self.find_cursor = index + replacement.len();
             let text = self.doc.borrow().text().to_owned();
@@ -1058,7 +1062,9 @@ impl WysiwygApp {
 
     pub fn handle_event<B: Backend>(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<()> {
         match event {
-            UiEvent::SelectionChanged { widget_id, index, .. } => {
+            UiEvent::SelectionChanged {
+                widget_id, index, ..
+            } => {
                 if widget_id == self.palette {
                     if let Some(idx) = index {
                         let kinds = native_gui_builder::wysiwyg::coverage::palette_kinds();
@@ -1074,12 +1080,15 @@ impl WysiwygApp {
                         if let Some(node) = doc.nodes.get(idx) {
                             let desc = format!("Node: {}\nKind: {:?}", node.id.0, node.kind);
                             let _ = ui.set_text(self.inspector, &desc);
-                            let _ = ui.set_text(self.status, &format!("Selected node {}", node.id.0));
+                            let _ =
+                                ui.set_text(self.status, &format!("Selected node {}", node.id.0));
                         }
                     }
                 }
             }
-            UiEvent::PointerDown { widget_id, x, y, .. } => {
+            UiEvent::PointerDown {
+                widget_id, x, y, ..
+            } => {
                 if widget_id == self.canvas {
                     if let Some(native_gui_builder::wysiwyg::commands::EditorCommand::AddNode {
                         nodes,
@@ -1097,10 +1106,8 @@ impl WysiwygApp {
                             self.tree_list,
                             &self.workspace.active_shell().doc,
                         );
-                        let _ = ui.set_canvas_scene(
-                            self.canvas,
-                            &self.workspace.active_shell().scene(),
-                        );
+                        let _ = ui
+                            .set_canvas_scene(self.canvas, &self.workspace.active_shell().scene());
                     }
                 }
             }
@@ -1113,8 +1120,8 @@ impl WysiwygApp {
                             self.tree_list,
                             &self.workspace.active_shell().doc,
                         );
-                        let _ =
-                            ui.set_canvas_scene(self.canvas, &self.workspace.active_shell().scene());
+                        let _ = ui
+                            .set_canvas_scene(self.canvas, &self.workspace.active_shell().scene());
                     }
                 } else if item_id == self.mi_redo {
                     if self.workspace.active_shell_mut().redo() {
@@ -1124,8 +1131,8 @@ impl WysiwygApp {
                             self.tree_list,
                             &self.workspace.active_shell().doc,
                         );
-                        let _ =
-                            ui.set_canvas_scene(self.canvas, &self.workspace.active_shell().scene());
+                        let _ = ui
+                            .set_canvas_scene(self.canvas, &self.workspace.active_shell().scene());
                     }
                 } else if item_id == self.mi_tutorial {
                     let steps = native_gui_builder::wysiwyg::templates::TUTORIAL_STEPS;
@@ -1143,8 +1150,8 @@ impl WysiwygApp {
                             self.tree_list,
                             &self.workspace.active_shell().doc,
                         );
-                        let _ =
-                            ui.set_canvas_scene(self.canvas, &self.workspace.active_shell().scene());
+                        let _ = ui
+                            .set_canvas_scene(self.canvas, &self.workspace.active_shell().scene());
                         let _ = ui.set_text(self.status, &format!("Opened {name} template"));
                     }
                 }
@@ -1465,7 +1472,9 @@ impl PaintApp {
                     let _ = ui.set_text(self.status, &format!("Brush size {value}"));
                 }
             }
-            UiEvent::PointerDown { widget_id, x, y, .. } => {
+            UiEvent::PointerDown {
+                widget_id, x, y, ..
+            } => {
                 if widget_id == self.canvas {
                     self.doc.begin_stroke(x.max(0.0) as i32, y.max(0.0) as i32);
                 }

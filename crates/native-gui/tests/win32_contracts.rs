@@ -64,7 +64,8 @@ fn e2e_win32_button_uses_native_click_and_refuses_unmapped_actions() {
 #[test]
 fn win32_native_contract_invariants() {
     let mut ui = Ui::new(
-        Win32Backend::new("com.native_gui.tests.win32_contracts").expect("initialize Win32 backend"),
+        Win32Backend::new("com.native_gui.tests.win32_contracts")
+            .expect("initialize Win32 backend"),
     );
 
     let window = ui
@@ -120,8 +121,9 @@ fn win32_native_contract_invariants() {
 fn win32_system_tray_contract() {
     use native_gui::{Backend, TrayIconId, TrayIconSpec};
 
-    let mut ui =
-        Ui::new(Win32Backend::new("com.native_gui.tests.win32_tray").expect("initialize Win32 backend"));
+    let mut ui = Ui::new(
+        Win32Backend::new("com.native_gui.tests.win32_tray").expect("initialize Win32 backend"),
+    );
 
     // Phase 1: the capability gate refuses cleanly when the tray is disabled,
     // and reports the same typed error name the GTK backend uses for its gate.
@@ -284,7 +286,10 @@ fn win32_color_and_font_dialog_contracts() {
         Err(GuiError::UnsupportedWidget(_))
     ));
     assert!(matches!(
-        ui.set_font_dialog_data(button, FontDialogData::new(FontDescriptor::new("Segoe UI", 11.0))),
+        ui.set_font_dialog_data(
+            button,
+            FontDialogData::new(FontDescriptor::new("Segoe UI", 11.0))
+        ),
         Err(GuiError::UnsupportedWidget(_))
     ));
 
@@ -294,4 +299,3 @@ fn win32_color_and_font_dialog_contracts() {
         Err(GuiError::WidgetNotFound(99999))
     ));
 }
-

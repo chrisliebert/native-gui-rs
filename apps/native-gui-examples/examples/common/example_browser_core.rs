@@ -348,8 +348,7 @@ fn shots_from_manifest(root: &Path, platforms: &serde_json::Value) -> Vec<Shot> 
 }
 
 fn entry_from_source(examples_dir: &Path, id: &str, available: &BTreeSet<String>) -> ExampleEntry {
-    let source =
-        fs::read_to_string(examples_dir.join(format!("{id}.rs"))).unwrap_or_default();
+    let source = fs::read_to_string(examples_dir.join(format!("{id}.rs"))).unwrap_or_default();
     let about = doc_header(&source);
     let summary = first_sentence(&about)
         .unwrap_or_else(|| format!("Native `{id}` example built on the shared native-gui API."));

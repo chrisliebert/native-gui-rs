@@ -59,10 +59,7 @@ impl WizardApp {
         let mut state = WizardState::new();
         state.set_name("Jane Doe");
         state.set_email("jane.doe@example.com");
-        Self {
-            state,
-            ids: None,
-        }
+        Self { state, ids: None }
     }
 }
 

@@ -191,7 +191,10 @@ mod tests {
             autoclose_var("gui_widget_text_input"),
             "NATIVE_GUI_WIDGET_TEXT_INPUT_AUTOCLOSE_MS"
         );
-        assert_eq!(autoclose_var("first_app"), "NATIVE_GUI_FIRST_APP_AUTOCLOSE_MS");
+        assert_eq!(
+            autoclose_var("first_app"),
+            "NATIVE_GUI_FIRST_APP_AUTOCLOSE_MS"
+        );
         assert_eq!(
             autoclose_var("gui_gui_thing"),
             "NATIVE_GUI_GUI_THING_AUTOCLOSE_MS"
@@ -263,7 +266,10 @@ mod tests {
         // end a capture instantly) nor disable the batch fallback.
         let budget = resolve(
             Some("gui_paint"),
-            lookup(&[("NATIVE_GUI_PAINT_AUTOCLOSE_MS", "soon"), (FALLBACK_VAR, "9000")]),
+            lookup(&[
+                ("NATIVE_GUI_PAINT_AUTOCLOSE_MS", "soon"),
+                (FALLBACK_VAR, "9000"),
+            ]),
         )
         .expect("the fallback still applies");
 
