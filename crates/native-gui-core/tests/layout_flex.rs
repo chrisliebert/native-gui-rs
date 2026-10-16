@@ -11,8 +11,8 @@
 //! - Parent-local coordinate placement.
 
 use native_gui_core::layout::{
-    AlignItems, AlignSelf, AvailableSpace, Dimension, FlexDirection, JustifyContent,
-    LayoutRect, LayoutTree, LengthPercentage, Rect, Size, Style, STRICT_TOLERANCE_PX,
+    AlignItems, AlignSelf, AvailableSpace, Dimension, FlexDirection, JustifyContent, LayoutRect,
+    LayoutTree, LengthPercentage, Rect, Size, Style, STRICT_TOLERANCE_PX,
 };
 
 fn assert_approx(actual: f32, expected: f32, name: &str) {
@@ -61,7 +61,14 @@ fn test_fix_flx_001_row_gap() {
     tree.attach_child(root, c2).unwrap();
     tree.attach_child(root, c3).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(300.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(300.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 0.0, 0.0, 50.0, 50.0);
     assert_rect(tree.layout(c2).unwrap(), 60.0, 0.0, 50.0, 50.0);
@@ -97,7 +104,14 @@ fn test_fix_flx_002_column_gap() {
     tree.attach_child(root, c2).unwrap();
     tree.attach_child(root, c3).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(200.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(200.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 0.0, 0.0, 30.0, 30.0);
     assert_rect(tree.layout(c2).unwrap(), 0.0, 35.0, 30.0, 30.0);
@@ -134,7 +148,14 @@ fn test_fix_flx_003_flex_grow() {
     tree.attach_child(root, c1).unwrap();
     tree.attach_child(root, c2).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(300.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(300.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 0.0, 0.0, 100.0, 50.0);
     assert_rect(tree.layout(c2).unwrap(), 100.0, 0.0, 200.0, 50.0);
@@ -164,7 +185,14 @@ fn test_fix_flx_004_flex_shrink() {
     tree.attach_child(root, c1).unwrap();
     tree.attach_child(root, c2).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(300.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(300.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 0.0, 0.0, 150.0, 50.0);
     assert_rect(tree.layout(c2).unwrap(), 150.0, 0.0, 150.0, 50.0);
@@ -194,7 +222,14 @@ fn test_fix_flx_005_flex_shrink_zero() {
     tree.attach_child(root, c1).unwrap();
     tree.attach_child(root, c2).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(300.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(300.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 0.0, 0.0, 200.0, 50.0);
     assert_rect(tree.layout(c2).unwrap(), 200.0, 0.0, 100.0, 50.0);
@@ -220,7 +255,14 @@ fn test_fix_flx_006_row_reverse() {
     tree.attach_child(root, c1).unwrap();
     tree.attach_child(root, c2).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(300.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(300.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 250.0, 0.0, 50.0, 50.0);
     assert_rect(tree.layout(c2).unwrap(), 200.0, 0.0, 50.0, 50.0);
@@ -246,7 +288,14 @@ fn test_fix_flx_007_column_reverse() {
     tree.attach_child(root, c1).unwrap();
     tree.attach_child(root, c2).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(200.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(200.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 0.0, 160.0, 50.0, 40.0);
     assert_rect(tree.layout(c2).unwrap(), 0.0, 120.0, 50.0, 40.0);
@@ -278,7 +327,14 @@ fn test_fix_flx_008_justify_space_between() {
     tree.attach_child(root, c2).unwrap();
     tree.attach_child(root, c3).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(300.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(300.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 0.0, 0.0, 50.0, 50.0);
     assert_rect(tree.layout(c2).unwrap(), 125.0, 0.0, 50.0, 50.0);
@@ -306,7 +362,14 @@ fn test_fix_flx_009_justify_center() {
     tree.attach_child(root, c1).unwrap();
     tree.attach_child(root, c2).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(300.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(300.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 100.0, 0.0, 50.0, 50.0);
     assert_rect(tree.layout(c2).unwrap(), 150.0, 0.0, 50.0, 50.0);
@@ -328,7 +391,14 @@ fn test_fix_flx_010_align_items_center() {
     });
     tree.attach_child(root, c1).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 0.0, 30.0, 50.0, 40.0);
 }
@@ -403,7 +473,14 @@ fn test_fix_flx_011_align_self_override() {
     });
     tree.attach_child(root, c1).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 0.0, 60.0, 50.0, 40.0);
 }
@@ -428,7 +505,14 @@ fn test_fix_flx_012_asymmetric_padding() {
     });
     tree.attach_child(root, c1).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(200.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(200.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 40.0, 10.0, 50.0, 50.0);
 }
@@ -469,7 +553,14 @@ fn test_flex_grow_with_max_size_clamp_freezing() {
     tree.attach_child(root, c1).unwrap();
     tree.attach_child(root, c2).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     // c1 clamped at 80.0, c2 absorbs remaining 120.0!
     assert_rect(tree.layout(c1).unwrap(), 0.0, 0.0, 80.0, 50.0);
@@ -506,7 +597,14 @@ fn test_flex_shrink_with_min_size_floor_freezing() {
     tree.attach_child(root, c1).unwrap();
     tree.attach_child(root, c2).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     // Total = 300, target 200, overflow = 100.
     // c1 clamped at floor 120 (shrunk 30), c2 absorbs remaining 70 (width = 80)!
@@ -536,7 +634,14 @@ fn test_justify_space_around_and_evenly() {
     tree.attach_child(root, c1).unwrap();
     tree.attach_child(root, c2).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(100.0))).unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(100.0),
+        ),
+    )
+    .unwrap();
 
     assert_rect(tree.layout(c1).unwrap(), 30.0, 0.0, 40.0, 40.0);
     assert_rect(tree.layout(c2).unwrap(), 130.0, 0.0, 40.0, 40.0);

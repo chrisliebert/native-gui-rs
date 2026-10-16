@@ -22,7 +22,10 @@ fn dispatch(
 
 fn main() -> GuiResult<()> {
     let id = NEXT_FILE.fetch_add(1, Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!("native-gui-mock-csv-{}-{id}.csv", std::process::id()));
+    let path = std::env::temp_dir().join(format!(
+        "native-gui-mock-csv-{}-{id}.csv",
+        std::process::id()
+    ));
     let mut sample = String::from("name,qty\napples,2\npears,3\n");
     for number in 4..=20 {
         sample.push_str(&format!("item-{number},{number}\n"));
@@ -328,8 +331,10 @@ fn main() -> GuiResult<()> {
     );
 
     // Export visible rows
-    let export_path =
-        std::env::temp_dir().join(format!("native-gui-mock-export-{}-{id}.csv", std::process::id()));
+    let export_path = std::env::temp_dir().join(format!(
+        "native-gui-mock-export-{}-{id}.csv",
+        std::process::id()
+    ));
     dispatch(
         &mut app,
         &mut ui,
@@ -439,8 +444,10 @@ mod tests_b707 {
     #[test]
     fn test_large_file_chunked_indexing_and_cancellation() {
         let id = NEXT_FILE.fetch_add(1, Ordering::Relaxed);
-        let path =
-            std::env::temp_dir().join(format!("native-gui-mock-chunk-{}-{id}.csv", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "native-gui-mock-chunk-{}-{id}.csv",
+            std::process::id()
+        ));
         let mut sample = String::from("id,val\n");
         for i in 1..=120 {
             sample.push_str(&format!("{i},val_{i}\n"));
@@ -493,8 +500,10 @@ mod tests_b707 {
     #[test]
     fn test_bounded_page_cache_eviction() {
         let id = NEXT_FILE.fetch_add(1, Ordering::Relaxed);
-        let path =
-            std::env::temp_dir().join(format!("native-gui-mock-lru-{}-{id}.csv", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "native-gui-mock-lru-{}-{id}.csv",
+            std::process::id()
+        ));
         let mut sample = String::from("col\n");
         for i in 1..=20 {
             sample.push_str(&format!("row_{i}\n"));
@@ -607,8 +616,10 @@ mod tests_b708 {
     impl B708Fixture {
         fn new(content: &[u8]) -> Self {
             let id = NEXT_B708_ID.fetch_add(1, Ordering::Relaxed);
-            let path =
-                std::env::temp_dir().join(format!("native-gui-test-b708-{}-{id}.csv", std::process::id()));
+            let path = std::env::temp_dir().join(format!(
+                "native-gui-test-b708-{}-{id}.csv",
+                std::process::id()
+            ));
             fs::write(&path, content).unwrap();
             let scratch = ScratchSpace::create(&std::env::temp_dir(), 64 * 1024 * 1024).unwrap();
             Self { path, scratch }

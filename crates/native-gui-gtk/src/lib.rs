@@ -141,7 +141,10 @@ fn gtk_datetime_from_calendar_date(
 /// the primary (X11's primary region starts at the origin). The gtk4-rs 0.11
 /// bindings do not expose `gdk_monitor_get_workarea`, so the work area is
 /// reported as the full geometry instead of inventing reserved space.
-fn display_info_for_monitor(monitor: &gtk::gdk::Monitor, index: usize) -> native_gui_core::DisplayInfo {
+fn display_info_for_monitor(
+    monitor: &gtk::gdk::Monitor,
+    index: usize,
+) -> native_gui_core::DisplayInfo {
     let geometry = monitor.geometry();
     let bounds = native_gui_core::DisplayRect::new(
         geometry.x(),
@@ -2159,7 +2162,8 @@ struct NativeDataGrid {
     frozen_rows: Rc<Cell<usize>>,
     frozen_cols: Rc<Cell<usize>>,
     selection: Rc<RefCell<std::collections::HashSet<(usize, usize)>>>,
-    selection_gesture: Rc<RefCell<native_gui_core::backend_support::grid_selection::GridSelectionGesture>>,
+    selection_gesture:
+        Rc<RefCell<native_gui_core::backend_support::grid_selection::GridSelectionGesture>>,
 }
 
 struct NativeDataList {
@@ -3515,13 +3519,7 @@ impl GtkBackend {
         icon.state.borrow_mut().icon_bytes = icon_bytes;
         if let Some(conn) = &icon.dbus_conn {
             let path = format!("/StatusNotifierItem/native_gui_{}", id.0);
-            let _ = conn.emit_signal(
-                None,
-                &path,
-                "org.kde.StatusNotifierItem",
-                "NewIcon",
-                None,
-            );
+            let _ = conn.emit_signal(None, &path, "org.kde.StatusNotifierItem", "NewIcon", None);
         }
         Ok(())
     }
@@ -3609,9 +3607,8 @@ fn tray_rgba_side(bytes: &[u8]) -> Option<u32> {
 }
 
 fn tray_bytes_to_pixmap(bytes: &[u8]) -> GuiResult<(i32, i32, Vec<u8>)> {
-    let side = tray_rgba_side(bytes).ok_or_else(|| {
-        GuiError::Backend("Invalid tray icon dimensions".to_owned())
-    })?;
+    let side = tray_rgba_side(bytes)
+        .ok_or_else(|| GuiError::Backend("Invalid tray icon dimensions".to_owned()))?;
     let mut argb = Vec::with_capacity(bytes.len());
     for chunk in bytes.chunks_exact(4) {
         let r = chunk[0];
@@ -5058,8 +5055,9 @@ impl Backend for GtkBackend {
             WidgetKind::DataGrid => {
                 let area = gtk::DrawingArea::new();
                 area.set_focusable(true);
-                let model_ref: Rc<RefCell<Option<Box<dyn native_gui_core::widgets::DataGridModel>>>> =
-                    Rc::new(RefCell::new(None));
+                let model_ref: Rc<
+                    RefCell<Option<Box<dyn native_gui_core::widgets::DataGridModel>>>,
+                > = Rc::new(RefCell::new(None));
                 let frozen_rows = Rc::new(Cell::new(0));
                 let frozen_cols = Rc::new(Cell::new(0));
                 let selection = Rc::new(RefCell::new(std::collections::HashSet::new()));
@@ -5264,7 +5262,8 @@ impl Backend for GtkBackend {
                 let click_f_rows = Rc::clone(&frozen_rows);
                 let click_f_cols = Rc::clone(&frozen_cols);
                 let gesture_state = Rc::new(RefCell::new(
-                    native_gui_core::backend_support::grid_selection::GridSelectionGesture::default(),
+                    native_gui_core::backend_support::grid_selection::GridSelectionGesture::default(
+                    ),
                 ));
                 let selection_gesture = Rc::clone(&gesture_state);
                 let pressed_state = Rc::clone(&gesture_state);
@@ -5312,15 +5311,15 @@ impl Backend for GtkBackend {
                                     row: r,
                                     col: c,
                                 });
-                            selection_events.borrow_mut().push_back(
-                                UiEvent::GridSelectionChanged {
-                                    widget_id,
-                                    selected_ranges:
-                                        native_gui_core::backend_support::grid_selection::ordered_cells(
-                                            &cells,
-                                        ),
-                                },
-                            );
+                            selection_events
+                                .borrow_mut()
+                                .push_back(UiEvent::GridSelectionChanged {
+                                widget_id,
+                                selected_ranges:
+                                    native_gui_core::backend_support::grid_selection::ordered_cells(
+                                        &cells,
+                                    ),
+                            });
                             area.queue_draw();
                         }
                     }
@@ -5366,7 +5365,10 @@ impl Backend for GtkBackend {
                             .borrow_mut()
                             .push_back(UiEvent::GridSelectionChanged {
                                 widget_id,
-                                selected_ranges: native_gui_core::backend_support::grid_selection::ordered_cells(&cells),
+                                selected_ranges:
+                                    native_gui_core::backend_support::grid_selection::ordered_cells(
+                                        &cells,
+                                    ),
                             });
                         area.queue_draw();
                     }
@@ -5564,7 +5566,8 @@ impl Backend for GtkBackend {
                 let cal = gtk::Calendar::new();
                 let (width, height) = spec.size.unwrap_or((280, 200));
                 cal.set_size_request(width, height);
-                if spec.calendar_selection_mode != native_gui_core::widgets::CalendarSelectionMode::Single
+                if spec.calendar_selection_mode
+                    != native_gui_core::widgets::CalendarSelectionMode::Single
                 {
                     return Err(GuiError::UnsupportedCapability(
                         "calendar_selection_mode".to_owned(),
@@ -5583,11 +5586,12 @@ impl Backend for GtkBackend {
                     ));
                 }
                 let date = cal.date();
-                let last_selected_date = Rc::new(Cell::new(native_gui_core::widgets::CalendarDate::new(
-                    date.year(),
-                    date.month() as u32,
-                    date.day_of_month() as u32,
-                )));
+                let last_selected_date =
+                    Rc::new(Cell::new(native_gui_core::widgets::CalendarDate::new(
+                        date.year(),
+                        date.month() as u32,
+                        date.day_of_month() as u32,
+                    )));
                 if let Some(selected_date) = spec.calendar_selected_dates.first().copied() {
                     if spec.calendar_selected_dates.len() > 1 {
                         return Err(GuiError::UnsupportedCapability(
@@ -9075,7 +9079,10 @@ mod tests {
         // and creating an `ApplicationWindow` for it crashes inside GTK
         // (B-471, reproduced under parallel load; serial runs exit before
         // the next process starts and never collide).
-        GtkBackend::new(&format!("dev.native_gui.tests.t{}.n{id}", std::process::id()))
+        GtkBackend::new(&format!(
+            "dev.native_gui.tests.t{}.n{id}",
+            std::process::id()
+        ))
     }
 
     fn create(backend: &mut GtkBackend, id: u64, kind: WidgetKind, text: Option<&str>) -> WidgetId {
@@ -9167,7 +9174,9 @@ mod tests {
     /// read; reads stay non-blocking while the window has nothing resident.
     #[test]
     fn data_grid_draw_pass_pins_visible_band_and_stays_non_blocking() {
-        use native_gui_core::widgets::{DataGridModel, WindowedDataGridConfig, WindowedDataGridModel};
+        use native_gui_core::widgets::{
+            DataGridModel, WindowedDataGridConfig, WindowedDataGridModel,
+        };
         use std::cell::{Cell, RefCell};
         use std::rc::Rc;
 
@@ -13142,7 +13151,9 @@ mod tests {
 
     #[test]
     fn computed_notepad_layout_expands_editor_without_flow_offset() {
-        use native_gui_core::declarative::{Button, Container, DeclarativeUi, Label, TextArea, Window};
+        use native_gui_core::declarative::{
+            Button, Container, DeclarativeUi, Label, TextArea, Window,
+        };
 
         let mut ui = native_gui_core::Ui::new(backend());
         let mut window = WidgetId(0);
@@ -13209,7 +13220,11 @@ mod tests {
 
     /// Builds the canonical Calculator composition (318x322, 6-key rows) and
     /// returns the Ui, window id and every key id in row-major order.
-    fn calculator_fixture() -> (native_gui_core::Ui<GtkBackend>, WidgetId, Vec<Vec<WidgetId>>) {
+    fn calculator_fixture() -> (
+        native_gui_core::Ui<GtkBackend>,
+        WidgetId,
+        Vec<Vec<WidgetId>>,
+    ) {
         use native_gui_core::declarative::{Button, Container, DeclarativeUi, Label, Window};
 
         let mut ui = native_gui_core::Ui::new(backend());
@@ -13501,7 +13516,8 @@ mod tests {
             "header keeps its natural height: {report}"
         );
         assert_eq!(
-            header_y - root_y, 16.0,
+            header_y - root_y,
+            16.0,
             "root padding insets the first row: {report}"
         );
         assert!(
@@ -13779,27 +13795,72 @@ mod tests {
     /// B-982: punctuation tokens map to GDK key names and Ctrl++ parses as plus key.
     #[test]
     fn to_gtk_accelerator_maps_punctuation_and_plus() {
-        assert_eq!(to_gtk_accelerator("Ctrl+`"), Some("<Primary>grave".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+~"), Some("<Primary>asciitilde".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+-"), Some("<Primary>minus".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+="), Some("<Primary>equal".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl++"), Some("<Primary>plus".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+Shift++"), Some("<Primary><Shift>plus".to_owned()));
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+`"),
+            Some("<Primary>grave".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+~"),
+            Some("<Primary>asciitilde".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+-"),
+            Some("<Primary>minus".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+="),
+            Some("<Primary>equal".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl++"),
+            Some("<Primary>plus".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+Shift++"),
+            Some("<Primary><Shift>plus".to_owned())
+        );
         assert_eq!(to_gtk_accelerator("+"), Some("plus".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+["), Some("<Primary>bracketleft".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+]"), Some("<Primary>bracketright".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+\\"), Some("<Primary>backslash".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+;"), Some("<Primary>semicolon".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+'"), Some("<Primary>apostrophe".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+,"), Some("<Primary>comma".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+."), Some("<Primary>period".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+/"), Some("<Primary>slash".to_owned()));
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+["),
+            Some("<Primary>bracketleft".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+]"),
+            Some("<Primary>bracketright".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+\\"),
+            Some("<Primary>backslash".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+;"),
+            Some("<Primary>semicolon".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+'"),
+            Some("<Primary>apostrophe".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+,"),
+            Some("<Primary>comma".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+."),
+            Some("<Primary>period".to_owned())
+        );
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+/"),
+            Some("<Primary>slash".to_owned())
+        );
         assert_eq!(to_gtk_accelerator("Ctrl+S"), Some("<Primary>S".to_owned()));
         assert_eq!(to_gtk_accelerator("Alt+F4"), Some("<Alt>F4".to_owned()));
         assert_eq!(to_gtk_accelerator("Esc"), Some("Escape".to_owned()));
         assert_eq!(to_gtk_accelerator("Escape"), Some("Escape".to_owned()));
         assert_eq!(to_gtk_accelerator("Enter"), Some("Return".to_owned()));
-        assert_eq!(to_gtk_accelerator("Ctrl+Esc"), Some("<Primary>Escape".to_owned()));
+        assert_eq!(
+            to_gtk_accelerator("Ctrl+Esc"),
+            Some("<Primary>Escape".to_owned())
+        );
     }
 
     /// Tests monospace font and placeholder text support on GTK backend.
@@ -13811,7 +13872,9 @@ mod tests {
         let label = create(&mut backend, 91056, WidgetKind::Label, Some("Label"));
         let button = create(&mut backend, 91057, WidgetKind::Button, Some("Btn"));
 
-        backend.set_placeholder_text(text_input, "Search here").unwrap();
+        backend
+            .set_placeholder_text(text_input, "Search here")
+            .unwrap();
         backend.set_monospace(text_input, true).unwrap();
         backend.set_monospace(text_area, true).unwrap();
         backend.set_monospace(label, true).unwrap();
@@ -13873,20 +13936,14 @@ mod tests {
         // Pixel 2: R=0,   G=0,   B=255, A=255
         // Pixel 3: R=255, G=255, B=0,   A=128
         let rgba = vec![
-            255, 0, 0, 255,
-            0, 255, 0, 255,
-            0, 0, 255, 255,
-            255, 255, 0, 128,
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 128,
         ];
         let (w, h, argb) = tray_bytes_to_pixmap(&rgba).expect("valid 2x2 RGBA raster");
         assert_eq!(w, 2);
         assert_eq!(h, 2);
         // KDE SNI network byte order ARGB32: [A, R, G, B]
         let expected_argb = vec![
-            255, 255, 0, 0,
-            255, 0, 255, 0,
-            255, 0, 0, 255,
-            128, 255, 255, 0,
+            255, 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 128, 255, 255, 0,
         ];
         assert_eq!(argb, expected_argb);
     }
@@ -13900,28 +13957,45 @@ mod tests {
         }
         std::env::set_var("NATIVE_GUI_FORCE_STATUS_NOTIFIER_HOST", "1");
 
-        let mut backend = GtkBackend::new(&format!("dev.native_gui.tests.t{}.tray", std::process::id()));
+        let mut backend = GtkBackend::new(&format!(
+            "dev.native_gui.tests.t{}.tray",
+            std::process::id()
+        ));
         let initial_red = [255, 0, 0, 255].repeat(4);
         let spec = TrayIconSpec::new(TrayIconId(701), "Tray Icon Test")
             .with_icon_bytes(initial_red.clone());
 
-        backend.create_tray_icon_impl(&spec).expect("create tray icon");
-        assert_eq!(backend.tray_icon_bytes(TrayIconId(701)), Some(Some(initial_red.clone())));
+        backend
+            .create_tray_icon_impl(&spec)
+            .expect("create tray icon");
+        assert_eq!(
+            backend.tray_icon_bytes(TrayIconId(701)),
+            Some(Some(initial_red.clone()))
+        );
 
         // 1. Swap pixels to blue
         let blue = [0, 0, 255, 255].repeat(4);
         backend
             .set_tray_icon_icon_impl(TrayIconId(701), Some(blue.clone()))
             .expect("swap icon pixels to blue");
-        assert_eq!(backend.tray_icon_bytes(TrayIconId(701)), Some(Some(blue.clone())));
+        assert_eq!(
+            backend.tray_icon_bytes(TrayIconId(701)),
+            Some(Some(blue.clone()))
+        );
 
         // 2. Refusal with invalid payload leaves state unchanged (transactional)
-        let refusal = backend.set_tray_icon_icon_impl(TrayIconId(701), Some(vec![1, 2, 3, 4, 5, 6, 7]));
+        let refusal =
+            backend.set_tray_icon_icon_impl(TrayIconId(701), Some(vec![1, 2, 3, 4, 5, 6, 7]));
         assert!(matches!(refusal, Err(GuiError::Backend(_))));
-        assert_eq!(backend.tray_icon_bytes(TrayIconId(701)), Some(Some(blue.clone())));
+        assert_eq!(
+            backend.tray_icon_bytes(TrayIconId(701)),
+            Some(Some(blue.clone()))
+        );
 
         // 3. None restores default
-        backend.set_tray_icon_icon_impl(TrayIconId(701), None).expect("restore default");
+        backend
+            .set_tray_icon_icon_impl(TrayIconId(701), None)
+            .expect("restore default");
         assert_eq!(backend.tray_icon_bytes(TrayIconId(701)), Some(None));
 
         // 4. Missing ID returns WidgetNotFound
@@ -13930,7 +14004,9 @@ mod tests {
             Err(GuiError::WidgetNotFound(9999))
         ));
 
-        backend.destroy_tray_icon_impl(TrayIconId(701)).expect("destroy tray icon");
+        backend
+            .destroy_tray_icon_impl(TrayIconId(701))
+            .expect("destroy tray icon");
         assert_eq!(backend.tray_icon_bytes(TrayIconId(701)), None);
 
         std::env::remove_var("NATIVE_GUI_FORCE_STATUS_NOTIFIER_HOST");

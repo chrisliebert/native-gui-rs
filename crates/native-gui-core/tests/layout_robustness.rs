@@ -12,11 +12,11 @@
 use std::time::Instant;
 
 use native_gui_core::error::GuiError;
-use native_gui_core::layout::{
-    AlignItems, AvailableSpace, Dimension, Display, FlexDirection, FlexWrap,
-    JustifyContent, LayoutNodeId, LayoutRect, LengthPercentage, Rect, Size, Style, TrackSizingFunction,
-};
 use native_gui_core::layout::tree::LayoutTree;
+use native_gui_core::layout::{
+    AlignItems, AvailableSpace, Dimension, Display, FlexDirection, FlexWrap, JustifyContent,
+    LayoutNodeId, LayoutRect, LengthPercentage, Rect, Size, Style, TrackSizingFunction,
+};
 
 const STRICT_TOLERANCE_PX: f32 = 0.01;
 
@@ -29,7 +29,13 @@ fn lp_size(width: f32, height: f32) -> Size<LengthPercentage> {
 
 /// Asserts that a computed LayoutRect matches expected bounds within strict 0.01 px tolerance.
 #[track_caller]
-fn assert_bounds(layout: &LayoutRect, expected_x: f32, expected_y: f32, expected_w: f32, expected_h: f32) {
+fn assert_bounds(
+    layout: &LayoutRect,
+    expected_x: f32,
+    expected_y: f32,
+    expected_w: f32,
+    expected_h: f32,
+) {
     assert_invariants(layout);
     let dx = (layout.x - expected_x).abs();
     let dy = (layout.y - expected_y).abs();
@@ -39,34 +45,70 @@ fn assert_bounds(layout: &LayoutRect, expected_x: f32, expected_y: f32, expected
     assert!(
         dx <= STRICT_TOLERANCE_PX,
         "x mismatch: got {}, expected {}, delta {} > {}",
-        layout.x, expected_x, dx, STRICT_TOLERANCE_PX
+        layout.x,
+        expected_x,
+        dx,
+        STRICT_TOLERANCE_PX
     );
     assert!(
         dy <= STRICT_TOLERANCE_PX,
         "y mismatch: got {}, expected {}, delta {} > {}",
-        layout.y, expected_y, dy, STRICT_TOLERANCE_PX
+        layout.y,
+        expected_y,
+        dy,
+        STRICT_TOLERANCE_PX
     );
     assert!(
         dw <= STRICT_TOLERANCE_PX,
         "width mismatch: got {}, expected {}, delta {} > {}",
-        layout.width, expected_w, dw, STRICT_TOLERANCE_PX
+        layout.width,
+        expected_w,
+        dw,
+        STRICT_TOLERANCE_PX
     );
     assert!(
         dh <= STRICT_TOLERANCE_PX,
         "height mismatch: got {}, expected {}, delta {} > {}",
-        layout.height, expected_h, dh, STRICT_TOLERANCE_PX
+        layout.height,
+        expected_h,
+        dh,
+        STRICT_TOLERANCE_PX
     );
 }
 
 /// Asserts numerical invariants: coordinates and dimensions are finite, dimensions >= 0.0.
 #[track_caller]
 fn assert_invariants(layout: &LayoutRect) {
-    assert!(layout.x.is_finite(), "x coordinate must be finite: {}", layout.x);
-    assert!(layout.y.is_finite(), "y coordinate must be finite: {}", layout.y);
-    assert!(layout.width.is_finite(), "width must be finite: {}", layout.width);
-    assert!(layout.height.is_finite(), "height must be finite: {}", layout.height);
-    assert!(layout.width >= 0.0, "width must be non-negative: {}", layout.width);
-    assert!(layout.height >= 0.0, "height must be non-negative: {}", layout.height);
+    assert!(
+        layout.x.is_finite(),
+        "x coordinate must be finite: {}",
+        layout.x
+    );
+    assert!(
+        layout.y.is_finite(),
+        "y coordinate must be finite: {}",
+        layout.y
+    );
+    assert!(
+        layout.width.is_finite(),
+        "width must be finite: {}",
+        layout.width
+    );
+    assert!(
+        layout.height.is_finite(),
+        "height must be finite: {}",
+        layout.height
+    );
+    assert!(
+        layout.width >= 0.0,
+        "width must be non-negative: {}",
+        layout.width
+    );
+    assert!(
+        layout.height >= 0.0,
+        "height must be non-negative: {}",
+        layout.height
+    );
 }
 
 // ===========================================================================
@@ -88,7 +130,14 @@ fn test_corpus_sizing_fixtures() {
         ..Default::default()
     });
     tree.attach_child(r1, c1).unwrap();
-    tree.compute_layout(r1, Size { width: AvailableSpace::Definite(400.0), height: AvailableSpace::Definite(300.0) }).unwrap();
+    tree.compute_layout(
+        r1,
+        Size {
+            width: AvailableSpace::Definite(400.0),
+            height: AvailableSpace::Definite(300.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(c1).unwrap(), 0.0, 0.0, 100.0, 50.0);
 
     // FIX-SIZ-002: Percentage leaf (50% x 50%) in 400x300 container
@@ -105,7 +154,14 @@ fn test_corpus_sizing_fixtures() {
         ..Default::default()
     });
     tree.attach_child(r2, c2).unwrap();
-    tree.compute_layout(r2, Size { width: AvailableSpace::Definite(400.0), height: AvailableSpace::Definite(300.0) }).unwrap();
+    tree.compute_layout(
+        r2,
+        Size {
+            width: AvailableSpace::Definite(400.0),
+            height: AvailableSpace::Definite(300.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(c2).unwrap(), 0.0, 0.0, 200.0, 150.0);
 
     // FIX-SIZ-004: min_size floor (120x80) on requested size (60x40)
@@ -120,7 +176,14 @@ fn test_corpus_sizing_fixtures() {
         ..Default::default()
     });
     tree.attach_child(r4, c4).unwrap();
-    tree.compute_layout(r4, Size { width: AvailableSpace::Definite(400.0), height: AvailableSpace::Definite(300.0) }).unwrap();
+    tree.compute_layout(
+        r4,
+        Size {
+            width: AvailableSpace::Definite(400.0),
+            height: AvailableSpace::Definite(300.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(c4).unwrap(), 0.0, 0.0, 120.0, 80.0);
 
     // FIX-SIZ-005: max_size ceiling (80x50) on requested size (150x100)
@@ -135,7 +198,14 @@ fn test_corpus_sizing_fixtures() {
         ..Default::default()
     });
     tree.attach_child(r5, c5).unwrap();
-    tree.compute_layout(r5, Size { width: AvailableSpace::Definite(400.0), height: AvailableSpace::Definite(300.0) }).unwrap();
+    tree.compute_layout(
+        r5,
+        Size {
+            width: AvailableSpace::Definite(400.0),
+            height: AvailableSpace::Definite(300.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(c5).unwrap(), 0.0, 0.0, 80.0, 50.0);
 
     // FIX-SIZ-006: min_size (120) > max_size (80) -> min_size wins
@@ -150,7 +220,14 @@ fn test_corpus_sizing_fixtures() {
         ..Default::default()
     });
     tree.attach_child(r6, c6).unwrap();
-    tree.compute_layout(r6, Size { width: AvailableSpace::Definite(400.0), height: AvailableSpace::Definite(300.0) }).unwrap();
+    tree.compute_layout(
+        r6,
+        Size {
+            width: AvailableSpace::Definite(400.0),
+            height: AvailableSpace::Definite(300.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(c6).unwrap(), 0.0, 0.0, 120.0, 120.0);
 
     // FIX-SIZ-007: aspect ratio 16:9 with width 160 -> height 90
@@ -168,7 +245,14 @@ fn test_corpus_sizing_fixtures() {
         ..Default::default()
     });
     tree.attach_child(r7, c7).unwrap();
-    tree.compute_layout(r7, Size { width: AvailableSpace::Definite(400.0), height: AvailableSpace::Definite(300.0) }).unwrap();
+    tree.compute_layout(
+        r7,
+        Size {
+            width: AvailableSpace::Definite(400.0),
+            height: AvailableSpace::Definite(300.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(c7).unwrap(), 0.0, 0.0, 160.0, 90.0);
 }
 
@@ -177,9 +261,18 @@ fn test_corpus_flex_fixtures() {
     let mut tree = LayoutTree::new();
 
     // FIX-FLX-001: Row with 3 fixed items (50px each) and gap 10px in 300px container
-    let c1 = tree.create_node(Style { size: Size::from_lengths(50.0, 30.0), ..Default::default() });
-    let c2 = tree.create_node(Style { size: Size::from_lengths(50.0, 30.0), ..Default::default() });
-    let c3 = tree.create_node(Style { size: Size::from_lengths(50.0, 30.0), ..Default::default() });
+    let c1 = tree.create_node(Style {
+        size: Size::from_lengths(50.0, 30.0),
+        ..Default::default()
+    });
+    let c2 = tree.create_node(Style {
+        size: Size::from_lengths(50.0, 30.0),
+        ..Default::default()
+    });
+    let c3 = tree.create_node(Style {
+        size: Size::from_lengths(50.0, 30.0),
+        ..Default::default()
+    });
     let r1 = tree.create_node(Style {
         display: Display::Flex,
         flex_direction: FlexDirection::Row,
@@ -190,15 +283,31 @@ fn test_corpus_flex_fixtures() {
     tree.attach_child(r1, c1).unwrap();
     tree.attach_child(r1, c2).unwrap();
     tree.attach_child(r1, c3).unwrap();
-    tree.compute_layout(r1, Size { width: AvailableSpace::Definite(300.0), height: AvailableSpace::Definite(100.0) }).unwrap();
+    tree.compute_layout(
+        r1,
+        Size {
+            width: AvailableSpace::Definite(300.0),
+            height: AvailableSpace::Definite(100.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(c1).unwrap(), 0.0, 0.0, 50.0, 30.0);
     assert_bounds(&tree.layout(c2).unwrap(), 60.0, 0.0, 50.0, 30.0);
     assert_bounds(&tree.layout(c3).unwrap(), 120.0, 0.0, 50.0, 30.0);
 
     // FIX-FLX-002: Column with 3 fixed items (30px each) and gap 5px in 200px container
-    let c2_1 = tree.create_node(Style { size: Size::from_lengths(50.0, 30.0), ..Default::default() });
-    let c2_2 = tree.create_node(Style { size: Size::from_lengths(50.0, 30.0), ..Default::default() });
-    let c2_3 = tree.create_node(Style { size: Size::from_lengths(50.0, 30.0), ..Default::default() });
+    let c2_1 = tree.create_node(Style {
+        size: Size::from_lengths(50.0, 30.0),
+        ..Default::default()
+    });
+    let c2_2 = tree.create_node(Style {
+        size: Size::from_lengths(50.0, 30.0),
+        ..Default::default()
+    });
+    let c2_3 = tree.create_node(Style {
+        size: Size::from_lengths(50.0, 30.0),
+        ..Default::default()
+    });
     let r2 = tree.create_node(Style {
         display: Display::Flex,
         flex_direction: FlexDirection::Column,
@@ -209,14 +318,29 @@ fn test_corpus_flex_fixtures() {
     tree.attach_child(r2, c2_1).unwrap();
     tree.attach_child(r2, c2_2).unwrap();
     tree.attach_child(r2, c2_3).unwrap();
-    tree.compute_layout(r2, Size { width: AvailableSpace::Definite(100.0), height: AvailableSpace::Definite(200.0) }).unwrap();
+    tree.compute_layout(
+        r2,
+        Size {
+            width: AvailableSpace::Definite(100.0),
+            height: AvailableSpace::Definite(200.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(c2_1).unwrap(), 0.0, 0.0, 50.0, 30.0);
     assert_bounds(&tree.layout(c2_2).unwrap(), 0.0, 35.0, 50.0, 30.0);
     assert_bounds(&tree.layout(c2_3).unwrap(), 0.0, 70.0, 50.0, 30.0);
 
     // FIX-FLX-003: flex_grow 1.0 and 2.0 sharing 300px free space
-    let g1 = tree.create_node(Style { flex_grow: 1.0, size: Size::from_lengths(0.0, 40.0), ..Default::default() });
-    let g2 = tree.create_node(Style { flex_grow: 2.0, size: Size::from_lengths(0.0, 40.0), ..Default::default() });
+    let g1 = tree.create_node(Style {
+        flex_grow: 1.0,
+        size: Size::from_lengths(0.0, 40.0),
+        ..Default::default()
+    });
+    let g2 = tree.create_node(Style {
+        flex_grow: 2.0,
+        size: Size::from_lengths(0.0, 40.0),
+        ..Default::default()
+    });
     let rg = tree.create_node(Style {
         display: Display::Flex,
         flex_direction: FlexDirection::Row,
@@ -225,14 +349,30 @@ fn test_corpus_flex_fixtures() {
     });
     tree.attach_child(rg, g1).unwrap();
     tree.attach_child(rg, g2).unwrap();
-    tree.compute_layout(rg, Size { width: AvailableSpace::Definite(300.0), height: AvailableSpace::Definite(100.0) }).unwrap();
+    tree.compute_layout(
+        rg,
+        Size {
+            width: AvailableSpace::Definite(300.0),
+            height: AvailableSpace::Definite(100.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(g1).unwrap(), 0.0, 0.0, 100.0, 40.0);
     assert_bounds(&tree.layout(g2).unwrap(), 100.0, 0.0, 200.0, 40.0);
 
     // FIX-FLX-008: justify_content SpaceBetween
-    let j1 = tree.create_node(Style { size: Size::from_lengths(40.0, 30.0), ..Default::default() });
-    let j2 = tree.create_node(Style { size: Size::from_lengths(40.0, 30.0), ..Default::default() });
-    let j3 = tree.create_node(Style { size: Size::from_lengths(40.0, 30.0), ..Default::default() });
+    let j1 = tree.create_node(Style {
+        size: Size::from_lengths(40.0, 30.0),
+        ..Default::default()
+    });
+    let j2 = tree.create_node(Style {
+        size: Size::from_lengths(40.0, 30.0),
+        ..Default::default()
+    });
+    let j3 = tree.create_node(Style {
+        size: Size::from_lengths(40.0, 30.0),
+        ..Default::default()
+    });
     let rj = tree.create_node(Style {
         display: Display::Flex,
         flex_direction: FlexDirection::Row,
@@ -243,13 +383,23 @@ fn test_corpus_flex_fixtures() {
     tree.attach_child(rj, j1).unwrap();
     tree.attach_child(rj, j2).unwrap();
     tree.attach_child(rj, j3).unwrap();
-    tree.compute_layout(rj, Size { width: AvailableSpace::Definite(200.0), height: AvailableSpace::Definite(50.0) }).unwrap();
+    tree.compute_layout(
+        rj,
+        Size {
+            width: AvailableSpace::Definite(200.0),
+            height: AvailableSpace::Definite(50.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(j1).unwrap(), 0.0, 0.0, 40.0, 30.0);
     assert_bounds(&tree.layout(j2).unwrap(), 80.0, 0.0, 40.0, 30.0);
     assert_bounds(&tree.layout(j3).unwrap(), 160.0, 0.0, 40.0, 30.0);
 
     // FIX-FLX-010: align_items Center in 100px height container
-    let a1 = tree.create_node(Style { size: Size::from_lengths(80.0, 40.0), ..Default::default() });
+    let a1 = tree.create_node(Style {
+        size: Size::from_lengths(80.0, 40.0),
+        ..Default::default()
+    });
     let ra = tree.create_node(Style {
         display: Display::Flex,
         flex_direction: FlexDirection::Row,
@@ -258,11 +408,21 @@ fn test_corpus_flex_fixtures() {
         ..Default::default()
     });
     tree.attach_child(ra, a1).unwrap();
-    tree.compute_layout(ra, Size { width: AvailableSpace::Definite(200.0), height: AvailableSpace::Definite(100.0) }).unwrap();
+    tree.compute_layout(
+        ra,
+        Size {
+            width: AvailableSpace::Definite(200.0),
+            height: AvailableSpace::Definite(100.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(a1).unwrap(), 0.0, 30.0, 80.0, 40.0);
 
     // FIX-FLX-012: Asymmetric padding [10, 20, 30, 40]
-    let p1 = tree.create_node(Style { size: Size::from_lengths(50.0, 50.0), ..Default::default() });
+    let p1 = tree.create_node(Style {
+        size: Size::from_lengths(50.0, 50.0),
+        ..Default::default()
+    });
     let rp = tree.create_node(Style {
         display: Display::Flex,
         flex_direction: FlexDirection::Row,
@@ -276,7 +436,14 @@ fn test_corpus_flex_fixtures() {
         ..Default::default()
     });
     tree.attach_child(rp, p1).unwrap();
-    tree.compute_layout(rp, Size { width: AvailableSpace::Definite(200.0), height: AvailableSpace::Definite(200.0) }).unwrap();
+    tree.compute_layout(
+        rp,
+        Size {
+            width: AvailableSpace::Definite(200.0),
+            height: AvailableSpace::Definite(200.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(p1).unwrap(), 40.0, 10.0, 50.0, 50.0);
 }
 
@@ -285,9 +452,18 @@ fn test_corpus_wrapping_fixtures() {
     let mut tree = LayoutTree::new();
 
     // FIX-WRP-001: Multi-line flex row wrapping
-    let w1 = tree.create_node(Style { size: Size::from_lengths(60.0, 40.0), ..Default::default() });
-    let w2 = tree.create_node(Style { size: Size::from_lengths(60.0, 40.0), ..Default::default() });
-    let w3 = tree.create_node(Style { size: Size::from_lengths(60.0, 40.0), ..Default::default() });
+    let w1 = tree.create_node(Style {
+        size: Size::from_lengths(60.0, 40.0),
+        ..Default::default()
+    });
+    let w2 = tree.create_node(Style {
+        size: Size::from_lengths(60.0, 40.0),
+        ..Default::default()
+    });
+    let w3 = tree.create_node(Style {
+        size: Size::from_lengths(60.0, 40.0),
+        ..Default::default()
+    });
     let rw = tree.create_node(Style {
         display: Display::Flex,
         flex_direction: FlexDirection::Row,
@@ -299,7 +475,14 @@ fn test_corpus_wrapping_fixtures() {
     tree.attach_child(rw, w1).unwrap();
     tree.attach_child(rw, w2).unwrap();
     tree.attach_child(rw, w3).unwrap();
-    tree.compute_layout(rw, Size { width: AvailableSpace::Definite(100.0), height: AvailableSpace::Definite(120.0) }).unwrap();
+    tree.compute_layout(
+        rw,
+        Size {
+            width: AvailableSpace::Definite(100.0),
+            height: AvailableSpace::Definite(120.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(w1).unwrap(), 0.0, 0.0, 60.0, 40.0);
     // w2 wraps to line 2 (y = 40 + 10 = 50)
     assert_bounds(&tree.layout(w2).unwrap(), 0.0, 50.0, 60.0, 40.0);
@@ -312,9 +495,18 @@ fn test_corpus_grid_fixtures() {
     let mut tree = LayoutTree::new();
 
     // FIX-GRD-001: 3-column grid with fixed track widths (100, 150, 50)
-    let g1 = tree.create_node(Style { size: Size::from_lengths(100.0, 40.0), ..Default::default() });
-    let g2 = tree.create_node(Style { size: Size::from_lengths(150.0, 40.0), ..Default::default() });
-    let g3 = tree.create_node(Style { size: Size::from_lengths(50.0, 40.0), ..Default::default() });
+    let g1 = tree.create_node(Style {
+        size: Size::from_lengths(100.0, 40.0),
+        ..Default::default()
+    });
+    let g2 = tree.create_node(Style {
+        size: Size::from_lengths(150.0, 40.0),
+        ..Default::default()
+    });
+    let g3 = tree.create_node(Style {
+        size: Size::from_lengths(50.0, 40.0),
+        ..Default::default()
+    });
     let rg = tree.create_node(Style {
         display: Display::Grid,
         size: Size::from_lengths(300.0, 100.0),
@@ -329,14 +521,27 @@ fn test_corpus_grid_fixtures() {
     tree.attach_child(rg, g1).unwrap();
     tree.attach_child(rg, g2).unwrap();
     tree.attach_child(rg, g3).unwrap();
-    tree.compute_layout(rg, Size { width: AvailableSpace::Definite(300.0), height: AvailableSpace::Definite(100.0) }).unwrap();
+    tree.compute_layout(
+        rg,
+        Size {
+            width: AvailableSpace::Definite(300.0),
+            height: AvailableSpace::Definite(100.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(g1).unwrap(), 0.0, 0.0, 100.0, 40.0);
     assert_bounds(&tree.layout(g2).unwrap(), 100.0, 0.0, 150.0, 40.0);
     assert_bounds(&tree.layout(g3).unwrap(), 250.0, 0.0, 50.0, 40.0);
 
     // FIX-GRD-002: Fractional tracks (1fr, 2fr in 300px)
-    let f1 = tree.create_node(Style { size: Size::from_lengths(100.0, 40.0), ..Default::default() });
-    let f2 = tree.create_node(Style { size: Size::from_lengths(100.0, 40.0), ..Default::default() });
+    let f1 = tree.create_node(Style {
+        size: Size::from_lengths(100.0, 40.0),
+        ..Default::default()
+    });
+    let f2 = tree.create_node(Style {
+        size: Size::from_lengths(100.0, 40.0),
+        ..Default::default()
+    });
     let rf = tree.create_node(Style {
         display: Display::Grid,
         size: Size::from_lengths(300.0, 80.0),
@@ -349,13 +554,26 @@ fn test_corpus_grid_fixtures() {
     });
     tree.attach_child(rf, f1).unwrap();
     tree.attach_child(rf, f2).unwrap();
-    tree.compute_layout(rf, Size { width: AvailableSpace::Definite(300.0), height: AvailableSpace::Definite(80.0) }).unwrap();
+    tree.compute_layout(
+        rf,
+        Size {
+            width: AvailableSpace::Definite(300.0),
+            height: AvailableSpace::Definite(80.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(f1).unwrap(), 0.0, 0.0, 100.0, 40.0);
     assert_bounds(&tree.layout(f2).unwrap(), 100.0, 0.0, 100.0, 40.0);
 
     // FIX-GRD-007: Gaps in grid
-    let gg1 = tree.create_node(Style { size: Size::from_lengths(100.0, 40.0), ..Default::default() });
-    let gg2 = tree.create_node(Style { size: Size::from_lengths(100.0, 40.0), ..Default::default() });
+    let gg1 = tree.create_node(Style {
+        size: Size::from_lengths(100.0, 40.0),
+        ..Default::default()
+    });
+    let gg2 = tree.create_node(Style {
+        size: Size::from_lengths(100.0, 40.0),
+        ..Default::default()
+    });
     let rgg = tree.create_node(Style {
         display: Display::Grid,
         size: Size::from_lengths(210.0, 80.0),
@@ -369,7 +587,14 @@ fn test_corpus_grid_fixtures() {
     });
     tree.attach_child(rgg, gg1).unwrap();
     tree.attach_child(rgg, gg2).unwrap();
-    tree.compute_layout(rgg, Size { width: AvailableSpace::Definite(210.0), height: AvailableSpace::Definite(80.0) }).unwrap();
+    tree.compute_layout(
+        rgg,
+        Size {
+            width: AvailableSpace::Definite(210.0),
+            height: AvailableSpace::Definite(80.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(gg1).unwrap(), 0.0, 0.0, 100.0, 40.0);
     assert_bounds(&tree.layout(gg2).unwrap(), 110.0, 0.0, 100.0, 40.0);
 }
@@ -390,7 +615,14 @@ fn test_corpus_lifecycle_and_error_fixtures() {
         ..Default::default()
     });
     tree.attach_child(rh, h1).unwrap();
-    tree.compute_layout(rh, Size { width: AvailableSpace::Definite(200.0), height: AvailableSpace::Definite(100.0) }).unwrap();
+    tree.compute_layout(
+        rh,
+        Size {
+            width: AvailableSpace::Definite(200.0),
+            height: AvailableSpace::Definite(100.0),
+        },
+    )
+    .unwrap();
     assert_bounds(&tree.layout(h1).unwrap(), 0.0, 0.0, 0.0, 0.0);
 
     // FIX-LFC-006: Zero viewport (0, 0) tolerated safely without panic
@@ -404,28 +636,48 @@ fn test_corpus_lifecycle_and_error_fixtures() {
         ..Default::default()
     });
     tree.attach_child(rz, z1).unwrap();
-    assert!(tree.compute_layout(rz, Size { width: AvailableSpace::Definite(0.0), height: AvailableSpace::Definite(0.0) }).is_ok());
+    assert!(tree
+        .compute_layout(
+            rz,
+            Size {
+                width: AvailableSpace::Definite(0.0),
+                height: AvailableSpace::Definite(0.0)
+            }
+        )
+        .is_ok());
 
     // FIX-ERR-001: NaN dimension rejected
     let mut bad_style = Style::default();
     bad_style.size.width = Dimension::length(f32::NAN);
-    assert!(matches!(bad_style.validate(), Err(GuiError::InvalidNumericInput)));
+    assert!(matches!(
+        bad_style.validate(),
+        Err(GuiError::InvalidNumericInput)
+    ));
 
     // FIX-ERR-002: Infinite dimension rejected
     let mut inf_style = Style::default();
     inf_style.size.width = Dimension::length(f32::INFINITY);
-    assert!(matches!(inf_style.validate(), Err(GuiError::InvalidNumericInput)));
+    assert!(matches!(
+        inf_style.validate(),
+        Err(GuiError::InvalidNumericInput)
+    ));
 
     // FIX-ERR-003: Negative size rejected
     let mut neg_style = Style::default();
     neg_style.size.width = Dimension::length(-10.0);
-    assert!(matches!(neg_style.validate(), Err(GuiError::InvalidLayoutGeometry)));
+    assert!(matches!(
+        neg_style.validate(),
+        Err(GuiError::InvalidLayoutGeometry)
+    ));
 
     // FIX-ERR-004: Cyclic parentage rejected
     let p_cycle = tree.create_node(Style::default());
     let c_cycle = tree.create_node(Style::default());
     tree.attach_child(p_cycle, c_cycle).unwrap();
-    assert!(matches!(tree.attach_child(c_cycle, p_cycle), Err(GuiError::Backend(_))));
+    assert!(matches!(
+        tree.attach_child(c_cycle, p_cycle),
+        Err(GuiError::Backend(_))
+    ));
 }
 
 // ===========================================================================
@@ -439,7 +691,9 @@ struct FastRng {
 
 impl FastRng {
     fn new(seed: u64) -> Self {
-        Self { state: if seed == 0 { 0x20261008 } else { seed } }
+        Self {
+            state: if seed == 0 { 0x20261008 } else { seed },
+        }
     }
 
     fn next_u32(&mut self) -> u32 {
@@ -478,8 +732,16 @@ fn build_random_valid_tree(
         let h = rng.gen_range_f32(10.0, 150.0);
         let leaf = tree.create_node(Style {
             size: Size::from_lengths(w, h),
-            flex_grow: if rng.next_f32() < 0.3 { rng.gen_range_f32(0.5, 3.0) } else { 0.0 },
-            flex_shrink: if rng.next_f32() < 0.3 { rng.gen_range_f32(0.0, 2.0) } else { 1.0 },
+            flex_grow: if rng.next_f32() < 0.3 {
+                rng.gen_range_f32(0.5, 3.0)
+            } else {
+                0.0
+            },
+            flex_shrink: if rng.next_f32() < 0.3 {
+                rng.gen_range_f32(0.0, 2.0)
+            } else {
+                1.0
+            },
             ..Default::default()
         });
         leaves.push(leaf);
@@ -508,7 +770,10 @@ fn build_random_valid_tree(
         Style {
             display: Display::Grid,
             grid_template_columns: col_tracks,
-            size: Size::from_lengths(rng.gen_range_f32(200.0, 600.0), rng.gen_range_f32(150.0, 450.0)),
+            size: Size::from_lengths(
+                rng.gen_range_f32(200.0, 600.0),
+                rng.gen_range_f32(150.0, 450.0),
+            ),
             gap: lp_size(rng.gen_range_f32(0.0, 16.0), rng.gen_range_f32(0.0, 16.0)),
             ..Default::default()
         }
@@ -519,12 +784,19 @@ fn build_random_valid_tree(
             2 => FlexDirection::RowReverse,
             _ => FlexDirection::ColumnReverse,
         };
-        let wrap = if rng.next_f32() < 0.25 { FlexWrap::Wrap } else { FlexWrap::NoWrap };
+        let wrap = if rng.next_f32() < 0.25 {
+            FlexWrap::Wrap
+        } else {
+            FlexWrap::NoWrap
+        };
         Style {
             display: Display::Flex,
             flex_direction: dir,
             flex_wrap: wrap,
-            size: Size::from_lengths(rng.gen_range_f32(200.0, 600.0), rng.gen_range_f32(150.0, 450.0)),
+            size: Size::from_lengths(
+                rng.gen_range_f32(200.0, 600.0),
+                rng.gen_range_f32(150.0, 450.0),
+            ),
             gap: lp_size(rng.gen_range_f32(0.0, 12.0), rng.gen_range_f32(0.0, 12.0)),
             padding: Rect {
                 top: LengthPercentage::length(rng.gen_range_f32(0.0, 10.0)),
@@ -563,7 +835,9 @@ fn test_numerical_robustness_10000_seeded_trees_and_mutation_sequences() {
         };
 
         // 1. Initial Solve & Invariants Gate
-        let root_rect = tree.compute_layout(root, initial_space).expect("solve must not fail");
+        let root_rect = tree
+            .compute_layout(root, initial_space)
+            .expect("solve must not fail");
         assert_invariants(&root_rect);
         for &leaf in &leaves {
             if let Ok(rect) = tree.layout(leaf) {
@@ -578,7 +852,9 @@ fn test_numerical_robustness_10000_seeded_trees_and_mutation_sequences() {
             width: AvailableSpace::Definite(w_resized),
             height: AvailableSpace::Definite(h_resized),
         };
-        let resized_root = tree.compute_layout(root, resize_space).expect("resize solve must succeed");
+        let resized_root = tree
+            .compute_layout(root, resize_space)
+            .expect("resize solve must succeed");
         assert_invariants(&resized_root);
         for &leaf in &leaves {
             if let Ok(rect) = tree.layout(leaf) {
@@ -593,7 +869,9 @@ fn test_numerical_robustness_10000_seeded_trees_and_mutation_sequences() {
             updated_style.size.height = Dimension::length(rng.gen_range_f32(20.0, 180.0));
             tree.set_style(first_leaf, updated_style).unwrap();
 
-            let post_mutation_root = tree.compute_layout(root, resize_space).expect("leaf update solve must succeed");
+            let post_mutation_root = tree
+                .compute_layout(root, resize_space)
+                .expect("leaf update solve must succeed");
             assert_invariants(&post_mutation_root);
             assert_invariants(&tree.layout(first_leaf).unwrap());
         }
@@ -605,11 +883,19 @@ fn test_numerical_robustness_10000_seeded_trees_and_mutation_sequences() {
             hidden_style.display = Display::None;
             tree.set_style(target_leaf, hidden_style).unwrap();
 
-            let post_hide_root = tree.compute_layout(root, resize_space).expect("hide solve must succeed");
+            let post_hide_root = tree
+                .compute_layout(root, resize_space)
+                .expect("hide solve must succeed");
             assert_invariants(&post_hide_root);
             let hidden_rect = tree.layout(target_leaf).unwrap();
-            assert_eq!(hidden_rect.width, 0.0, "hidden node width must collapse to 0");
-            assert_eq!(hidden_rect.height, 0.0, "hidden node height must collapse to 0");
+            assert_eq!(
+                hidden_rect.width, 0.0,
+                "hidden node width must collapse to 0"
+            );
+            assert_eq!(
+                hidden_rect.height, 0.0,
+                "hidden node height must collapse to 0"
+            );
         }
     }
 
@@ -639,7 +925,9 @@ fn calculate_stats(mut samples: Vec<f64>) -> Stats {
     } else {
         samples[len / 2]
     };
-    let p95_idx = ((len as f64 * 0.95).ceil() as usize).saturating_sub(1).min(len - 1);
+    let p95_idx = ((len as f64 * 0.95).ceil() as usize)
+        .saturating_sub(1)
+        .min(len - 1);
     let p95_us = samples[p95_idx];
     Stats { median_us, p95_us }
 }
@@ -708,7 +996,11 @@ fn build_owned_tree(
 fn test_owned_layout_engine_benchmarks_and_budget_gate() {
     let is_release = !cfg!(debug_assertions);
     let (warmups, measured) = if is_release { (5, 30) } else { (2, 3) };
-    let node_counts = if is_release { vec![100, 1_000, 10_000] } else { vec![100, 1_000] };
+    let node_counts = if is_release {
+        vec![100, 1_000, 10_000]
+    } else {
+        vec![100, 1_000]
+    };
 
     for node_count in node_counts {
         let mut cold_samples = Vec::with_capacity(measured);

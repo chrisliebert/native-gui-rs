@@ -15,8 +15,8 @@ use std::sync::Arc;
 
 use native_gui_core::error::GuiError;
 use native_gui_core::layout::box_sizing::{
-    compute_box_sizing, resolve_dimension, BoxConstraints, BoxDimensions,
-    TextMeasurementCache, MAX_LAYOUT_DEPTH, STRICT_TOLERANCE_PX,
+    compute_box_sizing, resolve_dimension, BoxConstraints, BoxDimensions, TextMeasurementCache,
+    MAX_LAYOUT_DEPTH, STRICT_TOLERANCE_PX,
 };
 use native_gui_core::layout::tree::LayoutTree;
 use native_gui_core::layout::{
@@ -26,7 +26,13 @@ use native_gui_core::layout::{
 
 /// Asserts that a computed layout matches expected bounds within the strict 0.01 px tolerance.
 #[track_caller]
-fn assert_bounds(layout: &LayoutRect, expected_x: f32, expected_y: f32, expected_w: f32, expected_h: f32) {
+fn assert_bounds(
+    layout: &LayoutRect,
+    expected_x: f32,
+    expected_y: f32,
+    expected_w: f32,
+    expected_h: f32,
+) {
     assert_invariants(layout);
     let dx = (layout.x - expected_x).abs();
     let dy = (layout.y - expected_y).abs();
@@ -70,12 +76,36 @@ fn assert_bounds(layout: &LayoutRect, expected_x: f32, expected_y: f32, expected
 /// Asserts numerical invariants: coordinates are finite, dimensions are non-negative.
 #[track_caller]
 fn assert_invariants(layout: &LayoutRect) {
-    assert!(layout.x.is_finite(), "x coordinate must be finite: {}", layout.x);
-    assert!(layout.y.is_finite(), "y coordinate must be finite: {}", layout.y);
-    assert!(layout.width.is_finite(), "width must be finite: {}", layout.width);
-    assert!(layout.height.is_finite(), "height must be finite: {}", layout.height);
-    assert!(layout.width >= 0.0, "width must be non-negative: {}", layout.width);
-    assert!(layout.height >= 0.0, "height must be non-negative: {}", layout.height);
+    assert!(
+        layout.x.is_finite(),
+        "x coordinate must be finite: {}",
+        layout.x
+    );
+    assert!(
+        layout.y.is_finite(),
+        "y coordinate must be finite: {}",
+        layout.y
+    );
+    assert!(
+        layout.width.is_finite(),
+        "width must be finite: {}",
+        layout.width
+    );
+    assert!(
+        layout.height.is_finite(),
+        "height must be finite: {}",
+        layout.height
+    );
+    assert!(
+        layout.width >= 0.0,
+        "width must be non-negative: {}",
+        layout.width
+    );
+    assert!(
+        layout.height >= 0.0,
+        "height must be non-negative: {}",
+        layout.height
+    );
 }
 
 // ===========================================================================
@@ -94,8 +124,11 @@ fn test_fix_siz_001_fixed_leaf_in_container() {
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent))
-        .unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    )
+    .unwrap();
     let layout = tree.layout(child).unwrap();
     assert_bounds(&layout, 0.0, 0.0, 100.0, 50.0);
 }
@@ -112,8 +145,11 @@ fn test_fix_siz_002_percentage_leaf_in_container() {
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent))
-        .unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    )
+    .unwrap();
     let layout = tree.layout(child).unwrap();
     assert_bounds(&layout, 0.0, 0.0, 200.0, 150.0);
 }
@@ -154,8 +190,11 @@ fn test_fix_siz_004_min_size_floor_clamp() {
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent))
-        .unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    )
+    .unwrap();
     let layout = tree.layout(child).unwrap();
     assert_bounds(&layout, 0.0, 0.0, 150.0, 70.0);
 }
@@ -173,8 +212,11 @@ fn test_fix_siz_005_max_size_ceiling_clamp() {
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent))
-        .unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    )
+    .unwrap();
     let layout = tree.layout(child).unwrap();
     assert_bounds(&layout, 0.0, 0.0, 80.0, 40.0);
 }
@@ -193,8 +235,11 @@ fn test_fix_siz_006_min_size_greater_than_max_size_conflict() {
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent))
-        .unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    )
+    .unwrap();
     let layout = tree.layout(child).unwrap();
     // In CSS Flexbox Spec 4.5, min_size wins over max_size:
     assert_bounds(&layout, 0.0, 0.0, 120.0, 120.0);
@@ -214,8 +259,11 @@ fn test_fix_siz_007_aspect_ratio_16_9() {
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent))
-        .unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    )
+    .unwrap();
     let layout = tree.layout(child).unwrap();
     // Aspect ratio 16:9 with width 160 computes height 90 (160 / (16/9) = 90)
     assert_bounds(&layout, 0.0, 0.0, 160.0, 90.0);
@@ -233,8 +281,11 @@ fn test_fix_siz_008_percentage_in_indefinite_parent() {
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent))
-        .unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    )
+    .unwrap();
     let layout = tree.layout(child).unwrap();
     // Percentage inside indefinite (auto-sized) parent resolves to Auto (0.0)
     assert_bounds(&layout, 0.0, 0.0, 0.0, 0.0);
@@ -264,8 +315,11 @@ fn test_fix_siz_009_negative_margin_offset() {
     tree.attach_child(root, child1).unwrap();
     tree.attach_child(root, child2).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent))
-        .unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    )
+    .unwrap();
     let layout1 = tree.layout(child1).unwrap();
     let layout2 = tree.layout(child2).unwrap();
 
@@ -415,7 +469,10 @@ fn test_aspect_ratio_width_from_height() {
     style.size = Size::new(Dimension::auto(), Dimension::length(90.0));
     style.aspect_ratio = Some(16.0 / 9.0);
 
-    let available = Size::new(AvailableSpace::Definite(400.0), AvailableSpace::Definite(300.0));
+    let available = Size::new(
+        AvailableSpace::Definite(400.0),
+        AvailableSpace::Definite(300.0),
+    );
     let dims = compute_box_sizing(&style, available, None).unwrap();
 
     assert!((dims.border_box().width - 160.0).abs() <= STRICT_TOLERANCE_PX);
@@ -430,7 +487,10 @@ fn test_aspect_ratio_with_min_size_clamp() {
     style.min_size = Size::new(Dimension::auto(), Dimension::length(60.0));
     style.aspect_ratio = Some(16.0 / 9.0);
 
-    let available = Size::new(AvailableSpace::Definite(400.0), AvailableSpace::Definite(300.0));
+    let available = Size::new(
+        AvailableSpace::Definite(400.0),
+        AvailableSpace::Definite(300.0),
+    );
     let dims = compute_box_sizing(&style, available, None).unwrap();
 
     assert_eq!(dims.border_box().width, 80.0);
@@ -445,7 +505,10 @@ fn test_aspect_ratio_with_max_size_clamp() {
     style.max_size = Size::new(Dimension::auto(), Dimension::length(100.0));
     style.aspect_ratio = Some(16.0 / 9.0);
 
-    let available = Size::new(AvailableSpace::Definite(400.0), AvailableSpace::Definite(300.0));
+    let available = Size::new(
+        AvailableSpace::Definite(400.0),
+        AvailableSpace::Definite(300.0),
+    );
     let dims = compute_box_sizing(&style, available, None).unwrap();
 
     assert_eq!(dims.border_box().width, 320.0);
@@ -481,8 +544,11 @@ fn test_negative_margin_in_column_flex() {
     tree.attach_child(root, c1).unwrap();
     tree.attach_child(root, c2).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent))
-        .unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    )
+    .unwrap();
 
     assert_bounds(&tree.layout(c1).unwrap(), 0.0, 0.0, 60.0, 40.0);
     // c1 ends at y=40; c2 has top margin -15 -> c2 starts at y=25, overlapping c1
@@ -496,14 +562,32 @@ fn test_negative_margin_in_column_flex() {
 #[test]
 fn test_min_greater_than_max_precedence_direct() {
     // When min > max, min wins regardless of whether candidate is below min, between, or above
-    assert_eq!(BoxConstraints::clamp_dimension(50.0, Some(120.0), Some(80.0)), 120.0);
-    assert_eq!(BoxConstraints::clamp_dimension(100.0, Some(120.0), Some(80.0)), 120.0);
-    assert_eq!(BoxConstraints::clamp_dimension(150.0, Some(120.0), Some(80.0)), 120.0);
+    assert_eq!(
+        BoxConstraints::clamp_dimension(50.0, Some(120.0), Some(80.0)),
+        120.0
+    );
+    assert_eq!(
+        BoxConstraints::clamp_dimension(100.0, Some(120.0), Some(80.0)),
+        120.0
+    );
+    assert_eq!(
+        BoxConstraints::clamp_dimension(150.0, Some(120.0), Some(80.0)),
+        120.0
+    );
 
     // Standard cases where min <= max
-    assert_eq!(BoxConstraints::clamp_dimension(40.0, Some(50.0), Some(100.0)), 50.0);
-    assert_eq!(BoxConstraints::clamp_dimension(75.0, Some(50.0), Some(100.0)), 75.0);
-    assert_eq!(BoxConstraints::clamp_dimension(120.0, Some(50.0), Some(100.0)), 100.0);
+    assert_eq!(
+        BoxConstraints::clamp_dimension(40.0, Some(50.0), Some(100.0)),
+        50.0
+    );
+    assert_eq!(
+        BoxConstraints::clamp_dimension(75.0, Some(50.0), Some(100.0)),
+        75.0
+    );
+    assert_eq!(
+        BoxConstraints::clamp_dimension(120.0, Some(50.0), Some(100.0)),
+        100.0
+    );
 }
 
 #[test]
@@ -514,7 +598,10 @@ fn test_percentage_min_max_clamping() {
     style.min_size = Size::new(Dimension::percent(0.25), Dimension::percent(0.25));
     style.max_size = Size::new(Dimension::percent(0.75), Dimension::percent(0.75));
 
-    let available = Size::new(AvailableSpace::Definite(400.0), AvailableSpace::Definite(400.0));
+    let available = Size::new(
+        AvailableSpace::Definite(400.0),
+        AvailableSpace::Definite(400.0),
+    );
     let dims = compute_box_sizing(&style, available, None).unwrap();
 
     assert_eq!(dims.border_box().width, 100.0);
@@ -556,7 +643,10 @@ fn test_asymmetric_padding_content_box_insets() {
         LengthPercentage::length(30.0),
     );
 
-    let available = Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(200.0));
+    let available = Size::new(
+        AvailableSpace::Definite(200.0),
+        AvailableSpace::Definite(200.0),
+    );
     let dims = compute_box_sizing(&style, available, None).unwrap();
 
     assert_eq!(dims.border_box(), Size::new(200.0, 200.0));
@@ -588,8 +678,11 @@ fn test_relative_positioning_offset() {
     let root = tree.create_node(root_style);
     tree.attach_child(root, child).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent))
-        .unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    )
+    .unwrap();
 
     // Standard flow location is (0, 0), offset by (15, 10) -> (15, 10)
     assert_bounds(&tree.layout(child).unwrap(), 15.0, 10.0, 50.0, 50.0);
@@ -620,8 +713,11 @@ fn test_absolute_positioning_out_of_flow() {
     tree.attach_child(root, flow_child).unwrap();
     tree.attach_child(root, abs_child).unwrap();
 
-    tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent))
-        .unwrap();
+    tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    )
+    .unwrap();
 
     // In-flow child placed at (0, 0)
     assert_bounds(&tree.layout(flow_child).unwrap(), 0.0, 0.0, 80.0, 40.0);
@@ -642,14 +738,26 @@ fn test_text_measurement_cache_behavior() {
     let avail_constrained = Size::new(AvailableSpace::Definite(100.0), AvailableSpace::MaxContent);
 
     // 1. Unconstrained: natural width
-    let s1 = cache.measure_text("Hello World", 16.0, 20.0, Size::all(None), avail_unconstrained);
+    let s1 = cache.measure_text(
+        "Hello World",
+        16.0,
+        20.0,
+        Size::all(None),
+        avail_unconstrained,
+    );
     assert_eq!(cache.call_count(), 1);
     assert_eq!(cache.cache_hits(), 0);
     assert!(s1.width > 0.0);
     assert_eq!(s1.height, 20.0);
 
     // 2. Cache hit with identical constraints
-    let s2 = cache.measure_text("Hello World", 16.0, 20.0, Size::all(None), avail_unconstrained);
+    let s2 = cache.measure_text(
+        "Hello World",
+        16.0,
+        20.0,
+        Size::all(None),
+        avail_unconstrained,
+    );
     assert_eq!(cache.call_count(), 1); // Not incremented!
     assert_eq!(cache.cache_hits(), 1);
     assert_eq!(s1, s2);
@@ -681,22 +789,34 @@ fn test_numerical_invariants_and_error_handling() {
     // NaN rejection
     let mut style = Style::default();
     style.size.width = Dimension::Length(f32::NAN);
-    assert!(matches!(style.validate(), Err(GuiError::InvalidNumericInput)));
+    assert!(matches!(
+        style.validate(),
+        Err(GuiError::InvalidNumericInput)
+    ));
 
     // Negative dimension rejection in style
     let mut style_neg = Style::default();
     style_neg.size.width = Dimension::Length(-10.0);
-    assert!(matches!(style_neg.validate(), Err(GuiError::InvalidLayoutGeometry)));
+    assert!(matches!(
+        style_neg.validate(),
+        Err(GuiError::InvalidLayoutGeometry)
+    ));
 
     // Infinity rejection
     let mut style_inf = Style::default();
     style_inf.size.height = Dimension::Length(f32::INFINITY);
-    assert!(matches!(style_inf.validate(), Err(GuiError::InvalidNumericInput)));
+    assert!(matches!(
+        style_inf.validate(),
+        Err(GuiError::InvalidNumericInput)
+    ));
 
     // Negative aspect ratio rejection
     let mut style_ratio = Style::default();
     style_ratio.aspect_ratio = Some(-1.5);
-    assert!(matches!(style_ratio.validate(), Err(GuiError::InvalidNumericInput)));
+    assert!(matches!(
+        style_ratio.validate(),
+        Err(GuiError::InvalidNumericInput)
+    ));
 
     // Valid negative margin is accepted
     let mut style_margin = Style::default();
@@ -733,10 +853,12 @@ fn test_max_layout_depth_limit() {
         current = child;
     }
 
-    let res = tree.compute_layout(root, Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent));
+    let res = tree.compute_layout(
+        root,
+        Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+    );
     assert!(
         matches!(res, Err(GuiError::Backend(ref msg)) if msg.contains("maximum layout recursion depth exceeded")),
         "deeply nested tree exceeding MAX_LAYOUT_DEPTH must return recursion error"
     );
 }
-

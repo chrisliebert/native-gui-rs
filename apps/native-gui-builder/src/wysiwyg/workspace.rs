@@ -398,7 +398,8 @@ mod tests {
     use native_gui::WidgetKind;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("native-gui-workspace-{tag}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("native-gui-workspace-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp dir");
         dir
@@ -455,8 +456,7 @@ mod tests {
         std::fs::write(&store, "{ not json").expect("corrupt write");
         assert!(RecentDesigns::load(store.clone()).entries().is_empty());
 
-        let newer =
-            r#"{"schema":"native-gui-design-recents","version":99,"entries":["/designs/new.json"]}"#;
+        let newer = r#"{"schema":"native-gui-design-recents","version":99,"entries":["/designs/new.json"]}"#;
         std::fs::write(&store, newer).expect("newer write");
         let mut recents = RecentDesigns::load(store.clone());
         assert!(recents.entries().is_empty(), "a newer store loads empty");

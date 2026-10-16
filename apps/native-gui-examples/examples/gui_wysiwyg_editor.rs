@@ -94,7 +94,9 @@ mod design_export;
 ))]
 fn main() {
     use native_gui::i18n::{Locale, Localizer};
-    use native_gui_builder::wysiwyg::document::{validate_structure, DesignDocument, LayoutProps, NodeId};
+    use native_gui_builder::wysiwyg::document::{
+        validate_structure, DesignDocument, LayoutProps, NodeId,
+    };
     use native_gui_builder::wysiwyg::journal;
     use native_gui_builder::wysiwyg::preview::PreviewSession;
     use native_gui_builder::wysiwyg::shell::{EditorShell, ShellNotice};
@@ -511,8 +513,10 @@ fn main() {
                 Some(&localizer.tr(keys::RECOVERY_LATER)),
             )
             .expect("create later button");
-        ui.set_size(recover_btn, 140, 32).expect("recover button size");
-        ui.set_size(discard_btn, 140, 32).expect("discard button size");
+        ui.set_size(recover_btn, 140, 32)
+            .expect("recover button size");
+        ui.set_size(discard_btn, 140, 32)
+            .expect("discard button size");
         ui.set_size(later_btn, 120, 32).expect("later button size");
         ui.attach(prompt_window, prompt_col)
             .expect("attach recovery column");
@@ -546,7 +550,11 @@ fn main() {
         depth
     }
 
-    fn rebuild_tree(ui: &mut Ui<impl native_gui::Backend>, tree_list: WidgetId, doc: &DesignDocument) {
+    fn rebuild_tree(
+        ui: &mut Ui<impl native_gui::Backend>,
+        tree_list: WidgetId,
+        doc: &DesignDocument,
+    ) {
         let rows: Vec<String> = doc
             .nodes
             .iter()
@@ -1558,9 +1566,10 @@ fn main() {
                     // switches in place, the choice persists under app-data,
                     // and the shell re-renders the strings it can rename.
                     // Submenu titles wait for `Ui::set_submenu_text`.
-                    let Some((tag, endonym)) = native_gui_builder::wysiwyg::strings::SHIPPED_LOCALES
-                        .get(index)
-                        .copied()
+                    let Some((tag, endonym)) =
+                        native_gui_builder::wysiwyg::strings::SHIPPED_LOCALES
+                            .get(index)
+                            .copied()
                     else {
                         let _ = ui.set_text(status, "unknown locale");
                         continue;

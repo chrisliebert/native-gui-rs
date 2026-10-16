@@ -89,7 +89,10 @@ fn no_default_consumer_does_not_pull_mock_or_core_modules() {
 
     let mock = tree(Some("mock"));
     assert!(mock.contains("native-gui-mock v"), "{mock}");
-    assert!(mock.contains("native-gui-core feature \"displays\""), "{mock}");
+    assert!(
+        mock.contains("native-gui-core feature \"displays\""),
+        "{mock}"
+    );
     assert!(!mock.contains("native-gui-core feature \"full\""), "{mock}");
     assert!(!mock.contains("serde"), "{mock}");
 
@@ -131,9 +134,15 @@ fn no_default_consumer_does_not_pull_mock_or_core_modules() {
 fn cocoa_only_consumer_does_not_pull_mock_or_full_core() {
     let cocoa = tree(Some("cocoa-backend"));
     assert!(cocoa.contains("native-gui-cocoa v"), "{cocoa}");
-    assert!(cocoa.contains("native-gui-core feature \"displays\""), "{cocoa}");
+    assert!(
+        cocoa.contains("native-gui-core feature \"displays\""),
+        "{cocoa}"
+    );
     assert!(!cocoa.contains("native-gui-mock"), "{cocoa}");
     assert!(!cocoa.contains("serde"), "{cocoa}");
-    assert!(!cocoa.contains("native-gui-core feature \"full\""), "{cocoa}");
+    assert!(
+        !cocoa.contains("native-gui-core feature \"full\""),
+        "{cocoa}"
+    );
     assert_eq!(core_features(Some("cocoa-backend")), ["displays"]);
 }

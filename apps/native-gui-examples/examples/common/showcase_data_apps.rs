@@ -297,7 +297,8 @@ use http_inspector::{
 
 /// Generates a rich collection of API requests for Acme Cloud Platform.
 pub fn create_showcase_request_collection() -> RequestCollection {
-    let mut col = RequestCollection::new("Acme Cloud Platform API", "Production REST API endpoints");
+    let mut col =
+        RequestCollection::new("Acme Cloud Platform API", "Production REST API endpoints");
     col.add_request(
         HttpRequest::new(
             HttpMethod::Get,
@@ -308,13 +309,10 @@ pub fn create_showcase_request_collection() -> RequestCollection {
         .with_header("X-Tenant-Id", "tenant_east_01"),
     );
     col.add_request(
-        HttpRequest::new(
-            HttpMethod::Post,
-            "https://api.acme.cloud/v1/deployments",
-        )
-        .with_header("Content-Type", "application/json")
-        .with_header("Authorization", "Bearer sec_tok_8492048")
-        .with_body(r#"{"service": "auth-api", "version": "v2.15.0", "replicas": 4}"#),
+        HttpRequest::new(HttpMethod::Post, "https://api.acme.cloud/v1/deployments")
+            .with_header("Content-Type", "application/json")
+            .with_header("Authorization", "Bearer sec_tok_8492048")
+            .with_body(r#"{"service": "auth-api", "version": "v2.15.0", "replicas": 4}"#),
     );
     col.add_request(
         HttpRequest::new(
@@ -330,12 +328,10 @@ pub fn create_showcase_request_collection() -> RequestCollection {
         )
         .with_header("Authorization", "Bearer sec_tok_8492048"),
     );
-    col.add_request(
-        HttpRequest::new(
-            HttpMethod::Get,
-            "https://api.acme.cloud/v1/healthz",
-        ),
-    );
+    col.add_request(HttpRequest::new(
+        HttpMethod::Get,
+        "https://api.acme.cloud/v1/healthz",
+    ));
     col
 }
 
@@ -649,51 +645,134 @@ pub fn create_showcase_jobs() -> Vec<Job> {
     j1.duration = Duration::from_millis(820);
     j1.exit_code = Some(0);
     j1.log_buffer = vec![
-        LogEntry::new(StreamKind::Stdout, "    Checking native-gui-core v1.0.0 (/workspace/crates/native-gui-core)", Duration::from_millis(150)),
-        LogEntry::new(StreamKind::Stdout, "    Checking native-gui-mock v1.0.0 (/workspace/crates/native-gui-mock)", Duration::from_millis(380)),
-        LogEntry::new(StreamKind::Stdout, "    Checking Native GUI v1.0.0 (/workspace/crates/native-gui)", Duration::from_millis(610)),
-        LogEntry::new(StreamKind::Stdout, "    Finished dev [unoptimized + debuginfo] in 0.82s", Duration::from_millis(820)),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "    Checking native-gui-core v1.0.0 (/workspace/crates/native-gui-core)",
+            Duration::from_millis(150),
+        ),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "    Checking native-gui-mock v1.0.0 (/workspace/crates/native-gui-mock)",
+            Duration::from_millis(380),
+        ),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "    Checking Native GUI v1.0.0 (/workspace/crates/native-gui)",
+            Duration::from_millis(610),
+        ),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "    Finished dev [unoptimized + debuginfo] in 0.82s",
+            Duration::from_millis(820),
+        ),
     ];
 
-    let mut j2 = Job::new(JobId(2), "cargo-test", "cargo", &["test", "-p", "native-gui-core"]);
+    let mut j2 = Job::new(
+        JobId(2),
+        "cargo-test",
+        "cargo",
+        &["test", "-p", "native-gui-core"],
+    );
     j2.status = JobStatus::Running;
     j2.duration = Duration::from_millis(1450);
     j2.log_buffer = vec![
-        LogEntry::new(StreamKind::Stdout, "   Compiling native-gui-core tests v1.0.0", Duration::from_millis(400)),
-        LogEntry::new(StreamKind::Stdout, "    Finished test [unoptimized + debuginfo] in 0.95s", Duration::from_millis(950)),
-        LogEntry::new(StreamKind::Stdout, "     Running unittests src/lib.rs", Duration::from_millis(1000)),
-        LogEntry::new(StreamKind::Stdout, "test widgets::test_widget_creation ... ok", Duration::from_millis(1200)),
-        LogEntry::new(StreamKind::Stdout, "test ui::test_layout_pass ... ok", Duration::from_millis(1450)),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "   Compiling native-gui-core tests v1.0.0",
+            Duration::from_millis(400),
+        ),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "    Finished test [unoptimized + debuginfo] in 0.95s",
+            Duration::from_millis(950),
+        ),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "     Running unittests src/lib.rs",
+            Duration::from_millis(1000),
+        ),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "test widgets::test_widget_creation ... ok",
+            Duration::from_millis(1200),
+        ),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "test ui::test_layout_pass ... ok",
+            Duration::from_millis(1450),
+        ),
     ];
 
-    let mut j3 = Job::new(JobId(3), "clippy-lint", "cargo", &["clippy", "--all-targets"]);
+    let mut j3 = Job::new(
+        JobId(3),
+        "clippy-lint",
+        "cargo",
+        &["clippy", "--all-targets"],
+    );
     j3.status = JobStatus::Failed;
     j3.duration = Duration::from_millis(510);
     j3.exit_code = Some(1);
     j3.log_buffer = vec![
-        LogEntry::new(StreamKind::Stdout, "    Checking clippy lints across 3 packages...", Duration::from_millis(100)),
-        LogEntry::new(StreamKind::Stderr, "error: unneeded `return` statement", Duration::from_millis(350)),
-        LogEntry::new(StreamKind::Stderr, "  --> crates/native-gui/src/lib.rs:88:9", Duration::from_millis(360)),
-        LogEntry::new(StreamKind::Stderr, "error: could not compile `native-gui` (lib) due to 1 previous error", Duration::from_millis(510)),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "    Checking clippy lints across 3 packages...",
+            Duration::from_millis(100),
+        ),
+        LogEntry::new(
+            StreamKind::Stderr,
+            "error: unneeded `return` statement",
+            Duration::from_millis(350),
+        ),
+        LogEntry::new(
+            StreamKind::Stderr,
+            "  --> crates/native-gui/src/lib.rs:88:9",
+            Duration::from_millis(360),
+        ),
+        LogEntry::new(
+            StreamKind::Stderr,
+            "error: could not compile `native-gui` (lib) due to 1 previous error",
+            Duration::from_millis(510),
+        ),
     ];
 
     let mut j4 = Job::new(JobId(4), "code-format", "cargo", &["fmt", "--check"]);
     j4.status = JobStatus::Cancelled;
     j4.duration = Duration::from_millis(210);
     j4.log_buffer = vec![
-        LogEntry::new(StreamKind::Stdout, "Checking Rust code formatting with rustfmt...", Duration::from_millis(50)),
-        LogEntry::new(StreamKind::System, "Execution stopped by user cancellation request", Duration::from_millis(210)),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "Checking Rust code formatting with rustfmt...",
+            Duration::from_millis(50),
+        ),
+        LogEntry::new(
+            StreamKind::System,
+            "Execution stopped by user cancellation request",
+            Duration::from_millis(210),
+        ),
     ];
 
     let j5 = Job::new(JobId(5), "doc-build", "cargo", &["doc", "--no-deps"]);
 
-    let mut j6 = Job::new(JobId(6), "backlog-check", "python3", &["scripts/check_backlog.py"]);
+    let mut j6 = Job::new(
+        JobId(6),
+        "backlog-check",
+        "python3",
+        &["scripts/check_backlog.py"],
+    );
     j6.status = JobStatus::Succeeded;
     j6.duration = Duration::from_millis(120);
     j6.exit_code = Some(0);
     j6.log_buffer = vec![
-        LogEntry::new(StreamKind::Stdout, "Validating docs/backlog.md table hygiene...", Duration::from_millis(40)),
-        LogEntry::new(StreamKind::Stdout, "Verified 8 columns per row, unique IDs, contiguous table — clean.", Duration::from_millis(120)),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "Validating docs/backlog.md table hygiene...",
+            Duration::from_millis(40),
+        ),
+        LogEntry::new(
+            StreamKind::Stdout,
+            "Verified 8 columns per row, unique IDs, contiguous table — clean.",
+            Duration::from_millis(120),
+        ),
     ];
 
     vec![j1, j2, j3, j4, j5, j6]
@@ -729,10 +808,7 @@ impl JobRunnerApp {
         Ok(ids.window)
     }
 
-    fn editor_values<B: Backend>(
-        ui: &Ui<B>,
-        ids: &JobRunnerWidgetIds,
-    ) -> (String, String, String) {
+    fn editor_values<B: Backend>(ui: &Ui<B>, ids: &JobRunnerWidgetIds) -> (String, String, String) {
         let text = |id| {
             ui.widget(id)
                 .and_then(|spec| spec.text.clone())
@@ -771,7 +847,10 @@ impl JobRunnerApp {
                 ui.set_text(ids.job_name_input, "")?;
                 ui.set_text(ids.job_command_input, "")?;
                 ui.set_text(ids.job_args_input, "")?;
-                ui.set_text(ids.status_label, "Enter a name, command, and optional arguments.")?;
+                ui.set_text(
+                    ids.status_label,
+                    "Enter a name, command, and optional arguments.",
+                )?;
             }
             UiEvent::Clicked { widget_id } if *widget_id == ids.add_job_btn => {
                 let (name, command, args) = Self::editor_values(ui, &ids);
@@ -832,7 +911,10 @@ impl JobRunnerApp {
                     ui.set_text(ids.job_name_input, "")?;
                     ui.set_text(ids.job_command_input, "")?;
                     ui.set_text(ids.job_args_input, "")?;
-                    ui.set_text(ids.status_label, "Enter a name, command, and optional arguments.")?;
+                    ui.set_text(
+                        ids.status_label,
+                        "Enter a name, command, and optional arguments.",
+                    )?;
                 } else if *item_id == menu.mi_add_job {
                     let (name, command, args) = Self::editor_values(ui, &ids);
                     match self.runner.add_job(&name, &command, &args) {
@@ -1359,8 +1441,10 @@ out | build finished successfully";
                             status,
                             log: log_widget,
                         };
-                        let plan = ProcessPlan::Real(CommandSpec::new("echo", &["process", "started"]));
-                        let handle = process_monitor::spawn_run(proxy.clone(), token.clone(), targets, plan);
+                        let plan =
+                            ProcessPlan::Real(CommandSpec::new("echo", &["process", "started"]));
+                        let handle =
+                            process_monitor::spawn_run(proxy.clone(), token.clone(), targets, plan);
                         self.running = Some(RunningProcess { token, handle });
                     }
                 }

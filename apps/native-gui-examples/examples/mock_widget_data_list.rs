@@ -20,8 +20,10 @@ fn main() {
     ui.attach(container, data_list)
         .expect("data list should be attached to container");
     ui.set_min_size(data_list, 320, 180).expect("min size");
-    ui.set_flex_grow(container, 1.0).expect("container should grow");
-    ui.set_flex_grow(data_list, 1.0).expect("data list should grow");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
+    ui.set_flex_grow(data_list, 1.0)
+        .expect("data list should grow");
 
     ui.set_data_list_items(
         data_list,

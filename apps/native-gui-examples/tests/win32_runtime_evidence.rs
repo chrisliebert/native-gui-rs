@@ -42,7 +42,8 @@ mod win32_evidence {
         let mut browser = ExampleBrowser::new(root.clone());
         browser.dry_run = true;
 
-        let backend = Win32Backend::new("native_gui.test.b807_example_browser").expect("win32 backend");
+        let backend =
+            Win32Backend::new("native_gui.test.b807_example_browser").expect("win32 backend");
         let mut ui = Ui::new(backend);
 
         // 1. Window creation and UI build
@@ -231,8 +232,8 @@ mod win32_evidence {
         ui.remove(window).expect("remove window");
 
         // 5. Verify platform_backend::run_event_loop closes cleanly
-        let loop_backend =
-            platform_backend::make_backend("native_gui.test.b821_event_loop").expect("backend for loop");
+        let loop_backend = platform_backend::make_backend("native_gui.test.b821_event_loop")
+            .expect("backend for loop");
         let mut loop_ui = Ui::new(loop_backend);
         let loop_window = loop_ui
             .create(WidgetKind::Window, Some("EventLoopShutdownTest"))
@@ -469,25 +470,36 @@ mod win32_evidence {
 
         let window = ui.create(WidgetKind::Window, Some("WYSIWYG")).unwrap();
         let column = ui.create(WidgetKind::Container, None).unwrap();
-        ui.set_container_direction(column, ContainerDirection::Vertical).unwrap();
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .unwrap();
 
         let toolbar = ui.create(WidgetKind::Toolbar, None).unwrap();
-        let open_button = ui.create(WidgetKind::FileChooserDialog, Some("Open")).unwrap();
-        let rust_export_folder = ui.create(WidgetKind::FileChooserDialog, Some("Rust")).unwrap();
-        let project_export_folder = ui.create(WidgetKind::FileChooserDialog, Some("Project")).unwrap();
+        let open_button = ui
+            .create(WidgetKind::FileChooserDialog, Some("Open"))
+            .unwrap();
+        let rust_export_folder = ui
+            .create(WidgetKind::FileChooserDialog, Some("Rust"))
+            .unwrap();
+        let project_export_folder = ui
+            .create(WidgetKind::FileChooserDialog, Some("Project"))
+            .unwrap();
 
         let tab_strip = ui.create(WidgetKind::Tabs, None).unwrap();
-        let split = ui.create_with(WidgetKind::SplitPane, |spec| {
-            spec.split_ratio = Some(native_gui_builder::wysiwyg::layout::SPLIT_RATIO);
-        }).unwrap();
+        let split = ui
+            .create_with(WidgetKind::SplitPane, |spec| {
+                spec.split_ratio = Some(native_gui_builder::wysiwyg::layout::SPLIT_RATIO);
+            })
+            .unwrap();
         let left_col = ui.create(WidgetKind::Container, None).unwrap();
-        ui.set_container_direction(left_col, ContainerDirection::Vertical).unwrap();
+        ui.set_container_direction(left_col, ContainerDirection::Vertical)
+            .unwrap();
         let palette = ui.create(WidgetKind::DataList, None).unwrap();
         let tree_list = ui.create(WidgetKind::DataList, None).unwrap();
         let recents_list = ui.create(WidgetKind::DataList, None).unwrap();
 
         let center = ui.create(WidgetKind::Container, None).unwrap();
-        ui.set_container_direction(center, ContainerDirection::Vertical).unwrap();
+        ui.set_container_direction(center, ContainerDirection::Vertical)
+            .unwrap();
         let canvas_viewport = ui.create(WidgetKind::Container, None).unwrap();
         let canvas = ui.create(WidgetKind::Canvas, None).unwrap();
 
@@ -524,7 +536,10 @@ mod win32_evidence {
         ui.set_size(window, 960, 600).unwrap();
 
         use native_gui::Backend;
-        eprintln!("natural_size(tab_strip): {:?}", ui.backend().natural_size(tab_strip));
+        eprintln!(
+            "natural_size(tab_strip): {:?}",
+            ui.backend().natural_size(tab_strip)
+        );
         eprintln!("min_tabs_height: {:?}", ui.min_tabs_height(tab_strip));
         let editor_widgets = native_gui_builder::wysiwyg::layout::EditorWidgets {
             window,
@@ -545,7 +560,8 @@ mod win32_evidence {
             toggle: inspector_toggle,
             status,
         };
-        native_gui_builder::wysiwyg::layout::apply_editor_layout(&mut ui, editor_widgets, 960, 600).unwrap();
+        native_gui_builder::wysiwyg::layout::apply_editor_layout(&mut ui, editor_widgets, 960, 600)
+            .unwrap();
         ui.show(window).unwrap();
 
         let tabs_spec = ui.widget(tab_strip).unwrap();

@@ -20,7 +20,8 @@ struct TestDir(PathBuf);
 impl TestDir {
     fn new() -> Self {
         let id = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("native-gui-csv-query-{}-{id}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("native-gui-csv-query-{}-{id}", std::process::id()));
         fs::create_dir(&path).expect("create test directory");
         Self(path)
     }
@@ -213,8 +214,7 @@ fn csv_query_numeric_column_sorts_by_semantic_value_not_lexicographically() {
     assert_eq!(inferred, ColumnSortType::Number);
 
     // Ascending: ItemB (2), ItemC (9), ItemA (10)
-    let mut job =
-        SortJob::new(&document, &scratch, 1, SortDirection::Ascending).expect("sort job");
+    let mut job = SortJob::new(&document, &scratch, 1, SortDirection::Ascending).expect("sort job");
     while !job
         .step(&mut document, 10, &cancellation)
         .expect("step")
@@ -240,4 +240,3 @@ fn csv_query_numeric_column_sorts_by_semantic_value_not_lexicographically() {
     assert_eq!(proj_desc.get(1, &cancellation).unwrap(), RecordId::new(3)); // ItemC (9)
     assert_eq!(proj_desc.get(2, &cancellation).unwrap(), RecordId::new(2)); // ItemB (2)
 }
-

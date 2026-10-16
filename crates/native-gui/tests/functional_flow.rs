@@ -3585,7 +3585,9 @@ fn functional_autoclose_env_contract_bounds_a_mock_run() {
 fn functional_toolbar_button_labels_sufficient_geometry_b_1143() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
-    let window = ui.create(WidgetKind::Window, Some("Toolbar Geometry")).unwrap();
+    let window = ui
+        .create(WidgetKind::Window, Some("Toolbar Geometry"))
+        .unwrap();
     ui.set_size(window, 1040, 680).unwrap();
 
     let open_btn = ui
@@ -3631,4 +3633,3 @@ fn functional_toolbar_button_labels_sufficient_geometry_b_1143() {
     assert_eq!(args_spec.text.as_deref(), Some("Args (space-separated):"));
     assert!(args_spec.size.unwrap().0 >= 180);
 }
-

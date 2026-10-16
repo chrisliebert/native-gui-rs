@@ -64,4 +64,3 @@ fn test_individual_scenarios() {
         );
     }
 }
-

@@ -184,7 +184,10 @@ pub fn capture_scenario_file_chooser() -> GuiResult<CaptureImage> {
         WidgetKind::FileChooserDialog,
         Some("Select Source Code (*.rs, *.toml)"),
     )?;
-    ui.set_text(chooser, "C:\\Users\\cbert\\Projects\\native-gui-rs\\src\\main.rs")?;
+    ui.set_text(
+        chooser,
+        "C:\\Users\\cbert\\Projects\\native-gui-rs\\src\\main.rs",
+    )?;
     ui.set_layout_root(window)?;
     ui.attach(window, chooser)?;
     ui.show(window)?;

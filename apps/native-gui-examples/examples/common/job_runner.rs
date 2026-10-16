@@ -1351,7 +1351,10 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.set_container_gap(header_row, 12)?;
     ui.attach(root, header_row)?;
 
-    let title_label = ui.create(WidgetKind::Label, Some("native-gui Job Runner & Build Dashboard"))?;
+    let title_label = ui.create(
+        WidgetKind::Label,
+        Some("native-gui Job Runner & Build Dashboard"),
+    )?;
     ui.attach(header_row, title_label)?;
     ui.set_size(title_label, 280, 24)?;
 

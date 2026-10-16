@@ -88,8 +88,7 @@ impl FileIdentity {
         if success == 0 {
             return Err(io::Error::last_os_error());
         }
-        let file_index =
-            ((info.n_file_index_high as u64) << 32) | (info.n_file_index_low as u64);
+        let file_index = ((info.n_file_index_high as u64) << 32) | (info.n_file_index_low as u64);
         Ok(Self {
             dev: info.dw_volume_serial_number as u64,
             ino: file_index,
@@ -127,8 +126,12 @@ impl FileIdentity {
                 .read(true)
                 .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
                 .open(path)
-                .map_err(|e| GuardedRenameError::Io(format!("Open for identity {}: {e}", path.display())))?;
-            Self::from_file(&file).map_err(|e| GuardedRenameError::Io(format!("Get identity {}: {e}", path.display())))
+                .map_err(|e| {
+                    GuardedRenameError::Io(format!("Open for identity {}: {e}", path.display()))
+                })?;
+            Self::from_file(&file).map_err(|e| {
+                GuardedRenameError::Io(format!("Get identity {}: {e}", path.display()))
+            })
         }
 
         #[cfg(not(any(unix, windows)))]
@@ -254,9 +257,7 @@ impl AnchoredDirectory {
                 .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
                 .open(path)
         }
-        .map_err(|e| {
-            GuardedRenameError::Io(format!("Open directory {}: {e}", path.display()))
-        })?;
+        .map_err(|e| GuardedRenameError::Io(format!("Open directory {}: {e}", path.display())))?;
 
         #[cfg(not(windows))]
         let dir_file = File::open(path).map_err(|e| {

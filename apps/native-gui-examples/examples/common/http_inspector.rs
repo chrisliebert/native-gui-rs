@@ -564,9 +564,19 @@ impl HttpTransport {
         if parsed.host == "api.acme.cloud" {
             let mut timeline = RequestTimeline::new();
             timeline.record(TimelinePhase::Queued, 0, 0, "Request queued");
-            timeline.record(TimelinePhase::Connecting, 5, 5, "Connected to api.acme.cloud:80");
+            timeline.record(
+                TimelinePhase::Connecting,
+                5,
+                5,
+                "Connected to api.acme.cloud:80",
+            );
             timeline.record(TimelinePhase::Sending, 8, 3, "Sent HTTP request");
-            timeline.record(TimelinePhase::WaitingTtfb, 24, 16, "Received 200 OK headers");
+            timeline.record(
+                TimelinePhase::WaitingTtfb,
+                24,
+                16,
+                "Received 200 OK headers",
+            );
             timeline.record(TimelinePhase::Receiving, 32, 8, "Downloaded 412 bytes body");
             timeline.record(TimelinePhase::Completed, 32, 0, "Request complete");
             timeline.dns_connect_ms = 5;
@@ -576,8 +586,7 @@ impl HttpTransport {
             timeline.total_duration_ms = 32;
 
             let body_text = match parsed.path_and_query.as_str() {
-                p if p.contains("metrics") => {
-                    r#"{
+                p if p.contains("metrics") => r#"{
   "window": "1h",
   "cpu_percent": {
     "avg": 24.5,
@@ -586,10 +595,9 @@ impl HttpTransport {
   },
   "memory_mb": 1420,
   "requests_per_sec": 842.3
-}"#.to_string()
-                }
-                _ => {
-                    r#"{
+}"#
+                .to_string(),
+                _ => r#"{
   "status": "success",
   "deployment_id": "dep_prod_99214",
   "service": "auth-api",
@@ -602,8 +610,8 @@ impl HttpTransport {
   },
   "uptime_seconds": 184200,
   "last_deployed_at": "2026-10-11T12:00:00Z"
-}"#.to_string()
-                }
+}"#
+                .to_string(),
             };
             let size = body_text.len();
             return Ok(HttpResponse {

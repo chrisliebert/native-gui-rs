@@ -1464,7 +1464,9 @@ fn main() {
                         closed = true;
                     }
                 }
-                native_gui::UiEvent::Toggled { widget_id, checked } if widget_id == spin_checkbox => {
+                native_gui::UiEvent::Toggled { widget_id, checked }
+                    if widget_id == spin_checkbox =>
+                {
                     renderer.set_spinning(checked);
                 }
                 native_gui::UiEvent::SelectionChanged {

@@ -277,7 +277,11 @@ fn todo_board_layout_keeps_header_and_add_row_above_columns() {
         "column list {column_list:?} overlaps its header {column_header:?}"
     );
 
-    for col in [board.widgets.todo, board.widgets.in_progress, board.widgets.done] {
+    for col in [
+        board.widgets.todo,
+        board.widgets.in_progress,
+        board.widgets.done,
+    ] {
         let header = rect(col.header);
         let action_row = rect(parent(col.move_left));
         let move_left = rect(col.move_left);
@@ -305,10 +309,7 @@ fn todo_board_layout_keeps_header_and_add_row_above_columns() {
             move_right.height >= 24.0,
             "move_right button collapsed: {move_right:?}"
         );
-        assert!(
-            delete.height >= 24.0,
-            "delete button collapsed: {delete:?}"
-        );
+        assert!(delete.height >= 24.0, "delete button collapsed: {delete:?}");
     }
 }
 
@@ -316,17 +317,26 @@ fn todo_board_layout_keeps_header_and_add_row_above_columns() {
 fn sample_editor_fixtures_are_rich() {
     // 1. Notepad sample text: multi-paragraph, keyword-rich
     let text = sample_notepad_text();
-    assert!(text.lines().count() >= 8, "notepad text should have multiple paragraphs");
+    assert!(
+        text.lines().count() >= 8,
+        "notepad text should have multiple paragraphs"
+    );
     assert!(text.contains("native") && text.contains("Rust"));
 
     // 2. MarkPad sample markdown: structured with headings, lists, table
     let md = sample_markdown();
-    assert!(md.lines().count() >= 15, "markdown should have rich structure");
+    assert!(
+        md.lines().count() >= 15,
+        "markdown should have rich structure"
+    );
     assert!(md.contains("# ") && md.contains("## ") && md.contains("|"));
 
     // 3. WYSIWYG document: valid design with multiple controls
     let doc = sample_wysiwyg_document();
-    assert!(doc.nodes.len() >= 6, "design document should have several nodes");
+    assert!(
+        doc.nodes.len() >= 6,
+        "design document should have several nodes"
+    );
     assert!(native_gui_builder::wysiwyg::document::validate_structure(&doc).is_empty());
 
     // 4. Paint document: 800x600 with drawn geometry
@@ -336,12 +346,18 @@ fn sample_editor_fixtures_are_rich() {
     let pixels = paint.image().pixels();
     // Verify non-white pixels are present
     let non_white = pixels.chunks_exact(4).any(|p| p != [255, 255, 255, 255]);
-    assert!(non_white, "paint canvas must contain drawn shapes, not empty white");
+    assert!(
+        non_white,
+        "paint canvas must contain drawn shapes, not empty white"
+    );
 
     // 5. TodoBoard state: populated across all columns
     let todo = sample_todo_state();
     assert!(!todo.todo.is_empty(), "To Do column must have tasks");
-    assert!(!todo.in_progress.is_empty(), "In Progress column must have tasks");
+    assert!(
+        !todo.in_progress.is_empty(),
+        "In Progress column must have tasks"
+    );
     assert!(!todo.done.is_empty(), "Done column must have tasks");
     let (done, total) = todo.progress();
     assert_eq!(total, 8);

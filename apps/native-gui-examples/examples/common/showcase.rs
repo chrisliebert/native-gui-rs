@@ -226,7 +226,10 @@ impl<B: Backend, A: App<B> + 'static> App<B> for Showcased<A> {
         let window = self.inner.build(ui)?;
         if let Some(id) = self.step.take() {
             let step = self.tour.step(&id).ok_or_else(|| {
-                native_gui::GuiError::Backend(format!("{}: unknown showcase step '{id}'", self.tour.app))
+                native_gui::GuiError::Backend(format!(
+                    "{}: unknown showcase step '{id}'",
+                    self.tour.app
+                ))
             })?;
             replay(&mut self.inner, ui, step, |app, ui, event| {
                 app.update(ui, event).map(|_| ())
