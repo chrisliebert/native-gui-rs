@@ -164,10 +164,8 @@ fn main() {
                     running = false;
                 }
             }
-            UiEvent::WindowClosed { widget_id } => {
-                if widget_id == window {
-                    running = false;
-                }
+            UiEvent::WindowClosed { widget_id } if widget_id == window => {
+                running = false;
             }
             _ => {}
         })
