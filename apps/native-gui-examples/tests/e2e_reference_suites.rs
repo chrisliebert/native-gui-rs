@@ -7,8 +7,8 @@
 #![cfg(feature = "e2e")]
 
 #[allow(dead_code)]
-#[path = "../examples/common/textpad_core.rs"]
-mod textpad_core;
+#[path = "../examples/common/text_editor_core.rs"]
+mod text_editor_core;
 
 #[allow(dead_code)]
 #[path = "../examples/common/todo_board.rs"]
@@ -33,7 +33,7 @@ struct TextpadAppState {
     open_btn: WidgetId,
     save_btn: WidgetId,
     save_as_btn: WidgetId,
-    doc: textpad_core::Document,
+    doc: text_editor_core::Document,
     last_event_idx: usize,
 }
 
@@ -115,7 +115,7 @@ impl TextpadAppState {
             open_btn,
             save_btn,
             save_as_btn,
-            doc: textpad_core::Document::new(),
+            doc: text_editor_core::Document::new(),
             last_event_idx: 0,
         })
     }
