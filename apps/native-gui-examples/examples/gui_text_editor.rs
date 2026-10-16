@@ -493,8 +493,16 @@ fn main() {
                         .gap(8.0, 8.0)
                         .bg_color(Color::rgb(220, 220, 220)),
                 )
-                .child(TextArea::new(&initial_text).bind_id(&mut text_area).flex_grow(1.0))
-                .child(Label::new(&initial_status).bind_id(&mut status_label).padding(6.0)),
+                .child(
+                    TextArea::new(&initial_text)
+                        .bind_id(&mut text_area)
+                        .flex_grow(1.0),
+                )
+                .child(
+                    Label::new(&initial_status)
+                        .bind_id(&mut status_label)
+                        .padding(6.0),
+                ),
         );
 
     ui.render(&mut app)

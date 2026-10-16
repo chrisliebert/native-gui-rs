@@ -26,7 +26,8 @@ pub fn build(ui: &mut Ui<MockBackend>) -> (WidgetId, WidgetId, WidgetId, usize) 
         .child(node_status)
         .child(node_remember)
         .bind_id(&mut panel);
-    let node_zoom = native_gui::declarative::Node::new(native_gui::WidgetKind::Slider).bind_id(&mut zoom);
+    let node_zoom =
+        native_gui::declarative::Node::new(native_gui::WidgetKind::Slider).bind_id(&mut zoom);
     let mut node_root = native_gui::declarative::Node::new(native_gui::WidgetKind::Window)
         .text("Node demo")
         .child(node_panel)

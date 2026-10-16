@@ -38,7 +38,10 @@ fn test_lifecycle_tree_synchronization() {
 
     assert_eq!(ui.layout_tree.parent(b1_node).unwrap(), Some(c_node));
     assert_eq!(ui.layout_tree.parent(b2_node).unwrap(), Some(c_node));
-    assert_eq!(ui.layout_tree.children(c_node).unwrap(), &[b1_node, b2_node]);
+    assert_eq!(
+        ui.layout_tree.children(c_node).unwrap(),
+        &[b1_node, b2_node]
+    );
 
     // Show / Hide
     ui.hide(btn1).unwrap();
@@ -80,13 +83,15 @@ fn test_style_mutation_synchronization() {
     let node = ui.layout_nodes[&container];
 
     // Direction
-    ui.set_container_direction(container, ContainerDirection::Horizontal).unwrap();
+    ui.set_container_direction(container, ContainerDirection::Horizontal)
+        .unwrap();
     assert_eq!(
         ui.layout_tree.style(node).unwrap().flex_direction,
         native_gui_core::layout::FlexDirection::Row
     );
 
-    ui.set_container_direction(container, ContainerDirection::Vertical).unwrap();
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .unwrap();
     assert_eq!(
         ui.layout_tree.style(node).unwrap().flex_direction,
         native_gui_core::layout::FlexDirection::Column
@@ -155,7 +160,8 @@ fn test_compute_layout_owned_engine_basic_flex() {
     ui.attach(container, b1).unwrap();
     ui.attach(container, b2).unwrap();
 
-    ui.set_container_direction(container, ContainerDirection::Horizontal).unwrap();
+    ui.set_container_direction(container, ContainerDirection::Horizontal)
+        .unwrap();
     ui.set_container_gap(container, 10).unwrap();
     ui.set_container_padding(container, 5).unwrap();
 
@@ -208,7 +214,8 @@ fn test_compute_layout_owned_flex_grow_distribution() {
     ui.attach(container, left_pane).unwrap();
     ui.attach(container, right_pane).unwrap();
 
-    ui.set_container_direction(container, ContainerDirection::Horizontal).unwrap();
+    ui.set_container_direction(container, ContainerDirection::Horizontal)
+        .unwrap();
     ui.set_container_gap(container, 0).unwrap();
     ui.set_container_padding(container, 0).unwrap();
 
@@ -246,7 +253,8 @@ fn test_compute_layout_hidden_widget_collapses() {
     ui.attach(container, b2).unwrap();
     ui.attach(container, b3).unwrap();
 
-    ui.set_container_direction(container, ContainerDirection::Horizontal).unwrap();
+    ui.set_container_direction(container, ContainerDirection::Horizontal)
+        .unwrap();
     ui.set_container_gap(container, 10).unwrap();
     ui.set_container_padding(container, 0).unwrap();
 

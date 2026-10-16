@@ -14,7 +14,9 @@ mod calculator_core;
 use std::collections::HashMap;
 use std::time::Duration;
 
-use native_gui::e2e::{BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry};
+use native_gui::e2e::{
+    BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry,
+};
 use native_gui::{ContainerDirection, GuiResult, UiEvent, WidgetId, WidgetKind};
 
 struct CalculatorAppState {

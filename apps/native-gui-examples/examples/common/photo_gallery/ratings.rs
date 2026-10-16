@@ -321,7 +321,8 @@ mod tests {
 
     #[test]
     fn prune_missing_drops_vanished_files() {
-        let root = std::env::temp_dir().join(format!("native-gui-gallery-prune-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("native-gui-gallery-prune-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).expect("dirs");
         let kept = root.join("kept.jpg");

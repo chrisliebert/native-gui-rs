@@ -24,7 +24,9 @@ use native_gui_core::{
     WidgetSpec, WindowCapabilities, WindowOptions, WindowRole,
 };
 
-pub use native_gui_core::image_resource::{AnimationData, AnimationFrame, AnimationResourceId, LoopCount};
+pub use native_gui_core::image_resource::{
+    AnimationData, AnimationFrame, AnimationResourceId, LoopCount,
+};
 
 /// One frame of the scripted modal-loop stack (TEST-006, B-520).
 ///
@@ -522,13 +524,13 @@ impl MockBackend {
                 )));
             }
         }
-        let next = self
-            .next_animation_resource_id
-            .checked_add(1)
-            .ok_or(GuiError::ResourceExhausted {
-                operation: "animation resource id allocation",
-                code: None,
-            })?;
+        let next =
+            self.next_animation_resource_id
+                .checked_add(1)
+                .ok_or(GuiError::ResourceExhausted {
+                    operation: "animation resource id allocation",
+                    code: None,
+                })?;
         let resource_id = AnimationResourceId(next);
         self.next_animation_resource_id = next;
         self.animation_resources.insert(resource_id, data.clone());
@@ -776,11 +778,10 @@ impl MockBackend {
         if let Some(state) = self.active_animations.get_mut(&widget_id) {
             if state.playing && state.paused && !state.finished {
                 let delay = state.remaining_in_frame.take().unwrap_or(Duration::ZERO);
-                state.next_deadline = Some(
-                    self.virtual_now
-                        .checked_add(delay)
-                        .ok_or_else(|| GuiError::Backend("Mock animation deadline overflow".to_owned()))?,
-                );
+                state.next_deadline =
+                    Some(self.virtual_now.checked_add(delay).ok_or_else(|| {
+                        GuiError::Backend("Mock animation deadline overflow".to_owned())
+                    })?);
                 state.paused = false;
             }
         }
@@ -1613,7 +1614,9 @@ impl MockBackend {
 
     /// Cell selection recorded by `set_data_grid_selection`.
     pub fn data_grid_selection(&self, widget_id: WidgetId) -> Option<&[(usize, usize)]> {
-        self.data_grid_selections.get(&widget_id).map(|s| s.as_slice())
+        self.data_grid_selections
+            .get(&widget_id)
+            .map(|s| s.as_slice())
     }
 
     /// Injects the reported OS light/dark preference (CAP-004c).
@@ -3962,4 +3965,3 @@ mod tests {
         );
     }
 }
-

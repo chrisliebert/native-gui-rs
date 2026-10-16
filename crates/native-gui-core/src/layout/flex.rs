@@ -21,8 +21,8 @@ use crate::layout::box_sizing::{
     resolve_dimension, resolve_margin, BoxConstraints, STRICT_TOLERANCE_PX,
 };
 use crate::layout::{
-    AlignContent, AlignItems, AlignSelf, AvailableSpace, Dimension, Display, FlexDirection, FlexWrap,
-    JustifyContent, LayoutNodeId, LayoutRect, LengthPercentage, Point, Rect, Size, Style,
+    AlignContent, AlignItems, AlignSelf, AvailableSpace, Dimension, Display, FlexDirection,
+    FlexWrap, JustifyContent, LayoutNodeId, LayoutRect, LengthPercentage, Point, Rect, Size, Style,
 };
 
 /// Converts container [`AlignItems`] to equivalent item [`AlignSelf`].
@@ -125,7 +125,10 @@ pub fn compute_single_line_flex(
         let mut results = Vec::with_capacity(children.len());
         for (i, (id, _, _)) in children.iter().enumerate() {
             if hidden_indices.contains(&i) {
-                results.push((*id, LayoutRect::new(content_origin.x, content_origin.y, 0.0, 0.0)));
+                results.push((
+                    *id,
+                    LayoutRect::new(content_origin.x, content_origin.y, 0.0, 0.0),
+                ));
             } else if let Some(placed) = active_iter.next() {
                 results.push(placed);
             }
@@ -174,23 +177,19 @@ pub fn compute_single_line_flex(
             (hypothetical.height, hypothetical.width)
         };
 
-        let (basis, min_main, max_main) = resolve_main_constraints(
-            style,
-            inner_main,
-            is_row,
-            hypo_main,
-        );
+        let (basis, min_main, max_main) =
+            resolve_main_constraints(style, inner_main, is_row, hypo_main);
 
-        let (min_cross, max_cross) = resolve_cross_constraints(
-            style,
-            inner_cross,
-            is_row,
-        );
+        let (min_cross, max_cross) = resolve_cross_constraints(style, inner_cross, is_row);
 
         let target_main = BoxConstraints::clamp_dimension(
             basis,
             Some(min_main),
-            if max_main.is_finite() { Some(max_main) } else { None },
+            if max_main.is_finite() {
+                Some(max_main)
+            } else {
+                None
+            },
         );
 
         items.push(FlexItem {
@@ -213,7 +212,13 @@ pub fn compute_single_line_flex(
     resolve_flexible_lengths(&mut items, inner_main, gap_main);
 
     // 3. Cross-axis sizing
-    resolve_cross_axis_sizes(&mut items, container_style, inner_cross, is_row, available_space);
+    resolve_cross_axis_sizes(
+        &mut items,
+        container_style,
+        inner_cross,
+        is_row,
+        available_space,
+    );
 
     // 4. Main-axis positioning and alignment
     let placements = position_flex_items(
@@ -263,7 +268,10 @@ pub fn compute_multi_line_flex(
         let mut results = Vec::with_capacity(children.len());
         for (i, (id, _, _)) in children.iter().enumerate() {
             if hidden_indices.contains(&i) {
-                results.push((*id, LayoutRect::new(content_origin.x, content_origin.y, 0.0, 0.0)));
+                results.push((
+                    *id,
+                    LayoutRect::new(content_origin.x, content_origin.y, 0.0, 0.0),
+                ));
             } else if let Some(placed) = active_iter.next() {
                 results.push(placed);
             }
@@ -341,23 +349,19 @@ pub fn compute_multi_line_flex(
             (hypothetical.height, hypothetical.width)
         };
 
-        let (basis, min_main, max_main) = resolve_main_constraints(
-            style,
-            inner_main,
-            is_row,
-            hypo_main,
-        );
+        let (basis, min_main, max_main) =
+            resolve_main_constraints(style, inner_main, is_row, hypo_main);
 
-        let (min_cross, max_cross) = resolve_cross_constraints(
-            style,
-            inner_cross,
-            is_row,
-        );
+        let (min_cross, max_cross) = resolve_cross_constraints(style, inner_cross, is_row);
 
         let target_main = BoxConstraints::clamp_dimension(
             basis,
             Some(min_main),
-            if max_main.is_finite() { Some(max_main) } else { None },
+            if max_main.is_finite() {
+                Some(max_main)
+            } else {
+                None
+            },
         );
 
         items.push(FlexItem {
@@ -424,27 +428,51 @@ pub fn compute_multi_line_flex(
         // Determine item cross sizes and find max outer cross size of the line
         let mut max_line_cross = 0.0f32;
         for item in line.iter_mut() {
-            let cross_dim = if is_row { item.style.size.height } else { item.style.size.width };
+            let cross_dim = if is_row {
+                item.style.size.height
+            } else {
+                item.style.size.width
+            };
             if !cross_dim.is_auto() {
                 let resolved = resolve_dimension(cross_dim, AvailableSpace::Definite(inner_cross));
                 if let Some(val) = resolved {
                     item.target_cross = BoxConstraints::clamp_dimension(
                         val,
                         Some(item.min_cross),
-                        if item.max_cross.is_finite() { Some(item.max_cross) } else { None },
+                        if item.max_cross.is_finite() {
+                            Some(item.max_cross)
+                        } else {
+                            None
+                        },
                     );
                 } else {
                     item.target_cross = BoxConstraints::clamp_dimension(
-                        if is_row { item.hypothetical.height } else { item.hypothetical.width },
+                        if is_row {
+                            item.hypothetical.height
+                        } else {
+                            item.hypothetical.width
+                        },
                         Some(item.min_cross),
-                        if item.max_cross.is_finite() { Some(item.max_cross) } else { None },
+                        if item.max_cross.is_finite() {
+                            Some(item.max_cross)
+                        } else {
+                            None
+                        },
                     );
                 }
             } else {
                 item.target_cross = BoxConstraints::clamp_dimension(
-                    if is_row { item.hypothetical.height } else { item.hypothetical.width },
+                    if is_row {
+                        item.hypothetical.height
+                    } else {
+                        item.hypothetical.width
+                    },
                     Some(item.min_cross),
-                    if item.max_cross.is_finite() { Some(item.max_cross) } else { None },
+                    if item.max_cross.is_finite() {
+                        Some(item.max_cross)
+                    } else {
+                        None
+                    },
                 );
             }
 
@@ -463,10 +491,15 @@ pub fn compute_multi_line_flex(
     let total_line_gaps = (num_lines.saturating_sub(1) as f32) * gap_cross;
     let free_cross = inner_cross - total_lines_cross - total_line_gaps;
 
-    let align_content = container_style.align_content.unwrap_or(AlignContent::Stretch);
+    let align_content = container_style
+        .align_content
+        .unwrap_or(AlignContent::Stretch);
 
     // If align_content is Stretch and there is positive free cross space, distribute to lines
-    if align_content == AlignContent::Stretch && free_cross > STRICT_TOLERANCE_PX && inner_cross > 0.0 {
+    if align_content == AlignContent::Stretch
+        && free_cross > STRICT_TOLERANCE_PX
+        && inner_cross > 0.0
+    {
         let extra_per_line = free_cross / num_lines as f32;
         for sz in &mut line_cross_sizes {
             *sz += extra_per_line;
@@ -518,7 +551,8 @@ pub fn compute_multi_line_flex(
             total_lines_cross + total_line_gaps
         };
         for i in 0..num_lines {
-            line_cross_positions[i] = (total_extent - (line_cross_positions[i] + line_cross_sizes[i])).max(0.0);
+            line_cross_positions[i] =
+                (total_extent - (line_cross_positions[i] + line_cross_sizes[i])).max(0.0);
         }
     }
 
@@ -532,7 +566,11 @@ pub fn compute_multi_line_flex(
         // Apply item cross stretch within this line
         for item in line.iter_mut() {
             let item_align = effective_align_self(&item.style, container_style);
-            let cross_dim = if is_row { item.style.size.height } else { item.style.size.width };
+            let cross_dim = if is_row {
+                item.style.size.height
+            } else {
+                item.style.size.width
+            };
 
             if cross_dim.is_auto()
                 && item.style.aspect_ratio.is_none()
@@ -550,7 +588,11 @@ pub fn compute_multi_line_flex(
                 item.target_cross = BoxConstraints::clamp_dimension(
                     stretched,
                     Some(item.min_cross),
-                    if item.max_cross.is_finite() { Some(item.max_cross) } else { None },
+                    if item.max_cross.is_finite() {
+                        Some(item.max_cross)
+                    } else {
+                        None
+                    },
                 );
             }
         }
@@ -621,19 +663,18 @@ pub fn compute_multi_line_flex(
     Ok(results)
 }
 
-fn resolve_gaps(
-    style: &Style,
-    inner_main: f32,
-    inner_cross: f32,
-    is_row: bool,
-) -> (f32, f32) {
+fn resolve_gaps(style: &Style, inner_main: f32, inner_cross: f32, is_row: bool) -> (f32, f32) {
     let gap_w = match style.gap.width {
         LengthPercentage::Length(px) => px.max(0.0),
-        LengthPercentage::Percent(p) => (if is_row { inner_main } else { inner_cross } * p).max(0.0),
+        LengthPercentage::Percent(p) => {
+            (if is_row { inner_main } else { inner_cross } * p).max(0.0)
+        }
     };
     let gap_h = match style.gap.height {
         LengthPercentage::Length(px) => px.max(0.0),
-        LengthPercentage::Percent(p) => (if is_row { inner_cross } else { inner_main } * p).max(0.0),
+        LengthPercentage::Percent(p) => {
+            (if is_row { inner_cross } else { inner_main } * p).max(0.0)
+        }
     };
 
     if is_row {
@@ -654,7 +695,11 @@ fn resolve_main_constraints(
         Dimension::Length(px) => px.max(0.0),
         Dimension::Percent(p) => (inner_main * p).max(0.0),
         Dimension::Auto => {
-            let main_dim = if is_row { style.size.width } else { style.size.height };
+            let main_dim = if is_row {
+                style.size.width
+            } else {
+                style.size.height
+            };
             match main_dim {
                 Dimension::Length(px) => px.max(0.0),
                 Dimension::Percent(p) => (inner_main * p).max(0.0),
@@ -664,7 +709,11 @@ fn resolve_main_constraints(
     };
 
     // Min main
-    let min_dim = if is_row { style.min_size.width } else { style.min_size.height };
+    let min_dim = if is_row {
+        style.min_size.width
+    } else {
+        style.min_size.height
+    };
     let min_main = match min_dim {
         Dimension::Length(px) => px.max(0.0),
         Dimension::Percent(p) => (inner_main * p).max(0.0),
@@ -672,7 +721,11 @@ fn resolve_main_constraints(
     };
 
     // Max main
-    let max_dim = if is_row { style.max_size.width } else { style.max_size.height };
+    let max_dim = if is_row {
+        style.max_size.width
+    } else {
+        style.max_size.height
+    };
     let max_main = match max_dim {
         Dimension::Length(px) => px.max(0.0),
         Dimension::Percent(p) => (inner_main * p).max(0.0),
@@ -688,19 +741,23 @@ fn resolve_main_constraints(
     (basis, clamped_min, clamped_max)
 }
 
-fn resolve_cross_constraints(
-    style: &Style,
-    inner_cross: f32,
-    is_row: bool,
-) -> (f32, f32) {
-    let min_dim = if is_row { style.min_size.height } else { style.min_size.width };
+fn resolve_cross_constraints(style: &Style, inner_cross: f32, is_row: bool) -> (f32, f32) {
+    let min_dim = if is_row {
+        style.min_size.height
+    } else {
+        style.min_size.width
+    };
     let min_cross = match min_dim {
         Dimension::Length(px) => px.max(0.0),
         Dimension::Percent(p) => (inner_cross * p).max(0.0),
         Dimension::Auto => 0.0,
     };
 
-    let max_dim = if is_row { style.max_size.height } else { style.max_size.width };
+    let max_dim = if is_row {
+        style.max_size.height
+    } else {
+        style.max_size.width
+    };
     let max_cross = match max_dim {
         Dimension::Length(px) => px.max(0.0),
         Dimension::Percent(p) => (inner_cross * p).max(0.0),
@@ -714,11 +771,7 @@ fn resolve_cross_constraints(
     }
 }
 
-fn resolve_flexible_lengths(
-    items: &mut [FlexItem],
-    inner_main: f32,
-    gap_main: f32,
-) {
+fn resolve_flexible_lengths(items: &mut [FlexItem], inner_main: f32, gap_main: f32) {
     let count = items.len();
     if count == 0 {
         return;
@@ -833,7 +886,11 @@ fn resolve_cross_axis_sizes(
     available_space: Size<AvailableSpace>,
 ) {
     for item in items.iter_mut() {
-        let cross_dim = if is_row { item.style.size.height } else { item.style.size.width };
+        let cross_dim = if is_row {
+            item.style.size.height
+        } else {
+            item.style.size.width
+        };
         let item_align = effective_align_self(&item.style, container_style);
 
         if !cross_dim.is_auto() {
@@ -846,7 +903,11 @@ fn resolve_cross_axis_sizes(
                 item.target_cross = BoxConstraints::clamp_dimension(
                     val,
                     Some(item.min_cross),
-                    if item.max_cross.is_finite() { Some(item.max_cross) } else { None },
+                    if item.max_cross.is_finite() {
+                        Some(item.max_cross)
+                    } else {
+                        None
+                    },
                 );
                 continue;
             }
@@ -867,7 +928,11 @@ fn resolve_cross_axis_sizes(
             item.target_cross = BoxConstraints::clamp_dimension(
                 stretched,
                 Some(item.min_cross),
-                if item.max_cross.is_finite() { Some(item.max_cross) } else { None },
+                if item.max_cross.is_finite() {
+                    Some(item.max_cross)
+                } else {
+                    None
+                },
             );
         } else {
             let hypo_cross = if is_row {
@@ -878,7 +943,11 @@ fn resolve_cross_axis_sizes(
             item.target_cross = BoxConstraints::clamp_dimension(
                 hypo_cross,
                 Some(item.min_cross),
-                if item.max_cross.is_finite() { Some(item.max_cross) } else { None },
+                if item.max_cross.is_finite() {
+                    Some(item.max_cross)
+                } else {
+                    None
+                },
             );
         }
     }
@@ -897,7 +966,9 @@ fn calculate_main_axis_positions(
     let total_gaps = (count.saturating_sub(1) as f32) * gap_main;
     let remaining_main = (inner_main - total_items_main - total_gaps).max(0.0);
 
-    let justify = container_style.justify_content.unwrap_or(JustifyContent::Start);
+    let justify = container_style
+        .justify_content
+        .unwrap_or(JustifyContent::Start);
     let (main_offset, gap_extra) = match justify {
         JustifyContent::Start | JustifyContent::Stretch => (0.0, 0.0),
         JustifyContent::End => (remaining_main, 0.0),

@@ -296,7 +296,8 @@ fn main() -> GuiResult<()> {
     });
 
     // Same-prefix rotation
-    fs::rename(temp.path(), temp.rotated()).map_err(|e| native_gui::GuiError::Backend(e.to_string()))?;
+    fs::rename(temp.path(), temp.rotated())
+        .map_err(|e| native_gui::GuiError::Backend(e.to_string()))?;
     temp.write_new("INFO initial entry 5 after rotation\n");
     wait_until(|| {
         worker.drain(&mut model, 16);

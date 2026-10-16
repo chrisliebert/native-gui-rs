@@ -84,7 +84,9 @@ fn main() -> GuiResult<()> {
 
     if let Some(id) = step {
         let step = tour.step(&id).ok_or_else(|| {
-            native_gui::GuiError::Backend(format!("gui_sqlite_explorer: unknown showcase step '{id}'"))
+            native_gui::GuiError::Backend(format!(
+                "gui_sqlite_explorer: unknown showcase step '{id}'"
+            ))
         })?;
         showcase::replay(&mut app, &mut ui, step, |app, ui, event| {
             app.handle_event(ui, event)

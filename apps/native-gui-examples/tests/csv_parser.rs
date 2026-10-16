@@ -23,7 +23,8 @@ struct TestDir(PathBuf);
 impl TestDir {
     fn new() -> Self {
         let id = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("native-gui-csv-parser-{}-{id}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("native-gui-csv-parser-{}-{id}", std::process::id()));
         fs::create_dir(&path).expect("create test dir");
         Self(path)
     }

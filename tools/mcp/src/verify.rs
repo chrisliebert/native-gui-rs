@@ -615,7 +615,7 @@ static PATH_RULES: &[PathRule] = &[
     },
     PathRule {
         prefixes: &[
-            "apps/native-gui-examples/examples/common/textpad_core.rs",
+            "apps/native-gui-examples/examples/common/text_editor_core.rs",
         ],
         suffixes: &[],
         lanes: &["e2e_lib_tests", "e2e_reference_suites"],
@@ -1702,7 +1702,7 @@ mod tests {
         let payload = plan(&[
             "crates/native-gui-win32/src/lib.rs",
             "docs/backlog.md",
-            "apps/native-gui-examples/examples/gui_textpad.rs",
+            "apps/native-gui-examples/examples/gui_text_editor.rs",
         ]);
         let lanes = lane_ids_of(&payload);
         assert!(lanes.contains(&"lib_tests_win32".to_owned()), "{lanes:?}");
@@ -1739,14 +1739,14 @@ mod tests {
     #[test]
     fn plan_unions_rules_and_marks_unknown_paths() {
         let payload = plan(&[
-            "apps/native-gui-examples/examples/mock_textpad.rs",
+            "apps/native-gui-examples/examples/mock_text_editor.rs",
             "weird/thing.txt",
         ]);
         let lanes = lane_ids_of(&payload);
         assert!(lanes.contains(&"mock_tests".to_owned()), "{lanes:?}");
         assert!(lanes.contains(&"example_coverage".to_owned()), "{lanes:?}");
         assert!(
-            lanes.contains(&"example_run:mock_textpad".to_owned()),
+            lanes.contains(&"example_run:mock_text_editor".to_owned()),
             "{lanes:?}"
         );
         let unknown = payload["paths_without_lanes"].as_array().unwrap();
@@ -1849,21 +1849,21 @@ mod tests {
                 ],
             ),
             (
-                "apps/native-gui-examples/examples/gui_textpad.rs",
+                "apps/native-gui-examples/examples/gui_text_editor.rs",
                 &["check_examples", "example_coverage", "mock_tests", "clippy"],
             ),
             (
-                "apps/native-gui-examples/examples/mock_textpad.rs",
+                "apps/native-gui-examples/examples/mock_text_editor.rs",
                 &[
                     "mock_tests",
                     "example_coverage",
                     "check_examples",
                     "clippy",
-                    "example_run:mock_textpad",
+                    "example_run:mock_text_editor",
                 ],
             ),
             (
-                "apps/native-gui-examples/examples/common/textpad_core.rs",
+                "apps/native-gui-examples/examples/common/text_editor_core.rs",
                 &[
                     "e2e_lib_tests",
                     "e2e_reference_suites",
@@ -1952,7 +1952,7 @@ mod tests {
             ("gtk_e2e_contract", "xvfb-run -a cargo test -p native-gui --features gtk-backend,e2e --test gtk_contracts -- --nocapture", 1800),
             ("cocoa_cross_check", "cargo check -p native-gui-cocoa -p native-gui --target aarch64-apple-darwin --lib --features native-gui/cocoa-backend", 1200),
             ("clippy", "cargo clippy -p native-gui-core -p native-gui-mock -p native-gui -p native-gui-examples --all-targets -- -D warnings", 1200),
-            ("example_run:mock_textpad", "cargo run -p native-gui-examples --example mock_textpad", 600),
+            ("example_run:mock_text_editor", "cargo run -p native-gui-examples --example mock_text_editor", 600),
         ];
         for (id, command, timeout) in cases {
             let lane = resolve_lane(&repo(), id).expect("lane resolves");
@@ -1964,10 +1964,10 @@ mod tests {
     #[test]
     fn workspace_example_resolution_preserves_name_and_missing_file_guards() {
         for id in [
-            "example_run:gui_textpad",
-            "example_run:mock_../textpad",
-            "example_run:mock_textpad.rs",
-            "example_run:mock_textpad/child",
+            "example_run:gui_text_editor",
+            "example_run:mock_../text_editor",
+            "example_run:mock_text_editor.rs",
+            "example_run:mock_text_editor/child",
             "example_run:mock_nonexistent_mcp_fixture",
         ] {
             assert!(
@@ -1979,8 +1979,10 @@ mod tests {
             );
         }
         // A retired root-level example is not an executable fallback.
-        let root =
-            std::env::temp_dir().join(format!("native-gui-mcp-retired-example-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!(
+            "native-gui-mcp-retired-example-{}",
+            std::process::id()
+        ));
         std::fs::create_dir_all(root.join("examples")).unwrap();
         std::fs::write(root.join("examples/mock_old.rs"), "").unwrap();
         let err = resolve_lane(&root, "example_run:mock_old").unwrap_err();
@@ -2099,7 +2101,7 @@ mod tests {
 
     #[test]
     fn plan_routes_e2e_consumed_cores_to_the_e2e_lanes() {
-        let payload = plan(&["apps/native-gui-examples/examples/common/textpad_core.rs"]);
+        let payload = plan(&["apps/native-gui-examples/examples/common/text_editor_core.rs"]);
         let lanes = lane_ids_of(&payload);
         assert!(lanes.contains(&"e2e_lib_tests".to_owned()), "{lanes:?}");
         assert!(
@@ -2149,7 +2151,7 @@ mod tests {
 
         let err = run_lane(
             &repo(),
-            &json!({ "lane": "example_run:mock_textpad", "tail_lines": 99_999 }),
+            &json!({ "lane": "example_run:mock_text_editor", "tail_lines": 99_999 }),
         )
         .expect_err("must reject");
         assert_eq!(err.kind(), "invalid_arguments");
@@ -2157,13 +2159,14 @@ mod tests {
 
     #[test]
     fn example_run_refuses_gui_examples_and_loose_arguments() {
-        let err = example_run(&repo(), &json!({ "name": "gui_textpad" })).expect_err("must reject");
+        let err =
+            example_run(&repo(), &json!({ "name": "gui_text_editor" })).expect_err("must reject");
         assert_eq!(err.kind(), "invalid_arguments");
         assert!(err.message().contains("interactive window"));
 
         let err = example_run(
             &repo(),
-            &json!({ "name": "mock_textpad", "args": ["$(rm)"] }),
+            &json!({ "name": "mock_text_editor", "args": ["$(rm)"] }),
         )
         .expect_err("must reject");
         assert_eq!(err.kind(), "invalid_arguments");
@@ -2172,10 +2175,10 @@ mod tests {
         assert_eq!(err.kind(), "invalid_arguments");
 
         // A valid mock walkthrough resolves to a pinned cargo command.
-        let lane = resolve_lane(&repo(), "example_run:mock_textpad").expect("lane resolves");
+        let lane = resolve_lane(&repo(), "example_run:mock_text_editor").expect("lane resolves");
         assert_eq!(
             lane.command_line(),
-            "cargo run -p native-gui-examples --example mock_textpad"
+            "cargo run -p native-gui-examples --example mock_text_editor"
         );
         assert_eq!(lane.program, "cargo");
     }
@@ -2387,7 +2390,8 @@ mock_notepad FAIL — 1 scenario(s) failed
         if std::env::var_os("NATIVE_GUI_E2E_ARTIFACTS_DIR").is_some() {
             return;
         }
-        let root = std::env::temp_dir().join(format!("native-gui-mcp-artifacts-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("native-gui-mcp-artifacts-{}", std::process::id()));
         let dir = root.join("target").join("native-gui-e2e").join("demo_flow");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
@@ -2501,11 +2505,15 @@ mock_notepad FAIL — 1 scenario(s) failed
 
     #[test]
     fn e2e_discovery_requires_current_workspace_sources() {
-        let root =
-            std::env::temp_dir().join(format!("native-gui-mcp-missing-scenarios-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!(
+            "native-gui-mcp-missing-scenarios-{}",
+            std::process::id()
+        ));
         let missing = e2e_scenarios(&root, &json!({})).unwrap_err();
         assert_eq!(missing.kind(), "io");
-        assert!(missing.message().contains("crates/native-gui-mock/src/e2e.rs"));
+        assert!(missing
+            .message()
+            .contains("crates/native-gui-mock/src/e2e.rs"));
 
         for file in [
             "e2e.rs",

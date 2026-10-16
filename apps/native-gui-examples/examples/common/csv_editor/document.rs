@@ -531,8 +531,10 @@ mod tests {
 
     fn create_test_doc(content: &str) -> (CsvEditorDocument, ScratchSpace, std::path::PathBuf) {
         let id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
-        let path =
-            std::env::temp_dir().join(format!("native-gui-test-doc-{}-{id}.csv", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "native-gui-test-doc-{}-{id}.csv",
+            std::process::id()
+        ));
         let mut file = File::create(&path).expect("create test file");
         file.write_all(content.as_bytes()).expect("write content");
         drop(file);

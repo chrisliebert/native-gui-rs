@@ -15,7 +15,8 @@ fn binary() -> &'static str {
 }
 
 fn temp_repo(tag: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("native-gui-mcp-proc-{tag}-{}", std::process::id()));
+    let root =
+        std::env::temp_dir().join(format!("native-gui-mcp-proc-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).expect("docs dir");
     std::fs::write(

@@ -235,7 +235,10 @@ fn main() {
 
     // 7. Ratings store round-trips and prunes.
     let file = std::env::temp_dir()
-        .join(format!("native-gui-gallery-walkthrough-{}", std::process::id()))
+        .join(format!(
+            "native-gui-gallery-walkthrough-{}",
+            std::process::id()
+        ))
         .join("library.json");
     let _ = std::fs::remove_dir_all(file.parent().expect("parent"));
     ratings.save_to(&file).expect("save ratings");
@@ -363,7 +366,10 @@ fn main() {
     shell_state.apply(&ratings, ShellCommand::NextPage);
     let paged = shell_state.page_positions(&ratings).len() == 2
         && shell_state.page_label(&ratings) == "Page 2 / 2";
-    shell_state.apply(&ratings, ShellCommand::SetTileFit(native_gui::ImageFit::Contain));
+    shell_state.apply(
+        &ratings,
+        ShellCommand::SetTileFit(native_gui::ImageFit::Contain),
+    );
     let fit = shell_state.tile_fit == native_gui::ImageFit::Contain;
     results.push((
         "the shell grid pages, selects by tile, and tracks the tile fit",

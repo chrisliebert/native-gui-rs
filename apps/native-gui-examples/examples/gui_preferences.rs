@@ -9,7 +9,9 @@
 mod preferences_core;
 
 use native_gui::app::{self, App, AppFlow};
-use native_gui::{Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::{
+    Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
+};
 use preferences_core::{LogLevel, Preferences, Theme};
 use std::path::{Path, PathBuf};
 

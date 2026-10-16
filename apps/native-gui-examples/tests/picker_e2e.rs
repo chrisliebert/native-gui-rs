@@ -8,8 +8,12 @@
 
 use std::time::Duration;
 
-use native_gui::e2e::{BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry};
-use native_gui::{ColorDialogData, FontDescriptor, FontDialogData, GuiResult, Rgba, UiEvent, WidgetKind};
+use native_gui::e2e::{
+    BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry,
+};
+use native_gui::{
+    ColorDialogData, FontDescriptor, FontDialogData, GuiResult, Rgba, UiEvent, WidgetKind,
+};
 
 fn run_picker_dialogs_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     ctx.step("Create and configure ColorDialog");

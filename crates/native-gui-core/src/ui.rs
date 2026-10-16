@@ -21,6 +21,7 @@ use crate::events::{AccessibleNotification, UiEvent};
 use crate::image_resource::{
     checked_total_bytes, ImageData, ImageResourceCapabilities, ImageResourceId,
 };
+use crate::layout::{LayoutNodeId, LayoutTree};
 use crate::menus::{MenuId, MenuItemId};
 use crate::motion::{ActiveMotion, MotionCapabilities, MotionId, MotionSpec, MOTION_TICK_CADENCE};
 use crate::pickers::{ColorDialogData, FontDescriptor, FontDialogData};
@@ -36,7 +37,6 @@ use crate::widgets::{
     GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, RichTextImage, RowDelta, RowKey,
     RowSet, TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
-use crate::layout::{LayoutNodeId, LayoutTree};
 use crate::windowing::{
     ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy, WindowOptions, WindowPlacement,
     WindowRole, WindowShape,
@@ -2784,9 +2784,7 @@ impl<B: Backend> Ui<B> {
             .layout_nodes
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        self.layout_tree
-            .style(*node)
-            .map(|style| style.flex_grow)
+        self.layout_tree.style(*node).map(|style| style.flex_grow)
     }
 
     /// Sets the smallest size layout passes may give a widget (B-819).
@@ -4067,7 +4065,10 @@ impl<B: Backend> Ui<B> {
             height: crate::layout::AvailableSpace::Definite(height),
         };
 
-        if let Err(err) = self.layout_tree.compute_layout(root_owned_node, available_space) {
+        if let Err(err) = self
+            .layout_tree
+            .compute_layout(root_owned_node, available_space)
+        {
             self.layout_dirty.extend(pending);
             return Err(err);
         }
@@ -4223,7 +4224,11 @@ impl<B: Backend> Ui<B> {
         );
         let cross_axis_stretches = style
             .align_self
-            .or_else(|| parent_style.align_items.map(crate::layout::flex::to_align_self))
+            .or_else(|| {
+                parent_style
+                    .align_items
+                    .map(crate::layout::flex::to_align_self)
+            })
             .unwrap_or(crate::layout::AlignSelf::Stretch)
             == crate::layout::AlignSelf::Stretch;
         let width_auto = style.size.width == crate::layout::Dimension::Auto;
@@ -4311,7 +4316,8 @@ impl<B: Backend> Ui<B> {
                 .is_some_and(|style| {
                     matches!(
                         style.flex_direction,
-                        crate::layout::FlexDirection::Row | crate::layout::FlexDirection::RowReverse
+                        crate::layout::FlexDirection::Row
+                            | crate::layout::FlexDirection::RowReverse
                     )
                 });
             let is_hidden = self.is_effectively_hidden(id);
@@ -4421,9 +4427,10 @@ impl<B: Backend> Ui<B> {
             .expect("child existence checked above");
         child_spec.parent = Some(parent);
         self.children_index.entry(parent).or_default().push(child);
-        if let (Some(&parent_node), Some(&child_node)) =
-            (self.layout_nodes.get(&parent), self.layout_nodes.get(&child))
-        {
+        if let (Some(&parent_node), Some(&child_node)) = (
+            self.layout_nodes.get(&parent),
+            self.layout_nodes.get(&child),
+        ) {
             let _ = self.layout_tree.attach_child(parent_node, child_node);
         }
         let attached = self.backend.add_child(parent, child);
@@ -4471,9 +4478,10 @@ impl<B: Backend> Ui<B> {
             .entry(new_parent)
             .or_default()
             .push(child);
-        if let (Some(&parent_node), Some(&child_node)) =
-            (self.layout_nodes.get(&new_parent), self.layout_nodes.get(&child))
-        {
+        if let (Some(&parent_node), Some(&child_node)) = (
+            self.layout_nodes.get(&new_parent),
+            self.layout_nodes.get(&child),
+        ) {
             let _ = self.layout_tree.attach_child(parent_node, child_node);
         }
         let reparented = self.backend.reparent(child, new_parent);
@@ -4841,7 +4849,10 @@ impl<B: Backend> Ui<B> {
         };
         let previous = spec.accessibility.description.clone();
         spec.accessibility.description = Some(description.to_owned());
-        if let Err(error) = self.backend.set_accessible_description(widget_id, description) {
+        if let Err(error) = self
+            .backend
+            .set_accessible_description(widget_id, description)
+        {
             if let Some(spec) = self.widgets.get_mut(&widget_id) {
                 spec.accessibility.description = previous;
             }
@@ -6206,12 +6217,8 @@ mod tests {
         let label = ui
             .create(WidgetKind::Label, Some("status"))
             .expect("clean label");
-        let img = ui
-            .create(WidgetKind::Image, None)
-            .expect("clean image");
-        let tabs = ui
-            .create(WidgetKind::Tabs, None)
-            .expect("clean tabs");
+        let img = ui.create(WidgetKind::Image, None).expect("clean image");
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("clean tabs");
 
         // Tooltip rejection
         let err = ui
@@ -8131,9 +8138,16 @@ mod tests {
 
         // The layout tree stays in sync for `compute_layout` (DX-006b parity
         // with `set_container_direction`).
-        let node = ui.layout_nodes.get(&container).copied().expect("layout node");
+        let node = ui
+            .layout_nodes
+            .get(&container)
+            .copied()
+            .expect("layout node");
         let style = ui.layout_tree.style(node).expect("layout style").clone();
-        assert_eq!(style.gap.width, crate::layout::LengthPercentage::length(6.0));
+        assert_eq!(
+            style.gap.width,
+            crate::layout::LengthPercentage::length(6.0)
+        );
         assert_eq!(
             style.gap.height,
             crate::layout::LengthPercentage::length(6.0)
@@ -8160,7 +8174,10 @@ mod tests {
             Some(0)
         );
         let style = ui.layout_tree.style(node).expect("layout style").clone();
-        assert_eq!(style.gap.width, crate::layout::LengthPercentage::length(0.0));
+        assert_eq!(
+            style.gap.width,
+            crate::layout::LengthPercentage::length(0.0)
+        );
         assert_eq!(
             style.padding.top,
             crate::layout::LengthPercentage::length(0.0)

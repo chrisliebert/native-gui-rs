@@ -13,7 +13,9 @@ mod calendar_planner_core;
 use std::time::Duration;
 
 use calendar_planner_core::CalendarPlanner;
-use native_gui::e2e::{BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry};
+use native_gui::e2e::{
+    BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry,
+};
 use native_gui::{ContainerDirection, GuiError, GuiResult, UiEvent, WidgetId, WidgetKind};
 
 struct PlannerAppState {
@@ -204,7 +206,7 @@ fn run_calendar_planner_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     let delete_btn = ctx.driver.expect_one(&Locator::id(app.delete_btn))?;
 
     assert_eq!(app.planner.selected_date(), "2026-09-15");
-    assert_eq!(delete_btn.is_enabled(ctx.driver)?, false);
+    assert!(!delete_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Attempt to add empty title and verify validation error");
     add_btn.click(ctx.driver)?;
@@ -221,7 +223,7 @@ fn run_calendar_planner_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     assert_eq!(app.planner.visible().len(), 1);
     assert_eq!(app.planner.visible()[0].title, "Architecture Review");
     assert_eq!(app.planner.visible()[0].notes, "Discuss E2E test harness");
-    assert_eq!(delete_btn.is_enabled(ctx.driver)?, true);
+    assert!(delete_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Add second appointment for same date");
     title_elem.type_text(ctx.driver, "Sprint Planning")?;
@@ -236,7 +238,7 @@ fn run_calendar_planner_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     app.change_date(ctx, "2026-09-16")?;
     assert_eq!(app.planner.selected_date(), "2026-09-16");
     assert_eq!(app.planner.visible().len(), 0);
-    assert_eq!(delete_btn.is_enabled(ctx.driver)?, false);
+    assert!(!delete_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Switch back to 2026-09-15 and verify appointments present");
     app.change_date(ctx, "2026-09-15")?;
@@ -246,7 +248,7 @@ fn run_calendar_planner_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     let list_elem = ctx.driver.expect_one(&Locator::id(app.rows_list))?;
     list_elem.select(ctx.driver, 0)?;
     app.sync(ctx)?;
-    assert_eq!(delete_btn.is_enabled(ctx.driver)?, true);
+    assert!(delete_btn.is_enabled(ctx.driver)?);
 
     delete_btn.click(ctx.driver)?;
     app.sync(ctx)?;

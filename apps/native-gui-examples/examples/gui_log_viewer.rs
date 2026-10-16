@@ -29,8 +29,5 @@ fn main() -> GuiResult<()> {
     }
     let file = std::env::var_os("NATIVE_GUI_LOG_VIEWER_FILE").map(std::path::PathBuf::from);
     let app = showcase_data_apps::create_showcase_log_viewer(file);
-    app::run(
-        "Log Viewer",
-        showcase::Showcased::from_env(app, tour),
-    )
+    app::run("Log Viewer", showcase::Showcased::from_env(app, tour))
 }
