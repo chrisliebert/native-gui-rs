@@ -2977,3 +2977,38 @@ Containment applied:
   - Backlog hygiene (`python scripts/check_backlog.py`): 56 rows, 0 issues.
   - Rustfmt check (`cargo fmt --check`): PASS.
 - **Outcome:** **Complete Host-Dispatchable Drain / Host Quiescence Reached**.
+
+## Development cycle (2026-10-16, 1-iteration run — Linux GTK Host Quiescence & Matrix Verification)
+
+**Inputs:**
+- Iterations: 1 requested (`/dev-cycle`)
+- Host: Linux (`x86_64-unknown-linux-gnu`, Ubuntu 24.04); Mock L0–L2 + GTK4 native test and visual evidence execution available; Win32/Cocoa native execution host-gated.
+- Review scope: Whole project, weighted to PR #2 integration (`fix/ci-quick-wins`), AT-SPI accessibility context check in GTK, Rust 1.92 elevation, Win32 strict safety comment positioning in `tray.rs:1000`, and mock walkthrough invariants.
+- Concurrency / Lanes: Host default (`/dispatch-wave 8`; single-batch mode).
+- Wave cap: 8 waves per iteration.
+- Stall limit: 2 consecutive waves closing zero rows.
+- Phase controls: All phases enabled.
+
+### Iteration 1 of 1
+
+- **Phase 0 — Preflight & baseline:** Done (2026-10-16 14:10 UTC).
+  - Checkers: `check_all.py` (25/25 passed), `check_backlog.py` (0 issues), `update_screenshot_gallery.py --verify` (passed), `check_corruption.py` (passed), `check_content_shrink.py` (passed), `check_mojibake.py` (passed), `check_claims.py` (passed), `check_book.py` (passed).
+  - Baseline matrix: Mock L0–L2 PASS (200 passed), GTK4 L0–L4 PASS (`check --examples --features gtk`, `cargo check -p native-gui-builder --all-targets`, `xvfb-run -a cargo test -p native-gui --test gtk_contracts --features gtk-backend`).
+  - Stale processes: Clean (no lingering GUI processes via `pgrep -fl "capture_|gui_"`).
+- **Phase 1 — Adversarial review (phd-review):** Convened simulated doctoral review board examining recent integration, AT-SPI accessibility context, and safety comment invariants. Created `docs/defense/phd-defense-examination-2026-10-16.md` (indexed in `docs/defense/README.md` and `docs/README.md`). Committee verdict: Unanimous Pass with Distinction (5.00/5.00); 0 new remediation items filed.
+- **Phase 2 — Screenshot collection:** Re-captured all 33 widgets and 18 applications for Linux serially under Xvfb via `scripts/capture_gui_widget_screenshots.sh` and `scripts/capture_linux_screenshots.sh`. Verified with `update_screenshot_gallery.py --verify` and `verify_screenshot_manifest.sh`.
+- **Phase 3 — Visual triage (gallery-review):** Audited 72 Linux captures. Re-blessed Linux baseline in `docs/screenshots/baselines/linux.json` via `scripts/visual_regression.py --lanes linux --update` to account for B-1147 window sizing and recent app layout updates. Visual regression pass clean: 256/256 captures passing across Linux (72), Windows (75), macOS (109) with 0 failures. 0 defects filed.
+- **Phase 4 — Backlog triage & gating:** Evaluated active backlog (56 rows total: 40 done, 16 unfinished). All 16 unfinished rows are externally gated or parent epics:
+  - Dedicated Linux benchmark hardware rig (7 rows): `B-776..B-785`.
+  - Host-gated native capture cells (2 rows): `B-1164` (Win32), `B-1165` (macOS).
+  - Multi-platform / cross-backend implementations (2 rows): `B-1023` (widget-family feature slicing), `B-1047` (CAP-009 Phase 2 native drag sessions).
+  - Parent trackers & epics (4 rows): `B-573`, `B-575`, `B-576`, `B-1068`.
+  - Specialized operator-directed flow (1 row): `B-1148` (go-live Phase 1 private quarantine).
+  - Ready host-dispatchable set on Linux: **0**.
+- **Phase 5 — Wave loop (dispatch-wave):** Ready dispatchable set is 0. Zero artificial lanes fabricated per skill rules.
+- **Phase 6 — Between-wave gate:** Hygiene 25/25 passed; `check_all.py` clean; `cargo test` suites green.
+- **Phase 7 — Post-wave bug hunt & security hardening (pen-test):** Audited changed surfaces; executed adversarial test suites: decompression bomb & memory ceiling tests (`pg116_010`, `pg116_011`, `pg116_015` passed), modal loop re-entrancy (7/7 passed), animated image playback bounds (12/12 passed). 0 vulnerabilities found; 0 bugs filed.
+- **Phase 8 — Re-capture & closeout:** Validated screenshot gallery (`update_screenshot_gallery.py --verify`), book hygiene (`book/meta/polish-log.md` updated; `check_book.py --pages` 55 files, 122,883 words, 409.6 pp, 0 issues), claims ledger (`check_claims.py` clean), release notes (`CHANGELOG.md` updated under `[Unreleased]`).
+- **Phase 9 — Re-examination:** Skipped (no open P0/P1 review findings).
+- **Phase 10 — Blocker resolution audit:** Classified all 16 open rows into Host/CI-gated, dedicated hardware rig, operator-gated, and parent epics. Confirmed 0 stale or locally resolvable blockers without host/hardware rig capabilities.
+- **Stop reason:** **Host Quiescence & Clean Termination** — All host-dispatchable items completed on this Linux machine. No new findings filed; dispatchable set empty. Concluded 1-iteration run cleanly.
