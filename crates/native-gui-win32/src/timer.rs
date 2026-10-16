@@ -276,9 +276,8 @@ impl TimerEngine {
         }
 
         // Deliveries are sorted by deadline ascending, then TimerId ascending.
-        deliveries.sort_by(|(d_a, id_a, _), (d_b, id_b, _)| {
-            d_a.cmp(d_b).then_with(|| id_a.cmp(id_b))
-        });
+        deliveries
+            .sort_by(|(d_a, id_a, _), (d_b, id_b, _)| d_a.cmp(d_b).then_with(|| id_a.cmp(id_b)));
 
         for id in completed {
             self.timers.remove(&id);
@@ -367,9 +366,7 @@ mod tests {
     fn timer_engine_repeating_coalescing() {
         let mut engine = TimerEngine::new();
         let id = TimerId(10);
-        engine
-            .start_timer(id, make_spec(5, Some(5), true))
-            .unwrap();
+        engine.start_timer(id, make_spec(5, Some(5), true)).unwrap();
 
         // Sleep to cover multiple intervals
         sleep(Duration::from_millis(25));
@@ -509,7 +506,10 @@ mod tests {
 
         // Unknown / already-cancelled timer returns typed Backend error
         let err = backend.cancel_timer(timer).unwrap_err();
-        assert_eq!(err, GuiError::Backend(format!("Timer not found: {}", timer.0)));
+        assert_eq!(
+            err,
+            GuiError::Backend(format!("Timer not found: {}", timer.0))
+        );
 
         let err_missing = backend.cancel_timer(TimerId(99999)).unwrap_err();
         assert_eq!(
@@ -547,7 +547,8 @@ mod tests {
     #[test]
     fn win32_backend_widget_timer_lifecycle_hide_and_remove() {
         let _guard = test_lock();
-        let mut backend = Win32Backend::new("NativeGuiTimerWidgetLifecycle").expect("create backend");
+        let mut backend =
+            Win32Backend::new("NativeGuiTimerWidgetLifecycle").expect("create backend");
         let widget = WidgetId(700);
         backend
             .create_widget(&make_window(700))
@@ -638,10 +639,7 @@ mod tests {
         let err = backend
             .start_timer(TimerId(901), make_spec(10, None, true))
             .unwrap_err();
-        assert_eq!(
-            err,
-            GuiError::UnsupportedCapability("ui_timer".to_owned())
-        );
+        assert_eq!(err, GuiError::UnsupportedCapability("ui_timer".to_owned()));
 
         let widget = WidgetId(900);
         backend
@@ -685,7 +683,11 @@ mod tests {
         ui.attach(window, button).unwrap();
 
         let timer = ui
-            .start_widget_timer(button, make_spec(5, None, true), TimerStopPolicy::RemoveOrHide)
+            .start_widget_timer(
+                button,
+                make_spec(5, None, true),
+                TimerStopPolicy::RemoveOrHide,
+            )
             .unwrap();
 
         sleep(Duration::from_millis(15));

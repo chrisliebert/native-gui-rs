@@ -197,10 +197,7 @@ impl LogViewerApp {
                 let severity_indicator =
                     child(ui, row, WidgetKind::Container, &format!("{label} severity"))?;
                 ui.set_size(severity_indicator, 10, 30)?;
-                ui.set_background_color(
-                    severity_indicator,
-                    severity_color(entry.severity),
-                )?;
+                ui.set_background_color(severity_indicator, severity_color(entry.severity))?;
 
                 let name = format!("Log entry {}", entry.id);
                 let button = child(ui, row, WidgetKind::Button, &name)?;

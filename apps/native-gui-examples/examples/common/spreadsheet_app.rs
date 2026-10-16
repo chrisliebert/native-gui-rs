@@ -7,8 +7,8 @@ pub mod spreadsheet_core;
 
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiError, GuiResult, IconRole, MenuItemId, Ui, UiEvent,
-    WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiError, GuiResult, IconRole, MenuItemId, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 use spreadsheet_core::{Sheet, COL_ITEM, COL_PRICE, COL_QTY, COL_TAXABLE, COL_TOTAL};
 
@@ -349,13 +349,22 @@ mod tests {
         let menu = app.menu_ids().expect("menu ids recorded");
 
         // Menu bar has File, Edit, Help submenus
-        assert!(ui.backend().menus.len() >= 3, "menu bar and submenus attached");
+        assert!(
+            ui.backend().menus.len() >= 3,
+            "menu bar and submenus attached"
+        );
         assert_eq!(
-            ui.backend().menu_shortcuts.get(&menu.mi_copy).map(String::as_str),
+            ui.backend()
+                .menu_shortcuts
+                .get(&menu.mi_copy)
+                .map(String::as_str),
             Some("Ctrl+C")
         );
         assert_eq!(
-            ui.backend().menu_shortcuts.get(&menu.mi_exit).map(String::as_str),
+            ui.backend()
+                .menu_shortcuts
+                .get(&menu.mi_exit)
+                .map(String::as_str),
             Some("Ctrl+Q")
         );
 

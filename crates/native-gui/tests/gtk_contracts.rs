@@ -148,10 +148,13 @@ fn e2e_native_actions_use_signals_and_live_readback() {
 
     let events = Rc::new(RefCell::new(Vec::new()));
     let observed = Rc::clone(&events);
-    let mut driver = Driver::new(ui, move |_ui: &mut Ui<GtkBackend>, event: native_gui::UiEvent| {
-        observed.borrow_mut().push(event);
-        Ok(LoopFlow::Continue)
-    });
+    let mut driver = Driver::new(
+        ui,
+        move |_ui: &mut Ui<GtkBackend>, event: native_gui::UiEvent| {
+            observed.borrow_mut().push(event);
+            Ok(LoopFlow::Continue)
+        },
+    );
     let button_element = driver.expect_one(&Locator::id(button)).unwrap();
     let entry_element = driver.expect_one(&Locator::id(entry)).unwrap();
     let area_element = driver.expect_one(&Locator::id(area)).unwrap();

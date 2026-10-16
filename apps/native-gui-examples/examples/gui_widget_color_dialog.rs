@@ -9,7 +9,9 @@ mod platform_backend;
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
-use native_gui::{ColorDialogData, ContainerDirection, GuiResult, LoopFlow, Rgba, Ui, UiEvent, WidgetKind};
+use native_gui::{
+    ColorDialogData, ContainerDirection, GuiResult, LoopFlow, Rgba, Ui, UiEvent, WidgetKind,
+};
 
 #[cfg(any(
     all(target_os = "windows", feature = "windows-backend"),
@@ -29,7 +31,8 @@ fn main() {
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .expect("container direction");
     ui.set_container_gap(container, 12).expect("container gap");
-    ui.set_container_padding(container, 16).expect("container padding");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
     let color_dialog = ui
         .create(WidgetKind::ColorDialog, Some("Choose a color..."))
         .expect("color dialog should be created");

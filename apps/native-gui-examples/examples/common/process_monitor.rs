@@ -671,7 +671,10 @@ mod tests {
     fn spawn_failure_surfaces_as_failed_event() {
         let mut fixture = Fixture::new();
         let token = fixture.proxy.start_task();
-        let plan = ProcessPlan::Real(CommandSpec::new("native-gui-definitely-missing-program", &[]));
+        let plan = ProcessPlan::Real(CommandSpec::new(
+            "native-gui-definitely-missing-program",
+            &[],
+        ));
         let end = run_process(&fixture.proxy, &token, fixture.targets, &plan);
         match &end {
             RunEnd::SpawnFailed(message) => assert!(!message.is_empty()),

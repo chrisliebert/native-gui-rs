@@ -430,8 +430,14 @@ mod tests {
         for height in [600, 573, 453, 573] {
             apply_editor_layout(&mut ui, widgets, 960, height).unwrap();
             let style = ui.layout_style(widgets.column).unwrap();
-            assert_eq!(style.size.width, native_gui::layout::Dimension::percent(1.0));
-            assert_eq!(style.size.height, native_gui::layout::Dimension::percent(1.0));
+            assert_eq!(
+                style.size.width,
+                native_gui::layout::Dimension::percent(1.0)
+            );
+            assert_eq!(
+                style.size.height,
+                native_gui::layout::Dimension::percent(1.0)
+            );
             assert_eq!(style.flex_grow, 1.0);
             assert_eq!(style.flex_shrink, 1.0);
             assert_eq!(

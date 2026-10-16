@@ -27,9 +27,10 @@ use windows::Win32::Graphics::Gdi::{
     ReleaseDC, ScreenToClient, SelectObject, SetBkColor, SetBkMode, SetStretchBltMode,
     SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
     BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_GUI_FONT,
-    DEFAULT_PITCH, DIB_RGB_COLORS, FF_MODERN, FIXED_PITCH, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ,
-    HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, NULL_BRUSH,
-    OBJ_FONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
+    DEFAULT_PITCH, DIB_RGB_COLORS, FF_MODERN, FIXED_PITCH, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH,
+    HDC, HFONT, HGDIOBJ, HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
+    NULL_BRUSH, OBJ_FONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT,
+    WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{
     GdipCreateBitmapFromFile, GdipCreateHBITMAPFromBitmap, GdipDisposeImage, GdipGetImageHeight,
@@ -150,16 +151,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
     ShowWindow, SystemParametersInfoW, TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK,
     BM_SETCHECK, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CENTER, BS_DEFPUSHBUTTON, BS_GROUPBOX,
-    BS_LEFT, BS_OWNERDRAW, BS_RIGHT, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER,
-    GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE, GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV,
-    HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES, IMAGE_ICON, LBS_NOTIFY, LR_SHARED,
-    MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING,
-    MSG, NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE, PM_REMOVE, SM_CXDRAG, SM_CYDRAG,
-    SPI_GETNONCLIENTMETRICS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER, SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, TPM_NONOTIFY,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM, WM_GETOBJECT,
-    WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_CLIPSIBLINGS, WS_HSCROLL, WS_OVERLAPPEDWINDOW,
-    WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    BS_LEFT, BS_OWNERDRAW, BS_RIGHT, BS_TYPEMASK, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT,
+    ES_AUTOVSCROLL, ES_MULTILINE, ES_NUMBER, GET_WINDOW_CMD, GWLP_WNDPROC, GWL_EXSTYLE, GWL_STYLE,
+    GW_HWNDFIRST, GW_HWNDNEXT, GW_HWNDPREV, HICON, HMENU, ICONINFO, IDC_ARROW, IDC_HAND, IDYES,
+    IMAGE_ICON, LBS_NOTIFY, LR_SHARED, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
+    MB_ICONWARNING, MB_OK, MB_YESNO, MF_STRING, MSG, NONCLIENTMETRICSW, OBJID_CLIENT, PM_NOREMOVE,
+    PM_REMOVE, SM_CXDRAG, SM_CYDRAG, SPI_GETNONCLIENTMETRICS, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WINDOW_EX_STYLE, WINDOW_STYLE, WM_DRAWITEM,
+    WM_GETOBJECT, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_CLIPSIBLINGS, WS_HSCROLL,
+    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EVENT_OBJECT_FOCUS, EVENT_OBJECT_SELECTION, EVENT_OBJECT_VALUECHANGE, EVENT_SYSTEM_ALERT,
@@ -170,16 +171,16 @@ use native_gui_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, 
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use native_gui_core::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
+use native_gui_core::windowing::{
+    Stacking, WindowCapabilities, WindowOptions, WindowPlacement, WindowRole, WindowShape,
+};
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColorDialogData,
     ColumnSpec, ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects,
-    FontWeight, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, PopupDismissReason,
-    Rgba, RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy,
-    TrayIconId, TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
-};
-use native_gui_core::windowing::{
-    Stacking, WindowCapabilities, WindowOptions, WindowPlacement, WindowRole, WindowShape,
+    FontWeight, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, PopupDismissReason, Rgba,
+    RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy, TrayIconId,
+    TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 mod timer;
@@ -654,10 +655,7 @@ fn button_alignment_style_bits(alignment: LabelAlignment) -> u32 {
     }
 }
 
-fn apply_button_alignment_style(
-    hwnd: HWND,
-    alignment: LabelAlignment,
-) -> GuiResult<()> {
+fn apply_button_alignment_style(hwnd: HWND, alignment: LabelAlignment) -> GuiResult<()> {
     let mask = (BS_LEFT | BS_RIGHT | BS_CENTER) as u32;
     // SAFETY: `hwnd` is a live button control owned by this backend; style reads/writes and frame recalculation run synchronously on the UI thread.
     unsafe {
@@ -1921,7 +1919,11 @@ impl Win32Backend {
                 let _ = RemovePropW(hwnd, w!("NATIVE_GUI_TOOLBAR_TIPS"));
             }
             let boxed = Box::into_raw(Box::new(tips));
-            let _ = SetPropW(hwnd, w!("NATIVE_GUI_TOOLBAR_TIPS"), Some(HANDLE(boxed as *mut _)));
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_TOOLBAR_TIPS"),
+                Some(HANDLE(boxed as *mut _)),
+            );
         }
 
         self.toolbars.insert(
@@ -3196,7 +3198,9 @@ unsafe extern "system" fn window_proc(
                             // color, so match it to the borrowed brush (B-253);
                             // the default white would box the glyphs and make
                             // themed labels illegible.
-                            if let Some(color) = read_color_prop(ancestor, w!("NATIVE_GUI_BG_COLOR")) {
+                            if let Some(color) =
+                                read_color_prop(ancestor, w!("NATIVE_GUI_BG_COLOR"))
+                            {
                                 let hdc = HDC(wparam.0 as *mut _);
                                 let _ = SetBkColor(hdc, color);
                             }
@@ -3500,7 +3504,8 @@ unsafe extern "system" fn control_subclass_proc(
 
         if msg == WM_GETOBJECT && lparam.0 as i32 == OBJID_CLIENT.0 {
             if let Some(snapshot) = read_a11y_snapshot(hwnd) {
-                let accessible: IAccessible = NativeGuiAccessible::from_snapshot(snapshot, hwnd).into();
+                let accessible: IAccessible =
+                    NativeGuiAccessible::from_snapshot(snapshot, hwnd).into();
                 return LresultFromObject(&IAccessible::IID, wparam, &accessible);
             }
         }
@@ -4534,7 +4539,11 @@ fn get_or_create_uia_provider(hwnd: HWND) -> Option<IRawElementProviderSimple> {
         let provider: IRawElementProviderSimple =
             NativeGuiUiaProvider::from_snapshot(snapshot, hwnd).into();
         let boxed = Box::into_raw(Box::new(provider.clone()));
-        let _ = SetPropW(hwnd, w!("NATIVE_GUI_UIA_PROVIDER"), Some(HANDLE(boxed as *mut _)));
+        let _ = SetPropW(
+            hwnd,
+            w!("NATIVE_GUI_UIA_PROVIDER"),
+            Some(HANDLE(boxed as *mut _)),
+        );
         Some(provider)
     }
 }
@@ -5924,8 +5933,9 @@ impl Win32Backend {
     /// Cancels a live timer id.
     pub fn cancel_timer_impl(&mut self, timer: TimerId) -> GuiResult<()> {
         self.timer_engine.cancel_timer(timer)?;
-        self.pending_events
-            .retain(|event| !matches!(event, UiEvent::TimerFired { timer: id, .. } if *id == timer));
+        self.pending_events.retain(
+            |event| !matches!(event, UiEvent::TimerFired { timer: id, .. } if *id == timer),
+        );
         Ok(())
     }
 
@@ -5982,17 +5992,23 @@ impl Win32Backend {
 
         let caps = self.window_capabilities();
         if !options.decorations && !caps.undecorated {
-            return Err(GuiError::UnsupportedCapability("window_undecorated".to_owned()));
+            return Err(GuiError::UnsupportedCapability(
+                "window_undecorated".to_owned(),
+            ));
         }
         if options.stacking == Stacking::AlwaysOnTop && !caps.always_on_top {
-            return Err(GuiError::UnsupportedCapability("window_always_on_top".to_owned()));
+            return Err(GuiError::UnsupportedCapability(
+                "window_always_on_top".to_owned(),
+            ));
         }
         if options.opacity < 1.0 && !caps.uniform_translucency {
             return Err(GuiError::UnsupportedCapability("window_opacity".to_owned()));
         }
         if let WindowShape::Rounded { .. } = options.shape {
             if !caps.shape_rounded {
-                return Err(GuiError::UnsupportedCapability("window_shape_rounded".to_owned()));
+                return Err(GuiError::UnsupportedCapability(
+                    "window_shape_rounded".to_owned(),
+                ));
             }
         }
         if options.role == WindowRole::Popup && !caps.anchored_popups {
@@ -6832,8 +6848,11 @@ impl Backend for Win32Backend {
                         .any(|primitive| matches!(primitive, CanvasPrimitive::Image { .. }))
                     {
                         let boxed = Box::into_raw(Box::new(scene.clone()));
-                        let _ =
-                            SetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
+                        let _ = SetPropW(
+                            hwnd,
+                            w!("NATIVE_GUI_CANVAS_SCENE"),
+                            Some(HANDLE(boxed as *mut _)),
+                        );
                     }
                 }
                 if let Some(surface) = &spec.canvas_surface {
@@ -7113,7 +7132,11 @@ impl Backend for Win32Backend {
 
         // SAFETY: The live HWND's NATIVE_GUI_CONTEXT_MENU property is updated on the UI thread; its stored handle/value has a matching cleanup path or is an integer marker, not a borrowed pointer.
         unsafe {
-            let _ = SetPropW(widget.hwnd, w!("NATIVE_GUI_CONTEXT_MENU"), Some(HANDLE(menu.0)));
+            let _ = SetPropW(
+                widget.hwnd,
+                w!("NATIVE_GUI_CONTEXT_MENU"),
+                Some(HANDLE(menu.0)),
+            );
         }
         self.context_menus.insert(widget_id, menu_id);
         Ok(())
@@ -9634,7 +9657,11 @@ impl Backend for Win32Backend {
                 drop(Box::from_raw(existing.0 as *mut CanvasScene));
             }
             let boxed = Box::into_raw(Box::new(scene.clone()));
-            let _ = SetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"), Some(HANDLE(boxed as *mut _)));
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_CANVAS_SCENE"),
+                Some(HANDLE(boxed as *mut _)),
+            );
             let _ = InvalidateRect(Some(hwnd), None, true);
         }
         Ok(())
@@ -9918,7 +9945,13 @@ impl Backend for Win32Backend {
         let owned_popups: Vec<WidgetId> = self
             .transient_parents
             .iter()
-            .filter_map(|(&popup, &owner)| if owner == widget_id { Some(popup) } else { None })
+            .filter_map(|(&popup, &owner)| {
+                if owner == widget_id {
+                    Some(popup)
+                } else {
+                    None
+                }
+            })
             .collect();
         for popup in owned_popups {
             self.active_popups.remove(&popup);
@@ -11197,7 +11230,11 @@ unsafe fn apply_image_source(hwnd: HWND, path: &str) -> GuiResult<()> {
             let _ = DeleteObject(HGDIOBJ(previous.bitmap.0));
         }
         let boxed = Box::into_raw(Box::new(asset));
-        let _ = SetPropW(hwnd, w!("NATIVE_GUI_IMAGE_ASSET"), Some(HANDLE(boxed as *mut _)));
+        let _ = SetPropW(
+            hwnd,
+            w!("NATIVE_GUI_IMAGE_ASSET"),
+            Some(HANDLE(boxed as *mut _)),
+        );
         let _ = InvalidateRect(Some(hwnd), None, true);
         Ok(())
     }
@@ -12553,7 +12590,11 @@ impl Win32Backend {
                 let _ = SetPropW(new_hwnd, w!("NATIVE_GUI_BG_BRUSH"), Some(brush));
             }
             if self.row_drag_sources.contains(&widget_id) {
-                let _ = SetPropW(new_hwnd, w!("NATIVE_GUI_DRAG_SOURCE"), Some(HANDLE(new_hwnd.0)));
+                let _ = SetPropW(
+                    new_hwnd,
+                    w!("NATIVE_GUI_DRAG_SOURCE"),
+                    Some(HANDLE(new_hwnd.0)),
+                );
             }
             if self.file_drop_targets.contains(&widget_id) {
                 DragAcceptFiles(new_hwnd, true);
@@ -12960,10 +13001,7 @@ impl Win32Backend {
                     };
                     self.active_popups.remove(&widget_id);
                     self.transient_parents.remove(&widget_id);
-                    return Some(UiEvent::PopupDismissed {
-                        widget_id,
-                        reason,
-                    });
+                    return Some(UiEvent::PopupDismissed { widget_id, reason });
                 }
             }
 
@@ -13951,7 +13989,11 @@ unsafe fn store_ime_result(hwnd: HWND, text: String) {
         let mut prop = GetPropW(hwnd, w!("NATIVE_GUI_IME_RESULT"));
         if prop.0.is_null() {
             let queue = Box::into_raw(Box::new(VecDeque::<String>::new()));
-            let _ = SetPropW(hwnd, w!("NATIVE_GUI_IME_RESULT"), Some(HANDLE(queue as *mut _)));
+            let _ = SetPropW(
+                hwnd,
+                w!("NATIVE_GUI_IME_RESULT"),
+                Some(HANDLE(queue as *mut _)),
+            );
             prop = GetPropW(hwnd, w!("NATIVE_GUI_IME_RESULT"));
             if prop.0.is_null() {
                 // The property could not be attached; reclaim the queue.
@@ -14833,7 +14875,8 @@ unsafe extern "system" fn grid_editor_subclass_proc(
             );
         }
 
-        let original = windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NATIVE_GUI_ORIG_PROC"));
+        let original =
+            windows::Win32::UI::WindowsAndMessaging::GetPropW(hwnd, w!("NATIVE_GUI_ORIG_PROC"));
         if original.0.is_null() {
             return windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(
                 hwnd, msg, wparam, lparam,
@@ -15200,9 +15243,9 @@ unsafe fn choose_color_with_dialog(owner_hint: HWND, initial: Option<Rgba>) -> O
     unsafe {
         let owner = top_level_window(owner_hint);
         let rgb_init = match initial {
-            Some(color) => COLORREF(
-                (color.r as u32) | ((color.g as u32) << 8) | ((color.b as u32) << 16),
-            ),
+            Some(color) => {
+                COLORREF((color.r as u32) | ((color.g as u32) << 8) | ((color.b as u32) << 16))
+            }
             None => COLORREF(0),
         };
         let mut cc = CHOOSECOLORW {
@@ -15755,7 +15798,8 @@ unsafe extern "system" fn data_grid_window_proc(
                 let x = ((lparam.0 as u32) & 0xFFFF) as i32;
                 let y = (((lparam.0 as u32) >> 16) & 0xFFFF) as i32;
                 let (r, c) = data_grid_cell_at(hwnd, state, x, y);
-                if let Some(native_gui_core::widgets::GridCellEditor::Text) = state.model.get_editor(r, c)
+                if let Some(native_gui_core::widgets::GridCellEditor::Text) =
+                    state.model.get_editor(r, c)
                 {
                     // The editor overlays the painted cell, so its geometry uses
                     // the same effective metrics as the paint pass (B-501).
@@ -17323,7 +17367,11 @@ mod tests {
         ui.set_row_drag(list, true, false).expect("drag source");
         assert!(
             // SAFETY: The live HWND's NATIVE_GUI_DRAG_SOURCE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-            unsafe { !GetPropW(list_hwnd, w!("NATIVE_GUI_DRAG_SOURCE")).0.is_null() },
+            unsafe {
+                !GetPropW(list_hwnd, w!("NATIVE_GUI_DRAG_SOURCE"))
+                    .0
+                    .is_null()
+            },
             "the report view carries the drag-source marker"
         );
         ui.set_selected_index(list, 1).expect("select");
@@ -19012,7 +19060,10 @@ mod tests {
         ui.show(window).expect("window shows");
 
         let caps = ui
-            .host_advanced_control(window, native_gui_core::advanced::AdvancedFamily::PropertyGrid)
+            .host_advanced_control(
+                window,
+                native_gui_core::advanced::AdvancedFamily::PropertyGrid,
+            )
             .expect("hosts property grid");
         assert!(caps.supported);
         assert!(caps.portable, "the Rust-owned model drives the control");
@@ -19020,8 +19071,11 @@ mod tests {
             caps.engine.is_none(),
             "PropertyGrid composes native controls"
         );
-        ui.host_advanced_control(window, native_gui_core::advanced::AdvancedFamily::PropertyGrid)
-            .expect("hosting is idempotent");
+        ui.host_advanced_control(
+            window,
+            native_gui_core::advanced::AdvancedFamily::PropertyGrid,
+        )
+        .expect("hosting is idempotent");
 
         let mut model = PropertyModel::new();
         let width = model
@@ -19063,8 +19117,10 @@ mod tests {
             native_gui_core::advanced::AdvancedFamily::PropertyGrid,
         );
         assert!(matches!(unknown, Err(GuiError::WidgetNotFound(_))));
-        let styled =
-            ui.host_advanced_control(window, native_gui_core::advanced::AdvancedFamily::StyledText);
+        let styled = ui.host_advanced_control(
+            window,
+            native_gui_core::advanced::AdvancedFamily::StyledText,
+        );
         assert!(matches!(styled, Err(GuiError::UnsupportedCapability(_))));
     }
 
@@ -19239,7 +19295,11 @@ mod tests {
         };
 
         for child in [tab_bar, toolbar, split, progress, status] {
-            println!("{:?}: {:?}", child, ui.widget(child).map(|w| (w.kind, w.position, w.size)));
+            println!(
+                "{:?}: {:?}",
+                child,
+                ui.widget(child).map(|w| (w.kind, w.position, w.size))
+            );
         }
         let split_rect = rect_of(&ui, split);
         let progress_rect = rect_of(&ui, progress);
@@ -19385,8 +19445,8 @@ mod tests {
                 Some(WPARAM(1)),
                 Some(LPARAM(&mut item_rect as *mut _ as isize)),
             );
-            let press = (item_rect.left.max(0) as usize + 10)
-                | ((item_rect.top.max(0) as usize + 5) << 16);
+            let press =
+                (item_rect.left.max(0) as usize + 10) | ((item_rect.top.max(0) as usize + 5) << 16);
             let _ = SendMessageW(
                 grid_hwnd,
                 WM_LBUTTONDOWN,
@@ -19899,7 +19959,9 @@ mod tests {
     /// never requested), and stays non-blocking while nothing is resident.
     #[test]
     fn data_grid_paint_pins_visible_band_and_reads_only_visible_rows() {
-        use native_gui_core::widgets::{DataGridModel, WindowedDataGridConfig, WindowedDataGridModel};
+        use native_gui_core::widgets::{
+            DataGridModel, WindowedDataGridConfig, WindowedDataGridModel,
+        };
         use std::cell::{Cell as StdCell, RefCell};
         use std::rc::Rc;
         use windows::Win32::Graphics::Gdi::{InvalidateRect, UpdateWindow};

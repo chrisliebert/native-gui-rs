@@ -42,8 +42,8 @@ use std::path::PathBuf;
 
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, ThemeMode,
-    ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, ThemeMode, ThemeOverride,
+    Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 // ============================================================================
@@ -948,7 +948,11 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
         ui.set_flex_grow(tabs, 1.0)?;
         let _ = ui.set_tab_items(
             tabs,
-            &["General".to_owned(), "Editor".to_owned(), "Advanced".to_owned()],
+            &[
+                "General".to_owned(),
+                "Editor".to_owned(),
+                "Advanced".to_owned(),
+            ],
         );
 
         // General
@@ -958,11 +962,17 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
         ui.set_container_gap(general, 8)?;
         ui.attach(tabs, general)?;
 
-        let restore = ui.create(WidgetKind::Checkbox, Some("Restore previous session on startup"))?;
+        let restore = ui.create(
+            WidgetKind::Checkbox,
+            Some("Restore previous session on startup"),
+        )?;
         ui.attach(general, restore)?;
         let _ = ui.set_checked(restore, self.prefs.settings().restore_session);
 
-        let updates = ui.create(WidgetKind::Checkbox, Some("Automatically check for updates"))?;
+        let updates = ui.create(
+            WidgetKind::Checkbox,
+            Some("Automatically check for updates"),
+        )?;
         ui.attach(general, updates)?;
         let _ = ui.set_checked(updates, self.prefs.settings().check_updates);
 
@@ -1078,20 +1088,14 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
         };
 
         match event {
-            UiEvent::Toggled {
-                widget_id,
-                checked,
-            } if widget_id == ids.restore => {
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.restore => {
                 self.prefs.set_restore_session(checked);
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.restore => {
                 let new_val = !self.prefs.settings().restore_session;
                 self.prefs.set_restore_session(new_val);
             }
-            UiEvent::Toggled {
-                widget_id,
-                checked,
-            } if widget_id == ids.updates => {
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.updates => {
                 self.prefs.set_check_updates(checked);
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.updates => {
@@ -1107,9 +1111,7 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
                     self.prefs.set_theme(*theme);
                 }
             }
-            UiEvent::ValueChanged { widget_id, value }
-                if widget_id == ids.font_spin =>
-            {
+            UiEvent::ValueChanged { widget_id, value } if widget_id == ids.font_spin => {
                 if let Err(err) = self.prefs.set_font_size(value as u32) {
                     self.prefs.message = err.message();
                 } else {
@@ -1128,20 +1130,14 @@ impl<B: Backend> App<B> for ShowcasePreferencesApp {
                     }
                 }
             }
-            UiEvent::Toggled {
-                widget_id,
-                checked,
-            } if widget_id == ids.wrap => {
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.wrap => {
                 self.prefs.set_word_wrap(checked);
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.expand => {
                 self.prefs.toggle_advanced();
                 self.prefs.message = "Advanced options toggled".to_owned();
             }
-            UiEvent::Toggled {
-                widget_id,
-                checked,
-            } if widget_id == ids.logging => {
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.logging => {
                 self.prefs.set_advanced_logging(checked);
             }
             UiEvent::SelectionChanged {
@@ -1439,9 +1435,15 @@ impl<B: Backend> App<B> for ShowcaseWizardApp {
         ui.attach(stack, p3)?;
         let _ = ui.hide(p3);
 
-        let rev_label = ui.create(WidgetKind::Label, Some("Please confirm subscription summary:"))?;
+        let rev_label = ui.create(
+            WidgetKind::Label,
+            Some("Please confirm subscription summary:"),
+        )?;
         ui.attach(p3, rev_label)?;
-        let agree = ui.create(WidgetKind::Checkbox, Some("I accept the terms and conditions"))?;
+        let agree = ui.create(
+            WidgetKind::Checkbox,
+            Some("I accept the terms and conditions"),
+        )?;
         ui.attach(p3, agree)?;
 
         // Page 4: Done
@@ -1533,10 +1535,7 @@ impl<B: Backend> App<B> for ShowcaseWizardApp {
             } if widget_id == ids.card_input => {
                 self.state.set_card(text);
             }
-            UiEvent::Toggled {
-                widget_id,
-                checked,
-            } if widget_id == ids.agree => {
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.agree => {
                 self.state.set_agreed(checked);
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.agree => {
@@ -1965,10 +1964,7 @@ impl<B: Backend> App<B> for ShowcaseControlsLabApp {
                 self.lab.set_text(text);
                 let _ = ui.set_text(ids.log_label, &format!("Text updated: {text}"));
             }
-            UiEvent::Toggled {
-                widget_id,
-                checked,
-            } if widget_id == ids.enabled_toggle => {
+            UiEvent::Toggled { widget_id, checked } if widget_id == ids.enabled_toggle => {
                 self.lab.set_enabled(checked);
                 let _ = ui.set_text(ids.log_label, "Toggled enabled");
             }
@@ -2450,7 +2446,10 @@ impl<B: Backend> App<B> for ShowcaseSocketChatApp {
                     let rows = tr.rows();
                     let _ = ui.set_data_list_items(ids.transcript, &rows);
                     let _ = ui.set_text(ids.input, "");
-                    let _ = ui.set_text(ids.status, &format!("Connected — {count} message(s) in transcript"));
+                    let _ = ui.set_text(
+                        ids.status,
+                        &format!("Connected — {count} message(s) in transcript"),
+                    );
                 }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.disconnect => {
@@ -2462,7 +2461,10 @@ impl<B: Backend> App<B> for ShowcaseSocketChatApp {
             UiEvent::Clicked { widget_id } if widget_id == ids.reconnect => {
                 self.connected = true;
                 let count = self.transcript.lock().unwrap().messages();
-                let _ = ui.set_text(ids.status, &format!("Connected — {count} message(s) in transcript"));
+                let _ = ui.set_text(
+                    ids.status,
+                    &format!("Connected — {count} message(s) in transcript"),
+                );
                 let _ = ui.set_enabled(ids.disconnect, true);
                 let _ = ui.set_enabled(ids.reconnect, false);
             }

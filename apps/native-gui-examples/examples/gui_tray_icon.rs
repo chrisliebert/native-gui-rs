@@ -29,7 +29,8 @@ use native_gui::{
     all(target_os = "macos", feature = "cocoa-backend"),
 ))]
 fn main() {
-    let backend = platform_backend::make_backend("NativeGuiTrayIconExample").expect("create backend");
+    let backend =
+        platform_backend::make_backend("NativeGuiTrayIconExample").expect("create backend");
     let mut ui = Ui::new(backend);
 
     let mut status_label = WidgetId(0);
@@ -163,10 +164,8 @@ fn main() {
                     running = false;
                 }
             }
-            UiEvent::WindowClosed { widget_id } => {
-                if widget_id == window {
-                    running = false;
-                }
+            UiEvent::WindowClosed { widget_id } if widget_id == window => {
+                running = false;
             }
             _ => {}
         })

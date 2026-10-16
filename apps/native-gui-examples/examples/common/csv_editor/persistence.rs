@@ -390,8 +390,10 @@ mod tests {
     impl TempFixture {
         fn new(bytes: &[u8]) -> Self {
             let id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
-            let dir =
-                std::env::temp_dir().join(format!("native-gui-persist-test-{}-{id}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!(
+                "native-gui-persist-test-{}-{id}",
+                std::process::id()
+            ));
             fs::create_dir_all(&dir).expect("create test temp dir");
             let file_path = dir.join("source.csv");
             File::create(&file_path)

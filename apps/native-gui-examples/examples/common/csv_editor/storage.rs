@@ -274,12 +274,17 @@ impl ScratchSpace {
     pub fn create(parent: &Path, quota_bytes: u64) -> Result<Self, StorageError> {
         let mut last_collision = None;
         for _ in 0..32 {
+            // `try_update`, the new name, is newer than the 1.92 MSRV.
+            #[allow(deprecated)]
             let id = NEXT_SCRATCH_ID
                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
                     value.checked_add(1)
                 })
                 .map_err(|_| StorageError::OffsetOverflow)?;
-            let directory = parent.join(format!("native-gui-csv-storage-{}-{id}", std::process::id()));
+            let directory = parent.join(format!(
+                "native-gui-csv-storage-{}-{id}",
+                std::process::id()
+            ));
             match create_private_directory(&directory) {
                 Ok(()) => {
                     return Ok(Self(Arc::new(ScratchSpaceInner {
@@ -323,6 +328,8 @@ impl ScratchSpace {
             .open_files
             .checked_add(1)
             .ok_or(StorageError::OffsetOverflow)?;
+        // `try_update`, the new name, is newer than the 1.92 MSRV.
+        #[allow(deprecated)]
         let id = self
             .0
             .next_file_id

@@ -11,11 +11,11 @@
 use std::path::Path;
 
 use native_gui::declarative::{DeclarativeUi, Node};
+use native_gui::layout::FlexDirection;
 use native_gui::{
     Backend, Bindings, Color, GuiError, GuiResult, IconRole, MenuItemId, Routes, Theme, ThemeMode,
     ThemeOverride, Ui, UiEvent, WidgetId, WidgetKind,
 };
-use native_gui::layout::FlexDirection;
 
 /// Workflow columns, left to right.
 ///

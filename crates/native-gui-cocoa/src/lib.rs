@@ -275,7 +275,9 @@ use native_gui_core::pickers::{
 };
 use native_gui_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use native_gui_core::timer::{TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy};
-use native_gui_core::toolbar::{self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation};
+use native_gui_core::toolbar::{
+    self, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation,
+};
 use native_gui_core::tray::{TrayIconId, TrayIconSpec};
 use native_gui_core::ui::{Backend, VulkanCanvasHandle};
 use native_gui_core::widgets::{
@@ -977,7 +979,7 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
                     widget_id: WidgetId(first),
                     checked,
                 }
-            },
+            }
             ACTION_KIND_MENU_ITEM => UiEvent::MenuItemSelected {
                 menu_id: MenuId(first),
                 item_id: MenuItemId(second),
@@ -1640,8 +1642,10 @@ unsafe fn new_native_menu_item(
             Some(shortcut) => shortcut_parts(shortcut),
             None => (String::new(), NSEventModifierFlags::empty()),
         };
-        let plain =
-            native_gui_core::menus::translate_access_keys(text, native_gui_core::menus::AccessKeyStyle::Plain);
+        let plain = native_gui_core::menus::translate_access_keys(
+            text,
+            native_gui_core::menus::AccessKeyStyle::Plain,
+        );
         let title = make_nsstring(&plain);
         let key_string = make_nsstring(&key);
         let uninit: id = msg_send![class!(NSMenuItem), alloc];
@@ -2450,8 +2454,8 @@ fn canvas_view_class() -> &'static Class {
     if let Some(class) = class_get("NativeGuiCanvasView") {
         return class;
     }
-    let mut decl =
-        ClassDecl::new("NativeGuiCanvasView", class!(NSView)).expect("NativeGuiCanvasView class registration");
+    let mut decl = ClassDecl::new("NativeGuiCanvasView", class!(NSView))
+        .expect("NativeGuiCanvasView class registration");
     decl.add_ivar::<u64>("nativeGuiWidgetId");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -2678,7 +2682,11 @@ fn display_scale(scale: f64) -> f64 {
 /// single-screen and same-factor arrangements and stay an anchor-relative
 /// approximation across a chain of differently-scaled screens (AppKit's
 /// unified point space cannot express an exact global pixel tiling there).
-fn display_rect_from_appkit(rect: NSRect, scale: f64, anchor_scale: f64) -> native_gui_core::DisplayRect {
+fn display_rect_from_appkit(
+    rect: NSRect,
+    scale: f64,
+    anchor_scale: f64,
+) -> native_gui_core::DisplayRect {
     let scale = display_scale(scale);
     let anchor_scale = display_scale(anchor_scale);
     native_gui_core::DisplayRect::new(
@@ -3758,17 +3766,15 @@ unsafe extern "C-unwind" fn handle_toolbar_item_for_identifier(
             // AppKit does not synthesize the separator item when the delegate
             // returns nil (verified by debug logging 2026-10-12); create it
             // explicitly so the toolbar shows native separators.
-            let class: &Class = class_get("NSToolbarSeparatorItem")
-                .unwrap_or_else(|| class!(NSToolbarItem));
+            let class: &Class =
+                class_get("NSToolbarSeparatorItem").unwrap_or_else(|| class!(NSToolbarItem));
             let value = make_nsstring(TOOLBAR_SEPARATOR_IDENTIFIER);
             let item: id = msg_send![class, alloc];
             let item: id = msg_send![item, initWithItemIdentifier: value];
             release_object(value);
             return item;
         }
-        let Some((widget_id, tool_id)) =
-            parse_toolbar_tool_identifier(&identifier_str)
-        else {
+        let Some((widget_id, tool_id)) = parse_toolbar_tool_identifier(&identifier_str) else {
             return nil;
         };
         let tool = TOOLBARS.with(|map| {
@@ -3934,8 +3940,7 @@ unsafe fn rebuild_toolbar_items(widget_id: WidgetId, toolbar: id, rows: &[Toolba
                 0
             };
             let value = make_nsstring(&identifier);
-            let _: () =
-                msg_send![toolbar, insertItemWithItemIdentifier: value, atIndex: current_count as i64];
+            let _: () = msg_send![toolbar, insertItemWithItemIdentifier: value, atIndex: current_count as i64];
             release_object(value);
         }
     }
@@ -4155,7 +4160,11 @@ impl CollectionRows {
     /// The virtual model's editor for the cell. `None` when the grid has no
     /// model (resident rows stay read-only, like the Mock lane) or the model
     /// leaves the cell plain.
-    fn cell_editor(&self, row: usize, col: usize) -> Option<native_gui_core::widgets::GridCellEditor> {
+    fn cell_editor(
+        &self,
+        row: usize,
+        col: usize,
+    ) -> Option<native_gui_core::widgets::GridCellEditor> {
         match self {
             Self::Grid {
                 model: Some(model), ..
@@ -4948,7 +4957,10 @@ fn ns_text_alignment(alignment: native_gui_core::widgets::TextAlignment) -> i64 
 /// Win32 lane performs from the font already selected into the grid DC
 /// (B-500). The base font's own symbolic traits are preserved, so a system
 /// font keeps its UI variants.
-unsafe fn grid_cell_attribute_font(base_font: id, attr: &native_gui_core::widgets::GridCellAttr) -> id {
+unsafe fn grid_cell_attribute_font(
+    base_font: id,
+    attr: &native_gui_core::widgets::GridCellAttr,
+) -> id {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
         let descriptor: id = msg_send![base_font, fontDescriptor];
@@ -7571,10 +7583,7 @@ impl MacosBackend {
             let max_y = (height as f64 - bounds.size.height).max(0.0);
             let is_flipped: BOOL = msg_send![entry.view, isFlipped];
             let target_y = if is_flipped == YES { 0.0 } else { max_y };
-            let point = NSPoint::new(
-                bounds.origin.x.clamp(0.0, max_x),
-                target_y,
-            );
+            let point = NSPoint::new(bounds.origin.x.clamp(0.0, max_x), target_y);
             let _: () = msg_send![clip_view, scrollToPoint: point];
             let _: () = msg_send![scroll_view, reflectScrolledClipView: clip_view];
         }
@@ -7637,7 +7646,9 @@ impl MacosBackend {
                     || (current_size.height - size.height).abs() > 0.5
                 {
                     WINDOW_LAST_SIZES.with(|sizes| {
-                        sizes.borrow_mut().insert(widget_id.0, (frame.width, frame.height));
+                        sizes
+                            .borrow_mut()
+                            .insert(widget_id.0, (frame.width, frame.height));
                     });
                     let _: () = msg_send![view, setContentSize: size];
                 }
@@ -7676,12 +7687,19 @@ impl MacosBackend {
                             let window: id = msg_send![view, window];
                             let scale: f64 = if window != nil {
                                 let s: f64 = msg_send![window, backingScaleFactor];
-                                if s > 0.0 { s } else { 1.0 }
+                                if s > 0.0 {
+                                    s
+                                } else {
+                                    1.0
+                                }
                             } else {
                                 1.0
                             };
                             let _: () = msg_send![layer, setContentsScale: scale];
-                            let drawable_size = NSSize::new(frame.width as f64 * scale, frame.height as f64 * scale);
+                            let drawable_size = NSSize::new(
+                                frame.width as f64 * scale,
+                                frame.height as f64 * scale,
+                            );
                             let _: () = msg_send![layer, setDrawableSize: drawable_size];
                         }
                     }
@@ -8569,7 +8587,12 @@ unsafe fn nsimage_to_rgba(image: id, requested: u32) -> GuiResult<(u32, u32, Vec
             }
         }
 
-        native_gui_core::artprov::resample_rgba_centered(&rgba, width as u32, height as u32, requested)
+        native_gui_core::artprov::resample_rgba_centered(
+            &rgba,
+            width as u32,
+            height as u32,
+            requested,
+        )
     }
 }
 
@@ -8636,7 +8659,8 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                     };
                     let _: () = msg_send![button, setState: state];
                 }
-                if spec.kind == WidgetKind::Button && spec.label_alignment != LabelAlignment::Center {
+                if spec.kind == WidgetKind::Button && spec.label_alignment != LabelAlignment::Center
+                {
                     let alignment_val: i64 = match spec.label_alignment {
                         LabelAlignment::Left => 0,
                         LabelAlignment::Right => 1,
@@ -9462,7 +9486,10 @@ impl MacosBackend {
 
     /// Returns whether monospace font rendering is configured for the widget (B-1054).
     pub fn is_monospace(&self, widget_id: WidgetId) -> bool {
-        self.monospace_widgets.get(&widget_id).copied().unwrap_or(false)
+        self.monospace_widgets
+            .get(&widget_id)
+            .copied()
+            .unwrap_or(false)
     }
 
     /// Reports the extended window features supported by Cocoa (CAP-008, B-1046).
@@ -9594,9 +9621,9 @@ impl MacosBackend {
             )));
         }
         let now = Instant::now();
-        let deadline = now.checked_add(spec.first_delay).ok_or_else(|| {
-            GuiError::Backend("Timer deadline overflow".to_owned())
-        })?;
+        let deadline = now
+            .checked_add(spec.first_delay)
+            .ok_or_else(|| GuiError::Backend("Timer deadline overflow".to_owned()))?;
         self.timers.insert(
             timer,
             NativeTimer {
@@ -9627,9 +9654,9 @@ impl MacosBackend {
             )));
         }
         let now = Instant::now();
-        let deadline = now.checked_add(spec.first_delay).ok_or_else(|| {
-            GuiError::Backend("Timer deadline overflow".to_owned())
-        })?;
+        let deadline = now
+            .checked_add(spec.first_delay)
+            .ok_or_else(|| GuiError::Backend("Timer deadline overflow".to_owned()))?;
         self.timers.insert(
             timer,
             NativeTimer {
@@ -9676,8 +9703,9 @@ impl MacosBackend {
                     let overdue = now.saturating_duration_since(timer.deadline);
                     let missed = (overdue.as_nanos() / interval.as_nanos()) as u32;
                     let steps = (missed as u64) + 1;
-                    if let Some(next_deadline) =
-                        timer.deadline.checked_add(interval.saturating_mul(steps as u32))
+                    if let Some(next_deadline) = timer
+                        .deadline
+                        .checked_add(interval.saturating_mul(steps as u32))
                     {
                         if let Some(stored) = self.timers.get_mut(&id) {
                             stored.deadline = next_deadline;
@@ -10285,8 +10313,10 @@ impl Backend for MacosBackend {
             let _: () = msg_send![submenu, setAutoenablesItems: false];
             // macOS menus have no mnemonic underlines; strip the shared
             // `&` access-key marker so the title stays clean (FS-312).
-            let plain =
-                native_gui_core::menus::translate_access_keys(text, native_gui_core::menus::AccessKeyStyle::Plain);
+            let plain = native_gui_core::menus::translate_access_keys(
+                text,
+                native_gui_core::menus::AccessKeyStyle::Plain,
+            );
             let title = make_nsstring(&plain);
             let _: () = msg_send![item, setTitle: title];
             release_object(title);
@@ -12136,9 +12166,8 @@ impl Backend for MacosBackend {
         self.context_menus.remove(&widget_id);
         self.monospace_widgets.remove(&widget_id);
         self.window_options.remove(&widget_id);
-        self.timers.retain(|_, timer| {
-            timer.widget_scope.map(|(id, _)| id) != Some(widget_id)
-        });
+        self.timers
+            .retain(|_, timer| timer.widget_scope.map(|(id, _)| id) != Some(widget_id));
         WINDOW_LAST_SIZES.with(|sizes| sizes.borrow_mut().remove(&widget_id.0));
         COLLECTIONS.with(|collections| {
             if let Some(mut entry) = collections.borrow_mut().remove(&widget_id.0) {
@@ -15188,7 +15217,9 @@ mod tests {
         ] {
             let id = WidgetId(kind as u64 + 100);
             let spec = WidgetSpec::new(id, kind);
-            backend.create_widget(&spec).expect("create collection widget");
+            backend
+                .create_widget(&spec)
+                .expect("create collection widget");
             let natural = backend.natural_size(id);
             let expected = default_size(kind);
             assert_eq!(
@@ -15202,7 +15233,9 @@ mod tests {
         let mut btn_spec = WidgetSpec::new(btn_id, WidgetKind::Button);
         btn_spec.text = Some("Save".to_owned());
         backend.create_widget(&btn_spec).expect("create button");
-        backend.set_icon(btn_id, Some(IconRole::Save)).expect("set save icon");
+        backend
+            .set_icon(btn_id, Some(IconRole::Save))
+            .expect("set save icon");
         let entry = backend.widgets.get(&btn_id).expect("btn entry");
         // SAFETY: The test runs on the main thread and inspects the live button view.
         let pos: u64 = unsafe { msg_send![entry.view, imagePosition] };
@@ -15228,13 +15261,19 @@ mod tests {
 
         let text_area_id = WidgetId(8001);
         let spec = WidgetSpec::new(text_area_id, WidgetKind::TextArea).with_monospace(true);
-        backend.create_widget(&spec).expect("create text area with monospace");
+        backend
+            .create_widget(&spec)
+            .expect("create text area with monospace");
         assert!(backend.is_monospace(text_area_id));
 
-        backend.set_monospace(text_area_id, false).expect("turn off monospace");
+        backend
+            .set_monospace(text_area_id, false)
+            .expect("turn off monospace");
         assert!(!backend.is_monospace(text_area_id));
 
-        backend.set_monospace(text_area_id, true).expect("turn on monospace");
+        backend
+            .set_monospace(text_area_id, true)
+            .expect("turn on monospace");
         assert!(backend.is_monospace(text_area_id));
 
         // Unsupported widget kind returns typed error
@@ -15259,7 +15298,10 @@ mod tests {
         let caps = backend.window_capabilities();
         assert!(caps.undecorated, "Cocoa supports borderless windows");
         assert!(caps.always_on_top, "Cocoa supports floating window levels");
-        assert!(caps.uniform_translucency, "Cocoa supports window alphaValue");
+        assert!(
+            caps.uniform_translucency,
+            "Cocoa supports window alphaValue"
+        );
         assert!(caps.transient_ownership, "Cocoa supports addChildWindow");
 
         // Rejection on unknown widget
@@ -15335,8 +15377,12 @@ mod tests {
             ..Default::default()
         };
 
-        backend.set_window_options(child_id, &child_opts).expect("apply window options");
-        let recorded = backend.window_options(child_id).expect("window options recorded");
+        backend
+            .set_window_options(child_id, &child_opts)
+            .expect("apply window options");
+        let recorded = backend
+            .window_options(child_id)
+            .expect("window options recorded");
         assert!(!recorded.decorations);
         assert_eq!(recorded.stacking, Stacking::AlwaysOnTop);
         assert_eq!(recorded.opacity, 0.85);
@@ -15359,7 +15405,10 @@ mod tests {
         // 1. Capability inspection
         let caps = backend.timer_capabilities();
         assert!(caps.timers, "Cocoa must report timers supported");
-        assert!(caps.widget_timers, "Cocoa must report widget_timers supported");
+        assert!(
+            caps.widget_timers,
+            "Cocoa must report widget_timers supported"
+        );
 
         // 2. Start one-shot timer and duplicate rejection
         let spec_oneshot = TimerSpec {
