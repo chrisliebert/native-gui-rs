@@ -14,10 +14,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use native_gui_core::error::GuiError;
+use native_gui_core::layout::tree::LayoutTree;
 use native_gui_core::layout::{
     AvailableSpace, Dimension, FlexDirection, LayoutNodeId, LengthPercentage, Size, Style,
 };
-use native_gui_core::layout::tree::LayoutTree;
 
 #[test]
 fn test_node_creation_and_retrieval() {
@@ -97,7 +97,8 @@ fn test_style_update_and_revisions() {
     new_style.size.width = Dimension::length(450.0);
     new_style.flex_direction = FlexDirection::Row;
 
-    tree.set_style(node, new_style).expect("style update succeeds");
+    tree.set_style(node, new_style)
+        .expect("style update succeeds");
 
     let updated = tree.node(node).unwrap();
     assert_eq!(updated.revision(), 2);
@@ -139,7 +140,11 @@ fn test_self_attachment_refusal_atomicity() {
     let result = tree.attach_child(node, node);
     match result {
         Err(GuiError::Backend(msg)) => {
-            assert!(msg.contains("cycle"), "error message must mention cycle: {}", msg);
+            assert!(
+                msg.contains("cycle"),
+                "error message must mention cycle: {}",
+                msg
+            );
         }
         other => panic!("expected GuiError::Backend cycle error, got {:?}", other),
     }
@@ -166,7 +171,11 @@ fn test_cyclic_parentage_refusal_atomicity() {
     let result = tree.attach_child(c, a);
     match result {
         Err(GuiError::Backend(msg)) => {
-            assert!(msg.contains("cycle"), "error message must mention cycle: {}", msg);
+            assert!(
+                msg.contains("cycle"),
+                "error message must mention cycle: {}",
+                msg
+            );
         }
         other => panic!("expected GuiError::Backend cycle error, got {:?}", other),
     }
@@ -339,7 +348,10 @@ fn test_multiple_root_isolation() {
     assert_eq!(tree.root_for(child_b).unwrap(), root_b);
 
     // Solve both roots
-    let space = Size::new(AvailableSpace::Definite(500.0), AvailableSpace::Definite(500.0));
+    let space = Size::new(
+        AvailableSpace::Definite(500.0),
+        AvailableSpace::Definite(500.0),
+    );
     tree.compute_layout(root_a, space).unwrap();
     tree.compute_layout(root_b, space).unwrap();
 
@@ -380,7 +392,10 @@ fn test_dirty_propagation_leaf_to_root() {
     tree.attach_child(l1, l2).unwrap();
     tree.attach_child(l2, l3).unwrap();
 
-    let space = Size::new(AvailableSpace::Definite(400.0), AvailableSpace::Definite(400.0));
+    let space = Size::new(
+        AvailableSpace::Definite(400.0),
+        AvailableSpace::Definite(400.0),
+    );
     tree.compute_layout(root, space).unwrap();
 
     assert!(!tree.is_dirty(root).unwrap());
@@ -412,7 +427,10 @@ fn test_clean_pass_zero_measurements_and_cache_hits() {
     let measure_counter = Arc::new(AtomicUsize::new(0));
     let counter_clone = measure_counter.clone();
 
-    let space = Size::new(AvailableSpace::Definite(600.0), AvailableSpace::Definite(400.0));
+    let space = Size::new(
+        AvailableSpace::Definite(600.0),
+        AvailableSpace::Definite(400.0),
+    );
 
     // First pass: cold solve, calls measure_fn, records cache miss
     let rect1 = tree
@@ -456,8 +474,14 @@ fn test_constraint_changes_and_cache_multikey() {
     style.size.height = Dimension::length(150.0);
     let root = tree.create_node(style);
 
-    let space1 = Size::new(AvailableSpace::Definite(400.0), AvailableSpace::Definite(300.0));
-    let space2 = Size::new(AvailableSpace::Definite(800.0), AvailableSpace::Definite(600.0));
+    let space1 = Size::new(
+        AvailableSpace::Definite(400.0),
+        AvailableSpace::Definite(300.0),
+    );
+    let space2 = Size::new(
+        AvailableSpace::Definite(800.0),
+        AvailableSpace::Definite(600.0),
+    );
 
     // Pass 1: space1 -> cache miss
     tree.compute_layout(root, space1).unwrap();
@@ -492,7 +516,10 @@ fn test_mutation_invalidates_cache_and_cleans_on_solve() {
     style.size.width = Dimension::length(100.0);
     let node = tree.create_node(style);
 
-    let space = Size::new(AvailableSpace::Definite(300.0), AvailableSpace::Definite(300.0));
+    let space = Size::new(
+        AvailableSpace::Definite(300.0),
+        AvailableSpace::Definite(300.0),
+    );
 
     // Solve -> clean
     let r1 = tree.compute_layout(node, space).unwrap();

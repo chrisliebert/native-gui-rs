@@ -630,7 +630,8 @@ fn main() {
     );
 
     // Message presentation (about):
-    file_manager_ops::show_message(&mut ui, &dialog, "About", "Native GUI 1.0.0 · MIT").expect("message");
+    file_manager_ops::show_message(&mut ui, &dialog, "About", "Native GUI 1.0.0 · MIT")
+        .expect("message");
     assert!(dialog.is_visible());
     assert_eq!(ui.focused(), Some(dialog.ok));
     assert_eq!(
@@ -639,12 +640,24 @@ fn main() {
     );
 
     // Geometry verification: action controls must not collide if laid out.
-    if let (Some(ok_spec), Some(cancel_spec)) = (ui.widget(dialog.ok), ui.widget(dialog.cancel)) {
-        if let (Some((ox, _)), Some((cx, _)), Some((ow, _))) =
-            (ok_spec.position, cancel_spec.position, ok_spec.size)
-        {
+    // The message presentation hides Cancel, so only compare when it is shown.
+    if !ui.is_visible(dialog.cancel) {
+        assert_eq!(
+            ui.widget(dialog.cancel).and_then(|spec| spec.size),
+            Some((0, 0)),
+            "hidden cancel button takes no space"
+        );
+    } else if let (Some(ok_spec), Some(cancel_spec)) =
+        (ui.widget(dialog.ok), ui.widget(dialog.cancel))
+    {
+        if let (Some((ox, _)), Some((cx, _)), Some((ow, _)), Some((cw, _))) = (
+            ok_spec.position,
+            cancel_spec.position,
+            ok_spec.size,
+            cancel_spec.size,
+        ) {
             assert!(
-                ox + ow <= cx || cx + ow <= ox,
+                ox + ow <= cx || cx + cw <= ox,
                 "dialog action buttons must not collide horizontally"
             );
         }
@@ -670,20 +683,44 @@ fn main() {
     let max_size = file_manager_core::compute_max_size_width(fixture().list(&home).unwrap().iter());
     assert!(max_size >= 6);
     let header = file_manager_core::format_aligned_file_header(max_size);
-    let row1 = file_manager_core::format_aligned_file_row("dir", "-", "2026-01-10 09:30:00", "Documents", max_size);
-    let row2 = file_manager_core::format_aligned_file_row("txt", "4.0 KB", "2026-01-10 09:30:00", "notes.txt", max_size);
+    let row1 = file_manager_core::format_aligned_file_row(
+        "dir",
+        "-",
+        "2026-01-10 09:30:00",
+        "Documents",
+        max_size,
+    );
+    let row2 = file_manager_core::format_aligned_file_row(
+        "txt",
+        "4.0 KB",
+        "2026-01-10 09:30:00",
+        "notes.txt",
+        max_size,
+    );
     // Find column start indices:
     let header_mod_idx = header.find("Modified").expect("Modified in header");
     let row1_mod_idx = row1.find("2026-01-10").expect("Modified in row1");
     let row2_mod_idx = row2.find("2026-01-10").expect("Modified in row2");
-    assert_eq!(header_mod_idx, row1_mod_idx, "Modified column must align with header");
-    assert_eq!(row1_mod_idx, row2_mod_idx, "Modified column must align across rows");
+    assert_eq!(
+        header_mod_idx, row1_mod_idx,
+        "Modified column must align with header"
+    );
+    assert_eq!(
+        row1_mod_idx, row2_mod_idx,
+        "Modified column must align across rows"
+    );
 
     let header_name_idx = header.find("Name").expect("Name in header");
     let row1_name_idx = row1.find("Documents").expect("Name in row1");
     let row2_name_idx = row2.find("notes.txt").expect("Name in row2");
-    assert_eq!(header_name_idx, row1_name_idx, "Name column must align with header");
-    assert_eq!(row1_name_idx, row2_name_idx, "Name column must align across rows");
+    assert_eq!(
+        header_name_idx, row1_name_idx,
+        "Name column must align with header"
+    );
+    assert_eq!(
+        row1_name_idx, row2_name_idx,
+        "Name column must align across rows"
+    );
 
     println!(
         "mock_file_manager PASS — 21 scenarios, {} widgets, {} visible entries, status: {}",

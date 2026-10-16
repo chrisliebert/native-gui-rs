@@ -59,12 +59,24 @@ fn animated_image_frame_ordering_and_virtual_clock_timing() {
     // Advance 49 ms: frame 0 still active
     backend.advance_time(Duration::from_millis(49)).unwrap();
     assert_eq!(backend.widget_current_image_resource(widget), Some(img1));
-    assert_eq!(backend.widget_animation_state(widget).unwrap().current_frame, 0);
+    assert_eq!(
+        backend
+            .widget_animation_state(widget)
+            .unwrap()
+            .current_frame,
+        0
+    );
 
     // Advance 1 ms (total 50 ms): deadline for frame 0 reached, advances to frame 1
     backend.advance_time(Duration::from_millis(1)).unwrap();
     assert_eq!(backend.widget_current_image_resource(widget), Some(img2));
-    assert_eq!(backend.widget_animation_state(widget).unwrap().current_frame, 1);
+    assert_eq!(
+        backend
+            .widget_animation_state(widget)
+            .unwrap()
+            .current_frame,
+        1
+    );
 
     // Advance 99 ms: frame 1 still active
     backend.advance_time(Duration::from_millis(99)).unwrap();
@@ -73,7 +85,13 @@ fn animated_image_frame_ordering_and_virtual_clock_timing() {
     // Advance 1 ms (total 150 ms): advances to frame 2
     backend.advance_time(Duration::from_millis(1)).unwrap();
     assert_eq!(backend.widget_current_image_resource(widget), Some(img3));
-    assert_eq!(backend.widget_animation_state(widget).unwrap().current_frame, 2);
+    assert_eq!(
+        backend
+            .widget_animation_state(widget)
+            .unwrap()
+            .current_frame,
+        2
+    );
 
     // Advance 50 ms (total 200 ms): frame 2 ends, loop 1 finishes
     backend.advance_time(Duration::from_millis(50)).unwrap();
@@ -115,11 +133,23 @@ fn animated_image_multi_loop_and_finite_completion() {
     // Cycle 1: 50 ms total
     backend.advance_time(Duration::from_millis(20)).unwrap(); // frame 1
     assert_eq!(backend.widget_current_image_resource(widget), Some(img2));
-    assert_eq!(backend.widget_animation_state(widget).unwrap().completed_loops, 0);
+    assert_eq!(
+        backend
+            .widget_animation_state(widget)
+            .unwrap()
+            .completed_loops,
+        0
+    );
 
     backend.advance_time(Duration::from_millis(30)).unwrap(); // cycle 1 complete, wrap to frame 0
     assert_eq!(backend.widget_current_image_resource(widget), Some(img1));
-    assert_eq!(backend.widget_animation_state(widget).unwrap().completed_loops, 1);
+    assert_eq!(
+        backend
+            .widget_animation_state(widget)
+            .unwrap()
+            .completed_loops,
+        1
+    );
     assert!(!backend.widget_animation_state(widget).unwrap().finished);
     assert!(backend.animation_finished_events().is_empty());
 
@@ -252,7 +282,13 @@ fn animated_image_pause_on_hide_and_resume_on_show_continuity() {
     // Virtual clock advances by 1000 ms while hidden: playback MUST NOT advance
     backend.advance_time(Duration::from_millis(1000)).unwrap();
     assert_eq!(backend.widget_current_image_resource(widget), Some(img1));
-    assert_eq!(backend.widget_animation_state(widget).unwrap().current_frame, 0);
+    assert_eq!(
+        backend
+            .widget_animation_state(widget)
+            .unwrap()
+            .current_frame,
+        0
+    );
 
     // Show widget: resumes playback with exact continuity
     backend.show(widget).unwrap();
@@ -267,7 +303,13 @@ fn animated_image_pause_on_hide_and_resume_on_show_continuity() {
     // Advance 1 ms (completing exactly 70 ms after show): advances to frame 1!
     backend.advance_time(Duration::from_millis(1)).unwrap();
     assert_eq!(backend.widget_current_image_resource(widget), Some(img2));
-    assert_eq!(backend.widget_animation_state(widget).unwrap().current_frame, 1);
+    assert_eq!(
+        backend
+            .widget_animation_state(widget)
+            .unwrap()
+            .current_frame,
+        1
+    );
 }
 
 #[test]
@@ -379,7 +421,9 @@ fn animated_image_pre_decoded_frame_validation() {
 
     assert_eq!(
         backend.load_animation_resource(&anim_data),
-        Err(GuiError::Backend("Image resource not found: 999".to_owned()))
+        Err(GuiError::Backend(
+            "Image resource not found: 999".to_owned()
+        ))
     );
 }
 
@@ -417,21 +461,29 @@ fn animated_image_typed_capability_refusals() {
 
     assert_eq!(
         backend.load_animation_resource(&anim_data),
-        Err(GuiError::UnsupportedCapability("image_animation".to_owned()))
+        Err(GuiError::UnsupportedCapability(
+            "image_animation".to_owned()
+        ))
     );
 
     let widget = create_test_widget(&mut backend, 108, WidgetKind::Image);
     assert_eq!(
         backend.set_image_animation(widget, Some(AnimationResourceId(1))),
-        Err(GuiError::UnsupportedCapability("image_animation".to_owned()))
+        Err(GuiError::UnsupportedCapability(
+            "image_animation".to_owned()
+        ))
     );
     assert_eq!(
         backend.start_image_animation(widget),
-        Err(GuiError::UnsupportedCapability("image_animation".to_owned()))
+        Err(GuiError::UnsupportedCapability(
+            "image_animation".to_owned()
+        ))
     );
     assert_eq!(
         backend.stop_image_animation(widget),
-        Err(GuiError::UnsupportedCapability("image_animation".to_owned()))
+        Err(GuiError::UnsupportedCapability(
+            "image_animation".to_owned()
+        ))
     );
 }
 
@@ -476,15 +528,21 @@ fn animated_image_rejects_missing_widget_or_animation() {
     let _ = create_test_widget(&mut backend, 300, WidgetKind::Image);
     assert_eq!(
         backend.set_image_animation(widget, Some(AnimationResourceId(999))),
-        Err(GuiError::Backend("Animation resource not found: 999".to_owned()))
+        Err(GuiError::Backend(
+            "Animation resource not found: 999".to_owned()
+        ))
     );
 
     assert_eq!(
         backend.start_image_animation(widget),
-        Err(GuiError::Backend("No animation assigned to widget: 300".to_owned()))
+        Err(GuiError::Backend(
+            "No animation assigned to widget: 300".to_owned()
+        ))
     );
     assert_eq!(
         backend.stop_image_animation(widget),
-        Err(GuiError::Backend("No animation assigned to widget: 300".to_owned()))
+        Err(GuiError::Backend(
+            "No animation assigned to widget: 300".to_owned()
+        ))
     );
 }

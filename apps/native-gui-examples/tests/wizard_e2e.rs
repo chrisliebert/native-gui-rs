@@ -13,7 +13,9 @@ mod wizard_core;
 
 use std::time::Duration;
 
-use native_gui::e2e::{BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry};
+use native_gui::e2e::{
+    BackendType, HarnessConfig, Locator, Scenario, ScenarioContext, ScenarioRegistry,
+};
 use native_gui::{ContainerDirection, GuiResult, UiEvent, WidgetId, WidgetKind};
 use wizard_core::{Page, Plan, WizardState};
 
@@ -278,33 +280,33 @@ fn run_wizard_free_plan_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
 
     let next_btn = ctx.driver.expect_one(&Locator::id(app.next_btn))?;
     let back_btn = ctx.driver.expect_one(&Locator::id(app.back_btn))?;
-    assert_eq!(next_btn.is_enabled(ctx.driver)?, false);
-    assert_eq!(back_btn.is_enabled(ctx.driver)?, false);
+    assert!(!next_btn.is_enabled(ctx.driver)?);
+    assert!(!back_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Enter name and verify Next is still disabled without valid email");
     let name_elem = ctx.driver.expect_one(&Locator::id(app.name_input))?;
     name_elem.type_text(ctx.driver, "Alice Smith")?;
     app.sync(ctx)?;
-    assert_eq!(next_btn.is_enabled(ctx.driver)?, false);
+    assert!(!next_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Enter email and verify Next becomes enabled");
     let email_elem = ctx.driver.expect_one(&Locator::id(app.email_input))?;
     email_elem.type_text(ctx.driver, "alice@example.com")?;
     app.sync(ctx)?;
-    assert_eq!(next_btn.is_enabled(ctx.driver)?, true);
+    assert!(next_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Advance to Plan page (Free plan by default)");
     next_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(title.text(ctx.driver)?, "Choose a plan");
-    assert_eq!(next_btn.is_enabled(ctx.driver)?, true);
-    assert_eq!(back_btn.is_enabled(ctx.driver)?, true);
+    assert!(next_btn.is_enabled(ctx.driver)?);
+    assert!(back_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Advance on Free plan (conditional routing skips Billing to Review)");
     next_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(title.text(ctx.driver)?, "Review");
-    assert_eq!(next_btn.is_enabled(ctx.driver)?, false);
+    assert!(!next_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Test backward navigation to verify entered details are preserved");
     back_btn.click(ctx.driver)?;
@@ -327,15 +329,15 @@ fn run_wizard_free_plan_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     let agree_elem = ctx.driver.expect_one(&Locator::id(app.agree_checkbox))?;
     agree_elem.check(ctx.driver, true)?;
     app.sync(ctx)?;
-    assert_eq!(next_btn.is_enabled(ctx.driver)?, true);
+    assert!(next_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Finish wizard and verify Done page");
     next_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(title.text(ctx.driver)?, "Done");
     assert!(app.state.is_committed());
-    assert_eq!(next_btn.is_enabled(ctx.driver)?, false);
-    assert_eq!(back_btn.is_enabled(ctx.driver)?, false);
+    assert!(!next_btn.is_enabled(ctx.driver)?);
+    assert!(!back_btn.is_enabled(ctx.driver)?);
 
     Ok(())
 }
@@ -367,13 +369,13 @@ fn run_wizard_paid_plan_billing_scenario(ctx: &mut ScenarioContext) -> GuiResult
     next_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(title.text(ctx.driver)?, "Billing");
-    assert_eq!(next_btn.is_enabled(ctx.driver)?, false);
+    assert!(!next_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Enter 16-digit card number to enable Next");
     let card_elem = ctx.driver.expect_one(&Locator::id(app.card_input))?;
     card_elem.type_text(ctx.driver, "4111222233334444")?;
     app.sync(ctx)?;
-    assert_eq!(next_btn.is_enabled(ctx.driver)?, true);
+    assert!(next_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Advance from Billing to Review page");
     next_btn.click(ctx.driver)?;
@@ -397,13 +399,13 @@ fn run_wizard_cancellation_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> 
     let mut app = WizardAppState::build(ctx)?;
 
     let cancel_btn = ctx.driver.expect_one(&Locator::id(app.cancel_btn))?;
-    assert_eq!(cancel_btn.is_enabled(ctx.driver)?, true);
+    assert!(cancel_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Cancel wizard from first page");
     cancel_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert!(app.state.is_cancelled());
-    assert_eq!(cancel_btn.is_enabled(ctx.driver)?, false);
+    assert!(!cancel_btn.is_enabled(ctx.driver)?);
 
     Ok(())
 }

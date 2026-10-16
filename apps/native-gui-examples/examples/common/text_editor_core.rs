@@ -822,7 +822,9 @@ mod tests {
         let file = RecentFiles::default_path(&dir);
         assert_eq!(
             file,
-            dir.join("native-gui").join("text_editor").join("recent.json")
+            dir.join("native-gui")
+                .join("text_editor")
+                .join("recent.json")
         );
         let mut recent = RecentFiles::default();
         recent.record(Path::new("/tmp/one.txt"));

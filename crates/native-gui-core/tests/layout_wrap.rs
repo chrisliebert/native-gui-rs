@@ -69,7 +69,10 @@ fn test_fix_wrp_001_row_wrap() {
 
     tree.compute_layout(
         root,
-        Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(200.0)),
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(200.0),
+        ),
     )
     .unwrap();
 
@@ -107,7 +110,10 @@ fn test_fix_wrp_002_column_wrap() {
 
     tree.compute_layout(
         root,
-        Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(100.0)),
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(100.0),
+        ),
     )
     .unwrap();
 
@@ -139,7 +145,10 @@ fn test_fix_wrp_003_wrap_reverse() {
 
     tree.compute_layout(
         root,
-        Size::new(AvailableSpace::Definite(100.0), AvailableSpace::Definite(100.0)),
+        Size::new(
+            AvailableSpace::Definite(100.0),
+            AvailableSpace::Definite(100.0),
+        ),
     )
     .unwrap();
 
@@ -177,7 +186,10 @@ fn test_fix_wrp_004_align_content_space_between() {
 
     tree.compute_layout(
         root,
-        Size::new(AvailableSpace::Definite(100.0), AvailableSpace::Definite(200.0)),
+        Size::new(
+            AvailableSpace::Definite(100.0),
+            AvailableSpace::Definite(200.0),
+        ),
     )
     .unwrap();
 
@@ -208,7 +220,10 @@ fn test_fix_wrp_005_fractional_breakpoint() {
 
     tree.compute_layout(
         root,
-        Size::new(AvailableSpace::Definite(100.0), AvailableSpace::Definite(100.0)),
+        Size::new(
+            AvailableSpace::Definite(100.0),
+            AvailableSpace::Definite(100.0),
+        ),
     )
     .unwrap();
 
@@ -245,7 +260,10 @@ fn test_fractional_breakpoint_minus_exact_plus() {
     tree_minus
         .compute_layout(
             r_minus,
-            Size::new(AvailableSpace::Definite(100.0), AvailableSpace::Definite(100.0)),
+            Size::new(
+                AvailableSpace::Definite(100.0),
+                AvailableSpace::Definite(100.0),
+            ),
         )
         .unwrap();
     assert_rect(tree_minus.layout(m1).unwrap(), 0.0, 0.0, 49.99, 30.0);
@@ -272,7 +290,10 @@ fn test_fractional_breakpoint_minus_exact_plus() {
     tree_exact
         .compute_layout(
             r_exact,
-            Size::new(AvailableSpace::Definite(100.0), AvailableSpace::Definite(100.0)),
+            Size::new(
+                AvailableSpace::Definite(100.0),
+                AvailableSpace::Definite(100.0),
+            ),
         )
         .unwrap();
     assert_rect(tree_exact.layout(e1).unwrap(), 0.0, 0.0, 50.0, 30.0);
@@ -299,7 +320,10 @@ fn test_fractional_breakpoint_minus_exact_plus() {
     tree_plus
         .compute_layout(
             r_plus,
-            Size::new(AvailableSpace::Definite(100.0), AvailableSpace::Definite(100.0)),
+            Size::new(
+                AvailableSpace::Definite(100.0),
+                AvailableSpace::Definite(100.0),
+            ),
         )
         .unwrap();
     assert_approx(tree_plus.layout(p1).unwrap().y, 0.0, "p1.y");
@@ -341,7 +365,10 @@ fn test_fix_wrp_006_nested_flex_wrap() {
 
     tree.compute_layout(
         root,
-        Size::new(AvailableSpace::Definite(100.0), AvailableSpace::Definite(100.0)),
+        Size::new(
+            AvailableSpace::Definite(100.0),
+            AvailableSpace::Definite(100.0),
+        ),
     )
     .unwrap();
 
@@ -382,7 +409,10 @@ fn test_align_content_modes() {
 
         tree.compute_layout(
             root,
-            Size::new(AvailableSpace::Definite(100.0), AvailableSpace::Definite(200.0)),
+            Size::new(
+                AvailableSpace::Definite(100.0),
+                AvailableSpace::Definite(200.0),
+            ),
         )
         .unwrap();
 
@@ -428,7 +458,10 @@ fn test_wrap_reverse_column() {
 
     tree.compute_layout(
         root,
-        Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(70.0)),
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(70.0),
+        ),
     )
     .unwrap();
 
@@ -477,7 +510,10 @@ fn test_wrap_grow_and_shrink_per_line() {
 
     tree.compute_layout(
         root,
-        Size::new(AvailableSpace::Definite(200.0), AvailableSpace::Definite(100.0)),
+        Size::new(
+            AvailableSpace::Definite(200.0),
+            AvailableSpace::Definite(100.0),
+        ),
     )
     .unwrap();
 
@@ -548,7 +584,10 @@ fn test_wrap_idempotency_and_no_oscillation() {
     tree.attach_child(root, c2).unwrap();
     tree.attach_child(root, c3).unwrap();
 
-    let avail = Size::new(AvailableSpace::Definite(100.0), AvailableSpace::Definite(200.0));
+    let avail = Size::new(
+        AvailableSpace::Definite(100.0),
+        AvailableSpace::Definite(200.0),
+    );
 
     // First solve
     let pass1_r = tree.compute_layout(root, avail).unwrap();
@@ -594,7 +633,10 @@ fn test_wrap_overflow_item_larger_than_container() {
 
     tree.compute_layout(
         root,
-        Size::new(AvailableSpace::Definite(100.0), AvailableSpace::Definite(100.0)),
+        Size::new(
+            AvailableSpace::Definite(100.0),
+            AvailableSpace::Definite(100.0),
+        ),
     )
     .unwrap();
 

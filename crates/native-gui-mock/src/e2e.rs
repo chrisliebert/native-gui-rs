@@ -3353,7 +3353,8 @@ mod tests {
 
     #[test]
     fn visual_golden_baseline_lifecycle_and_intentional_failure() {
-        let scratch_dir = std::env::temp_dir().join(format!("native_gui_e2e_test_{}", std::process::id()));
+        let scratch_dir =
+            std::env::temp_dir().join(format!("native_gui_e2e_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&scratch_dir);
         let _ = std::fs::create_dir_all(&scratch_dir);
 
@@ -3468,7 +3469,9 @@ mod tests {
             .unwrap();
         ui.set_font_dialog_data(
             font_dlg,
-            native_gui_core::FontDialogData::new(native_gui_core::FontDescriptor::new("Consolas", 14.0)),
+            native_gui_core::FontDialogData::new(native_gui_core::FontDescriptor::new(
+                "Consolas", 14.0,
+            )),
         )
         .unwrap();
         ui.show(font_dlg).unwrap();
@@ -3674,7 +3677,8 @@ mod tests {
 
     #[test]
     fn harness_scenario_execution_and_artifacts() {
-        let test_dir = std::env::temp_dir().join(format!("native-gui-e2e-test-{}", std::process::id()));
+        let test_dir =
+            std::env::temp_dir().join(format!("native-gui-e2e-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&test_dir);
 
         let config = HarnessConfig {

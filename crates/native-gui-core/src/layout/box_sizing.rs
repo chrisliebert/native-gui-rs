@@ -445,7 +445,10 @@ pub fn resolve_absolute_position(
     let x = if let Some(left) = inset.left {
         parent_padding_origin.x + left + margin.left
     } else if let Some(right) = inset.right {
-        parent_padding_origin.x + parent_padding_size.width - child_size.width - right - margin.right
+        parent_padding_origin.x + parent_padding_size.width
+            - child_size.width
+            - right
+            - margin.right
     } else {
         parent_padding_origin.x + margin.left
     };
@@ -453,7 +456,10 @@ pub fn resolve_absolute_position(
     let y = if let Some(top) = inset.top {
         parent_padding_origin.y + top + margin.top
     } else if let Some(bottom) = inset.bottom {
-        parent_padding_origin.y + parent_padding_size.height - child_size.height - bottom - margin.bottom
+        parent_padding_origin.y + parent_padding_size.height
+            - child_size.height
+            - bottom
+            - margin.bottom
     } else {
         parent_padding_origin.y + margin.top
     };
