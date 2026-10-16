@@ -1979,8 +1979,10 @@ mod tests {
             );
         }
         // A retired root-level example is not an executable fallback.
-        let root =
-            std::env::temp_dir().join(format!("native-gui-mcp-retired-example-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!(
+            "native-gui-mcp-retired-example-{}",
+            std::process::id()
+        ));
         std::fs::create_dir_all(root.join("examples")).unwrap();
         std::fs::write(root.join("examples/mock_old.rs"), "").unwrap();
         let err = resolve_lane(&root, "example_run:mock_old").unwrap_err();
@@ -2157,7 +2159,8 @@ mod tests {
 
     #[test]
     fn example_run_refuses_gui_examples_and_loose_arguments() {
-        let err = example_run(&repo(), &json!({ "name": "gui_text_editor" })).expect_err("must reject");
+        let err =
+            example_run(&repo(), &json!({ "name": "gui_text_editor" })).expect_err("must reject");
         assert_eq!(err.kind(), "invalid_arguments");
         assert!(err.message().contains("interactive window"));
 
@@ -2387,7 +2390,8 @@ mock_notepad FAIL — 1 scenario(s) failed
         if std::env::var_os("NATIVE_GUI_E2E_ARTIFACTS_DIR").is_some() {
             return;
         }
-        let root = std::env::temp_dir().join(format!("native-gui-mcp-artifacts-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("native-gui-mcp-artifacts-{}", std::process::id()));
         let dir = root.join("target").join("native-gui-e2e").join("demo_flow");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
@@ -2501,11 +2505,15 @@ mock_notepad FAIL — 1 scenario(s) failed
 
     #[test]
     fn e2e_discovery_requires_current_workspace_sources() {
-        let root =
-            std::env::temp_dir().join(format!("native-gui-mcp-missing-scenarios-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!(
+            "native-gui-mcp-missing-scenarios-{}",
+            std::process::id()
+        ));
         let missing = e2e_scenarios(&root, &json!({})).unwrap_err();
         assert_eq!(missing.kind(), "io");
-        assert!(missing.message().contains("crates/native-gui-mock/src/e2e.rs"));
+        assert!(missing
+            .message()
+            .contains("crates/native-gui-mock/src/e2e.rs"));
 
         for file in [
             "e2e.rs",

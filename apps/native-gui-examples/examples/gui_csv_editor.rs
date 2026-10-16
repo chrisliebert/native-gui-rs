@@ -31,6 +31,7 @@ fn main() -> GuiResult<()> {
     }
     app::run(
         "CSV Workbench",
-        showcase::Showcased::from_env(CsvEditorApp::new(), tour).with_default_step("confirm-import"),
+        showcase::Showcased::from_env(CsvEditorApp::new(), tour)
+            .with_default_step("confirm-import"),
     )
 }

@@ -119,7 +119,10 @@ impl RecentFiles {
     }
 
     pub fn default_path(data_dir: &Path) -> PathBuf {
-        data_dir.join("native-gui").join("markdown_editor").join("recent.json")
+        data_dir
+            .join("native-gui")
+            .join("markdown_editor")
+            .join("recent.json")
     }
 
     pub fn load(file: &Path) -> Self {
@@ -205,15 +208,13 @@ pub fn spans_to_text_runs(spans: &[Span], mode: ThemeMode) -> Vec<TextRun> {
                 Role::Table => TextStyle::new().monospace(true),
                 Role::TableHead => TextStyle::new().bold(true).monospace(true),
                 Role::Html => TextStyle::new().monospace(true).fg_color(colors.text_muted),
-                Role::Marker | Role::ListMarker | Role::TaskMarker { .. } => {
-                    TextStyle::new()
-                        .dimmed(true)
-                        .scale(0.85)
-                        .fg_color(match mode {
-                            ThemeMode::Light => Color::rgb(180, 186, 194),
-                            ThemeMode::Dark => Color::rgb(90, 96, 105),
-                        })
-                }
+                Role::Marker | Role::ListMarker | Role::TaskMarker { .. } => TextStyle::new()
+                    .dimmed(true)
+                    .scale(0.85)
+                    .fg_color(match mode {
+                        ThemeMode::Light => Color::rgb(180, 186, 194),
+                        ThemeMode::Dark => Color::rgb(90, 96, 105),
+                    }),
             };
             TextRun::new(span.range.clone(), style)
         })
@@ -1000,7 +1001,8 @@ impl<B: Backend> App<B> for MarkPad {
             ui.add_menu_item_with_shortcut(view_menu, "Word Wrap", Some("Ctrl+W"))?;
 
         let help_menu = ui.add_submenu(menu_bar, "Help")?;
-        let item_about = ui.add_menu_item_with_shortcut(help_menu, "About Markdown Editor", Some("F1"))?;
+        let item_about =
+            ui.add_menu_item_with_shortcut(help_menu, "About Markdown Editor", Some("F1"))?;
 
         ui.attach_menu_to_window(window, menu_bar)?;
 

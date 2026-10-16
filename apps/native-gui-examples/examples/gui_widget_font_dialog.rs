@@ -32,7 +32,8 @@ fn main() {
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .expect("container direction");
     ui.set_container_gap(container, 12).expect("container gap");
-    ui.set_container_padding(container, 16).expect("container padding");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
     let font_dialog = ui
         .create(WidgetKind::FontDialog, Some("Choose a font..."))
         .expect("font dialog should be created");

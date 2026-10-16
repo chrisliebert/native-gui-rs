@@ -98,10 +98,7 @@ pub fn compute_grid(
         if style.display == crate::layout::Display::None {
             hidden.push(idx);
         } else {
-            active.push(ActiveChild {
-                idx,
-                hypo: *hypo,
-            });
+            active.push(ActiveChild { idx, hypo: *hypo });
         }
     }
 
@@ -199,7 +196,11 @@ pub fn compute_grid(
 
 /// Resolves the gap along one axis against available space. Percentages against
 /// indefinite space resolve to 0.0; negative gaps are rejected.
-fn resolve_gap(container_style: &Style, horizontal: bool, available: AvailableSpace) -> GuiResult<f32> {
+fn resolve_gap(
+    container_style: &Style,
+    horizontal: bool,
+    available: AvailableSpace,
+) -> GuiResult<f32> {
     let gap = if horizontal {
         container_style.gap.width
     } else {
@@ -335,11 +336,7 @@ fn resolve_definite(func: &TrackSizingFunction, base: f32, content: f32) -> GuiR
 }
 
 /// Classifies a `TrackSizingFunction` into a definite or flexible track.
-fn classify_track(
-    func: &TrackSizingFunction,
-    base: f32,
-    content: f32,
-) -> GuiResult<Track> {
+fn classify_track(func: &TrackSizingFunction, base: f32, content: f32) -> GuiResult<Track> {
     match func {
         TrackSizingFunction::Fixed(px) => {
             if !px.is_finite() {
@@ -488,12 +485,7 @@ fn line_positions(sizes: &[f32], gap: f32) -> Vec<f32> {
 
 /// Total size of a spanned region: the sum of the covered track sizes plus the
 /// gaps *between* them (not outside).
-fn area_size(
-    sizes: &[f32],
-    start: usize,
-    span: usize,
-    gap: f32,
-) -> f32 {
+fn area_size(sizes: &[f32], start: usize, span: usize, gap: f32) -> f32 {
     let end = (start + span).min(sizes.len());
     if end <= start {
         return 0.0;
@@ -560,7 +552,10 @@ mod tests {
 
     fn leaf(size: Size<f32>, style: Option<Style>) -> (LayoutNodeId, Style, Size<f32>) {
         let style = style.unwrap_or_else(|| Style {
-            size: Size::new(Dimension::Length(size.width), Dimension::Length(size.height)),
+            size: Size::new(
+                Dimension::Length(size.width),
+                Dimension::Length(size.height),
+            ),
             ..Default::default()
         });
         (LayoutNodeId::new(0, 0), style, size)
@@ -585,7 +580,10 @@ mod tests {
         compute_grid(
             style,
             inner,
-            Size::new(AvailableSpace::Definite(inner.width), AvailableSpace::Definite(inner.height)),
+            Size::new(
+                AvailableSpace::Definite(inner.width),
+                AvailableSpace::Definite(inner.height),
+            ),
             children,
             Point::new(0.0, 0.0),
         )
@@ -616,7 +614,11 @@ mod tests {
             leaf(Size::new(50.0, 40.0), None),
         ];
         let rects = run(&style, Size::new(300.0, 100.0), &children);
-        assert!(approx(rects[0].x, 0.0) && approx(rects[0].width, 100.0) && approx(rects[0].height, 40.0));
+        assert!(
+            approx(rects[0].x, 0.0)
+                && approx(rects[0].width, 100.0)
+                && approx(rects[0].height, 40.0)
+        );
         assert!(approx(rects[1].x, 100.0) && approx(rects[1].width, 150.0));
         assert!(approx(rects[2].x, 250.0) && approx(rects[2].width, 50.0));
     }
@@ -625,7 +627,10 @@ mod tests {
     #[test]
     fn grd_002_fractional_tracks() {
         let style = grid_style(
-            vec![TrackSizingFunction::Flex(1.0), TrackSizingFunction::Flex(2.0)],
+            vec![
+                TrackSizingFunction::Flex(1.0),
+                TrackSizingFunction::Flex(2.0),
+            ],
             vec![],
         );
         let children = vec![
@@ -678,7 +683,11 @@ mod tests {
         };
         let children = vec![(LayoutNodeId::new(0, 0), item, Size::new(200.0, 40.0))];
         let rects = run(&style, Size::new(200.0, 100.0), &children);
-        assert!(approx(rects[0].x, 0.0) && approx(rects[0].width, 200.0) && approx(rects[0].height, 40.0));
+        assert!(
+            approx(rects[0].x, 0.0)
+                && approx(rects[0].width, 200.0)
+                && approx(rects[0].height, 40.0)
+        );
     }
 
     // FIX-GRD-006: explicit cell at row 2, column 3 in a 3x2 grid.
@@ -690,7 +699,10 @@ mod tests {
                 TrackSizingFunction::Fixed(100.0),
                 TrackSizingFunction::Fixed(100.0),
             ],
-            vec![TrackSizingFunction::Fixed(50.0), TrackSizingFunction::Fixed(50.0)],
+            vec![
+                TrackSizingFunction::Fixed(50.0),
+                TrackSizingFunction::Fixed(50.0),
+            ],
         );
         let item = Style {
             grid_row: crate::layout::GridPlacement::new(2, 1),
@@ -700,7 +712,9 @@ mod tests {
         };
         let children = vec![(LayoutNodeId::new(0, 0), item, Size::new(100.0, 50.0))];
         let rects = run(&style, Size::new(300.0, 100.0), &children);
-        assert!(approx(rects[0].x, 200.0) && approx(rects[0].y, 50.0) && approx(rects[0].width, 100.0));
+        assert!(
+            approx(rects[0].x, 200.0) && approx(rects[0].y, 50.0) && approx(rects[0].width, 100.0)
+        );
     }
 
     // FIX-GRD-007: gaps are applied between tracks, not outside.
@@ -739,7 +753,11 @@ mod tests {
         };
         let children = vec![(LayoutNodeId::new(0, 0), child, Size::new(100.0, 50.0))];
         let rects = run(&style, Size::new(200.0, 100.0), &children);
-        assert!(approx(rects[0].x, 0.0) && approx(rects[0].width, 100.0) && approx(rects[0].height, 50.0));
+        assert!(
+            approx(rects[0].x, 0.0)
+                && approx(rects[0].width, 100.0)
+                && approx(rects[0].height, 50.0)
+        );
     }
 
     // Hidden (Display::None) grid children collapse to 0x0 and do not displace

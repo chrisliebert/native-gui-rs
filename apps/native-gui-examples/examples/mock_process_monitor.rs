@@ -195,7 +195,10 @@ fn main() {
         &fixture.proxy,
         &token,
         fixture.targets,
-        &ProcessPlan::Real(CommandSpec::new("native-gui-definitely-missing-program", &[])),
+        &ProcessPlan::Real(CommandSpec::new(
+            "native-gui-definitely-missing-program",
+            &[],
+        )),
     );
     harness.check(
         matches!(end, RunEnd::SpawnFailed(_)),

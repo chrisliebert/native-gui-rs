@@ -206,7 +206,10 @@ mod tests {
         ui.set_drag_source(
             source,
             DragSourceOptions {
-                kinds: vec![DragPayloadKind::Text, custom("application/x-nativegui-test")],
+                kinds: vec![
+                    DragPayloadKind::Text,
+                    custom("application/x-nativegui-test"),
+                ],
             },
         )
         .unwrap();
@@ -246,7 +249,10 @@ mod tests {
 
         assert_eq!(
             ui.backend().drag_source_options[&source].kinds,
-            vec![custom("application/vnd.nativegui-test+json"), DragPayloadKind::Text]
+            vec![
+                custom("application/vnd.nativegui-test+json"),
+                DragPayloadKind::Text
+            ]
         );
         assert!(ui.backend().created[&source].row_drag_source);
         assert!(ui.backend().created[&source].row_drop_target);
@@ -292,7 +298,10 @@ mod tests {
             Some(UiEvent::DragSessionStarted {
                 widget_id: source,
                 session,
-                kinds: vec![DragPayloadKind::Text, custom("application/x-nativegui-test")],
+                kinds: vec![
+                    DragPayloadKind::Text,
+                    custom("application/x-nativegui-test")
+                ],
             })
         );
         assert_eq!(
@@ -406,7 +415,10 @@ mod tests {
                 Some(UiEvent::DragSessionStarted {
                     widget_id: source,
                     session,
-                    kinds: vec![DragPayloadKind::Text, custom("application/x-nativegui-test")],
+                    kinds: vec![
+                        DragPayloadKind::Text,
+                        custom("application/x-nativegui-test")
+                    ],
                 })
             );
             assert!(matches!(
@@ -440,7 +452,10 @@ mod tests {
             Some(UiEvent::DragSessionStarted {
                 widget_id: source,
                 session,
-                kinds: vec![DragPayloadKind::Text, custom("application/x-nativegui-test")],
+                kinds: vec![
+                    DragPayloadKind::Text,
+                    custom("application/x-nativegui-test")
+                ],
             })
         );
         assert!(matches!(

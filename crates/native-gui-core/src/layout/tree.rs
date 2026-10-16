@@ -8,9 +8,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 use crate::error::{GuiError, GuiResult};
-use crate::layout::{
-    AvailableSpace, Display, LayoutRect, Point, Position, Size, Style,
-};
+use crate::layout::{AvailableSpace, Display, LayoutRect, Point, Position, Size, Style};
 
 /// Generational identifier for a node in the layout tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -289,7 +287,11 @@ impl LayoutTree {
     }
 
     /// Reparents `child` under `new_parent`, safely detaching from old parent first.
-    pub fn reparent_child(&mut self, new_parent: LayoutNodeId, child: LayoutNodeId) -> GuiResult<()> {
+    pub fn reparent_child(
+        &mut self,
+        new_parent: LayoutNodeId,
+        child: LayoutNodeId,
+    ) -> GuiResult<()> {
         self.attach_child(new_parent, child)
     }
 
@@ -615,19 +617,22 @@ impl LayoutTree {
         let mut intrinsic_size = None;
         if children.is_empty() && (style.size.width.is_auto() || style.size.height.is_auto()) {
             let known = Size::new(
-                crate::layout::box_sizing::resolve_dimension(style.size.width, available_space.width),
-                crate::layout::box_sizing::resolve_dimension(style.size.height, available_space.height),
+                crate::layout::box_sizing::resolve_dimension(
+                    style.size.width,
+                    available_space.width,
+                ),
+                crate::layout::box_sizing::resolve_dimension(
+                    style.size.height,
+                    available_space.height,
+                ),
             );
             if let Some(measured) = measure_fn(node_id, known, available_space) {
                 intrinsic_size = Some(measured);
             }
         }
 
-        let box_dims = crate::layout::box_sizing::compute_box_sizing(
-            &style,
-            available_space,
-            intrinsic_size,
-        )?;
+        let box_dims =
+            crate::layout::box_sizing::compute_box_sizing(&style, available_space, intrinsic_size)?;
 
         let mut resolved_width = box_dims.border_box().width;
         let mut resolved_height = box_dims.border_box().height;
@@ -663,10 +668,18 @@ impl LayoutTree {
                 let child_style = self.node(child_id)?.style.clone();
                 let child_node = self.node(child_id)?;
                 let mut measured_size = None;
-                if child_node.children.is_empty() && (child_style.size.width.is_auto() || child_style.size.height.is_auto()) {
+                if child_node.children.is_empty()
+                    && (child_style.size.width.is_auto() || child_style.size.height.is_auto())
+                {
                     let known = Size::new(
-                        crate::layout::box_sizing::resolve_dimension(child_style.size.width, inner_avail.width),
-                        crate::layout::box_sizing::resolve_dimension(child_style.size.height, inner_avail.height),
+                        crate::layout::box_sizing::resolve_dimension(
+                            child_style.size.width,
+                            inner_avail.width,
+                        ),
+                        crate::layout::box_sizing::resolve_dimension(
+                            child_style.size.height,
+                            inner_avail.height,
+                        ),
                     );
                     if let Some(measured) = measure_fn(child_id, known, inner_avail) {
                         measured_size = Some(measured);
@@ -682,12 +695,17 @@ impl LayoutTree {
                 child_info.push((child_id, child_style, Size::new(hypo_w, hypo_h)));
             }
 
-            let content_origin = Point::new(origin.x + box_dims.padding.left, origin.y + box_dims.padding.top);
+            let content_origin = Point::new(
+                origin.x + box_dims.padding.left,
+                origin.y + box_dims.padding.top,
+            );
             let inner_content_w = if box_dims.content.width > 0.0 || !style.size.width.is_auto() {
                 box_dims.content.width
             } else {
                 match available_space.width {
-                    AvailableSpace::Definite(w) => (w - box_dims.padding.left - box_dims.padding.right).max(0.0),
+                    AvailableSpace::Definite(w) => {
+                        (w - box_dims.padding.left - box_dims.padding.right).max(0.0)
+                    }
                     _ => 0.0,
                 }
             };
@@ -695,7 +713,9 @@ impl LayoutTree {
                 box_dims.content.height
             } else {
                 match available_space.height {
-                    AvailableSpace::Definite(h) => (h - box_dims.padding.top - box_dims.padding.bottom).max(0.0),
+                    AvailableSpace::Definite(h) => {
+                        (h - box_dims.padding.top - box_dims.padding.bottom).max(0.0)
+                    }
                     _ => 0.0,
                 }
             };
@@ -748,7 +768,8 @@ impl LayoutTree {
 
                 // Apply relative position offset if Position::Relative
                 if child_style.position == Position::Relative {
-                    let inset = crate::layout::box_sizing::resolve_inset(&child_style.inset, inner_avail);
+                    let inset =
+                        crate::layout::box_sizing::resolve_inset(&child_style.inset, inner_avail);
                     let new_loc = crate::layout::box_sizing::apply_relative_offset(
                         Point::new(solved_rect.x, solved_rect.y),
                         &inset,
@@ -770,14 +791,24 @@ impl LayoutTree {
 
             // If container size was auto, update resolved size to enclose in-flow content or match definite available space
             if style.size.width.is_auto() {
-                let content_extent = (max_x - origin.x + box_dims.padding.right).max(resolved_width);
+                let content_extent =
+                    (max_x - origin.x + box_dims.padding.right).max(resolved_width);
                 resolved_width = match available_space.width {
-                    AvailableSpace::Definite(w) if in_flow_children.iter().any(|&c| self.node(c).map(|n| n.style.flex_grow > 0.0).unwrap_or(false)) => w,
+                    AvailableSpace::Definite(w)
+                        if in_flow_children.iter().any(|&c| {
+                            self.node(c)
+                                .map(|n| n.style.flex_grow > 0.0)
+                                .unwrap_or(false)
+                        }) =>
+                    {
+                        w
+                    }
                     _ => content_extent,
                 };
             }
             if style.size.height.is_auto() {
-                let content_extent = (max_y - origin.y + box_dims.padding.bottom).max(resolved_height);
+                let content_extent =
+                    (max_y - origin.y + box_dims.padding.bottom).max(resolved_height);
                 resolved_height = match available_space.height {
                     AvailableSpace::Definite(h) => h,
                     _ => content_extent,
@@ -785,7 +816,8 @@ impl LayoutTree {
             }
 
             // Re-clamp container with constraints (min_size wins)
-            let constraints = crate::layout::box_sizing::resolve_box_constraints(&style, available_space);
+            let constraints =
+                crate::layout::box_sizing::resolve_box_constraints(&style, available_space);
             resolved_width = crate::layout::box_sizing::BoxConstraints::clamp_dimension(
                 resolved_width,
                 constraints.min_size.width,
@@ -798,12 +830,16 @@ impl LayoutTree {
             );
 
             // Recompute content box after possible container expansion/clamping
-            let final_content_w = (resolved_width - box_dims.padding.left - box_dims.padding.right).max(0.0);
-            let final_content_h = (resolved_height - box_dims.padding.top - box_dims.padding.bottom).max(0.0);
+            let final_content_w =
+                (resolved_width - box_dims.padding.left - box_dims.padding.right).max(0.0);
+            let final_content_h =
+                (resolved_height - box_dims.padding.top - box_dims.padding.bottom).max(0.0);
 
             // Solve out-of-flow children (Position::Absolute)
-            let parent_padding_origin =
-                Point::new(origin.x + box_dims.padding.left, origin.y + box_dims.padding.top);
+            let parent_padding_origin = Point::new(
+                origin.x + box_dims.padding.left,
+                origin.y + box_dims.padding.top,
+            );
             let parent_padding_size = Size::new(final_content_w, final_content_h);
 
             for child_id in out_of_flow_children {

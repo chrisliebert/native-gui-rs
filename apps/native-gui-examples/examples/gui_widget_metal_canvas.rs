@@ -62,11 +62,7 @@ mod metal_cube {
     ];
 
     const BASE_CUBE_INDICES: [u16; 36] = [
-        0, 3, 2, 2, 1, 0,
-        4, 5, 6, 6, 7, 4,
-        0, 4, 7, 7, 3, 0,
-        1, 2, 6, 6, 5, 1,
-        3, 7, 6, 6, 2, 3,
+        0, 3, 2, 2, 1, 0, 4, 5, 6, 6, 7, 4, 0, 4, 7, 7, 3, 0, 1, 2, 6, 6, 5, 1, 3, 7, 6, 6, 2, 3,
         0, 1, 5, 5, 4, 0,
     ];
 
@@ -209,7 +205,9 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 error: &mut err
             ];
             if library.is_null() {
-                return Err(GuiError::Backend("failed to compile Metal shader".to_owned()));
+                return Err(GuiError::Backend(
+                    "failed to compile Metal shader".to_owned(),
+                ));
             }
 
             let vert_name = objc2_foundation::NSString::from_str("vertex_main");
@@ -371,8 +369,7 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 })?;
                 let pass_desc: Id = msg_send![pass_desc_class, renderPassDescriptor];
                 let color_attachments: Id = msg_send![pass_desc, colorAttachments];
-                let color_att: Id =
-                    msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
+                let color_att: Id = msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
                 let _: () = msg_send![color_att, setTexture: texture];
                 let _: () = msg_send![color_att, setLoadAction: 2u64]; // MTLLoadActionClear
                 let _: () = msg_send![color_att, setStoreAction: 1u64]; // MTLStoreActionStore
@@ -399,8 +396,7 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 };
 
                 let cmd_buf: Id = msg_send![self.command_queue, commandBuffer];
-                let encoder: Id =
-                    msg_send![cmd_buf, renderCommandEncoderWithDescriptor: pass_desc];
+                let encoder: Id = msg_send![cmd_buf, renderCommandEncoderWithDescriptor: pass_desc];
                 let _: () = msg_send![encoder, setRenderPipelineState: self.pipeline_state];
                 let _: () = msg_send![encoder, setDepthStencilState: self.depth_state];
                 let _: () = msg_send![encoder, setCullMode: 2u64]; // MTLCullModeBack
@@ -493,10 +489,8 @@ fn main() {
         .expect("spin speed spinner should be created");
     ui.set_range(spin_speed, 1, 10)
         .expect("set spin speed range");
-    ui.set_step(spin_speed, 1)
-        .expect("set spin speed step");
-    ui.set_value(spin_speed, 1)
-        .expect("set spin speed value");
+    ui.set_step(spin_speed, 1).expect("set spin speed step");
+    ui.set_value(spin_speed, 1).expect("set spin speed value");
     ui.set_size(spin_speed, 70, 24)
         .expect("set spin speed size");
 
@@ -511,13 +505,16 @@ fn main() {
     ui.attach(container, title).expect("attach label");
     ui.attach(container, controls).expect("attach controls");
     ui.attach(controls, spin_checkbox).expect("attach checkbox");
-    ui.attach(controls, speed_label).expect("attach speed label");
-    ui.attach(controls, spin_speed).expect("attach spin speed spinner");
+    ui.attach(controls, speed_label)
+        .expect("attach speed label");
+    ui.attach(controls, spin_speed)
+        .expect("attach spin speed spinner");
     ui.attach(container, canvas).expect("attach canvas");
 
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
-    ui.compute_layout(window, 960.0, 640.0).expect("compute layout");
+    ui.compute_layout(window, 960.0, 640.0)
+        .expect("compute layout");
 
     let handle = ui
         .metal_canvas_handle(canvas)
@@ -547,9 +544,11 @@ fn main() {
                     closed = true;
                 }
             }
-            native_gui::UiEvent::WindowResized { widget_id, width, height }
-                if widget_id == window =>
-            {
+            native_gui::UiEvent::WindowResized {
+                widget_id,
+                width,
+                height,
+            } if widget_id == window => {
                 resize_to = Some((width as f32, height as f32));
             }
             native_gui::UiEvent::Toggled { widget_id, checked } if widget_id == spin_checkbox => {
@@ -593,4 +592,3 @@ fn main() {
 fn main() {
     eprintln!("This example requires macOS and the cocoa-backend feature: cargo run --features cocoa-backend --example gui_widget_metal_canvas");
 }
-
