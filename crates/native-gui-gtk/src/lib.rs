@@ -394,7 +394,31 @@ fn announce_accessibility_update(widget: &gtk::Widget, message: &str) {
     while let Some(parent) = announcer.parent() {
         announcer = parent;
     }
+    if !accessibility_announcements_supported(&announcer) {
+        return;
+    }
     announcer.announce(message, gtk::AccessibleAnnouncementPriority::Medium);
+}
+
+/// Returns whether `gtk_accessible_announce` is safe to call on `widget`.
+///
+/// With `GTK_A11Y=none` the widget has no AT context at all, so the safe
+/// `AccessibleExt::at_context` wrapper panics on its non-null assertion. When
+/// no AT-SPI bus is reachable (headless CI, minimal desktops), GTK falls back
+/// to `GtkTestATContext`, which leaves the `announce` vfunc unset; GTK 4.18
+/// calls it unconditionally and the process crashes with SIGSEGV. Announcing
+/// is best-effort, so both cases skip it.
+fn accessibility_announcements_supported(widget: &gtk::Widget) -> bool {
+    use gtk::glib::translate::from_glib_full;
+
+    let accessible = widget.upcast_ref::<gtk::Accessible>();
+    // SAFETY: `accessible` is a live GtkAccessible borrowed for the call; gtk_accessible_get_at_context returns a new (transfer full) reference or NULL, and from_glib_full takes ownership of that reference exactly once.
+    let context: Option<gtk::ATContext> = unsafe {
+        from_glib_full(gtk::ffi::gtk_accessible_get_at_context(
+            accessible.to_glib_none().0,
+        ))
+    };
+    context.is_some_and(|context| context.type_().name() != "GtkTestATContext")
 }
 
 fn parse_progress_fraction(spec: &WidgetSpec) -> f64 {
@@ -1191,13 +1215,9 @@ fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
 
     let (modifier_tokens, key_token): (Vec<&str>, Option<&str>) = if trimmed == "+" {
         (Vec::new(), Some("+"))
-    } else if trimmed.ends_with('+') {
-        let before = trimmed[..trimmed.len() - 1].trim_end();
-        let stripped = if before.ends_with('+') {
-            &before[..before.len() - 1]
-        } else {
-            before
-        };
+    } else if let Some(before) = trimmed.strip_suffix('+') {
+        let before = before.trim_end();
+        let stripped = before.strip_suffix('+').unwrap_or(before);
         (
             stripped
                 .split('+')
@@ -3610,11 +3630,7 @@ fn tray_bytes_to_pixmap(bytes: &[u8]) -> GuiResult<(i32, i32, Vec<u8>)> {
     let side = tray_rgba_side(bytes)
         .ok_or_else(|| GuiError::Backend("Invalid tray icon dimensions".to_owned()))?;
     let mut argb = Vec::with_capacity(bytes.len());
-    for chunk in bytes.chunks_exact(4) {
-        let r = chunk[0];
-        let g = chunk[1];
-        let b = chunk[2];
-        let a = chunk[3];
+    for &[r, g, b, a] in bytes.as_chunks::<4>().0 {
         argb.push(a);
         argb.push(r);
         argb.push(g);
