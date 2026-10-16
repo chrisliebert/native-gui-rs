@@ -10,8 +10,8 @@
 //! imports — for example [`Theme`](crate::Theme) and
 //! [`ThemeMode`](crate::ThemeMode) for theming, [`AccessibleRole`](crate::AccessibleRole)
 //! for accessibility metadata, [`ImageFit`](crate::ImageFit) for image
-//! scaling, [`LabelAlignment`](crate::LabelAlignment) and
-//! [`LabelWrap`](crate::LabelWrap) for label presentation, and the `ui!` macro
+//! scaling, [`LabelAlignment`] and
+//! [`LabelWrap`] for label presentation, and the `ui!` macro
 //! for static widget trees.
 //!
 //! ```rust
