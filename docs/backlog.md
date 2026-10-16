@@ -2946,3 +2946,34 @@ Containment applied:
   - Backlog hygiene (`python scripts/check_backlog.py`): 56 rows, 0 issues.
   - Gallery verification (`python scripts/update_screenshot_gallery.py --verify`): 100% manifest integrity, gallery consistent.
 - **Outcome:** **Complete Host-Dispatchable Drain / Host Quiescence Reached**.
+
+## Concurrent workstream dispatch (2026-10-16, Wave 59) — 8-Lane Concurrency Audit & Post-PR-#2 Quiescence
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=8 requested via `/dispatch-wave 8`). **Host:** Linux (`x86_64-unknown-linux-gnu`, Ubuntu 24.04).
+- **Preconditions:** Preceding Wave 58 baseline and PR #2 merge (`fix/ci-quick-wins`); repaired `check_safety_comments.py --backend win32` comment adjacency in `crates/native-gui-win32/src/tray.rs:1000` after rustfmt; `check_all.py` 25/25 passed, `check_backlog.py` 0 issues (56 active rows: 40 done, 16 open, 0 claimed).
+- **Active backlog scan & triage (56 total rows: 40 done, 16 unfinished):**
+  - **Dedicated Linux benchmark hardware rig (7 rows):**
+    - `B-776`..`B-785` — multi-framework competitive task-measurement suite against Tauri, iced, egui, Slint, wxWidgets. Gated on a dedicated, quiesced benchmarking rig with competitor toolchains per B-752.
+  - **Host-gated native capture cells (2 rows):**
+    - `B-1164` — Win32 gallery capture cells split out of B-1161 and B-1162 (requires native Windows host with GDI/DWM and PowerShell).
+    - `B-1165` — macOS gallery capture cells split out of B-1161 and B-1162 (requires native macOS host with Quartz/AppKit and CoreGraphics).
+  - **Multi-backend epics & cross-platform implementations (2 rows):**
+    - `B-1023` — widget-family feature slicing (`widgets-text`, `widgets-choice`, etc.) across Mock, GTK, Win32, and Cocoa. Gated on an isolated dedicated maintenance batch with cross-platform verification.
+    - `B-1047` — CAP-009 Phase 2 native drag sessions (cross-backend GTK and Win32 OLE drag & drop bridges).
+  - **Parent trackers & host-gated runtime epics (4 rows):**
+    - `B-573` — CAP-008 extended window capabilities parent tracker (Phase 1 Mock B-1026 and Phase 2 Win32 B-1046 done; remaining phases need GTK 4.14 runtime and Cocoa runtime).
+    - `B-575` — CAP-009 drag-and-drop completion parent tracker (Phase 1 B-1027, B-1036, B-1048 done; parent of B-1047).
+    - `B-576` — CAP-010 motion/timers/animated images parent tracker (Phase 1 B-1028, Phase 2 Win32 B-1049, Phase 3 B-1050, Phase 4 B-1051 done; remaining native phases need GTK and Cocoa native runtimes).
+    - `B-1068` — BENCH native-adapter implementation remainder for 5 non-Tauri competitors.
+  - **Operator-directed specialized flow (1 row):**
+    - `B-1148` — go-live Phase 1 repository split / quarantine under `private/` (tracked under `/go-live` skill and `scripts/go_live_status.py`).
+- **Ready host-dispatchable set on Linux:** **0 rows**.
+- **Concurrency allocation:** 0 of 8 requested lanes dispatched. Per `dispatch-wave` skill invariant ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial subagent sessions were spawned.
+- **Verification & Invariant Preservation:**
+  - Default unit and integration tests (`cargo test`): 200 passed (0 failures).
+  - Examples compilation (`cargo check --examples`): PASS (0 errors).
+  - Builder check (`cargo check -p native-gui-builder --all-targets`): PASS (0 errors).
+  - Repository hygiene (`python scripts/check_all.py`): 25/25 checks passed.
+  - Backlog hygiene (`python scripts/check_backlog.py`): 56 rows, 0 issues.
+  - Rustfmt check (`cargo fmt --check`): PASS.
+- **Outcome:** **Complete Host-Dispatchable Drain / Host Quiescence Reached**.
