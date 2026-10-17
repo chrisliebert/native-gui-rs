@@ -14,7 +14,7 @@
     },
     "diffEditor.maxComputationTime": 1000,
     "chat.editing.alwaysSaveWithGeneratedChanges": true,
-    "files.autoSave": "afterDelay",
+    "files.autoSave": "off",
     "files.autoSaveDelay": 500,
     "search.exclude": {
         "**/target/**": true
