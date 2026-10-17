@@ -2369,13 +2369,13 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
         .set_container_direction(main_cont, ContainerDirection::Vertical);
     let _ = ui.backend_mut().set_container_gap(main_cont, 14);
     let _ = ui.backend_mut().set_container_padding(main_cont, 20);
-    let _ = ui.attach(main_cont, win_id);
+    let _ = ui.attach(win_id, main_cont);
 
     // Title label
     let title = ui
         .create(WidgetKind::Label, Some("🚀 Native GUI — Web Showcase"))
         .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui.attach(title, main_cont);
+    let _ = ui.attach(main_cont, title);
 
     // Subtitle label
     let subtitle = ui
@@ -2384,13 +2384,13 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
             Some("Zero-dependency Rust GUI core running natively in the browser via semantic HTML5 DOM."),
         )
         .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui.attach(subtitle, main_cont);
+    let _ = ui.attach(main_cont, subtitle);
 
     // Separator
     let sep1 = ui
         .create(WidgetKind::Separator, None)
         .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui.attach(sep1, main_cont);
+    let _ = ui.attach(main_cont, sep1);
 
     // Counter row (horizontal)
     let counter_row = ui
@@ -2400,17 +2400,17 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
         .backend_mut()
         .set_container_direction(counter_row, ContainerDirection::Horizontal);
     let _ = ui.backend_mut().set_container_gap(counter_row, 10);
-    let _ = ui.attach(counter_row, main_cont);
+    let _ = ui.attach(main_cont, counter_row);
 
     let btn = ui
         .create(WidgetKind::Button, Some("Click Me! (0)"))
         .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui.attach(btn, counter_row);
+    let _ = ui.attach(counter_row, btn);
 
     let count_lbl = ui
         .create(WidgetKind::Label, Some("Counter: 0 clicks recorded"))
         .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui.attach(count_lbl, counter_row);
+    let _ = ui.attach(counter_row, count_lbl);
 
     // Text input row
     let input_row = ui
@@ -2420,7 +2420,7 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
         .backend_mut()
         .set_container_direction(input_row, ContainerDirection::Horizontal);
     let _ = ui.backend_mut().set_container_gap(input_row, 10);
-    let _ = ui.attach(input_row, main_cont);
+    let _ = ui.attach(main_cont, input_row);
 
     let text_in = ui
         .create(
@@ -2431,7 +2431,7 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
     let _ = ui
         .backend_mut()
         .set_placeholder_text(text_in, "Type your query here...");
-    let _ = ui.attach(text_in, input_row);
+    let _ = ui.attach(input_row, text_in);
 
     let mirror_lbl = ui
         .create(
@@ -2439,13 +2439,13 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
             Some("Live text: Type to test reactive two-way binding"),
         )
         .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui.attach(mirror_lbl, input_row);
+    let _ = ui.attach(input_row, mirror_lbl);
 
     // Checkbox
     let check = ui
         .create(WidgetKind::Checkbox, Some("Enable live canvas animation"))
         .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui.attach(check, main_cont);
+    let _ = ui.attach(main_cont, check);
 
     // Slider & Progress Bar
     let slider_row = ui
@@ -2455,20 +2455,20 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
         .backend_mut()
         .set_container_direction(slider_row, ContainerDirection::Horizontal);
     let _ = ui.backend_mut().set_container_gap(slider_row, 10);
-    let _ = ui.attach(slider_row, main_cont);
+    let _ = ui.attach(main_cont, slider_row);
 
     let slider = ui
         .create(WidgetKind::Slider, None)
         .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
     let _ = ui.backend_mut().set_slider_range(slider, 0, 100);
     let _ = ui.backend_mut().set_slider_value(slider, 45);
-    let _ = ui.attach(slider, slider_row);
+    let _ = ui.attach(slider_row, slider);
 
     let progress = ui
         .create(WidgetKind::ProgressBar, None)
         .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
     let _ = ui.backend_mut().set_progress_value(progress, 45);
-    let _ = ui.attach(progress, slider_row);
+    let _ = ui.attach(slider_row, progress);
 
     // 2D HTML5 Canvas
     let canvas = ui
@@ -2500,7 +2500,7 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
         size: 14,
     });
     let _ = ui.backend_mut().set_canvas_scene(canvas, &scene);
-    let _ = ui.attach(canvas, main_cont);
+    let _ = ui.attach(main_cont, canvas);
 
     // Show root window
     ui.show(win_id)
@@ -2545,6 +2545,205 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
 /// Host-side stub for `start_web_demo` ensuring symbol parity on native platforms.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn start_web_demo(_root_element_id: Option<String>) -> Result<(), String> {
+    Ok(())
+}
+
+/// Start an individual widget demonstration or the multi-widget showcase in the browser.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn start_web_widget(name: &str, root_element_id: Option<String>) -> Result<(), wasm_bindgen::JsValue> {
+    if name == "gui_multi_widget" || name == "showcase" || name == "gui_web_demo" {
+        return start_web_demo(root_element_id);
+    }
+
+    let backend = WebBackend::new();
+    let mut ui = Ui::new(backend);
+
+    let title = format!("Native GUI Web — {}", name);
+    let win_id = ui
+        .create(WidgetKind::Window, Some(&title))
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+
+    let main_cont = ui
+        .create(WidgetKind::Container, None)
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui
+        .backend_mut()
+        .set_container_direction(main_cont, ContainerDirection::Vertical);
+    let _ = ui.backend_mut().set_container_gap(main_cont, 14);
+    let _ = ui.backend_mut().set_container_padding(main_cont, 20);
+    let _ = ui.attach(win_id, main_cont);
+
+    match name {
+        "gui_widget_button" => {
+            let btn = ui
+                .create(WidgetKind::Button, Some("Submit Action"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.attach(main_cont, btn);
+        }
+        "gui_widget_checkbox" => {
+            let chk = ui
+                .create(WidgetKind::Checkbox, Some("Enable notifications"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.attach(main_cont, chk);
+        }
+        "gui_widget_radio_button" => {
+            let r1 = ui
+                .create(WidgetKind::RadioButton, Some("Option A: Standard tier"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let r2 = ui
+                .create(WidgetKind::RadioButton, Some("Option B: Professional tier"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.attach(main_cont, r1);
+            let _ = ui.attach(main_cont, r2);
+        }
+        "gui_widget_label" => {
+            let lbl = ui
+                .create(WidgetKind::Label, Some("Native GUI Web: Zero-dependency Rust core"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.attach(main_cont, lbl);
+        }
+        "gui_widget_link_label" => {
+            let link = ui
+                .create(WidgetKind::LinkLabel, Some("Rust Language Official Site"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.backend_mut().set_link_url(link, "https://www.rust-lang.org");
+            let _ = ui.attach(main_cont, link);
+        }
+        "gui_widget_text_input" => {
+            let input = ui
+                .create(WidgetKind::TextInput, Some("Interactive Rust DOM Input"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.backend_mut().set_placeholder_text(input, "Type something...");
+            let _ = ui.attach(main_cont, input);
+        }
+        "gui_widget_text_area" => {
+            let area = ui
+                .create(WidgetKind::TextArea, Some("Multiline editor buffer in WASM.\nSupports line breaks and native events."))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.attach(main_cont, area);
+        }
+        "gui_widget_slider" => {
+            let slider = ui
+                .create(WidgetKind::Slider, None)
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.backend_mut().set_slider_range(slider, 0, 100);
+            let _ = ui.backend_mut().set_slider_value(slider, 60);
+            let _ = ui.attach(main_cont, slider);
+        }
+        "gui_widget_progress_bar" => {
+            let progress = ui
+                .create(WidgetKind::ProgressBar, None)
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.backend_mut().set_progress_value(progress, 75);
+            let _ = ui.attach(main_cont, progress);
+        }
+        "gui_widget_separator" => {
+            let lbl1 = ui
+                .create(WidgetKind::Label, Some("Upper Section"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let sep = ui
+                .create(WidgetKind::Separator, None)
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let lbl2 = ui
+                .create(WidgetKind::Label, Some("Lower Section"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.attach(main_cont, lbl1);
+            let _ = ui.attach(main_cont, sep);
+            let _ = ui.attach(main_cont, lbl2);
+        }
+        "gui_widget_group_box" => {
+            let group = ui
+                .create(WidgetKind::GroupBox, Some("Account Settings"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let inner_btn = ui
+                .create(WidgetKind::Button, Some("Configure Security"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.attach(group, inner_btn);
+            let _ = ui.attach(main_cont, group);
+        }
+        "gui_widget_combo_box" => {
+            let combo = ui
+                .create(WidgetKind::ComboBox, None)
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.backend_mut().set_list_items(combo, &[
+                "Release (Optimized)".into(),
+                "Debug (Symbols)".into(),
+                "Profile (Benchmark)".into(),
+            ]);
+            let _ = ui.attach(main_cont, combo);
+        }
+        "gui_widget_list_view" => {
+            let list = ui
+                .create(WidgetKind::ListView, None)
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.backend_mut().set_list_items(list, &[
+                "Item 01: Core Architecture".into(),
+                "Item 02: Layout Engine".into(),
+                "Item 03: Event Dispatcher".into(),
+                "Item 04: HTML5 DOM Bridge".into(),
+            ]);
+            let _ = ui.attach(main_cont, list);
+        }
+        "gui_widget_tabs" => {
+            let tabs = ui
+                .create(WidgetKind::Tabs, None)
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.backend_mut().set_tab_items(tabs, &[
+                "Overview".into(),
+                "Metrics".into(),
+                "Settings".into(),
+            ]);
+            let _ = ui.attach(main_cont, tabs);
+        }
+        "gui_widget_split_pane" => {
+            let split = ui
+                .create(WidgetKind::SplitPane, None)
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.attach(main_cont, split);
+        }
+        "gui_widget_container" => {
+            let box1 = ui
+                .create(WidgetKind::Label, Some("Box Alpha"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let box2 = ui
+                .create(WidgetKind::Label, Some("Box Beta"))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.attach(main_cont, box1);
+            let _ = ui.attach(main_cont, box2);
+        }
+        "gui_widget_window" => {
+            // Window is already created!
+        }
+        _ => {
+            let fallback_lbl = ui
+                .create(WidgetKind::Label, Some(&format!("Native GUI Web Widget: {}", name)))
+                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+            let _ = ui.attach(main_cont, fallback_lbl);
+        }
+    }
+
+    ui.show(win_id)
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+
+    if let Some(ref root_id) = root_element_id {
+        if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+            if let Some(target) = doc.get_element_by_id(root_id) {
+                if let Some(win_el) = ui.backend().element(win_id) {
+                    let _ = target.append_child(win_el);
+                }
+            }
+        }
+    }
+
+    run_web(ui, |_ui, _event| LoopFlow::Continue);
+
+    Ok(())
+}
+
+/// Host-side stub for `start_web_widget` ensuring symbol parity on native platforms.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn start_web_widget(_name: &str, _root_element_id: Option<String>) -> Result<(), String> {
     Ok(())
 }
 

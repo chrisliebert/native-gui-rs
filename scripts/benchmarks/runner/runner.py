@@ -38,9 +38,184 @@ PRESENTATION_SOURCES = {"compositor-confirmed", "external-changed-region"}
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 SERVICE_EVENT = "service_started"
 
+TASK_SUFFIXES: dict[str, str] = {
+    "W1": "form",
+    "W2": "table",
+    "W2-L": "table",
+    "W3": "log",
+    "W5": "min",
+    "W6": "min",
+}
+
+SUFFIX_TO_TASK: dict[str, str] = {
+    "form": "W1",
+    "table": "W2",
+    "log": "W3",
+    "min": "W5",
+}
+
+
+class DiscoveredAdapters(dict):
+    """Container for discovered native benchmark adapters.
+
+    Maps adapter names (e.g. 'native-gui-table') to executable Paths.
+    Supports tuple indexing by (task, framework) or (framework, task),
+    as well as .find(framework, task).
+    """
+
+    def register(
+        self,
+        name: str,
+        path: Path,
+        task: str | None = None,
+        framework: str | None = None,
+    ) -> None:
+        resolved = Path(path).resolve()
+        self[name] = resolved
+        if task and framework:
+            canonical_fw = "egui" if framework == "eframe" else framework
+            self[(task, framework)] = resolved
+            self[(framework, task)] = resolved
+            self[(task, canonical_fw)] = resolved
+            self[(canonical_fw, task)] = resolved
+
+    def find(self, framework: str, task: str) -> Path | None:
+        canonical_fw = "egui" if framework == "eframe" else framework
+        norm_task = "W2" if task == "W2-L" else task
+        sfx = TASK_SUFFIXES.get(norm_task, task.lower())
+        return (
+            self.get((norm_task, framework))
+            or self.get((framework, norm_task))
+            or self.get((norm_task, canonical_fw))
+            or self.get((canonical_fw, norm_task))
+            or self.get(f"{framework}-{sfx}")
+            or self.get(f"{canonical_fw}-{sfx}")
+        )
+
+    def get_binary(self, framework: str, task: str) -> Path | None:
+        return self.find(framework, task)
+
+
+def discover_adapters(
+    apps_dir: Path | str | None = None,
+    task: str | None = None,
+    framework: str | None = None,
+) -> DiscoveredAdapters:
+    """Discover native benchmark adapter binaries in scripts/benchmarks/apps/.
+
+    Searches for compiled binaries for tasks (W1/form, W2/table, W3/log, etc.)
+    across supported frameworks (native-gui, egui, slint, iced, fltk, tauri, etc.).
+    """
+    if apps_dir is None:
+        apps_path = ROOT / "scripts" / "benchmarks" / "apps"
+    else:
+        apps_path = Path(apps_dir)
+
+    adapters = DiscoveredAdapters()
+    if not apps_path.exists():
+        return adapters
+
+    canonical_framework = "egui" if framework == "eframe" else framework
+    target_frameworks: set[str] | None = None
+    if framework:
+        target_frameworks = {framework, canonical_framework}
+
+    target_suffixes: set[str] | None = None
+    if task:
+        norm_task = "W2" if task == "W2-L" else task
+        sfx = TASK_SUFFIXES.get(norm_task, task.lower())
+        target_suffixes = {sfx}
+        if norm_task == "W2":
+            target_suffixes.add("table")
+        elif norm_task == "W3":
+            target_suffixes.add("log")
+        elif norm_task == "W1":
+            target_suffixes.add("form")
+
+    candidate_names: set[str] = set()
+
+    # 1. Existing subdirectories in apps_dir
+    if apps_path.is_dir():
+        for entry in apps_path.iterdir():
+            if entry.is_dir() and not entry.name.startswith("."):
+                candidate_names.add(entry.name)
+
+    # 2. Known framework and workload combinations
+    known_frameworks = [
+        "native-gui", "egui", "slint", "iced", "fltk", "fltk-rs", "tauri", "electron"
+    ]
+    known_suffixes = ["form", "table", "log", "min"]
+    for fw in known_frameworks:
+        for sfx in known_suffixes:
+            candidate_names.add(f"{fw}-{sfx}")
+
+    for name in sorted(candidate_names):
+        inferred_fw: str | None = None
+        inferred_sfx: str | None = None
+        for sfx in ("form", "table", "log", "min"):
+            if name.endswith(f"-{sfx}"):
+                inferred_sfx = sfx
+                inferred_fw = name[:-len(sfx)-1]
+                break
+        if not inferred_fw:
+            inferred_fw = name
+            inferred_sfx = ""
+
+        if target_frameworks:
+            canonical_inf = "egui" if inferred_fw == "eframe" else inferred_fw
+            if inferred_fw not in target_frameworks and canonical_inf not in target_frameworks:
+                continue
+
+        if target_suffixes:
+            if inferred_sfx not in target_suffixes:
+                continue
+
+        inferred_task = SUFFIX_TO_TASK.get(inferred_sfx)
+
+        candidate_paths = [
+            apps_path / name / "target" / "release" / name,
+            apps_path / name / "target" / "release" / f"{name}.exe",
+            apps_path / name / "target" / "debug" / name,
+            apps_path / name / "target" / "debug" / f"{name}.exe",
+            ROOT / "target" / "release" / name,
+            ROOT / "target" / "release" / f"{name}.exe",
+            ROOT / "target" / "debug" / name,
+            ROOT / "target" / "debug" / f"{name}.exe",
+            ROOT / "target" / "benchmark-admission-tests" / "release" / name,
+            ROOT / "target" / "benchmark-admission-tests" / "release" / f"{name}.exe",
+            ROOT / "target" / "benchmark-admission-tests" / "debug" / name,
+            ROOT / "target" / "benchmark-admission-tests" / "debug" / f"{name}.exe",
+            apps_path / name / name,
+            apps_path / name / f"{name}.exe",
+        ]
+
+        found_binary: Path | None = None
+        for path in candidate_paths:
+            if path.is_file() and (os.access(path, os.X_OK) or sys.platform == "win32"):
+                found_binary = path.resolve()
+                break
+
+        if not found_binary and (apps_path / name / "target").is_dir():
+            for p in (apps_path / name / "target").glob(f"**/{name}"):
+                if p.is_file() and (os.access(p, os.X_OK) or sys.platform == "win32"):
+                    if not p.name.endswith((".d", ".rlib", ".rmeta")):
+                        found_binary = p.resolve()
+                        break
+
+        if not found_binary:
+            which_path = shutil.which(name)
+            if which_path:
+                found_binary = Path(which_path).resolve()
+
+        if found_binary:
+            adapters.register(name, found_binary, task=inferred_task, framework=inferred_fw)
+
+    return adapters
+
 
 class RunnerError(ValueError):
     pass
+
 
 
 def monotonic_raw_ns() -> int:
@@ -958,6 +1133,18 @@ def run_manifest(manifest: dict[str, Any], output: Path,
     cwd = manifest.get("cwd")
     framework = manifest.get("framework")
     if not isinstance(command, list) or not command or any(not isinstance(arg, str) for arg in command):
+        if framework and manifest.get("task"):
+            adapters = discover_adapters(task=manifest.get("task"), framework=framework)
+            binary = adapters.find(framework, manifest.get("task"))
+            if binary:
+                command = [str(binary)]
+                manifest["command"] = command
+                raw["process"]["command"] = command
+                if not cwd:
+                    cwd = str(binary.parent)
+                    manifest["cwd"] = cwd
+                    raw["process"]["cwd"] = cwd
+    if not isinstance(command, list) or not command or any(not isinstance(arg, str) for arg in command):
         reasons.append("command must be a non-empty argv array")
         raw["status"] = "invalid"
         write_immutable(output, raw)
@@ -1094,7 +1281,36 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         raw["process"]["request_timestamp_ns"] = monotonic_raw_ns()
         process.stdin.write(json.dumps(request, separators=(",", ":")) + "\n")
         process.stdin.flush()
-        process.stdin.close()
+        if manifest.get("pipe_actions"):
+            try:
+                task = manifest.get("task")
+                trace = None
+                if task == "W1":
+                    from scripts.benchmarks.adapters.common import generate_w1_trace
+                    trace, _, _, _ = generate_w1_trace()
+                elif task in ("W2", "W2-L"):
+                    from scripts.benchmarks.adapters.common import generate_w2_trace
+                    scenario = raw["workload"]["scenario"]
+                    rows = 10000
+                    columns = 8
+                    if isinstance(scenario, dict):
+                        sc_id = scenario.get("id", "")
+                        if "100000x8" in sc_id:
+                            rows = 100000
+                    trace, _, _, _ = generate_w2_trace(rows, columns)
+                elif task == "W3":
+                    from scripts.benchmarks.adapters.common import generate_w3_trace
+                    trace, _, _, _ = generate_w3_trace("loaded-probe", 100000)
+                if trace:
+                    for action in trace:
+                        process.stdin.write(json.dumps(action, separators=(",", ":")) + "\n")
+                    process.stdin.flush()
+            except (BrokenPipeError, OSError):
+                pass
+        try:
+            process.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass
         while time.monotonic() < deadline:
             if not raw["markers"]["ready"] and time.monotonic() >= startup_deadline:
                 timed_out = True
@@ -1335,10 +1551,19 @@ def main(argv: list[str] | None = None) -> int:
     run_parser.add_argument("--output", required=True, type=Path)
     run_parser.add_argument("--synthetic", action="store_true",
                             help="Run protocol fixtures, never scored native measurements")
+    discover_parser = subparsers.add_parser("discover-adapters")
+    discover_parser.add_argument("--task", default=None)
+    discover_parser.add_argument("--framework", default=None)
+    discover_parser.add_argument("--apps-dir", type=Path, default=None)
     args = parser.parse_args(argv)
     try:
         if args.command == "paired-order":
             print(json.dumps(paired_order(args.task, args.block, args.session)))
+            return 0
+        if args.command == "discover-adapters":
+            discovered = discover_adapters(args.apps_dir, args.task, args.framework)
+            out = {k: str(v) for k, v in discovered.items() if isinstance(k, str)}
+            print(json.dumps(out, indent=2, sort_keys=True))
             return 0
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
         if not isinstance(manifest, dict):

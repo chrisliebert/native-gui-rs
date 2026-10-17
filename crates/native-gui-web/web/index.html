@@ -155,6 +155,34 @@
       border-radius: 4px;
       color: #79c0ff;
     }
+    /* Bare mode for headless screenshot capture */
+    body.bare-mode {
+      background: #f6f8fa;
+      padding: 20px;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    body.bare-mode header,
+    body.bare-mode #status-bar,
+    body.bare-mode .instructions {
+      display: none !important;
+    }
+    body.bare-mode main {
+      max-width: 800px;
+      width: 100%;
+      border: 1px solid #d0d7de;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      background: #ffffff;
+      padding: 20px;
+    }
+    body.bare-mode #app-container {
+      background: transparent;
+      padding: 0;
+      min-height: auto;
+      box-shadow: none;
+    }
   </style>
 </head>
 <body>
@@ -201,17 +229,39 @@
       const loadingEl = document.getElementById("loading");
 
       try {
-        // Attempt to import built wasm package if present
-        const wasmModule = await import("./pkg/native_gui_web.js");
-        await wasmModule.default();
+        let wasmModule;
+        try {
+          const { wasmBase64 } = await import("./wasm_base64.js");
+          wasmModule = await import("./pkg/native_gui_web.js");
+          const binaryString = atob(wasmBase64);
+          const bytes = new Uint8Array(binaryString.length);
+          for (let i = 0; i < binaryString.length; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+          }
+          wasmModule.initSync({ module: bytes });
+        } catch (_syncErr) {
+          wasmModule = await import("./pkg/native_gui_web.js");
+          await wasmModule.default();
+        }
 
         if (loadingEl) {
           loadingEl.remove();
         }
 
+        const params = new URLSearchParams(window.location.search);
+        const example = params.get("example") || "gui_multi_widget";
+        const mode = params.get("mode");
+        if (mode === "bare") {
+          document.body.classList.add("bare-mode");
+        }
+
         // Mount Native GUI application into #app-root
-        wasmModule.start_web_demo("app-root");
-        statusEl.textContent = "● WebAssembly runtime: Active (mounted to #app-root)";
+        if (wasmModule.start_web_widget) {
+          wasmModule.start_web_widget(example, "app-root");
+        } else {
+          wasmModule.start_web_demo("app-root");
+        }
+        statusEl.textContent = `● WebAssembly runtime: Active (${example} mounted to #app-root)`;
         statusEl.style.color = "#3fb950";
       } catch (err) {
         console.warn("Wasm package not yet compiled to ./pkg/ — displaying preview fallback mode.", err);

@@ -56,6 +56,13 @@ PLATFORMS = [
         "default_status": "pending",
         "badge": "GTK4",
     },
+    {
+        "id": "web",
+        "name": "Web",
+        "backend": "WASM",
+        "default_status": "in-development",
+        "badge": "Web",
+    },
 ]
 
 # Fixed inline display width (px) for every gallery thumbnail, matching the
@@ -589,6 +596,12 @@ def build_manifest_data(examples: List[str]) -> Dict[str, Any]:
                     "path": None,
                     "size_bytes": 0,
                 }
+            elif pid == "web" and ex_id in ("gui_widget_vulkan_canvas", "gui_widget_metal_canvas"):
+                platform_records[pid] = {
+                    "status": "unsupported",
+                    "path": None,
+                    "size_bytes": 0,
+                }
             else:
                 platform_records[pid] = {
                     "status": p["default_status"],
@@ -652,10 +665,11 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("")
     lines.append("> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`.")
     lines.append("")
-    lines.append("Platform backends behind the desktop lanes (captured: Windows, Linux; in development: macOS):")
+    lines.append("Platform backends across native desktop and web:")
     lines.append("- **Windows**: Native Win32 Controls (`windows-backend`)")
     lines.append("- **macOS**: Native Cocoa AppKit (`cocoa-backend`, in development)")
     lines.append("- **Linux**: GTK4 (`gtk-backend`, reference implementation)")
+    lines.append("- **Web**: WebAssembly / HTML5 DOM (`native-gui-web`, in development)")
     lines.append("")
     lines.append("### How to read this gallery")
     lines.append("")
@@ -681,7 +695,12 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
         stats = manifest["summary"][pid]
         captured = stats["captured"]
         pct = (captured / total_entries * 100.0) if total_entries > 0 else 0.0
-        status_label = "Live Reference" if pid == "linux" else ("Live / In-Progress" if pid == "windows" else "In Development")
+        if pid == "linux":
+            status_label = "Live Reference"
+        elif pid == "windows":
+            status_label = "Live / In-Progress"
+        else:
+            status_label = "In Development"
         lines.append(f"| **{p['name']}** | {p['backend']} | {status_label} | {captured} / {total_entries} | {pct:.1f}% |")
     lines.append("")
 
@@ -691,17 +710,22 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
         lines.append("")
         lines.append(desc)
         lines.append("")
-        lines.append("| Example / Feature | Description | Windows (Win32) | macOS (Cocoa) | Linux (GTK4) |")
-        lines.append("|---|---|---|---|---|")
+        col_headers = ["Example / Feature", "Description"] + [
+            f"{p['name']} ({p['backend']})" for p in manifest["platforms"]
+        ]
+        lines.append("| " + " | ".join(col_headers) + " |")
+        lines.append("|" + "---|" * len(col_headers))
 
         cat_entries = [e for e in manifest["entries"] if e["category"] == category_name]
         for e in cat_entries:
             doc_link = f"[{e['title']}]({e['widget_doc']})<br/>`{e['id']}`"
             desc_text = e["description"]
-            win_cell = format_matrix_cell(e["platforms"]["windows"], manifest["platforms"][0], e["title"])
-            mac_cell = format_matrix_cell(e["platforms"]["macos"], manifest["platforms"][1], e["title"])
-            lin_cell = format_matrix_cell(e["platforms"]["linux"], manifest["platforms"][2], e["title"])
-            lines.append(f"| {doc_link} | {desc_text} | {win_cell} | {mac_cell} | {lin_cell} |")
+            row = [doc_link, desc_text]
+            for p in manifest["platforms"]:
+                pid = p["id"]
+                p_cell = format_matrix_cell(e["platforms"][pid], p, e["title"])
+                row.append(p_cell)
+            lines.append("| " + " | ".join(row) + " |")
         lines.append("")
 
     # Applications
@@ -753,6 +777,12 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("When developing on macOS:")
     lines.append("```bash")
     lines.append("./scripts/capture_macos_screenshots.sh")
+    lines.append("```")
+    lines.append("")
+    lines.append("#### Web (WASM)")
+    lines.append("To capture screenshots using headless browser for Web:")
+    lines.append("```bash")
+    lines.append("./scripts/capture_web_screenshots.sh")
     lines.append("```")
     lines.append("")
     lines.append("### Updating the Matrix Gallery and Manifest")
@@ -872,6 +902,9 @@ def showcase_shot(platform_id: str, app: str, step: str) -> Path:
     return SCREENSHOTS_DIR / platform_id / "showcase" / app / f"{step}.png"
 
 
+SHOWCASE_PLATFORMS = [p for p in PLATFORMS if p["id"] in ("windows", "macos", "linux")]
+
+
 def generate_showcase_pages(catalog: Dict[str, Any]) -> Dict[Path, str]:
     """Render docs/showcase/README.md plus one page per app: every documented
     action with its per-platform screenshot (or an explicit pending marker)."""
@@ -928,7 +961,7 @@ def generate_showcase_pages(catalog: Dict[str, Any]) -> Dict[Path, str]:
             page.append(st["description"])
             page.append("")
             cells = []
-            for p in PLATFORMS:
+            for p in SHOWCASE_PLATFORMS:
                 pid = p["id"]
                 shot = showcase_shot(pid, app_id, st["id"])
                 if shot.is_file():
@@ -936,8 +969,8 @@ def generate_showcase_pages(catalog: Dict[str, Any]) -> Dict[Path, str]:
                     cells.append(f'<a href="{rel}"><img src="{rel}" width="{GALLERY_THUMBNAIL_WIDTH * 2}" alt="{app["title"]}: {st["title"]} ({p["name"]})"></a>')
                 else:
                     cells.append(f"*Pending capture ({p['badge']})*")
-            page.append("| " + " | ".join(p["name"] for p in PLATFORMS) + " |")
-            page.append("|" + "---|" * len(PLATFORMS))
+            page.append("| " + " | ".join(p["name"] for p in SHOWCASE_PLATFORMS) + " |")
+            page.append("|" + "---|" * len(SHOWCASE_PLATFORMS))
             page.append("| " + " | ".join(cells) + " |")
             page.append("")
         pages[SHOWCASE_DIR / f"{app_id}.md"] = "\n".join(page)

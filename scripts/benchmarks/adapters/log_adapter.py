@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -29,6 +30,13 @@ from .common import (
     w3_oracle,
 )
 
+try:
+    from ..runner.runner import discover_adapters
+except ImportError:
+    from scripts.benchmarks.runner.runner import discover_adapters
+
+__all__ = ["LogTaskAdapter", "discover_adapters", "main"]
+
 
 class LogTaskAdapter:
     """Task adapter for the W3 live log viewer workload."""
@@ -39,6 +47,7 @@ class LogTaskAdapter:
         *,
         initial_lines: int = 100000,
         output_dir: Path | None = None,
+        native: bool = False,
     ) -> None:
         canonical = "egui" if framework == "eframe" else framework
         if canonical not in FRAMEWORK_METADATA and framework not in FRAMEWORK_METADATA:
@@ -48,9 +57,125 @@ class LogTaskAdapter:
         self.initial_lines = initial_lines
         self.output_dir = output_dir or Path(tempfile.gettempdir()) / "native_gui_bench_log"
         self.state: LogState | None = None
+        self.native = native
 
-    def run(self, start_request: dict[str, Any]) -> dict[str, Any]:
+    def find_native_binary(self, apps_dir: Path | None = None) -> Path | None:
+        """Locate the compiled native adapter binary for this framework and W3."""
+        adapters = discover_adapters(apps_dir=apps_dir, task="W3", framework=self.framework)
+        return adapters.find(self.framework, "W3")
+
+    def run(self, start_request: dict[str, Any], *, allow_native: bool = False) -> dict[str, Any]:
         """Execute the W3 live log task lifecycle according to the runner protocol."""
+        synthetic = start_request.get("synthetic")
+        is_native = self.native or allow_native or (start_request.get("native") is True)
+        if not is_native:
+            require_synthetic_request(start_request)
+            return self._run_synthetic(start_request)
+
+        if synthetic is True:
+            return self._run_synthetic(start_request)
+
+        binary = self.find_native_binary()
+        if binary is None:
+            require_synthetic_request(start_request)
+
+        return self._run_native(binary, start_request)
+
+    def run_native(
+        self,
+        start_request: dict[str, Any] | None = None,
+        *,
+        binary: Path | None = None,
+    ) -> dict[str, Any]:
+        """Launch the native adapter binary via subprocess, piping actions and parsing lifecycle events."""
+        req = dict(start_request or {})
+        req["synthetic"] = False
+        target_binary = binary or self.find_native_binary()
+        if target_binary is None:
+            require_synthetic_request(req)
+        return self._run_native(target_binary, req)
+
+    def _run_native(self, binary: Path, start_request: dict[str, Any]) -> dict[str, Any]:
+        scenario = start_request.get("scenario")
+        if isinstance(scenario, dict):
+            scenario_id = scenario.get("id", "")
+            operation = scenario.get("operation", "loaded-probe")
+        elif isinstance(scenario, str):
+            scenario_id = scenario
+            operation = "loaded-probe"
+        else:
+            scenario_id = ""
+            operation = "loaded-probe"
+
+        initial_lines = self.initial_lines
+        if "1000000" in scenario_id:
+            initial_lines = 1000000
+        elif "100000" in scenario_id:
+            initial_lines = 100000
+        elif "workload" in start_request and isinstance(start_request["workload"], dict):
+            wl = start_request["workload"]
+            initial_lines = wl.get("initial_lines", initial_lines)
+
+        if "operation" in start_request:
+            operation = start_request["operation"]
+
+        trace, _, _, _ = generate_w3_trace(operation, initial_lines)
+
+        if self.output_dir:
+            self.output_dir.mkdir(parents=True, exist_ok=True)
+
+        cmd = [str(binary)]
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            cwd=str(binary.parent),
+        )
+
+        assert proc.stdin is not None
+        proc.stdin.write(json.dumps(start_request, separators=(",", ":")) + "\n")
+        proc.stdin.flush()
+
+        try:
+            for action in trace:
+                proc.stdin.write(json.dumps(action, separators=(",", ":")) + "\n")
+            proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass
+        finally:
+            try:
+                proc.stdin.close()
+            except (BrokenPipeError, OSError):
+                pass
+
+        complete_event: dict[str, Any] | None = None
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(event, dict) and "event" in event:
+                emit_marker(event)
+                if event.get("event") == "complete":
+                    complete_event = event
+
+        proc.wait()
+        if proc.returncode != 0 and complete_event is None:
+            stderr_err = proc.stderr.read() if proc.stderr else ""
+            raise RuntimeError(
+                f"native adapter {binary.name} exited with code {proc.returncode}: {stderr_err}"
+            )
+
+        return complete_event or {}
+
+    def _run_synthetic(self, start_request: dict[str, Any]) -> dict[str, Any]:
         require_synthetic_request(start_request)
         run_id = start_request.get("run_id", "local-run")
         observer_kind = "synthetic-fixture"
@@ -213,20 +338,44 @@ def main() -> None:
     parser.add_argument("--initial-lines", type=int, default=100000)
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--synthetic", action="store_true", help="Run fixture-only simulated work")
+    parser.add_argument("--native", action="store_true", help="Launch native adapter binary via subprocess")
     args = parser.parse_args()
 
-    try:
-        start_request = read_synthetic_request("W3", args.framework, args.synthetic)
-    except ValueError as error:
-        parser.error(str(error))
+    line = "" if sys.stdin.isatty() else sys.stdin.readline().strip()
+    if line:
+        try:
+            start_request = json.loads(line)
+        except json.JSONDecodeError as exc:
+            parser.error(f"invalid JSON start request: {exc}")
+        if not isinstance(start_request, dict):
+            parser.error("start request must be a JSON object")
+        if args.synthetic:
+            if "synthetic" in start_request and start_request["synthetic"] is not True:
+                parser.error("--synthetic conflicts with the start request")
+            start_request["synthetic"] = True
+    else:
+        start_request = {
+            "task": "W3",
+            "framework": args.framework,
+        }
+        if args.synthetic:
+            start_request["synthetic"] = True
 
     framework = start_request.get("framework") or args.framework
+    use_native = args.native or (start_request.get("native") is True)
     adapter = LogTaskAdapter(
         framework,
         initial_lines=args.initial_lines,
         output_dir=args.output_dir,
+        native=use_native,
     )
-    adapter.run(start_request)
+    try:
+        adapter.run(start_request)
+    except ValueError as error:
+        parser.error(str(error))
+    except RuntimeError as error:
+        print(f"adapter error: {error}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
