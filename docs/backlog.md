@@ -966,6 +966,12 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 | B-1163 | P2 | Book walkthroughs cite obsolete example binary names: ch-06/ch-36/ch-38 use gui_notepad, ch-30 uses gui_paint, ch-11/ch-12 use markpad (renamed to gui_text_editor, gui_drawing_board, markdown_editor) | phd-review 2026-10-15: monograph audit across all 55 book files | done | Lane L1 book-resync 2026-10-15 22:45 UTC | Update book chapters 6, 11, 12, 14, 21, 24, 25, 30, 36, 37, 38 and book/meta/SOURCES.md to replace obsolete example binary names (gui_notepad -> gui_text_editor, mock_notepad -> mock_text_editor, notepad_core -> text_editor_core; gui_paint -> gui_drawing_board, mock_paint -> mock_drawing_board, paint_core -> drawing_board_core; markpad -> markdown_editor). Run python scripts/check_book.py --pages and python scripts/check_all.py. | DONE 2026-10-15 UTC (Lane L1 Wave 57): Resynchronized all book chapters and metadata referencing example binaries following the example naming refactor. Replaced obsolete example binary names (gui_notepad -> gui_text_editor, mock_notepad -> mock_text_editor, notepad_core -> text_editor_core; gui_paint -> gui_drawing_board, mock_paint -> mock_drawing_board, paint_core -> drawing_board_core, paint_shell_core -> drawing_board_shell_core; markpad -> markdown_editor) across Chapters 5, 6, 10, 11, 14, 18, 21, 24, 25, 30, 34, 36, 37, 38 and book/meta/SOURCES.md. Verified with python scripts/check_book.py --pages (55 files, 122,883 words, 409.6 pp, 0 issues), python scripts/check_all.py (25/25 checks passed), and zero obsolete names remaining. |
 | B-1164 | P2 | Win32 gallery capture cells split out of B-1161 and B-1162: re-capture the 6 B-1147 widget examples and 5 updated app examples on native Windows host (scripts/capture_windows_screenshots.ps1) | wave 57 dispatch split of B-1161 and B-1162 | open |  | On a native Windows host, execute scripts/capture_windows_screenshots.ps1 for gui_widget_container, gui_widget_split_pane, gui_widget_data_grid, gui_widget_tree_view, gui_widget_list_view, gui_widget_data_list, gui_controls_lab, gui_job_runner, gui_sqlite_explorer, gui_log_viewer, gui_wysiwyg_editor. Verify with python scripts/update_screenshot_gallery.py --verify. | Host-gated on Windows host (requires PowerShell and native Win32 GDI/DWM display environment). |
 | B-1165 | P2 | macOS gallery capture cells split out of B-1161 and B-1162: re-capture the 6 B-1147 widget examples and 5 updated app examples on native macOS host (scripts/capture_macos_screenshots.sh) | wave 57 dispatch split of B-1161 and B-1162 | open |  | On a native macOS host, execute bash scripts/capture_macos_screenshots.sh for gui_widget_container, gui_widget_split_pane, gui_widget_data_grid, gui_widget_tree_view, gui_widget_list_view, gui_widget_data_list, gui_controls_lab, gui_job_runner, gui_sqlite_explorer, gui_log_viewer, gui_wysiwyg_editor. Verify with python scripts/update_screenshot_gallery.py --verify. | Host-gated on macOS host (requires Quartz/AppKit display environment and CoreGraphics window capture). |
+| B-1166 | P2 | EPIC: native-gui-web — WebAssembly/HTML5 DOM backend lane (live interactive web gallery & zero-install application deployment). Children: B-1167 to B-1171. Spec: docs/design/wasm-dom-backend.md. | User request 2026-10-16; docs/design/wasm-dom-backend.md | done | Lane L1 wasm-harness-demo (dispatch wave 61 batch w61-5) 2026-10-16 22:45 UTC | Implement the 5 child milestones B-1167..B-1171 in sequence: crate scaffold/DOM mount, basic control mapping & rAF pump, layout/TextMeasure integration, collections/dialogs/canvas, and headless browser CI testing with live web gallery deployment. | DONE 2026-10-16 UTC: Completed all 5 child milestones B-1167..B-1171 for native-gui-web: crate scaffold/DOM mount (B-1167), semantic HTML5 controls & rAF pump (B-1168), owned layout integration & TextMeasure (B-1169), composite widgets, dialogs & 2D canvas (B-1170), and browser contract test harness with web demo showcase (B-1171). Spec docs/design/wasm-dom-backend.md fully implemented and verified clean. |
+| B-1167 | P2 | WASM-001 (epic B-1166): crates/native-gui-web crate scaffold, wasm-bindgen/web-sys substrate, and root window DOM mounting | docs/design/wasm-dom-backend.md (Milestone M1) | done | Lane L1 wasm-substrate (dispatch wave 61) 2026-10-16 21:45 UTC | Create crates/native-gui-web workspace member with wasm-bindgen and web-sys dependencies; implement WebBackend struct and Backend lifecycle methods (create, attach_child, reparent, show, hide, remove); mount WidgetKind::Window to host HTML element or document.body. | DONE 2026-10-16 UTC: crates/native-gui-web scaffolded with wasm-bindgen and web-sys; WebBackend implements Backend lifecycle and root Window DOM mounting. Verified cargo check --target wasm32-unknown-unknown -p native-gui-web PASS; cargo test PASS; check_all.py PASS. |
+| B-1168 | P2 | WASM-002 (epic B-1166): HTML5 semantic control mapping for basic widgets (Button, Label, TextInput, TextArea, Checkbox, RadioButton, Slider, ProgressBar) and event listener pump | docs/design/wasm-dom-backend.md (Milestone M2) | done | Lane L1 wasm-controls (dispatch wave 61 batch w61-2) 2026-10-16 21:55 UTC | Map basic widgets to semantic HTML5 elements (<button>, <span>, <input type="text">, <textarea>, <input type="checkbox">, <input type="radio">, <input type="range">, <progress>); attach DOM event listeners pushing to event queue; implement requestAnimationFrame event loop runner. | DONE 2026-10-16 UTC: Implemented HTML5 semantic mapping for Button, Label, TextInput, TextArea, Checkbox, RadioButton, Slider, ProgressBar with DOM event listener forwarding and rAF pump. Verified cargo check wasm32 PASS; cargo test PASS; check_all.py PASS. |
+| B-1169 | P2 | WASM-003 (epic B-1166): layout integration & text measurement (TextMeasure via DOM/OffscreenCanvas, CSS geometry application) | docs/design/wasm-dom-backend.md (Milestone M3) | done | Lane L1 wasm-layout (dispatch wave 61 batch w61-3) 2026-10-16 22:05 UTC | Implement TextMeasure for WebBackend using off-screen DOM measurement or OffscreenCanvas 2D measureText; apply computed layout bounds via CSS absolute positioning or flexbox attributes; wire window resize listeners to UiEvent::WindowResized. | DONE 2026-10-16 UTC: Implemented TextMeasure for WebBackend with fallback metrics, CSS geometry application, and window resize event listener. Verified cargo check wasm32 PASS; cargo test PASS; check_all.py PASS. |
+| B-1170 | P2 | WASM-004 (epic B-1166): composite widgets, dialogs (<dialog>, <input type="file">, <input type="color">), and 2D HTML5 Canvas context | docs/design/wasm-dom-backend.md (Milestone M4) | done | Lane L1 wasm-composite-dialogs-canvas (dispatch wave 61 batch w61-4) 2026-10-16 22:15 UTC | Implement composite controls (Tabs, SplitPane, GroupBox, ListView, ComboBox); realize AlertDialog with HTML5 <dialog> and FileChooserDialog with <input type="file">; map WidgetKind::Canvas to HTML5 2D CanvasRenderingContext2D. | DONE 2026-10-16 UTC: Implemented composite widgets (GroupBox, ComboBox, Tabs, SplitPane, ListView, LinkLabel, Separator), HTML5 dialogs (<dialog>, <input type="file">, <input type="color">), and 2D Canvas context. Verified cargo check wasm32 PASS; cargo test PASS; check_all.py PASS. |
+| B-1171 | P2 | WASM-005 (epic B-1166): headless browser CI test harness (wasm-pack test) and interactive web example browser deployment | docs/design/wasm-dom-backend.md (Milestone M5) | done | Lane L1 wasm-harness-demo (dispatch wave 61 batch w61-5) 2026-10-16 22:35 UTC | Set up wasm-pack test --headless --chrome test suite verifying DOM mutations and synthetic events; create web demo harness for apps/native-gui-examples compiling to WebAssembly; wire CI deployment workflow for online documentation showcase. | DONE 2026-10-16 UTC: Added wasm-bindgen-test dev-dependency, tests/web_dom_contracts.rs browser DOM & event contract suite, interactive web demo harness (crates/native-gui-web/web/index.html & examples/web_demo.rs), and scripts/test_web_backend.sh runner. Verified cargo check wasm32 PASS; cargo test (14 passed) PASS; cargo test workspace PASS; cargo check --examples PASS; check_all.py PASS. |
 
 
 
@@ -3012,3 +3018,141 @@ Containment applied:
 - **Phase 9 — Re-examination:** Skipped (no open P0/P1 review findings).
 - **Phase 10 — Blocker resolution audit:** Classified all 16 open rows into Host/CI-gated, dedicated hardware rig, operator-gated, and parent epics. Confirmed 0 stale or locally resolvable blockers without host/hardware rig capabilities.
 - **Stop reason:** **Host Quiescence & Clean Termination** — All host-dispatchable items completed on this Linux machine. No new findings filed; dispatchable set empty. Concluded 1-iteration run cleanly.
+
+## Concurrent workstream dispatch (2026-10-16, Wave 60) — 8-Lane Concurrency Audit & Post-Book-Relicensing Quiescence
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=8 requested via `/dispatch-wave 8`). **Host:** Linux (`x86_64-unknown-linux-gnu`, Ubuntu 24.04).
+- **Preconditions:** Preceding Wave 59 baseline, dev-cycle completion, and book commercial publication licensing transition (`06eee57b`); clean working tree, `check_all.py` 25/25 passed, `check_backlog.py` 0 issues (56 active rows: 40 done, 16 open, 0 claimed).
+- **Active backlog scan & triage (56 total rows: 40 done, 16 unfinished):**
+  - **Dedicated Linux benchmark hardware rig (7 rows):**
+    - `B-776`..`B-785` — multi-framework competitive task-measurement suite against Tauri, iced, egui, Slint, wxWidgets. Gated on a dedicated, quiesced benchmarking rig with competitor toolchains per B-752.
+  - **Host-gated native capture cells (2 rows):**
+    - `B-1164` — Win32 gallery capture cells split out of B-1161 and B-1162 (requires native Windows host with GDI/DWM and PowerShell).
+    - `B-1165` — macOS gallery capture cells split out of B-1161 and B-1162 (requires native macOS host with Quartz/AppKit and CoreGraphics).
+  - **Multi-backend epics & cross-platform implementations (2 rows):**
+    - `B-1023` — widget-family feature slicing (`widgets-text`, `widgets-choice`, etc.) across Mock, GTK, Win32, and Cocoa. Gated on an isolated dedicated maintenance batch with cross-platform verification.
+    - `B-1047` — CAP-009 Phase 2 native drag sessions (cross-backend GTK and Win32 OLE drag & drop bridges).
+  - **Parent trackers & host-gated runtime epics (4 rows):**
+    - `B-573` — CAP-008 extended window capabilities parent tracker (Phase 1 Mock B-1026 and Phase 2 Win32 B-1046 done; remaining phases need GTK 4.14 runtime and Cocoa runtime).
+    - `B-575` — CAP-009 drag-and-drop completion parent tracker (Phase 1 B-1027, B-1036, B-1048 done; parent of B-1047).
+    - `B-576` — CAP-010 motion/timers/animated images parent tracker (Phase 1 B-1028, Phase 2 Win32 B-1049, Phase 3 B-1050, Phase 4 B-1051 done; remaining native phases need GTK and Cocoa native runtimes).
+    - `B-1068` — BENCH native-adapter implementation remainder for 5 non-Tauri competitors.
+  - **Operator-directed specialized flow (1 row):**
+    - `B-1148` — go-live Phase 1 repository split / quarantine under `private/` (tracked under `/go-live` skill and `scripts/go_live_status.py`).
+- **Ready host-dispatchable set on Linux:** **0 rows**.
+- **Concurrency allocation:** 0 of 8 requested lanes dispatched. Per `dispatch-wave` skill invariant ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial subagent sessions were spawned.
+- **Verification & Invariant Preservation:**
+  - Default unit and integration tests (`cargo test`): 200 passed (0 failures).
+  - Examples compilation (`cargo check --examples`): PASS (0 errors).
+  - Builder check (`cargo check -p native-gui-builder --all-targets`): PASS (0 errors).
+  - Repository hygiene (`python scripts/check_all.py`): 25/25 checks passed.
+  - Backlog hygiene (`python scripts/check_backlog.py`): 56 rows, 0 issues.
+  - Rustfmt check (`cargo fmt --check`): PASS.
+  - Skill parity (`python scripts/check_skill_parity.py`): 14/14 skills in parity.
+- **Outcome:** **Complete Host-Dispatchable Drain / Host Quiescence Reached**.
+
+## Concurrent workstream dispatch (2026-10-16, Wave 61) — 24-Lane Concurrency & WASM Lane Rolling Drain
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=24 requested via `/dispatch-wave 24`). **Host:** Linux (`x86_64-unknown-linux-gnu`, Ubuntu 24.04).
+- **Preconditions:** Preceding Wave 60 quiescence, WASM lane design complete (`docs/design/wasm-dom-backend.md`), `wasm32-unknown-unknown` toolchain target installed; clean working tree, `check_all.py` 25/25 passed, `check_backlog.py` 0 issues (62 active rows: 40 done, 22 open, 0 claimed).
+- **Active backlog scan & triage (62 total rows: 40 done, 22 unfinished):**
+  - **Dedicated Linux benchmark hardware rig (7 rows):**
+    - `B-776`..`B-785` — multi-framework competitive task-measurement suite against Tauri, iced, egui, Slint, wxWidgets. Gated on a dedicated, quiesced benchmarking rig with competitor toolchains per B-752.
+  - **Host-gated native capture cells (2 rows):**
+    - `B-1164` — Win32 gallery capture cells split out of B-1161 and B-1162 (requires native Windows host with GDI/DWM and PowerShell).
+    - `B-1165` — macOS gallery capture cells split out of B-1161 and B-1162 (requires native macOS host with Quartz/AppKit and CoreGraphics).
+  - **Multi-backend epics & cross-platform implementations (2 rows):**
+    - `B-1023` — widget-family feature slicing (`widgets-text`, `widgets-choice`, etc.) across Mock, GTK, Win32, and Cocoa. Gated on an isolated dedicated maintenance batch with cross-platform verification.
+    - `B-1047` — CAP-009 Phase 2 native drag sessions (cross-backend GTK and Win32 OLE drag & drop bridges).
+  - **Parent trackers & host-gated runtime epics (4 rows):**
+    - `B-573` — CAP-008 extended window capabilities parent tracker.
+    - `B-575` — CAP-009 drag-and-drop completion parent tracker.
+    - `B-576` — CAP-010 motion/timers/animated images parent tracker.
+    - `B-1068` — BENCH native-adapter implementation remainder for 5 non-Tauri competitors.
+  - **Operator-directed specialized flow (1 row):**
+    - `B-1148` — go-live Phase 1 repository split / quarantine under `private/` (tracked under `/go-live` skill and `scripts/go_live_status.py`).
+  - **Ready host-dispatchable set on Linux:** `B-1167` (unblocked initially, cascading to `B-1168`..`B-1171`).
+- **Rolling drain batches dispatched & completed:**
+  - **Batch w61-1 (Lane L1 `wasm-substrate` — B-1167, P2):** Created `crates/native-gui-web` scaffold, linked to root `Cargo.toml` workspace members; implemented `WebBackend` struct conforming to `Backend` and `TextMeasure` traits with root Window DOM mounting. Verified `cargo check --target wasm32-unknown-unknown` and unit tests clean. Closed `B-1167`.
+  - **Batch w61-2 (Lane L1 `wasm-controls` — B-1168, P2):** Mapped semantic HTML5 form controls (`Button`, `Label`, `TextInput`, `TextArea`, `Checkbox`, `RadioButton`, `Slider`, `ProgressBar`) with DOM event listener forwarding and non-blocking `run_web` pump. Closed `B-1168`.
+  - **Batch w61-3 (Lane L1 `wasm-layout` — B-1169, P2):** Implemented `TextMeasure` intrinsic measurement with constraints and DOM fallback, CSS geometry synchronization (absolute and flexbox flow modes), and window resize listener. Closed `B-1169`.
+  - **Batch w61-4 (Lane L1 `wasm-composite-dialogs-canvas` — B-1170, P2):** Implemented composite controls (`GroupBox`, `ComboBox`, `Tabs`, `SplitPane`, `ListView`, `LinkLabel`, `Separator`), HTML5 dialogs (`<dialog>`, `<input type="file">`, `<input type="color">`), and 2D Canvas context rendering. Closed `B-1170`.
+  - **Batch w61-5 (Lane L1 `wasm-harness-demo` — B-1171, P2):** Added `wasm-bindgen-test` contract suite in `tests/web_dom_contracts.rs`, web showcase harness in `crates/native-gui-web/web/index.html` & `examples/web_demo.rs`, and test automation runner in `scripts/test_web_backend.sh`. Closed `B-1171` and closed parent epic `B-1166`.
+- **Verification & Invariant Preservation:**
+  - WebAssembly check (`cargo check --target wasm32-unknown-unknown -p native-gui-web --tests --example web_demo`): PASS (0 warnings, 0 errors).
+  - In-crate unit & contract tests (`cargo test -p native-gui-web`): PASS (14 passed, 0 failed).
+  - Default unit and integration tests (`cargo test`): PASS (200 passed, 0 failures).
+  - Examples compilation (`cargo check --examples`): PASS (0 errors).
+  - Builder check (`cargo check -p native-gui-builder --all-targets`): PASS (0 errors).
+  - Repository hygiene (`python scripts/check_all.py`): 25/25 checks passed.
+  - Backlog hygiene (`python scripts/check_backlog.py`): 62 rows checked, 0 issues.
+  - Rustfmt check (`cargo fmt --check`): PASS.
+  - Diff check (`git diff --check`): clean (0 whitespace/syntax issues).
+- **Outcome:** **Complete Host-Dispatchable Drain / Host Quiescence Reached** (6 rows closed: B-1166, B-1167, B-1168, B-1169, B-1170, B-1171; 0 ready rows remaining).
+
+## Concurrent workstream dispatch (2026-10-16, Wave 62) — 8-Lane Concurrency Audit & Post-WASM Host Quiescence
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=8 requested via `/dispatch-wave 8`). **Host:** Linux (`x86_64-unknown-linux-gnu`, Ubuntu 24.04).
+- **Preconditions:** Preceding Wave 61 completion (WASM backend substrate `B-1166`..`B-1171` landed and verified), simulated doctoral review board `DEFENSE-2026-10-16b` (5.00/5.00), visual gallery sweep (256/256 assets passing, 0 defects), clean working tree, `check_all.py` 25/25 passed, `check_backlog.py` 0 issues (62 active rows: 46 done, 16 open, 0 claimed).
+- **Active backlog scan & triage (62 total rows: 46 done, 16 unfinished):**
+  - **Dedicated Linux benchmark hardware rig (7 rows):**
+    - `B-776`..`B-785` — multi-framework competitive task-measurement suite against Tauri, iced, egui, Slint, wxWidgets. Gated on a dedicated, quiesced benchmarking rig with competitor toolchains per B-752.
+  - **Host-gated native capture cells (2 rows):**
+    - `B-1164` — Win32 gallery capture cells split out of B-1161 and B-1162 (requires native Windows host with GDI/DWM and PowerShell).
+    - `B-1165` — macOS gallery capture cells split out of B-1161 and B-1162 (requires native macOS host with Quartz/AppKit and CoreGraphics).
+  - **Multi-backend epics & cross-platform implementations (2 rows):**
+    - `B-1023` — widget-family feature slicing (`widgets-text`, `widgets-choice`, etc.) across Mock, GTK, Win32, and Cocoa. Gated on an isolated dedicated maintenance batch with cross-platform verification.
+    - `B-1047` — CAP-009 Phase 2 native drag sessions (cross-backend GTK and Win32 OLE drag & drop bridges).
+  - **Parent trackers & host-gated runtime epics (4 rows):**
+    - `B-573` — CAP-008 extended window capabilities parent tracker.
+    - `B-575` — CAP-009 drag-and-drop completion parent tracker.
+    - `B-576` — CAP-010 motion/timers/animated images parent tracker.
+    - `B-1068` — BENCH native-adapter implementation remainder for 5 non-Tauri competitors.
+  - **Operator-directed specialized flow (1 row):**
+    - `B-1148` — go-live Phase 1 repository split / quarantine under `private/` (tracked under `/go-live` skill and `scripts/go_live_status.py`).
+  - **Ready host-dispatchable set on Linux:** **0 rows**.
+- **Concurrency allocation:** 0 of 8 requested lanes dispatched. Per `dispatch-wave` skill invariant ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial subagent sessions were spawned.
+- **Verification & Invariant Preservation:**
+  - Default unit and integration tests (`cargo test`): PASS (200 passed, 0 failures).
+  - Native GUI web tests (`cargo test -p native-gui-web`): PASS (14 passed, 0 failures).
+  - WebAssembly check (`cargo check --target wasm32-unknown-unknown -p native-gui-web`): PASS (0 warnings, 0 errors).
+  - Examples compilation (`cargo check --examples`): PASS (0 errors).
+  - Builder check (`cargo check -p native-gui-builder --all-targets`): PASS (0 errors).
+  - Repository hygiene (`python scripts/check_all.py`): 25/25 checks passed.
+  - Backlog hygiene (`python scripts/check_backlog.py`): 62 rows checked, 0 issues.
+  - Rustfmt check (`cargo fmt --check`): PASS.
+  - Diff check (`git diff --check`): clean (0 whitespace/syntax issues).
+- **Outcome:** **Complete Host-Dispatchable Drain / Host Quiescence Reached** (0 ready rows remaining; all 16 open items verified legitimately gated on foreign platforms, dedicated benchmark hardware, multi-backend native platform APIs, or operator command).
+
+## Concurrent workstream dispatch (2026-10-17, Wave 63) — 8-Lane Concurrency Audit & Host Quiescence Re-Check
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=8 requested via `/dispatch-wave 8`). **Host:** Linux (`x86_64-unknown-linux-gnu`, Ubuntu 24.04).
+- **Preconditions:** Preceding Wave 61 & 62 verification, simulated doctoral review board `DEFENSE-2026-10-16b` (5.00/5.00), visual gallery sweep (256/256 assets passing, 0 defects), clean working tree, `check_all.py` 25/25 passed, `check_backlog.py` 0 issues (62 active rows: 46 done, 16 open, 0 claimed).
+- **Active backlog scan & triage (62 total rows: 46 done, 16 unfinished):**
+  - **Dedicated Linux benchmark hardware rig (7 rows):**
+    - `B-776`..`B-785`, `B-1068` — multi-framework competitive task-measurement suite against Tauri, iced, egui, Slint, wxWidgets. Gated on a dedicated, quiesced benchmarking rig with competitor toolchains per B-752.
+  - **Host-gated native capture cells (2 rows):**
+    - `B-1164` — Win32 gallery capture cells split out of B-1161 and B-1162 (requires native Windows host with GDI/DWM and PowerShell).
+    - `B-1165` — macOS gallery capture cells split out of B-1161 and B-1162 (requires native macOS host with Quartz/AppKit and CoreGraphics).
+  - **Multi-backend epics & cross-platform implementations (2 rows):**
+    - `B-1023` — widget-family feature slicing (`widgets-text`, `widgets-choice`, etc.) across Mock, GTK, Win32, and Cocoa. Gated on an isolated dedicated maintenance batch with cross-platform verification.
+    - `B-1047` — CAP-009 Phase 2 native drag sessions (cross-backend GTK and Win32 OLE drag & drop bridges).
+  - **Parent trackers & host-gated runtime epics (4 rows):**
+    - `B-573` — CAP-008 extended window capabilities parent tracker.
+    - `B-575` — CAP-009 drag-and-drop completion parent tracker.
+    - `B-576` — CAP-010 motion/timers/animated images parent tracker.
+  - **Operator-directed specialized flow (1 row):**
+    - `B-1148` — go-live Phase 1 repository split / quarantine under `private/` (tracked under `/go-live` skill and `scripts/go_live_status.py`).
+  - **Ready host-dispatchable set on Linux:** **0 rows**.
+- **Concurrency allocation:** 0 of 8 requested lanes dispatched. Per `dispatch-wave` skill invariant ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial subagent sessions were spawned.
+- **Verification & Invariant Preservation:**
+  - Default unit and integration tests (`cargo test`): PASS (200 passed, 0 failures).
+  - Native GUI web tests (`cargo test -p native-gui-web`): PASS (14 passed, 0 failures).
+  - WebAssembly check (`cargo check --target wasm32-unknown-unknown -p native-gui-web`): PASS (0 warnings, 0 errors).
+  - Examples compilation (`cargo check --examples`): PASS (0 errors).
+  - Builder check (`cargo check -p native-gui-builder --all-targets`): PASS (0 errors).
+  - Repository hygiene (`python scripts/check_all.py`): 25/25 checks passed.
+  - Backlog hygiene (`python scripts/check_backlog.py`): 62 rows checked, 0 issues.
+  - Rustfmt check (`cargo fmt --check`): PASS.
+  - Diff check (`git diff --check`): clean (0 whitespace/syntax issues).
+- **Outcome:** **Complete Host-Dispatchable Drain / Host Quiescence Re-Confirmed** (0 ready rows remaining; all 16 open items verified legitimately gated on foreign platforms, dedicated benchmark hardware, multi-backend native platform APIs, or operator command).

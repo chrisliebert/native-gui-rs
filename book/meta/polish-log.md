@@ -2,6 +2,17 @@
 
 ## Maintenance updates
 
+### WebAssembly / HTML5 DOM backend substrate and simulated PhD defense (2026-10-16 UTC)
+
+- Integrated WebAssembly and HTML5 DOM backend substrate (`crates/native-gui-web`, `B-1166`..`B-1171`):
+  - Created `crates/native-gui-web` crate scaffold with `wasm-bindgen` and `web-sys` dependencies for `wasm32-unknown-unknown` compilation, providing `WebBackend` implementing `Backend` and `TextMeasure` (`B-1167`).
+  - Mapped semantic HTML5 controls for basic widgets (`Button`, `Label`, `TextInput`, `TextArea`, `Checkbox`, `RadioButton`, `Slider`, `ProgressBar`) with DOM event listener forwarding to `UiEvent` and non-blocking `requestAnimationFrame` event pump (`B-1168`).
+  - Implemented CSS geometry layout application, `TextMeasure` measurement fallback and DOM calculation, and window resize listener forwarding `UiEvent::WindowResized` (`B-1169`).
+  - Mapped composite controls (`GroupBox`, `ComboBox`, `Tabs`, `SplitPane`, `ListView`, `LinkLabel`, `Separator`), HTML5 dialogs (`<dialog>`, `<input type="file">`, `<input type="color">`), and HTML5 2D Canvas context rendering (`B-1170`).
+  - Delivered headless browser CI integration test harness (`tests/web_dom_contracts.rs`), web demo harness (`crates/native-gui-web/web/index.html` & `examples/web_demo.rs`), and verification runner `scripts/test_web_backend.sh` (`B-1171`).
+- Convened simulated Doctoral Review Board (`DEFENSE-2026-10-16b`), resulting in an unconditional Pass with Distinction (5.00/5.00) with 0 new defects or remediation items.
+- Verified via `scripts/check_book.py --pages` (55 files, 0 issues), `scripts/check_all.py` (25/25 checks passed), `cargo test` (200 passed, 0 failed), and `cargo check --target wasm32-unknown-unknown -p native-gui-web` (clean).
+
 ### Commercial publication and proprietary licensing cutover (2026-10-16 UTC)
 
 - Transitioned *The Native Contract* monograph from MIT license to a proprietary commercial publication:

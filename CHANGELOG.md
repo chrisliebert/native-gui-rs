@@ -6,6 +6,14 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+- WebAssembly and HTML5 DOM backend substrate in `crates/native-gui-web` (`B-1166`..`B-1171`):
+  - Created crate scaffold with `wasm-bindgen` and `web-sys` dependencies for `wasm32-unknown-unknown` compilation, providing `WebBackend` implementing the backend contract (`B-1167`).
+  - Mapped semantic HTML5 controls (`Button`, `Label`, `TextInput`, `TextArea`, `Checkbox`, `RadioButton`, `Slider`, `ProgressBar`) with DOM event listener forwarding to `UiEvent` and non-blocking `requestAnimationFrame` event pump (`B-1168`).
+  - Implemented CSS layout geometry application, `TextMeasure` measurement fallback and DOM calculation, and window resize listener forwarding `UiEvent::WindowResized` (`B-1169`).
+  - Mapped composite controls (`GroupBox`, `ComboBox`, `Tabs`, `SplitPane`, `ListView`, `LinkLabel`, `Separator`), HTML5 dialogs (`<dialog>`, `<input type="file">`, `<input type="color">`), and HTML5 2D Canvas context rendering (`B-1170`).
+  - Added headless browser CI integration test harness (`tests/web_dom_contracts.rs`), web demo harness (`crates/native-gui-web/web/index.html` & `examples/web_demo.rs`), and test runner `scripts/test_web_backend.sh` (`B-1171`).
+
 ### Changed
 - Transitioned *The Native Contract* monograph from MIT license to a proprietary commercial publication (Copyright © 2026 Chris Liebert, All Rights Reserved), formally establishing that the book is sold separately and is not open source, while the Native GUI library, crates, tools, and examples remain open source under the MIT License.
 - Integrated PR #2 substrate quick wins and workspace toolchain elevation:
