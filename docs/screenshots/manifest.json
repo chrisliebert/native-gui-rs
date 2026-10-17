@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-16T21:31:00.633699+00:00",
+  "last_updated": "2026-10-17T23:20:42.232268+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -22,6 +22,13 @@
       "backend": "GTK4",
       "default_status": "pending",
       "badge": "GTK4"
+    },
+    {
+      "id": "web",
+      "name": "Web",
+      "backend": "WASM",
+      "default_status": "in-development",
+      "badge": "Web"
     }
   ],
   "summary": {
@@ -35,6 +42,10 @@
     },
     "linux": {
       "captured": 70,
+      "total": 74
+    },
+    "web": {
+      "captured": 18,
       "total": 74
     }
   },
@@ -60,6 +71,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_access.png",
           "size_bytes": 56369
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -84,6 +100,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_artprov.png",
           "size_bytes": 93931
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -108,6 +129,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_background_tasks.png",
           "size_bytes": 18960
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -132,6 +158,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_batch_renamer.png",
           "size_bytes": 46951
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -156,6 +187,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_calculator.png",
           "size_bytes": 11530
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -180,6 +216,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_calendar_planner.png",
           "size_bytes": 12925
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -204,6 +245,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_controls_lab.png",
           "size_bytes": 43106
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -228,6 +274,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_csv_editor.png",
           "size_bytes": 114356
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -252,6 +303,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_declarative_demo.png",
           "size_bytes": 8511
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -276,6 +332,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_dialog_confirm.png",
           "size_bytes": 9159
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -300,6 +361,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_download_manager.png",
           "size_bytes": 21557
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -324,6 +390,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_drawing_board.png",
           "size_bytes": 24598
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -348,6 +419,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_event_dispatch.png",
           "size_bytes": 6470
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -372,6 +448,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_example_browser.png",
           "size_bytes": 136319
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -396,6 +477,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_file_manager.png",
           "size_bytes": 13624
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -420,6 +506,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_folder_watcher.png",
           "size_bytes": 14872
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -444,6 +535,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_form_validation.png",
           "size_bytes": 18998
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -466,6 +562,11 @@
         },
         "linux": {
           "status": "pending",
+          "path": null,
+          "size_bytes": 0
+        },
+        "web": {
+          "status": "in-development",
           "path": null,
           "size_bytes": 0
         }
@@ -492,6 +593,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_http_inspector.png",
           "size_bytes": 51974
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -516,6 +622,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_job_runner.png",
           "size_bytes": 71095
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -540,6 +651,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_keyboard.png",
           "size_bytes": 34062
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -564,6 +680,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_log_viewer.png",
           "size_bytes": 83672
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -588,6 +709,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_markdown_editor.png",
           "size_bytes": 99904
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -612,6 +738,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_menu_example.png",
           "size_bytes": 9649
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -636,6 +767,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_multi_state_tabs.png",
           "size_bytes": 19803
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -660,6 +796,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_multi_widget.png",
           "size_bytes": 9609
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/demos/gui_multi_widget.png",
+          "size_bytes": 116527
         }
       }
     },
@@ -684,6 +825,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_photo_gallery.png",
           "size_bytes": 105404
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -708,6 +854,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_preferences.png",
           "size_bytes": 12352
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -732,6 +883,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_process_monitor.png",
           "size_bytes": 16368
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -756,6 +912,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_socket_chat.png",
           "size_bytes": 21841
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -780,6 +941,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_spin_control.png",
           "size_bytes": 11478
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -804,6 +970,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_spreadsheet.png",
           "size_bytes": 29828
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -828,6 +999,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_sqlite_explorer.png",
           "size_bytes": 95378
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -852,6 +1028,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_taborder.png",
           "size_bytes": 23979
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -876,6 +1057,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_text_editor.png",
           "size_bytes": 59486
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -900,6 +1086,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_todo_board.png",
           "size_bytes": 29748
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -924,6 +1115,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_tray_icon.png",
           "size_bytes": 18046
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -948,6 +1144,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_alert_dialog.png",
           "size_bytes": 8467
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -972,6 +1173,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_background_colors.png",
           "size_bytes": 8134
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -996,6 +1202,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_button.png",
           "size_bytes": 1367
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_button.png",
+          "size_bytes": 8046
         }
       }
     },
@@ -1020,6 +1231,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_calendar.png",
           "size_bytes": 14637
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1044,6 +1260,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_checkbox.png",
           "size_bytes": 1902
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_checkbox.png",
+          "size_bytes": 5495
         }
       }
     },
@@ -1066,6 +1287,11 @@
         },
         "linux": {
           "status": "pending",
+          "path": null,
+          "size_bytes": 0
+        },
+        "web": {
+          "status": "in-development",
           "path": null,
           "size_bytes": 0
         }
@@ -1092,6 +1318,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_combo_box.png",
           "size_bytes": 1736
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_combo_box.png",
+          "size_bytes": 5897
         }
       }
     },
@@ -1116,6 +1347,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_container.png",
           "size_bytes": 1639
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_container.png",
+          "size_bytes": 8781
         }
       }
     },
@@ -1140,6 +1376,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_container_directions.png",
           "size_bytes": 7100
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1164,6 +1405,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_container_scroll.png",
           "size_bytes": 12440
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1188,6 +1434,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_data_grid.png",
           "size_bytes": 27595
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1212,6 +1463,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_data_list.png",
           "size_bytes": 4494
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1236,6 +1492,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_date_picker.png",
           "size_bytes": 1697
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1260,6 +1521,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_file_chooser_dialog.png",
           "size_bytes": 1898
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1282,6 +1548,11 @@
         },
         "linux": {
           "status": "pending",
+          "path": null,
+          "size_bytes": 0
+        },
+        "web": {
+          "status": "in-development",
           "path": null,
           "size_bytes": 0
         }
@@ -1308,6 +1579,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_group_box.png",
           "size_bytes": 2785
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_group_box.png",
+          "size_bytes": 11639
         }
       }
     },
@@ -1332,6 +1608,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_image.png",
           "size_bytes": 171333
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1356,6 +1637,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_label.png",
           "size_bytes": 1406
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_label.png",
+          "size_bytes": 11669
         }
       }
     },
@@ -1380,6 +1666,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_link_label.png",
           "size_bytes": 1683
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_link_label.png",
+          "size_bytes": 9366
         }
       }
     },
@@ -1404,6 +1695,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_list_view.png",
           "size_bytes": 1994
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_list_view.png",
+          "size_bytes": 16494
         }
       }
     },
@@ -1425,6 +1721,11 @@
           "size_bytes": 111135
         },
         "linux": {
+          "status": "unsupported",
+          "path": null,
+          "size_bytes": 0
+        },
+        "web": {
           "status": "unsupported",
           "path": null,
           "size_bytes": 0
@@ -1452,6 +1753,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_progress_bar.png",
           "size_bytes": 805
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_progress_bar.png",
+          "size_bytes": 5412
         }
       }
     },
@@ -1476,6 +1782,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_radio_button.png",
           "size_bytes": 2027
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_radio_button.png",
+          "size_bytes": 6006
         }
       }
     },
@@ -1500,6 +1811,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_separator.png",
           "size_bytes": 1579
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_separator.png",
+          "size_bytes": 10202
         }
       }
     },
@@ -1524,6 +1840,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_slider.png",
           "size_bytes": 999
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_slider.png",
+          "size_bytes": 6717
         }
       }
     },
@@ -1548,6 +1869,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_spin_box.png",
           "size_bytes": 883
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1572,6 +1898,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_split_pane.png",
           "size_bytes": 3602
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_split_pane.png",
+          "size_bytes": 5141
         }
       }
     },
@@ -1596,6 +1927,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_tabs.png",
           "size_bytes": 4592
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_tabs.png",
+          "size_bytes": 7512
         }
       }
     },
@@ -1620,6 +1956,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_text_area.png",
           "size_bytes": 2046
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_text_area.png",
+          "size_bytes": 11687
         }
       }
     },
@@ -1644,6 +1985,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_text_input.png",
           "size_bytes": 25839
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_text_input.png",
+          "size_bytes": 9401
         }
       }
     },
@@ -1668,6 +2014,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_theme.png",
           "size_bytes": 24357
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1692,6 +2043,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_toolbar.png",
           "size_bytes": 15895
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1716,6 +2072,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_tree_view.png",
           "size_bytes": 2202
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1740,6 +2101,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_vulkan_canvas.png",
           "size_bytes": 7415
+        },
+        "web": {
+          "status": "unsupported",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1764,6 +2130,11 @@
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_window.png",
           "size_bytes": 2958
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_window.png",
+          "size_bytes": 5141
         }
       }
     },
@@ -1788,6 +2159,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_wizard.png",
           "size_bytes": 18652
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -1812,6 +2188,11 @@
           "status": "captured",
           "path": "screenshots/linux/apps/gui_wysiwyg_editor.png",
           "size_bytes": 51034
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     }
