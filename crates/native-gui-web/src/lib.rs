@@ -1,0 +1,3157 @@
+use std::cell::RefCell;
+use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use native_gui_core::error::{GuiError, GuiResult};
+use native_gui_core::events::UiEvent;
+use native_gui_core::menus::{MenuId, MenuItemId};
+use native_gui_core::pickers::{ColorDialogData, Rgba};
+use native_gui_core::ui::TextMeasure;
+#[cfg(any(target_arch = "wasm32", test))]
+use native_gui_core::widgets::CanvasPrimitive;
+#[cfg(any(target_arch = "wasm32", test))]
+use native_gui_core::widgets::CanvasRect;
+use native_gui_core::widgets::{
+    AlertLevel, CanvasScene, Color, ContainerDirection, DataGridModel, FileChooserMode, TreeItem,
+    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+};
+use native_gui_core::{Backend, LoopFlow, Ui};
+use wasm_bindgen::closure::Closure;
+#[cfg(target_arch = "wasm32")]
+use wasm_bindgen::prelude::wasm_bindgen;
+use wasm_bindgen::JsCast;
+
+/// Computed CSS geometry properties for absolute layout positioning.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CssGeometry {
+    pub position: &'static str,
+    pub left: String,
+    pub top: String,
+    pub width: String,
+    pub height: String,
+    pub box_sizing: &'static str,
+}
+
+impl CssGeometry {
+    /// Constructs CSS geometry from pixel coordinates and dimensions.
+    pub fn new(x: i32, y: i32, width: i32, height: i32) -> Self {
+        Self {
+            position: "absolute",
+            left: format!("{}px", x),
+            top: format!("{}px", y),
+            width: format!("{}px", width),
+            height: format!("{}px", height),
+            box_sizing: "border-box",
+        }
+    }
+}
+
+/// Container layout configuration covering direction, gap, padding, and scrolling.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContainerConfig {
+    pub direction: ContainerDirection,
+    pub gap: i32,
+    pub padding: [i32; 4],
+    pub scroll_vertical: bool,
+    pub scroll_horizontal: bool,
+}
+
+impl Default for ContainerConfig {
+    fn default() -> Self {
+        Self {
+            direction: ContainerDirection::Vertical,
+            gap: 0,
+            padding: [0, 0, 0, 0],
+            scroll_vertical: false,
+            scroll_horizontal: false,
+        }
+    }
+}
+
+/// WebAssembly and HTML5 DOM backend for Native GUI.
+pub struct WebBackend {
+    elements: HashMap<WidgetId, web_sys::HtmlElement>,
+    widget_kinds: HashMap<WidgetId, WidgetKind>,
+    texts: HashMap<WidgetId, String>,
+    layout_bounds: HashMap<WidgetId, (i32, i32, i32, i32)>,
+    containers: HashMap<WidgetId, ContainerConfig>,
+    event_queue: Rc<RefCell<VecDeque<UiEvent>>>,
+    menus: HashMap<MenuId, Vec<MenuItemId>>,
+    menu_items: HashMap<MenuItemId, String>,
+    closures: HashMap<WidgetId, Vec<Closure<dyn FnMut(web_sys::Event)>>>,
+    list_items: HashMap<WidgetId, Vec<String>>,
+    tab_items: HashMap<WidgetId, Vec<String>>,
+    selected_indices: HashMap<WidgetId, usize>,
+    multi_selected_indices: HashMap<WidgetId, Vec<usize>>,
+    alert_levels: HashMap<WidgetId, AlertLevel>,
+    link_urls: HashMap<WidgetId, String>,
+    canvas_scenes: HashMap<WidgetId, CanvasScene>,
+    color_dialog_data: HashMap<WidgetId, ColorDialogData>,
+    file_chooser_modes: HashMap<WidgetId, FileChooserMode>,
+    tabs_children: HashMap<WidgetId, Vec<WidgetId>>,
+    tabs_headers: HashMap<WidgetId, web_sys::HtmlElement>,
+    tabs_contents: HashMap<WidgetId, web_sys::HtmlElement>,
+}
+
+impl WebBackend {
+    /// Creates a new `WebBackend` instance.
+    pub fn new() -> Self {
+        Self {
+            elements: HashMap::new(),
+            widget_kinds: HashMap::new(),
+            texts: HashMap::new(),
+            layout_bounds: HashMap::new(),
+            containers: HashMap::new(),
+            event_queue: Rc::new(RefCell::new(VecDeque::new())),
+            menus: HashMap::new(),
+            menu_items: HashMap::new(),
+            closures: HashMap::new(),
+            list_items: HashMap::new(),
+            tab_items: HashMap::new(),
+            selected_indices: HashMap::new(),
+            multi_selected_indices: HashMap::new(),
+            alert_levels: HashMap::new(),
+            link_urls: HashMap::new(),
+            canvas_scenes: HashMap::new(),
+            color_dialog_data: HashMap::new(),
+            file_chooser_modes: HashMap::new(),
+            tabs_children: HashMap::new(),
+            tabs_headers: HashMap::new(),
+            tabs_contents: HashMap::new(),
+        }
+    }
+
+    /// Pushes an event to the backend's internal event queue.
+    pub fn push_event(&mut self, event: UiEvent) {
+        self.event_queue.borrow_mut().push_back(event);
+    }
+
+    /// Pops the next queued event, if any.
+    pub fn pump_events(&mut self) -> Option<UiEvent> {
+        self.event_queue.borrow_mut().pop_front()
+    }
+
+    /// Returns a reference to the HTML element for a given widget, if it exists.
+    pub fn element(&self, id: WidgetId) -> Option<&web_sys::HtmlElement> {
+        self.elements.get(&id)
+    }
+
+    /// Returns the number of registered widget elements.
+    pub fn element_count(&self) -> usize {
+        self.elements.len()
+    }
+
+    /// Stores text associated with a widget for intrinsic measurement or headless testing.
+    pub fn set_measured_text(&mut self, widget_id: WidgetId, text: &str) {
+        self.texts.insert(widget_id, text.to_string());
+    }
+
+    /// Returns text associated with a widget, if any.
+    pub fn widget_text(&self, widget_id: WidgetId) -> Option<&str> {
+        self.texts.get(&widget_id).map(|s| s.as_str())
+    }
+
+    /// Returns the recorded layout bounds `(x, y, width, height)` for a widget.
+    pub fn layout_bounds(&self, widget_id: WidgetId) -> Option<(i32, i32, i32, i32)> {
+        self.layout_bounds.get(&widget_id).copied()
+    }
+
+    /// Returns the container configuration for a container widget.
+    pub fn container_config(&self, widget_id: WidgetId) -> Option<&ContainerConfig> {
+        self.containers.get(&widget_id)
+    }
+
+    /// Registers a widget kind for simulated test execution without browser DOM.
+    pub fn register_test_widget(&mut self, widget_id: WidgetId, kind: WidgetKind) {
+        self.widget_kinds.insert(widget_id, kind);
+    }
+
+    /// Attaches a window resize event listener to the browser window,
+    /// forwarding `UiEvent::WindowResized { widget_id, width, height }` to the event queue.
+    pub fn attach_window_resize_listener(&mut self, widget_id: WidgetId) {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(win) = web_sys::window() {
+            let win_clone = win.clone();
+            let queue = Rc::clone(&self.event_queue);
+            let closure =
+                Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(move |_e: web_sys::Event| {
+                    let width = win_clone
+                        .inner_width()
+                        .ok()
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.0) as i32;
+                    let height = win_clone
+                        .inner_height()
+                        .ok()
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.0) as i32;
+                    queue.borrow_mut().push_back(UiEvent::WindowResized {
+                        widget_id,
+                        width,
+                        height,
+                    });
+                }));
+            let _ =
+                win.add_event_listener_with_callback("resize", closure.as_ref().unchecked_ref());
+            self.closures.entry(widget_id).or_default().push(closure);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = widget_id;
+        }
+    }
+
+    /// Emits a window resized event to the event queue.
+    pub fn emit_window_resize(&mut self, widget_id: WidgetId, width: i32, height: i32) {
+        self.event_queue
+            .borrow_mut()
+            .push_back(UiEvent::WindowResized {
+                widget_id,
+                width,
+                height,
+            });
+    }
+
+    /// Sets the range of a slider widget.
+    pub fn set_slider_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+        self.set_range(widget_id, min, max)
+    }
+
+    /// Sets the value of a slider widget.
+    pub fn set_slider_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+        self.set_value(widget_id, value)
+    }
+
+    /// Sets the progress value of a progress bar widget.
+    pub fn set_progress_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+        self.set_value(widget_id, value)
+    }
+
+    /// Sets placeholder / hint text on a text input or text area.
+    pub fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        <Self as Backend>::set_placeholder_text(self, widget_id, text)
+    }
+
+    /// Sets items for a ComboBox or ListView/DataList widget.
+    pub fn set_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        self.set_data_list_items(widget_id, items)
+    }
+
+    /// Sets tab labels for a Tabs widget.
+    pub fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        <Self as Backend>::set_tab_items(self, widget_id, items)
+    }
+
+    /// Sets the selected index for a selection-capable widget (Tabs, ComboBox, ListView, DataList).
+    pub fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        <Self as Backend>::set_selected_index(self, widget_id, index)
+    }
+
+    /// Sets the alert severity level on an alert dialog widget.
+    pub fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+        <Self as Backend>::set_alert_level(self, widget_id, level)
+    }
+
+    /// Sets the destination URL on a LinkLabel widget.
+    pub fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+        <Self as Backend>::set_link_url(self, widget_id, url)
+    }
+
+    /// Sets the canvas drawing scene on a Canvas widget.
+    pub fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()> {
+        <Self as Backend>::set_canvas_scene(self, widget_id, scene)
+    }
+
+    /// Returns the items associated with a ComboBox or ListView/DataList, if any.
+    pub fn list_items(&self, widget_id: WidgetId) -> Option<&[String]> {
+        self.list_items.get(&widget_id).map(|v| v.as_slice())
+    }
+
+    /// Returns the tab labels associated with a Tabs widget, if any.
+    pub fn tab_items(&self, widget_id: WidgetId) -> Option<&[String]> {
+        self.tab_items.get(&widget_id).map(|v| v.as_slice())
+    }
+
+    /// Returns the selected index for a selection-capable widget, if any.
+    pub fn selected_index(&self, widget_id: WidgetId) -> Option<usize> {
+        self.selected_indices.get(&widget_id).copied()
+    }
+
+    /// Returns the alert level of an AlertDialog, if set.
+    pub fn alert_level(&self, widget_id: WidgetId) -> Option<AlertLevel> {
+        self.alert_levels.get(&widget_id).copied()
+    }
+
+    /// Returns the link URL of a LinkLabel, if set.
+    pub fn link_url(&self, widget_id: WidgetId) -> Option<&str> {
+        self.link_urls.get(&widget_id).map(|s| s.as_str())
+    }
+
+    /// Returns the canvas scene associated with a Canvas widget, if any.
+    pub fn canvas_scene(&self, widget_id: WidgetId) -> Option<&CanvasScene> {
+        self.canvas_scenes.get(&widget_id)
+    }
+
+    /// Returns the color dialog configuration data, if set.
+    pub fn color_dialog_data(&self, widget_id: WidgetId) -> Option<&ColorDialogData> {
+        self.color_dialog_data.get(&widget_id)
+    }
+
+    /// Returns the file chooser pick mode, if set.
+    pub fn file_chooser_mode(&self, widget_id: WidgetId) -> Option<FileChooserMode> {
+        self.file_chooser_modes.get(&widget_id).copied()
+    }
+
+    /// Computes intrinsic text dimensions based on character metrics and available space constraints.
+    pub fn measure_text_intrinsic(
+        text: &str,
+        known_dimensions: native_gui_core::layout::Size<Option<f32>>,
+        available_space: native_gui_core::layout::Size<native_gui_core::layout::AvailableSpace>,
+    ) -> native_gui_core::layout::Size<f32> {
+        const FONT_SIZE: f32 = 14.0;
+        const CHAR_WIDTH: f32 = FONT_SIZE * 0.6; // ~8.4px per character
+        const LINE_HEIGHT: f32 = 20.0;
+
+        let char_count = text.chars().count();
+        let natural_width = if char_count == 0 {
+            0.0
+        } else {
+            char_count as f32 * CHAR_WIDTH
+        };
+
+        let max_w = known_dimensions
+            .width
+            .or_else(|| available_space.width.into_option());
+
+        let (measured_w, measured_h) = if char_count == 0 {
+            (0.0, LINE_HEIGHT)
+        } else {
+            match max_w {
+                Some(w) if w < natural_width && w > 0.0 => {
+                    let chars_per_line = ((w / CHAR_WIDTH).floor() as usize).max(1);
+                    let lines = char_count.div_ceil(chars_per_line);
+                    (w, lines as f32 * LINE_HEIGHT)
+                }
+                _ => (natural_width, LINE_HEIGHT),
+            }
+        };
+
+        let final_w = known_dimensions.width.unwrap_or(measured_w);
+        let final_h = known_dimensions.height.unwrap_or(measured_h);
+        native_gui_core::layout::Size::new(final_w, final_h)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    /// Measures text in a browser environment using a temporary off-screen DOM span.
+    pub fn measure_dom_text(
+        text: &str,
+        known_dimensions: native_gui_core::layout::Size<Option<f32>>,
+        available_space: native_gui_core::layout::Size<native_gui_core::layout::AvailableSpace>,
+    ) -> Option<native_gui_core::layout::Size<f32>> {
+        let window = web_sys::window()?;
+        let document = window.document()?;
+        let body = document.body()?;
+
+        let span = document.create_element("span").ok()?;
+        let html_span: web_sys::HtmlElement = span.dyn_into().ok()?;
+        let style = html_span.style();
+        let _ = style.set_property("position", "absolute");
+        let _ = style.set_property("visibility", "hidden");
+        let _ = style.set_property("left", "-9999px");
+        let _ = style.set_property("top", "-9999px");
+        let _ = style.set_property(
+            "font-family",
+            "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+        );
+        let _ = style.set_property("font-size", "14px");
+        let _ = style.set_property("line-height", "1.4");
+        let _ = style.set_property("margin", "0");
+        let _ = style.set_property("padding", "0");
+        let _ = style.set_property("border", "none");
+
+        if let Some(w) = known_dimensions
+            .width
+            .or_else(|| available_space.width.into_option())
+        {
+            let _ = style.set_property("max-width", &format!("{}px", w));
+            let _ = style.set_property("white-space", "pre-wrap");
+            let _ = style.set_property("word-break", "break-word");
+        } else {
+            let _ = style.set_property("white-space", "nowrap");
+        }
+
+        html_span.set_text_content(Some(text));
+        let _ = body.append_child(&html_span);
+        let rect = html_span.get_bounding_client_rect();
+        let width = rect.width() as f32;
+        let height = rect.height() as f32;
+        let _ = body.remove_child(&html_span);
+
+        let final_w = known_dimensions.width.unwrap_or(width);
+        let final_h = known_dimensions.height.unwrap_or(height);
+        Some(native_gui_core::layout::Size::new(final_w, final_h))
+    }
+
+    fn widget_text_or_fallback(&self, widget_id: WidgetId) -> Option<String> {
+        if let Some(t) = self.texts.get(&widget_id) {
+            return Some(t.clone());
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(el) = self.elements.get(&widget_id) {
+                if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                    return Some(input.value());
+                } else if let Ok(ta) = el.clone().dyn_into::<web_sys::HtmlTextAreaElement>() {
+                    return Some(ta.value());
+                } else {
+                    return Some(el.text_content().unwrap_or_default());
+                }
+            }
+        }
+        if self.widget_kinds.contains_key(&widget_id) || self.elements.contains_key(&widget_id) {
+            return Some(String::new());
+        }
+        None
+    }
+
+    fn element_or_test_guard(
+        &self,
+        widget_id: WidgetId,
+    ) -> GuiResult<Option<&web_sys::HtmlElement>> {
+        let el = self.elements.get(&widget_id);
+        #[cfg(target_arch = "wasm32")]
+        {
+            let el = el.ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            Ok(Some(el))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if el.is_none() && !self.widget_kinds.contains_key(&widget_id) {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            }
+            Ok(el)
+        }
+    }
+
+    /// Helper to get the browser DOM document.
+    fn document() -> GuiResult<web_sys::Document> {
+        #[cfg(target_arch = "wasm32")]
+        {
+            web_sys::window().and_then(|w| w.document()).ok_or_else(|| {
+                GuiError::Backend("No DOM document available in current environment".to_string())
+            })
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Err(GuiError::Backend(
+                "DOM document is only available on WebAssembly (wasm32) targets".to_string(),
+            ))
+        }
+    }
+
+    #[allow(dead_code)]
+    fn render_tab_buttons(
+        document: &web_sys::Document,
+        header: &web_sys::HtmlElement,
+        widget_id: WidgetId,
+        items: &[String],
+        selected_index: usize,
+        event_queue: &Rc<RefCell<VecDeque<UiEvent>>>,
+        closures: &mut HashMap<WidgetId, Vec<Closure<dyn FnMut(web_sys::Event)>>>,
+    ) -> GuiResult<()> {
+        header.set_inner_html("");
+        for (i, label) in items.iter().enumerate() {
+            let btn = document
+                .create_element("button")
+                .map_err(|e| GuiError::Backend(format!("create_element button failed: {:?}", e)))?;
+            btn.set_class_name("ng-tab-button");
+            let _ = btn.set_attribute("type", "button");
+            let _ = btn.set_attribute("role", "tab");
+            let _ = btn.set_attribute("data-tab-index", &i.to_string());
+            btn.set_text_content(Some(label));
+            let html_btn: web_sys::HtmlElement = btn
+                .dyn_into()
+                .map_err(|e| GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e)))?;
+            let style = html_btn.style();
+            let _ = style.set_property("padding", "6px 12px");
+            let _ = style.set_property("cursor", "pointer");
+            let _ = style.set_property("border", "1px solid #ccc");
+            let _ = style.set_property("border-bottom", "none");
+            let _ = style.set_property(
+                "background",
+                if i == selected_index { "#fff" } else { "#eee" },
+            );
+            if i == selected_index {
+                let _ = html_btn.set_attribute("aria-selected", "true");
+            } else {
+                let _ = html_btn.set_attribute("aria-selected", "false");
+            }
+            let queue = Rc::clone(event_queue);
+            let item_label = label.clone();
+            let closure =
+                Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(move |_e: web_sys::Event| {
+                    queue.borrow_mut().push_back(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected: Some(item_label.clone()),
+                        index: Some(i),
+                    });
+                }));
+            let _ = html_btn
+                .add_event_listener_with_callback("click", closure.as_ref().unchecked_ref());
+            closures.entry(widget_id).or_default().push(closure);
+            let _ = header.append_child(&html_btn);
+        }
+        Ok(())
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn render_canvas_scene(ctx: &web_sys::CanvasRenderingContext2d, scene: &CanvasScene) {
+        ctx.clear_rect(
+            0.0,
+            0.0,
+            scene.logical_width as f64,
+            scene.logical_height as f64,
+        );
+        for prim in &scene.primitives {
+            match prim {
+                CanvasPrimitive::Rect {
+                    rect,
+                    fill,
+                    stroke,
+                    stroke_width,
+                } => {
+                    if let Some(f) = fill {
+                        ctx.set_fill_style_str(&format!("rgb({}, {}, {})", f.r, f.g, f.b));
+                        ctx.fill_rect(
+                            rect.x as f64,
+                            rect.y as f64,
+                            rect.width as f64,
+                            rect.height as f64,
+                        );
+                    }
+                    if let Some(s) = stroke {
+                        ctx.set_stroke_style_str(&format!("rgb({}, {}, {})", s.r, s.g, s.b));
+                        ctx.set_line_width(*stroke_width as f64);
+                        ctx.stroke_rect(
+                            rect.x as f64,
+                            rect.y as f64,
+                            rect.width as f64,
+                            rect.height as f64,
+                        );
+                    }
+                }
+                CanvasPrimitive::Line {
+                    from,
+                    to,
+                    color,
+                    width,
+                } => {
+                    ctx.begin_path();
+                    ctx.set_stroke_style_str(&format!(
+                        "rgb({}, {}, {})",
+                        color.r, color.g, color.b
+                    ));
+                    ctx.set_line_width(*width as f64);
+                    ctx.move_to(from.0 as f64, from.1 as f64);
+                    ctx.line_to(to.0 as f64, to.1 as f64);
+                    ctx.stroke();
+                }
+                CanvasPrimitive::Text {
+                    pos,
+                    text,
+                    color,
+                    size,
+                } => {
+                    ctx.set_fill_style_str(&format!("rgb({}, {}, {})", color.r, color.g, color.b));
+                    ctx.set_font(&format!("{}px sans-serif", size));
+                    let _ = ctx.fill_text(text, pos.0 as f64, pos.1 as f64);
+                }
+                CanvasPrimitive::Image { .. } => {}
+            }
+        }
+    }
+}
+
+/// Parses a hex color string like `"#ff8000"` or `"ff8000"` into RGB channels.
+pub fn parse_hex_color(hex: &str) -> Option<(u8, u8, u8)> {
+    let hex = hex.strip_prefix('#').unwrap_or(hex);
+    if hex.len() == 6 {
+        let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
+        let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
+        let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
+        Some((r, g, b))
+    } else {
+        None
+    }
+}
+
+impl Default for WebBackend {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TextMeasure for WebBackend {
+    fn measure_text(
+        &self,
+        widget_id: WidgetId,
+        known_dimensions: native_gui_core::layout::Size<Option<f32>>,
+        available_space: native_gui_core::layout::Size<native_gui_core::layout::AvailableSpace>,
+    ) -> Option<native_gui_core::layout::Size<f32>> {
+        let text = self.widget_text_or_fallback(widget_id)?;
+
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(measured) = Self::measure_dom_text(&text, known_dimensions, available_space)
+            {
+                return Some(measured);
+            }
+        }
+
+        Some(Self::measure_text_intrinsic(
+            &text,
+            known_dimensions,
+            available_space,
+        ))
+    }
+}
+
+impl Backend for WebBackend {
+    type NativeHandle = usize;
+
+    fn backend_name(&self) -> &'static str {
+        "web"
+    }
+
+    fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
+        match spec.kind {
+            WidgetKind::Window
+            | WidgetKind::Container
+            | WidgetKind::Label
+            | WidgetKind::Button
+            | WidgetKind::TextInput
+            | WidgetKind::TextArea
+            | WidgetKind::Checkbox
+            | WidgetKind::RadioButton
+            | WidgetKind::Slider
+            | WidgetKind::ProgressBar
+            | WidgetKind::GroupBox
+            | WidgetKind::Separator
+            | WidgetKind::LinkLabel
+            | WidgetKind::ComboBox
+            | WidgetKind::ListView
+            | WidgetKind::DataList
+            | WidgetKind::Tabs
+            | WidgetKind::SplitPane
+            | WidgetKind::AlertDialog
+            | WidgetKind::FileChooserDialog
+            | WidgetKind::ColorDialog
+            | WidgetKind::Canvas => {}
+            _ => {
+                return Err(GuiError::UnsupportedWidget(
+                    "WidgetKind not yet implemented in native-gui-web",
+                ));
+            }
+        }
+
+        let document = Self::document()?;
+        let el = match spec.kind {
+            WidgetKind::Window => {
+                let el = document.create_element("div").map_err(|e| {
+                    GuiError::Backend(format!("create_element div failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-window");
+                let _ = el.set_attribute("role", "application");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("position", "relative");
+                let _ = style.set_property("box-sizing", "border-box");
+                if let Some((width, height)) = spec.size {
+                    let _ = style.set_property("width", &format!("{}px", width));
+                    let _ = style.set_property("height", &format!("{}px", height));
+                }
+                if let Some(body) = document.body() {
+                    let _ = body.append_child(&html_el);
+                }
+                self.attach_window_resize_listener(spec.id);
+                html_el
+            }
+            WidgetKind::Container => {
+                let el = document.create_element("div").map_err(|e| {
+                    GuiError::Backend(format!("create_element div failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-container");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("display", "flex");
+                let _ = style.set_property("box-sizing", "border-box");
+                let dir = spec
+                    .container_direction
+                    .unwrap_or(ContainerDirection::Vertical);
+                match dir {
+                    ContainerDirection::Horizontal => {
+                        let _ = style.set_property("flex-direction", "row");
+                    }
+                    ContainerDirection::Vertical => {
+                        let _ = style.set_property("flex-direction", "column");
+                    }
+                }
+                if let Some(gap) = spec.container_gap {
+                    let _ = style.set_property("gap", &format!("{}px", gap));
+                }
+                if let Some(padding) = spec.container_padding {
+                    let _ = style.set_property("padding", &format!("{}px", padding));
+                }
+                if spec.container_scroll_vertical || spec.container_scroll_horizontal {
+                    let overflow_y = if spec.container_scroll_vertical {
+                        "auto"
+                    } else {
+                        "hidden"
+                    };
+                    let overflow_x = if spec.container_scroll_horizontal {
+                        "auto"
+                    } else {
+                        "hidden"
+                    };
+                    let _ = style.set_property("overflow-y", overflow_y);
+                    let _ = style.set_property("overflow-x", overflow_x);
+                }
+                self.containers.insert(
+                    spec.id,
+                    ContainerConfig {
+                        direction: dir,
+                        gap: spec.container_gap.unwrap_or(0),
+                        padding: [
+                            spec.container_padding.unwrap_or(0),
+                            spec.container_padding.unwrap_or(0),
+                            spec.container_padding.unwrap_or(0),
+                            spec.container_padding.unwrap_or(0),
+                        ],
+                        scroll_vertical: spec.container_scroll_vertical,
+                        scroll_horizontal: spec.container_scroll_horizontal,
+                    },
+                );
+                html_el
+            }
+            WidgetKind::Label => {
+                let el = document.create_element("span").map_err(|e| {
+                    GuiError::Backend(format!("create_element span failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-label");
+                if let Some(text) = &spec.text {
+                    el.set_text_content(Some(text));
+                }
+                el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?
+            }
+            WidgetKind::Button => {
+                let el = document.create_element("button").map_err(|e| {
+                    GuiError::Backend(format!("create_element button failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-button");
+                let _ = el.set_attribute("type", "button");
+                if let Some(text) = &spec.text {
+                    el.set_text_content(Some(text));
+                }
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let queue = Rc::clone(&self.event_queue);
+                let widget_id = spec.id;
+                let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                    move |_e: web_sys::Event| {
+                        queue.borrow_mut().push_back(UiEvent::Clicked { widget_id });
+                    },
+                ));
+                let _ = html_el
+                    .add_event_listener_with_callback("click", closure.as_ref().unchecked_ref());
+                self.closures.entry(spec.id).or_default().push(closure);
+                html_el
+            }
+            WidgetKind::TextInput => {
+                let el = document.create_element("input").map_err(|e| {
+                    GuiError::Backend(format!("create_element input failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-text-input");
+                let _ = el.set_attribute("type", "text");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                if let Ok(input) = html_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                    if let Some(text) = &spec.text {
+                        input.set_value(text);
+                    }
+                    if let Some(placeholder) = &spec.placeholder_text {
+                        input.set_placeholder(placeholder);
+                    }
+                    let queue = Rc::clone(&self.event_queue);
+                    let widget_id = spec.id;
+                    let input_clone = input.clone();
+                    let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                        move |_e: web_sys::Event| {
+                            let text = input_clone.value();
+                            queue
+                                .borrow_mut()
+                                .push_back(UiEvent::TextChanged { widget_id, text });
+                        },
+                    ));
+                    let _ = html_el.add_event_listener_with_callback(
+                        "input",
+                        closure.as_ref().unchecked_ref(),
+                    );
+                    self.closures.entry(spec.id).or_default().push(closure);
+                }
+                html_el
+            }
+            WidgetKind::TextArea => {
+                let el = document.create_element("textarea").map_err(|e| {
+                    GuiError::Backend(format!("create_element textarea failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-text-area");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                if let Ok(area) = html_el.clone().dyn_into::<web_sys::HtmlTextAreaElement>() {
+                    if let Some(text) = &spec.text {
+                        area.set_value(text);
+                    }
+                    if let Some(placeholder) = &spec.placeholder_text {
+                        area.set_placeholder(placeholder);
+                    }
+                    let queue = Rc::clone(&self.event_queue);
+                    let widget_id = spec.id;
+                    let area_clone = area.clone();
+                    let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                        move |_e: web_sys::Event| {
+                            let text = area_clone.value();
+                            queue
+                                .borrow_mut()
+                                .push_back(UiEvent::TextChanged { widget_id, text });
+                        },
+                    ));
+                    let _ = html_el.add_event_listener_with_callback(
+                        "input",
+                        closure.as_ref().unchecked_ref(),
+                    );
+                    self.closures.entry(spec.id).or_default().push(closure);
+                }
+                html_el
+            }
+            WidgetKind::Checkbox => {
+                let el = document.create_element("input").map_err(|e| {
+                    GuiError::Backend(format!("create_element checkbox failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-checkbox");
+                let _ = el.set_attribute("type", "checkbox");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                if let Ok(input) = html_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                    if let Some(checked) = spec.checked {
+                        input.set_checked(checked);
+                    }
+                    let queue = Rc::clone(&self.event_queue);
+                    let widget_id = spec.id;
+                    let input_clone = input.clone();
+                    let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                        move |_e: web_sys::Event| {
+                            let checked = input_clone.checked();
+                            queue
+                                .borrow_mut()
+                                .push_back(UiEvent::Toggled { widget_id, checked });
+                        },
+                    ));
+                    let _ = html_el.add_event_listener_with_callback(
+                        "change",
+                        closure.as_ref().unchecked_ref(),
+                    );
+                    self.closures.entry(spec.id).or_default().push(closure);
+                }
+                html_el
+            }
+            WidgetKind::RadioButton => {
+                let el = document.create_element("input").map_err(|e| {
+                    GuiError::Backend(format!("create_element radio failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-radio-button");
+                let _ = el.set_attribute("type", "radio");
+                let _ = el.set_attribute("name", "ng-radio-group");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                if let Ok(input) = html_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                    if let Some(checked) = spec.checked {
+                        input.set_checked(checked);
+                    }
+                    let queue = Rc::clone(&self.event_queue);
+                    let widget_id = spec.id;
+                    let input_clone = input.clone();
+                    let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                        move |_e: web_sys::Event| {
+                            let checked = input_clone.checked();
+                            queue
+                                .borrow_mut()
+                                .push_back(UiEvent::Toggled { widget_id, checked });
+                        },
+                    ));
+                    let _ = html_el.add_event_listener_with_callback(
+                        "change",
+                        closure.as_ref().unchecked_ref(),
+                    );
+                    self.closures.entry(spec.id).or_default().push(closure);
+                }
+                html_el
+            }
+            WidgetKind::Slider => {
+                let el = document.create_element("input").map_err(|e| {
+                    GuiError::Backend(format!("create_element slider failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-slider");
+                let _ = el.set_attribute("type", "range");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                if let Ok(input) = html_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                    if let Some((min, max)) = spec.range {
+                        input.set_min(&min.to_string());
+                        input.set_max(&max.to_string());
+                    }
+                    if let Some(step) = spec.step {
+                        input.set_step(&step.to_string());
+                    }
+                    if let Some(val) = spec.value {
+                        input.set_value(&val.to_string());
+                    }
+                    let queue = Rc::clone(&self.event_queue);
+                    let widget_id = spec.id;
+                    let input_clone = input.clone();
+                    let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                        move |_e: web_sys::Event| {
+                            let value = input_clone.value().parse::<i32>().unwrap_or(0);
+                            queue
+                                .borrow_mut()
+                                .push_back(UiEvent::ValueChanged { widget_id, value });
+                        },
+                    ));
+                    let _ = html_el.add_event_listener_with_callback(
+                        "input",
+                        closure.as_ref().unchecked_ref(),
+                    );
+                    self.closures.entry(spec.id).or_default().push(closure);
+                }
+                html_el
+            }
+            WidgetKind::ProgressBar => {
+                let el = document.create_element("progress").map_err(|e| {
+                    GuiError::Backend(format!("create_element progress failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-progress-bar");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                if let Ok(progress) = html_el.clone().dyn_into::<web_sys::HtmlProgressElement>() {
+                    if let Some((_, max)) = spec.range {
+                        progress.set_max(max as f64);
+                    } else {
+                        progress.set_max(100.0);
+                    }
+                    if let Some(val) = spec.value {
+                        progress.set_value(val as f64);
+                    } else if let Some(text) = &spec.text {
+                        if let Ok(val) = text.trim().trim_end_matches('%').parse::<f64>() {
+                            progress.set_value(val);
+                        }
+                    }
+                }
+                html_el
+            }
+            WidgetKind::GroupBox => {
+                let el = document.create_element("fieldset").map_err(|e| {
+                    GuiError::Backend(format!("create_element fieldset failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-group-box");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("display", "flex");
+                let _ = style.set_property("box-sizing", "border-box");
+                let dir = spec
+                    .container_direction
+                    .unwrap_or(ContainerDirection::Vertical);
+                match dir {
+                    ContainerDirection::Horizontal => {
+                        let _ = style.set_property("flex-direction", "row");
+                    }
+                    ContainerDirection::Vertical => {
+                        let _ = style.set_property("flex-direction", "column");
+                    }
+                }
+                if let Some(gap) = spec.container_gap {
+                    let _ = style.set_property("gap", &format!("{}px", gap));
+                }
+                if let Some(padding) = spec.container_padding {
+                    let _ = style.set_property("padding", &format!("{}px", padding));
+                }
+                if let Some(text) = &spec.text {
+                    let legend = document.create_element("legend").map_err(|e| {
+                        GuiError::Backend(format!("create_element legend failed: {:?}", e))
+                    })?;
+                    legend.set_class_name("ng-group-box-legend");
+                    legend.set_text_content(Some(text));
+                    let _ = html_el.append_child(&legend);
+                }
+                self.containers.insert(
+                    spec.id,
+                    ContainerConfig {
+                        direction: dir,
+                        gap: spec.container_gap.unwrap_or(0),
+                        padding: [
+                            spec.container_padding.unwrap_or(0),
+                            spec.container_padding.unwrap_or(0),
+                            spec.container_padding.unwrap_or(0),
+                            spec.container_padding.unwrap_or(0),
+                        ],
+                        scroll_vertical: spec.container_scroll_vertical,
+                        scroll_horizontal: spec.container_scroll_horizontal,
+                    },
+                );
+                html_el
+            }
+            WidgetKind::Separator => {
+                let el = document
+                    .create_element("hr")
+                    .map_err(|e| GuiError::Backend(format!("create_element hr failed: {:?}", e)))?;
+                el.set_class_name("ng-separator");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("margin", "0");
+                let _ = style.set_property("border", "none");
+                let _ = style.set_property("border-top", "1px solid #ccc");
+                let _ = style.set_property("width", "100%");
+                let _ = style.set_property("box-sizing", "border-box");
+                html_el
+            }
+            WidgetKind::LinkLabel => {
+                let el = document
+                    .create_element("a")
+                    .map_err(|e| GuiError::Backend(format!("create_element a failed: {:?}", e)))?;
+                el.set_class_name("ng-link-label");
+                let _ = el.set_attribute("target", "_blank");
+                if let Some(url) = &spec.link_url {
+                    let _ = el.set_attribute("href", url);
+                    self.link_urls.insert(spec.id, url.clone());
+                } else {
+                    let _ = el.set_attribute("href", "#");
+                }
+                if let Some(text) = &spec.text {
+                    el.set_text_content(Some(text));
+                }
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("cursor", "pointer");
+                let _ = style.set_property("text-decoration", "underline");
+                let queue = Rc::clone(&self.event_queue);
+                let widget_id = spec.id;
+                let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                    move |_e: web_sys::Event| {
+                        queue.borrow_mut().push_back(UiEvent::Clicked { widget_id });
+                    },
+                ));
+                let _ = html_el
+                    .add_event_listener_with_callback("click", closure.as_ref().unchecked_ref());
+                self.closures.entry(spec.id).or_default().push(closure);
+                html_el
+            }
+            WidgetKind::ComboBox => {
+                let el = document.create_element("select").map_err(|e| {
+                    GuiError::Backend(format!("create_element select failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-combo-box");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                for item in &spec.data_list_items {
+                    let opt = document.create_element("option").map_err(|e| {
+                        GuiError::Backend(format!("create_element option failed: {:?}", e))
+                    })?;
+                    let _ = opt.set_attribute("value", item);
+                    opt.set_text_content(Some(item));
+                    let _ = html_el.append_child(&opt);
+                }
+                self.list_items
+                    .insert(spec.id, spec.data_list_items.clone());
+                if let Ok(select) = html_el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+                    if let Some(idx) = spec.selected_index {
+                        select.set_selected_index(idx as i32);
+                        self.selected_indices.insert(spec.id, idx);
+                    }
+                    let queue = Rc::clone(&self.event_queue);
+                    let widget_id = spec.id;
+                    let select_clone = select.clone();
+                    let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                        move |_e: web_sys::Event| {
+                            let idx = select_clone.selected_index();
+                            let (index, selected) = if idx >= 0 {
+                                (Some(idx as usize), Some(select_clone.value()))
+                            } else {
+                                (None, None)
+                            };
+                            queue.borrow_mut().push_back(UiEvent::SelectionChanged {
+                                widget_id,
+                                selected,
+                                index,
+                            });
+                        },
+                    ));
+                    let _ = html_el.add_event_listener_with_callback(
+                        "change",
+                        closure.as_ref().unchecked_ref(),
+                    );
+                    self.closures.entry(spec.id).or_default().push(closure);
+                }
+                html_el
+            }
+            WidgetKind::ListView | WidgetKind::DataList => {
+                let el = document.create_element("select").map_err(|e| {
+                    GuiError::Backend(format!("create_element select failed: {:?}", e))
+                })?;
+                let class_name = if spec.kind == WidgetKind::ListView {
+                    "ng-list-view"
+                } else {
+                    "ng-data-list"
+                };
+                el.set_class_name(class_name);
+                let _ = el.set_attribute("size", "8");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("box-sizing", "border-box");
+                let _ = style.set_property("overflow-y", "auto");
+                for item in &spec.data_list_items {
+                    let opt = document.create_element("option").map_err(|e| {
+                        GuiError::Backend(format!("create_element option failed: {:?}", e))
+                    })?;
+                    let _ = opt.set_attribute("value", item);
+                    opt.set_text_content(Some(item));
+                    let _ = html_el.append_child(&opt);
+                }
+                self.list_items
+                    .insert(spec.id, spec.data_list_items.clone());
+                if let Ok(select) = html_el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+                    if let Some(idx) = spec.selected_index {
+                        select.set_selected_index(idx as i32);
+                        self.selected_indices.insert(spec.id, idx);
+                    }
+                    let queue = Rc::clone(&self.event_queue);
+                    let widget_id = spec.id;
+                    let select_clone = select.clone();
+                    let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                        move |_e: web_sys::Event| {
+                            let idx = select_clone.selected_index();
+                            let (index, selected) = if idx >= 0 {
+                                (Some(idx as usize), Some(select_clone.value()))
+                            } else {
+                                (None, None)
+                            };
+                            queue.borrow_mut().push_back(UiEvent::SelectionChanged {
+                                widget_id,
+                                selected,
+                                index,
+                            });
+                        },
+                    ));
+                    let _ = html_el.add_event_listener_with_callback(
+                        "change",
+                        closure.as_ref().unchecked_ref(),
+                    );
+                    self.closures.entry(spec.id).or_default().push(closure);
+                }
+                html_el
+            }
+            WidgetKind::Tabs => {
+                let el = document.create_element("div").map_err(|e| {
+                    GuiError::Backend(format!("create_element div failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-tabs");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("display", "flex");
+                let _ = style.set_property("flex-direction", "column");
+                let _ = style.set_property("box-sizing", "border-box");
+
+                let header = document.create_element("div").map_err(|e| {
+                    GuiError::Backend(format!("create_element div failed: {:?}", e))
+                })?;
+                header.set_class_name("ng-tabs-header");
+                let _ = header.set_attribute("role", "tablist");
+                let header_el: web_sys::HtmlElement = header.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let header_style = header_el.style();
+                let _ = header_style.set_property("display", "flex");
+                let _ = header_style.set_property("flex-direction", "row");
+                let _ = header_style.set_property("border-bottom", "1px solid #ccc");
+                let _ = header_style.set_property("gap", "4px");
+                let _ = header_style.set_property("box-sizing", "border-box");
+                let _ = html_el.append_child(&header_el);
+
+                let content = document.create_element("div").map_err(|e| {
+                    GuiError::Backend(format!("create_element div failed: {:?}", e))
+                })?;
+                content.set_class_name("ng-tabs-content");
+                let content_el: web_sys::HtmlElement = content.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let content_style = content_el.style();
+                let _ = content_style.set_property("flex", "1");
+                let _ = content_style.set_property("display", "flex");
+                let _ = content_style.set_property("position", "relative");
+                let _ = content_style.set_property("box-sizing", "border-box");
+                let _ = html_el.append_child(&content_el);
+
+                self.tabs_headers.insert(spec.id, header_el.clone());
+                self.tabs_contents.insert(spec.id, content_el);
+                self.tab_items.insert(spec.id, spec.tab_items.clone());
+                let initial_index = spec.selected_index.unwrap_or(0);
+                self.selected_indices.insert(spec.id, initial_index);
+
+                Self::render_tab_buttons(
+                    &document,
+                    &header_el,
+                    spec.id,
+                    &spec.tab_items,
+                    initial_index,
+                    &self.event_queue,
+                    &mut self.closures,
+                )?;
+
+                html_el
+            }
+            WidgetKind::SplitPane => {
+                let el = document.create_element("div").map_err(|e| {
+                    GuiError::Backend(format!("create_element div failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-split-pane");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("display", "flex");
+                let _ = style.set_property("box-sizing", "border-box");
+                let _ = style.set_property("width", "100%");
+                let _ = style.set_property("height", "100%");
+                let dir = spec
+                    .container_direction
+                    .unwrap_or(ContainerDirection::Horizontal);
+                match dir {
+                    ContainerDirection::Horizontal => {
+                        let _ = style.set_property("flex-direction", "row");
+                    }
+                    ContainerDirection::Vertical => {
+                        let _ = style.set_property("flex-direction", "column");
+                    }
+                }
+                self.containers.insert(
+                    spec.id,
+                    ContainerConfig {
+                        direction: dir,
+                        gap: spec.container_gap.unwrap_or(0),
+                        padding: [
+                            spec.container_padding.unwrap_or(0),
+                            spec.container_padding.unwrap_or(0),
+                            spec.container_padding.unwrap_or(0),
+                            spec.container_padding.unwrap_or(0),
+                        ],
+                        scroll_vertical: spec.container_scroll_vertical,
+                        scroll_horizontal: spec.container_scroll_horizontal,
+                    },
+                );
+                html_el
+            }
+            WidgetKind::AlertDialog => {
+                let el = document.create_element("dialog").map_err(|e| {
+                    GuiError::Backend(format!("create_element dialog failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-alert-dialog");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("border", "1px solid #999");
+                let _ = style.set_property("border-radius", "6px");
+                let _ = style.set_property("padding", "16px");
+                let _ = style.set_property("box-shadow", "0 4px 12px rgba(0,0,0,0.15)");
+
+                if let Some(level) = spec.alert_level {
+                    let level_str = match level {
+                        AlertLevel::Info => "info",
+                        AlertLevel::Warning => "warning",
+                        AlertLevel::Error => "error",
+                    };
+                    let _ = html_el.set_attribute("data-alert-level", level_str);
+                    self.alert_levels.insert(spec.id, level);
+                }
+
+                if let Some(text) = &spec.text {
+                    let msg = document.create_element("p").map_err(|e| {
+                        GuiError::Backend(format!("create_element p failed: {:?}", e))
+                    })?;
+                    msg.set_class_name("ng-alert-message");
+                    msg.set_text_content(Some(text));
+                    let _ = html_el.append_child(&msg);
+                }
+
+                let form = document.create_element("form").map_err(|e| {
+                    GuiError::Backend(format!("create_element form failed: {:?}", e))
+                })?;
+                let _ = form.set_attribute("method", "dialog");
+                let form_el: web_sys::HtmlElement = form.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let form_style = form_el.style();
+                let _ = form_style.set_property("display", "flex");
+                let _ = form_style.set_property("justify-content", "flex-end");
+                let _ = form_style.set_property("margin-top", "12px");
+
+                let btn = document.create_element("button").map_err(|e| {
+                    GuiError::Backend(format!("create_element button failed: {:?}", e))
+                })?;
+                btn.set_class_name("ng-alert-dismiss");
+                let _ = btn.set_attribute("type", "submit");
+                btn.set_text_content(Some("OK"));
+                let html_btn: web_sys::HtmlElement = btn.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let _ = form_el.append_child(&html_btn);
+                let _ = html_el.append_child(&form_el);
+
+                let queue = Rc::clone(&self.event_queue);
+                let widget_id = spec.id;
+                let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                    move |_e: web_sys::Event| {
+                        queue.borrow_mut().push_back(UiEvent::Clicked { widget_id });
+                    },
+                ));
+                let _ = html_btn
+                    .add_event_listener_with_callback("click", closure.as_ref().unchecked_ref());
+                self.closures.entry(spec.id).or_default().push(closure);
+
+                if let Some(body) = document.body() {
+                    let _ = body.append_child(&html_el);
+                }
+                html_el
+            }
+            WidgetKind::FileChooserDialog => {
+                let el = document.create_element("input").map_err(|e| {
+                    GuiError::Backend(format!("create_element input failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-file-chooser");
+                let _ = el.set_attribute("type", "file");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("display", "none");
+                if spec.file_chooser_mode == FileChooserMode::PickFolder {
+                    let _ = html_el.set_attribute("webkitdirectory", "");
+                }
+                self.file_chooser_modes
+                    .insert(spec.id, spec.file_chooser_mode);
+                if let Ok(input) = html_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                    let queue = Rc::clone(&self.event_queue);
+                    let widget_id = spec.id;
+                    let input_clone = input.clone();
+                    let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                        move |_e: web_sys::Event| {
+                            let file_name = input_clone
+                                .files()
+                                .and_then(|fl| fl.get(0))
+                                .map(|f| f.name());
+                            queue.borrow_mut().push_back(UiEvent::SelectionChanged {
+                                widget_id,
+                                selected: file_name,
+                                index: None,
+                            });
+                        },
+                    ));
+                    let _ = html_el.add_event_listener_with_callback(
+                        "change",
+                        closure.as_ref().unchecked_ref(),
+                    );
+                    self.closures.entry(spec.id).or_default().push(closure);
+                }
+                if let Some(body) = document.body() {
+                    let _ = body.append_child(&html_el);
+                }
+                html_el
+            }
+            WidgetKind::ColorDialog => {
+                let el = document.create_element("input").map_err(|e| {
+                    GuiError::Backend(format!("create_element input failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-color-dialog");
+                let _ = el.set_attribute("type", "color");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let style = html_el.style();
+                let _ = style.set_property("display", "none");
+                if let Some(ref data) = spec.color_dialog_data {
+                    let hex = format!(
+                        "#{:02x}{:02x}{:02x}",
+                        data.initial.r, data.initial.g, data.initial.b
+                    );
+                    let _ = html_el.set_attribute("value", &hex);
+                    self.color_dialog_data.insert(spec.id, data.clone());
+                }
+                if let Ok(input) = html_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                    let queue = Rc::clone(&self.event_queue);
+                    let widget_id = spec.id;
+                    let input_clone = input.clone();
+                    let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                        move |_e: web_sys::Event| {
+                            let hex = input_clone.value();
+                            let rgba = parse_hex_color(&hex).map(|(r, g, b)| Rgba::rgb(r, g, b));
+                            queue.borrow_mut().push_back(UiEvent::ColorSelected {
+                                widget_id,
+                                color: rgba,
+                            });
+                        },
+                    ));
+                    let _ = html_el.add_event_listener_with_callback(
+                        "change",
+                        closure.as_ref().unchecked_ref(),
+                    );
+                    self.closures.entry(spec.id).or_default().push(closure);
+                }
+                if let Some(body) = document.body() {
+                    let _ = body.append_child(&html_el);
+                }
+                html_el
+            }
+            WidgetKind::Canvas => {
+                let el = document.create_element("canvas").map_err(|e| {
+                    GuiError::Backend(format!("create_element canvas failed: {:?}", e))
+                })?;
+                el.set_class_name("ng-canvas");
+                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                if let Ok(canvas) = html_el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
+                    let (w, h) = spec.size.unwrap_or((300, 150));
+                    canvas.set_width(w as u32);
+                    canvas.set_height(h as u32);
+                    let _ = canvas.get_context("2d");
+                }
+                if let Some(ref scene) = spec.canvas_scene {
+                    self.canvas_scenes.insert(spec.id, scene.clone());
+                    #[cfg(target_arch = "wasm32")]
+                    if let Ok(canvas) = html_el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
+                        if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
+                            if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>()
+                            {
+                                Self::render_canvas_scene(&ctx, scene);
+                            }
+                        }
+                    }
+                }
+                html_el
+            }
+            _ => unreachable!(),
+        };
+
+        if let Some((x, y)) = spec.position {
+            let style = el.style();
+            let _ = style.set_property("position", "absolute");
+            let _ = style.set_property("left", &format!("{}px", x));
+            let _ = style.set_property("top", &format!("{}px", y));
+            let _ = style.set_property("box-sizing", "border-box");
+            let entry = self.layout_bounds.entry(spec.id).or_insert((0, 0, 0, 0));
+            entry.0 = x;
+            entry.1 = y;
+        }
+        if let Some((w, h)) = spec.size {
+            if spec.kind != WidgetKind::Window {
+                let style = el.style();
+                let _ = style.set_property("width", &format!("{}px", w));
+                let _ = style.set_property("height", &format!("{}px", h));
+                let _ = style.set_property("box-sizing", "border-box");
+            }
+            let entry = self.layout_bounds.entry(spec.id).or_insert((0, 0, 0, 0));
+            entry.2 = w;
+            entry.3 = h;
+        }
+        if let Some(text) = &spec.text {
+            self.texts.insert(spec.id, text.clone());
+        }
+
+        self.widget_kinds.insert(spec.id, spec.kind);
+        self.elements.insert(spec.id, el);
+        Ok(())
+    }
+
+    fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
+        let parent_kind = self.widget_kinds.get(&parent).copied();
+        let parent_el = self
+            .elements
+            .get(&parent)
+            .ok_or(GuiError::WidgetNotFound(parent.0))?;
+        let child_el = self
+            .elements
+            .get(&child)
+            .ok_or(GuiError::WidgetNotFound(child.0))?;
+
+        if parent_kind == Some(WidgetKind::Tabs) {
+            let children = self.tabs_children.entry(parent).or_default();
+            let child_idx = children.len();
+            children.push(child);
+            let active_idx = self.selected_indices.get(&parent).copied().unwrap_or(0);
+            if child_idx == active_idx {
+                let _ = child_el.style().remove_property("display");
+            } else {
+                let _ = child_el.style().set_property("display", "none");
+            }
+            if let Some(content_el) = self.tabs_contents.get(&parent) {
+                content_el
+                    .append_child(child_el)
+                    .map_err(|e| GuiError::Backend(format!("append_child failed: {:?}", e)))?;
+                return Ok(());
+            }
+        }
+
+        parent_el
+            .append_child(child_el)
+            .map_err(|e| GuiError::Backend(format!("append_child failed: {:?}", e)))?;
+        Ok(())
+    }
+
+    fn reparent(&mut self, child: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
+        self.add_child(new_parent, child)
+    }
+
+    fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        #[cfg(target_arch = "wasm32")]
+        if let Ok(dialog) = el.clone().dyn_into::<web_sys::HtmlDialogElement>() {
+            let _ = dialog.show_modal();
+            return Ok(());
+        }
+        let style = el.style();
+        let _ = style.remove_property("display");
+        Ok(())
+    }
+
+    fn hide(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        #[cfg(target_arch = "wasm32")]
+        if let Ok(dialog) = el.clone().dyn_into::<web_sys::HtmlDialogElement>() {
+            dialog.close();
+            return Ok(());
+        }
+        let style = el.style();
+        let _ = style.set_property("display", "none");
+        Ok(())
+    }
+
+    fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        self.closures.remove(&widget_id);
+        self.widget_kinds.remove(&widget_id);
+        self.texts.remove(&widget_id);
+        self.layout_bounds.remove(&widget_id);
+        self.containers.remove(&widget_id);
+        self.list_items.remove(&widget_id);
+        self.tab_items.remove(&widget_id);
+        self.selected_indices.remove(&widget_id);
+        self.multi_selected_indices.remove(&widget_id);
+        self.alert_levels.remove(&widget_id);
+        self.link_urls.remove(&widget_id);
+        self.canvas_scenes.remove(&widget_id);
+        self.color_dialog_data.remove(&widget_id);
+        self.file_chooser_modes.remove(&widget_id);
+        self.tabs_children.remove(&widget_id);
+        self.tabs_headers.remove(&widget_id);
+        self.tabs_contents.remove(&widget_id);
+        let el = self
+            .elements
+            .remove(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        el.remove();
+        Ok(())
+    }
+
+    fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+            input.set_value(text);
+        } else if let Ok(textarea) = el.clone().dyn_into::<web_sys::HtmlTextAreaElement>() {
+            textarea.set_value(text);
+        } else if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::GroupBox) {
+            let first = el.first_element_child();
+            if let Some(legend) = first {
+                if legend.tag_name().eq_ignore_ascii_case("legend") {
+                    legend.set_text_content(Some(text));
+                } else {
+                    el.set_text_content(Some(text));
+                }
+            } else {
+                el.set_text_content(Some(text));
+            }
+        } else {
+            el.set_text_content(Some(text));
+        }
+        self.texts.insert(widget_id, text.to_string());
+        Ok(())
+    }
+
+    fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+            input.set_placeholder(text);
+            Ok(())
+        } else if let Ok(textarea) = el.clone().dyn_into::<web_sys::HtmlTextAreaElement>() {
+            textarea.set_placeholder(text);
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget("set_placeholder_text"))
+        }
+    }
+
+    fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+            input.set_checked(checked);
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget("set_checked"))
+        }
+    }
+
+    fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+            input.set_value(&value.to_string());
+            Ok(())
+        } else if let Ok(progress) = el.clone().dyn_into::<web_sys::HtmlProgressElement>() {
+            progress.set_value(value as f64);
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget("set_value"))
+        }
+    }
+
+    fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+            input.set_min(&min.to_string());
+            input.set_max(&max.to_string());
+            Ok(())
+        } else if let Ok(progress) = el.clone().dyn_into::<web_sys::HtmlProgressElement>() {
+            progress.set_max(max as f64);
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget("set_range"))
+        }
+    }
+
+    fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+            input.set_step(&step.to_string());
+            Ok(())
+        } else {
+            Err(GuiError::UnsupportedWidget("set_step"))
+        }
+    }
+
+    fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if enabled {
+            let _ = el.remove_attribute("disabled");
+            let _ = el.set_attribute("aria-disabled", "false");
+        } else {
+            let _ = el.set_attribute("disabled", "");
+            let _ = el.set_attribute("aria-disabled", "true");
+        }
+        Ok(())
+    }
+
+    fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        #[cfg(target_arch = "wasm32")]
+        if let Ok(dialog) = el.clone().dyn_into::<web_sys::HtmlDialogElement>() {
+            let _ = dialog.show_modal();
+            return Ok(());
+        }
+        el.click();
+        Ok(())
+    }
+
+    fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(el) = el {
+            let style = el.style();
+            let _ = style.set_property("position", "absolute");
+            let _ = style.set_property("left", &format!("{}px", x));
+            let _ = style.set_property("top", &format!("{}px", y));
+            let _ = style.set_property("box-sizing", "border-box");
+        }
+
+        let entry = self.layout_bounds.entry(widget_id).or_insert((0, 0, 0, 0));
+        entry.0 = x;
+        entry.1 = y;
+        Ok(())
+    }
+
+    fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(el) = el {
+            let style = el.style();
+            let _ = style.set_property("width", &format!("{}px", width));
+            let _ = style.set_property("height", &format!("{}px", height));
+            let _ = style.set_property("box-sizing", "border-box");
+            #[cfg(target_arch = "wasm32")]
+            if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
+                canvas.set_width(width.max(0) as u32);
+                canvas.set_height(height.max(0) as u32);
+            }
+        }
+
+        let entry = self.layout_bounds.entry(widget_id).or_insert((0, 0, 0, 0));
+        entry.2 = width;
+        entry.3 = height;
+        Ok(())
+    }
+
+    fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let style = el.style();
+        let _ = style.set_property(
+            "background-color",
+            &format!("rgb({}, {}, {})", color.r, color.g, color.b),
+        );
+        Ok(())
+    }
+
+    fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        let el = self
+            .elements
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        let _ = el.set_attribute("title", text);
+        Ok(())
+    }
+
+    fn set_container_direction(
+        &mut self,
+        widget_id: WidgetId,
+        direction: ContainerDirection,
+    ) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(el) = el {
+            let style = el.style();
+            let _ = style.set_property("display", "flex");
+            let _ = style.set_property("box-sizing", "border-box");
+            match direction {
+                ContainerDirection::Horizontal => {
+                    let _ = style.set_property("flex-direction", "row");
+                }
+                ContainerDirection::Vertical => {
+                    let _ = style.set_property("flex-direction", "column");
+                }
+            }
+        }
+        self.containers.entry(widget_id).or_default().direction = direction;
+        Ok(())
+    }
+
+    fn set_container_scroll(
+        &mut self,
+        widget_id: WidgetId,
+        vertical: bool,
+        horizontal: bool,
+    ) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(el) = el {
+            let style = el.style();
+            let overflow_y = if vertical { "auto" } else { "hidden" };
+            let overflow_x = if horizontal { "auto" } else { "hidden" };
+            let _ = style.set_property("overflow-y", overflow_y);
+            let _ = style.set_property("overflow-x", overflow_x);
+        }
+        let config = self.containers.entry(widget_id).or_default();
+        config.scroll_vertical = vertical;
+        config.scroll_horizontal = horizontal;
+        Ok(())
+    }
+
+    fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(el) = el {
+            let style = el.style();
+            let _ = style.set_property("gap", &format!("{}px", gap));
+        }
+        self.containers.entry(widget_id).or_default().gap = gap;
+        Ok(())
+    }
+
+    fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(el) = el {
+            let style = el.style();
+            let _ = style.set_property("padding", &format!("{}px", padding));
+        }
+        self.containers.entry(widget_id).or_default().padding =
+            [padding, padding, padding, padding];
+        Ok(())
+    }
+
+    fn apply_flow_padding(&mut self, widget_id: WidgetId, padding: [i32; 4]) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(el) = el {
+            let style = el.style();
+            let _ = style.set_property(
+                "padding",
+                &format!(
+                    "{}px {}px {}px {}px",
+                    padding[0], padding[1], padding[2], padding[3]
+                ),
+            );
+        }
+        self.containers.entry(widget_id).or_default().padding = padding;
+        Ok(())
+    }
+
+    fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(el) = self.elements.get(&widget_id) {
+                let rect = el.get_bounding_client_rect();
+                let w = rect.width().round() as i32;
+                let h = rect.height().round() as i32;
+                if w > 0 && h > 0 {
+                    return Some((w, h));
+                }
+            }
+        }
+        if let Some(text) = self.texts.get(&widget_id) {
+            let size = Self::measure_text_intrinsic(
+                text,
+                native_gui_core::layout::Size::new(None, None),
+                native_gui_core::layout::Size::new(
+                    native_gui_core::layout::AvailableSpace::MaxContent,
+                    native_gui_core::layout::AvailableSpace::MaxContent,
+                ),
+            );
+            return Some((size.width.round() as i32, size.height.round() as i32));
+        }
+        None
+    }
+
+    fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
+        if self.elements.contains_key(&widget_id) {
+            Ok(widget_id.0 as usize)
+        } else {
+            Err(GuiError::WidgetNotFound(widget_id.0))
+        }
+    }
+
+    fn data_dir(&self) -> GuiResult<PathBuf> {
+        Ok(PathBuf::from("/local-storage"))
+    }
+
+    fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        Ok(self.event_queue.borrow_mut().pop_front())
+    }
+
+    fn wait_event(&mut self) -> GuiResult<UiEvent> {
+        self.event_queue.borrow_mut().pop_front().ok_or_else(|| {
+            GuiError::Backend(
+                "wait_event cannot block synchronously on Web; use pump_events".to_string(),
+            )
+        })
+    }
+
+    fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
+        #[cfg(target_arch = "wasm32")]
+        let confirmed = if let Some(w) = web_sys::window() {
+            w.confirm_with_message(&format!("{}\n\n{}", title, message))
+                .unwrap_or(false)
+        } else {
+            false
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let confirmed = {
+            let _ = (title, message);
+            false
+        };
+        self.event_queue
+            .borrow_mut()
+            .push_back(UiEvent::DialogResponse { token, confirmed });
+        Ok(())
+    }
+
+    fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+        self.menus.entry(menu_id).or_default();
+        Ok(())
+    }
+
+    fn add_submenu(
+        &mut self,
+        parent_id: MenuId,
+        _submenu_id: MenuId,
+        slot_id: MenuItemId,
+        _text: &str,
+    ) -> GuiResult<()> {
+        self.menus.entry(parent_id).or_default().push(slot_id);
+        Ok(())
+    }
+
+    fn create_menu_item(
+        &mut self,
+        menu_id: MenuId,
+        item_id: MenuItemId,
+        text: &str,
+        _shortcut: Option<&str>,
+    ) -> GuiResult<()> {
+        self.menus.entry(menu_id).or_default().push(item_id);
+        self.menu_items.insert(item_id, text.to_string());
+        Ok(())
+    }
+
+    fn attach_menu_to_window(&mut self, window_id: WidgetId, _menu_id: MenuId) -> GuiResult<()> {
+        if !self.elements.contains_key(&window_id) {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        }
+        Ok(())
+    }
+
+    fn attach_context_menu(&mut self, widget_id: WidgetId, _menu_id: MenuId) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Ok(())
+    }
+
+    fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+        let _el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::SelectedIndex.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("set_selected_index"));
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = _el {
+            if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+                select.set_selected_index(index as i32);
+            }
+            if let Some(kind) = self.widget_kinds.get(&widget_id) {
+                if *kind == WidgetKind::Tabs {
+                    if let Some(items) = self.tab_items.get(&widget_id).cloned() {
+                        if let Some(header) = self.tabs_headers.get(&widget_id).cloned() {
+                            if let Ok(document) = Self::document() {
+                                let _ = Self::render_tab_buttons(
+                                    &document,
+                                    &header,
+                                    widget_id,
+                                    &items,
+                                    index,
+                                    &self.event_queue,
+                                    &mut self.closures,
+                                );
+                            }
+                        }
+                    }
+                    if let Some(children) = self.tabs_children.get(&widget_id) {
+                        for (i, child_id) in children.iter().enumerate() {
+                            if let Some(child_el) = self.elements.get(child_id) {
+                                if i == index {
+                                    let _ = child_el.style().remove_property("display");
+                                } else {
+                                    let _ = child_el.style().set_property("display", "none");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        self.selected_indices.insert(widget_id, index);
+        Ok(())
+    }
+
+    fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let _el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::TabItems.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("set_tab_items"));
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(header) = self.tabs_headers.get(&widget_id).cloned() {
+            if let Ok(document) = Self::document() {
+                let active = self.selected_indices.get(&widget_id).copied().unwrap_or(0);
+                let _ = Self::render_tab_buttons(
+                    &document,
+                    &header,
+                    widget_id,
+                    items,
+                    active,
+                    &self.event_queue,
+                    &mut self.closures,
+                );
+            }
+        }
+        self.tab_items.insert(widget_id, items.to_vec());
+        Ok(())
+    }
+
+    fn set_selected_indices(&mut self, widget_id: WidgetId, indices: &[usize]) -> GuiResult<()> {
+        let _el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::SelectedIndices.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("set_selected_indices"));
+            }
+        }
+        self.multi_selected_indices
+            .insert(widget_id, indices.to_vec());
+        Ok(())
+    }
+
+    fn set_row_drag(&mut self, widget_id: WidgetId, _source: bool, _target: bool) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget("set_row_drag"))
+    }
+
+    fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let _el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::DataListItems.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("set_data_list_items"));
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = _el {
+            if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+                select.set_inner_html("");
+                if let Ok(document) = Self::document() {
+                    for item in items {
+                        if let Ok(opt) = document.create_element("option") {
+                            let _ = opt.set_attribute("value", item);
+                            opt.set_text_content(Some(item));
+                            let _ = select.append_child(&opt);
+                        }
+                    }
+                }
+            }
+        }
+        self.list_items.insert(widget_id, items.to_vec());
+        Ok(())
+    }
+
+    fn set_data_grid_rows(
+        &mut self,
+        widget_id: WidgetId,
+        _rows: Arc<Vec<Vec<String>>>,
+    ) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget("set_data_grid_rows"))
+    }
+
+    fn set_data_grid_model(
+        &mut self,
+        widget_id: WidgetId,
+        _model: Box<dyn DataGridModel>,
+    ) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget("set_data_grid_model"))
+    }
+
+    fn set_data_grid_row_height(
+        &mut self,
+        widget_id: WidgetId,
+        _row: usize,
+        _height: i32,
+    ) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget("set_data_grid_row_height"))
+    }
+
+    fn set_data_grid_col_width(
+        &mut self,
+        widget_id: WidgetId,
+        _col: usize,
+        _width: i32,
+    ) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget("set_data_grid_col_width"))
+    }
+
+    fn set_data_grid_frozen_panes(
+        &mut self,
+        widget_id: WidgetId,
+        _frozen_rows: usize,
+        _frozen_cols: usize,
+    ) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"))
+    }
+
+    fn set_data_grid_selection(
+        &mut self,
+        widget_id: WidgetId,
+        _selection: &[(usize, usize)],
+    ) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget("set_data_grid_selection"))
+    }
+
+    fn set_tree_items(&mut self, widget_id: WidgetId, _items: &[TreeItem]) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget("set_tree_items"))
+    }
+
+    fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::AlertLevel.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("set_alert_level"));
+            }
+        }
+        if let Some(el) = el {
+            let level_str = match level {
+                AlertLevel::Info => "info",
+                AlertLevel::Warning => "warning",
+                AlertLevel::Error => "error",
+            };
+            let _ = el.set_attribute("data-alert-level", level_str);
+        }
+        self.alert_levels.insert(widget_id, level);
+        Ok(())
+    }
+
+    fn set_image_source(&mut self, widget_id: WidgetId, _source: &str) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget("set_image_source"))
+    }
+
+    fn set_file_chooser_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: FileChooserMode,
+    ) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::FileChooserMode.supports(*kind) {
+                return Err(GuiError::UnsupportedCapability(
+                    "file_chooser_pick_folder".to_owned(),
+                ));
+            }
+        }
+        if let Some(el) = el {
+            if mode == FileChooserMode::PickFolder {
+                let _ = el.set_attribute("webkitdirectory", "");
+            } else {
+                let _ = el.remove_attribute("webkitdirectory");
+            }
+        }
+        self.file_chooser_modes.insert(widget_id, mode);
+        Ok(())
+    }
+
+    fn set_color_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &ColorDialogData,
+    ) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::ColorDialogData.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("color_dialog"));
+            }
+        }
+        if let Some(el) = el {
+            let hex = format!(
+                "#{:02x}{:02x}{:02x}",
+                data.initial.r, data.initial.g, data.initial.b
+            );
+            let _ = el.set_attribute("value", &hex);
+        }
+        self.color_dialog_data.insert(widget_id, data.clone());
+        Ok(())
+    }
+
+    fn set_date_value(&mut self, widget_id: WidgetId, _date: &str) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget("set_date_value"))
+    }
+
+    fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::LinkUrl.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("set_link_url"));
+            }
+        }
+        if let Some(el) = el {
+            let _ = el.set_attribute("href", url);
+        }
+        self.link_urls.insert(widget_id, url.to_string());
+        Ok(())
+    }
+
+    fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.elements.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        Err(GuiError::UnsupportedWidget("draw_demo_cube"))
+    }
+
+    fn set_canvas_scene(
+        &mut self,
+        widget_id: WidgetId,
+        scene: &native_gui_core::CanvasScene,
+    ) -> GuiResult<()> {
+        let _el = self.element_or_test_guard(widget_id)?;
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !matches!(kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas) {
+                return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
+            }
+        }
+        scene.validate()?;
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = _el {
+            if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
+                if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
+                    if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
+                        Self::render_canvas_scene(&ctx, scene);
+                    }
+                }
+            }
+        }
+        self.canvas_scenes.insert(widget_id, scene.clone());
+        Ok(())
+    }
+}
+
+/// Runs the Web application event loop using `request_animation_frame`.
+///
+/// On WebAssembly targets, this registers a recursive animation frame callback that
+/// drains all pending events queued from DOM listeners and yields back to the browser
+/// event loop so the page remains interactive and responsive.
+pub fn run_web<F>(mut ui: Ui<WebBackend>, mut update_fn: F)
+where
+    F: FnMut(&mut Ui<WebBackend>, UiEvent) -> LoopFlow + 'static,
+{
+    #[cfg(target_arch = "wasm32")]
+    {
+        let f: Rc<RefCell<Option<Closure<dyn FnMut()>>>> = Rc::new(RefCell::new(None));
+        let g = f.clone();
+
+        *g.borrow_mut() = Some(Closure::wrap(Box::new(move || {
+            while let Some(event) = ui.backend_mut().pump_events() {
+                if update_fn(&mut ui, event) == LoopFlow::Exit {
+                    return;
+                }
+            }
+
+            if let Some(window) = web_sys::window() {
+                if let Some(ref callback) = *f.borrow() {
+                    let _ = window.request_animation_frame(callback.as_ref().unchecked_ref());
+                }
+            }
+        }) as Box<dyn FnMut()>));
+
+        if let Some(window) = web_sys::window() {
+            if let Some(ref callback) = *g.borrow() {
+                let _ = window.request_animation_frame(callback.as_ref().unchecked_ref());
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        while let Some(event) = ui.backend_mut().pump_events() {
+            if update_fn(&mut ui, event) == LoopFlow::Exit {
+                return;
+            }
+        }
+    }
+}
+
+/// Mounts and runs the interactive Native GUI web showcase demo in the browser DOM.
+///
+/// If `root_element_id` is provided, mounts the root window element inside that host element;
+/// otherwise mounts directly into `document.body`.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindgen::JsValue> {
+    let backend = WebBackend::new();
+    let mut ui = Ui::new(backend);
+
+    let win_id = ui
+        .create(WidgetKind::Window, Some("Native GUI Web Showcase"))
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+
+    // Main layout container (vertical flow)
+    let main_cont = ui
+        .create(WidgetKind::Container, None)
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui
+        .backend_mut()
+        .set_container_direction(main_cont, ContainerDirection::Vertical);
+    let _ = ui.backend_mut().set_container_gap(main_cont, 14);
+    let _ = ui.backend_mut().set_container_padding(main_cont, 20);
+    let _ = ui.attach(main_cont, win_id);
+
+    // Title label
+    let title = ui
+        .create(WidgetKind::Label, Some("🚀 Native GUI — Web Showcase"))
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui.attach(title, main_cont);
+
+    // Subtitle label
+    let subtitle = ui
+        .create(
+            WidgetKind::Label,
+            Some("Zero-dependency Rust GUI core running natively in the browser via semantic HTML5 DOM."),
+        )
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui.attach(subtitle, main_cont);
+
+    // Separator
+    let sep1 = ui
+        .create(WidgetKind::Separator, None)
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui.attach(sep1, main_cont);
+
+    // Counter row (horizontal)
+    let counter_row = ui
+        .create(WidgetKind::Container, None)
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui
+        .backend_mut()
+        .set_container_direction(counter_row, ContainerDirection::Horizontal);
+    let _ = ui.backend_mut().set_container_gap(counter_row, 10);
+    let _ = ui.attach(counter_row, main_cont);
+
+    let btn = ui
+        .create(WidgetKind::Button, Some("Click Me! (0)"))
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui.attach(btn, counter_row);
+
+    let count_lbl = ui
+        .create(WidgetKind::Label, Some("Counter: 0 clicks recorded"))
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui.attach(count_lbl, counter_row);
+
+    // Text input row
+    let input_row = ui
+        .create(WidgetKind::Container, None)
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui
+        .backend_mut()
+        .set_container_direction(input_row, ContainerDirection::Horizontal);
+    let _ = ui.backend_mut().set_container_gap(input_row, 10);
+    let _ = ui.attach(input_row, main_cont);
+
+    let text_in = ui
+        .create(
+            WidgetKind::TextInput,
+            Some("Type to test reactive two-way binding"),
+        )
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui
+        .backend_mut()
+        .set_placeholder_text(text_in, "Type your query here...");
+    let _ = ui.attach(text_in, input_row);
+
+    let mirror_lbl = ui
+        .create(
+            WidgetKind::Label,
+            Some("Live text: Type to test reactive two-way binding"),
+        )
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui.attach(mirror_lbl, input_row);
+
+    // Checkbox
+    let check = ui
+        .create(WidgetKind::Checkbox, Some("Enable live canvas animation"))
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui.attach(check, main_cont);
+
+    // Slider & Progress Bar
+    let slider_row = ui
+        .create(WidgetKind::Container, None)
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui
+        .backend_mut()
+        .set_container_direction(slider_row, ContainerDirection::Horizontal);
+    let _ = ui.backend_mut().set_container_gap(slider_row, 10);
+    let _ = ui.attach(slider_row, main_cont);
+
+    let slider = ui
+        .create(WidgetKind::Slider, None)
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui.backend_mut().set_slider_range(slider, 0, 100);
+    let _ = ui.backend_mut().set_slider_value(slider, 45);
+    let _ = ui.attach(slider, slider_row);
+
+    let progress = ui
+        .create(WidgetKind::ProgressBar, None)
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui.backend_mut().set_progress_value(progress, 45);
+    let _ = ui.attach(progress, slider_row);
+
+    // 2D HTML5 Canvas
+    let canvas = ui
+        .create(WidgetKind::Canvas, None)
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+    let _ = ui.backend_mut().set_size(canvas, 400, 120);
+    let mut scene = CanvasScene::new(400.0, 120.0);
+    scene.primitives.push(CanvasPrimitive::Rect {
+        rect: CanvasRect {
+            x: 10,
+            y: 10,
+            width: 380,
+            height: 100,
+        },
+        fill: Some(Color::rgb(240, 244, 248)),
+        stroke: Some(Color::rgb(41, 128, 185)),
+        stroke_width: 2,
+    });
+    scene.primitives.push(CanvasPrimitive::Line {
+        from: (20, 60),
+        to: (380, 60),
+        color: Color::rgb(52, 152, 219),
+        width: 2,
+    });
+    scene.primitives.push(CanvasPrimitive::Text {
+        pos: (40, 40),
+        text: "HTML5 2D Retained Canvas in Native GUI".to_string(),
+        color: Color::rgb(44, 62, 80),
+        size: 14,
+    });
+    let _ = ui.backend_mut().set_canvas_scene(canvas, &scene);
+    let _ = ui.attach(canvas, main_cont);
+
+    // Show root window
+    ui.show(win_id)
+        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+
+    // If root_element_id provided, reparent window DOM element into host container
+    if let Some(ref root_id) = root_element_id {
+        if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+            if let Some(target) = doc.get_element_by_id(root_id) {
+                if let Some(win_el) = ui.backend().element(win_id) {
+                    let _ = target.append_child(win_el);
+                }
+            }
+        }
+    }
+
+    let mut click_count = 0;
+    run_web(ui, move |ui, event| {
+        match event {
+            UiEvent::Clicked { widget_id } if widget_id == btn => {
+                click_count += 1;
+                let _ = ui.set_text(btn, &format!("Click Me! ({})", click_count));
+                let _ = ui.set_text(
+                    count_lbl,
+                    &format!("Counter: {} clicks recorded", click_count),
+                );
+            }
+            UiEvent::TextChanged { widget_id, text } if widget_id == text_in => {
+                let _ = ui.set_text(mirror_lbl, &format!("Live text: {}", text));
+            }
+            UiEvent::ValueChanged { widget_id, value } if widget_id == slider => {
+                let _ = ui.backend_mut().set_progress_value(progress, value);
+            }
+            _ => {}
+        }
+        LoopFlow::Continue
+    });
+
+    Ok(())
+}
+
+/// Host-side stub for `start_web_demo` ensuring symbol parity on native platforms.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn start_web_demo(_root_element_id: Option<String>) -> Result<(), String> {
+    Ok(())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn web_backend_creation() {
+        let mut backend = WebBackend::new();
+        assert_eq!(backend.backend_name(), "web");
+        assert_eq!(backend.element_count(), 0);
+        assert!(backend.pump_events().is_none());
+        assert_eq!(backend.data_dir().unwrap(), PathBuf::from("/local-storage"));
+
+        // Event queue check
+        backend.push_event(UiEvent::WindowClosed {
+            widget_id: WidgetId(1),
+        });
+        assert_eq!(
+            backend.pump_events(),
+            Some(UiEvent::WindowClosed {
+                widget_id: WidgetId(1)
+            })
+        );
+        assert!(backend.pump_events().is_none());
+    }
+
+    #[test]
+    fn web_backend_missing_element_errors() {
+        let mut backend = WebBackend::new();
+        let missing = WidgetId(999);
+        assert_eq!(backend.show(missing), Err(GuiError::WidgetNotFound(999)));
+        assert_eq!(backend.hide(missing), Err(GuiError::WidgetNotFound(999)));
+        assert_eq!(backend.remove(missing), Err(GuiError::WidgetNotFound(999)));
+        assert_eq!(
+            backend.set_text(missing, "hello"),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_checked(missing, true),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_value(missing, 50),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_range(missing, 0, 100),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_step(missing, 5),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_placeholder_text(missing, "hint"),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_slider_range(missing, 10, 20),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_slider_value(missing, 15),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_progress_value(missing, 75),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_position(missing, 10, 10),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_size(missing, 100, 50),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_container_direction(missing, ContainerDirection::Horizontal),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_container_gap(missing, 8),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_container_padding(missing, 12),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.set_container_scroll(missing, true, true),
+            Err(GuiError::WidgetNotFound(999))
+        );
+        assert_eq!(
+            backend.apply_flow_padding(missing, [1, 2, 3, 4]),
+            Err(GuiError::WidgetNotFound(999))
+        );
+    }
+
+    #[test]
+    fn web_backend_text_measurement() {
+        use native_gui_core::layout::{AvailableSpace, Size};
+
+        // 1. Intrinsic measurement: empty string
+        let empty_size = WebBackend::measure_text_intrinsic(
+            "",
+            Size::new(None, None),
+            Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+        );
+        assert_eq!(empty_size.width, 0.0);
+        assert_eq!(empty_size.height, 20.0);
+
+        // 2. Intrinsic measurement: single-line text (10 chars * 8.4 = 84.0)
+        let single_line = WebBackend::measure_text_intrinsic(
+            "0123456789",
+            Size::new(None, None),
+            Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+        );
+        assert!((single_line.width - 84.0).abs() < 1e-4);
+        assert_eq!(single_line.height, 20.0);
+
+        // 3. Constrained line wrapping: width 40.0 allows floor(40 / 8.4) = 4 chars/line
+        // 10 chars / 4 = 3 lines => height = 3 * 20.0 = 60.0
+        let wrapped = WebBackend::measure_text_intrinsic(
+            "0123456789",
+            Size::new(None, None),
+            Size::new(AvailableSpace::Definite(40.0), AvailableSpace::MaxContent),
+        );
+        assert_eq!(wrapped.width, 40.0);
+        assert_eq!(wrapped.height, 60.0);
+
+        // 4. Known dimensions override
+        let overridden = WebBackend::measure_text_intrinsic(
+            "0123456789",
+            Size::new(Some(120.0), Some(45.0)),
+            Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+        );
+        assert_eq!(overridden.width, 120.0);
+        assert_eq!(overridden.height, 45.0);
+
+        // 5. TextMeasure trait dispatch on WebBackend
+        let mut backend = WebBackend::new();
+        let widget_id = WidgetId(42);
+
+        // Unknown widget returns None
+        assert!(backend
+            .measure_text(
+                widget_id,
+                Size::new(None, None),
+                Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent)
+            )
+            .is_none());
+
+        // Once text is registered, measure_text returns computed Size
+        backend.set_measured_text(widget_id, "Save File");
+        assert_eq!(backend.widget_text(widget_id), Some("Save File"));
+
+        let measured = backend.measure_text(
+            widget_id,
+            Size::new(None, None),
+            Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+        );
+        assert!(measured.is_some());
+        let size = measured.unwrap();
+        // 9 chars * 8.4 = 75.6
+        assert!((size.width - 75.6).abs() < 1e-4);
+        assert_eq!(size.height, 20.0);
+
+        // natural_size reflects measured dimensions
+        assert_eq!(backend.natural_size(widget_id), Some((76, 20)));
+    }
+
+    #[test]
+    fn web_backend_layout_geometry_and_flex_flow() {
+        // 1. CssGeometry helper formatting
+        let geo = CssGeometry::new(25, 40, 200, 80);
+        assert_eq!(geo.position, "absolute");
+        assert_eq!(geo.left, "25px");
+        assert_eq!(geo.top, "40px");
+        assert_eq!(geo.width, "200px");
+        assert_eq!(geo.height, "80px");
+        assert_eq!(geo.box_sizing, "border-box");
+
+        // 2. Position and size tracking on registered widgets
+        let mut backend = WebBackend::new();
+        let btn_id = WidgetId(101);
+        backend.register_test_widget(btn_id, WidgetKind::Button);
+
+        assert!(backend.layout_bounds(btn_id).is_none());
+        backend.set_position(btn_id, 15, 30).unwrap();
+        backend.set_size(btn_id, 140, 36).unwrap();
+        assert_eq!(backend.layout_bounds(btn_id), Some((15, 30, 140, 36)));
+
+        // 3. Container flex flow configuration
+        let container_id = WidgetId(102);
+        backend.register_test_widget(container_id, WidgetKind::Container);
+
+        backend
+            .set_container_direction(container_id, ContainerDirection::Horizontal)
+            .unwrap();
+        backend.set_container_gap(container_id, 12).unwrap();
+        backend.set_container_padding(container_id, 16).unwrap();
+        backend
+            .set_container_scroll(container_id, true, false)
+            .unwrap();
+
+        let config = backend.container_config(container_id).unwrap();
+        assert_eq!(config.direction, ContainerDirection::Horizontal);
+        assert_eq!(config.gap, 12);
+        assert_eq!(config.padding, [16, 16, 16, 16]);
+        assert!(config.scroll_vertical);
+        assert!(!config.scroll_horizontal);
+
+        // Asymmetric flow padding
+        backend
+            .apply_flow_padding(container_id, [5, 10, 15, 20])
+            .unwrap();
+        assert_eq!(
+            backend.container_config(container_id).unwrap().padding,
+            [5, 10, 15, 20]
+        );
+    }
+
+    #[test]
+    fn web_backend_window_resize_event_queueing() {
+        let mut backend = WebBackend::new();
+        let win_id = WidgetId(1);
+
+        // Queue resize event
+        backend.emit_window_resize(win_id, 1280, 720);
+        assert_eq!(
+            backend.pump_events(),
+            Some(UiEvent::WindowResized {
+                widget_id: win_id,
+                width: 1280,
+                height: 720,
+            })
+        );
+        assert!(backend.pump_events().is_none());
+
+        // Integration with Ui dispatcher
+        let mut ui = Ui::new(backend);
+        let resize_log = Rc::new(RefCell::new(Vec::new()));
+        let resize_log_clone = Rc::clone(&resize_log);
+
+        ui.backend_mut().emit_window_resize(win_id, 1920, 1080);
+        ui.backend_mut().emit_window_resize(win_id, 1024, 768);
+
+        ui.dispatch_events(move |event| {
+            if let UiEvent::WindowResized { width, height, .. } = event {
+                resize_log_clone.borrow_mut().push((width, height));
+            }
+        })
+        .unwrap();
+
+        let recorded = resize_log.borrow();
+        assert_eq!(recorded.len(), 2);
+        assert_eq!(recorded[0], (1920, 1080));
+        assert_eq!(recorded[1], (1024, 768));
+    }
+
+    #[test]
+    fn web_backend_widget_kind_coverage_and_unsupported_rejection() {
+        let mut backend = WebBackend::new();
+
+        // Supported widgets pass kind validation and attempt DOM document creation:
+        let supported_kinds = [
+            WidgetKind::Window,
+            WidgetKind::Container,
+            WidgetKind::Button,
+            WidgetKind::Label,
+            WidgetKind::TextInput,
+            WidgetKind::TextArea,
+            WidgetKind::Checkbox,
+            WidgetKind::RadioButton,
+            WidgetKind::Slider,
+            WidgetKind::ProgressBar,
+            WidgetKind::GroupBox,
+            WidgetKind::Separator,
+            WidgetKind::LinkLabel,
+            WidgetKind::ComboBox,
+            WidgetKind::ListView,
+            WidgetKind::DataList,
+            WidgetKind::Tabs,
+            WidgetKind::SplitPane,
+            WidgetKind::AlertDialog,
+            WidgetKind::FileChooserDialog,
+            WidgetKind::ColorDialog,
+            WidgetKind::Canvas,
+        ];
+        for kind in supported_kinds {
+            let spec = WidgetSpec::new(WidgetId(1), kind);
+            let res = backend.create_widget(&spec);
+            // On native test hosts without browser DOM, this fails with GuiError::Backend (no DOM),
+            // NOT UnsupportedWidget:
+            assert!(
+                matches!(res, Err(GuiError::Backend(_))),
+                "Kind {:?} should be recognized as supported, got: {:?}",
+                kind,
+                res
+            );
+        }
+
+        // Widgets not yet implemented in native-gui-web must be rejected with UnsupportedWidget:
+        let unsupported_kinds = [
+            WidgetKind::DataGrid,
+            WidgetKind::TreeView,
+            WidgetKind::Calendar,
+            WidgetKind::Toolbar,
+        ];
+        for kind in unsupported_kinds {
+            let spec = WidgetSpec::new(WidgetId(2), kind);
+            let res = backend.create_widget(&spec);
+            assert_eq!(
+                res,
+                Err(GuiError::UnsupportedWidget(
+                    "WidgetKind not yet implemented in native-gui-web"
+                )),
+                "Kind {:?} should be unsupported",
+                kind
+            );
+        }
+    }
+
+    #[test]
+    fn web_backend_event_pump_and_run_web() {
+        let backend = WebBackend::new();
+        let mut ui = Ui::new(backend);
+
+        ui.backend_mut().push_event(UiEvent::Clicked {
+            widget_id: WidgetId(10),
+        });
+        ui.backend_mut().push_event(UiEvent::TextChanged {
+            widget_id: WidgetId(11),
+            text: "Hello Web".to_string(),
+        });
+        ui.backend_mut().push_event(UiEvent::Toggled {
+            widget_id: WidgetId(12),
+            checked: true,
+        });
+        ui.backend_mut().push_event(UiEvent::ValueChanged {
+            widget_id: WidgetId(13),
+            value: 42,
+        });
+
+        let received = Rc::new(RefCell::new(Vec::new()));
+        let received_clone = Rc::clone(&received);
+        run_web(ui, move |_ui, event| {
+            received_clone.borrow_mut().push(event);
+            LoopFlow::Continue
+        });
+
+        let events = received.borrow();
+        assert_eq!(events.len(), 4);
+        assert_eq!(
+            events[0],
+            UiEvent::Clicked {
+                widget_id: WidgetId(10)
+            }
+        );
+        assert_eq!(
+            events[1],
+            UiEvent::TextChanged {
+                widget_id: WidgetId(11),
+                text: "Hello Web".to_string()
+            }
+        );
+        assert_eq!(
+            events[2],
+            UiEvent::Toggled {
+                widget_id: WidgetId(12),
+                checked: true
+            }
+        );
+        assert_eq!(
+            events[3],
+            UiEvent::ValueChanged {
+                widget_id: WidgetId(13),
+                value: 42
+            }
+        );
+    }
+
+    #[test]
+    fn web_backend_composite_widgets_and_dialog_properties() {
+        let mut backend = WebBackend::new();
+
+        // 1. ComboBox
+        let combo_id = WidgetId(201);
+        backend.register_test_widget(combo_id, WidgetKind::ComboBox);
+        backend.set_selected_index(combo_id, 1).unwrap();
+        assert_eq!(backend.selected_index(combo_id), Some(1));
+
+        // 2. Tabs
+        let tabs_id = WidgetId(202);
+        backend.register_test_widget(tabs_id, WidgetKind::Tabs);
+        backend
+            .set_tab_items(
+                tabs_id,
+                &[
+                    "General".to_string(),
+                    "Network".to_string(),
+                    "Security".to_string(),
+                ],
+            )
+            .unwrap();
+        assert_eq!(
+            backend.tab_items(tabs_id),
+            Some(
+                &[
+                    "General".to_string(),
+                    "Network".to_string(),
+                    "Security".to_string()
+                ][..]
+            )
+        );
+        backend.set_selected_index(tabs_id, 2).unwrap();
+        assert_eq!(backend.selected_index(tabs_id), Some(2));
+
+        // 3. LinkLabel
+        let link_id = WidgetId(203);
+        backend.register_test_widget(link_id, WidgetKind::LinkLabel);
+        backend
+            .set_link_url(link_id, "https://example.com")
+            .unwrap();
+        assert_eq!(backend.link_url(link_id), Some("https://example.com"));
+
+        // 4. AlertDialog
+        let alert_id = WidgetId(204);
+        backend.register_test_widget(alert_id, WidgetKind::AlertDialog);
+        backend
+            .set_alert_level(alert_id, AlertLevel::Warning)
+            .unwrap();
+        assert_eq!(backend.alert_level(alert_id), Some(AlertLevel::Warning));
+
+        // 5. FileChooserDialog
+        let file_id = WidgetId(205);
+        backend.register_test_widget(file_id, WidgetKind::FileChooserDialog);
+        backend
+            .set_file_chooser_mode(file_id, FileChooserMode::PickFolder)
+            .unwrap();
+        assert_eq!(
+            backend.file_chooser_mode(file_id),
+            Some(FileChooserMode::PickFolder)
+        );
+
+        // 6. ColorDialog
+        let color_id = WidgetId(206);
+        backend.register_test_widget(color_id, WidgetKind::ColorDialog);
+        let mut color_data = ColorDialogData::new(Rgba::rgb(255, 128, 0));
+        color_data.custom = vec![Rgba::rgb(0, 255, 0)];
+        backend
+            .set_color_dialog_data(color_id, &color_data)
+            .unwrap();
+        assert_eq!(backend.color_dialog_data(color_id), Some(&color_data));
+
+        // 7. ListView & DataList
+        let list_id = WidgetId(207);
+        backend.register_test_widget(list_id, WidgetKind::ListView);
+        backend
+            .set_list_items(list_id, &["Item 1".to_string(), "Item 2".to_string()])
+            .unwrap();
+        assert_eq!(
+            backend.list_items(list_id),
+            Some(&["Item 1".to_string(), "Item 2".to_string()][..])
+        );
+        backend.set_selected_indices(list_id, &[0, 1]).unwrap();
+
+        // 8. SplitPane container direction
+        let split_id = WidgetId(208);
+        backend.register_test_widget(split_id, WidgetKind::SplitPane);
+        backend
+            .set_container_direction(split_id, ContainerDirection::Horizontal)
+            .unwrap();
+        assert_eq!(
+            backend.container_config(split_id).unwrap().direction,
+            ContainerDirection::Horizontal
+        );
+    }
+
+    #[test]
+    fn web_backend_canvas_scene_setup_and_validation() {
+        let mut backend = WebBackend::new();
+        let canvas_id = WidgetId(301);
+        backend.register_test_widget(canvas_id, WidgetKind::Canvas);
+
+        let mut scene = CanvasScene::new(400.0, 300.0);
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 10,
+                y: 10,
+                width: 100,
+                height: 80,
+            },
+            fill: Some(Color::rgb(255, 0, 0)),
+            stroke: Some(Color::rgb(0, 0, 0)),
+            stroke_width: 2,
+        });
+        scene.primitives.push(CanvasPrimitive::Line {
+            from: (0, 0),
+            to: (200, 200),
+            color: Color::rgb(0, 0, 255),
+            width: 3,
+        });
+        scene.primitives.push(CanvasPrimitive::Text {
+            pos: (50, 50),
+            text: "Web Canvas".to_string(),
+            color: Color::rgb(0, 128, 0),
+            size: 16,
+        });
+
+        assert!(scene.validate().is_ok());
+        backend.set_canvas_scene(canvas_id, &scene).unwrap();
+
+        let retrieved = backend.canvas_scene(canvas_id).unwrap();
+        assert_eq!(retrieved.logical_width, 400.0);
+        assert_eq!(retrieved.logical_height, 300.0);
+        assert_eq!(retrieved.primitives.len(), 3);
+
+        // Invalid scene size rejection
+        let invalid_scene = CanvasScene::new(-10.0, 100.0);
+        assert!(invalid_scene.validate().is_err());
+        assert!(backend.set_canvas_scene(canvas_id, &invalid_scene).is_err());
+    }
+
+    #[test]
+    fn web_backend_hex_color_parsing() {
+        assert_eq!(parse_hex_color("#ff8000"), Some((255, 128, 0)));
+        assert_eq!(parse_hex_color("00ffaa"), Some((0, 255, 170)));
+        assert_eq!(parse_hex_color("#000000"), Some((0, 0, 0)));
+        assert_eq!(parse_hex_color("#ffffff"), Some((255, 255, 255)));
+        assert_eq!(parse_hex_color("invalid"), None);
+        assert_eq!(parse_hex_color("#123"), None);
+    }
+
+    #[test]
+    fn web_backend_dialog_and_composite_events_dispatch() {
+        let backend = WebBackend::new();
+        let mut ui = Ui::new(backend);
+
+        let link_id = WidgetId(401);
+        let combo_id = WidgetId(402);
+        let color_id = WidgetId(403);
+        let file_id = WidgetId(404);
+        let alert_id = WidgetId(405);
+
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: link_id });
+        ui.backend_mut().push_event(UiEvent::SelectionChanged {
+            widget_id: combo_id,
+            selected: Some("Option B".to_string()),
+            index: Some(1),
+        });
+        ui.backend_mut().push_event(UiEvent::ColorSelected {
+            widget_id: color_id,
+            color: Some(Rgba::rgb(100, 150, 200)),
+        });
+        ui.backend_mut().push_event(UiEvent::SelectionChanged {
+            widget_id: file_id,
+            selected: Some("document.pdf".to_string()),
+            index: None,
+        });
+        ui.backend_mut().push_event(UiEvent::Clicked {
+            widget_id: alert_id,
+        });
+
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let events_clone = Rc::clone(&events);
+        ui.dispatch_events(move |event| {
+            events_clone.borrow_mut().push(event);
+        })
+        .unwrap();
+
+        let recorded = events.borrow();
+        assert_eq!(recorded.len(), 5);
+        assert_eq!(recorded[0], UiEvent::Clicked { widget_id: link_id });
+        assert_eq!(
+            recorded[1],
+            UiEvent::SelectionChanged {
+                widget_id: combo_id,
+                selected: Some("Option B".to_string()),
+                index: Some(1),
+            }
+        );
+        assert_eq!(
+            recorded[2],
+            UiEvent::ColorSelected {
+                widget_id: color_id,
+                color: Some(Rgba::rgb(100, 150, 200)),
+            }
+        );
+        assert_eq!(
+            recorded[3],
+            UiEvent::SelectionChanged {
+                widget_id: file_id,
+                selected: Some("document.pdf".to_string()),
+                index: None,
+            }
+        );
+        assert_eq!(
+            recorded[4],
+            UiEvent::Clicked {
+                widget_id: alert_id
+            }
+        );
+    }
+}
