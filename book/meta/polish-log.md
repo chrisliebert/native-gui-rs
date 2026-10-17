@@ -2,6 +2,30 @@
 
 ## Maintenance updates
 
+### WebAssembly / HTML5 DOM monograph synchronization (2026-10-17 UTC)
+
+- Synchronized *The Native Contract* monograph with the WebAssembly / HTML5 DOM backend (`crates/native-gui-web`, Epic `B-1166`..`B-1171`):
+  - `book/part-1-foundations/ch-04-architecture.md`:
+    - Updated Figure 4.1 layered architecture diagram to include `WebBackend` (`crates/native-gui-web`) targeting `wasm32-unknown-unknown` and `DOM` native HTML5 toolkits.
+    - Updated shared model module mapping and compile-time configuration to document `crates/native-gui-web`, `wasm-bindgen`/`web-sys` dependencies, five backend implementations in the chapter summary, and added `crates/native-gui-web/src/lib.rs` to sources.
+  - `book/part-3-backends/ch-17-backend-contract.md`:
+    - Updated Figure 17.1 boundary diagram to route `SEAM --> WEB[Web backend]` and `WEB --> DOMAPI[HTML5 DOM elements]`.
+    - Added dedicated platform note contrasting synchronous blocking OS message pumps (`wait_event`) on Win32/GTK4/Cocoa with the Web backend's cooperative non-blocking event pump (`run_web`) driven by `requestAnimationFrame`.
+    - Added `crates/native-gui-web/src/lib.rs` to sources.
+  - `book/part-3-backends/ch-22-parity-and-capabilities.md`:
+    - Added "The Web substrate: HTML5 DOM as native controls" subsection covering semantic HTML element mapping, zero-reflow layout via `CssGeometry`, non-blocking cooperative interaction, and headless contract verification (`tests/web_dom_contracts.rs`).
+    - Added `crates/native-gui-web/src/lib.rs` and `tests/web_dom_contracts.rs` to sources.
+  - `book/appendices/ap-c-feature-platform-matrix.md`:
+    - Added Web platform lane row (`wasm32-unknown-unknown`, contract test suite, cooperative rAF pump) to `## Platform lanes` and updated compilation rules and sources.
+  - `book/part-6-contributing-and-future/ch-35-road-ahead.md`:
+    - Documented WebAssembly and HTML5 DOM substrate in "Shipped and evidenced", added interactive zero-install web showcase demo to "Planned, not built", and added `B-1166`..`B-1171` to tracker rows.
+  - `book/meta/SOURCES.md`:
+    - Updated primary source mappings for Chapters 4, 17, 22, and Appendix C to include `crates/native-gui-web/src/lib.rs` and `tests/web_dom_contracts.rs`.
+  - `book/meta/OUTLINE.md`:
+    - Re-measured book metrics via `scripts/check_book.py --pages`: 55 files, 123,507 words, 411.7 pp (+565 words / +1.9 pp).
+    - Updated chapter rows (Ch 4 -> 7.8 pp, Ch 17 -> 12.3 pp, Ch 22 -> 6.8 pp, Ch 35 -> 8.2 pp, Appendix C -> 3.1 pp) and section summary totals (Part III -> 79.6 pp, Part VI -> 17.6 pp, Appendices -> 25.6 pp, Total -> 411.7 pp).
+- Verified via `scripts/check_book.py --pages` (55 files, 0 issues), `scripts/check_all.py` (25/25 checks passed), `cargo test`, and `cargo check --target wasm32-unknown-unknown -p native-gui-web`.
+
 ### WebAssembly / HTML5 DOM backend substrate and simulated PhD defense (2026-10-16 UTC)
 
 - Integrated WebAssembly and HTML5 DOM backend substrate (`crates/native-gui-web`, `B-1166`..`B-1171`):

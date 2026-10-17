@@ -67,6 +67,17 @@ binaries running across all three native desktop platforms (Windows Win32, macOS
 ![Slider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_slider.png)
 *Figure 22.2: The same gui_widget_slider example across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom): the classic trackbar, Aqua slider, and Adwaita scale, all driving the same ValueChanged contract (gui_widget_slider).*
 
+## The Web substrate: HTML5 DOM as native controls
+
+While desktop parity is evaluated across the desktop trio (Win32, Cocoa, GTK4) and the Mock oracle, the WebAssembly backend (`crates/native-gui-web`, Epic B-1166) extends the same parity contract into browser user agents.
+
+The Web backend treats semantic HTML5 elements as the authentic, native controls of the browser platform:
+
+- **Semantic DOM mapping.** Rather than painting foreign pixels into a canvas or emulating widgets with generic `<div>` tags, the backend instantiates authentic browser controls: `<button>` for buttons, `<input type="text">` and `<textarea>` for text entry, `<input type="checkbox">` / `<input type="radio">` for toggles, `<input type="range">` for sliders, `<progress>` for progress bars, and `<dialog>` for native modal dialogs. These elements inherit the browser's native accessibility trees, screen-reader integrations, and OS platform chrome.
+- **Zero-reflow deterministic layout.** Browser layout engines are notorious for expensive layout thrashing when dynamic properties mutate. Native GUI bypasses this entirely: the core's owned, pure-Rust layout engine computes exact pixel geometries, which the backend applies directly via `CssGeometry` (`position: absolute`, `box-sizing: border-box`, pixel bounds). DOM elements are placed deterministically without triggering multi-pass browser reflows.
+- **Non-blocking cooperative interaction.** Browser environments enforce a single-threaded cooperative execution model. The Web backend provides `run_web`, driven by `requestAnimationFrame`. DOM event closures translate browser events into normalized `UiEvent` records queued in a `VecDeque<UiEvent>`. Each animation frame drains pending events, runs the application update closure, and yields back to the browser turn, guaranteeing behavioral bisimulation with desktop event semantics without blocking the browser thread.
+- **Contract verification.** Just as Mock serves as the desktop oracle, `crates/native-gui-web` enforces strict contract compliance through unit and integration suites (`tests/web_dom_contracts.rs`). These tests verify widget lifecycle, event delivery, text measurement, and geometry application headlessly without needing a full browser harness in standard CI runs.
+
 ## The matrix: cells and levels
 
 The canonical [testing matrix](../../docs/quality/testing-matrix.md) defines seven
@@ -195,6 +206,7 @@ process artifact this project has to offer:
 
 *Sources:* `docs/quality/testing-matrix.md`, `docs/quality/test-plan.md`,
 `CONTRIBUTING.md`, `AGENTS.md`, `crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/theme.rs`,
-`crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/artprov.rs`.
+`crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/artprov.rs`,
+`crates/native-gui-web/src/lib.rs`, `tests/web_dom_contracts.rs`.
 
 **Next:** [Chapter 23 — Porting a Widget End to End](ch-23-porting-a-widget.md) →

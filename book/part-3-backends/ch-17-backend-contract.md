@@ -26,9 +26,11 @@ flowchart TB
   SEAM --> WIN[Win32 backend]
   SEAM --> GTK[GTK4 backend]
   SEAM --> COCOA[Cocoa backend]
+  SEAM --> WEB[Web backend]
   WIN --> WINAPI[Win32 controls]
   GTK --> GTKAPI[GTK4 widgets]
   COCOA --> APPKIT[AppKit controls]
+  WEB --> DOMAPI[HTML5 DOM elements]
 ```
 
 *Figure 17.1: The backend contract is the one shared-model boundary to every backend lane.*
@@ -290,6 +292,18 @@ a parked UI thread. A lane without a wake hook defaults to `None` — commands t
 apply at the next organic event, which the async chapter documents as a degradation,
 not a lie.
 
+> **Platform note: Synchronous blocking pumps versus cooperative browser loops.**
+> Desktop backends (Win32, GTK4, Cocoa) run synchronous event loops where `wait_event`
+> blocks the host thread inside the OS message pump (`GetMessageW`, `g_main_context_iteration`,
+> or `CFRunLoopRunInMode`). In contrast, a browser runtime strictly forbids blocking
+> the main thread: parking inside a synchronous loop freezes DOM rendering and triggers
+> browser unresponsive-script guards. The WebAssembly backend (`crates/native-gui-web`)
+> resolves this by providing `run_web`: an asynchronous cooperative pump driven by
+> `requestAnimationFrame`. DOM event listeners enqueue normalized `UiEvent` items into a
+> FIFO queue (`VecDeque<UiEvent>`), and each animation frame drains pending events,
+> invokes the application update function, updates CSS layout properties, and
+> cooperatively yields control back to the browser turn.
+
 The shared `Ui` normalizes `PointerDown`, `PointerMove`, and `PointerUp` once on
 the event-return path, before either method hands an event to application code.
 The lane's `widget_scale_factor(widget_id)` defaults to `1.0`; if its pointer
@@ -452,6 +466,7 @@ second, manually numbered list in the book.
 
 *Sources:* `crates/native-gui-core/src/ui.rs` (`pub trait Backend`), `crates/native-gui-core/src/error.rs`,
 `crates/native-gui-core/src/windowing.rs`, `crates/native-gui-core/src/drag.rs`, `crates/native-gui-core/src/timer.rs`,
+`crates/native-gui-web/src/lib.rs` (cooperative `run_web` event loop and `WebBackend`),
 `docs/guides/backend-development.md`, `docs/roadmaps/widget-expansion-roadmap.md`.
 
 **Next:** [Chapter 18 — The Mock Backend](ch-18-mock-backend.md) →
