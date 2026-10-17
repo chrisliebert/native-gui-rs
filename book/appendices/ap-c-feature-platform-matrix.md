@@ -20,8 +20,9 @@ roadmap documents; this appendix is the book's snapshot of the tracked version.
 | `advanced-controls` | Aggregate of the three above | Any | Convenience feature |
 | `bench` | Criterion benchmark harness (`dep:criterion`) | Any | `cargo bench --features bench`; keeps the C-toolchain dependency off the default example/test graph (B-452) |
 
-**Rules.** Exactly one native backend feature per build (`gtk` + `windows` together
-is invalid). Default-features builds must always compile and pass tests — that is
+**Rules.** Exactly one native desktop backend feature per build (`gtk` + `windows` together
+is invalid). The WebAssembly backend (`crates/native-gui-web`) targets `wasm32-unknown-unknown`
+via `wasm-bindgen` and `web-sys`. Default-features builds must always compile and pass tests — that is
 the Mock lane. Application crates mirror the starter template's feature block
 (Chapter 3).
 
@@ -33,6 +34,7 @@ the Mock lane. Application crates mirror the starter template's feature block
 | GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots; `glib::MainContext::wakeup` event-loop wake handle (B-666, B-686) |
 | Win32 | Windows | `MATRIX-002` (+ capture script) | Shipping; test matrix + screenshots; `WM_NATIVE_GUI_WAKE` event-loop wake handle (B-149) |
 | Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (native) | Core shipped and runtime-verified (M1; B-632, B-645); 73/74 screenshot examples captured (98.6%; VulkanCanvas unsupported on macOS, MetalCanvas supported via B-1155); `VulkanCanvas` reports `UnsupportedCapability("vulkan_surface")`; the native `MetalCanvas` surface (`metal_surface`, `CAMetalLayer`) is implemented (B-1155); the `VulkanCanvas`-to-Metal fallback bridge (M17) remains planned |
+| Web | WebAssembly / Browsers | `tests/web_dom_contracts.rs` (contract suite) | Shipping substrate; `wasm32-unknown-unknown` target; semantic HTML5 DOM controls via `web-sys`; cooperative `run_web` event pump via `requestAnimationFrame` (B-1166..B-1171) |
 
 **Test levels (evidence tiers):** `L0` compile-check · `L1` headless unit ·
 `L2` headless functional/walkthroughs · `L3` native smoke · `L4` captured
@@ -63,6 +65,7 @@ match on them programmatically.
 
 *Sources:* `Cargo.toml`, `docs/quality/testing-matrix.md`,
 `crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/window_state.rs`,
+`crates/native-gui-web/src/lib.rs`, `tests/web_dom_contracts.rs`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `docs/backlog.md`.
 

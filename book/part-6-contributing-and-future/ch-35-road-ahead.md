@@ -117,7 +117,9 @@ returning `UiEvent::TasksPending`; accessibility metadata with the Win32
 bridge and GTK4/Cocoa native accessibility bridges; focus, theming, and art
 capability models; async proxy; the file-manager, paint, gallery, and builder
 example programs at their documented scopes, including the shipped v1 WYSIWYG
-core.
+core; the WebAssembly and HTML5 DOM substrate (`crates/native-gui-web`, Epic B-1166..B-1171),
+compiling to `wasm32-unknown-unknown` and enabling zero-install browser app delivery
+with authentic semantic DOM controls and cooperative `requestAnimationFrame` event execution.
 
 **In progress, with named gaps.** CAP-026 now ships the shared GPU capability
 report, `Ui::supports_capability`, and strict/diagnostic/2D degradation policy
@@ -135,7 +137,10 @@ advanced-controls families
 (property model landed; hosting spike proven Mock+Win32; GTK hosting pending);
 DataGrid richness across lanes; tree expansion models; broader UI Automation support.
 
-**Planned, not built.** The `VulkanCanvas`-to-Metal fallback bridge (`CAMetalLayer`
+**Planned, not built.** The live hosted web gallery and interactive zero-install showcase
+deployment (allowing prospective adopters and evaluators to interact with Native GUI controls
+directly in any modern browser without local toolchain installation);
+the `VulkanCanvas`-to-Metal fallback bridge (`CAMetalLayer`
 under M17 / CAP-026; the native `MetalCanvas` widget itself has shipped on Cocoa);
 StyledText and WebView engines; wider UIA adoption;
 the builder's code-export tiers; anything a reader cannot find a row for in
@@ -309,6 +314,7 @@ know exactly what that contract is, what it covers, and what it does not.
 `GH-001`…`GH-019+` (the `prd.md` story set), `M1` (macOS parity), `M14` (window state),
 `M15` (threading contract), `M17` (GPU surface), `B-068` (the advanced-controls
 capacity gate), `B-632`/`B-645` (Cocoa convergence), `B-664` (CAP-026), `B-666` (async wake hooks),
+`B-1166`..`B-1171` (WebAssembly and HTML5 DOM substrate),
 `MATRIX-007` (the macOS evidence cell; Appendix C maps the cell set).
 
 **Next:** [Appendix A — Widget Quick Reference](../appendices/ap-a-widget-quick-reference.md) →

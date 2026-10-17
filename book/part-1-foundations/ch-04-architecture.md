@@ -48,12 +48,14 @@ flowchart TB
         GTKB["GtkBackend - crates/native-gui-gtk, Linux + gtk-backend feature"]
         WINB["Win32Backend - crates/native-gui-win32, Windows + windows-backend feature"]
         COCOAB["MacosBackend - crates/native-gui-cocoa, macOS + cocoa-backend feature"]
+        WEBB["WebBackend - crates/native-gui-web, wasm32-unknown-unknown target"]
     end
 
     subgraph NATIVE["Native toolkits"]
         GTK["GTK4 widgets"]
         WIN["Win32 controls"]
         NS["AppKit controls"]
+        DOM["HTML5 DOM controls"]
     end
 
     GUI --> CORE
@@ -69,10 +71,12 @@ flowchart TB
     SEAM --> GTKB
     SEAM --> WINB
     SEAM --> COCOAB
+    SEAM --> WEBB
     MOCKB -.-> NATIVE
     GTKB --> GTK
     WINB --> WIN
     COCOAB --> NS
+    WEBB --> DOM
 ```
 
 *Figure 4.1: The layered architecture. Your application depends only on the middle layers; the seam is the only place platform code exists.*
@@ -96,7 +100,7 @@ The workspace is a Cargo multi-crate layout. `crates/native-gui` is the facade a
 depend on — it re-exports `native-gui-core`, owns `App`/`AppFlow` and `prelude`, and selects a
 backend. `crates/native-gui-core` holds the shared, backend-agnostic model. Each native
 adapter is its own crate: `crates/native-gui-mock` (headless, plus the E2E driver),
-`crates/native-gui-win32`, `crates/native-gui-gtk`, and `crates/native-gui-cocoa`. Applications and tools
+`crates/native-gui-win32`, `crates/native-gui-gtk`, `crates/native-gui-cocoa`, and `crates/native-gui-web` (WebAssembly and HTML5 DOM). Applications and tools
 live alongside in `apps/native-gui-builder`, `apps/native-gui-examples`, `tools/mcp`,
 and `tools/size-probe`. Applications depend directly on `Native GUI`; there is no
 compatibility package.
@@ -272,7 +276,7 @@ operations refuse explicitly rather than falling back to setters or simulated
 events. Hardware input, capture, and dialog automation remain separate gates.
 
 **Backends are optional crates, not vendored code.** `gtk4`, `windows`,
-`objc2`/`objc2-foundation`/`objc2-app-kit`, and `ash` (for the Vulkan demo) are
+`objc2`/`objc2-foundation`/`objc2-app-kit`, `wasm-bindgen`/`web-sys` (for the Web backend), and `ash` (for the Vulkan demo) are
 optional dependencies of their own adapter crates and are never pulled into a
 default build. The default facade graph includes `native-gui-core` (with its owned zero-dependency layout engine) and `native-gui-mock`; `serde` and `serde_json` enter the graph only when you enable `serde`.
 Your application pays for exactly the platform and optional integrations it targets.
@@ -288,7 +292,7 @@ the library, and it is worth adopting in your own applications.
 ## Summary
 
 - The library is a shared, backend-agnostic model above one `Backend` trait — the
-  seam — with four implementations: Mock (always compiled), Win32, GTK4, and Cocoa.
+  seam — with five implementations: Mock (always compiled), Win32, GTK4, Cocoa, and Web (WebAssembly / HTML5 DOM).
 - Your application code depends only on the shared model; platform work exists only
   below the seam.
 - Every widget operation crosses the seam as `WidgetSpec` data; every input returns
@@ -314,7 +318,7 @@ the library, and it is worth adopting in your own applications.
    to come up empty is the point of this chapter.
 
 *Sources:* `crates/native-gui/src/lib.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/events.rs`,
-`crates/native-gui/src/app.rs`, `Cargo.toml`, `README.md` (layered architecture diagram),
+`crates/native-gui/src/app.rs`, `crates/native-gui-web/src/lib.rs`, `Cargo.toml`, `README.md` (layered architecture diagram),
 `docs/guides/backend-development.md`.
 
 **Next:** [Chapter 5 — The Widget Model](ch-05-widget-model.md) →
