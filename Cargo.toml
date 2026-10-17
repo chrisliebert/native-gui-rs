@@ -7,6 +7,7 @@ members = [
   "crates/native-gui-win32",
   "crates/native-gui-cocoa",
   "crates/native-gui-mock",
+  "crates/native-gui-web",
   "apps/native-gui-builder",
   "apps/native-gui-examples",
   "tools/mcp",

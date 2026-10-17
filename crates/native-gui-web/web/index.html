@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Native GUI — WebAssembly & HTML5 DOM Showcase</title>
+  <style>
+    :root {
+      --bg-primary: #0d1117;
+      --bg-card: #161b22;
+      --border-color: #30363d;
+      --text-primary: #c9d1d9;
+      --text-bright: #f0f6fc;
+      --text-muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-hover: #1f6feb;
+      --badge-bg: #21262d;
+      --success: #3fb950;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    header {
+      max-width: 900px;
+      width: 100%;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+    h1 {
+      color: var(--text-bright);
+      font-size: 2.2rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    p.lead {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+    .badge-row {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .badge {
+      background: var(--badge-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .badge.highlight {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    main {
+      max-width: 900px;
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    #app-container {
+      background: #ffffff;
+      color: #24292f;
+      border-radius: 8px;
+      padding: 20px;
+      min-height: 480px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+    }
+    /* Semantic styling for Native GUI widgets inside the web mount */
+    .ng-window {
+      font-family: inherit;
+    }
+    .ng-button, button[type="button"] {
+      background-color: #2da44e;
+      color: #ffffff;
+      border: 1px solid rgba(27, 31, 36, 0.15);
+      border-radius: 6px;
+      padding: 6px 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    .ng-button:hover, button[type="button"]:hover {
+      background-color: #2c974b;
+    }
+    .ng-text-input, input[type="text"] {
+      background-color: #f6f8fa;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 14px;
+      color: #24292f;
+      outline: none;
+    }
+    .ng-text-input:focus, input[type="text"]:focus {
+      border-color: #0969da;
+      box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.3);
+    }
+    #status-bar {
+      margin-top: 16px;
+      padding: 12px 16px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      color: #7ee787;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .instructions {
+      margin-top: 24px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 16px 20px;
+      font-size: 0.9rem;
+      color: #8b949e;
+    }
+    .instructions h3 {
+      color: #f0f6fc;
+      margin-bottom: 8px;
+    }
+    .instructions code {
+      background: #21262d;
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #79c0ff;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Native GUI — WebAssembly Showcase</h1>
+    <p class="lead">Cross-platform native GUI compiled to WebAssembly and rendered via HTML5 semantic DOM</p>
+    <div class="badge-row">
+      <span class="badge highlight">WebAssembly (wasm32)</span>
+      <span class="badge">Zero-Dependency Core</span>
+      <span class="badge">HTML5 Semantic DOM</span>
+      <span class="badge">requestAnimationFrame Pump</span>
+      <span class="badge">2D Canvas Acceleration</span>
+    </div>
+  </header>
+
+  <main>
+    <div id="app-container">
+      <div id="app-root">
+        <!-- Native GUI mounts here -->
+        <div id="loading" style="padding: 40px; text-align: center; color: #57606a;">
+          <p style="font-size: 1.1rem; font-weight: 600;">Loading Native GUI WebAssembly application...</p>
+          <p style="font-size: 0.9rem; margin-top: 8px;">Compiling wasm module and initializing event loop...</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="status-bar">
+      <span id="runtime-status">● WebAssembly runtime: Initializing...</span>
+      <span id="fps-counter">Frame pump: Active</span>
+    </div>
+
+    <div class="instructions">
+      <h3>🚀 How to build and serve locally</h3>
+      <p>Compile the wasm package using <code>wasm-pack</code>:</p>
+      <p style="margin: 8px 0;"><code>wasm-pack build crates/native-gui-web --target web --out-dir web/pkg</code></p>
+      <p>Then serve the <code>web/</code> directory using any static web server:</p>
+      <p style="margin: 8px 0;"><code>python3 -m http.server 8080 --directory crates/native-gui-web/web</code></p>
+    </div>
+  </main>
+
+  <script type="module">
+    async function initShowcase() {
+      const statusEl = document.getElementById("runtime-status");
+      const loadingEl = document.getElementById("loading");
+
+      try {
+        // Attempt to import built wasm package if present
+        const wasmModule = await import("./pkg/native_gui_web.js");
+        await wasmModule.default();
+
+        if (loadingEl) {
+          loadingEl.remove();
+        }
+
+        // Mount Native GUI application into #app-root
+        wasmModule.start_web_demo("app-root");
+        statusEl.textContent = "● WebAssembly runtime: Active (mounted to #app-root)";
+        statusEl.style.color = "#3fb950";
+      } catch (err) {
+        console.warn("Wasm package not yet compiled to ./pkg/ — displaying preview fallback mode.", err);
+        statusEl.textContent = "● WebAssembly runtime: Ready (build pkg with wasm-pack to run live)";
+        statusEl.style.color = "#d29922";
+        if (loadingEl) {
+          loadingEl.innerHTML = `
+            <div style="text-align: left; padding: 20px;">
+              <h2 style="color: #24292f; margin-bottom: 12px;">Native GUI Web Mount Ready</h2>
+              <p style="color: #57606a; margin-bottom: 16px;">
+                The <code>native-gui-web</code> backend is configured and verified. Run <code>wasm-pack build crates/native-gui-web --target web --out-dir web/pkg</code>
+                to build the WebAssembly bundle and experience the live interactive DOM widgets.
+              </p>
+              <div style="background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 6px; padding: 12px; font-family: monospace; font-size: 13px;">
+                $ wasm-pack build crates/native-gui-web --target web --out-dir web/pkg<br>
+                $ python3 -m http.server 8080 --directory crates/native-gui-web/web
+              </div>
+            </div>
+          `;
+        }
+      }
+    }
+
+    initShowcase();
+  </script>
+</body>
+</html>

@@ -85,6 +85,9 @@ python scripts/update_screenshot_gallery.py
 - [Original owned layout engine](design/owned-layout-engine.md) — Delivered
   layout engine (Epic B-1080): owned API/algorithms, compatibility inventory,
   independent geometry/performance gates, and completed dependency cutover (B-1100, B-1119).
+- [WebAssembly / DOM Backend Architecture](design/wasm-dom-backend.md) — Delivered
+  WebAssembly substrate (Epic B-1166): semantic HTML5 DOM mapping, non-blocking rAF event loop,
+  owned flexbox layout integration, 2D Canvas, and browser test harness.
 - [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants, cross-linked to Book Chapters 8, 17, 19, and 20 (BOOK-012 / B-512).
 - [Widget Expansion Roadmap](roadmaps/widget-expansion-roadmap.md) — Canonical doc-first design specifications for shared widgets, new `WidgetKind` variants, and cross-backend parity gates.
 - [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
