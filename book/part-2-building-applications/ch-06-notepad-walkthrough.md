@@ -22,11 +22,11 @@ this library, so it is worth studying slowly.
 
 ## The shape: core + shell + twin
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Text Editor running on Windows Win32](../../docs/screenshots/windows/apps/gui_text_editor.png)](../../docs/screenshots/windows/apps/gui_text_editor.png)<br><sub>Win32 Native</sub> | [![Text Editor running on macOS Cocoa](../../docs/screenshots/macos/apps/gui_text_editor.png)](../../docs/screenshots/macos/apps/gui_text_editor.png)<br><sub>Cocoa AppKit</sub> | [![Text Editor running on Linux GTK4](../../docs/screenshots/linux/apps/gui_text_editor.png)](../../docs/screenshots/linux/apps/gui_text_editor.png)<br><sub>GTK4 Adwaita</sub> | [![Text Editor running on Web (WASM)](../../docs/screenshots/web/apps/gui_text_editor.png)](../../docs/screenshots/web/apps/gui_text_editor.png)<br><sub>HTML5 DOM</sub> | [![Text Editor running on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_text_editor.png)](../../docs/screenshots/tui/apps/gui_text_editor.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Text Editor running on Windows Win32](../../docs/screenshots/windows/apps/gui_text_editor.png)](../../docs/screenshots/windows/apps/gui_text_editor.png)<br><sub>Win32 Native</sub> | [![Text Editor running on macOS Cocoa](../../docs/screenshots/macos/apps/gui_text_editor.png)](../../docs/screenshots/macos/apps/gui_text_editor.png)<br><sub>Cocoa AppKit</sub> | [![Text Editor running on Linux GTK4](../../docs/screenshots/linux/apps/gui_text_editor.png)](../../docs/screenshots/linux/apps/gui_text_editor.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 6.1: The repository's Text Editor example running across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_text_editor).* 
+*Figure 6.1: The repository's Text Editor example running across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_text_editor).* 
 
 The repository's application examples — notepad, calculator, todo board, file
 manager, paint, photo gallery, and the WYSIWYG builder — all share one structure:

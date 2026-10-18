@@ -17,11 +17,11 @@ of any real project.
 
 ## The shape
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Dual-pane file manager on Windows Win32](../../docs/screenshots/windows/apps/gui_file_manager.png)](../../docs/screenshots/windows/apps/gui_file_manager.png)<br><sub>Win32 Native</sub> | [![Dual-pane file manager on macOS Cocoa](../../docs/screenshots/macos/apps/gui_file_manager.png)](../../docs/screenshots/macos/apps/gui_file_manager.png)<br><sub>Cocoa AppKit</sub> | [![Dual-pane file manager on Linux GTK4](../../docs/screenshots/linux/apps/gui_file_manager.png)](../../docs/screenshots/linux/apps/gui_file_manager.png)<br><sub>GTK4 Adwaita</sub> | [![Dual-pane file manager on Web (WASM)](../../docs/screenshots/web/apps/gui_file_manager.png)](../../docs/screenshots/web/apps/gui_file_manager.png)<br><sub>HTML5 DOM</sub> | [![Dual-pane file manager on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_file_manager.png)](../../docs/screenshots/tui/apps/gui_file_manager.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Dual-pane file manager on Windows Win32](../../docs/screenshots/windows/apps/gui_file_manager.png)](../../docs/screenshots/windows/apps/gui_file_manager.png)<br><sub>Win32 Native</sub> | [![Dual-pane file manager on macOS Cocoa](../../docs/screenshots/macos/apps/gui_file_manager.png)](../../docs/screenshots/macos/apps/gui_file_manager.png)<br><sub>Cocoa AppKit</sub> | [![Dual-pane file manager on Linux GTK4](../../docs/screenshots/linux/apps/gui_file_manager.png)](../../docs/screenshots/linux/apps/gui_file_manager.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 29.1: The File Manager case study running across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_file_manager).* 
+*Figure 29.1: The File Manager case study running across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_file_manager).* 
 
 ```text
 examples/common/file_manager_core.rs      the model: Fs trait, RealFs, MockFs, FileManagerModel

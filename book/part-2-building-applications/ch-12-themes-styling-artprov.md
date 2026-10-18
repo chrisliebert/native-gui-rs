@@ -24,11 +24,11 @@ three, and states exactly where native support stands today.
 
 ## The token model
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Theme tokens on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_theme.png)](../../docs/screenshots/windows/widgets/gui_widget_theme.png)<br><sub>Win32 Native</sub> | [![Theme tokens on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_theme.png)](../../docs/screenshots/macos/widgets/gui_widget_theme.png)<br><sub>Cocoa AppKit</sub> | [![Theme tokens on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_theme.png)](../../docs/screenshots/linux/widgets/gui_widget_theme.png)<br><sub>GTK4 Adwaita</sub> | [![Theme tokens on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_theme.png)](../../docs/screenshots/web/widgets/gui_widget_theme.png)<br><sub>HTML5 DOM</sub> | [![Theme tokens on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_theme.png)](../../docs/screenshots/tui/widgets/gui_widget_theme.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Theme tokens on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_theme.png)](../../docs/screenshots/windows/widgets/gui_widget_theme.png)<br><sub>Win32 Native</sub> | [![Theme tokens on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_theme.png)](../../docs/screenshots/macos/widgets/gui_widget_theme.png)<br><sub>Cocoa AppKit</sub> | [![Theme tokens on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_theme.png)](../../docs/screenshots/linux/widgets/gui_widget_theme.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 12.1: Theme demonstration rendered across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI controls (gui_widget_theme).* 
+*Figure 12.1: Theme demonstration rendered across Windows Win32, macOS Cocoa, and Linux GTK4 controls (gui_widget_theme).* 
 
 `crates/native-gui-core/src/theme.rs` defines a **fully resolved theme**: no variables, no cascade, no
 lookup indirection — just the values your code uses directly.
@@ -160,11 +160,11 @@ The repository uses one gear-window mark across its logo assets and Example
 Browser. `docs/screenshots/brand/mark.svg` is the canonical artwork; the
 Example Browser's `examples/assets/native_gui_mark.png` is its 96px raster version.
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Background colors on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)<br><sub>Win32 Native</sub> | [![Background colors on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_background_colors.png)](../../docs/screenshots/macos/widgets/gui_widget_background_colors.png)<br><sub>Cocoa AppKit</sub> | [![Background colors on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)<br><sub>GTK4 Adwaita</sub> | [![Background colors on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_background_colors.png)](../../docs/screenshots/web/widgets/gui_widget_background_colors.png)<br><sub>HTML5 DOM</sub> | [![Background colors on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_background_colors.png)](../../docs/screenshots/tui/widgets/gui_widget_background_colors.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Background colors on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)<br><sub>Win32 Native</sub> | [![Background colors on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_background_colors.png)](../../docs/screenshots/macos/widgets/gui_widget_background_colors.png)<br><sub>Cocoa AppKit</sub> | [![Background colors on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 12.2: Dynamic background color customization across container and control hierarchy across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_background_colors).*
+*Figure 12.2: Dynamic background color customization across container and control hierarchy across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_background_colors).*
 
 ## Stock art: the icon story
 
@@ -224,11 +224,11 @@ let icon = if art.native_icons {
 };
 ```
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Stock art provider on Windows Win32](../../docs/screenshots/windows/widgets/gui_artprov.png)](../../docs/screenshots/windows/widgets/gui_artprov.png)<br><sub>Win32 Native</sub> | [![Stock art provider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_artprov.png)](../../docs/screenshots/macos/widgets/gui_artprov.png)<br><sub>Cocoa AppKit</sub> | [![Stock art provider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_artprov.png)](../../docs/screenshots/linux/widgets/gui_artprov.png)<br><sub>GTK4 Adwaita</sub> | [![Stock art provider on Web (WASM)](../../docs/screenshots/web/demos/gui_artprov.png)](../../docs/screenshots/web/demos/gui_artprov.png)<br><sub>HTML5 DOM</sub> | [![Stock art provider on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_artprov.png)](../../docs/screenshots/tui/demos/gui_artprov.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Stock art provider on Windows Win32](../../docs/screenshots/windows/widgets/gui_artprov.png)](../../docs/screenshots/windows/widgets/gui_artprov.png)<br><sub>Win32 Native</sub> | [![Stock art provider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_artprov.png)](../../docs/screenshots/macos/widgets/gui_artprov.png)<br><sub>Cocoa AppKit</sub> | [![Stock art provider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_artprov.png)](../../docs/screenshots/linux/widgets/gui_artprov.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 12.3: Stock art provider resolving small/large raster variants and theme palettes across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_artprov).*
+*Figure 12.3: Stock art provider resolving small/large raster variants and theme palettes across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_artprov).*
 
 ### Putting icons into a UI
 

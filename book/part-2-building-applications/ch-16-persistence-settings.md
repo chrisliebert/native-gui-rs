@@ -185,17 +185,17 @@ render the settings, the settings load/save independently, and the headless twin
 proves the round trip. If your settings live only in widget values, you cannot test
 them and you cannot migrate them.
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Preferences settings dialog on Windows Win32](../../docs/screenshots/windows/apps/gui_preferences.png)](../../docs/screenshots/windows/apps/gui_preferences.png)<br><sub>Win32 Native</sub> | [![Preferences settings dialog on macOS Cocoa](../../docs/screenshots/macos/apps/gui_preferences.png)](../../docs/screenshots/macos/apps/gui_preferences.png)<br><sub>Cocoa AppKit</sub> | [![Preferences settings dialog on Linux GTK4](../../docs/screenshots/linux/apps/gui_preferences.png)](../../docs/screenshots/linux/apps/gui_preferences.png)<br><sub>GTK4 Adwaita</sub> | [![Preferences settings dialog on Web (WASM)](../../docs/screenshots/web/apps/gui_preferences.png)](../../docs/screenshots/web/apps/gui_preferences.png)<br><sub>HTML5 DOM</sub> | [![Preferences settings dialog on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_preferences.png)](../../docs/screenshots/tui/apps/gui_preferences.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Preferences settings dialog on Windows Win32](../../docs/screenshots/windows/apps/gui_preferences.png)](../../docs/screenshots/windows/apps/gui_preferences.png)<br><sub>Win32 Native</sub> | [![Preferences settings dialog on macOS Cocoa](../../docs/screenshots/macos/apps/gui_preferences.png)](../../docs/screenshots/macos/apps/gui_preferences.png)<br><sub>Cocoa AppKit</sub> | [![Preferences settings dialog on Linux GTK4](../../docs/screenshots/linux/apps/gui_preferences.png)](../../docs/screenshots/linux/apps/gui_preferences.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 16.2: Tabbed preferences settings dialog with field validation across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_preferences).*
+*Figure 16.2: Tabbed preferences settings dialog with field validation across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_preferences).*
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Multi-page setup wizard on Windows Win32](../../docs/screenshots/windows/apps/gui_wizard.png)](../../docs/screenshots/windows/apps/gui_wizard.png)<br><sub>Win32 Native</sub> | [![Multi-page setup wizard on macOS Cocoa](../../docs/screenshots/macos/apps/gui_wizard.png)](../../docs/screenshots/macos/apps/gui_wizard.png)<br><sub>Cocoa AppKit</sub> | [![Multi-page setup wizard on Linux GTK4](../../docs/screenshots/linux/apps/gui_wizard.png)](../../docs/screenshots/linux/apps/gui_wizard.png)<br><sub>GTK4 Adwaita</sub> | [![Multi-page setup wizard on Web (WASM)](../../docs/screenshots/web/apps/gui_wizard.png)](../../docs/screenshots/web/apps/gui_wizard.png)<br><sub>HTML5 DOM</sub> | [![Multi-page setup wizard on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_wizard.png)](../../docs/screenshots/tui/apps/gui_wizard.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Multi-page setup wizard on Windows Win32](../../docs/screenshots/windows/apps/gui_wizard.png)](../../docs/screenshots/windows/apps/gui_wizard.png)<br><sub>Win32 Native</sub> | [![Multi-page setup wizard on macOS Cocoa](../../docs/screenshots/macos/apps/gui_wizard.png)](../../docs/screenshots/macos/apps/gui_wizard.png)<br><sub>Cocoa AppKit</sub> | [![Multi-page setup wizard on Linux GTK4](../../docs/screenshots/linux/apps/gui_wizard.png)](../../docs/screenshots/linux/apps/gui_wizard.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 16.3: Multi-page setup wizard demonstrating forward-navigation gates and review summary across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_wizard).*
+*Figure 16.3: Multi-page setup wizard demonstrating forward-navigation gates and review summary across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_wizard).*
 
 ### Calendar planner
 

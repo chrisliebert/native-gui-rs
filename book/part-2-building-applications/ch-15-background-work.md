@@ -33,11 +33,11 @@ sequenceDiagram
 
 *Figure 15.1: Background workers communicate only through the bounded `UiProxy` queue; widget mutation remains on the UI thread.*
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Background task progress on Windows Win32](../../docs/screenshots/windows/widgets/gui_background_tasks.png)](../../docs/screenshots/windows/widgets/gui_background_tasks.png)<br><sub>Win32 Native</sub> | [![Background task progress on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_background_tasks.png)](../../docs/screenshots/macos/widgets/gui_background_tasks.png)<br><sub>Cocoa AppKit</sub> | [![Background task progress on Linux GTK4](../../docs/screenshots/linux/widgets/gui_background_tasks.png)](../../docs/screenshots/linux/widgets/gui_background_tasks.png)<br><sub>GTK4 Adwaita</sub> | [![Background task progress on Web (WASM)](../../docs/screenshots/web/demos/gui_background_tasks.png)](../../docs/screenshots/web/demos/gui_background_tasks.png)<br><sub>HTML5 DOM</sub> | [![Background task progress on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_background_tasks.png)](../../docs/screenshots/tui/demos/gui_background_tasks.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Background task progress on Windows Win32](../../docs/screenshots/windows/widgets/gui_background_tasks.png)](../../docs/screenshots/windows/widgets/gui_background_tasks.png)<br><sub>Win32 Native</sub> | [![Background task progress on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_background_tasks.png)](../../docs/screenshots/macos/widgets/gui_background_tasks.png)<br><sub>Cocoa AppKit</sub> | [![Background task progress on Linux GTK4](../../docs/screenshots/linux/widgets/gui_background_tasks.png)](../../docs/screenshots/linux/widgets/gui_background_tasks.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 15.2: The background-task demonstration reporting progress through the UI across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_background_tasks).* 
+*Figure 15.2: The background-task demonstration reporting progress through the UI across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_background_tasks).* 
 
 Background threads never touch `Ui`, never borrow widgets, never hold a `Signal`.
 They hold a cloneable, `Send` handle — `UiProxy` — and post `TaskCommand` values
@@ -218,11 +218,11 @@ instead of depending on a shell: fake the boundary, not the pipe. Second,
 cancellation polls the token every 50 ms while output is quiet, then kills and reaps
 the child — remote work needs a boundary the flag can interrupt, not just a flag.
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Process monitor on Windows Win32](../../docs/screenshots/windows/widgets/gui_process_monitor.png)](../../docs/screenshots/windows/widgets/gui_process_monitor.png)<br><sub>Win32 Native</sub> | [![Process monitor on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_process_monitor.png)](../../docs/screenshots/macos/widgets/gui_process_monitor.png)<br><sub>Cocoa AppKit</sub> | [![Process monitor on Linux GTK4](../../docs/screenshots/linux/widgets/gui_process_monitor.png)](../../docs/screenshots/linux/widgets/gui_process_monitor.png)<br><sub>GTK4 Adwaita</sub> | [![Process monitor on Web (WASM)](../../docs/screenshots/web/demos/gui_process_monitor.png)](../../docs/screenshots/web/demos/gui_process_monitor.png)<br><sub>HTML5 DOM</sub> | [![Process monitor on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_process_monitor.png)](../../docs/screenshots/tui/demos/gui_process_monitor.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Process monitor on Windows Win32](../../docs/screenshots/windows/widgets/gui_process_monitor.png)](../../docs/screenshots/windows/widgets/gui_process_monitor.png)<br><sub>Win32 Native</sub> | [![Process monitor on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_process_monitor.png)](../../docs/screenshots/macos/widgets/gui_process_monitor.png)<br><sub>Cocoa AppKit</sub> | [![Process monitor on Linux GTK4](../../docs/screenshots/linux/widgets/gui_process_monitor.png)](../../docs/screenshots/linux/widgets/gui_process_monitor.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 15.3: Child process execution and output log streamed safely through UiProxy across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_process_monitor).*
+*Figure 15.3: Child process execution and output log streamed safely through UiProxy across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_process_monitor).*
 
 ### Define and edit queued commands
 

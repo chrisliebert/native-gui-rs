@@ -241,3 +241,5 @@ fn test_widget_not_found_on_deleted_element() {
 ---
 
 *Sources:* `crates/native-gui-core/src/error.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`.
+
+**Next:** [Chapter 41: Beyond the Desktop: WebAssembly and the Terminal](ch-41-wasm-and-tui.md) →

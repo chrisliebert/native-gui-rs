@@ -19,11 +19,11 @@ large data sets manageable.
 
 ## The family
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Data grid on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)<br><sub>Win32 Native</sub> | [![Data grid on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png)](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png)<br><sub>Cocoa AppKit</sub> | [![Data grid on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)<br><sub>GTK4 Adwaita</sub> | [![Data grid on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_data_grid.png)](../../docs/screenshots/web/widgets/gui_widget_data_grid.png)<br><sub>HTML5 DOM</sub> | [![Data grid on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_data_grid.png)](../../docs/screenshots/tui/widgets/gui_widget_data_grid.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Data grid on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)<br><sub>Win32 Native</sub> | [![Data grid on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png)](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png)<br><sub>Cocoa AppKit</sub> | [![Data grid on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 13.1: The DataGrid widget with rows and cell selection across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_data_grid).* 
+*Figure 13.1: The DataGrid widget with rows and cell selection across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_data_grid).* 
 
 | Widget | Native mapping | Use for |
 |---|---|---|
@@ -58,11 +58,11 @@ Eager content is simple and right for hundreds of rows. The whole vector crosses
 seam on each write, so it is also a place to apply the sync discipline: rebuild only
 when the data changed (below).
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![DataList on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_data_list.png)](../../docs/screenshots/windows/widgets/gui_widget_data_list.png)<br><sub>Win32 Native</sub> | [![DataList on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_data_list.png)](../../docs/screenshots/macos/widgets/gui_widget_data_list.png)<br><sub>Cocoa AppKit</sub> | [![DataList on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_data_list.png)](../../docs/screenshots/linux/widgets/gui_widget_data_list.png)<br><sub>GTK4 Adwaita</sub> | [![DataList on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_data_list.png)](../../docs/screenshots/web/widgets/gui_widget_data_list.png)<br><sub>HTML5 DOM</sub> | [![DataList on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_data_list.png)](../../docs/screenshots/tui/widgets/gui_widget_data_list.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![DataList on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_data_list.png)](../../docs/screenshots/windows/widgets/gui_widget_data_list.png)<br><sub>Win32 Native</sub> | [![DataList on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_data_list.png)](../../docs/screenshots/macos/widgets/gui_widget_data_list.png)<br><sub>Cocoa AppKit</sub> | [![DataList on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_data_list.png)](../../docs/screenshots/linux/widgets/gui_widget_data_list.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 13.2: The DataList widget rendering homogeneous list items across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_data_list).*
+*Figure 13.2: The DataList widget rendering homogeneous list items across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_data_list).*
 
 ### Columns and keyed updates
 
@@ -96,11 +96,11 @@ let tree = TreeItem::new("Projects")
 ui.set_tree_items(tree_view, &[tree])?;
 ```
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![TreeView on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png)](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png)<br><sub>Win32 Native</sub> | [![TreeView on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_tree_view.png)](../../docs/screenshots/macos/widgets/gui_widget_tree_view.png)<br><sub>Cocoa AppKit</sub> | [![TreeView on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_tree_view.png)](../../docs/screenshots/linux/widgets/gui_widget_tree_view.png)<br><sub>GTK4 Adwaita</sub> | [![TreeView on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_tree_view.png)](../../docs/screenshots/web/widgets/gui_widget_tree_view.png)<br><sub>HTML5 DOM</sub> | [![TreeView on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_tree_view.png)](../../docs/screenshots/tui/widgets/gui_widget_tree_view.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![TreeView on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png)](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png)<br><sub>Win32 Native</sub> | [![TreeView on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_tree_view.png)](../../docs/screenshots/macos/widgets/gui_widget_tree_view.png)<br><sub>Cocoa AppKit</sub> | [![TreeView on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_tree_view.png)](../../docs/screenshots/linux/widgets/gui_widget_tree_view.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 13.3: Hierarchical TreeView outline with expandable nodes across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_tree_view).*
+*Figure 13.3: Hierarchical TreeView outline with expandable nodes across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_tree_view).*
 
 > **Honesty.** The first cut renders trees as *selectable indented rows* — the
 > library flattens `TreeItem`s with `indented_rows()` (two spaces per depth) and

@@ -17,11 +17,11 @@ the library's data and layout layers under pressure.
 
 ## Requirements first
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Photo gallery lighttable on Windows Win32](../../docs/screenshots/windows/apps/gui_photo_gallery.png)](../../docs/screenshots/windows/apps/gui_photo_gallery.png)<br><sub>Win32 Native</sub> | [![Photo gallery lighttable on macOS Cocoa](../../docs/screenshots/macos/apps/gui_photo_gallery.png)](../../docs/screenshots/macos/apps/gui_photo_gallery.png)<br><sub>Cocoa AppKit</sub> | [![Photo gallery lighttable on Linux GTK4](../../docs/screenshots/linux/apps/gui_photo_gallery.png)](../../docs/screenshots/linux/apps/gui_photo_gallery.png)<br><sub>GTK4 Adwaita</sub> | [![Photo gallery lighttable on Web (WASM)](../../docs/screenshots/web/apps/gui_photo_gallery.png)](../../docs/screenshots/web/apps/gui_photo_gallery.png)<br><sub>HTML5 DOM</sub> | [![Photo gallery lighttable on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_photo_gallery.png)](../../docs/screenshots/tui/apps/gui_photo_gallery.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Photo gallery lighttable on Windows Win32](../../docs/screenshots/windows/apps/gui_photo_gallery.png)](../../docs/screenshots/windows/apps/gui_photo_gallery.png)<br><sub>Win32 Native</sub> | [![Photo gallery lighttable on macOS Cocoa](../../docs/screenshots/macos/apps/gui_photo_gallery.png)](../../docs/screenshots/macos/apps/gui_photo_gallery.png)<br><sub>Cocoa AppKit</sub> | [![Photo gallery lighttable on Linux GTK4](../../docs/screenshots/linux/apps/gui_photo_gallery.png)](../../docs/screenshots/linux/apps/gui_photo_gallery.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 31.1: The Photo Gallery example running across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_photo_gallery).* 
+*Figure 31.1: The Photo Gallery example running across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_photo_gallery).* 
 
 `docs/prds/prd-photo-gallery.md` defines the app the way the repository's other PRDs do —
 user stories, UX design, architecture, delivery plan — and the user stories share one

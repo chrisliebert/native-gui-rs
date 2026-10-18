@@ -20,11 +20,11 @@ end-to-end; keep it near you whenever an interaction "doesn't fire."
 
 ## The event catalog
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Keyboard and IME event stream on Windows Win32](../../docs/screenshots/windows/widgets/gui_keyboard.png)](../../docs/screenshots/windows/widgets/gui_keyboard.png)<br><sub>Win32 Native</sub> | [![Keyboard and IME event stream on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_keyboard.png)](../../docs/screenshots/macos/widgets/gui_keyboard.png)<br><sub>Cocoa AppKit</sub> | [![Keyboard and IME event stream on Linux GTK4](../../docs/screenshots/linux/widgets/gui_keyboard.png)](../../docs/screenshots/linux/widgets/gui_keyboard.png)<br><sub>GTK4 Adwaita</sub> | [![Keyboard and IME event stream on Web (WASM)](../../docs/screenshots/web/demos/gui_keyboard.png)](../../docs/screenshots/web/demos/gui_keyboard.png)<br><sub>HTML5 DOM</sub> | [![Keyboard and IME event stream on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_keyboard.png)](../../docs/screenshots/tui/demos/gui_keyboard.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Keyboard and IME event stream on Windows Win32](../../docs/screenshots/windows/widgets/gui_keyboard.png)](../../docs/screenshots/windows/widgets/gui_keyboard.png)<br><sub>Win32 Native</sub> | [![Keyboard and IME event stream on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_keyboard.png)](../../docs/screenshots/macos/widgets/gui_keyboard.png)<br><sub>Cocoa AppKit</sub> | [![Keyboard and IME event stream on Linux GTK4](../../docs/screenshots/linux/widgets/gui_keyboard.png)](../../docs/screenshots/linux/widgets/gui_keyboard.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 9.1: The keyboard and IME demonstration exposes the normalized event stream across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_keyboard).* 
+*Figure 9.1: The keyboard and IME demonstration exposes the normalized event stream across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_keyboard).* 
 
 `crates/native-gui-core/src/events.rs` defines `UiEvent` as a single enum. At the tracked version its
 variants group into seven families. The table names each variant, the widget or
@@ -258,11 +258,11 @@ the shared layer, per `crates/native-gui-core/src/focus.rs` and the `Ui` API:
 > described in `docs/guides/backend-development.md`. The API returns
 > `UnsupportedCapability` on a lane that cannot honor it rather than pretending.
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Focus traversal and tab order on Windows Win32](../../docs/screenshots/windows/widgets/gui_taborder.png)](../../docs/screenshots/windows/widgets/gui_taborder.png)<br><sub>Win32 Native</sub> | [![Focus traversal and tab order on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_taborder.png)](../../docs/screenshots/macos/widgets/gui_taborder.png)<br><sub>Cocoa AppKit</sub> | [![Focus traversal and tab order on Linux GTK4](../../docs/screenshots/linux/widgets/gui_taborder.png)](../../docs/screenshots/linux/widgets/gui_taborder.png)<br><sub>GTK4 Adwaita</sub> | [![Focus traversal and tab order on Web (WASM)](../../docs/screenshots/web/demos/gui_taborder.png)](../../docs/screenshots/web/demos/gui_taborder.png)<br><sub>HTML5 DOM</sub> | [![Focus traversal and tab order on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_taborder.png)](../../docs/screenshots/tui/demos/gui_taborder.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Focus traversal and tab order on Windows Win32](../../docs/screenshots/windows/widgets/gui_taborder.png)](../../docs/screenshots/windows/widgets/gui_taborder.png)<br><sub>Win32 Native</sub> | [![Focus traversal and tab order on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_taborder.png)](../../docs/screenshots/macos/widgets/gui_taborder.png)<br><sub>Cocoa AppKit</sub> | [![Focus traversal and tab order on Linux GTK4](../../docs/screenshots/linux/widgets/gui_taborder.png)](../../docs/screenshots/linux/widgets/gui_taborder.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 9.3: Form focus traversal showing creation-order navigation skipping disabled and non-focusable controls across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_taborder).*
+*Figure 9.3: Form focus traversal showing creation-order navigation skipping disabled and non-focusable controls across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_taborder).*
 
 ## Dialogs, drops, and lifecycle payloads in practice
 

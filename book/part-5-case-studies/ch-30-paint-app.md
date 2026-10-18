@@ -44,11 +44,11 @@ deterministically without an active display server.
 
 ## 1. The Shape and Component Topology
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Paint case study on Windows Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)](../../docs/screenshots/windows/apps/gui_drawing_board.png)<br><sub>Win32 Native</sub> | [![Paint case study on macOS Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)](../../docs/screenshots/macos/apps/gui_drawing_board.png)<br><sub>Cocoa AppKit</sub> | [![Paint case study on Linux GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)](../../docs/screenshots/linux/apps/gui_drawing_board.png)<br><sub>GTK4 Adwaita</sub> | [![Paint case study on Web (WASM)](../../docs/screenshots/web/apps/gui_drawing_board.png)](../../docs/screenshots/web/apps/gui_drawing_board.png)<br><sub>HTML5 DOM</sub> | [![Paint case study on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_drawing_board.png)](../../docs/screenshots/tui/apps/gui_drawing_board.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Paint case study on Windows Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)](../../docs/screenshots/windows/apps/gui_drawing_board.png)<br><sub>Win32 Native</sub> | [![Paint case study on macOS Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)](../../docs/screenshots/macos/apps/gui_drawing_board.png)<br><sub>Cocoa AppKit</sub> | [![Paint case study on Linux GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)](../../docs/screenshots/linux/apps/gui_drawing_board.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 30.1: The Paint application running across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI, demonstrating native toolbar controls, palette swatches, and high-DPI canvas integration (`gui_drawing_board`).*
+*Figure 30.1: The Paint application running across Windows Win32, macOS Cocoa, and Linux GTK4, demonstrating native toolbar controls, palette swatches, and high-DPI canvas integration (`gui_drawing_board`).*
 
 The paint application is split into four decoupled components across the repository:
 

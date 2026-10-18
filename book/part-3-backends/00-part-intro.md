@@ -26,6 +26,9 @@ proves the difference*.
 - **Chapter 23 — Porting a Widget End to End.** A complete walkthrough of the
   repository's `add-widget` workflow: design first, Mock first, native parity,
   examples, tests, documentation.
+- **Chapter 39 — Error Handling and the GuiError Taxonomy.** The taxonomy of failure:
+  unsupported widgets, missing capabilities, backend errors, and the typed refusal
+  guarantees that keep errors non-fatal and inspection deterministic.
 - **Chapter 41 — Beyond the Desktop: WebAssembly and the Terminal.** The browser
   substrate: semantic HTML5 controls, the cooperative `run_web` loop, and the 33
   widget kinds it maps (with 74/74 screenshot captures). Then the terminal lane —

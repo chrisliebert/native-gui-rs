@@ -423,4 +423,4 @@ show the labeled placeholder rather than a fabricated success.
 `docs/quality/testing-matrix.md`, `Cargo.toml` (workspace members),
 `docs/backlog.md` (`B-1181`…`B-1226`).
 
-**Next:** [Appendix A — Widget Quick Reference](../appendices/ap-a-widget-quick-reference.md) →
+**Next:** [Part IV — Quality and Operations](../part-4-quality/00-part-intro.md) →

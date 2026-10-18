@@ -366,4 +366,4 @@ and the documentation language differ.
 `scripts/check_example_coverage.py`,
 `docs/roadmaps/widget-expansion-roadmap.md`, `docs/reference/widget-reference.md`.
 
-**Next:** [Part IV — Quality and Operations](../part-4-quality/00-part-intro.md) →
+**Next:** [Chapter 39: Error Handling and the GuiError Taxonomy](ch-39-error-handling.md) →
