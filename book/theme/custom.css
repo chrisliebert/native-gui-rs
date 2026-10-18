@@ -1,0 +1,83 @@
+/* ==========================================================================
+   The Native Contract — Custom Book Styling
+   Provides publication-grade visual containment for multi-platform figures,
+   comparison tables, diagrams, and callout blocks.
+   ========================================================================== */
+
+/* 1. Comparison Tables & General Tables */
+table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--table-border-color, #30363d);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 1.5rem 0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
+table thead th {
+  background-color: var(--table-header-bg, #161b22);
+  color: var(--fg, #e6edf3);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: center;
+  padding: 10px 8px;
+  border-bottom: 2px solid var(--table-border-color, #30363d);
+}
+
+table tbody td {
+  text-align: center;
+  vertical-align: middle;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--table-border-color, #21262d);
+  border-right: 1px solid var(--table-border-color, #21262d);
+}
+
+table tbody td:last-child {
+  border-right: none;
+}
+
+table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* 2. Platform Comparison Image Containers */
+table td img {
+  max-width: 100%;
+  max-height: 240px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid var(--table-border-color, rgba(140, 149, 159, 0.2));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  display: block;
+  margin: 0 auto 6px auto;
+  transition: transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+table td a:hover img {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+
+/* 3. Technology Subcaptions */
+table td sub {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--fg-muted, #8b949e);
+  margin-top: 4px;
+  letter-spacing: 0.02em;
+}
+
+/* 4. Standalone Figure Captions */
+p > em:first-child {
+  font-size: 0.9rem;
+  color: var(--fg-muted, #8b949e);
+  line-height: 1.4;
+}
