@@ -207,7 +207,7 @@ they must document the choice.** That is the rule.
 `mock_file_manager` runs with default features and reports:
 
 ```text
-mock_file_manager PASS — 15 scenarios, ... 
+mock_file_manager PASS — 21 scenarios, 10 widgets, 3 visible entries, status: 3 items (4.2 KB)
 ```
 
 Its scenario list doubles as the acceptance test the PRD asked for: listing, hidden
@@ -241,10 +241,10 @@ had a GUI bug.
 
 ## Stories to scenarios: the acceptance matrix
 
-The PRD's user stories and the twin's scenarios should be a bijection; this
-table is how the file manager reads at the tracked version. Use it as the template
-for your own app: every story names the scenario that proves it, and every scenario
-names the story it serves.
+The PRD's fifteen user stories and the twin's scenarios form a structured traceability matrix;
+this table is how the file manager reads at the tracked version. Use it as the template
+for your own app: every story names the scenario that proves it, and scenarios can serve
+multiple related stories.
 
 | Story (PRD) | Twin scenario | Also proven by |
 |---|---|---|
@@ -276,8 +276,8 @@ is flaky or must be deferred, the row names the user-visible promise at stake.
 
 - The file manager is a three-phase epic (browse core → tree/tabs/search →
   ops/drag/bookmarks/dual pane) with the repository's canonical architecture: `Fs`
-  trait + `MockFs`, a policy-heavy core (18 tests), thin shared UI helpers, a native
-  shell, and a 15-scenario headless twin.
+  trait + `MockFs`, a policy-heavy core (29 tests), thin shared UI helpers, a native
+  shell, and a 21-scenario headless twin.
 - Phase 2 shows the improvement loop: app needs → doc-first design → library
   capability (`TreeItem`, multi-select, search support) → app consumption.
 - Phase 3 shows direct manipulation: context menus and drag-and-drop as index-payload
