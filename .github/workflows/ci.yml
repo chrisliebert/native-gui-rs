@@ -526,6 +526,8 @@ jobs:
         run: bash scripts/check_legacy_branding.sh
       - name: Check book checker self-tests
         run: python3 scripts/check_book.py --self-test
+      - name: Check book code sample compilation
+        run: python3 scripts/check_book_samples.py --compile
       - name: Check documentation encoding (mojibake)
         run: python3 scripts/check_mojibake.py
       - name: Check mojibake checker self-tests

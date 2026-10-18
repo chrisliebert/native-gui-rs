@@ -94,6 +94,7 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
         "Win32 SAFETY comments",
     ),
     ("example_coverage", "check_example_coverage.py", (), "Example twin coverage"),
+    ("book_samples", "check_book_samples.py", ("--compile",), "Book Rust code sample compilation"),
 )
 
 PER_CHECK_TIMEOUT_SECS = 600
