@@ -23,6 +23,11 @@ The format is based on Keep a Changelog.
 ### Fixed
 - Fixed the web runner to dispatch through `Ui::dispatch_events_with`, so pre-dispatch layout/focus work, async command draining, and registered callbacks run in browser apps.
 
+### Performance
+- Restored the layout cache for Window roots (`PERF-008`, `B-1242`): `compute_layout` now value-guards its Window normalization, checks children before cloning their styles, and skips the whole-tree geometry write-back when the solve is a root cache hit. A repeated 10,000-node pass on the Mock backend drops from ~4.1 ms and 8.1 MB allocated per call to ~0.12 µs, while a forced relayout is unchanged; the Criterion suite now pins both the forced-relayout and cached-pass lanes and asserts a cache hit on the second identical pass.
+- Removed the whole-table copies on the `set_rows_keyed` no-op path (`PERF-009`, `B-1244`): the stored baseline is borrowed for the diff and cloned only when a row actually changed, `diff_rows` reuses its duplicate-key set, and the `DataGrid` path builds one `Arc` cell matrix instead of two. A 5,000-row x 8-cell no-op apply drops from ~1.9 ms and 45,015 allocations to ~0.34 ms and 2 allocations; a one-cell update halves its allocations and time.
+- Removed four `String` allocations from every `Localizer::tr`/`trn` lookup (`PERF-012`, `B-1248`) by borrowing the locale-tag fallback chain; a catalog hit drops from 105 ns and 5 allocations to 36 ns and 1 allocation. Stock-icon resolution is documented as uncached, so paint-loop callers must keep the returned `StockIcon`.
+
 ### Changed
 - Transitioned *The Native Contract* monograph from MIT license to a proprietary commercial publication (Copyright © 2026 Chris Liebert, All Rights Reserved), formally establishing that the book is sold separately and is not open source, while the Native GUI library, crates, tools, and examples remain open source under the MIT License.
 - Integrated PR #2 substrate quick wins and workspace toolchain elevation:

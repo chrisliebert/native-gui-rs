@@ -172,6 +172,15 @@ You rarely call this yourself — but knowing it exists explains several behavio
   styles with it so auto-sized rows and labels get real heights instead of zero.
   This is layout's version of the same rule: a lane that cannot measure
   returns `None` and the flex style stands.
+- **Unchanged passes are cached.** The engine keys its root cache by available
+  space plus style and measurement revisions. `compute_layout` value-guards its
+  Window normalization and skips the whole-tree geometry write-back when the
+  solve was a root cache hit, so re-running layout on an unchanged tree costs a
+  hash lookup rather than a full pass. A size, style, measurement, or structure
+  change is still a miss. The Criterion suite pins both lanes
+  (`flat_10k_full_pass` forces a relayout, `flat_10k_cached_pass` measures the
+  hit) and asserts that a second identical pass advances `cache_hits`
+  (`PERF-008`, `B-1242`).
 - **Auto-sized containers need an explicit main-axis floor.** The engine seeds
   natural sizes on leaves; it does not infer an auto-sized container's main-axis
   basis by recursively measuring descendants. Give a stacked control row

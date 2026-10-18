@@ -1395,9 +1395,10 @@ impl RowDelta {
 /// assert!(!delta.is_noop());
 /// ```
 pub fn diff_rows(old_rows: &[RowSet], new_rows: &[RowSet]) -> GuiResult<RowDelta> {
-    let mut seen: std::collections::HashSet<u64> = std::collections::HashSet::new();
+    let mut new_keys: std::collections::HashSet<u64> =
+        std::collections::HashSet::with_capacity(new_rows.len());
     for row in new_rows {
-        if !seen.insert(row.key.0) {
+        if !new_keys.insert(row.key.0) {
             return Err(GuiError::Backend("duplicate row key".to_owned()));
         }
     }
@@ -1407,7 +1408,6 @@ pub fn diff_rows(old_rows: &[RowSet], new_rows: &[RowSet]) -> GuiResult<RowDelta
         .enumerate()
         .map(|(index, row)| (row.key.0, index))
         .collect();
-    let new_index: std::collections::HashSet<u64> = new_rows.iter().map(|row| row.key.0).collect();
 
     let mut delta = RowDelta::default();
     for (new_pos, row) in new_rows.iter().enumerate() {
@@ -1424,9 +1424,11 @@ pub fn diff_rows(old_rows: &[RowSet], new_rows: &[RowSet]) -> GuiResult<RowDelta
             }
         }
     }
+    // The duplicate-check set already holds every new key; reuse it instead
+    // of building a second set of the same contents.
     delta.removed = old_rows
         .iter()
-        .filter(|row| !new_index.contains(&row.key.0))
+        .filter(|row| !new_keys.contains(&row.key.0))
         .count();
     Ok(delta)
 }
