@@ -15,7 +15,7 @@ Current status: Windows and Linux backends are mature; Cocoa ships with live App
 **Quotes**
 “After years of webview shells or custom renderers, native-gui lets us ship apps that feel like they belong on the desktop while keeping tests fast and deterministic.” — Chris Liebert, founder.
 
-See the [Screenshot Gallery](https://github.com/chrisliebert/native-gui-rs/tree/main/docs/screenshots), [Example Browser](docs/README.md#try-native-gui-before-building-run-the-example-browser), and [Native GUI Assurance](docs/business/native-gui-assurance.md) for commercial support.
+See the [Screenshot Gallery](../screenshot-gallery.md), [Example Browser](../README.md#try-native-gui-before-building-run-the-example-browser), and [Native GUI Assurance](native-gui-assurance.md) for commercial support.
 
 **Resources**
 - GitHub: https://github.com/chrisliebert/native-gui-rs

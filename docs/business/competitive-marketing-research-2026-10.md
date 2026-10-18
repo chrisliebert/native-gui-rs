@@ -70,7 +70,7 @@ The crate was rebranded to `native-gui` v1.0.0, with a deprecated shim left for 
 |:---|:---|:---|
 | [`Cargo.toml`](../../Cargo.toml) | `name = "native-gui"`, `version = "1.0.0"` | ✅ correct |
 | [`README.md`](../../README.md) | `cargo add native-gui` | ✅ correct |
-| [`crates/native_gui_shim/src/lib.rs`](../../crates/native_gui_shim/src/lib.rs) | `#[deprecated]` re-export of `native-gui` | ✅ correct (migration path) |
+| `crates/native_gui_shim/src/lib.rs` | `#[deprecated]` re-export of `native-gui` | ✅ correct (migration path) |
 | [`starter-template/Cargo.toml`](../../starter-template/Cargo.toml) | `native-gui = { version = "0.1" }` | ❌ **wrong crate + wrong version** |
 | [`starter-template/src/main.rs`](../../starter-template/src/main.rs) | `use native_gui::prelude::*;` | ❌ **deprecated name** |
 | [`marketing-launch-kit.md`](marketing-launch-kit.md) | `cargo add native-gui` | ❌ **deprecated name** |

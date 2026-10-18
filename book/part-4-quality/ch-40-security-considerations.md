@@ -93,7 +93,7 @@ model rather than being scattered across button callbacks. Its `Fs` interface
 separates filesystem operations from decisions such as refusing to move a
 directory into its own subtree. When you add a similar feature, keep policy
 tests on an in-memory filesystem and keep real filesystem effects behind the
-interface ([file-manager core](../../examples/common/file_manager_core.rs)).
+interface ([file-manager core](../../apps/native-gui-examples/examples/common/file_manager_core.rs)).
 
 Apply the same rule to serialized input. Parse into a known schema, reject
 unknown or invalid values where the format requires strictness, and validate
