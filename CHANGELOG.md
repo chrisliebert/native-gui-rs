@@ -13,6 +13,7 @@ The format is based on Keep a Changelog.
   - Implemented CSS layout geometry application, `TextMeasure` measurement fallback and DOM calculation, and window resize listener forwarding `UiEvent::WindowResized` (`B-1169`).
   - Mapped composite controls (`GroupBox`, `ComboBox`, `Tabs`, `SplitPane`, `ListView`, `LinkLabel`, `Separator`), HTML5 dialogs (`<dialog>`, `<input type="file">`, `<input type="color">`), and HTML5 2D Canvas context rendering (`B-1170`).
   - Added headless browser CI integration test harness (`tests/web_dom_contracts.rs`), web demo harness (`crates/native-gui-web/web/index.html` & `examples/web_demo.rs`), and test runner `scripts/test_web_backend.sh` (`B-1171`).
+- Documented the WebAssembly and terminal lanes in *The Native Contract*: new Chapter 41, the full widget-to-DOM and cell-grid mappings, the five-lane screenshot contract, and the evidence limits (`B-1181`..`B-1200`).
 
 ### Changed
 - Transitioned *The Native Contract* monograph from MIT license to a proprietary commercial publication (Copyright © 2026 Chris Liebert, All Rights Reserved), formally establishing that the book is sold separately and is not open source, while the Native GUI library, crates, tools, and examples remain open source under the MIT License.
