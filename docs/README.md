@@ -316,7 +316,7 @@ python scripts/update_screenshot_gallery.py
 | [PhD Defense Book Review (2026-09-24)](defense/phd-defense-book-critical-review-2026-09-24.md) | Reviews | Monograph critical review and epistemological audit of The Native Contract |
 | [PhD Defense Confirmation (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) | Reviews | Confirmation defense record and outstanding-remediation status |
 | [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) | Reviews | Academic defense transcript and examination record |
-| [PhD Defense Examination (2026-10-02)](defense/phd-defense-examination-2026-10-02.md) | Reviews | Dissertation defense on heterogeneous toolkit convergence and Wave 5 remediation |
+| [PhD Defense Examination (2026-10-18)](defense/phd-defense-examination-2026-10-18.md) | Reviews | Quintuple-substrate convergence, benchmark methodology invariants & algorithmic performance calculus |
 | [PhD Defense Examination (2026-10-17c)](defense/phd-defense-examination-2026-10-17c.md) | Reviews | The Native Contract quintuple-substrate convergence defense across Desktop, Web & TUI |
 | [PhD Defense Examination (2026-10-17b)](defense/phd-defense-examination-2026-10-17b.md) | Reviews | WebAssembly (WASM) substrate convergence, HTML5 DOM semantics & non-blocking event pump |
 | [PhD Defense Examination (2026-10-17)](defense/phd-defense-examination-2026-10-17.md) | Reviews | Terminal User Interface (TUI) substrate convergence, discrete cell invariants & headless frame buffer |
