@@ -74,20 +74,28 @@ python3 scripts/mcp_stdio_smoke.py
 
 ### Editor wiring and portability (MCP-005, B-285)
 
-The repository's committed `.vscode/mcp.json` is host-portable: it resolves
-`rust-analyzer-mcp` from `${userHome}/.cargo/bin` and starts the workspace
-server from the checkout. The explicit Cargo install path avoids relying on
-the VS Code extension host's `PATH`, which may not include Cargo's bin
-directory.
+The repository's committed `.vscode/mcp.json` is host-portable: it starts
+`rust-analyzer-mcp` by name and starts the workspace server from the checkout.
 
 | Server | Command | Serves |
 | --- | --- | --- |
-| `rustAnalyzer` | `${userHome}/.cargo/bin/rust-analyzer-mcp` (install once: `cargo install rust-analyzer-mcp`) | The language server's Rust analysis tools. |
+| `rustAnalyzer` | `rust-analyzer-mcp` (install once: `cargo install rust-analyzer-mcp`) | The language server's Rust analysis tools. |
 | `native-gui` | `cargo run --quiet -p native-gui-mcp` | This server's tools (below). |
 
-The rust-analyzer entry assumes Cargo's default install location. If you set a
-custom `CARGO_HOME`, update its `command` in `.vscode/mcp.json` to point to the
-installed executable.
+Keep `${...}` out of `command`. The Copilot agent host resolves configuration
+variables only partially, so a path expression such as
+`${userHome}/.cargo/bin/rust-analyzer-mcp` can reach the process spawner
+unexpanded and fail on Windows with `os error 123` ("The filename, directory
+name, or volume label syntax is incorrect"). A bare executable name is
+resolved through `PATH` - the same mechanism that resolves `cargo` for the
+workspace server - so both entries work when Cargo's bin directory is on the
+editor's `PATH`, which `cargo install` sets up by default.
+
+If Cargo's bin directory is not on the editor's `PATH` (custom `CARGO_HOME`, or
+an editor launched with a minimal environment), replace the command with the
+absolute path to the executable for your platform - for example
+`C:\\Users\\<you>\\.cargo\\bin\\rust-analyzer-mcp.exe` on Windows - and keep it
+out of shared commits.
 
 Any editor that speaks MCP can use the same stanza:
 
