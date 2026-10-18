@@ -337,9 +337,10 @@ one value application per distinct node and one refresh per affected host; the
 **Platform note.** The hosted PropertyGrid substrate is proven on Mock and Win32.
 GTK4 currently returns the documented `property_grid_gtk_pending` capability error,
 and Cocoa's adoption is sequenced with its own lane work. Native editors, columns,
-filtering, and virtualization are later PropertyGrid work (`B-074` through `B-076`),
-not present capabilities. Keep that status visible in an application's own capability UI and in
-release notes.
+filtering, and virtualization have closed normative design contracts
+(`docs/decisions/pg-003` through `pg-005`, archived in `B-074` through `B-076`), but
+their native backend implementations have not landed yet. Keep that status visible in
+an application's own capability UI and in release notes.
 
 ## What has actually landed
 
@@ -381,8 +382,10 @@ The ledger at the tracked version:
   parent row (`B-069`) closes when the Linux lane catches up. That sentence is the
   the system at its best: the gap is a tracked, named row.
 - **Method semantics (`PG-003`+).** Native editors and their commit/cancel focus
-  behavior, selection/columns/filtering, extensibility, virtualization — designed and
-  sequenced in the backlog rows (`B-074`…`B-076` for PropertyGrid alone). The
+  behavior, selection/columns/filtering, extensibility, virtualization — closed as
+  normative design contracts (`docs/decisions/pg-003-native-property-grid-editors.md`,
+  `pg-004-propertygrid-selection-columns-batch.md`, `pg-005-propertygrid-extensibility-ga.md`
+  under `B-074`…`B-076`), while physical backend implementation remains future work. The
   P4/P5 model contract they build on landed as `PG-002`.
 
 While the advanced families land, the base controls stay the acceptance floor for

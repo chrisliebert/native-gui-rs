@@ -258,7 +258,7 @@ $$\forall e \in \text{NativeEvents}, \quad \text{Dispatch}(e) \cap \text{ActiveB
 The architecture has a second dimension: which code exists in a given build. Three
 rules govern it.
 
-![Architecture: One Model, Four Desktop Lanes](../../docs/screenshots/blog/architecture-diagram.png)
+[![Architecture: One Model, Four Desktop Lanes](../../docs/screenshots/blog/architecture-diagram.png)](../../docs/screenshots/blog/architecture-diagram.png)
 *Figure 4.3: Compilation topology connecting the shared Ui model to native platform adapters (blog/architecture-diagram).*
 
 **One native backend per build.** The facade crate exposes the backend features

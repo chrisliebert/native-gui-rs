@@ -709,7 +709,8 @@ def write_immutable(path: Path, raw: dict[str, Any]) -> None:
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
-            os.fchmod(stream.fileno(), 0o444)
+            if hasattr(os, "fchmod"):
+                os.fchmod(stream.fileno(), 0o444)
         try:
             os.link(temp, path)
             if sys.platform == "win32":

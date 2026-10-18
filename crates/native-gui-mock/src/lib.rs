@@ -2646,8 +2646,40 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         spec.ensure_property(WidgetProperty::TabItems)?;
-
         spec.tab_items = items.to_vec();
+        Ok(())
+    }
+
+    fn apply_row_delta(
+        &mut self,
+        widget_id: WidgetId,
+        ops: &[native_gui_core::widgets::RowOp],
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        match spec.kind {
+            WidgetKind::DataGrid => {
+                spec.ensure_property(WidgetProperty::DataGridRows)?;
+                let rows = Arc::make_mut(&mut spec.data_grid_rows);
+                native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
+            }
+            WidgetKind::DataList => {
+                spec.ensure_property(WidgetProperty::DataListItems)?;
+                native_gui_core::widgets::apply_row_ops_to_items(&mut spec.data_list_items, ops);
+            }
+            WidgetKind::ListView => {
+                if !spec.list_columns.is_empty() {
+                    spec.ensure_property(WidgetProperty::ListViewRows)?;
+                    native_gui_core::widgets::apply_row_ops_to_cells(&mut spec.list_rows, ops);
+                } else {
+                    spec.ensure_property(WidgetProperty::DataListItems)?;
+                    native_gui_core::widgets::apply_row_ops_to_items(&mut spec.data_list_items, ops);
+                }
+            }
+            _ => return Err(GuiError::UnsupportedWidget("apply_row_delta")),
+        }
+        *self.row_writes.entry(widget_id).or_insert(0) += 1;
         Ok(())
     }
 

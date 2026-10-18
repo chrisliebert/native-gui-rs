@@ -1329,10 +1329,12 @@ impl ColumnSpec {
 /// model - the same contract as [`crate::ToolId`] (NPC-007) - so a keyed
 /// apply can tell an edit, a move, and a replacement apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RowKey(pub u64);
 
 /// One keyed row: identity plus the cells the widget renders (DX-009).
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RowSet {
     /// Application-owned identity of this row.
     pub key: RowKey,
@@ -1431,6 +1433,202 @@ pub fn diff_rows(old_rows: &[RowSet], new_rows: &[RowSet]) -> GuiResult<RowDelta
         .filter(|row| !new_keys.contains(&row.key.0))
         .count();
     Ok(delta)
+}
+
+/// An incremental operation to apply to a row widget (PERF-016).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum RowOp {
+    /// Inserts a new row at `index`.
+    Insert { index: usize, row: RowSet },
+    /// Replaces the cells of the row at `index`.
+    Update { index: usize, row: RowSet },
+    /// Removes the row at `index`.
+    Remove { index: usize, key: RowKey },
+    /// Moves a row from `from_index` to `to_index`.
+    Move { from_index: usize, to_index: usize, key: RowKey },
+}
+
+/// Computes incremental [`RowOp`]s transforming `old_rows` into `new_rows` (PERF-016).
+///
+/// Returns `None` when a full rebuild is preferred (e.g. initial population or complex re-orderings).
+pub fn diff_row_ops(
+    old_rows: &[RowSet],
+    new_rows: &[RowSet],
+    delta: &RowDelta,
+) -> Option<Vec<RowOp>> {
+    if old_rows.is_empty() || delta.is_noop() {
+        return None;
+    }
+
+    // Case 1: Pure updates (same keys and order, cell modifications only)
+    if delta.inserted == 0 && delta.removed == 0 && delta.moved == 0 && delta.updated > 0 {
+        if old_rows.len() != new_rows.len() {
+            return None;
+        }
+        let mut ops = Vec::with_capacity(delta.updated);
+        for (i, (old, new)) in old_rows.iter().zip(new_rows.iter()).enumerate() {
+            if old.key != new.key {
+                return None;
+            }
+            if old.cells != new.cells {
+                ops.push(RowOp::Update {
+                    index: i,
+                    row: new.clone(),
+                });
+            }
+        }
+        return Some(ops);
+    }
+
+    // Case 2: Single row insert
+    if delta.inserted == 1 && delta.removed == 0 && delta.updated == 0 && delta.moved == 0 {
+        if new_rows.len() != old_rows.len() + 1 {
+            return None;
+        }
+        let insert_idx = (0..old_rows.len())
+            .find(|&i| old_rows[i].key != new_rows[i].key)
+            .unwrap_or(old_rows.len());
+        // Verify tail matches
+        if new_rows[insert_idx + 1..] == old_rows[insert_idx..] {
+            return Some(vec![RowOp::Insert {
+                index: insert_idx,
+                row: new_rows[insert_idx].clone(),
+            }]);
+        }
+        return None;
+    }
+
+    // Case 3: Single row remove
+    if delta.removed == 1 && delta.inserted == 0 && delta.updated == 0 && delta.moved == 0 {
+        if old_rows.len() != new_rows.len() + 1 {
+            return None;
+        }
+        let remove_idx = (0..new_rows.len())
+            .find(|&i| old_rows[i].key != new_rows[i].key)
+            .unwrap_or(new_rows.len());
+        // Verify tail matches
+        if old_rows[remove_idx + 1..] == new_rows[remove_idx..] {
+            return Some(vec![RowOp::Remove {
+                index: remove_idx,
+                key: old_rows[remove_idx].key,
+            }]);
+        }
+        return None;
+    }
+
+    // Case 4: Single row move
+    if delta.moved == 1 && delta.inserted == 0 && delta.removed == 0 && delta.updated == 0 {
+        if old_rows.len() != new_rows.len() {
+            return None;
+        }
+        let old_index: std::collections::HashMap<u64, usize> = old_rows
+            .iter()
+            .enumerate()
+            .map(|(index, row)| (row.key.0, index))
+            .collect();
+        for (new_idx, row) in new_rows.iter().enumerate() {
+            if let Some(&old_idx) = old_index.get(&row.key.0) {
+                if old_idx != new_idx {
+                    return Some(vec![RowOp::Move {
+                        from_index: old_idx,
+                        to_index: new_idx,
+                        key: row.key,
+                    }]);
+                }
+            }
+        }
+        return None;
+    }
+
+    None
+}
+
+/// Applies [`RowOp`] operations in place to a row buffer (PERF-016).
+pub fn apply_row_ops_to_rows(rows: &mut Vec<RowSet>, ops: &[RowOp]) {
+    for op in ops {
+        match op {
+            RowOp::Update { index, row } => {
+                if let Some(target) = rows.get_mut(*index) {
+                    *target = row.clone();
+                }
+            }
+            RowOp::Insert { index, row } => {
+                let idx = (*index).min(rows.len());
+                rows.insert(idx, row.clone());
+            }
+            RowOp::Remove { index, .. } => {
+                if *index < rows.len() {
+                    rows.remove(*index);
+                }
+            }
+            RowOp::Move { from_index, to_index, .. } => {
+                if *from_index < rows.len() {
+                    let r = rows.remove(*from_index);
+                    let to = (*to_index).min(rows.len());
+                    rows.insert(to, r);
+                }
+            }
+        }
+    }
+}
+
+/// Applies [`RowOp`] operations in place to a cell matrix (PERF-016).
+pub fn apply_row_ops_to_cells(cells: &mut Vec<Vec<String>>, ops: &[RowOp]) {
+    for op in ops {
+        match op {
+            RowOp::Update { index, row } => {
+                if let Some(target) = cells.get_mut(*index) {
+                    *target = row.cells.clone();
+                }
+            }
+            RowOp::Insert { index, row } => {
+                let idx = (*index).min(cells.len());
+                cells.insert(idx, row.cells.clone());
+            }
+            RowOp::Remove { index, .. } => {
+                if *index < cells.len() {
+                    cells.remove(*index);
+                }
+            }
+            RowOp::Move { from_index, to_index, .. } => {
+                if *from_index < cells.len() {
+                    let c = cells.remove(*from_index);
+                    let to = (*to_index).min(cells.len());
+                    cells.insert(to, c);
+                }
+            }
+        }
+    }
+}
+
+/// Applies [`RowOp`] operations in place to a text item list (PERF-016).
+pub fn apply_row_ops_to_items(items: &mut Vec<String>, ops: &[RowOp]) {
+    for op in ops {
+        match op {
+            RowOp::Update { index, row } => {
+                if let Some(target) = items.get_mut(*index) {
+                    *target = row.text();
+                }
+            }
+            RowOp::Insert { index, row } => {
+                let idx = (*index).min(items.len());
+                items.insert(idx, row.text());
+            }
+            RowOp::Remove { index, .. } => {
+                if *index < items.len() {
+                    items.remove(*index);
+                }
+            }
+            RowOp::Move { from_index, to_index, .. } => {
+                if *from_index < items.len() {
+                    let item = items.remove(*from_index);
+                    let to = (*to_index).min(items.len());
+                    items.insert(to, item);
+                }
+            }
+        }
+    }
 }
 
 /// Text alignment for widgets and grid cells.

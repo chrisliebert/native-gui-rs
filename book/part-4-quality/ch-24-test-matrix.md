@@ -99,7 +99,7 @@ Two fundamental rules govern this evidence scale:
 
 ## The Platform/Backend Matrix Cells
 
-![CI test-level heatmap: GTK4 X11 configures L0–L4, Win32 L0–L3, and Linux/Windows/macOS Mock plus Cocoa L0–L2.](../../docs/visualizations/ci-test-levels.svg)
+[![CI test-level heatmap: GTK4 X11 configures L0–L4, Win32 L0–L3, and Linux/Windows/macOS Mock plus Cocoa L0–L2.](../../docs/visualizations/ci-test-levels.svg)](../../docs/visualizations/ci-test-levels.svg)
 *Figure 24.2: Configured levels in the [live testing matrix](../../docs/quality/testing-matrix.md#platformbackend-matrix), snapshot 2026-10-07. Plus marks a configured level; a dash means not configured in that cell, not unsupported or failed. Wayland is out of scope and omitted.*
 
 Read across a row to see which evidence the configured CI cell produces. Read

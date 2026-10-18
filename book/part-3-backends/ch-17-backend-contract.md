@@ -433,7 +433,7 @@ Then run the gates: `cargo test` (Mock tests exercise the shared model you now s
 against your lane (`cargo check --examples --features <yours>`). The `add-widget`
 skill's checklist (Chapter 23) is the per-widget version of the same process.
 
-![Architecture: one shared model dispatching through the backend seam to native lanes](../../docs/screenshots/blog/architecture-diagram.png)
+[![Architecture: one shared model dispatching through the backend seam to native lanes](../../docs/screenshots/blog/architecture-diagram.png)](../../docs/screenshots/blog/architecture-diagram.png)
 *Figure 17.2: One shared model dispatching through the seam to every lane — the boundary a minimal backend slots into (blog/architecture-diagram).*
 
 ## The method inventory, compressed

@@ -1,40 +1,82 @@
 /* ==========================================================================
    The Native Contract — Custom Book Styling
    Provides publication-grade visual containment for multi-platform figures,
-   comparison tables, diagrams, and callout blocks.
+   comparison tables, diagrams, SVG visualizations, and callout blocks.
    ========================================================================== */
+
+:root {
+  --table-border-color: rgba(140, 149, 159, 0.25);
+  --table-header-bg: rgba(110, 118, 129, 0.12);
+  --fg-muted: #8b949e;
+  --card-bg: rgba(110, 118, 129, 0.05);
+  --mermaid-bg: rgba(110, 118, 129, 0.08);
+}
+
+html.light, html.rust {
+  --table-border-color: #d0d7de;
+  --table-header-bg: #f6f8fa;
+  --fg-muted: #57606a;
+  --card-bg: #f6f8fa;
+  --mermaid-bg: #f6f8fa;
+}
+
+html.coal, html.navy, html.ayu {
+  --table-border-color: #30363d;
+  --table-header-bg: #161b22;
+  --fg-muted: #8b949e;
+  --card-bg: #161b22;
+  --mermaid-bg: #0d1117;
+}
 
 /* 1. Comparison Tables & General Tables */
 table {
   width: 100%;
-  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
-  border: 1px solid var(--table-border-color, #30363d);
+  border: 1px solid var(--table-border-color);
   border-radius: 8px;
   overflow: hidden;
   margin: 1.5rem 0;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
 }
 
+table:has(img) {
+  table-layout: fixed;
+}
+
+table:not(:has(img)) {
+  table-layout: auto;
+}
+
 table thead th {
-  background-color: var(--table-header-bg, #161b22);
-  color: var(--fg, #e6edf3);
+  background-color: var(--table-header-bg);
+  color: var(--fg, inherit);
   font-size: 0.82rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   text-align: center;
   padding: 10px 8px;
-  border-bottom: 2px solid var(--table-border-color, #30363d);
+  border-bottom: 2px solid var(--table-border-color);
+}
+
+table:not(:has(img)) thead th {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 0.85rem;
 }
 
 table tbody td {
   text-align: center;
   vertical-align: middle;
   padding: 10px 8px;
-  border-bottom: 1px solid var(--table-border-color, #21262d);
-  border-right: 1px solid var(--table-border-color, #21262d);
+  border-bottom: 1px solid var(--table-border-color);
+  border-right: 1px solid var(--table-border-color);
+}
+
+table:not(:has(img)) tbody td {
+  text-align: left;
+  padding: 8px 12px;
 }
 
 table tbody td:last-child {
@@ -53,7 +95,7 @@ table td img {
   height: auto;
   object-fit: contain;
   border-radius: 6px;
-  border: 1px solid var(--table-border-color, rgba(140, 149, 159, 0.2));
+  border: 1px solid var(--table-border-color);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
   display: block;
   margin: 0 auto 6px auto;
@@ -70,14 +112,84 @@ table td sub {
   display: block;
   font-size: 0.74rem;
   font-weight: 600;
-  color: var(--fg-muted, #8b949e);
+  color: var(--fg-muted);
   margin-top: 4px;
   letter-spacing: 0.02em;
 }
 
-/* 4. Standalone Figure Captions */
-p > em:first-child {
-  font-size: 0.9rem;
-  color: var(--fg-muted, #8b949e);
-  line-height: 1.4;
+/* 4. Quantitative SVG Charts & Standalone Visualizations */
+.content img[src*=".svg"] {
+  display: block;
+  margin: 1.5rem auto;
+  max-width: 95%;
+  height: auto;
+  border-radius: 8px;
+  background-color: var(--card-bg);
+  border: 1px solid var(--table-border-color);
+  padding: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  transition: transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.content a:has(img[src*=".svg"]):hover img {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+/* 5. Mermaid Architectural Diagrams */
+.mermaid, pre.mermaid {
+  display: flex !important;
+  justify-content: center;
+  align-items: center;
+  background: var(--mermaid-bg) !important;
+  border: 1px solid var(--table-border-color) !important;
+  border-radius: 8px !important;
+  padding: 1.25rem 1rem !important;
+  margin: 1.5rem 0 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08) !important;
+  overflow-x: auto !important;
+}
+
+.mermaid svg {
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+/* 6. Platform Cards & Pill Badges */
+.platform-card {
+  display: block;
+  margin: 1.5rem auto;
+  text-align: center;
+  padding: 1rem;
+  border-radius: 8px;
+  background-color: var(--card-bg);
+  border: 1px solid var(--table-border-color);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
+.platform-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-bottom: 8px;
+}
+
+.platform-pill.win32 { background: #0078d4; color: #ffffff; }
+.platform-pill.cocoa { background: #5856d6; color: #ffffff; }
+.platform-pill.gtk { background: #3584e4; color: #ffffff; }
+.platform-pill.wasm { background: #f16529; color: #ffffff; }
+.platform-pill.tui { background: #238636; color: #ffffff; }
+
+/* 7. Standalone Figure Captions */
+p > em:first-child,
+div > em:last-child {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--fg-muted);
+  line-height: 1.45;
+  margin-top: 0.4rem;
+  margin-bottom: 1.4rem;
 }

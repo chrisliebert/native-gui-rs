@@ -2,6 +2,77 @@
 
 ## Maintenance updates
 
+### Resynchronize stale status claims to archived truth (B-1265 / BOOK-008, 2026-10-18 UTC)
+
+Trigger: B-1265 (BOOK-008); per-chapter PhD review findings CH10-F1, CH12-F2/F5, CH16-F1, CH20-F1/F2, CH21-F1/F2/F3/F5/F6, CH28-F1, CH35-F1/F2/F3/F4; updating present-tense claims across Chapters 10, 12, 16, 20, 21, 28, and 35 to the archived and implemented truth.
+
+- **Chapter 10 (Menus):** Replaced stale blanket refusal claim with per-lane status matrix for dynamic menus (Win32 native API modifications, GTK4 `gio::Menu` model manipulation, Cocoa `NSMenu`/`NSMenuItem` insertions and deletions, Mock test recordings, Web/TUI typed refusals; CH10-F1).
+- **Chapter 12 (Themes):** Expanded theme honesty box with verified Win32/GTK4/Cocoa/Mock implementation primitives and `ThemeCapabilities::all()`; updated high-contrast detection to shipped `ui.system_high_contrast()` and `ThemeCapabilities::high_contrast_detection` across Win32, GTK, and Cocoa (CH12-F2, CH12-F5).
+- **Chapter 16 (Persistence):** Rewrote stale "later work" claims for CSV editor and batch renamer in past tense: B-706 crash-resistant Save/Save As, B-707/B-708 large-file stress validation and data-integrity suites, B-739 portable guarded atomic rename, and B-714 batch renamer (CH16-F1).
+- **Chapter 20 (GTK4):** Added `RichText` (`gtk::TextView` with buffer tags) and `MetalCanvas` refusal rows to GTK mapping table; recorded B-722 Calendar runtime verification and B-205 AT-SPI tree artifact as shipped; clarified ColorDialog/FontDialog closed design contracts (B-095/B-097) in prose and summary (CH20-F1, CH20-F2).
+- **Chapter 21 (Cocoa):** Updated Objective-C class registration count to eleven runtime classes built with `ClassDecl` over `objc2::runtime::ClassBuilder`; mapped `RichText` natively to `NSTextView` with rich-text delegate and attributed formatting runs (B-798); clarified 73/74 captures (only `gui_widget_vulkan_canvas` unsupported; `gui_gpu_paint` captured via `MetalCanvas`); split DataGrid frozen panes into supported frozen rows and refused frozen columns; resolved canvas IME citation to untracked future work (CH21-F1, CH21-F2, CH21-F3, CH21-F5, CH21-F6).
+- **Chapter 28 (Advanced Controls):** Clarified PropertyGrid PG-003..PG-005 rows (B-074..B-076): normative design contracts are closed and archived, while physical backend implementation is future work (CH28-F1).
+- **Chapter 35 (Road Ahead):** Reconciled CAP-026 status in body and summary (capability discovery and policy APIs shipped; native placeholder/2D renderers planned); corrected Web mapping count to 30 semantic + 3 placeholders (`FontDialog`, `VulkanCanvas`, `MetalCanvas`); moved Web and TUI 74/74 visual captures to shipped tier; corrected Win32 wake constant to `WM_TASK_WAKE` (CH35-F1, CH35-F2, CH35-F3, CH35-F4).
+- **Book Ledger:** Updated `book/meta/OUTLINE.md` page metrics: Chapter 21 at 20.4 pp and Chapter 35 at 8.5 pp; total book at 135,171 words ≈ 450.6 pages across 56 files.
+
+Changes:
+- `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`
+- `book/part-2-building-applications/ch-12-themes-styling-artprov.md`
+- `book/part-2-building-applications/ch-16-persistence-settings.md`
+- `book/part-3-backends/ch-20-gtk-backend.md`
+- `book/part-3-backends/ch-21-cocoa-backend.md`
+- `book/part-4-quality/ch-28-advanced-controls.md`
+- `book/part-6-contributing-and-future/ch-35-road-ahead.md`
+- `book/meta/OUTLINE.md`
+- `book/meta/polish-log.md`
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_mojibake.py` (0 issues), `python scripts/check_all.py` (26/26 passed).
+
+### Four-pass graphics, visual parity, and theme aesthetic polish (2026-10-18 UTC)
+
+Trigger: Comprehensive publication-grade visual and architectural graphics polish across *The Native Contract* (`book/`), executing 4 coordinated polish passes to elevate all figures, screenshots, architecture diagrams, charts, and styling to commercial publication quality.
+
+- **Pass 1 — Five-Platform Visual Parity & Screenshot Containment:**
+  - Upgraded 29 multi-platform comparison tables across 16 chapters (`ch-06`, `ch-07`, `ch-08`, `ch-09`, `ch-10`, `ch-11`, `ch-12`, `ch-13`, `ch-14`, `ch-15`, `ch-16`, `ch-28`, `ch-29`, `ch-30`, `ch-31`, `ch-32`) to full 5-platform visual parity (`Windows · Win32`, `macOS · Cocoa`, `Linux · GTK4`, `Web · WASM`, `TUI · Cell Grid`).
+  - Added technology subcaptions, clickable links to full-size PNGs, and explicit platform references in captions.
+  - Contained single-platform screenshots in platform cards with pill badges in `ch-19-win32-backend.md` (Figures 19.1, 19.3, 19.4), `ch-20-gtk-backend.md` (Figures 20.2, 20.3, 20.4), and `ch-21-cocoa-backend.md` (Figure 21.2 converted to a 3-column AppKit controls card).
+  - Added Figure 41.1 (5-platform visual comparison for Web/TUI alongside desktop) to `ch-41-wasm-and-tui.md`.
+
+- **Pass 2 — Mermaid Architecture Modernization & ASCII Conversion:**
+  - Converted raw ASCII text diagrams into publication-grade Mermaid architectural diagrams:
+    - `ch-12-themes-styling-artprov.md`: Converted ASCII box diagram (Figure 12.4) into a Mermaid `flowchart TD` showing the text shaping boundary across DirectWrite, Pango+HarfBuzz, and CoreText.
+    - `ch-30-paint-app.md`: Removed redundant ASCII block and upgraded Mermaid diagram into Figure 30.2 (Paint Application Architecture).
+    - `ch-08-state-lifecycle-layout.md`: Converted raw ASCII multi-monitor drag diagram into Figure 8.5 Mermaid `sequenceDiagram` (Multi-Monitor Drag & Dynamic Scale Transition Pipeline). Replaced vector vs raster ASCII tree with a structured comparison table.
+    - `ch-10-menus-and-shortcuts.md`: Added Figure 10.2 Mermaid `flowchart TD` (The Accelerator Dispatch Contract) and renumbered toolbar to Figure 10.3.
+    - `ch-31-photo-gallery.md`: Converted ASCII pipeline into Figure 31.2 Mermaid `flowchart TD` (Asynchronous Photo Gallery Pipeline).
+    - `ch-28-advanced-controls.md`: Added Figure 28.1 Mermaid `flowchart TD` (Advanced Controls Architecture) and renumbered subsequent screenshot figures monotonically to Figures 28.2 and 28.3.
+    - `ch-41-wasm-and-tui.md`: Added Figure 41.2 Mermaid `flowchart TD` (Beyond the desktop: WebAssembly DOM & terminal cell-grid pipeline).
+  - Strictly maintained monotonic figure numbering `1..K` per chapter without gaps or duplicates.
+
+- **Pass 3 — Quantitative Visualizations & Inspection Links:**
+  - Audited SVGs in `docs/visualizations/` (`ci-test-levels.svg`, `layout-time.svg`, `release-executable-size.svg`, `startup-samples.svg`, `widget-graph-memory.svg`).
+  - Updated Figure 33.1 in `ch-33-migrating-from-webviews.md` and Figure 1.1 in `ch-01-why-native.md` to include all backends.
+  - Wrapped standalone figures in clickable full-resolution inspection links across `ch-01` (Figures 1.2, 1.3), `ch-02` (Figure 2.1), `ch-04` (Figure 4.3), `ch-05` (Figure 5.1), `ch-17` (Figure 17.2), `ch-24` (Figure 24.2), and `ch-26` (Figures 26.2, 26.3, 26.4, 26.5).
+
+- **Pass 4 — Theme-Responsive CSS & High-DPI Aesthetics:**
+  - Overhauled `book/theme/custom.css` with publication-grade responsive styling across all mdBook themes (`light`, `rust`, `coal`, `navy`, `ayu`):
+    - Platform comparison tables use `table-layout: fixed`, rounded borders, subtle drop shadows, and hover lifts.
+    - Text tables use `table-layout: auto` with left-aligned headers and padded cells to prevent column squashing.
+    - Quantitative SVGs (`img[src*=".svg"]`) styled with theme-aware background cards, padding, borders, and centered display.
+    - Mermaid diagrams (`.mermaid`, `pre.mermaid`) wrapped in theme-responsive cards with centered flex layout and drop shadows.
+    - High-DPI platform cards (`.platform-card`) and color-coded platform pill badges (`.platform-pill.{win32,cocoa,gtk,wasm,tui}`).
+    - Typography refinement for technology subcaptions and centered figure captions.
+  - Re-measured book with `scripts/check_book.py --pages`: **135,043 words ≈ 450.1 pages** across 56 content files.
+  - Updated `book/meta/OUTLINE.md` per-chapter page counts and section totals.
+
+Changes:
+- `book/theme/custom.css`
+- `book/meta/OUTLINE.md`
+- `book/meta/polish-log.md`
+- 25 chapter files across `book/part-*/`
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --pages` (56 files, 135,043 words, 450.1 pp), `python scripts/check_all.py` (26/26 passed).
+
 ### Five-platform visual containment and table layout polish (2026-10-18 UTC)
 
 Trigger: Visual containment and cross-platform labeling polish across *The Native Contract*; replacing unconstrained stacked images with visually contained 5-column comparison table containers and custom mdBook CSS.

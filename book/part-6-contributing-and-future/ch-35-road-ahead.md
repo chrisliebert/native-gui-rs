@@ -111,22 +111,24 @@ window state and geometry persistence (M14; the CAP-025 window-state contract,
 `crates/native-gui-core/src/window_state.rs`, B-269);
 threading contract hardening and concurrency model (M15; `crates/native-gui-core/src/async_ui.rs`,
 `crates/native-gui-core/src/ui.rs`, B-149); cross-platform native UI-thread event loop wake hooks (B-666)
-unblocking worker tasks without waiting for organic user events via Win32 `WM_NATIVE_GUI_WAKE`,
+unblocking worker tasks without waiting for organic user events via Win32 `WM_TASK_WAKE`,
 GTK4 `glib::MainContext::wakeup`, and Cocoa `CFRunLoopWakeUp(CFRunLoopGetMain())`,
 returning `UiEvent::TasksPending`; accessibility metadata with the Win32
 bridge and GTK4/Cocoa native accessibility bridges; focus, theming, and art
 capability models; async proxy; the file-manager, paint, gallery, and builder
 example programs at their documented scopes, including the shipped v1 WYSIWYG
 core; the WebAssembly and HTML5 DOM substrate (`crates/native-gui-web`, Epic B-1166..B-1171),
-compiling to `wasm32-unknown-unknown`, creating all 33 widget kinds (31 as semantic
-DOM controls or structures, the two GPU kinds as labeled placeholders), and running a
-cooperative `requestAnimationFrame` loop. The substrate
-is shipped; the full-catalog Web captures, real-example mounts, and hosted zero-install
-showcase are not (`B-1181`…`B-1200`, `B-1187`).
+compiling to `wasm32-unknown-unknown`, creating all 33 widget kinds (30 as semantic
+DOM controls or structures, three as labeled placeholders: `FontDialog`, `VulkanCanvas`,
+and `MetalCanvas`), and running a cooperative `requestAnimationFrame` loop. The Web substrate
+ships with complete 74/74 visual captures in the gallery (`screenshot-capture (web + tui)` CI job);
+the terminal (TUI) substrate (`crates/native-gui-tui`) similarly ships all 33 kinds with complete
+74/74 cell-grid visual captures.
 
-**In progress, with named gaps.** CAP-026 now ships the shared GPU capability
-report, `Ui::supports_capability`, and strict/diagnostic/2D degradation policy
-surface. Cocoa reports no Vulkan surface and returns
+**In progress, with named gaps.** CAP-026 capability discovery and policy APIs shipped
+(`Ui::supports_capability`, `gpu_surface_capabilities`, and strict/diagnostic/2D
+degradation policies); native placeholder/2D renderers remain planned.
+Cocoa reports no Vulkan surface and returns
 `GuiError::UnsupportedCapability("vulkan_surface")` for `VulkanCanvas`; Mock
 simulates the non-strict paths, but native placeholder/2D renderers are not
 shipped. What is shipped on Cocoa is the native Metal surface itself:
@@ -137,11 +139,10 @@ and the [testing matrix](../../docs/quality/testing-matrix.md#gpu-surface-capabi
 The remaining Apple Silicon work is the `VulkanCanvas`-to-Metal fallback bridge
 under M17;
 advanced-controls families
-(property model landed; hosting spike proven Mock+Win32; GTK hosting pending);
+(property model landed; hosting spike proven Mock+Win32; GTK hosting pending; design contracts closed under B-074…B-076);
 DataGrid richness across lanes; tree expansion models; broader UI Automation support;
-the terminal (TUI) lane, whose first-cut `crates/native-gui-tui` cell-grid backend,
-capture contract, and fifth gallery lane exist while the headless runner and captures
-remain open (`B-1183`…`B-1191`).
+and the remaining Web and TUI gaps: real-example mounts, interactive hosted zero-install
+showcase, and numbered matrix cells (`B-1181`…`B-1200`).
 
 **Planned, not built.** The live hosted web gallery and interactive zero-install showcase
 deployment (allowing prospective adopters and evaluators to interact with Native GUI controls
@@ -281,11 +282,10 @@ know exactly what that contract is, what it covers, and what it does not.
   operating-system control fidelity.
 - Maturity ledger: shipped (desktop core across Mock, GTK4, Win32, and Cocoa;
   window state M14, async threading M15 with B-666 UI-thread wake hooks,
-  native accessibility bridges, and the native `MetalCanvas` surface on Cocoa),
-  in progress (proposed CAP-026 GPU surface
-  degradation APIs, not implemented,
-  advanced families), planned (the `VulkanCanvas`-to-Metal fallback bridge (M17),
-  engines, wider UIA)
+  native accessibility bridges, the native `MetalCanvas` surface on Cocoa, and complete 74/74 Web and TUI visual captures),
+  in progress (CAP-026 capability discovery and policy APIs shipped while native placeholder/2D renderers remain planned;
+  advanced families with closed design contracts; real Web/TUI example mounts), planned (the `VulkanCanvas`-to-Metal fallback bridge (M17),
+  StyledText and WebView engines, wider UIA)
   — anything not in the backlog with a source is imagination.
 - Capacity is the dominant constraint and is published; the reduced plan sequences
   families instead of over-promising.

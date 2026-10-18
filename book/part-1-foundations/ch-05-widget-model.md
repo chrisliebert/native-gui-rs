@@ -40,7 +40,7 @@ When compiling with `default-features = false`, eight widget-family features
 `widgets-media`, `widgets-canvas`, `widgets-chrome`, `widgets-pickers`) allow
 applications to compile out unreached widget kinds and their backend arms (B-1023).
 
-![Inventory of Native GUI widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)
+[![Inventory of Native GUI widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)](../../docs/screenshots/blog/widget-vocabulary.png)
 *Figure 5.1: The core widget vocabulary rendered as native OS controls (blog/widget-vocabulary).*
 
 For current per-kind options and captioned native previews, use the

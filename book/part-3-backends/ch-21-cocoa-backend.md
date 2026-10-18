@@ -26,8 +26,8 @@ split-view ratios are computed, and where the exact boundaries of support lie.
 **In this chapter:**
 
 - Where the lane stands: current matrix status, gates, and evidence tiers.
-- The complete 33-variant `WidgetKind` AppKit mapping table, including the
-  not-yet-mapped `RichText` row.
+- The complete 33-variant `WidgetKind` AppKit mapping table, from standard controls
+  to `RichText` and `MetalCanvas`.
 - Event-bridge architecture: `NativeGuiActionTarget`, delegates, notification observers, and the event pump.
 - A worked event trace: from physical hardware mouse-down to `UiEvent::Clicked`.
 - Memory management and lifetime discipline in an Objective-C runtime world.
@@ -97,7 +97,7 @@ The operational reality of the backend is summarized in Table 21.1:
 | Dependencies | `objc2 = "0.6.4"`, `objc2-foundation = "0.3.2"`, `objc2-app-kit = "0.3.2"` (migrated in `B-632`; deprecated `cocoa`/`objc` removed) | `B-150`, `B-632` |
 | Widget coverage | Cocoa core and collection controls map to native views; support remains capability-specific, with current gaps listed in the testing matrix | `MATRIX-007`, `B-719` |
 | Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/native-gui/tests/cocoa_contracts.rs`), and 73/74 screenshot examples captured (98.6%) | `MATRIX-007`, `B-645`, `B-976`, `B-1155` |
-| Parity gate | Core verified on Apple Silicon; two Vulkan cells remain unsupported, and screenshot presence does not prove all shared capabilities | `MATRIX-007`, `B-976`, `B-719` |
+| Parity gate | Core verified on Apple Silicon; only one Vulkan cell (`gui_widget_vulkan_canvas`) remains unsupported while `gui_gpu_paint` is captured via `MetalCanvas` (73/74 captures, 98.6%) | `MATRIX-007`, `B-976`, `B-1155` |
 | Documentation | `docs/platforms/macos.md` (normative spec, AppKit mappings, test plan, bounty ledger) | `B-152` |
 
 When documentation or release notes state that a control is supported on macOS, it means the
@@ -159,11 +159,9 @@ exhaustive mapping across all 33 `WidgetKind` variants:
 | `ColorDialog` | `NSButton` + shared `NSColorPanel` | Button target-action opens the panel; panel `changeColor:` | Push button that opens the shared color panel. Emits live `ColorChanged`, then exactly one `ColorSelected` when the panel closes (`Some` if edited, else `None`) (B-691). |
 | `FontDialog` | `NSButton` + shared `NSFontPanel` | Button target-action opens the panel; `changeFont:` | Push button that opens the shared font panel. Emits live `FontChanged` (size clamped), then exactly one `FontSelected` when the panel closes (B-691). |
 | `Calendar` | `NSDatePicker` (`NSDatePickerStyleClockAndCalendar`) | `NSDatePickerElementFlagYearMonthDay`, `setDateValue:`, `setMinDate:`/`setMaxDate:` | Graphical date-only calendar (no clock/time elements), with one selected date, bounds, and weekday convention. `CalendarDateSelected` fires on selection; `CalendarMonthChanged` fires only when the selection crosses a month. Multi-date selection is a typed refusal (B-716). |
-| `RichText` | *Not yet mapped* | — | The styled-run editor (MD-003a, B-795) has no Cocoa mapping in `crates/native-gui-cocoa`; Win32 and Mock implement it. The table keeps its honesty rule: every variant gets a row, including unverified ones. |
+| `RichText` | `NSScrollView` + `NSTextView` | Attached `NativeGuiRichTextDelegate`, `apply_rich_text_runs` with `NSMutableAttributedString` | The styled-run editor (MD-003a, B-798) maps to an `NSTextView` configured for rich-text editing, with formatted runs of bold, italic, underline, strikethrough, foreground, and background colors. |
 
-Every one of the 33 `WidgetKind` variants is accounted for — including `RichText`, listed as
-not-yet-mapped rather than omitted. There are no silent omissions or default
-fallbacks that produce unmapped dummy pointers.
+Every one of the 33 `WidgetKind` variants is accounted for — with full native AppKit mappings across controls, dialogs, collections, and GPU surfaces. Unknown future kinds degrade safely to a plain `NSView`.
 
 | NSBox Frame | NSTextField Input | NSPopUpButton Dropdown |
 |:---:|:---:|:---:|
@@ -177,10 +175,12 @@ fallbacks that produce unmapped dummy pointers.
 
 AppKit's communication model relies heavily on Objective-C target/action selectors and delegate
 protocols. Because Rust closures and traits cannot be directly passed as Objective-C function
-pointers without formal FFI dispatchers, `MacosBackend` registers four runtime Objective-C
-classes via `objc::declare::ClassDecl`.
+pointers without formal FFI dispatchers, `MacosBackend` registers eleven runtime Objective-C
+classes through a crate-local `ClassDecl` builder over `objc2::runtime::ClassBuilder`.
 
 ### 3.1 The Registered Bridge Classes
+
+The backend registers eleven runtime classes covering delegates, observers, targets, and view subclasses:
 
 1. **`NativeGuiActionTarget`**:
    Inherits from `NSObject`. Implements action selectors invoked by control clicks:
@@ -188,18 +188,20 @@ classes via `objc::declare::ClassDecl`.
      `UiEvent::Clicked`. For menu items, emits `UiEvent::MenuItemSelected`. For link labels,
      looks up registered target URLs and emits `UiEvent::LinkActivated`. For file dialogs,
      launches `NSOpenPanel` and emits `UiEvent::SelectionChanged`.
-   - `nativeGuiHandleImageActivated:(id)sender`: Invoked by a double-click gesture recognizer on an
-     `NativeGuiImageView`, emitting `UiEvent::Activated { widget_id, index: None }`.
    - `validateToolbarItem:(id)item -> BOOL`: Evaluates dynamic toolbar item enablement based on
      the internal `ToolbarWiring` registry.
 
-2. **`NativeGuiWindowDelegate`**:
+2. **`NativeGuiPickerTarget`**:
+   Inherits from `NSObject`. Bridges `NSColorPanel` (`changeColor:`) and `NSFontPanel` (`changeFont:`)
+   callbacks into live `ColorChanged` and `FontChanged` events, followed by final selection events on close (`B-691`).
+
+3. **`NativeGuiWindowDelegate`**:
    Inherits from `NSObject`. Conforms to `NSWindowDelegate`:
    - `windowWillClose:(id)notification`: Reads `nativeGuiWidgetId` ivar and posts `UiEvent::WindowClosed`.
    - `windowDidResize:(id)notification`: Reads the new window content frame bounds and posts
      `UiEvent::WindowResized { widget_id, width, height }`.
 
-3. **`NativeGuiTableBridge`**:
+4. **`NativeGuiTableBridge`**:
    The workhorse for collection widgets (`ListView`, `DataList`, `DataGrid`, `TreeView`).
    Implements both `NSTableViewDataSource` / `NSTableViewDelegate` and
    `NSOutlineViewDataSource` / `NSOutlineViewDelegate`:
@@ -212,10 +214,32 @@ classes via `objc::declare::ClassDecl`.
    - `tableView:pasteboardWriterForRow:` / `acceptDrop:`: Implements inter-row drag and drop via
      custom `rs.nativegui.table-row` pasteboard items.
 
-4. **`NativeGuiAppearanceObserver`**:
+5. **`NativeGuiRichTextDelegate`**:
+   Inherits from `NSObject`. Conforms to `NSTextViewDelegate`, intercepting text storage edits to emit
+   `TextChanged` and preserve styled formatting runs (`B-798`).
+
+6. **`NativeGuiToolbarDelegate`**:
+   Inherits from `NSObject`. Dispatches toolbar item activations and mode toggles.
+
+7. **`NativeGuiCompletionDelegate`**:
+   Inherits from `NSObject`. Coordinates auto-completion choices for single-line text entries.
+
+8. **`NativeGuiAppearanceObserver`**:
    Observes distributed system notifications (`AppleInterfaceThemeChangedNotification`). Reads
    `[NSApp effectiveAppearance]` and posts `UiEvent::ThemeChanged { mode }` when the user
    switches macOS system appearance between Light and Dark mode (CAP-004c).
+
+9. **`NativeGuiDisplayObserver`**:
+   Observes `NSApplicationDidChangeScreenParametersNotification` to handle Retina scale changes and
+   multi-monitor display arrangement changes.
+
+10. **`NativeGuiCanvasView`**:
+    Subclasses `NSView` with an overridden `drawRect:` and flipped coordinates (`isFlipped -> YES`)
+    to execute scene drawing instructions and forward mouse/keyboard events.
+
+11. **`NativeGuiImageView`**:
+    Subclasses `NSImageView` with double-click gesture recognition, emitting
+    `UiEvent::Activated { widget_id, index: None }`.
 
 ### 3.2 The Staged Bridged Event Queue
 
@@ -731,8 +755,9 @@ Table 21.3 documents the exact capability boundary on macOS today:
 |---|---|---|
 | `WidgetKind::VulkanCanvas` | `Err(GuiError::UnsupportedCapability("vulkan_surface"))` | Cocoa advertises no Vulkan host surface; MoltenVK is not bundled and the Vulkan-to-Metal fallback bridge (M17) remains planned. Native Metal content is supported through `WidgetKind::MetalCanvas`. |
 | `ToolbarOrientation::Vertical` | `Err(GuiError::UnsupportedCapability("toolbar_vertical"))` | `NSToolbar` is strictly window-pinned and horizontal in AppKit. |
-| `DataGrid` Frozen Panes | `Err(GuiError::UnsupportedCapability("data_grid_frozen_panes"))` | `NSTableView` has no native frozen columns or split-pane pinning mechanism. |
-| `Canvas` IME Composition | Silent text commit | `CompositionChanged` preedit events await full `NSTextInputClient` conformance (B-155). |
+| `DataGrid` Frozen Rows | Supported (`rows > 0, cols == 0`) | `NSTableView` floats leading rows as group rows so they stay visible during vertical scrolling. |
+| `DataGrid` Frozen Columns | `Err(GuiError::UnsupportedCapability("set_data_grid_frozen_panes with frozen columns on macOS (NSTableView cannot freeze columns)"))` | `NSTableView` scrolls columns as a single coordinate plane and provides no column-freezing primitive. |
+| `Canvas` IME Composition | Silent text commit | `CompositionChanged` preedit events await dedicated `NSTextInputClient` conformance (untracked future work); text input commits characters directly via `keyDown:`. |
 
 ---
 
@@ -775,8 +800,9 @@ in PR descriptions and backlog claims.
   optional `cocoa-backend` Cargo feature, powered by modern `objc2`.
 - Cocoa maps core and collection controls to authentic AppKit views; support is
   capability-specific, and unsupported surfaces remain explicit in `MATRIX-007`.
-- Event handling uses four registered Objective-C classes (`NativeGuiActionTarget`, `NativeGuiWindowDelegate`,
-  `NativeGuiTableBridge`, `NativeGuiAppearanceObserver`) that stage callbacks into a thread-local queue to
+- Event handling uses eleven registered Objective-C classes (action, picker, completion, rich-text,
+  toolbar, and table delegates; window, appearance, and display observers; canvas and image view subclasses)
+  built with `ClassDecl` over `objc2::runtime::ClassBuilder` that stage callbacks into a thread-local queue to
   prevent re-entrancy deadlocks.
 - All target and delegate references in AppKit are weak; `MacosBackend` explicitly manages and
   retains bridge objects in `NativeWidget` and `CollectionEntry`.

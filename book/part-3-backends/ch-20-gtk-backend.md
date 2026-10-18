@@ -93,10 +93,12 @@ The backend's `create_widget` is a match over `WidgetKind`. The verified mapping
 | `DataGrid` | custom-painted `gtk::DrawingArea` grid backed by `DataGridModel` | gesture-based cell events (see below) |
 | `TextInput` | `gtk::Entry` | `changed` → `TextChanged`; `activate` → `TextSubmitted` |
 | `TextArea` | `gtk::TextView` in a scrolled window | buffer changes → `TextChanged` |
+| `RichText` | `gtk::TextView` in a scrolled window | buffer changes → `TextChanged`; `set_rich_text_runs` applies styled `GtkTextBuffer` tags |
 | `ComboBox` | `gtk::DropDown` over a `StringList` | `selected` notify → `SelectionChanged` (with index) |
 | `ProgressBar` | `gtk::ProgressBar` | — |
 | `Canvas` | `gtk::DrawingArea` | drawing func replays the scene; controllers emit pointer/key events |
 | `VulkanCanvas` | `gtk::DrawingArea` + native window handle | CAP-026 reports `vulkan_surface`; handles are surfaced for Wayland/X11 surface creation; `draw_demo_cube` paints a cairo fallback cube on the area's draw func and hides the host child window while it owns the canvas |
+| `MetalCanvas` | *None* (unsupported on Linux) | Returns `Err(GuiError::UnsupportedCapability("metal_surface"))`; Apple-only hardware surface |
 | `FileChooserDialog` | `gtk::Button` opening `gtk::FileDialog` (`open`/`select_folder`) | selection → `SelectionChanged` |
 | `AlertDialog` | `gtk::Button` opening `gtk::AlertDialog` | severity title becomes the dialog heading, the message its body |
 | `Toolbar` | `gtk::Box` of `ToggleButton`s + cross-axis `Separator`s, tool icons from the portable art provider (`gtk::Image` over the resolved raster, B-483) | clicks → `ToolActivated`/`ToolToggled` (radio exclusivity via the shared model), hover → `ToolHovered`, right-click → `ToolContext` (B-391); `ToolDisplay` picks icon, label, or both; an orientation switch re-lays the box (B-435) |
@@ -207,11 +209,12 @@ A few mappings deserve a note because they reveal design decisions:
   GTK follows the locale's week start and does not enforce selectable bounds,
   support range/multiple selection or clearing, or report month-navigation
   events. Those requests return named `UnsupportedCapability` errors where the
-  setter can identify them. B-722 remains open for GTK runtime verification;
-  the Win32 mapping is tracked separately as B-723.
+  setter can identify them. GTK runtime calendar contracts are verified
+  with 435/435 assertions under Xvfb (shipped in B-722); the Win32 mapping is
+  tracked separately as B-723.
 - **`ColorDialog` and `FontDialog` do not exist on this lane yet.** They refuse the
-  kind with `UnsupportedWidget` until the native mappings land (tracked as `B-095`
-  and `B-097`), which is why the table above omits them.
+  kind with `UnsupportedWidget` until native implementations land (design contracts
+  authored in `B-095` and `B-097`), which is why the table above omits them.
 
 | Linux · GTK4 |
 |:---:|
@@ -307,7 +310,7 @@ use the GTK 4.14 API, so the GTK backend now requires GTK 4.14 or newer.
 > updated text and numeric values and observed `text-changed`, `accessible-value`,
 > focused-state, and announcement events. This verifies protocol-level delivery,
 > not Orca speech. The separate AT-SPI tree artifact for the canvas and button
-> example remains tracked under B-205.
+> example shipped under B-205 with complete protocol-level verification.
 
 ## Focus, clipboard, dialogs
 
@@ -401,13 +404,14 @@ Two habits keep this table accurate as the lane grows:
 - GTK maps more directly than Win32: one reference-counted object tree, synchronous
   signals, one main context; the backend queues normalized events instead of
   callbacks.
-- The verified mapping table covers the lane's mapped kinds — including the
-  `Toolbar` composition (B-435) — while `ColorDialog`/`FontDialog` still refuse the
-  kind until their native mappings land (B-095/B-097); `TreeView` (indented rows) and
-  `DataGrid` (model-backed custom painting) are the composite cases with tracked
-  evolution.
+- The verified mapping table covers the lane's mapped kinds — including `RichText`
+  (`GtkTextView` with buffer text tags), `MetalCanvas` refusal, and the `Toolbar`
+  composition (B-435) — while `ColorDialog`/`FontDialog` still refuse the kind
+  until native mappings land (design contracts closed in B-095/B-097); `TreeView`
+  (indented rows) and `DataGrid` (model-backed custom painting) are the composite
+  cases with tracked evolution.
 - Calendar currently covers single-date selection only; its bounds, week-start,
-  selection-mode, and month-change limits remain explicit in B-722.
+  selection-mode, and month-change limits are explicitly enforced and verified by B-722.
 - The loop: `gtk4::init`, queue-first `wait_event`, guarded main-context iteration,
   main-context wake hook for worker posts.
 - Styling is CSS: same tokens, different coverage than Win32 brushes — expect

@@ -80,10 +80,10 @@ and [counting-allocator table](../../docs/benchmarks/benchmark-results.md#widget
 give two different views of the same scaling question: how much work and storage
 does a larger view require?
 
-![Full Mock layout takes 0.040–0.043 ms for 598 widgets, 0.070–0.084 ms for 1,170, 1.02–1.19 ms for 9,558, and 1.19–1.34 ms for 10,002.](../../docs/visualizations/layout-time.svg)
+[![Full Mock layout takes 0.040–0.043 ms for 598 widgets, 0.070–0.084 ms for 1,170, 1.02–1.19 ms for 9,558, and 1.19–1.34 ms for 10,002.](../../docs/visualizations/layout-time.svg)](../../docs/visualizations/layout-time.svg)
 *Figure 26.2: Selected shared-layout median ranges, Windows 11 ARM64, 2026-09-13, under concurrent load. Pale bars start at zero; dark segments show reported median ranges, not confidence intervals. Nested labels mean depth × breadth.*
 
-![Live heap memory for flat Mock trees: 102 widgets 0.28 MiB, 1,002 widgets 3.21 MiB, and 10,002 widgets 35.83 MiB.](../../docs/visualizations/widget-graph-memory.svg)
+[![Live heap memory for flat Mock trees: 102 widgets 0.28 MiB, 1,002 widgets 3.21 MiB, and 10,002 widgets 35.83 MiB.](../../docs/visualizations/widget-graph-memory.svg)](../../docs/visualizations/widget-graph-memory.svg)
 *Figure 26.3: Counting-allocator live bytes converted to MiB, Windows 11 ARM64, 2026-09-13. The graph includes shared-model and Mock storage, not native controls or whole-process RSS.*
 
 Tree shape and widget count both matter. Do not infer native painting speed
@@ -109,7 +109,7 @@ hosts and dates, and both regenerate with the scripts below. Chapter 1 puts thos
 beside the comparator frameworks;
 this chapter is about how to trust them.
 
-![Bare-window release executables: Native GUI 0.67 MiB, egui 3.67 MiB, iced 8.88 MiB, and Tauri 6.70 MiB.](../../docs/visualizations/release-executable-size.svg)
+[![Bare-window release executables: Native GUI 0.67 MiB, egui 3.67 MiB, iced 8.88 MiB, and Tauri 6.70 MiB.](../../docs/visualizations/release-executable-size.svg)](../../docs/visualizations/release-executable-size.svg)
 *Figure 26.4: Single release executable sizes from [comparison.json](../../docs/benchmarks/comparison.json), Windows 11 ARM64, 2026-09-25. Zero-based linear MiB scale; runtime prerequisites such as WebView2 are excluded, so these bars are not total installation sizes.*
 
 Protocol rules that make such numbers fair game:
@@ -142,7 +142,7 @@ builds them; plus separate webview comparator cells for Electron) and rewrites
 On the reference host, read the medians alongside all five launches rather
 than hiding the sample spread behind a single bar:
 
-![Five launch samples per framework with median markers: Native GUI 443.5 ms, egui 1738.6 ms, iced 2011.2 ms, and Tauri 686.9 ms.](../../docs/visualizations/startup-samples.svg)
+[![Five launch samples per framework with median markers: Native GUI 443.5 ms, egui 1738.6 ms, iced 2011.2 ms, and Tauri 686.9 ms.](../../docs/visualizations/startup-samples.svg)](../../docs/visualizations/startup-samples.svg)
 *Figure 26.5: Bare-window time-to-window samples and medians from [comparison.json](../../docs/benchmarks/comparison.json), Windows 11 ARM64, 2026-09-25. Horizontal positions measure milliseconds; vertical offsets only separate dots. Tauri's visible shell is not proof that its web content is ready.*
 
 The raw samples span 960.5–7064 ms for iced and 1148.4–3933.1 ms for egui.
