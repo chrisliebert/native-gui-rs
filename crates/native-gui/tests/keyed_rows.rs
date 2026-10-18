@@ -219,4 +219,3 @@ fn test_5k_datagrid_incremental_updates_and_seam_contract() {
     assert!(matches!(&ops[0], native_gui::RowOp::Move { from_index: 0, to_index: 50, key: RowKey(0) }));
     assert_eq!(ui.widget(grid).unwrap().data_grid_rows[50][0], "r0c0");
 }
-
