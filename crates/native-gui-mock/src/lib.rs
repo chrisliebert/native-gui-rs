@@ -350,6 +350,8 @@ pub struct MockBackend {
     /// Per-widget count of `set_data_list_items`/`set_data_grid_rows`
     /// applications (DX-009 keyed no-op assertions).
     pub row_writes: HashMap<WidgetId, usize>,
+    /// Row operations passed to `apply_row_delta`, in call order (PERF-016).
+    pub applied_row_ops: Vec<(WidgetId, Vec<native_gui_core::widgets::RowOp>)>,
     pub shown: Vec<WidgetId>,
     /// Widget that currently holds keyboard focus (CAP-002).
     pub focused: Option<WidgetId>,
@@ -2680,6 +2682,7 @@ impl Backend for MockBackend {
             _ => return Err(GuiError::UnsupportedWidget("apply_row_delta")),
         }
         *self.row_writes.entry(widget_id).or_insert(0) += 1;
+        self.applied_row_ops.push((widget_id, ops.to_vec()));
         Ok(())
     }
 

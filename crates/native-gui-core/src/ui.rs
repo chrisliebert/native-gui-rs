@@ -3301,30 +3301,34 @@ impl<B: Backend> Ui<B> {
         let mut applied_incrementally = false;
         if let Some(previous) = self.keyed_rows.get(&widget_id) {
             if let Some(ops) = crate::widgets::diff_row_ops(previous, rows, &delta) {
-                if self.backend.apply_row_delta(widget_id, &ops).is_ok() {
-                    if let Some(spec) = self.widgets.get_mut(&widget_id) {
-                        match spec.kind {
-                            WidgetKind::DataGrid => {
-                                let grid_rows = Arc::make_mut(&mut spec.data_grid_rows);
-                                crate::widgets::apply_row_ops_to_cells(grid_rows, &ops);
-                            }
-                            WidgetKind::DataList => {
-                                crate::widgets::apply_row_ops_to_items(&mut spec.data_list_items, &ops);
-                            }
-                            WidgetKind::ListView => {
-                                if !spec.list_columns.is_empty() {
-                                    crate::widgets::apply_row_ops_to_cells(&mut spec.list_rows, &ops);
-                                } else {
+                match self.backend.apply_row_delta(widget_id, &ops) {
+                    Ok(()) => {
+                        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                            match spec.kind {
+                                WidgetKind::DataGrid => {
+                                    let grid_rows = Arc::make_mut(&mut spec.data_grid_rows);
+                                    crate::widgets::apply_row_ops_to_cells(grid_rows, &ops);
+                                }
+                                WidgetKind::DataList => {
                                     crate::widgets::apply_row_ops_to_items(&mut spec.data_list_items, &ops);
                                 }
+                                WidgetKind::ListView => {
+                                    if !spec.list_columns.is_empty() {
+                                        crate::widgets::apply_row_ops_to_cells(&mut spec.list_rows, &ops);
+                                    } else {
+                                        crate::widgets::apply_row_ops_to_items(&mut spec.data_list_items, &ops);
+                                    }
+                                }
+                                _ => {}
                             }
-                            _ => {}
                         }
+                        if let Some(baseline) = self.keyed_rows.get_mut(&widget_id) {
+                            crate::widgets::apply_row_ops_to_rows(baseline, &ops);
+                        }
+                        applied_incrementally = true;
                     }
-                    if let Some(baseline) = self.keyed_rows.get_mut(&widget_id) {
-                        crate::widgets::apply_row_ops_to_rows(baseline, &ops);
-                    }
-                    applied_incrementally = true;
+                    Err(GuiError::UnsupportedCapability(_)) => {}
+                    Err(error) => return Err(error),
                 }
             }
         }

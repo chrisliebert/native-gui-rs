@@ -428,6 +428,15 @@ impl Backend for RefusingBackend {
         self.inner.set_data_list_items(widget_id, items)
     }
 
+    fn apply_row_delta(
+        &mut self,
+        widget_id: WidgetId,
+        ops: &[native_gui_core::widgets::RowOp],
+    ) -> GuiResult<()> {
+        self.check("apply_row_delta")?;
+        self.inner.apply_row_delta(widget_id, ops)
+    }
+
     fn set_data_grid_rows(
         &mut self,
         widget_id: WidgetId,
@@ -1206,4 +1215,34 @@ fn test_tx_set_list_columns_and_rows() {
     let res = ui.set_list_rows(id, &new_rows);
     assert!(res.is_err());
     assert_eq!(ui.widget(id).unwrap().list_rows, initial_rows);
+}
+
+#[test]
+fn test_tx_set_rows_keyed_apply_row_delta_failure_rolls_back_cleanly() {
+    let mut ui = Ui::new(RefusingBackend::default());
+    let grid = ui.create(WidgetKind::DataGrid, None).unwrap();
+    let initial_rows = vec![
+        native_gui_core::RowSet::new(1, &["A1", "B1"]),
+        native_gui_core::RowSet::new(2, &["A2", "B2"]),
+    ];
+    ui.set_rows_keyed(grid, &initial_rows).expect("initial rows set");
+
+    let updated_rows = vec![
+        native_gui_core::RowSet::new(1, &["A1_modified", "B1"]),
+        native_gui_core::RowSet::new(2, &["A2", "B2"]),
+    ];
+
+    ui.backend_mut().refuse("apply_row_delta");
+    let res = ui.set_rows_keyed(grid, &updated_rows);
+    assert!(res.is_err());
+
+    // Spec rows and state must remain untouched
+    let spec = ui.widget(grid).unwrap();
+    assert_eq!(
+        spec.data_grid_rows.as_ref(),
+        &vec![
+            vec!["A1".to_string(), "B1".to_string()],
+            vec!["A2".to_string(), "B2".to_string()],
+        ]
+    );
 }
