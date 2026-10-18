@@ -127,6 +127,40 @@ axis; their capability/status is not inferred from the initial feasibility
 queue. W4 is not admitted by this freeze. Optional W5/W6 comparator records
 outside Native GUI/Tauri must remain not-run.
 
+## Analysis calibration and pre-registration (BENCH-001/1.1.0)
+
+B-1235 adds the additive contract section 8 (`analysis_pre_registration`). The
+report verifies the pinned manifest digest before emitting any analysis block:
+
+- `preregistration_payload()` projects exactly the fields named by
+  `hash_scope`; `manifest_sha256` is excluded from its own hash.
+- `verify_preregistration()` recomputes the canonical SHA-256 and rejects a
+  drifted or missing pin. The report records
+  `preregistration_verified: true` only when it matches.
+
+Per-host A/A calibration is a separate artifact passed with
+`--aa-input <aa.json>` (schema `BENCH-001/aa-calibration/1`). It must carry the
+bundle's exact host metadata, conditions, and at least 20 pairs
+(`block`, `framework`, `first`, `second`). The report emits the nearest-rank
+95th-percentile relative pair difference (`aa_noise`), median, max, and
+absolute p95. Fewer than 20 valid pairs yields `insufficient-pairs` with no
+numeric floor. A fixture with `synthetic: true` is labelled
+`synthetic-fixture` and never presented as host evidence.
+
+The paired-design MDE (`paired_mde`) is a sensitivity statement, not a
+significance test: with alpha 0.05 and power 0.8 it reports
+`multiplier * sd(block differences) / sqrt(blocks)`, and returns no finite MDE
+for fewer than two blocks or zero variance. Inference remains the seeded
+paired randomization test.
+
+Frozen-contract pins must be refreshed whenever the additive sections change;
+the current pins cover the 1.1.0 addenda. Run the fixture tests with:
+
+```sh
+python3 -m unittest discover -s scripts/benchmarks/reporting -p 'test_*.py' -v
+python3 scripts/benchmarks/reporting/report.py --check-contract
+```
+
 ## Estimators and gates
 
 - Actions use nearest-rank per-launch p50/p95/p99. Campaign estimates are medians
