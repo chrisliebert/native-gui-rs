@@ -2,7 +2,7 @@
   "servers": {
     "rustAnalyzer": {
       "type": "stdio",
-      "command": "${userHome}/.cargo/bin/rust-analyzer-mcp",
+      "command": "rust-analyzer-mcp",
       "cwd": "${workspaceFolder}"
     },
     "native-gui": {

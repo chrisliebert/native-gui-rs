@@ -21,6 +21,7 @@ The format is based on Keep a Changelog.
 - Documented the WebAssembly and terminal lanes in *The Native Contract*: new Chapter 41, the full widget-to-DOM and cell-grid mappings, the five-lane screenshot contract, and the evidence limits (`B-1181`..`B-1200`).
 
 ### Fixed
+- Restored the `rustAnalyzer` editor MCP server on Windows: `.vscode/mcp.json` starts `rust-analyzer-mcp` by name instead of the `${userHome}/.cargo/bin/...` path expression, which the Copilot agent host forwarded unexpanded and failed to spawn with `os error 123`. The wiring note in `tools/mcp/README.md` documents the rule and the absolute-path fallback for a custom `CARGO_HOME`.
 - Fixed the web runner to dispatch through `Ui::dispatch_events_with`, so pre-dispatch layout/focus work, async command draining, and registered callbacks run in browser apps.
 - Creation-time parents (`WidgetSpec::parent` / `with_parent`) now behave like `attach`: the parent is validated before any widget is allocated, the native lane is actually asked to parent the control (GTK and Cocoa previously built it unparented and could never show it), and a lane refusal rolls the widget back instead of leaving an orphan edge (`BUG-001`).
 - `Ui::attach`/`reparent` are now atomic against backend refusal: the shared model and layout index record the edge only after the lane accepts it, so a rejected attach can no longer leave a phantom parent or a duplicate index entry (`BUG-001`).
