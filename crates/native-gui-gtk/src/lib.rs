@@ -2227,6 +2227,7 @@ enum NativeWidget {
     SpinBox(gtk::SpinButton),
     Separator(gtk::Separator),
     Tabs(gtk::Notebook),
+    #[cfg(feature = "widgets-media")]
     Image(gtk::Picture),
     DatePicker(NativeDatePicker),
     LinkLabel(gtk::LinkButton),
@@ -2330,6 +2331,7 @@ impl NativeWidget {
             NativeWidget::SpinBox(_) => WidgetKind::SpinBox,
             NativeWidget::Separator(_) => WidgetKind::Separator,
             NativeWidget::Tabs(_) => WidgetKind::Tabs,
+            #[cfg(feature = "widgets-media")]
             NativeWidget::Image(_) => WidgetKind::Image,
             NativeWidget::DatePicker(_) => WidgetKind::DatePicker,
             NativeWidget::LinkLabel(_) => WidgetKind::LinkLabel,
@@ -2374,6 +2376,7 @@ impl NativeWidget {
             NativeWidget::SpinBox(value) => value.upcast_ref(),
             NativeWidget::Separator(value) => value.upcast_ref(),
             NativeWidget::Tabs(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-media")]
             NativeWidget::Image(value) => value.upcast_ref(),
             NativeWidget::DatePicker(value) => value.button.upcast_ref(),
             NativeWidget::LinkLabel(value) => value.upcast_ref(),
@@ -3942,6 +3945,7 @@ mod text_completion {
 /// typed capability error instead of approximating; the candidate mapping
 /// (`ContentFit::ScaleDown` plus `set_can_shrink(false)`) needs Linux-lane
 /// verification before it can be claimed.
+#[cfg(feature = "widgets-media")]
 fn apply_image_fit(picture: &gtk::Picture, fit: ImageFit) -> GuiResult<()> {
     let content_fit = match fit {
         ImageFit::Contain => gtk::ContentFit::Contain,
@@ -4549,6 +4553,7 @@ impl Backend for GtkBackend {
                 });
                 NativeWidget::Tabs(notebook)
             }
+            #[cfg(feature = "widgets-media")]
             WidgetKind::Image => {
                 let picture = gtk::Picture::new();
                 if let Some(source) = &spec.image_source {
@@ -6193,7 +6198,6 @@ impl Backend for GtkBackend {
             | NativeWidget::SpinBox(_)
             | NativeWidget::Separator(_)
             | NativeWidget::Tabs(_)
-            | NativeWidget::Image(_)
             | NativeWidget::ListView(_)
             | NativeWidget::TreeView(_)
             | NativeWidget::VulkanCanvas(_)
@@ -6202,6 +6206,10 @@ impl Backend for GtkBackend {
             | NativeWidget::Canvas(_)
             | NativeWidget::Toolbar(_)
             | NativeWidget::Calendar(_) => {
+                return Err(GuiError::UnsupportedWidget("set_text"));
+            }
+            #[cfg(feature = "widgets-media")]
+            NativeWidget::Image(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
         }
@@ -6903,6 +6911,7 @@ impl Backend for GtkBackend {
         // B-547: on an image the explicit size is the floor; keep the picture
         // shrinkable so a loaded texture's natural size cannot override the
         // request (B-459's no-collapse protection is the request itself).
+        #[cfg(feature = "widgets-media")]
         if let NativeWidget::Image(picture) = widget {
             picture.set_can_shrink(true);
         }
@@ -7003,6 +7012,7 @@ impl Backend for GtkBackend {
                 },
             );
         }
+        #[cfg(feature = "widgets-media")]
         if let NativeWidget::Image(picture) = widget {
             picture.set_can_shrink(true);
         }
@@ -7800,7 +7810,9 @@ impl Backend for GtkBackend {
         };
 
         widget.ensure_property(WidgetProperty::ImageSource)?;
+        let _ = source;
 
+        #[cfg(feature = "widgets-media")]
         if let NativeWidget::Image(image) = widget {
             load_image_texture(image, source)?;
             return Ok(());
@@ -7815,7 +7827,9 @@ impl Backend for GtkBackend {
         };
 
         widget.ensure_property(WidgetProperty::ImageFit)?;
+        let _ = fit;
 
+        #[cfg(feature = "widgets-media")]
         if let NativeWidget::Image(image) = widget {
             return apply_image_fit(image, fit);
         }
@@ -10001,6 +10015,7 @@ mod tests {
     /// failure that rendered the Linux image captures blank. Unreadable
     /// sources surface as typed errors instead of an empty widget.
     #[test]
+    #[cfg(feature = "widgets-media")]
     fn image_source_pins_the_natural_size() {
         let mut backend = backend();
         let image = create(&mut backend, 60, WidgetKind::Image, None);
@@ -10048,6 +10063,7 @@ mod tests {
     /// natural size and overflow the grid. The test mirrors the gallery's
     /// scrolled grid (a vertical container with horizontal scroll).
     #[test]
+    #[cfg(feature = "widgets-media")]
     fn image_explicit_size_beats_the_natural_size_pin() {
         use gtk::prelude::*;
 

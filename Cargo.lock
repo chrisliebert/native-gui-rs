@@ -1151,6 +1151,7 @@ dependencies = [
  "native-gui-core",
  "native-gui-gtk",
  "native-gui-mock",
+ "native-gui-web",
  "native-gui-win32",
  "objc2",
  "pretty_assertions",

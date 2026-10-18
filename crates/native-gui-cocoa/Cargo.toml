@@ -19,7 +19,20 @@ objc2-foundation = { workspace = true }
 objc2-app-kit = { workspace = true }
 
 [features]
+default = ["full"]
+full = [
+    "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
+    "widgets-media", "widgets-canvas", "widgets-chrome", "widgets-pickers",
+]
 # B-906/B-909: opt-in live E2E adapter. Enables the `Backend::e2e_*`
 # overrides in src/lib.rs, which surface semantic-native operations and live
 # readback for widgets that are mapped and allocated.
 e2e = []
+widgets-text = ["native-gui-core/widgets-text"]
+widgets-choice = ["native-gui-core/widgets-choice"]
+widgets-range = ["native-gui-core/widgets-range"]
+widgets-data = ["native-gui-core/widgets-data"]
+widgets-media = ["native-gui-core/widgets-media"]
+widgets-canvas = ["native-gui-core/widgets-canvas"]
+widgets-chrome = ["native-gui-core/widgets-chrome"]
+widgets-pickers = ["native-gui-core/widgets-pickers"]
