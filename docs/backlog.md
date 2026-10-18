@@ -930,6 +930,24 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
   - Monograph audit items: `B-1258`..`B-1269`.
 - **Iteration 1 Result:** All claimed host-dispatchable items completed and verified. Clean host quiescence.
 
+## Concurrent workstream dispatch (2026-10-18, Wave 71) — Core PERF-016 & Book Status Ledger Drain
+
+- **Mode:** rolling drain, concurrency ceiling N=12 (operator request `/dispatch-wave 12`).
+- **Host:** Windows (`x86_64-pc-windows-msvc`).
+- **Completed & Verified in Preflight:**
+  - `B-1164` (P2, Win32 gallery capture cells): closed `done`. Re-captured 6 B-1147 widget examples and 5 updated app examples on native Windows host with the B-1232 non-client border fix; updated baselines/windows.json. Verified: visual_regression.py --lanes windows (75/75 passed), update_screenshot_gallery.py --verify (0 errors), check_all.py (26/26 passed). Status -> `done`.
+  - `B-1263` (P2, BOOK-006 navigation chain): closed `done`. Reconciled entire book navigation chain (Next/Previous links) to strictly follow book/SUMMARY.md across all chapters; updated part introductions for Part II and Part IV; aligned Chapter 4 and SUMMARY lane vocabulary; and explicitly standardized apps/native-gui-examples path conventions. Verified: python scripts/check_book.py (0 issues), python scripts/check_all.py (26/26 passed), git diff --check (clean). Status -> `done`.
+- **Lanes & Scope Reservations:**
+  - **Lane L1 `perf-row-delta`** (B-1249, P2): `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/tests/**`, `crates/native-gui-mock/src/lib.rs`. Implement backend row-delta seam (`Backend::apply_row_delta` or default fallback) so `set_rows_keyed` avoids full cell-matrix reconstruction on incremental changes.
+  - **Lane L2 `book-ledgers`** (B-1265, P2): `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`, `book/part-2-building-applications/ch-12-themes-styling-artprov.md`, `book/part-2-building-applications/ch-16-persistence-settings.md`, `book/part-3-backends/ch-20-gtk-backend.md`, `book/part-3-backends/ch-21-cocoa-backend.md`, `book/part-4-quality/ch-28-advanced-controls.md`, `book/part-5-case-studies/ch-35-road-ahead.md`, `book/meta/OUTLINE.md`, `book/meta/polish-log.md`. Resync stale status claims to archived truth per findings CH10-F1, CH12-F2/F5, CH16-F1, CH20-F1, CH21-F1/F5/F6, CH28-F1, CH35-F1/F2/F3.
+- **Pending/Gated Work (explicitly classified):**
+  - **Host-gated (benchmarks):** B-776, B-777, B-778, B-780, B-781, B-784, B-785, B-1236 (gated on dedicated quiesced Linux host and benchmark tooling per B-752).
+  - **Host-gated (macOS):** B-1165 (macOS gallery captures), B-1231 (macOS Cocoa gallery defects).
+  - **Host-gated (Linux GTK):** B-1272 (Linux GTK gallery asset staleness), B-1273 (Linux GTK canvas sizing gutter defect), B-1274 (Linux GTK capture automation).
+  - **Parent trackers & dependencies:** B-573, B-575, B-576 (parent trackers), B-1047 (Phase 2 drag sessions, depends on typed image resource B-1048).
+  - **Cross-cutting architectural refactor:** B-1023 (widget-family feature slicing across core and all backends; queued behind B-1249 core work).
+  - **Specialized workflow:** B-1148 (go-live phase 1 private quarantine managed under `/go-live`).
+
 
 | ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |
 |----|----------|------|--------|--------|------------|------|----------------|
