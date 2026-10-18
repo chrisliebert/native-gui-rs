@@ -28,6 +28,7 @@ keyboard handlers will and will not observe.
 Menus are not widgets, and the library models them accordingly: three values cross
 the seam, defined in `crates/native-gui-core/src/menus.rs`:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 pub struct MenuId(pub u64);        // a menu container (the bar or a submenu)
 pub struct MenuItemId(pub u64);    // a selectable item

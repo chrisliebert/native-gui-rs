@@ -95,6 +95,7 @@ and menu item ids in, your own message type out.
 
 Define your messages first — an ordinary enum, `Clone + 'static`:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::prelude::*;
 
@@ -261,6 +262,7 @@ proposals* processed by your core, and write back only what the core decided —
 
 Every modern example begins with one line:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::prelude::*;
 ```

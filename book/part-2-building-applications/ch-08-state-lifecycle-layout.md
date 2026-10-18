@@ -37,6 +37,7 @@ still letting you use all your cores for the work that is not UI.
 `crates/native-gui-core/src/state.rs` provides a small observable value: `Signal<T>` holds a value and
 notifies subscribers when the value changes.
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::state::Signal;
 
@@ -259,6 +260,7 @@ to the same `create`/`attach`/`set_*` calls and bind ids in your scope. `ui!` ta
 literals (it is a static tree, not a template language), and any node may carry an
 attribute group that maps one-to-one onto the `Ui::set_*` API:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::backend::mock::MockBackend;
 use native_gui::{Color, Ui};

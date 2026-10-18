@@ -505,6 +505,7 @@ side-by-side panes.
 
 The Cocoa backend normalizes split behavior via `plan_split`:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 fn plan_split(extent: i32, divider: i32, ratio: u8) -> (i32, i32) {
     let free = (extent - divider.max(0)).max(2);
@@ -714,6 +715,7 @@ succeeds. Do not equate that refusal repair with Finder file-delivery support
 The library never fakes a capability or fails silently. When a platform or control cannot
 honor a request, it returns a typed error:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 pub enum GuiError {
     UnsupportedWidget(&'static str),

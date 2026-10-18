@@ -20,6 +20,7 @@ what actually happens when the window appears.
 This is the starter-template listing from `starter-template/src/main.rs`, adapted
 for the book as the canonical "first app" of the project:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::prelude::*;
 
@@ -198,6 +199,7 @@ actionable hint instead of blocking on a window that cannot appear.
 Nothing in the API panics on ordinary failures. Widget operations return
 `GuiResult<T>` — `Result<T, GuiError>` — and `GuiError` names what went wrong:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 pub enum GuiError {
     WidgetNotFound(u64),
@@ -229,6 +231,7 @@ shows the patterns.
 `app::run` is a convenience, not the API. Everything it does sits on top of the same
 public primitives you can drive yourself:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::backend::mock::MockBackend;
 use native_gui::{ContainerDirection, Ui, WidgetKind};

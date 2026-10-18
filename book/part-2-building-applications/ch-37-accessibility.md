@@ -292,6 +292,7 @@ The following table documents the verified accessibility status across all suppo
 
 A major advantage of the *Native GUI* architecture is that accessibility metadata is not locked inside an OS display server; it exists directly on `WidgetSpec`. You can verify that your application has labeled all required controls using the headless `MockBackend` in standard unit tests:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 #[cfg(test)]
 mod tests {

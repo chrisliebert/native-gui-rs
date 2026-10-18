@@ -66,6 +66,7 @@ flowchart TD
 The core file deliberately has **no `Native GUI` dependency**. Look at the header
 of `examples/common/text_editor_core.rs`:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 //! Backend-agnostic notepad document model (review item R-01, backlog
 //! B-039; polish pack APP-001, backlog B-274). Pure Rust — no

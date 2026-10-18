@@ -300,6 +300,7 @@ invent one:
 - **Runtime switching** — `set_locale` returns whether the locale changed; your
   application re-renders the strings it owns from the new lookups.
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::i18n::{Locale, Localizer, MessageCatalog, PluralCategory};
 
@@ -393,6 +394,7 @@ and Urdu (`ur`)—introduce two distinct layout challenges:
 
 The helper `is_rtl_locale(locale: &Locale) -> bool` inspects the primary language subtag:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::i18n::{Locale, is_rtl_locale};
 
@@ -419,6 +421,7 @@ the text span in Unicode directional isolates:
 - **First Strong Isolate (FSI, `U+2067`)** or **Left-to-Right Isolate (LRI, `U+2066`)** at the start.
 - **Pop Directional Isolate (PDI, `U+2069`)** at the end.
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::i18n::{Locale, isolate_text};
 
@@ -558,6 +561,7 @@ Apple's CoreText maintains internal font cascade lists linked to `.AppleSystemUI
 When configuring custom typography through `FontDescriptor` (or using `FontDialog`, B-097),
 always specify the preferred typeface family name without attempting to force universal coverage:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::pickers::{FontDescriptor, FontWeight};
 

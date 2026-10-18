@@ -333,6 +333,7 @@ rebuilds as model changes — not as a refresh mechanism.
 Putting the chapter together, here is the file manager's grid, condensed to its
 skeleton:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 // Core: Vec<Entry> + selection + sort
 // Widget: ListView (rows: kind glyph + name | size | modified)

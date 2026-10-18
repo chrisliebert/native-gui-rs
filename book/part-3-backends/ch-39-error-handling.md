@@ -192,6 +192,7 @@ if let Err(e) = document.save_to(&path) {
 
 Because `MockBackend` implements the full `Backend` trait contract, you can test your error-handling logic without simulating platform failures:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 #[test]
 fn test_unsupported_widget_property_rejection() {

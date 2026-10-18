@@ -38,6 +38,7 @@ By testing first against `MockBackend`, you eliminate 80% of GUI debugging overh
 
 The `MockBackend` (detailed in Chapter 18) is not merely a test stub; it is a **diagnostic oracle**. Because it runs headlessly without opening an OS display connection, you can programmatically inject sequences of events, run event loops step-by-step, and inspect the exact sequence of backend calls:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 #[test]
 fn diagnose_flaky_selection_flow() {

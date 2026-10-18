@@ -239,6 +239,7 @@ flowchart TD
 
 Before touching platform code, we define the portable model in `crates/native-gui-core/src/widgets.rs`:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ProgressMode {
@@ -250,6 +251,7 @@ pub enum ProgressMode {
 
 We add `progress_mode: ProgressMode` to `WidgetSpec`, expose `Ui::set_progress_mode(&mut self, id, mode)`, and write an `L1` unit test in `crates/native-gui-core/src/widgets.rs`:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 #[test]
 fn progress_bar_mode_transition_and_kind_guard() {

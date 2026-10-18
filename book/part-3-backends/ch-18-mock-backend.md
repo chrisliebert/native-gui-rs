@@ -143,6 +143,7 @@ Three levels of testing use Mock, and each has a canonical shape in this reposit
 Inline `#[cfg(test)]` modules in `crates/native-gui-core/src/widgets.rs` and `crates/native-gui-core/src/ui.rs` use
 `MockBackend::default()` to exercise setters, guards, and state:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 #[test]
 fn set_tree_items_populates_tree_view_and_rejects_others() {

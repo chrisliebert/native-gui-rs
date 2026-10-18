@@ -187,6 +187,7 @@ To eliminate this fragility and keep platform work in the library rather than sc
 
 Rather than assigning fixed pixel heights, `native_gui_builder::wysiwyg::layout` defines fixed proportional ratios that divide the available vertical container height:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 // From apps/native-gui-builder/src/wysiwyg/layout.rs (B-660)
 pub const PALETTE_HEIGHT_RATIO: f32 = 0.45;

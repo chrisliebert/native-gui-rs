@@ -162,6 +162,7 @@ after `remove` or `clear`; expansion, category-free projection, sibling insertio
 and serialization do not change them. Keep the id in your application state and use
 the projection only to decide what is visible:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::{ProjectionMode, PropertyModel};
 
@@ -262,6 +263,7 @@ After your model behaves correctly, a feature-enabled application can ask a back
 to host the family. The host is an existing widget id, and the returned capability
 record is the source of truth for the lane:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 #[cfg(feature = "property-grid")]
 fn inspect<B>(ui: &mut native_gui::Ui<B>, host: native_gui::WidgetId)

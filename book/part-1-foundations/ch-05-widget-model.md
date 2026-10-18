@@ -58,6 +58,7 @@ default, and the accessibility defaults. `WidgetKind` derives `Serialize` and
 `Deserialize`, so the vocabulary itself is data — the WYSIWYG builder's document
 format (Chapter 32) stores kinds by these exact names.
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::WidgetKind;
 
@@ -137,6 +138,7 @@ implements the mapping.
 
 Two construction idioms exist. The fluent builders shine in tests and descriptions:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::{Color, WidgetId, WidgetKind, WidgetSpec};
 
@@ -244,6 +246,7 @@ Every property mutation in the library is spelled `Ui::set_<property>`, and ever
 of them follows the same four-step shape. This is not a style preference; it is the
 mechanism that keeps four backends in step.
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 // The shape, from crates/native-gui-core/src/ui.rs:
 // 1. Find the widget                    → WidgetNotFound if absent
@@ -426,6 +429,7 @@ The widget model becomes concrete when you build something ordinary. A settings
 form shows the whole vocabulary cooperating — labels for static text, inputs for
 values, toggles for booleans, a picker for enumerations, a container for structure:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::prelude::*;
 
