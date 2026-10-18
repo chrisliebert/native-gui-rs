@@ -18,7 +18,6 @@ updating the book, or if you want to copy the pattern for your own project's doc
 | `.github/skills/book-update/SKILL.md` | The workflow an agent or contributor follows |
 | `scripts/check_book.py` | Structure/skeleton/link/outline checker; `--pages` accounting, `--self-test` fixtures |
 | `scripts/check_book_samples.py` | Rust-fence inventory; compiles only explicit standalone samples, never inferred fragments |
-| `meta/defense-*.md` | Board examinations and remediation records (2026-09-14) |
 | `AGENTS.md` (Book convention) | Makes book maintenance a project requirement |
 
 ## The maintenance workflow

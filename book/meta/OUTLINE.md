@@ -170,12 +170,10 @@ Part rows include their part-intro pages. Section figures are directory sums
 > The total carries an intentional overhang above 500 pages so that polish (which
 > tightens prose) and maintenance (which adds new capabilities) both have room.
 
-**Review record (2026-09-14).** A PhD-style board examination of this manuscript and
-its applied remediations live in `meta/defense-examination-2026-09-14.md` and
-`meta/defense-remediation-2026-09-14.md`. Finding BD-01's expansion program is
-tracked as `B-377`; the sample-verification harness spike as `B-378`; the board's
-follow-up audit as `B-379`; the book checker (`scripts/check_book.py`) is wired into
-CI hygiene and contributor flows.
+**Review record (2026-09-14).** The manuscript's structural review is tracked in the
+backlog: the expansion program as `B-377`, the sample-verification harness spike as
+`B-378`, and the follow-up audit as `B-379`. The book checker
+(`scripts/check_book.py`) is wired into CI hygiene and contributor flows.
 
 ## Adding a chapter
 
