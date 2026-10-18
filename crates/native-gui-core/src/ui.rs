@@ -5097,13 +5097,14 @@ impl<B: Backend> Ui<B> {
 
     /// Replaces the active theme (CAP-004).
     ///
-    /// The resolved theme is stored on the `Ui` record even when the backend
-    /// cannot apply it yet; the backend error is returned so a missing native
-    /// mapping is never silent.
+    /// Switches to the given theme.
+    ///
+    /// The resolved theme is stored on the `Ui` record only after the backend
+    /// accepts it; on failure the previous theme is preserved (BUG-007).
     pub fn set_theme(&mut self, theme: Theme) -> GuiResult<()> {
-        let result = self.backend.set_theme(&theme);
+        self.backend.set_theme(&theme)?;
         self.theme = theme;
-        result
+        Ok(())
     }
 
     /// Switches to the built-in light or dark theme.
