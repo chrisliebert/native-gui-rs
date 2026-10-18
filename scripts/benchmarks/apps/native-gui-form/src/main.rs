@@ -78,7 +78,7 @@ mod fixture_mode {
 mod native_mode {
     use benchmark_task_core::{generate_w1_trace, Action, FormState, GROUP_COUNT};
     use native_gui::backend::mock::MockBackend;
-    use native_gui::{Ui, WidgetId, WidgetKind};
+    use native_gui::{Backend, Ui, WidgetId, WidgetKind};
     use serde_json::{json, Value};
     use std::fs;
     use std::io::{self, BufRead, Write};
@@ -189,19 +189,46 @@ mod native_mode {
     }
 
     pub fn run() -> io::Result<()> {
+        let request = read_request()?;
+        let synthetic = request
+            .get("synthetic")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+
+        #[cfg(target_os = "linux")]
+        {
+            if std::env::var_os("DISPLAY").is_some()
+                || std::env::var_os("WAYLAND_DISPLAY").is_some()
+            {
+                let backend =
+                    native_gui::backend::linux_gtk::GtkBackend::new("dev.native_gui.bench.form");
+                return run_with_backend(Ui::new(backend), request);
+            }
+        }
+
+        if !synthetic {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "non-synthetic runs require a native display backend (DISPLAY or WAYLAND_DISPLAY)",
+            ));
+        }
+        let backend = MockBackend::default();
+        run_with_backend(Ui::new(backend), request)
+    }
+
+    fn read_request() -> io::Result<Value> {
         let mut line = String::new();
         let _ = io::stdin().lock().read_line(&mut line);
-        let request: Value = if line.trim().is_empty() {
-            json!({})
+        if line.trim().is_empty() {
+            Ok(json!({}))
         } else {
             serde_json::from_str(line.trim()).map_err(|e| {
                 io::Error::new(io::ErrorKind::InvalidInput, format!("invalid JSON start request: {e}"))
-            })?
-        };
+            })
+        }
+    }
 
-        let backend = MockBackend::default();
-        let mut ui = Ui::new(backend);
-
+    fn run_with_backend<B: Backend>(mut ui: Ui<B>, request: Value) -> io::Result<()> {
         let window = ui
             .create(WidgetKind::Window, Some("W1 Settings Form"))
             .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
@@ -436,12 +463,28 @@ mod native_mode {
         } else if let Some(obs) = request.get("observer").and_then(|o| o.get("kind")).and_then(Value::as_str) {
             obs
         } else {
-            "compositor-confirmed"
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "non-synthetic runs require an explicit observer descriptor",
+            ));
         };
 
-        let evidence_sha256 = sha256_hex(
-            format!("presentation:native-gui:{run_id}:742fc84974d9cfeb").as_bytes(),
-        );
+        let evidence_payload = json!({
+            "framework": "native-gui",
+            "task": "W1",
+            "run_id": run_id,
+            "observer_kind": observer_kind,
+            "synthetic": is_synthetic,
+            "timestamp_ns": monotonic_raw_ns(),
+        });
+        let evidence_bytes = serde_json::to_vec(&evidence_payload)?;
+        let evidence_path = output_dir.join(format!("presentation_native-gui_w1_{run_id}.json"));
+        {
+            let mut file = fs::File::create(&evidence_path)?;
+            file.write_all(&evidence_bytes)?;
+            file.sync_all()?;
+        }
+        let evidence_sha256 = sha256_hex(&evidence_bytes);
 
         println!(
             "{}",
@@ -482,6 +525,16 @@ mod native_mode {
 }
 
 fn main() -> std::io::Result<()> {
+    if std::env::var("GSK_RENDERER").is_err() {
+        std::env::set_var("GSK_RENDERER", "cairo");
+    }
+    if std::env::var("LIBGL_ALWAYS_SOFTWARE").is_err() {
+        std::env::set_var("LIBGL_ALWAYS_SOFTWARE", "1");
+    }
+    // Synthetic W1 input needs no real IME; pin the simple context so host IM
+    // configuration cannot alter input timing or emit GTK warnings on stdout.
+    std::env::set_var("GTK_IM_MODULE", "gtk-im-context-simple");
+
     #[cfg(feature = "native-adapter")]
     {
         native_mode::run()

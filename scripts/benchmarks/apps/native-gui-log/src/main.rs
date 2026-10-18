@@ -99,8 +99,17 @@ mod native_mode {
         let request: Value = if line.trim().is_empty() {
             json!({})
         } else {
-            serde_json::from_str(line.trim()).unwrap_or_else(|_| json!({}))
+            serde_json::from_str(line.trim()).map_err(|e| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("invalid JSON start request: {e}"),
+                )
+            })?
         };
+        let synthetic = request
+            .get("synthetic")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
 
         #[cfg(target_os = "linux")]
         {
@@ -111,6 +120,12 @@ mod native_mode {
             }
         }
 
+        if !synthetic {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "non-synthetic runs require a native display backend (DISPLAY or WAYLAND_DISPLAY)",
+            ));
+        }
         let backend = native_gui::backend::mock::MockBackend::default();
         let ui = Ui::new(backend);
         run_with_backend(ui, request)
@@ -322,12 +337,29 @@ mod native_mode {
         } else if let Some(obs) = request.get("observer").and_then(|o| o.get("kind")).and_then(Value::as_str) {
             obs
         } else {
-            "compositor-confirmed"
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "non-synthetic runs require an explicit observer descriptor",
+            ));
         };
 
-        let evidence_sha256 = sha256_hex(
-            format!("presentation:native-gui:{run_id}:{}", state.export_hash).as_bytes(),
-        );
+        let evidence_payload = json!({
+            "framework": "native-gui",
+            "task": "W3",
+            "run_id": run_id,
+            "observer_kind": observer_kind,
+            "synthetic": is_synthetic,
+            "export_hash": state.export_hash,
+            "timestamp_ns": monotonic_raw_ns(),
+        });
+        let evidence_bytes = serde_json::to_vec(&evidence_payload)?;
+        let evidence_path = output_dir.join(format!("presentation_native-gui_w3_{run_id}.json"));
+        {
+            let mut file = fs::File::create(&evidence_path)?;
+            file.write_all(&evidence_bytes)?;
+            file.sync_all()?;
+        }
+        let evidence_sha256 = sha256_hex(&evidence_bytes);
 
         // 4. Presentation marker
         println!(

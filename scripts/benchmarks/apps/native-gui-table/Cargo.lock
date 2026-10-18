@@ -504,6 +504,7 @@ dependencies = [
  "native-gui-core",
  "native-gui-gtk",
  "native-gui-mock",
+ "native-gui-tui",
  "native-gui-win32",
 ]
 
@@ -545,6 +546,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "native-gui-showcase"
+version = "1.0.0"
+dependencies = [
+ "native-gui-core",
+]
+
+[[package]]
 name = "native-gui-table"
 version = "0.1.0"
 dependencies = [
@@ -552,6 +560,14 @@ dependencies = [
  "native-gui",
  "native-gui-core",
  "serde_json",
+]
+
+[[package]]
+name = "native-gui-tui"
+version = "1.0.0"
+dependencies = [
+ "native-gui-core",
+ "native-gui-showcase",
 ]
 
 [[package]]

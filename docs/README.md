@@ -150,6 +150,7 @@ python scripts/update_screenshot_gallery.py
 
 - [Benchmark Results](benchmarks/benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
 - [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `native-gui` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
+- [Competitive Benchmark War Map (2026-10)](benchmarks/competitive-benchmark-war-map-2026-10.md) — Structural research on benchmark credibility across Tauri, egui, iced, Slint, Flutter, and community harnesses, with a prioritized plan to make Native GUI's benchmarks the neutral reference.
 - [Task Benchmark Plan](prds/competitive-task-benchmarks/epic.md) — Forms, data browsing, live logs, worker-to-visible delivery, lifecycle resource curves and an optional canvas extension; includes the Tauri webview, not just its Rust host. Planned, not measured.
 - [Large-Data Grid Proof-Point Track](prds/competitive-task-benchmarks/epic.md#w2-l-large-data-grid-performance-and-proof-point-track) — Planned 10k/100k/1m-row comparisons with resident/lazy profiles, scroll/edit/filter/sort/update tests and independently reproducible evidence bundles (B-782-B-785). No large-grid advantage claimed yet.
 - [The Webview Tax](audits/the-webview-tax.md) — Technical analysis of memory, binary size, and CPU overhead in webview-based desktop shells vs genuine native controls.
@@ -273,6 +274,7 @@ python scripts/update_screenshot_gallery.py
 | [Backend Development Guide](guides/backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
 | [Backlog](backlog.md) | Coordination | Central engineering coordination log |
 | [Benchmark Results](benchmarks/benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
+| [Competitive Benchmark War Map](benchmarks/competitive-benchmark-war-map-2026-10.md) | Benchmarks | Competitive benchmark-credibility research and prioritized benchmark-program improvements |
 | [Brand Guidelines](business/brand-guidelines.md) | Marketing | Visual identity, logo usage, and brand rules |
 | [Business Plan Deck](business/business-plan-deck.md) | Business | Commercialization and sponsorship strategy |
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
@@ -314,6 +316,7 @@ python scripts/update_screenshot_gallery.py
 | [PhD Defense Confirmation (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) | Reviews | Confirmation defense record and outstanding-remediation status |
 | [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) | Reviews | Academic defense transcript and examination record |
 | [PhD Defense Examination (2026-10-02)](defense/phd-defense-examination-2026-10-02.md) | Reviews | Dissertation defense on heterogeneous toolkit convergence and Wave 5 remediation |
+| [PhD Defense Examination (2026-10-17c)](defense/phd-defense-examination-2026-10-17c.md) | Reviews | The Native Contract quintuple-substrate convergence defense across Desktop, Web & TUI |
 | [PhD Defense Examination (2026-10-17b)](defense/phd-defense-examination-2026-10-17b.md) | Reviews | WebAssembly (WASM) substrate convergence, HTML5 DOM semantics & non-blocking event pump |
 | [PhD Defense Examination (2026-10-17)](defense/phd-defense-examination-2026-10-17.md) | Reviews | Terminal User Interface (TUI) substrate convergence, discrete cell invariants & headless frame buffer |
 | [PhD Defense Re-Examination (2026-10-04 post-split)](defense/phd-defense-reexamination-2026-10-04.md) | Reviews | Post-split convergence audit: live artifact path integrity across skills, book, and docs (B-859-B-861) |
