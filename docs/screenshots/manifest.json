@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-18T06:29:41.588505+00:00",
+  "last_updated": "2026-10-18T06:33:10.380786+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1567,7 +1567,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_container.png",
-          "size_bytes": 7227
+          "size_bytes": 3325
         },
         "macos": {
           "status": "captured",
@@ -1669,7 +1669,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_data_grid.png",
-          "size_bytes": 19899
+          "size_bytes": 12956
         },
         "macos": {
           "status": "captured",
@@ -1703,7 +1703,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_data_list.png",
-          "size_bytes": 6987
+          "size_bytes": 3717
         },
         "macos": {
           "status": "captured",
@@ -1975,7 +1975,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_list_view.png",
-          "size_bytes": 6425
+          "size_bytes": 3544
         },
         "macos": {
           "status": "captured",
@@ -2213,7 +2213,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_split_pane.png",
-          "size_bytes": 7766
+          "size_bytes": 3906
         },
         "macos": {
           "status": "captured",
@@ -2417,7 +2417,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_tree_view.png",
-          "size_bytes": 6642
+          "size_bytes": 3567
         },
         "macos": {
           "status": "captured",
