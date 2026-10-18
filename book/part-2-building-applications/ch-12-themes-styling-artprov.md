@@ -71,9 +71,9 @@ For low-vision users, `Theme::high_contrast(preset)` returns one of four built-i
 high-contrast token sets: `HighContrastPreset::BlackOnWhite`, `WhiteOnBlack`,
 `Desert`, and `NightSky`. They are modeled on the Windows contrast themes and GTK's
 `HighContrast`/`HighContrastInverse`. Unit tests check every foreground token
-against `background` and `surface` at WCAG 2.1 AAA (at least 7:1). Offer the presets
-as an explicit user setting for now. The backends report only the system light/dark
-preference; detecting the OS high-contrast switch is backlog item B-832.
+against `background` and `surface` at WCAG 2.1 AAA (at least 7:1). Backends report
+system light/dark preference and high-contrast detection via `ThemeCapabilities::high_contrast_detection`
+(shipped in B-832); query `ui.system_high_contrast()` or offer the presets as an explicit user setting.
 
 Spacing and typography scales are similarly direct (`ThemeSpacing { xs, sm, md, lg,
 xl }`, `ThemeTypography { body_size, label_size, title_size, heading_size }`); use
@@ -93,16 +93,16 @@ ui.theme();                                 // &Theme — the active tokens
 ```
 
 None of these silently succeed where the lane cannot honor them: the `Backend`
-defaults return `UnsupportedCapability("theme")` / `("theme override")`. Application
-code should therefore treat theme application as a **best-effort enrichment**, not a
-structural truth: your layout and text must remain usable under the platform's own
-styling when a lane declines.
+defaults return `UnsupportedCapability("theme")` / `("theme override")`, and the
+`Ui` records changes to `self.theme_overrides` and active themes only on backend
+acceptance. Application code should therefore treat theme application as a **best-effort
+enrichment**, not a structural truth: your layout and text must remain usable under
+the platform's own styling when a lane declines.
 
-> **Honesty.** Native theme application per lane (GTK CSS, Win32 brushes/colors,
-> Cocoa appearance) is tracked under `B-230`; the shared token model, overrides, and
-> the capability queries are implemented and testable on Mock today. Chapter 22
-> shows how to read the capability matrix for exactly this kind of partial
-> capability.
+> **Honesty.** Native theme application (GTK CSS, Win32 brushes/colors, Cocoa
+> appearance) is implemented across all desktop backends (B-230); each reports
+> `ThemeCapabilities::all()`. Third-party or custom backends that decline theme support
+> return typed refusals without mutating the caller's model.
 
 ### Following the system
 
@@ -118,7 +118,7 @@ if caps.system_detection {
 }
 ```
 
-- `ThemeCapabilities { system_detection, change_events }` — a report of what
+- `ThemeCapabilities { system_detection, change_events, high_contrast_detection }` — a report of what
   the lane can do; a backend that cannot observe the OS preference reports
   `none()`.
 - `ThemeChanged { mode }` — arrives when the OS preference *transitions* (backends
@@ -215,7 +215,7 @@ its sharpest:
 use native_gui::{ArtCapabilities, IconRole, IconSize};
 
 let art: ArtCapabilities = ui.art_capabilities();
-let icon = if art.native_stock_icons {
+let icon = if art.native_icons {
     ui.native_stock_icon(IconRole::Warning, IconSize::Small)?
 } else {
     ui.stock_icon(IconRole::Warning, IconSize::Small)
@@ -558,7 +558,7 @@ use native_gui::pickers::{FontDescriptor, FontWeight};
 // Portable, robust font descriptor:
 let font = FontDescriptor {
     family: "Segoe UI, Cantarell, -apple-system, sans-serif".to_owned(),
-    size: 11.0,
+    size_pt: 11.0,
     weight: FontWeight::Regular,
     italic: false,
 };
@@ -572,9 +572,10 @@ unsupported characters through the system font cascade, ensuring zero tofu glyph
 Here is a complete, runnable example demonstrating how to combine `Localizer`, `MessageCatalog`,
 CLDR cardinal plurals, number formatting, and BiDi isolation in a native application:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::i18n::{
-    format_number, isolate_text, is_rtl_locale,
+    isolate_text, is_rtl_locale,
     Locale, Localizer, MessageCatalog, PluralCategory,
 };
 
@@ -609,10 +610,10 @@ fn build_localization_engine() -> Localizer {
     l10n
 }
 
-pub fn render_status_message(l10n: &Localizer, count: i64, bytes: i64, filename: &str) -> String {
-    let locale = l10n.locale();
-    let formatted_bytes = format_number(locale, bytes);
-    let isolated_file = isolate_text(locale, filename);
+pub fn render_status_message(l10n: &mut Localizer, count: i64, bytes: i64, filename: &str) -> String {
+    let locale = l10n.locale().clone();
+    let formatted_bytes = l10n.format_number(bytes as f64, 0);
+    let isolated_file = isolate_text(&locale, filename);
 
     // 1. Resolve pluralized template based on exact count and active locale rules
     let template = l10n.trn("transfer.status", count);
@@ -623,11 +624,17 @@ pub fn render_status_message(l10n: &Localizer, count: i64, bytes: i64, filename:
         .replace("{bytes}", &formatted_bytes);
 
     // 3. Format complete sentence with directional isolation
-    if is_rtl_locale(locale) {
+    if is_rtl_locale(&locale) {
         format!("{status}: {isolated_file}")
     } else {
         format!("{status} -> {isolated_file}")
     }
+}
+
+fn main() {
+    let mut l10n = build_localization_engine();
+    let status = render_status_message(&mut l10n, 1, 1024, "document.txt");
+    assert!(status.contains("1 file transferred (1,024 bytes)"));
 }
 ```
 

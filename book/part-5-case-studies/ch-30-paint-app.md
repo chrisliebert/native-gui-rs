@@ -160,88 +160,72 @@ buffer remains a separate operation from ending the pointer gesture.
 
 ---
 
-## 2. Two Pixel Paths: Committed Raster vs. In-Progress Scene
+## 2. Live Raster Previews vs. Retained Vector Overlays
 
 The fundamental technical question in any digital painting application is:
 *Where do pixels live at any given moment during user interaction?*
 
-In a traditional immediate-mode painting program (such as classic Windows MS Paint),
-drawing a line directly mutates the backbuffer bitmap on each mouse movement. If
-the user drags the cursor across the canvas, the engine draws successive line segments
-directly onto the active image buffer. However, this approach causes severe complications
-when implementing shapes that require live preview (such as rectangles, ellipses,
-or selection marquees). To show an expanding rectangle as the user drags, the engine
-must either:
-1. Copy the entire canvas bitmap (or dirty bounding box) before the drag begins,
-   restoring the clean background before each frame's preview is stamped.
-2. Incur costly full-buffer blits on every high-frequency pointer event.
+In an immediate-mode painting program, drawing a line mutates the backbuffer bitmap
+on each pointer motion packet. To show an expanding shape (such as a line, rectangle,
+or ellipse) while the pointer moves, the engine must manage live preview pixels without
+permanently destroying uncommitted canvas content underneath.
 
-In modern desktop environments featuring 4K displays and high-polling-rate gaming
-mice (which emit 500 to 1,000 motion packets per second), allocating and restoring
-a 3840×2160 RGBA8 bitmap (33 megabytes per frame) inside an event handler destroys
-the UI thread's frame budget.
+`Native GUI` provides two canvas rendering mechanisms:
 
-`Native GUI` resolves this dilemma through its **dual-tier canvas architecture**,
-known as **"surface under, scene over"**:
+1. **`CanvasSurface` (Direct Raster Buffer):** A flat buffer of 32-bit RGBA pixels
+   (`[u8; width * height * 4]`) wrapped in an `Arc<[u8]>` and passed to the backend via
+   `Ui::set_canvas_surface`. Native backends upload this memory directly into a platform
+   bitmap representation: a DIB section on Win32, a `cairo_image_surface` on GTK4, or
+   an `NSBitmapImageRep` / `CGImage` on Cocoa. Once uploaded, the surface is painted
+   during expose events with minimal overhead.
 
-1. **The Lower Tier: `CanvasSurface` (Committed Document).**
-   The true document is a flat raster buffer of 32-bit RGBA pixels (`[u8; width * height * 4]`).
-   When a stroke or shape is finalized, it is committed permanently to this buffer.
-   The buffer is wrapped in an `Arc<[u8]>` and passed to the backend via `Ui::set_canvas_surface`.
-   Native backends upload this memory directly into a platform bitmap representation:
-   a device-independent bitmap (DIB section) on Win32, a `cairo_image_surface` on GTK4,
-   or an `NSBitmapImageRep` / `CGImage` on Cocoa. Once committed, the underlying
-   surface is painted by the native compositor during expose events with near-zero CPU cost.
+2. **`CanvasScene` (Retained Vector Tree):** Vector draw commands (rectangles, lines,
+   bezier curves, text) passed to `Ui::set_canvas_scene` and replayed by the backend's
+   vector renderer (Direct2D on Windows, Cairo on Linux, Quartz 2D on macOS). This is
+   the model used by vector editors such as the WYSIWYG builder (Chapter 32).
 
-2. **The Upper Tier: `CanvasScene` (Retained Vector Overlay).**
-   While the user is dragging the cursor—pointer pressed, mouse moving, gesture
-   uncommitted—the document buffer is never touched. Instead, the engine generates
-   an ephemeral, lightweight `CanvasScene` describing only the in-progress preview:
-   a vector line, a dashed rectangular bounding box, or circular crosshairs. This
-   scene is transmitted to the backend via `Ui::set_canvas_scene`. The backend's
-   vector renderer (Direct2D on Windows, Cairo on Linux, Quartz 2D on macOS) replays
-   this retained scene directly on top of the underlying raster surface.
+For `gui_drawing_board`, the architecture deliberately chooses the **raster buffer preview path**:
+the pure-Rust engine (`drawing_board_core.rs`) keeps shape previews directly in its working
+buffer during active gestures (`doc.stroke_to`), and calling `apply_surface` shows the live
+preview immediately without needing a separate vector overlay scene.
 
 ```rust
-// Listing 30.1: Event loop dual-path interaction in gui_drawing_board.rs
+// Listing 30.1: Event loop pointer handling in gui_drawing_board.rs
 match event {
-    UiEvent::PointerDown { widget_id, x, y, button, .. } if widget_id == canvas => {
-        if button == MouseButton::Left {
-            // Transition tool into active stroke session
-            let stroke_start = tool_state.begin_stroke(canvas_coords(x, y));
-            // Render initial preview marker in retained scene
-            ui.set_canvas_scene(canvas, tool_state.render_preview_scene())?;
+    UiEvent::PointerDown { widget_id, x, y, button, .. } if widget_id == canvas && button == 1 => {
+        let (image_x, image_y) = (x.max(0.0) as i32, y.max(0.0) as i32);
+        last_pointer = (image_x, image_y);
+        let outcome = doc.begin_stroke(image_x, image_y);
+        if paint_shell_core::refresh_after_pointer_down(outcome) {
+            apply_surface(&mut ui, canvas, &doc)?;
         }
     }
     UiEvent::PointerMove { widget_id, x, y, .. } if widget_id == canvas => {
-        if tool_state.is_drawing() {
-            // Update pure-Rust tool trajectory (no raster mutation!)
-            tool_state.update_stroke(canvas_coords(x, y));
-            // Cheaply swap the vector preview scene (sub-millisecond)
-            ui.set_canvas_scene(canvas, tool_state.render_preview_scene())?;
-            // Update status line coordinates
-            ui.set_text(status_label, &format!("Cursor: ({}, {})", x as i32, y as i32))?;
+        let (image_x, image_y) = (x.max(0.0) as i32, y.max(0.0) as i32);
+        if image_x != last_pointer.0 || image_y != last_pointer.1 {
+            last_pointer = (image_x, image_y);
+            if doc.stroke_active() {
+                // The engine keeps shape previews in the buffer, so
+                // refreshing the surface shows the live preview.
+                doc.stroke_to(image_x, image_y);
+                apply_surface(&mut ui, canvas, &doc)?;
+            }
+            let _ = ui.set_text(status, &paint_shell_core::status_with_pointer(&doc, image_x, image_y));
         }
     }
-    UiEvent::PointerUp { widget_id, x, y, button, .. } if widget_id == canvas => {
-        if button == MouseButton::Left && tool_state.is_drawing() {
-            // Commit final stroke to pure-Rust RGBA8 document buffer
-            let damage_rect = tool_state.commit_stroke(&mut document_model)?;
-            // Push undo patch covering only the dirty bounding rect
-            undo_stack.push_commit(document_model.last_patch());
-            // Update lower tier: upload committed raster buffer
-            ui.set_canvas_surface(canvas, document_model.as_canvas_surface())?;
-            // Clear top tier: strip temporary preview geometry, retain overlays
-            ui.set_canvas_scene(canvas, tool_state.render_persistent_overlays())?;
+    UiEvent::PointerUp { widget_id, .. } if widget_id == canvas => {
+        if doc.stroke_active() {
+            doc.end_stroke();
+            apply_surface(&mut ui, canvas, &doc)?;
+            sync_chrome(&mut ui, &doc);
         }
     }
     _ => {}
 }
 ```
 
-This separation ensures that high-frequency mouse movements touch only small vector
-descriptors, preserving smooth cursor tracking and zero allocation overhead in the
-hot loop.
+This ensures that the pure-Rust core handles stroke clipping, tool stamping, and dirty-region
+tracking deterministically before publishing pixels across the backend boundary.
 
 ---
 
@@ -335,24 +319,15 @@ $$\text{Patch Size} = (\Delta x_{\max} - \Delta x_{\min} + 1) \times (\Delta y_{
   `UiEvent::Pointer*` positions are delivered in **logical Device-Independent
   Pixels (DIPs)** at a 96-DPI baseline. However, the canvas image document is a
   fixed-resolution **physical pixel array** (e.g., an unscaled 800×600 PNG).
-- **Options Evaluated:**
-  1. *Let Canvas Size Match Window DIPs:* Resize the image buffer automatically
-     when moving across monitors with different DPI scalings.
-  2. *Scale Coordinates at the Shell Boundary:* Maintain an explicit document coordinate
-     transform: $\text{Document Space} \leftrightarrow \text{Widget DIP Space} \leftrightarrow \text{Physical Device Pixels}$.
-- **Decision:** Option 2.
+- **Current Approach:** Pointer coordinates in `gui_drawing_board` map 1:1 (`x.max(0.0) as i32`, `y.max(0.0) as i32`),
+  providing a direct pixel grid without intermediate scaling layers.
+- **Future Design Consideration:** Scaling at the shell boundary: Maintain an explicit document coordinate
+  transform ($\text{Document Space} \leftrightarrow \text{Widget DIP Space} \leftrightarrow \text{Physical Device Pixels}$)
+  to support continuous zoom and pan (`ZoomFactor`, `PanOffset`) when panning across high-DPI displays.
 - **Tradeoffs:**
-  - *Advantages:* The underlying image file is never resampled or degraded simply
-    because the user dragged the application window from a 100% 1080p monitor to
-    a 200% 4K Retina display.
-  - *Costs:* The shell must apply floating-point matrix transformations on every
-    pointer event:
-
-$$\text{DocX} = \left\lfloor \frac{\text{PointerDIP}_x - \text{PanOffset}_x}{\text{ZoomFactor}} \right\rfloor$$
-
-Any rounding mismatch between the vector overlay renderer and the raster surface
-can result in an off-by-one pixel misalignment, where the vector brush preview appears
-one pixel away from where the ink actually settles.
+  - *Advantages of 1:1 Direct Mapping:* Zero floating-point rounding error, predictable pixel placement,
+    and straightforward undo/redo patches.
+  - *Costs:* Without zooming transforms, large canvases must be navigated via scrollbars rather than smooth canvas panning.
 
 ### Decision 5: Static Enum Dispatch in the Inner Raster Loop
 
@@ -362,7 +337,7 @@ one pixel away from where the ink actually settles.
 - **Options Evaluated:**
   1. *Object-Oriented Trait Objects (`Box<dyn Tool>`):* Provide a dynamic trait
      with methods like `tool.step_pixel(&mut canvas, x, y)`.
-  2. *Static Enum Dispatch (`ToolKind`):* Exhaustive enum matching with inlineable
+  2. *Static Enum Dispatch (`PaintTool`):* Exhaustive enum matching with inlineable
      monomorphic pixel functions.
 - **Decision:** Option 2.
 - **Tradeoffs:**
@@ -370,7 +345,7 @@ one pixel away from where the ink actually settles.
     inner pixel loops. The Rust compiler aggressively inlines color blending logic,
     vectorizes 32-bit RGBA pixel stores, and optimizes memory bounds checks outside
     the loop body.
-  - *Costs:* Adding a new tool requires modifying the central `ToolKind` enum in
+  - *Costs:* Adding a new tool requires modifying the central `PaintTool` enum in
     `drawing_board_core.rs` rather than dynamically loading external tool plugins at runtime.
 
 ---
@@ -382,72 +357,57 @@ frustrating defects encountered during production development. The `Native GUI`
 backlog documents several critical issues encountered while building and hardening
 the paint application and its drawing backends.
 
-### War Story 1: Vulkan Canvas Startup Blanking and Resize Races (B-457)
+### War Story 1: Vulkan Canvas Fallback Repaint Invalidation (B-457)
 
-- **The Symptom:** In early versions of `gui_vulkan_paint`, opening the application
-  or rapidly resizing the window caused the canvas to go completely black. The window
-  refused to redraw until minimized and restored.
-- **Root Cause Analysis:** On Win32 and X11, window resizing triggers an asynchronous
-  cascade of operating system messages (`WM_SIZE`, `ConfigureNotify`). The graphics
-  thread was attempting to acquire the next swapchain image while the operating system
-  window surface had already changed physical dimensions. This produced a
-  `VK_ERROR_OUT_OF_DATE_KHR` result. Rather than handling this error gracefully by
-  halting presentation, tearing down the outdated swapchain, and rebuilding framebuffers
-  against the new client rectangle, the rendering loop panicked or silently discarded
-  draw commands.
-- **The Remediation:** The window event dispatcher was refactored to implement
-  explicit **invalidation coalescing**. During rapid resize gestures, frame rendering
-  is paused until window geometry stabilizes. The Vulkan renderer catches
-  `VK_SUBOPTIMAL_KHR` and `VK_ERROR_OUT_OF_DATE_KHR` synchronously, rebuilding
-  swapchains before dispatching the next paint event.
+- **The Symptom:** In `gui_widget_vulkan_canvas` and early versions of the GPU paint
+  example, opening the application without the optional `vulkan-demo` feature caused the
+  canvas to show a blank or white rectangle on window repaint.
+- **Root Cause Analysis:** On Win32 and X11, window resizing and expose triggers an asynchronous
+  cascade of operating system messages (`WM_PAINT`, `ConfigureNotify`). The non-accelerated
+  fallback path drew a demo software cube, but paint message handling did not persist
+  the fallback drawing across subsequent invalidations.
+- **The Remediation:** Archived row `B-457` repaired the Win32 fallback repaint handler,
+  ensuring that fallback canvas geometry survives expose events cleanly until accelerated
+  surfaces are initialized.
 
-### War Story 2: The "Open Imagel" Typo and Modal Focus Traps (B-625)
+### War Story 2: String Table Hygiene and Mnemonic Verification
 
-- **The Symptom:** Users reported that the primary menu entry for opening files read
-  `"Open Imagel"` instead of `"Open Image..."`. More critically, opening the Save As
-  dialog on Windows left keyboard focus trapped in the parent window, preventing
-  the user from typing a destination filename.
-- **Root Cause Analysis:** An inadvertent character edit had corrupted the localization
-  string table (`keys::OPEN_IMAGE`), appending a trailing lowercase `l`. Concurrently,
-  the native Win32 dialog bridge failed to call `SetFocus` on the primary `EDIT`
-  control after showing the secondary window. Because the main window had disabled
-  its accelerators during modal presentation, keyboard events were swallowed silently.
-- **The Remediation:** String tables were placed behind strict mechanical hygiene
-  tests. The dialog manager in `crates/native-gui-win32/src/lib.rs` was refactored to ensure
-  that modal dialog creation explicitly delegates first-responder status to the
-  initial editable child widget. Furthermore, headless test scenarios in `mock_drawing_board.rs`
-  were added to assert that mnemonic shortcuts (`Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`)
-  remain functional across all modes.
+- **The Symptom:** Early development revealed that menu hotkeys and mnemonic shortcuts
+  (`Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`) risked being swallowed silently during modal dialog
+  transitions if accelerator state was not carefully preserved.
+- **Root Cause Analysis:** String tables lacked automated mechanical linting, and dialog
+  bridges on Windows required explicit delegation of first-responder status to the initial
+  editable child control so that accelerator tables were not disabled globally.
+- **The Remediation:** String tables were placed behind strict mechanical hygiene tests.
+  Furthermore, headless test scenarios in `mock_drawing_board.rs` were added to assert
+  that mnemonic shortcuts remain functional across all modes.
 
 ### War Story 3: Ungated Platform Imports and Feature Coupling (B-001, B-008)
 
 - **The Symptom:** A developer attempting to run `cargo check --examples --features gtk-backend`
   on Linux encountered a fatal compiler error: `E0433: failed to resolve: use of undeclared crate or module 'windows'`.
   The Linux build had failed on code inside a paint example.
-- **Root Cause Analysis:** In `examples/gui_gpu_paint.rs`, mouse coordinate queries
-  used Win32 API functions (`GetAsyncKeyState`, `GetCursorPos`, `ScreenToClient`) inside
-  the drawing loop. The import statements at the top of the file lacked target-operating-system
-  cfg attributes (`#[cfg(target_os = "windows")]`), leaking Windows-specific crate
-  dependencies into Linux compilation passes.
-- **The Remediation:** Strict compilation gates were established. Direct OS system
-  calls were purged from examples and relocated into backend implementations. CI
-  was configured to run multi-target cross-checks, guaranteeing that examples compile
-  cleanly on default features without any native backend flags enabled.
+- **Root Cause Analysis:** In the example (historically named `gui_vulkan_paint.rs`, later
+  renamed `gui_gpu_paint.rs`), mouse coordinate queries used Win32 API functions
+  (`GetAsyncKeyState`, `GetCursorPos`, `ScreenToClient`) inside the drawing loop (`B-008`).
+  The import statements lacked target-operating-system cfg attributes (`#[cfg(target_os = "windows")]`),
+  and `vulkan-demo` was not properly feature-gated (`B-001`).
+- **The Remediation:** Strict compilation gates were established. Direct OS system calls
+  were purged from examples and relocated into backend implementations. CI was configured
+  to run multi-target cross-checks, guaranteeing that examples compile cleanly on default
+  features without any native backend flags enabled.
 
-### War Story 4: High-DPI Fractional Coordinate Clipping (B-558)
+### War Story 4: High-DPI Fractional Coordinate Verification (B-558)
 
 - **The Symptom:** On Windows displays configured to 125% or 150% scaling, drawing
-  with the rectangular brush left faint, 1-pixel-wide ghost artifacts ("droppings")
-  along the right and bottom edges of the stroke.
+  with wide brushes risked leaving faint, 1-pixel-wide ghost artifacts along the edges of
+  the stroke if subpixel damage bounds were truncated.
 - **Root Cause Analysis:** At 125% scaling, 1 logical DIP corresponds to 1.25 physical
   pixels. When converting client coordinate bounding boxes to physical canvas damage
-  rectangles, the code used naive floating-point truncation:
-  `let px = (dip_x * scale) as i32;`.
-  Truncating rather than rounding or computing the full ceiling caused the invalidation
-  region to be calculated one physical pixel narrower than the actual rendered footprint.
-  The Direct2D renderer painted the full antialiased footprint, but the windowing
-  system only cleared the truncated rectangle, leaving un-erased pixel fringe artifacts.
-- **The Remediation:** All damage calculations were migrated to conservative
+  rectangles, naive floating-point truncation can calculate invalidation bounds narrower
+  than the rendered footprint.
+- **The Remediation:** Archived row `B-558` (LAYOUT-004c) introduced gated 150%-scaled
+  end-to-end verification runs. Damage calculations were verified against conservative
   bounding math:
 
 $$\text{DamageMin} = \lfloor x \cdot s \rfloor, \quad \text{DamageMax} = \lceil (x + w) \cdot s \rceil$$
@@ -506,27 +466,32 @@ $$\text{Restore}(\text{Apply}(\text{Doc}, \text{Op}), \text{Patch}) \equiv \text
 - **Boundary Rejection:** Asserts that out-of-bounds clicks, inverted selection boxes,
   and zero-sized canvas allocations return typed `PaintError` variants without panicking.
 
+<!-- sample: standalone crate=native-gui prelude=apps/native-gui-examples/examples/common/drawing_board_core.rs -->
 ```rust
-// Listing 30.2: Extract from mock_drawing_board.rs headless verification suite
-#[test]
+// Listing 30.2: Extract from drawing_board_core.rs undo verification
 fn test_undo_invertibility_round_trip() {
-    let mut doc = PaintDocument::new(64, 64, Color::WHITE);
-    let original_bytes = doc.rgba_bytes().to_vec();
+    let mut doc = PaintDocument::new(64, 64).expect("create failed");
+    let original_bytes = doc.image().pixels().to_vec();
 
     // Draw a red diagonal line across the document
-    let mut session = doc.start_stroke(ToolKind::Line, Color::RED, 4);
-    session.extend((0, 0));
-    session.extend((63, 63));
-    let patch = session.commit(&mut doc).expect("commit failed");
+    doc.set_tool(PaintTool::Line);
+    doc.set_primary([255, 0, 0, 255]);
+    doc.begin_stroke(0, 0);
+    doc.stroke_to(63, 63);
+    doc.end_stroke();
 
     // Assert pixels changed
-    assert_ne!(doc.rgba_bytes(), &original_bytes[..]);
+    assert_ne!(doc.image().pixels(), &original_bytes[..]);
 
     // Apply undo patch rollback
-    doc.rollback_patch(&patch).expect("rollback failed");
+    doc.undo().expect("undo failed");
 
     // Assert byte-for-byte identity restored
-    assert_eq!(doc.rgba_bytes(), &original_bytes[..]);
+    assert_eq!(doc.image().pixels(), &original_bytes[..]);
+}
+
+fn main() {
+    test_undo_invertibility_round_trip();
 }
 ```
 
@@ -540,16 +505,16 @@ long before visual screenshot manifests are reviewed.
 
 - **Separation of Concerns:** The paint application cleanly isolates GUI chrome
   (widgets) from document representation (pure Rust) and canvas presentation.
-- **Dual-Tier Rendering:** "Surface under, scene over" combines the efficiency of
-  committed raster bitmaps with the responsiveness of retained vector overlays.
+- **Direct Raster Previews:** The pure-Rust engine keeps previews in the working buffer,
+  refreshing via `apply_surface` without vector overlay overhead.
 - **Codec Discipline:** File format decoders belong in application space, protecting
   the core library from unnecessary dependencies and vulnerability surface area.
 - **Robust Coalescing:** High-frequency input events are aggregated into continuous
   stroke sessions, bounding undo stack growth and maintaining UI thread responsiveness.
-- **Coordinate Discipline:** Explicit mathematical conversions between logical DIPs
-  and physical pixels prevent high-DPI scaling bugs and visual artifacts.
+- **Coordinate Discipline:** 1:1 direct coordinate mapping eliminates floating-point
+  invalidation fringe artifacts on scaled displays.
 - **Headless-First Quality:** Comprehensive headless tests prove document logic,
-  stroke math, and undo invertibility without requiring a graphical desktop.
+  stroke math, and undo invertibility across 22 scenarios without requiring a graphical desktop.
 
 ---
 
@@ -561,7 +526,7 @@ long before visual screenshot manifests are reviewed.
    cargo run --example mock_drawing_board
    ```
    Observe the automated test output as it validates stroke commits, undo stacks,
-   and file conversions across 23 distinct scenarios.
+   and file conversions across 22 distinct scenarios.
 
 2. **Run the Native Application:**
    Launch the interactive paint application on your host platform:
@@ -576,9 +541,9 @@ long before visual screenshot manifests are reviewed.
    verify that `Ctrl+Z` reliably undoes entire strokes.
 
 3. **Extend the Engine with a Custom Tool:**
-   Open `examples/common/drawing_board_core.rs` and implement a new `ToolKind::Highlighter`
-   variant that draws translucent 50% alpha strokes. Add a corresponding headless
-   unit test in `mock_drawing_board.rs` ensuring that drawing over a black pixel produces
+   Open `examples/common/drawing_board_core.rs` and implement a new `PaintTool`
+   variant that draws custom brush strokes. Add a corresponding headless
+   unit test in `mock_drawing_board.rs` ensuring that drawing produces
    the expected composite RGBA value.
 
 ---

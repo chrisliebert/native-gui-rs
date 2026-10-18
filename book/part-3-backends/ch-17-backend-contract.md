@@ -36,9 +36,10 @@ flowchart TB
 *Figure 17.1: The backend contract is the one shared-model boundary to every backend lane.*
 
 The `Backend` trait is long — between its required methods and its provided
-defaults, it carries 150 items across seventeen subsystems: 148 declared methods,
-one inherited text-measurement method and one associated native-handle type (the index lives in
-the trait's own doc comment, so `cargo doc` shows what this chapter shows). That
+defaults, it carries 152 items across seventeen groups: 150 declared methods,
+one inherited text-measurement method (`TextMeasurer`), and one associated native-handle type
+(`type NativeHandle`; the authoritative index lives in the trait's own doc comment in
+`crates/native-gui-core/src/ui.rs`, so `cargo doc` shows what this chapter shows). That
 length is a feature: the trait answers, statically
 and completely, the question *what can a platform do in this library?* There is no
 capability hidden in a platform's extras, no method that only Win32 has. Everything
@@ -70,7 +71,8 @@ or animated-image playback.
 Below, each group with its purpose and the guarantees that matter. Signatures are
 abbreviated; `crates/native-gui-core/src/ui.rs` is the reference for the exact list at the tracked version.
 
-The thirteen subsystems and the eight sections that teach them:
+The trait defines seventeen groups (attached to `Backend` in `ui.rs`); the thirteen
+rows below form the teaching subset and the eight sections that teach them:
 
 | Subsystem | Methods | Section |
 |---|---|---|
@@ -183,7 +185,7 @@ fn set_data_list_items(&mut self, id: WidgetId, items: &[String]) -> GuiResult<(
 fn visible_anchor_index(&self, id: WidgetId) -> GuiResult<Option<usize>>;
 fn scroll_to_row(&mut self, id: WidgetId, index: usize) -> GuiResult<()>;
 fn rows_end_visible(&self, id: WidgetId) -> GuiResult<bool>; // default: UnsupportedCapability
-fn set_data_grid_rows(&mut self, id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()>;
+fn set_data_grid_rows(&mut self, id: WidgetId, rows: Arc<Vec<Vec<String>>>) -> GuiResult<()>;
 fn set_data_grid_model(&mut self, id: WidgetId, model: Box<dyn DataGridModel>) -> GuiResult<()>;
 fn set_data_grid_row_height(&mut self, id: WidgetId, row: usize, height: i32) -> GuiResult<()>;
 fn set_data_grid_col_width(&mut self, id: WidgetId, col: usize, width: i32) -> GuiResult<()>;
@@ -192,9 +194,13 @@ fn set_data_grid_selection(&mut self, id: WidgetId, selection: &[(usize, usize)]
 fn set_tree_items(&mut self, id: WidgetId, items: &[TreeItem]) -> GuiResult<()>;
 ```
 
-Note the model variant: `Box<dyn DataGridModel>` crosses the seam — a rare
+Note the ownership model: `set_data_grid_rows` accepts `Arc<Vec<Vec<String>>>` so the shared
+model can hand row structures across the seam without cloning, and the backend can retain
+or query them efficiently. `Box<dyn DataGridModel>` crosses the seam — a rare
 exception to the "data, not behavior" rule, justified because grid virtualization is
 meaningful only if the model stays on the lane's side of the call (Chapter 13).
+Furthermore, setters follow the invariant that the `Ui` spec is updated only after the backend
+accepts the call (BUG-004); a refusal leaves previous rows intact.
 The scroll methods form one capability family: `visible_anchor_index` and
 `rows_end_visible` observe the viewport, while `scroll_to_row` restores an anchor.
 The default refuses with `GuiError::UnsupportedCapability`; a backend must not
@@ -204,7 +210,7 @@ report a guessed end position or swallow a failed restoration.
 
 ```rust
 fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()>;
-fn add_submenu(&mut self, parent: MenuId, submenu: MenuId, text: &str) -> GuiResult<()>;
+fn add_submenu(&mut self, parent_id: MenuId, submenu_id: MenuId, slot_id: MenuItemId, text: &str) -> GuiResult<()>;
 fn create_menu_item(&mut self, menu: MenuId, item: MenuItemId, text: &str, shortcut: Option<&str>) -> GuiResult<()>;
 fn attach_menu_to_window(&mut self, window: WidgetId, menu: MenuId) -> GuiResult<()>;
 fn attach_context_menu(&mut self, widget: WidgetId, menu: MenuId) -> GuiResult<()>;
@@ -212,10 +218,12 @@ fn set_menu_item_enabled(&mut self, item: MenuItemId, enabled: bool) -> GuiResul
 ```
 
 Menus are created *alongside* widgets, not inside `create_widget`; the two id
-families (`MenuId`, `MenuItemId`) cross the seam as-is. The context-menu attachment
-is the same menu machinery pointed at a widget (Chapter 10). Item enablement is a
-capability-refusing default (`B-306`) so a lane cannot pretend it greyed something
-out.
+families (`MenuId`, `MenuItemId`) cross the seam as-is. `add_submenu` receives a
+`slot_id: MenuItemId` specifying the exact menu item slot hosting the submenu,
+ensuring stable ordering, insertion, and relabeling across all backends. The
+context-menu attachment is the same menu machinery pointed at a widget (Chapter 10).
+Item enablement is a capability-refusing default (`B-306`) so a lane cannot pretend
+it greyed something out.
 
 ### 5. Dialogs, clipboard, data directories
 

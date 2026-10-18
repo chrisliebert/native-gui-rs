@@ -353,9 +353,9 @@ impl LayoutTree {
             self.roots.swap_remove(pos);
         }
 
-        for id in subtree {
-            self.cache.retain(|k, _| k.node_id != id);
+        self.cache.retain(|k, _| !subtree.contains(&k.node_id));
 
+        for id in subtree {
             let slot = &mut self.slots[id.index];
             slot.generation = slot.generation.wrapping_add(1);
             slot.node = None;
@@ -623,13 +623,13 @@ impl LayoutTree {
             ));
         }
 
-        let (style, children, meas_rev, style_rev) = {
+        let (style, meas_rev, style_rev, is_leaf) = {
             let n = self.node(node_id)?;
             (
                 n.style.clone(),
-                n.children.clone(),
                 n.measurement_revision,
                 n.style_revision,
+                n.children.is_empty(),
             )
         };
 
@@ -644,7 +644,7 @@ impl LayoutTree {
 
         // Measure intrinsic size if leaf node and either dimension is auto
         let mut intrinsic_size = None;
-        if children.is_empty() && (style.size.width.is_auto() || style.size.height.is_auto()) {
+        if is_leaf && (style.size.width.is_auto() || style.size.height.is_auto()) {
             let known = Size::new(
                 crate::layout::box_sizing::resolve_dimension(
                     style.size.width,
@@ -666,13 +666,13 @@ impl LayoutTree {
         let mut resolved_width = box_dims.border_box().width;
         let mut resolved_height = box_dims.border_box().height;
 
-        if !children.is_empty() {
-            let inner_avail_w = if resolved_width > 0.0 && !style.size.width.is_auto() {
+        if !is_leaf {
+            let inner_avail_w = if resolved_width > 0.0 && !auto_w {
                 AvailableSpace::Definite(box_dims.content.width)
             } else {
                 available_space.width
             };
-            let inner_avail_h = if resolved_height > 0.0 && !style.size.height.is_auto() {
+            let inner_avail_h = if resolved_height > 0.0 && !auto_h {
                 AvailableSpace::Definite(box_dims.content.height)
             } else {
                 available_space.height
@@ -682,7 +682,7 @@ impl LayoutTree {
             // Separate in-flow children from out-of-flow children (Position::Absolute)
             let mut in_flow_children = Vec::new();
             let mut out_of_flow_children = Vec::new();
-            for &child_id in &children {
+            for &child_id in &self.slots[node_id.index].node.as_ref().unwrap().children {
                 let child_node = self.node(child_id)?;
                 if child_node.style.position == Position::Absolute {
                     out_of_flow_children.push(child_id);
@@ -694,10 +694,12 @@ impl LayoutTree {
             // Gather hypothetical sizes for in-flow children
             let mut child_info = Vec::with_capacity(in_flow_children.len());
             for &child_id in &in_flow_children {
-                let child_style = self.node(child_id)?.style.clone();
-                let child_node = self.node(child_id)?;
+                let (child_style, child_is_leaf) = {
+                    let child_node = self.node(child_id)?;
+                    (child_node.style.clone(), child_node.children.is_empty())
+                };
                 let mut measured_size = None;
-                if child_node.children.is_empty()
+                if child_is_leaf
                     && (child_style.size.width.is_auto() || child_style.size.height.is_auto())
                 {
                     let known = Size::new(
@@ -728,7 +730,7 @@ impl LayoutTree {
                 origin.x + box_dims.padding.left,
                 origin.y + box_dims.padding.top,
             );
-            let inner_content_w = if box_dims.content.width > 0.0 || !style.size.width.is_auto() {
+            let inner_content_w = if box_dims.content.width > 0.0 || !auto_w {
                 box_dims.content.width
             } else {
                 match available_space.width {
@@ -738,7 +740,7 @@ impl LayoutTree {
                     _ => 0.0,
                 }
             };
-            let inner_content_h = if box_dims.content.height > 0.0 || !style.size.height.is_auto() {
+            let inner_content_h = if box_dims.content.height > 0.0 || !auto_h {
                 box_dims.content.height
             } else {
                 match available_space.height {
@@ -750,33 +752,42 @@ impl LayoutTree {
             };
             let inner_content_size = Size::new(inner_content_w, inner_content_h);
 
-            let flex_placements = if style.display == Display::Grid {
-                crate::layout::grid::compute_grid(
-                    &style,
-                    inner_content_size,
-                    inner_avail,
-                    &child_info,
-                    content_origin,
-                )?
-            } else {
-                crate::layout::flex::compute_flex(
-                    &style,
-                    inner_content_size,
-                    inner_avail,
-                    &child_info,
-                    content_origin,
-                )?
+            let flex_placements = {
+                let n = self.node(node_id)?;
+                if display == Display::Grid {
+                    crate::layout::grid::compute_grid(
+                        &n.style,
+                        inner_content_size,
+                        inner_avail,
+                        &child_info,
+                        content_origin,
+                    )?
+                } else {
+                    crate::layout::flex::compute_flex(
+                        &n.style,
+                        inner_content_size,
+                        inner_avail,
+                        &child_info,
+                        content_origin,
+                    )?
+                }
             };
 
             let mut max_x = content_origin.x;
             let mut max_y = content_origin.y;
 
             for (child_id, placed_rect) in flex_placements {
-                let child_node = self.node(child_id)?;
-                let child_style = child_node.style.clone();
-                let is_leaf = child_node.children.is_empty();
+                let (child_position, child_inset, child_display, is_child_leaf) = {
+                    let child_node = self.node(child_id)?;
+                    (
+                        child_node.style.position,
+                        child_node.style.inset,
+                        child_node.style.display,
+                        child_node.children.is_empty(),
+                    )
+                };
 
-                let mut solved_rect = if is_leaf {
+                let mut solved_rect = if is_child_leaf {
                     placed_rect
                 } else {
                     let child_avail = Size::new(
@@ -796,9 +807,9 @@ impl LayoutTree {
                 };
 
                 // Apply relative position offset if Position::Relative
-                if child_style.position == Position::Relative {
+                if child_position == Position::Relative {
                     let inset =
-                        crate::layout::box_sizing::resolve_inset(&child_style.inset, inner_avail);
+                        crate::layout::box_sizing::resolve_inset(&child_inset, inner_avail);
                     let new_loc = crate::layout::box_sizing::apply_relative_offset(
                         Point::new(solved_rect.x, solved_rect.y),
                         &inset,
@@ -807,7 +818,7 @@ impl LayoutTree {
                     solved_rect.y = new_loc.y;
                 }
 
-                if child_style.display != Display::None {
+                if child_display != Display::None {
                     max_x = max_x.max(solved_rect.x + solved_rect.width);
                     max_y = max_y.max(solved_rect.y + solved_rect.height);
                 }
@@ -845,8 +856,10 @@ impl LayoutTree {
             }
 
             // Re-clamp container with constraints (min_size wins)
-            let constraints =
-                crate::layout::box_sizing::resolve_box_constraints(&style, available_space);
+            let constraints = {
+                let n = self.node(node_id)?;
+                crate::layout::box_sizing::resolve_box_constraints(&n.style, available_space)
+            };
             resolved_width = crate::layout::box_sizing::BoxConstraints::clamp_dimension(
                 resolved_width,
                 constraints.min_size.width,
@@ -882,11 +895,11 @@ impl LayoutTree {
                     measure_fn,
                     depth + 1,
                 )?;
-                let child_style = self.node(child_id)?.style.clone();
+                let child_node = self.node(child_id)?;
                 let child_margin =
-                    crate::layout::box_sizing::resolve_margin(&child_style.margin, inner_avail);
+                    crate::layout::box_sizing::resolve_margin(&child_node.style.margin, inner_avail);
                 let inset =
-                    crate::layout::box_sizing::resolve_inset(&child_style.inset, inner_avail);
+                    crate::layout::box_sizing::resolve_inset(&child_node.style.inset, inner_avail);
                 let abs_pos = crate::layout::box_sizing::resolve_absolute_position(
                     parent_padding_origin,
                     parent_padding_size,
@@ -909,22 +922,115 @@ impl LayoutTree {
         n.unrounded_layout = rect;
         n.dirty = false;
 
-        let cache_key = LayoutCacheKey {
-            node_id,
-            available_width: available_space.width.into(),
-            available_height: available_space.height.into(),
-            measurement_revision: meas_rev,
-            style_revision: style_rev,
-        };
-        self.cache.insert(
-            cache_key,
-            CachedLayout {
-                layout: rect,
-                unrounded: rect,
-                content_size: Size::new(resolved_width, resolved_height),
-            },
-        );
+        // B-1251: Cache only root nodes (depth == 0) because non-root entries
+        // are never queried from the layout cache and would otherwise grow unevicted.
+        if depth == 0 {
+            let cache_key = LayoutCacheKey {
+                node_id,
+                available_width: available_space.width.into(),
+                available_height: available_space.height.into(),
+                measurement_revision: meas_rev,
+                style_revision: style_rev,
+            };
+            self.cache.insert(
+                cache_key,
+                CachedLayout {
+                    layout: rect,
+                    unrounded: rect,
+                    content_size: Size::new(resolved_width, resolved_height),
+                },
+            );
+        }
 
         Ok(rect)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::layout::{AvailableSpace, Dimension, LengthPercentage, LengthPercentageAuto, Rect};
+
+    #[test]
+    fn test_solve_node_depth_geometry_regression() {
+        let mut tree = LayoutTree::new();
+
+        // Root container: 300x200 with padding 10
+        let mut root_style = Style::default();
+        root_style.size = Size::new(Dimension::Length(300.0), Dimension::Length(200.0));
+        root_style.padding = Rect::all(LengthPercentage::Length(10.0));
+        let root = tree.create_node(root_style);
+
+        // Child 1: fixed 80x50
+        let mut c1_style = Style::default();
+        c1_style.size = Size::new(Dimension::Length(80.0), Dimension::Length(50.0));
+        let c1 = tree.create_node(c1_style);
+        tree.attach_child(root, c1).unwrap();
+
+        // Child 2: fixed 100x60 with relative offset (5, 5)
+        let mut c2_style = Style::default();
+        c2_style.size = Size::new(Dimension::Length(100.0), Dimension::Length(60.0));
+        c2_style.position = Position::Relative;
+        c2_style.inset.left = LengthPercentageAuto::Length(5.0);
+        c2_style.inset.top = LengthPercentageAuto::Length(5.0);
+        let c2 = tree.create_node(c2_style);
+        tree.attach_child(root, c2).unwrap();
+
+        let space = Size::new(
+            AvailableSpace::Definite(300.0),
+            AvailableSpace::Definite(200.0),
+        );
+        let rect = tree
+            .compute_layout(root, space)
+            .expect("layout computation succeeded");
+        assert_eq!(rect, LayoutRect::new(0.0, 0.0, 300.0, 200.0));
+
+        let l1 = tree.layout(c1).unwrap();
+        assert_eq!(l1, LayoutRect::new(10.0, 10.0, 80.0, 50.0));
+
+        let l2 = tree.layout(c2).unwrap();
+        // Placed after c1 (x = 10 + 80 = 90) + relative offset 5 -> x=95, y=10+5=15
+        assert_eq!(l2, LayoutRect::new(95.0, 15.0, 100.0, 60.0));
+    }
+
+    #[test]
+    fn test_cache_retention_only_roots_and_pruning() {
+        let mut tree = LayoutTree::new();
+
+        // Root container with two child containers, each holding leaves
+        let root = tree.create_node(Style::default());
+        let c1 = tree.create_node(Style::default());
+        let c2 = tree.create_node(Style::default());
+        tree.attach_child(root, c1).unwrap();
+        tree.attach_child(root, c2).unwrap();
+
+        let leaf1 = tree.create_node(Style::default());
+        let leaf2 = tree.create_node(Style::default());
+        tree.attach_child(c1, leaf1).unwrap();
+        tree.attach_child(c2, leaf2).unwrap();
+
+        // Solve layout
+        let space = Size::new(
+            AvailableSpace::Definite(500.0),
+            AvailableSpace::Definite(400.0),
+        );
+        let _ = tree.compute_layout(root, space).unwrap();
+
+        // BUG-006: Only root entry should be present in cache, non-root nodes must not pollute it
+        assert_eq!(
+            tree.cache.len(),
+            1,
+            "cache should hold only the root container entry"
+        );
+        let cached_key = tree.cache.keys().next().unwrap();
+        assert_eq!(cached_key.node_id, root);
+
+        // Removing a non-root subtree should not touch root cache
+        tree.remove_node(c1).unwrap();
+        assert_eq!(tree.cache.len(), 1);
+
+        // Removing root must prune the cache
+        tree.remove_node(root).unwrap();
+        assert_eq!(tree.cache.len(), 0, "removing root must prune the cache");
     }
 }
