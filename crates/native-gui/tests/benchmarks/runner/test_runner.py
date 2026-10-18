@@ -677,5 +677,40 @@ class SyntheticAdapterAdmissionTests(unittest.TestCase):
             self.assertIn("not compositor", error)
 
 
+class ProcessTreeAttributionTests(unittest.TestCase):
+    def test_sample_process_tree_measures_current_process(self) -> None:
+        my_pid = os.getpid()
+        sample = runner.sample_process_tree(my_pid)
+        self.assertIn(my_pid, sample["pids"])
+        self.assertGreater(sample["memory_current_bytes"], 0)
+        self.assertTrue(sample["processes"])
+        self.assertTrue(any(p["pid"] == my_pid for p in sample["processes"]))
+        self.assertGreaterEqual(sample["cpu_usage_usec"], 0)
+
+    def test_sample_process_tree_multi_process_attribution(self) -> None:
+        process = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(5)"]
+        )
+        try:
+            sample = runner.sample_process_tree(process.pid)
+            self.assertIn(process.pid, sample["pids"])
+            self.assertGreater(sample["memory_current_bytes"], 0)
+        finally:
+            process.terminate()
+            process.wait()
+
+    def test_owned_identities_transitive_closure(self) -> None:
+        synthetic_table = {
+            100: runner.ProcIdentity(pid=100, state="R", ppid=1, pgrp=100, start_ticks=1000),
+            101: runner.ProcIdentity(pid=101, state="R", ppid=100, pgrp=100, start_ticks=1010),
+            102: runner.ProcIdentity(pid=102, state="R", ppid=101, pgrp=100, start_ticks=1020),
+            200: runner.ProcIdentity(pid=200, state="R", ppid=1, pgrp=200, start_ticks=2000),
+        }
+        owned = runner.owned_identities(100, synthetic_table)
+        pids = [p.pid for p in owned]
+        self.assertEqual(pids, [100, 101, 102])
+        self.assertNotIn(200, pids)
+
+
 if __name__ == "__main__":
     unittest.main()

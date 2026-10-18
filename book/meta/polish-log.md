@@ -2,6 +2,15 @@
 
 ## Maintenance updates
 
+### Formal bisimulation verification and benchmark process tree attribution (2026-10-18 UTC)
+
+Trigger: Composite dev-cycle Iteration 1 closeout (B-1278, B-1279):
+- **Formal bisimulation verification (`B-1278`):** Added comprehensive differential and property bisimulation test suite (`crates/native-gui-core/tests/row_delta_bisimulation.rs`) verifying that incremental row-delta calculus (`diff_row_ops` + `apply_row_ops`) is strictly identical in output, ordering, and state to full collection replacement across 10,000 pseudo-random mutations and edge cases.
+- **Benchmark process tree attribution (`B-1279`):** Upgraded `scripts/benchmarks/runner/runner.py` with multi-process resource attribution for complex runtimes (Tauri, Chromium/WebKit helpers), implementing Windows Toolhelp32 child process tree traversal and portable monotonic clock fallbacks. Added `ProcessTreeAttributionTests` in `crates/native-gui/tests/benchmarks/runner/test_runner.py`.
+
+Verification: `cargo test -p native-gui-core --test row_delta_bisimulation` (8 passed), `python -m unittest discover -s crates/native-gui/tests/benchmarks/runner` (30 passed), `python scripts/check_all.py` (26/26 passed).
+
+
 ### Resynchronize stale status claims to archived truth (B-1265 / BOOK-008, 2026-10-18 UTC)
 
 Trigger: B-1265 (BOOK-008); per-chapter PhD review findings CH10-F1, CH12-F2/F5, CH16-F1, CH20-F1/F2, CH21-F1/F2/F3/F5/F6, CH28-F1, CH35-F1/F2/F3/F4; updating present-tense claims across Chapters 10, 12, 16, 20, 21, 28, and 35 to the archived and implemented truth.

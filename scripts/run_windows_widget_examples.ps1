@@ -69,7 +69,7 @@ $examples = @(
   'gui_widget_background_colors'
   'gui_widget_theme'
   'gui_calculator'
-  'gui_notepad'
+  'gui_text_editor'
   'gui_controls_lab'
   'gui_preferences'
   'gui_wizard'
@@ -83,7 +83,7 @@ $examples = @(
   'gui_artprov'
   'gui_photo_gallery'
   'gui_example_browser'
-  'gui_paint'
+  'gui_drawing_board'
 )
 
 # B-580: the walkthrough runs inside a try/finally so every tracked example
