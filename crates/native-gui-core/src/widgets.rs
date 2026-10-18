@@ -1447,6 +1447,8 @@ pub enum RowOp {
     Remove { index: usize, key: RowKey },
     /// Moves a row from `from_index` to `to_index`.
     Move { from_index: usize, to_index: usize, key: RowKey },
+    /// Reorders all rows according to the specified permutation of original indices.
+    Reorder { order: Vec<usize> },
 }
 
 /// Computes incremental [`RowOp`]s transforming `old_rows` into `new_rows` (PERF-016).
@@ -1482,7 +1484,7 @@ pub fn diff_row_ops(
     }
 
     // Case 2: Single row insert
-    if delta.inserted == 1 && delta.removed == 0 && delta.updated == 0 && delta.moved == 0 {
+    if delta.inserted == 1 && delta.removed == 0 && delta.updated == 0 {
         if new_rows.len() != old_rows.len() + 1 {
             return None;
         }
@@ -1500,7 +1502,7 @@ pub fn diff_row_ops(
     }
 
     // Case 3: Single row remove
-    if delta.removed == 1 && delta.inserted == 0 && delta.updated == 0 && delta.moved == 0 {
+    if delta.removed == 1 && delta.inserted == 0 && delta.updated == 0 {
         if old_rows.len() != new_rows.len() + 1 {
             return None;
         }
@@ -1517,8 +1519,8 @@ pub fn diff_row_ops(
         return None;
     }
 
-    // Case 4: Single row move
-    if delta.moved == 1 && delta.inserted == 0 && delta.removed == 0 && delta.updated == 0 {
+    // Case 4: Single row move or reorder
+    if delta.moved > 0 && delta.inserted == 0 && delta.removed == 0 && delta.updated == 0 {
         if old_rows.len() != new_rows.len() {
             return None;
         }
@@ -1527,18 +1529,44 @@ pub fn diff_row_ops(
             .enumerate()
             .map(|(index, row)| (row.key.0, index))
             .collect();
-        for (new_idx, row) in new_rows.iter().enumerate() {
-            if let Some(&old_idx) = old_index.get(&row.key.0) {
-                if old_idx != new_idx {
-                    return Some(vec![RowOp::Move {
-                        from_index: old_idx,
-                        to_index: new_idx,
-                        key: row.key,
-                    }]);
+        let order: Vec<usize> = new_rows
+            .iter()
+            .filter_map(|r| old_index.get(&r.key.0).copied())
+            .collect();
+        if order.len() != old_rows.len() {
+            return None;
+        }
+
+        // Check if this permutation is a single element moved
+        for (to_idx, &from_idx) in order.iter().enumerate() {
+            if to_idx == from_idx {
+                continue;
+            }
+            let mut matches = true;
+            let mut expected = 0;
+            for (new_i, &old_i) in order.iter().enumerate() {
+                if new_i == to_idx {
+                    continue;
                 }
+                if expected == from_idx {
+                    expected += 1;
+                }
+                if old_i != expected {
+                    matches = false;
+                    break;
+                }
+                expected += 1;
+            }
+            if matches {
+                return Some(vec![RowOp::Move {
+                    from_index: from_idx,
+                    to_index: to_idx,
+                    key: new_rows[to_idx].key,
+                }]);
             }
         }
-        return None;
+
+        return Some(vec![RowOp::Reorder { order }]);
     }
 
     None
@@ -1567,6 +1595,20 @@ pub fn apply_row_ops_to_rows(rows: &mut Vec<RowSet>, ops: &[RowOp]) {
                     let r = rows.remove(*from_index);
                     let to = (*to_index).min(rows.len());
                     rows.insert(to, r);
+                }
+            }
+            RowOp::Reorder { order } => {
+                if order.len() == rows.len() {
+                    let old = std::mem::take(rows);
+                    rows.reserve(order.len());
+                    let mut old_opt: Vec<Option<RowSet>> = old.into_iter().map(Some).collect();
+                    for &old_idx in order {
+                        if let Some(opt) = old_opt.get_mut(old_idx) {
+                            if let Some(r) = opt.take() {
+                                rows.push(r);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1598,6 +1640,20 @@ pub fn apply_row_ops_to_cells(cells: &mut Vec<Vec<String>>, ops: &[RowOp]) {
                     cells.insert(to, c);
                 }
             }
+            RowOp::Reorder { order } => {
+                if order.len() == cells.len() {
+                    let old = std::mem::take(cells);
+                    cells.reserve(order.len());
+                    let mut old_opt: Vec<Option<Vec<String>>> = old.into_iter().map(Some).collect();
+                    for &old_idx in order {
+                        if let Some(opt) = old_opt.get_mut(old_idx) {
+                            if let Some(c) = opt.take() {
+                                cells.push(c);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1625,6 +1681,20 @@ pub fn apply_row_ops_to_items(items: &mut Vec<String>, ops: &[RowOp]) {
                     let item = items.remove(*from_index);
                     let to = (*to_index).min(items.len());
                     items.insert(to, item);
+                }
+            }
+            RowOp::Reorder { order } => {
+                if order.len() == items.len() {
+                    let old = std::mem::take(items);
+                    items.reserve(order.len());
+                    let mut old_opt: Vec<Option<String>> = old.into_iter().map(Some).collect();
+                    for &old_idx in order {
+                        if let Some(opt) = old_opt.get_mut(old_idx) {
+                            if let Some(item) = opt.take() {
+                                items.push(item);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -3892,5 +3962,91 @@ mod tests {
             model.is_row_resident(500),
             "the default has no non-resident state; out-of-range reads are still total"
         );
+    }
+
+    #[test]
+    fn row_ops_diff_and_apply_update_insert_remove_move() {
+        let r1 = RowSet::new(1, &["a", "b"]);
+        let r2 = RowSet::new(2, &["c", "d"]);
+        let r3 = RowSet::new(3, &["e", "f"]);
+        let base = vec![r1.clone(), r2.clone(), r3.clone()];
+
+        // 1. Update single row
+        let mut updated = base.clone();
+        updated[1] = RowSet::new(2, &["c_mod", "d_mod"]);
+        let delta = diff_rows(&base, &updated).unwrap();
+        let ops = diff_row_ops(&base, &updated, &delta).expect("pure update should yield ops");
+        assert_eq!(ops.len(), 1);
+        match &ops[0] {
+            RowOp::Update { index, row } => {
+                assert_eq!(*index, 1);
+                assert_eq!(row.cells, vec!["c_mod", "d_mod"]);
+            }
+            _ => panic!("expected RowOp::Update"),
+        }
+        let mut rows = base.clone();
+        apply_row_ops_to_rows(&mut rows, &ops);
+        assert_eq!(rows, updated);
+
+        // 2. Insert single row
+        let r_new = RowSet::new(99, &["x", "y"]);
+        let inserted = vec![r1.clone(), r_new.clone(), r2.clone(), r3.clone()];
+        let delta = diff_rows(&base, &inserted).unwrap();
+        let ops = diff_row_ops(&base, &inserted, &delta).expect("single insert should yield ops");
+        assert_eq!(ops.len(), 1);
+        match &ops[0] {
+            RowOp::Insert { index, row } => {
+                assert_eq!(*index, 1);
+                assert_eq!(row.key.0, 99);
+            }
+            _ => panic!("expected RowOp::Insert"),
+        }
+        let mut rows = base.clone();
+        apply_row_ops_to_rows(&mut rows, &ops);
+        assert_eq!(rows, inserted);
+
+        // 3. Remove single row
+        let removed = vec![r1.clone(), r3.clone()];
+        let delta = diff_rows(&base, &removed).unwrap();
+        let ops = diff_row_ops(&base, &removed, &delta).expect("single remove should yield ops");
+        assert_eq!(ops.len(), 1);
+        match &ops[0] {
+            RowOp::Remove { index, key } => {
+                assert_eq!(*index, 1);
+                assert_eq!(key.0, 2);
+            }
+            _ => panic!("expected RowOp::Remove"),
+        }
+        let mut rows = base.clone();
+        apply_row_ops_to_rows(&mut rows, &ops);
+        assert_eq!(rows, removed);
+
+        // 4. Move single row
+        let moved = vec![r2.clone(), r3.clone(), r1.clone()];
+        let delta = diff_rows(&base, &moved).unwrap();
+        let ops = diff_row_ops(&base, &moved, &delta).expect("single move should yield ops");
+        assert_eq!(ops.len(), 1);
+        match &ops[0] {
+            RowOp::Move { from_index, to_index, key } => {
+                assert_eq!(*from_index, 0);
+                assert_eq!(*to_index, 2);
+                assert_eq!(key.0, 1);
+            }
+            _ => panic!("expected RowOp::Move"),
+        }
+        let mut rows = base.clone();
+        apply_row_ops_to_rows(&mut rows, &ops);
+        assert_eq!(rows, moved);
+
+        // Test cell and item mutators
+        let mut cells = vec![vec!["a".to_owned(), "b".to_owned()], vec!["c".to_owned(), "d".to_owned()]];
+        let op = RowOp::Update { index: 0, row: RowSet::new(1, &["new_a", "new_b"]) };
+        apply_row_ops_to_cells(&mut cells, &[op]);
+        assert_eq!(cells[0], vec!["new_a", "new_b"]);
+
+        let mut items = vec!["item1".to_owned(), "item2".to_owned()];
+        let op_item = RowOp::Insert { index: 1, row: RowSet::new(10, &["inserted"]) };
+        apply_row_ops_to_items(&mut items, &[op_item]);
+        assert_eq!(items, vec!["item1", "inserted", "item2"]);
     }
 }

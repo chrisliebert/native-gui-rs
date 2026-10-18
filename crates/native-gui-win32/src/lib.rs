@@ -8786,6 +8786,91 @@ impl Backend for Win32Backend {
         }
     }
 
+    fn apply_row_delta(
+        &mut self,
+        widget_id: WidgetId,
+        ops: &[native_gui_core::widgets::RowOp],
+    ) -> GuiResult<()> {
+        let (hwnd, kind) = {
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            match widget.kind {
+                WidgetKind::DataGrid => {
+                    widget.ensure_property(WidgetProperty::DataGridRows)?;
+                }
+                WidgetKind::DataList => {
+                    widget.ensure_property(WidgetProperty::DataListItems)?;
+                }
+                WidgetKind::ListView => {
+                    if self.columned_list_views.contains(&widget_id) {
+                        widget.ensure_property(WidgetProperty::ListViewRows)?;
+                    } else {
+                        widget.ensure_property(WidgetProperty::DataListItems)?;
+                    }
+                }
+                _ => return Err(GuiError::UnsupportedWidget("apply_row_delta")),
+            }
+            (widget.hwnd, widget.kind)
+        };
+
+        match kind {
+            WidgetKind::DataGrid => {
+                if let Some(applied) = self.data_grid_rows.get(&widget_id).cloned() {
+                    let mut rows = (*applied).clone();
+                    native_gui_core::widgets::apply_row_ops_to_cells(&mut rows, ops);
+                    // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+                    unsafe {
+                        set_data_grid_rows(hwnd, &rows).map_err(|e| GuiError::Backend(e.to_string()))?;
+                    }
+                    let arc_rows = std::sync::Arc::new(rows.clone());
+                    self.set_data_grid_model(
+                        widget_id,
+                        Box::new(native_gui_core::widgets::SimpleDataGridModel {
+                            rows,
+                        }),
+                    )?;
+                    self.data_grid_rows.insert(widget_id, arc_rows);
+                }
+                Ok(())
+            }
+            WidgetKind::DataList => {
+                if let Some(items) = self.data_list_items.get_mut(&widget_id) {
+                    let previous = items.clone();
+                    native_gui_core::widgets::apply_row_ops_to_items(items, ops);
+                    let current = items.clone();
+                    // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+                    unsafe {
+                        patch_data_list_items(hwnd, Some(&previous), &current);
+                    }
+                }
+                Ok(())
+            }
+            WidgetKind::ListView => {
+                if self.columned_list_views.contains(&widget_id) {
+                    if let Some(rows) = self.list_view_rows.get_mut(&widget_id) {
+                        native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
+                        let current = rows.clone();
+                        // SAFETY: The live control HWND and model remain owned by the backend; item indexes are checked against current counts and UTF-16 buffers survive synchronous native insertion.
+                        unsafe {
+                            apply_list_view_rows(hwnd, &current);
+                        }
+                    }
+                } else if let Some(items) = self.data_list_items.get_mut(&widget_id) {
+                    let previous = items.clone();
+                    native_gui_core::widgets::apply_row_ops_to_items(items, ops);
+                    let current = items.clone();
+                    // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+                    unsafe {
+                        patch_data_list_items(hwnd, Some(&previous), &current);
+                    }
+                }
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("apply_row_delta")),
+        }
+    }
+
     fn set_data_grid_rows(
         &mut self,
         widget_id: WidgetId,
