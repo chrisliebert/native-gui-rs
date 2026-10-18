@@ -118,8 +118,11 @@ bridge and GTK4/Cocoa native accessibility bridges; focus, theming, and art
 capability models; async proxy; the file-manager, paint, gallery, and builder
 example programs at their documented scopes, including the shipped v1 WYSIWYG
 core; the WebAssembly and HTML5 DOM substrate (`crates/native-gui-web`, Epic B-1166..B-1171),
-compiling to `wasm32-unknown-unknown` and enabling zero-install browser app delivery
-with authentic semantic DOM controls and cooperative `requestAnimationFrame` event execution.
+compiling to `wasm32-unknown-unknown`, creating all 33 widget kinds (31 as semantic
+DOM controls or structures, the two GPU kinds as labeled placeholders), and running a
+cooperative `requestAnimationFrame` loop. The substrate
+is shipped; the full-catalog Web captures, real-example mounts, and hosted zero-install
+showcase are not (`B-1181`…`B-1200`, `B-1187`).
 
 **In progress, with named gaps.** CAP-026 now ships the shared GPU capability
 report, `Ui::supports_capability`, and strict/diagnostic/2D degradation policy
@@ -135,7 +138,10 @@ The remaining Apple Silicon work is the `VulkanCanvas`-to-Metal fallback bridge
 under M17;
 advanced-controls families
 (property model landed; hosting spike proven Mock+Win32; GTK hosting pending);
-DataGrid richness across lanes; tree expansion models; broader UI Automation support.
+DataGrid richness across lanes; tree expansion models; broader UI Automation support;
+the terminal (TUI) lane, whose first-cut `crates/native-gui-tui` cell-grid backend,
+capture contract, and fifth gallery lane exist while the headless runner and captures
+remain open (`B-1183`…`B-1191`).
 
 **Planned, not built.** The live hosted web gallery and interactive zero-install showcase
 deployment (allowing prospective adopters and evaluators to interact with Native GUI controls
@@ -305,7 +311,8 @@ know exactly what that contract is, what it covers, and what it does not.
 `docs/roadmaps/five-year-concurrent-execution-plan.md`,
 `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,
-`docs/decisions/cap-026-gpu-surface-contract.md`, `docs/quality/testing-matrix.md`,
+`docs/decisions/cap-026-gpu-surface-contract.md`, `docs/design/wasm-dom-backend.md`,
+`docs/quality/testing-matrix.md`,
 `docs/business/native-gui-assurance.md`, `docs/business/native-gui-assurance-marketing-kit.md`,
 `docs/business/native-gui-assurance-sales-playbook.md`,
 `docs/business/native-gui-assurance-business-plan.md`,
@@ -315,6 +322,7 @@ know exactly what that contract is, what it covers, and what it does not.
 `M15` (threading contract), `M17` (GPU surface), `B-068` (the advanced-controls
 capacity gate), `B-632`/`B-645` (Cocoa convergence), `B-664` (CAP-026), `B-666` (async wake hooks),
 `B-1166`..`B-1171` (WebAssembly and HTML5 DOM substrate),
+`B-1181`..`B-1200` (Web/TUI full-catalog captures and the terminal lane),
 `MATRIX-007` (the macOS evidence cell; Appendix C maps the cell set).
 
 **Next:** [Appendix A — Widget Quick Reference](../appendices/ap-a-widget-quick-reference.md) →

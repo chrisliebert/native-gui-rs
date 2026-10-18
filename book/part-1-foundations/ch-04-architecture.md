@@ -293,6 +293,7 @@ the library, and it is worth adopting in your own applications.
 
 - The library is a shared, backend-agnostic model above one `Backend` trait — the
   seam — with five implementations: Mock (always compiled), Win32, GTK4, Cocoa, and Web (WebAssembly / HTML5 DOM).
+  A sixth, terminal (TUI) lane is in development ([Chapter 41](../part-3-backends/ch-41-wasm-and-tui.md)).
 - Your application code depends only on the shared model; platform work exists only
   below the seam.
 - Every widget operation crosses the seam as `WidgetSpec` data; every input returns

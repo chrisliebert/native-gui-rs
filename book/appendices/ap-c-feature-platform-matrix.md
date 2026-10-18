@@ -10,6 +10,7 @@ roadmap documents; this appendix is the book's snapshot of the tracked version.
 | Feature | Enables | Gate | Notes |
 |---|---|---|---|
 | *(default)* | Shared model + Mock backend | Always | `default = ["full"]` — headless Mock backend enabled by default, no native toolkit compiled |
+| `widgets-*` | Eight widget families: `text`, `choice`, `range`, `data`, `media`, `canvas`, `chrome`, `pickers` | Any | Compiles out unreached `WidgetKind` variants and their backend arms (B-1023); `full` includes all eight, and the Web crate mirrors the same names |
 | `gtk-backend` | GTK4 lane | Linux target gate | Pulls `gtk4`, `gdk4-wayland`, `gdk4-x11` |
 | `windows-backend` | Win32 lane | Windows target gate | Pulls `windows` + `windows-core` with the Win32 feature set |
 | `cocoa-backend` | Cocoa lane (core shipped) | macOS target gate | Pulls `objc2`, `objc2-foundation`, and `objc2-app-kit`; live Apple Silicon evidence, 73/74 screenshot examples captured (98.6%; B-632, B-645, B-696) |
@@ -22,9 +23,11 @@ roadmap documents; this appendix is the book's snapshot of the tracked version.
 
 **Rules.** Exactly one native desktop backend feature per build (`gtk` + `windows` together
 is invalid). The WebAssembly backend (`crates/native-gui-web`) targets `wasm32-unknown-unknown`
-via `wasm-bindgen` and `web-sys`. Default-features builds must always compile and pass tests — that is
-the Mock lane. Application crates mirror the starter template's feature block
-(Chapter 3).
+via `wasm-bindgen` and `web-sys`; on wasm32 the facade also carries an optional,
+target-gated `native-gui-web` dependency, but does not re-export `WebBackend`, so a
+browser application imports `native_gui_web` directly. Default-features builds must
+always compile and pass tests — that is the Mock lane. Application crates mirror the
+starter template's feature block (Chapter 3).
 
 ## Platform lanes
 
@@ -34,7 +37,8 @@ the Mock lane. Application crates mirror the starter template's feature block
 | GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots; `glib::MainContext::wakeup` event-loop wake handle (B-666, B-686) |
 | Win32 | Windows | `MATRIX-002` (+ capture script) | Shipping; test matrix + screenshots; `WM_NATIVE_GUI_WAKE` event-loop wake handle (B-149) |
 | Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (native) | Core shipped and runtime-verified (M1; B-632, B-645); 73/74 screenshot examples captured (98.6%; VulkanCanvas unsupported on macOS, MetalCanvas supported via B-1155); `VulkanCanvas` reports `UnsupportedCapability("vulkan_surface")`; the native `MetalCanvas` surface (`metal_surface`, `CAMetalLayer`) is implemented (B-1155); the `VulkanCanvas`-to-Metal fallback bridge (M17) remains planned |
-| Web | WebAssembly / Browsers | `tests/web_dom_contracts.rs` (contract suite) | Shipping substrate; `wasm32-unknown-unknown` target; semantic HTML5 DOM controls via `web-sys`; cooperative `run_web` event pump via `requestAnimationFrame` (B-1166..B-1171) |
+| Web | WebAssembly / Browsers | `tests/web_dom_contracts.rs` (contract suite) | Shipping substrate; `wasm32-unknown-unknown` target; all 33 `WidgetKind` variants create an element via `web-sys` (31 real HTML controls or structures; `VulkanCanvas`/`MetalCanvas` are labeled placeholders); cooperative `run_web` event pump via `requestAnimationFrame`; gallery 18/74, marked *in development*; no numbered `MATRIX` cell (B-1166..B-1171, B-1181..B-1200) |
+| TUI | Terminals | Capture contract (`docs/design/tui-and-wasm-screenshot-contract.md`) | **In development.** `crates/native-gui-tui` provides a first-cut cell-grid `TuiBackend` with `snapshot_rgba()` and full-catalog rendering; capabilities the lane cannot provide render labeled placeholders. The headless runner, capture script, and committed captures are open (B-1188, B-1190); the fifth gallery lane exists (B-1191) |
 
 **Test levels (evidence tiers):** `L0` compile-check · `L1` headless unit ·
 `L2` headless functional/walkthroughs · `L3` native smoke · `L4` captured
@@ -65,8 +69,10 @@ match on them programmatically.
 
 *Sources:* `Cargo.toml`, `docs/quality/testing-matrix.md`,
 `crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/window_state.rs`,
-`crates/native-gui-web/src/lib.rs`, `tests/web_dom_contracts.rs`,
+`crates/native-gui-web/src/lib.rs`, `crates/native-gui-web/Cargo.toml`,
+`tests/web_dom_contracts.rs`, `docs/screenshot-gallery.md`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,
-`docs/decisions/cap-026-gpu-surface-contract.md`, `docs/backlog.md`.
+`docs/decisions/cap-026-gpu-surface-contract.md`, `docs/backlog.md`
+(`B-1181`…`B-1200`).
 
 **See also:** Chapter 22 (parity and capabilities), Chapter 24 (the test matrix).

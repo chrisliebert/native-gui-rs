@@ -15,7 +15,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | File | Target pp | Current pp | Status |
 |---|---|---|---|
 | `front/00-title.md` | 1 | 0.8 | draft |
-| `front/01-preface.md` | 5 | 4.3 | draft |
+| `front/01-preface.md` | 5 | 4.4 | draft |
 | `front/02-reading-paths.md` | 4 | 2.8 | draft |
 
 ## Part I — Foundations
@@ -50,21 +50,22 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 12.3 | polished* |
+| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 12.4 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 7.0 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 8.9 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 12.1 | polished* |
 | 21 | Cocoa: Real Controls on macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 19.7 | polished* |
-| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 6.8 | polished* |
+| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 7.4 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 5.9 | polished* |
 | 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 5.7 | draft |
+| 41 | Beyond the Desktop: WebAssembly and the Terminal | `part-3-backends/ch-41-wasm-and-tui.md` | 12 | 9.6 | draft |
 
 ## Part IV — Quality and Operations
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 17.2 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 10.7 | polished* |
+| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 17.8 | polished* |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 11.3 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 9.3 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.9 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 9.4 | polished* |
@@ -86,7 +87,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 8.7 | current |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 8.2 | current |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 8.4 | current |
 
 ## Appendices
 
@@ -94,9 +95,9 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 5.5 | polished* |
 | B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 10.5 | polished* |
-| C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 3.1 | polished* |
+| C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 3.6 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
-| E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 1.9 | polished* |
+| E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 2.1 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 2.7 | polished* |
 
 Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
@@ -117,9 +118,9 @@ Wave 16 CSV parser/export cleanup/keypad/slider/split remediation,
 and the planned competitive task benchmark epic with required Tauri and
 large-grid proof-point scope
 (B-769/B-779/B-782; B-770-B-778, B-780/B-781, B-783-B-785):
-40 chapters + 6 appendices + front matter + part intros = 55 content files,
-122,744 words ≈ **409.1 pages**; the current measurement is
-**122,744 words ≈ 409.1 pages** (`python scripts/check_book.py --pages` is authoritative; re-measured 2026-10-15 after comprehensive book audit and eradication of outdated screenshots, variant counts, and platform claims across Chapters 3, 5, 9, 11, 13, 17, 18, 21, 23, 24, 27, 35, 37 and Appendices A and C, including the full three-platform Visual Atlas in Appendix A; architectural visualization enrichment across 17 chapters and the three-platform screenshot synchronization across Chapters 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 22, 25, 28, 29, 30, 31, 32; the 2026-10-14 `MetalCanvas` sync (B-1155) and input-hardening entries (B-1159, B-1160); the 2026-10-07 EVENT-009 normalized pointer
+41 chapters + 6 appendices + front matter + part intros = 56 content files,
+127,300 words ≈ **424.3 pages**; the current measurement is
+**127,300 words ≈ 424.3 pages** (`python scripts/check_book.py --pages` is authoritative; re-measured 2026-10-18 after the WebAssembly/terminal lane sync (new Chapter 41, Chapters 22/24/25/35, Appendices C/E); the preceding 2026-10-15 measurement was 122,744 words / 409.1 pages after comprehensive book audit and eradication of outdated screenshots, variant counts, and platform claims across Chapters 3, 5, 9, 11, 13, 17, 18, 21, 23, 24, 27, 35, 37 and Appendices A and C, including the full three-platform Visual Atlas in Appendix A; architectural visualization enrichment across 17 chapters and the three-platform screenshot synchronization across Chapters 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 22, 25, 28, 29, 30, 31, 32; the 2026-10-14 `MetalCanvas` sync (B-1155) and input-hardening entries (B-1159, B-1160); the 2026-10-07 EVENT-009 normalized pointer
 contract sync in Chapters 8/9/14/17 and Appendix B (B-1019), following the
 SAFETY-checker scope resync in Chapters 19/21, the toolbar accessible-name and
 tray-icon API sync in Chapters 5/37 and Appendices A/B, and the Cocoa
@@ -153,15 +154,15 @@ Part IV and book totals were re-measured after the additions.
 
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
-| Front matter | 10 | 7.9 |
-| Part I | 68 | 39.1 |
-| Part II | 138 | 132.0 |
-| Part III | 104 | 79.6 |
-| Part IV | 68 | 66.5 |
-| Part V | 74 | 43.3 |
-| Part VI | 26 | 17.6 |
-| Appendices | 35 | 25.6 |
-| **Total** | **523** | **411.7** |
+| Front matter | 10 | 8.0 |
+| Part I | 68 | 39.3 |
+| Part II | 138 | 132.1 |
+| Part III | 104 | 90.0 |
+| Part IV | 68 | 67.6 |
+| Part V | 74 | 43.4 |
+| Part VI | 26 | 17.8 |
+| Appendices | 35 | 26.3 |
+| **Total** | **523** | **424.3** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
