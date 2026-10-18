@@ -1138,7 +1138,14 @@ impl<B: Backend> App<B> for CsvEditorApp {
         ui.set_min_size(window, 700, 520)?;
         ui.set_layout_root(window)?;
         ui.compute_layout(window, 1040.0, 720.0)?;
-        ui.set_close_guard(window, true)?;
+        // A lane without close interception (TUI/Web) degrades to a direct
+        // close; the typed unsupported capability must not abort the app
+        // (B-1216).
+        match ui.set_close_guard(window, true) {
+            Ok(()) => {}
+            Err(GuiError::UnsupportedCapability(_)) => {}
+            Err(error) => return Err(error),
+        }
 
         ui.set_file_chooser_mode(ids.open, FileChooserMode::OpenFile)?;
         ui.set_file_chooser_mode(ids.export_button, FileChooserMode::SaveFile)?;
@@ -1444,7 +1451,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                     self.status = "Confirm whether to discard unsaved edits".to_owned();
                     self.refresh_widgets(ui)?;
                 } else {
-                    ui.set_close_guard(ids.window, false)?;
+                    let _ = ui.set_close_guard(ids.window, false);
                     ui.remove(ids.window)?;
                     return Ok(AppFlow::Exit);
                 }
@@ -1454,7 +1461,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
             {
                 self.close_confirmation = None;
                 if confirmed {
-                    ui.set_close_guard(ids.window, false)?;
+                    let _ = ui.set_close_guard(ids.window, false);
                     ui.remove(ids.window)?;
                     return Ok(AppFlow::Exit);
                 }

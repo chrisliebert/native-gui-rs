@@ -2,18 +2,24 @@
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use std::cell::{Cell, RefCell};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use std::rc::Rc;
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use std::time::Duration;
 
@@ -21,18 +27,24 @@ use std::time::Duration;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::declarative::{Container, DeclarativeUi, Label, TextArea, Window};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::toolbar::{ToolDisplay, ToolId, ToolSpec, ToolUpdate, ToolbarItem};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
     Backend, Color, ContainerDirection, FileChooserMode, GuiResult, IconRole, Ui, UiEvent,
@@ -43,6 +55,8 @@ use native_gui::{
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -51,6 +65,8 @@ mod platform_backend;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/text_editor_core.rs"]
 mod text_editor_core;
@@ -59,42 +75,56 @@ mod text_editor_core;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 const TOOL_NEW: ToolId = ToolId(1);
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 const TOOL_OPEN: ToolId = ToolId(2);
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 const TOOL_SAVE: ToolId = ToolId(3);
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 const TOOL_SAVE_AS: ToolId = ToolId(4);
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 const TOOL_UNDO: ToolId = ToolId(5);
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 const TOOL_REDO: ToolId = ToolId(6);
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 const TOOL_FIND: ToolId = ToolId(7);
 
@@ -102,6 +132,8 @@ const TOOL_FIND: ToolId = ToolId(7);
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn text_editor_toolbar_items(can_undo: bool, can_redo: bool) -> Vec<ToolbarItem> {
     let tool = |id, label, icon, tooltip, enabled| {
@@ -165,6 +197,8 @@ fn text_editor_toolbar_items(can_undo: bool, can_redo: bool) -> Vec<ToolbarItem>
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 struct FindPrompt {
     window: WidgetId,
@@ -184,6 +218,8 @@ struct FindPrompt {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 struct RecentPrompt {
     window: WidgetId,
@@ -199,6 +235,8 @@ struct RecentPrompt {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn build_find_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<FindPrompt> {
     let window = ui.create(WidgetKind::Window, Some("Find & Replace"))?;
@@ -250,6 +288,8 @@ fn build_find_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<FindPrompt> {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn build_recent_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<RecentPrompt> {
     let window = ui.create(WidgetKind::Window, Some("Open Recent"))?;
@@ -292,6 +332,8 @@ fn build_recent_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<RecentPrompt> {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn recent_store_path<B: Backend>(ui: &Ui<B>) -> Option<std::path::PathBuf> {
     ui.app_data_dir()
@@ -304,6 +346,8 @@ fn recent_store_path<B: Backend>(ui: &Ui<B>) -> Option<std::path::PathBuf> {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn refresh_recent_list<B: Backend>(
     ui: &mut Ui<B>,
@@ -330,6 +374,8 @@ fn refresh_recent_list<B: Backend>(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn refresh_recent_menu<B: Backend>(
     ui: &mut Ui<B>,
@@ -382,6 +428,8 @@ fn refresh_recent_menu<B: Backend>(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn record_recent<B: Backend>(
     ui: &mut Ui<B>,
@@ -407,6 +455,8 @@ fn record_recent<B: Backend>(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn perform_find_next<B: Backend>(
     ui: &mut Ui<B>,
@@ -454,6 +504,8 @@ fn perform_find_next<B: Backend>(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsTextEditor").expect("create backend");
@@ -608,6 +660,7 @@ fn main() {
     // B-442: a capture/smoke runner can bound this run with
     // NATIVE_GUI_NOTEPAD_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
+    platform_backend::announce_capture_ready(&mut ui);
     while !should_exit.get() {
         if autoclose.expired() {
             autoclose.report();
@@ -1096,6 +1149,8 @@ fn main() {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 )))]
 fn main() {
     eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");
@@ -1107,7 +1162,9 @@ fn main() {
         all(target_os = "linux", feature = "gtk-backend"),
         all(target_os = "windows", feature = "windows-backend"),
         all(target_os = "macos", feature = "cocoa-backend"),
-    )
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    ),
 ))]
 mod tests {
     use super::*;

@@ -2,6 +2,8 @@
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -10,6 +12,8 @@ mod platform_backend;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{Ui, WidgetKind};
 
@@ -17,6 +21,8 @@ use native_gui::{Ui, WidgetKind};
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsLabelWidget").expect("create backend");
@@ -34,7 +40,12 @@ fn main() {
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, label).expect("attach label");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 360, 140).expect("set window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }
@@ -43,6 +54,8 @@ fn main() {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 )))]
 fn main() {
     eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");

@@ -2,6 +2,8 @@
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -10,14 +12,24 @@ mod platform_backend;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-#[cfg(feature = "vulkan-demo")]
+#[cfg(all(
+    any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+    ),
+    feature = "vulkan-demo",
+))]
 use std::time::Duration;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{ContainerDirection, Ui, WidgetKind};
 
@@ -1361,11 +1373,14 @@ fn parse_spin_speed(selection: &str) -> Option<f32> {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() {
     let backend =
         platform_backend::make_backend("NativeGuiRsVulkanCanvasWidget").expect("create backend");
     let mut ui = Ui::new(backend);
+    platform_backend::configure_gpu_degradation(&mut ui);
 
     let window = ui
         .create(WidgetKind::Window, Some("VulkanCanvas widget example"))
@@ -1379,7 +1394,13 @@ fn main() {
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .expect("container direction should be set");
 
-    #[cfg(feature = "vulkan-demo")]
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     let title = ui
         .create(
             WidgetKind::Label,
@@ -1387,15 +1408,33 @@ fn main() {
         )
         .expect("label should be created");
 
-    #[cfg(feature = "vulkan-demo")]
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     let spin_checkbox = ui
         .create(WidgetKind::Checkbox, Some("Spin cube"))
         .expect("checkbox should be created");
-    #[cfg(feature = "vulkan-demo")]
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     ui.set_checked(spin_checkbox, true)
         .expect("checkbox state should be set");
 
-    #[cfg(feature = "vulkan-demo")]
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     let spin_speed = ui
         .create(WidgetKind::ComboBox, Some("1.0x|0.5x|0.25x|2.0x|4.0x"))
         .expect("spin speed combo should be created");
@@ -1409,12 +1448,30 @@ fn main() {
 
     ui.attach(window, container).expect("attach container");
 
-    #[cfg(feature = "vulkan-demo")]
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     ui.attach(container, title).expect("attach label");
-    #[cfg(feature = "vulkan-demo")]
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     ui.attach(container, spin_checkbox)
         .expect("attach checkbox");
-    #[cfg(feature = "vulkan-demo")]
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     ui.attach(container, spin_speed)
         .expect("attach spin speed combo");
 
@@ -1423,12 +1480,32 @@ fn main() {
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
 
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     let handle = ui
         .native_handle(canvas)
         .expect("canvas handle should be available after show");
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     println!("Vulkan canvas host handle: {:?}", handle);
 
-    #[cfg(feature = "vulkan-demo")]
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     let mut renderer = match vulkan_cube::create_cube_renderer(handle) {
         Ok(value) => {
             value.print_summary();
@@ -1444,16 +1521,34 @@ fn main() {
         }
     };
 
-    #[cfg(not(feature = "vulkan-demo"))]
+    #[cfg(not(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    )))]
     {
-        ui.draw_demo_cube(canvas)
-            .expect("fallback demo cube should draw");
-        println!(
+        match ui.draw_demo_cube(canvas) {
+        Ok(()) => println!(
             "Vulkan renderer code is included but disabled; showing built-in fallback cube. Re-run with --features <backend-feature>,vulkan-demo for real Vulkan rendering."
-        );
+        ),
+        // Web has no 2D substitute for a GPU canvas; TUI has a built-in
+        // demo cube. Both already hold the labeled VulkanCanvas
+        // placeholder created above, so a refusal is honest, not fatal.
+        Err(error) => println!(
+            "No drawable GPU surface on this lane ({error}); showing the labeled VulkanCanvas placeholder."
+        ),
+    }
     }
 
-    #[cfg(feature = "vulkan-demo")]
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     {
         let mut closed = false;
         let mut renderer_failed = false;
@@ -1508,7 +1603,13 @@ fn main() {
             .expect("vulkan device should become idle");
     }
 
-    #[cfg(not(feature = "vulkan-demo"))]
+    #[cfg(not(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    )))]
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }
 
@@ -1516,6 +1617,8 @@ fn main() {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 )))]
 fn main() {
     eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");

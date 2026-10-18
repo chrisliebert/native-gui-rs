@@ -9,10 +9,20 @@
 #[path = "common/folder_watcher_core.rs"]
 mod folder_watcher_core;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
 use folder_watcher_core::{
     prepare_demo_folder, spawn_pump, write_sample_file, PumpHandle, SnapshotSource,
 };
-use native_gui::app::{self, App, AppFlow};
+use native_gui::app::{App, AppFlow};
 use native_gui::{
     Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
 };
@@ -154,10 +164,29 @@ impl<B: Backend> App<B> for FolderWatcherApp {
     }
 }
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 fn main() -> GuiResult<()> {
-    if !app::has_native_backend() {
-        eprintln!("Requires --features gtk-backend or windows-backend");
-        return Ok(());
-    }
-    app::run("Folder Watcher", FolderWatcherApp::new())
+    platform_backend::run_app(
+        "NativeGuiRsFolderWatcher",
+        "Folder Watcher",
+        FolderWatcherApp::new(),
+    )
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+)))]
+fn main() -> GuiResult<()> {
+    eprintln!("Requires --features gtk-backend, windows-backend, cocoa-backend or tui-backend");
+    Ok(())
 }

@@ -710,6 +710,7 @@ const BST_CHECKED: usize = 1;
 const SS_ETCHEDHORZ: WINDOW_STYLE = WINDOW_STYLE(0x0000_0010);
 /// `SS_OWNERDRAW`: image statics paint through the parent's `WM_DRAWITEM`
 /// so the bitmap can be scaled to fit instead of being clipped at 1:1.
+#[allow(dead_code)]
 const SS_OWNERDRAW: WINDOW_STYLE = WINDOW_STYLE(0x0000_000D);
 /// `SS_NOTIFY`: static labels with this style send `STN_CLICKED` to their
 /// parent, which is how a `LinkLabel` reports activation on Win32.
@@ -13392,7 +13393,10 @@ impl Win32Backend {
                 // bridged message is posted from the focused widget's procedure,
                 // so `msg.hwnd` is the widget that owns the stroke.
                 let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
+                #[cfg(feature = "widgets-media")]
                 let is_image = native.kind == WidgetKind::Image;
+                #[cfg(not(feature = "widgets-media"))]
+                let is_image = false;
                 let key_code = (msg.wParam.0 & 0xFFFF) as u16;
                 let ctrl = GetAsyncKeyState(0x11) < 0;
                 let shift = GetAsyncKeyState(0x10) < 0;
@@ -13701,6 +13705,7 @@ impl Win32Backend {
 
             // `STN_DBLCLK` (double click on an `SS_NOTIFY` static); the single
             // click code (`STN_CLICKED`) shares `BN_CLICKED`'s value 0.
+            #[allow(dead_code)]
             const STN_DBLCLK: u16 = 1;
 
             match native.kind {
@@ -13828,10 +13833,12 @@ impl Win32Backend {
                         .unwrap_or_else(|| window_text(source_hwnd));
                     Some(UiEvent::LinkActivated { widget_id, url })
                 }
+                #[cfg(feature = "widgets-media")]
                 WidgetKind::Image if notification_code == BN_CLICKED => {
                     // `STN_CLICKED` shares `BN_CLICKED`'s value 0.
                     Some(UiEvent::Clicked { widget_id })
                 }
+                #[cfg(feature = "widgets-media")]
                 WidgetKind::Image if notification_code == STN_DBLCLK => Some(UiEvent::Activated {
                     widget_id,
                     index: None,
@@ -22907,6 +22914,7 @@ mod tests {
     /// click despite statics ignoring `BM_CLICK`, and Return on the widget
     /// reports `Activated` through the standard-control keyboard bridge.
     #[test]
+    #[cfg(feature = "widgets-media")]
     fn image_click_activate_and_keyboard_events() {
         let _guard = native_test_guard();
         use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
@@ -23099,6 +23107,7 @@ mod tests {
     /// missing/undecodable files with a typed error, and leaves the previous
     /// asset in place when a later set fails.
     #[test]
+    #[cfg(feature = "widgets-media")]
     fn image_widget_decodes_raster_asset() {
         let _guard = native_test_guard();
         // The shared raster asset lives with the examples app; the backend
