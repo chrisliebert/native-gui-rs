@@ -560,20 +560,32 @@ function Save-PrintWindowCapture {
         [IntPtr]$hWnd,
         [string]$Path
     )
-    # PrintWindow paints at the window's native size; measure and size the
-    # bitmap with the host's thread context, exactly like the main capture's
-    # blank-copy fallback does.
+    # PrintWindow paints at the window's native size; measure full window rect
+    # and extended frame bounds to crop out the invisible drop shadow/resize border seam.
     $nativeRect = New-Object RECT
     if (-not [Win32Capture]::GetExtendedFrameBounds($hWnd, [ref]$nativeRect)) { return $false }
-    $width = $nativeRect.Right - $nativeRect.Left
-    $height = $nativeRect.Bottom - $nativeRect.Top
-    if ($width -le 50 -or $height -le 50) { return $false }
-    $bmp = New-Object System.Drawing.Bitmap $width, $height
-    $graphics = [System.Drawing.Graphics]::FromImage($bmp)
+    $winRect = New-Object RECT
+    if (-not [Win32Capture]::GetWindowRect($hWnd, [ref]$winRect)) { return $false }
+    $fullWidth = $winRect.Right - $winRect.Left
+    $fullHeight = $winRect.Bottom - $winRect.Top
+    if ($fullWidth -le 50 -or $fullHeight -le 50) { return $false }
+    $cropX = [Math]::Max(0, $nativeRect.Left - $winRect.Left)
+    $cropY = [Math]::Max(0, $nativeRect.Top - $winRect.Top)
+    $cropW = [Math]::Min($fullWidth - $cropX, $nativeRect.Right - $nativeRect.Left)
+    $cropH = [Math]::Min($fullHeight - $cropY, $nativeRect.Bottom - $nativeRect.Top)
+    if ($cropW -le 50 -or $cropH -le 50) { return $false }
+
+    $fullBmp = New-Object System.Drawing.Bitmap $fullWidth, $fullHeight
+    $graphics = [System.Drawing.Graphics]::FromImage($fullBmp)
     $hdc = $graphics.GetHdc()
     [Win32Capture]::PrintWindow($hWnd, $hdc, 2) | Out-Null   # PW_RENDERFULLCONTENT
     $graphics.ReleaseHdc($hdc)
     $graphics.Dispose()
+
+    $cropRect = New-Object System.Drawing.Rectangle $cropX, $cropY, $cropW, $cropH
+    $bmp = $fullBmp.Clone($cropRect, $fullBmp.PixelFormat)
+    $fullBmp.Dispose()
+
     if (Test-UniformBitmap $bmp) {
         $bmp.Dispose()
         return $false

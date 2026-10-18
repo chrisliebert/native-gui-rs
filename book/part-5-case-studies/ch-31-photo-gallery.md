@@ -56,24 +56,18 @@ grid rows display: name + placeholder bitmap → thumbnail bitmap
 
 Mechanics that matter:
 
-- **Workers are plain threads** posting `TaskCommand`s through `UiProxy`
-  (Chapter 15): `SetImageSource` for a file-backed image, or a materialized
-  thumbnail delivered as pixels for a surface/canvas-backed cell. FIFO ordering
-  means thumbnails attach in completion order; the UI thread never waits.
-- **The queue is bounded (256).** A folder with 5,000 images will out-run the queue;
-  the producer backs off (`TaskSendError::Full` is a signal, not a failure) and the
-  app re-posts as the loop drains. This is the bounded-queue design paying for
-  itself exactly where you would expect it to.
-- **Cancellation is cooperative.** Navigating away from a folder flips a cancel
-  flag; in-flight decodes finish and post (harmlessly, to items that may be gone —
-  rejected commands are counted, not panicked), queued ones are dropped. The search
-  flow in the file manager (Chapter 29) uses the identical shape; the gallery simply
-  has more expensive units of work.
-- **Visible-first ordering.** The model tracks which rows are on screen (from
-  scroll/selection state and, where available, layout rectangles) and the worker
-  queue is a priority queue: visible items first, then the rest. This is
-  application-level scheduling — the library provides the transport, you provide the
-  policy.
+- **Workers run in a background pool** (`ThumbnailPool` in `common/photo_gallery/thumbs.rs`)
+  pulling jobs from a FIFO channel. Decoded thumbnails are cached to disk and results
+  signal the UI thread via `proxy.progress`, which updates tile widgets with
+  `ui.set_image_source(tile, &thumb_path)`.
+- **Command queue and generations.** The `UiProxy` command channel has a bounded capacity
+  (256), while thumbnail decode jobs track a generation token to drop stale work when navigating
+  folders.
+- **Cancellation is cooperative.** Navigating away increments the folder generation token;
+  worker threads complete active decodes but discard stale-generation results, preventing
+  outdated thumbnails from overwriting current views.
+- **Tile management.** The model calculates visible grid layout via `fit_tile_grid`,
+  requesting thumbnails for on-screen cells as layout stabilizes.
 
 > **Honesty.** Thumbnails ride the example-level codec dependency
 > (`image`, `default-features = false` with the formats named — the same boundary as
@@ -103,7 +97,7 @@ Two performance notes from Chapter 26 apply directly:
 
 - The "idle frames cost nothing" rule keeps upgrades cheap: a thumbnail arriving
   changes one row's content; `Bindings`/dirty flags mean the other rows do no work.
-- Batch the model load: building 2,000 rows is one `set_rows` write, not 2,000.
+- Batch the model load: building rows is one `set_rows_keyed` write rather than individual mutations.
 
 ## Selection and navigation at speed
 
@@ -118,19 +112,17 @@ under load:
 - **Keyboard flow.** Arrow-key navigation between cells, Enter/Space to open or
   toggle, and a persistent selection across scrolls; the focus model (Chapter 9)
   carries the keyboard path, and `Activated` covers the double-click affordance.
-- **Multi-select for batch actions.** `set_selected_indices` plus
-  `MultiSelectionChanged` (Chapter 13) drive batch metadata panels and batch
-  operations — the twin tests the batch math without a pointer.
+- **Single selection with clear key identity.** In v1, the model maintains a single
+  selected item (`Option<PhotoId>`), keeping selection unambiguous during rapid folder
+  filtering. Multi-selection batch actions remain a documented future roadmap extension.
 
 ## The headless twin
 
-`mock_photo_gallery.rs` runs the model through its scenarios with default features:
-folder scans (including a synthetic 2,000-item folder — a size that would be tedious
-to create on disk and instant in memory), filtering/sorting over the set, selection
-and batch computations, and the placeholder-upgrade bookkeeping (simulating
-thumbnail results as plain data posts). What it cannot test — decode time, pixel
-quality, scroll smoothness under real compositing — belongs to the lane tiers, and
-the example's manual smoke checklist says so rather than pretending.
+`mock_photo_gallery.rs` runs the model through 16 distinct scenarios with default features:
+folder scans, filtering and sorting across the photo catalog, selection state transitions,
+and the placeholder-upgrade bookkeeping (simulating thumbnail results as plain data posts).
+What it cannot test — decode time, pixel quality, scroll smoothness under real compositing —
+belongs to the lane tiers, and the example's manual smoke checklist says so rather than pretending.
 
 The scale test's real value is measurable: the twin surfaces *algorithmic* mistakes
 (accidentally quadratic filtering, per-item rebuild loops) that native-lane testing
@@ -141,9 +133,8 @@ would hide behind fast hardware.
 1. **Scale is a pattern, not a feature.** Scan fast, decode off-thread, publish via
    the queue, lay out placeholders, upgrade in place, and schedule by visibility —
    all expressible with Part II's tools, none requiring library changes.
-2. **The bounded queue is the pressure valve.** Under five thousand items, the
-   design's limits are explicit and the failure mode (post refused) is a signal the
-   app acts on, not a hang.
+2. **The bounded queue is the pressure valve.** The `UiProxy` buffer capacity and
+   cooperative generation tokens ensure that massive collections do not overwhelm the UI thread.
 3. **Layout and content are separable concerns.** The engine places cells; the
    pipeline fills them; neither waits on the other — the fluidity users notice is
    this separation, doing its job.
@@ -152,22 +143,21 @@ would hide behind fast hardware.
 
 - The gallery is a scale study: PRD stories define both features and a cost budget
   before code.
-- Decoding is off-thread; results arrive via the bounded `UiProxy` queue; visible-
-  first scheduling is app policy; cancellation is cooperative flags.
+- Decoding is off-thread in a worker pool; results arrive via the `UiProxy` channel;
+  stale decodes are discarded cooperatively by generation token.
 - The native gallery refits a reusable tile pool to the live viewport; minimum
   dimensions on the sidebar and inspector rows keep adjacent controls separate.
-- Selection: positional in the widget, keyed in the core; batch actions ride the
-  multi-select contract.
-- The twin tests scale behavior (2,000-item folders in memory) and surfaces
-  algorithmic regressions that compute-fast hardware would hide.
+- Selection is single-selection positional in the widget and keyed in the core;
+  rows update via `set_rows_keyed`.
+- The twin tests 16 headless scenarios and surfaces algorithmic regressions that
+  compute-fast hardware would hide.
 
 ## Try it
 
-1. Run `cargo run --example mock_photo_gallery` and find the synthetic large-folder
-   scenario. Time it; then add a second scan scenario with a different size and
-   confirm the timing scales linearly (a slope test, Chapter 26's idea, in miniature).
-2. Sketch the priority rule you would add for "visible-first" on your own screen,
-   and identify where the policy would live (core) versus the transport (proxy).
+1. Run `cargo run --example mock_photo_gallery` and inspect the 16 headless scenarios
+   exercising folder scanning, filtering, and selection.
+2. Trace the generation token in `common/photo_gallery/thumbs.rs` and observe how
+   cancelled or out-of-date thumbnail decodes are discarded before reaching the UI thread.
 3. Run `cargo test -p native-gui-examples --test showcase_utility_tours
    photo_gallery_layout_keeps_sidebar_and_rating_rows_separate` and inspect the
    parent-local geometry assertions. Then take the placeholder-upgrade pattern to

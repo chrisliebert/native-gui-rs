@@ -1,7 +1,7 @@
 # Chapter 29 — Case Study: A File Manager
 
 The file manager is the repository's largest application and its best-documented
-epic: nine user stories (`GH-020`…`GH-034`), three delivery phases, a dedicated PRD,
+epic: fifteen user stories (`GH-020`…`GH-034`), three delivery phases, a dedicated PRD,
 and a trail of backlog rows where application needs turned into library capabilities.
 If Part II taught you the parts, this chapter shows the assembly — including the
 places where the assembly required *new machinery*, which is the most instructive part
@@ -27,7 +27,7 @@ examples/common/file_manager_core.rs      the model: Fs trait, RealFs, MockFs, F
 examples/common/file_manager_ops.rs       shared UI helpers: places, row formatting, prompt dialogs, progress
 examples/common/file_manager_bookmarks.rs versioned bookmark persistence
 examples/gui_file_manager.rs              the native shell (menus, panes, grid, tree, tabs)
-examples/mock_file_manager.rs             the headless walkthrough (13 scenarios)
+examples/mock_file_manager.rs             the headless walkthrough (21 scenarios)
 ```
 
 ```mermaid
@@ -58,7 +58,7 @@ flowchart TD
 ```
 *Figure 29.2: File Manager Architecture: decoupling filesystem operations behind the `Fs` trait with asynchronous directory streaming into dual-pane native presentation.*
 
-The core line count is modest and the test count is not: eighteen `#[cfg(test)]`
+The core line count is modest and the test count is not: 29 `#[cfg(test)]`
 scenarios in the core alone. That ratio — model small, tests heavy — is the case
 study's first and most important number.
 
