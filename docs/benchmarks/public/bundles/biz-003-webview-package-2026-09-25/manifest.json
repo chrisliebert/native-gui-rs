@@ -1,0 +1,33 @@
+{
+  "schema": "nrg-bench-publish-manifest/1",
+  "bundle_id": "biz-003-webview-package-2026-09-25",
+  "artifacts": [
+    {
+      "path": "docs/benchmarks/comparison-webview.json",
+      "role": "measurements",
+      "sha256": "99ba63485c07744a279af5560894de79fc8cd854a97cd2cd1a6d67f114e3bd63"
+    },
+    {
+      "path": "docs/benchmarks/comparison.md",
+      "role": "narrative",
+      "sha256": "be99ea25a99b969341e6b60af698b068cdd245163d74b0fb5b2634a73a58aac9"
+    }
+  ],
+  "component_sources": [
+    {
+      "component": "Electron",
+      "path": "scripts/benchmarks/apps/electron-min/package.json",
+      "sha256": "f867df2ac9ec972aacdbf795fe69815ed1eae59b1314cbdd291cb896a989b74f"
+    },
+    {
+      "component": "Tauri",
+      "path": "scripts/benchmarks/apps/tauri-min/Cargo.lock",
+      "sha256": "ac30677abe7774b1f2345e3a348a66df79c2441969415347dad221c87f5cd6d4"
+    },
+    {
+      "component": "Tauri",
+      "path": "scripts/benchmarks/apps/tauri-min/tauri.conf.json",
+      "sha256": "92be190530fa98e48d2907ed9b15312b1677bc3ea3e4271355b34a5228e27db9"
+    }
+  ]
+}

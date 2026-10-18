@@ -21,6 +21,9 @@ maintained entry point. The parts of it this book draws on most:
 **Design and architecture**
 - `docs/guides/backend-development.md` — the maintainer's guide to the lanes (Chapters
   19–21's source).
+- `docs/design/wasm-dom-backend.md` — the WebAssembly/HTML5 DOM design (Chapter 41).
+- `docs/design/tui-and-wasm-screenshot-contract.md` — the five-lane capture contract,
+  settle hooks, and TUI degradation rules (Chapters 25 and 41).
 - `docs/roadmaps/widget-expansion-roadmap.md` — doc-first designs for new widgets and
   capabilities (Chapter 23).
 - `docs/design/canvas-api-rfc.md` — the drawing model (Chapter 14).
@@ -44,9 +47,8 @@ maintained entry point. The parts of it this book draws on most:
   book resolves there.
 
 **Reviews (why decisions were made)**
-- `docs/defense/prd-critical-analysis.md`, `docs/defense/notepad-calculator-defense-analysis.md`,
-  `docs/defense/phd-defense-review-board-remediation.md` — findings and remediations that
-  Chapters 6 and 27 cite.
+- `docs/backlog.md` — the durable record of review findings, remediation plans, and
+  the work that closed them; Chapters 6 and 27 cite its rows.
 - `docs/audits/wxwidgets-sample-audit.md`, `docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`
   — toolkit coverage maps (Chapter 33).
 
@@ -70,6 +72,8 @@ mechanics:
 - **windows-rs** — `windows 0.62`; the Win32 API bindings used by the Windows lane.
 - **cocoa / objc (+ planned objc2)** — the Objective-C bridge crates for the macOS
   lane.
+- **wasm-bindgen / web-sys** — the browser bindings behind `native-gui-web`
+  (Chapter 41).
 - **ash** — Vulkan bindings for the demo renderer (`vulkan-demo`).
 - **serde / serde_json** — persistence and document formats (Chapters 16, 32).
 
@@ -91,6 +95,8 @@ bash scripts/verify_screenshot_manifest.sh          # captures + manifest check
 cargo bench --features bench                            # Criterion suites
 powershell -File scripts/benchmarks/run_comparison.ps1   # framework comparison
 cargo check --target aarch64-apple-darwin --lib --features cocoa-backend  # Cocoa L0
+cargo test -p native-gui-web                        # Web host contracts
+cargo check --target wasm32-unknown-unknown -p native-gui-web --tests --example web_demo  # Web L0
 ```
 
 If a number in this book disagrees with a freshly regenerated one, the command wins;

@@ -12,6 +12,8 @@
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/background_jobs.rs"]
 mod background_jobs;
@@ -20,6 +22,8 @@ mod background_jobs;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -28,6 +32,8 @@ mod platform_backend;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use background_jobs::{
     default_jobs, spawn_job_with_history, status_line, HistoryList, JobSpec, JobTargets, RunningJob,
@@ -36,6 +42,8 @@ use background_jobs::{
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{ContainerDirection, IconRole, TaskEvent, Ui, UiEvent, WidgetId, WidgetKind};
 
@@ -43,6 +51,8 @@ use native_gui::{ContainerDirection, IconRole, TaskEvent, Ui, UiEvent, WidgetId,
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 type AppUi = Ui<platform_backend::NativeBackend>;
 
@@ -51,6 +61,8 @@ type AppUi = Ui<platform_backend::NativeBackend>;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 const LOG_LINES: usize = 7;
 
@@ -59,6 +71,8 @@ const LOG_LINES: usize = 7;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn refresh_log(ui: &mut AppUi, log_widget: WidgetId, lines: &[String]) {
     let start = lines.len().saturating_sub(LOG_LINES);
@@ -70,6 +84,8 @@ fn refresh_log(ui: &mut AppUi, log_widget: WidgetId, lines: &[String]) {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() {
     let backend =
@@ -332,6 +348,8 @@ fn main() {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 )))]
 fn main() {
     eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");

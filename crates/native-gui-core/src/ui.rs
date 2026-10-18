@@ -1342,6 +1342,10 @@ pub struct Ui<B: Backend> {
     /// the pass visits each invalidated branch exactly once and clean
     /// branches keep their layout caches, natural sizes, and geometry.
     layout_dirty: std::collections::HashSet<WidgetId>,
+    /// Set when an imperative `set_position` moved a widget outside the layout
+    /// engine. A warm pass must still write computed geometry back then, so
+    /// the spec does not keep an app position the flow pass owns (PERF-008).
+    layout_geometry_overridden: bool,
     /// Last applied keyed rows per widget (`set_rows_keyed`, DX-009): the
     /// diff baseline for the next keyed apply.
     keyed_rows: HashMap<WidgetId, Vec<RowSet>>,
@@ -1434,6 +1438,7 @@ impl<B: Backend> Ui<B> {
             widgets: HashMap::new(),
             children_index: HashMap::new(),
             layout_dirty: std::collections::HashSet::new(),
+            layout_geometry_overridden: false,
             keyed_rows: HashMap::new(),
             keyed_selection: HashMap::new(),
             menus: HashMap::new(),
@@ -1533,8 +1538,15 @@ impl<B: Backend> Ui<B> {
         }
 
         // A parent configured at creation time joins the adjacency index
-        // exactly like an `attach` would (B-525).
+        // exactly like an `attach` would (B-525). Validate it before the
+        // backend allocates anything: a bad parent must not leave an orphan
+        // widget or an edge no widget owns (BUG-001).
         let configured_parent = spec.parent;
+        if let Some(parent) = configured_parent {
+            if !self.widgets.contains_key(&parent) {
+                return Err(GuiError::WidgetNotFound(parent.0));
+            }
+        }
 
         let (is_gpu_canvas, capability_name) = match spec.kind {
             WidgetKind::VulkanCanvas => (true, "vulkan_surface"),
@@ -1571,10 +1583,6 @@ impl<B: Backend> Ui<B> {
         }
         self.widgets.insert(id, spec);
 
-        if let Some(parent) = configured_parent {
-            self.children_index.entry(parent).or_default().push(id);
-        }
-
         let mut owned_style = crate::layout::Style::default();
         if kind == WidgetKind::Container || kind == WidgetKind::Window {
             owned_style.align_items = Some(crate::layout::AlignItems::Stretch);
@@ -1591,9 +1599,14 @@ impl<B: Backend> Ui<B> {
         self.layout_nodes.insert(id, owned_node);
 
         if let Some(parent) = configured_parent {
-            if let Some(&p_node) = self.layout_nodes.get(&parent) {
-                let _ = self.layout_tree.attach_child(p_node, owned_node);
+            // The native lane must actually parent the control: GTK and Cocoa
+            // build it unparented at creation, so recording the edge without
+            // this call left a widget the lane could never show (BUG-001).
+            if let Err(error) = self.backend.add_child(parent, id) {
+                self.discard_failed_create(id);
+                return Err(error);
             }
+            self.record_parent_edge(parent, id);
         }
 
         // A creation-time size request (`WidgetSpec::with_size` and friends)
@@ -2347,9 +2360,8 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let previous_text = spec.text.clone();
+        let previous_text = std::mem::replace(&mut spec.text, Some(text.to_owned()));
         let previous_selection = spec.text_selection;
-        spec.text = Some(text.to_owned());
         if let Some((start, end)) = spec.text_selection {
             let len = text.chars().count();
             spec.text_selection = Some((start.min(len), end.min(len)));
@@ -3060,9 +3072,15 @@ impl<B: Backend> Ui<B> {
 
     /// Sets items for a data list widget.
     pub fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
-        let spec = self.require_property(widget_id, WidgetProperty::DataListItems)?;
-        spec.data_list_items = items.to_vec();
-        self.backend.set_data_list_items(widget_id, items)
+        // Store only after the lane accepts the write, so a refusal leaves the
+        // shared model and the native record in agreement (BUG-004).
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataListItems)?;
+        self.backend.set_data_list_items(widget_id, items)?;
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.data_list_items = items.to_vec();
+        }
+        Ok(())
     }
 
     /// Replaces the column headers of a columned list (WINWIDGET-012).
@@ -3124,16 +3142,22 @@ impl<B: Backend> Ui<B> {
         let plain_selected_index = self
             .require_property(widget_id, WidgetProperty::KeyedRows)?
             .selected_index;
-        let previous = self.keyed_rows.get(&widget_id).cloned().unwrap_or_default();
+        // Diff against a borrowed baseline: the no-op path is common (an app
+        // re-applying its model each tick) and previously cloned the whole
+        // table before discovering there was nothing to do (PERF-009).
+        let delta = match self.keyed_rows.get(&widget_id) {
+            Some(previous) => diff_rows(previous, rows)?,
+            None => diff_rows(&[], rows)?,
+        };
+        if delta.is_noop() {
+            return Ok(delta);
+        }
+
         let tracked_selection = self
             .keyed_selection
             .get(&widget_id)
             .cloned()
             .unwrap_or_default();
-        let delta = diff_rows(&previous, rows)?;
-        if delta.is_noop() {
-            return Ok(delta);
-        }
 
         // Read the pre-apply scroll anchor through the lane's capability
         // before touching rows; a refusal skips re-anchoring.
@@ -3142,19 +3166,27 @@ impl<B: Backend> Ui<B> {
             Err(GuiError::UnsupportedCapability(_)) => None,
             Err(error) => return Err(error),
         };
-        let anchor_old_index =
-            anchor_key.and_then(|key| previous.iter().position(|row| row.key == key));
 
-        // The selection follows the remembered keys; a selection made
-        // before keyed rows existed falls back to the previous rows'
-        // keys, so an index-only selection is preserved too.
-        let selection_keys = if tracked_selection.is_empty() {
-            plain_selected_index
-                .and_then(|index| previous.get(index))
-                .map(|row| vec![row.key])
-                .unwrap_or_default()
-        } else {
-            tracked_selection
+        // Resolve the old anchor position and the index-only selection
+        // fallback against the stored baseline without cloning it; only a
+        // real change needs the new baseline copy (PERF-009).
+        let (anchor_old_index, selection_keys) = {
+            let previous = self.keyed_rows.get(&widget_id);
+            let anchor_old_index = anchor_key.and_then(|key| {
+                previous.and_then(|old_rows| old_rows.iter().position(|row| row.key == key))
+            });
+            // The selection follows the remembered keys; a selection made
+            // before keyed rows existed falls back to the previous rows'
+            // keys, so an index-only selection is preserved too.
+            let selection_keys = if tracked_selection.is_empty() {
+                plain_selected_index
+                    .and_then(|index| previous.and_then(|rows| rows.get(index)))
+                    .map(|row| vec![row.key])
+                    .unwrap_or_default()
+            } else {
+                tracked_selection
+            };
+            (anchor_old_index, selection_keys)
         };
         let selection_indices: Vec<usize> = selection_keys
             .iter()
@@ -3170,13 +3202,33 @@ impl<B: Backend> Ui<B> {
         }
 
         match self.widget(widget_id).map(|spec| spec.kind) {
-            Some(WidgetKind::DataList) | Some(WidgetKind::ListView) => {
+            Some(WidgetKind::DataList) => {
                 let items: Vec<String> = rows.iter().map(RowSet::text).collect();
                 self.set_data_list_items(widget_id, &items)?;
             }
+            Some(WidgetKind::ListView) => {
+                // A columned ListView renders `list_rows`, not the
+                // single-column `data_list_items` contract; keyed rows must
+                // feed the model the lane actually shows (BUG-003).
+                let columned = self
+                    .widget(widget_id)
+                    .is_some_and(|spec| !spec.list_columns.is_empty());
+                if columned {
+                    let cells: Vec<Vec<String>> =
+                        rows.iter().map(|row| row.cells.clone()).collect();
+                    self.set_list_rows(widget_id, &cells)?;
+                } else {
+                    let items: Vec<String> = rows.iter().map(RowSet::text).collect();
+                    self.set_data_list_items(widget_id, &items)?;
+                }
+            }
             Some(WidgetKind::DataGrid) => {
-                let cells: Vec<Vec<String>> = rows.iter().map(|row| row.cells.clone()).collect();
-                self.set_data_grid_rows(widget_id, &cells)?;
+                // Build the shared cell matrix directly: the previous path
+                // cloned every cell into a temporary and `set_data_grid_rows`
+                // cloned it again (PERF-009).
+                let cells: Arc<Vec<Vec<String>>> =
+                    Arc::new(rows.iter().map(|row| row.cells.clone()).collect());
+                self.set_data_grid_rows_shared(widget_id, cells)?;
             }
             _ => return Err(GuiError::UnsupportedWidget("set_rows_keyed")),
         }
@@ -3344,11 +3396,26 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         rows: &[Vec<String>],
     ) -> GuiResult<()> {
-        let spec = self.require_property(widget_id, WidgetProperty::DataGridRows)?;
-        // One allocation backs both the manager spec and the backend (B-870).
-        let shared = Arc::new(rows.to_vec());
-        spec.data_grid_rows = Arc::clone(&shared);
-        self.backend.set_data_grid_rows(widget_id, shared)
+        self.set_data_grid_rows_shared(widget_id, Arc::new(rows.to_vec()))
+    }
+
+    /// Installs an already-shared row matrix on the spec and the backend
+    /// (B-870), skipping the second copy a `&[Vec<String>]` round-trip costs.
+    fn set_data_grid_rows_shared(
+        &mut self,
+        widget_id: WidgetId,
+        rows: Arc<Vec<Vec<String>>>,
+    ) -> GuiResult<()> {
+        // Same ordering as `set_data_list_items`: the spec mirrors a write the
+        // lane actually accepted (BUG-004).
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataGridRows)?;
+        self.backend
+            .set_data_grid_rows(widget_id, Arc::clone(&rows))?;
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.data_grid_rows = rows;
+        }
+        Ok(())
     }
 
     /// Sets a virtual data model for a data grid widget.
@@ -3529,6 +3596,9 @@ impl<B: Backend> Ui<B> {
         };
 
         spec.position = Some((x, y));
+        // The engine still owns flow geometry; the next pass must restore it
+        // even when the root layout cache is warm (PERF-008).
+        self.layout_geometry_overridden = true;
         self.backend.set_position(widget_id, x, y)
     }
 
@@ -4017,8 +4087,13 @@ impl<B: Backend> Ui<B> {
             .is_some_and(|spec| spec.kind == WidgetKind::Window)
         {
             if let Ok(mut root_style) = self.layout_tree.style(root_owned_node).cloned() {
-                root_style.align_items = Some(crate::layout::AlignItems::Stretch);
-                let _ = self.layout_tree.set_style(root_owned_node, root_style);
+                // Value-guard the normalization: rewriting an unchanged style
+                // bumps `style_revision` and re-dirties the root, which would
+                // defeat the layout cache on every pass (PERF-008, B-1242).
+                if root_style.align_items != Some(crate::layout::AlignItems::Stretch) {
+                    root_style.align_items = Some(crate::layout::AlignItems::Stretch);
+                    let _ = self.layout_tree.set_style(root_owned_node, root_style);
+                }
             }
             let children: Vec<LayoutNodeId> = self
                 .layout_tree
@@ -4026,16 +4101,23 @@ impl<B: Backend> Ui<B> {
                 .map(|c| c.to_vec())
                 .unwrap_or_default();
             for child in children {
+                // Check before cloning: most children are already normalized,
+                // and a 10k-child window would otherwise clone 10k Styles
+                // (304 B each) on every pass.
+                let needs_normalizing = self.layout_tree.style(child).is_ok_and(|style| {
+                    style.size.width == crate::layout::Dimension::Auto
+                        && style.size.height == crate::layout::Dimension::Auto
+                        && style.flex_grow == 0.0
+                });
+                if !needs_normalizing {
+                    continue;
+                }
                 if let Ok(mut style) = self.layout_tree.style(child).cloned() {
-                    let auto_size = style.size.width == crate::layout::Dimension::Auto
-                        && style.size.height == crate::layout::Dimension::Auto;
-                    if auto_size && style.flex_grow == 0.0 {
-                        style.flex_grow = 1.0;
-                        style.align_self = Some(crate::layout::AlignSelf::Stretch);
-                        style.min_size.width = crate::layout::Dimension::length(0.0);
-                        style.min_size.height = crate::layout::Dimension::length(0.0);
-                        let _ = self.layout_tree.set_style(child, style);
-                    }
+                    style.flex_grow = 1.0;
+                    style.align_self = Some(crate::layout::AlignSelf::Stretch);
+                    style.min_size.width = crate::layout::Dimension::length(0.0);
+                    style.min_size.height = crate::layout::Dimension::length(0.0);
+                    let _ = self.layout_tree.set_style(child, style);
                 }
             }
         }
@@ -4065,6 +4147,7 @@ impl<B: Backend> Ui<B> {
             height: crate::layout::AvailableSpace::Definite(height),
         };
 
+        let cache_hits_before = self.layout_tree.metrics().cache_hits;
         if let Err(err) = self
             .layout_tree
             .compute_layout(root_owned_node, available_space)
@@ -4073,53 +4156,64 @@ impl<B: Backend> Ui<B> {
             return Err(err);
         }
 
-        let mut widget_updates: Vec<LayoutUpdate> = Vec::new();
-        for (id, node) in &self.layout_nodes {
-            if *id == root_id {
-                continue;
-            }
-            if let Ok(layout) = self.layout_tree.layout(*node) {
-                let layout = self.parent_local_layout_rect(*id, layout)?;
-                let is_hidden = self.is_effectively_hidden(*id);
-                let (w, h) = if is_hidden {
-                    (0, 0)
-                } else {
-                    (layout.width as i32, layout.height as i32)
-                };
-                let (x, y) = (layout.x as i32, layout.y as i32);
-                let spec = self.widgets.get(id);
-                let size_changed = if is_hidden {
-                    spec.is_some_and(|spec| spec.size != Some((0, 0)))
-                } else {
-                    w > 0 && h > 0 && spec.is_some_and(|spec| spec.size != Some((w, h)))
-                };
-                let position_changed =
-                    !is_hidden && spec.is_some_and(|spec| spec.position != Some((x, y)));
-                if size_changed || position_changed {
-                    widget_updates.push((
-                        *id,
-                        size_changed.then_some((w, h)),
-                        position_changed.then_some((x, y)),
-                    ));
+        // A root cache hit means no style or measurement revision in the
+        // subtree changed, so the cached geometry is already applied: skip
+        // the whole-tree write-back scan (PERF-008, B-1242) unless an
+        // imperative `set_position` left a spec position the engine owns.
+        if self.layout_tree.metrics().cache_hits == cache_hits_before
+            || self.layout_geometry_overridden
+        {
+            let mut widget_updates: Vec<LayoutUpdate> = Vec::new();
+            for (id, node) in &self.layout_nodes {
+                if *id == root_id {
+                    continue;
+                }
+                if let Ok(layout) = self.layout_tree.layout(*node) {
+                    let layout = self.parent_local_layout_rect(*id, layout)?;
+                    let is_hidden = self.is_effectively_hidden(*id);
+                    let (w, h) = if is_hidden {
+                        (0, 0)
+                    } else {
+                        (layout.width as i32, layout.height as i32)
+                    };
+                    let (x, y) = (layout.x as i32, layout.y as i32);
+                    let spec = self.widgets.get(id);
+                    let size_changed = if is_hidden {
+                        spec.is_some_and(|spec| spec.size != Some((0, 0)))
+                    } else {
+                        w > 0 && h > 0 && spec.is_some_and(|spec| spec.size != Some((w, h)))
+                    };
+                    let position_changed =
+                        !is_hidden && spec.is_some_and(|spec| spec.position != Some((x, y)));
+                    if size_changed || position_changed {
+                        widget_updates.push((
+                            *id,
+                            size_changed.then_some((w, h)),
+                            position_changed.then_some((x, y)),
+                        ));
+                    }
                 }
             }
-        }
-        // Native coordinate conversion can depend on the parent's current size.
-        self.sort_layout_updates_parent_first(&mut widget_updates);
-        for (id, size, position) in widget_updates {
-            if let Some((w, h)) = size {
-                let (expand_width, expand_height) = self.computed_layout_expansion(id);
-                self.apply_computed_size(id, w, h, expand_width, expand_height);
+            // Native coordinate conversion can depend on the parent's current size.
+            self.sort_layout_updates_parent_first(&mut widget_updates);
+            for (id, size, position) in widget_updates {
+                if let Some((w, h)) = size {
+                    let (expand_width, expand_height) = self.computed_layout_expansion(id);
+                    self.apply_computed_size(id, w, h, expand_width, expand_height);
+                }
+                if let Some((x, y)) = position {
+                    self.apply_computed_position(id, x, y);
+                }
             }
-            if let Some((x, y)) = position {
-                self.apply_computed_position(id, x, y);
-            }
+            self.layout_geometry_overridden = false;
         }
         Ok(())
     }
 
     fn sort_layout_updates_parent_first(&self, updates: &mut [LayoutUpdate]) {
-        updates.sort_by_key(|(widget_id, _, _)| {
+        // `sort_by_cached_key` computes each depth once instead of walking
+        // the parent chain on every comparison (PERF-008, B-1242).
+        updates.sort_by_cached_key(|(widget_id, _, _)| {
             let mut depth = 0;
             let mut parent = self.widgets.get(widget_id).and_then(|spec| spec.parent);
             while let Some(parent_id) = parent {
@@ -4401,6 +4495,9 @@ impl<B: Backend> Ui<B> {
     ///   model is untouched, so a refused call never leaves a partial edge.
     /// - **Inv:** parent links stay acyclic. `Ui::remove` cascades and
     ///   `focus_chain_enabled` walks rely on this to terminate.
+    ///   Depth is bounded by the layout engine (`MAX_LAYOUT_DEPTH = 128`).
+    ///   Attaching a leaf child short-circuits cycle validation in O(1) (PERF-014);
+    ///   attaching an internal subtree walks ancestors in O(depth).
     pub fn attach(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
         if !self.widgets.contains_key(&parent) {
             return Err(GuiError::WidgetNotFound(parent.0));
@@ -4414,6 +4511,34 @@ impl<B: Backend> Ui<B> {
             ));
         }
 
+        // Attach natively first: a lane that refuses (an invalid parent kind,
+        // a lost native handle) must leave the shared model untouched, so the
+        // app can retry or reparent without a phantom edge (BUG-001).
+        self.backend.add_child(parent, child)?;
+        self.record_parent_edge(parent, child);
+        Ok(())
+    }
+
+    /// Rolls back a widget whose creation-time attachment the backend
+    /// refused, so a failed create leaves no phantom widget in the model
+    /// (BUG-001).
+    fn discard_failed_create(&mut self, id: WidgetId) {
+        let _ = self.backend.remove(id);
+        if let Some(node) = self.layout_nodes.remove(&id) {
+            let _ = self.layout_tree.remove_node(node);
+        }
+        self.widgets.remove(&id);
+        self.gpu_degraded.remove(&id);
+        self.layout_dirty.remove(&id);
+        self.hidden_widgets.remove(&id);
+    }
+
+    /// Records an already-attached parent edge in the shared model and layout
+    /// tree, then schedules the child's branch for style seeding.
+    ///
+    /// Used after the backend accepted the attachment, so the model never
+    /// claims an edge the lane refused.
+    fn record_parent_edge(&mut self, parent: WidgetId, child: WidgetId) {
         // Move the child's edge in the adjacency index: release the previous
         // parent's entry before recording the new one, so re-attaching or
         // moving a widget never leaves a stale or duplicated edge (B-525).
@@ -4421,11 +4546,9 @@ impl<B: Backend> Ui<B> {
             self.detach_child_edge(previous, child);
         }
 
-        let child_spec = self
-            .widgets
-            .get_mut(&child)
-            .expect("child existence checked above");
-        child_spec.parent = Some(parent);
+        if let Some(child_spec) = self.widgets.get_mut(&child) {
+            child_spec.parent = Some(parent);
+        }
         self.children_index.entry(parent).or_default().push(child);
         if let (Some(&parent_node), Some(&child_node)) = (
             self.layout_nodes.get(&parent),
@@ -4433,13 +4556,9 @@ impl<B: Backend> Ui<B> {
         ) {
             let _ = self.layout_tree.attach_child(parent_node, child_node);
         }
-        let attached = self.backend.add_child(parent, child);
-        if attached.is_ok() {
-            // The new parent's direction can wake an auto axis of the
-            // child's leaves (PERF-006).
-            self.invalidate_layout(child);
-        }
-        attached
+        // The new parent's direction can wake an auto axis of the child's
+        // leaves (PERF-006).
+        self.invalidate_layout(child);
     }
 
     /// Reparents an existing child to a new parent.
@@ -4466,31 +4585,11 @@ impl<B: Backend> Ui<B> {
             ));
         }
 
-        // Keep the adjacency index in step with the parent pointer: release
-        // the old edge, then record the new one (B-525).
-        if let Some(previous) = self.widgets.get(&child).and_then(|spec| spec.parent) {
-            self.detach_child_edge(previous, child);
-        }
-        if let Some(spec) = self.widgets.get_mut(&child) {
-            spec.parent = Some(new_parent);
-        }
-        self.children_index
-            .entry(new_parent)
-            .or_default()
-            .push(child);
-        if let (Some(&parent_node), Some(&child_node)) = (
-            self.layout_nodes.get(&new_parent),
-            self.layout_nodes.get(&child),
-        ) {
-            let _ = self.layout_tree.attach_child(parent_node, child_node);
-        }
-        let reparented = self.backend.reparent(child, new_parent);
-        if reparented.is_ok() {
-            // The new parent's direction can wake an auto axis of the
-            // child's leaves (PERF-006).
-            self.invalidate_layout(child);
-        }
-        reparented
+        // Same ordering as `attach`: the lane decides first, the shared model
+        // records only what the lane actually did (BUG-001).
+        self.backend.reparent(child, new_parent)?;
+        self.record_parent_edge(new_parent, child);
+        Ok(())
     }
 
     /// Returns `true` when making `child` a child of `new_parent` would close
@@ -4499,6 +4598,13 @@ impl<B: Backend> Ui<B> {
     /// This is the single source of truth for the acyclic-parentage invariant
     /// shared by [`Ui::attach`] and [`Ui::reparent`].
     fn creates_parent_cycle(&self, child: WidgetId, new_parent: WidgetId) -> bool {
+        if child == new_parent {
+            return true;
+        }
+        // If child has no children in the index, it cannot be an ancestor of any node (PERF-014).
+        if self.children_index.get(&child).map_or(true, |c| c.is_empty()) {
+            return false;
+        }
         let mut cursor = Some(new_parent);
         while let Some(id) = cursor {
             if id == child {
@@ -4514,7 +4620,9 @@ impl<B: Backend> Ui<B> {
     fn detach_child_edge(&mut self, parent: WidgetId, child: WidgetId) {
         let became_empty = match self.children_index.get_mut(&parent) {
             Some(children) => {
-                children.retain(|&id| id != child);
+                if let Some(pos) = children.iter().position(|&id| id == child) {
+                    children.remove(pos);
+                }
                 children.is_empty()
             }
             None => false,
@@ -4603,6 +4711,11 @@ impl<B: Backend> Ui<B> {
     /// Whether the widget is effectively hidden, either directly via [`Self::hide`]
     /// or by having an ancestor that is hidden (B-657).
     pub fn is_effectively_hidden(&self, widget_id: WidgetId) -> bool {
+        // Most UIs never hide anything; avoid walking the parent chain for
+        // every widget on every layout pass (PERF-008, B-1242).
+        if self.hidden_widgets.is_empty() {
+            return false;
+        }
         let mut cursor = Some(widget_id);
         while let Some(id) = cursor {
             if self.hidden_widgets.contains(&id) {
@@ -4721,21 +4834,27 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
 
-        // Snapshot this node's children from the index: the recursive calls
-        // update the index, and the snapshot keeps the walk valid. One
-        // snapshot per node sums to one entry per edge over the subtree.
-        let mut children: Vec<WidgetId> = self
-            .children_index
-            .get(&widget_id)
-            .cloned()
-            .unwrap_or_default();
+        // Snapshot and clear this node's children from the index in one O(1) pass.
+        // This avoids quadratic sibling scanning (PERF-010).
+        let children = self.children_index.remove(&widget_id).unwrap_or_default();
+        let mut all_children = children;
         for popup in self.transient_popups(widget_id) {
-            if !children.contains(&popup) {
-                children.push(popup);
+            if !all_children.contains(&popup) {
+                all_children.push(popup);
             }
         }
-        for child_id in children {
-            self.remove(child_id)?;
+
+        if let Some(&p_node) = self.layout_nodes.get(&widget_id) {
+            let _ = self.layout_tree.detach_all_children(p_node);
+        }
+
+        for (idx, &child_id) in all_children.iter().enumerate() {
+            if let Err(err) = self.remove(child_id) {
+                // Restore surviving tail on failure to maintain retryability
+                let surviving: Vec<WidgetId> = all_children[idx..].to_vec();
+                self.children_index.insert(widget_id, surviving);
+                return Err(err);
+            }
         }
 
         self.backend.remove(widget_id)?;
@@ -4765,6 +4884,12 @@ impl<B: Backend> Ui<B> {
         self.drag_sources.remove(&widget_id);
         self.drag_targets.remove(&widget_id);
         self.layout_root_sizes.remove(&widget_id);
+        // Registered callbacks and theme overrides are keyed by widget id;
+        // dropping them here keeps repeated dialog/multi-window teardown from
+        // retaining every closed window's closures (BUG-002).
+        self.on_window_close.remove(&widget_id);
+        self.on_window_resize.remove(&widget_id);
+        self.theme_overrides.remove(&widget_id);
         if self.focused == Some(widget_id) {
             self.focused = None;
         }
@@ -4972,13 +5097,14 @@ impl<B: Backend> Ui<B> {
 
     /// Replaces the active theme (CAP-004).
     ///
-    /// The resolved theme is stored on the `Ui` record even when the backend
-    /// cannot apply it yet; the backend error is returned so a missing native
-    /// mapping is never silent.
+    /// Switches to the given theme.
+    ///
+    /// The resolved theme is stored on the `Ui` record only after the backend
+    /// accepts it; on failure the previous theme is preserved (BUG-007).
     pub fn set_theme(&mut self, theme: Theme) -> GuiResult<()> {
-        let result = self.backend.set_theme(&theme);
+        self.backend.set_theme(&theme)?;
         self.theme = theme;
-        result
+        Ok(())
     }
 
     /// Switches to the built-in light or dark theme.
@@ -5093,6 +5219,9 @@ impl<B: Backend> Ui<B> {
     ///
     /// `scale` models the display density (1 = 96 dpi, 2 = 200 %, …) and is
     /// clamped to `1..=4`; the raster edge is `size.pixels() * scale`.
+    ///
+    /// Every call re-rasterizes the glyph (there is no cache), so resolve an
+    /// icon once and reuse the returned value when drawing it repeatedly.
     pub fn stock_icon_at_scale(&self, role: IconRole, size: IconSize, scale: u32) -> StockIcon {
         crate::artprov::render_stock_icon(role, size, self.theme.mode, scale)
     }
@@ -5113,6 +5242,9 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Adds a theme override for one widget (CAP-004).
+    ///
+    /// The override is stored on the `Ui` record only after the backend accepts
+    /// it, so a refusing backend never leaves a phantom override (BUG-007).
     pub fn set_theme_override(
         &mut self,
         widget_id: WidgetId,
@@ -5121,12 +5253,12 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
-        let result = self.backend.set_theme_override(widget_id, theme_override);
+        self.backend.set_theme_override(widget_id, theme_override)?;
         self.theme_overrides
             .entry(widget_id)
             .or_default()
             .push(theme_override);
-        result
+        Ok(())
     }
 
     /// Returns the theme overrides registered for a widget.
@@ -5142,9 +5274,9 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
-        let result = self.backend.clear_theme_overrides(widget_id);
+        self.backend.clear_theme_overrides(widget_id)?;
         self.theme_overrides.remove(&widget_id);
-        result
+        Ok(())
     }
 
     /// Returns a cloneable handle for posting commands from worker threads.
@@ -6217,6 +6349,7 @@ mod tests {
         let label = ui
             .create(WidgetKind::Label, Some("status"))
             .expect("clean label");
+        #[cfg(feature = "widgets-media")]
         let img = ui.create(WidgetKind::Image, None).expect("clean image");
         let tabs = ui.create(WidgetKind::Tabs, None).expect("clean tabs");
 
@@ -6228,11 +6361,14 @@ mod tests {
         assert_eq!(ui.widget(label).and_then(|s| s.tooltip.as_deref()), None);
 
         // Image source rejection
-        let err = ui
-            .set_image_source(img, "art\0hidden.png")
-            .expect_err("embedded NUL in image source must be rejected");
-        assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
-        assert_eq!(ui.widget(img).and_then(|s| s.image_source.as_deref()), None);
+        #[cfg(feature = "widgets-media")]
+        {
+            let err = ui
+                .set_image_source(img, "art\0hidden.png")
+                .expect_err("embedded NUL in image source must be rejected");
+            assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
+            assert_eq!(ui.widget(img).and_then(|s| s.image_source.as_deref()), None);
+        }
 
         // Tab items rejection
         let err = ui
@@ -7968,6 +8104,57 @@ mod tests {
     }
 
     #[test]
+    fn keyed_rows_feed_a_columned_list_view_through_list_rows() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let list = ui
+            .create(WidgetKind::ListView, Some("Files"))
+            .expect("list");
+        ui.set_list_columns(list, &[ColumnSpec::new("Name"), ColumnSpec::new("Size")])
+            .expect("columns");
+
+        let delta = ui
+            .set_rows_keyed(
+                list,
+                &[
+                    RowSet::new(1, &["a.txt", "12 KB"]),
+                    RowSet::new(2, &["b.txt", "8 KB"]),
+                ],
+            )
+            .expect("keyed rows");
+        assert_eq!(delta.inserted, 2);
+
+        // The columned lane renders `list_rows`; the single-column model must
+        // not be the one updated behind its back (BUG-003).
+        let spec = ui.widget(list).expect("spec");
+        assert_eq!(
+            spec.list_rows,
+            vec![
+                vec!["a.txt".to_owned(), "12 KB".to_owned()],
+                vec!["b.txt".to_owned(), "8 KB".to_owned()],
+            ]
+        );
+        assert!(spec.data_list_items.is_empty());
+
+        // Selection follows the keyed rows as usual.
+        ui.set_selected_index(list, 1).expect("select");
+        assert_eq!(ui.selected_row_key(list), Some(RowKey(2)));
+
+        // A no-column ListView keeps the single-column contract.
+        let plain = ui
+            .create(WidgetKind::ListView, Some("Plain"))
+            .expect("plain list");
+        ui.set_rows_keyed(plain, &[RowSet::new(7, &["only"])])
+            .expect("plain keyed rows");
+        assert_eq!(
+            ui.widget(plain).expect("spec").data_list_items,
+            vec!["only".to_owned()]
+        );
+        assert!(ui.widget(plain).expect("spec").list_rows.is_empty());
+    }
+
+    #[test]
     fn list_columns_and_rows_update_spec_and_mock_record() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -8302,7 +8489,7 @@ mod tests {
             .expect("column");
         ui.set_container_direction(column, ContainerDirection::Vertical)
             .expect("column direction");
-        let tile = ui.create(WidgetKind::Image, None).expect("tile");
+        let tile = ui.create(WidgetKind::Label, Some("tile")).expect("tile");
         ui.attach(window, column).expect("attach column");
         ui.attach(column, tile).expect("attach tile");
 
@@ -8331,7 +8518,7 @@ mod tests {
     /// LAYOUT-005: imperative `set_size`, spec-based `create_with` and
     /// declarative `Node::size` authoring must produce the same result.
     #[test]
-    #[cfg(feature = "declarative")]
+    #[cfg(all(feature = "declarative", feature = "widgets-media"))]
     fn size_authoring_paths_lay_out_alike() {
         use crate::declarative::{DeclarativeUi, Image as NodeImage, Window as NodeWindow};
 
@@ -8676,6 +8863,7 @@ mod tests {
             WidgetKind::Separator,
             WidgetKind::GroupBox,
             WidgetKind::Tabs,
+            #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
             WidgetKind::DatePicker,
             WidgetKind::LinkLabel,
@@ -8938,11 +9126,15 @@ mod tests {
             .expect("tabs should be created");
         ui.set_selected_index(tabs, 0).expect("selected index set");
 
-        let image = ui
-            .create(WidgetKind::Image, None)
-            .expect("image should be created");
-        ui.set_image_source(image, "./assets/icon.png")
-            .expect("image source set");
+        #[cfg(feature = "widgets-media")]
+        let image = {
+            let img = ui
+                .create(WidgetKind::Image, None)
+                .expect("image should be created");
+            ui.set_image_source(img, "./assets/icon.png")
+                .expect("image source set");
+            img
+        };
 
         let date = ui
             .create(WidgetKind::DatePicker, None)
@@ -8966,6 +9158,7 @@ mod tests {
             ui.widget(tabs).and_then(|spec| spec.selected_index),
             Some(0)
         );
+        #[cfg(feature = "widgets-media")]
         assert_eq!(
             ui.widget(image)
                 .and_then(|spec| spec.image_source.as_deref()),
@@ -9117,6 +9310,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-media")]
     fn set_image_source_rejects_non_image() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -9132,6 +9326,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-media")]
     fn set_image_fit_round_trips_and_rejects_non_image() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -11206,6 +11401,271 @@ mod tests {
     }
 
     #[test]
+    fn warm_layout_pass_restores_flow_geometry_after_set_position() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+        ui.attach(window, column).expect("column");
+        let label = ui.create(WidgetKind::Label, Some("row")).expect("label");
+        ui.attach(column, label).expect("label");
+
+        ui.compute_layout(window, 640.0, 480.0).expect("cold pass");
+        let computed = ui.widget(label).and_then(|spec| spec.position);
+        ui.set_position(label, 123, 45)
+            .expect("imperative position");
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.position),
+            Some((123, 45))
+        );
+
+        // PERF-008: skipping the write-back on a warm pass must not let an
+        // imperative position outlive the flow pass that owns it.
+        ui.compute_layout(window, 640.0, 480.0).expect("warm pass");
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.position),
+            computed,
+            "a layout pass restores computed flow geometry"
+        );
+    }
+
+    #[test]
+    fn creation_time_parent_attaches_through_the_backend() {
+        let mut ui = Ui::new(CustomMeasuringBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let child = ui
+            .create_with(WidgetKind::Label, |spec| {
+                spec.text = Some("child".to_owned());
+                spec.parent = Some(window);
+            })
+            .expect("create with parent");
+
+        // GTK and Cocoa build the native control unparented, so the shared
+        // model may only record the edge after the lane accepted it (BUG-001).
+        assert_eq!(ui.backend().add_child_calls, 1);
+        assert_eq!(ui.widget(child).and_then(|spec| spec.parent), Some(window));
+        assert_eq!(
+            ui.children_index.get(&window),
+            Some(&vec![child]),
+            "exactly one edge is recorded"
+        );
+        assert_eq!(ui.layout_nodes.len(), ui.widget_count());
+    }
+
+    #[test]
+    fn creation_time_parent_must_exist_before_any_widget_is_created() {
+        let mut ui = Ui::new(CustomMeasuringBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let before = ui.widget_count();
+
+        let error = ui
+            .create_with(WidgetKind::Label, |spec| {
+                spec.parent = Some(WidgetId(999));
+            })
+            .expect_err("a missing parent is refused like attach does");
+        assert_eq!(error, GuiError::WidgetNotFound(999));
+        assert_eq!(ui.widget_count(), before, "no orphan widget is created");
+        assert_eq!(ui.layout_nodes.len(), before, "no orphan layout node");
+        assert!(
+            !ui.children_index.contains_key(&WidgetId(999)),
+            "a refused creation records no edge"
+        );
+        assert_eq!(
+            ui.backend().created.len(),
+            before,
+            "nothing reached the lane"
+        );
+
+        // The valid parent still works afterwards.
+        let child = ui
+            .create_with(WidgetKind::Label, |spec| spec.parent = Some(window))
+            .expect("valid creation-time parent");
+        assert_eq!(ui.widget(child).and_then(|spec| spec.parent), Some(window));
+    }
+
+    #[test]
+    fn refused_creation_time_attachment_rolls_the_widget_back() {
+        let backend = CustomMeasuringBackend {
+            reject_add_child: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let before = ui.widget_count();
+
+        let error = ui
+            .create_with(WidgetKind::Label, |spec| spec.parent = Some(window))
+            .expect_err("the lane refuses the attachment");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert_eq!(ui.widget_count(), before, "the widget is rolled back");
+        assert_eq!(ui.layout_nodes.len(), before);
+        assert_eq!(
+            ui.backend().created.len(),
+            before,
+            "the refused native widget is removed"
+        );
+        assert!(!ui.children_index.contains_key(&window) || ui.children_index[&window].is_empty());
+    }
+
+    #[test]
+    fn refused_attach_and_reparent_leave_the_previous_edge_in_place() {
+        let backend = CustomMeasuringBackend {
+            reject_add_child: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        // Attach the fixture first; the rejection is switched on only for
+        // the calls under test.
+        ui.backend_mut().reject_add_child = false;
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let first = ui
+            .create(WidgetKind::Container, Some("first"))
+            .expect("first");
+        let second = ui
+            .create(WidgetKind::Container, Some("second"))
+            .expect("second");
+        let child = ui.create(WidgetKind::Label, Some("child")).expect("child");
+        ui.attach(window, first).expect("window -> first");
+        ui.attach(window, second).expect("window -> second");
+        ui.backend_mut().reject_add_child = true;
+
+        let error = ui.attach(first, child).expect_err("attach is refused");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert_eq!(
+            ui.widget(child).and_then(|spec| spec.parent),
+            None,
+            "a refused attach must not claim a parent"
+        );
+        assert!(
+            !ui.children_index
+                .get(&first)
+                .is_some_and(|children| children.contains(&child)),
+            "a refused attach must not record an index edge"
+        );
+
+        // The same rollback holds for a reparent.
+        ui.backend_mut().reject_add_child = false;
+        ui.attach(second, child).expect("seed the old edge");
+        ui.backend_mut().reject_add_child = true;
+        let error = ui.reparent(child, first).expect_err("reparent is refused");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert_eq!(
+            ui.widget(child).and_then(|spec| spec.parent),
+            Some(second),
+            "the previous parent edge survives a refused reparent"
+        );
+        assert!(ui.children_index[&second].contains(&child));
+        assert!(!ui
+            .children_index
+            .get(&first)
+            .is_some_and(|children| children.contains(&child)));
+    }
+
+    #[test]
+    fn refused_row_writes_leave_the_spec_rows_untouched() {
+        let backend = CustomMeasuringBackend {
+            reject_row_writes: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let list = ui.create(WidgetKind::DataList, Some("list")).expect("list");
+        ui.set_data_list_items(list, &["seed".to_owned()])
+            .expect_err("the lane refuses row writes");
+        assert!(
+            ui.widget(list).expect("spec").data_list_items.is_empty(),
+            "a refused list write stores nothing"
+        );
+
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        let error = ui
+            .set_data_grid_rows(grid, &[vec!["a".to_owned()]])
+            .expect_err("the lane refuses grid rows");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert!(
+            ui.widget(grid).expect("spec").data_grid_rows.is_empty(),
+            "a refused grid write stores nothing"
+        );
+
+        // Acceptance stores the value in both places.
+        ui.backend_mut().reject_row_writes = false;
+        ui.set_data_list_items(list, &["seed".to_owned()])
+            .expect("accepted");
+        assert_eq!(
+            ui.widget(list).expect("spec").data_list_items,
+            vec!["seed".to_owned()]
+        );
+    }
+
+    #[test]
+    fn remove_drops_window_callbacks_and_theme_overrides() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        ui.on_window_close(window, || {}).expect("close callback");
+        ui.on_window_resize(window, |_, _| {})
+            .expect("resize callback");
+        let _ = ui.set_theme_override(window, ThemeOverride::Padding(4));
+
+        ui.remove(window).expect("remove");
+        assert!(!ui.on_window_close.contains_key(&window));
+        assert!(!ui.on_window_resize.contains_key(&window));
+        assert!(!ui.theme_overrides.contains_key(&window));
+        assert!(ui.widgets.is_empty());
+    }
+
+    #[test]
+    fn unchanged_window_layout_pass_reuses_the_cached_root() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+        ui.attach(window, column).expect("attach column");
+        for _ in 0..8 {
+            let label = ui.create(WidgetKind::Label, Some("row")).expect("label");
+            ui.attach(column, label).expect("attach label");
+        }
+
+        ui.compute_layout(window, 640.0, 480.0)
+            .expect("initial pass");
+        let hits = ui.layout_tree.metrics().cache_hits;
+        let misses = ui.layout_tree.metrics().cache_misses;
+        let solves = ui.layout_tree.metrics().solves;
+        let style_updates = ui.layout_tree.metrics().style_updates;
+        let geometry: Vec<Option<(i32, i32)>> =
+            ui.widgets.values().map(|spec| spec.position).collect();
+
+        // PERF-008 (B-1242): neither the Window normalization nor the child
+        // normalization may rewrite an unchanged style, and the write-back
+        // scan is skipped entirely on a root cache hit.
+        ui.compute_layout(window, 640.0, 480.0)
+            .expect("second pass");
+        let metrics = ui.layout_tree.metrics();
+        assert_eq!(metrics.cache_hits, hits + 1, "the second pass is a hit");
+        assert_eq!(metrics.cache_misses, misses, "no solve on the second pass");
+        assert_eq!(metrics.solves, solves + 1);
+        assert_eq!(
+            metrics.style_updates, style_updates,
+            "an unchanged pass must not rewrite layout styles"
+        );
+        let geometry_after: Vec<Option<(i32, i32)>> =
+            ui.widgets.values().map(|spec| spec.position).collect();
+        assert_eq!(geometry_after, geometry, "cached geometry is unchanged");
+
+        // A real resize still has to solve.
+        ui.compute_layout(window, 641.0, 480.0)
+            .expect("resize pass");
+        assert_eq!(
+            ui.layout_tree.metrics().cache_misses,
+            misses + 1,
+            "a size change is a cache miss"
+        );
+    }
+
+    #[test]
     fn empty_or_childless_tabs_preserves_minimum_height_in_compute_layout() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -11294,6 +11754,11 @@ mod tests {
         inner: MockBackend,
         tabs_natural_height: Option<i32>,
         reject_file_drop: bool,
+        reject_add_child: bool,
+        reject_row_writes: bool,
+        reject_theme: bool,
+        reject_theme_override: bool,
+        add_child_calls: usize,
     }
 
     impl std::ops::Deref for CustomMeasuringBackend {
@@ -11413,6 +11878,9 @@ mod tests {
             self.inner.set_min_size(widget_id, width, height)
         }
         fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+            if self.reject_row_writes {
+                return Err(GuiError::Backend("row write refused".to_owned()));
+            }
             self.inner.set_data_list_items(widget_id, items)
         }
         fn set_data_grid_rows(
@@ -11420,6 +11888,9 @@ mod tests {
             widget_id: WidgetId,
             rows: Arc<Vec<Vec<String>>>,
         ) -> GuiResult<()> {
+            if self.reject_row_writes {
+                return Err(GuiError::Backend("row write refused".to_owned()));
+            }
             self.inner.set_data_grid_rows(widget_id, rows)
         }
         fn set_data_grid_model(
@@ -11530,6 +12001,10 @@ mod tests {
             self.inner.metal_canvas_handle(widget_id)
         }
         fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
+            self.add_child_calls += 1;
+            if self.reject_add_child {
+                return Err(GuiError::Backend("attach refused".to_owned()));
+            }
             self.inner.add_child(parent, child)
         }
         fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
@@ -11561,6 +12036,28 @@ mod tests {
         }
         fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
             self.inner.show_confirm_dialog(token, title, message)
+        }
+        fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
+            if self.reject_theme {
+                return Err(GuiError::Backend("theme rejected".to_owned()));
+            }
+            self.inner.set_theme(theme)
+        }
+        fn set_theme_override(
+            &mut self,
+            widget_id: WidgetId,
+            theme_override: ThemeOverride,
+        ) -> GuiResult<()> {
+            if self.reject_theme_override {
+                return Err(GuiError::Backend("theme override rejected".to_owned()));
+            }
+            self.inner.set_theme_override(widget_id, theme_override)
+        }
+        fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            if self.reject_theme_override {
+                return Err(GuiError::Backend("clear theme override rejected".to_owned()));
+            }
+            self.inner.clear_theme_overrides(widget_id)
         }
     }
 
@@ -11604,6 +12101,7 @@ mod tests {
             inner: MockBackend::default(),
             tabs_natural_height: Some(44),
             reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
         };
         let mut ui = Ui::new(backend);
 
@@ -11661,6 +12159,7 @@ mod tests {
             inner: MockBackend::default(),
             tabs_natural_height: Some(36),
             reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
         };
         let mut ui36 = Ui::new(backend36);
         let window36 = ui36.create(WidgetKind::Window, Some("w")).expect("window");
@@ -11715,6 +12214,7 @@ mod tests {
             inner: MockBackend::default(),
             tabs_natural_height: None,
             reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
         };
         let ui_none = Ui::new(backend_none);
         let tabs_none = WidgetId(42);
@@ -11724,8 +12224,127 @@ mod tests {
             inner: MockBackend::default(),
             tabs_natural_height: Some(0),
             reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
         };
         let ui_zero = Ui::new(backend_zero);
         assert_eq!(ui_zero.min_tabs_height(tabs_none), MIN_TABS_HEIGHT);
     }
+
+    #[test]
+    fn perf_010_subtree_teardown_scales_linearly_below_3x_ratio() {
+        let n1 = 1500;
+        let n2 = 3000;
+
+        let mut ui1 = Ui::new(MockBackend::default());
+        let parent1 = ui1.create(WidgetKind::Container, None).expect("container");
+        for i in 0..n1 {
+            let child = ui1
+                .create_with(WidgetKind::Label, |spec| {
+                    spec.text = Some(format!("c{}", i));
+                    spec.parent = Some(parent1);
+                })
+                .expect("child");
+            let _ = child;
+        }
+
+        let mut ui2 = Ui::new(MockBackend::default());
+        let parent2 = ui2.create(WidgetKind::Container, None).expect("container");
+        for i in 0..n2 {
+            let child = ui2
+                .create_with(WidgetKind::Label, |spec| {
+                    spec.text = Some(format!("c{}", i));
+                    spec.parent = Some(parent2);
+                })
+                .expect("child");
+            let _ = child;
+        }
+
+        let start1 = std::time::Instant::now();
+        ui1.remove(parent1).expect("remove parent1");
+        let dur1 = start1.elapsed().as_nanos().max(1);
+
+        let start2 = std::time::Instant::now();
+        ui2.remove(parent2).expect("remove parent2");
+        let dur2 = start2.elapsed().as_nanos().max(1);
+
+        let ratio = (dur2 as f64) / (dur1 as f64);
+        assert!(
+            ratio < 3.2,
+            "Teardown ratio for 2N vs N must scale linearly (< 3.2x vs 4x+ quadratic), got {ratio:.2}x (dur1={dur1}ns, dur2={dur2}ns)"
+        );
+        assert!(ui1.widgets.is_empty());
+        assert!(ui2.widgets.is_empty());
+    }
+
+    #[test]
+    fn perf_014_leaf_attachment_short_circuits_cycle_check_and_detects_genuine_cycle() {
+        let mut ui = Ui::new(MockBackend::default());
+        let root = ui.create(WidgetKind::Window, None).expect("window");
+        let mut current_parent = root;
+
+        // Build a chain of 100 containers
+        for _ in 0..100 {
+            let next = ui.create(WidgetKind::Container, None).expect("container");
+            ui.attach(current_parent, next).expect("attach next to parent");
+            current_parent = next;
+        }
+
+        // Attaching a newly created leaf child to the bottom of the 100-node chain is O(1)
+        let leaf = ui.create(WidgetKind::Label, None).expect("label");
+        let start = std::time::Instant::now();
+        ui.attach(current_parent, leaf).expect("attach leaf");
+        let elapsed = start.elapsed();
+        // O(1) leaf check should take well under 100 microseconds (typically < 5 us)
+        assert!(elapsed.as_micros() < 500, "Leaf attach took too long: {:?}", elapsed);
+
+        // However, attempting to close a cycle (making root a child of current_parent) is rejected
+        let cycle_err = ui.attach(current_parent, root);
+        assert!(cycle_err.is_err(), "Cycle attachment must be rejected");
+    }
+
+    #[test]
+    fn perf_015_set_text_replaces_without_cloning_and_rolls_back_on_error() {
+        let mut ui = Ui::new(MockBackend::default());
+        let label = ui.create_with(WidgetKind::Label, |spec| {
+            spec.text = Some("Initial".to_string());
+        }).expect("label");
+
+        // Happy path: text is updated
+        ui.set_text(label, "Updated").expect("set_text");
+        assert_eq!(ui.widget(label).unwrap().text.as_deref(), Some("Updated"));
+
+        // Rollback on invalid NUL character
+        let err = ui.set_text(label, "Bad\0String");
+        assert!(err.is_err());
+        assert_eq!(ui.widget(label).unwrap().text.as_deref(), Some("Updated"));
+    }
+
+    #[test]
+    fn bug_007_refusing_backend_preserves_theme_and_overrides() {
+        let backend = CustomMeasuringBackend {
+            reject_theme: true,
+            reject_theme_override: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let button = ui.create(WidgetKind::Button, Some("Test")).expect("button");
+
+        // Initial theme is Light
+        assert_eq!(ui.theme_mode(), ThemeMode::Light);
+
+        // Attempting to change theme when backend refuses must not alter ui.theme
+        let err = ui.set_theme_mode(ThemeMode::Dark);
+        assert!(err.is_err(), "refusing backend must error");
+        assert_eq!(ui.theme_mode(), ThemeMode::Light, "theme must remain Light on error");
+
+        // Attempting to set theme override when backend refuses must not alter theme_overrides
+        let override_spec = ThemeOverride::Background(crate::Color::rgb(255, 0, 0));
+        let err = ui.set_theme_override(button, override_spec);
+        assert!(err.is_err(), "refusing backend must error on theme override");
+        assert!(
+            ui.theme_overrides(button).is_empty(),
+            "theme overrides must remain empty when backend rejects"
+        );
+    }
 }
+

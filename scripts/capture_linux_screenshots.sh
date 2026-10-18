@@ -236,9 +236,10 @@ else
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "widgets" ]]; then
     # B-968: mirrors the Win32 lane's widget list. Color and font dialogs stay
     # out of the list because their examples are Cocoa-only
-    # (cfg(target_os = "macos")) until GTK picker mappings land, so the Linux
-    # lane cannot capture them and their cells remain pending.
-    while IFS= read -r f; do examples+=("$f"); done < <(find "${EXAMPLES_DIR}" -maxdepth 1 -type f -name 'gui_widget_*.rs' ! -name 'gui_widget_color_dialog.rs' ! -name 'gui_widget_font_dialog.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
+    # (cfg(target_os = "macos")) until GTK picker mappings land, and Metal canvas
+    # is macOS-only, so the Linux lane cannot capture them and their cells
+    # remain pending.
+    while IFS= read -r f; do examples+=("$f"); done < <(find "${EXAMPLES_DIR}" -maxdepth 1 -type f -name 'gui_widget_*.rs' ! -name 'gui_widget_color_dialog.rs' ! -name 'gui_widget_font_dialog.rs' ! -name 'gui_widget_metal_canvas.rs' -printf '%f\n' | sed 's/\.rs$//' | sort)
     # gui_dialog_confirm is widget-category but does not use the gui_widget_
     # prefix, so the glob above misses it.
     if [[ -f "${EXAMPLES_DIR}/gui_dialog_confirm.rs" ]]; then
@@ -253,7 +254,7 @@ else
     done
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "demos" ]]; then
-    for demo in gui_multi_widget gui_spin_control gui_declarative_demo gui_event_dispatch gui_menu_example gui_vulkan_paint gui_background_tasks gui_taborder gui_keyboard gui_access gui_artprov gui_socket_chat gui_form_validation gui_multi_state_tabs gui_tray_icon; do
+    for demo in gui_multi_widget gui_spin_control gui_declarative_demo gui_event_dispatch gui_menu_example gui_gpu_paint gui_background_tasks gui_taborder gui_keyboard gui_access gui_artprov gui_socket_chat gui_form_validation gui_multi_state_tabs gui_tray_icon; do
       if [[ -f "${EXAMPLES_DIR}/${demo}.rs" ]]; then
         examples+=("${demo}")
       fi

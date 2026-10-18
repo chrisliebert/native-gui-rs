@@ -7,7 +7,10 @@ a perceptual hash (pHash-DCT, 64 bits) plus an exact-dimension gate. The policy
 - threat model, thresholds, update review flow, artifact retention, and
 per-platform exceptions - lives in ``docs/quality/visual-regression.md``; ``--self-test``
 parses that document's policy table and fails when the numbers drift, so the
-policy and this tool cannot disagree silently.
+policy and this tool cannot disagree silently. The platform lanes (Linux,
+Windows, macOS) are pinned to that table; the headless Web and TUI lanes
+(B-1193..B-1198) are additionally covered by default with lane-specific
+tolerances - see ``LANE_THRESHOLDS``.
 
 Design constraints (B-329 / B-429, superseding the ImageMagick/pHash-library
 sketch in the backlog row):
@@ -23,8 +26,10 @@ sketch in the backlog row):
 
 Usage::
 
-    python scripts/visual_regression.py               # check blocking lanes
-    python scripts/visual_regression.py --update      # re-bless baselines
+    python scripts/visual_regression.py               # check covered lanes
+    python scripts/visual_regression.py --lanes web,tui
+    python scripts/visual_regression.py --update --lanes web,tui  # re-bless
+    python scripts/visual_regression.py --update      # re-bless platforms
     python scripts/visual_regression.py --self-test   # fixtures, no repo state
     python scripts/visual_regression.py --candidate-dir target/scratch
 
@@ -66,7 +71,25 @@ POLICY_DOC = ROOT / "docs" / "quality" / "visual-regression.md"
 # truth while the constants are the machine-enforced copy.
 # ---------------------------------------------------------------------------
 BLOCKING_LANES = ("linux", "windows", "macos")
-LANE_THRESHOLDS = {"linux": 6, "windows": 6, "macos": 6}
+
+# Headless capture lanes added by B-1193..B-1198. Web is a real headless
+# browser render at the fixed 1280x800 viewport, so it keeps the platform
+# tolerance. TUI is an in-memory 80x24 cell grid rasterized by the runner with
+# an embedded bitmap font (640x384), so identical pixels are expected across
+# captures and a zero-bit tolerance is correct: any perceptual drift is a
+# content regression, not antialiasing noise.
+DETERMINISTIC_LANES = ("web", "tui")
+
+# Everything the checker compares by default, including the headless lanes.
+COVERED_LANES = BLOCKING_LANES + DETERMINISTIC_LANES
+
+LANE_THRESHOLDS = {
+    "linux": 6,
+    "windows": 6,
+    "macos": 6,
+    "web": 6,
+    "tui": 0,
+}
 
 # Per-platform exceptions. Rationale, reviewer, and re-instatement steps live
 # in docs/quality/visual-regression.md; `--self-test` asserts each lane is named there.
@@ -879,8 +902,15 @@ def run_self_test() -> int:
     ok, detail = _check_policy_doc()
     check("policy doc thresholds match script defaults", ok, detail)
     check(
-        "blocking lanes and thresholds cover the same lanes",
-        set(BLOCKING_LANES) == set(LANE_THRESHOLDS),
+        "covered lanes and thresholds cover the same lanes",
+        set(COVERED_LANES) == set(LANE_THRESHOLDS),
+    )
+    check(
+        "deterministic lanes are no looser than the platform tolerance",
+        all(
+            LANE_THRESHOLDS[lane] <= LANE_THRESHOLDS["linux"]
+            for lane in DETERMINISTIC_LANES
+        ),
     )
 
     if failures:
@@ -899,7 +929,7 @@ def _parse_lanes(raw: str) -> List[str]:
     lanes = [lane.strip() for lane in raw.split(",") if lane.strip()]
     if not lanes:
         raise VisualRegressionError("--lanes needs at least one lane name")
-    known = set(BLOCKING_LANES) | set(EXEMPT_LANES)
+    known = set(COVERED_LANES) | set(EXEMPT_LANES)
     unknown = [lane for lane in lanes if lane not in known]
     if unknown:
         raise VisualRegressionError(
@@ -948,7 +978,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument(
         "--lanes",
         default="",
-        help=f"comma-separated lanes (default: {','.join(BLOCKING_LANES)})",
+        help=f"comma-separated lanes (default: {','.join(COVERED_LANES)})",
     )
     parser.add_argument(
         "--update",
@@ -995,7 +1025,7 @@ def _run(args: argparse.Namespace) -> int:
 
     screenshots_dir: Path = args.screenshots_dir
     baseline_dir: Path = args.baseline_dir or (screenshots_dir / "baselines")
-    lanes = _parse_lanes(args.lanes) if args.lanes else list(BLOCKING_LANES)
+    lanes = _parse_lanes(args.lanes) if args.lanes else list(COVERED_LANES)
     if args.threshold is not None and args.threshold < 0:
         raise VisualRegressionError("--threshold must be >= 0")
     if args.update and args.candidate_dir is not None:

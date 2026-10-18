@@ -67,6 +67,18 @@ binaries running across all three native desktop platforms (Windows Win32, macOS
 ![Slider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_slider.png)
 *Figure 22.2: The same gui_widget_slider example across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom): the classic trackbar, Aqua slider, and Adwaita scale, all driving the same ValueChanged contract (gui_widget_slider).*
 
+## The Web and terminal lanes
+
+Desktop parity is evaluated across the desktop trio (Win32, Cocoa, GTK4) and the Mock oracle. The WebAssembly backend (`crates/native-gui-web`, Epic B-1166) carries the same `Backend` contract into browser user agents, but with a narrower implemented surface than the desktop trio. The terminal (TUI) lane is in development — a first-cut cell-grid backend and capture contract, with no captures yet; both are documented in [Chapter 41](ch-41-wasm-and-tui.md).
+
+What the Web lane does today:
+
+- **Semantic DOM mapping, implemented in part.** Rather than painting foreign pixels into a canvas, the backend uses the browser's own controls: `<button>` for buttons, `<input type="text">` and `<textarea>` for text entry, `<input type="checkbox">` / `<input type="radio">` for toggles, `<input type="range">` for sliders, `<progress>` for progress bars, `<select>` for combo/list selection, and `<dialog>` for alerts. All 33 `WidgetKind` variants create an element in a default-features build: 30 map to a real HTML control or structure, and `FontDialog`, `VulkanCanvas`, and `MetalCanvas` render the capture contract's labeled placeholder (browsers expose no native font dialog panel, WebGPU/WebGL2 is not claimed, and Metal is not a browser API; tray icon requests yield a labeled DOM placeholder note in a fixed viewport stack). Several setters for the newer kinds still return `GuiError::UnsupportedWidget` (for example `set_data_grid_rows`, `set_tree_items`, and `set_image_source`). Menus are recorded but not rendered, and `data_dir()` returns the nominal path `/local-storage`; browser storage is the application's responsibility.
+- **Computed geometry, applied as CSS pixels.** The shared layout engine computes widget bounds, and the backend writes them through `CssGeometry` (`position: absolute`, `box-sizing: border-box`, pixel bounds). Containers also carry flex direction, gap, padding, and overflow. This makes DOM geometry follow the shared model rather than a second layout language; it does not turn the browser into a headless renderer, and `natural_size` still asks the DOM for `getBoundingClientRect()` on wasm32.
+- **Cooperative interaction.** Browser environments are single-threaded and forbid blocking the UI thread. `run_web` drives a `requestAnimationFrame` callback that drains a `VecDeque<UiEvent>` of normalized records from DOM listeners. `wait_event` returns `GuiError::Backend` instead of parking, so `Ui::run_until_closed` is not the browser runner. The event *variants* are shared; the delivery cadence is not.
+- **Contract-level evidence.** `tests/web_dom_contracts.rs` runs host-side integration tests (widget lifecycle, event queueing, geometry recording, container configuration) and wasm32 `wasm_bindgen_test` cases when a browser harness is available. The wasm32 compile gate is `cargo check --target wasm32-unknown-unknown -p native-gui-web --tests --example web_demo`. The screenshot gallery has 18 of 74 Web entries and marks the lane *in development*; there is no numbered `MATRIX` cell or CI capture job yet (`B-1181`, `B-1200`).
+- **Terminal lane: in development.** `crates/native-gui-tui` now contains a first-cut `TuiBackend` over a cell grid, with `snapshot_rgba()` for headless captures and an embedded bitmap font; `B-1184` maps the full `WidgetKind` catalog, with labeled placeholders for capabilities the lane cannot provide. `B-1188`/`B-1190` add the PNG runner and capture script, and `B-1181` keeps the capture lane open. The book makes no parity claim until captures and a numbered evidence cell exist.
+
 ## The matrix: cells and levels
 
 The canonical [testing matrix](../../docs/quality/testing-matrix.md) defines seven
@@ -195,6 +207,9 @@ process artifact this project has to offer:
 
 *Sources:* `docs/quality/testing-matrix.md`, `docs/quality/test-plan.md`,
 `CONTRIBUTING.md`, `AGENTS.md`, `crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/theme.rs`,
-`crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/artprov.rs`.
+`crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/artprov.rs`,
+`crates/native-gui-web/src/lib.rs`, `crates/native-gui-web/Cargo.toml`,
+`tests/web_dom_contracts.rs`, `docs/screenshot-gallery.md`, `docs/backlog.md`
+(`B-1181`…`B-1200`).
 
 **Next:** [Chapter 23 — Porting a Widget End to End](ch-23-porting-a-widget.md) →

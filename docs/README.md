@@ -85,6 +85,13 @@ python scripts/update_screenshot_gallery.py
 - [Original owned layout engine](design/owned-layout-engine.md) — Delivered
   layout engine (Epic B-1080): owned API/algorithms, compatibility inventory,
   independent geometry/performance gates, and completed dependency cutover (B-1100, B-1119).
+- [WebAssembly / DOM Backend Architecture](design/wasm-dom-backend.md) — Delivered
+  WebAssembly substrate (Epic B-1166): semantic HTML5 DOM mapping, non-blocking rAF event loop,
+  owned flexbox layout integration, 2D Canvas, and browser test harness.
+- [HOST-001: Application Host Services](decisions/host-001-app-host-service-seam.md) — Optional
+  `AppHost` service seam for WASM apps: standalone `LocalHost`, mock/test hosts, and a
+  page-injected BFF/MCP host behind the opt-in `native-gui-web/host` feature. MCP is a
+  service provider, never a `Backend` (B-1207).
 - [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants, cross-linked to Book Chapters 8, 17, 19, and 20 (BOOK-012 / B-512).
 - [Widget Expansion Roadmap](roadmaps/widget-expansion-roadmap.md) — Canonical doc-first design specifications for shared widgets, new `WidgetKind` variants, and cross-backend parity gates.
 - [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002 / B-120) for vector and raster surfaces.
@@ -143,6 +150,7 @@ python scripts/update_screenshot_gallery.py
 
 - [Benchmark Results](benchmarks/benchmark-results.md) — Measured performance evidence (Criterion benchmarks, memory RSS, startup latency, binary footprint).
 - [Framework Comparison](benchmarks/comparison.md) — Rigorous same-protocol benchmark comparing `native-gui` against `egui`, `iced`, and `Tauri`; regenerate with `scripts/benchmarks/run_comparison.ps1`.
+- [Competitive Benchmark War Map (2026-10)](benchmarks/competitive-benchmark-war-map-2026-10.md) — Structural research on benchmark credibility across Tauri, egui, iced, Slint, Flutter, and community harnesses, with a prioritized plan to make Native GUI's benchmarks the neutral reference.
 - [Task Benchmark Plan](prds/competitive-task-benchmarks/epic.md) — Forms, data browsing, live logs, worker-to-visible delivery, lifecycle resource curves and an optional canvas extension; includes the Tauri webview, not just its Rust host. Planned, not measured.
 - [Large-Data Grid Proof-Point Track](prds/competitive-task-benchmarks/epic.md#w2-l-large-data-grid-performance-and-proof-point-track) — Planned 10k/100k/1m-row comparisons with resident/lazy profiles, scroll/edit/filter/sort/update tests and independently reproducible evidence bundles (B-782-B-785). No large-grid advantage claimed yet.
 - [The Webview Tax](audits/the-webview-tax.md) — Technical analysis of memory, binary size, and CPU overhead in webview-based desktop shells vs genuine native controls.
@@ -166,6 +174,10 @@ python scripts/update_screenshot_gallery.py
 
 - [Project Timeline](roadmaps/project-timeline.md) — Chronological visualization of delivered milestones, commit velocity, and backlog completion statistics.
 - [Doctoral Defense & Adversarial Review Archive](defense/README.md) — The centralized defense archive. *(Notice: Defense proceedings and examination boards are synthetic adversarial simulations conducted via AI prompts—formalized in the [`phd-review` skill](../.agents/skills/phd-review/SKILL.md). All named professors, academic committees, and universities are fictional personas created to stress-test architecture and code quality without marketing bias; they are not real people or actual academic degree conferrals.)*
+  - [Complete Chapter-by-Chapter Examination of *The Native Contract* (2026-10-17)](defense/book-review-2026-10-17/00-index.md) — Per-unit adversarial review of all 48 book units (front matter, Chapters 1–41, Appendices A–F) against `02ffd0d3`, with claim audits, cross-examination, verdicts, and a consolidated defect taxonomy; 10 Blocker and 54 Major findings grouped into remediation rows B-1258..B-1270.
+  - [Doctoral Dissertation Defense Examination: WebAssembly (WASM) Architecture, Semantic HTML5 DOM Substrate Convergence, Non-Blocking Event Pump Calculus, and Cross-Platform Observational Parity (2026-10-17b)](defense/phd-defense-examination-2026-10-17b.md) — Formal audit of the `native-gui-web` substrate, semantic HTML5 DOM element mappings, non-blocking `requestAnimationFrame` event pump, layout reflow calculus, feature-gated widget projections, and empirical L0–L4 verification ladder.
+  - [Doctoral Dissertation Defense Examination: Terminal User Interface (TUI) Substrate Convergence, Discrete Character-Cell Invariants, Headless Frame Buffer Rasterization, and Five-Platform Observational Bisimulation (2026-10-17)](defense/phd-defense-examination-2026-10-17.md) — Formal audit of the proposed `native-gui-tui` substrate, continuous-to-discrete quantization homomorphisms ($\mathbb{R}^2 \to \mathbb{Z}^2$), headless bitmap frame buffer rasterization (`snapshot_rgba`), deterministic ANSI DFA event pump, and five-platform observational bisimulation ($\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{TUI}}$).
+  - [Doctoral Dissertation Defense Examination: WebAssembly HTML5 DOM Substrate Convergence, Non-Blocking Event Pump Formalisms, and Tri-Platform + WASM Observational Bisimulation (2026-10-16)](defense/phd-defense-examination-2026-10-16b.md) — Formal audit of the `native-gui-web` substrate, DOM lifecycle morphisms, non-blocking `requestAnimationFrame` event pump, and observational bisimulation ($\mathcal{S}_{\text{Mock}} \approx \mathcal{S}_{\text{Web}}$).
   - [Doctoral Dissertation Defense Examination: Comprehensive Monograph Audit of *The Native Contract* (2026-10-15)](defense/phd-defense-examination-2026-10-15.md) — Comprehensive empirical and theoretical cross-examination of the 409.6-page monograph across all 6 parts and 6 appendices; audits closed-world soundness ($|\mathcal{W}| = 33$), zero-dependency owned layout engine invariants, observational bisimulation under transactional NUL rollback, and isolates example target name drift (`gui_notepad` $\to$ `gui_text_editor`, `gui_paint` $\to$ `gui_drawing_board`).
   - [Doctoral Defense Examination (2026-10-13, Win32 Runtime Fidelity, Log Viewer In-Place Control Recycling, and Full Multi-Platform Layout Invariance)](defense/phd-defense-examination-2026-10-13.md) — Interactive Win32 Log Viewer feedback latency optimization (B-1156 / B-741: 4.4s to 6.5ms via in-place `RowWidget` recycling), Win32 `Backend::set_placeholder_text` trait forwarding, 14 Rust 1.94 Clippy lint resolutions (B-1157, B-1158), Win32 widget example window sizing & flex-grow allocation (B-1147), and multi-platform layout synchronization.
   - [Doctoral Defense Examination (2026-10-11c, Tri-Platform Perceptual Drift Enforcement, Pure-Core Decoupled Layout Calculus, and Production E2E Verification Convergence)](defense/phd-defense-examination-2026-10-11c.md) — Tri-platform perceptual drift baseline (B-1142), macOS blocking visual regression lane, production E2E reference suite convergence (B-1141), and pure-core flexbox layout invariants (B-1140).
@@ -263,6 +275,7 @@ python scripts/update_screenshot_gallery.py
 | [Backend Development Guide](guides/backend-development.md) | Guides | Step-by-step guide for implementing platform backends |
 | [Backlog](backlog.md) | Coordination | Central engineering coordination log |
 | [Benchmark Results](benchmarks/benchmark-results.md) | Benchmarks | Measured performance, memory RSS, and binary size evidence |
+| [Competitive Benchmark War Map](benchmarks/competitive-benchmark-war-map-2026-10.md) | Benchmarks | Competitive benchmark-credibility research and prioritized benchmark-program improvements |
 | [Brand Guidelines](business/brand-guidelines.md) | Marketing | Visual identity, logo usage, and brand rules |
 | [Business Plan Deck](business/business-plan-deck.md) | Business | Commercialization and sponsorship strategy |
 | [Canvas API RFC](design/canvas-api-rfc.md) | Architecture | Retained 2D drawing API contract specification |
@@ -303,7 +316,10 @@ python scripts/update_screenshot_gallery.py
 | [PhD Defense Book Review (2026-09-24)](defense/phd-defense-book-critical-review-2026-09-24.md) | Reviews | Monograph critical review and epistemological audit of The Native Contract |
 | [PhD Defense Confirmation (2026-09-18)](defense/phd-defense-confirmation-2026-09-18.md) | Reviews | Confirmation defense record and outstanding-remediation status |
 | [PhD Defense Examination (2026-09-13)](defense/phd-defense-examination-2026-09-13.md) | Reviews | Academic defense transcript and examination record |
-| [PhD Defense Examination (2026-10-02)](defense/phd-defense-examination-2026-10-02.md) | Reviews | Dissertation defense on heterogeneous toolkit convergence and Wave 5 remediation |
+| [PhD Defense Examination (2026-10-18)](defense/phd-defense-examination-2026-10-18.md) | Reviews | Quintuple-substrate convergence, benchmark methodology invariants & algorithmic performance calculus |
+| [PhD Defense Examination (2026-10-17c)](defense/phd-defense-examination-2026-10-17c.md) | Reviews | The Native Contract quintuple-substrate convergence defense across Desktop, Web & TUI |
+| [PhD Defense Examination (2026-10-17b)](defense/phd-defense-examination-2026-10-17b.md) | Reviews | WebAssembly (WASM) substrate convergence, HTML5 DOM semantics & non-blocking event pump |
+| [PhD Defense Examination (2026-10-17)](defense/phd-defense-examination-2026-10-17.md) | Reviews | Terminal User Interface (TUI) substrate convergence, discrete cell invariants & headless frame buffer |
 | [PhD Defense Re-Examination (2026-10-04 post-split)](defense/phd-defense-reexamination-2026-10-04.md) | Reviews | Post-split convergence audit: live artifact path integrity across skills, book, and docs (B-859-B-861) |
 | [PhD Defense Examination (2026-10-04)](defense/phd-defense-examination-2026-10-04.md) | Reviews | Substrate realization: RichText, drop MIME ingress, Win32 high contrast state (B-840–B-843) |
 | [PhD Defense Examination (2026-10-03b)](defense/phd-defense-examination-2026-10-03b.md) | Reviews | Portability-invariant defense: Win32 test-surface compile + bisimulation oracle soundness (B-832–B-835) |

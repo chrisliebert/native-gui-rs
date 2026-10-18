@@ -13,11 +13,13 @@
 
 This audit evaluates the performance architecture, throughput, latency characteristics, and memory scaling of `native-gui` (`native-gui`) for the **v1.0 General Availability (GA)** release. All measurements documented herein originate from reproducible automated benchmarks executed against the engine, with hardware counters, deterministic counting allocators, and Criterion statistical harnesses.
 
-### Summary Verdict: **EXCEEDS v1.0 PERFORMANCE BUDGETS (TIER-1 RATING)**
+**Scope and limitations.** The Criterion suites run on `MockBackend`; they measure the shared widget graph, event queue, and layout engine, not native control paint, compositor presentation, or input-to-photon latency. Timing figures were captured on a host that also ran concurrent development workloads (see [Benchmark Results](benchmark-results.md#reproducibility)); no quiesced single-median pass exists yet (`B-551`), and no native end-to-end task campaign has been published (`B-769`/BENCH). Read every figure below as engine-budget evidence, not as a native application-performance claim. See the [Competitive Benchmark War Map](competitive-benchmark-war-map-2026-10.md) for the credibility analysis and the prioritized remediation plan.
+
+### Summary Verdict: **MOCK-ENGINE BUDGETS MET — NATIVE END-TO-END EVIDENCE PENDING**
 
 - **PRD §8.3 Graph Mutation Budget (< 100 µs on 10,000 nodes)**: **PASS** (~878× to 3,450× headroom). Single-node property mutations execute in **22.9 ns to 113.9 ns** on a fully instantiated 10,000-node widget graph.
 - **PRD §8.3 Event Dispatch Budget (< 1 ms)**: **PASS** (~17,500× to 39,000× headroom). Single event polling completes in **24.4 ns to 84.8 ns**, while batched dispatch processes events at a sustained throughput of **~64 ns per event** ($1.56 \times 10^7$ events/second).
-- **Layout Recalculation (Taffy Flexbox/Grid)**: Full layout recalculation of a 10,000-node widget tree executes in **1.19 ms to 1.34 ms**, consuming less than **8.0% of a standard 60 FPS frame** (16.67 ms) and maintaining full 120 FPS high-refresh interactivity (8.33 ms frame window).
+- **Layout Recalculation (pre-cutover Taffy engine)**: Full layout recalculation of a 10,000-node Mock tree executes in **1.19 ms to 1.34 ms**, consuming less than **8.0% of a standard 60 FPS frame** (16.67 ms) of *engine* time. This is layout headroom, not a presented-frame measurement; it does not establish native 60/120 FPS behavior. The figures predate the 2026-10-10 layout-engine cutover (`B-1100`/`B-1119`) and must be re-measured on the repository-owned engine before they are quoted as current.
 - **Tree Construction Throughput**: Flat tree assembly achieves **~2.8 µs to 5.1 µs per node**, enabling full instantiation of 1,000-widget desktop views in **3.38 ms to 5.13 ms** (well under single-frame display cadence).
 - **Memory Scaling**: Widget-graph heap allocations scale strictly linearly ($O(N)$) at **~3.3 KiB to 3.7 KiB per active node**, requiring only **~3.2 MiB** for 1,000 widgets and **~35.8 MiB** for 10,000 widgets.
 - **Process Footprint & Binary Size**: Single-window release binaries compile to **0.66 MiB** (against the `< 2 MB` target) with an operating system private commit of **2.44 MiB** and peak working set of **16.31 MiB**, delivering a ~19× working-set reduction over Electron process trees (315.36 MiB).
@@ -29,9 +31,9 @@ This audit evaluates the performance architecture, throughput, latency character
 | **Widget Graph Mutation (10k nodes)** | `< 100 µs` (PRD §8.3) | `77 – 113.9 ns` (`set_text`)<br>`22.9 – 41 ns` (`set_background`) | **878× – 3,450× margin** | **PASS** |
 | **Event Poll Dispatch** | `< 1 ms` (PRD §8.3) | `24.4 – 60.5 ns` (empty)<br>`52.4 – 84.8 ns` (queued) | **17,500× – 39,000× margin** | **PASS** |
 | **Batched Event Dispatch** | Scalable / Non-blocking | `~64 ns/event` (1,000 batch: 63.6 µs) | $1.56 \times 10^7$ events/sec | **PASS** |
-| **10,000-Node Layout Pass** | `< 16.67 ms` (60 FPS frame) | `1.19 – 1.34 ms` (full tree pass) | ~12.4× frame headroom | **PASS** |
-| **1,000-Node Layout Pass** | `< 8.33 ms` (120 FPS frame) | `70 – 84 µs` (nested 3×8 topology) | ~99× frame headroom | **PASS** |
-| **10,000-Node Resize Sweep** | Real-time viewport drag | `1.51 ms / step` (12.1 ms 8-step sweep) | Fluid 60+ FPS resize | **PASS** |
+| **10,000-Node Layout Pass** | `< 16.67 ms` (Mock engine, 60 FPS budget proxy) | `1.19 – 1.34 ms` (full tree pass) | ~12.4× engine headroom | **PASS (engine)** |
+| **1,000-Node Layout Pass** | `< 8.33 ms` (Mock engine, 120 FPS budget proxy) | `70 – 84 µs` (nested 3×8 topology) | ~99× engine headroom | **PASS (engine)** |
+| **10,000-Node Resize Sweep** | Real-time viewport drag (Mock engine) | `1.51 ms / step` (12.1 ms 8-step sweep) | Engine time only | **PASS (engine)** |
 | **Widget Tree Build Throughput** | Sub-frame cold build | `0.9 – 1.8 µs / node` (100 nodes)<br>`2.8 – 4.0 µs / node` (10,000 nodes) | 1,000 nodes in 3.4 ms | **PASS** |
 | **Heap Memory Scaling** | Linear $O(N)$ growth | `3,345 B / widget` (1k)<br>`3,754 B / widget` (10k) | Strict linear profile | **PASS** |
 | **Release Binary Size** | `< 2.0 MB` (Distribution target) | `0.66 MiB` (694,784 bytes) | 3.0× under budget | **PASS** |
@@ -47,7 +49,7 @@ To decouple core framework algorithmic performance from platform display servers
 The `MockBackend` implements the identical `Backend` trait contract as native Win32, GTK4, and Cocoa targets:
 - Dispatches identical `WidgetSpec` properties.
 - Maintains identical widget hierarchy parent/child pointers.
-- Executes identical Taffy layout calculations via `Ui::compute_layout`.
+- Executes identical layout calculations via `Ui::compute_layout`. The engine was Taffy at measurement time; the current repository-owned engine uses the same public path.
 - Exercises the identical FIFO event queue and dispatch loop (`Ui::poll_event`, `Ui::wait_event`, `Ui::dispatch_events`).
 
 This guarantees that benchmark results reflect genuine engine algorithmic complexity ($O(1)$ property access, cache locality, allocator churn, layout graph traversal) without synthetic display bottlenecks.
@@ -122,18 +124,20 @@ The construction pipeline exhibits stable near-linear $O(N)$ scaling. Profiling 
 
 ---
 
-## 4. Layout Recalculation Latency & Taffy Flexbox/Grid Integration
+## 4. Layout Recalculation Latency (pre-cutover Taffy engine)
 
-### 4.1 Taffy Integration Architecture
-The layout pipeline integrates the pure-Rust `taffy` engine (v0.14.0). When `Ui::compute_layout(root, width, height)` is invoked:
-1. The widget hierarchy is translated into a Taffy node graph reflecting flexbox/grid container rules, margins, padding, and size constraints.
-2. Taffy computes dimensional geometry across the constraint tree.
-3. Computed bounding boxes (`x`, `y`, `width`, `height`) are projected back into each `WidgetSpec` and synced to the native backend handles.
+### 4.1 Layout Architecture at Measurement Time
+The figures in this section were captured before the 2026-10-10 cutover to the repository-owned layout engine (`B-1100`/`B-1119`). At measurement time the pipeline integrated the pure-Rust `taffy` engine (v0.14.0). When `Ui::compute_layout(root, width, height)` was invoked:
+1. The widget hierarchy was translated into a Taffy node graph reflecting flexbox/grid container rules, margins, padding, and size constraints.
+2. Taffy computed dimensional geometry across the constraint tree.
+3. Computed bounding boxes (`x`, `y`, `width`, `height`) were projected back into each `WidgetSpec` and synced to the native backend handles.
+
+The same benchmarks run against the current engine, but their results are only comparable after a fresh post-cutover capture.
 
 ### 4.2 Layout Computation Latency Across Topologies
 Layout recalculation was benchmarked across flat, deeply nested, and widely branching tree structures (`benches/layout_computation.rs`):
 
-| Topology Description | Total Widgets | Layout Latency (Median) | Frame Budget Consumption (60 FPS) | Frame Budget Consumption (120 FPS) |
+| Topology Description | Total Widgets | Layout Latency (Median) | Engine Time vs 60 FPS Budget | Engine Time vs 120 FPS Budget |
 |---|---|---|:---:|:---:|
 | **Flat Tree (100 leaves)** | 102 | **7.35 µs** | 0.04% | 0.09% |
 | **Flat Tree (10,000 leaves)** | 10,002 | **1.19 – 1.34 ms** | 7.14 – 8.04% | 14.28 – 16.08% |
@@ -164,7 +168,7 @@ Interactive window resizing requires recalculating layout on every mouse movemen
 - **Total 8-step sweep**: `12.1 ms`
 - **Mean latency per resize step**: `1.51 ms`
 
-Because a single resize step on 10,000 nodes takes only 1.51 ms, the layout engine can easily maintain **60 FPS (16.67 ms)** and **120 FPS (8.33 ms)** display refresh during active user window drags, leaving over 80% of the frame interval for OS window repainting and composition.
+Because a single resize step on 10,000 nodes takes only 1.51 ms of **engine** time, the layout engine leaves most of a 60 FPS or 120 FPS frame interval for OS window repainting and composition in this Mock measurement. This is not a presented-frame or input-to-photon result.
 
 ### 4.4 Mutate-and-Relayout Round-Trip Cost
 In real applications, user input triggers property mutations followed by layout reflow. Benchmarking a label property mutation (`set_text`) immediately followed by a full `compute_layout` pass on a **10,000-node** tree yielded:
@@ -172,6 +176,17 @@ In real applications, user input triggers property mutations followed by layout 
 - **Run B**: `3.47 ms`
 
 Both runs complete well within the 16.67 ms frame deadline, proving that dynamic UI updates (e.g., streaming status updates, table filtering, or accordion expansions) do not introduce UI stutter even on massive un-virtualized graphs.
+
+### 4.5 Layout Cache Behavior (PERF-008 / B-1242)
+The post-cutover engine caches the root layout keyed by available space and style/measurement revisions. `Ui::compute_layout` now value-guards its Window normalization and skips the geometry write-back when the solve was a root cache hit, so re-running layout on an unchanged tree costs a hash lookup instead of a full pass. `benches/layout_computation.rs` pins both behaviors with a setup assertion (`cache_hits` must advance on the second identical pass):
+
+| Lane | What it measures | Measured (Mock, 10,002 nodes) |
+|---|---|---|
+| `layout_computation/flat_10k_full_pass` | Forced relayout: the viewport width alternates every iteration | 3.28 – 4.09 ms |
+| `layout_computation/flat_10k_cached_pass` | Same-size pass on an unchanged tree | 121.8 – 124.0 ns |
+| `layout_computation/flat_10k_resize_sweep` | 128 px width steps (each step is a real solve) | 2.22 – 2.40 ms per step |
+
+Applications that defensively call `compute_layout` every frame now pay the cached-pass cost; only a style, measurement, size, or structure change forces the full-pass cost. Benchmark runs before B-1242 measured the full-pass cost on every iteration, so the older `1.19 – 1.34 ms` figure above is not directly comparable to these post-fix numbers on the same host.
 
 ---
 
@@ -323,8 +338,8 @@ While current evidence comprehensively proves compliance with wide safety margin
 
 ### 8.1 Audit Conclusions
 1. **Algorithmic Soundness**: `native-gui` avoids all quadratic ($O(N^2)$) scaling traps across tree construction, event routing, and layout calculation.
-2. **Frame-Rate Invariants**: All critical-path UI operations (mutation, layout recalculation, event polling) operate well within the 8.33 ms / 16.67 ms frame deadlines required for 120 FPS / 60 FPS stutter-free desktop applications.
-3. **Resource Stewardship**: Process memory and binary size metrics definitively establish `native-gui` as one of the lightest, most resource-efficient desktop GUI solutions available in the modern systems ecosystem.
+2. **Mock-Engine Time Budgets**: All measured critical-path engine operations (mutation, layout recalculation, event polling) are far inside the 8.33 ms / 16.67 ms frame budgets on `MockBackend`; native presentation and frame pacing are not measured here.
+3. **Resource Stewardship (measured scope)**: The single-window Win32 release example measured 0.66–0.67 MiB and 16.3 MiB working set; this is evidence for that example, not a universal ranking of desktop GUI solutions.
 
 ### 8.2 Developer Recommendations for High-Scale Applications
 - **Use Virtualization for Datasets > 1,000 Elements**: While the widget graph comfortably scales to 10,000 instantiated nodes in memory (~35 MiB), applications displaying large tabular datasets should utilize `WidgetKind::DataGrid` or `DataList` row virtualization rather than instantiating thousands of individual `WidgetKind::Label` or `Container` controls.

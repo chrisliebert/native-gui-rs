@@ -27,7 +27,7 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `Separator` | Visual divider | (size via `set_size`) | — | `STATIC (SS_ETCHED*)` / `Separator` / `NSBox` |
 | `GroupBox` | Labeled frame | `set_text` | — | `BUTTON (BS_GROUPBOX)` / `Frame` / `NSBox` |
 | `Tabs` | Page switcher | `set_tab_items`, `set_selected_index` | `SelectionChanged` | `SysTabControl32` / `Notebook` / `NSTabView` |
-| `Image` | Bitmap display | `set_image_source`, `set_image_fit`† | — | `STATIC (SS_BITMAP)` / `Picture` / `NSImageView` |
+| `Image`‡ | Bitmap display | `set_image_source`, `set_image_fit`† | — | `STATIC (SS_BITMAP)` / `Picture` / `NSImageView` |
 | `DatePicker` | Date entry | `set_date_value` | `DateChanged` | `DATETIMEPICK_CLASS` / `Entry` (formatted) / `NSDatePicker` |
 | `Calendar` | Calendar-view date selection | `set_calendar_selected_dates`, `set_calendar_bounds`, `set_calendar_first_day_of_week`, `set_calendar_selection_mode` | `CalendarDateSelected`, `CalendarMonthChanged` (shared vocabulary; native wiring lane-dependent) | Mock complete; Cocoa `NSDatePicker` supports single-date selection, bounds, first weekday and both events (B-716); GTK verification (B-722) and Win32 mapping (B-723) pending |
 | `LinkLabel` | Hyperlink text | `set_text`, `set_link_url` | `LinkActivated` | `SysLink`-class / `LinkButton` / `NSButton` (link style) |
@@ -50,6 +50,9 @@ representative control per lane; exact mappings live in Chapters 18–21.
 
 † Capability-guarded setter: lanes without support return
 `UnsupportedCapability` (Chapters 17, 22).
+
+‡ Gated behind the `widgets-media` Cargo feature when compiling with
+`default-features = false` (B-1023).
 
 ## Visual atlas
 

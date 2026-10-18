@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Native GUI — Host Service Demo</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        margin: 0;
+        padding: 2rem;
+        background: #f6f7f9;
+        color: #1f2328;
+      }
+      #app {
+        max-width: 720px;
+        margin: 0 auto;
+        background: #fff;
+        border: 1px solid #d8dee4;
+        border-radius: 10px;
+        padding: 1rem;
+      }
+      code {
+        background: #f0f2f5;
+        padding: 0.1rem 0.3rem;
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <p>
+      This page installs a host on <code>window.nativeGuiHost</code>. The same
+      wasm build runs with it (full stack) or without it (standalone fallback).
+      Replace the local host below with
+      <code>await NativeGuiHost.mcp({ endpoint: "/mcp" })</code> to point the same
+      UI at an MCP backend.
+    </p>
+    <p>
+      Build the demo with the opt-in host feature:
+      <code>cargo build --target wasm32-unknown-unknown -p native-gui-web --features host --example web_host_demo</code>
+      (the example compiles the bridge; this page uses the library's
+      <code>start_web_host_demo</code> export, so build the library with
+      <code>--features host</code> and run <code>wasm-bindgen --target web</code>).
+    </p>
+    <script src="host.js"></script>
+    <script type="module">
+      import init, { start_web_host_demo } from "./pkg/native_gui_web.js";
+
+      await init();
+
+      // Standalone: a page-local host. The handler receives the parsed JSON
+      // arguments; the adapter serializes the return value for Rust.
+      window.nativeGuiHost = NativeGuiHost.local({
+        "demo.double": ({ value }) => Number(value) * 2,
+      });
+
+      // Full stack: uncomment this and remove the local host above.
+      // window.nativeGuiHost = await NativeGuiHost.mcp({
+      //   endpoint: "/mcp",
+      //   token: undefined,          // or a short-lived bearer token
+      //   tools: ["demo.double"],    // allowlist; omit to expose all tools
+      // });
+
+      start_web_host_demo();
+    </script>
+  </body>
+</html>

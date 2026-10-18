@@ -19,6 +19,9 @@
 > Win32 button activation is
 > cross-target compile-checked only. Additional actions/readiness auto-wait
 > (B-822), Cocoa adapters, capture, dialogs and portable parity remain open.
+> A headless cell-grid TUI lane is specified below as design intent (B-1201);
+> it is not implemented, and its capture is a synthetic raster, never a
+> native-rendering claim.
 
 ## How to Read This Spec
 
@@ -519,6 +522,211 @@ wireframe requirements are explicit additions, not a rewrite of that ADR.
 PNG encoding/save is future optional E2E infrastructure; a requested write
 failure is an error, not a capture success.
 
+### TUI Backend Lane
+
+**[Design intent]** `native-gui-tui` (B-1183) is a headless, in-process
+cell-grid backend. It gives E2E a deterministic lane that needs no display
+server, Xvfb, PTY, browser, or compositor, so the full driver contract can run
+on any host in CI. It is **not** a native-fidelity lane: every action reports
+`Simulated`, every capture is a synthetic raster, and none of its evidence
+substitutes for GTK, Win32 or Cocoa claims.
+
+The screenshot contract that owns lane ids, output paths and gallery status is
+the B-1182 design (`docs/design/tui-and-wasm-screenshot-contract.md`, in
+progress). This section owns only the
+scenario-driver semantics, capability/refusal mapping and the contract suite;
+the headless gallery runner (B-1188) shares the same backend, settle helper and
+raster function but not the control path.
+
+#### Backend and frame model
+
+| Concern | Design |
+|---|---|
+| Type | `TuiBackend` implements `Backend + TextMeasure`; `NativeHandle = ()`; `backend_name() == "tui"` |
+| Surface | One styled cell grid per backend, `cols x rows` cells, with a bounded scrollback-free window |
+| Metrics | Fixed 8x16 px cell, built-in 8x8 bitmap glyphs, no font discovery, no DPI scaling (`widget_scale_factor` = 1.0) |
+| Layout | `TextMeasure::measure_text` returns cell-quantized natural sizes; the harness calls `set_layout_root` then `compute_layout(window, cols*8, rows*16)` |
+| Geometry | `set_size`/`set_position` store integer pixel rects; the renderer maps them onto the cell grid with floor origin and ceil extent |
+| Time | Virtual clock; timers and motion tick only when the scenario pumps them, so screenshots and event sequences are reproducible |
+| Threads | None owned by the backend; the event queue is an in-process `VecDeque`, and `wake_handle` follows the shared wake contract for the optional terminal loop |
+
+The backend has two modes that share one frame model. **Headless** is the
+default and the only mode the E2E harness and gallery runner use: no TTY is
+opened, no ANSI is written, and the frame exists only as a cell grid plus RGBA
+snapshot. **Interactive terminal** is an optional feature for humans; it writes
+the settled grid to a TTY and reads keys back into the same event queue. CI
+never enables it, and no E2E assertion may depend on terminal output.
+
+The backend must not silently accept a kind it cannot draw. `create_widget`
+returns `UnsupportedWidget` for unmapped kinds until B-1184 lands the mapping,
+and the widget then fails the same way on every operation rather than becoming
+an empty rectangle.
+
+#### Driver semantics
+
+`Driver<TuiBackend, H>` is constructed exactly like the GTK and Win32 fixtures:
+one `Ui`, one application handler, no second runner. `ScenarioRegistry` remains
+Mock-only and is not generalized for this lane; the TUI suite uses `Driver`
+directly, matching the existing native-backend pattern.
+
+Locators are unchanged because they read the shared `Ui` widget graph. The
+backend supplies observations only where a real control has state:
+
+| Operation | TUI behaviour | Mode |
+|---|---|---|
+| Click | `e2e_click` queues exactly one `Clicked` (or `LinkActivated`/`Activated` for the documented kind) and does not mutate the shared spec itself | `Simulated` |
+| TypeText | `e2e_type_text` inserts committed Unicode at the current selection, updates the backend text, and queues one `TextChanged` | `Simulated` |
+| Check | `e2e_check` sets the backend checked state and queues `Toggled` only when the state changes | `Simulated` |
+| Text / Checked | `e2e_text` / `e2e_checked` read the backend's authoritative value, not only `WidgetSpec` | `Simulated` |
+| Select / SetValue | Queue the documented `SelectionChanged` / `ValueChanged` after validating the index or range | `Simulated` |
+| Close | Queue `CloseRequested`; a registered close guard is honoured and the surface is not force-removed | `Simulated` |
+| Screenshot | `capture_window_rgba` / `capture_widget_rgba` return the raster described below | `Simulated` |
+| Press / Scroll / DragTo | Refuse with `UnsupportedWidget("e2e.<operation>")` until a key/pointer adapter and fixtures exist | `Unsupported` |
+
+`e2e_capability` must agree with the action table per kind and per operation:
+a hidden or disabled widget is a readiness failure, not a capability downgrade,
+and a refused action must leave both the backend record and `WidgetSpec`
+byte-identical. Readback and event projection stay separate; the fact that a
+`TextChanged` event updated `WidgetSpec::text` is not evidence that a terminal
+user typed into the cell grid.
+
+#### Settle contract
+
+The TUI lane is synchronous, so "settled" has a narrower meaning than on a
+native compositor. A frame is settled when all three hold:
+
+1. every queued application and backend event has been dispatched to empty;
+2. layout has no pending invalidation (`Ui::has_dirty_layout() == false`) and
+   the last render pass observed the same frame sequence as the previous one;
+3. at most the configured event/render budget was consumed.
+
+Proposed backend surface (names are design intent):
+
+```text
+TuiBackend::render(&mut self) -> &CellGrid
+TuiBackend::snapshot_rgba(&self) -> (u32, u32, Vec<u8>)
+TuiBackend::frame_seq(&self) -> u64
+TuiBackend::mark_settled(&mut self)
+TuiBackend::is_settled(&self) -> bool
+```
+
+Settling needs both the `Ui` and the application handler, so it is a harness
+function rather than a method on the backend:
+
+```text
+native_gui_tui::e2e::settle<H>(
+    ui: &mut Ui<TuiBackend>,
+    handler: &mut H,
+    budget: SettleBudget,
+) -> GuiResult<SettleReport>
+where H: FnMut(&mut Ui<TuiBackend>, UiEvent) -> GuiResult<LoopFlow>
+```
+
+`settle` loops `Ui::poll_event` plus the handler, flushes layout, renders until
+the queue is empty and the frame sequence stabilises, then calls
+`mark_settled`. The default budget is 64 events, 8 render passes and a 1000 ms
+safety bound; exhausting it returns
+`GuiError::Backend("e2e.timeout: tui settle ...")`, never a blank or partial
+frame. The gallery runner (B-1188) and the contract suite both call this one
+function and assert `is_settled()` before observing pixels, so they cannot
+disagree about readiness or grow private readiness loops.
+
+This marker is the TUI analogue of the web harness's `__nativeGuiSettled`
+signal. Neither signal means "native paint complete"; both mean only that the
+owning harness has finished its own deterministic work.
+
+#### Capture contract
+
+`capture_window_rgba(window, include_decorations = false)` returns
+`(cols*8, rows*16, RGBA8)` from the last settled frame. It returns positive
+dimensions, exactly `width * height * 4` bytes, straight alpha and a
+row-major top-down layout; two captures of the same settled UI are
+byte-identical. `include_decorations = true` is refused on this lane because a
+terminal has no window frame. `capture_widget_rgba` crops the stored widget
+rect, clamped to the window; a removed or unmapped widget returns
+`WidgetNotFound` or `UnsupportedWidget`, never a zero-filled image.
+
+PNG encoding stays outside the dependency-free TUI crate: the runner passes the
+RGBA tuple to the existing `CaptureImage::save_png` path and writes only the
+output path it was given. Capture provenance is recorded as synthetic cell-grid
+raster in the manifest/gallery; a TUI cell must never be labelled or compared
+as native GTK, Win32 or Cocoa rendering.
+
+#### Headless gallery runner flow (B-1188)
+
+The capture lane and the scenario lane share the backend, the `settle` function
+and `snapshot_rgba`; only the control path differs.
+
+1. `scripts/capture_tui_screenshots.sh` (B-1190) reads the manifest ids and
+   categories and builds `native-gui-examples` once with `--features
+   tui-backend`.
+2. For each id it runs the example binary with a capture path and a fixed
+   viewport (for example `100x30` cells, 800x480 px), plus the existing
+   autoclose bound so no run can hang.
+3. The TUI branch of `platform_backend::run_event_loop` calls `settle`, asserts
+   `is_settled()`, calls `capture_window_rgba`, saves the PNG through
+   `CaptureImage::save_png`, and returns without opening a terminal.
+4. The script checks the PNG signature, positive dimensions and a non-trivial
+   byte size, then writes the category directory the B-1182 contract names.
+5. The gallery generator records the lane as TUI/synthetic; a missing or blank
+   image is a failure, not a capture.
+
+Whether B-1188 implements this as an env-triggered example branch or as a
+standalone binary that calls a shared example builder, it must use the same
+`settle` and raster seam. The lane never parses ANSI output, never grabs a live
+terminal and never requires `script`, `tmux` or a PTY.
+
+#### Degradation and refusal mapping
+
+Degradation is per operation, not per widget. A widget may render honestly in
+the cell grid while an operation on it is refused.
+
+| Capability | TUI treatment | Evidence rule |
+|---|---|---|
+| Text, choice, range, data, chrome, pickers, collections | Render mapped controls once B-1184 lands; unmapped kinds return `UnsupportedWidget` | A rendered cell is evidence of layout only |
+| `VulkanCanvas`, `MetalCanvas` | No surface; GPU actions and handles refuse with `UnsupportedWidget` | Draw a labeled placeholder naming the capability and the TUI lane; never draw a fake cube or claim GPU pixels |
+| Tray icon and tray menus | No terminal equivalent; lifecycle calls refuse | Demo captures may show a labeled degradation frame; tray behaviour is not claimed |
+| `FileChooserDialog`, `FontDialog`, `ColorDialog`, `AlertDialog` | No OS sheet; the in-process model may still be inspected, and a documented model event can be simulated | OS-dialog actions refuse; simulated responses are `Simulated`, never `SemanticNative` |
+| Window menus, decorations, min/max size, DPI, IME, clipboard, accessibility bridge | Not represented | Each operation refuses individually; menus remain drivable through the shared `MenuItemSelected` model event |
+| Timers, motion, background tasks | Virtual time only | A scenario must pump them explicitly; real elapsed time is never used for an assertion |
+
+Placeholder text must name both the missing capability and the lane, and a
+gallery cell counts as captured only when that label is visible. A blank frame,
+a zero-length buffer or a placeholder that hides which capability is missing is
+a harness error, not a degradation.
+
+#### Future suite: `crates/native-gui/tests/tui_contracts.rs`
+
+The facade gains `tui = ["dep:native-gui-tui"]` and
+`tui-backend = ["tui", "e2e"]`, mirroring `gtk-backend`. The test target
+declares `required-features = ["tui-backend"]` so a missing feature fails
+loudly instead of reporting `running 0 tests; ok` (the B-899/B-900/B-910
+class). The TUI crate itself stays dependency-free and has no default backend
+selection.
+
+Acceptance cases for the first suite:
+
+| Case | Assertion |
+|---|---|
+| Lifecycle | Create, attach, show, layout and removal keep the shared tree and geometry consistent |
+| Actions | Click, type and check each deliver exactly one documented application event and update the observable state once |
+| Readback | `e2e_text` / `e2e_checked` agree with the backend value and the projected `WidgetSpec` after dispatch |
+| Capability honesty | `e2e_capability` matches every supported and refused operation; refused actions are transactional |
+| Capture | `capture_window_rgba` is non-empty, `w*h*4`, deterministic across two settled captures, and crop bounds are clamped |
+| Stale handles | Removed widgets and foreign sessions return `WidgetNotFound`; a recreated widget never retargets an old element |
+| Artifacts | A failing scenario writes screenshot, widget tree and event log below the configured harness root, with sanitised names |
+| Settle failure | An exhausted settle budget returns a typed timeout and no image |
+| No terminal requirement | The whole suite runs headless with no `DISPLAY`, PTY or browser and passes on every host |
+
+The suite is a portability lane, not a platform cell: it runs on the default
+Mock cells everywhere and does not replace the GTK, Win32 or Cocoa native
+contracts. It also gives the gallery runner (B-1188) a tested settle and raster
+seam, so a capture bug is isolated from a driver bug.
+
+If B-1182 selects a different settle surface, `TuiBackend::settle` is the single
+seam the runner and suite adapt; neither may grow its own private readiness
+loop.
+
 ### Security Boundaries and Non-goals
 
 **[Design intent]** In-process scenarios are trusted application code, not a
@@ -578,6 +786,7 @@ guarantees are inferred from the API sketch.
 | A-1 | Complete feature-local graph enumeration can reuse Ui's authoritative map | Locators | H; [Assumed: verify by B-755 before locator acceptance] | Missing transient/unregistered widgets treated as regular Elements |
 | A-2 | A UI-thread modal executor can service at least one owned dialog family on each native lane | Dialogs | M; [Assumed: verify by B-761 before any modal capability is advertised] | Requires reentrant mutable Ui borrow or unavailable ownership |
 | A-3 | Requested native pixel fidelity can be captured on some host configurations | Capture | H; [Assumed: verify by B-758-B-760 before each capture capability is advertised] | Native surface is blank/unreadable without broader desktop access |
+| A-4 | A headless cell grid can settle deterministically without a TTY or compositor | TUI Backend Lane | H; [Assumed: verify by B-1183/B-1188 before the capture lane is advertised] | Event queue or virtual timers cannot reach a stable frame within the budget |
 
 No assumption grants support; failure leaves the specific capability unsupported.
 
@@ -602,6 +811,7 @@ No assumption grants support; failure leaves the specific capability unsupported
 | CAP-026 capture lands with incompatible type/format semantics | Capture | B-757 must reconcile shared types without widening E2E scope |
 | Native flood fixture exceeds the controlled deadline criterion | Waits | Existing pump cannot establish bounded waits |
 | Remote child introduces a transport or command surface | Security | Requires its own opt-in contract and review, not inherited trust |
+| TUI widget mapping or raster/settle contract changes | TUI Backend Lane | Capability table, refusal list and `tui_contracts` must track B-1184/B-1188 |
 
 ## Appendix
 

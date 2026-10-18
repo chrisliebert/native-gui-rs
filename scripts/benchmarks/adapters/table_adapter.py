@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -31,6 +32,13 @@ from .common import (
     w2_scroll_top,
 )
 
+try:
+    from ..runner.runner import discover_adapters
+except ImportError:
+    from scripts.benchmarks.runner.runner import discover_adapters
+
+__all__ = ["TableTaskAdapter", "discover_adapters", "main"]
+
 
 class TableTaskAdapter:
     """Task adapter for the W2 data-table browser workload."""
@@ -42,6 +50,7 @@ class TableTaskAdapter:
         rows: int = 10000,
         columns: int = 8,
         output_dir: Path | None = None,
+        native: bool = False,
     ) -> None:
         canonical = "egui" if framework == "eframe" else framework
         if canonical not in FRAMEWORK_METADATA and framework not in FRAMEWORK_METADATA:
@@ -52,9 +61,123 @@ class TableTaskAdapter:
         self.columns = columns
         self.output_dir = output_dir or Path(tempfile.gettempdir()) / "native_gui_bench_table"
         self.state: TableState | None = None
+        self.native = native
 
-    def run(self, start_request: dict[str, Any]) -> dict[str, Any]:
+    def find_native_binary(self, apps_dir: Path | None = None) -> Path | None:
+        """Locate the compiled native adapter binary for this framework and W2."""
+        adapters = discover_adapters(apps_dir=apps_dir, task="W2", framework=self.framework)
+        return adapters.find(self.framework, "W2")
+
+    def run(self, start_request: dict[str, Any], *, allow_native: bool = False) -> dict[str, Any]:
         """Execute the W2 data-table task lifecycle according to the runner protocol."""
+        synthetic = start_request.get("synthetic")
+        is_native = self.native or allow_native or (start_request.get("native") is True)
+        if not is_native:
+            require_synthetic_request(start_request)
+            return self._run_synthetic(start_request)
+
+        if synthetic is True:
+            return self._run_synthetic(start_request)
+
+        binary = self.find_native_binary()
+        if binary is None:
+            require_synthetic_request(start_request)
+
+        return self._run_native(binary, start_request)
+
+    def run_native(
+        self,
+        start_request: dict[str, Any] | None = None,
+        *,
+        binary: Path | None = None,
+    ) -> dict[str, Any]:
+        """Launch the native adapter binary via subprocess, piping actions and parsing lifecycle events."""
+        req = dict(start_request or {})
+        req["synthetic"] = False
+        target_binary = binary or self.find_native_binary()
+        if target_binary is None:
+            require_synthetic_request(req)
+        return self._run_native(target_binary, req)
+
+    def _run_native(self, binary: Path, start_request: dict[str, Any]) -> dict[str, Any]:
+        scenario = start_request.get("scenario")
+        if isinstance(scenario, dict):
+            scenario_id = scenario.get("id", "")
+        elif isinstance(scenario, str):
+            scenario_id = scenario
+        else:
+            scenario_id = ""
+
+        rows = self.rows
+        columns = self.columns
+        if "100000x8" in scenario_id:
+            rows = 100000
+            columns = 8
+        elif "10000x8" in scenario_id:
+            rows = 10000
+            columns = 8
+        elif "workload" in start_request and isinstance(start_request["workload"], dict):
+            wl = start_request["workload"]
+            rows = wl.get("rows", rows)
+            columns = wl.get("columns", columns)
+
+        trace, _, _, _ = generate_w2_trace(rows, columns)
+
+        if self.output_dir:
+            self.output_dir.mkdir(parents=True, exist_ok=True)
+
+        cmd = [str(binary)]
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            cwd=str(binary.parent),
+        )
+
+        assert proc.stdin is not None
+        proc.stdin.write(json.dumps(start_request, separators=(",", ":")) + "\n")
+        proc.stdin.flush()
+
+        try:
+            for action in trace:
+                proc.stdin.write(json.dumps(action, separators=(",", ":")) + "\n")
+            proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass
+        finally:
+            try:
+                proc.stdin.close()
+            except (BrokenPipeError, OSError):
+                pass
+
+        complete_event: dict[str, Any] | None = None
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(event, dict) and "event" in event:
+                emit_marker(event)
+                if event.get("event") == "complete":
+                    complete_event = event
+
+        proc.wait()
+        if proc.returncode != 0 and complete_event is None:
+            stderr_err = proc.stderr.read() if proc.stderr else ""
+            raise RuntimeError(
+                f"native adapter {binary.name} exited with code {proc.returncode}: {stderr_err}"
+            )
+
+        return complete_event or {}
+
+    def _run_synthetic(self, start_request: dict[str, Any]) -> dict[str, Any]:
         require_synthetic_request(start_request)
         run_id = start_request.get("run_id", "local-run")
         observer_kind = "synthetic-fixture"
@@ -204,21 +327,45 @@ def main() -> None:
     parser.add_argument("--columns", type=int, default=8)
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--synthetic", action="store_true", help="Run fixture-only simulated work")
+    parser.add_argument("--native", action="store_true", help="Launch native adapter binary via subprocess")
     args = parser.parse_args()
 
-    try:
-        start_request = read_synthetic_request("W2", args.framework, args.synthetic)
-    except ValueError as error:
-        parser.error(str(error))
+    line = "" if sys.stdin.isatty() else sys.stdin.readline().strip()
+    if line:
+        try:
+            start_request = json.loads(line)
+        except json.JSONDecodeError as exc:
+            parser.error(f"invalid JSON start request: {exc}")
+        if not isinstance(start_request, dict):
+            parser.error("start request must be a JSON object")
+        if args.synthetic:
+            if "synthetic" in start_request and start_request["synthetic"] is not True:
+                parser.error("--synthetic conflicts with the start request")
+            start_request["synthetic"] = True
+    else:
+        start_request = {
+            "task": "W2",
+            "framework": args.framework,
+        }
+        if args.synthetic:
+            start_request["synthetic"] = True
 
     framework = start_request.get("framework") or args.framework
+    use_native = args.native or (start_request.get("native") is True)
     adapter = TableTaskAdapter(
         framework,
         rows=args.rows,
         columns=args.columns,
         output_dir=args.output_dir,
+        native=use_native,
     )
-    adapter.run(start_request)
+    try:
+        adapter.run(start_request)
+    except ValueError as error:
+        parser.error(str(error))
+    except RuntimeError as error:
+        print(f"adapter error: {error}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

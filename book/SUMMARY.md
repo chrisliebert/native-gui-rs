@@ -41,6 +41,7 @@
 - [Chapter 22: Parity, Capabilities, and the Platform Matrix](part-3-backends/ch-22-parity-and-capabilities.md)
 - [Chapter 23: Porting a Widget End to End](part-3-backends/ch-23-porting-a-widget.md)
 - [Chapter 39: Error Handling and the GuiError Taxonomy](part-3-backends/ch-39-error-handling.md)
+- [Chapter 41: Beyond the Desktop: WebAssembly and the Terminal](part-3-backends/ch-41-wasm-and-tui.md)
 
 # Part IV — Quality and Operations
 

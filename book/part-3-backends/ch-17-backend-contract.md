@@ -26,9 +26,11 @@ flowchart TB
   SEAM --> WIN[Win32 backend]
   SEAM --> GTK[GTK4 backend]
   SEAM --> COCOA[Cocoa backend]
+  SEAM --> WEB[Web backend]
   WIN --> WINAPI[Win32 controls]
   GTK --> GTKAPI[GTK4 widgets]
   COCOA --> APPKIT[AppKit controls]
+  WEB --> DOMAPI[HTML5 DOM elements]
 ```
 
 *Figure 17.1: The backend contract is the one shared-model boundary to every backend lane.*
@@ -290,6 +292,33 @@ a parked UI thread. A lane without a wake hook defaults to `None` — commands t
 apply at the next organic event, which the async chapter documents as a degradation,
 not a lie.
 
+> **Platform note: Synchronous blocking pumps versus cooperative browser loops.**
+> Desktop backends (Win32, GTK4, Cocoa) run synchronous event loops where `wait_event`
+> blocks the host thread inside the OS message pump (`GetMessageW`, `g_main_context_iteration`,
+> or `CFRunLoopRunInMode`). In contrast, a browser runtime strictly forbids blocking
+> the main thread: parking inside a synchronous loop freezes DOM rendering and triggers
+> browser unresponsive-script guards. The WebAssembly backend (`crates/native-gui-web`)
+> resolves this by providing `run_web`: an asynchronous cooperative pump driven by
+> `requestAnimationFrame`. DOM event listeners enqueue normalized `UiEvent` items into a
+> FIFO queue (`VecDeque<UiEvent>`), and each animation frame drains pending events,
+> invokes the application update function, updates CSS layout properties, and
+> cooperatively yields control back to the browser turn. A terminal lane faces the
+> other extreme — no operating-system message pump at all — and would drive the same
+> queue from its own input loop; that lane is in development (`B-1183`, Chapter 41).
+
+> **Host services are a different seam (`HOST-001`).**
+> A browser deployment can run entirely in the page or against a BFF/MCP service
+> layer. That choice must not become a `Backend` implementation: `Backend` is
+> synchronous and owns DOM handles, while MCP is an asynchronous tool protocol.
+> `native-gui-host` provides an optional `AppHost` seam (`capabilities()` plus
+> `invoke()`) with local, mock, and page-injected implementations;
+> `native-gui-web` exposes the browser bridge behind the opt-in `host` feature, so
+> `run_web` and standalone apps pay nothing for it. Event handlers start host calls
+> and return; results become `HostCommand`s applied by the runner on a later tick,
+> never `UiEvent`s. The browser keeps `Ui`, `WebBackend`, and dispatch, while the
+> page chooses local, BFF, or MCP at runtime. MCP's stdio transport is not
+> browser-reachable; production uses Streamable HTTP through a same-origin BFF.
+
 The shared `Ui` normalizes `PointerDown`, `PointerMove`, and `PointerUp` once on
 the event-return path, before either method hands an event to application code.
 The lane's `widget_scale_factor(widget_id)` defaults to `1.0`; if its pointer
@@ -402,8 +431,8 @@ skill's checklist (Chapter 23) is the per-widget version of the same process.
 ## The method inventory, compressed
 
 The authoritative group table is attached to `Backend` in
-`crates/native-gui-core/src/ui.rs`: seventeen groups, 144 declared methods plus the
-associated native-handle type and inherited text measurement. Its printed
+`crates/native-gui-core/src/ui.rs`: seventeen groups, 150 declared methods plus the
+associated native-handle type and inherited text measurement (152 trait items total). Its printed
 counter anchors real declarations, not occurrences inside its own documentation.
 `backend_inventory_matches_declarations_and_group_totals` checks both the
 declared count and the sum of the group table.
@@ -452,6 +481,7 @@ second, manually numbered list in the book.
 
 *Sources:* `crates/native-gui-core/src/ui.rs` (`pub trait Backend`), `crates/native-gui-core/src/error.rs`,
 `crates/native-gui-core/src/windowing.rs`, `crates/native-gui-core/src/drag.rs`, `crates/native-gui-core/src/timer.rs`,
+`crates/native-gui-web/src/lib.rs` (cooperative `run_web` event loop and `WebBackend`),
 `docs/guides/backend-development.md`, `docs/roadmaps/widget-expansion-roadmap.md`.
 
 **Next:** [Chapter 18 — The Mock Backend](ch-18-mock-backend.md) →

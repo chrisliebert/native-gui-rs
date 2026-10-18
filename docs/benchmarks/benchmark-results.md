@@ -4,6 +4,8 @@ Measured performance evidence for `native-gui` (backlog **B-326 / DEFENSE-001**)
 Every number here comes from a checked-in benchmark or measurement script; nothing
 in this document is estimated.
 
+> **Benchmark program strategy:** see the [Competitive Benchmark War Map](competitive-benchmark-war-map-2026-10.md) for the competitive credibility landscape and the prioritized plan to make these benchmarks the neutral reference.
+
 - **Date:** 2026-09-13 (full suite); 2026-09-25 (scoped budget re-measurement)
 - **Host:** Windows 11 on ARM64, `rustc 1.94.1`, release/bench profile
 - **Suite:** `criterion 0.8.2` (MockBackend, headless — no display server needed)

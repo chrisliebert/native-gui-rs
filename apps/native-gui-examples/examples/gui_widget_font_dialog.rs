@@ -1,6 +1,8 @@
 #[cfg(any(
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -8,6 +10,8 @@ mod platform_backend;
 #[cfg(any(
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
     ContainerDirection, FontDescriptor, FontDialogData, GuiResult, LoopFlow, Ui, UiEvent,
@@ -17,6 +21,8 @@ use native_gui::{
 #[cfg(any(
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsFontDialog").expect("create backend");
@@ -85,6 +91,8 @@ fn main() {
 #[cfg(not(any(
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 )))]
 fn main() {
     eprintln!("This example requires Windows (--features windows-backend) or macOS (--features cocoa-backend).");

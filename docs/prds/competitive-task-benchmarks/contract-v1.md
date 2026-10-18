@@ -1,7 +1,9 @@
-# BENCH-001: equivalent-workload contract v1.0.0
+# BENCH-001: equivalent-workload contract v1.1.0
 
-Freeze date: 2026-10-03 UTC. Contract ID: `BENCH-001/1.0.0`.
-Owner: B-770. Parent: [epic](epic.md). Machine constants and admission vocabulary:
+Base freeze date: 2026-10-03 UTC. Base contract ID: `BENCH-001/1.0.0`.
+Addendum freeze: 2026-10-18 UTC. Addendum release ID: `BENCH-001/1.1.0`.
+Owner: B-770 (base), B-783 (section 7), B-1235 (section 8). Parent: [epic](epic.md).
+Machine constants and admission vocabulary:
 [contract-v1.json](contract-v1.json). Executable conformance examples:
 [benchmark_contracts.rs](../../../crates/native-gui/tests/benchmark_contracts.rs),
 [dedicated fixtures](../../../crates/native-gui/tests/fixtures/benchmark_contracts/), and the
@@ -10,8 +12,12 @@ Owner: B-770. Parent: [epic](epic.md). Machine constants and admission vocabular
 This is a workload/protocol freeze, not adapter approval, runtime evidence,
 a performance result, or a claim of framework support. No timings were taken.
 The base `BENCH-001/1.0.0` data above is unchanged; B-783 added the additive
-`w2_large_grid` section (`BENCH-001/1.1.0`, section 7) with the W2-L fixtures,
-per-cell limits, admission rules and the Native GUI feasibility audit. B-784 owns the
+`w2_large_grid` section (addendum release `BENCH-001/1.1.0`, section 7) with the
+W2-L fixtures, per-cell limits, admission rules and the Native GUI feasibility
+audit, and B-1235 adds the additive analysis/pre-registration section (same
+release, section 8). The top-level JSON `contract_id` intentionally remains
+`BENCH-001/1.0.0` so base runners and fixtures continue to identify the base
+freeze; each addendum carries its own `contract_id`/`amends` identity. B-784 owns the
 native campaigns and B-785 the proof bundles; B-771 owns calibration;
 independent reviewers must approve each adapter's equivalence before any scored
 run. A blocked cell remains visible.
@@ -539,3 +545,93 @@ gaps are reported for the coordinator to file as normal parity rows:
    gated on the `cocoa-macos` CI cell.
 6. **No lazy/file-backed `DataGridModel`** implementation or I/O hooks:
    design an optional lazy model trait/adaptor before any lazy-profile claim.
+
+## 8. Analysis calibration, power and pre-registration addendum 1.1.0 (B-1235)
+
+B-1235 freezes the analysis protocol **additively** in the top-level JSON key
+`analysis_pre_registration`, whose identity is `BENCH-001/1.1.0` and whose
+`amends` field is `BENCH-001/1.0.0`. The base document and every base JSON value
+are unchanged. This section adds no timing and makes no performance claim. It
+answers three questions section 5 previously left to judgment: how much noise the
+measurement itself contains, what effect the design can detect, and which
+analysis decisions were fixed before timing.
+
+### 8.1 Per-host A/A null-pair calibration (at least 20 pairs)
+
+Before a scored campaign on a host, run **A/A null pairs**: the same framework,
+build, renderer, host, power mode and configuration measured twice in independent
+whole launches. At least 20 valid pairs are required per host; 30 are recommended
+so the 95th percentile is not an extreme order statistic.
+
+- Per-pair relative difference is `(a-b)/((a+b)/2)`; the absolute difference
+  `a-b` is retained in KPI units when the KPI is additive.
+- The relative A/A noise floor is the nearest-rank 95th percentile of the absolute
+  per-pair relative differences; the median and maximum are reported beside it.
+- Fewer than 20 valid pairs yields **no numeric floor** and makes a directional
+  claim on that host unavailable. A floor is never inferred from a different host,
+  a shared runner, or a synthetic fixture.
+- Host metadata is mandatory: CPU, GPU, RAM, architecture, emulation, OS, kernel,
+  driver, power mode, display, refresh rate, scale, font and host ID. Moving any
+  of those, or the renderer/framework version, invalidates the calibration.
+- The A/A floor is a **noise gate**, not a relaxed significance test. A
+  directional claim must additionally pass the practical-margin rule in section 5.
+  The effective threshold is `max(A/A relative noise, relative practical floor)`,
+  and the practical floor still applies on the absolute scale.
+- Null pairs are recorded before scoring. They are immutable analysis inputs, not
+  evidence that either arm is faster. A/A instrumentation never establishes a
+  performance difference by itself.
+
+### 8.2 Power and minimum detectable effect at 80% power
+
+For a paired design with `n` whole-block differences, estimate
+`sd = stdev(block_i native - block_i comparator)` and state:
+
+```text
+MDE_absolute = (z_(1-alpha/2) + z_power) * sd / sqrt(n)
+             = (1.959964 + 0.841621) * sd / sqrt(n)
+             = 2.801585 * sd / sqrt(n)
+MDE_relative = MDE_absolute / comparator median
+```
+
+At the frozen `n = 30` blocks and two-sided alpha 0.05, 80% power detects an
+absolute effect of `0.5115 * sd`; effects below that are not distinguishable from
+noise at the declared power. The normal approximation is used **only to state
+sensitivity**; inference remains the seeded paired randomization test. Fewer than
+two paired blocks or a zero standard deviation yields a null MDE with a reason.
+MDE is descriptive: it is not a significance threshold and does not replace the
+interval, Holm or practical-margin gates. MDE and A/A noise are reported from the
+raw run data by `scripts/benchmarks/reporting/report.py`; a dedicated A/A
+calibration file can be supplied with `--aa-input`.
+
+### 8.3 Hashed pre-registration manifest
+
+The `analysis_pre_registration` JSON object freezes, before timing:
+
+- the **primary metrics**: exactly the 30 predeclared Native GUI versus comparator
+  tests (W1 startup/task, W2 task at both base scales, W3 loaded-probe p95 at both
+  scales, each against five comparators, per host OS and session);
+- the **exclusions**: infrastructure-invalid attempts only, with reasons retained;
+  crash/loss/timeout stays failed; no slow/fast outlier deletion; no retrospective
+  selection; exploratory tails stay exploratory;
+- the **practical margins**: the per-KPI absolute and relative floors and the
+  `max(absolute_floor, relative_floor * comparator)` combination rule; and
+- the **stopping rule**: fixed 30 paired blocks in two sessions, no optional
+  stopping, no replacement of measured blocks, all attempts reported.
+
+The manifest is hashed with SHA-256 over canonical JSON: UTF-8, sorted keys,
+two-space indentation, one trailing LF, non-finite numbers rejected. The hash
+scope is the `hash_scope` array and deliberately excludes `manifest_sha256`
+itself, so the digest is reproducible. This freeze pins
+`manifest_sha256 = e049dbe2bc090ef08900038c035fb70c5516cc307f1d70c07f6114dc8f3c3fc8`.
+Changing any frozen field requires a new manifest identity/freeze date and a fresh
+paired campaign; a changed hash is not a version bump by itself.
+
+### 8.4 Honest calibration status
+
+**No A/A null pairs were measured for this freeze on the authoring host.** The
+contract therefore records `host_calibrations: []` and
+`calibration_status: "unmeasured-on-authoring-host"` rather than inventing a
+noise floor. The calibration path is implemented and fixture-tested with
+**synthetic** pairs; synthetic pairs prove the math and schema only and are never
+reported as host evidence. A real record must name the host and conditions above,
+carry at least 20 measured pairs, and be hashed into the report input.

@@ -34,8 +34,9 @@ You are implementing or extending a lane. Read:
 3. [Chapter 18 — The Mock Backend](../part-3-backends/ch-18-mock-backend.md) — the
    reference implementation and the test harness you will live in.
 4. Your lane's chapter: [Win32](../part-3-backends/ch-19-win32-backend.md),
-   [GTK4](../part-3-backends/ch-20-gtk-backend.md), or
-   [Cocoa](../part-3-backends/ch-21-cocoa-backend.md).
+   [GTK4](../part-3-backends/ch-20-gtk-backend.md),
+   [Cocoa](../part-3-backends/ch-21-cocoa-backend.md), or
+   [WebAssembly and the terminal](../part-3-backends/ch-41-wasm-and-tui.md).
 5. [Chapter 22 — Parity and Capabilities](../part-3-backends/ch-22-parity-and-capabilities.md)
    and [Chapter 23 — Porting a Widget End to End](../part-3-backends/ch-23-porting-a-widget.md).
 6. [Chapter 24 — The Test Matrix](../part-4-quality/ch-24-test-matrix.md) before your
@@ -106,7 +107,7 @@ its sources do. When a code appears without surrounding context, look it up here
 | `NPC-nnn` | Native productivity controls (pickers, toolbar) | `docs/roadmaps/widget-expansion-roadmap.md` |
 | `FS-nnn` | The file-manager program's workstream | `docs/prds/prd-file-manager.md` |
 | `ST-nnn` / `WV-nnn` | StyledText / WebView program workstreams | `docs/roadmaps/advanced-controls-five-year-plan.md` |
-| `IRB-nnn` / `RBE-nnn` | Review-board and safety-evidence items | `docs/defense/`, the backlog |
+| `IRB-nnn` / `RBE-nnn` | Review and safety-evidence items | `docs/backlog.md`, `docs/quality/safety-evidence.md` |
 
 Two callouts recur inside chapters and mean exactly this:
 

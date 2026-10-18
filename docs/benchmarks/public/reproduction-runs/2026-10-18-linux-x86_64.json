@@ -1,0 +1,51 @@
+{
+  "schema": "nrg-bench-reproduction/1",
+  "generated_at": "2026-10-18T02:59:15.612326+00:00",
+  "bundle_id": "biz-003-bare-window-2026-09-25",
+  "claim": {
+    "id": "biz-003-bare-window-2026-09-25:native-gui--time-to-window",
+    "framework": "native-gui",
+    "metric": "time-to-window (median)",
+    "value": "443.5 ms",
+    "interval": "95% bootstrap CI: [436.0 ms, 1,021.0 ms] (n=5)",
+    "raw_link": "../comparison.json"
+  },
+  "bundle_host": {
+    "short": "win11-arm64",
+    "label": "ARMv8 (64-bit) Family 8 Model 1 Revision 201, Qualcomm Technologies Inc, 12 logical processors",
+    "os": "Windows 11",
+    "arch": "ARM64",
+    "quiesced": false
+  },
+  "local_environment": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "normalized_os": "linux",
+    "normalized_arch": "x86_64",
+    "release": "7.0.0-38-generic",
+    "python": "3.12.3",
+    "cpu_count": 24,
+    "load_average": [
+      5.35986328125,
+      8.919921875,
+      9.72900390625
+    ],
+    "quiesced": false,
+    "git_rev": "17ef951864c7e30668e83faefa7f773e1ed78c22"
+  },
+  "artifacts_verified": true,
+  "component_drift": [],
+  "comparability": {
+    "comparable": false,
+    "reasons": [
+      "operating system differs: bundle=windows local=linux",
+      "architecture differs: bundle=arm64 local=x86_64",
+      "bundle host was not recorded as quiesced"
+    ]
+  },
+  "reproduction_command": "scripts/benchmarks/run_comparison.ps1",
+  "ran_command": false,
+  "exit_code": null,
+  "result": "not-comparable",
+  "reason": "operating system differs: bundle=windows local=linux; architecture differs: bundle=arm64 local=x86_64; bundle host was not recorded as quiesced"
+}

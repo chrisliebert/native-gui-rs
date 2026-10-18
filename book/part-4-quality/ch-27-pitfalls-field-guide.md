@@ -255,12 +255,10 @@ any codebase you own:
    cheapest one and add a zero-write assertion.
 2. Pick your most-touched dialog and apply entry 11's create-once pattern; measure
    that the window count is now constant in a debugger or window manager.
-3. Read `docs/defense/notepad-calculator-defense-analysis.md` and
-   `docs/defense/phd-defense-review-board-remediation.md` for five more findings with their
-   evidence — the review documents this field guide was distilled from.
+3. Trace five of the backlog rows cited inline to their original finding and fix.
+   The rows are the durable record of the defects this field guide was distilled from.
 
 *Sources:* `docs/guides/backend-development.md`, `AGENTS.md` (Gotchas),
-`docs/defense/notepad-calculator-defense-analysis.md`, `docs/defense/phd-defense-review-board-remediation.md`,
 `docs/backlog.md` (rows cited inline).
 
 **Next:** [Chapter 28 — Advanced Controls: The Frontier](ch-28-advanced-controls.md) →

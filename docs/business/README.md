@@ -48,6 +48,7 @@ The commercial strategy is documented across five comprehensive deliverables:
 | **[`customer-validation-study.md`](customer-validation-study.md)** | B-198 / BIZ-001 | Empirical discovery across 10 enterprise engineering teams deploying Rust: pain point validation, feature criticality (`DataGrid` 5.0/5.0, `PropertyGrid` 4.7/5.0), calibrated willingness-to-pay ($1,999/dev/yr), and non-negotiable procurement gates. | Product, Sales, Engineering Leadership |
 | **[`marketing-launch-kit.md`](marketing-launch-kit.md)** | GTM Playbook | Launch positioning statements, multi-channel rollout (Show HN, Reddit /r/rust, Twitter/X, developer forums), objection handling scripts, and comparative analysis matrices. | Marketing, Developer Relations, Community |
 | **[`competitive-marketing-research-2026-10.md`](competitive-marketing-research-2026-10.md)** | BIZ-002 | Refreshed competitive landscape (October 2026), 4-point defensible wedge sharpening, repository vs. public positioning audit, and prioritized P0–P2 product and marketing improvement plan. | Product Management, Marketing, Engineering |
+| **[`../benchmarks/competitive-benchmark-war-map-2026-10.md`](../benchmarks/competitive-benchmark-war-map-2026-10.md)** | Benchmark credibility | Who owns desktop GUI benchmark evidence across Tauri, egui, iced, Slint, Flutter, and community harnesses; prioritized plan to make Native GUI's benchmarks the neutral reference (2026-10). | Product, Engineering, DevRel |
 
 ---
 

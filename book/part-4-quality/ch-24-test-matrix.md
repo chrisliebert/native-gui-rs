@@ -13,7 +13,7 @@ The test matrix turns vague assertions into deterministic artifacts. It defines 
 - The canvas paint evidence harnesses and why stored scene trees are never render evidence.
 - A worked change trace: walking an API enhancement through the matrix from `L1` to `L4`.
 - The application twin pattern (`gui_*` and `mock_*`) and coverage verification.
-- Formal invariants and doctoral defense theorems: dynamic visibility, multi-root layout isolation, bounded task liveness, and coordinate isomorphism.
+- Formal runtime invariants: dynamic visibility, multi-root layout isolation, bounded task liveness, and coordinate isomorphism.
 - The CI topology: Nextest profiles, JUnit test reporting, and artifact schemas.
 - Operational troubleshooting: resolving `LNK1104` stale process locks and triaging red cells.
 
@@ -120,6 +120,17 @@ The repository maps platform targets and backends to canonical cell identifiers 
 | `MATRIX-006` | macOS 14 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
 | `MATRIX-007` | macOS 14 / Apple Silicon | Cocoa | `cocoa-backend` | `L0`–`L4` | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`<br/>`cargo test --features cocoa-backend --test cocoa_contracts`<br/>`cargo check --examples --features cocoa-backend`<br/>`bash scripts/capture_macos_screenshots.sh`<br/>`python scripts/update_screenshot_gallery.py --verify` | JUnit XML<br/>`docs/screenshots/macos/**/*.png`<br/>`docs/screenshots/manifest.json` | **Live** (`L0` compile, `L1` unit, `L2` functional, `L3` live AppKit contracts & window smoke, `L4` 73/74 captures (98.6%); one unsupported Vulkan canvas cell, native MetalCanvas shipped) |
 
+Two lanes sit outside that numbered set. The WebAssembly lane has contract-level
+evidence but no `MATRIX` cell: `cargo test -p native-gui-web` runs its host suite,
+`cargo check --target wasm32-unknown-unknown -p native-gui-web --tests --example
+web_demo` is its `L0` gate, and `scripts/test_web_backend.sh` adds a browser suite when
+`wasm-pack` is installed. Its screenshot lane is marked *in development* at 18 of 74
+manifest entries. The terminal (TUI) lane has an in-development crate and a capture contract, but no
+numbered test cell, headless runner, or captures. Epic `B-1181` tracks both gaps through `B-1200`; until `B-1200`'s CI capture
+cell lands, treat Web and TUI evidence as local lanes rather than matrix rows. Chapter
+41 documents the Web backend and the terminal plan.
+
+
 The GTK contract suite also covers the Notepad resize path: its mapped client
 allocation becomes the layout root size, the editor expands to fill the remaining
 space, and flow children are not offset twice. The backend unit regression checks
@@ -135,7 +146,7 @@ The matrix records three deliberate architectural scope boundaries:
   1. `L0` cross-compilation via `cargo check --target aarch64-apple-darwin` with zero warnings under modern `objc2` (`B-632`);
   2. `L1` unit semantics and `L2` functional flows across 339 library tests;
   3. `L3` live AppKit contract testing in `crates/native-gui/tests/cocoa_contracts.rs`, which validates runtime invariants on live `NSView` instances without mocking: transactional refusal taxonomy (`UnsupportedWidget` on buttons, `Backend` error on inverted slider ranges), tree cycle rejection, cascading window destruction, automatic container flow frames (`plan_flow`), link styling and SF Symbols toolbar mapping, separator aspect filling, split pane ratios (`plan_split`), and surface boundary persistence (`NSBezelBorder` and `NSShadow`);
-  4. `L4` visual ground truth: 56 of 58 native examples captured as window-scoped Retina PNGs in `docs/screenshots/macos/`, with only Vulkan-dependent examples (`gui_widget_vulkan_canvas`, `gui_vulkan_paint`) cleanly returning `UnsupportedWidget` (CAP-026).
+  4. `L4` visual ground truth: 56 of 58 native examples captured as window-scoped Retina PNGs in `docs/screenshots/macos/`, with only Vulkan-dependent examples (`gui_widget_vulkan_canvas`, `gui_gpu_paint`) cleanly returning `UnsupportedWidget` (CAP-026).
 
 ---
 
@@ -371,9 +382,9 @@ The script verifies:
 
 ---
 
-## Formal Invariants and Doctoral Defense Theorems
+## Formal Invariants and Their Realization
 
-In October 2026, the project convened a formal Doctoral Review Board Examination (`docs/defense/phd-defense-review-board-examination-2026-10-02.md`) evaluating heterogeneous native toolkit convergence. The examination audited the mathematical soundness of the unified retained-declarative abstract machine across layout, concurrency, and platform coordinate spaces, formalizing four core theorems:
+The project formalizes four runtime invariants of the unified retained-declarative abstract machine across layout, concurrency, and platform coordinate spaces. Each statement below names the code path and the tests that realize it:
 
 ### Theorem 1: Dynamic Visibility Monotonicity in Layout
 
@@ -517,10 +528,11 @@ When introducing a new operating system target, containerized runtime, or distin
 
 - The **Evidence Ladder** grades claims across five strict levels: `L0` (Compile), `L1` (Unit Semantics), `L2` (Mock Functional Flows), `L3` (Native Backend Smoke), and `L4` (Visual Ground Truth).
 - The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
+- The WebAssembly and terminal lanes sit outside that numbered set: Web has a host contract suite and a wasm32 compile gate but no `MATRIX` cell or CI capture job, and TUI has an in-development crate but no captures (`B-1181`…`B-1200`).
 - `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73/74 Cocoa screenshot examples captured (98.6%); one Vulkan canvas example is unsupported (with native MetalCanvas shipped under B-1155).
 - **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
-- The 2026-10-02 Doctoral Review Board Examination established formal proofs for four runtime invariants: dynamic visibility monotonicity (layout `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, and uniform top-left coordinate isomorphism via `isFlipped`.
+- Four runtime invariants are formalized above: dynamic visibility monotonicity (layout `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, and uniform top-left coordinate isomorphism via `isFlipped`.
 - Operational hygiene guards like `check_stale_target_processes.ps1` and Nextest's `ci` profile eliminate binary locks and flake noise in CI.
 - When an automated test turns red, always follow the four-step triage ladder: shared model → platform compilation → native smoke → visual capture.
 
@@ -541,6 +553,6 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ---
 
-*Sources:* `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
+*Sources:* `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

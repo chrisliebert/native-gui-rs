@@ -28,7 +28,18 @@ default = ["full"]
 full = [
     "i18n", "window-state", "bindings", "routes", "async",
     "displays", "declarative",
+    "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
+    "widgets-media", "widgets-canvas", "widgets-chrome", "widgets-pickers",
 ]
+# Widget families (B-1023): compile out unreached widget kinds and their backend arms.
+widgets-text = []
+widgets-choice = []
+widgets-range = []
+widgets-data = []
+widgets-media = []
+widgets-canvas = []
+widgets-chrome = []
+widgets-pickers = []
 # Serialization derives and window-state JSON persistence; intentionally not
 # part of `full`, so default builds stay dependency-free (B-1127).
 serde = ["dep:serde", "dep:serde_json"]

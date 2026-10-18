@@ -2,11 +2,12 @@
 
 *Reader's note: this short page introduces the part.*
 
-Below the seam, the same contract has four very different implementations. Part III
-is the contributor's half of the book, and it is the part that most distinguishes it
-from typical framework documentation: it does not stop at "your code runs
-everywhere"; it shows *how* each lane honors the contract, *where* each lane still
-falls short, and *how the project proves the difference*.
+Below the seam, the same contract has five implementations — Mock, Win32, GTK4,
+Cocoa, and WebAssembly — and a terminal lane in development. Part III is the
+contributor's half of the book, and it is the part that most distinguishes it from
+typical framework documentation: it does not stop at "your code runs everywhere"; it shows *how* each
+lane honors the contract, *where* each lane still falls short, and *how the project
+proves the difference*.
 
 - **Chapter 17 — The Backend Contract.** The trait, method group by method group,
   with the rules that keep it consistent: guards, default implementations, and typed
@@ -25,6 +26,11 @@ falls short, and *how the project proves the difference*.
 - **Chapter 23 — Porting a Widget End to End.** A complete walkthrough of the
   repository's `add-widget` workflow: design first, Mock first, native parity,
   examples, tests, documentation.
+- **Chapter 41 — Beyond the Desktop: WebAssembly and the Terminal.** The browser
+  substrate: semantic HTML5 controls, the cooperative `run_web` loop, and the 22
+  widget kinds it maps. Then the terminal lane — an in-development cell-grid backend
+  with no captured evidence yet — and the evidence each lane must produce before the
+  book calls it done.
 
 Read Part III if you contribute to a backend, debug platform-specific behavior, or
 review cross-platform claims. Chapters 17 and 18 are required reading either way:
@@ -40,3 +46,5 @@ design argument ends.
 - [Chapter 21: Cocoa: Real Controls on macOS](ch-21-cocoa-backend.md)
 - [Chapter 22: Parity, Capabilities, and the Platform Matrix](ch-22-parity-and-capabilities.md)
 - [Chapter 23: Porting a Widget End to End](ch-23-porting-a-widget.md)
+- [Chapter 39: Error Handling and the GuiError Taxonomy](ch-39-error-handling.md)
+- [Chapter 41: Beyond the Desktop: WebAssembly and the Terminal](ch-41-wasm-and-tui.md)

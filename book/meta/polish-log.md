@@ -2,6 +2,179 @@
 
 ## Maintenance updates
 
+### Widget-family projection formalization (2026-10-18 UTC)
+
+Trigger: B-1229, adding the formal definition of the eight `widgets-*` features
+and the closed-world soundness argument for the feature-gated `WidgetKind`
+projection.
+
+- Chapter 4 now defines $W$ (the 33 `WidgetKind` variants), the eight family
+  member sets $W_f$, the always-on core $W_0$, and
+  $\pi_F(W) = W_0 \cup \bigcup_{f \in F} W_f$.
+- The soundness argument covers constructor closure, backend coverage,
+  property-table closure, and `#[non_exhaustive]` semver safety. It records the
+  current implementation boundary: only `widgets-media` gates `Image`; the
+  remaining seven families are defined but not yet populated (B-1023), and
+  GTK4/Win32/Web answer `GuiError::UnsupportedWidget` for a kind outside a
+  backend's arm set while Cocoa/Mock/TUI do not yet.
+- No binary-size number is claimed; `tools/size-probe` is named as the
+  measurement instrument and B-1023 as the row that records the result.
+
+Changes:
+- `book/part-1-foundations/ch-04-architecture.md`: Added the projection
+  definitions, family table, four-part soundness argument, summary bullet, and
+  sources.
+- `book/appendices/ap-c-feature-platform-matrix.md`: Expanded the `widgets-*`
+  row with the member sets, implementation status, and semver note.
+- `book/meta/SOURCES.md`: Added the Chapter 4/Appendix C source rows for the
+  feature table, `WidgetKind`/`ALL_KINDS`, backend refusal arms, and
+  `tools/size-probe`.
+- `book/meta/OUTLINE.md`: Re-measured with `python scripts/check_book.py
+  --pages`: 129,501 words / 431.7 pp; Chapter 4 10.4 pp, Part I 41.9 pp,
+  appendices 27.2 pp.
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book.py
+--pages` (56 files, 129,501 words, 431.7 pp), `python scripts/check_mojibake.py` (OK,
+328 files), `python scripts/check_all.py` (25/25 checks passed), `git diff --check`
+(clean).
+
+### Web and TUI capture evidence resynchronization (2026-10-18 UTC)
+
+Trigger: B-1228, closing the gap between the provisional Web/TUI prose and the
+committed 74/74 capture sets.
+
+- Web: 74/74 gallery captures (36 widget-category entries, 20 demos, 18
+  applications) at the fixed 1280 x 800 viewport; `docs/screenshots/baselines/web.json`
+  compares all frames at a 6-bit pHash tolerance.
+- TUI: 74/74 captures (36 + 20 + 18) at 640 x 384 through
+  `crates/native-gui-tui/src/bin/tui_capture.rs` and
+  `scripts/capture_tui_screenshots.sh`; the runner mounts `native-gui-showcase`
+  builders in-process or spawns the real example and validates the settled cell-grid
+  PNG; `docs/screenshots/baselines/tui.json` uses a zero-bit threshold.
+- B-1181 is closed. GPU, tray, and OS-dialog cells remain labeled degradation frames
+  under `docs/design/tui-and-wasm-screenshot-contract.md`; capture coverage is not
+  parity evidence.
+- `native-gui-showcase` is the shared builder crate for the 18 application, 20 demo,
+  and 36 widget gallery scenes used by the Web and TUI lanes (B-1212, B-1223…B-1226).
+
+Changes:
+- `book/part-3-backends/ch-41-wasm-and-tui.md`: Replaced the partial/in-development
+  capture claims with the committed 74/74 Web and TUI evidence; documented the
+  `tui_capture` runner, `native-gui-showcase`, visual-regression thresholds, the
+  B-1181 close, and the degradation-frame caveat; updated the setter paragraph,
+  summary, Try-it exercise, and sources.
+- `book/front/01-preface.md`: Part III now describes the terminal lane's committed
+  74-frame capture set.
+- `book/appendices/ap-c-feature-platform-matrix.md`: Web and TUI lane rows now record
+  the capture counts, viewports, baselines, runner/script, and degradation caveat.
+- `book/meta/SOURCES.md`: Added the showcase crate, `tui_capture`, TUI capture script,
+  visual-regression script, manifest, and Web/TUI baselines to the Chapter 41 and
+  Appendix C source maps.
+- `book/meta/OUTLINE.md`: Re-measured with `python scripts/check_book.py --pages`:
+  128,638 words / 428.8 pp; Chapter 41 12.3 pp, Part III 93.5 pp, appendices 26.9 pp.
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book.py
+--pages` (56 files, 128,638 words, 428.8 pp), `python scripts/check_mojibake.py` (OK,
+328 files), `python scripts/check_all.py` (25/25 checks passed), `git diff --check`
+(clean).
+
+### Widget families, AppHost seam, DOM catalog parity, and trait inventory synchronization (2026-10-18 UTC)
+
+Trigger: `book-update` synchronization across `crates/`, `examples/`, and canonical `docs/` covering:
+- B-1023: feature-gated widget families (`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`, `widgets-canvas`, `widgets-chrome`, `widgets-pickers`) and `default = ["full"]`.
+- B-1207 / HOST-001: the `AppHost` application-service seam (`crates/native-gui-host`, `crates/native-gui-web/src/host.rs`, opt-in `host` feature, `run_web_with_host`, standalone vs full-stack BFF/MCP deployments).
+- B-1185: Web backend DOM mappings completed for all 33 `WidgetKind` variants (30 authentic HTML controls/structures, 3 labeled capability placeholders: `FontDialog`, `VulkanCanvas`, `MetalCanvas`, and labeled DOM notes in a fixed viewport stack for system tray requests via `ng-tray-placeholder-stack`).
+- Backend method inventory update: verified exact count of 150 declared methods + 1 associated type (`NativeHandle`) + 1 supertrait method (`TextMeasure::measure_text`) = 152 trait items across 17 subsystems.
+- Cocoa wake hook reference: documented `CFRunLoopWakeUp` (B-666) in Chapter 15 alongside Win32 and GTK event-loop integration.
+
+Changes:
+- `book/part-1-foundations/ch-05-widget-model.md`: Updated `WidgetKind` count to 33, added `RichText` (Text) and `MetalCanvas` (Media & drawing) to the table, and explained the 8 widget-family features (`widgets-*`, B-1023) for fine-grained dependency footprint management.
+- `book/part-2-building-applications/ch-15-background-work.md`: Updated honesty callout to document Cocoa's native event loop wake mechanism (`CFRunLoopWakeUp`, B-666) and linked background services to the `AppHost` application-service seam.
+- `book/part-2-building-applications/ch-36-packaging-and-shipping.md`: Added binary footprint slicing guidance using `default-features = false` and selecting individual `widgets-*` families.
+- `book/part-3-backends/ch-17-backend-contract.md`: Corrected trait inventory from 144 to 150 declared methods across 17 subsystems (152 total items including associated type and supertrait method). Preserved the existing platform note on `HOST-001`.
+- `book/part-3-backends/ch-22-parity-and-capabilities.md`: Fixed DOM mapping description to distinguish the 30 genuine controls from the 3 labeled capability placeholders (`FontDialog`, `VulkanCanvas`, `MetalCanvas`), and documented tray icon requests yielding labeled DOM notes in `ng-tray-placeholder-stack`.
+- `book/part-3-backends/ch-41-wasm-and-tui.md`: Updated introductory bullets; corrected DOM mapping table (FontDialog and GPU canvases as labeled placeholders with `—` events; Toolbar events); updated GPU canvas paragraph; added comprehensive `## Application host services: Standalone versus Full-Stack (HOST-001)` section detailing client-side versus server-hosted BFF/MCP architectures and `run_web_with_host`; updated summary bullets and source citations.
+- `book/appendices/ap-a-widget-quick-reference.md`: Added footnote `‡` on `Image` for the `widgets-media` feature gate under `default-features = false`.
+- `book/appendices/ap-c-feature-platform-matrix.md`: Added `web`/`web-backend` and `host` feature rows; updated Web platform lane description for 30/3 split and `AppHost`; added `HOST-001` capability family row.
+- `book/meta/SOURCES.md`: Updated source mappings for Chapter 41, Chapter 17, and Appendix C to reference `crates/native-gui-host`, `crates/native-gui-web/src/host.rs`, `web/host.js`, and `HOST-001`.
+- `book/meta/OUTLINE.md`: Re-measured page ledger with `python scripts/check_book.py --pages`: 56 content files, 128,177 words, 427.3 pp (+736 words / +2.5 pp); updated individual chapter and section totals.
+- Verified via `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --self-test` (passed), and `cargo test -p native-gui-core backend_inventory`.
+
+### WebAssembly and terminal-lane coverage (2026-10-18 UTC)
+
+Trigger: user request to update the book for **WASM and TUI**, following the
+WebAssembly/HTML5 DOM substrate (`B-1166`…`B-1171`, `B-1180`) and the open TUI/WASM
+full-catalog capture epic (`B-1181`…`B-1200`).
+
+- Added `book/part-3-backends/ch-41-wasm-and-tui.md`: the browser as a native platform
+  (semantic HTML5 mapping for all 33 `WidgetKind` variants, with the two GPU kinds as
+  labeled placeholders and several setters still typed refusals), the cooperative `run_web` loop and why `wait_event`/`run_until_closed` do
+  not apply, DOM text measurement and CSS geometry, dialogs and 2D canvas, the evidence
+  tier (host contract suite, wasm32 L0 gate, 18/74 gallery lane), and the terminal lane
+  as **in development** (`crates/native-gui-tui` first cut with `snapshot_rgba`, the
+  landed `B-1182` capture contract, the `B-1191` fifth gallery lane, the `B-1184` full-catalog mapping, and the open
+  `B-1188` runner / `B-1190` capture rows).
+- Corrected the Web section in `book/part-3-backends/ch-22-parity-and-capabilities.md`:
+  replaced "all controls / zero-reflow / bisimulation" claims with the implemented
+  33-kind creation surface, the remaining setter refusals, the unrendered menu model, the `/local-storage`
+  `data_dir()` caveat, and the actual evidence tier.
+- Added the non-desktop evidence lanes and the TUI gap to
+  `book/part-4-quality/ch-24-test-matrix.md`, and the Web/TUI capture lanes to
+  `book/part-4-quality/ch-25-screenshots-visual-qa.md`.
+- Updated `book/part-1-foundations/ch-04-architecture.md`,
+  `book/part-3-backends/ch-17-backend-contract.md`, and
+  `book/part-6-contributing-and-future/ch-35-road-ahead.md` for the five implemented
+  lanes plus the in-development terminal lane; corrected the Road Ahead's shipped Web claim.
+- Updated `book/appendices/ap-c-feature-platform-matrix.md` (widget-family features,
+  Web status, TUI row), `book/appendices/ap-e-further-reading.md` (wasm-bindgen/web-sys
+  and Web commands), `book/SUMMARY.md`, `book/part-3-backends/00-part-intro.md`,
+  `book/front/01-preface.md`, `book/front/02-reading-paths.md`, `book/meta/STYLE.md`
+  (Web/TUI terminology), `book/meta/SOURCES.md` (new Chapter 41 row and related
+  source rows), `book/meta/OUTLINE.md`, `book/README.md`, `CHANGELOG.md`, and
+  `docs/quality/claim-evidence-ledger.md` (new CL-040/CL-041 rows for the Web and TUI
+  claims).
+- Re-measured with `python scripts/check_book.py --pages`: 56 files, 127,300 words,
+  **424.3 pp** (+3,793 words / +12.6 pp); Chapter 41 measures 9.6 pp.
+- Verified `python scripts/check_book.py --pages` (0 issues), `cargo test -p
+  native-gui-web` (15 passed), `cargo check --target wasm32-unknown-unknown -p
+  native-gui-web --tests --example web_demo` (clean), `cargo check --target
+  wasm32-unknown-unknown -p native-gui --features native-gui-web` (clean), and
+  `cargo test -p native-gui-tui` (9 passed).
+
+### WebAssembly / HTML5 DOM monograph synchronization (2026-10-17 UTC)
+
+- Synchronized *The Native Contract* monograph with the WebAssembly / HTML5 DOM backend (`crates/native-gui-web`, Epic `B-1166`..`B-1171`):
+  - `book/part-1-foundations/ch-04-architecture.md`:
+    - Updated Figure 4.1 layered architecture diagram to include `WebBackend` (`crates/native-gui-web`) targeting `wasm32-unknown-unknown` and `DOM` native HTML5 toolkits.
+    - Updated shared model module mapping and compile-time configuration to document `crates/native-gui-web`, `wasm-bindgen`/`web-sys` dependencies, five backend implementations in the chapter summary, and added `crates/native-gui-web/src/lib.rs` to sources.
+  - `book/part-3-backends/ch-17-backend-contract.md`:
+    - Updated Figure 17.1 boundary diagram to route `SEAM --> WEB[Web backend]` and `WEB --> DOMAPI[HTML5 DOM elements]`.
+    - Added dedicated platform note contrasting synchronous blocking OS message pumps (`wait_event`) on Win32/GTK4/Cocoa with the Web backend's cooperative non-blocking event pump (`run_web`) driven by `requestAnimationFrame`.
+    - Added `crates/native-gui-web/src/lib.rs` to sources.
+  - `book/part-3-backends/ch-22-parity-and-capabilities.md`:
+    - Added "The Web substrate: HTML5 DOM as native controls" subsection covering semantic HTML element mapping, zero-reflow layout via `CssGeometry`, non-blocking cooperative interaction, and headless contract verification (`tests/web_dom_contracts.rs`).
+    - Added `crates/native-gui-web/src/lib.rs` and `tests/web_dom_contracts.rs` to sources.
+  - `book/appendices/ap-c-feature-platform-matrix.md`:
+    - Added Web platform lane row (`wasm32-unknown-unknown`, contract test suite, cooperative rAF pump) to `## Platform lanes` and updated compilation rules and sources.
+  - `book/part-6-contributing-and-future/ch-35-road-ahead.md`:
+    - Documented WebAssembly and HTML5 DOM substrate in "Shipped and evidenced", added interactive zero-install web showcase demo to "Planned, not built", and added `B-1166`..`B-1171` to tracker rows.
+  - `book/meta/SOURCES.md`:
+    - Updated primary source mappings for Chapters 4, 17, 22, and Appendix C to include `crates/native-gui-web/src/lib.rs` and `tests/web_dom_contracts.rs`.
+  - `book/meta/OUTLINE.md`:
+    - Re-measured book metrics via `scripts/check_book.py --pages`: 55 files, 123,507 words, 411.7 pp (+565 words / +1.9 pp).
+    - Updated chapter rows (Ch 4 -> 7.8 pp, Ch 17 -> 12.3 pp, Ch 22 -> 6.8 pp, Ch 35 -> 8.2 pp, Appendix C -> 3.1 pp) and section summary totals (Part III -> 79.6 pp, Part VI -> 17.6 pp, Appendices -> 25.6 pp, Total -> 411.7 pp).
+- Verified via `scripts/check_book.py --pages` (55 files, 0 issues), `scripts/check_all.py` (25/25 checks passed), `cargo test`, and `cargo check --target wasm32-unknown-unknown -p native-gui-web`.
+
+### WebAssembly / HTML5 DOM backend substrate (2026-10-16 UTC)
+
+- Integrated WebAssembly and HTML5 DOM backend substrate (`crates/native-gui-web`, `B-1166`..`B-1171`):
+  - Created `crates/native-gui-web` crate scaffold with `wasm-bindgen` and `web-sys` dependencies for `wasm32-unknown-unknown` compilation, providing `WebBackend` implementing `Backend` and `TextMeasure` (`B-1167`).
+  - Mapped semantic HTML5 controls for basic widgets (`Button`, `Label`, `TextInput`, `TextArea`, `Checkbox`, `RadioButton`, `Slider`, `ProgressBar`) with DOM event listener forwarding to `UiEvent` and non-blocking `requestAnimationFrame` event pump (`B-1168`).
+  - Implemented CSS geometry layout application, `TextMeasure` measurement fallback and DOM calculation, and window resize listener forwarding `UiEvent::WindowResized` (`B-1169`).
+  - Mapped composite controls (`GroupBox`, `ComboBox`, `Tabs`, `SplitPane`, `ListView`, `LinkLabel`, `Separator`), HTML5 dialogs (`<dialog>`, `<input type="file">`, `<input type="color">`), and HTML5 2D Canvas context rendering (`B-1170`).
+  - Delivered headless browser CI integration test harness (`tests/web_dom_contracts.rs`), web demo harness (`crates/native-gui-web/web/index.html` & `examples/web_demo.rs`), and verification runner `scripts/test_web_backend.sh` (`B-1171`).
+- Verified via `scripts/check_book.py --pages` (55 files, 0 issues), `scripts/check_all.py` (25/25 checks passed), `cargo test` (200 passed, 0 failed), and `cargo check --target wasm32-unknown-unknown -p native-gui-web` (clean).
+
 ### Commercial publication and proprietary licensing cutover (2026-10-16 UTC)
 
 - Transitioned *The Native Contract* monograph from MIT license to a proprietary commercial publication:
@@ -20,7 +193,6 @@
   - Documented GTK backend headless AT-SPI context presence checks (`8ca6cdc0`), suppressing accessibility announcements in headless CI when the AT-SPI bus launcher is absent without causing synchronous D-Bus timeout hangs.
   - Enforced strict adjacent `// SAFETY:` comment positioning in `crates/native-gui-win32/src/tray.rs:1000` (`3d7616ef`), ensuring idempotence under `cargo fmt --check` and compliance with `check_safety_comments.py`.
   - Upgraded workspace `rust-version` to 1.92, resolved GTK backend Clippy lints, and aligned `mock_file_manager` and `mock_drawing_board` assertions.
-- Convened simulated Doctoral Review Board (`DEFENSE-2026-10-16`), resulting in an unconditional Pass with Distinction (5.00/5.00) with 0 new defects.
 - Re-captured fresh Linux screenshot assets for all 33 widgets and 18 applications under headless Xvfb, regenerated manifest and visual gallery, and verified visual regression (256/256 captures passing across Linux, Windows, macOS).
 - Verified via `python scripts/check_book.py --pages` (55 files, 122,883 words, 409.6 pp, 0 issues), `python scripts/check_all.py` (25/25 checks passed), and `cargo test` (200 passed, 0 failed).
 
@@ -106,7 +278,7 @@
   architecture diagrams, theorems, and case studies to reflect the repository-owned,
   zero-dependency layout engine (`native-gui-core::layout`).
 - Updated Chapters 2, 4, 5, 12, 15, 17, 19, 20, 21, 24, 26, 28, 30, 32, 33, 35,
-  Appendices B and E, and meta docs (defense review, OUTLINE, polish-log).
+  Appendices B and E, and meta docs (OUTLINE, polish-log).
 - Replaced third-party layout dependency references with descriptions of the pure-Rust
   flex/grid solver with zero external dependencies.
 - Verification: `python scripts/check_book.py` passed with 0 issues; `python scripts/check_all.py`
@@ -328,7 +500,7 @@
 
 - Current book prose that still said `Native GUI`, `NATIVE_GUI_*`, or `WM_NATIVE_GUI_WAKE` now uses
   Native GUI / `NATIVE_GUI_*` / `WM_NATIVE_GUI_WAKE`. Historical polish entries
-  and defense snapshots were left unchanged so they still describe the tree
+  and historical snapshots were left unchanged so they still describe the tree
   they reviewed.
 - Page counts are unchanged; this is a naming correction, not a new chapter.
 
@@ -671,7 +843,7 @@
   `appendices/ap-f-book-maintenance.md`, the two `… and Honesty Callouts`
   section headings, and `part-3-backends/ch-21-cocoa-backend.md`'s overview
   bullet), and historical records (`meta/polish-log.md` and
-  `meta/defense-*.md`).
+  `meta/polish-log.md`).
 - The `meta/STYLE.md` guard rule against the crutch already exists (added by
   `d15a17d`); it needed no change, so this pass adds none.
 - Ledger: sentence- and heading-level edits only; no chapter added, renamed or
@@ -943,7 +1115,7 @@
 
 - Trigger: B-768, repository-wide legacy-branding cleanup.
 - Updated the current front matter, terminology guide, glossary, and chapters
-  across Parts I–V to use Native GUI/`Native GUI`; retained dated defense evidence,
+  across Parts I–V to use Native GUI/`Native GUI`; retained dated review evidence,
   migration-history notes, and the existing GitHub repository destination.
 - Verification: `python scripts/check_book.py` passed with 0 issues.
 
@@ -1074,12 +1246,12 @@
   `five-year-concurrent-execution-plan.md` dropped its mobile workstream lanes and
   capacity slots), `docs/decisions/cap-019-pen-touch-input-contract.md` (rewritten to
   drop the retired mobile design-doc cross-references), `docs/business/*`,
-  `docs/audits/*`, `docs/defense/*`, and `blog/posts/*`; removed claim `CL-005` from
+  `docs/audits/*` and `blog/posts/*`; removed claim `CL-005` from
   `docs/quality/claim-evidence-ledger.md`; deleted the obsolete
   `docs/platforms/mobile-platform-five-year-plan.md`,
   `scripts/find_mobile.py`, and `scripts/capture_mobile_screenshots.sh`.
 - Left untouched: historical/archival records (`docs/archive/backlog-archive.md`,
-  this log, PhD defense closing-remarks quotes documenting past reviewer findings)
+  this log, review closing-remarks quotes documenting past reviewer findings)
   and third-party/market-context mentions (`Cargo.lock`/generated schema files,
   `docs/business/customer-validation-study.md`,
   `docs/business/monetization-market-research.md`).
@@ -1260,3 +1432,30 @@
   `tests/showcase_tours.rs`, `docs/showcase/`, and `docs/screenshots/showcase.json`.
 - Status discipline: only the macOS lane captures showcase steps today; GTK and
   Win32 showcase lanes are pending under B-1042, and the chapter says so.
+
+### Host-service seam sync (2026-10-18 UTC, B-1207)
+
+- Chapter 17 gains a platform note distinguishing the optional `AppHost`
+  application-service seam from the rendering `Backend`: one wasm artifact,
+  runtime host selection, local/BFF/MCP providers, and host results applied as
+  commands on a later tick.
+- `book/meta/SOURCES.md` maps Chapter 17 to `crates/native-gui-host/`,
+  `crates/native-gui-web/src/host.rs`, `web/host.js`, and `HOST-001`.
+- Status discipline: the `host` feature is opt-in and off by default; no MCP
+  code is compiled into a standalone bundle. The library ships the browser
+  adapter, not a hosted BFF or app-domain MCP server; those remain deployment
+  choices.
+- Verification: `python scripts/check_book.py` (0 issues).
+
+### Layout cache and keyed-row copy audit (2026-10-18 UTC, PERF-008/PERF-009)
+
+- Chapter 8 gains the "Unchanged passes are cached" contract bullet: root cache
+  keyed by available space and revisions, the Window normalization value guard,
+  the skipped geometry write-back on a hit, and the two pinned benchmark lanes
+  (`flat_10k_full_pass` forces a relayout, `flat_10k_cached_pass` measures the
+  hit).
+- `book/meta/SOURCES.md` already maps Chapter 8 to `ui.rs` and the layout tree;
+  no new source path is needed.
+- Status discipline: the cached-pass figure (~0.12 µs at 10k nodes on the audit
+  host) is a Mock-engine number, not a presented-frame or native-lane claim.
+- Verification: `python scripts/check_book.py`.

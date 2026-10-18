@@ -656,7 +656,9 @@ impl Tabs {
     }
 }
 
+#[cfg(feature = "widgets-media")]
 pub struct Image;
+#[cfg(feature = "widgets-media")]
 impl Image {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::Image)
@@ -1292,6 +1294,7 @@ mod tests {
             WidgetKind::Separator,
             WidgetKind::GroupBox,
             WidgetKind::Tabs,
+            #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
             WidgetKind::DatePicker,
             WidgetKind::LinkLabel,

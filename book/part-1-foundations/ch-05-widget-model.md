@@ -18,21 +18,27 @@ specs, and expect typed answers.**
 
 ## The vocabulary: `WidgetKind`
 
-Thirty-one variants. The list is closed on purpose: a shared vocabulary is only
+Thirty-three variants. The list is closed on purpose: a shared vocabulary is only
 shared if it is enumerated somewhere, and new kinds enter through a documented design
 process (Chapter 23) rather than by accretion.
 
 | Group | Variants |
 |---|---|
 | Structure | `Window`, `Container`, `GroupBox`, `SplitPane`, `Tabs`, `Separator` |
-| Text | `Label`, `LinkLabel`, `TextInput`, `TextArea` |
+| Text | `Label`, `LinkLabel`, `TextInput`, `TextArea`, `RichText` |
 | Buttons & toggles | `Button`, `Checkbox`, `RadioButton` |
 | Numeric | `Slider`, `SpinBox`, `ProgressBar` |
 | Choices | `ComboBox`, `DatePicker`, `Calendar` |
 | Data | `DataList`, `ListView`, `TreeView`, `DataGrid` |
-| Media & drawing | `Image`, `Canvas`, `VulkanCanvas` |
+| Media & drawing | `Image`, `Canvas`, `VulkanCanvas`, `MetalCanvas` |
 | Tool strips | `Toolbar` |
 | Dialogs | `FileChooserDialog`, `AlertDialog`, `ColorDialog`, `FontDialog` |
+
+In default builds (`default = ["full"]`), all 33 variants are compiled in.
+When compiling with `default-features = false`, eight widget-family features
+(`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`,
+`widgets-media`, `widgets-canvas`, `widgets-chrome`, `widgets-pickers`) allow
+applications to compile out unreached widget kinds and their backend arms (B-1023).
 
 ![Inventory of Native GUI widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)
 *Figure 5.1: The core widget vocabulary rendered as native OS controls (blog/widget-vocabulary).*
@@ -291,7 +297,7 @@ Five properties of the model are worth internalising before you use it:
   model resolves the announcement instead of leaving it to each lane:
   `ToolSpec::accessible_name()` returns `accessible_label` when it is set and not
   blank, otherwise the visible `label`, otherwise a stable `tool <id>` default
-  (DEFENSE2-003, B-412). Set it with `ToolSpec::with_accessible_label(...)` or patch
+  (B-412). Set it with `ToolSpec::with_accessible_label(...)` or patch
   it in place with `ToolUpdate::with_accessible_label(...)`; the result is never
   empty, so an icon-only command cannot reach assistive technology unlabelled even
   before a lane maps it. The lanes that still compose their tool buttons from `label`
@@ -371,7 +377,7 @@ messages, exactly as `Routes<Msg>` does.
 prefer `index`, with good reason: titles are not unique. Two files named `report.txt`
 in different folders are two rows; matching on text silently picks the wrong one.
 This lesson was learned in this very codebase: the file manager originally identified
-rows by name (a defense review flagged the ambiguity; see `B-017`), and the fix —
+rows by name (an early review flagged the ambiguity; see `B-017`), and the fix —
 positional identity everywhere — is now part of the event model you inherit.
 
 ## Per-kind defaults
