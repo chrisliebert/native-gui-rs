@@ -14,6 +14,8 @@ Checks:
    ``meta/OUTLINE.md`` (1 page = 300 words).
 6. Figure sequences: ``ch-*.md`` files have figure captions starting at
    ``*Figure N.1*`` and increasing monotonically (``1..K``) without duplicates or skips.
+7. Navigation chain: every chapter (``ch-*.md``) has a valid ``**Next:**`` link
+   matching the adjacent entry in ``SUMMARY.md``.
 
 Usage:
     python scripts/check_book.py [--root book] [--pages] [--self-test]
@@ -33,6 +35,8 @@ LINK_RE = re.compile(r"\]\(([^)#]+?\.md)(?:#[^)]*)?\)")
 IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)#]+?)(?:#[^)]*)?\)")
 BACKTICK_RE = re.compile(r"`((?:part-[^`/]+|appendices|front)/[^`]+\.md)`")
 FIGURE_RE = re.compile(r"\*Figure\s+(\d+)\.(\d+)")
+NEXT_RE = re.compile(r"\*\*Next:\*\*\s*\[([^\]]+)\]\(([^)]+)\)")
+PREV_RE = re.compile(r"\*\*Previous:\*\*\s*\[([^\]]+)\]\(([^)]+)\)")
 WORDS_PER_PAGE = 300
 
 
@@ -122,6 +126,9 @@ def check_root(root: Path) -> list[str]:
 
     # 6. figure sequence in chapters
     issues.extend(check_figure_sequences(root))
+
+    # 7. navigation chain across chapters
+    issues.extend(check_navigation_chain(root))
 
     return issues
 
@@ -283,6 +290,61 @@ def check_figure_sequences(root: Path) -> list[str]:
     return issues
 
 
+def check_navigation_chain(root: Path) -> list[str]:
+    """Verify that every chapter has a Next link matching the adjacent item in SUMMARY.md."""
+    issues: list[str] = []
+    summary_path = root / "SUMMARY.md"
+    if not summary_path.exists():
+        return issues
+    text = summary_path.read_text(encoding="utf-8")
+    ordered_links = [m.group(1).lstrip("./") for m in LINK_RE.finditer(text)]
+
+    for i, rel in enumerate(ordered_links):
+        p = root / rel
+        if not p.name.startswith("ch-"):
+            continue
+        if not p.exists():
+            continue
+
+        content = p.read_text(encoding="utf-8")
+
+        # Check Next link
+        if i + 1 < len(ordered_links):
+            expected_next_rel = ordered_links[i + 1]
+            expected_next_target = (root / expected_next_rel).resolve()
+            next_matches = NEXT_RE.findall(content)
+            if not next_matches:
+                issues.append(f"{rel}: missing **Next:** link (expected -> {expected_next_rel})")
+            elif len(next_matches) > 1:
+                issues.append(f"{rel}: multiple **Next:** links found ({len(next_matches)})")
+            else:
+                label, link_target = next_matches[0]
+                target_path = (p.parent / link_target).resolve()
+                if target_path != expected_next_target:
+                    issues.append(
+                        f"{rel}: **Next:** points to {link_target}, expected {expected_next_rel}"
+                    )
+
+        # Check Previous link (optional, but if present must be correct)
+        prev_matches = PREV_RE.findall(content)
+        if prev_matches:
+            if i == 0:
+                issues.append(f"{rel}: unexpected **Previous:** link on first item")
+            elif len(prev_matches) > 1:
+                issues.append(f"{rel}: multiple **Previous:** links found ({len(prev_matches)})")
+            else:
+                expected_prev_rel = ordered_links[i - 1]
+                expected_prev_target = (root / expected_prev_rel).resolve()
+                label, prev_target = prev_matches[0]
+                prev_path = (p.parent / prev_target).resolve()
+                if prev_path != expected_prev_target:
+                    issues.append(
+                        f"{rel}: **Previous:** points to {prev_target}, expected {expected_prev_rel}"
+                    )
+
+    return issues
+
+
 def print_pages(root: Path) -> None:
     total_words = 0
     total_files = 0
@@ -427,7 +489,57 @@ def self_test() -> int:
             print(f"SELF-TEST FAIL: expected duplicate in {fig_duplicate}")
             return 1
 
-        print("SELF-TEST PASS (12 fixture expectations met)")
+        # Navigation chain fixture tests
+        (root / "SUMMARY.md").write_text(
+            "# Summary\n\n- [One](part-1-foundations/ch-01-one.md)\n"
+            "- [Two](part-1-foundations/ch-02-two.md)\n",
+            encoding="utf-8",
+        )
+        # 1. Healthy navigation
+        (root / "part-1-foundations" / "ch-01-one.md").write_text(
+            "# One\n\n*Figure 1.1: first*\n\n## Summary\n\n- ok\n\n## Try it\n\n1. x\n\n*Sources:* y\n\n**Next:** [Two](ch-02-two.md) →\n",
+            encoding="utf-8",
+        )
+        (root / "part-1-foundations" / "ch-02-two.md").write_text(
+            "# Two\n\n*Figure 2.1: first*\n\n## Summary\n\n- ok\n\n## Try it\n\n1. x\n\n*Sources:* y\n",
+            encoding="utf-8",
+        )
+        nav_healthy = check_navigation_chain(root)
+        if nav_healthy:
+            print(f"SELF-TEST FAIL: healthy navigation fixture reported {nav_healthy}")
+            return 1
+
+        # 2. Missing Next link
+        (root / "part-1-foundations" / "ch-01-one.md").write_text(
+            "# One\n\n*Figure 1.1: first*\n\n## Summary\n\n- ok\n\n## Try it\n\n1. x\n\n*Sources:* y\n",
+            encoding="utf-8",
+        )
+        nav_missing = check_navigation_chain(root)
+        if not any("missing **Next:** link" in err for err in nav_missing):
+            print(f"SELF-TEST FAIL: expected missing Next link in {nav_missing}")
+            return 1
+
+        # 3. Wrong Next link target
+        (root / "part-1-foundations" / "ch-01-one.md").write_text(
+            "# One\n\n*Figure 1.1: first*\n\n## Summary\n\n- ok\n\n## Try it\n\n1. x\n\n*Sources:* y\n\n**Next:** [Wrong](ch-01-one.md) →\n",
+            encoding="utf-8",
+        )
+        nav_wrong = check_navigation_chain(root)
+        if not any("points to ch-01-one.md, expected part-1-foundations/ch-02-two.md" in err for err in nav_wrong):
+            print(f"SELF-TEST FAIL: expected wrong target in {nav_wrong}")
+            return 1
+
+        # 4. Multiple Next links
+        (root / "part-1-foundations" / "ch-01-one.md").write_text(
+            "# One\n\n*Figure 1.1: first*\n\n## Summary\n\n- ok\n\n## Try it\n\n1. x\n\n*Sources:* y\n\n**Next:** [Two](ch-02-two.md) →\n\n**Next:** [Duplicate](ch-02-two.md) →\n",
+            encoding="utf-8",
+        )
+        nav_multi = check_navigation_chain(root)
+        if not any("multiple **Next:** links found" in err for err in nav_multi):
+            print(f"SELF-TEST FAIL: expected multiple Next links in {nav_multi}")
+            return 1
+
+        print("SELF-TEST PASS (16 fixture expectations met)")
         return 0
 
 
