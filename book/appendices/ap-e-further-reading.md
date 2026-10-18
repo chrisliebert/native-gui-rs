@@ -47,9 +47,8 @@ maintained entry point. The parts of it this book draws on most:
   book resolves there.
 
 **Reviews (why decisions were made)**
-- `docs/defense/prd-critical-analysis.md`, `docs/defense/notepad-calculator-defense-analysis.md`,
-  `docs/defense/phd-defense-review-board-remediation.md` — findings and remediations that
-  Chapters 6 and 27 cite.
+- `docs/backlog.md` — the durable record of review findings, remediation plans, and
+  the work that closed them; Chapters 6 and 27 cite its rows.
 - `docs/audits/wxwidgets-sample-audit.md`, `docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`
   — toolkit coverage maps (Chapter 33).
 

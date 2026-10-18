@@ -107,7 +107,7 @@ its sources do. When a code appears without surrounding context, look it up here
 | `NPC-nnn` | Native productivity controls (pickers, toolbar) | `docs/roadmaps/widget-expansion-roadmap.md` |
 | `FS-nnn` | The file-manager program's workstream | `docs/prds/prd-file-manager.md` |
 | `ST-nnn` / `WV-nnn` | StyledText / WebView program workstreams | `docs/roadmaps/advanced-controls-five-year-plan.md` |
-| `IRB-nnn` / `RBE-nnn` | Review-board and safety-evidence items | `docs/defense/`, the backlog |
+| `IRB-nnn` / `RBE-nnn` | Review and safety-evidence items | `docs/backlog.md`, `docs/quality/safety-evidence.md` |
 
 Two callouts recur inside chapters and mean exactly this:
 

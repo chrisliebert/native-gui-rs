@@ -65,7 +65,7 @@ The core file deliberately has **no `Native GUI` dependency**. Look at the heade
 of `examples/common/text_editor_core.rs`:
 
 ```rust
-//! Backend-agnostic notepad document model (defense review R-01, backlog
+//! Backend-agnostic notepad document model (review item R-01, backlog
 //! B-039; polish pack APP-001, backlog B-274). Pure Rust — no
 //! `Native GUI` dependency — so the whole document workflow (open, save,
 //! dirty tracking, undo/redo, find & replace, recent files) is unit-testable
@@ -178,9 +178,8 @@ WYSIWYG builder (Chapter 32) shows the command-object design where it *is* neede
 
 **`open` and `save_as` are transactional where it counts.** `open` reads first and
 only then replaces the document, so a failed read leaves the existing document
-untouched — the kind of guarantee a defense review asked for (`N-05`/`N-06` in
-`docs/defense/notepad-calculator-defense-analysis.md`), and the kind you should write tests
-for. Both also restart the history at the new content and mark it saved: the document
+untouched — the kind of guarantee an early review asked for (`N-05`/`N-06`, tracked
+in the backlog), and the kind you should write tests for. Both also restart the history at the new content and mark it saved: the document
 you just opened has nothing to undo *into*, so a file load can never undo past its own
 first character. `save` commits the pending edit group first, which is what makes
 "undo past the save point, redo back onto it" land exactly on the clean state.
@@ -490,9 +489,8 @@ cargo run --features gtk-backend --example gui_text_editor    # real window (Lin
 
 ## The lessons
 
-This example was revised twice in response to structured reviews (the defense
-analysis in `docs/defense/notepad-calculator-defense-analysis.md` and its remediation
-backlog items), and the lessons generalize to every application:
+This example was revised twice in response to structured reviews (recorded in its
+remediation backlog items), and the lessons generalize to every application:
 
 1. **Extract the core early.** The first version had file logic inlined in the shell;
    the review asked for its extraction (`N-03`/`N-04` → `B-186`), and every later
@@ -552,7 +550,6 @@ cargo run --features gtk-backend --example gui_text_editor   # or windows-backen
 `crates/native-gui-core/src/events.rs` (`ToolActivated`),
 `crates/native-gui-core/src/widgets.rs` (`FileChooserMode`),
 `crates/native-gui-core/src/ui.rs` (`compute_layout`), `crates/native-gui-gtk/src/lib.rs`,
-`crates/native-gui/tests/gtk_contracts.rs`, `docs/backlog.md` (`B-727`),
-`docs/defense/notepad-calculator-defense-analysis.md`.
+`crates/native-gui/tests/gtk_contracts.rs`, `docs/backlog.md` (`B-727`).
 
 **Next:** [Chapter 7 — App Bootstrap and Typed Routing](ch-07-app-bootstrap-and-routing.md) →

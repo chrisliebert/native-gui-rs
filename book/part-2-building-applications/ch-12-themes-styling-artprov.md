@@ -443,9 +443,9 @@ The library maintains a clear separation between **application layout** and **to
 
 ### The text shaping boundary: library vs. host platform
 
-In academic evaluations of GUI architectures (notably Critique 4 of the project's Doctoral Review),
-a critical question is the **text shaping boundary**: where does the portable abstraction end,
-and where does the host operating system take responsibility?
+In GUI architecture reviews, one question dominates the typography discussion: the
+**text shaping boundary** — where does the portable abstraction end, and where does
+the host operating system take responsibility?
 
 ```
 +-------------------------------------------------------------+

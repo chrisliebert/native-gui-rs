@@ -297,7 +297,7 @@ Five properties of the model are worth internalising before you use it:
   model resolves the announcement instead of leaving it to each lane:
   `ToolSpec::accessible_name()` returns `accessible_label` when it is set and not
   blank, otherwise the visible `label`, otherwise a stable `tool <id>` default
-  (DEFENSE2-003, B-412). Set it with `ToolSpec::with_accessible_label(...)` or patch
+  (B-412). Set it with `ToolSpec::with_accessible_label(...)` or patch
   it in place with `ToolUpdate::with_accessible_label(...)`; the result is never
   empty, so an icon-only command cannot reach assistive technology unlabelled even
   before a lane maps it. The lanes that still compose their tool buttons from `label`
@@ -377,7 +377,7 @@ messages, exactly as `Routes<Msg>` does.
 prefer `index`, with good reason: titles are not unique. Two files named `report.txt`
 in different folders are two rows; matching on text silently picks the wrong one.
 This lesson was learned in this very codebase: the file manager originally identified
-rows by name (a defense review flagged the ambiguity; see `B-017`), and the fix —
+rows by name (an early review flagged the ambiguity; see `B-017`), and the fix —
 positional identity everywhere — is now part of the event model you inherit.
 
 ## Per-kind defaults
