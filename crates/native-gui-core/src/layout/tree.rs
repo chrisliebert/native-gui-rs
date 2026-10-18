@@ -468,6 +468,13 @@ impl LayoutTree {
     }
 
     /// Computes layout for the given root node using a custom intrinsic measurement closure.
+    ///
+    /// The root cache is keyed by the node, the available space, and the
+    /// node's style/measurement revisions — **not** by the closure. The
+    /// closure's output must therefore be stable for a given
+    /// `measurement_revision`; call [`Self::set_measurement_revision`] when the
+    /// measurement policy or its inputs change, or a clean pass will reuse the
+    /// layout produced by the previous closure.
     pub fn compute_layout_with_measure<F>(
         &mut self,
         root: LayoutNodeId,
