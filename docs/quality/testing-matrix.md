@@ -195,7 +195,7 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 | Spreadsheet | `gui_spreadsheet` | `mock_spreadsheet` |
 | Example browser | `gui_example_browser` | `mock_example_browser` |
 | Folder watcher | `gui_folder_watcher` | `mock_folder_watcher` |
-| SketchPad | `gui_sketchpad` | `mock_sketchpad` |
+| Drawing Board | `gui_drawing_board` | `mock_drawing_board` |
 | Photo gallery | `gui_photo_gallery` | `mock_photo_gallery` |
 | Background tasks | `gui_background_tasks` | `mock_background_tasks` |
 | Process monitor | `gui_process_monitor` | `mock_process_monitor` |

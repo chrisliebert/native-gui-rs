@@ -126,7 +126,7 @@ The book consists of 50 Markdown files across 6 Parts and Appendices. The table 
 ### 5.2 GH-063 — Automated Book Image Reference Hygiene Checker (P0)
 **Description**: As a CI system and developer, I want `scripts/check_book.py` to automatically detect broken image references, malformed figure captions, or missing image assets in `book/` so that no visual regression reaches main.  
 **Acceptance Criteria**:
-- `scripts/check_book.py` enhanced with `check_images()` regex scanner verifying that every `![...](path)` target exists on disk.
+- `scripts/check_book.py` enhanced with `check_images()` regex scanner verifying that every `\![...](path)` target exists on disk.
 - Self-test suite in `scripts/check_book.py` includes fixture tests for valid images, broken image paths, and missing captions.
 - Running `python scripts/check_book.py` reports `0 issue(s)`.
 
@@ -212,6 +212,6 @@ The Epic is broken into 11 distinct backlog work items (`B-416`–`B-426` in `do
 
 1. **Hygiene Script**: `python scripts/check_book.py` must report `0 issue(s)` and pass `--self-test`.
 2. **Backlog Integrity**: `python scripts/check_backlog.py` must report `0 issue(s)` and `0 warning(s)`.
-3. **No Broken Links**: Every image reference `![...](path)` must resolve to a valid file on disk relative to the markdown document.
+3. **No Broken Links**: Every image reference `\![...](path)` must resolve to a valid file on disk relative to the markdown document.
 4. **Editorial Consistency**: Every figure must have an italicized caption line (`*Figure X.Y: ...*`) immediately following the image.
 5. **Page Ledger Accounting**: Update `book/meta/OUTLINE.md` to reflect adjusted page counts (1 page ≈ 300 words).
