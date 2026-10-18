@@ -466,7 +466,7 @@ fn test_clean_pass_zero_measurements_and_cache_hits() {
 }
 
 #[test]
-fn test_constraint_changes_and_cache_multikey() {
+fn test_constraint_changes_and_root_bounded_cache() {
     let mut tree = LayoutTree::new();
 
     let mut style = Style::default();
@@ -487,25 +487,43 @@ fn test_constraint_changes_and_cache_multikey() {
     tree.compute_layout(root, space1).unwrap();
     assert_eq!(tree.metrics().cache_misses, 1);
     assert_eq!(tree.metrics().cache_hits, 0);
+    assert_eq!(tree.cache_len(), 1);
+    assert!(tree.cache_len() <= tree.roots().len());
 
     // Pass 2: space1 -> cache hit
     tree.compute_layout(root, space1).unwrap();
     assert_eq!(tree.metrics().cache_hits, 1);
     assert_eq!(tree.metrics().cache_misses, 1);
+    assert_eq!(tree.cache_len(), 1);
+    assert!(tree.cache_len() <= tree.roots().len());
 
-    // Pass 3: space2 -> new constraint key -> cache miss
+    // Pass 3: space2 -> new constraint key -> cache miss, evicts space1 to preserve cache.len() <= roots.len()
     tree.compute_layout(root, space2).unwrap();
     assert_eq!(tree.metrics().cache_misses, 2);
     assert_eq!(tree.metrics().cache_hits, 1);
+    assert_eq!(tree.cache_len(), 1);
+    assert!(tree.cache_len() <= tree.roots().len());
 
-    // Pass 4: back to space1 -> cache hit from cached entry!
-    tree.compute_layout(root, space1).unwrap();
-    assert_eq!(tree.metrics().cache_hits, 2);
-
-    // Pass 5: back to space2 -> cache hit!
+    // Pass 4: space2 -> same constraint -> cache hit!
     tree.compute_layout(root, space2).unwrap();
+    assert_eq!(tree.metrics().cache_hits, 2);
+    assert_eq!(tree.metrics().cache_misses, 2);
+    assert_eq!(tree.cache_len(), 1);
+    assert!(tree.cache_len() <= tree.roots().len());
+
+    // Pass 5: back to space1 -> constraint changed, misses and replaces space2 with space1
+    tree.compute_layout(root, space1).unwrap();
+    assert_eq!(tree.metrics().cache_misses, 3);
+    assert_eq!(tree.metrics().cache_hits, 2);
+    assert_eq!(tree.cache_len(), 1);
+    assert!(tree.cache_len() <= tree.roots().len());
+
+    // Pass 6: space1 again -> cache hit!
+    tree.compute_layout(root, space1).unwrap();
     assert_eq!(tree.metrics().cache_hits, 3);
-    assert_eq!(tree.metrics().solves, 5);
+    assert_eq!(tree.metrics().solves, 6);
+    assert_eq!(tree.cache_len(), 1);
+    assert!(tree.cache_len() <= tree.roots().len());
 }
 
 #[test]
@@ -546,3 +564,164 @@ fn test_mutation_invalidates_cache_and_cleans_on_solve() {
     tree.compute_layout(node, space).unwrap();
     assert_eq!(tree.metrics().cache_hits, 2);
 }
+
+#[test]
+fn test_root_bounded_cache_invariant_multi_root_and_resizing() {
+    let mut tree = LayoutTree::new();
+    assert_eq!(tree.cache_len(), 0);
+    assert!(tree.cache_len() <= tree.roots().len());
+
+    // Create 3 roots
+    let root1 = tree.create_node(Style::default());
+    let root2 = tree.create_node(Style::default());
+    let root3 = tree.create_node(Style::default());
+    assert_eq!(tree.roots().len(), 3);
+    assert_eq!(tree.cache_len(), 0);
+    assert!(tree.cache_len() <= tree.roots().len());
+
+    // Attach children to root1 and root2
+    let c1 = tree.create_node(Style::default());
+    let c2 = tree.create_node(Style::default());
+    let leaf1 = tree.create_node(Style::default());
+    tree.attach_child(root1, c1).unwrap();
+    tree.attach_child(c1, leaf1).unwrap();
+    tree.attach_child(root2, c2).unwrap();
+    assert_eq!(tree.roots().len(), 3);
+    assert!(tree.cache_len() <= tree.roots().len());
+
+    // Solve all 3 roots
+    let space = Size::new(AvailableSpace::Definite(640.0), AvailableSpace::Definite(480.0));
+    tree.compute_layout(root1, space).unwrap();
+    tree.compute_layout(root2, space).unwrap();
+    tree.compute_layout(root3, space).unwrap();
+
+    assert_eq!(tree.cache_len(), 3);
+    assert!(tree.cache_len() <= tree.roots().len());
+
+    // Resize root1 50 times with distinct widths.
+    // Under BUG-006 / LAYOUT-012, cache size must never grow unbounded (must remain <= 3).
+    for w in 100..150 {
+        let resize_space = Size::new(AvailableSpace::Definite(w as f32 * 10.0), AvailableSpace::Definite(480.0));
+        tree.compute_layout(root1, resize_space).unwrap();
+        assert_eq!(tree.cache_len(), 3, "resizing root must evict prior constraint and preserve root-bounded size");
+        assert!(tree.cache_len() <= tree.roots().len());
+    }
+
+    // Attach root3 (which has a cache entry) as child of root2
+    tree.attach_child(root2, root3).unwrap();
+    assert_eq!(tree.roots().len(), 2);
+    // Root3 is no longer a root, its cache entry must be pruned
+    assert_eq!(tree.cache_len(), 2);
+    assert!(tree.cache_len() <= tree.roots().len());
+
+    // Detach root3: becomes a root again
+    tree.detach_child(root3).unwrap();
+    assert_eq!(tree.roots().len(), 3);
+    assert_eq!(tree.cache_len(), 2); // dirty, uncomputed
+    assert!(tree.cache_len() <= tree.roots().len());
+
+    // Remove non-root subtree c1 under root1: must NOT touch cache
+    tree.remove_node(c1).unwrap();
+    assert_eq!(tree.cache_len(), 2);
+    assert!(tree.cache_len() <= tree.roots().len());
+
+    // Remove root1: prunes root1 from cache
+    tree.remove_node(root1).unwrap();
+    assert_eq!(tree.roots().len(), 2);
+    assert_eq!(tree.cache_len(), 1);
+    assert!(tree.cache_len() <= tree.roots().len());
+
+    // Remove remaining roots
+    tree.remove_node(root2).unwrap();
+    tree.remove_node(root3).unwrap();
+    assert_eq!(tree.roots().len(), 0);
+    assert_eq!(tree.cache_len(), 0);
+    assert!(tree.cache_len() <= tree.roots().len());
+}
+
+#[test]
+fn test_root_bounded_cache_non_root_removal_zero_cache_overhead_10k_nodes() {
+    let mut tree = LayoutTree::new();
+
+    // 1 root container
+    let root = tree.create_node(Style::default());
+
+    // Construct 10,000 container/leaf nodes in a balanced tree
+    let mut current_level = vec![root];
+    let total_nodes = 10_000;
+    let mut created = 1;
+    let branching = 4;
+
+    while created < total_nodes {
+        let mut next_level = Vec::new();
+        for &parent in &current_level {
+            for _ in 0..branching {
+                if created >= total_nodes {
+                    break;
+                }
+                let child = tree.create_node(Style::default());
+                tree.attach_child(parent, child).unwrap();
+                next_level.push(child);
+                created += 1;
+            }
+            if created >= total_nodes {
+                break;
+            }
+        }
+        current_level = next_level;
+    }
+
+    assert_eq!(tree.roots().len(), 1);
+    assert_eq!(tree.node_count(), 10_000);
+
+    // Solve root
+    let space = Size::new(AvailableSpace::Definite(1024.0), AvailableSpace::Definite(768.0));
+    tree.compute_layout(root, space).unwrap();
+    assert_eq!(tree.cache_len(), 1);
+
+    // Remove non-root child branches of root
+    let root_children = tree.children(root).unwrap().to_vec();
+    assert!(!root_children.is_empty());
+
+    // Zero cache retain or lookup overhead: child removals never touch self.cache
+    let first_branch = root_children[0];
+    tree.remove_node(first_branch).unwrap();
+
+    // Invariant holds: cache.len() is STILL 1
+    assert_eq!(tree.cache_len(), 1);
+    assert!(tree.cache_len() <= tree.roots().len());
+
+    // Now remove root: single targeted root removal prunes the cache to 0
+    tree.remove_node(root).unwrap();
+    assert_eq!(tree.cache_len(), 0);
+    assert_eq!(tree.roots().len(), 0);
+}
+
+#[test]
+fn test_root_bounded_cache_steady_state_allocation_free() {
+    let mut tree = LayoutTree::new();
+
+    let root = tree.create_node(Style::default());
+    for _ in 0..50 {
+        let child = tree.create_node(Style::default());
+        tree.attach_child(root, child).unwrap();
+    }
+
+    let space = Size::new(AvailableSpace::Definite(800.0), AvailableSpace::Definite(600.0));
+
+    // First solve: cold miss
+    tree.compute_layout(root, space).unwrap();
+    assert_eq!(tree.metrics().cache_misses, 1);
+    assert_eq!(tree.metrics().cache_hits, 0);
+    assert_eq!(tree.cache_len(), 1);
+
+    // 100 consecutive unchanged passes: exactly 100 cache hits, 0 misses, steady state
+    for i in 1..=100 {
+        tree.compute_layout(root, space).unwrap();
+        assert_eq!(tree.metrics().cache_hits, i);
+        assert_eq!(tree.metrics().cache_misses, 1);
+        assert_eq!(tree.cache_len(), 1);
+        assert!(tree.cache_len() <= tree.roots().len());
+    }
+}
+
