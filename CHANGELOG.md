@@ -6,6 +6,40 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+- Added the optional application host-service seam (`HOST-001`, `B-1207`):
+  - New `native-gui-host` crate with `AppHost`, `HostCall`/`HostResponse`, `HostCapabilities`, `HostCommand`/`HostQueue`, `HostRunner`, `LocalHost`, and `MockHost`. The wire format is JSON text, so the crate depends only on `native-gui-core`.
+  - `native-gui-web` now exposes the browser bridge behind an opt-in `host` feature (`run_web_with_host`, `JsHost`, `js_host`, and the `start_web_host_demo` demo). The default `run_web` path has no host dependency.
+  - Added `web/host.js`, a UMD adapter with a page-local host and an MCP Streamable-HTTP host (JSON/SSE responses, `Mcp-Session-Id`, bearer or same-origin credentials, tool allowlists), plus `web/host.html` and Node adapter tests.
+  - Full-stack mode keeps the `Ui`, `WebBackend`, and event dispatch in the browser; host results are applied as UI commands on a later runner tick, never as `UiEvent`s. MCP remains a service provider, not a `Backend`.
+- WebAssembly and HTML5 DOM backend substrate in `crates/native-gui-web` (`B-1166`..`B-1171`):
+  - Created crate scaffold with `wasm-bindgen` and `web-sys` dependencies for `wasm32-unknown-unknown` compilation, providing `WebBackend` implementing the backend contract (`B-1167`).
+  - Mapped semantic HTML5 controls (`Button`, `Label`, `TextInput`, `TextArea`, `Checkbox`, `RadioButton`, `Slider`, `ProgressBar`) with DOM event listener forwarding to `UiEvent` and non-blocking `requestAnimationFrame` event pump (`B-1168`).
+  - Implemented CSS layout geometry application, `TextMeasure` measurement fallback and DOM calculation, and window resize listener forwarding `UiEvent::WindowResized` (`B-1169`).
+  - Mapped composite controls (`GroupBox`, `ComboBox`, `Tabs`, `SplitPane`, `ListView`, `LinkLabel`, `Separator`), HTML5 dialogs (`<dialog>`, `<input type="file">`, `<input type="color">`), and HTML5 2D Canvas context rendering (`B-1170`).
+  - Added headless browser CI integration test harness (`tests/web_dom_contracts.rs`), web demo harness (`crates/native-gui-web/web/index.html` & `examples/web_demo.rs`), and test runner `scripts/test_web_backend.sh` (`B-1171`).
+- Documented the WebAssembly and terminal lanes in *The Native Contract*: new Chapter 41, the full widget-to-DOM and cell-grid mappings, the five-lane screenshot contract, and the evidence limits (`B-1181`..`B-1200`).
+
+### Fixed
+- Fixed the web runner to dispatch through `Ui::dispatch_events_with`, so pre-dispatch layout/focus work, async command draining, and registered callbacks run in browser apps.
+- Creation-time parents (`WidgetSpec::parent` / `with_parent`) now behave like `attach`: the parent is validated before any widget is allocated, the native lane is actually asked to parent the control (GTK and Cocoa previously built it unparented and could never show it), and a lane refusal rolls the widget back instead of leaving an orphan edge (`BUG-001`).
+- `Ui::attach`/`reparent` are now atomic against backend refusal: the shared model and layout index record the edge only after the lane accepts it, so a rejected attach can no longer leave a phantom parent or a duplicate index entry (`BUG-001`).
+- `Ui::remove` now drops the removed widget's `on_window_close`/`on_window_resize` callbacks and theme overrides; repeated dialog or multi-window teardown no longer retains every closed window's closures (500 create/remove cycles retained 4.36 MB, now a few KiB) (`BUG-002`).
+- Keyed row updates on a columned `ListView` now write `list_rows` (the model the lane renders) instead of the single-column `data_list_items` (`BUG-003`).
+- `set_data_list_items` and `set_data_grid_rows` store their rows only after the backend accepts the write, matching the documented setter convention (`BUG-004`).
+- `clamp_to_displays` now keeps a saved window position only when a grabbable strip of its titlebar (100 px or half the width, whichever is smaller) is on a connected display, instead of accepting a one-pixel sliver; a work area shorter than the titlebar no longer inverts the vertical clamp.
+- A warm layout pass now restores computed flow geometry after an imperative `Ui::set_position`, preserving the pre-cache behavior that a layout pass owns flow positions (`PERF-008` follow-up).
+- `Ui::set_theme`, `set_theme_mode`, `set_theme_override`, and `clear_theme_overrides` now record on the `Ui` model only after the backend accepts the call, preventing phantom overrides and unapplied theme drift when a backend rejects an override or theme mode (`BUG-007`, `B-1252`).
+- Restored canonical 89-line contributor conventions and guidelines in `AGENTS.md` from `a13cc57b^:AGENTS.md` and relocated Grok workspace rules snapshot to `.xgrok/AGENTS.md` (`BOOK-013`, `B-1270`).
+
+### Performance
+- Restored the layout cache for Window roots (`PERF-008`, `B-1242`): `compute_layout` now value-guards its Window normalization, checks children before cloning their styles, and skips the whole-tree geometry write-back when the solve is a root cache hit. A repeated 10,000-node pass on the Mock backend drops from ~4.1 ms and 8.1 MB allocated per call to ~0.12 µs, while a forced relayout is unchanged; the Criterion suite now pins both the forced-relayout and cached-pass lanes and asserts a cache hit on the second identical pass.
+- Removed the whole-table copies on the `set_rows_keyed` no-op path (`PERF-009`, `B-1244`): the stored baseline is borrowed for the diff and cloned only when a row actually changed, `diff_rows` reuses its duplicate-key set, and the `DataGrid` path builds one `Arc` cell matrix instead of two. A 5,000-row x 8-cell no-op apply drops from ~1.9 ms and 45,015 allocations to ~0.34 ms and 2 allocations; a one-cell update halves its allocations and time.
+- Eliminated quadratic $O(N^2)$ subtree teardown overhead (`PERF-010`, `B-1241`): `Ui::remove` snapshots and detaches all children in `children_index` and `LayoutTree` in one $O(1)$ pass before recursing (restoring surviving tails on failure), and position-based child removal in `LayoutTree` and `detach_child_edge` eliminates repeated whole-vector scans. Teardown now scales strictly linearly ($<3.2\times$ per doubling).
+- Leaf widget attachment short-circuits parent cycle checks in $O(1)$ (`PERF-014`, `B-1245`): `creates_parent_cycle` avoids ancestor walks when the attached child has no children, and documented layout depth limits (`MAX_LAYOUT_DEPTH = 128`).
+- Eliminated previous-string allocation in `Ui::set_text` (`PERF-015`, `B-1247`): using `std::mem::replace` eliminates redundant cloning on successful text updates while preserving transactional rollback on backend refusal.
+- Removed four `String` allocations from every `Localizer::tr`/`trn` lookup (`PERF-012`, `B-1248`) by borrowing the locale-tag fallback chain; a catalog hit drops from 105 ns and 5 allocations to 36 ns and 1 allocation. Stock-icon resolution is documented as uncached, so paint-loop callers must keep the returned `StockIcon`.
+
 ### Changed
 - Transitioned *The Native Contract* monograph from MIT license to a proprietary commercial publication (Copyright © 2026 Chris Liebert, All Rights Reserved), formally establishing that the book is sold separately and is not open source, while the Native GUI library, crates, tools, and examples remain open source under the MIT License.
 - Integrated PR #2 substrate quick wins and workspace toolchain elevation:

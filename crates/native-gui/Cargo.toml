@@ -10,6 +10,7 @@ include = [
   "build.rs",
   "benches/**/*.rs",
   "tests/cocoa_contracts.rs",
+  "tests/tui_contracts.rs",
   "README.md",
   "LICENSE",
   "CHANGELOG.md",
@@ -18,18 +19,28 @@ include = [
 [dependencies]
 # Opt out at the workspace definition too: otherwise Cargo ignores this flag.
 native-gui-core = { workspace = true, default-features = false }
-native-gui-mock = { workspace = true, optional = true }
+native-gui-mock = { workspace = true, optional = true, default-features = false }
 criterion = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-native-gui-gtk = { workspace = true, optional = true }
+native-gui-gtk = { workspace = true, optional = true, default-features = false }
 gtk4 = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-native-gui-win32 = { workspace = true, optional = true }
+native-gui-win32 = { workspace = true, optional = true, default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-native-gui-cocoa = { workspace = true, optional = true }
+native-gui-cocoa = { workspace = true, optional = true, default-features = false }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+native-gui-web = { path = "../native-gui-web", optional = true, default-features = false }
+
+# B-1202: the headless cell-grid lane. Target-scoped to non-wasm so enabling
+# `tui` in a shared build cannot drag a terminal-shaped backend into a browser
+# bundle. `default-features = false` mirrors the other backend deps; the
+# facade's widget-family features forward to it.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+native-gui-tui = { path = "../native-gui-tui", optional = true, default-features = false }
 
 [dev-dependencies]
 pretty_assertions = "1.4"
@@ -51,10 +62,85 @@ default = ["full"]
 full = [
     "i18n", "window-state", "bindings", "routes", "async",
     "displays", "declarative", "mock",
+    "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
+    "widgets-media", "widgets-canvas", "widgets-chrome", "widgets-pickers",
 ]
 developer = ["full", "e2e", "advanced-controls"]
 serde = ["native-gui-core/serde"]
 i18n = ["native-gui-core/i18n"]
+# Widget families (B-1023): compile out unreached widget kinds and their backend arms.
+widgets-text = [
+    "native-gui-core/widgets-text",
+    "native-gui-gtk?/widgets-text",
+    "native-gui-win32?/widgets-text",
+    "native-gui-cocoa?/widgets-text",
+    "native-gui-mock?/widgets-text",
+    "native-gui-web?/widgets-text",
+    "native-gui-tui?/widgets-text",
+]
+widgets-choice = [
+    "native-gui-core/widgets-choice",
+    "native-gui-gtk?/widgets-choice",
+    "native-gui-win32?/widgets-choice",
+    "native-gui-cocoa?/widgets-choice",
+    "native-gui-mock?/widgets-choice",
+    "native-gui-web?/widgets-choice",
+    "native-gui-tui?/widgets-choice",
+]
+widgets-range = [
+    "native-gui-core/widgets-range",
+    "native-gui-gtk?/widgets-range",
+    "native-gui-win32?/widgets-range",
+    "native-gui-cocoa?/widgets-range",
+    "native-gui-mock?/widgets-range",
+    "native-gui-web?/widgets-range",
+    "native-gui-tui?/widgets-range",
+]
+widgets-data = [
+    "native-gui-core/widgets-data",
+    "native-gui-gtk?/widgets-data",
+    "native-gui-win32?/widgets-data",
+    "native-gui-cocoa?/widgets-data",
+    "native-gui-mock?/widgets-data",
+    "native-gui-web?/widgets-data",
+    "native-gui-tui?/widgets-data",
+]
+widgets-media = [
+    "native-gui-core/widgets-media",
+    "native-gui-gtk?/widgets-media",
+    "native-gui-win32?/widgets-media",
+    "native-gui-cocoa?/widgets-media",
+    "native-gui-mock?/widgets-media",
+    "native-gui-web?/widgets-media",
+    "native-gui-tui?/widgets-media",
+]
+widgets-canvas = [
+    "native-gui-core/widgets-canvas",
+    "native-gui-gtk?/widgets-canvas",
+    "native-gui-win32?/widgets-canvas",
+    "native-gui-cocoa?/widgets-canvas",
+    "native-gui-mock?/widgets-canvas",
+    "native-gui-web?/widgets-canvas",
+    "native-gui-tui?/widgets-canvas",
+]
+widgets-chrome = [
+    "native-gui-core/widgets-chrome",
+    "native-gui-gtk?/widgets-chrome",
+    "native-gui-win32?/widgets-chrome",
+    "native-gui-cocoa?/widgets-chrome",
+    "native-gui-mock?/widgets-chrome",
+    "native-gui-web?/widgets-chrome",
+    "native-gui-tui?/widgets-chrome",
+]
+widgets-pickers = [
+    "native-gui-core/widgets-pickers",
+    "native-gui-gtk?/widgets-pickers",
+    "native-gui-win32?/widgets-pickers",
+    "native-gui-cocoa?/widgets-pickers",
+    "native-gui-mock?/widgets-pickers",
+    "native-gui-web?/widgets-pickers",
+    "native-gui-tui?/widgets-pickers",
+]
 window-state = ["native-gui-core/window-state"]
 bindings = ["native-gui-core/bindings"]
 routes = ["native-gui-core/routes"]
@@ -71,6 +157,7 @@ e2e = [
     "native-gui-gtk?/e2e",
     "native-gui-win32?/e2e",
     "native-gui-cocoa?/e2e",
+    "native-gui-tui?/e2e",
 ]
 gtk = ["dep:native-gui-gtk", "dep:gtk4"]
 gtk-backend = ["gtk", "e2e"]
@@ -78,6 +165,19 @@ win32 = ["dep:native-gui-win32"]
 windows-backend = ["win32"]
 cocoa = ["dep:native-gui-cocoa"]
 cocoa-backend = ["cocoa"]
+# Web (wasm32-unknown-unknown) selector (B-1205). The optional dependency is
+# target-scoped to wasm32 above, so `web` is inert on desktop hosts; on wasm32
+# it exposes `backend::web` and aliases `NativeBackend` to `WebBackend`.
+# `web-backend` mirrors the `gtk-backend`/`cocoa-backend` naming the examples
+# and the capture harness select. `native-gui-web` has no e2e adapter yet, so
+# unlike `gtk-backend` the alias does not pull `e2e` in.
+web = ["dep:native-gui-web"]
+web-backend = ["web"]
+# TUI (non-wasm headless cell grid) selector (B-1202). `tui-backend` mirrors
+# `gtk-backend`: it enables the deterministic e2e adapter as well. On a host
+# that also selects a desktop backend, the desktop backend keeps precedence.
+tui = ["dep:native-gui-tui"]
+tui-backend = ["tui", "e2e"]
 # `vulkan-demo` gates only the renderer examples in apps/native-gui-examples,
 # which take `ash` directly behind their own `vulkan-demo` feature; core no
 # longer depends on `ash`, so this flag is a no-op compatibility shim (B-1127).
@@ -131,3 +231,10 @@ required-features = ["windows-backend"]
 [[test]]
 name = "e2e_gallery_scenarios"
 required-features = ["e2e"]
+
+# B-1202: the TUI contract suite needs the deterministic e2e adapter and the
+# backend crate. required-features makes a bare `cargo test` fail loudly
+# instead of reporting `running 0 tests; ok` for a file-level cfg.
+[[test]]
+name = "tui_contracts"
+required-features = ["tui-backend"]

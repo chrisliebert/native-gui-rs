@@ -15,9 +15,11 @@ It provides one shared desktop widget API backed by each platform's native contr
 - 🪟 **Windows** — real Win32 controls via `windows-rs`
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
 - 🍎 **macOS** — Cocoa core shipped with live Apple Silicon runtime evidence; 56/61 screenshot examples captured (two Vulkan examples unsupported, three captures pending); `VulkanCanvas` still returns `UnsupportedWidget`; proposed CAP-026 degradation APIs are not implemented; [decision](docs/decisions/cap-026-gpu-surface-contract.md); B-632, B-645, B-650..B-656
+- 🌐 **Web** — WebAssembly / HTML5 DOM backend in development (`native-gui-web`)
+- 🖥️ **TUI** — headless cell-grid terminal backend in development (`native-gui-tui`)
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI without a display server
 
-📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, and macOS lanes, with pending or in-progress cells marked as such.
+📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, macOS, Web, and TUI lanes, with pending or in-progress cells marked as such.
 
 Want to explore before writing code? Start the [Example Browser](docs/README.md#try-native-gui-before-building-run-the-example-browser)
 from the repository root to browse and launch the examples. For your first app,
@@ -424,7 +426,7 @@ See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for targ
 
 ## Visual gallery and examples
 
-- **[Screenshot Gallery](docs/screenshot-gallery.md)** — The single screenshot gallery: every application, demo, and widget, showing Windows (Win32), Linux (GTK4), and macOS (Cocoa) captures where they exist with pending cells marked. Captures are visual evidence, not a guarantee of behavior or parity.
+- **[Screenshot Gallery](docs/screenshot-gallery.md)** — The single screenshot gallery: every application, demo, and widget, showing Windows (Win32), Linux (GTK4), macOS (Cocoa), Web (WASM), and TUI (cell grid) captures where they exist with pending cells marked. Captures are visual evidence, not a guarantee of behavior or parity.
 - **Example Browser** (`gui_example_browser`) — a branded, in-app launcher for the whole catalog: filter by Apps/Demos/Widgets or search, read each example's summary and docs, preview its screenshot, then launch it, copy its `cargo run` line, or open its source. Headless twin: `mock_example_browser`.
 - **[Examples Index](docs/examples-index.md)** — Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them.
 - **[Documentation Map](docs/README.md)** — Central index of all architectural specifications, developer guides, and PRDs.
@@ -641,6 +643,15 @@ Notes:
 - On headless Linux CI, the script auto-uses `xvfb-run` when `DISPLAY` is not set.
 - Requires one screenshot tool: `import` (ImageMagick), `scrot`, or `gnome-screenshot`.
 - For each example it runs `cargo run`, captures a screenshot, then sends a graceful stop signal automatically.
+
+The Web and TUI lanes write to their own roots and are serialized with the
+desktop capture scripts; see the
+[TUI and Web screenshot capture contract](docs/design/tui-and-wasm-screenshot-contract.md):
+
+```bash
+./scripts/capture_web_screenshots.sh   # docs/screenshots/web/{apps,demos,widgets}
+./scripts/capture_tui_screenshots.sh   # docs/screenshots/tui/{apps,demos,widgets} (B-1190)
+```
 
 ### Native examples (shared code)
 

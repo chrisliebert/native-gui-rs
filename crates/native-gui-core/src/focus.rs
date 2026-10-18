@@ -91,6 +91,7 @@ mod standalone_stubs {
             WidgetKind::Separator,
             WidgetKind::GroupBox,
             WidgetKind::Tabs,
+            #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
             WidgetKind::DatePicker,
             WidgetKind::LinkLabel,
@@ -151,12 +152,13 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::Label
         | WidgetKind::Separator
         | WidgetKind::GroupBox
-        | WidgetKind::Image
         | WidgetKind::ProgressBar
         | WidgetKind::SplitPane
         | WidgetKind::VulkanCanvas
         | WidgetKind::MetalCanvas
         | WidgetKind::Toolbar => false,
+        #[cfg(feature = "widgets-media")]
+        WidgetKind::Image => false,
         WidgetKind::Button
         | WidgetKind::Checkbox
         | WidgetKind::RadioButton
@@ -1849,6 +1851,7 @@ mod tests {
             (WidgetKind::Separator, false),
             (WidgetKind::GroupBox, false),
             (WidgetKind::Tabs, true),
+            #[cfg(feature = "widgets-media")]
             (WidgetKind::Image, false),
             (WidgetKind::DatePicker, true),
             (WidgetKind::LinkLabel, true),

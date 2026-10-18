@@ -17,8 +17,34 @@
 //! The headless twin is `examples/mock_widget_text_input.rs`, which drives
 //! the same contract through the Mock fixtures.
 
-use native_gui::app::{self, App, AppFlow};
-use native_gui::{Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+#[cfg(not(all(
+    not(target_arch = "wasm32"),
+    feature = "tui-backend",
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )),
+)))]
+use native_gui::app;
+use native_gui::{
+    App, AppFlow, Backend, ContainerDirection, GuiResult, Ui, UiEvent, WidgetId, WidgetKind,
+};
+
+// B-1214: the TUI lane boots from the shared `platform_backend` helper (the
+// examples' `tui-backend` feature forwards to `native-gui-tui` directly), so
+// this example can no longer rely on the facade's `app::run` gate.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui-backend",
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
 
 /// The suggestion corpus (mirrored by the headless twin). Filtering is
 /// lane-owned; the documented default is a case-insensitive prefix match on
@@ -74,6 +100,38 @@ fn matching_commands(query: &str) -> Vec<&'static str> {
         .copied()
         .filter(|command| command.to_ascii_lowercase().starts_with(&query))
         .collect()
+}
+
+/// Attaches the suggestion corpus and reports whether this lane renders a
+/// completion popup.
+///
+/// Desktop and Web lanes implement the completion mapping. The TUI backend has
+/// no popup surface and inherits the core `UnsupportedCapability("text_completion")`
+/// default; the example then degrades to the plain field (the event log records
+/// the degrade) instead of failing the TUI capture (B-1214).
+fn attach_completion_items<B: Backend>(
+    ui: &mut Ui<B>,
+    input: WidgetId,
+    items: &[String],
+) -> GuiResult<bool> {
+    match ui.set_text_completion_items(input, items) {
+        Ok(()) => Ok(true),
+        #[cfg(all(
+            not(target_arch = "wasm32"),
+            feature = "tui-backend",
+            not(any(
+                all(target_os = "linux", feature = "gtk-backend"),
+                all(target_os = "windows", feature = "windows-backend"),
+                all(target_os = "macos", feature = "cocoa-backend"),
+            )),
+        ))]
+        Err(native_gui::GuiError::UnsupportedCapability(capability))
+            if capability == "text_completion" =>
+        {
+            Ok(false)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// The readout under the field: value + filter preview.
@@ -170,7 +228,7 @@ impl<B: Backend> App<B> for CompletionDemo {
             .iter()
             .map(|command| (*command).to_owned())
             .collect();
-        ui.set_text_completion_items(input, &items)?;
+        let completion_available = attach_completion_items(ui, input, &items)?;
 
         let status = ui.create(WidgetKind::Label, Some(&status_line("")))?;
         ui.attach(root, status)?;
@@ -216,10 +274,15 @@ impl<B: Backend> App<B> for CompletionDemo {
             reset,
             focus,
         });
-        let attached = format!(
-            "ready     completion attached with {} commands",
-            COMMANDS.len()
-        );
+        let attached = if completion_available {
+            format!(
+                "ready     completion attached with {} commands",
+                COMMANDS.len()
+            )
+        } else {
+            "ready     completion popup unavailable on this backend; the field stays usable"
+                .to_owned()
+        };
         self.push_log(ui, &attached)?;
         Ok(window)
     }
@@ -281,11 +344,56 @@ impl<B: Backend> App<B> for CompletionDemo {
 }
 
 fn main() -> GuiResult<()> {
-    if !app::has_native_backend() {
-        eprintln!("Requires --features gtk-backend, windows-backend, or cocoa-backend");
-        return Ok(());
+    // TUI lane (B-1214): the examples package selects `native-gui-tui`
+    // directly for `tui-backend` (B-1186), so drive the shared `Ui` pump
+    // against the cell-grid backend and let [`platform_backend`] publish the
+    // capture-ready line after two settled render passes.
+    #[cfg(all(
+        not(target_arch = "wasm32"),
+        feature = "tui-backend",
+        not(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+        )),
+    ))]
+    {
+        let backend =
+            platform_backend::make_backend("NativeGuiRsWidgetTextInput").expect("create backend");
+        let mut ui = Ui::new(backend);
+        let mut demo = CompletionDemo::new();
+        let window = demo.build(&mut ui)?;
+        ui.show(window)?;
+
+        let autoclose = platform_backend::Autoclose::from_env();
+        while let Some(event) = platform_backend::wait_event_bounded(&mut ui, &autoclose)? {
+            if matches!(event, UiEvent::WindowClosed { widget_id } if widget_id == window) {
+                break;
+            }
+            if matches!(demo.update(&mut ui, event)?, AppFlow::Exit) {
+                break;
+            }
+        }
+        Ok(())
     }
-    app::run("TextInput completion", CompletionDemo::new())
+
+    // Desktop and Web lanes keep the facade bootstrap and its backend gate.
+    #[cfg(not(all(
+        not(target_arch = "wasm32"),
+        feature = "tui-backend",
+        not(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+        )),
+    )))]
+    {
+        if !app::has_native_backend() {
+            eprintln!("Requires --features gtk-backend, windows-backend, or cocoa-backend");
+            return Ok(());
+        }
+        app::run("TextInput completion", CompletionDemo::new())
+    }
 }
 
 #[cfg(test)]

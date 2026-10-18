@@ -18,10 +18,22 @@ serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 
 [features]
-default = []
+default = ["full"]
+full = [
+    "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
+    "widgets-media", "widgets-canvas", "widgets-chrome", "widgets-pickers",
+]
 e2e = ["serde"]
 serde = ["dep:serde", "dep:serde_json", "native-gui-core/serde"]
 property-grid = ["native-gui-core/property-grid"]
 windows-backend = []
 gtk-backend = []
 cocoa-backend = []
+widgets-text = ["native-gui-core/widgets-text"]
+widgets-choice = ["native-gui-core/widgets-choice"]
+widgets-range = ["native-gui-core/widgets-range"]
+widgets-data = ["native-gui-core/widgets-data"]
+widgets-media = ["native-gui-core/widgets-media"]
+widgets-canvas = ["native-gui-core/widgets-canvas"]
+widgets-chrome = ["native-gui-core/widgets-chrome"]
+widgets-pickers = ["native-gui-core/widgets-pickers"]

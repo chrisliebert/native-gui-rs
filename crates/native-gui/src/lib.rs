@@ -18,10 +18,15 @@
 //! `mock` enables the headless backend and its prelude/extension exports;
 //! `e2e` also enables Mock. `gtk`, `win32`, and `cocoa` select the native backend
 //! on their respective hosts without requiring Mock (the compatibility
-//! `gtk-backend` alias also enables `e2e`). All supplied backends implement
-//! display enumeration and consequently enable the core's `displays` feature.
-//! Without any backend, `NativeBackend` and `app::run` are absent; use the
-//! backend-generic [`app::run_with`] with a consumer-supplied implementation.
+//! `gtk-backend` alias also enables `e2e`). On `wasm32-unknown-unknown`, `web`
+//! (or its `web-backend` alias) selects `native-gui-web`'s DOM backend and is
+//! inert on desktop hosts. `tui` (or `tui-backend`, which also enables the
+//! deterministic e2e adapter) selects the headless cell-grid backend on
+//! non-wasm hosts; a desktop backend keeps precedence when both are enabled.
+//! All supplied backends implement display enumeration
+//! and consequently enable the core's `displays` feature. Without any backend,
+//! `NativeBackend` and `app::run` are absent; use the backend-generic
+//! [`app::run_with`] with a consumer-supplied implementation.
 
 pub use native_gui_core::*;
 
@@ -44,6 +49,17 @@ pub mod backend {
 
     #[cfg(all(target_os = "macos", feature = "cocoa"))]
     pub use native_gui_cocoa as macos_cocoa;
+
+    // B-1205: the DOM path the wasm examples/capture shell expect.
+    // Desktop hosts have no wasm32 dependency, so this module is only
+    // present in a wasm32 build with `web` selected.
+    #[cfg(all(target_arch = "wasm32", feature = "web"))]
+    pub use native_gui_web as web;
+
+    // B-1202: the headless cell-grid backend. Non-wasm only; the
+    // dependency is target-scoped above.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui"))]
+    pub use native_gui_tui as tui;
 }
 
 #[cfg(all(target_os = "windows", feature = "win32"))]
@@ -55,12 +71,32 @@ pub type NativeBackend = native_gui_gtk::GtkBackend;
 #[cfg(all(target_os = "macos", feature = "cocoa"))]
 pub type NativeBackend = native_gui_cocoa::MacosBackend;
 
+#[cfg(all(target_arch = "wasm32", feature = "web"))]
+pub type NativeBackend = native_gui_web::WebBackend;
+
+// Backend precedence for the headless lane: a desktop backend always wins so
+// adding `tui-backend` to an existing native command cannot silently change
+// what that command shows. Without a desktop backend, TUI wins over the Mock
+// fallback.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui",
+    not(any(
+        all(target_os = "windows", feature = "win32"),
+        all(target_os = "linux", feature = "gtk"),
+        all(target_os = "macos", feature = "cocoa"),
+    ))
+))]
+pub type NativeBackend = native_gui_tui::TuiBackend;
+
 #[cfg(all(
     feature = "mock",
     not(any(
         all(target_os = "windows", feature = "win32"),
         all(target_os = "linux", feature = "gtk"),
-        all(target_os = "macos", feature = "cocoa")
+        all(target_os = "macos", feature = "cocoa"),
+        all(target_arch = "wasm32", feature = "web"),
+        all(not(target_arch = "wasm32"), feature = "tui")
     ))
 ))]
 pub type NativeBackend = native_gui_mock::MockBackend;

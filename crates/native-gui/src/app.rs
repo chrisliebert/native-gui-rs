@@ -1,10 +1,13 @@
 //! Application bootstrap: one `main` for native apps.
 //!
 //! `run` selects the compile-time backend behind the Cargo features
-//! (`gtk` on Linux, `win32` on Windows, `cocoa` on macOS; their existing
-//! backend-suffixed aliases also work) and normalizes the platform startup
-//! (`gtk::init`, the Win32 window class name), so an application entry point
-//! stays free of `#[cfg]` plumbing:
+//! (`gtk` on Linux, `win32` on Windows, `cocoa` on macOS, `tui` on non-wasm
+//! hosts, `web` on `wasm32-unknown-unknown`; their existing backend-suffixed
+//! aliases also work) and normalizes the platform startup (`gtk::init`, the
+//! Win32 window class name), so an application entry point stays free of
+//! `#[cfg]` plumbing. On wasm32 the loop is cooperative: see the web arm
+//! below. The TUI arm is a normal bounded loop; a headless run should set an
+//! autoclose budget because the lane has no user to close the window.
 //!
 //! ```no_run
 //! use native_gui::app::{self, App, AppFlow};
@@ -33,7 +36,7 @@
 //! }
 //!
 //! # fn main() -> GuiResult<()> {
-//! # #[cfg(any(feature = "mock", all(target_os = "linux", feature = "gtk"), all(target_os = "windows", feature = "win32"), all(target_os = "macos", feature = "cocoa")))]
+//! # #[cfg(any(feature = "mock", all(target_os = "linux", feature = "gtk"), all(target_os = "windows", feature = "win32"), all(target_os = "macos", feature = "cocoa"), all(not(target_arch = "wasm32"), feature = "tui"), all(target_arch = "wasm32", feature = "web")))]
 //! app::run("Counter", Counter { count: 0, status: WidgetId(0) })?;
 //! # Ok(())
 //! # }
@@ -83,6 +86,8 @@ use crate::{Autoclose, UiEvent};
         all(target_os = "linux", feature = "gtk"),
         all(target_os = "windows", feature = "win32"),
         all(target_os = "macos", feature = "cocoa"),
+        all(target_arch = "wasm32", feature = "web"),
+        all(not(target_arch = "wasm32"), feature = "tui"),
     ))
 ))]
 use crate::backend::mock::MockBackend;
@@ -93,6 +98,22 @@ use crate::backend::linux_gtk::GtkBackend;
 use crate::backend::macos_cocoa::MacosBackend;
 #[cfg(all(target_os = "windows", feature = "win32"))]
 use crate::backend::windows_win32::Win32Backend;
+// B-1205: the facade's own module path is used (not the leaf crate directly)
+// so the wiring the examples and the capture harness consume is compiled here.
+#[cfg(all(target_arch = "wasm32", feature = "web"))]
+use crate::backend::web::WebBackend;
+
+// B-1202: same precedence as the `NativeBackend` alias (desktop features win).
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui",
+    not(any(
+        all(target_os = "linux", feature = "gtk"),
+        all(target_os = "windows", feature = "win32"),
+        all(target_os = "macos", feature = "cocoa"),
+    ))
+))]
+use crate::backend::tui::TuiBackend;
 
 /// Win32 window class used by [`run`].
 ///
@@ -111,12 +132,14 @@ pub const fn has_native_backend() -> bool {
         all(target_os = "linux", feature = "gtk"),
         all(target_os = "windows", feature = "win32"),
         all(target_os = "macos", feature = "cocoa"),
+        all(target_arch = "wasm32", feature = "web"),
     ))
 }
 
 /// Identifier of the backend [`run`] selects for this build.
 ///
-/// One of `"win32"`, `"gtk"`, `"cocoa"`, `"mock"`, or `"none"`.
+/// One of `"win32"`, `"gtk"`, `"cocoa"`, `"tui"`, `"web"`, `"mock"`, or
+/// `"none"`.
 /// Defaults retain the Mock fallback; a no-default build can omit all backends.
 pub const fn backend_name() -> &'static str {
     if cfg!(all(target_os = "windows", feature = "win32")) {
@@ -125,6 +148,10 @@ pub const fn backend_name() -> &'static str {
         "gtk"
     } else if cfg!(all(target_os = "macos", feature = "cocoa")) {
         "cocoa"
+    } else if cfg!(all(target_arch = "wasm32", feature = "web")) {
+        "web"
+    } else if cfg!(all(not(target_arch = "wasm32"), feature = "tui")) {
+        "tui"
     } else if cfg!(feature = "mock") {
         "mock"
     } else {
@@ -175,8 +202,8 @@ pub trait App<B: Backend> {
 /// Creates the backend (normalizing platform startup), lets the app build
 /// its widget tree, applies `title` to the root window, shows it, and owns
 /// the event loop until the window closes or the app reports
-/// [`AppFlow::Exit`]. The selected backend is `"win32"`, `"gtk"`, or
-/// `"cocoa"` behind the matching feature; without a backend feature the app
+/// [`AppFlow::Exit`]. The selected backend is `"win32"`, `"gtk"`, `"cocoa"`,
+/// or `"web"` behind the matching feature; without a backend feature the app
 /// runs headlessly on the Mock backend.
 #[cfg(all(target_os = "windows", feature = "win32"))]
 pub fn run<A>(title: &str, app: A) -> GuiResult<()>
@@ -210,12 +237,91 @@ where
     run_with(title, backend, app)
 }
 
+/// Runs `app` cooperatively on the DOM backend (`wasm32-unknown-unknown`).
+///
+/// This arm exists because the desktop runners block: `run_with_budget` polls
+/// with `std::thread::sleep`, which on the browser main thread either panics
+/// or wedges the tab. Instead, this builds and shows the widget tree exactly
+/// like the native arms and then hands the `Ui` to
+/// [`native_gui_web::run_web`](crate::backend::web::run_web), which drains
+/// pending events and yields back to the browser through
+/// `request_animation_frame`.
+///
+/// `Ok(())` means the cooperative loop was installed; it does not mean the
+/// application has exited, because the page owns the lifetime from that point
+/// on. [`App::finish`] still runs once the app reports [`AppFlow::Exit`],
+/// when a `WindowClosed` event arrives, or when event dispatch fails, matching
+/// the native runner's teardown contract. The autoclose environment budget is
+/// desktop-only and is not consulted here.
+#[cfg(all(target_arch = "wasm32", feature = "web"))]
+pub fn run<A>(title: &str, mut app: A) -> GuiResult<()>
+where
+    A: App<WebBackend> + 'static,
+{
+    let mut ui = Ui::new(WebBackend::new());
+
+    let window = app.build(&mut ui)?;
+    match ui.widget(window).map(|spec| spec.kind) {
+        Some(WidgetKind::Window) => {}
+        _ => {
+            return Err(GuiError::Backend(
+                "app::run: App::build must return the root Window widget".to_owned(),
+            ));
+        }
+    }
+
+    ui.set_text(window, title)?;
+    ui.show(window)?;
+
+    let app = std::rc::Rc::new(std::cell::RefCell::new(app));
+    crate::backend::web::run_web(ui, move |ui, event| {
+        let mut app = app.borrow_mut();
+        let closed = matches!(&event, UiEvent::WindowClosed { .. });
+        let flow = app.update(ui, event);
+        match flow {
+            Ok(AppFlow::Continue) if !closed => LoopFlow::Continue,
+            // Exit, window close, and update errors all end the cooperative
+            // loop and run teardown exactly once.
+            Ok(_) | Err(_) => {
+                app.finish();
+                LoopFlow::Exit
+            }
+        }
+    });
+
+    Ok(())
+}
+
+/// Runs `app` on the headless cell-grid backend (B-1202).
+///
+/// The TUI lane has no window server or user, so an unbounded run waits for
+/// an event that never arrives; a headless caller sets an autoclose budget
+/// (`NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS`) exactly as the screenshot harness does.
+/// The settle and capture seam lives in [`crate::backend::tui::e2e`].
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui",
+    not(any(
+        all(target_os = "linux", feature = "gtk"),
+        all(target_os = "windows", feature = "win32"),
+        all(target_os = "macos", feature = "cocoa"),
+    ))
+))]
+pub fn run<A>(title: &str, app: A) -> GuiResult<()>
+where
+    A: App<TuiBackend>,
+{
+    run_with(title, TuiBackend::default(), app)
+}
+
 #[cfg(all(
     feature = "mock",
     not(any(
         all(target_os = "linux", feature = "gtk"),
         all(target_os = "windows", feature = "win32"),
         all(target_os = "macos", feature = "cocoa"),
+        all(target_arch = "wasm32", feature = "web"),
+        all(not(target_arch = "wasm32"), feature = "tui"),
     ))
 ))]
 pub fn run<A>(title: &str, app: A) -> GuiResult<()>
@@ -228,8 +334,10 @@ where
 /// Runs an application using an explicitly supplied backend.
 ///
 /// This backend-generic entry point is available even without the facade's
-/// `mock`, `gtk`, `win32`, or `cocoa` features. It follows the same lifecycle
-/// and automatic-close policy as `run`.
+/// `mock`, `gtk`, `win32`, `cocoa`, or `web` features. It follows the same
+/// lifecycle and automatic-close policy as `run`; on wasm32 use the `web`
+/// feature and `run` instead, because this synchronous loop blocks the
+/// browser main thread.
 pub fn run_with<B, A>(title: &str, backend: B, app: A) -> GuiResult<()>
 where
     B: Backend,

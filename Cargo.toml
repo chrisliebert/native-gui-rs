@@ -7,6 +7,10 @@ members = [
   "crates/native-gui-win32",
   "crates/native-gui-cocoa",
   "crates/native-gui-mock",
+  "crates/native-gui-web",
+  "crates/native-gui-host",
+  "crates/native-gui-tui",
+  "crates/native-gui-showcase",
   "apps/native-gui-builder",
   "apps/native-gui-examples",
   "tools/mcp",
@@ -15,6 +19,7 @@ members = [
 default-members = [
   "crates/native-gui",
   "crates/native-gui-mock",
+  "crates/native-gui-host",
   "apps/native-gui-examples",
 ]
 
@@ -27,10 +32,12 @@ license = "MIT"
 [workspace.dependencies]
 native-gui = { path = "crates/native-gui", version = "1.0.0" }
 native-gui-core = { path = "crates/native-gui-core", version = "1.0.0", default-features = false }
-native-gui-gtk = { path = "crates/native-gui-gtk", version = "1.0.0" }
-native-gui-win32 = { path = "crates/native-gui-win32", version = "1.0.0" }
-native-gui-cocoa = { path = "crates/native-gui-cocoa", version = "1.0.0" }
-native-gui-mock = { path = "crates/native-gui-mock", version = "1.0.0" }
+native-gui-gtk = { path = "crates/native-gui-gtk", version = "1.0.0", default-features = false }
+native-gui-win32 = { path = "crates/native-gui-win32", version = "1.0.0", default-features = false }
+native-gui-cocoa = { path = "crates/native-gui-cocoa", version = "1.0.0", default-features = false }
+native-gui-mock = { path = "crates/native-gui-mock", version = "1.0.0", default-features = false }
+native-gui-host = { path = "crates/native-gui-host", version = "1.0.0", default-features = false }
+native-gui-showcase = { path = "crates/native-gui-showcase", version = "1.0.0" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 ash = "0.38"

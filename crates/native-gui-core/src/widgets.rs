@@ -103,6 +103,7 @@ pub enum WidgetKind {
     Separator,
     GroupBox,
     Tabs,
+    #[cfg(feature = "widgets-media")]
     Image,
     DatePicker,
     LinkLabel,
@@ -154,6 +155,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Separator,
     WidgetKind::GroupBox,
     WidgetKind::Tabs,
+    #[cfg(feature = "widgets-media")]
     WidgetKind::Image,
     WidgetKind::DatePicker,
     WidgetKind::LinkLabel,
@@ -434,7 +436,10 @@ impl WidgetProperty {
             | WidgetProperty::DataGridSelection => &[WidgetKind::DataGrid],
             WidgetProperty::TreeItems => &[WidgetKind::TreeView],
             WidgetProperty::AlertLevel => &[WidgetKind::AlertDialog],
+            #[cfg(feature = "widgets-media")]
             WidgetProperty::ImageSource | WidgetProperty::ImageFit => &[WidgetKind::Image],
+            #[cfg(not(feature = "widgets-media"))]
+            WidgetProperty::ImageSource | WidgetProperty::ImageFit => &[],
             WidgetProperty::ButtonIcon => &[WidgetKind::Button, WidgetKind::FileChooserDialog],
             WidgetProperty::FileChooserMode => &[WidgetKind::FileChooserDialog],
             WidgetProperty::ColorDialogData => &[WidgetKind::ColorDialog],
@@ -1390,9 +1395,10 @@ impl RowDelta {
 /// assert!(!delta.is_noop());
 /// ```
 pub fn diff_rows(old_rows: &[RowSet], new_rows: &[RowSet]) -> GuiResult<RowDelta> {
-    let mut seen: std::collections::HashSet<u64> = std::collections::HashSet::new();
+    let mut new_keys: std::collections::HashSet<u64> =
+        std::collections::HashSet::with_capacity(new_rows.len());
     for row in new_rows {
-        if !seen.insert(row.key.0) {
+        if !new_keys.insert(row.key.0) {
             return Err(GuiError::Backend("duplicate row key".to_owned()));
         }
     }
@@ -1402,7 +1408,6 @@ pub fn diff_rows(old_rows: &[RowSet], new_rows: &[RowSet]) -> GuiResult<RowDelta
         .enumerate()
         .map(|(index, row)| (row.key.0, index))
         .collect();
-    let new_index: std::collections::HashSet<u64> = new_rows.iter().map(|row| row.key.0).collect();
 
     let mut delta = RowDelta::default();
     for (new_pos, row) in new_rows.iter().enumerate() {
@@ -1419,9 +1424,11 @@ pub fn diff_rows(old_rows: &[RowSet], new_rows: &[RowSet]) -> GuiResult<RowDelta
             }
         }
     }
+    // The duplicate-check set already holds every new key; reuse it instead
+    // of building a second set of the same contents.
     delta.removed = old_rows
         .iter()
-        .filter(|row| !new_index.contains(&row.key.0))
+        .filter(|row| !new_keys.contains(&row.key.0))
         .count();
     Ok(delta)
 }
@@ -2625,6 +2632,7 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::Separator,
         WidgetKind::GroupBox,
         WidgetKind::Tabs,
+        #[cfg(feature = "widgets-media")]
         WidgetKind::Image,
         WidgetKind::DatePicker,
         WidgetKind::LinkLabel,
@@ -2878,6 +2886,7 @@ mod tests {
         assert!(list.contains(&WidgetKind::Separator));
         assert!(list.contains(&WidgetKind::GroupBox));
         assert!(list.contains(&WidgetKind::Tabs));
+        #[cfg(feature = "widgets-media")]
         assert!(list.contains(&WidgetKind::Image));
         assert!(list.contains(&WidgetKind::DatePicker));
         assert!(list.contains(&WidgetKind::LinkLabel));

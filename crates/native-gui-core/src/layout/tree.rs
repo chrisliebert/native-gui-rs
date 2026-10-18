@@ -301,7 +301,9 @@ impl LayoutTree {
         let old_parent = self.node(child)?.parent;
         if let Some(old_p_id) = old_parent {
             let old_p = self.slots[old_p_id.index].node.as_mut().unwrap();
-            old_p.children.retain(|&c| c != child);
+            if let Some(pos) = old_p.children.iter().position(|&c| c == child) {
+                old_p.children.remove(pos);
+            }
             old_p.revision += 1;
             self.propagate_dirty(old_p_id);
 
@@ -317,6 +319,22 @@ impl LayoutTree {
         Ok(())
     }
 
+    /// Detaches all children of `parent` in one pass without placing them into `roots` (PERF-010).
+    pub fn detach_all_children(&mut self, parent: LayoutNodeId) -> GuiResult<Vec<LayoutNodeId>> {
+        self.validate_node_id(parent)?;
+        let p = self.slots[parent.index].node.as_mut().unwrap();
+        let children = std::mem::take(&mut p.children);
+        p.revision += 1;
+        self.propagate_dirty(parent);
+        for &child in &children {
+            if let Some(c_node) = self.slots[child.index].node.as_mut() {
+                c_node.parent = None;
+                c_node.revision += 1;
+            }
+        }
+        Ok(children)
+    }
+
     /// Removes a node and its entire subtree, invalidating all associated IDs.
     pub fn remove_node(&mut self, node: LayoutNodeId) -> GuiResult<()> {
         self.validate_node_id(node)?;
@@ -326,11 +344,13 @@ impl LayoutTree {
         let parent = self.node(node)?.parent;
         if let Some(p_id) = parent {
             let p_node = self.slots[p_id.index].node.as_mut().unwrap();
-            p_node.children.retain(|&c| c != node);
+            if let Some(pos) = p_node.children.iter().position(|&c| c == node) {
+                p_node.children.remove(pos);
+            }
             p_node.revision += 1;
             self.propagate_dirty(p_id);
-        } else {
-            self.roots.retain(|&r| r != node);
+        } else if let Some(pos) = self.roots.iter().position(|&r| r == node) {
+            self.roots.swap_remove(pos);
         }
 
         for id in subtree {
@@ -340,7 +360,9 @@ impl LayoutTree {
             slot.generation = slot.generation.wrapping_add(1);
             slot.node = None;
             self.free_indices.push(id.index);
-            self.roots.retain(|&r| r != id);
+            if let Some(pos) = self.roots.iter().position(|&r| r == id) {
+                self.roots.swap_remove(pos);
+            }
             self.metrics.removals += 1;
         }
 
@@ -468,6 +490,13 @@ impl LayoutTree {
     }
 
     /// Computes layout for the given root node using a custom intrinsic measurement closure.
+    ///
+    /// The root cache is keyed by the node, the available space, and the
+    /// node's style/measurement revisions — **not** by the closure. The
+    /// closure's output must therefore be stable for a given
+    /// `measurement_revision`; call [`Self::set_measurement_revision`] when the
+    /// measurement policy or its inputs change, or a clean pass will reuse the
+    /// layout produced by the previous closure.
     pub fn compute_layout_with_measure<F>(
         &mut self,
         root: LayoutNodeId,

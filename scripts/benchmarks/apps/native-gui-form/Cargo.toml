@@ -11,7 +11,10 @@ default = ["native-adapter"]
 native-adapter = ["dep:native-gui", "dep:benchmark-task-core", "dep:serde"]
 
 [dependencies]
-native-gui = { path = "../../../../crates/native-gui", default-features = false, features = ["full", "mock"], optional = true }
+# Native W1 measurements must run a real toolkit, never Mock. The Linux lane
+# selects GtkBackend when a display is present; Mock remains only as the
+# headless fallback for synthetic fixture runs.
+native-gui = { path = "../../../../crates/native-gui", default-features = false, features = ["full", "mock", "gtk-backend"], optional = true }
 benchmark-task-core = { path = "../../task-core", optional = true }
 serde = { version = "1.0", features = ["derive"], optional = true }
 serde_json = "1.0"

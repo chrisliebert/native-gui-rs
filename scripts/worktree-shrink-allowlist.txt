@@ -8,3 +8,4 @@
 # lost most of its content is damage, which is the point of the rule.
 
 docs/backlog.md  the completed tail is archived into docs/archive/backlog-archive.md by scripts/archive_backlog_done.py, so the active table legitimately shrinks by more than half (B-896)
+crates/native-gui-web/src/showcase.rs  scene builders extracted into crates/native-gui-showcase leaf crate (B-1212/B-1223)

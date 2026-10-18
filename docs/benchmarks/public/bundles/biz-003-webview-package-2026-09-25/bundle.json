@@ -1,0 +1,29 @@
+{
+  "schema": "nrg-bench-publish-bundle/1",
+  "bundle_id": "biz-003-webview-package-2026-09-25",
+  "title": "BIZ-003 webview-package comparison (Windows on ARM64)",
+  "task": "webview package",
+  "campaign": "BIZ-003",
+  "measured_at": "2026-09-25T01:54:00Z",
+  "host": {
+    "short": "win11-arm64",
+    "label": "ARMv8 (64-bit) Family 8 Model 1 Revision 201, Qualcomm Technologies Inc, 12 logical processors",
+    "os": "Windows 11",
+    "arch": "ARM64",
+    "quiesced": false
+  },
+  "conditions": "Same protocol pieces as the bare-window bundle (time-to-window is the median of 5 cold launches; working set is sampled 3 s after the window appears) but reported separately: Electron ships an npm runtime plus an app payload rather than a single release exe, and the Tauri cell is the produced NSIS installer. The host ran concurrent development workloads.",
+  "source": {
+    "runner": "scripts/benchmarks/run_comparison.ps1",
+    "narrative": "docs/benchmarks/comparison.md"
+  },
+  "components": {
+    "Electron": "44.4.5",
+    "Tauri": "2.11.5"
+  },
+  "measurements_artifact": "docs/benchmarks/comparison-webview.json",
+  "reproduction": {
+    "doc": "docs/benchmarks/comparison.md#how-to-reproduce",
+    "command": "scripts/benchmarks/run_comparison.ps1"
+  }
+}
