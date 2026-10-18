@@ -6,7 +6,7 @@
 |---|---|
 | **Edition** | First edition, living manuscript |
 | **Tracks** | Native GUI `1.0.0` |
-| **Last synced** | 2026-10-14 |
+| **Last synced** | 2026-10-18 |
 | **Format** | Plain Markdown (`.md`), mdBook-compatible layout |
 | **License** | Commercial / All Rights Reserved (Proprietary publication; not open source) |
 
@@ -20,6 +20,8 @@ This is the technical book for **Native GUI**, a cross-platform GUI library for 
 that compiles one shared widget API down to genuine OS controls — real Win32 controls on
 Windows, real GTK4 controls on Linux, AppKit on macOS — plus a headless
 `Mock` backend that makes the whole widget graph testable without a display server.
+The same seam also carries a WebAssembly/HTML5 DOM lane and an in-development terminal
+(TUI) lane, documented in Chapter 41.
 
 The book's name comes from its subject. Every widget in this library is a **contract**:
 a promise that the same application code, written once against the shared model, is
@@ -32,7 +34,8 @@ capability system.
 
 - **Application developers** who want to ship a native desktop app in Rust and need a
   complete API guide.
-- **Contributors and backend engineers** working on Win32, GTK4, Cocoa, or Mock.
+- **Contributors and backend engineers** working on Win32, GTK4, Cocoa, WebAssembly,
+  the terminal lane, or Mock.
 - **Reviewers, testers, and release engineers** responsible for cross-platform evidence.
 - **Decision makers** evaluating native controls versus webview shells.
 
@@ -45,8 +48,8 @@ This book is continuously updated alongside the project. It is intentionally mai
 as plain Markdown so that it can be reviewed in the same pull requests as the code.
 
 - **Target length:** ≈ 500 pages (≈ 150,000 words at 300 words/page).
-- **Current progress:** 40 chapters, 6 appendices, front matter, and part
-  introductions across 55 content files. The measured word and page totals
+- **Current progress:** 41 chapters, 6 appendices, front matter, and part
+  introductions across 56 content files. The measured word and page totals
   live in [`meta/OUTLINE.md`](meta/OUTLINE.md); run
   `python scripts/check_book.py --pages` from the repository root for a fresh
   measurement. Earlier chapters have completed the 20-pass cadence and

@@ -120,6 +120,17 @@ The repository maps platform targets and backends to canonical cell identifiers 
 | `MATRIX-006` | macOS 14 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
 | `MATRIX-007` | macOS 14 / Apple Silicon | Cocoa | `cocoa-backend` | `L0`–`L4` | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`<br/>`cargo test --features cocoa-backend --test cocoa_contracts`<br/>`cargo check --examples --features cocoa-backend`<br/>`bash scripts/capture_macos_screenshots.sh`<br/>`python scripts/update_screenshot_gallery.py --verify` | JUnit XML<br/>`docs/screenshots/macos/**/*.png`<br/>`docs/screenshots/manifest.json` | **Live** (`L0` compile, `L1` unit, `L2` functional, `L3` live AppKit contracts & window smoke, `L4` 73/74 captures (98.6%); one unsupported Vulkan canvas cell, native MetalCanvas shipped) |
 
+Two lanes sit outside that numbered set. The WebAssembly lane has contract-level
+evidence but no `MATRIX` cell: `cargo test -p native-gui-web` runs its host suite,
+`cargo check --target wasm32-unknown-unknown -p native-gui-web --tests --example
+web_demo` is its `L0` gate, and `scripts/test_web_backend.sh` adds a browser suite when
+`wasm-pack` is installed. Its screenshot lane is marked *in development* at 18 of 74
+manifest entries. The terminal (TUI) lane has an in-development crate and a capture contract, but no
+numbered test cell, headless runner, or captures. Epic `B-1181` tracks both gaps through `B-1200`; until `B-1200`'s CI capture
+cell lands, treat Web and TUI evidence as local lanes rather than matrix rows. Chapter
+41 documents the Web backend and the terminal plan.
+
+
 The GTK contract suite also covers the Notepad resize path: its mapped client
 allocation becomes the layout root size, the editor expands to fill the remaining
 space, and flow children are not offset twice. The backend unit regression checks
@@ -517,6 +528,7 @@ When introducing a new operating system target, containerized runtime, or distin
 
 - The **Evidence Ladder** grades claims across five strict levels: `L0` (Compile), `L1` (Unit Semantics), `L2` (Mock Functional Flows), `L3` (Native Backend Smoke), and `L4` (Visual Ground Truth).
 - The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
+- The WebAssembly and terminal lanes sit outside that numbered set: Web has a host contract suite and a wasm32 compile gate but no `MATRIX` cell or CI capture job, and TUI has an in-development crate but no captures (`B-1181`…`B-1200`).
 - `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73/74 Cocoa screenshot examples captured (98.6%); one Vulkan canvas example is unsupported (with native MetalCanvas shipped under B-1155).
 - **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.

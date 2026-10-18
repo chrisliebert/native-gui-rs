@@ -302,7 +302,9 @@ not a lie.
 > `requestAnimationFrame`. DOM event listeners enqueue normalized `UiEvent` items into a
 > FIFO queue (`VecDeque<UiEvent>`), and each animation frame drains pending events,
 > invokes the application update function, updates CSS layout properties, and
-> cooperatively yields control back to the browser turn.
+> cooperatively yields control back to the browser turn. A terminal lane faces the
+> other extreme — no operating-system message pump at all — and would drive the same
+> queue from its own input loop; that lane is in development (`B-1183`, Chapter 41).
 
 The shared `Ui` normalizes `PointerDown`, `PointerMove`, and `PointerUp` once on
 the event-return path, before either method hands an event to application code.

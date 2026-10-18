@@ -34,8 +34,9 @@ You are implementing or extending a lane. Read:
 3. [Chapter 18 — The Mock Backend](../part-3-backends/ch-18-mock-backend.md) — the
    reference implementation and the test harness you will live in.
 4. Your lane's chapter: [Win32](../part-3-backends/ch-19-win32-backend.md),
-   [GTK4](../part-3-backends/ch-20-gtk-backend.md), or
-   [Cocoa](../part-3-backends/ch-21-cocoa-backend.md).
+   [GTK4](../part-3-backends/ch-20-gtk-backend.md),
+   [Cocoa](../part-3-backends/ch-21-cocoa-backend.md), or
+   [WebAssembly and the terminal](../part-3-backends/ch-41-wasm-and-tui.md).
 5. [Chapter 22 — Parity and Capabilities](../part-3-backends/ch-22-parity-and-capabilities.md)
    and [Chapter 23 — Porting a Widget End to End](../part-3-backends/ch-23-porting-a-widget.md).
 6. [Chapter 24 — The Test Matrix](../part-4-quality/ch-24-test-matrix.md) before your

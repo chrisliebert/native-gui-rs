@@ -13,7 +13,8 @@ human review process that closes the loop.
 - The capture pipeline: script → PNGs → manifest.
 - The manifest contract and the verifying script.
 - The gallery document and the examples index, and how they are generated.
-- Cross-platform capture: Windows, Linux, and macOS.
+- Cross-platform capture: Windows, Linux, macOS, and the WebAssembly lane, with the
+  terminal (TUI) lane in development but not yet captured.
 - The human review loop (the `gallery-review` workflow).
 - Accuracy in visual claims: pending states, captures vs ideals.
 
@@ -189,7 +190,7 @@ documented in Chapter 20 was caught: the click simply never arrived.
 The manifest is deliberately small and boring — a machine-readable claim list:
 
 - **one entry per example**, keyed by example name;
-- **platforms** mapping each desktop lane to its capture status;
+- **platforms** mapping each captured lane to its capture status;
 - **path** relative to `docs/` and **size_bytes** for captured cells;
 - consistency with the example set is *enforced*, so the manifest cannot quietly lie
   by omission.
@@ -197,8 +198,8 @@ The manifest is deliberately small and boring — a machine-readable claim list:
 The shared `docs/screenshots/manifest.json` inventories applications, demos, and
 widgets; `docs/screenshots/widgets/manifest.json` is the legacy GTK widget view.
 The generator reads the files on disk and produces these manifests. Consumers
-then use the recorded paths and statuses across the three desktop lanes
-(Windows, Linux, macOS).
+then use the recorded paths and statuses across the captured lanes
+(Windows, Linux, macOS, and Web).
 
 ## The gallery
 
@@ -206,7 +207,7 @@ One generated gallery plus focused companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
-| `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, and Linux |
+| `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows, macOS, Linux, Web, and TUI; TUI captures are pending |
 | `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
 | `gui_example_browser` | Newcomers | In-app launcher that reads `docs/screenshots/manifest.json` and each example's `//!` header, shows the host-preferred capture (falling back to another platform's), and launches the selection with `cargo run` |
 | `docs/reference/widget-reference.md` | API users | Hand-maintained visual reference with captioned previews reusing canonical screenshot assets |
@@ -306,8 +307,18 @@ Each lane has its own capture script because each OS has its own automation real
   display), grabs that window, and validates every saved PNG against the
   window's size before keeping it — a mismatch is deleted and reported. Its
   `--showcase` mode captures one PNG per tour step (see the previous section).
-
-## The human review loop
+- **Web**: `scripts/capture_web_screenshots.sh` builds `native-gui-web` for
+  `wasm32-unknown-unknown`, runs `wasm-bindgen`, serves `crates/native-gui-web/web`,
+  and captures headless Firefox frames into `docs/screenshots/web/{widgets,demos,apps}`.
+  The lane is marked *in development*: 18 of 74 manifest entries are captured, and
+  the widget frames come from the demo page's one-control scenes rather than the real
+  example builders (`B-1187`, `B-1189`, `B-1193`…`B-1195`).
+- **Terminal (TUI)**: the crate (`crates/native-gui-tui`) and capture contract exist;
+  the runner and capture script (`B-1188`, `B-1190`) do not. The contract fixes an
+  80 x 24 cell viewport rasterized at 8 x 16 px per cell to a 640 x 384 px PNG, with
+  the real example mounted in bare mode and `NATIVE_GUI_CAPTURE_READY` / `_WRITTEN`
+  lines marking settle and completion. `B-1191` has added the fifth gallery lane, so
+  every TUI cell currently renders as *in development* with no image.
 
 Pixels need eyes, and the project has a workflow for human review of capture sets —
 the `gallery-review` skill. Its discipline, which you should copy for your own
@@ -380,7 +391,10 @@ let a stale image speak for current code.
 
 - Capture is scripted per lane; Linux/GTK is the reference pipeline (Xvfb +
   imagemagick + manifest), Windows and macOS have their own scripts into the same
-  schema.
+  schema, and Web adds a headless-Firefox script into `docs/screenshots/web/`.
+- The Web lane is partial (18/74, *in development*) and the TUI lane has no captures;
+  both are tracked by `B-1181`…`B-1200`. A gallery row without an image is a pending
+  state, not a rendering claim.
 - The manifest is the claim list; `verify_screenshot_manifest.sh` enforces example ⇄
   capture ⇄ gallery consistency and distinguishes missing, blank, and drifted
   assets.

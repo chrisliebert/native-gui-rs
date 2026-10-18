@@ -2,6 +2,47 @@
 
 ## Maintenance updates
 
+### WebAssembly and terminal-lane coverage (2026-10-18 UTC)
+
+Trigger: user request to update the book for **WASM and TUI**, following the
+WebAssembly/HTML5 DOM substrate (`B-1166`…`B-1171`, `B-1180`) and the open TUI/WASM
+full-catalog capture epic (`B-1181`…`B-1200`).
+
+- Added `book/part-3-backends/ch-41-wasm-and-tui.md`: the browser as a native platform
+  (semantic HTML5 mapping for all 33 `WidgetKind` variants, with the two GPU kinds as
+  labeled placeholders and several setters still typed refusals), the cooperative `run_web` loop and why `wait_event`/`run_until_closed` do
+  not apply, DOM text measurement and CSS geometry, dialogs and 2D canvas, the evidence
+  tier (host contract suite, wasm32 L0 gate, 18/74 gallery lane), and the terminal lane
+  as **in development** (`crates/native-gui-tui` first cut with `snapshot_rgba`, the
+  landed `B-1182` capture contract, the `B-1191` fifth gallery lane, the `B-1184` full-catalog mapping, and the open
+  `B-1188` runner / `B-1190` capture rows).
+- Corrected the Web section in `book/part-3-backends/ch-22-parity-and-capabilities.md`:
+  replaced "all controls / zero-reflow / bisimulation" claims with the implemented
+  33-kind creation surface, the remaining setter refusals, the unrendered menu model, the `/local-storage`
+  `data_dir()` caveat, and the actual evidence tier.
+- Added the non-desktop evidence lanes and the TUI gap to
+  `book/part-4-quality/ch-24-test-matrix.md`, and the Web/TUI capture lanes to
+  `book/part-4-quality/ch-25-screenshots-visual-qa.md`.
+- Updated `book/part-1-foundations/ch-04-architecture.md`,
+  `book/part-3-backends/ch-17-backend-contract.md`, and
+  `book/part-6-contributing-and-future/ch-35-road-ahead.md` for the five implemented
+  lanes plus the in-development terminal lane; corrected the Road Ahead's shipped Web claim.
+- Updated `book/appendices/ap-c-feature-platform-matrix.md` (widget-family features,
+  Web status, TUI row), `book/appendices/ap-e-further-reading.md` (wasm-bindgen/web-sys
+  and Web commands), `book/SUMMARY.md`, `book/part-3-backends/00-part-intro.md`,
+  `book/front/01-preface.md`, `book/front/02-reading-paths.md`, `book/meta/STYLE.md`
+  (Web/TUI terminology), `book/meta/SOURCES.md` (new Chapter 41 row and related
+  source rows), `book/meta/OUTLINE.md`, `book/README.md`, `CHANGELOG.md`, and
+  `docs/quality/claim-evidence-ledger.md` (new CL-040/CL-041 rows for the Web and TUI
+  claims).
+- Re-measured with `python scripts/check_book.py --pages`: 56 files, 127,300 words,
+  **424.3 pp** (+3,793 words / +12.6 pp); Chapter 41 measures 9.6 pp.
+- Verified `python scripts/check_book.py --pages` (0 issues), `cargo test -p
+  native-gui-web` (15 passed), `cargo check --target wasm32-unknown-unknown -p
+  native-gui-web --tests --example web_demo` (clean), `cargo check --target
+  wasm32-unknown-unknown -p native-gui --features native-gui-web` (clean), and
+  `cargo test -p native-gui-tui` (9 passed).
+
 ### WebAssembly / HTML5 DOM monograph synchronization (2026-10-17 UTC)
 
 - Synchronized *The Native Contract* monograph with the WebAssembly / HTML5 DOM backend (`crates/native-gui-web`, Epic `B-1166`..`B-1171`):
