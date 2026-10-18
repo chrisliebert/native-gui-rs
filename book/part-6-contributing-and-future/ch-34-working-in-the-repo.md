@@ -61,7 +61,7 @@ reason it exists.
    silent no-ops (Chapter 5).
 3. **Additive changes.** Prefer new `WidgetKind` variants and `WidgetSpec` metadata
    over per-backend APIs; keep the public surface small and shared. *Why:* every
-   added public primitive multiplies across four lanes and the book.
+   added public primitive multiplies across four desktop parity lanes (and outward to Web and TUI) and the book.
 4. **Native examples plus headless tests.** One `gui_widget_<name>` example per
    capability; headless coverage lives in tests and walkthroughs. *Why:* examples
    are the runnable documentation; tests are the proof; conflating them produces

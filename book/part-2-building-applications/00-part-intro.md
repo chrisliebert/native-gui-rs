@@ -22,11 +22,14 @@ the order a real application needs them:
   painting.
 - **Chapters 15 and 16** finish the application with background work, persistence,
   and settings.
+- **Chapters 36 and 37** conclude application delivery with packaging, distribution,
+  and accessibility across desktop and extended substrates.
 
-Every chapter teaches through code that exists in `examples/` and names the file it
-draws from, so you can run the thing you just read about. When a chapter mentions a
-difference between backends, it appears as a **Platform note**; when a capability is
-partial, as an **Honesty** note with its backlog ID.
+Every chapter teaches through code that exists in `apps/native-gui-examples/examples/`
+(referenced throughout as `examples/...`) and names the file it draws from, so you can
+run the thing you just read about. When a chapter mentions a difference between
+backends, it appears as a **Platform note**; when a capability is partial, as an
+**Honesty** note with its backlog ID.
 
 **Chapters in this part:**
 
@@ -41,3 +44,5 @@ partial, as an **Honesty** note with its backlog ID.
 - [Chapter 14: Canvas, Surfaces, and Custom Painting](ch-14-canvas-and-painting.md)
 - [Chapter 15: Background Work and Async UI](ch-15-background-work.md)
 - [Chapter 16: Persistence and Settings](ch-16-persistence-settings.md)
+- [Chapter 36: Packaging, Distribution, and Shipping](ch-36-packaging-and-shipping.md)
+- [Chapter 37: Accessibility](ch-37-accessibility.md)
