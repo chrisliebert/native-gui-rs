@@ -233,11 +233,10 @@ that boundary).
 Beyond the widget grid, the gallery carries application captures — among them the
 Controls Lab, the interactive widget preview with a live event readout:
 
-![Controls Lab on Windows Win32](../../docs/screenshots/windows/apps/gui_controls_lab.png)
-![Controls Lab on macOS Cocoa](../../docs/screenshots/macos/apps/gui_controls_lab.png)
-![Controls Lab on Linux GTK4](../../docs/screenshots/linux/apps/gui_controls_lab.png)
-![Controls Lab on Web (WASM)](../../docs/screenshots/web/apps/gui_controls_lab.png)
-![Controls Lab on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_controls_lab.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Controls Lab on Windows Win32](../../docs/screenshots/windows/apps/gui_controls_lab.png)](../../docs/screenshots/windows/apps/gui_controls_lab.png)<br><sub>Win32 Native</sub> | [![Controls Lab on macOS Cocoa](../../docs/screenshots/macos/apps/gui_controls_lab.png)](../../docs/screenshots/macos/apps/gui_controls_lab.png)<br><sub>Cocoa AppKit</sub> | [![Controls Lab on Linux GTK4](../../docs/screenshots/linux/apps/gui_controls_lab.png)](../../docs/screenshots/linux/apps/gui_controls_lab.png)<br><sub>GTK4 Adwaita</sub> | [![Controls Lab on Web (WASM)](../../docs/screenshots/web/apps/gui_controls_lab.png)](../../docs/screenshots/web/apps/gui_controls_lab.png)<br><sub>HTML5 DOM</sub> | [![Controls Lab on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_controls_lab.png)](../../docs/screenshots/tui/apps/gui_controls_lab.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 25.2: The Controls Lab application across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI — the interactive widget preview with a live event readout entering the same gallery and manifest system (gui_controls_lab).*
 
 ## Action showcases: one capture per action

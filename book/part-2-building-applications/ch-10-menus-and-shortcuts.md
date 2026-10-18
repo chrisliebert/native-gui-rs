@@ -18,11 +18,10 @@ keyboard handlers will and will not observe.
 
 ## Menu identity
 
-![Native menu bar and shortcuts on Windows Win32](../../docs/screenshots/windows/widgets/gui_menu_example.png)
-![Native menu bar and shortcuts on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_menu_example.png)
-![Native menu bar and shortcuts on Linux GTK4](../../docs/screenshots/linux/widgets/gui_menu_example.png)
-![Native menu bar and shortcuts on Web (WASM)](../../docs/screenshots/web/demos/gui_menu_example.png)
-![Native menu bar and shortcuts on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_menu_example.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Native menu bar and shortcuts on Windows Win32](../../docs/screenshots/windows/widgets/gui_menu_example.png)](../../docs/screenshots/windows/widgets/gui_menu_example.png)<br><sub>Win32 Native</sub> | [![Native menu bar and shortcuts on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_menu_example.png)](../../docs/screenshots/macos/widgets/gui_menu_example.png)<br><sub>Cocoa AppKit</sub> | [![Native menu bar and shortcuts on Linux GTK4](../../docs/screenshots/linux/widgets/gui_menu_example.png)](../../docs/screenshots/linux/widgets/gui_menu_example.png)<br><sub>GTK4 Adwaita</sub> | [![Native menu bar and shortcuts on Web (WASM)](../../docs/screenshots/web/demos/gui_menu_example.png)](../../docs/screenshots/web/demos/gui_menu_example.png)<br><sub>HTML5 DOM</sub> | [![Native menu bar and shortcuts on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_menu_example.png)](../../docs/screenshots/tui/demos/gui_menu_example.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 10.1: Native menu bar, submenu, and accelerator presentation across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_menu_example).* 
 
 Menus are not widgets, and the library models them accordingly: three values cross
@@ -176,11 +175,10 @@ the model end to end — including each lane's answer for a runtime orientation
 switch — while Cocoa still refuses the kind with the typed
 `UnsupportedWidget("toolbar")` error until its composition lands (Chapter 5).
 
-![Native Toolbar on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)
-![Native Toolbar on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)
-![Native Toolbar on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)
-![Native Toolbar on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_toolbar.png)
-![Native Toolbar on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_toolbar.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Native Toolbar on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)<br><sub>Win32 Native</sub> | [![Native Toolbar on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)<br><sub>Cocoa AppKit</sub> | [![Native Toolbar on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)<br><sub>GTK4 Adwaita</sub> | [![Native Toolbar on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_toolbar.png)](../../docs/screenshots/web/widgets/gui_widget_toolbar.png)<br><sub>HTML5 DOM</sub> | [![Native Toolbar on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_toolbar.png)](../../docs/screenshots/tui/widgets/gui_widget_toolbar.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 10.2: Native toolbar strip composed across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI with checkable, radio, and push tools (gui_widget_toolbar).*
 
 ### State-dependent commands

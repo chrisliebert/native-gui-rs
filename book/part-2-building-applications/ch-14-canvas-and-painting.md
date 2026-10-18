@@ -18,11 +18,10 @@ beside ordinary controls.
 
 ## The retained scene: `CanvasScene`
 
-![Drawing Board on Windows Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)
-![Drawing Board on macOS Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)
-![Drawing Board on Linux GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)
-![Drawing Board on Web (WASM)](../../docs/screenshots/web/apps/gui_drawing_board.png)
-![Drawing Board on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_drawing_board.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Drawing Board on Windows Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)](../../docs/screenshots/windows/apps/gui_drawing_board.png)<br><sub>Win32 Native</sub> | [![Drawing Board on macOS Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)](../../docs/screenshots/macos/apps/gui_drawing_board.png)<br><sub>Cocoa AppKit</sub> | [![Drawing Board on Linux GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)](../../docs/screenshots/linux/apps/gui_drawing_board.png)<br><sub>GTK4 Adwaita</sub> | [![Drawing Board on Web (WASM)](../../docs/screenshots/web/apps/gui_drawing_board.png)](../../docs/screenshots/web/apps/gui_drawing_board.png)<br><sub>HTML5 DOM</sub> | [![Drawing Board on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_drawing_board.png)](../../docs/screenshots/tui/apps/gui_drawing_board.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 14.1: The Drawing Board example combines native platform controls with a Canvas drawing surface across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_drawing_board).* 
 
 A canvas scene is a **logical drawing surface** described as data:
@@ -212,11 +211,10 @@ match ui.vulkan_canvas_handle(canvas)? {
 }
 ```
 
-![Vulkan paint surface on Windows Win32](../../docs/screenshots/windows/widgets/gui_vulkan_paint.png)
-![Vulkan paint surface on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_gpu_paint.png)
-![Vulkan paint surface on Linux GTK4](../../docs/screenshots/linux/demos/gui_gpu_paint.png)
-![Vulkan paint surface on Web (WASM)](../../docs/screenshots/web/demos/gui_gpu_paint.png)
-![Vulkan paint surface on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_gpu_paint.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Vulkan paint surface on Windows Win32](../../docs/screenshots/windows/widgets/gui_vulkan_paint.png)](../../docs/screenshots/windows/widgets/gui_vulkan_paint.png)<br><sub>Win32 Vulkan</sub> | [![Vulkan paint surface on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_gpu_paint.png)](../../docs/screenshots/macos/widgets/gui_gpu_paint.png)<br><sub>Cocoa Metal</sub> | [![Vulkan paint surface on Linux GTK4](../../docs/screenshots/linux/demos/gui_gpu_paint.png)](../../docs/screenshots/linux/demos/gui_gpu_paint.png)<br><sub>GTK4 Vulkan</sub> | [![Vulkan paint surface on Web (WASM)](../../docs/screenshots/web/demos/gui_gpu_paint.png)](../../docs/screenshots/web/demos/gui_gpu_paint.png)<br><sub>Refusal Placeholder</sub> | [![Vulkan paint surface on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_gpu_paint.png)](../../docs/screenshots/tui/demos/gui_gpu_paint.png)<br><sub>Refusal Placeholder</sub> |
+
 *Figure 14.3: High-performance GPU canvas across five platforms: Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid (gui_gpu_paint).*
 
 The handle enum is the chapter's other big idea: **platform differences as data.**

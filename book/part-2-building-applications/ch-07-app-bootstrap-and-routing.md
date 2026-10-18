@@ -194,11 +194,10 @@ runners — `dispatch_events`, `dispatch_events_with`, `run_until_closed`,
 `run_until_closed_with`, `run_routed`, `dispatch_routed` — is cataloged with its
 ordering contracts in Chapter 9.
 
-![Declarative UI demo on Windows Win32](../../docs/screenshots/windows/widgets/gui_declarative_demo.png)
-![Declarative UI demo on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_declarative_demo.png)
-![Declarative UI demo on Linux GTK4](../../docs/screenshots/linux/widgets/gui_declarative_demo.png)
-![Declarative UI demo on Web (WASM)](../../docs/screenshots/web/demos/gui_declarative_demo.png)
-![Declarative UI demo on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_declarative_demo.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Declarative UI demo on Windows Win32](../../docs/screenshots/windows/widgets/gui_declarative_demo.png)](../../docs/screenshots/windows/widgets/gui_declarative_demo.png)<br><sub>Win32 Native</sub> | [![Declarative UI demo on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_declarative_demo.png)](../../docs/screenshots/macos/widgets/gui_declarative_demo.png)<br><sub>Cocoa AppKit</sub> | [![Declarative UI demo on Linux GTK4](../../docs/screenshots/linux/widgets/gui_declarative_demo.png)](../../docs/screenshots/linux/widgets/gui_declarative_demo.png)<br><sub>GTK4 Adwaita</sub> | [![Declarative UI demo on Web (WASM)](../../docs/screenshots/web/demos/gui_declarative_demo.png)](../../docs/screenshots/web/demos/gui_declarative_demo.png)<br><sub>HTML5 DOM</sub> | [![Declarative UI demo on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_declarative_demo.png)](../../docs/screenshots/tui/demos/gui_declarative_demo.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 7.2: Declarative UI application tree demonstrating typed routing and reactive bindings across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_declarative_demo).*
 
 ## `Bindings`: zero-churn idle frames

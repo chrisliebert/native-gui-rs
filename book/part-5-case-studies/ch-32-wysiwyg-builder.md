@@ -20,11 +20,10 @@ incremental adoption — appears in it at least once, solved and tested.
 
 ## The architecture
 
-![WYSIWYG builder on Windows Win32](../../docs/screenshots/windows/apps/gui_wysiwyg_editor.png)
-![WYSIWYG builder on macOS Cocoa](../../docs/screenshots/macos/apps/gui_wysiwyg_editor.png)
-![WYSIWYG builder on Linux GTK4](../../docs/screenshots/linux/apps/gui_wysiwyg_editor.png)
-![WYSIWYG builder on Web (WASM)](../../docs/screenshots/web/apps/gui_wysiwyg_editor.png)
-![WYSIWYG builder on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_wysiwyg_editor.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![WYSIWYG builder on Windows Win32](../../docs/screenshots/windows/apps/gui_wysiwyg_editor.png)](../../docs/screenshots/windows/apps/gui_wysiwyg_editor.png)<br><sub>Win32 Native</sub> | [![WYSIWYG builder on macOS Cocoa](../../docs/screenshots/macos/apps/gui_wysiwyg_editor.png)](../../docs/screenshots/macos/apps/gui_wysiwyg_editor.png)<br><sub>Cocoa AppKit</sub> | [![WYSIWYG builder on Linux GTK4](../../docs/screenshots/linux/apps/gui_wysiwyg_editor.png)](../../docs/screenshots/linux/apps/gui_wysiwyg_editor.png)<br><sub>GTK4 Adwaita</sub> | [![WYSIWYG builder on Web (WASM)](../../docs/screenshots/web/apps/gui_wysiwyg_editor.png)](../../docs/screenshots/web/apps/gui_wysiwyg_editor.png)<br><sub>HTML5 DOM</sub> | [![WYSIWYG builder on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_wysiwyg_editor.png)](../../docs/screenshots/tui/apps/gui_wysiwyg_editor.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 32.1: The WYSIWYG Builder's four-pane native interface across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_wysiwyg_editor).* 
 
 `docs/design/wysiwyg-editor-design.md` (with a five-year improvement plan and a generated

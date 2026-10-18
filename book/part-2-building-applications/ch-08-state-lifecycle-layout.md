@@ -351,25 +351,22 @@ normalized.
 > identical — the engine is shared — but *when* native layout runs differs, which
 > is why the layout-root mechanism exists at all.
 
-![Container directions layout on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_container_directions.png)
-![Container directions layout on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_container_directions.png)
-![Container directions layout on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_container_directions.png)
-![Container directions layout on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_container_directions.png)
-![Container directions layout on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_container_directions.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Container directions layout on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_container_directions.png)](../../docs/screenshots/windows/widgets/gui_widget_container_directions.png)<br><sub>Win32 Native</sub> | [![Container directions layout on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_container_directions.png)](../../docs/screenshots/macos/widgets/gui_widget_container_directions.png)<br><sub>Cocoa AppKit</sub> | [![Container directions layout on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_container_directions.png)](../../docs/screenshots/linux/widgets/gui_widget_container_directions.png)<br><sub>GTK4 Adwaita</sub> | [![Container directions layout on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_container_directions.png)](../../docs/screenshots/web/widgets/gui_widget_container_directions.png)<br><sub>HTML5 DOM</sub> | [![Container directions layout on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_container_directions.png)](../../docs/screenshots/tui/widgets/gui_widget_container_directions.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 8.2: Container layout with horizontal and vertical stacking across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_container_directions).*
 
-![Scrollable container viewport on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)
-![Scrollable container viewport on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_container_scroll.png)
-![Scrollable container viewport on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_container_scroll.png)
-![Scrollable container viewport on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_container_scroll.png)
-![Scrollable container viewport on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_container_scroll.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Scrollable container viewport on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)<br><sub>Win32 Native</sub> | [![Scrollable container viewport on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/macos/widgets/gui_widget_container_scroll.png)<br><sub>Cocoa AppKit</sub> | [![Scrollable container viewport on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/linux/widgets/gui_widget_container_scroll.png)<br><sub>GTK4 Adwaita</sub> | [![Scrollable container viewport on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/web/widgets/gui_widget_container_scroll.png)<br><sub>HTML5 DOM</sub> | [![Scrollable container viewport on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/tui/widgets/gui_widget_container_scroll.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 8.3: Scrollable container viewport with native scroll bars across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_container_scroll).*
 
-![Split pane container on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png)
-![Split pane container on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_split_pane.png)
-![Split pane container on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_split_pane.png)
-![Split pane container on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_split_pane.png)
-![Split pane container on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_split_pane.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Split pane container on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png)](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png)<br><sub>Win32 Native</sub> | [![Split pane container on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_split_pane.png)](../../docs/screenshots/macos/widgets/gui_widget_split_pane.png)<br><sub>Cocoa AppKit</sub> | [![Split pane container on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_split_pane.png)](../../docs/screenshots/linux/widgets/gui_widget_split_pane.png)<br><sub>GTK4 Adwaita</sub> | [![Split pane container on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_split_pane.png)](../../docs/screenshots/web/widgets/gui_widget_split_pane.png)<br><sub>HTML5 DOM</sub> | [![Split pane container on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_split_pane.png)](../../docs/screenshots/tui/widgets/gui_widget_split_pane.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 8.4: Split pane layout container with draggable pane divider across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_split_pane).*
 
 ## The sync discipline

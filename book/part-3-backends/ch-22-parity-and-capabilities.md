@@ -57,18 +57,16 @@ flowchart TD
 Point 2 is easiest to see in practice: the figures below show the same example
 binaries running across all five platforms (Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI).
 
-![Button on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_button.png)
-![Button on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_button.png)
-![Button on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_button.png)
-![Button on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_button.png)
-![Button on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_button.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Button on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_button.png)](../../docs/screenshots/windows/widgets/gui_widget_button.png)<br><sub>Win32 Native</sub> | [![Button on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_button.png)](../../docs/screenshots/macos/widgets/gui_widget_button.png)<br><sub>Cocoa AppKit</sub> | [![Button on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_button.png)](../../docs/screenshots/linux/widgets/gui_widget_button.png)<br><sub>GTK4 Adwaita</sub> | [![Button on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_button.png)](../../docs/screenshots/web/widgets/gui_widget_button.png)<br><sub>HTML5 DOM</sub> | [![Button on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_button.png)](../../docs/screenshots/tui/widgets/gui_widget_button.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 22.2: The same gui_widget_button example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI: one shared API, authentic per-platform styling (gui_widget_button).*
 
-![Slider on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_slider.png)
-![Slider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_slider.png)
-![Slider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_slider.png)
-![Slider on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_slider.png)
-![Slider on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_slider.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Slider on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_slider.png)](../../docs/screenshots/windows/widgets/gui_widget_slider.png)<br><sub>Win32 Native</sub> | [![Slider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_slider.png)](../../docs/screenshots/macos/widgets/gui_widget_slider.png)<br><sub>Cocoa AppKit</sub> | [![Slider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_slider.png)](../../docs/screenshots/linux/widgets/gui_widget_slider.png)<br><sub>GTK4 Adwaita</sub> | [![Slider on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_slider.png)](../../docs/screenshots/web/widgets/gui_widget_slider.png)<br><sub>HTML5 DOM</sub> | [![Slider on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_slider.png)](../../docs/screenshots/tui/widgets/gui_widget_slider.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 22.3: The same gui_widget_slider example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI: the classic trackbar, Aqua slider, and Adwaita scale, all driving the same ValueChanged contract (gui_widget_slider).*
 
 ## The Web and terminal lanes

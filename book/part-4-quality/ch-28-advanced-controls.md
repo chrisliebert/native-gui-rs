@@ -87,11 +87,10 @@ One capability family already ships an inspector you can run: the `gui_access`
 example renders the shared role/state model as a live readout of every control in
 its window.
 
-![Accessibility inspector readout on Windows Win32](../../docs/screenshots/windows/widgets/gui_access.png)
-![Accessibility inspector readout on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_access.png)
-![Accessibility inspector readout on Linux GTK4](../../docs/screenshots/linux/widgets/gui_access.png)
-![Accessibility inspector readout on Web (WASM)](../../docs/screenshots/web/demos/gui_access.png)
-![Accessibility inspector readout on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_access.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Accessibility inspector readout on Windows Win32](../../docs/screenshots/windows/widgets/gui_access.png)](../../docs/screenshots/windows/widgets/gui_access.png)<br><sub>Win32 Native</sub> | [![Accessibility inspector readout on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_access.png)](../../docs/screenshots/macos/widgets/gui_access.png)<br><sub>Cocoa AppKit</sub> | [![Accessibility inspector readout on Linux GTK4](../../docs/screenshots/linux/widgets/gui_access.png)](../../docs/screenshots/linux/widgets/gui_access.png)<br><sub>GTK4 Adwaita</sub> | [![Accessibility inspector readout on Web (WASM)](../../docs/screenshots/web/demos/gui_access.png)](../../docs/screenshots/web/demos/gui_access.png)<br><sub>HTML5 DOM</sub> | [![Accessibility inspector readout on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_access.png)](../../docs/screenshots/tui/demos/gui_access.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 28.1: The gui_access example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI — accessible names, roles, and state rendered from the shared model as a live inspector readout (CAP-001) (gui_access).*
 
 ## Async semantics: `OperationId`, `DecisionToken`
@@ -356,11 +355,10 @@ While the advanced families land, the base controls stay the acceptance floor fo
 every lane — the spin-control example exercises value, step, and formatted-display
 semantics through the shared model:
 
-![Spin control on Windows Win32](../../docs/screenshots/windows/widgets/gui_spin_control.png)
-![Spin control on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_spin_control.png)
-![Spin control on Linux GTK4](../../docs/screenshots/linux/widgets/gui_spin_control.png)
-![Spin control on Web (WASM)](../../docs/screenshots/web/demos/gui_spin_control.png)
-![Spin control on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_spin_control.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Spin control on Windows Win32](../../docs/screenshots/windows/widgets/gui_spin_control.png)](../../docs/screenshots/windows/widgets/gui_spin_control.png)<br><sub>Win32 Native</sub> | [![Spin control on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_spin_control.png)](../../docs/screenshots/macos/widgets/gui_spin_control.png)<br><sub>Cocoa AppKit</sub> | [![Spin control on Linux GTK4](../../docs/screenshots/linux/widgets/gui_spin_control.png)](../../docs/screenshots/linux/widgets/gui_spin_control.png)<br><sub>GTK4 Adwaita</sub> | [![Spin control on Web (WASM)](../../docs/screenshots/web/demos/gui_spin_control.png)](../../docs/screenshots/web/demos/gui_spin_control.png)<br><sub>HTML5 DOM</sub> | [![Spin control on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_spin_control.png)](../../docs/screenshots/tui/demos/gui_spin_control.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 28.2: The gui_spin_control example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI — value/step semantics with a formatted display, exercised through the shared model (gui_spin_control).*
 
 ## Reading the labels
