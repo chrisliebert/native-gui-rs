@@ -40,7 +40,7 @@ The users table on first launch, with the table list, schema details, and the fi
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_sqlite_explorer/overview.png"><img src="../screenshots/windows/showcase/gui_sqlite_explorer/overview.png" width="480" alt="SQLite Explorer: Database overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/overview.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/overview.png" width="480" alt="SQLite Explorer: Database overview (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_sqlite_explorer/overview.png"><img src="../screenshots/windows/showcase/gui_sqlite_explorer/overview.png" width="800" alt="SQLite Explorer: Database overview (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/overview.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/overview.png" width="800" alt="SQLite Explorer: Database overview (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="browse-table"></a>
 
@@ -52,7 +52,7 @@ Picking a table shows its schema and runs SELECT * on it.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/browse-table.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/browse-table.png" width="480" alt="SQLite Explorer: Browse a table (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/browse-table.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/browse-table.png" width="800" alt="SQLite Explorer: Browse a table (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="open-sample"></a>
 
@@ -64,7 +64,7 @@ Reloads the bundled sample database and returns to the first table.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/open-sample.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/open-sample.png" width="480" alt="SQLite Explorer: Open sample database (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/open-sample.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/open-sample.png" width="800" alt="SQLite Explorer: Open sample database (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="refresh"></a>
 
@@ -76,7 +76,7 @@ Re-reads the schema and re-runs the current query from the first page.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/refresh.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/refresh.png" width="480" alt="SQLite Explorer: Refresh data (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/refresh.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/refresh.png" width="800" alt="SQLite Explorer: Refresh data (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="export-csv"></a>
 
@@ -88,7 +88,7 @@ Writes every matched row, in display order, to a CSV file and reports the path.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/export-csv.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/export-csv.png" width="480" alt="SQLite Explorer: Export results as CSV (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/export-csv.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/export-csv.png" width="800" alt="SQLite Explorer: Export results as CSV (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="schema-details"></a>
 
@@ -100,7 +100,7 @@ Column names, types, keys, and foreign keys for the selected table.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/schema-details.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/schema-details.png" width="480" alt="SQLite Explorer: Schema details (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/schema-details.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/schema-details.png" width="800" alt="SQLite Explorer: Schema details (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="er-diagram"></a>
 
@@ -112,7 +112,7 @@ The entity-relationship diagram of the whole database, with primary keys and for
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png" width="480" alt="SQLite Explorer: ER diagram (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png" width="800" alt="SQLite Explorer: ER diagram (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="select-all"></a>
 
@@ -124,7 +124,7 @@ Replaces the query with SELECT * for the selected table and runs it.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/select-all.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/select-all.png" width="480" alt="SQLite Explorer: SELECT * on the selected table (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/select-all.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/select-all.png" width="800" alt="SQLite Explorer: SELECT * on the selected table (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="pragma-info"></a>
 
@@ -136,7 +136,7 @@ SQLite's column metadata for the selected table, as a result set.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/pragma-info.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/pragma-info.png" width="480" alt="SQLite Explorer: PRAGMA table_info (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/pragma-info.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/pragma-info.png" width="800" alt="SQLite Explorer: PRAGMA table_info (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="run-query"></a>
 
@@ -148,7 +148,7 @@ A filtered, ordered SELECT typed into the editor and executed read-only.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/run-query.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/run-query.png" width="480" alt="SQLite Explorer: Run a custom query (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/run-query.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/run-query.png" width="800" alt="SQLite Explorer: Run a custom query (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="clear-query"></a>
 
@@ -160,7 +160,7 @@ Empties the query editor and keeps the previous results on screen.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/clear-query.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/clear-query.png" width="480" alt="SQLite Explorer: Clear the query editor (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/clear-query.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/clear-query.png" width="800" alt="SQLite Explorer: Clear the query editor (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="cancel-query"></a>
 
@@ -172,7 +172,7 @@ Signals the running query to stop; the status bar confirms the cancellation.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/cancel-query.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/cancel-query.png" width="480" alt="SQLite Explorer: Cancel a query (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/cancel-query.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/cancel-query.png" width="800" alt="SQLite Explorer: Cancel a query (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="sample-join"></a>
 
@@ -184,7 +184,7 @@ Orders joined to the customers who placed them.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/sample-join.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/sample-join.png" width="480" alt="SQLite Explorer: Sample join (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/sample-join.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/sample-join.png" width="800" alt="SQLite Explorer: Sample join (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="sample-tricky"></a>
 
@@ -196,7 +196,7 @@ Bracketed, quoted, and back-ticked identifiers with Unicode data, quoted correct
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/sample-tricky.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/sample-tricky.png" width="480" alt="SQLite Explorer: Tricky identifiers (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/sample-tricky.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/sample-tricky.png" width="800" alt="SQLite Explorer: Tricky identifiers (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="next-page"></a>
 
@@ -208,7 +208,7 @@ Page two of the 79 order line items.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/next-page.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/next-page.png" width="480" alt="SQLite Explorer: Next page (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/next-page.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/next-page.png" width="800" alt="SQLite Explorer: Next page (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="last-page"></a>
 
@@ -220,7 +220,7 @@ Jumps to the final, partially filled page.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/last-page.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/last-page.png" width="480" alt="SQLite Explorer: Last page (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/last-page.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/last-page.png" width="800" alt="SQLite Explorer: Last page (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="previous-page"></a>
 
@@ -232,7 +232,7 @@ Steps back one page from the end.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/previous-page.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/previous-page.png" width="480" alt="SQLite Explorer: Previous page (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/previous-page.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/previous-page.png" width="800" alt="SQLite Explorer: Previous page (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="first-page"></a>
 
@@ -244,7 +244,7 @@ Returns to the first page from deep in the result set.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/first-page.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/first-page.png" width="480" alt="SQLite Explorer: First page (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/first-page.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/first-page.png" width="800" alt="SQLite Explorer: First page (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="page-size"></a>
 
@@ -256,7 +256,7 @@ Switches from 10 to 25 rows per page.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/page-size.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/page-size.png" width="480" alt="SQLite Explorer: Cycle page size (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/page-size.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/page-size.png" width="800" alt="SQLite Explorer: Cycle page size (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="sort-column"></a>
 
@@ -268,7 +268,7 @@ Clicking the price header sorts the catalogue by price.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/sort-column.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/sort-column.png" width="480" alt="SQLite Explorer: Sort by a column (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/sort-column.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/sort-column.png" width="800" alt="SQLite Explorer: Sort by a column (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="about"></a>
 
@@ -280,4 +280,4 @@ Product and database summary in the status bar.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/about.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/about.png" width="480" alt="SQLite Explorer: About (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_sqlite_explorer/about.png"><img src="../screenshots/macos/showcase/gui_sqlite_explorer/about.png" width="800" alt="SQLite Explorer: About (macOS)"></a> | *Pending capture (GTK4)* |

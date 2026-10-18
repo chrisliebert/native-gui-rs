@@ -245,24 +245,31 @@ Two subtleties from real use (both are in the file manager's history):
 Menus are fully testable on Mock: create, attach, and selection events are all
 recorded/dispatched in-memory. The repository's pattern:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
-let mut ui = Ui::new(MockBackend::default());
-let window = ui.create(WidgetKind::Window, Some("App"))?;
-let menu = ui.create_menu()?;
-let file = ui.add_submenu(menu, "File")?;
-let quit = ui.add_menu_item(file, "Quit")?;
-ui.attach_menu_to_window(window, menu)?;
+use native_gui::backend::mock::MockBackend;
+use native_gui::{Ui, UiEvent, WidgetKind};
 
-// Simulate the platform reporting the selection, then dispatch it:
-ui.backend_mut()
-    .push_event(UiEvent::MenuItemSelected { menu_id: file, item_id: quit });
-let mut quit_seen = false;
-ui.dispatch_events(|event| {
-    if let UiEvent::MenuItemSelected { item_id, .. } = event {
-        quit_seen = item_id == quit;
-    }
-})?;
-assert!(quit_seen, "the Quit item must route to its handler");
+fn main() -> native_gui::GuiResult<()> {
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui.create(WidgetKind::Window, Some("App"))?;
+    let menu = ui.create_menu()?;
+    let file = ui.add_submenu(menu, "File")?;
+    let quit = ui.add_menu_item(file, "Quit")?;
+    ui.attach_menu_to_window(window, menu)?;
+
+    // Simulate the platform reporting the selection, then dispatch it:
+    ui.backend_mut()
+        .push_event(UiEvent::MenuItemSelected { menu_id: file, item_id: quit });
+    let mut quit_seen = false;
+    ui.dispatch_events(|event| {
+        if let UiEvent::MenuItemSelected { item_id, .. } = event {
+            quit_seen = item_id == quit;
+        }
+    })?;
+    assert!(quit_seen, "the Quit item must route to its handler");
+    Ok(())
+}
 ```
 
 Chapter 24 places this idiom in the wider test matrix; the takeaway here is that

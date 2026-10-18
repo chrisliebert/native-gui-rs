@@ -27,24 +27,32 @@ beside ordinary controls.
 
 A canvas scene is a **logical drawing surface** described as data:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
-use native_gui::{CanvasPrimitive, CanvasRect, CanvasScene, Color};
+use native_gui::backend::mock::MockBackend;
+use native_gui::{CanvasPrimitive, CanvasRect, CanvasScene, Color, Ui, WidgetKind};
 
-let mut scene = CanvasScene::new(720.0, 480.0);      // logical size
-scene.primitives.push(CanvasPrimitive::Rect {
-    rect: CanvasRect { x: 40, y: 40, width: 200, height: 120 },
-    fill: Some(Color::rgb(0x4D, 0x9B, 0xE6)),
-    stroke: Some(Color::rgb(0x1F, 0x1F, 0x1F)),
-    stroke_width: 2,
-});
-scene.primitives.push(CanvasPrimitive::Line {
-    from: (0, 0), to: (720, 480), color: Color::rgb(0xB0, 0x2A, 0x2A), width: 1,
-});
-scene.primitives.push(CanvasPrimitive::Text {
-    pos: (48, 56), text: "Hello, canvas".into(), color: Color::rgb(0x1F, 0x1F, 0x1F), size: 14,
-});
+fn main() -> native_gui::GuiResult<()> {
+    let mut ui = Ui::new(MockBackend::default());
+    let canvas = ui.create(WidgetKind::Canvas, None)?;
 
-ui.set_canvas_scene(canvas, &scene)?;
+    let mut scene = CanvasScene::new(720.0, 480.0);      // logical size
+    scene.primitives.push(CanvasPrimitive::Rect {
+        rect: CanvasRect { x: 40, y: 40, width: 200, height: 120 },
+        fill: Some(Color::rgb(0x4D, 0x9B, 0xE6)),
+        stroke: Some(Color::rgb(0x1F, 0x1F, 0x1F)),
+        stroke_width: 2,
+    });
+    scene.primitives.push(CanvasPrimitive::Line {
+        from: (0, 0), to: (720, 480), color: Color::rgb(0xB0, 0x2A, 0x2A), width: 1,
+    });
+    scene.primitives.push(CanvasPrimitive::Text {
+        pos: (48, 56), text: "Hello, canvas".into(), color: Color::rgb(0x1F, 0x1F, 0x1F), size: 14,
+    });
+
+    ui.set_canvas_scene(canvas, &scene)?;
+    Ok(())
+}
 ```
 
 Four primitive types exist: **Rect** (fill + optional stroke), **Line**, **Text**,

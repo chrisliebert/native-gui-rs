@@ -107,24 +107,28 @@ unsupported (`ui_motion`), and animated-image playback remains B-1051.
 You advance Mock time explicitly, without sleeping. This verified fragment
 mirrors `crates/native-gui-core/src/timer.rs`:
 
+<!-- sample: standalone crate=native-gui -->
 ```rust
 use std::time::Duration;
 use native_gui::{TimerSpec, Ui, UiEvent};
 use native_gui::backend::mock::MockBackend;
 
-let mut ui = Ui::new(MockBackend::default());
-let timer = ui.start_timer(TimerSpec {
-    first_delay: Duration::from_millis(10),
-    interval: Some(Duration::from_millis(10)),
-    coalesce: true,
-})?;
-ui.backend_mut().advance_time(Duration::from_millis(35))?;
-assert_eq!(ui.poll_event()?, Some(UiEvent::TimerFired {
-    timer,
-    elapsed: Duration::from_millis(35),
-    missed: 2,
-}));
-ui.cancel_timer(timer)?;
+fn main() -> native_gui::GuiResult<()> {
+    let mut ui = Ui::new(MockBackend::default());
+    let timer = ui.start_timer(TimerSpec {
+        first_delay: Duration::from_millis(10),
+        interval: Some(Duration::from_millis(10)),
+        coalesce: true,
+    })?;
+    ui.backend_mut().advance_time(Duration::from_millis(35))?;
+    assert_eq!(ui.poll_event()?, Some(UiEvent::TimerFired {
+        timer,
+        elapsed: Duration::from_millis(35),
+        missed: 2,
+    }));
+    ui.cancel_timer(timer)?;
+    Ok(())
+}
 ```
 
 `elapsed` measures time from the start; `missed` excludes the delivered fire.

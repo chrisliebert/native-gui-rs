@@ -2,6 +2,16 @@
 
 ## Maintenance updates
 
+### Pass 102 — Crate-backed standalone sample expansion (2026-10-18 UTC)
+
+Trigger: B-1271 (BOOK-014); expanding crate-backed standalone sample coverage across *The Native Contract* from 2 to 31 verified programs compiled via `check_book_samples.py --compile`.
+
+- **Crate-Backed Standalone Listings:** Tagged 29 additional high-value, illustrative code listings across Chapters 1-41 with `<!-- sample: standalone crate=native-gui -->` (Chapters 3, 5, 6, 7, 8, 10, 12, 13, 18, 21, 24, 28, 30, 32, 37, 38, 39).
+- **Compilation Invariance:** All 31 standalone listings compile cleanly with zero errors inside throwaway Cargo projects depending on `native-gui` and verify in 1.2s.
+- **Windows Path Separator Support:** Enhanced `scripts/check_book_samples.py` regex `r"(?:src[/\\]bin[/\\])?(sample_\d+)\.rs:..."` to match short compiler diagnostics across Windows and Unix path conventions.
+
+Verification: `python scripts/check_book_samples.py --compile` (31 standalone crate-backed programs verified with zero failures), `python scripts/check_all.py` (26/26 passed), `python scripts/check_book.py` (0 issues).
+
 ### Five-platform visual parity synchronization (2026-10-18 UTC)
 
 Trigger: Web (WASM) and TUI backend visual evidence landing; resynchronizing all comparison figures, tables, and references across *The Native Contract* and reference documentation to 5-platform visual parity (Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid).
