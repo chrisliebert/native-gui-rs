@@ -23,6 +23,15 @@ from pathlib import Path
 from typing import Any
 
 CONTRACT_ID = "BENCH-001/1.0.0"
+#: Additive 1.1.0 analysis section frozen by B-1235.
+PREREGISTRATION_KEY = "analysis_pre_registration"
+PREREGISTRATION_SCHEMA = "BENCH-001/preregistration/1"
+#: Dedicated per-host A/A null-pair calibration schema.
+AA_SCHEMA = "BENCH-001/aa-calibration/1"
+AA_MIN_PAIRS = 20
+MDE_ALPHA = 0.05
+MDE_POWER = 0.8
+MDE_METHOD = "paired-normal-approximation"
 #: The frozen contract files this tool pins, in the order the block is printed.
 CONTRACT_FILES = ("contract-v1.md", "contract-v1.json")
 #: Pinned SHA-256 digests of the frozen BENCH-001 contract.
@@ -35,8 +44,8 @@ CONTRACT_FILES = ("contract-v1.md", "contract-v1.json")
 #: report, so drift is caught before a campaign. Procedure:
 #: scripts/benchmarks/reporting/README.md, "Re-pinning the frozen contract".
 FROZEN_HASHES = {
-    "contract-v1.md": "3b4c13c7a2cc7b8ae009dae3a21020c8acef8b0fae9c58ef690490cc6c831756",
-    "contract-v1.json": "3722be7bc32e324365bd852b8c426501ba9883c8c219a50ddfe1dcc89fd8378a",
+    "contract-v1.md": "5b48726082000d81d9b9185b1b69d7e4457ec02c08fb02e4cca0462a4c1da889",
+    "contract-v1.json": "5bc6426f50d93f55964b22f86ba87dba4562856ed64f113f77493bff9542b284",
 }
 REPIN_COMMAND = "python3 scripts/benchmarks/reporting/report.py --print-hashes"
 ROOT = Path(__file__).resolve().parents[3]
@@ -176,6 +185,79 @@ def load_contract(directory: Path) -> dict[str, Any]:
     return json.loads((directory / "contract-v1.json").read_bytes())
 
 
+def load_aa_calibration(path: Path, host: dict[str, Any]) -> dict[str, Any]:
+    """Validate a dedicated A/A calibration artifact against the bundle host."""
+    data = path.read_bytes()
+    calibration = parse_json(data)
+    keys(calibration, {"schema", "synthetic", "host", "conditions", "pairs"},
+         "A/A calibration")
+    if calibration["schema"] != AA_SCHEMA:
+        raise ValidationError("unknown A/A calibration schema")
+    if type(calibration["synthetic"]) is not bool:
+        raise ValidationError("A/A calibration.synthetic: expected boolean")
+    keys(calibration["host"], HOST, "A/A calibration host")
+    if calibration["host"] != host:
+        raise ValidationError(
+            "A/A calibration host metadata differs from the bundle host")
+    text(calibration["conditions"], "A/A calibration.conditions")
+    if not isinstance(calibration["pairs"], list):
+        raise ValidationError("A/A calibration.pairs: expected array")
+    pairs = []
+    for index, entry in enumerate(calibration["pairs"]):
+        keys(entry, {"block", "framework", "first", "second"},
+             f"A/A pair {index}")
+        integer(entry["block"], f"A/A pair {index}.block")
+        text(entry["framework"], f"A/A pair {index}.framework")
+        pairs.append((number(entry["first"], f"A/A pair {index}.first"),
+                      number(entry["second"], f"A/A pair {index}.second")))
+    result = aa_noise(pairs, calibration["host"],
+                      source="measured-aa-calibration")
+    result["conditions"] = calibration["conditions"]
+    result["input_sha256"] = digest(data)
+    if calibration["synthetic"]:
+        result["status"] = "synthetic-fixture"
+        result["reason"] = ("synthetic A/A pairs are schema/math fixtures, "
+                            "not host evidence")
+    return result
+
+
+def preregistration_payload(contract: dict[str, Any]) -> dict[str, Any]:
+    """The exact pre-registered fields covered by `manifest_sha256`."""
+    section = contract.get(PREREGISTRATION_KEY)
+    if not isinstance(section, dict):
+        raise ValidationError(
+            f"contract lacks the additive {PREREGISTRATION_KEY} section")
+    scope = section.get("hash_scope")
+    if (not isinstance(scope, list) or not scope
+            or any(not isinstance(name, str) or not name for name in scope)
+            or "manifest_sha256" in scope):
+        raise ValidationError(
+            f"{PREREGISTRATION_KEY}.hash_scope: expected a nonempty key list "
+            "that excludes manifest_sha256")
+    missing = [name for name in scope if name not in section]
+    if missing:
+        raise ValidationError(
+            f"{PREREGISTRATION_KEY}.hash_scope: missing fields={missing}")
+    return {name: section[name] for name in scope}
+
+
+def preregistration_sha256(contract: dict[str, Any]) -> str:
+    """SHA-256 over canonical JSON of the frozen manifest projection."""
+    return digest(canonical(preregistration_payload(contract)))
+
+
+def verify_preregistration(contract: dict[str, Any]) -> str:
+    """Return the verified manifest digest or reject a drifted/missing pin."""
+    section = contract.get(PREREGISTRATION_KEY)
+    expected = preregistration_sha256(contract)
+    pinned = section.get("manifest_sha256") if isinstance(section, dict) else None
+    if pinned != expected:
+        raise ValidationError(
+            "pre-registration manifest hash mismatch: "
+            f"pinned {pinned!r} actual {expected}")
+    return expected
+
+
 def expanded_order(frameworks: list[str], block: int, session: int) -> list[str]:
     mask = (1 << 64) - 1
     state = ((770 ^ ((block * 6364136223846793005) & mask))
@@ -239,21 +321,114 @@ def lifecycle_slope(values: list[float]) -> float:
                          (index - center) ** 2 for index in range(len(values)))
 
 
-def metrics(native-gui: float, comparator: float, kpi: dict[str, Any]) -> dict[str, Any]:
-    delta = native-gui - comparator
+def paired_mde(pairs: list[tuple[float, float]], alpha: float = MDE_ALPHA,
+               power: float = MDE_POWER) -> dict[str, Any]:
+    """80%-power paired-design MDE from whole-block differences.
+
+    Sensitivity statement only: inference remains the seeded paired
+    randomization test. `relative` is filled by the caller that knows the
+    comparator point estimate.
+    """
+    result: dict[str, Any] = {
+        "method": MDE_METHOD, "alpha": alpha, "power": power,
+        "blocks": len(pairs), "sd": None, "multiplier": None,
+        "absolute": None, "relative": None, "reason": None,
+    }
+    if len(pairs) < 2:
+        result["reason"] = "fewer than 2 paired blocks"
+        return result
+    differences = [left - right for left, right in pairs]
+    sd = statistics.stdev(differences)
+    if sd == 0:
+        result["sd"] = 0.0
+        result["reason"] = "zero standard deviation: no finite MDE"
+        return result
+    normal = statistics.NormalDist()
+    multiplier = normal.inv_cdf(1 - alpha / 2) + normal.inv_cdf(power)
+    result.update(sd=sd, multiplier=multiplier,
+                  absolute=multiplier * sd / math.sqrt(len(pairs)))
+    return result
+
+
+def aa_noise(pairs: list[tuple[float, float]], host: dict[str, Any] | None = None,
+             minimum: int = AA_MIN_PAIRS,
+             source: str = "measured-aa-calibration") -> dict[str, Any]:
+    """Per-host A/A null-pair noise from independent identical-condition pairs.
+
+    The floor is the nearest-rank 95th percentile of absolute relative pair
+    differences. Fewer than `minimum` valid pairs yields no numeric floor.
+    """
+    absolute: list[float] = []
+    relative: list[float] = []
+    skipped = 0
+    for index, pair in enumerate(pairs):
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise ValidationError(f"A/A pair {index}: expected a two-value tuple")
+        left = number(pair[0], f"A/A pair {index} first")
+        right = number(pair[1], f"A/A pair {index} second")
+        midpoint = (left + right) / 2
+        if midpoint <= 0:
+            skipped += 1
+            continue
+        absolute.append(abs(left - right))
+        relative.append(abs(left - right) / midpoint)
+    result: dict[str, Any] = {
+        "schema": "BENCH-001/aa-noise/1", "source": source,
+        "relative_pair_difference": "|a-b|/((a+b)/2)",
+        "pairs": len(relative), "required_pairs": minimum,
+        "skipped_pairs": skipped, "host": host,
+    }
+    if len(relative) < minimum:
+        result.update(
+            status="insufficient-pairs", relative_p95=None,
+            relative_median=None, relative_max=None, absolute_p95=None,
+            reason=f"{len(relative)} valid pair(s) < {minimum} required; "
+                   "no A/A noise floor is inferred")
+        return result
+    result.update(
+        status="measured" if source == "measured-aa-calibration" else "proxy",
+        relative_p95=nearest_rank(relative, 0.95),
+        relative_median=statistics.median(relative),
+        relative_max=max(relative),
+        absolute_p95=nearest_rank(absolute, 0.95))
+    return result
+
+
+def within_cell_aa_pairs(attempts: list[dict[str, Any]],
+                         session: str) -> list[tuple[float, float]]:
+    """Null pairs from adjacent measured blocks of one identical configuration.
+
+    This is a within-run repeatability proxy from the raw data, not a substitute
+    for a pre-campaign A/A calibration measured on the scoring host.
+    """
+    values: dict[int, float] = {}
+    for item in attempts:
+        record = item.get("record", {})
+        if (record.get("session") == session
+                and record.get("status") == "measured" and not item.get("issues")):
+            block = record.get("block")
+            value = record.get("value")
+            if type(block) is int and block >= 0 and isinstance(value, (int, float)):
+                values[block] = float(value)
+    return [(values[block], values[block + 1]) for block in sorted(values)
+            if block % 2 == 0 and block + 1 in values]
+
+
+def metrics(native_gui: float, comparator: float, kpi: dict[str, Any]) -> dict[str, Any]:
+    delta = native_gui - comparator
     direction = kpi["direction"]
-    benefit = comparator - native-gui if direction == "lower" else delta
+    benefit = comparator - native_gui if direction == "lower" else delta
     duration = kpi["id"] in {"startup", "visible_latency", "task",
                              "delivery_age", "reopen", "build"}
     return {
-        "native-gui": native-gui, "comparator": comparator, "absolute_delta": delta,
+        "native-gui": native_gui, "comparator": comparator, "absolute_delta": delta,
         "signed_percent_delta": 100 * delta / comparator if comparator else None,
         "benefit": benefit if direction in {"lower", "higher"} else None,
         "relative_benefit": (benefit / comparator if comparator else None)
         if direction in {"lower", "higher"} else None,
-        "speedup": comparator / native-gui if duration and Native GUI else None,
+        "speedup": comparator / native_gui if duration and native_gui else None,
         "undefined": ([ "percent: zero comparator" ] if not comparator else [])
-        + ([ "speedup: zero native-gui duration" ] if duration and not native-gui else [])
+        + ([ "speedup: zero native-gui duration" ] if duration and not native_gui else [])
         + ([ "speedup: not an equivalent-task duration" ] if not duration else []),
     }
 
@@ -261,14 +436,14 @@ def metrics(native-gui: float, comparator: float, kpi: dict[str, Any]) -> dict[s
 def paired_statistics(pairs: list[tuple[float, float]], kpi: dict[str, Any],
                       policy: dict[str, Any]) -> dict[str, Any]:
     """Resample independent whole pairs, never actions or unpaired launches."""
-    native-gui = statistics.median(pair[0] for pair in pairs)
+    native_gui = statistics.median(pair[0] for pair in pairs)
     comparator = statistics.median(pair[1] for pair in pairs)
-    point = metrics(native-gui, comparator, kpi)
+    point = metrics(native_gui, comparator, kpi)
     if kpi["direction"] == "exact":
         point.update(intervals={key: None for key in (
             "absolute_delta", "signed_percent_delta", "benefit", "relative_benefit", "speedup")},
                      p_value=None, randomization="not-applicable: deterministic bytes",
-                     paired_blocks=len(pairs))
+                     paired_blocks=len(pairs), mde=None)
         return point
     samples: dict[str, list[float]] = {
         key: [] for key in ("absolute_delta", "signed_percent_delta", "benefit",
@@ -306,6 +481,10 @@ def paired_statistics(pairs: list[tuple[float, float]], kpi: dict[str, Any],
     point["p_value"] = (extreme + 1) / (trials + 1)
     point["randomization"] = method
     point["paired_blocks"] = len(pairs)
+    mde = paired_mde(pairs)
+    if mde["absolute"] is not None and comparator:
+        mde["relative"] = mde["absolute"] / comparator
+    point["mde"] = mde
     return point
 
 
@@ -705,7 +884,8 @@ def validate_attempt(attempt: Any, cell: dict[str, Any],
 
 
 def generate(bundle: dict[str, Any], root: Path,
-             contract: dict[str, Any], input_hash: str) -> dict[str, Any]:
+             contract: dict[str, Any], input_hash: str,
+             aa_calibration: dict[str, Any] | None = None) -> dict[str, Any]:
     keys(bundle, {"schema", "synthetic", "contract_id", "contract_hashes",
                   "artifacts", "host", "sessions", "commands", "cells"}, "bundle")
     if bundle["schema"] != "BENCH-005/report-input/1":
@@ -715,6 +895,11 @@ def generate(bundle: dict[str, Any], root: Path,
     global_issues = []
     if bundle["contract_id"] != CONTRACT_ID or bundle["contract_hashes"] != FROZEN_HASHES:
         global_issues.append("contract identity/hash provenance mismatch")
+    manifest_hash = None
+    try:
+        manifest_hash = verify_preregistration(contract)
+    except ValidationError as error:
+        global_issues.append(str(error))
     artifacts = Artifacts(root, bundle["artifacts"])
     global_issues.extend(artifacts.errors[name] for name in sorted(artifacts.errors))
     keys(bundle["host"], HOST, "host")
@@ -838,6 +1023,7 @@ def generate(bundle: dict[str, Any], root: Path,
                        "session": session_id, "family": "primary"
                        if identity in SLOTS else "exploratory",
                        "reasons": reasons, "statistics": None,
+                       "mde": None, "aa_noise": None,
                        "practical": None, "verdict": "unscorable", "claim": False}
                 comparisons.append(row)
                 if not left or not right or kpi is None:
@@ -875,6 +1061,12 @@ def generate(bundle: dict[str, Any], root: Path,
                          for block in sorted(expected)]
                 result = paired_statistics(pairs, kpi, contract["sampling"])
                 row["statistics"] = result
+                row["mde"] = result.get("mde")
+                row["aa_noise"] = aa_noise(
+                    within_cell_aa_pairs(left["attempts"], session_id)
+                    + within_cell_aa_pairs(right["attempts"], session_id),
+                    host=bundle["host"],
+                    source="within-cell-adjacent-block-proxy")
                 row["practical"] = practical(result, kpi)
                 if kpi["unit"] == "ms":
                     resolution = max(
@@ -927,10 +1119,33 @@ def generate(bundle: dict[str, Any], root: Path,
             })
     for detail in details:
         del detail["cell"]
+    analysis_calibration = aa_calibration or {
+        "schema": "BENCH-001/aa-noise/1", "source": "none",
+        "status": "unmeasured", "pairs": 0, "required_pairs": AA_MIN_PAIRS,
+        "host": bundle["host"]["id"],
+        "reason": "no pre-campaign A/A calibration file supplied; no A/A "
+                  "noise floor is inferred",
+    }
     return {
         "schema": "BENCH-005/report/1", "contract_id": CONTRACT_ID,
         "generator_sha256": digest(Path(__file__).read_bytes()),
         "contract_hashes": FROZEN_HASHES, "input_sha256": input_hash,
+        "analysis": {
+            "preregistration_schema": PREREGISTRATION_SCHEMA,
+            "preregistration_sha256": manifest_hash,
+            "preregistration_verified": manifest_hash is not None,
+            "mde": {
+                "method": MDE_METHOD, "alpha": MDE_ALPHA, "power": MDE_POWER,
+                "multiplier": (statistics.NormalDist().inv_cdf(1 - MDE_ALPHA / 2)
+                               + statistics.NormalDist().inv_cdf(MDE_POWER)),
+                "formula": "MDE_absolute = multiplier * sd(block differences) "
+                           "/ sqrt(blocks); MDE_relative = MDE_absolute / comparator",
+                "statement": "At 30 paired blocks, alpha 0.05 and power 0.80 the "
+                             "design detects 0.5115 * sd; effects below the "
+                             "computed MDE are not distinguishable from noise.",
+            },
+            "aa_calibration": analysis_calibration,
+        },
         "synthetic": bundle["synthetic"], "publishable": False,
         "evidence_boundary": "Synthetic conformance only; not performance evidence."
         if bundle["synthetic"] else
@@ -957,6 +1172,24 @@ def markdown(report: dict[str, Any]) -> bytes:
              f"Contract: `{CONTRACT_ID}`", "", "No framework-wide winner is computed.",
              "", "## Validation", ""]
     lines.extend(f"- {escape(issue)}" for issue in report["global_issues"])
+    analysis = report.get("analysis") or {}
+    calibration = analysis.get("aa_calibration") or {}
+    mde = analysis.get("mde") or {}
+    lines.extend([
+        "", "## Analysis calibration", "",
+        f"- Pre-registration: `{escape(analysis.get('preregistration_schema'))}` "
+        f"sha256 `{escape(analysis.get('preregistration_sha256'))}` "
+        f"verified={analysis.get('preregistration_verified')}",
+        f"- MDE: {escape(mde.get('method'))} alpha={mde.get('alpha')} "
+        f"power={mde.get('power')} multiplier={display(mde.get('multiplier'))}",
+        f"- A/A noise: status={escape(calibration.get('status'))} "
+        f"pairs={calibration.get('pairs')} "
+        f"required={calibration.get('required_pairs')} "
+        f"relative p95={display(calibration.get('relative_p95'))} "
+        f"source={escape(calibration.get('source'))}",
+    ])
+    if calibration.get("reason"):
+        lines.append(f"- A/A note: {escape(calibration['reason'])}")
     lines.extend(["", "## Comparisons", "",
                   "| Scenario / KPI / operation / session | Comparator | N-C | Signed % | Duration speedup | Benefit 95% CI | Holm p | Verdict | Reasons |",
                   "|---|---|---:|---:|---:|---|---:|---|---|"])
@@ -971,9 +1204,15 @@ def markdown(report: dict[str, Any]) -> bytes:
             escape(row["verdict"]), escape("; ".join(row["reasons"]))]) + " |")
         if stats:
             lines.append("")
+            mde_row = row.get("mde") or {}
+            noise_row = row.get("aa_noise") or {}
             lines.append(f"Paired intervals for `{escape(row['id'])}`: "
                          f"`{json.dumps(stats['intervals'], sort_keys=True)}`; "
-                         f"p={stats['p_value']}; practical margin={stats.get('practical_margin')}.")
+                         f"p={stats['p_value']}; practical margin={stats.get('practical_margin')}; "
+                         f"MDE={display(mde_row.get('absolute'))} "
+                         f"(relative {display(mde_row.get('relative'))}); "
+                         f"A/A relative p95={display(noise_row.get('relative_p95'))} "
+                         f"({escape(noise_row.get('status'))}).")
             lines.append("")
     lines.extend(["", "## Attempts (failures are retained)", ""])
     for cell in report["cells"]:
@@ -1005,6 +1244,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--markdown", type=Path)
     parser.add_argument("--contract-dir", type=Path,
                         default=ROOT / "docs/prds/competitive-task-benchmarks")
+    parser.add_argument("--aa-input", type=Path,
+                        help="dedicated A/A null-pair calibration JSON for the "
+                             "bundle host (>=20 measured pairs); without it the "
+                             "report records an unmeasured noise floor")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check-contract", action="store_true",
                       help="verify the FROZEN_HASHES pins against the contract on "
@@ -1031,7 +1274,10 @@ def main(argv: list[str] | None = None) -> int:
         data = args.input.read_bytes()
         bundle = parse_json(data)
         contract = load_contract(args.contract_dir)
-        report = generate(bundle, args.input.parent, contract, digest(data))
+        calibration = (load_aa_calibration(args.aa_input, bundle["host"])
+                       if args.aa_input is not None else None)
+        report = generate(bundle, args.input.parent, contract, digest(data),
+                          calibration)
         for output in paths[1:]:
             if output.exists():
                 raise ValidationError(f"refusing to overwrite immutable output: {output}")

@@ -1,0 +1,26 @@
+{
+  "schema": "nrg-bench-quiesced-profile/1",
+  "name": "example-quiesced-linux",
+  "description": "Example profile for a dedicated Linux benchmark runner. Copy it, adjust the CPU label and thresholds for the host, and pass it with --profile-file. A profile records expectations; it never changes the measurement protocol.",
+  "host": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "cpu_governor": "performance",
+    "display": "x11",
+    "refresh_hz": 60
+  },
+  "expectations": {
+    "max_load1_per_cpu": 0.10,
+    "max_competing_benchmark_processes": 0,
+    "cpu_governor": "performance"
+  },
+  "operator": {
+    "quiesce_steps": [
+      "stop browsers, editors, indexers, and package builds",
+      "set the CPU governor to performance",
+      "disable background updates for the measurement window",
+      "run the comparison lane alone, with no concurrent capture or benchmark"
+    ],
+    "advisory_only": true
+  }
+}
