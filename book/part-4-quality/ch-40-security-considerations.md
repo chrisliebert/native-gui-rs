@@ -132,15 +132,17 @@ mutation (`add_submenu`, `create_menu_item`, `set_menu_item_text`),
 setters all fail with an error naming the rejection (B-1159, B-1160). The string
 setters are transactional — they restore the previous `WidgetSpec` value when
 the backend call fails — so the model never holds a suffix the control never
-showed (Chapter 17). The Win32 lane repeats the validation at its own entry
-points and refuses a null drop handle in `WM_DROPFILES`. On Linux, GTK's `LinkButton`
+showed (Chapter 17). The Win32 lane repeats the validation across its
+enumerated text and placeholder setters, and refuses a null drop handle in
+`WM_DROPFILES`. On Linux, GTK's `LinkButton`
 stops native URI propagation (`glib::Propagation::Stop`) so the application maintains
 strict inspection authority over link navigation before external browsers are invoked
 (`B-961`), while clipboard reads isolate main-context iterations to prevent nested
 message pumping from servicing unvalidated re-entrant events during paste (`B-963`).
 The repository records this audit in the [security audit entry](../../memories/repo/security-audit-2026-10-14.md)
-and re-runs it as an adversarial pass through the `pen-test` skill
-(Chapter 34). Your application policy still owns the rest: bidirectional
+and re-runs it as an adversarial pass through the repository's `pen-test` skill
+(defined in `.agents/skills/pen-test/SKILL.md` and executed during composite development
+cycles). Your application policy still owns the rest: bidirectional
 control characters, length limits, and what counts as acceptable content.
 
 Image and document decoders expand attacker-controlled bytes into structured
