@@ -157,6 +157,7 @@ mapfile -t examples < <(
   find "${EXAMPLES_DIR}" -maxdepth 1 -type f -name 'gui_widget_*.rs' \
     ! -name 'gui_widget_color_dialog.rs' \
     ! -name 'gui_widget_font_dialog.rs' \
+    ! -name 'gui_widget_metal_canvas.rs' \
     -printf '%f\n' | sed 's/\.rs$//' | sort
 )
 
