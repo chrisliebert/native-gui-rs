@@ -10,60 +10,76 @@
 | Unit | Chapter 41 — Beyond the Desktop: WebAssembly and the Terminal |
 | Source | [`book/part-3-backends/ch-41-wasm-and-tui.md`](../../../book/part-3-backends/ch-41-wasm-and-tui.md) |
 | Words / pages | 3,693 / 12.3 |
-| Board | Dr. Sarah Chen (native platforms), Prof. Alistair Vance (OS runtimes), Prof. Marcus Thorne (HCI) |
+| Board | Prof. Amara Nwosu (WebAssembly and compilers), Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical capture audit) |
 | Verdict | **Pass** |
-| Score | 4.6 / 5.00 |
+| Score | 4.5 / 5.00 |
 
 ## 1. Chapter thesis and pedagogical intent
 
-The two non-desktop substrates: the Web backend (semantic HTML5 controls, the cooperative `run_web` loop, host services) and the TUI lane (cell grid, capture runner, degradation frames). It is the book's proof that the contract is not desktop-only, and it must be explicit about what each substrate cannot do.
+The chapter tests the seam's central claim: a backend needs widgets, events, properties, and capability answers, not a window system. The Web lane demonstrates the claim with semantic HTML and a cooperative `run_web`; the TUI lane demonstrates it with a cell grid. Crucially, the chapter separates *capture coverage* from *capability parity* and refuses to let 74/74 screenshots become a support claim. That discipline is the chapter's best feature.
 
 ## 2. Claim audit
 
 | # | Claim | Location | Evidence checked | Verdict |
 |---|---|---|---|---|
-| 1 | `WebBackend` accepts all 33 `WidgetKind` variants: 30 authentic HTML controls/structures and 3 labeled placeholders (`FontDialog`, `VulkanCanvas`, `MetalCanvas`) | `book/part-3-backends/ch-41-wasm-and-tui.md:23-25` | `crates/native-gui-web/src/lib.rs` accepts all 33; `widgets_remaining.rs:15-17,139-142,155-158` labels FontDialog and the two GPU placeholders. | ✅ Verified |
-| 2 | The Web lane has 74/74 captures: 36 widget-category entries, 20 demos, 18 applications, at 1280×800 | `ch-41-wasm-and-tui.md:32-36,257-258` | Manifest: Web 74/74; category counts 36/20/18; the web PNGs are 1280×800. | ✅ Verified |
-| 3 | The TUI lane has 74/74 captures at 640×384, 80×24 cells, 8×16 px per cell | `ch-41-wasm-and-tui.md:291-316` | Manifest: TUI 74/74; the capture contract and `tui_capture` runner match. | ✅ Verified |
-| 4 | `run_web` is cooperative and non-blocking; `wait_event` returns a `Backend` error instead of parking | `ch-41-wasm-and-tui.md:151-203` | The `app.rs` Web arm installs `run_web`; the Web backend's `wait_event` refuses. | ✅ Verified |
-| 5 | `AppHost` / `run_web_with_host` separate domain operations from the rendering backend (HOST-001) | `ch-41-wasm-and-tui.md:204-243` | `crates/native-gui-host` and `crates/native-gui-web/src/host.rs` exist; the decision record exists. | ✅ Verified |
-| 6 | `cargo test -p native-gui-web` runs the host suite; `tests/web_dom_contracts.rs` is the contract file | `ch-41-wasm-and-tui.md:247-254` | The test file exists; the command is valid. | ✅ Verified |
-| 7 | The wasm32 compile gate is `cargo check --target wasm32-unknown-unknown -p native-gui-web --tests --example web_demo` | `ch-41-wasm-and-tui.md:254` | The example exists; the command is the documented gate. | ✅ Verified |
-| 8 | There is no numbered `MATRIX` cell for Web/TUI, but a CI capture job exists | `ch-41-wasm-and-tui.md:279,324,349` | `.github/workflows/ci.yml:393` has `screenshot-capture (web + tui)`; no `MATRIX-008`/`009` exists. | ✅ Verified (no cell) / ⚠️ CI job unmentioned |
-| 9 | The TUI remains in development; a captured cell proves the example mounts and settles, not desktop parity | `ch-41-wasm-and-tui.md:348-352` | The honesty note matches the evidence tiers. | ✅ Verified |
-| 10 | `docs/screenshots/baselines/web.json` and `tui.json` exist | `ch-41-wasm-and-tui.md:262,318` | Both baseline files exist. | ✅ Verified |
+| 1 | `WebBackend` creates all 33 `WidgetKind` variants: 30 semantic HTML controls/structures and 3 labeled placeholders (`FontDialog`, `VulkanCanvas`, `MetalCanvas`) | `ch-41-wasm-and-tui.md:23-25,94-100` | `crates/native-gui-core/src/widgets.rs:95-140` has 33 variants; `crates/native-gui-web/src/lib.rs:1278-1318` accepts all 33, and `widgets_remaining.rs` routes the three placeholder kinds through the capability-label helper. | ✅ Verified |
+| 2 | The Web crate depends on core with default features off, plus `wasm-bindgen`, `js-sys`, and `web-sys`; it implements `Backend` and `TextMeasure`; `backend_name()` is `"web"` | `ch-41-wasm-and-tui.md:52-58` | `crates/native-gui-web/Cargo.toml:9-38,64-79`; `impl Backend for WebBackend` at lib.rs:1271-1276; `impl TextMeasure` at 1246. The crate also depends on `native-gui-showcase` (Cargo.toml:12), which the prose omits. | ⚠️ Verified with an omission |
+| 3 | The facade carries an optional target-gated web dependency but does not re-export `WebBackend`; browser apps import `native_gui_web` directly | `ch-41-wasm-and-tui.md:60-63` | `crates/native-gui/Cargo.toml` target-wasm dependency is optional; `crates/native-gui/src/lib.rs` only defines the `NativeBackend` alias, not a `pub use native_gui_web::WebBackend`. | ✅ Verified |
+| 4 | `run_web` drains the queue each animation frame on wasm32 and drains once on non-wasm; `wait_event` is refused with the exact typed message | `ch-41-wasm-and-tui.md:150-176` | lib.rs `run_web` at 3419-3460 uses `requestAnimationFrame` and `dispatch_events_with` (which drains via `poll_event`); non-wasm branch dispatches once. `wait_event` at 2718-2722 returns `GuiError::Backend("wait_event cannot block synchronously on Web; use pump_events")`. | ✅ Verified |
+| 5 | Menus validate targets but create no menu surface; `data_dir()` returns `/local-storage` | `ch-41-wasm-and-tui.md:140-148` | lib.rs `attach_menu_to_window` at 2773-2779 and `attach_context_menu` at 2781-2786 check the element and return `Ok(())`; `data_dir` at 2637-2639 returns the literal path. | ✅ Verified |
+| 6 | Layout writes absolute CSS bounds; `natural_size` uses `getBoundingClientRect` on wasm32 and an intrinsic fallback; text measurement uses 14 px / ~8.4 px per character / 20 px line height | `ch-41-wasm-and-tui.md:178-202` | lib.rs: `set_position`/`set_size` write `position:absolute`, `left/top/width/height`, `box-sizing:border-box` at 2182-2188; `natural_size` at 2603-2627; constants `FONT_SIZE=14.0`, `CHAR_WIDTH=FONT_SIZE*0.6`, `LINE_HEIGHT=20.0` at 828-830. | ✅ Verified |
+| 7 | Dialogs map to `<dialog>`, file/color inputs, `window.confirm`, and a real 2D canvas; `draw_demo_cube` returns `UnsupportedWidget` | `ch-41-wasm-and-tui.md:204-214` | `show_confirm_dialog` at 2726-2743; `show_modal` at 2285/2458; `draw_demo_cube` at 3344-3349 returns `UnsupportedWidget("draw_demo_cube")`. | ✅ Verified |
+| 8 | The host seam is `AppHost { capabilities, invoke }`, JSON wire strings, `HostCommand` mutations applied on a later tick, `run_web_with_host` behind `host`, and runtime host detection on `window.nativeGuiHost` | `ch-41-wasm-and-tui.md:216-254` | `crates/native-gui-host/src/lib.rs` defines `HostFuture` (54), `HostCapabilities` (81), `AppHost` (258-264), `HostCall { op, args }` (151-156); `queue.rs` defines `HostCommand` and `apply`; `host.rs` reads `window.nativeGuiHost`, exposes `js_host`, and gates module/re-exports behind `feature = "host"` (lib.rs:32-39). | ✅ Verified |
+| 9 | Web evidence is contract tests plus a wasm32 check plus 74 captures at 1280 x 800 with a 6-bit baseline; there is no numbered MATRIX cell | `ch-41-wasm-and-tui.md:256-285` | `crates/native-gui-web/tests/web_dom_contracts.rs` has `wasm_bindgen_test` cases; `scripts/test_web_backend.sh` runs the wasm32 checks; 74 PNGs at 1280 x 800; `baselines/web.json` has `threshold_bits: 6` and 74 files; `docs/quality/testing-matrix.md` has only MATRIX-001…007. | ✅ Verified |
+| 10 | TUI is a cell-grid backend with `snapshot_rgba()`, `save_png`, and an embedded 8 x 16 bitmap font | `ch-41-wasm-and-tui.md:288-296` | `crates/native-gui-tui/src/lib.rs:340-396` has both capture methods; `font.rs:4-10` defines a **5 x 7** glyph (`GLYPH_WIDTH = 5`, `GLYPH_HEIGHT = 7`) rasterized into 8 x 16 cells. | ⚠️ Font description wrong |
+| 11 | The TUI runner mounts shared builders in-process, otherwise spawns the example, requires `NATIVE_GUI_CAPTURE_READY`, clean stderr, and validates PNG dimensions | `ch-41-wasm-and-tui.md:306-316` | `crates/native-gui-tui/src/bin/tui_capture.rs:98-101` uses `native_gui_showcase::is_supported`; the spawn path at 120-200 checks exit status, empty stderr, the ready line, and `(cols*8, rows*16)`; `scripts/capture_tui_screenshots.sh` builds with `--features tui-backend`. | ✅ Verified |
+| 12 | TUI captured all 74 cells at 640 x 384, uses a zero-bit baseline, and the showcase crate is the source for the 18+20+36 builders | `ch-41-wasm-and-tui.md:316-322,272-278` | 74 TUI PNGs, all 640 x 384; `baselines/tui.json` `threshold_bits: 0`; `crates/native-gui-showcase/src/lib.rs` `SUPPORTED_EXAMPLES` has 73 unconditional ids and `gui_widget_image` is media-gated (`lib.rs:214-220,4109`), so the full-feature count is 74. | ⚠️ Correct result, imprecise count |
+| 13 | B-1181 is closed, B-1199/B-1200 are done, and 74/74 is capture coverage rather than parity | `ch-41-wasm-and-tui.md:258-266,324-330` | `docs/archive/backlog-archive.md`: B-1181, B-1199, B-1200 all `done`; the chapter's degradation caveat matches the placeholder tests at tui lib.rs:1647-1703 and the Web capability labels. | ✅ Verified |
 
 ## 3. Cross-examination
 
+### Prof. Amara Nwosu — WebAssembly and compilers
+
+**Q:** The chapter calls the semantic-HTML lane a "native platform". Is that more than branding?
+
+**A:** It is a precise architectural distinction. The lane creates browser-owned elements (`button`, `input`, `progress`, `dialog`, `canvas`) and forwards normalized `UiEvent`s; it does not host a foreign engine. A `<button>` really does inherit the user agent's focus ring and accessibility semantics. The 30/3 split is honest about the three kinds the browser cannot host.
+
+**Q:** Does "the same compiled `.wasm` runs standalone or full-stack" survive a feature check?
+
+**A:** Yes, provided the build enables `host`: `run_web_with_host` is gated by that feature, and `js_host()` decides at runtime whether `window.nativeGuiHost` exists. The chapter states the feature gate.
+
 ### Dr. Sarah Chen — native platforms
 
-**Q:** The chapter says "no numbered matrix cell" but does not mention the CI capture job. Is that an omission or a deliberate scope?
+**Q:** Your TUI section says the backend has an "embedded 8 x 16 bitmap font". Is that what the code contains?
 
-**A:** It is an omission of a positive fact. The chapter's honesty note says the lane lacks a numbered cell, which is true, but a reader may conclude there is no automated capture at all. Add one sentence naming `screenshot-capture (web + tui)` so the evidence is discoverable.
+**A:** No. The embedded glyph table is 5 x 7 (`font.rs:4-10`); each glyph is drawn into an 8 x 16 character cell. The capture contract uses the same "8 x 16 glyphs" phrasing, so the error is shared between the book and `docs/design/tui-and-wasm-screenshot-contract.md`. The cell geometry is right; the glyph description is not.
 
-### Prof. Alistair Vance — OS runtimes
+**Q:** Does that affect the capture dimensions?
 
-**Q:** `run_web` returns `Ok(())` after installing the loop. Does that violate the `App::run` contract?
+**A:** No. The viewport is 80 x 24 cells at 8 x 16 px, so 640 x 384 is correct regardless of the glyph bitmap size. It is a documentation precision defect, not a capture defect.
 
-**A:** It is a different contract, not a violation: the browser owns the lifetime after installation. The chapter explains this, and Chapter 7's Web exception should point here. The two chapters are consistent once Chapter 7 is corrected.
+### Prof. David Okonkwo — empirical capture audit
 
-### Prof. Marcus Thorne — HCI
+**Q:** Does 74/74 prove the TUI and Web lanes work?
 
-**Q:** The TUI placeholders are labeled degradation frames. Does a terminal user see the label?
+**A:** It proves each gallery entry mounts, settles, and produces a correctly sized PNG. The chapter says exactly that and labels GPU surfaces, tray, and OS pickers as degradation frames. The zero-bit TUI threshold is justified by a deterministic raster; the 6-bit Web threshold is justified by browser anti-aliasing. Both baselines contain 74 entries, which I verified.
 
-**A:** Yes, the capture contract requires a visible label; the chapter says a captured cell is evidence of mounting, not parity. That is the right level of honesty.
+**Q:** Is the showcase claim "single source of truth for 18+20+36 builders" exact?
+
+**A:** The count is 73 in `SUPPORTED_EXAMPLES`; the 74th (`gui_widget_image`) is feature-gated and reported by `is_supported` rather than the constant. In a default `widgets-media` build all 74 are available, so the practical claim holds, but the constant's own test asserts 73 and the chapter should say so.
 
 ## 4. Findings
 
 | ID | Severity | Finding | Evidence | Required remediation |
 |---|---|---|---|---|
-| CH41-F1 | Minor | The chapter says there is no numbered matrix cell but does not mention the existing CI capture job. | `ch-41-wasm-and-tui.md:279,324,349`; `.github/workflows/ci.yml:393` | Add one sentence naming the job. |
-| CH41-F2 | Nit | The "74/74" count is repeated in four places; one generated status block would prevent drift. | `ch-41-wasm-and-tui.md:32,257,315,374` | Cite the manifest summary once. |
+| CH41-F1 | Minor | The TUI backend is described as using an "embedded 8 x 16 bitmap font"; the glyph table is 5 x 7, rasterized into 8 x 16 cells. | `ch-41-wasm-and-tui.md:291`; `crates/native-gui-tui/src/font.rs:4-10`; `grid.rs` `CELL_WIDTH_PX`/`CELL_HEIGHT_PX`; contract line 184 repeats the error | Say "5 x 7 glyphs in 8 x 16 cells" in both the chapter and the capture contract. |
+| CH41-F2 | Nit | The Web crate dependency list omits `native-gui-showcase`, although the crate depends on it and the chapter later makes it the shared builder source. | `ch-41-wasm-and-tui.md:52-54`; `crates/native-gui-web/Cargo.toml:9-13` | Add the leaf crate to the dependency sentence. |
+| CH41-F3 | Nit | "The single source of truth for the 18 application, 20 demo, and 36 widget gallery builders" is 73 unconditional ids plus one media-gated builder, not a flat 74. | `ch-41-wasm-and-tui.md:272-278`; `crates/native-gui-showcase/src/lib.rs:214-220,4109` | Say "73 unconditional builders plus the media-gated `gui_widget_image`" or "74 with `widgets-media`". |
 
 ## 5. Verdict and score
 
-This is the best-resynchronized chapter in the book: the Web/TUI counts, placeholder set, CI caveats, and evidence-tier language all match the repository. The only improvements are a missing positive fact and a de-duplicated status block. Score: 4.6.
+This is the most evidence-dense chapter in the set and the most careful about the difference between a screenshot and a capability. Every major count I checked — 33 widget kinds, 30/3 split, 74 Web and 74 TUI captures, 1280 x 800 and 640 x 384, 6-bit and 0-bit baselines, seven MATRIX cells — is correct. The remaining defects are a misdescribed font and two precision nits. Score: 4.5.
 
 ## 6. Proposed backlog rows
 
-None — CH41-F1 is a one-sentence addition; CH41-F2 is editorial.
+None — all three findings are editorial. CH41-F1 also requires a one-line correction in `docs/design/tui-and-wasm-screenshot-contract.md`.
