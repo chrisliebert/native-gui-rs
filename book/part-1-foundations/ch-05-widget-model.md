@@ -461,11 +461,10 @@ fn build_settings<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 ```
 
-![Composite native controls on Windows Win32](../../docs/screenshots/windows/widgets/gui_multi_widget.png)
-![Composite native controls on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_multi_widget.png)
-![Composite native controls on Linux GTK4](../../docs/screenshots/linux/widgets/gui_multi_widget.png)
-![Composite native controls on Web (WASM)](../../docs/screenshots/web/demos/gui_multi_widget.png)
-![Composite native controls on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_multi_widget.png)
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Composite native controls on Windows Win32](../../docs/screenshots/windows/widgets/gui_multi_widget.png)](../../docs/screenshots/windows/widgets/gui_multi_widget.png)<br><sub>Win32 Controls</sub> | [![Composite native controls on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_multi_widget.png)](../../docs/screenshots/macos/widgets/gui_multi_widget.png)<br><sub>Cocoa AppKit</sub> | [![Composite native controls on Linux GTK4](../../docs/screenshots/linux/widgets/gui_multi_widget.png)](../../docs/screenshots/linux/widgets/gui_multi_widget.png)<br><sub>GTK4 Adwaita</sub> | [![Composite native controls on Web (WASM)](../../docs/screenshots/web/demos/gui_multi_widget.png)](../../docs/screenshots/web/demos/gui_multi_widget.png)<br><sub>HTML5 DOM</sub> | [![Composite native controls on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_multi_widget.png)](../../docs/screenshots/tui/demos/gui_multi_widget.png)<br><sub>Terminal Grid</sub> |
+
 *Figure 5.3: Composite native window exercising buttons, labels, text inputs, and choice widgets across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_multi_widget).*
 
 Reading the listing against this chapter's rules:
