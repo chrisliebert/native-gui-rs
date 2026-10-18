@@ -2,6 +2,82 @@
 
 ## Maintenance updates
 
+### Widget-family projection formalization (2026-10-18 UTC)
+
+Trigger: B-1229, adding the formal definition of the eight `widgets-*` features
+and the closed-world soundness argument for the feature-gated `WidgetKind`
+projection.
+
+- Chapter 4 now defines $W$ (the 33 `WidgetKind` variants), the eight family
+  member sets $W_f$, the always-on core $W_0$, and
+  $\pi_F(W) = W_0 \cup \bigcup_{f \in F} W_f$.
+- The soundness argument covers constructor closure, backend coverage,
+  property-table closure, and `#[non_exhaustive]` semver safety. It records the
+  current implementation boundary: only `widgets-media` gates `Image`; the
+  remaining seven families are defined but not yet populated (B-1023), and
+  GTK4/Win32/Web answer `GuiError::UnsupportedWidget` for a kind outside a
+  backend's arm set while Cocoa/Mock/TUI do not yet.
+- No binary-size number is claimed; `tools/size-probe` is named as the
+  measurement instrument and B-1023 as the row that records the result.
+
+Changes:
+- `book/part-1-foundations/ch-04-architecture.md`: Added the projection
+  definitions, family table, four-part soundness argument, summary bullet, and
+  sources.
+- `book/appendices/ap-c-feature-platform-matrix.md`: Expanded the `widgets-*`
+  row with the member sets, implementation status, and semver note.
+- `book/meta/SOURCES.md`: Added the Chapter 4/Appendix C source rows for the
+  feature table, `WidgetKind`/`ALL_KINDS`, backend refusal arms, and
+  `tools/size-probe`.
+- `book/meta/OUTLINE.md`: Re-measured with `python scripts/check_book.py
+  --pages`: 129,501 words / 431.7 pp; Chapter 4 10.4 pp, Part I 41.9 pp,
+  appendices 27.2 pp.
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book.py
+--pages` (56 files, 129,501 words, 431.7 pp), `python scripts/check_mojibake.py` (OK,
+328 files), `python scripts/check_all.py` (25/25 checks passed), `git diff --check`
+(clean).
+
+### Web and TUI capture evidence resynchronization (2026-10-18 UTC)
+
+Trigger: B-1228, closing the gap between the provisional Web/TUI prose and the
+committed 74/74 capture sets.
+
+- Web: 74/74 gallery captures (36 widget-category entries, 20 demos, 18
+  applications) at the fixed 1280 x 800 viewport; `docs/screenshots/baselines/web.json`
+  compares all frames at a 6-bit pHash tolerance.
+- TUI: 74/74 captures (36 + 20 + 18) at 640 x 384 through
+  `crates/native-gui-tui/src/bin/tui_capture.rs` and
+  `scripts/capture_tui_screenshots.sh`; the runner mounts `native-gui-showcase`
+  builders in-process or spawns the real example and validates the settled cell-grid
+  PNG; `docs/screenshots/baselines/tui.json` uses a zero-bit threshold.
+- B-1181 is closed. GPU, tray, and OS-dialog cells remain labeled degradation frames
+  under `docs/design/tui-and-wasm-screenshot-contract.md`; capture coverage is not
+  parity evidence.
+- `native-gui-showcase` is the shared builder crate for the 18 application, 20 demo,
+  and 36 widget gallery scenes used by the Web and TUI lanes (B-1212, B-1223…B-1226).
+
+Changes:
+- `book/part-3-backends/ch-41-wasm-and-tui.md`: Replaced the partial/in-development
+  capture claims with the committed 74/74 Web and TUI evidence; documented the
+  `tui_capture` runner, `native-gui-showcase`, visual-regression thresholds, the
+  B-1181 close, and the degradation-frame caveat; updated the setter paragraph,
+  summary, Try-it exercise, and sources.
+- `book/front/01-preface.md`: Part III now describes the terminal lane's committed
+  74-frame capture set.
+- `book/appendices/ap-c-feature-platform-matrix.md`: Web and TUI lane rows now record
+  the capture counts, viewports, baselines, runner/script, and degradation caveat.
+- `book/meta/SOURCES.md`: Added the showcase crate, `tui_capture`, TUI capture script,
+  visual-regression script, manifest, and Web/TUI baselines to the Chapter 41 and
+  Appendix C source maps.
+- `book/meta/OUTLINE.md`: Re-measured with `python scripts/check_book.py --pages`:
+  128,638 words / 428.8 pp; Chapter 41 12.3 pp, Part III 93.5 pp, appendices 26.9 pp.
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book.py
+--pages` (56 files, 128,638 words, 428.8 pp), `python scripts/check_mojibake.py` (OK,
+328 files), `python scripts/check_all.py` (25/25 checks passed), `git diff --check`
+(clean).
+
 ### Widget families, AppHost seam, DOM catalog parity, and trait inventory synchronization (2026-10-18 UTC)
 
 Trigger: `book-update` synchronization across `crates/`, `examples/`, and canonical `docs/` covering:
