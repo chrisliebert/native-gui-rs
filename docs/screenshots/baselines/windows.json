@@ -127,6 +127,13 @@
       "sha256": "24f5f65084f937e6705b889f5d4843d66db369afed64d0fde4d883368b1b3940",
       "width": 962
     },
+    "demos/gui_gpu_paint.png": {
+      "height": 687,
+      "mean_gray": 243.4,
+      "phash": "ed98b164e590b1ab",
+      "sha256": "683494ec5deef92316557322fee755d5df207eb60e92e55148f1a4ec9160cc6e",
+      "width": 978
+    },
     "showcase/gui_csv_editor/open-preview.png": {
       "height": 752,
       "mean_gray": 237.8,
@@ -280,13 +287,6 @@
       "phash": "a5ab2ba181abfe05",
       "sha256": "798691b75947e45c1b413cf33db440da61f4cb956af996523420f9397b3f4bde",
       "width": 562
-    },
-    "widgets/gui_vulkan_paint.png": {
-      "height": 687,
-      "mean_gray": 243.4,
-      "phash": "ed98b164e590b1ab",
-      "sha256": "683494ec5deef92316557322fee755d5df207eb60e92e55148f1a4ec9160cc6e",
-      "width": 978
     },
     "widgets/gui_widget_alert_dialog.png": {
       "height": 480,
