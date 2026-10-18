@@ -4,7 +4,7 @@ In desktop GUI software, errors cannot simply terminate the process with a `pani
 
 **In this chapter:**
 - **The error architecture.** The role of `GuiError` and `GuiResult<T>` across the shared model and the backend seam.
-- **The complete taxonomy.** An exhaustive breakdown of all six `GuiError` variants, their payloads, trigger conditions, and recommended handling strategies.
+- **The complete taxonomy.** An exhaustive breakdown of all nine `GuiError` variants, their payloads, trigger conditions, and recommended handling strategies.
 - **The three failure categories.** Disentangling structural invariant violations, typed capability refusals, and operating system runtime errors.
 - **Graceful capability degradation.** Writing applications that adapt when a backend returns `UnsupportedCapability` instead of treating it as a crash.
 - **Resource exhaustion.** Detecting and recovering from OS resource limits (`ResourceExhausted` and GDI handle bounds).
@@ -14,7 +14,7 @@ In desktop GUI software, errors cannot simply terminate the process with a `pani
 
 ## 1. The Error Architecture: Predictability over Panics
 
-In *Native GUI*, no method on `Ui<B>` or `Backend` should panic under normal or erroneous operation. Every operation that can fail returns `GuiResult<T>`, which is a type alias for `Result<T, GuiError>`:
+In *Native GUI*, methods on `Ui<B>` and `Backend` avoid panics under normal operation and invalid inputs, returning typed `GuiResult` errors instead. While internal contract violations or unrecoverable state corruption may trigger defensive assertions, the public API guarantees that user and operational failures are returned as values:
 
 ```rust
 // In crates/native-gui-core/src/error.rs
@@ -34,7 +34,7 @@ By enforcing `GuiResult` across the public API, the library guarantees that fail
 
 ## 2. The Complete `GuiError` Taxonomy
 
-The `GuiError` enum in `crates/native-gui-core/src/error.rs` contains six variants. The following table provides the authoritative reference for each:
+The `GuiError` enum in `crates/native-gui-core/src/error.rs` contains nine variants. The following table provides the authoritative reference for each:
 
 | Variant | Payload | When Returned | Recommended Handling |
 |---|---|---|---|
@@ -44,6 +44,9 @@ The `GuiError` enum in `crates/native-gui-core/src/error.rs` contains six varian
 | **`UnsupportedCapability`** | `String` (capability name) | The widget kind logically supports the feature, but the current backend has not implemented the platform bridge yet. | **Graceful Degradation:** Fall back to alternative styling or disable optional feature. Do not crash. |
 | **`Backend`** | `String` (platform error message) | An underlying OS API call failed at runtime (e.g., Win32 `CreateWindowExW` returned NULL, X11 connection closed). | **Operational Failure:** Log error details and notify user via `AlertDialog` or status bar. |
 | **`ResourceExhausted`** | `{ operation: &'static str, code: Option<u32> }` | The operating system refused an allocation due to system handle, window, or memory exhaustion. | **Emergency Recovery:** Close unneeded windows, trim cached assets, and prompt user to save work. |
+| **`InvalidNumericInput`** | *(none)* | Non-finite numeric values (NaN or infinity) encountered during layout constraint evaluation. | **Input Validation Bug:** Sanitize numeric dimensions and style inputs before layout passes. |
+| **`InvalidLayoutGeometry`** | *(none)* | Negative dimensions or illegal geometric bounds encountered during layout resolution. | **Geometry Bug:** Verify container min/max bounds and flex basis properties. |
+| **`UnsupportedLayoutMode`** | `&'static str` (layout mode) | Requested layout algorithm or arrangement mode not supported by the engine. | **Configuration Bug:** Choose an available container layout direction or arrangement. |
 
 ---
 
@@ -53,11 +56,11 @@ To handle errors effectively, you must understand the three distinct tiers of fa
 
 ```mermaid
 flowchart TD
-    Err[GuiError] --> Cat1[Category 1: Structural Invariant Errors]
+    Err[GuiError] --> Cat1[Category 1: Structural & Layout Invariant Errors]
     Err --> Cat2[Category 2: Typed Capability Refusals]
     Err --> Cat3[Category 3: Runtime Substrate Failures]
 
-    Cat1 --> V1["WidgetNotFound<br>InvalidParentChild<br>UnsupportedWidget"]
+    Cat1 --> V1["WidgetNotFound<br>InvalidParentChild<br>UnsupportedWidget<br>InvalidNumericInput<br>InvalidLayoutGeometry<br>UnsupportedLayoutMode"]
     Cat2 --> V2["UnsupportedCapability"]
     Cat3 --> V3["Backend<br>ResourceExhausted"]
 
@@ -67,9 +70,9 @@ flowchart TD
 ```
 *Figure 39.1: The three categories of errors in Native GUI.*
 
-### Category 1: Structural Invariant Errors (`WidgetNotFound`, `InvalidParentChild`, `UnsupportedWidget`)
+### Category 1: Structural & Layout Invariant Errors (`WidgetNotFound`, `InvalidParentChild`, `UnsupportedWidget`, `InvalidNumericInput`, `InvalidLayoutGeometry`, `UnsupportedLayoutMode`)
 
-These errors indicate programming defects in application setup. For instance, calling `ui.set_text(WidgetId(999), "Hello")` when widget 999 does not exist returns `GuiError::WidgetNotFound(999)`. Similarly, calling `ui.set_checked(label_id, true)` returns `GuiError::UnsupportedWidget("set_checked")` because labels are not checkable.
+These errors indicate programming defects in application setup. For instance, calling `ui.set_text(WidgetId(999), "Hello")` when widget 999 does not exist returns `GuiError::WidgetNotFound(999)`. Similarly, calling `ui.set_checked(label_id, true)` returns `GuiError::UnsupportedWidget("set_checked")` because labels are not checkable. Layout errors (`InvalidNumericInput`, `InvalidLayoutGeometry`, `UnsupportedLayoutMode`) catch malformed dimensions and unsupported modes during tree layout passes.
 
 These errors should be caught during development and automated tests (such as headless tests on `MockBackend`). They rarely require complex runtime recovery because correct application logic prevents them entirely.
 

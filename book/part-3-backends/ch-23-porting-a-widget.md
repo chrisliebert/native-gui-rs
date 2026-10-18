@@ -11,9 +11,9 @@ each step's artifacts, not just its instructions.
 
 - Step 0: doc-first design in the roadmap.
 - Steps 1–3: shared model, `Ui` accessor, trait method.
-- Steps 4–6: Mock, GTK4, Win32, and Cocoa implementations.
-- Steps 7–8: examples, coverage wiring, and the canary test.
-- Step 9: docs sync and status accuracy.
+- Steps 4–7: Mock, GTK4, Win32, and Cocoa implementations.
+- Steps 8–9: examples, coverage wiring, and the canary test.
+- Step 10: docs sync and status accuracy.
 - The verification ladder, and what "done" means.
 - Two port archetypes: full native widget vs capability-guarded addition.
 
@@ -25,26 +25,28 @@ flowchart TB
   T --> MK[4. Mock implementation plus guard]
   MK --> G[5. GTK4 arm and signal wiring]
   G --> W[6. Win32 arm and notification bridge]
-  W --> EX[7. Example pair plus coverage script]
-  EX --> TS[8. Tests: canary, model, functional]
-  TS --> DS[9. Docs sync and book maintenance]
+  W --> C[7. Cocoa arm: NSOutlineView and model hierarchy]
+  C --> EX[8. Example twin pair plus coverage script]
+  EX --> TS[9. Tests: canary, model, functional]
+  TS --> DS[10. Docs sync and book maintenance]
 ```
 
-*Figure 23.1: The port pipeline — nine artifacts in order, each layer repeating its guard, ending with the docs sync and the verification ladder (add-widget skill).*
+*Figure 23.1: The port pipeline — eleven artifacts in order, each layer repeating its guard, ending with the docs sync and the verification ladder (add-widget skill).*
 
 ## Step 0 — Design first, in the roadmap
 
 No widget lands because someone felt like it. The source of truth for design is
 `docs/roadmaps/widget-expansion-roadmap.md`: control mapping per lane, metadata fields, event
-expectations, example and test plans. The rule in `AGENTS.md` is explicit — *update
-the roadmap before writing code*.
+expectations, example and test plans. The rule in `CONTRIBUTING.md:164` (and the `AGENTS.md`
+conventions) is explicit — *update the roadmap before writing code*.
 
 For the tree port, the design section described nested items, a content API
-(`set_tree_items`), selection expectations, and a **reduced first cut**: render as
-selectable indented rows, defer real expansion until the lanes can afford it. That
-last sentence is the most important part of the design, because it sets the status
-baseline the implementation had to hit: rows that select by index, content that
-round-trips, and *no claim of a full tree widget*.
+(`set_tree_items`), selection expectations, and a deliberate scope strategy: for
+GTK4 and Win32, a **reduced first cut** rendered selectable indented rows, deferring
+full tree expansion until later iterations; Cocoa, by contrast, mapped immediately
+to AppKit's hierarchical `NSOutlineView`. Stating these platform baselines in the
+roadmap design ensured that each lane hit its documented target — rows that select
+by index or expand natively — without premature claims of full tree widget parity.
 
 **Artifact:** a roadmap section with mappings, metadata, events, and a scope cut.
 
@@ -148,8 +150,9 @@ says so; the widget reference says so; nobody is surprised.
 Calendar shows the same discipline at the setter level. GTK's `GtkCalendar`
 supports single-date selection and a silent programmatic update; range and
 multiple selection, selectable bounds, and a non-locale week start are explicit
-capability gaps, not pretend-success setters. The widget reference and B-722
-carry that platform boundary until the remaining native evidence is collected.
+capability gaps, not pretend-success setters. The widget reference
+(`docs/reference/widget-reference.md`) and testing matrix carry that platform boundary
+(historically tracked during initial delivery in B-722).
 
 **Artifact:** `create_widget` arm (if new kind), content/population arm, signal
 wiring, setter apply logic.
@@ -167,32 +170,74 @@ tier explicitly (Chapter 22's grammar).
 **Artifact:** construction arm, population, notification bridge, state cleanup on
 remove.
 
-## Step 7 — Examples and coverage
+## Step 7 — Cocoa (macOS)
 
-One native example per capability, plus its Mock twin (the repository's coverage
-script enforces the pairing):
+Cocoa (AppKit) maps the widget to its native macOS controls (Chapter 21). For the
+tree port, Cocoa goes beyond a flattened row projection: it maps `WidgetKind::TreeView`
+to an `NSOutlineView` embedded in an `NSScrollView` (created in
+`crates/native-gui-cocoa/src/lib.rs` under `create_collection_view`), with
+`CollectionRows::Tree` storing the hierarchical model.
 
-- `examples/gui_widget_tree_view.rs` — backend-feature-gated, fallback `main()`,
-  modeled on `gui_widget_button.rs`.
-- The Mock side is **not** a new `mock_*` binary for widgets; widget-level headless
-  coverage lives in tests (walkthroughs are for applications, Part V).
+```rust
+// crates/native-gui-cocoa/src/lib.rs
+fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
+    let kind = self.kind_of(widget_id)?;
+    ensure_property(kind, WidgetProperty::TreeItems)?;
+    let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+    with_collection(widget_id, |entry| entry.set_tree_model(items))
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live,
+    // selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let _: () = msg_send![table, reloadData];
+        let _: () = msg_send![table, expandItem: nil, expandChildren: YES];
+    }
+    Ok(())
+}
+```
 
-Then run the coverage checker, which verifies the twin/wiring conventions:
+Notice that Cocoa repeats the `WidgetProperty::TreeItems` guard before updating the
+outline view, reloads the data via `reloadData`, and automatically expands the root
+children so the hierarchy is visible immediately. Cocoa verification can be checked
+from any host via `cargo check --target aarch64-apple-darwin --lib --features cocoa`
+(the `macos-verify` skill explains the cross-compilation harness).
+
+**Artifact:** `NSOutlineView` mapping, tree model population, delegate/data-source wiring,
+and expansion handling.
+
+## Step 8 — Examples and coverage
+
+One native example per capability, plus its Mock headless twin. The repository requires
+and enforces twin pairing for every widget (35 `gui_widget_*` and 35 `mock_widget_*` examples):
+
+- `apps/native-gui-examples/examples/gui_widget_tree_view.rs` — native runner, backend-feature-gated,
+  fallback `main()`, modeled on `gui_widget_button.rs`.
+- `apps/native-gui-examples/examples/mock_widget_tree_view.rs` — Mock headless twin, runnable on all
+  platforms with default features without a windowing display.
+
+Then run the coverage checker, which verifies the twin pairing and runner script wiring:
 
 ```bash
 python scripts/check_example_coverage.py
 ```
 
-**Artifact:** example + runner-script wiring + passing coverage check.
+Every `mock_*.rs` example is wired into `scripts/run_mock_widget_examples.sh`, and native
+examples are wired into `scripts/run_widget_examples.sh` and platform runners (`run_windows_widget_examples.ps1`).
 
-## Step 8 — Tests, including the canary
+**Artifact:** example twin pair + runner-script wiring + passing coverage check.
+
+## Step 9 — Tests, including the canary
 
 Three additions, all mandatory:
 
-1. **The canary.** `crates/native-gui/tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show`
-   enumerates *every* `WidgetKind`; a new kind that is not added there fails the
-   suite. This is the single most effective guard in the repository — forgetting a
-   kind is a compile-or-test failure, not a discovery months later.
+1. **The canary and compile-time completeness.** `crates/native-gui/tests/functional_flow.rs::functional_all_widget_kinds_create_attach_show`
+   iterates the shared `ALL_KINDS` slice (`crates/native-gui-core/src/widgets.rs`), verifying
+   that every registered kind can be created, attached to a container, and shown on Mock.
+   At compile time, the enum's exhaustive pattern matches — primarily `AccessibleRole::for_kind`
+   in `crates/native-gui-core/src/access.rs` and the `WidgetProperty` applicability tables —
+   reject the build if any new `WidgetKind` variant is added without explicit role and
+   property classifications. Together, the compile-time match and the runtime canary
+   ensure no widget variant is silently overlooked.
 2. **Model tests** (`crates/native-gui-core/src/ui.rs` inline): positive path + `WidgetNotFound` +
    `UnsupportedWidget`, using `MockBackend::default()`.
 3. **Functional test for the new behavior**, e.g.
@@ -200,7 +245,7 @@ Three additions, all mandatory:
 
 **Artifact:** three test additions, all green under `cargo test` (Mock lane).
 
-## Step 9 — Documentation sync, in the same change
+## Step 10 — Documentation sync, in the same change
 
 The definition of done includes the paper trail:
 
@@ -241,13 +286,13 @@ rung; "verified on Windows" without a run is not.
 | App responsibility | Use it normally | Query/expect refusal; provide fallback |
 | Status artifact | Roadmap scope cut | Named capability in the error |
 
-Both archetypes go through the same nine steps; only the trait default and the
+Both archetypes go through the same eleven steps; only the trait default and the
 documentation language differ.
 
 ## Summary
 
-- The porting process is nine artifacts: roadmap design, model types, `Ui` accessor,
-  trait method, Mock, GTK4, Win32, Cocoa, examples + coverage, tests (incl. the canary),
+- The porting process is eleven artifacts: roadmap design, model types, `Ui` accessor,
+  trait method, Mock, GTK4, Win32, Cocoa, example twin pairs + coverage, tests (incl. the canary),
   docs sync.
 - Guards are repeated in every layer; Mock is not exempt — the oracle must reject.
 - First-cut scope cuts are designed in the roadmap and stated in the docs, never an

@@ -201,6 +201,23 @@ UiEvent::DateChanged {
   - **GTK4:** `gtk::Calendar` day-selected signal.
   - **Cocoa:** `NSDatePicker` target-action selector.
 
+### `CalendarDateSelected` & `CalendarMonthChanged`
+```rust
+UiEvent::CalendarDateSelected {
+    widget_id: WidgetId,
+    date: CalendarDate,
+    selected_dates: Vec<CalendarDate>,
+}
+
+UiEvent::CalendarMonthChanged {
+    widget_id: WidgetId,
+    year: i32,
+    month: u32,
+}
+```
+- **Produced By:** `Calendar` widget (CAP-024).
+- **Semantics:** `CalendarDateSelected` reports the selected date and the complete selection set for single or multi-date calendars. `CalendarMonthChanged` signals month navigation via calendar navigation buttons.
+
 ### `LinkActivated`
 ```rust
 UiEvent::LinkActivated {
@@ -486,6 +503,23 @@ UiEvent::FilesDropped {
   - **GTK4:** `GtkDropTarget` configured for `G_TYPE_FILE`.
   - **Cocoa:** `NSDraggingDestination` accepting `NSPasteboardTypeFileURL`.
 
+### `UrlsDropped` & `TextDropped`
+```rust
+UiEvent::UrlsDropped {
+    widget_id: WidgetId,
+    urls: Vec<String>,
+    offset: Option<usize>,
+}
+
+UiEvent::TextDropped {
+    widget_id: WidgetId,
+    text: String,
+    offset: Option<usize>,
+}
+```
+- **Produced By:** Windows or widgets configured to receive dropped URLs or plain text (MD-004).
+- **Semantics:** Delivered when web links, browser URLs, or external text snippets are dragged and dropped onto a registered drop target. `offset` specifies insertion point index when provided by the backend.
+
 ---
 
 ## 8. Pointer and Canvas Input
@@ -659,6 +693,20 @@ UiEvent::Task(TaskEvent) // Asynchronous background task notification
 | `DisplayChanged` | `display` | Window Environment | Win32 `WM_DPICHANGED`, GTK surface change, Cocoa screen change |
 | `TasksPending` | *none* | Engine Internal | Thread wake hook pipe marker (filtered from app) |
 | `Task` | `TaskEvent` enum | Worker Threads | `UiProxy` background task notifications |
+| `UrlsDropped` | `widget_id`, `urls`, `offset` | Window, Drop Targets | Dropped URLs from external browser or web drag |
+| `TextDropped` | `widget_id`, `text`, `offset` | Window, Drop Targets | Dropped plain text from external selection drag |
+| `CalendarDateSelected` | `widget_id`, `date`, `selected_dates` | Calendar | Date selection commit in calendar month view |
+| `CalendarMonthChanged` | `widget_id`, `year`, `month` | Calendar | Calendar month navigation transition |
+| `PopupDismissed` | `widget_id`, `reason` | Popup, Suggestions | Popup session dismissed by user or system action |
+| `DragSessionStarted` | `widget_id`, `session`, `kinds` | Drag Sources | Drag session initiated on configured source widget |
+| `DragEntered` | `target`, `session`, `position`, `offered` | Drop Targets | Drag pointer crossed into compatible target |
+| `DragMoved` | `target`, `session`, `position` | Drop Targets | Drag motion over active drop target |
+| `DragExited` | `target`, `session` | Drop Targets | Drag pointer left target without dropping |
+| `DragDropped` | `target`, `session`, `position`, `payload`, `effect` | Drop Targets | Terminal drop accepted and payload delivered |
+| `DragCancelled` | `session`, `reason` | Drag Sources/Targets | Drag session terminated without payload delivery |
+| `TimerFired` | `timer`, `elapsed`, `missed` | Timers | Timer deadline serviced on UI event loop |
+| `MotionTicked` | `motion`, `widget_id`, `progress` | Motions | Coalesced animation progress tick |
+| `MotionFinished` | `motion`, `widget_id` | Motions | Animation completed terminal progress |
 
 ---
 

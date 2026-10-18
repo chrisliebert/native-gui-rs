@@ -3633,3 +3633,46 @@ fn functional_toolbar_button_labels_sufficient_geometry_b_1143() {
     assert_eq!(args_spec.text.as_deref(), Some("Args (space-separated):"));
     assert!(args_spec.size.unwrap().0 >= 180);
 }
+
+/// Boundary tests for MAX_LAYOUT_DEPTH (128) on Ui::attach / reparent (B-1250).
+/// Depth 128 is accepted; depth 129 is rejected before any mutation.
+#[test]
+fn functional_attach_max_layout_depth_boundary_b_1250() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    let root = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+    let mut current = root;
+
+    // Chain up to depth 128 (root is level 1, child 1 is level 2, ..., child 127 is level 128)
+    for _ in 1..128 {
+        let next = ui.create(WidgetKind::Container, None).unwrap();
+        ui.attach(current, next)
+            .expect("attachment within depth <= 128 must succeed");
+        current = next;
+    }
+
+    // Attempting to attach beyond depth 128 (creating level 129) must fail
+    let overflow_child = ui.create(WidgetKind::Container, None).unwrap();
+    let err = ui.attach(current, overflow_child);
+    assert!(
+        err.is_err(),
+        "attaching beyond MAX_LAYOUT_DEPTH (128) must be refused"
+    );
+    match err {
+        Err(GuiError::Backend(msg)) => {
+            assert!(
+                msg.contains("maximum layout recursion depth exceeded"),
+                "unexpected error message: {msg}"
+            );
+        }
+        other => panic!("expected GuiError::Backend, got {:?}", other),
+    }
+
+    // Reparenting that would exceed depth 128 must also be refused
+    let sibling = ui.create(WidgetKind::Container, None).unwrap();
+    let err_reparent = ui.reparent(sibling, current);
+    assert!(
+        err_reparent.is_err(),
+        "reparenting beyond MAX_LAYOUT_DEPTH must be refused"
+    );
+}
