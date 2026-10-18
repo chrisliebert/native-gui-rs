@@ -74,12 +74,14 @@ PLATFORMS = [
     },
 ]
 
-# Fixed inline display width (px) for every gallery thumbnail, matching the
-# width="240" convention already used in docs/reference/widget-reference.md.
+# Fixed inline display width (px) for every gallery thumbnail.
 # Native capture resolution differs per backend (Cocoa Retina ~2x GTK, Win32
 # in between depending on host DPI); normalizing display width keeps the
 # cross-lane comparison rows visually even regardless of capture size.
-GALLERY_THUMBNAIL_WIDTH = 240
+GALLERY_THUMBNAIL_WIDTH = 400
+
+# Fixed inline display width (px) for Action Showcase thumbnails.
+SHOWCASE_THUMBNAIL_WIDTH = 480
 
 # Generated examples-index tables: marker name -> manifest category.
 INDEX_SECTIONS = {
@@ -636,7 +638,12 @@ def build_manifest_data(examples: List[str]) -> Dict[str, Any]:
     }
 
 
-def format_matrix_cell(platform_rec: Dict[str, Any], platform_meta: Dict[str, Any], title: str) -> str:
+def format_matrix_cell(
+    platform_rec: Dict[str, Any],
+    platform_meta: Dict[str, Any],
+    title: str,
+    thumbnail_width: int = GALLERY_THUMBNAIL_WIDTH,
+) -> str:
     """Format markdown table cell for a platform column.
 
     Each backend's native window autosizes differently (Cocoa Retina capture is
@@ -650,7 +657,7 @@ def format_matrix_cell(platform_rec: Dict[str, Any], platform_meta: Dict[str, An
     path = platform_rec.get("path")
     if status == "captured" and path:
         alt = f"{title} {platform_meta['name']}"
-        return f'[<img src="{path}" alt="{alt}" width="{GALLERY_THUMBNAIL_WIDTH}">]({path})'
+        return f'[<img src="{path}" alt="{alt}" width="{thumbnail_width}">]({path})'
     elif status == "unsupported":
         return f"*Unsupported ({platform_meta['badge']})*"
     elif status == "in-development":
@@ -661,7 +668,10 @@ def format_matrix_cell(platform_rec: Dict[str, Any], platform_meta: Dict[str, An
         return f"*Pending Capture ({platform_meta['badge']})*"
 
 
-def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
+def generate_matrix_markdown(
+    manifest: Dict[str, Any],
+    thumbnail_width: int = GALLERY_THUMBNAIL_WIDTH,
+) -> str:
     """Generate the single Screenshot Gallery Markdown document."""
     lines = []
     lines.append("# Screenshot Gallery")
@@ -733,7 +743,9 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
             row = [doc_link, desc_text]
             for p in manifest["platforms"]:
                 pid = p["id"]
-                p_cell = format_matrix_cell(e["platforms"][pid], p, e["title"])
+                p_cell = format_matrix_cell(
+                    e["platforms"][pid], p, e["title"], thumbnail_width=thumbnail_width
+                )
                 row.append(p_cell)
             lines.append("| " + " | ".join(row) + " |")
         lines.append("")
@@ -982,7 +994,7 @@ def generate_showcase_pages(catalog: Dict[str, Any]) -> Dict[Path, str]:
                 shot = showcase_shot(pid, app_id, st["id"])
                 if shot.is_file():
                     rel = f"../screenshots/{pid}/showcase/{app_id}/{st['id']}.png"
-                    cells.append(f'<a href="{rel}"><img src="{rel}" width="{GALLERY_THUMBNAIL_WIDTH * 2}" alt="{app["title"]}: {st["title"]} ({p["name"]})"></a>')
+                    cells.append(f'<a href="{rel}"><img src="{rel}" width="{SHOWCASE_THUMBNAIL_WIDTH}" alt="{app["title"]}: {st["title"]} ({p["name"]})"></a>')
                 else:
                     cells.append(f"*Pending capture ({p['badge']})*")
             page.append("| " + " | ".join(p["name"] for p in SHOWCASE_PLATFORMS) + " |")
@@ -1099,6 +1111,7 @@ def main():
     parser.add_argument("--verify", action="store_true", help="Verify existing manifest & gallery integrity")
     parser.add_argument("--stats", action="store_true", help="Print platform screenshot coverage stats")
     parser.add_argument("--gallery-out", type=Path, default=DOCS_DIR / "screenshot-gallery.md", help="Output path for gallery markdown")
+    parser.add_argument("--thumbnail-width", type=int, default=GALLERY_THUMBNAIL_WIDTH, help="Fixed inline display width (px) for gallery thumbnails")
     parser.add_argument("--manifest-out", type=Path, default=SCREENSHOTS_DIR / "manifest.json", help="Output path for cross-platform manifest")
     parser.add_argument("--examples-index-out", type=Path, default=DOCS_DIR / "examples-index.md", help="Output path for the examples index markdown")
     args = parser.parse_args()
@@ -1147,7 +1160,7 @@ def main():
     print(f"Wrote legacy widget manifest to {legacy_manifest_path}")
 
     # Write Markdown gallery
-    gallery_md = generate_matrix_markdown(manifest_data)
+    gallery_md = generate_matrix_markdown(manifest_data, thumbnail_width=args.thumbnail_width)
     with open(args.gallery_out, "w", encoding="utf-8") as f:
         f.write(gallery_md)
     print(f"Wrote matrix gallery document to {args.gallery_out}")

@@ -34,7 +34,7 @@ The sniffed import proposal: detected delimiter, header row, and a preview page 
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_csv_editor/open-preview.png"><img src="../screenshots/windows/showcase/gui_csv_editor/open-preview.png" width="480" alt="CSV Workbench: Open a CSV and preview the import (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_csv_editor/open-preview.png"><img src="../screenshots/macos/showcase/gui_csv_editor/open-preview.png" width="480" alt="CSV Workbench: Open a CSV and preview the import (macOS)"></a> | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_csv_editor/open-preview.png"><img src="../screenshots/windows/showcase/gui_csv_editor/open-preview.png" width="800" alt="CSV Workbench: Open a CSV and preview the import (Windows)"></a> | <a href="../screenshots/macos/showcase/gui_csv_editor/open-preview.png"><img src="../screenshots/macos/showcase/gui_csv_editor/open-preview.png" width="800" alt="CSV Workbench: Open a CSV and preview the import (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="confirm-import"></a>
 
@@ -46,7 +46,7 @@ The confirmed document, indexed and shown one page at a time in the grid.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/confirm-import.png"><img src="../screenshots/macos/showcase/gui_csv_editor/confirm-import.png" width="480" alt="CSV Workbench: Confirm the import (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/confirm-import.png"><img src="../screenshots/macos/showcase/gui_csv_editor/confirm-import.png" width="800" alt="CSV Workbench: Confirm the import (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="next-page"></a>
 
@@ -58,7 +58,7 @@ Page two of the indexed records; indexing continues on demand as you page.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/next-page.png"><img src="../screenshots/macos/showcase/gui_csv_editor/next-page.png" width="480" alt="CSV Workbench: Next page (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/next-page.png"><img src="../screenshots/macos/showcase/gui_csv_editor/next-page.png" width="800" alt="CSV Workbench: Next page (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="previous-page"></a>
 
@@ -70,7 +70,7 @@ Back to the first page, header row included.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/previous-page.png"><img src="../screenshots/macos/showcase/gui_csv_editor/previous-page.png" width="480" alt="CSV Workbench: Previous page (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/previous-page.png"><img src="../screenshots/macos/showcase/gui_csv_editor/previous-page.png" width="800" alt="CSV Workbench: Previous page (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="select-cell"></a>
 
@@ -82,7 +82,7 @@ Selecting a cell loads its value into the inspector below the grid.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/select-cell.png"><img src="../screenshots/macos/showcase/gui_csv_editor/select-cell.png" width="480" alt="CSV Workbench: Inspect a cell (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/select-cell.png"><img src="../screenshots/macos/showcase/gui_csv_editor/select-cell.png" width="800" alt="CSV Workbench: Inspect a cell (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="filter"></a>
 
@@ -94,7 +94,7 @@ Every record that mentions Germany in any column.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/filter.png"><img src="../screenshots/macos/showcase/gui_csv_editor/filter.png" width="480" alt="CSV Workbench: Filter records (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/filter.png"><img src="../screenshots/macos/showcase/gui_csv_editor/filter.png" width="800" alt="CSV Workbench: Filter records (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="reset-view"></a>
 
@@ -106,7 +106,7 @@ Clears the filter and sort and returns to all document records.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/reset-view.png"><img src="../screenshots/macos/showcase/gui_csv_editor/reset-view.png" width="480" alt="CSV Workbench: Reset the view (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/reset-view.png"><img src="../screenshots/macos/showcase/gui_csv_editor/reset-view.png" width="800" alt="CSV Workbench: Reset the view (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="sort"></a>
 
@@ -118,7 +118,7 @@ Deals sorted by stage, the column of the selected cell.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/sort.png"><img src="../screenshots/macos/showcase/gui_csv_editor/sort.png" width="480" alt="CSV Workbench: Sort by the selected column (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/sort.png"><img src="../screenshots/macos/showcase/gui_csv_editor/sort.png" width="800" alt="CSV Workbench: Sort by the selected column (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="validate"></a>
 
@@ -130,7 +130,7 @@ Validate counts blanks once and applies the type the column fits (number here), 
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/validate.png"><img src="../screenshots/macos/showcase/gui_csv_editor/validate.png" width="480" alt="CSV Workbench: Validate a column (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/validate.png"><img src="../screenshots/macos/showcase/gui_csv_editor/validate.png" width="800" alt="CSV Workbench: Validate a column (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="apply-cell"></a>
 
@@ -142,7 +142,7 @@ A deal moved to Closed Won through the inspector, committed as an undoable trans
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/apply-cell.png"><img src="../screenshots/macos/showcase/gui_csv_editor/apply-cell.png" width="480" alt="CSV Workbench: Edit a cell (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/apply-cell.png"><img src="../screenshots/macos/showcase/gui_csv_editor/apply-cell.png" width="800" alt="CSV Workbench: Edit a cell (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="undo"></a>
 
@@ -154,7 +154,7 @@ The previous edit rolled back.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/undo.png"><img src="../screenshots/macos/showcase/gui_csv_editor/undo.png" width="480" alt="CSV Workbench: Undo an edit (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/undo.png"><img src="../screenshots/macos/showcase/gui_csv_editor/undo.png" width="800" alt="CSV Workbench: Undo an edit (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="redo"></a>
 
@@ -166,7 +166,7 @@ The undone edit re-applied.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/redo.png"><img src="../screenshots/macos/showcase/gui_csv_editor/redo.png" width="480" alt="CSV Workbench: Redo an edit (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/redo.png"><img src="../screenshots/macos/showcase/gui_csv_editor/redo.png" width="800" alt="CSV Workbench: Redo an edit (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="copy"></a>
 
@@ -178,7 +178,7 @@ The selected cell copied to the clipboard as quoted TSV.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/copy.png"><img src="../screenshots/macos/showcase/gui_csv_editor/copy.png" width="480" alt="CSV Workbench: Copy cells (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/copy.png"><img src="../screenshots/macos/showcase/gui_csv_editor/copy.png" width="800" alt="CSV Workbench: Copy cells (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="paste"></a>
 
@@ -190,7 +190,7 @@ A copied company name pasted into another deal as one edit transaction.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/paste.png"><img src="../screenshots/macos/showcase/gui_csv_editor/paste.png" width="480" alt="CSV Workbench: Paste cells (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/paste.png"><img src="../screenshots/macos/showcase/gui_csv_editor/paste.png" width="800" alt="CSV Workbench: Paste cells (macOS)"></a> | *Pending capture (GTK4)* |
 
 <a id="export"></a>
 
@@ -202,4 +202,4 @@ The filtered German deals written to a new CSV file.
 
 | Windows | macOS | Linux |
 |---|---|---|
-| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/export.png"><img src="../screenshots/macos/showcase/gui_csv_editor/export.png" width="480" alt="CSV Workbench: Export the visible records (macOS)"></a> | *Pending capture (GTK4)* |
+| *Pending capture (Win32)* | <a href="../screenshots/macos/showcase/gui_csv_editor/export.png"><img src="../screenshots/macos/showcase/gui_csv_editor/export.png" width="800" alt="CSV Workbench: Export the visible records (macOS)"></a> | *Pending capture (GTK4)* |
