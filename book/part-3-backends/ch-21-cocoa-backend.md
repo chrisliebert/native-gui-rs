@@ -165,10 +165,11 @@ Every one of the 33 `WidgetKind` variants is accounted for — including `RichTe
 not-yet-mapped rather than omitted. There are no silent omissions or default
 fallbacks that produce unmapped dummy pointers.
 
-![Cocoa GroupBox framing child controls on macOS](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)
-![Native NSTextField single-line entry with macOS focus ring](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)
-![Native NSPopUpButton dropdown on macOS](../../docs/screenshots/macos/widgets/gui_widget_combo_box.png)
-*Figure 21.2: Native AppKit controls on macOS Cocoa: NSBox titled frame (top), NSTextField with native focus ring (middle), and NSPopUpButton dropdown (bottom).*
+| NSBox Frame | NSTextField Input | NSPopUpButton Dropdown |
+|:---:|:---:|:---:|
+| [![Cocoa GroupBox framing child controls on macOS](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)<br><sub>Cocoa NSBox Frame</sub> | [![Native NSTextField single-line entry with macOS focus ring](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)<br><sub>Cocoa NSTextField Input</sub> | [![Native NSPopUpButton dropdown on macOS](../../docs/screenshots/macos/widgets/gui_widget_combo_box.png)](../../docs/screenshots/macos/widgets/gui_widget_combo_box.png)<br><sub>Cocoa NSPopUpButton Dropdown</sub> |
+
+*Figure 21.2: Native AppKit controls on macOS Cocoa: NSBox titled frame (left), NSTextField with native focus ring (center), and NSPopUpButton dropdown (right).*
 
 ---
 

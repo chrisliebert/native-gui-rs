@@ -453,31 +453,33 @@ In GUI architecture reviews, one question dominates the typography discussion: t
 **text shaping boundary** — where does the portable abstraction end, and where does
 the host operating system take responsibility?
 
-```
-+-------------------------------------------------------------+
-|                    Application & Native GUI Core                   |
-|  - UTF-8 string memory buffers                              |
-|  - Unicode Normalization (NFC)                              |
-|  - Directional isolates (FSI / LRI / PDI via isolate_text)  |
-|  - CLDR-lite plural category resolution (trn)               |
-|  - Locale tag parsing and fallback chains                   |
-+------------------------------+------------------------------+
-                               | FFI Boundary: Native UTF-8 / UTF-16
-                               v
-+-------------------------------------------------------------+
-|                 Host OS Typography Substrate                |
-|                                                             |
-|  +------------------+  +-----------------+  +------------+  |
-|  |  Windows Win32   |  |   Linux GTK4    |  | macOS AppKit| |
-|  |   DirectWrite    |  |      Pango      |  |  CoreText  |  |
-|  |   / Uniscribe    |  |   + HarfBuzz    |  |            |  |
-|  +------------------+  +-----------------+  +------------+  |
-|  - Complex glyph shaping & cursive connections (Arabic, Urdu)|
-|  - OpenType ligature substitution (fi, fl, calt, liga)       |
-|  - BiDi reordering & line breaking (UAX #9, UAX #14)         |
-|  - Subpixel font antialiasing (ClearType, FreeType, Quartz)  |
-|  - System font fallback cascades (no tofu squares)           |
-+-------------------------------------------------------------+
+```mermaid
+flowchart TD
+    subgraph CORE ["Application & Native GUI Core"]
+        C1["UTF-8 String Memory Buffers"]
+        C2["Unicode Normalization (NFC)"]
+        C3["Directional Isolates (FSI / LRI / PDI via isolate_text)"]
+        C4["CLDR-Lite Plural Category Resolution (trn)"]
+        C5["Locale Tag Parsing & Fallback Chains"]
+        C1 --- C2 --- C3 --- C4 --- C5
+    end
+
+    subgraph OS ["Host OS Typography Substrates"]
+        subgraph ENGINES ["Platform Text Engines"]
+            W["Windows Win32<br/><b>DirectWrite / Uniscribe</b>"]
+            L["Linux GTK4<br/><b>Pango + HarfBuzz</b>"]
+            M["macOS AppKit<br/><b>CoreText</b>"]
+        end
+        O1["Complex Glyph Shaping & Cursive Connections (Arabic, Urdu)"]
+        O2["OpenType Ligature Substitution (fi, fl, calt, liga)"]
+        O3["BiDi Reordering & Line Breaking (UAX #9, UAX #14)"]
+        O4["Subpixel Font Antialiasing (ClearType, FreeType, Quartz)"]
+        O5["System Font Fallback Cascades (No Tofu Squares)"]
+        ENGINES --> O1
+        O1 --- O2 --- O3 --- O4 --- O5
+    end
+
+    CORE ==>|FFI Boundary: Native UTF-8 / UTF-16 / CFString| OS
 ```
 *Figure 12.4: The text shaping boundary between Native GUI and the host platform engines.*
 
