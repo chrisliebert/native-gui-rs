@@ -2040,6 +2040,7 @@ impl Win32Backend {
             WidgetKind::Separator => (240, 8),
             WidgetKind::GroupBox => (280, 180),
             WidgetKind::Tabs => (320, 220),
+            #[cfg(feature = "widgets-media")]
             WidgetKind::Image => (200, 140),
             WidgetKind::DatePicker => (160, 32),
             WidgetKind::Calendar => (240, 200),
@@ -6372,6 +6373,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-media")]
                 WidgetKind::Image => (
                     w!("STATIC"),
                     // `SS_NOTIFY` delivers single/double clicks as
@@ -6805,6 +6807,7 @@ impl Backend for Win32Backend {
                 }
             }
 
+            #[cfg(feature = "widgets-media")]
             if spec.kind == WidgetKind::Image {
                 // Decode eagerly so the first paint has the raster. Like GTK,
                 // a broken declarative path does not fail widget creation;
@@ -10047,6 +10050,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        #[cfg(feature = "widgets-media")]
         if widget.kind == WidgetKind::Image {
             // Owner-drawn statics ignore `BM_CLICK`; queue the same event a
             // real click produces (PG-101), mirroring the LinkLabel arm.

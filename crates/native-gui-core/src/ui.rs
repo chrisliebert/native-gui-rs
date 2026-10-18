@@ -6217,6 +6217,7 @@ mod tests {
         let label = ui
             .create(WidgetKind::Label, Some("status"))
             .expect("clean label");
+        #[cfg(feature = "widgets-media")]
         let img = ui.create(WidgetKind::Image, None).expect("clean image");
         let tabs = ui.create(WidgetKind::Tabs, None).expect("clean tabs");
 
@@ -6228,11 +6229,14 @@ mod tests {
         assert_eq!(ui.widget(label).and_then(|s| s.tooltip.as_deref()), None);
 
         // Image source rejection
-        let err = ui
-            .set_image_source(img, "art\0hidden.png")
-            .expect_err("embedded NUL in image source must be rejected");
-        assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
-        assert_eq!(ui.widget(img).and_then(|s| s.image_source.as_deref()), None);
+        #[cfg(feature = "widgets-media")]
+        {
+            let err = ui
+                .set_image_source(img, "art\0hidden.png")
+                .expect_err("embedded NUL in image source must be rejected");
+            assert!(matches!(err, GuiError::Backend(ref msg) if msg.contains("NUL")));
+            assert_eq!(ui.widget(img).and_then(|s| s.image_source.as_deref()), None);
+        }
 
         // Tab items rejection
         let err = ui
@@ -8302,7 +8306,7 @@ mod tests {
             .expect("column");
         ui.set_container_direction(column, ContainerDirection::Vertical)
             .expect("column direction");
-        let tile = ui.create(WidgetKind::Image, None).expect("tile");
+        let tile = ui.create(WidgetKind::Label, Some("tile")).expect("tile");
         ui.attach(window, column).expect("attach column");
         ui.attach(column, tile).expect("attach tile");
 
@@ -8331,7 +8335,7 @@ mod tests {
     /// LAYOUT-005: imperative `set_size`, spec-based `create_with` and
     /// declarative `Node::size` authoring must produce the same result.
     #[test]
-    #[cfg(feature = "declarative")]
+    #[cfg(all(feature = "declarative", feature = "widgets-media"))]
     fn size_authoring_paths_lay_out_alike() {
         use crate::declarative::{DeclarativeUi, Image as NodeImage, Window as NodeWindow};
 
@@ -8676,6 +8680,7 @@ mod tests {
             WidgetKind::Separator,
             WidgetKind::GroupBox,
             WidgetKind::Tabs,
+            #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
             WidgetKind::DatePicker,
             WidgetKind::LinkLabel,
@@ -8938,11 +8943,15 @@ mod tests {
             .expect("tabs should be created");
         ui.set_selected_index(tabs, 0).expect("selected index set");
 
-        let image = ui
-            .create(WidgetKind::Image, None)
-            .expect("image should be created");
-        ui.set_image_source(image, "./assets/icon.png")
-            .expect("image source set");
+        #[cfg(feature = "widgets-media")]
+        let image = {
+            let img = ui
+                .create(WidgetKind::Image, None)
+                .expect("image should be created");
+            ui.set_image_source(img, "./assets/icon.png")
+                .expect("image source set");
+            img
+        };
 
         let date = ui
             .create(WidgetKind::DatePicker, None)
@@ -8966,6 +8975,7 @@ mod tests {
             ui.widget(tabs).and_then(|spec| spec.selected_index),
             Some(0)
         );
+        #[cfg(feature = "widgets-media")]
         assert_eq!(
             ui.widget(image)
                 .and_then(|spec| spec.image_source.as_deref()),
@@ -9117,6 +9127,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-media")]
     fn set_image_source_rejects_non_image() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -9132,6 +9143,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-media")]
     fn set_image_fit_round_trips_and_rejects_non_image() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);

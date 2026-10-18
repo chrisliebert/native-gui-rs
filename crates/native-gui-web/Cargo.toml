@@ -40,3 +40,18 @@ web-sys = { version = "0.3", features = [
 
 [dev-dependencies]
 wasm-bindgen-test = "0.3"
+
+[features]
+default = ["full"]
+full = [
+    "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
+    "widgets-media", "widgets-canvas", "widgets-chrome", "widgets-pickers",
+]
+widgets-text = ["native-gui-core/widgets-text"]
+widgets-choice = ["native-gui-core/widgets-choice"]
+widgets-range = ["native-gui-core/widgets-range"]
+widgets-data = ["native-gui-core/widgets-data"]
+widgets-media = ["native-gui-core/widgets-media"]
+widgets-canvas = ["native-gui-core/widgets-canvas"]
+widgets-chrome = ["native-gui-core/widgets-chrome"]
+widgets-pickers = ["native-gui-core/widgets-pickers"]
