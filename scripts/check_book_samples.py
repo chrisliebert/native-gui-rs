@@ -217,7 +217,7 @@ def compile_crate_samples(samples: list[Sample], root: Path, cache_dir: Path | N
         errors: dict[str, list[str]] = {}
         for line in (result.stdout + result.stderr).splitlines():
             match = re.match(
-                r"(?:src/bin/)?(sample_\d+)\.rs:(\d+):(\d+): error(?:\[[^\]]+\])?: (.*)",
+                r"(?:src[/\\]bin[/\\])?(sample_\d+)\.rs:(\d+):(\d+): error(?:\[[^\]]+\])?: (.*)",
                 line,
             )
             if match:
