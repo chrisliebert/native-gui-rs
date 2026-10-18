@@ -35,7 +35,7 @@ for %%E in (
   gui_widget_background_colors
   gui_widget_theme
   gui_calculator
-  gui_notepad
+  gui_text_editor
   gui_controls_lab
   gui_preferences
   gui_wizard
@@ -48,7 +48,7 @@ for %%E in (
   gui_artprov
   gui_photo_gallery
   gui_example_browser
-  gui_paint
+  gui_drawing_board
 ) do (
   echo Running: cargo run --features windows-backend --example %%E
   cargo run --features windows-backend --example %%E

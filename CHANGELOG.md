@@ -7,6 +7,8 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Added formal differential and property bisimulation test suite for incremental row-delta operations in `crates/native-gui-core/tests/row_delta_bisimulation.rs` (`B-1278`): asserts strict mathematical bisimulation between incremental delta operations (`diff_row_ops` + `apply_row_ops`) and full vector replacement across 10,000 seeded random mutation permutations.
+- Added multi-process tree resource attribution to benchmark runner in `scripts/benchmarks/runner/runner.py` (`B-1279`): provides process tree memory (RSS) and CPU time aggregation for multi-process desktop runtimes (Tauri, WebViews) on Windows (via Toolhelp32 process snapshotting) and Linux (via procfs and cgroups v2), with portable timer fallbacks and unit test fixtures in `ProcessTreeAttributionTests`.
 - Added the optional application host-service seam (`HOST-001`, `B-1207`):
   - New `native-gui-host` crate with `AppHost`, `HostCall`/`HostResponse`, `HostCapabilities`, `HostCommand`/`HostQueue`, `HostRunner`, `LocalHost`, and `MockHost`. The wire format is JSON text, so the crate depends only on `native-gui-core`.
   - `native-gui-web` now exposes the browser bridge behind an opt-in `host` feature (`run_web_with_host`, `JsHost`, `js_host`, and the `start_web_host_demo` demo). The default `run_web` path has no host dependency.
