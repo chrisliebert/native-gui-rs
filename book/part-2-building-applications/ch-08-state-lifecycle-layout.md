@@ -608,15 +608,12 @@ unwanted 1-pixel overlaps ("pixel jitter") when fractional scaling factors (such
 
 Display density scaling impacts icons and images differently depending on their asset format:
 
-```
-[ Vector Art (ArtProvider) ]                [ Raster Bitmaps (PNG/JPEG) ]
-   Analytical Bezier Curves                    Fixed Pixel Grid (e.g., 24x24)
-              |                                              |
-      Scales Infinitely                             Scaled with Bilinear Filter
-   Crisp at 100%, 150%, 200%                    Blurry at 150%, Pixelated at 200%
-              |                                              |
-     Zero Asset Overhead                        Requires @1x, @2x, @3x Variants
-```
+| Dimension | Vector Art (`ArtProvider`) | Raster Bitmaps (`WidgetKind::Image`) |
+|---|---|---|
+| **Representation** | Analytical Bézier curves & vector paths | Fixed pixel grid (e.g. 24×24, 48×48) |
+| **DPI Scaling** | Dynamic rasterization at 100%, 150%, 200%+ | Upscaled with bilinear/nearest-neighbor filtering |
+| **Visual Fidelity** | Pixel-crisp across all display densities | Softness at 150%, pixelation at 200%+ without asset variants |
+| **Asset Overhead** | Zero multi-scale bitmap disk footprint | Requires `@1x`, `@2x`, `@3x` resolution asset variants |
 
 1. **Vector stock icons (`ArtProvider`).** The built-in art provider (`crates/native-gui-core/src/artprov.rs`,
    Chapter 12) defines icons using vector commands and stroke geometry. When rendered onto
