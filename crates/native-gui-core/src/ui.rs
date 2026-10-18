@@ -1546,6 +1546,11 @@ impl<B: Backend> Ui<B> {
             if !self.widgets.contains_key(&parent) {
                 return Err(GuiError::WidgetNotFound(parent.0));
             }
+            if self.widget_depth(parent) + 1 >= crate::layout::box_sizing::MAX_LAYOUT_DEPTH {
+                return Err(GuiError::Backend(
+                    "maximum layout recursion depth exceeded".to_string(),
+                ));
+            }
         }
 
         let (is_gpu_canvas, capability_name) = match spec.kind {
@@ -3196,11 +3201,9 @@ impl<B: Backend> Ui<B> {
             .widget(widget_id)
             .is_some_and(|spec| !spec.selected_indices.is_empty());
         let selection_removed = !selection_keys.is_empty() && selection_indices.is_empty();
-        if selection_removed {
-            // A refused clear leaves rows and selection untouched.
-            self.clear_selection(widget_id)?;
-        }
 
+        // BUG-008: Apply the rows to the backend first. On failure (backend refusal),
+        // return Err with rows, selection, anchor, and keyed baseline all unchanged.
         match self.widget(widget_id).map(|spec| spec.kind) {
             Some(WidgetKind::DataList) => {
                 let items: Vec<String> = rows.iter().map(RowSet::text).collect();
@@ -3233,34 +3236,79 @@ impl<B: Backend> Ui<B> {
             _ => return Err(GuiError::UnsupportedWidget("set_rows_keyed")),
         }
 
-        if !selection_removed && !selection_keys.is_empty() {
-            if multi_select {
-                let current: Vec<usize> = self
-                    .widget(widget_id)
-                    .map(|spec| spec.selected_indices.clone())
-                    .unwrap_or_default();
-                if current != selection_indices {
-                    self.set_selected_indices(widget_id, &selection_indices)?;
-                    self.pending_events
-                        .push_back(UiEvent::MultiSelectionChanged {
+        // Move the keyed rows baseline now that the backend write succeeded,
+        // so that selection setters (which call record_keyed_selection) look up
+        // indices against the new row set.
+        let previous_keyed_rows = self.keyed_rows.insert(widget_id, rows.to_vec());
+        let previous_keyed_selection = self.keyed_selection.get(&widget_id).cloned();
+
+        let reconcile_result: GuiResult<()> = (|| {
+            if selection_removed {
+                // A refused clear leaves rows and selection untouched.
+                self.clear_selection(widget_id)?;
+            } else if !selection_keys.is_empty() {
+                if multi_select {
+                    let current: Vec<usize> = self
+                        .widget(widget_id)
+                        .map(|spec| spec.selected_indices.clone())
+                        .unwrap_or_default();
+                    if current != selection_indices {
+                        self.set_selected_indices(widget_id, &selection_indices)?;
+                        self.pending_events
+                            .push_back(UiEvent::MultiSelectionChanged {
+                                widget_id,
+                                indices: selection_indices.clone(),
+                            });
+                    }
+                } else if let Some(&index) = selection_indices.first() {
+                    let current = self.widget(widget_id).and_then(|spec| spec.selected_index);
+                    if current != Some(index) {
+                        self.set_selected_index(widget_id, index)?;
+                        self.pending_events.push_back(UiEvent::SelectionChanged {
                             widget_id,
-                            indices: selection_indices.clone(),
+                            selected: rows.get(index).map(RowSet::text),
+                            index: Some(index),
                         });
-                }
-            } else if let Some(&index) = selection_indices.first() {
-                let current = self.widget(widget_id).and_then(|spec| spec.selected_index);
-                if current != Some(index) {
-                    self.set_selected_index(widget_id, index)?;
-                    self.pending_events.push_back(UiEvent::SelectionChanged {
-                        widget_id,
-                        selected: rows.get(index).map(RowSet::text),
-                        index: Some(index),
-                    });
+                    }
                 }
             }
+
+            // Re-anchor the topmost visible row: by key when it survived, else
+            // clamped from its previous index. A lane that refuses the scroll is
+            // reported (B-737) instead of dropped.
+            if let Some(key) = anchor_key {
+                if !rows.is_empty() {
+                    let new_index = rows
+                        .iter()
+                        .position(|row| row.key == key)
+                        .or(anchor_old_index)
+                        .map(|index| index.min(rows.len() - 1));
+                    if let Some(index) = new_index {
+                        // B-737: a refused restoration is reported, not dropped -
+                        // the apply otherwise left rows written and the viewport
+                        // silently off-anchor.
+                        self.backend.scroll_to_row(widget_id, index)?;
+                    }
+                }
+            }
+            Ok(())
+        })();
+
+        if let Err(err) = reconcile_result {
+            // Restore previous keyed state on scroll or selection failure
+            if let Some(prev) = previous_keyed_rows {
+                self.keyed_rows.insert(widget_id, prev);
+            } else {
+                self.keyed_rows.remove(&widget_id);
+            }
+            if let Some(prev) = previous_keyed_selection {
+                self.keyed_selection.insert(widget_id, prev);
+            } else {
+                self.keyed_selection.remove(&widget_id);
+            }
+            return Err(err);
         }
 
-        self.keyed_rows.insert(widget_id, rows.to_vec());
         let surviving: Vec<RowKey> = selection_keys
             .iter()
             .copied()
@@ -3272,25 +3320,6 @@ impl<B: Backend> Ui<B> {
             self.keyed_selection.insert(widget_id, surviving);
         }
 
-        // Re-anchor the topmost visible row: by key when it survived, else
-        // clamped from its previous index. A lane that refuses the scroll is
-        // reported (B-737) instead of dropped. The keyed model already
-        // reflects the rows applied above if this native scroll fails.
-        if let Some(key) = anchor_key {
-            if !rows.is_empty() {
-                let new_index = rows
-                    .iter()
-                    .position(|row| row.key == key)
-                    .or(anchor_old_index)
-                    .map(|index| index.min(rows.len() - 1));
-                if let Some(index) = new_index {
-                    // B-737: a refused restoration is reported, not dropped -
-                    // the apply otherwise left rows written and the viewport
-                    // silently off-anchor.
-                    self.backend.scroll_to_row(widget_id, index)?;
-                }
-            }
-        }
         Ok(delta)
     }
 
@@ -4510,6 +4539,13 @@ impl<B: Backend> Ui<B> {
                 "cannot create a widget parent cycle".to_owned(),
             ));
         }
+        if self.widget_depth(parent) + self.widget_subtree_height(child)
+            >= crate::layout::box_sizing::MAX_LAYOUT_DEPTH
+        {
+            return Err(GuiError::Backend(
+                "maximum layout recursion depth exceeded".to_string(),
+            ));
+        }
 
         // Attach natively first: a lane that refuses (an invalid parent kind,
         // a lost native handle) must leave the shared model untouched, so the
@@ -4584,6 +4620,13 @@ impl<B: Backend> Ui<B> {
                 "cannot create a widget parent cycle".to_owned(),
             ));
         }
+        if self.widget_depth(new_parent) + self.widget_subtree_height(child)
+            >= crate::layout::box_sizing::MAX_LAYOUT_DEPTH
+        {
+            return Err(GuiError::Backend(
+                "maximum layout recursion depth exceeded".to_string(),
+            ));
+        }
 
         // Same ordering as `attach`: the lane decides first, the shared model
         // records only what the lane actually did (BUG-001).
@@ -4613,6 +4656,28 @@ impl<B: Backend> Ui<B> {
             cursor = self.widgets.get(&id).and_then(|spec| spec.parent);
         }
         false
+    }
+
+    /// Returns the tree depth of `widget_id` (0 for root with no parent, 1 for child of root, etc.).
+    pub fn widget_depth(&self, widget_id: WidgetId) -> usize {
+        let mut depth = 0;
+        let mut parent = self.widgets.get(&widget_id).and_then(|spec| spec.parent);
+        while let Some(parent_id) = parent {
+            depth += 1;
+            parent = self.widgets.get(&parent_id).and_then(|spec| spec.parent);
+        }
+        depth
+    }
+
+    /// Returns the height of the subtree rooted at `widget_id` (1 for a leaf, 1 + max(child heights)).
+    pub fn widget_subtree_height(&self, widget_id: WidgetId) -> usize {
+        let mut max_child_height = 0;
+        if let Some(children) = self.children_index.get(&widget_id) {
+            for &child in children {
+                max_child_height = max_child_height.max(self.widget_subtree_height(child));
+            }
+        }
+        1 + max_child_height
     }
 
     /// Removes one parent-child edge from the adjacency index, dropping the
@@ -11001,7 +11066,7 @@ mod tests {
         let stem = ui.create(WidgetKind::Container, None).unwrap();
         ui.attach(root, stem).unwrap();
         let mut cursor = stem;
-        for _ in 0..400 {
+        for _ in 0..100 {
             let next = ui.create(WidgetKind::Container, None).unwrap();
             ui.attach(cursor, next).unwrap();
             cursor = next;
@@ -11595,6 +11660,51 @@ mod tests {
         assert_eq!(
             ui.widget(list).expect("spec").data_list_items,
             vec!["seed".to_owned()]
+        );
+    }
+
+    #[test]
+    fn refused_keyed_row_writes_leave_spec_selection_and_baseline_untouched() {
+        let backend = CustomMeasuringBackend {
+            reject_row_writes: false,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let list = ui.create(WidgetKind::DataList, Some("list")).expect("list");
+        let initial_rows = vec![
+            RowSet::new(1, &["row1"]),
+            RowSet::new(2, &["row2"]),
+        ];
+        ui.set_rows_keyed(list, &initial_rows).expect("initial set");
+        ui.set_selected_index(list, 0).expect("select first");
+        assert_eq!(ui.widget(list).expect("spec").selected_index, Some(0));
+        assert_eq!(ui.selected_row_key(list), Some(RowKey(1)));
+
+        // Refused row write: attempting to update to rows where RowKey(1) is removed.
+        // Previously this cleared the selection before failing the row write (BUG-008).
+        ui.backend_mut().reject_row_writes = true;
+        let new_rows = vec![
+            RowSet::new(2, &["row2_updated"]),
+            RowSet::new(3, &["row3"]),
+        ];
+        let err = ui.set_rows_keyed(list, &new_rows).expect_err("refused row write");
+        assert!(matches!(err, GuiError::Backend(_)));
+
+        // Selection, rows, and keyed baseline must all be untouched!
+        assert_eq!(
+            ui.widget(list).expect("spec").selected_index,
+            Some(0),
+            "selection index remains intact"
+        );
+        assert_eq!(
+            ui.selected_row_key(list),
+            Some(RowKey(1)),
+            "selected row key remains intact"
+        );
+        assert_eq!(
+            ui.widget(list).expect("spec").data_list_items,
+            vec!["row1".to_string(), "row2".to_string()],
+            "data_list_items remains untouched"
         );
     }
 
@@ -12344,6 +12454,44 @@ mod tests {
         assert!(
             ui.theme_overrides(button).is_empty(),
             "theme overrides must remain empty when backend rejects"
+        );
+    }
+
+    #[test]
+    fn bug_005_max_layout_depth_boundary_test() {
+        let mut ui = Ui::new(MockBackend::default());
+        let root = ui.create(WidgetKind::Window, None).unwrap();
+        let mut current = root;
+
+        // Chain up to depth 128 (root is level 1, child 1 is level 2, ..., child 127 is level 128)
+        for _ in 1..crate::layout::box_sizing::MAX_LAYOUT_DEPTH {
+            let next = ui.create(WidgetKind::Container, None).unwrap();
+            ui.attach(current, next).expect("depth <= 128 accepted");
+            current = next;
+        }
+
+        // Current is at depth 127 (128 total nodes in path from root).
+        // Adding one more node (child 128, level 129) must be refused!
+        let extra = ui.create(WidgetKind::Container, None).unwrap();
+        let err = ui.attach(current, extra);
+        assert!(
+            err.is_err(),
+            "attaching beyond MAX_LAYOUT_DEPTH (128) must be refused"
+        );
+        match err {
+            Err(GuiError::Backend(msg)) => {
+                assert!(msg.contains("maximum layout recursion depth exceeded"));
+            }
+            other => panic!("expected GuiError::Backend, got {:?}", other),
+        }
+
+        // Also test create_with with configured_parent at depth 127
+        let extra_create = ui.create_with(WidgetKind::Container, |spec| {
+            spec.parent = Some(current);
+        });
+        assert!(
+            extra_create.is_err(),
+            "create_with beyond MAX_LAYOUT_DEPTH must be refused"
         );
     }
 }
