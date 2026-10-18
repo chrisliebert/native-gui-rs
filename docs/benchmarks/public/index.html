@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="scripts/benchmarks/publish/generate_public_page.py">
+<title>Native GUI public benchmark claims</title>
+<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:72rem;margin:2rem auto;padding:0 1rem;line-height:1.5}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.9rem}th,td{border:1px solid #ccc;padding:.4rem .5rem;text-align:left;vertical-align:top}th{background:#f3f3f3}code{font-size:.9em}.stale{color:#8a4b00;font-weight:600}.invalid{color:#9b1c1c;font-weight:600}nav{margin-bottom:1rem}</style>
+</head>
+<body>
+<nav><a href="benchmarks.md">Markdown source of truth</a></nav>
+<h1>Public benchmark claims</h1>
+<p><strong>Page version:</strong> <code>1.0.0</code> · <strong>Evaluation date:</strong> <code>2026-10-18</code> · <strong>Stale threshold:</strong> 90 days</p>
+<p>This page is rendered from immutable publish bundles. Every claim is derived from a pinned raw artifact whose SHA-256 is verified before rendering; a mismatch aborts the page. Markdown is the source of truth; this HTML file is a static mirror of the same model.</p>
+<h2>Status vocabulary</h2>
+<ul>
+<li><strong>measured</strong> — the raw record reports a measured value. It is not an estimate.</li>
+<li><strong>not-run</strong> — the raw record intentionally did not exercise the cell; no value is shown.</li>
+<li><strong>STALE</strong> — the claim is older than 90 days as of the evaluation date.</li>
+<li><strong>INVALIDATED</strong> — a recorded component update or pinned component-source change post-dates the measurement. The value is retained for audit but must not be cited as current.</li>
+</ul>
+<h2>Confidence intervals</h2>
+<p>Only the time-to-window cells have repeated samples. Their interval is a deterministic 95% percentile-bootstrap confidence interval for the median (10,000 resamples, seed 0). Single-observation cells report <code>n/a (n=1)</code>: a point value with no interval is not evidence of run-to-run stability.</p>
+<p>All 24 claims are within the 90-day window and match their pinned component sources on the evaluation date.</p>
+<h2>BIZ-003 bare-window comparison (Windows on ARM64)</h2>
+<ul>
+<li><strong>Bundle:</strong> <a href="bundles/biz-003-bare-window-2026-09-25/bundle.json"><code>biz-003-bare-window-2026-09-25</code></a> · <strong>Campaign:</strong> BIZ-003</li>
+<li><strong>Measured:</strong> <code>2026-09-25</code> (UTC) · <strong>Evaluation age:</strong> 23 days</li>
+<li><strong>Host:</strong> <code>win11-arm64</code> — ARMv8 (64-bit) Family 8 Model 1 Revision 201, Qualcomm Technologies Inc, 12 logical processors · Windows 11 / ARM64</li>
+<li><strong>Conditions:</strong> Release builds; time-to-window is the median of 5 cold launches; working set is sampled 3 s after the window appears. The host ran concurrent development workloads, so cross-framework deltas under ~200 ms are unproven until a quiesced runner reproduces them.</li>
+<li><strong>Components:</strong> native-gui <code>not recorded by campaign</code>; egui <code>0.32.3</code>; iced <code>0.13.1</code>; Tauri <code>2.11.5</code></li>
+<li><strong>Raw artifact:</strong> <a href="../comparison.json"><code>docs/benchmarks/comparison.json</code></a> — <code>sha256:b2afa22950282d8ee9ab4253c138da7535aea932dd1e70b9d352393787866873</code></li>
+<li><strong>Pinned manifest:</strong> <a href="bundles/biz-003-bare-window-2026-09-25/manifest.json">manifest.json</a></li>
+<li><strong>Reproduce:</strong> <a href="../comparison.md#how-to-reproduce"><code>scripts/benchmarks/run_comparison.ps1</code></a></li>
+</ul>
+<table>
+<thead><tr><th>Framework</th><th>Task</th><th>Metric</th><th>Value</th><th>Host</th><th>Date</th><th>95% CI</th><th>Status</th><th>Reproduce</th></tr></thead>
+<tbody>
+<tr><td>native-gui</td><td>bare window</td><td>release executable size</td><td>703,488 B (0.67 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>native-gui</td><td>bare window</td><td>time-to-window (median)</td><td>443.5 ms</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>95% bootstrap CI: [436.0 ms, 1,021.0 ms] (n=5)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>native-gui</td><td>bare window</td><td>working set after show</td><td>17,137,664 B (16.34 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>native-gui</td><td>bare window</td><td>peak working set</td><td>17,141,760 B (16.35 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>egui</td><td>bare window</td><td>release executable size</td><td>3,850,240 B (3.67 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>egui</td><td>bare window</td><td>time-to-window (median)</td><td>1,738.6 ms</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>95% bootstrap CI: [1,148.4 ms, 3,933.1 ms] (n=5)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>egui</td><td>bare window</td><td>working set after show</td><td>68,243,456 B (65.08 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>egui</td><td>bare window</td><td>peak working set</td><td>72,556,544 B (69.20 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>iced</td><td>bare window</td><td>release executable size</td><td>9,314,816 B (8.88 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>iced</td><td>bare window</td><td>time-to-window (median)</td><td>2,011.2 ms</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>95% bootstrap CI: [960.5 ms, 7,064.0 ms] (n=5)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>iced</td><td>bare window</td><td>working set after show</td><td>135,270,400 B (129.00 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>iced</td><td>bare window</td><td>peak working set</td><td>140,754,944 B (134.23 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>Tauri</td><td>bare window</td><td>release executable size</td><td>7,024,128 B (6.70 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>Tauri</td><td>bare window</td><td>time-to-window (median)</td><td>686.9 ms</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>95% bootstrap CI: [646.3 ms, 797.8 ms] (n=5)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>Tauri</td><td>bare window</td><td>working set after show</td><td>30,597,120 B (29.18 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+<tr><td>Tauri</td><td>bare window</td><td>peak working set</td><td>30,670,848 B (29.25 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison.json">raw</a></td></tr>
+</tbody>
+</table>
+<p><strong>Measurement notes.</strong></p>
+<ul>
+<li>native-gui: gui_widget_window example, windows-backend feature (Win32 controls). Runtime: none.</li>
+<li>egui: eframe/egui 0.32 minimal app (glow renderer). Runtime: none.</li>
+<li>iced: iced 0.13 minimal app (wgpu + tiny-skia features). Runtime: none.</li>
+<li>Tauri: tauri 2 minimal app, static assets embedded (custom-protocol). Runtime: WebView2 (system prerequisite).</li>
+</ul>
+<p>The host was not quiesced. Cross-framework timing differences below the campaign's stated noise floor are unproven; interval width reflects the observed samples, not a dedicated-runner guarantee.</p>
+<h2>BIZ-003 webview-package comparison (Windows on ARM64)</h2>
+<ul>
+<li><strong>Bundle:</strong> <a href="bundles/biz-003-webview-package-2026-09-25/bundle.json"><code>biz-003-webview-package-2026-09-25</code></a> · <strong>Campaign:</strong> BIZ-003</li>
+<li><strong>Measured:</strong> <code>2026-09-25</code> (UTC) · <strong>Evaluation age:</strong> 23 days</li>
+<li><strong>Host:</strong> <code>win11-arm64</code> — ARMv8 (64-bit) Family 8 Model 1 Revision 201, Qualcomm Technologies Inc, 12 logical processors · Windows 11 / ARM64</li>
+<li><strong>Conditions:</strong> Same protocol pieces as the bare-window bundle (time-to-window is the median of 5 cold launches; working set is sampled 3 s after the window appears) but reported separately: Electron ships an npm runtime plus an app payload rather than a single release exe, and the Tauri cell is the produced NSIS installer. The host ran concurrent development workloads.</li>
+<li><strong>Components:</strong> Electron <code>44.4.5</code>; Tauri <code>2.11.5</code></li>
+<li><strong>Raw artifact:</strong> <a href="../comparison-webview.json"><code>docs/benchmarks/comparison-webview.json</code></a> — <code>sha256:99ba63485c07744a279af5560894de79fc8cd854a97cd2cd1a6d67f114e3bd63</code></li>
+<li><strong>Pinned manifest:</strong> <a href="bundles/biz-003-webview-package-2026-09-25/manifest.json">manifest.json</a></li>
+<li><strong>Reproduce:</strong> <a href="../comparison.md#how-to-reproduce"><code>scripts/benchmarks/run_comparison.ps1</code></a></li>
+</ul>
+<table>
+<thead><tr><th>Framework</th><th>Task</th><th>Metric</th><th>Value</th><th>Host</th><th>Date</th><th>95% CI</th><th>Status</th><th>Reproduce</th></tr></thead>
+<tbody>
+<tr><td>Electron</td><td>webview package</td><td>runtime payload size</td><td>383,946,997 B (366.16 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison-webview.json">raw</a></td></tr>
+<tr><td>Electron</td><td>webview package</td><td>app payload size</td><td>1,425 B (1.39 KiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison-webview.json">raw</a></td></tr>
+<tr><td>Electron</td><td>webview package</td><td>launcher executable size</td><td>226,572,288 B (216.08 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison-webview.json">raw</a></td></tr>
+<tr><td>Electron</td><td>webview package</td><td>time-to-window (median)</td><td>245.1 ms</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>95% bootstrap CI: [150.5 ms, 531.1 ms] (n=5)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison-webview.json">raw</a></td></tr>
+<tr><td>Electron</td><td>webview package</td><td>working set after show</td><td>110,223,360 B (105.12 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison-webview.json">raw</a></td></tr>
+<tr><td>Electron</td><td>webview package</td><td>peak working set</td><td>110,292,992 B (105.18 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison-webview.json">raw</a></td></tr>
+<tr><td>Electron</td><td>webview package</td><td>process-tree working set</td><td>330,678,272 B (315.36 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison-webview.json">raw</a></td></tr>
+<tr><td>Tauri (package)</td><td>webview package</td><td>runtime payload size</td><td>1,609,620 B (1.54 MiB)</td><td><code>win11-arm64</code></td><td>2026-09-25</td><td>n/a (n=1)</td><td>measured</td><td><a href="../comparison.md#how-to-reproduce">repro</a> · <a href="../comparison-webview.json">raw</a></td></tr>
+</tbody>
+</table>
+<p><strong>Measurement notes.</strong></p>
+<ul>
+<li>Electron: electron npm runtime + minimal app (apps/electron-min). Runtime: Chromium/Node runtime included in the npm package.</li>
+<li>Tauri (package): NSIS installer tauri-min_0.1.0_arm64-setup.exe (excludes the WebView2 system prerequisite). Runtime: WebView2 (system prerequisite, not bundled).</li>
+</ul>
+<p>The host was not quiesced. Cross-framework timing differences below the campaign's stated noise floor are unproven; interval width reflects the observed samples, not a dedicated-runner guarantee.</p>
+<h2>Reproduction</h2>
+<ul>
+<li><strong>biz-003-bare-window-2026-09-25:</strong> <a href="../comparison.md#how-to-reproduce"><code>scripts/benchmarks/run_comparison.ps1</code></a></li>
+<li><strong>biz-003-webview-package-2026-09-25:</strong> <a href="../comparison.md#how-to-reproduce"><code>scripts/benchmarks/run_comparison.ps1</code></a></li>
+</ul>
+<h2>Reproduction and discrepancies</h2>
+<ul>
+<li><a href="reproduction.md">Reproduction package</a> - reproduce one cell, or record why this host is not comparable.</li>
+<li><a href="discrepancies.md">Public discrepancy log</a> - external reruns, confirmations, and contradictions.</li>
+</ul>
+<h2>Limits</h2>
+<ul>
+<li>This page does not run benchmarks. It is an auditable projection of committed raw artifacts.</li>
+<li>Mock microbenchmarks are engine-regression evidence and are never published here as native performance claims.</li>
+<li>Staleness is evaluated against the declared page date (<code>2026-10-18</code>), not the wall clock, so generated output stays deterministic.</li>
+<li>Invalidation is a signal, not a re-measurement. A replacement bundle is required to clear it.</li>
+</ul>
+<p>Generated by <a href="../../../scripts/benchmarks/publish/generate_public_page.py"><code>scripts/benchmarks/publish/generate_public_page.py</code></a> from the bundles above.</p>
+</body>
+</html>

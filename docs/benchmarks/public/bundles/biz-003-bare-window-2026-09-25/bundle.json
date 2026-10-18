@@ -1,0 +1,31 @@
+{
+  "schema": "nrg-bench-publish-bundle/1",
+  "bundle_id": "biz-003-bare-window-2026-09-25",
+  "title": "BIZ-003 bare-window comparison (Windows on ARM64)",
+  "task": "bare window",
+  "campaign": "BIZ-003",
+  "measured_at": "2026-09-25T01:54:00Z",
+  "host": {
+    "short": "win11-arm64",
+    "label": "ARMv8 (64-bit) Family 8 Model 1 Revision 201, Qualcomm Technologies Inc, 12 logical processors",
+    "os": "Windows 11",
+    "arch": "ARM64",
+    "quiesced": false
+  },
+  "conditions": "Release builds; time-to-window is the median of 5 cold launches; working set is sampled 3 s after the window appears. The host ran concurrent development workloads, so cross-framework deltas under ~200 ms are unproven until a quiesced runner reproduces them.",
+  "source": {
+    "runner": "scripts/benchmarks/run_comparison.ps1",
+    "narrative": "docs/benchmarks/comparison.md"
+  },
+  "components": {
+    "native-gui": "not recorded by campaign",
+    "egui": "0.32.3",
+    "iced": "0.13.1",
+    "Tauri": "2.11.5"
+  },
+  "measurements_artifact": "docs/benchmarks/comparison.json",
+  "reproduction": {
+    "doc": "docs/benchmarks/comparison.md#how-to-reproduce",
+    "command": "scripts/benchmarks/run_comparison.ps1"
+  }
+}
