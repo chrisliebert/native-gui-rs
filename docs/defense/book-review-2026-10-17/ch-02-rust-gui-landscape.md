@@ -25,7 +25,7 @@ The chapter maps four families — webview shells, immediate-mode renderers, ret
 | 1 | Four families: webview, immediate-mode, retained custom, native-control wrappers | `book/part-1-foundations/ch-02-rust-gui-landscape.md:17-61` | The taxonomy is coherent and matches the named projects (Tauri/Electron, egui, iced/Slint, Native GUI). | ✅ Verified |
 | 2 | Native GUI sits in the native-control-wrapper family and uses one shared model above the seam | `ch-02-rust-gui-landscape.md:62-98` | `crates/native-gui-core/src/ui.rs` and the backend crates match the description. | ✅ Verified |
 | 3 | The project audits itself against `docs/audits/wxwidgets-sample-audit.md`, `qt-sample-audit.md`, and `gtk-sample-audit.md` | `ch-02-rust-gui-landscape.md:99-108` | All three files exist. | ✅ Verified |
-| 4 | The audits classify every sample family as Covered, Composable, Blocked, or Out of scope | `ch-02-rust-gui-landscape.md:103-107` | The audit tables use those dispositions (with some `Covered / API first` compound cells). | ✅ Verified |
+| 4 | The audits classify every sample family as Covered, Composable, Blocked, or Out of scope | `ch-02-rust-gui-landscape.md:103-107` | The audits use **Covered / Add now / API first / Defer** (wxWidgets audit: 27 Covered, 10 Add now, 46 API first, 18 Defer). The chapter's four labels do not exist in the audits. | ❌ Unsupported |
 | 5 | The wxWidgets `notebook` family is "covered for its common form"; other navigation styles can be composed or added with adopter demand | `ch-02-rust-gui-landscape.md:109-113` | `docs/audits/wxwidgets-sample-audit.md` records the notebook disposition. | ✅ Verified |
 | 6 | "No capability is claimed that an adopter cannot actually exercise" | `ch-02-rust-gui-landscape.md:113-114` | The Qt audit marks Qt Linguist "Covered" while noting "a native locale-switcher example remains unfiled"; the capability (i18n) exists, but the example does not. The sentence is slightly stronger than the audit. | ⚠️ Overstated |
 | 7 | `docs/examples-index.md` and the widget reference can be used to map application screens to primitives | `ch-02-rust-gui-landscape.md:114-118` | Both files exist; the index lists the examples. | ✅ Verified |
@@ -55,8 +55,9 @@ The chapter maps four families — webview shells, immediate-mode renderers, ret
 
 | ID | Severity | Finding | Evidence | Required remediation |
 |---|---|---|---|---|
-| CH02-F1 | Minor | "No capability is claimed that an adopter cannot actually exercise" is stronger than the audit evidence. | `ch-02-rust-gui-landscape.md:113-114`; `docs/audits/qt-sample-audit.md:138` | Reword to "no capability is claimed without a disposition and a reason." |
-| CH02-F2 | Nit | The chapter names three audits but does not say when they were last reconciled. | `ch-02-rust-gui-landscape.md:99-106` | Add a date or a link to the audit index. |
+| CH02-F1 | Minor | The audit disposition vocabulary is wrong: the audits use Covered / Add now / API first / Defer, not Covered / Composable / Blocked / Out of scope. | `ch-02-rust-gui-landscape.md:103-107`; `docs/audits/wxwidgets-sample-audit.md` | Replace the four labels with the audit's actual vocabulary. |
+| CH02-F2 | Minor | "No capability is claimed that an adopter cannot actually exercise" is stronger than the audit evidence. | `ch-02-rust-gui-landscape.md:113-114`; `docs/audits/qt-sample-audit.md:138` | Reword to "no capability is claimed without a disposition and a reason." |
+| CH02-F3 | Nit | The chapter names three audits but does not say when they were last reconciled. | `ch-02-rust-gui-landscape.md:99-106` | Add a date or a link to the audit index. |
 
 ## 5. Verdict and score
 

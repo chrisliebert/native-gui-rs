@@ -9,7 +9,7 @@
 |---|---|
 | Unit | Chapter 8 — State, Lifecycle, and Layout |
 | Source | [`book/part-2-building-applications/ch-08-state-lifecycle-layout.md`](../../../book/part-2-building-applications/ch-08-state-lifecycle-layout.md) |
-| Words / pages | 5,281 / 17.6 |
+| Words / pages | 5,371 / 17.9 |
 | Board | Prof. Elena Rostova (formal methods), Prof. Alistair Vance (OS runtimes), Dr. Sarah Chen (native platforms) |
 | Verdict | **Pass with Revisions** |
 | Score | 3.9 / 5.00 |

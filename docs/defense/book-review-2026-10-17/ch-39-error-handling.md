@@ -10,62 +10,77 @@
 | Unit | Chapter 39 — Error Handling and the GuiError Taxonomy |
 | Source | [`book/part-3-backends/ch-39-error-handling.md`](../../../book/part-3-backends/ch-39-error-handling.md) |
 | Words / pages | 1,721 / 5.7 |
-| Board | Prof. Eleanor Richter (type theory), Dr. Sarah Chen (native platforms), Prof. David Okonkwo (empirical systems) |
+| Board | Prof. Eleanor Richter (type theory), Prof. David Okonkwo (empirical verification), Dr. Sarah Chen (native platforms) |
 | Verdict | **Conditional Fail** |
-| Score | 2.7 / 5.00 |
+| Score | 2.5 / 5.00 |
 
 ## 1. Chapter thesis and pedagogical intent
 
-The error chapter: no panics, `GuiResult`, the complete `GuiError` taxonomy, the three failure categories, resource exhaustion, handling patterns, and testing error paths with Mock. It must be the authoritative reference for matching on errors.
+The thesis is exactly right: desktop failures must be typed, non-panicking, and separated into structural bugs, capability refusals, and runtime substrate failures, so an application can degrade rather than destroy user data. The chapter's central artifact is an "authoritative" and "exhaustive" `GuiError` table. That artifact is materially incomplete, and the code used to teach it does not compile.
 
 ## 2. Claim audit
 
 | # | Claim | Location | Evidence checked | Verdict |
 |---|---|---|---|---|
-| 1 | No method on `Ui<B>` or `Backend` should panic; every fallible operation returns `GuiResult<T>` | `book/part-3-backends/ch-39-error-handling.md:15-34` | The public API returns `GuiResult`; the core still contains internal `expect`/`unwrap` calls, so the absolute "no panic" guarantee needs an audit. | ⚠️ Unverified |
-| 2 | `GuiError` "contains six variants" and the table is "the complete taxonomy" | `ch-39-error-handling.md:35-49` | `crates/native-gui-core/src/error.rs` has **nine** variants: `WidgetNotFound`, `InvalidParentChild`, `UnsupportedWidget`, `UnsupportedCapability`, `Backend`, `ResourceExhausted`, `InvalidNumericInput`, `InvalidLayoutGeometry`, `UnsupportedLayoutMode`. | 🕰️ Stale |
-| 3 | `WidgetNotFound` payload is `u64` | `ch-39-error-handling.md:41` | The variant carries a `u64` (or `WidgetId` newtype that formats as one). | ✅ Verified |
-| 4 | `InvalidParentChild` rejects cycles and top-level windows under children | `ch-39-error-handling.md:42` | `Ui::attach` enforces both. | ✅ Verified |
-| 5 | `UnsupportedWidget` is for operations that do not apply to a kind; `UnsupportedCapability` is for a valid request the lane cannot honor | `ch-39-error-handling.md:43-44` | The backend guards and refusal defaults match. | ✅ Verified |
-| 6 | `Backend(String)` is an OS call failure; `ResourceExhausted { operation, code }` is handle/memory exhaustion | `ch-39-error-handling.md:45-46` | Both variants and their payloads exist. | ✅ Verified |
-| 7 | `GuiError::is_resource_exhaustion()` distinguishes resource exhaustion | `ch-39-error-handling.md:134` | The helper exists. | ✅ Verified |
-| 8 | The three categories are structural, typed refusal, and runtime substrate | `ch-39-error-handling.md:50-117` | The taxonomy is coherent; the missing variants are numeric/layout validation, which fit a fourth "input/geometry validation" category. | ⚠️ Incomplete |
-| 9 | String setters roll back the previous spec value on backend failure | `ch-39-error-handling.md:108-112` | The transactional setters match Chapter 17. | ✅ Verified |
-| 10 | Mock tests invalid IDs, illegal parenting, and mismatched properties | `ch-39-error-handling.md:188-220` | The Mock/unit tests cover these paths. | ✅ Verified |
+| 1 | `GuiResult<T>` is `Result<T, GuiError>` and every fallible public operation uses it | `ch-39-error-handling.md:20-33` | `crates/native-gui-core/src/error.rs:76` defines the alias; `Ui::create`, `attach`, setters, `wait_event`, and `run_until_closed` return it. | ✅ Verified |
+| 2 | The `GuiError` enum "contains six variants", and the table is the exhaustive reference | `ch-39-error-handling.md:7,37-47` | `error.rs:5-30` defines **nine** variants. The three omitted are `InvalidNumericInput`, `InvalidLayoutGeometry`, and `UnsupportedLayoutMode`. | ❌ Incorrect count |
+| 3 | `WidgetNotFound(u64)` is returned for unknown or removed ids | `ch-39-error-handling.md:40` | `Ui::require_property` and the backend wrappers return `WidgetNotFound(id.0)`; `ui.remove` is tested with the `WidgetNotFound(10)` follow-up. | ✅ Verified |
+| 4 | `InvalidParentChild { parent, child }` covers invalid hierarchy, including "creating cycles" | `ch-39-error-handling.md:42` | The variant is constructed by the GTK backend (`native-gui-gtk/src/lib.rs:8368`) for an invalid parent kind and by the TUI backend (`native-gui-tui/src/lib.rs:1124`) for an ancestor cycle. Shared `Ui::attach` detects a cycle and returns `GuiError::Backend("cannot create a widget parent cycle")`, and Mock never raises `InvalidParentChild`. | ❌ Overgeneralized |
+| 5 | `UnsupportedWidget(&'static str)` is the property-applicability guard; `set_checked` on a `Label` returns `UnsupportedWidget("set_checked")` | `ch-39-error-handling.md:43,72` | `WidgetSpec::ensure_property` returns `UnsupportedWidget(property.operation())` (`widgets.rs:2256-2261`); the `set_checked`/Label case is asserted in `ui.rs:10919-10921`. | ✅ Verified |
+| 6 | `UnsupportedCapability(String)` is the typed "not implemented on this lane" refusal | `ch-39-error-handling.md:45,75-95` | `error.rs:12-16`; backend defaults such as `host_advanced_control` and tray methods return it. | ✅ Verified |
+| 7 | `ResourceExhausted { operation, code }` exists and `is_resource_exhaustion()` recognizes both it and legacy `Backend` strings | `ch-39-error-handling.md:46,120-136` | `error.rs:17-42` defines the payload and the helper; the helper matches `Backend(msg)` containing `"OS resources exhausted"`. | ✅ Verified |
+| 8 | Windows defaults are 10,000 GDI and 10,000 USER handles; exhaustion surfaces as `ERROR_NO_SYSTEM_RESOURCES` (1450) | `ch-39-error-handling.md:119-126` | This is the documented Windows default quota and error code; the repository relies on the `ResourceExhausted` mapping rather than encoding the constants. | ✅ Verified (platform fact) |
+| 9 | The chapter's samples use `ui.create_widget(WidgetSpec::new(...))` | `ch-39-error-handling.md:27,179,199,211` | No such method on `Ui`; `create_widget` is a `Backend` trait method. `Ui::create(kind, text)` is the public constructor. | ❌ Incorrect API |
+| 10 | Pattern 2 correctly handles a stale dynamic-list id by matching `WidgetNotFound` | `ch-39-error-handling.md:160-175` | `ui.remove` then `ui.set_text` returns `WidgetNotFound`; the pattern matches the variant and discards the update. | ✅ Verified |
+| 11 | "No method on `Ui<B>` or `Backend` should panic under normal or erroneous operation" | `ch-39-error-handling.md:20-25` | Public fallible methods return `GuiResult`; a few setters use internal `expect` on invariants that the preceding lookup establishes (e.g. `set_label_alignment`), not on user error. The design claim is fair. | ✅ Verified |
+| 12 | Mock exercises the error paths headlessly | `ch-39-error-handling.md:193-220` | `MockBackend` implements the full trait and the tests assert `UnsupportedWidget` and `WidgetNotFound`; the *assertions* are valid, but the sample constructors are not. | ⚠️ Semantics verified, sample broken |
 
 ## 3. Cross-examination
 
 ### Prof. Eleanor Richter — type theory
 
-**Q:** You call a nine-variant enum a six-variant complete taxonomy. What are the three missing variants?
+**Q:** The chapter sells itself as the exhaustive taxonomy. You found nine variants, not six. Which three are missing, and do they matter?
 
-**A:** `InvalidNumericInput`, `InvalidLayoutGeometry`, and `UnsupportedLayoutMode`. They are not cosmetic: numeric input validation and layout geometry are exactly the failures an application needs to distinguish from an OS error. A "complete taxonomy" that omits them will send a reader to a catch-all `_` arm, which is the habit this chapter is supposed to prevent.
+**A:** `InvalidNumericInput`, `InvalidLayoutGeometry`, and `UnsupportedLayoutMode` are public, matchable variants. The first two are constructed by the layout engine (`layout/grid.rs`, `layout/box_sizing.rs`) and asserted in `layout_robustness.rs` and `layout_sizing.rs`. A reader matching exhaustively on `GuiError` will fail to compile, or worse, route a layout failure through a catch-all that reports it as a backend bug.
+
+**Q:** Is `UnsupportedLayoutMode` live?
+
+**A:** No constructor and no test reference it; only its `Display` arm exists. That is a second-order defect: the chapter could legitimately call it reserved, but it cannot omit it while claiming exhaustiveness.
+
+### Prof. David Okonkwo — empirical verification
+
+**Q:** Did you run the chapter's tests?
+
+**A:** They cannot be run as written. Every test constructs widgets with `ui.create_widget(WidgetSpec::new(...))`, which is not a `Ui` method. The assertions about `UnsupportedWidget("set_checked")` and `WidgetNotFound(10)` match the real behavior, so the author verified the *outcomes* but not the *code*. That is precisely the gap a compile-checked snippet lane closes.
+
+**Q:** Does the claimed GDI limit need repository evidence?
+
+**A:** No; it is an operating-system fact. The repository-specific claim is that exhaustion maps to `ResourceExhausted`, and `error.rs:17-42` plus the helper support that.
 
 ### Dr. Sarah Chen — native platforms
 
-**Q:** The chapter promises no panics. Is that true for every backend path?
+**Q:** Is `InvalidParentChild` a shared guarantee an application can rely on across lanes?
 
-**A:** The public API returns `GuiResult`, and the backends use structured errors for OS failures. But the core has many `expect`/`unwrap` calls, some in tests and some in invariant paths. The absolute claim needs an audit: either add a `catch_unwind`/fuzz test or soften it to "the public API returns `GuiResult`; internal invariants use `expect` only where a violated invariant is a programming bug."
+**A:** No. The shared `Ui::attach` checks ids and cycles, then calls `Backend::add_child`. GTK raises `InvalidParentChild` for an invalid parent kind, TUI raises it for an ancestor cycle, and the shared `Ui::attach` cycle path returns `Backend`; Mock raises it in neither case. A cross-platform handler should match both, or the library should normalize the cycle error. The chapter currently teaches the narrower behavior as universal.
 
-### Prof. David Okonkwo — empirical systems
+**Q:** Does that change the recommended handling?
 
-**Q:** How would a reader test the new numeric/layout errors?
-
-**A:** Construct a `Ui<MockBackend>`, call `set_value` with an out-of-range value or a layout with a non-finite extent, and assert the specific variant. The chapter's Mock section can add one example for each missing variant.
+**A:** It changes the diagnosis. `InvalidParentChild` is a lane-specific structural refusal in today's code; a "creating cycles" branch in the table sends the reader to the wrong error path.
 
 ## 4. Findings
 
 | ID | Severity | Finding | Evidence | Required remediation |
 |---|---|---|---|---|
-| CH39-F1 | Blocker | The "complete" taxonomy lists six variants; the enum has nine. | `ch-39-error-handling.md:35-49`; `crates/native-gui-core/src/error.rs` | Add `InvalidNumericInput`, `InvalidLayoutGeometry`, and `UnsupportedLayoutMode`, with payloads, triggers, and handling. |
-| CH39-F2 | Major | The "no method should panic" guarantee is absolute but not audited; the core contains `expect`/`unwrap` calls. | `ch-39-error-handling.md:15-31`; `crates/native-gui-core/src/ui.rs` | Soften the wording or add a panic-audit test. |
-| CH39-F3 | Minor | The three-category model has no place for input/geometry validation. | `ch-39-error-handling.md:50-117` | Add a fourth category or fold it into structural errors explicitly. |
-| CH39-F4 | Nit | The summary repeats "all six variants." | `ch-39-error-handling.md:223` | Update after F1. |
+| CH39-F1 | Major | The "exhaustive" taxonomy documents six of nine `GuiError` variants and omits all three layout variants from the table, figure, summary, and handling guidance. | `ch-39-error-handling.md:7,37-47,60-62,224`; `error.rs:5-30`; `layout/grid.rs`; `layout/box_sizing.rs` | Add `InvalidNumericInput`, `InvalidLayoutGeometry`, and `UnsupportedLayoutMode`; update the three-category figure and summary. |
+| CH39-F2 | Major | Both tests and the widget-construction samples use the nonexistent `Ui::create_widget` and therefore cannot compile. | `ch-39-error-handling.md:27,179,199,211`; `Ui::create` in `ui.rs`; `create_widget` only on `Backend` | Rewrite with `Ui::create`/`WidgetSpec` only where the backend API is actually being called, and compile-check the samples. |
+| CH39-F3 | Minor | `InvalidParentChild` is presented as covering cycles and invalid hierarchy on every lane; shared cycle detection returns `Backend`, and the variant is raised only by GTK's parent-kind check and TUI's ancestor check. | `ch-39-error-handling.md:42`; `ui.rs` `attach`; gtk lib.rs:8368; tui lib.rs:1124 | Distinguish shared-model errors from lane-raised errors, or normalize cycle detection to `InvalidParentChild`. |
+| CH39-F4 | Minor | `UnsupportedLayoutMode` is a public variant with no constructor or test; the chapter's omission hides a dead-or-reserved API decision. | `error.rs:29,69`; repository-wide grep finds no other reference | Either construct it or mark it explicitly as reserved in the taxonomy. |
+| CH39-F5 | Nit | `Display for UnsupportedWidget` prints "Unsupported widget type: {kind}" even when the payload is an operation such as `set_checked`, so the chapter's "clear diagnostic messages" exercise yields a misleading sentence. | `error.rs:55`; `widgets.rs:2256-2261` | Change the wording to "Unsupported operation or widget" or split operation/kind payloads. |
 
 ## 5. Verdict and score
 
-The error-handling patterns and the four core categories are well taught, but a taxonomy chapter that omits three of nine variants cannot be called complete. Fixing CH39-F1 and F2 would raise the score to 4.2.
+The three-tier handling model is good pedagogy, and the typed-refusal and resource-exhaustion sections are accurate. But the chapter's core deliverable — an exhaustive error reference — is missing a third of the enum, and every widget-construction fragment and both tests are unbuildable. Those are not polish items; they undermine the reference and the exercises simultaneously. Score: 2.5.
 
 ## 6. Proposed backlog rows
 
-- priority: P1 | item: Complete the Chapter 39 GuiError taxonomy and audit the no-panic guarantee | source: Chapter 39, CH39-F1/F2 | plan: Rewrite `book/part-3-backends/ch-39-error-handling.md:35-49,223` with all nine variants; add `InvalidNumericInput`, `InvalidLayoutGeometry`, and `UnsupportedLayoutMode`; either add a panic-audit test over the public `Ui`/`Backend` surface or soften the guarantee | notes: `error.rs` defines nine variants. Acceptance: the table and summary enumerate all nine, and a script/test compares the table with the enum.
+**Proposed (unfiled): `CORE-ERR-001` — resolve `GuiError::UnsupportedLayoutMode` (construct it for a real layout mode or remove it) and make `UnsupportedWidget`'s `Display` distinguish an operation name from a widget kind.** The taxonomy cannot be called exhaustive while a public variant is unreachable and its message conflates the two payload meanings.
