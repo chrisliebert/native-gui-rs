@@ -1,7 +1,7 @@
 # Widget Reference
 
 Choose a native control, see what it looks like, and find the options and events
-you need. This reference covers all 32 shared `WidgetKind` variants in `native-gui` (verified against `ALL_KINDS` in `crates/native-gui-core/src/widgets.rs`), from a push button to a retained drawing surface.
+you need. This reference covers all 33 shared `WidgetKind` variants in `native-gui` (verified against `ALL_KINDS` in `crates/native-gui-core/src/widgets.rs`), from a push button to a retained drawing surface.
 
 **Start here:** [Choose a widget](#category-index) ·
 [Native appearance](#one-api-native-appearance) ·
@@ -1003,7 +1003,7 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
 - Common APIs: `Ui::set_text(...)`, `Ui::set_rich_text_runs(id, runs)`, `Ui::set_rich_text_images(id, images)`, `Ui::set_text_selection(id, start, end)`.
 - Backend coverage: Mock stores text, runs, and inline image anchors; GTK4 uses `GtkTextView` + `GtkTextBuffer` with named text tags and `GtkTextChildAnchor` + `GtkPicture` for inline images; Win32 uses Microsoft RichEdit 4.1 (`MSFTEDIT_CLASS`) with `EM_SETCHARFORMAT` and OLE picture insertion; Cocoa uses `NSTextView` with `NSAttributedString` and `NSTextAttachment`.
 - Events: `UiEvent::TextChanged`, `UiEvent::LinkClicked`, `UiEvent::UrlsDropped`, `UiEvent::TextDropped`, `UiEvent::FilesDropped`.
-- Example: [gui_markpad.rs](../../apps/native-gui-examples/examples/gui_markpad.rs)
+- Example: [gui_markdown_editor.rs](../../apps/native-gui-examples/examples/gui_markdown_editor.rs)
 
 ### VulkanCanvas
 
@@ -1193,15 +1193,15 @@ shows text overlapping column boundaries, tracked as B-670.*
 - Common APIs: `Ui::set_canvas_scene(...)`, `Ui::set_canvas_surface(...)` (RGBA8 surface painted beneath the scene; transparent pixels show the canvas background).
 - Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, `KeyUp`, `Char` (IME commit and direct typing), and `CompositionChanged` (IME preedit lifecycle). Pointer `x`/`y` arrive at the application as widget-local logical pixels (96-DPI), projected once by `Ui` using the backend's scale factor; the default factor is `1.0`. Native-lane conformance remains under B-1020.
 - Example consumers: [WYSIWYG Designer](../../apps/native-gui-examples/examples/gui_wysiwyg_editor.rs)
-  (editor overlays) and [SketchPad](../../apps/native-gui-examples/examples/gui_sketchpad.rs) (raster surface).
+  (editor overlays) and [Drawing Board](../../apps/native-gui-examples/examples/gui_drawing_board.rs) (raster surface).
 - Backend coverage: Mock stores the scene; GTK draws it through Cairo (a backend-injected white background and grid are scheduled for removal in B-202); Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NativeGuiCanvasView` `drawRect:` override (B-191). A `CanvasSurface` raster layer (PA-101a, B-272) composites over the white background and paints beneath the scene on Mock (recorded), Win32 (DIB blit from a window property; runtime probe `canvas_surface_paints_pixels_and_scene_overlays`), GTK (premultiplied Cairo surface; grid dots are suppressed while a surface is present; Linux CI lane pending) and Cocoa (premultiplied `NSBitmapImageRep`; cross-target check green).
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa |
 |---|---|---|
-| [<img src="../screenshots/windows/apps/gui_sketchpad.png" alt="Win32 SketchPad application with a canvas and drawing controls" width="240">](../screenshots/windows/apps/gui_sketchpad.png) | [<img src="../screenshots/linux/apps/gui_sketchpad.png" alt="GTK4 SketchPad application with a canvas and drawing controls" width="240">](../screenshots/linux/apps/gui_sketchpad.png) | [<img src="../screenshots/macos/apps/gui_sketchpad.png" alt="Cocoa SketchPad application with a canvas and drawing controls" width="240">](../screenshots/macos/apps/gui_sketchpad.png) |
+| [<img src="../screenshots/windows/apps/gui_drawing_board.png" alt="Win32 Drawing Board application with a canvas and drawing controls" width="240">](../screenshots/windows/apps/gui_drawing_board.png) | [<img src="../screenshots/linux/apps/gui_drawing_board.png" alt="GTK4 Drawing Board application with a canvas and drawing controls" width="240">](../screenshots/linux/apps/gui_drawing_board.png) | [<img src="../screenshots/macos/apps/gui_drawing_board.png" alt="Cocoa Drawing Board application with a canvas and drawing controls" width="240">](../screenshots/macos/apps/gui_drawing_board.png) |
 
 *Preview: Canvas in an application, with drawing controls around the surface
-(Windows Win32, Linux GTK4, and macOS Cocoa; `gui_sketchpad`). This is a composite application, not an isolated widget.*
+(Windows Win32, Linux GTK4, and macOS Cocoa; `gui_drawing_board`). This is a composite application, not an isolated widget.*
 
 ### System Tray and Status Icons
 

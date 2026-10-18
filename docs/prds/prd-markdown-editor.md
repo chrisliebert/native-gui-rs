@@ -74,15 +74,15 @@ Single-user desktop app; no roles.
   - Supported CommonMark + GFM constructs: ATX/Setext headings, emphasis, strong, strikethrough, inline code, fenced/indented code blocks, block quotes, ordered/unordered/task lists, links, autolinks, images, thematic breaks, tables.
 - **Live rendering (Priority: P0)**
   - The buffer text is never rewritten by rendering; styling is applied as style runs keyed by source byte ranges, so the caret and selection never jump while typing.
-  - Markdown markers (`#`, `**`, `` ` ``, `>`, `[`, `](url)`) render "dimmed" (reduced contrast, smaller scale); the content they mark renders with the target style.
+  - Markdown markers (`#`, `**`, `` ` ``, `>`, `[`, `\](url)`) render "dimmed" (reduced contrast, smaller scale); the content they mark renders with the target style.
   - Restyling is incremental-friendly (whole-document restyle must stay under 16 ms for a 100 KB document on the Mock benchmark; native rows measure their own budget).
 - **Formatting commands (Priority: P0)**
   - Toggle bold, italic, strikethrough, inline code on the selection (or the word at the caret); toggling twice is the identity.
   - Set heading level 0–6 on the current line(s); toggle bullet, numbered, task list, and quote on the current line(s).
   - Insert link (wraps selection as link text), image, table skeleton, horizontal rule.
 - **Drag and drop / paste (Priority: P0 for files, P1 for URLs/text/images)**
-  - Dropping image files inserts `![name](relative/path.png)` at the drop offset (relative to the document directory when saved).
-  - Dropping other files inserts `[name](path)`; dropping a URL inserts `<url>` or `[selection](url)`; dropping text inserts it verbatim.
+  - Dropping image files inserts `\![name](relative/path.png)` at the drop offset (relative to the document directory when saved).
+  - Dropping other files inserts `\[name](path)`; dropping a URL inserts `<url>` or `\[selection](url)`; dropping text inserts it verbatim.
   - Pasting an image from the clipboard saves it next to the document (`assets/paste-<timestamp>.png`) and inserts image Markdown.
 - **App shell (Priority: P0)**
   - Menus: File (New, Open, Open Recent, Save, Save As, Close/Exit), Edit (Undo, Redo, Cut, Copy, Paste, Select All, Find), Format (Bold, Italic, Strikethrough, Code, Heading 1–3, Normal text), Insert (Link, Image, Table, Rule, Task), View (Light, Dark, Follow system, Show syntax toggle), Help (About, Markdown cheat sheet).
@@ -119,8 +119,8 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 
 1. **Open → edit → save:** File ▸ Open (or drop a `.md` on the window) loads the document, the editor styles it, the user types, the dirty marker appears, Ctrl+S writes it.
 2. **Format by toolbar:** select text, click **B** → `**…**` wraps the selection, the text renders bold, markers dim, selection is preserved around the content.
-3. **Drop an image:** drag `diagram.png` from the file manager onto a paragraph → `![diagram](diagram.png)` is inserted at the drop point and (MD-005) the image renders inline.
-4. **Drop a link:** drag a URL from a browser → `<https://…>` (or `[selection](https://…)` when text is selected).
+3. **Drop an image:** drag `diagram.png` from the file manager onto a paragraph → `\![diagram](diagram.png)` is inserted at the drop point and (MD-005) the image renders inline.
+4. **Drop a link:** drag a URL from a browser → `<https://…>` (or `\[selection](https://…)` when text is selected).
 5. **Theme switch:** View ▸ Dark → chrome and document colours swap; the document text is untouched.
 
 ### 5.3 Live-preview editing specification
