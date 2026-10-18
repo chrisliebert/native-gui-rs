@@ -40,7 +40,7 @@ MAIN = re.compile(r"(?m)^\s*(?:pub\s+)?fn\s+main\s*\(")
 # only exercises the raster stroke API, but the module must still type-check.
 PRELUDE_DEPENDENCIES: dict[str, tuple[str, ...]] = {
     "apps/native-gui-examples/examples/common/drawing_board_core.rs": (
-        'image = { version = "0.25", default-features = false }',
+        'image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }',
     ),
 }
 
