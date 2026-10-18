@@ -2,6 +2,48 @@
 
 ## Maintenance updates
 
+### Five-platform visual parity synchronization (2026-10-18 UTC)
+
+Trigger: Web (WASM) and TUI backend visual evidence landing; resynchronizing all comparison figures, tables, and references across *The Native Contract* and reference documentation to 5-platform visual parity (Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid).
+
+- **STYLE.md:** Updated Section 4 to mandate five-platform visual parity across Windows (Win32), macOS (Cocoa), Linux (GTK4), Web (WASM), and TUI (Cell Grid), documenting GPU degradation handling for Web/TUI.
+- **Chapter Visual Figures:** Replaced all 35 screenshot comparison blocks across 20 book chapters (`ch-03`, `ch-05`, `ch-06`, `ch-07`, `ch-08`, `ch-09`, `ch-10`, `ch-11`, `ch-12`, `ch-13`, `ch-14`, `ch-15`, `ch-16`, `ch-22`, `ch-25`, `ch-28`, `ch-29`, `ch-30`, `ch-31`, `ch-32`) to feature all five platform lanes with verified relative paths (`docs/screenshots/{windows,macos,linux,web,tui}/`), strictly preserving monotonic figure numbering.
+- **Appendix A (Visual Atlas):** Converted all 6 visual category tables (`Layout`, `Text and choice`, `Input`, `Data`, `Feedback and dialogs`, `Drawing`) to 5-column layout with Web (WASM) and TUI (Cell Grid) links alongside Windows, macOS, and Linux.
+- **Widget Reference (`docs/reference/widget-reference.md`):** Updated callout banner, intro text, button preview, and all 28 widget preview tables to 5-column layout (`| Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |`) with `width="180"` previews.
+- **Testing Matrix & PRD:** Updated `docs/README.md`, `docs/quality/testing-matrix.md`, and `docs/prds/prd-book-screenshot-integration.md` to reference all five lanes (desktop, web, and terminal) in visual regression and screenshot gallery contexts.
+- **Book Ledger:** Updated `book/meta/OUTLINE.md` page and word count tracking to 133,250 words / 444.2 pp.
+
+Changes:
+- `book/meta/STYLE.md`
+- `book/meta/OUTLINE.md`
+- `book/appendices/ap-a-widget-quick-reference.md`
+- `book/part-1-foundations/ch-03-hello-window.md`
+- `book/part-1-foundations/ch-05-widget-model.md`
+- `book/part-2-building-applications/ch-06-notepad-walkthrough.md`
+- `book/part-2-building-applications/ch-07-app-bootstrap-and-routing.md`
+- `book/part-2-building-applications/ch-08-state-lifecycle-layout.md`
+- `book/part-2-building-applications/ch-09-events-and-input.md`
+- `book/part-2-building-applications/ch-10-menus-and-shortcuts.md`
+- `book/part-2-building-applications/ch-11-dialogs-and-modals.md`
+- `book/part-2-building-applications/ch-12-themes-styling-artprov.md`
+- `book/part-2-building-applications/ch-13-data-widgets.md`
+- `book/part-2-building-applications/ch-14-canvas-and-painting.md`
+- `book/part-2-building-applications/ch-15-background-work.md`
+- `book/part-2-building-applications/ch-16-persistence-settings.md`
+- `book/part-3-backends/ch-22-parity-and-capabilities.md`
+- `book/part-4-quality/ch-25-screenshots-visual-qa.md`
+- `book/part-4-quality/ch-28-advanced-controls.md`
+- `book/part-5-case-studies/ch-29-file-manager.md`
+- `book/part-5-case-studies/ch-30-paint-app.md`
+- `book/part-5-case-studies/ch-31-photo-gallery.md`
+- `book/part-5-case-studies/ch-32-wysiwyg-builder.md`
+- `docs/reference/widget-reference.md`
+- `docs/README.md`
+- `docs/quality/testing-matrix.md`
+- `docs/prds/prd-book-screenshot-integration.md`
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book_samples.py --compile` (passed), `python scripts/check_mojibake.py` (OK), `python scripts/check_corruption.py` (OK), `python scripts/check_skill_parity.py` (OK), `python scripts/check_claims.py` (OK), `python scripts/check_backlog.py` (OK).
+
 ### PhD dissertation defense book remediation (2026-10-18 UTC)
 
 Trigger: B-1258, B-1267, B-1268, B-1269 (findings from doctoral dissertation defense 2026-10-17 / 2026-10-18b).
