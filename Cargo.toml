@@ -28,10 +28,10 @@ license = "MIT"
 [workspace.dependencies]
 native-gui = { path = "crates/native-gui", version = "1.0.0" }
 native-gui-core = { path = "crates/native-gui-core", version = "1.0.0", default-features = false }
-native-gui-gtk = { path = "crates/native-gui-gtk", version = "1.0.0" }
-native-gui-win32 = { path = "crates/native-gui-win32", version = "1.0.0" }
-native-gui-cocoa = { path = "crates/native-gui-cocoa", version = "1.0.0" }
-native-gui-mock = { path = "crates/native-gui-mock", version = "1.0.0" }
+native-gui-gtk = { path = "crates/native-gui-gtk", version = "1.0.0", default-features = false }
+native-gui-win32 = { path = "crates/native-gui-win32", version = "1.0.0", default-features = false }
+native-gui-cocoa = { path = "crates/native-gui-cocoa", version = "1.0.0", default-features = false }
+native-gui-mock = { path = "crates/native-gui-mock", version = "1.0.0", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 ash = "0.38"
