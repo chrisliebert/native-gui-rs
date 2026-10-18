@@ -2,6 +2,17 @@
 //! Set NATIVE_GUI_BATCH_RENAMER_FOLDER to an absolute private fixture directory to
 //! opt into a bounded startup preview with a `preview-` prefix. Unset means
 //! no startup selection or scan; this variable never enables mutation.
+#![cfg_attr(
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )),
+    allow(dead_code)
+)]
+
 #[path = "common/batch_renamer/mod.rs"]
 mod batch_renamer;
 

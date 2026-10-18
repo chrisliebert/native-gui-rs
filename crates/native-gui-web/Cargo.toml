@@ -10,6 +10,10 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 native-gui-core = { path = "../native-gui-core", default-features = false }
+# Shared backend-generic gallery builders (B-1212). This is a leaf crate that
+# depends only on native-gui-core, so it cannot recreate the facade cycle the
+# old duplicated registry worked around.
+native-gui-showcase = { workspace = true }
 native-gui-host = { workspace = true, optional = true }
 wasm-bindgen = "0.2"
 js-sys = "0.3"
@@ -66,7 +70,7 @@ widgets-text = ["native-gui-core/widgets-text"]
 widgets-choice = ["native-gui-core/widgets-choice"]
 widgets-range = ["native-gui-core/widgets-range"]
 widgets-data = ["native-gui-core/widgets-data"]
-widgets-media = ["native-gui-core/widgets-media"]
+widgets-media = ["native-gui-core/widgets-media", "native-gui-showcase/widgets-media"]
 widgets-canvas = ["native-gui-core/widgets-canvas"]
 widgets-chrome = ["native-gui-core/widgets-chrome"]
 widgets-pickers = ["native-gui-core/widgets-pickers"]

@@ -1,0 +1,25 @@
+[package]
+name = "native-gui-showcase"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Backend-generic example scene builders shared by the desktop, Web, and TUI lanes"
+license.workspace = true
+publish = false
+
+[dependencies]
+# The shared builder layer must never depend on the `native-gui` facade: the
+# facade owns the desktop backends and the Web backend depends on this crate,
+# so a facade dependency would recreate the package cycle B-1212 removes.
+# `native-gui-core` is the only dependency.
+native-gui-core = { workspace = true }
+
+[features]
+# The gallery photo/example-browser scenes render Image widgets when the media
+# family is available and degrade to a labeled note otherwise (B-1223). Off by
+# default; the Web and TUI crates forward their own `widgets-media` feature so
+# a minimal build does not pull the media family in through this crate.
+widgets-media = ["native-gui-core/widgets-media"]
+
+[dev-dependencies]
+native-gui-mock = { workspace = true }

@@ -4,10 +4,12 @@
 //! tui_capture <example-id> <output.png>
 //! ```
 //!
-//! The runner deliberately does **not** rebuild the UI or keep a second
-//! registry of examples. It spawns the real example binary that
-//! `apps/native-gui-examples` already builds with `--features tui-backend`
-//! (B-1186) and relies on the shared capture contract:
+//! The runner deliberately does **not** keep a second registry of examples.
+//! Gallery ids shared with the Web showcase (the B-1212 pilot batch) are built
+//! in-process from the backend-generic `native-gui-showcase` leaf crate, which
+//! is the same builder code the Web lane mounts. Every other id spawns the real
+//! example binary that `apps/native-gui-examples` already builds with
+//! `--features tui-backend` (B-1186) and relies on the shared capture contract:
 //!
 //! 1. the child prints `NATIVE_GUI_CAPTURE_READY <example-id> 80x24` after
 //!    rendering its cell grid twice with an empty event queue;
@@ -16,6 +18,10 @@
 //! 3. this runner requires exit status 0, that ready line, clean stderr and a
 //!    valid PNG, then prints
 //!    `NATIVE_GUI_CAPTURE_WRITTEN <example-id> <path> <w>x<h>`.
+//!
+//! In-process pilot captures follow the same rendering and validation path:
+//! the shared builder creates the window, the runner renders the cell grid
+//! twice, saves the PNG, and validates the exact 640x384 contract viewport.
 //!
 //! The capture script (B-1190) owns gallery paths and categories. This binary
 //! writes exactly the output path it is given.
@@ -35,8 +41,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use native_gui_core::Ui;
 use native_gui_tui::png::PNG_SIGNATURE;
-use native_gui_tui::CAPTURE_PATH_ENV;
+use native_gui_tui::{TuiBackend, CAPTURE_PATH_ENV, CELL_HEIGHT_PX, CELL_WIDTH_PX};
 
 /// The child's settle line prefix.
 const READY_PREFIX: &str = "NATIVE_GUI_CAPTURE_READY ";
@@ -87,6 +94,13 @@ fn run() -> Result<(), String> {
     }
     // Never let a stale frame from an earlier run pass validation.
     let _ = std::fs::remove_file(&output);
+
+    // B-1212: shared pilot builders are rendered in-process. The Web showcase
+    // mounts the same `build_scene` code, so a pilot capture cannot drift from
+    // the desktop scene.
+    if native_gui_showcase::is_supported(&example_id) {
+        return capture_shared_scene(&example_id, &output, &output_arg);
+    }
 
     let binary = resolve_example_binary(&example_id);
     if !binary.is_file() {
@@ -180,6 +194,47 @@ fn run() -> Result<(), String> {
              {ready_cols}x{ready_rows} cells ({}x{} px)",
             ready_cols * 8,
             ready_rows * 16
+        ));
+    }
+
+    println!(
+        "{WRITTEN_PREFIX}{example_id} {} {width}x{height}",
+        output_arg.display()
+    );
+    Ok(())
+}
+
+fn capture_shared_scene(example_id: &str, output: &Path, output_arg: &Path) -> Result<(), String> {
+    let mut ui = Ui::new(TuiBackend::new(
+        TuiBackend::DEFAULT_ROWS,
+        TuiBackend::DEFAULT_COLS,
+    ));
+    let scene = native_gui_showcase::build_scene(&mut ui, example_id)
+        .map_err(|error| format!("shared showcase builder `{example_id}` failed: {error}"))?;
+    ui.show(scene.window)
+        .map_err(|error| format!("shared showcase scene `{example_id}` failed to show: {error}"))?;
+
+    // Two deterministic passes: the first materializes geometry-sensitive
+    // content, the second produces the settled frame the contract captures.
+    let backend = ui.backend_mut();
+    backend.render();
+    backend.render();
+    backend.mark_settled();
+    backend
+        .save_png(output)
+        .map_err(|error| format!("shared showcase capture failed: {error}"))?;
+
+    let bytes = std::fs::read(output)
+        .map_err(|error| format!("capture wrote no PNG at '{}': {error}", output.display()))?;
+    let (width, height) = validate_png(&bytes)?;
+    let expected = (
+        TuiBackend::DEFAULT_COLS as u32 * CELL_WIDTH_PX,
+        TuiBackend::DEFAULT_ROWS as u32 * CELL_HEIGHT_PX,
+    );
+    if (width, height) != expected {
+        return Err(format!(
+            "PNG dimensions {width}x{height} do not match the contract viewport {}x{} px",
+            expected.0, expected.1
         ));
     }
 
