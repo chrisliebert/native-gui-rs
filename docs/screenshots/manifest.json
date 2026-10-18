@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-18T06:26:38.167940+00:00",
+  "last_updated": "2026-10-18T06:29:41.588505+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -40,7 +40,7 @@
   ],
   "summary": {
     "windows": {
-      "captured": 72,
+      "captured": 73,
       "total": 74
     },
     "macos": {
@@ -647,9 +647,9 @@
       "widget_doc": "examples-index.md#application-and-api-demonstrations",
       "platforms": {
         "windows": {
-          "status": "pending",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/windows/demos/gui_gpu_paint.png",
+          "size_bytes": 8481
         },
         "macos": {
           "status": "captured",
