@@ -569,6 +569,10 @@ pub fn resample_rgba_centered(
 ///
 /// Deterministic: identical requests produce byte-identical rasters. `scale`
 /// is clamped to `1..=4`; the raster edge is `size.pixels() * scale`.
+///
+/// The raster is produced on demand and is not cached; a caller that resolves
+/// the same icon repeatedly (for example in a paint loop) should keep the
+/// returned [`StockIcon`] instead of calling this again.
 pub fn render_stock_icon(role: IconRole, size: IconSize, mode: ThemeMode, scale: u32) -> StockIcon {
     let scale = scale.clamp(1, 4);
     let extent = size.pixels() * scale;
