@@ -10,7 +10,7 @@ roadmap documents; this appendix is the book's snapshot of the tracked version.
 | Feature | Enables | Gate | Notes |
 |---|---|---|---|
 | *(default)* | Shared model + Mock backend | Always | `default = ["full"]` — headless Mock backend enabled by default, no native toolkit compiled |
-| `widgets-*` | Eight widget families: `text`, `choice`, `range`, `data`, `media`, `canvas`, `chrome`, `pickers` | Any | Compiles out unreached `WidgetKind` variants and their backend arms (B-1023); `full` includes all eight, and the Web crate mirrors the same names |
+| `widgets-*` | Eight widget-family projections into `WidgetKind`: `text` = {`TextInput`, `TextArea`, `LinkLabel`, `RichText`}; `choice` = {`Checkbox`, `RadioButton`, `ComboBox`}; `range` = {`Slider`, `SpinBox`, `ProgressBar`}; `data` = {`ListView`, `TreeView`, `DataList`, `DataGrid`}; `media` = {`Image`}; `canvas` = {`Canvas`, `VulkanCanvas`, `MetalCanvas`}; `chrome` = {`Tabs`, `SplitPane`, `Toolbar`} plus menus; `pickers` = {`DatePicker`, `Calendar`, `FileChooserDialog`, `ColorDialog`, `FontDialog`}; always-on core = {`Window`, `Container`, `Label`, `Button`, `Separator`, `GroupBox`, `AlertDialog`} | Any | Defines the projection π_F(W) in Chapter 4; `full` includes all eight and the facade forwards each to selected backends. Only `widgets-media` currently applies its `#[cfg]` gate (`Image`, B-1023 family 1); the other seven names are defined but not yet populated, so they do not remove kinds yet. `#[non_exhaustive]` keeps downstream matches semver-safe. |
 | `gtk-backend` | GTK4 lane | Linux target gate | Pulls `gtk4`, `gdk4-wayland`, `gdk4-x11` |
 | `windows-backend` | Win32 lane | Windows target gate | Pulls `windows` + `windows-core` with the Win32 feature set |
 | `cocoa-backend` | Cocoa lane (core shipped) | macOS target gate | Pulls `objc2`, `objc2-foundation`, and `objc2-app-kit`; live Apple Silicon evidence, 73/74 screenshot examples captured (98.6%; B-632, B-645, B-696) |
@@ -39,8 +39,8 @@ starter template's feature block (Chapter 3).
 | GTK4 | Linux | `MATRIX-001`, `004`, `005` | Shipping; test matrix + screenshots; `glib::MainContext::wakeup` event-loop wake handle (B-666, B-686) |
 | Win32 | Windows | `MATRIX-002` (+ capture script) | Shipping; test matrix + screenshots; `WM_NATIVE_GUI_WAKE` event-loop wake handle (B-149) |
 | Cocoa | macOS | `MATRIX-006` (Mock), `MATRIX-007` (native) | Core shipped and runtime-verified (M1; B-632, B-645); 73/74 screenshot examples captured (98.6%; VulkanCanvas unsupported on macOS, MetalCanvas supported via B-1155); `VulkanCanvas` reports `UnsupportedCapability("vulkan_surface")`; the native `MetalCanvas` surface (`metal_surface`, `CAMetalLayer`) is implemented (B-1155); the `VulkanCanvas`-to-Metal fallback bridge (M17) remains planned |
-| Web | WebAssembly / Browsers | `tests/web_dom_contracts.rs` (contract suite) | Shipping substrate; `wasm32-unknown-unknown` target; all 33 `WidgetKind` variants create an element via `web-sys` (30 real HTML controls or structures; `FontDialog`, `VulkanCanvas`, and `MetalCanvas` are labeled placeholders; tray icon requests yield labeled DOM placeholders); cooperative `run_web` event pump via `requestAnimationFrame`; optional `AppHost` service seam (`HOST-001`); gallery 18/74, marked *in development*; no numbered `MATRIX` cell (B-1166..B-1171, B-1181..B-1207) |
-| TUI | Terminals | Capture contract (`docs/design/tui-and-wasm-screenshot-contract.md`) | **In development.** `crates/native-gui-tui` provides a first-cut cell-grid `TuiBackend` with `snapshot_rgba()` and full-catalog rendering; capabilities the lane cannot provide render labeled placeholders. The headless runner, capture script, and committed captures are open (B-1188, B-1190); the fifth gallery lane exists (B-1191) |
+| Web | WebAssembly / Browsers | `tests/web_dom_contracts.rs` (contract suite) | Shipping substrate; `wasm32-unknown-unknown` target; all 33 `WidgetKind` variants create an element via `web-sys` (30 real HTML controls or structures; `FontDialog`, `VulkanCanvas`, and `MetalCanvas` are labeled placeholders; tray icon requests yield labeled DOM placeholders); cooperative `run_web` event pump via `requestAnimationFrame`; optional `AppHost` service seam (`HOST-001`); gallery 74/74 captured at 1280 x 800 (36 widgets, 20 demos, 18 applications) with a 6-bit visual-regression baseline; GPU, tray, and font-dialog cells are labeled degradation frames, not parity evidence; no numbered `MATRIX` cell (B-1166..B-1171, B-1181..B-1226) |
+| TUI | Terminals | Capture contract (`docs/design/tui-and-wasm-screenshot-contract.md`) | **In development.** `crates/native-gui-tui` provides a first-cut cell-grid `TuiBackend` with `snapshot_rgba()`, `save_png`, and full-catalog rendering; capabilities the lane cannot provide render labeled placeholders. `crates/native-gui-tui/src/bin/tui_capture.rs` and `scripts/capture_tui_screenshots.sh` produced 74/74 committed 640 x 384 captures (36 widgets, 20 demos, 18 applications) through the shared `native-gui-showcase` builders; the TUI baseline uses a zero-bit threshold because the raster is deterministic; GPU, tray, and OS-dialog cells are labeled degradation frames, not parity evidence. The full-catalog epic `B-1181` is closed; the lane still has no numbered `MATRIX` cell (B-1182..B-1200, B-1212..B-1226) |
 
 **Test levels (evidence tiers):** `L0` compile-check · `L1` headless unit ·
 `L2` headless functional/walkthroughs · `L3` native smoke · `L4` captured
@@ -70,12 +70,18 @@ app-side handling, and review questions live in Chapter 22 ("The taxonomy of 'no
 supported'"); the capability *names* travel in the error payloads, which is how you
 match on them programmatically.
 
-*Sources:* `Cargo.toml`, `docs/quality/testing-matrix.md`,
+*Sources:* `Cargo.toml`, `crates/native-gui-core/src/widgets.rs` (`WidgetKind`, `ALL_KINDS`,
+`WidgetProperty::applicable_kinds`), `docs/roadmaps/lean-integration-release-plan.md`
+(widget-family table), `tools/size-probe/README.md`, `docs/quality/testing-matrix.md`,
 `crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/window_state.rs`,
 `crates/native-gui-web/src/lib.rs`, `crates/native-gui-web/Cargo.toml`,
-`tests/web_dom_contracts.rs`, `docs/screenshot-gallery.md`,
+`crates/native-gui-tui/src/lib.rs`, `crates/native-gui-tui/src/bin/tui_capture.rs`,
+`crates/native-gui-showcase/src/lib.rs`, `tests/web_dom_contracts.rs`,
+`scripts/capture_tui_screenshots.sh`, `scripts/visual_regression.py`,
+`docs/screenshots/baselines/web.json`, `docs/screenshots/baselines/tui.json`,
+`docs/screenshot-gallery.md`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `docs/backlog.md`
-(`B-1181`…`B-1200`).
+(`B-1181`…`B-1226`).
 
 **See also:** Chapter 22 (parity and capabilities), Chapter 24 (the test matrix).

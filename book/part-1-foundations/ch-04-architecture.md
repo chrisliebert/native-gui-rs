@@ -13,7 +13,8 @@ handler.
 - The shared model module by module.
 - The seam: what crosses the `Backend` trait and what never does.
 - One click, traced end to end.
-- Compile-time configuration: features, targets, and one-backend-per-build.
+- Compile-time configuration: features, targets, one-backend-per-build, and the
+  widget-family projection $\pi_F(W)$.
 - The contract's refusal rules — guards, defaults, and capability errors.
 
 ## Layers
@@ -289,6 +290,98 @@ model exposes the difference as *data* (`VulkanCanvasHandle::Win32 { .. }` /
 into application code. This is a recurring design instinct you will see throughout
 the library, and it is worth adopting in your own applications.
 
+### Widget-family projection: $\pi_F(W)$
+
+A full build compiles the whole widget vocabulary. A sliced build compiles the
+subset selected by a feature set. Let $W$ be the 33 `WidgetKind` variants in a
+full build, and let
+
+$$F_8 = \{\text{widgets-text}, \text{widgets-choice}, \text{widgets-range},
+\text{widgets-data}, \text{widgets-media}, \text{widgets-canvas},
+\text{widgets-chrome}, \text{widgets-pickers}\}$$
+
+be the eight widget-family features. Each feature selects a member set
+$W_f \subseteq W$:
+
+| Feature | Member kinds $W_f$ |
+|---|---|
+| `widgets-text` | `TextInput`, `TextArea`, `LinkLabel`, `RichText` |
+| `widgets-choice` | `Checkbox`, `RadioButton`, `ComboBox` |
+| `widgets-range` | `Slider`, `SpinBox`, `ProgressBar` |
+| `widgets-data` | `ListView`, `TreeView`, `DataList`, `DataGrid` |
+| `widgets-media` | `Image` |
+| `widgets-canvas` | `Canvas`, `VulkanCanvas`, `MetalCanvas` |
+| `widgets-chrome` | `Tabs`, `SplitPane`, `Toolbar` (plus the menu subsystem, which is not a `WidgetKind`) |
+| `widgets-pickers` | `DatePicker`, `Calendar`, `FileChooserDialog`, `ColorDialog`, `FontDialog` |
+
+The kinds outside every family are always compiled:
+
+$$W_0 = W \setminus \bigcup_{f \in F_8} W_f
+      = \{\text{Window}, \text{Container}, \text{Label}, \text{Button},
+          \text{Separator}, \text{GroupBox}, \text{AlertDialog}\}.$$
+
+For a selected feature set $F \subseteq F_8$, the projection is
+
+$$\pi_F(W) = W_0 \cup \bigcup_{f \in F} W_f.$$
+
+For a single kind, $\pi_F(k) = k$ when $k \in \pi_F(W)$; otherwise the kind is
+not part of the build. `full` is the case $F = F_8$, where
+$\pi_{F_8}(W) = W$. A no-default-features consumer that selects only
+`widgets-media` gets
+$\pi_{\{\text{widgets-media}\}}(W) = W_0 \cup \{\text{Image}\}$.
+
+The table is the target partition from the lean plan; it is a design definition,
+not a claim that every row is enforced today. In the repository as it stands,
+only `widgets-media` has a non-empty `#[cfg]` gate: `Image` is gated in
+`WidgetKind` and `ALL_KINDS`, in the `ImageSource`/`ImageFit` property rows, and
+in each backend's match arms. The other seven feature names exist in the core,
+facade, and backend manifests and forward correctly through the facade's weak
+`?/` feature syntax, but their member sets are still empty, so enabling one does
+not yet remove a kind. B-1023 owns the remaining seven families. `MetalCanvas`
+joins the canvas family by the same GPU-surface rationale as `VulkanCanvas`; the
+lean plan's table predates that kind.
+
+#### Why the projection is closed-world sound
+
+1. **Constructor closure.** `Ui::create` takes a `WidgetKind` value, and a
+   `WidgetSpec` stores one. If $k \notin \pi_F(W)$, the variant does not exist in
+   that build, so no well-typed program can construct a spec for $k$. This is the
+   closed-world premise: the set of reachable kinds is fixed at compile time,
+   not filtered at run time.
+2. **Backend coverage.** The facade forwards each family to every selected
+   backend with weak `?/` syntax, so a backend that is present sees the same
+   feature as the core. With aligned features, each backend's `create_widget`
+   match covers $\pi_F(W)$, and an arm for a kind outside the projection cannot
+   be reached. Under a feature mismatch, a kind can exist in the model but be
+   absent from a backend's arm set; the contract is that the compiled-out kind
+   answers `GuiError::UnsupportedWidget(operation)` through the backend's
+   catch-all, not a silent success or a panic. GTK4, Win32, and Web implement
+   that refusal arm. Cocoa's
+   `#[non_exhaustive]` fallback materializes a plain `NSView`, and Mock and TUI
+   record the spec generically, so the runtime-refusal property is not yet
+   universal across lanes; B-1023 is the row that closes the gap.
+3. **Property closure.** `WidgetProperty::applicable_kinds` is feature-gated
+   with the same condition. With `widgets-media` off, the
+   `ImageSource`/`ImageFit` row is `&[]`, so `WidgetSpec::ensure_property` and
+   the setters return `GuiError::UnsupportedWidget(operation)`. The
+   guard-matrix test walks `ALL_KINDS` and asserts that every property accepts
+   exactly its declared row and rejects everything else with the typed error, so
+   the property table cannot silently drift from the projected inventory.
+4. **Semver closure.** `WidgetKind` is `#[non_exhaustive]`. Downstream crates
+   must already include a wildcard arm, so adding a kind in a minor release does
+   not break their matches. Inside the defining crate, `non_exhaustive` does not
+   relax exhaustiveness: every compiled-in variant must still be handled. The
+   wildcard arm is therefore where the typed refusal lives, and it must not be a
+   silent default.
+
+The compile-time saving follows from the same operator. Dispatch is a `match`
+over an enum value, not a lookup in a runtime registry: when a variant is absent,
+its constructor expression, its match arm, and the native-control helpers
+reachable only from that arm are not compiled. That is a type-level guarantee.
+The number of bytes the linker then saves is an empirical measurement, so this
+chapter does not quote one: `tools/size-probe` is the repository's measurement
+instrument, and B-1023 records the measured result for each family.
+
 ## Summary
 
 - The library is a shared, backend-agnostic model above one `Backend` trait — the
@@ -305,6 +398,9 @@ the library, and it is worth adopting in your own applications.
   focus, callbacks) → `App::update` → setters → backend → toolkit.
 - Builds contain exactly one native backend; Mock and the shared model are always
   present, which is what makes headless CI meaningful.
+- Widget-family features project the `WidgetKind` universe to a compile-time
+  subset; only `widgets-media` is gated today, while the remaining seven families
+  are defined but still pending under B-1023.
 
 ## Try it
 
@@ -319,7 +415,9 @@ the library, and it is worth adopting in your own applications.
    to come up empty is the point of this chapter.
 
 *Sources:* `crates/native-gui/src/lib.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/events.rs`,
-`crates/native-gui/src/app.rs`, `crates/native-gui-web/src/lib.rs`, `Cargo.toml`, `README.md` (layered architecture diagram),
-`docs/guides/backend-development.md`.
+`crates/native-gui/src/app.rs`, `crates/native-gui-web/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`,
+`crates/native-gui-win32/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`, `Cargo.toml`, `README.md` (layered architecture diagram),
+`docs/guides/backend-development.md`, `docs/roadmaps/lean-integration-release-plan.md` (widget-family table),
+`tools/size-probe/README.md`.
 
 **Next:** [Chapter 5 — The Widget Model](ch-05-widget-model.md) →

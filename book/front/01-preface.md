@@ -78,8 +78,9 @@ Six parts, in a deliberate order:
   persistence. Each chapter teaches through the repository's real examples.
 - **Part III — The Backends** opens the seam. One chapter per implementation — Mock,
   Win32, GTK4, Cocoa, and WebAssembly — plus the contract itself, the parity system,
-  a full walkthrough of porting a widget across all backends, and the terminal lane in
-  development.
+  a full walkthrough of porting a widget across all backends, and the terminal lane
+  (TUI), which remains in development but now carries a committed 74-frame headless
+  capture set alongside the Web lane's 74 frames.
 - **Part IV — Quality and Operations** documents the evidence: the test matrix, the
   screenshot system, benchmarks, a field guide to cross-platform pitfalls, and the
   advanced-controls program.

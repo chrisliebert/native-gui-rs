@@ -7,13 +7,14 @@ records, and answer capability queries; nothing in that list presumes a composit
 native control library, or even pixels. Two targets outside the desktop trio test that
 claim: a browser, where the platform's authentic controls are semantic HTML5 elements,
 and a terminal, where the platform's renderer is a grid of character cells. The first
-has a working backend in this repository. The second has an in-development crate, a
-design contract, and no captured evidence.
+has a working backend in this repository. The second is still in development, but it
+now has a working cell-grid backend, a headless capture runner, and a committed
+74-cell capture set.
 
 This chapter separates the two. It documents what the Web lane can do today,
 what it refuses, and how that refusal is typed. It then records the terminal lane's
-in-development state: the crate, the capture contract, and what the book will and will
-not claim while the capture evidence is missing.
+current state: the crate, the capture contract, the runner that turns a settled cell
+grid into a PNG, and the evidence the committed captures do and do not support.
 
 **In this chapter:**
 
@@ -27,11 +28,13 @@ not claim while the capture evidence is missing.
 - Application host services (`HOST-001`): separating domain operations from the
   rendering `Backend` via `native-gui-host`, `AppHost`, and `run_web_with_host`,
   enabling both standalone and full-stack (BFF / MCP) deployments.
-- Evidence: contract tests, the wasm32 compile lane, the partial screenshot gallery,
-  and the gaps the project tracks.
-- The terminal lane (TUI): in development — what the crate and capture contract
-  specify today, and why a cell-grid backend is a distinct design problem rather than
-  a desktop lane with a smaller window.
+- Evidence: contract tests, the wasm32 compile lane, and two complete capture lanes —
+  74 Web frames in a 1280 x 800 browser viewport and 74 TUI frames in a 640 x 384
+  cell-grid viewport — with committed visual-regression baselines.
+- The terminal lane (TUI): in development, with a first-cut cell-grid backend, the
+  `tui_capture` runner, the `native-gui-showcase` shared scene builders, committed
+  74/74 captures, and labeled degradation frames for capabilities a terminal cannot
+  provide.
 
 ## The browser is a native platform
 
@@ -128,12 +131,13 @@ concept, the backend uses it and lets the user agent own the chrome.
 | `RichText` | `div` of styled `span` runs and inline `img` elements | — |
 | `VulkanCanvas`, `MetalCanvas` | labeled, non-interactive placeholder naming the capability and the `Web` lane | — |
 
-Creation is not the whole contract. Several setters for the newer kinds still return
-`GuiError::UnsupportedWidget` — for example `set_data_grid_rows`, `set_tree_items`,
-`set_image_source`, and `set_date_value` — so a model-driven update after creation is
-not yet available, even though the initial `WidgetSpec` data is rendered. `B-1185`
-closed the creation gap; the remaining property setters are open work. `B-1187` owns
-replacing the gallery's one-control stand-ins with the real example builders.
+Creation is not the whole contract, but the update path now covers the kinds the
+gallery exercises. The setters that once returned `GuiError::UnsupportedWidget` —
+`set_data_grid_rows`, `set_tree_items`, `set_image_source`, and `set_date_value` — now
+update the DOM through the shared property matrix (`B-1213`). The Web showcase mounts
+the shared `native-gui-showcase` builders for all 74 gallery entries (`B-1187`,
+`B-1213`…`B-1219`, `B-1223`…`B-1226`), so a capture reflects a full gallery scene rather
+than a one-control stand-in.
 
 Two omissions deserve their own sentence because desktop applications notice them
 immediately. Menus are recorded — `create_menu`, `create_menu_item`, and their handles
@@ -249,13 +253,28 @@ that run in a real DOM when you invoke `wasm-pack test --headless` (or the repos
 browser step when `wasm-pack` is absent). The L0 gate is
 `cargo check --target wasm32-unknown-unknown -p native-gui-web --tests --example web_demo`.
 
-The screenshot evidence is partial by design. The generated gallery gives the Web lane
-18 of 74 manifest entries at the time of writing, marked *in development*; those
-frames come from the demo page's generated scenes, not from the real example builders. The full-catalog capture epic is `B-1181`; its children add
-the capture contract (`B-1182`) and the full widget creation surface (`B-1185`) have
-landed; real example mounts (`B-1186`, `B-1187`), capture expansion (`B-1189`), and a
-CI capture cell (`B-1200`) remain open. Until those land, a Web capture answers "the lane can render this widget in
-a browser" and not "this application runs unchanged in a browser."
+The screenshot evidence now covers the full manifest. The generated gallery gives the
+Web lane all 74 entries — 36 widget-category entries, 20 demos, and 18 applications —
+captured at the fixed 1280 x 800 browser viewport. The full-catalog capture epic
+(`B-1181`) is closed: the capture contract (`B-1182`), the full widget creation surface
+(`B-1185`), real example mounts (`B-1186`, `B-1187`), capture expansion (`B-1189`), the
+capture batches (`B-1193`…`B-1195`), and the CI capture cell (`B-1200`) have all
+landed. The committed Web baseline (`docs/screenshots/baselines/web.json`) compares
+all 74 frames at a 6-bit pHash tolerance, matching the desktop lanes because browser
+anti-aliasing varies across renderers.
+
+Capture coverage is not parity. Cells whose capability the lane cannot implement —
+the GPU canvases, tray requests, and OS-dialog placeholders — are labeled degradation
+frames under the capture contract, not evidence that the capability works. A Web
+capture answers "the lane mounts this example and reaches a settled frame in a browser"
+and not "this application runs unchanged in a browser."
+
+Both non-desktop lanes now build scenes through `native-gui-showcase`, a leaf crate
+that depends only on `native-gui-core`. It is the single source of truth for the 18
+application, 20 demo, and 36 widget gallery builders: the Web showcase delegates to
+`build_scene`, and the TUI runner mounts the same builder in-process. The extraction
+(`B-1212`, `B-1223`…`B-1226`) removed the duplicate registry that previously let the
+lanes drift.
 
 There is also no numbered `MATRIX` cell for the Web lane. The canonical testing matrix
 still names seven desktop cells; the Web contract suite and the wasm32 check are
@@ -266,27 +285,44 @@ parity.
 
 ## The terminal lane: in development
 
-The terminal lane has started. `crates/native-gui-tui` contains `TuiBackend`, an
-in-process cell-grid renderer implementing `Backend` and `TextMeasure`, with
-`snapshot_rgba()` returning top-down RGBA bytes and an embedded 8 x 16 bitmap font so a
-frame can be captured without a TTY. It is a workspace member. `B-1184` has mapped
-the full `WidgetKind` catalog: every kind renders a cell-grid representation, and the
+The terminal lane is still in development, but its evidence now exists.
+`crates/native-gui-tui` contains `TuiBackend`, an in-process cell-grid renderer
+implementing `Backend` and `TextMeasure`, with `snapshot_rgba()` returning top-down RGBA
+bytes, `save_png` for capture, and an embedded 8 x 16 bitmap font so a frame can be
+captured without a TTY. It is a workspace member. `B-1184` has mapped the full
+`WidgetKind` catalog: every kind renders a cell-grid representation, and the
 capabilities a terminal cannot provide — GPU surfaces and OS file, color, and font
-pickers — render the contract's labeled placeholder instead of a fake control. Tray
-calls take the `Backend` default's typed refusal, because a tray is not a widget in the
-frame. Its unit tests include a
-catalog-wide render check and the RGBA snapshot. Treat the API as provisional: this is
-the first cut of the lane, not its final surface.
+pickers — render the contract's labeled placeholder instead of a fake control. A
+visible tray request renders a reserved footer placeholder naming `Tray icon` and the
+`TUI` lane rather than falling through to a typed refusal (`B-1192`). Its unit tests
+include a catalog-wide render check, the RGBA snapshot, and the PNG encoder. Treat the
+API as provisional: this is the first cut of the lane, not its final surface.
 
 The capture contract (`B-1182`, `docs/design/tui-and-wasm-screenshot-contract.md`) is the
 stable part. It fixes the TUI viewport at 80 x 24 cells rasterized at 8 x 16 px per cell
 to 640 x 384 px, requires bare-mode mounting of the real example, defines the
 `NATIVE_GUI_CAPTURE_READY` and `NATIVE_GUI_CAPTURE_WRITTEN` lines the headless runner
 must emit, and restricts labeled placeholders to the capabilities a terminal cannot
-represent: GPU surfaces, the tray, and OS file, color, and font dialogs. The runner
-(`B-1188`) and capture script (`B-1190`) are open.
-`B-1191` has already added the fifth lane to the gallery generator, so every TUI cell
-renders as *in development* without an image; that is a pending state, not a claim.
+represent: GPU surfaces, the tray, and OS file, color, and font dialogs.
+
+The runner is `crates/native-gui-tui/src/bin/tui_capture.rs` (`B-1188`), and
+`scripts/capture_tui_screenshots.sh` (`B-1190`) drives it from
+`docs/screenshots/manifest.json`. For a gallery id with a shared builder, the runner
+mounts `native-gui-showcase` in-process, renders the cell grid twice, and writes the
+settled frame as a PNG. For every other id it spawns the real example binary built with
+`--features tui-backend`, waits for the example's `NATIVE_GUI_CAPTURE_READY` line,
+requires a clean exit and clean stderr, and validates the PNG dimensions against the
+reported viewport. The capture batches (`B-1196`…`B-1198`) then captured all 74 cells —
+36 widget-category entries, 20 demos, and 18 applications — at exactly 640 x 384.
+`B-1199` seeded the TUI visual-regression baseline
+(`docs/screenshots/baselines/tui.json`) at a zero-bit pHash threshold because the
+cell-grid raster is deterministic, and `B-1200` added the nightly capture cell. The
+full-catalog epic (`B-1181`) is closed.
+
+The count is capture coverage, not capability parity. `VulkanCanvas`, `MetalCanvas`,
+tray requests, and the TUI's OS file, color, and font dialogs appear as labeled
+degradation frames under contract §8. The lane still has no numbered `MATRIX` cell and
+its API remains provisional.
 
 A terminal is a real platform with real conventions: a cell grid, a cursor, keyboard
 input, ANSI styling, and a scrollback buffer. It is not a small window. A cell-grid
@@ -309,10 +345,11 @@ cannot display a photograph, a GPU surface, or an OS file dialog; the backend
 must say so with `UnsupportedWidget` or `UnsupportedCapability`, and the gallery must
 show the labeled placeholder rather than a fabricated success.
 
-> **Honesty.** Treat TUI statements as provisional. The crate and its unit tests exist,
-> but the capture runner, capture script, and committed captures do not, and there is no
-> numbered matrix cell. A claim that the terminal lane "supports" a widget is true only
-> when the implementation and its evidence say so.
+> **Honesty.** The TUI lane remains in development. The crate, runner, capture script,
+> and 74 committed 640 x 384 captures exist, but there is no numbered matrix cell and
+> several capability cells are labeled degradation frames rather than working native
+> controls. A captured cell is evidence that the example mounts and settles, not
+> evidence of desktop parity.
 
 ## Summary
 
@@ -333,16 +370,18 @@ show the labeled placeholder rather than a fabricated success.
 - The Web lane applies computed bounds as absolute CSS pixels, measures text through a
   hidden DOM span on wasm32 with an intrinsic fallback elsewhere, and supports
   `<dialog>`, file and color inputs, and a 2D `<canvas>`.
-- Web evidence is contract tests, a wasm32 compile gate, and a partial (18/74)
-  screenshot lane marked *in development*; there is no `MATRIX` cell and no full-catalog
-  capture yet. Menus and filesystem persistence are not represented; GPU surfaces are
-  labeled placeholders, not rendered surfaces.
-- The terminal lane is in development under `B-1181`…`B-1200`: `crates/native-gui-tui`
-  is a workspace member providing a first-cut cell-grid `TuiBackend` with
-  `snapshot_rgba()` and full-catalog rendering, including labeled capability
-  placeholders; the headless runner, capture script, and committed captures are still
-  open. The capture contract
-  fixes an 80 x 24 cell viewport and 640 x 384 px PNGs.
+- Web evidence is contract tests, a wasm32 compile gate, and a complete 74/74
+  screenshot lane at 1280 x 800 — 36 widgets, 20 demos, and 18 applications — with a
+  6-bit visual-regression baseline. There is still no `MATRIX` cell. Menus and
+  filesystem persistence are not represented; GPU surfaces are labeled placeholders,
+  not rendered surfaces.
+- The terminal lane is in development with a complete evidence set: `B-1181` is
+  closed, `crates/native-gui-tui` provides a first-cut cell-grid `TuiBackend` with
+  `snapshot_rgba()` and full-catalog rendering, and `tui_capture` plus the capture
+  script produced 74/74 committed 640 x 384 frames through the shared
+  `native-gui-showcase` builders. The TUI baseline uses a zero-bit threshold because
+  the raster is deterministic; GPU, tray, and OS-dialog cells remain labeled
+  degradation frames.
 
 ## Try it
 
@@ -359,22 +398,29 @@ show the labeled placeholder rather than a fabricated success.
    Compare the creation path with the update path; the exercise is to separate "the
    browser cannot" from "this backend has not yet."
 
-3. Read `B-1183`, `B-1188`, and `B-1191` in `docs/backlog.md`. For each, write the one
-   artifact it produces (crate, PNG runner, gallery lane). Then check whether that
-   artifact exists in the working tree. The point is the same discipline Chapter 22
-   applies to desktop parity: a row is a plan, not evidence.
+3. Read the closed rows `B-1181`, `B-1199`, and `B-1200` in `docs/backlog.md`, then
+   check the artifacts they name: the 74 Web and 74 TUI PNGs under
+   `docs/screenshots/`, the two baselines under `docs/screenshots/baselines/`, and the
+   nightly capture job in `.github/workflows/ci.yml`. The point is the same discipline
+   Chapter 22 applies to desktop parity: a row is a plan until the artifact exists,
+   and a closed row should still be checkable against the tree.
 
 *Sources:* `crates/native-gui-web/src/lib.rs`, `crates/native-gui-web/Cargo.toml`,
 `crates/native-gui-host/src/lib.rs`, `crates/native-gui-host/Cargo.toml`,
 `crates/native-gui-web/src/host.rs`, `crates/native-gui-web/web/host.js`,
 `crates/native-gui-tui/src/lib.rs`, `crates/native-gui-tui/src/grid.rs`,
-`crates/native-gui-tui/Cargo.toml`, `crates/native-gui-web/tests/web_dom_contracts.rs`,
+`crates/native-gui-tui/src/bin/tui_capture.rs`, `crates/native-gui-tui/Cargo.toml`,
+`crates/native-gui-showcase/src/lib.rs`, `crates/native-gui-showcase/Cargo.toml`,
+`crates/native-gui-web/tests/web_dom_contracts.rs`,
 `crates/native-gui-web/examples/web_demo.rs`, `crates/native-gui-web/web/index.html`,
 `scripts/test_web_backend.sh`, `scripts/capture_web_screenshots.sh`,
-`scripts/update_screenshot_gallery.py`, `docs/design/wasm-dom-backend.md`,
+`scripts/capture_tui_screenshots.sh`, `scripts/visual_regression.py`,
+`scripts/update_screenshot_gallery.py`, `docs/screenshots/manifest.json`,
+`docs/screenshots/baselines/web.json`, `docs/screenshots/baselines/tui.json`,
+`docs/design/wasm-dom-backend.md`,
 `docs/decisions/host-001-app-host-service-seam.md`,
 `docs/design/tui-and-wasm-screenshot-contract.md`, `docs/screenshot-gallery.md`,
 `docs/quality/testing-matrix.md`, `Cargo.toml` (workspace members),
-`docs/backlog.md` (`B-1181`…`B-1200`).
+`docs/backlog.md` (`B-1181`…`B-1226`).
 
 **Next:** [Appendix A — Widget Quick Reference](../appendices/ap-a-widget-quick-reference.md) →
