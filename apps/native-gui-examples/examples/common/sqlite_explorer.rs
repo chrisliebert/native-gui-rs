@@ -2287,15 +2287,18 @@ impl SqliteExplorerApp {
         let page = self.pagination.page;
         let total_pages = self.pagination.total_pages(self.query_result.rows.len());
 
-        ui.set_menu_item_enabled(menu.item_export, has_rows)?;
-        ui.set_menu_item_enabled(menu.item_schema_details, has_table)?;
-        ui.set_menu_item_enabled(menu.item_er_diagram, has_table)?;
-        ui.set_menu_item_enabled(menu.item_select_all, has_table)?;
-        ui.set_menu_item_enabled(menu.item_pragma_info, has_table)?;
-        ui.set_menu_item_enabled(menu.item_first_page, page > 0)?;
-        ui.set_menu_item_enabled(menu.item_prev_page, page > 0)?;
-        ui.set_menu_item_enabled(menu.item_next_page, page + 1 < total_pages)?;
-        ui.set_menu_item_enabled(menu.item_last_page, page + 1 < total_pages)?;
+        // A lane without a menu surface (TUI/Web) returns the typed
+        // unsupported error; refreshing affordances must not abort the app.
+        // The sibling menu-driven examples degrade the same way (B-1216).
+        let _ = ui.set_menu_item_enabled(menu.item_export, has_rows);
+        let _ = ui.set_menu_item_enabled(menu.item_schema_details, has_table);
+        let _ = ui.set_menu_item_enabled(menu.item_er_diagram, has_table);
+        let _ = ui.set_menu_item_enabled(menu.item_select_all, has_table);
+        let _ = ui.set_menu_item_enabled(menu.item_pragma_info, has_table);
+        let _ = ui.set_menu_item_enabled(menu.item_first_page, page > 0);
+        let _ = ui.set_menu_item_enabled(menu.item_prev_page, page > 0);
+        let _ = ui.set_menu_item_enabled(menu.item_next_page, page + 1 < total_pages);
+        let _ = ui.set_menu_item_enabled(menu.item_last_page, page + 1 < total_pages);
 
         Ok(())
     }

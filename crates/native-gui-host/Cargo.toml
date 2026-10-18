@@ -1,0 +1,19 @@
+[package]
+name = "native-gui-host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Backend-agnostic application host services (local, mock, or remote/MCP-backed) for Native GUI apps"
+license.workspace = true
+include = [
+  "src/**/*.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
+
+[dependencies]
+native-gui-core = { workspace = true, default-features = false }
+
+[dev-dependencies]
+native-gui-mock = { workspace = true, default-features = false }

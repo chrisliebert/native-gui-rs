@@ -227,7 +227,78 @@ Desktop APIs traditionally present dialogs via blocking modal loops (`win32::Mes
 
 ---
 
-## 8. Verification & CI Strategy
+## 8. Application Host Services and Full-Stack Mode (`HOST-001`)
+
+The Web backend remains the rendering backend. A separate, optional **application
+host** supplies domain operations so the same UI can run standalone or against a
+BFF/MCP service layer. MCP is never implemented as a `Backend`: it is an
+asynchronous tool protocol, while `Backend` is a synchronous, local, thread-affine
+rendering contract.
+
+### 8.1 Deployment modes
+
+| Mode | UI / events | Application services | Wasm artifact |
+|---|---|---|---|
+| Standalone | Browser (`Ui<WebBackend>`) | `LocalHost` (Rust) or a page-local JS host | One |
+| Full stack | Browser (`Ui<WebBackend>`) | Page-injected host → BFF → MCP server(s) | The same one |
+| Hybrid | Browser | Local first; remote features enabled after a host handshake | The same one |
+
+The `host` Cargo feature on `native-gui-web` is **opt-in**. `run_web` has no host
+dependency; applications that never use services do not compile the bridge.
+
+### 8.2 Host ABI
+
+The page installs `window.nativeGuiHost` before starting the wasm module:
+
+```js
+window.nativeGuiHost = {
+  mode: "standalone" | "fullstack",
+  operations: ["orders.list", "demo.double"],
+  label: "local" | "orders-mcp",
+  invoke: (operation, argsJson) => Promise<string> | string,
+};
+```
+
+`argsJson` and the resolved string are JSON text. The Rust side sees only
+`AppHost` (`capabilities()` + `invoke()`), so local, BFF, and MCP providers are
+interchangeable. When no host is installed, `native-gui-web::js_host()` returns
+`None` and the app can fall back to `LocalHost`.
+
+### 8.3 Events and results
+
+Host calls return futures. The event handler starts a call and returns; the
+result is mapped to `HostCommand`s (`SetText`, `SetValue`, `SetChecked`,
+`SetEnabled`, `SetVisible`) and applied by `HostRunner` on a later tick, after
+the event-dispatch pass. Host results are **not** `UiEvent`s, and a JS/network
+callback never touches the `Ui` directly. The runner dispatches events through
+`Ui::dispatch_events_with`, preserving pre-dispatch layout/focus work, async
+command draining, and registered callbacks.
+
+### 8.4 Browser transport
+
+The library ships `web/host.js` with a local adapter and an MCP Streamable-HTTP
+adapter (POST JSON-RPC, JSON or SSE responses, `Mcp-Session-Id`, bearer token or
+same-origin credentials). A browser cannot use MCP's stdio transport. For
+production, prefer a same-origin BFF that owns auth, CORS/CSRF, rate limits, and
+tool allowlisting, and talks to MCP over stdio or HTTP. Direct browser-to-MCP is
+appropriate for local development or read-only public tools.
+
+### 8.5 Capabilities and degradation
+
+Gate remote-only actions on `HostCapabilities::supports`, not on a compile-time
+flag. Start in standalone mode, enable remote features after the host handshake,
+and show an offline state if the session drops. Do not silently switch to local
+if the remote state may have diverged.
+
+### 8.6 E2E implications
+
+Full-stack tests need an additional settle condition: host calls pending must
+reach zero (or the app must emit an explicit settled signal) before assertions.
+`MockHost` covers deterministic service responses; a fixture MCP server/BFF
+covers the transport lane. Keep the domain-service MCP surface separate from the
+UI-automation MCP/e2e surface.
+
+## 9. Verification & CI Strategy
 
 1. **Unit & Contract Tests:**
    Executed in CI using `wasm-pack test --headless --chrome --firefox` testing:
@@ -240,7 +311,7 @@ Desktop APIs traditionally present dialogs via blocking modal loops (`win32::Mes
 
 ---
 
-## 9. Implementation Roadmap & Backlog Breakdown
+## 10. Implementation Roadmap & Backlog Breakdown
 
 The implementation of `native-gui-web` is structured into 5 sequential, reviewable milestones tracked under Epic **B-1166**:
 

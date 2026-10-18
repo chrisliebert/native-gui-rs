@@ -14,24 +14,56 @@ mod showcase;
 #[path = "common/showcase_csv.rs"]
 mod showcase_csv;
 
-use native_gui::app;
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
 use native_gui::GuiResult;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 use csv_editor::shell::CsvEditorApp;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 fn main() -> GuiResult<()> {
     let tour = showcase_csv::tour();
     if matches!(showcase::mode_from_env(), showcase::Mode::List) {
         showcase::print_step_ids(&tour);
         return Ok(());
     }
-    if !app::has_native_backend() {
-        eprintln!("Requires --features gtk-backend or windows-backend");
-        return Ok(());
-    }
-    app::run(
+    platform_backend::run_app(
+        "NativeGuiRsCsvEditor",
         "CSV Workbench",
         showcase::Showcased::from_env(CsvEditorApp::new(), tour)
             .with_default_step("confirm-import"),
     )
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+)))]
+fn main() -> GuiResult<()> {
+    eprintln!("Requires --features gtk-backend, windows-backend, cocoa-backend or tui-backend");
+    Ok(())
 }

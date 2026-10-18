@@ -7,8 +7,18 @@
 #[path = "common/controls_lab.rs"]
 mod controls_lab;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
 use controls_lab::{Category, LabState, CATALOG};
-use native_gui::app::{self, App, AppFlow};
+use native_gui::app::{App, AppFlow};
 use native_gui::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
 
 /// Widget ids created by [`build_widgets`].
@@ -447,17 +457,50 @@ fn log_event<B: Backend>(ui: &mut Ui<B>, log_label: WidgetId, lab: &mut LabState
         format!("Events: {}", lab.log().join("  |  "))
     };
     if let Err(err) = ui.set_data_list_items(log_label, &[summary]) {
+        #[cfg(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+            all(target_arch = "wasm32", feature = "web-backend"),
+            all(not(target_arch = "wasm32"), feature = "tui-backend"),
+        ))]
+        platform_backend::report_degraded(format!("log update failed: {err}"));
+        #[cfg(not(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+            all(target_arch = "wasm32", feature = "web-backend"),
+            all(not(target_arch = "wasm32"), feature = "tui-backend"),
+        )))]
         eprintln!("log update failed: {err}");
     }
 }
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 fn main() -> GuiResult<()> {
-    if !app::has_native_backend() {
-        eprintln!(
-            "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
-        );
-        return Ok(());
-    }
+    platform_backend::run_app(
+        "NativeGuiRsControlsLab",
+        "Controls Lab",
+        ControlsLabApp::new(),
+    )
+}
 
-    app::run("Controls Lab", ControlsLabApp::new())
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+)))]
+fn main() -> GuiResult<()> {
+    eprintln!(
+        "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
+    );
+    Ok(())
 }

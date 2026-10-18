@@ -355,9 +355,18 @@ impl ExampleBrowser {
             self.set_status(ui, &format!("Opened {label} (dry run)"));
             return;
         }
+        // B-1186: `open` has no wasm32 build (it spawns a host process). The
+        // Web/TUI lanes still compile this shared app so their captures can
+        // report an honest refusal instead of failing to build.
+        #[cfg(not(target_arch = "wasm32"))]
         let message = match open::that_detached(path) {
             Ok(()) => format!("Opened {label}"),
             Err(error) => format!("Could not open {}: {error}", path.display()),
+        };
+        #[cfg(target_arch = "wasm32")]
+        let message = {
+            let _ = path;
+            format!("Opening {label} is not available in the browser")
         };
         self.set_status(ui, &message);
     }
@@ -612,13 +621,16 @@ impl<B: Backend> App<B> for ExampleBrowser {
         let _ = ui.set_image_fit(ids.mark, ImageFit::Contain);
         let _ = ui.set_image_fit(ids.screenshot, ImageFit::Contain);
 
-        ui.set_list_columns(
+        // A lane without the columned-list mapping (TUI/Web) returns the
+        // typed unsupported error; the flat rows from `set_list_rows` still
+        // render, so the header must not abort the app (B-1216).
+        let _ = ui.set_list_columns(
             ids.list,
             &[
                 ColumnSpec::new("Example").with_width(240),
                 ColumnSpec::new("Kind").with_width(80),
             ],
-        )?;
+        );
         let chip_labels = std::iter::once(format!("All {}", self.catalog.count(None))).chain(
             Category::ALL.iter().map(|category| {
                 format!(

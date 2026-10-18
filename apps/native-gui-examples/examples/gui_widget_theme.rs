@@ -5,11 +5,17 @@
 //! The screenshot evidence for B-230 captures the dark theme applied at
 //! startup: the window background, control surfaces, and text colors all
 //! change, which is the observable token application the row requires.
+//!
+//! The TUI lane has no native theming: it keeps the resolved theme and
+//! overrides on the shared `Ui` record and renders its default cell palette,
+//! saying so in the status line instead of failing the capture (B-1214).
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -18,13 +24,115 @@ mod platform_backend;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-use native_gui::{ContainerDirection, Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetKind};
+use native_gui::{
+    ContainerDirection, GuiError, Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId,
+    WidgetKind,
+};
+
+/// Whether this build targets the headless cell-grid lane.
+///
+/// The TUI backend has no native theming (it inherits the core `Backend`
+/// defaults for `set_theme`/`set_theme_override`), so the example keeps the
+/// resolved theme on the shared `Ui` record and lets the cell grid render its
+/// default palette. Desktop and Web lanes keep the strict `expect` paths:
+/// a missing native mapping there is a real failure (B-1214).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+const TUI_LANE: bool = cfg!(all(
+    not(target_arch = "wasm32"),
+    feature = "tui-backend",
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )),
+));
+
+/// Applies a resolved theme mode (CAP-004).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn apply_theme_mode(ui: &mut Ui<platform_backend::NativeBackend>, mode: ThemeMode) {
+    if TUI_LANE {
+        // Typed capability error, not an example failure: `Ui::set_theme_mode`
+        // still records the resolved theme, and the cell-grid painter uses its
+        // built-in palette.
+        if let Err(error) = ui.set_theme_mode(mode) {
+            debug_assert!(
+                matches!(error, GuiError::UnsupportedCapability(_)),
+                "TUI theme mode degraded with an unexpected error: {error}"
+            );
+        }
+    } else {
+        ui.set_theme_mode(mode).expect("switch theme mode");
+    }
+}
+
+/// Applies one per-widget theme override (CAP-004).
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn apply_theme_override(
+    ui: &mut Ui<platform_backend::NativeBackend>,
+    widget: WidgetId,
+    theme_override: ThemeOverride,
+) {
+    if TUI_LANE {
+        // Same documented degrade as [`apply_theme_mode`]: the cell grid has
+        // no per-widget recolor, so the override is recorded but not painted.
+        if let Err(error) = ui.set_theme_override(widget, theme_override) {
+            debug_assert!(
+                matches!(error, GuiError::UnsupportedCapability(_)),
+                "TUI theme override degraded with an unexpected error: {error}"
+            );
+        }
+    } else {
+        ui.set_theme_override(widget, theme_override)
+            .expect("theme override");
+    }
+}
+
+/// Status-line text; the TUI lane states that it renders the default palette.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn theme_status(mode: ThemeMode) -> String {
+    if TUI_LANE {
+        format!(
+            "Theme mode: {} (TUI renders the default cell palette)",
+            mode.as_str()
+        )
+    } else {
+        format!("Theme mode: {}", mode.as_str())
+    }
+}
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsTheme").expect("create backend");
@@ -43,7 +151,7 @@ fn main() {
     ui.set_container_gap(root, 8)
         .expect("root gap should be set");
     let status = ui
-        .create(WidgetKind::Label, Some("Theme mode: dark"))
+        .create(WidgetKind::Label, Some(&theme_status(ThemeMode::Dark)))
         .expect("status label should be created");
     let heading = ui
         .create(WidgetKind::Label, Some("Theme tokens"))
@@ -99,22 +207,20 @@ fn main() {
 
     // Per-widget overrides: they survive the theme switch below because the
     // backends re-apply recorded overrides after theme application.
-    ui.set_theme_override(
+    apply_theme_override(
+        &mut ui,
         heading,
         ThemeOverride::Foreground(Theme::dark().colors.accent),
-    )
-    .expect("heading foreground override");
-    ui.set_theme_override(heading, ThemeOverride::FontSize(20.0))
-        .expect("heading font override");
-    ui.set_theme_override(
+    );
+    apply_theme_override(&mut ui, heading, ThemeOverride::FontSize(20.0));
+    apply_theme_override(
+        &mut ui,
         panel,
         ThemeOverride::Background(Theme::dark().colors.surface),
-    )
-    .expect("panel background override");
+    );
 
     // Dark theme at startup: the captured state shows token application.
-    ui.set_theme_mode(ThemeMode::Dark)
-        .expect("apply dark theme");
+    apply_theme_mode(&mut ui, ThemeMode::Dark);
 
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
@@ -130,13 +236,13 @@ fn main() {
                     ThemeMode::Dark => ThemeMode::Light,
                     ThemeMode::Light => ThemeMode::Dark,
                 };
-                ui.set_theme_mode(mode).expect("switch theme mode");
+                apply_theme_mode(&mut ui, mode);
                 let toggle_label = match mode {
                     ThemeMode::Dark => "Switch to light",
                     ThemeMode::Light => "Switch to dark",
                 };
                 let _ = ui.set_text(toggle, toggle_label);
-                let _ = ui.set_text(status, &format!("Theme mode: {}", mode.as_str()));
+                let _ = ui.set_text(status, &theme_status(mode));
             }
             UiEvent::WindowClosed { widget_id } if widget_id == window => break,
             _ => {}
@@ -148,6 +254,8 @@ fn main() {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 )))]
 fn main() {
     eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");

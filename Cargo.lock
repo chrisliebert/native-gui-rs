@@ -1151,6 +1151,7 @@ dependencies = [
  "native-gui-core",
  "native-gui-gtk",
  "native-gui-mock",
+ "native-gui-tui",
  "native-gui-web",
  "native-gui-win32",
  "objc2",
@@ -1197,8 +1198,11 @@ dependencies = [
  "dirs",
  "gtk4",
  "image",
+ "js-sys",
  "native-gui",
  "native-gui-builder",
+ "native-gui-tui",
+ "native-gui-web",
  "objc2",
  "objc2-foundation",
  "open",
@@ -1208,6 +1212,8 @@ dependencies = [
  "serde_json",
  "trash",
  "ureq",
+ "wasm-bindgen",
+ "web-sys",
  "windows",
 ]
 
@@ -1219,6 +1225,14 @@ dependencies = [
  "gdk4-x11",
  "gtk4",
  "native-gui-core",
+]
+
+[[package]]
+name = "native-gui-host"
+version = "1.0.0"
+dependencies = [
+ "native-gui-core",
+ "native-gui-mock",
 ]
 
 [[package]]
@@ -1239,12 +1253,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "native-gui-tui"
+version = "1.0.0"
+dependencies = [
+ "native-gui-core",
+]
+
+[[package]]
 name = "native-gui-web"
 version = "1.0.0"
 dependencies = [
  "js-sys",
  "native-gui-core",
+ "native-gui-host",
+ "native-gui-mock",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "wasm-bindgen-test",
  "web-sys",
 ]

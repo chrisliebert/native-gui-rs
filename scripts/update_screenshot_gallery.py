@@ -13,6 +13,8 @@ Supported platforms:
   - Windows (Win32)
   - macOS (Cocoa)
   - Linux (GTK4)
+  - Web (WASM / HTML5 DOM)
+  - TUI (headless cell grid)
 """
 
 import argparse
@@ -63,13 +65,20 @@ PLATFORMS = [
         "default_status": "in-development",
         "badge": "Web",
     },
+    {
+        "id": "tui",
+        "name": "TUI",
+        "backend": "Cell Grid",
+        "default_status": "in-development",
+        "badge": "TUI",
+    },
 ]
 
 # Fixed inline display width (px) for every gallery thumbnail, matching the
 # width="240" convention already used in docs/reference/widget-reference.md.
 # Native capture resolution differs per backend (Cocoa Retina ~2x GTK, Win32
 # in between depending on host DPI); normalizing display width keeps the
-# three-platform comparison rows visually even regardless of capture size.
+# cross-lane comparison rows visually even regardless of capture size.
 GALLERY_THUMBNAIL_WIDTH = 240
 
 # Generated examples-index tables: marker name -> manifest category.
@@ -658,26 +667,27 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("# Screenshot Gallery")
     lines.append("")
     lines.append("The single screenshot gallery for `native-gui`: one visual comparison matrix covering")
-    lines.append("every application, demonstration, and core widget across the three native desktop platform")
-    lines.append("lanes — captured where evidence exists and marked pending or in development otherwise.")
+    lines.append("every application, demonstration, and core widget across the Windows, macOS, Linux, Web,")
+    lines.append("and TUI lanes — captured where evidence exists and marked pending or in development otherwise.")
     lines.append("Runnable-example details live in the [Examples Index](examples-index.md); CI status and")
     lines.append("capture procedures live in the [Testing Matrix](quality/testing-matrix.md).")
     lines.append("")
     lines.append("> **Generated file — never hand-edit.** Regenerate with `python scripts/update_screenshot_gallery.py`.")
     lines.append("")
-    lines.append("Platform backends across native desktop and web:")
+    lines.append("Platform backends across native desktop, web, and terminal:")
     lines.append("- **Windows**: Native Win32 Controls (`windows-backend`)")
     lines.append("- **macOS**: Native Cocoa AppKit (`cocoa-backend`, in development)")
     lines.append("- **Linux**: GTK4 (`gtk-backend`, reference implementation)")
     lines.append("- **Web**: WebAssembly / HTML5 DOM (`native-gui-web`, in development)")
+    lines.append("- **TUI**: Headless cell-grid terminal substrate (`native-gui-tui`, in development)")
     lines.append("")
     lines.append("### How to read this gallery")
     lines.append("")
     lines.append("- A linked thumbnail means the capture is committed under `docs/screenshots/<platform>/`.")
     lines.append("- *Pending Capture (lane)* means the example exists but that lane has no committed image yet.")
-    lines.append("- *In Development (Cocoa)* describes backend maturity, not a failed capture.")
+    lines.append("- *In Development (lane)* describes backend maturity, not a failed capture.")
     lines.append("- Widget rows link to `widget-reference.md` sections; that reference reuses these captures")
-    lines.append("  as three-platform inline previews. This gallery remains the complete generated capture inventory.")
+    lines.append("  as cross-lane inline previews. This gallery remains the complete generated capture inventory.")
     lines.append("- Thumbnails render at a fixed display width regardless of each platform's native capture")
     lines.append("  resolution (Cocoa Retina captures are roughly 2x GTK's); click a thumbnail for the full-size image.")
     lines.append("- Per-action screenshots (one capture per menu command or button, on rich sample data) live in")
@@ -783,6 +793,12 @@ def generate_matrix_markdown(manifest: Dict[str, Any]) -> str:
     lines.append("To capture screenshots using headless browser for Web:")
     lines.append("```bash")
     lines.append("./scripts/capture_web_screenshots.sh")
+    lines.append("```")
+    lines.append("")
+    lines.append("#### TUI (cell grid)")
+    lines.append("To capture headless PNGs rasterized from the cell-grid frame buffer:")
+    lines.append("```bash")
+    lines.append("./scripts/capture_tui_screenshots.sh")
     lines.append("```")
     lines.append("")
     lines.append("### Updating the Matrix Gallery and Manifest")

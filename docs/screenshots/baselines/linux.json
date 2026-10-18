@@ -127,6 +127,13 @@
       "sha256": "b8579795d6c0277ec411ded32883612139332a842cef354087028aff47cdc5a0",
       "width": 960
     },
+    "demos/gui_gpu_paint.png": {
+      "height": 640,
+      "mean_gray": 69.2,
+      "phash": "30b9cd3131cded31",
+      "sha256": "897d702fe8b08e09b0e0a7c34553af5d97aec58b7a88e5c63ee5a360db6f95ce",
+      "width": 960
+    },
     "widgets/gui_access.png": {
       "height": 600,
       "mean_gray": 234.2,
@@ -266,13 +273,6 @@
       "phash": "a92da5a1a3565657",
       "sha256": "c584e384f62049592091fd4182e36c4308fbe505cbf2030ce2c073b0a693db47",
       "width": 560
-    },
-    "widgets/gui_vulkan_paint.png": {
-      "height": 640,
-      "mean_gray": 239.9,
-      "phash": "cc993366cc993167",
-      "sha256": "ce8757f03d73e496b59d1888458737e3478c49948fa9a6fd25ea396239719835",
-      "width": 960
     },
     "widgets/gui_widget_alert_dialog.png": {
       "height": 480,
@@ -506,7 +506,7 @@
       "width": 640
     }
   },
-  "generated": "2026-10-16T21:31:52Z",
+  "generated": "2026-10-18T01:55:03Z",
   "generator": "scripts/visual_regression.py",
   "lane": "linux",
   "schema": "native-gui-visual-baselines/1",

@@ -517,6 +517,12 @@ pub fn host_backend_feature() -> Option<&'static str> {
         Some("windows-backend")
     } else if cfg!(all(target_os = "macos", feature = "cocoa-backend")) {
         Some("cocoa-backend")
+    } else if cfg!(all(target_arch = "wasm32", feature = "web-backend")) {
+        // B-1186: non-desktop lanes report their own selector so the browser's
+        // launch plan names the backend it is actually running on.
+        Some("web-backend")
+    } else if cfg!(all(not(target_arch = "wasm32"), feature = "tui-backend")) {
+        Some("tui-backend")
     } else {
         None
     }

@@ -30,7 +30,8 @@ use native_gui::theme::{Theme, ThemeMode};
 use native_gui::toolbar::{ToolDisplay, ToolId, ToolSpec, ToolbarItem};
 use native_gui::widgets::{Color, ContainerDirection, TextRun, TextStyle};
 use native_gui::{
-    Backend, FileChooserMode, GuiResult, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, FileChooserMode, GuiError, GuiResult, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 
 use markdown_core::{
@@ -1006,8 +1007,14 @@ impl<B: Backend> App<B> for MarkPad {
 
         ui.attach_menu_to_window(window, menu_bar)?;
 
-        ui.set_close_guard(window, true)?;
-        self.close_guarded = true;
+        // A lane without close interception (TUI/Web) degrades to a direct
+        // close; the typed unsupported capability must not abort the app
+        // (B-1216).
+        match ui.set_close_guard(window, true) {
+            Ok(()) => self.close_guarded = true,
+            Err(GuiError::UnsupportedCapability(_)) => {}
+            Err(error) => return Err(error),
+        }
         ui.set_layout_root(window)?;
 
         self.widgets = Some(MarkPadWidgets {
@@ -1126,7 +1133,7 @@ impl<B: Backend> App<B> for MarkPad {
                             )?;
                             self.pending_close_token = Some(token);
                         } else {
-                            ui.set_close_guard(widgets.window, false)?;
+                            let _ = ui.set_close_guard(widgets.window, false);
                             self.close_guarded = false;
                             ui.remove(widgets.window)?;
                             return Ok(AppFlow::Exit);
@@ -1242,7 +1249,7 @@ impl<B: Backend> App<B> for MarkPad {
                     )?;
                     self.pending_close_token = Some(token);
                 } else {
-                    ui.set_close_guard(widgets.window, false)?;
+                    let _ = ui.set_close_guard(widgets.window, false);
                     self.close_guarded = false;
                     ui.remove(widgets.window)?;
                     return Ok(AppFlow::Exit);
@@ -1255,7 +1262,7 @@ impl<B: Backend> App<B> for MarkPad {
             {
                 self.pending_close_token = None;
                 if confirmed {
-                    ui.set_close_guard(widgets.window, false)?;
+                    let _ = ui.set_close_guard(widgets.window, false);
                     self.close_guarded = false;
                     ui.remove(widgets.window)?;
                     return Ok(AppFlow::Exit);

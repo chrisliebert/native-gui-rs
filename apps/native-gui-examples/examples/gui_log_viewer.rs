@@ -14,20 +14,48 @@ mod showcase;
 #[path = "common/showcase_data_apps.rs"]
 mod showcase_data_apps;
 
-use native_gui::app;
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
 use native_gui::GuiResult;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 fn main() -> GuiResult<()> {
     let tour = showcase_data_apps::log_viewer_tour();
     if matches!(showcase::mode_from_env(), showcase::Mode::List) {
         showcase::print_step_ids(&tour);
         return Ok(());
     }
-    if !app::has_native_backend() {
-        eprintln!("Log Viewer requires gtk-backend, windows-backend or cocoa-backend.");
-        return Ok(());
-    }
     let file = std::env::var_os("NATIVE_GUI_LOG_VIEWER_FILE").map(std::path::PathBuf::from);
     let app = showcase_data_apps::create_showcase_log_viewer(file);
-    app::run("Log Viewer", showcase::Showcased::from_env(app, tour))
+    platform_backend::run_app(
+        "NativeGuiRsLogViewer",
+        "Log Viewer",
+        showcase::Showcased::from_env(app, tour),
+    )
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+)))]
+fn main() -> GuiResult<()> {
+    eprintln!("Log Viewer requires gtk-backend, windows-backend, cocoa-backend or tui-backend.");
+    Ok(())
 }

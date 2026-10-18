@@ -1,81 +1,1031 @@
 #!/usr/bin/env bash
 # Automated Web (WASM / HTML5 DOM) screenshot capture for native-gui.
 #
-# Compiles crates/native-gui-web to wasm32-unknown-unknown, generates web bindings
-# with wasm-bindgen, starts a local HTTP server, and captures browser screenshots
-# of the Web showcase and widget demonstrations using headless Firefox.
+# Contract: docs/design/tui-and-wasm-screenshot-contract.md (web lane).
+#
+# The capture list is driven by docs/screenshots/manifest.json: every
+# application, demo, and widget entry is mounted in bare mode at the fixed
+# 1280x800 CSS-pixel viewport (device pixel ratio 1). The browser is asked for
+# a screenshot only after the page publishes the settle signal
+# window.__NATIVE_GUI_CAPTURE_READY__ === true together with its example id and
+# viewport metadata. Runs are serialized with target/screenshot-capture.lock.
+#
+# The script stages the web shell and wasm-bindgen output under a temporary
+# directory, so it never rewrites crates/native-gui-web/web. Captures default
+# to docs/screenshots/web; B-1193/B-1194/B-1195 own the committed assets.
 set -euo pipefail
 
+if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
+  echo "Error: bash 4.4 or newer is required (found ${BASH_VERSION})." >&2
+  exit 1
+fi
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "Error: python3 is required to read the manifest and serve the staged shell." >&2
+  exit 1
+fi
+
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/web"
+MANIFEST="${ROOT_DIR}/docs/screenshots/manifest.json"
 WEB_DIR="${ROOT_DIR}/crates/native-gui-web/web"
-PORT="8787"
+CANONICAL_OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/web"
+OUTPUT_DIR="${CANONICAL_OUTPUT_DIR}"
+LOCK_FILE="${ROOT_DIR}/target/screenshot-capture.lock"
 
-mkdir -p "${OUTPUT_DIR}/demos"
-mkdir -p "${OUTPUT_DIR}/widgets"
-mkdir -p "${OUTPUT_DIR}/apps"
+VIEWPORT_WIDTH=1280
+VIEWPORT_HEIGHT=800
+VIEWPORT_DPR=1
+VIEWPORT_TAG="${VIEWPORT_WIDTH}x${VIEWPORT_HEIGHT}@${VIEWPORT_DPR}"
+MIN_PNG_BYTES=100
+SETTLE_TIMEOUT_MS="${NATIVE_GUI_CAPTURE_SETTLE_TIMEOUT_MS:-15000}"
 
-echo "Building native-gui-web for wasm32-unknown-unknown..."
-cargo build --target wasm32-unknown-unknown -p native-gui-web
+DRY_RUN=0
+SKIP_BUILD=0
+GENERATE_GALLERY=1
+declare -a CATEGORY_FILTERS=()
+declare -a EXAMPLE_FILTERS=()
+declare -a ALL_IDS=()
+declare -a ALL_CATS=()
+declare -a SELECTED_IDS=()
+declare -a SELECTED_CATS=()
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/capture_web_screenshots.sh [options]
+
+Captures every Web (WASM) screenshot entry declared in
+docs/screenshots/manifest.json, in bare mode at the contract viewport of
+1280x800 CSS pixels (device pixel ratio 1).
+
+Options:
+  --category <all|application|demo|widget>  Capture one manifest category
+                                             (aliases: apps, demos, widgets;
+                                             repeatable; default: all)
+  --example <id> [id ...]                    Capture specific manifest ids
+                                             (repeatable; every id is validated
+                                             against the manifest and category)
+  --output-dir <path>                        Write captures below <path> instead
+                                             of docs/screenshots/web (scratch
+                                             runs never regenerate the gallery)
+  --dry-run                                  Print the selected manifest ids and
+                                             exit without building or capturing
+  --skip-build                               Use the existing wasm32 artifact and
+                                             skip `cargo build`
+  --no-gallery                               Do not run
+                                             scripts/update_screenshot_gallery.py
+                                             after a canonical capture run
+  -h, --help                                 Show this help
+
+Output paths (canonical):
+  application -> docs/screenshots/web/apps/<id>.png
+  demo        -> docs/screenshots/web/demos/<id>.png
+  widget      -> docs/screenshots/web/widgets/<id>.png
+
+Capture runs are serialized by an exclusive flock on
+target/screenshot-capture.lock. A run that cannot take the lock exits 75.
+The browser settles on window.__NATIVE_GUI_CAPTURE_READY__ === true; a fixed
+sleep is never used as a substitute. Settle timeout:
+NATIVE_GUI_CAPTURE_SETTLE_TIMEOUT_MS (default 15000).
+
+Requires: cargo with the wasm32-unknown-unknown target, wasm-bindgen,
+Node.js 22+ (global WebSocket), headless Firefox, and flock (util-linux).
+NATIVE_GUI_CAPTURE_KEEP_TMP=1 keeps the staged shell and browser logs.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --category)
+      if [[ $# -lt 2 ]]; then
+        echo "--category needs a value" >&2
+        usage >&2
+        exit 1
+      fi
+      CATEGORY_FILTERS+=("$2")
+      shift 2
+      ;;
+    --example)
+      shift
+      added=0
+      # Names may follow one flag (`--example a b c`) or repeat
+      # (`--example a --example b`); the next option ends the list.
+      while [[ $# -gt 0 && "$1" != -* ]]; do
+        EXAMPLE_FILTERS+=("$1")
+        added=$((added + 1))
+        shift
+      done
+      if [[ "${added}" -eq 0 ]]; then
+        echo "--example needs at least one example id" >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
+    --output-dir)
+      if [[ $# -lt 2 ]]; then
+        echo "--output-dir needs a path" >&2
+        usage >&2
+        exit 1
+      fi
+      OUTPUT_DIR="$2"
+      shift 2
+      ;;
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    --skip-build)
+      SKIP_BUILD=1
+      shift
+      ;;
+    --no-gallery)
+      GENERATE_GALLERY=0
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+done
+
+if ! [[ "${SETTLE_TIMEOUT_MS}" =~ ^[0-9]+$ ]] || [[ "${SETTLE_TIMEOUT_MS}" -lt 1000 ]]; then
+  echo "Error: NATIVE_GUI_CAPTURE_SETTLE_TIMEOUT_MS must be an integer >= 1000 (got '${SETTLE_TIMEOUT_MS}')." >&2
+  exit 1
+fi
+
+# Map the requested categories to manifest category ids. "all" expands to every
+# category the manifest can contain.
+declare -a WANT_CATS=()
+if [[ "${#CATEGORY_FILTERS[@]}" -eq 0 ]]; then
+  WANT_CATS=("application" "demo" "widget")
+else
+  for requested in "${CATEGORY_FILTERS[@]}"; do
+    case "${requested}" in
+      all)
+        WANT_CATS+=("application" "demo" "widget")
+        ;;
+      application|apps)
+        WANT_CATS+=("application")
+        ;;
+      demo|demos)
+        WANT_CATS+=("demo")
+        ;;
+      widget|widgets)
+        WANT_CATS+=("widget")
+        ;;
+      *)
+        echo "Unknown --category '${requested}' (expected all, application, demo, or widget)." >&2
+        exit 1
+        ;;
+    esac
+  done
+fi
+
+# Deduplicate categories while preserving order.
+declare -A SEEN_CAT=()
+declare -a DEDUPED_CATS=()
+for requested in "${WANT_CATS[@]}"; do
+  if [[ -z "${SEEN_CAT[${requested}]:-}" ]]; then
+    SEEN_CAT["${requested}"]=1
+    DEDUPED_CATS+=("${requested}")
+  fi
+done
+WANT_CATS=("${DEDUPED_CATS[@]}")
+
+normalize_path() {
+  python3 - "$1" <<'PY'
+import os
+import sys
+print(os.path.abspath(sys.argv[1]))
+PY
+}
+
+OUTPUT_DIR="$(normalize_path "${OUTPUT_DIR}")"
+CANONICAL_OUTPUT_DIR="$(normalize_path "${CANONICAL_OUTPUT_DIR}")"
+
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/native-gui-web-capture.XXXXXX")"
+KEEP_TMP="${NATIVE_GUI_CAPTURE_KEEP_TMP:-0}"
+FIREFOX_PID=""
+SERVER_PID=""
+NODE_PID=""
+
+cleanup() {
+  local status=$?
+  trap - EXIT INT TERM
+  if [[ -n "${NODE_PID}" ]] && kill -0 "${NODE_PID}" 2>/dev/null; then
+    kill "${NODE_PID}" 2>/dev/null || true
+    wait "${NODE_PID}" 2>/dev/null || true
+  fi
+  if [[ -n "${FIREFOX_PID}" ]] && kill -0 "${FIREFOX_PID}" 2>/dev/null; then
+    kill "${FIREFOX_PID}" 2>/dev/null || true
+    sleep 0.2
+    kill -9 "${FIREFOX_PID}" 2>/dev/null || true
+    wait "${FIREFOX_PID}" 2>/dev/null || true
+  fi
+  if [[ -n "${SERVER_PID}" ]] && kill -0 "${SERVER_PID}" 2>/dev/null; then
+    kill "${SERVER_PID}" 2>/dev/null || true
+    wait "${SERVER_PID}" 2>/dev/null || true
+  fi
+  if [[ "${KEEP_TMP}" == "1" ]]; then
+    echo "Kept capture temp directory: ${TMP_DIR}" >&2
+  else
+    rm -rf "${TMP_DIR}"
+  fi
+  exit "${status}"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Manifest-driven inventory. The manifest is generated output, so this script
+# never hard-codes example names and never edits the manifest.
+if [[ ! -f "${MANIFEST}" ]]; then
+  echo "Error: manifest not found: ${MANIFEST}" >&2
+  exit 1
+fi
+python3 - "${MANIFEST}" >"${TMP_DIR}/manifest.tsv" <<'PY'
+import json
+import re
+import sys
+
+path = sys.argv[1]
+try:
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+except Exception as exc:  # noqa: BLE001 - surface the real manifest error
+    print(f"ERROR: cannot read {path}: {exc}", file=sys.stderr)
+    sys.exit(2)
+
+entries = data.get("entries")
+if not isinstance(entries, list) or not entries:
+    print(f"ERROR: {path} has no entries[]", file=sys.stderr)
+    sys.exit(2)
+
+seen = set()
+for entry in entries:
+    example_id = entry.get("id")
+    category = entry.get("category")
+    if not isinstance(example_id, str) or not re.fullmatch(r"[a-z0-9_]+", example_id):
+        print(f"ERROR: invalid manifest id {example_id!r}", file=sys.stderr)
+        sys.exit(2)
+    if category not in ("application", "demo", "widget"):
+        print(f"ERROR: unknown category {category!r} for {example_id}", file=sys.stderr)
+        sys.exit(2)
+    if example_id in seen:
+        print(f"ERROR: duplicate manifest id {example_id}", file=sys.stderr)
+        sys.exit(2)
+    seen.add(example_id)
+    print(f"{category}\t{example_id}")
+PY
+
+while IFS=$'\t' read -r category example_id; do
+  [[ -n "${category}" ]] || continue
+  ALL_CATS+=("${category}")
+  ALL_IDS+=("${example_id}")
+done <"${TMP_DIR}/manifest.tsv"
+
+if [[ "${#ALL_IDS[@]}" -eq 0 ]]; then
+  echo "Error: manifest ${MANIFEST} did not yield any capture entries." >&2
+  exit 1
+fi
+
+declare -A MANIFEST_CAT=()
+for index in "${!ALL_IDS[@]}"; do
+  MANIFEST_CAT["${ALL_IDS[${index}]}"]="${ALL_CATS[${index}]}"
+done
+
+category_selected() {
+  local candidate
+  for candidate in "${WANT_CATS[@]}"; do
+    if [[ "${candidate}" == "$1" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Validate explicit --example ids before taking the lock or writing anything.
+for example_id in "${EXAMPLE_FILTERS[@]}"; do
+  if [[ -z "${MANIFEST_CAT[${example_id}]:-}" ]]; then
+    echo "Unknown --example '${example_id}': not present in docs/screenshots/manifest.json." >&2
+    exit 1
+  fi
+  if ! category_selected "${MANIFEST_CAT[${example_id}]}"; then
+    echo "--example '${example_id}' is category '${MANIFEST_CAT[${example_id}]}', which is not selected by --category." >&2
+    exit 1
+  fi
+done
+
+declare -A EXAMPLE_WANTED=()
+for example_id in "${EXAMPLE_FILTERS[@]}"; do
+  EXAMPLE_WANTED["${example_id}"]=1
+done
+
+# Preserve manifest order; that is the only inventory order the generator sees.
+for index in "${!ALL_IDS[@]}"; do
+  example_id="${ALL_IDS[${index}]}"
+  category="${ALL_CATS[${index}]}"
+  if ! category_selected "${category}"; then
+    continue
+  fi
+  if [[ "${#EXAMPLE_FILTERS[@]}" -gt 0 && -z "${EXAMPLE_WANTED[${example_id}]:-}" ]]; then
+    continue
+  fi
+  SELECTED_IDS+=("${example_id}")
+  SELECTED_CATS+=("${category}")
+done
+
+if [[ "${#SELECTED_IDS[@]}" -eq 0 ]]; then
+  echo "Error: no manifest entries matched the requested category/example filters." >&2
+  exit 1
+fi
+
+category_dir() {
+  case "$1" in
+    application) echo "apps" ;;
+    demo) echo "demos" ;;
+    widget) echo "widgets" ;;
+    *)
+      echo "Error: unsupported manifest category '$1'." >&2
+      return 1
+      ;;
+  esac
+}
+
+# Contract §6: one global capture at a time. The lock is acquired before the
+# build, the browser, or any write below docs/screenshots/. A non-blocking
+# failure exits 75 and never queues.
+if ! command -v flock >/dev/null 2>&1; then
+  echo "Error: flock is required for capture serialization (install util-linux)." >&2
+  exit 1
+fi
+mkdir -p "${ROOT_DIR}/target"
+exec 9>>"${LOCK_FILE}"
+if ! flock -n 9; then
+  owner="$(head -n 1 "${LOCK_FILE}" 2>/dev/null | tr -d '[:space:]' || true)"
+  if [[ -n "${owner}" ]]; then
+    echo "Another screenshot capture is already running (pid ${owner}); refusing to start (exit 75)." >&2
+  else
+    echo "Another screenshot capture is already running; refusing to start (exit 75)." >&2
+  fi
+  exit 75
+fi
+printf '%s\n' "$$" >"${LOCK_FILE}"
+
+if [[ "${DRY_RUN}" -eq 1 ]]; then
+  echo "Dry run: ${#SELECTED_IDS[@]} of ${#ALL_IDS[@]} manifest entries selected (${WANT_CATS[*]})."
+  for index in "${!SELECTED_IDS[@]}"; do
+    example_id="${SELECTED_IDS[${index}]}"
+    category="${SELECTED_CATS[${index}]}"
+    printf '  %-11s %s -> %s/%s/%s.png\n' \
+      "${category}" "${example_id}" "${OUTPUT_DIR}" "$(category_dir "${category}")" "${example_id}"
+  done
+  exit 0
+fi
+
+for tool in python3 node cargo firefox; do
+  if ! command -v "${tool}" >/dev/null 2>&1; then
+    echo "Error: required tool '${tool}' was not found on PATH." >&2
+    exit 1
+  fi
+done
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true)"
+if [[ ! "${NODE_MAJOR}" =~ ^[0-9]+$ ]] || [[ "${NODE_MAJOR}" -lt 22 ]]; then
+  echo "Error: Node.js 22 or newer is required for the WebDriver BiDi helper (found $(node --version 2>/dev/null || echo unknown))." >&2
+  exit 1
+fi
 
 WASM_BINDGEN_BIN="${HOME}/.cargo/bin/wasm-bindgen"
-if ! command -v "${WASM_BINDGEN_BIN}" >/dev/null 2>&1; then
+if [[ ! -x "${WASM_BINDGEN_BIN}" ]]; then
   if command -v wasm-bindgen >/dev/null 2>&1; then
-    WASM_BINDGEN_BIN="wasm-bindgen"
+    WASM_BINDGEN_BIN="$(command -v wasm-bindgen)"
   else
-    echo "Error: wasm-bindgen CLI not found" >&2
+    echo "Error: wasm-bindgen CLI not found (looked in ${HOME}/.cargo/bin and PATH)." >&2
     exit 1
   fi
 fi
 
-echo "Running wasm-bindgen..."
-"${WASM_BINDGEN_BIN}" "${ROOT_DIR}/target/wasm32-unknown-unknown/debug/native_gui_web.wasm" \
-  --out-dir "${WEB_DIR}/pkg" --target web
+mkdir -p "${OUTPUT_DIR}/apps" "${OUTPUT_DIR}/demos" "${OUTPUT_DIR}/widgets"
 
-echo "Bundling wasm_base64.js for synchronous execution..."
-python3 -c "import base64; data = open('${WEB_DIR}/pkg/native_gui_web_bg.wasm', 'rb').read(); b64 = base64.b64encode(data).decode('ascii'); open('${WEB_DIR}/wasm_base64.js', 'w').write(f'export const wasmBase64 = \"{b64}\";\n')"
+STAGE_DIR="${TMP_DIR}/web"
+WASM_PATH="${ROOT_DIR}/target/wasm32-unknown-unknown/debug/native_gui_web.wasm"
+mkdir -p "${STAGE_DIR}/pkg"
 
-# Start local web server
-python3 -m http.server "${PORT}" --directory "${WEB_DIR}" >/dev/null 2>&1 &
-SERVER_PID=$!
-trap "kill -9 ${SERVER_PID} 2>/dev/null || true" EXIT
+if [[ "${SKIP_BUILD}" -eq 1 ]]; then
+  if [[ ! -f "${WASM_PATH}" ]]; then
+    echo "Error: --skip-build requested but ${WASM_PATH} does not exist." >&2
+    exit 1
+  fi
+  echo "Skipping cargo build; using the existing wasm32 artifact."
+else
+  echo "Building native-gui-web for wasm32-unknown-unknown..."
+  cargo build --target wasm32-unknown-unknown -p native-gui-web
+fi
 
-sleep 1
+echo "Running wasm-bindgen into the temporary capture stage..."
+"${WASM_BINDGEN_BIN}" "${WASM_PATH}" --out-dir "${STAGE_DIR}/pkg" --target web
+cp "${WEB_DIR}/index.html" "${STAGE_DIR}/index.html"
+python3 - "${STAGE_DIR}/pkg/native_gui_web_bg.wasm" "${STAGE_DIR}/wasm_base64.js" <<'PY'
+import base64
+import sys
 
-# List of widgets to capture
-WIDGETS=(
-  "gui_widget_button"
-  "gui_widget_checkbox"
-  "gui_widget_radio_button"
-  "gui_widget_label"
-  "gui_widget_link_label"
-  "gui_widget_text_input"
-  "gui_widget_text_area"
-  "gui_widget_slider"
-  "gui_widget_progress_bar"
-  "gui_widget_separator"
-  "gui_widget_group_box"
-  "gui_widget_combo_box"
-  "gui_widget_list_view"
-  "gui_widget_tabs"
-  "gui_widget_split_pane"
-  "gui_widget_container"
-  "gui_widget_window"
-)
+source, destination = sys.argv[1], sys.argv[2]
+with open(source, "rb") as handle:
+    encoded = base64.b64encode(handle.read()).decode("ascii")
+with open(destination, "w", encoding="ascii") as handle:
+    handle.write(f'export const wasmBase64 = "{encoded}";\n')
+PY
 
-echo "Capturing Multi-Widget Web Showcase..."
-firefox --headless --window-size=1200,900 \
-  --screenshot="${OUTPUT_DIR}/demos/gui_multi_widget.png" \
-  "http://127.0.0.1:${PORT}/index.html?example=gui_multi_widget"
+free_tcp_port() {
+  python3 - <<'PY'
+import socket
 
-# Also link / copy to widgets/gui_multi_widget.png for widget matrix coverage
-cp "${OUTPUT_DIR}/demos/gui_multi_widget.png" "${OUTPUT_DIR}/widgets/gui_multi_widget.png"
+sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+sock.bind(("127.0.0.1", 0))
+print(sock.getsockname()[1])
+sock.close()
+PY
+}
 
-for w in "${WIDGETS[@]}"; do
-  echo "Capturing ${w}..."
-  firefox --headless --window-size=800,600 \
-    --screenshot="${OUTPUT_DIR}/widgets/${w}.png" \
-    "http://127.0.0.1:${PORT}/index.html?mode=bare&example=${w}"
+PORT="$(free_tcp_port)"
+DEBUG_PORT="$(free_tcp_port)"
+while [[ "${DEBUG_PORT}" == "${PORT}" ]]; do
+  DEBUG_PORT="$(free_tcp_port)"
 done
 
-echo "Web screenshot capture complete: $(ls "${OUTPUT_DIR}/widgets" | wc -l) widget(s) and $(ls "${OUTPUT_DIR}/demos" | wc -l) demo(s) captured."
+echo "Serving the staged Web shell on http://127.0.0.1:${PORT}/ ..."
+python3 -m http.server "${PORT}" --bind 127.0.0.1 --directory "${STAGE_DIR}" \
+  >"${TMP_DIR}/http.log" 2>&1 &
+SERVER_PID=$!
+python3 - "${PORT}" <<'PY'
+import sys
+import time
+import urllib.request
+
+port = int(sys.argv[1])
+url = f"http://127.0.0.1:{port}/index.html"
+deadline = time.monotonic() + 15
+while time.monotonic() < deadline:
+    try:
+        with urllib.request.urlopen(url, timeout=0.5) as response:
+            response.read(1)
+        sys.exit(0)
+    except Exception:
+        time.sleep(0.1)
+print(f"ERROR: the local web server did not become ready on port {port}", file=sys.stderr)
+sys.exit(1)
+PY
+
+echo "Starting headless Firefox (WebDriver BiDi on 127.0.0.1:${DEBUG_PORT})..."
+PROFILE_DIR="${TMP_DIR}/firefox-profile"
+mkdir -p "${PROFILE_DIR}"
+MOZ_CRASHREPORTER_DISABLE=1 firefox --headless --no-remote --profile "${PROFILE_DIR}" \
+  --remote-debugging-port="${DEBUG_PORT}" about:blank >"${TMP_DIR}/firefox.log" 2>&1 &
+FIREFOX_PID=$!
+
+bidi_ready=0
+for ((attempt = 0; attempt < 300; attempt++)); do
+  if grep -q "WebDriver BiDi listening" "${TMP_DIR}/firefox.log" 2>/dev/null; then
+    bidi_ready=1
+    break
+  fi
+  if ! kill -0 "${FIREFOX_PID}" 2>/dev/null; then
+    break
+  fi
+  sleep 0.1
+done
+if [[ "${bidi_ready}" -ne 1 ]]; then
+  echo "Error: Firefox did not start its WebDriver BiDi server." >&2
+  tail -n 30 "${TMP_DIR}/firefox.log" >&2 || true
+  exit 1
+fi
+
+JOBS_FILE="${TMP_DIR}/jobs.tsv"
+: >"${JOBS_FILE}"
+for index in "${!SELECTED_IDS[@]}"; do
+  example_id="${SELECTED_IDS[${index}]}"
+  category="${SELECTED_CATS[${index}]}"
+  subdir="$(category_dir "${category}")"
+  output_path="${OUTPUT_DIR}/${subdir}/${example_id}.png"
+  if [[ "${OUTPUT_DIR}" == "${CANONICAL_OUTPUT_DIR}" ]]; then
+    display_path="docs/screenshots/web/${subdir}/${example_id}.png"
+  else
+    display_path="${output_path}"
+  fi
+  url="http://127.0.0.1:${PORT}/index.html?mode=bare&example=${example_id}"
+  printf '%s\t%s\t%s\t%s\n' "${example_id}" "${url}" "${output_path}" "${display_path}" >>"${JOBS_FILE}"
+done
+
+HELPER="${TMP_DIR}/capture_bidi.mjs"
+cat >"${HELPER}" <<'NODE'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
+const [jobsPath, portArg, timeoutArg, widthArg, heightArg, dprArg] = process.argv.slice(2);
+const port = Number(portArg);
+const settleTimeoutMs = Number(timeoutArg);
+const width = Number(widthArg);
+const height = Number(heightArg);
+const dpr = Number(dprArg);
+
+if (![port, settleTimeoutMs, width, height, dpr].every(Number.isFinite)) {
+  console.error("CAPTURE_FATAL\tinvalid helper arguments");
+  process.exit(2);
+}
+
+const jobs = readFileSync(jobsPath, "utf8")
+  .split("\n")
+  .filter((line) => line.length > 0)
+  .map((line) => {
+    const [id, url, output, display] = line.split("\t");
+    const job = { id, url, output, display, ok: false };
+    return job;
+  });
+
+const VIEWPORT_TAG = `${width}x${height}@${dpr}`;
+const MIN_PNG_BYTES = 100;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const POLL_INTERVAL_MS = 100;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function log(line) {
+  process.stdout.write(`${line}\n`);
+}
+
+function fatal(message) {
+  console.error(`CAPTURE_FATAL\t${message}`);
+}
+
+function removeOutput(path) {
+  try {
+    rmSync(path, { force: true });
+  } catch (_) {
+    // Best effort: a failed capture must not leave a stale image behind.
+  }
+}
+
+function validatePng(buffer) {
+  if (buffer.length < MIN_PNG_BYTES) {
+    throw new Error(`PNG is ${buffer.length} bytes, below the ${MIN_PNG_BYTES}-byte floor`);
+  }
+  if (buffer.length < 24 || !buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
+    throw new Error("capture is not a PNG (bad signature)");
+  }
+  const imageWidth = buffer.readUInt32BE(16);
+  const imageHeight = buffer.readUInt32BE(20);
+  if (imageWidth !== width || imageHeight !== height) {
+    throw new Error(`PNG is ${imageWidth}x${imageHeight}, expected ${width}x${height}`);
+  }
+}
+
+class Bidi {
+  constructor(socket) {
+    this.socket = socket;
+    this.nextId = 0;
+    this.pending = new Map();
+    this.closed = false;
+    socket.onmessage = (event) => this.onMessage(event);
+    socket.onclose = () => this.onClose();
+    socket.onerror = () => {};
+  }
+
+  onMessage(event) {
+    let message;
+    try {
+      message = JSON.parse(event.data);
+    } catch (_) {
+      return;
+    }
+    if (message.id === undefined) {
+      return;
+    }
+    const pending = this.pending.get(message.id);
+    if (!pending) {
+      return;
+    }
+    this.pending.delete(message.id);
+    clearTimeout(pending.timer);
+    if (message.type === "error") {
+      pending.reject(new Error(`${message.error}: ${message.message}`));
+    } else {
+      pending.resolve(message.result);
+    }
+  }
+
+  onClose() {
+    this.closed = true;
+    for (const pending of this.pending.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error("WebDriver BiDi connection closed"));
+    }
+    this.pending.clear();
+  }
+
+  send(method, params = {}, timeoutMs = 30000) {
+    if (this.closed) {
+      return Promise.reject(new Error("WebDriver BiDi connection closed"));
+    }
+    return new Promise((resolve, reject) => {
+      const id = ++this.nextId;
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`${method} timed out after ${timeoutMs} ms`));
+      }, timeoutMs);
+      this.pending.set(id, { resolve, reject, timer });
+      try {
+        this.socket.send(JSON.stringify({ id, method, params }));
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(error);
+      }
+    });
+  }
+
+  close() {
+    try {
+      this.socket.close();
+    } catch (_) {
+      // The browser may already be gone.
+    }
+  }
+}
+
+async function connect(deadline) {
+  let lastError = "no attempt";
+  while (Date.now() < deadline) {
+    try {
+      const socket = await new Promise((resolve, reject) => {
+        const candidate = new WebSocket(`ws://127.0.0.1:${port}/session`);
+        const timer = setTimeout(() => {
+          try {
+            candidate.close();
+          } catch (_) {
+            // Ignore a close failure while rejecting.
+          }
+          reject(new Error("WebSocket connect timed out"));
+        }, 2000);
+        candidate.onopen = () => {
+          clearTimeout(timer);
+          resolve(candidate);
+        };
+        candidate.onerror = () => {
+          clearTimeout(timer);
+          reject(new Error("WebSocket connection error"));
+        };
+        candidate.onclose = () => {
+          clearTimeout(timer);
+          reject(new Error("WebSocket closed before open"));
+        };
+      });
+      return new Bidi(socket);
+    } catch (error) {
+      lastError = error.message;
+      await sleep(200);
+    }
+  }
+  throw new Error(
+    `could not connect to Firefox WebDriver BiDi on 127.0.0.1:${port} (${lastError})`,
+  );
+}
+
+const STATE_EXPRESSION = `JSON.stringify({
+  ready: window.__NATIVE_GUI_CAPTURE_READY__ === true,
+  error: typeof window.__NATIVE_GUI_CAPTURE_ERROR__ === "string" ? window.__NATIVE_GUI_CAPTURE_ERROR__ : null,
+  readyInfo: window.__NATIVE_GUI_CAPTURE_READY_INFO__ || null,
+  info: window.__NATIVE_GUI_CAPTURE_INFO__ || null,
+  viewportTag: window.__NATIVE_GUI_CAPTURE_VIEWPORT__ || null,
+  innerWidth: window.innerWidth,
+  innerHeight: window.innerHeight,
+  dpr: window.devicePixelRatio,
+  href: window.location.href
+})`;
+
+async function readState(bidi, context) {
+  const result = await bidi.send(
+    "script.evaluate",
+    {
+      expression: STATE_EXPRESSION,
+      target: { context },
+      awaitPromise: false,
+      resultOwnership: "none",
+    },
+    10000,
+  );
+  if (!result || result.type !== "success") {
+    throw new Error(`script.evaluate failed: ${JSON.stringify(result)}`);
+  }
+  const value = result.result && result.result.value;
+  if (typeof value !== "string") {
+    throw new Error("script.evaluate did not return a JSON string");
+  }
+  return JSON.parse(value);
+}
+
+function validateState(state, job) {
+  if (state.error) {
+    throw new Error(`page reported __NATIVE_GUI_CAPTURE_ERROR__: ${state.error}`);
+  }
+  const info = state.info;
+  const readyInfo = state.readyInfo;
+  if (!info || typeof info !== "object") {
+    throw new Error("window.__NATIVE_GUI_CAPTURE_INFO__ is missing");
+  }
+  if (!readyInfo || typeof readyInfo !== "object") {
+    throw new Error("window.__NATIVE_GUI_CAPTURE_READY_INFO__ is missing");
+  }
+  if (info.example !== job.id) {
+    throw new Error(`capture info example '${info.example}' does not match '${job.id}'`);
+  }
+  if (readyInfo.example !== job.id) {
+    throw new Error(`ready info example '${readyInfo.example}' does not match '${job.id}'`);
+  }
+  if (info.width !== width || info.height !== height || info.devicePixelRatio !== dpr) {
+    throw new Error(
+      `capture info viewport ${info.width}x${info.height}@${info.devicePixelRatio} does not match ${VIEWPORT_TAG}`,
+    );
+  }
+  if (readyInfo.width !== width || readyInfo.height !== height || readyInfo.devicePixelRatio !== dpr) {
+    throw new Error(
+      `ready info viewport ${readyInfo.width}x${readyInfo.height}@${readyInfo.devicePixelRatio} does not match ${VIEWPORT_TAG}`,
+    );
+  }
+  if (readyInfo.fontsReady !== true) {
+    throw new Error("ready info does not report fontsReady=true");
+  }
+  if (typeof readyInfo.emptyFrames !== "number" || readyInfo.emptyFrames < 2) {
+    throw new Error(`ready info reports ${readyInfo.emptyFrames} empty frame(s); expected at least 2`);
+  }
+  if (state.viewportTag !== VIEWPORT_TAG) {
+    throw new Error(`capture viewport tag '${state.viewportTag}' does not match '${VIEWPORT_TAG}'`);
+  }
+  if (state.innerWidth !== width || state.innerHeight !== height) {
+    throw new Error(`browser viewport is ${state.innerWidth}x${state.innerHeight}, expected ${width}x${height}`);
+  }
+  if (state.dpr !== dpr) {
+    throw new Error(`devicePixelRatio is ${state.dpr}, expected ${dpr}`);
+  }
+}
+
+async function captureJob(bidi, context, job) {
+  try {
+    await bidi.send(
+      "browsingContext.navigate",
+      { context, url: job.url, wait: "complete" },
+      30000,
+    );
+  } catch (error) {
+    removeOutput(job.output);
+    log(`CAPTURE_FAIL\t${job.id}\t${error.message}`);
+    return false;
+  }
+
+  const deadline = Date.now() + settleTimeoutMs;
+  let lastState = null;
+  let lastError = null;
+
+  while (Date.now() < deadline) {
+    let state;
+    try {
+      state = await readState(bidi, context);
+      lastState = state;
+    } catch (error) {
+      lastError = error.message;
+      await sleep(POLL_INTERVAL_MS);
+      continue;
+    }
+
+    if (state.error) {
+      lastError = `page reported __NATIVE_GUI_CAPTURE_ERROR__: ${state.error}`;
+      break;
+    }
+
+    if (state.ready === true) {
+      try {
+        validateState(state, job);
+        const screenshot = await bidi.send(
+          "browsingContext.captureScreenshot",
+          {
+            context,
+            origin: "viewport",
+            format: { type: "image/png" },
+          },
+          15000,
+        );
+        if (!screenshot || typeof screenshot.data !== "string") {
+          throw new Error("captureScreenshot returned no PNG data");
+        }
+        const buffer = Buffer.from(screenshot.data, "base64");
+        validatePng(buffer);
+        mkdirSync(dirname(job.output), { recursive: true });
+        const temporary = `${job.output}.tmp-${process.pid}`;
+        writeFileSync(temporary, buffer);
+        renameSync(temporary, job.output);
+        job.ok = true;
+        log(`CAPTURE_OK\t${job.id}\t${job.display}\t${buffer.length}\t${width}x${height}`);
+        return true;
+      } catch (error) {
+        lastError = error.message;
+        break;
+      }
+    }
+
+    await sleep(POLL_INTERVAL_MS);
+  }
+
+  removeOutput(job.output);
+  // Terminate a page that never settled before moving to the next id. The
+  // shared headless browser stays up, but the hung document does not.
+  try {
+    await bidi.send(
+      "browsingContext.navigate",
+      { context, url: "about:blank", wait: "complete" },
+      5000,
+    );
+  } catch (_) {
+    // The page or browsing context may already be gone.
+  }
+  const reason = lastError
+    ? `${lastError} (no settled frame within ${settleTimeoutMs} ms)`
+    : `no settled frame within ${settleTimeoutMs} ms`;
+  const state = lastState ? ` last_state=${JSON.stringify(lastState).slice(0, 400)}` : "";
+  log(`CAPTURE_FAIL\t${job.id}\t${reason}${state}`);
+  return false;
+}
+
+async function main() {
+  const overallMs = Math.max(30000, jobs.length * (settleTimeoutMs + 20000) + 30000);
+  const globalTimer = setTimeout(() => {
+    fatal(`global timeout after ${jobs.length} job(s)`);
+    process.exit(2);
+  }, overallMs);
+  globalTimer.unref();
+
+  let bidi = null;
+  let context = null;
+  let ok = 0;
+  let failed = 0;
+
+  try {
+    bidi = await connect(Date.now() + 20000);
+    const session = await bidi.send(
+      "session.new",
+      { capabilities: { alwaysMatch: { browserName: "firefox" } } },
+      20000,
+    );
+    if (!session || !session.sessionId) {
+      throw new Error("session.new returned no sessionId");
+    }
+    const created = await bidi.send("browsingContext.create", { type: "tab" }, 20000);
+    context = created && created.context;
+    if (!context) {
+      throw new Error("browsingContext.create returned no context");
+    }
+    await bidi.send(
+      "browsingContext.setViewport",
+      { context, viewport: { width, height }, devicePixelRatio: dpr },
+      10000,
+    );
+
+    for (const job of jobs) {
+      const captured = await captureJob(bidi, context, job);
+      if (captured) {
+        ok += 1;
+      } else {
+        failed += 1;
+      }
+    }
+  } catch (error) {
+    fatal(error && error.message ? error.message : String(error));
+    failed = jobs.length - ok;
+    for (const job of jobs) {
+      if (!job.ok) {
+        removeOutput(job.output);
+      }
+    }
+  } finally {
+    if (bidi && context) {
+      try {
+        await bidi.send("browsingContext.close", { context }, 10000);
+      } catch (_) {
+        // The tab may already be gone.
+      }
+    }
+    if (bidi) {
+      try {
+        await bidi.send("session.end", {}, 10000);
+      } catch (_) {
+        // The session may already be gone.
+      }
+      bidi.close();
+    }
+    clearTimeout(globalTimer);
+  }
+
+  log(`CAPTURE_SUMMARY\t${ok}\t${failed}`);
+  await sleep(50);
+  process.exit(failed > 0 ? 1 : 0);
+}
+
+main().catch((error) => {
+  fatal(error && error.message ? error.message : String(error));
+  process.exit(2);
+});
+NODE
+
+NODE_LOG="${TMP_DIR}/node.log"
+set +e
+node "${HELPER}" "${JOBS_FILE}" "${DEBUG_PORT}" "${SETTLE_TIMEOUT_MS}" \
+  "${VIEWPORT_WIDTH}" "${VIEWPORT_HEIGHT}" "${VIEWPORT_DPR}" > >(tee "${NODE_LOG}") 2>&1 &
+NODE_PID=$!
+wait "${NODE_PID}"
+NODE_STATUS=$?
+set -e
+NODE_PID=""
+# Let the tee process flush before reading the log.
+sleep 0.2
+
+declare -A CAPTURE_OK=()
+declare -A CAPTURE_FAILURE=()
+while IFS=$'\t' read -r tag first rest; do
+  case "${tag}" in
+    CAPTURE_OK)
+      CAPTURE_OK["${first}"]=1
+      ;;
+    CAPTURE_FAIL)
+      CAPTURE_FAILURE["${first}"]="${rest}"
+      ;;
+    CAPTURE_FATAL)
+      echo "Capture helper fatal: ${first} ${rest}" >&2
+      ;;
+  esac
+done <"${NODE_LOG}"
+
+CAPTURED=0
+FAILED=0
+declare -a FAILURE_LINES=()
+for index in "${!SELECTED_IDS[@]}"; do
+  example_id="${SELECTED_IDS[${index}]}"
+  category="${SELECTED_CATS[${index}]}"
+  subdir="$(category_dir "${category}")"
+  output_path="${OUTPUT_DIR}/${subdir}/${example_id}.png"
+  if [[ -z "${CAPTURE_OK[${example_id}]:-}" ]]; then
+    reason="${CAPTURE_FAILURE[${example_id}]:-no CAPTURE_OK record from the browser helper}"
+    FAILURE_LINES+=("${example_id}: ${reason}")
+    FAILED=$((FAILED + 1))
+    continue
+  fi
+  if [[ ! -f "${output_path}" ]]; then
+    FAILURE_LINES+=("${example_id}: helper reported success but ${output_path} is missing")
+    FAILED=$((FAILED + 1))
+    continue
+  fi
+  bytes="$(wc -c <"${output_path}" 2>/dev/null || echo 0)"
+  bytes="$(printf '%s' "${bytes}" | tr -d '[:space:]')"
+  if [[ -z "${bytes}" ]] || [[ "${bytes}" -lt "${MIN_PNG_BYTES}" ]]; then
+    FAILURE_LINES+=("${example_id}: ${output_path} is ${bytes:-0} bytes, below the ${MIN_PNG_BYTES}-byte floor")
+    FAILED=$((FAILED + 1))
+    continue
+  fi
+  CAPTURED=$((CAPTURED + 1))
+done
+
+echo "Web capture finished: ${CAPTURED} captured, ${FAILED} failed."
+if [[ "${FAILED}" -gt 0 ]]; then
+  echo "Failed captures:" >&2
+  for line in "${FAILURE_LINES[@]}"; do
+    echo "  FAIL ${line}" >&2
+  done
+  if [[ -s "${TMP_DIR}/firefox.log" ]]; then
+    echo "Firefox log tail:" >&2
+    tail -n 20 "${TMP_DIR}/firefox.log" >&2 || true
+  fi
+fi
+
+if [[ "${OUTPUT_DIR}" == "${CANONICAL_OUTPUT_DIR}" ]]; then
+  if [[ "${GENERATE_GALLERY}" -eq 1 ]]; then
+    echo "Updating the cross-platform screenshot gallery and manifest..."
+    if ! python3 "${ROOT_DIR}/scripts/update_screenshot_gallery.py"; then
+      echo "Error: gallery/manifest regeneration failed." >&2
+      exit 1
+    fi
+  else
+    echo "Skipping gallery/manifest regeneration (--no-gallery)."
+  fi
+else
+  echo "Scratch output directory: skipping canonical gallery and manifest regeneration."
+fi
+
+if [[ "${FAILED}" -gt 0 ]]; then
+  exit 1
+fi
+if [[ "${NODE_STATUS}" -ne 0 ]]; then
+  echo "Error: the browser helper exited with status ${NODE_STATUS}." >&2
+  exit 1
+fi
+exit 0

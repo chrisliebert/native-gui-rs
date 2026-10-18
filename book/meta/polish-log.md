@@ -2,6 +2,28 @@
 
 ## Maintenance updates
 
+### Widget families, AppHost seam, DOM catalog parity, and trait inventory synchronization (2026-10-18 UTC)
+
+Trigger: `book-update` synchronization across `crates/`, `examples/`, and canonical `docs/` covering:
+- B-1023: feature-gated widget families (`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`, `widgets-canvas`, `widgets-chrome`, `widgets-pickers`) and `default = ["full"]`.
+- B-1207 / HOST-001: the `AppHost` application-service seam (`crates/native-gui-host`, `crates/native-gui-web/src/host.rs`, opt-in `host` feature, `run_web_with_host`, standalone vs full-stack BFF/MCP deployments).
+- B-1185: Web backend DOM mappings completed for all 33 `WidgetKind` variants (30 authentic HTML controls/structures, 3 labeled capability placeholders: `FontDialog`, `VulkanCanvas`, `MetalCanvas`, and labeled DOM notes in a fixed viewport stack for system tray requests via `ng-tray-placeholder-stack`).
+- Backend method inventory update: verified exact count of 150 declared methods + 1 associated type (`NativeHandle`) + 1 supertrait method (`TextMeasure::measure_text`) = 152 trait items across 17 subsystems.
+- Cocoa wake hook reference: documented `CFRunLoopWakeUp` (B-666) in Chapter 15 alongside Win32 and GTK event-loop integration.
+
+Changes:
+- `book/part-1-foundations/ch-05-widget-model.md`: Updated `WidgetKind` count to 33, added `RichText` (Text) and `MetalCanvas` (Media & drawing) to the table, and explained the 8 widget-family features (`widgets-*`, B-1023) for fine-grained dependency footprint management.
+- `book/part-2-building-applications/ch-15-background-work.md`: Updated honesty callout to document Cocoa's native event loop wake mechanism (`CFRunLoopWakeUp`, B-666) and linked background services to the `AppHost` application-service seam.
+- `book/part-2-building-applications/ch-36-packaging-and-shipping.md`: Added binary footprint slicing guidance using `default-features = false` and selecting individual `widgets-*` families.
+- `book/part-3-backends/ch-17-backend-contract.md`: Corrected trait inventory from 144 to 150 declared methods across 17 subsystems (152 total items including associated type and supertrait method). Preserved the existing platform note on `HOST-001`.
+- `book/part-3-backends/ch-22-parity-and-capabilities.md`: Fixed DOM mapping description to distinguish the 30 genuine controls from the 3 labeled capability placeholders (`FontDialog`, `VulkanCanvas`, `MetalCanvas`), and documented tray icon requests yielding labeled DOM notes in `ng-tray-placeholder-stack`.
+- `book/part-3-backends/ch-41-wasm-and-tui.md`: Updated introductory bullets; corrected DOM mapping table (FontDialog and GPU canvases as labeled placeholders with `—` events; Toolbar events); updated GPU canvas paragraph; added comprehensive `## Application host services: Standalone versus Full-Stack (HOST-001)` section detailing client-side versus server-hosted BFF/MCP architectures and `run_web_with_host`; updated summary bullets and source citations.
+- `book/appendices/ap-a-widget-quick-reference.md`: Added footnote `‡` on `Image` for the `widgets-media` feature gate under `default-features = false`.
+- `book/appendices/ap-c-feature-platform-matrix.md`: Added `web`/`web-backend` and `host` feature rows; updated Web platform lane description for 30/3 split and `AppHost`; added `HOST-001` capability family row.
+- `book/meta/SOURCES.md`: Updated source mappings for Chapter 41, Chapter 17, and Appendix C to reference `crates/native-gui-host`, `crates/native-gui-web/src/host.rs`, `web/host.js`, and `HOST-001`.
+- `book/meta/OUTLINE.md`: Re-measured page ledger with `python scripts/check_book.py --pages`: 56 content files, 128,177 words, 427.3 pp (+736 words / +2.5 pp); updated individual chapter and section totals.
+- Verified via `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --self-test` (passed), and `cargo test -p native-gui-core backend_inventory`.
+
 ### WebAssembly and terminal-lane coverage (2026-10-18 UTC)
 
 Trigger: user request to update the book for **WASM and TUI**, following the
@@ -1336,3 +1358,17 @@ full-catalog capture epic (`B-1181`…`B-1200`).
   `tests/showcase_tours.rs`, `docs/showcase/`, and `docs/screenshots/showcase.json`.
 - Status discipline: only the macOS lane captures showcase steps today; GTK and
   Win32 showcase lanes are pending under B-1042, and the chapter says so.
+
+### Host-service seam sync (2026-10-18 UTC, B-1207)
+
+- Chapter 17 gains a platform note distinguishing the optional `AppHost`
+  application-service seam from the rendering `Backend`: one wasm artifact,
+  runtime host selection, local/BFF/MCP providers, and host results applied as
+  commands on a later tick.
+- `book/meta/SOURCES.md` maps Chapter 17 to `crates/native-gui-host/`,
+  `crates/native-gui-web/src/host.rs`, `web/host.js`, and `HOST-001`.
+- Status discipline: the `host` feature is opt-in and off by default; no MCP
+  code is compiled into a standalone bundle. The library ships the browser
+  adapter, not a hosted BFF or app-domain MCP server; those remain deployment
+  choices.
+- Verification: `python scripts/check_book.py` (0 issues).

@@ -439,6 +439,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::TextArea | WidgetKind::RichText => (320, 160),
         WidgetKind::ComboBox => (240, 24),
         WidgetKind::Tabs => (400, 240),
+        #[cfg(feature = "widgets-media")]
         WidgetKind::Image => (200, 200),
         WidgetKind::DatePicker => (160, 24),
         WidgetKind::Calendar => (280, 200),
@@ -736,6 +737,10 @@ fn tree_items_from_text(text: &str) -> Vec<TreeItem> {
 /// Controls that AppKit can enable, disable, and font-style directly; a lane
 /// mapping capability rather than a shared applicability row (B-387).
 fn is_control(kind: WidgetKind) -> bool {
+    #[cfg(feature = "widgets-media")]
+    if kind == WidgetKind::Image {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Button
@@ -748,7 +753,6 @@ fn is_control(kind: WidgetKind) -> bool {
             | WidgetKind::ComboBox
             | WidgetKind::DatePicker
             | WidgetKind::Calendar
-            | WidgetKind::Image
             | WidgetKind::FileChooserDialog
             | WidgetKind::AlertDialog
             | WidgetKind::ColorDialog
@@ -1732,10 +1736,12 @@ unsafe impl objc2::encode::Encode for CanvasDirtyRect {
 }
 
 /// `NSRect` passed to the `NativeGuiImageView` `drawRect:` override.
+#[cfg(feature = "widgets-media")]
 #[repr(transparent)]
 #[derive(Clone, Copy)]
 struct ImageDirtyRect(NSRect);
 
+#[cfg(feature = "widgets-media")]
 // SAFETY: repr(transparent) preserves NSRect's layout, and its encoding is used unchanged.
 unsafe impl objc2::encode::Encode for ImageDirtyRect {
     const ENCODING: objc2::encode::Encoding = NSRect::ENCODING;
@@ -2532,6 +2538,7 @@ fn canvas_view_class() -> &'static Class {
 /// and `keyDown:` story so a focused tile activates with Return/Space;
 /// pointer clicks arrive through `NSClickGestureRecognizer` targets wired in
 /// `wire_events`.
+#[cfg(feature = "widgets-media")]
 fn image_view_class() -> &'static Class {
     if let Some(class) = class_get("NativeGuiImageView") {
         return class;
@@ -2560,6 +2567,7 @@ fn image_view_class() -> &'static Class {
 
 /// Accepts keyboard focus exactly when `Backend::set_focusable` cleared
 /// `NSControl.refusesFirstResponder`, so the CAP-002 opt-in stays honest.
+#[cfg(feature = "widgets-media")]
 unsafe extern "C-unwind" fn image_accepts_first_responder(this: id, _cmd: Sel) -> BOOL {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -2574,6 +2582,7 @@ unsafe extern "C-unwind" fn image_accepts_first_responder(this: id, _cmd: Sel) -
 
 /// Reports Return/Space on a focused image as `Activated` (PG-101); other
 /// strokes are ignored, matching the Win32/GTK first cut.
+#[cfg(feature = "widgets-media")]
 unsafe extern "C-unwind" fn image_key_down(this: id, _cmd: Sel, event: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -2591,6 +2600,7 @@ unsafe extern "C-unwind" fn image_key_down(this: id, _cmd: Sel, event: id) {
 
 /// Draws `ImageFit::Cover` by cropping the centered source rect before AppKit
 /// scales it to the image view's bounds.
+#[cfg(feature = "widgets-media")]
 unsafe extern "C-unwind" fn image_draw_rect(this: id, _cmd: Sel, dirty: ImageDirtyRect) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -2620,6 +2630,7 @@ unsafe extern "C-unwind" fn image_draw_rect(this: id, _cmd: Sel, dirty: ImageDir
     }
 }
 
+#[cfg(feature = "widgets-media")]
 fn image_cover_source_rect(image_size: NSSize, bounds_size: NSSize) -> Option<NSRect> {
     if image_size.width <= 0.0
         || image_size.height <= 0.0
@@ -5970,6 +5981,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![view, setAction: sel!(nativeGuiHandleAction:)];
                 Ok(Some(target))
             }
+            #[cfg(feature = "widgets-media")]
             WidgetKind::Image => {
                 // Pointer: single and double clicks arrive through AppKit click
                 // gesture recognizers (PG-101). Both recognizers share the
@@ -8849,6 +8861,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 tabs
             }
+            #[cfg(feature = "widgets-media")]
             WidgetKind::Image => {
                 let image_view: id = msg_send![image_view_class(), alloc];
                 let image_view: id = msg_send![image_view, initWithFrame: rect];
@@ -12357,6 +12370,7 @@ impl Backend for MacosBackend {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
+        #[cfg(feature = "widgets-media")]
         if kind == WidgetKind::Image {
             // `NativeGuiImageView` has no button-style click action; queue the
             // event a real pointer click produces (PG-101).
@@ -12826,13 +12840,17 @@ impl Backend for MacosBackend {
                     | WidgetKind::RadioButton
                     | WidgetKind::Window
             ),
-            Operation::Press => matches!(
-                entry.kind,
-                WidgetKind::Canvas
-                    | WidgetKind::TextInput
-                    | WidgetKind::TextArea
-                    | WidgetKind::Image
-            ),
+            Operation::Press => {
+                #[cfg(feature = "widgets-media")]
+                let is_media = entry.kind == WidgetKind::Image;
+                #[cfg(not(feature = "widgets-media"))]
+                let is_media = false;
+                is_media
+                    || matches!(
+                        entry.kind,
+                        WidgetKind::Canvas | WidgetKind::TextInput | WidgetKind::TextArea
+                    )
+            }
             _ => false,
         };
         Ok(if supported {
@@ -12985,6 +13003,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-media")]
     fn cover_source_rect_crops_the_overflowing_image_axis() {
         let wide = image_cover_source_rect(NSSize::new(200.0, 100.0), NSSize::new(100.0, 100.0))
             .expect("positive image and bounds sizes");
@@ -13085,7 +13104,6 @@ mod tests {
             WidgetKind::ProgressBar,
             WidgetKind::GroupBox,
             WidgetKind::Tabs,
-            WidgetKind::Image,
             WidgetKind::DatePicker,
             WidgetKind::TextInput,
             WidgetKind::TextArea,
@@ -13100,6 +13118,13 @@ mod tests {
                 "kind {kind:?} should keep its AppKit-derived role"
             );
         }
+
+        #[cfg(feature = "widgets-media")]
+        assert_eq!(
+            role_override_for_kind(WidgetKind::Image),
+            None,
+            "kind Image should keep its AppKit-derived role"
+        );
     }
 
     /// The tree data source flattens the hierarchy depth-first and links each

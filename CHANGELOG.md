@@ -7,6 +7,11 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Added the optional application host-service seam (`HOST-001`, `B-1207`):
+  - New `native-gui-host` crate with `AppHost`, `HostCall`/`HostResponse`, `HostCapabilities`, `HostCommand`/`HostQueue`, `HostRunner`, `LocalHost`, and `MockHost`. The wire format is JSON text, so the crate depends only on `native-gui-core`.
+  - `native-gui-web` now exposes the browser bridge behind an opt-in `host` feature (`run_web_with_host`, `JsHost`, `js_host`, and the `start_web_host_demo` demo). The default `run_web` path has no host dependency.
+  - Added `web/host.js`, a UMD adapter with a page-local host and an MCP Streamable-HTTP host (JSON/SSE responses, `Mcp-Session-Id`, bearer or same-origin credentials, tool allowlists), plus `web/host.html` and Node adapter tests.
+  - Full-stack mode keeps the `Ui`, `WebBackend`, and event dispatch in the browser; host results are applied as UI commands on a later runner tick, never as `UiEvent`s. MCP remains a service provider, not a `Backend`.
 - WebAssembly and HTML5 DOM backend substrate in `crates/native-gui-web` (`B-1166`..`B-1171`):
   - Created crate scaffold with `wasm-bindgen` and `web-sys` dependencies for `wasm32-unknown-unknown` compilation, providing `WebBackend` implementing the backend contract (`B-1167`).
   - Mapped semantic HTML5 controls (`Button`, `Label`, `TextInput`, `TextArea`, `Checkbox`, `RadioButton`, `Slider`, `ProgressBar`) with DOM event listener forwarding to `UiEvent` and non-blocking `requestAnimationFrame` event pump (`B-1168`).
@@ -14,6 +19,9 @@ The format is based on Keep a Changelog.
   - Mapped composite controls (`GroupBox`, `ComboBox`, `Tabs`, `SplitPane`, `ListView`, `LinkLabel`, `Separator`), HTML5 dialogs (`<dialog>`, `<input type="file">`, `<input type="color">`), and HTML5 2D Canvas context rendering (`B-1170`).
   - Added headless browser CI integration test harness (`tests/web_dom_contracts.rs`), web demo harness (`crates/native-gui-web/web/index.html` & `examples/web_demo.rs`), and test runner `scripts/test_web_backend.sh` (`B-1171`).
 - Documented the WebAssembly and terminal lanes in *The Native Contract*: new Chapter 41, the full widget-to-DOM and cell-grid mappings, the five-lane screenshot contract, and the evidence limits (`B-1181`..`B-1200`).
+
+### Fixed
+- Fixed the web runner to dispatch through `Ui::dispatch_events_with`, so pre-dispatch layout/focus work, async command draining, and registered callbacks run in browser apps.
 
 ### Changed
 - Transitioned *The Native Contract* monograph from MIT license to a proprietary commercial publication (Copyright © 2026 Chris Liebert, All Rights Reserved), formally establishing that the book is sold separately and is not open source, while the Native GUI library, crates, tools, and examples remain open source under the MIT License.

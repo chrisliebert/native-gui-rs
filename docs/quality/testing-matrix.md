@@ -472,6 +472,57 @@ retained deliberately by B-337. `update_screenshot_gallery.py --verify`
 neither requires nor lists them; `docs/screenshots/blog/*.png` (book and blog
 illustrations) is out of the gallery for the same reason.
 
+## Application host services (`HOST-001`)
+
+The optional `native-gui-web/host` feature adds the browser `AppHost` bridge.
+It is off by default; the base WASM lane does not compile it and `run_web`
+remains host-free.
+
+| Lane | Command | What it proves |
+|---|---|---|
+| Host seam contracts | `cargo test -p native-gui-host` | `AppHost`, `LocalHost`, `MockHost`, `HostRunner`, command queue, capability gating on Mock |
+| Web bridge | `cargo test -p native-gui-web --features host` | JS-host stub and runner wiring compile and pass off-browser |
+| WASM host compile | `cargo check --target wasm32-unknown-unknown -p native-gui-web --features host --example web_host_demo` | The opt-in bridge and host demo compile for wasm32 |
+| JS adapters | `node --test crates/native-gui-web/web/host.test.mjs` | Local host and MCP Streamable HTTP (JSON/SSE), session header, allowlist, and error mapping |
+
+MCP is a service provider, not a `Backend`. The adapters run in the page; a
+full-stack lane is completed when a fixture BFF/MCP server and a browser
+settle signal are wired (the transport and settle design is in
+[HOST-001](../decisions/host-001-app-host-service-seam.md) and the
+[Web backend spec](../design/wasm-dom-backend.md#8-application-host-services-and-full-stack-mode-host-001)).
+
+### Web and TUI capture commands
+
+The Web and TUI lanes capture bare-mode, fixed-viewport frames and share the
+settle and serialization rules in the
+[TUI and Web screenshot capture contract](../design/tui-and-wasm-screenshot-contract.md).
+Both scripts read example ids from `docs/screenshots/manifest.json`:
+
+```bash
+./scripts/capture_web_screenshots.sh   # Web: headless browser, real WASM example mount
+./scripts/capture_tui_screenshots.sh   # TUI: headless cell-grid runner -> PNG (B-1190)
+```
+
+A missing TUI capture is a legitimate `in-development` cell; never copy a Web
+or desktop PNG into `docs/screenshots/tui/`. Regenerate and verify the gallery
+with `python scripts/update_screenshot_gallery.py` and
+`python scripts/update_screenshot_gallery.py --verify`.
+
+Both lanes are content-drift checked against committed baselines, and both run
+by default alongside the platform lanes. The Web baseline
+(`docs/screenshots/baselines/web.json`) keeps the platform tolerance of 6/64
+bits because it is a real browser render; the TUI baseline
+(`docs/screenshots/baselines/tui.json`) uses 0/64 bits because the runner
+rasterizes a deterministic 80x24 cell grid (640x384) with an embedded bitmap
+font, so identical pixels are expected. Re-bless only after an intentional,
+reviewed re-capture, following the update review flow in the
+[Visual Regression Policy](visual-regression.md):
+
+```bash
+python3 scripts/visual_regression.py --lanes web,tui            # check both lanes
+python3 scripts/visual_regression.py --update --lanes web,tui   # bless from committed captures
+```
+
 ### Action showcase (one screenshot per action, B-1037/B-1038)
 
 A launch screenshot shows an app's first frame only. The action showcase
