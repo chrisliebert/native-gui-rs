@@ -24,27 +24,27 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.8 | polished* |
 | 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.1 | polished* |
-| 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 6.0 | polished* |
+| 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 6.1 | polished* |
 | 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 10.4 | polished* |
-| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 11.7 | polished* |
+| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 11.9 | polished* |
 
 ## Part II — Building Applications
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 12.9 | polished* |
-| 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 6.8 | polished* |
-| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 17.6 | polished* |
-| 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 10.2 | polished* |
-| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 7.5 | polished* |
-| 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 9.7 | polished* |
-| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 15.4 | polished* |
-| 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 10.4 | polished* |
-| 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 6.3 | polished* |
-| 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 8.6 | polished* |
-| 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 6.9 | polished* |
+| 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 7.0 | polished* |
+| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 18.3 | polished* |
+| 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 10.3 | polished* |
+| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 7.6 | polished* |
+| 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 9.8 | polished* |
+| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 15.5 | polished* |
+| 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 10.5 | polished* |
+| 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 6.4 | polished* |
+| 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 8.7 | polished* |
+| 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 7.0 | polished* |
 | 36 | Packaging, Distribution, and Shipping | `part-2-building-applications/ch-36-packaging-and-shipping.md` | 14 | 8.8 | draft |
-| 37 | Accessibility | `part-2-building-applications/ch-37-accessibility.md` | 14 | 10.1 | draft |
+| 37 | Accessibility | `part-2-building-applications/ch-37-accessibility.md` | 14 | 10.6 | draft |
 
 ## Part III — The Backends
 

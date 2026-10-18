@@ -16,7 +16,7 @@
 
 This Epic delivers comprehensive, structured visual grounding across the entire book:
 1. **Contextual Screenshots**: Integrating crisp, native captures of single controls, composite layouts, dialogs, and full-featured applications directly alongside the code and concepts that construct them.
-2. **Cross-Platform Visual Parity Callouts**: Pairing Windows (Win32) and Linux (GTK4) captures (along with Cocoa mockups and status indicators) to visually demonstrate native look-and-feel differences and shared model parity.
+2. **Cross-Platform Visual Parity Callouts**: Comparing Windows (Win32), macOS (Cocoa), Linux (GTK4), Web (WASM), and TUI (Cell Grid) captures to visually demonstrate platform-authentic look-and-feel differences and shared model parity.
 3. **Automated Asset Verification**: Extending `scripts/check_book.py` and CI testing to parse and validate every image link in the book, ensuring zero dead links, zero orphan images, and strict compliance with `book/meta/STYLE.md` captioning rules.
 4. **Dual-Target Asset Resolution**: Supporting seamless rendering across GitHub Markdown view, local mdBook HTML builds, ePub exports, and future printed PDF distributions.
 
@@ -63,7 +63,7 @@ Images must be linked using relative Markdown syntax from the containing chapter
 
 1. **Figure Numbering**: Formatted as `*Figure <Chapter>.<Sequence>: <Description> (<source_example_if_applicable>).*`
 2. **Platform Callouts**: When depicting platform-specific controls, the caption or surrounding prose must state the platform explicitly (e.g., *Figure 19.1: Win32 native TreeView with hierarchical indent guides*).
-3. **Comparative Figures**: When showing multi-platform comparisons, captions must clarify the displayed backends (e.g., *Figure 22.1: Side-by-side comparison of Button and CheckBox on Windows Win32 (left) and Linux GTK4 (right)*).
+3. **Comparative Figures**: When showing multi-platform comparisons, captions must clarify the displayed backends across the five platform lanes (e.g., *Figure 22.2: Native button rendering across five platforms: Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid (gui_widget_button).*).
 
 ---
 

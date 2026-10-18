@@ -205,10 +205,11 @@ match ui.vulkan_canvas_handle(canvas)? {
 ```
 
 ![Vulkan paint surface on Windows Win32](../../docs/screenshots/windows/widgets/gui_vulkan_paint.png)
+![Vulkan paint surface on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_gpu_paint.png)
 ![Vulkan paint surface on Linux GTK4](../../docs/screenshots/linux/demos/gui_gpu_paint.png)
 ![Vulkan paint surface on Web (WASM)](../../docs/screenshots/web/demos/gui_gpu_paint.png)
 ![Vulkan paint surface on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_gpu_paint.png)
-*Figure 14.3: High-performance canvas embedded alongside controls on Windows Win32 (top) and Linux GTK4 (middle); macOS targets MetalCanvas via CAMetalLayer, while Web and TUI display labeled capability refusal placeholders (gui_gpu_paint).*
+*Figure 14.3: High-performance GPU canvas across five platforms: Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid (gui_gpu_paint).*
 
 The handle enum is the chapter's other big idea: **platform differences as data.**
 Your surface-creation code matches once and owns one branch per native variant;
