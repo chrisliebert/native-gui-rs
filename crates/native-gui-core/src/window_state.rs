@@ -131,10 +131,14 @@ impl WindowGeometry {
 /// Clamps a requested window geometry against connected displays to ensure titlebar accessibility.
 ///
 /// # Invariants
-/// 1. If at least 50% of the titlebar is visible inside any display's work area, the position is kept.
-/// 2. If the window is completely off-screen (e.g. disconnected external monitor), it is centered
-///    within the primary display's work area.
-/// 3. The titlebar's top edge is clamped so `y >= work_area.y`, ensuring close/minimize controls are clickable.
+/// 1. A display keeps the requested position only when at least
+///    `min(100, width / 2)` pixels of the titlebar are visible inside that
+///    display's work area — a sliver of a titlebar is not a grabbable one.
+/// 2. If no display can satisfy invariant 1 (for example a disconnected
+///    external monitor), the window is centered within the primary display's
+///    work area.
+/// 3. The titlebar's top edge is clamped to `y >= work_area.y`, ensuring
+///    close/minimize controls are clickable.
 pub fn clamp_to_displays(
     requested: &RectGeometry,
     displays: &[DisplayInfo],
@@ -148,6 +152,9 @@ pub fn clamp_to_displays(
 
     let primary = displays.iter().find(|d| d.primary).unwrap_or(&displays[0]);
     let titlebar_h = titlebar_height.max(24) as i32;
+    // A titlebar needs a real grab strip, not a single visible pixel; a very
+    // narrow window needs less than the 100 px default.
+    let required_visible_px = (safe_req.width / 2).clamp(1, 100);
 
     // Check intersection with any display work area
     let mut best_overlap_display: Option<&DisplayInfo> = None;
@@ -179,8 +186,11 @@ pub fn clamp_to_displays(
         }
     }
 
-    // If at least 100px or 50% of the titlebar is visible on a display
-    if let Some(display) = best_overlap_display {
+    // Keep the position only for a display where enough of the titlebar is
+    // actually reachable.
+    if let Some(display) =
+        best_overlap_display.filter(|_| max_titlebar_visible_px >= required_visible_px)
+    {
         let wa = &display.work_area;
         let clamped_x = safe_req.x;
         let mut clamped_y = safe_req.y;
@@ -190,8 +200,9 @@ pub fn clamp_to_displays(
             clamped_y = wa.y;
         }
 
-        // Ensure titlebar is not pushed below bottom of work area
-        let max_y = wa.y + wa.height - titlebar_h;
+        // Ensure titlebar is not pushed below bottom of work area, and never
+        // above its top edge (a short work area must not invert the clamp).
+        let max_y = (wa.y + wa.height - titlebar_h).max(wa.y);
         if clamped_y > max_y {
             clamped_y = max_y;
         }
@@ -375,6 +386,25 @@ mod tests {
         let clamped = clamp_to_displays(&req, &displays, 30);
         assert_eq!(clamped.x, 2000);
         assert_eq!(clamped.y, 100);
+    }
+
+    #[test]
+    fn clamp_keeps_a_position_only_when_enough_titlebar_is_grabbable() {
+        // Primary only: a sliver would otherwise legitimately belong to the
+        // neighbouring display.
+        let displays = vec![sample_displays()[0].clone()];
+        // A 1 px sliver of the titlebar is on the primary work area: not a
+        // usable grab strip, so the window recovers to a centered position.
+        let req = RectGeometry::new(1919, 100, 800, 600);
+        let clamped = clamp_to_displays(&req, &displays, 30);
+        assert_ne!(clamped.x, 1919, "a sliver must not count as visible");
+        assert!(clamped.x >= 0 && clamped.x < 1920);
+        assert!(clamped.y >= 40);
+
+        // 120 px of the titlebar is visible: enough to grab.
+        let req = RectGeometry::new(1800, 100, 800, 600);
+        let clamped = clamp_to_displays(&req, &displays, 30);
+        assert_eq!(clamped.x, 1800);
     }
 
     #[test]

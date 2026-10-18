@@ -9,10 +9,31 @@
 //! The shared model lives in `examples/common/socket_chat_core.rs`; the
 //! headless counterpart is `examples/mock_socket_chat.rs`.
 
+#![cfg_attr(
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )),
+    allow(dead_code)
+)]
+
 #[path = "common/socket_chat_core.rs"]
 mod socket_chat_core;
 
-use native_gui::app::{self, App, AppFlow};
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+use native_gui::app::{App, AppFlow};
 use native_gui::{
     Backend, ContainerDirection, GuiError, GuiResult, IconRole, TaskEvent, Ui, UiEvent, WidgetId,
     WidgetKind,
@@ -232,10 +253,25 @@ impl<B: Backend> App<B> for SocketChatApp {
     }
 }
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 fn main() -> GuiResult<()> {
-    if !app::has_native_backend() {
-        eprintln!("Requires --features gtk-backend or windows-backend");
-        return Ok(());
-    }
-    app::run("Socket chat", SocketChatApp::new())
+    platform_backend::run_app("NativeGuiRsSocketChat", "Socket chat", SocketChatApp::new())
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+)))]
+fn main() -> GuiResult<()> {
+    eprintln!("Requires --features gtk-backend, windows-backend, cocoa-backend or tui-backend");
+    Ok(())
 }

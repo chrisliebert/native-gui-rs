@@ -7,10 +7,31 @@
 //!
 //! The headless counterpart is `examples/mock_wizard.rs`.
 
+#![cfg_attr(
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )),
+    allow(dead_code)
+)]
+
 #[path = "common/wizard_core.rs"]
 mod wizard_core;
 
-use native_gui::app::{self, App, AppFlow};
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+use native_gui::app::{App, AppFlow};
 use native_gui::{
     Backend, ContainerDirection, GuiResult, IconRole, ThemeMode, ThemeOverride, Ui, UiEvent,
     WidgetId, WidgetKind,
@@ -438,13 +459,27 @@ impl<B: Backend> App<B> for WizardApp {
     }
 }
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 fn main() -> GuiResult<()> {
-    if !app::has_native_backend() {
-        eprintln!(
-            "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
-        );
-        return Ok(());
-    }
+    platform_backend::run_app("NativeGuiRsWizard", "Setup Wizard", WizardApp::new())
+}
 
-    app::run("Setup Wizard", WizardApp::new())
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+)))]
+fn main() -> GuiResult<()> {
+    eprintln!(
+        "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
+    );
+    Ok(())
 }

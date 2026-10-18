@@ -1,3 +1,20 @@
+pub mod hash;
+pub mod log;
+pub mod table;
+
+pub use hash::{fnv1a_64, sha256_hex};
+pub use log::{
+    generate_w3_trace, generate_w3_trace_with_count, w3_log_line, w3_oracle, LogAction, LogError,
+    LogLevel, LogRecord, LogState, SearchResult, W3Oracle, DEFAULT_INITIAL_LINES,
+    DEFAULT_RING_CAPACITY, W3_BATCHES, W3_BATCH_LINES, W3_SEED,
+};
+pub use table::{
+    generate_w2_trace, generate_w2_trace_for, mix_64, w2_cell, w2_jump_top, w2_oracle,
+    w2_row_bytes, w2_scroll_top, w2l_band_start, w2l_edit_row, w2l_export_bytes, w2l_update_row,
+    TableAction, TableError, TableRow, TableState, W2Oracle, DEFAULT_COLUMNS, DEFAULT_ROWS,
+    VIEWPORT_ROWS, W2_EDIT_ACTIONS, W2_JUMP_ACTIONS, W2_SCROLL_ACTIONS, W2_SEED,
+};
+
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -421,5 +438,42 @@ mod tests {
             assert_eq!(choice, CHOICES[(240 + g) % 3]);
         }
     }
-}
 
+    #[test]
+    fn table_state_mutation_trace_execution_and_sentinel() {
+        let mut state = TableState::default();
+        assert_eq!(state.total_rows, 10_000);
+        assert_eq!(state.columns, 8);
+
+        // Apply trace
+        let trace = generate_w2_trace();
+        assert_eq!(trace.len(), 2104);
+        for action in trace {
+            state.apply(action).expect("valid table action");
+        }
+
+        assert_eq!(state.export_visible, "Exported 1000");
+        assert_eq!(
+            state.export_digest,
+            "49525025d80cc463ecacbe4d76eeb4355d4017f046b23f35aaa639b0d0dea026"
+        );
+    }
+
+    #[test]
+    fn log_state_mutation_streaming_trace_and_sentinel() {
+        let mut state = LogState::new(500);
+        let trace = generate_w3_trace();
+        for action in trace {
+            state.apply(action).expect("valid log action");
+        }
+
+        assert_eq!(state.applied_count, 1000);
+        assert_eq!(state.buffer.len(), 500);
+        assert_eq!(state.lost_count, 500);
+        assert!(state.error_count > 0);
+
+        let (sentinel, hash) = state.export();
+        assert!(sentinel.starts_with("LogSentinel: applied=1000, in_buffer=500"));
+        assert_eq!(hash.len(), 64);
+    }
+}

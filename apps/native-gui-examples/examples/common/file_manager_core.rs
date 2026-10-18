@@ -232,7 +232,19 @@ impl Fs for RealFs {
     }
 
     fn trash(&self, path: &Path) -> Result<(), FsError> {
-        trash::delete(path).map_err(|err| FsError::TrashFailed(err.to_string()))
+        // B-1186: `trash` is a desktop-only crate; the Web/TUI lanes report a
+        // typed refusal so the shared builder still compiles.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            trash::delete(path).map_err(|err| FsError::TrashFailed(err.to_string()))
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = path;
+            Err(FsError::TrashFailed(
+                "the browser has no OS trash".to_owned(),
+            ))
+        }
     }
 
     fn copy(
@@ -336,7 +348,19 @@ impl Fs for RealFs {
     }
 
     fn open_with_default(&self, path: &Path) -> Result<(), FsError> {
-        open::that(path).map_err(FsError::from)
+        // B-1186: `open` spawns a host process and has no wasm32 build.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            open::that(path).map_err(FsError::from)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = path;
+            Err(FsError::from(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "the browser has no default host application",
+            )))
+        }
     }
 
     fn open_with_app(&self, path: &Path, app: &str) -> Result<(), FsError> {

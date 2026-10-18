@@ -9,10 +9,31 @@
 //!   cargo run --features gtk-backend --example gui_todo_board      # Linux
 //!   cargo run --features windows-backend --example gui_todo_board  # Windows
 
+#![cfg_attr(
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )),
+    allow(dead_code)
+)]
+
 #[path = "common/todo_board.rs"]
 mod todo_board;
 
-use native_gui::app::{self, App, AppFlow};
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
+use native_gui::app::{App, AppFlow};
 use native_gui::{Backend, GuiResult, Ui, UiEvent, WidgetId};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -150,13 +171,31 @@ impl<B: Backend> App<B> for TodoBoardApp {
     }
 }
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 fn main() -> GuiResult<()> {
-    if !app::has_native_backend() {
-        eprintln!(
-            "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
-        );
-        return Ok(());
-    }
+    platform_backend::run_app(
+        "NativeGuiRsTodoBoard",
+        "Task Board — Native GUI",
+        TodoBoardApp::new(),
+    )
+}
 
-    app::run("Task Board — Native GUI", TodoBoardApp::new())
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+)))]
+fn main() -> GuiResult<()> {
+    eprintln!(
+        "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
+    );
+    Ok(())
 }

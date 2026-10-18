@@ -374,14 +374,16 @@ impl Localizer {
     }
 
     fn lookup(&self, key: &str, count: Option<i64>) -> Option<String> {
+        // Borrow the locale tags: cloning four Strings per lookup dominated
+        // the call and made every translated label allocate (PERF-012).
         let tags = [
-            self.current.tag.clone(),
-            self.current.language.clone(),
-            self.default.tag.clone(),
-            self.default.language.clone(),
+            self.current.tag.as_str(),
+            self.current.language.as_str(),
+            self.default.tag.as_str(),
+            self.default.language.as_str(),
         ];
         for tag in tags {
-            if let Some(catalog) = self.catalogs.get(&tag) {
+            if let Some(catalog) = self.catalogs.get(tag) {
                 if let Some(message) = catalog.get(key) {
                     return Some(message.render(&self.current, count));
                 }

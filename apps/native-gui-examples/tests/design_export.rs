@@ -441,6 +441,29 @@ fn generated_project_compiles_and_runs_with_mock_from_checkout_local_path() {
         .contents;
     assert!(cargo_toml.contains("native-gui = { path = \""));
     assert!(cargo_toml.contains("default-features = false"));
+    let native_gui_dependency = cargo_toml
+        .lines()
+        .find(|line| line.starts_with("native-gui = "))
+        .expect("generated manifest declares the native-gui dependency");
+    assert!(
+        native_gui_dependency.contains("default-features = false"),
+        "generated native-gui dependency must not opt back into default features:\n{native_gui_dependency}"
+    );
+    for feature in [
+        "widgets-text",
+        "widgets-choice",
+        "widgets-range",
+        "widgets-data",
+        "widgets-media",
+        "widgets-canvas",
+        "widgets-chrome",
+        "widgets-pickers",
+    ] {
+        assert!(
+            native_gui_dependency.contains(&format!("\"{feature}\"")),
+            "generated native-gui dependency is missing widget family {feature}:\n{native_gui_dependency}"
+        );
+    }
     assert!(cargo_toml.contains("default = [\"mock\"]"));
     assert!(cargo_toml.contains("mock = [\"native-gui/mock\"]"));
     for feature in ["windows-backend", "gtk-backend", "cocoa-backend"] {

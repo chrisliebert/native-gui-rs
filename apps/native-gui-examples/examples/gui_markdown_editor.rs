@@ -13,6 +13,8 @@
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/markdown_editor.rs"]
 mod markdown_editor;
@@ -21,23 +23,34 @@ mod markdown_editor;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-use markdown_editor::MarkdownEditor;
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-    all(target_os = "macos", feature = "cocoa-backend"),
-))]
-use native_gui::app;
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+use markdown_editor::MarkdownEditor;
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() {
     let app = MarkdownEditor::with_sample();
-    if let Err(e) = app::run("Markdown Editor", app) {
+    // `run_app` publishes the TUI/Web capture-ready signal and honours the
+    // autoclose budget; the facade's `app::run` selects a backend from
+    // `native-gui`'s own features and would never print READY here (B-1216).
+    if let Err(e) = platform_backend::run_app("NativeGuiRsMarkdownEditor", "Markdown Editor", app) {
         eprintln!("Markdown Editor error: {e}");
     }
 }
@@ -46,6 +59,8 @@ fn main() {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 )))]
 fn main() {
     println!("gui_markdown_editor requires a native backend feature (gtk-backend, windows-backend, cocoa-backend)");

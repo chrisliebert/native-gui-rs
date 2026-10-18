@@ -261,6 +261,13 @@ pub trait WatcherSource: Send {
     /// Implementations may block up to their poll interval; callers check
     /// cancellation between events.
     fn next_event(&mut self) -> Option<WatchEvent>;
+
+    /// Installs the flag [`PumpHandle::stop`] raises on teardown.
+    ///
+    /// Blocking sources must watch it and return `None` within one poll
+    /// interval, so teardown never waits on a quiet folder. Sources that
+    /// return immediately keep the default no-op.
+    fn set_cancel_flag(&mut self, _cancel: Arc<AtomicBool>) {}
 }
 
 /// One step of a [`ScriptedSource`]: the deterministic test double.
@@ -339,6 +346,7 @@ pub struct SnapshotSource {
     interval: Duration,
     previous: BTreeMap<String, (u64, u64)>,
     pending: VecDeque<WatchEvent>,
+    cancel: Option<Arc<AtomicBool>>,
 }
 
 impl SnapshotSource {
@@ -349,7 +357,15 @@ impl SnapshotSource {
             interval: interval.max(Duration::from_millis(50)),
             previous: BTreeMap::new(),
             pending: VecDeque::new(),
+            cancel: None,
         }
+    }
+
+    /// Whether the pump has asked this source to stop blocking.
+    fn cancelled(&self) -> bool {
+        self.cancel
+            .as_ref()
+            .is_some_and(|cancel| cancel.load(Ordering::SeqCst))
     }
 
     /// Takes one fingerprint of the watched folder.
@@ -383,11 +399,17 @@ impl SnapshotSource {
 
 impl WatcherSource for SnapshotSource {
     fn next_event(&mut self) -> Option<WatchEvent> {
+        if self.cancelled() {
+            return None;
+        }
         if let Some(event) = self.pending.pop_front() {
             return Some(event);
         }
         loop {
             std::thread::sleep(self.interval);
+            if self.cancelled() {
+                return None;
+            }
             let current = self.snapshot();
             let events = Self::classify(&self.previous, &current);
             self.previous = current;
@@ -397,18 +419,28 @@ impl WatcherSource for SnapshotSource {
             }
         }
     }
+
+    fn set_cancel_flag(&mut self, cancel: Arc<AtomicBool>) {
+        self.cancel = Some(cancel);
+    }
 }
 
 /// Handle for a running pump thread.
 pub struct PumpHandle {
     /// Cancellation token shared with the worker.
     pub token: TaskToken,
+    /// Flag that wakes a blocking source before the worker is joined.
+    cancel: Arc<AtomicBool>,
     join: Option<JoinHandle<()>>,
 }
 
 impl PumpHandle {
     /// Requests cancellation and waits for the worker to post `Finished`.
+    ///
+    /// The source is woken first: a quiet `SnapshotSource` parks in its poll
+    /// loop, and without the flag `join` would wait forever (B-1215).
     pub fn stop(mut self) {
+        self.cancel.store(true, Ordering::SeqCst);
         self.token.cancel();
         if let Some(join) = self.join.take() {
             let _ = join.join();
@@ -438,6 +470,8 @@ pub fn spawn_pump(
 ) -> PumpHandle {
     let token = proxy.start_task();
     let worker_token = token.clone();
+    let cancel = Arc::new(AtomicBool::new(false));
+    source.set_cancel_flag(cancel.clone());
     let join = thread::spawn(move || {
         let start = Instant::now();
         let mut debouncer = Debouncer::new(DEBOUNCE_MS, LIVE_ROWS);
@@ -484,6 +518,7 @@ pub fn spawn_pump(
     });
     PumpHandle {
         token,
+        cancel,
         join: Some(join),
     }
 }

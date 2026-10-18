@@ -1,0 +1,80 @@
+[package]
+name = "native-gui-web"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "WebAssembly/HTML5 DOM backend for Native GUI"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+native-gui-core = { path = "../native-gui-core", default-features = false }
+# Shared backend-generic gallery builders (B-1212). This is a leaf crate that
+# depends only on native-gui-core, so it cannot recreate the facade cycle the
+# old duplicated registry worked around.
+native-gui-showcase = { workspace = true }
+native-gui-host = { workspace = true, optional = true }
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+  "Document",
+  "Element",
+  "HtmlElement",
+  "Window",
+  "DomRect",
+  "Event",
+  "MouseEvent",
+  "PointerEvent",
+  "PointerEventInit",
+  "KeyboardEventInit",
+  "Node",
+  "CssStyleDeclaration",
+  "HtmlButtonElement",
+  "HtmlInputElement",
+  "HtmlTextAreaElement",
+  "HtmlProgressElement",
+  "InputEvent",
+  "KeyboardEvent",
+  "EventTarget",
+  "Location",
+  "DomTokenList",
+  "NodeList",
+  "HtmlDialogElement",
+  "HtmlSelectElement",
+  "HtmlOptionElement",
+  "HtmlCanvasElement",
+  "CanvasRenderingContext2d",
+  "FileList",
+  "File",
+] }
+
+[dev-dependencies]
+native-gui-mock = { workspace = true }
+wasm-bindgen-test = "0.3"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-futures = { version = "0.4", optional = true }
+
+[features]
+default = ["full"]
+# Optional application-service bridge (local JS host, BFF, or MCP adapter).
+# Off by default: `run_web` has no host dependency and the wasm bundle pays
+# nothing for the seam. Enable for apps that support full-stack mode.
+host = ["dep:native-gui-host", "dep:wasm-bindgen-futures"]
+full = [
+    "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
+    "widgets-media", "widgets-canvas", "widgets-chrome", "widgets-pickers",
+]
+widgets-text = ["native-gui-core/widgets-text"]
+widgets-choice = ["native-gui-core/widgets-choice"]
+widgets-range = ["native-gui-core/widgets-range"]
+widgets-data = ["native-gui-core/widgets-data"]
+widgets-media = ["native-gui-core/widgets-media", "native-gui-showcase/widgets-media"]
+widgets-canvas = ["native-gui-core/widgets-canvas"]
+widgets-chrome = ["native-gui-core/widgets-chrome"]
+widgets-pickers = ["native-gui-core/widgets-pickers"]
+
+[[example]]
+name = "web_host_demo"
+required-features = ["host"]

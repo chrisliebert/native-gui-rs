@@ -1,0 +1,53 @@
+{
+  "schema": "nrg-bench-publish-manifest/1",
+  "bundle_id": "biz-003-bare-window-2026-09-25",
+  "artifacts": [
+    {
+      "path": "docs/benchmarks/comparison.json",
+      "role": "measurements",
+      "sha256": "b2afa22950282d8ee9ab4253c138da7535aea932dd1e70b9d352393787866873"
+    },
+    {
+      "path": "docs/benchmarks/comparison.md",
+      "role": "narrative",
+      "sha256": "be99ea25a99b969341e6b60af698b068cdd245163d74b0fb5b2634a73a58aac9"
+    }
+  ],
+  "component_sources": [
+    {
+      "component": "native-gui",
+      "path": "apps/native-gui-examples/examples/gui_widget_window.rs",
+      "sha256": "773ed71b2b55aad02d4b995cb1ed58a326157caedcb962060c5a2dfa7bf4def8"
+    },
+    {
+      "component": "egui",
+      "path": "scripts/benchmarks/apps/egui-min/Cargo.toml",
+      "sha256": "eb123d08f97c06dac47462454e8057adeb46469ceeb024cc2bc549253b724493"
+    },
+    {
+      "component": "egui",
+      "path": "scripts/benchmarks/apps/egui-min/Cargo.lock",
+      "sha256": "99e8eb9d015ba675eb5f90d2efa8872a422f7db2cb3f18405e246f5980a66176"
+    },
+    {
+      "component": "iced",
+      "path": "scripts/benchmarks/apps/iced-min/Cargo.toml",
+      "sha256": "0246b61e6a86135ddb1df74f54d00eeb58e7f96c33a35e7ad57353509f772127"
+    },
+    {
+      "component": "iced",
+      "path": "scripts/benchmarks/apps/iced-min/Cargo.lock",
+      "sha256": "60920fa462d13210e9b02ccc0af92d185026ec7f58ab0f76b6160031d176d44d"
+    },
+    {
+      "component": "Tauri",
+      "path": "scripts/benchmarks/apps/tauri-min/Cargo.lock",
+      "sha256": "ac30677abe7774b1f2345e3a348a66df79c2441969415347dad221c87f5cd6d4"
+    },
+    {
+      "component": "Tauri",
+      "path": "scripts/benchmarks/apps/tauri-min/tauri.conf.json",
+      "sha256": "92be190530fa98e48d2907ed9b15312b1677bc3ea3e4271355b34a5228e27db9"
+    }
+  ]
+}
