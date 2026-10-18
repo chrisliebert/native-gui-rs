@@ -148,7 +148,7 @@ stateDiagram-v2
 
     EventQueued --> Idle: Ui::dispatch_events drains response
 ```
-*Figure 11.2: Programmatic Confirm Dialog Lifecycle: token-associated request dispatch, OS modal suspension, and asynchronous event response pairing.*
+*Figure 11.3: Programmatic Confirm Dialog Lifecycle: token-associated request dispatch, OS modal suspension, and asynchronous event response pairing.*
 
 ## Prompt dialogs
 

@@ -12,6 +12,8 @@ Checks:
    referenced from the outline (part intros are exempt).
 5. ``--pages`` prints word counts per content file and the totals used by
    ``meta/OUTLINE.md`` (1 page = 300 words).
+6. Figure sequences: ``ch-*.md`` files have figure captions starting at
+   ``*Figure N.1*`` and increasing monotonically (``1..K``) without duplicates or skips.
 
 Usage:
     python scripts/check_book.py [--root book] [--pages] [--self-test]
@@ -30,6 +32,7 @@ from pathlib import Path
 LINK_RE = re.compile(r"\]\(([^)#]+?\.md)(?:#[^)]*)?\)")
 IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)#]+?)(?:#[^)]*)?\)")
 BACKTICK_RE = re.compile(r"`((?:part-[^`/]+|appendices|front)/[^`]+\.md)`")
+FIGURE_RE = re.compile(r"\*Figure\s+(\d+)\.(\d+)")
 WORDS_PER_PAGE = 300
 
 
@@ -116,6 +119,9 @@ def check_root(root: Path) -> list[str]:
 
     # 5. code parity for WidgetKind, UiEvent, and GuiError
     issues.extend(check_code_parity(root.parent, root))
+
+    # 6. figure sequence in chapters
+    issues.extend(check_figure_sequences(root))
 
     return issues
 
@@ -225,6 +231,54 @@ def check_code_parity(repo_root: Path, book_root: Path) -> list[str]:
                     issues.append(f"part-3-backends/ch-39-error-handling.md: stale variant count (claims six variants, enum has {len(code_errors)})")
             else:
                 issues.append("part-3-backends/ch-39-error-handling.md: GuiError taxonomy table not found")
+
+    return issues
+
+
+def check_figure_sequences(root: Path) -> list[str]:
+    """Verify that chapter figure captions start at 1 and increase monotonically without gaps or duplicates."""
+    issues: list[str] = []
+    files = sorted(root.rglob("*.md"))
+    for f in files:
+        rel = _rel(root, f)
+        if rel.startswith("meta/") or not f.name.startswith("ch-"):
+            continue
+        text = f.read_text(encoding="utf-8")
+        matches = [(int(n), int(m)) for n, m in FIGURE_RE.findall(text)]
+        if not matches:
+            continue
+
+        ch_match = re.match(r"ch-(\d+)", f.name)
+        expected_ch = int(ch_match.group(1)) if ch_match else None
+
+        for n, m in matches:
+            if expected_ch is not None and n != expected_ch:
+                issues.append(
+                    f"{rel}: figure {n}.{m} chapter mismatch (expected chapter {expected_ch})"
+                )
+
+        fig_nums = [m for _, m in matches]
+        expected_nums = list(range(1, len(fig_nums) + 1))
+        if fig_nums != expected_nums:
+            reasons: list[str] = []
+            if len(fig_nums) != len(set(fig_nums)):
+                seen: set[int] = set()
+                dups: list[int] = []
+                for x in fig_nums:
+                    if x in seen and x not in dups:
+                        dups.append(x)
+                    seen.add(x)
+                reasons.append(f"duplicate figure(s) {dups}")
+            if any(fig_nums[i] > fig_nums[i + 1] for i in range(len(fig_nums) - 1)):
+                reasons.append("non-monotonic order")
+            if fig_nums[0] != 1:
+                reasons.append(f"starts at {fig_nums[0]} instead of 1")
+            if not reasons:
+                reasons.append("missing numbers in sequence")
+            reason_str = ", ".join(reasons)
+            issues.append(
+                f"{rel}: invalid figure sequence {fig_nums} (expected {expected_nums}): {reason_str}"
+            )
 
     return issues
 
@@ -342,7 +396,38 @@ def self_test() -> int:
             print(f"SELF-TEST FAIL: expected drift {missing_drift} in {parity_drift}")
             return 1
 
-        print("SELF-TEST PASS (9 fixture expectations met)")
+        # Figure sequence fixture tests
+        # 1. Healthy sequence
+        (root / "part-1-foundations" / "ch-01-one.md").write_text(
+            "# One\n\n*Figure 1.1: first*\n\n*Figure 1.2: second*\n\n## Summary\n\n- ok\n\n## Try it\n\n1. x\n\n*Sources:* y\n",
+            encoding="utf-8",
+        )
+        fig_healthy = check_figure_sequences(root)
+        if fig_healthy:
+            print(f"SELF-TEST FAIL: healthy figure fixture reported {fig_healthy}")
+            return 1
+
+        # 2. Non-monotonic figures
+        (root / "part-1-foundations" / "ch-01-one.md").write_text(
+            "# One\n\n*Figure 1.2: second*\n\n*Figure 1.1: first*\n\n## Summary\n\n- ok\n\n## Try it\n\n1. x\n\n*Sources:* y\n",
+            encoding="utf-8",
+        )
+        fig_non_monotonic = check_figure_sequences(root)
+        if not any("non-monotonic" in err for err in fig_non_monotonic):
+            print(f"SELF-TEST FAIL: expected non-monotonic in {fig_non_monotonic}")
+            return 1
+
+        # 3. Duplicate figures
+        (root / "part-1-foundations" / "ch-01-one.md").write_text(
+            "# One\n\n*Figure 1.1: first*\n\n*Figure 1.1: duplicate*\n\n## Summary\n\n- ok\n\n## Try it\n\n1. x\n\n*Sources:* y\n",
+            encoding="utf-8",
+        )
+        fig_duplicate = check_figure_sequences(root)
+        if not any("duplicate" in err for err in fig_duplicate):
+            print(f"SELF-TEST FAIL: expected duplicate in {fig_duplicate}")
+            return 1
+
+        print("SELF-TEST PASS (12 fixture expectations met)")
         return 0
 
 

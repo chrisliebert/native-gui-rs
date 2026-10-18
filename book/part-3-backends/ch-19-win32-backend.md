@@ -252,7 +252,7 @@ MSAA-layer facts and UIA roadmap facts distinct (Chapter 22).
   and updated with `TTM_SETTOOLINFOW`; `remove()` destroys it with its owner.
 
 ![Native EDIT control with placeholder text on Windows](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)
-*Figure 19.2: A native EDIT control with the system caret and focus ring — the surface the IME, Enter-to-submit, and clipboard paths above act on (gui_widget_text_input).*
+*Figure 19.3: A native EDIT control with the system caret and focus ring — the surface the IME, Enter-to-submit, and clipboard paths above act on (gui_widget_text_input).*
 
 ## The debugging checklist
 
@@ -297,7 +297,7 @@ platform quirk that could cost a future maintainer an afternoon gets a comment a
 the site and, if user-visible, a note in `docs/reference/widget-reference.md`.**
 
 ![COMBOBOX control with its drop-down arrow on Windows](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png)
-*Figure 19.3: A native COMBOBOX control with its drop-down arrow; the attached-list quirk in the table above is documented lane behavior, not a missing feature (gui_widget_combo_box).*
+*Figure 19.4: A native COMBOBOX control with its drop-down arrow; the attached-list quirk in the table above is documented lane behavior, not a missing feature (gui_widget_combo_box).*
 
 ## Summary
 

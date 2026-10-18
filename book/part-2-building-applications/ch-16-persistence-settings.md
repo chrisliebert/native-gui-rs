@@ -82,7 +82,7 @@ flowchart TD
     STATE --> TMP
     RENAME --> DIR
 ```
-*Figure 16.2: The Atomic Durable Save Pipeline: isolating in-progress writes in a temporary file and atomically replacing production targets in platform-canonical directories.*
+*Figure 16.1: The Atomic Durable Save Pipeline: isolating in-progress writes in a temporary file and atomically replacing production targets in platform-canonical directories.*
 
 ### 1. Version the schema, and gate on it
 
@@ -188,12 +188,12 @@ them and you cannot migrate them.
 ![Preferences settings dialog on Windows Win32](../../docs/screenshots/windows/apps/gui_preferences.png)
 ![Preferences settings dialog on macOS Cocoa](../../docs/screenshots/macos/apps/gui_preferences.png)
 ![Preferences settings dialog on Linux GTK4](../../docs/screenshots/linux/apps/gui_preferences.png)
-*Figure 16.1: Tabbed preferences settings dialog with field validation across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_preferences).*
+*Figure 16.2: Tabbed preferences settings dialog with field validation across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_preferences).*
 
 ![Multi-page setup wizard on Windows Win32](../../docs/screenshots/windows/apps/gui_wizard.png)
 ![Multi-page setup wizard on macOS Cocoa](../../docs/screenshots/macos/apps/gui_wizard.png)
 ![Multi-page setup wizard on Linux GTK4](../../docs/screenshots/linux/apps/gui_wizard.png)
-*Figure 16.2: Multi-page setup wizard demonstrating forward-navigation gates and review summary across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_wizard).*
+*Figure 16.3: Multi-page setup wizard demonstrating forward-navigation gates and review summary across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_wizard).*
 
 ### Calendar planner
 

@@ -64,7 +64,7 @@ flowchart TD
     TEST -->|drives and injects| MOCK
     MOCK -->|observable telemetry| TEST
 ```
-*Figure 18.2: The Mock Semantic Oracle Architecture: full behavioral inspection without display servers, GPU drivers, or unsafe OS message procedures.*
+*Figure 18.1: The Mock Semantic Oracle Architecture: full behavioral inspection without display servers, GPU drivers, or unsafe OS message procedures.*
 
 For CAP-026, Mock reports every GPU capability by default; a test can replace
 that profile with `set_gpu_surface_capabilities`. When a fixture disables

@@ -473,7 +473,7 @@ the host operating system take responsibility?
 |  - System font fallback cascades (no tofu squares)           |
 +-------------------------------------------------------------+
 ```
-*Figure 12.2: The text shaping boundary between Native GUI and the host platform engines.*
+*Figure 12.4: The text shaping boundary between Native GUI and the host platform engines.*
 
 #### Why Native GUI does not link HarfBuzz or ICU4X
 

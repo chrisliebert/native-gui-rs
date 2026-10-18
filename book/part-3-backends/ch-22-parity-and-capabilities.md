@@ -52,7 +52,7 @@ flowchart TD
     W32 & GTK & MAC --> L4_GATE["Phase 3: Visual & Contract Ground Truth\nScreenshots + Matrix Verification"]
     L4_GATE --> PARITY_DONE["Widget Shipped at 4-Backend Parity\n(Mock + Win32 + GTK4 + Cocoa)"]
 ```
-*Figure 22.3: The Four-Backend Parity Gate Workflow: staged verification from Mock semantic oracle through the native platform trio to visual ground truth.*
+*Figure 22.1: The Four-Backend Parity Gate Workflow: staged verification from Mock semantic oracle through the native platform trio to visual ground truth.*
 
 Point 2 is easiest to see in practice: the figures below show the same example
 binaries running across all three native desktop platforms (Windows Win32, macOS Cocoa, and Linux GTK4).
@@ -60,12 +60,12 @@ binaries running across all three native desktop platforms (Windows Win32, macOS
 ![Button on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_button.png)
 ![Button on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_button.png)
 ![Button on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_button.png)
-*Figure 22.1: The same gui_widget_button example on Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom): one shared API, authentic per-platform styling (gui_widget_button).*
+*Figure 22.2: The same gui_widget_button example on Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom): one shared API, authentic per-platform styling (gui_widget_button).*
 
 ![Slider on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_slider.png)
 ![Slider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_slider.png)
 ![Slider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_slider.png)
-*Figure 22.2: The same gui_widget_slider example across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom): the classic trackbar, Aqua slider, and Adwaita scale, all driving the same ValueChanged contract (gui_widget_slider).*
+*Figure 22.3: The same gui_widget_slider example across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom): the classic trackbar, Aqua slider, and Adwaita scale, all driving the same ValueChanged contract (gui_widget_slider).*
 
 ## The Web and terminal lanes
 

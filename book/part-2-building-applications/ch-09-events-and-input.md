@@ -260,7 +260,7 @@ the shared layer, per `crates/native-gui-core/src/focus.rs` and the `Ui` API:
 ![Focus traversal and tab order on Windows Win32](../../docs/screenshots/windows/widgets/gui_taborder.png)
 ![Focus traversal and tab order on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_taborder.png)
 ![Focus traversal and tab order on Linux GTK4](../../docs/screenshots/linux/widgets/gui_taborder.png)
-*Figure 9.2: Form focus traversal showing creation-order navigation skipping disabled and non-focusable controls across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_taborder).*
+*Figure 9.3: Form focus traversal showing creation-order navigation skipping disabled and non-focusable controls across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_taborder).*
 
 ## Dialogs, drops, and lifecycle payloads in practice
 
