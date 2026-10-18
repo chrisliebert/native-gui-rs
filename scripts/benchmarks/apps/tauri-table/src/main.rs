@@ -78,7 +78,7 @@ mod fixture_mode {
 mod native_mode {
     use benchmark_task_core::sha256_hex;
     use benchmark_task_core::table::{
-        generate_w2_trace, w2_oracle, w2l_export_bytes, TableAction, TableState, VIEWPORT_ROWS,
+        generate_w2_trace, w2_oracle, w2l_export_bytes, TableAction, TableState,
     };
     use serde_json::{json, Value};
     use std::fs;
@@ -268,8 +268,6 @@ fn main() -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn test_trace_generation() {
         #[cfg(feature = "native-adapter")]
