@@ -623,17 +623,20 @@ impl LayoutTree {
             ));
         }
 
-        let (style, meas_rev, style_rev, is_leaf) = {
+        let (meas_rev, style_rev, is_leaf, style) = {
             let n = self.node(node_id)?;
             (
-                n.style.clone(),
                 n.measurement_revision,
                 n.style_revision,
                 n.children.is_empty(),
+                n.style.clone(),
             )
         };
+        let display = style.display;
+        let auto_w = style.size.width.is_auto();
+        let auto_h = style.size.height.is_auto();
 
-        if style.display == Display::None {
+        if display == Display::None {
             let rect = LayoutRect::new(origin.x, origin.y, 0.0, 0.0);
             let n = self.slots[node_id.index].node.as_mut().unwrap();
             n.layout = rect;
@@ -644,24 +647,29 @@ impl LayoutTree {
 
         // Measure intrinsic size if leaf node and either dimension is auto
         let mut intrinsic_size = None;
-        if is_leaf && (style.size.width.is_auto() || style.size.height.is_auto()) {
-            let known = Size::new(
-                crate::layout::box_sizing::resolve_dimension(
-                    style.size.width,
-                    available_space.width,
-                ),
-                crate::layout::box_sizing::resolve_dimension(
-                    style.size.height,
-                    available_space.height,
-                ),
-            );
+        if is_leaf && (auto_w || auto_h) {
+            let known = {
+                let n = self.node(node_id)?;
+                Size::new(
+                    crate::layout::box_sizing::resolve_dimension(
+                        n.style.size.width,
+                        available_space.width,
+                    ),
+                    crate::layout::box_sizing::resolve_dimension(
+                        n.style.size.height,
+                        available_space.height,
+                    ),
+                )
+            };
             if let Some(measured) = measure_fn(node_id, known, available_space) {
                 intrinsic_size = Some(measured);
             }
         }
 
-        let box_dims =
-            crate::layout::box_sizing::compute_box_sizing(&style, available_space, intrinsic_size)?;
+        let box_dims = {
+            let n = self.node(node_id)?;
+            crate::layout::box_sizing::compute_box_sizing(&n.style, available_space, intrinsic_size)?
+        };
 
         let mut resolved_width = box_dims.border_box().width;
         let mut resolved_height = box_dims.border_box().height;
@@ -830,7 +838,7 @@ impl LayoutTree {
             }
 
             // If container size was auto, update resolved size to enclose in-flow content or match definite available space
-            if style.size.width.is_auto() {
+            if auto_w {
                 let content_extent =
                     (max_x - origin.x + box_dims.padding.right).max(resolved_width);
                 resolved_width = match available_space.width {
@@ -846,7 +854,7 @@ impl LayoutTree {
                     _ => content_extent,
                 };
             }
-            if style.size.height.is_auto() {
+            if auto_h {
                 let content_extent =
                     (max_y - origin.y + box_dims.padding.bottom).max(resolved_height);
                 resolved_height = match available_space.height {
