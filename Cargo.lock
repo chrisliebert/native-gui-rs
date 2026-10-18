@@ -1253,10 +1253,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "native-gui-showcase"
+version = "1.0.0"
+dependencies = [
+ "native-gui-core",
+ "native-gui-mock",
+]
+
+[[package]]
 name = "native-gui-tui"
 version = "1.0.0"
 dependencies = [
  "native-gui-core",
+ "native-gui-showcase",
 ]
 
 [[package]]
@@ -1267,6 +1276,7 @@ dependencies = [
  "native-gui-core",
  "native-gui-host",
  "native-gui-mock",
+ "native-gui-showcase",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasm-bindgen-test",

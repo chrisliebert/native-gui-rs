@@ -6,6 +6,17 @@
 //! The change source, debounce rules, and pause/teardown semantics live in
 //! `common/folder_watcher_core.rs`; this shell only wires widgets and events.
 
+#![cfg_attr(
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )),
+    allow(dead_code)
+)]
+
 #[path = "common/folder_watcher_core.rs"]
 mod folder_watcher_core;
 

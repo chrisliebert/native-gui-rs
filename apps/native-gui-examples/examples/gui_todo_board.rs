@@ -9,6 +9,17 @@
 //!   cargo run --features gtk-backend --example gui_todo_board      # Linux
 //!   cargo run --features windows-backend --example gui_todo_board  # Windows
 
+#![cfg_attr(
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )),
+    allow(dead_code)
+)]
+
 #[path = "common/todo_board.rs"]
 mod todo_board;
 
