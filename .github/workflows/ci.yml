@@ -5,9 +5,26 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+  # B-1200: the Web/TUI capture gate is opt-in and nightly only, so pull
+  # requests never run a full screenshot capture.
+  workflow_dispatch:
+    inputs:
+      screenshot_capture:
+        description: "Run the full Web + TUI screenshot capture and gallery verification lanes"
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    # Nightly at 05:17 UTC. The five-lane gallery is verified against fresh
+    # Web and TUI captures without putting that cost on every pull request.
+    - cron: "17 5 * * *"
 
+# B-1200: keep scheduled and manual capture runs in their own concurrency
+# group. With `github.ref` alone, a push to main would cancel an in-flight
+# nightly capture (both resolve to refs/heads/main). The job-level
+# `screenshot-capture` group still serializes every capture run.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -364,6 +381,127 @@ jobs:
           path: target/visual-regression/
           retention-days: 30
           if-no-files-found: warn
+
+  # Backlog B-1200: enforce the five-lane gallery with real headless capture
+  # runs. The Web (WASM/Firefox) and TUI (cell-grid) scripts already enforce
+  # settle, fixed viewports, PNG size floors, stale-file removal, and global
+  # flock serialization. This job adds the CI orchestration: nightly or an
+  # explicit workflow_dispatch opt-in, never a pull request; one job, one lane
+  # at a time; then the generated gallery is verified and every non-unsupported
+  # manifest cell is required to have an image on disk.
+  screenshot-capture:
+    name: screenshot-capture (web + tui)
+    runs-on: ubuntu-latest
+    # Workflow-level serialization across runs: a scheduled capture and a
+    # manual dispatch never overlap. `cancel-in-progress: false` makes the
+    # second run wait instead of killing the first.
+    concurrency:
+      group: screenshot-capture
+      cancel-in-progress: false
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.screenshot_capture == 'true')
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (wasm32 target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      # The CLI must match the wasm-bindgen crate pinned in Cargo.lock.
+      - name: Install wasm-bindgen CLI
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.129
+
+      # The Web capture helper drives WebDriver BiDi from Node's global
+      # WebSocket, which requires Node 22 or newer.
+      - name: Install Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # The Web lane needs a Firefox with WebDriver BiDi enabled (129+); the
+      # action installs a current release and puts `firefox` on PATH.
+      - name: Install headless Firefox
+        uses: browser-actions/setup-firefox@v1
+        with:
+          firefox-version: latest
+
+      - name: Check capture prerequisites
+        run: |
+          cargo --version
+          rustup target list --installed | grep -qx wasm32-unknown-unknown
+          wasm-bindgen --version
+          node --version
+          firefox --version
+          flock --version
+
+      # Contract §6: never run two captures at once. These steps are strictly
+      # sequential, and both scripts take target/screenshot-capture.lock.
+      - name: Capture Web lane (WASM, headless Firefox)
+        timeout-minutes: 90
+        run: bash scripts/capture_web_screenshots.sh
+
+      - name: Capture TUI lane (headless cell grid)
+        timeout-minutes: 60
+        run: bash scripts/capture_tui_screenshots.sh
+
+      - name: Verify generated gallery and manifest
+        run: python3 scripts/update_screenshot_gallery.py --verify
+
+      # `--verify` only proves that captures the manifest calls `captured`
+      # exist. This check closes the B-1200 acceptance gap: every manifest
+      # entry must have a Web image and a TUI image, except cells the contract
+      # explicitly marks `unsupported`.
+      - name: Fail when a Web or TUI manifest entry has no image
+        run: |
+          python3 - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          manifest = json.loads(
+              Path("docs/screenshots/manifest.json").read_text(encoding="utf-8")
+          )
+          missing = []
+          for lane in ("web", "tui"):
+              for entry in manifest["entries"]:
+                  record = entry.get("platforms", {}).get(lane, {})
+                  status = record.get("status")
+                  if status == "unsupported":
+                      continue
+                  rel_path = record.get("path")
+                  image = Path("docs") / rel_path if rel_path else None
+                  if (
+                      status != "captured"
+                      or image is None
+                      or not image.is_file()
+                      or image.stat().st_size < 100
+                  ):
+                      missing.append(
+                          f"{lane}:{entry['id']} status={status!r} path={rel_path!r}"
+                      )
+          if missing:
+              print(
+                  f"{len(missing)} manifest image(s) missing across the Web/TUI lanes:",
+                  file=sys.stderr,
+              )
+              for item in missing:
+                  print(f"  - {item}", file=sys.stderr)
+              sys.exit(1)
+          print(
+              f"All {len(manifest['entries'])} manifest entries have a Web image "
+              "(or an explicit unsupported cell) and a TUI image."
+          )
+          PY
+
+      - name: Report five-lane coverage
+        run: python3 scripts/update_screenshot_gallery.py --stats
 
   hygiene:
     name: hygiene

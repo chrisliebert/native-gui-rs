@@ -19,6 +19,8 @@
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -27,6 +29,8 @@ mod platform_backend;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/drawing_board_core.rs"]
 mod paint_core;
@@ -35,6 +39,8 @@ mod paint_core;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/drawing_board_shell_core.rs"]
 mod paint_shell_core;
@@ -43,6 +49,8 @@ mod paint_shell_core;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use std::path::Path;
 
@@ -50,6 +58,8 @@ use std::path::Path;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
     Backend, CanvasSurface, Color, ContainerDirection, FileChooserMode, GuiResult, IconRole,
@@ -60,12 +70,16 @@ use native_gui::{
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use paint_core::{PaintDocument, PaintTool};
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use paint_shell_core::{CloseIntent, KeyAction};
 
@@ -74,6 +88,8 @@ use paint_shell_core::{CloseIntent, KeyAction};
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 struct MenuItems {
     new: MenuItemId,
@@ -94,6 +110,8 @@ struct MenuItems {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 struct SaveAsPrompt {
     window: WidgetId,
@@ -110,6 +128,8 @@ struct SaveAsPrompt {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn build_save_as_prompt<B: Backend>(
     ui: &mut Ui<B>,
@@ -155,6 +175,8 @@ fn build_save_as_prompt<B: Backend>(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn show_save_as_prompt<B: Backend>(
     ui: &mut Ui<B>,
@@ -177,6 +199,8 @@ fn show_save_as_prompt<B: Backend>(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn request_save_as<B: Backend>(
     ui: &mut Ui<B>,
@@ -195,6 +219,8 @@ fn request_save_as<B: Backend>(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn confirm_save_as<B: Backend>(
     ui: &mut Ui<B>,
@@ -219,6 +245,8 @@ fn confirm_save_as<B: Backend>(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn perform_save<B: Backend>(
     ui: &mut Ui<B>,
@@ -261,6 +289,8 @@ fn perform_save<B: Backend>(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn perform_save_as<B: Backend>(
     ui: &mut Ui<B>,
@@ -278,6 +308,8 @@ fn perform_save_as<B: Backend>(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn apply_surface<B: Backend>(
     ui: &mut Ui<B>,
@@ -306,10 +338,30 @@ fn main() {
     native_main();
 }
 
+// Web and TUI reuse the same builder. The TUI arm excludes the desktop
+// backends so it cannot define a second `main` when both selectors are on.
+#[cfg(any(
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(
+        not(target_arch = "wasm32"),
+        feature = "tui-backend",
+        not(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+        )),
+    ),
+))]
+fn main() {
+    native_main();
+}
+
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn native_main() {
     let backend = platform_backend::make_backend("NativeGuiRsDrawingBoard")
@@ -596,15 +648,16 @@ fn native_main() {
     // lanes without interception keep closing directly (typed capability
     // error, no silent behavior change).
     if let Err(error) = ui.set_close_guard(window, true) {
-        eprintln!(
+        platform_backend::report_degraded(format!(
             "[gui_paint] close guard unavailable ({error}); closing discards unsaved changes"
-        );
+        ));
     }
     let mut pending_close_token: Option<u64> = None;
 
     ui.show(window).expect("show should succeed");
 
     let autoclose = platform_backend::Autoclose::from_env();
+    platform_backend::announce_capture_ready(&mut ui);
     let mut running = true;
     let mut last_pointer = (0i32, 0i32);
 
@@ -921,6 +974,8 @@ fn native_main() {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[allow(clippy::too_many_arguments)]
 fn handle_menu(
@@ -996,6 +1051,8 @@ fn handle_menu(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn seed_representative_artwork(doc: &mut PaintDocument) {
     // 1. A blue filled rectangle representing a window / card
@@ -1053,6 +1110,8 @@ fn seed_representative_artwork(doc: &mut PaintDocument) {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn request_close<B: Backend>(
     ui: &mut Ui<B>,
@@ -1085,6 +1144,8 @@ fn request_close<B: Backend>(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 )))]
 fn main() {
     eprintln!(

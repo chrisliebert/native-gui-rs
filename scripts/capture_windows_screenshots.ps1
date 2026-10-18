@@ -480,7 +480,7 @@ $DemoExamples = @(
     'gui_declarative_demo',
     'gui_event_dispatch',
     'gui_menu_example',
-    'gui_vulkan_paint',
+    'gui_gpu_paint',
     'gui_background_tasks',
     'gui_process_monitor',
     'gui_taborder',

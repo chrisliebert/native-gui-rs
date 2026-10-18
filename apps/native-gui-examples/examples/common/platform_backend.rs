@@ -1,7 +1,9 @@
 // filepath: /Users/chris/Documents/native-gui/examples/common/platform_backend.rs
+use native_gui::app::{App, AppFlow};
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 use native_gui::GuiError;
-use native_gui::{GuiResult, LoopFlow, Ui, UiEvent};
+use native_gui::{GuiResult, LoopFlow, Ui, UiEvent, WidgetKind};
+use std::sync::Once;
 use std::time::{Duration, Instant};
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
@@ -12,18 +14,217 @@ use native_gui::backend::linux_gtk::GtkBackend;
 use native_gui::backend::macos_cocoa::MacosBackend;
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
 use native_gui::backend::windows_win32::Win32Backend;
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui-backend",
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )),
+))]
+use native_gui_tui::TuiBackend;
+#[cfg(all(target_arch = "wasm32", feature = "web-backend"))]
+use native_gui_web::WebBackend;
 
+// Backend precedence (B-1186). A build can enable more than one selector, so
+// the alias below must be unambiguous:
+//
+// 1. desktop: `gtk-backend` on Linux, `windows-backend` on Windows, and
+//    `cocoa-backend` on macOS keep their existing selection unchanged;
+// 2. TUI: `tui-backend` on non-wasm targets, but only when no desktop backend
+//    matched. Desktop features win so adding `tui-backend` to an existing
+//    native command cannot silently change what that command shows;
+// 3. Web: `web-backend` on wasm32. Desktop features cannot match there, so
+//    the web selector needs no tie-breaker.
+//
+// The matching `#[cfg]` on every per-example gate mirrors this list.
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 pub type NativeBackend = GtkBackend;
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 pub type NativeBackend = MacosBackend;
 #[cfg(all(target_os = "windows", feature = "windows-backend"))]
 pub type NativeBackend = Win32Backend;
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui-backend",
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )),
+))]
+pub type NativeBackend = TuiBackend;
+#[cfg(all(target_arch = "wasm32", feature = "web-backend"))]
+pub type NativeBackend = WebBackend;
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
 pub fn make_backend(app_id: &str) -> GuiResult<NativeBackend> {
     gtk::init().map_err(|err| GuiError::Backend(err.to_string()))?;
     Ok(GtkBackend::new(&normalize_gtk_app_id(app_id)))
+}
+
+/// Creates the fixed 80x24 cell grid the TUI capture contract specifies.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui-backend",
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )),
+))]
+pub fn make_backend(_app_id: &str) -> GuiResult<NativeBackend> {
+    Ok(TuiBackend::default())
+}
+
+/// Creates the DOM backend. The web shell owns the page root; the backend
+/// attaches its elements to `document.body` until the shell mounts it.
+#[cfg(all(target_arch = "wasm32", feature = "web-backend"))]
+pub fn make_backend(_app_id: &str) -> GuiResult<NativeBackend> {
+    Ok(WebBackend::new())
+}
+
+/// Example-side half of the capture settle contract (B-1186).
+///
+/// `docs/design/tui-and-wasm-screenshot-contract.md` defines one ready signal
+/// per non-desktop lane. This module publishes the half the example owns; the
+/// runner/shell owns the half that writes pixels:
+///
+/// * TUI: one stdout line,
+///   `NATIVE_GUI_CAPTURE_READY <example-id> <cols>x<rows>`, after the cell
+///   grid has been rendered twice. The headless runner (B-1188) is
+///   responsible for the matching `NATIVE_GUI_CAPTURE_WRITTEN` line and PNG.
+/// * Web: `window.__NATIVE_GUI_CAPTURE_READY__ = true` once the example has
+///   had two animation frames to lay out. The Web shell still resets the flag
+///   before mounting; that half belongs to the Web capture lane.
+///
+/// Native desktop examples print/set nothing: their unattended-run contract
+/// remains the `NATIVE_GUI_<APP>_AUTOCLOSE_MS` budget.
+static CAPTURE_READY_ANNOUNCED: Once = Once::new();
+
+#[allow(dead_code)]
+pub fn announce_capture_ready(ui: &mut Ui<NativeBackend>) {
+    CAPTURE_READY_ANNOUNCED.call_once(|| announce_capture_ready_now(ui));
+}
+
+/// TUI readiness: render the stored tree twice, then print the contract line.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui-backend",
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )),
+))]
+fn announce_capture_ready_now(ui: &mut Ui<NativeBackend>) {
+    // Two deterministic render passes with no event drain in between: the
+    // contract's "rendered twice with an empty event queue" condition.
+    ui.backend_mut().render();
+    ui.backend_mut().render();
+    let backend = ui.backend();
+    println!(
+        "NATIVE_GUI_CAPTURE_READY {} {}x{}",
+        env!("CARGO_CRATE_NAME"),
+        backend.cols(),
+        backend.rows()
+    );
+    use std::io::Write as _;
+    let _ = std::io::stdout().flush();
+}
+
+/// Web readiness: publish the page-global boolean the capture shell polls.
+#[cfg(all(target_arch = "wasm32", feature = "web-backend"))]
+fn announce_capture_ready_now(_ui: &mut Ui<NativeBackend>) {
+    set_web_capture_ready();
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "web-backend"))]
+fn set_web_capture_ready() {
+    if let Some(window) = web_sys::window() {
+        let _ = js_sys::Reflect::set(
+            window.as_ref(),
+            &wasm_bindgen::JsValue::from_str("__NATIVE_GUI_CAPTURE_READY__"),
+            &wasm_bindgen::JsValue::TRUE,
+        );
+    }
+}
+
+#[cfg(not(any(
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(
+        not(target_arch = "wasm32"),
+        feature = "tui-backend",
+        not(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+        )),
+    ),
+)))]
+fn announce_capture_ready_now(_ui: &mut Ui<NativeBackend>) {}
+
+/// Selects the GPU degradation policy for this lane.
+///
+/// Native lanes keep the default `StrictFail`: a missing GPU surface is
+/// reported, never faked. The Web and TUI lanes advertise a diagnostic
+/// placeholder, so they opt into `DiagnosticPlaceholder` and render the
+/// labeled `VulkanCanvas`/`MetalCanvas` cell the capture contract requires
+/// (section 8).
+#[allow(unused_variables)]
+#[allow(dead_code)]
+pub fn configure_gpu_degradation(ui: &mut Ui<NativeBackend>) {
+    #[cfg(any(
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(
+            not(target_arch = "wasm32"),
+            feature = "tui-backend",
+            not(any(
+                all(target_os = "linux", feature = "gtk-backend"),
+                all(target_os = "windows", feature = "windows-backend"),
+                all(target_os = "macos", feature = "cocoa-backend"),
+            )),
+        ),
+    ))]
+    ui.set_gpu_degradation_policy(native_gui::GpuDegradationPolicy::DiagnosticPlaceholder);
+}
+
+/// Reports a capability this lane cannot provide without failing a capture.
+///
+/// The TUI and Web capture contracts treat any stderr line as a failed
+/// capture (`docs/design/tui-and-wasm-screenshot-contract.md`), so an
+/// expected degradation on those lanes goes to stdout; the desktop lanes keep
+/// stderr so their logs stay conventional (B-1216).
+#[allow(dead_code)]
+pub fn report_degraded(message: impl std::fmt::Display) {
+    #[cfg(any(
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(
+            not(target_arch = "wasm32"),
+            feature = "tui-backend",
+            not(any(
+                all(target_os = "linux", feature = "gtk-backend"),
+                all(target_os = "windows", feature = "windows-backend"),
+                all(target_os = "macos", feature = "cocoa-backend"),
+            )),
+        ),
+    ))]
+    println!("{message}");
+
+    #[cfg(not(any(
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(
+            not(target_arch = "wasm32"),
+            feature = "tui-backend",
+            not(any(
+                all(target_os = "linux", feature = "gtk-backend"),
+                all(target_os = "windows", feature = "windows-backend"),
+                all(target_os = "macos", feature = "cocoa-backend"),
+            )),
+        ),
+    )))]
+    eprintln!("{message}");
 }
 
 #[cfg(all(target_os = "linux", feature = "gtk-backend"))]
@@ -199,18 +400,70 @@ pub fn wait_event_bounded(
     ui: &mut Ui<NativeBackend>,
     autoclose: &Autoclose,
 ) -> GuiResult<Option<UiEvent>> {
-    if !autoclose.is_active() {
-        return ui.wait_event().map(Some);
+    announce_capture_ready(ui);
+
+    // TUI: `TuiBackend::wait_event` is unsupported by design, so this lane
+    // always polls. Without a budget the loop parks here exactly like
+    // `Ui::run_until_closed` would on a backend with a blocking wait.
+    #[cfg(all(
+        not(target_arch = "wasm32"),
+        feature = "tui-backend",
+        not(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+        )),
+    ))]
+    {
+        loop {
+            if let Some(event) = ui.poll_event()? {
+                return Ok(Some(event));
+            }
+            if autoclose.expired() {
+                return Ok(None);
+            }
+            std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
+        }
     }
 
-    loop {
-        if let Some(event) = ui.poll_event()? {
-            return Ok(Some(event));
-        }
+    // Web: a synchronous wait would freeze the browser tab, so a hand-rolled
+    // loop gets one poll. An empty queue ends that loop; the mounted DOM stays
+    // in the page, and `run_event_loop` is the cooperative path when events
+    // need to keep flowing.
+    #[cfg(all(target_arch = "wasm32", feature = "web-backend"))]
+    {
         if autoclose.expired() {
             return Ok(None);
         }
-        std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
+        return ui.poll_event();
+    }
+
+    #[cfg(not(any(
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(
+            not(target_arch = "wasm32"),
+            feature = "tui-backend",
+            not(any(
+                all(target_os = "linux", feature = "gtk-backend"),
+                all(target_os = "windows", feature = "windows-backend"),
+                all(target_os = "macos", feature = "cocoa-backend"),
+            )),
+        ),
+    )))]
+    {
+        if !autoclose.is_active() {
+            return ui.wait_event().map(Some);
+        }
+
+        loop {
+            if let Some(event) = ui.poll_event()? {
+                return Ok(Some(event));
+            }
+            if autoclose.expired() {
+                return Ok(None);
+            }
+            std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
+        }
     }
 }
 
@@ -231,27 +484,82 @@ pub fn run_until_closed_with<F>(
 where
     F: FnMut(&mut Ui<NativeBackend>, UiEvent) -> GuiResult<LoopFlow>,
 {
-    if !autoclose.is_active() {
-        return ui.run_until_closed_with(handler);
+    announce_capture_ready(ui);
+
+    // TUI: poll instead of `wait_event`, with or without a budget.
+    #[cfg(all(
+        not(target_arch = "wasm32"),
+        feature = "tui-backend",
+        not(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+        )),
+    ))]
+    {
+        let mut finished = false;
+        while !finished {
+            ui.dispatch_events_with(|ui, event| {
+                let closed = matches!(event, UiEvent::WindowClosed { .. });
+                let flow = handler(ui, event)?;
+                if closed || flow == LoopFlow::Exit {
+                    finished = true;
+                    return Ok(LoopFlow::Exit);
+                }
+                Ok(LoopFlow::Continue)
+            })?;
+            if finished || autoclose.expired() {
+                break;
+            }
+            std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
+        }
+        return Ok(());
     }
 
-    let mut finished = false;
-    while !finished {
-        ui.dispatch_events_with(|ui, event| {
-            let closed = matches!(event, UiEvent::WindowClosed { .. });
-            let flow = handler(ui, event)?;
-            if closed || flow == LoopFlow::Exit {
-                finished = true;
-                return Ok(LoopFlow::Exit);
-            }
-            Ok(LoopFlow::Continue)
-        })?;
-        if finished || autoclose.expired() {
-            break;
-        }
-        std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
+    // Web: drain the current queue once. A synchronous loop cannot yield to
+    // the browser; `run_event_loop` is the cooperative path.
+    #[cfg(all(target_arch = "wasm32", feature = "web-backend"))]
+    {
+        let _ = autoclose;
+        ui.dispatch_events_with(|ui, event| handler(ui, event))?;
+        return Ok(());
     }
-    Ok(())
+
+    #[cfg(not(any(
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(
+            not(target_arch = "wasm32"),
+            feature = "tui-backend",
+            not(any(
+                all(target_os = "linux", feature = "gtk-backend"),
+                all(target_os = "windows", feature = "windows-backend"),
+                all(target_os = "macos", feature = "cocoa-backend"),
+            )),
+        ),
+    )))]
+    {
+        if !autoclose.is_active() {
+            return ui.run_until_closed_with(handler);
+        }
+
+        let mut finished = false;
+        while !finished {
+            ui.dispatch_events_with(|ui, event| {
+                let closed = matches!(event, UiEvent::WindowClosed { .. });
+                let flow = handler(ui, event)?;
+                if closed || flow == LoopFlow::Exit {
+                    finished = true;
+                    return Ok(LoopFlow::Exit);
+                }
+                Ok(LoopFlow::Continue)
+            })?;
+            if finished || autoclose.expired() {
+                break;
+            }
+            std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
+        }
+        Ok(())
+    }
 }
 
 /// Runs a single-window example until its window closes (or its budget ends).
@@ -265,29 +573,183 @@ where
 /// the budget elapses, so capture and CI smoke runs of the example terminate
 /// deterministically (B-442).
 #[allow(dead_code)]
+#[allow(unused_mut)]
 pub fn run_event_loop(mut ui: Ui<NativeBackend>) -> GuiResult<()> {
     let autoclose = Autoclose::from_env();
-    if !autoclose.is_active() {
-        return ui.run_until_closed(|_event| {});
+
+    // TUI: no blocking `wait_event`, no window server, and no terminal. Poll
+    // the model, render the cell grid, and let the autoclose budget (or a
+    // modelled WindowClosed) end the process.
+    #[cfg(all(
+        not(target_arch = "wasm32"),
+        feature = "tui-backend",
+        not(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+        )),
+    ))]
+    {
+        announce_capture_ready(&mut ui);
+        let mut closed = false;
+        while !closed {
+            ui.dispatch_events(|event| {
+                if matches!(event, UiEvent::WindowClosed { .. }) {
+                    closed = true;
+                }
+            })?;
+            if closed || autoclose.expired() {
+                break;
+            }
+            std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
+        }
+
+        println!(
+            "[{}] event loop finished after {} ms (autoclose)",
+            env!("CARGO_CRATE_NAME"),
+            autoclose.elapsed().as_millis()
+        );
+        return Ok(());
     }
 
-    let mut closed = false;
-    while !closed {
-        ui.dispatch_events(|event| {
+    // Web: a synchronous block would freeze the tab. Hand the mounted `Ui` to
+    // a requestAnimationFrame loop; the capture-ready flag is published once
+    // two empty frames have run (contract section 5.1).
+    #[cfg(all(target_arch = "wasm32", feature = "web-backend"))]
+    {
+        return run_web_event_loop(ui, autoclose);
+    }
+
+    #[cfg(not(any(
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(
+            not(target_arch = "wasm32"),
+            feature = "tui-backend",
+            not(any(
+                all(target_os = "linux", feature = "gtk-backend"),
+                all(target_os = "windows", feature = "windows-backend"),
+                all(target_os = "macos", feature = "cocoa-backend"),
+            )),
+        ),
+    )))]
+    {
+        if !autoclose.is_active() {
+            return ui.run_until_closed(|_event| {});
+        }
+
+        let mut closed = false;
+        while !closed {
+            ui.dispatch_events(|event| {
+                if matches!(event, UiEvent::WindowClosed { .. }) {
+                    closed = true;
+                }
+            })?;
+            if closed || autoclose.expired() {
+                break;
+            }
+            std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
+        }
+
+        println!(
+            "[{}] event loop finished after {} ms (autoclose)",
+            env!("CARGO_CRATE_NAME"),
+            autoclose.elapsed().as_millis()
+        );
+        Ok(())
+    }
+}
+
+/// Cooperative Web event loop.
+///
+/// `WebBackend::wait_event` cannot block, so the example drives the browser's
+/// frame clock instead: each frame drains queued DOM events, flushes layout
+/// roots, and reschedules itself. The capture-ready boolean is published after
+/// two consecutive frames with no pending `UiEvent`, which is the example-side
+/// half of contract section 5.1.
+#[cfg(all(target_arch = "wasm32", feature = "web-backend"))]
+fn run_web_event_loop(mut ui: Ui<WebBackend>, autoclose: Autoclose) -> GuiResult<()> {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use wasm_bindgen::prelude::*;
+
+    let callback: Rc<RefCell<Option<Closure<dyn FnMut()>>>> = Rc::new(RefCell::new(None));
+    let schedule = Rc::clone(&callback);
+    let mut empty_frames: u32 = 0;
+
+    *callback.borrow_mut() = Some(Closure::wrap(Box::new(move || {
+        let mut closed = false;
+        let dispatched = match ui.dispatch_events(|event| {
             if matches!(event, UiEvent::WindowClosed { .. }) {
                 closed = true;
             }
-        })?;
+        }) {
+            Ok(dispatched) => dispatched,
+            Err(_) => return,
+        };
         if closed || autoclose.expired() {
-            break;
+            return;
         }
-        std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
-    }
 
-    println!(
-        "[{}] event loop finished after {} ms (autoclose)",
-        env!("CARGO_CRATE_NAME"),
-        autoclose.elapsed().as_millis()
-    );
+        if dispatched == 0 {
+            empty_frames += 1;
+            if empty_frames >= 2 {
+                announce_capture_ready(&mut ui);
+            }
+        } else {
+            empty_frames = 0;
+        }
+
+        if let Some(window) = web_sys::window() {
+            if let Some(next) = schedule.borrow().as_ref() {
+                let _ = window.request_animation_frame(next.as_ref().unchecked_ref());
+            }
+        }
+    }) as Box<dyn FnMut()>));
+
+    if let Some(window) = web_sys::window() {
+        if let Some(first) = callback.borrow().as_ref() {
+            let _ = window.request_animation_frame(first.as_ref().unchecked_ref());
+        }
+    }
     Ok(())
+}
+
+/// Runs an [`App`] on the platform-selected backend (B-1215).
+///
+/// The facade's `app::run` picks its backend from the `native-gui` features,
+/// and this package's `tui-backend` feature wires the leaf crate directly
+/// (B-1186), so TUI-capable examples that are written as `App`s need this
+/// entry point instead. It has the same lifecycle as `app::run` — build,
+/// title, show, bounded/blocking loop, `App::finish` — and reuses
+/// [`run_until_closed_with`], so it also publishes the capture-ready signal
+/// on the TUI and Web lanes and honours `NATIVE_GUI_<APP>_AUTOCLOSE_MS`.
+#[allow(dead_code)]
+pub fn run_app<A>(app_id: &str, title: &str, mut app: A) -> GuiResult<()>
+where
+    A: App<NativeBackend>,
+{
+    let backend = make_backend(app_id)?;
+    let mut ui = Ui::new(backend);
+
+    let window = app.build(&mut ui)?;
+    if !matches!(
+        ui.widget(window).map(|spec| spec.kind),
+        Some(WidgetKind::Window)
+    ) {
+        return Err(native_gui::GuiError::Backend(
+            "platform_backend::run_app: App::build must return the root Window widget".to_owned(),
+        ));
+    }
+    ui.set_text(window, title)?;
+    ui.show(window)?;
+
+    let autoclose = Autoclose::from_env();
+    let result = run_until_closed_with(&mut ui, &autoclose, |ui, event| {
+        Ok(match app.update(ui, event)? {
+            AppFlow::Continue => LoopFlow::Continue,
+            AppFlow::Exit => LoopFlow::Exit,
+        })
+    });
+    app.finish();
+    result
 }

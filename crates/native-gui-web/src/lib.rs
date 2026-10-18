@@ -7,21 +7,35 @@ use std::sync::Arc;
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::events::UiEvent;
 use native_gui_core::menus::{MenuId, MenuItemId};
-use native_gui_core::pickers::{ColorDialogData, Rgba};
+use native_gui_core::pickers::{ColorDialogData, FontDialogData, Rgba};
 use native_gui_core::ui::TextMeasure;
 #[cfg(any(target_arch = "wasm32", test))]
 use native_gui_core::widgets::CanvasPrimitive;
 #[cfg(any(target_arch = "wasm32", test))]
 use native_gui_core::widgets::CanvasRect;
 use native_gui_core::widgets::{
-    AlertLevel, CanvasScene, Color, ContainerDirection, DataGridModel, FileChooserMode, TreeItem,
-    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    AlertLevel, CalendarDate, CanvasScene, Color, ContainerDirection, DataGridModel,
+    FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities, TreeItem, WidgetId, WidgetKind,
+    WidgetProperty, WidgetSpec,
 };
-use native_gui_core::{Backend, LoopFlow, Ui};
+use native_gui_core::{Backend, Theme, ThemeOverride, TrayIconId, TrayIconSpec};
+use native_gui_core::{LoopFlow, Ui};
 use wasm_bindgen::closure::Closure;
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::JsCast;
+
+pub mod showcase;
+mod widgets_remaining;
+
+#[cfg(feature = "host")]
+pub mod host;
+
+#[cfg(feature = "host")]
+pub use host::{
+    js_host, run_web_with_host, HostCommand, HostContext, HostQueue, HostResponse, JsHost,
+    LocalHost, MockHost,
+};
 
 /// Computed CSS geometry properties for absolute layout positioning.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +62,92 @@ impl CssGeometry {
     }
 }
 
+/// Window lifecycle DOM events mapped to `UiEvent::WindowClosed` (B-1206).
+///
+/// `pagehide` covers navigation, tab close, and bfcache entry; `beforeunload`
+/// covers a hard unload where `pagehide` may not fire first. Both are
+/// registered once per Window widget.
+pub const WINDOW_LIFECYCLE_EVENTS: &[&str] = &["pagehide", "beforeunload"];
+
+/// Canvas pointer phase for one DOM pointer event (B-1206).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PointerPhase {
+    /// `pointerdown`.
+    Down,
+    /// `pointermove`.
+    Move,
+    /// `pointerup` (and `pointercancel`).
+    Up,
+}
+
+/// Maps a DOM pointer event name to its phase, or `None` for other events.
+pub fn pointer_phase_for_event(event_name: &str) -> Option<PointerPhase> {
+    match event_name {
+        "pointerdown" => Some(PointerPhase::Down),
+        "pointermove" => Some(PointerPhase::Move),
+        "pointerup" | "pointercancel" => Some(PointerPhase::Up),
+        _ => None,
+    }
+}
+
+/// Maps a DOM `KeyboardEvent.key` (with `code` as a fallback) to the logical
+/// key name carried by `UiEvent::KeyDown` / `UiEvent::KeyUp`.
+///
+/// The mapping keeps the names applications already accept (`Return`,
+/// `Escape`, `Up`/`Down`/`Left`/`Right`, `BackSpace`, `space`) instead of
+/// leaking DOM spellings into app code. Printable keys are lowercased.
+pub fn logical_key_name(key: &str, code: &str) -> String {
+    if key == " " {
+        return "space".to_owned();
+    }
+    let key = match key {
+        "" | "Unidentified" => {
+            let stripped = code
+                .strip_prefix("Key")
+                .or_else(|| code.strip_prefix("Digit"))
+                .or_else(|| code.strip_prefix("Numpad"))
+                .unwrap_or(code);
+            return stripped.to_ascii_lowercase();
+        }
+        "Enter" => "Return",
+        "Esc" | "Escape" => "Escape",
+        "ArrowUp" => "Up",
+        "ArrowDown" => "Down",
+        "ArrowLeft" => "Left",
+        "ArrowRight" => "Right",
+        "Backspace" => "BackSpace",
+        "Spacebar" => "space",
+        other => other,
+    };
+    if key.chars().count() == 1 {
+        key.to_lowercase()
+    } else {
+        key.to_owned()
+    }
+}
+
+/// Resolves the widget that should receive a keyboard event: the focused DOM
+/// element when it belongs to a widget, otherwise the primary window.
+#[cfg(target_arch = "wasm32")]
+fn keyboard_target(
+    targets: &Rc<RefCell<Vec<(WidgetId, web_sys::HtmlElement)>>>,
+    primary: &Rc<RefCell<Option<WidgetId>>>,
+) -> Option<WidgetId> {
+    if let Some(active) = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.active_element())
+    {
+        if let Some((widget_id, _)) = targets
+            .borrow()
+            .iter()
+            .find(|(_, element)| element.is_same_node(Some(&active)))
+        {
+            return Some(*widget_id);
+        }
+    }
+    *primary.borrow()
+}
+
 /// Container layout configuration covering direction, gap, padding, and scrolling.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContainerConfig {
@@ -67,6 +167,114 @@ impl Default for ContainerConfig {
             scroll_vertical: false,
             scroll_horizontal: false,
         }
+    }
+}
+
+/// A tray icon request retained as a labeled, non-interactive DOM
+/// placeholder.
+///
+/// The web lane has no browser notification-area API. Instead of pretending
+/// to create a tray, the backend records the request and renders a labeled
+/// element naming the capability and the `Web` lane. No native tray and no
+/// canvas/GPU surface is created.
+struct WebTrayPlaceholder {
+    element: web_sys::HtmlElement,
+    tooltip: String,
+    menu: Option<MenuId>,
+    visible: bool,
+    icon_bytes_len: Option<usize>,
+}
+
+impl WebTrayPlaceholder {
+    fn label(&self) -> String {
+        widgets_remaining::tray_placeholder_label(&self.tooltip, self.menu, self.icon_bytes_len)
+    }
+
+    fn refresh(&self) {
+        let label = self.label();
+        self.element.set_text_content(Some(&label));
+        let _ = self.element.set_attribute("aria-label", &label);
+    }
+
+    fn apply_visibility(&self) {
+        let style = self.element.style();
+        if self.visible {
+            let _ = style.remove_property("display");
+        } else {
+            let _ = style.set_property("display", "none");
+        }
+    }
+}
+
+/// Upper bound for the text-measurement cache (B-1204).
+#[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+const TEXT_MEASURE_CACHE_CAPACITY: usize = 512;
+
+/// Cache key for one DOM text measurement: the string plus the wrapping
+/// constraint. Fonts are fixed by the measurement element's styles.
+#[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct TextMeasureKey {
+    text: String,
+    max_width_bits: Option<u32>,
+}
+
+#[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+impl TextMeasureKey {
+    fn new(text: &str, max_width: Option<f32>) -> Self {
+        Self {
+            text: text.to_owned(),
+            max_width_bits: max_width.map(f32::to_bits),
+        }
+    }
+}
+
+/// LRU cache of measured `(width, height)` pairs.
+///
+/// `get` refreshes recency; `insert` evicts the least recently used entry once
+/// the cache is full. This keeps repeated layout passes over the same strings
+/// from touching the DOM at all.
+#[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+#[derive(Debug, Default)]
+struct TextMeasureCache {
+    entries: HashMap<TextMeasureKey, (f32, f32)>,
+    order: VecDeque<TextMeasureKey>,
+}
+
+#[cfg_attr(not(any(target_arch = "wasm32", test)), allow(dead_code))]
+impl TextMeasureCache {
+    fn get(&mut self, key: &TextMeasureKey) -> Option<(f32, f32)> {
+        let value = self.entries.get(key).copied()?;
+        if let Some(position) = self.order.iter().position(|entry| entry == key) {
+            if let Some(entry) = self.order.remove(position) {
+                self.order.push_back(entry);
+            }
+        }
+        Some(value)
+    }
+
+    fn insert(&mut self, key: TextMeasureKey, value: (f32, f32)) {
+        if self.entries.contains_key(&key) {
+            self.entries.insert(key.clone(), value);
+            if let Some(position) = self.order.iter().position(|entry| entry == &key) {
+                if let Some(entry) = self.order.remove(position) {
+                    self.order.push_back(entry);
+                }
+            }
+            return;
+        }
+        while self.entries.len() >= TEXT_MEASURE_CACHE_CAPACITY {
+            let Some(oldest) = self.order.pop_front() else {
+                break;
+            };
+            self.entries.remove(&oldest);
+        }
+        self.entries.insert(key.clone(), value);
+        self.order.push_back(key);
+    }
+
+    fn len(&self) -> usize {
+        self.entries.len()
     }
 }
 
@@ -90,9 +298,46 @@ pub struct WebBackend {
     canvas_scenes: HashMap<WidgetId, CanvasScene>,
     color_dialog_data: HashMap<WidgetId, ColorDialogData>,
     file_chooser_modes: HashMap<WidgetId, FileChooserMode>,
+    /// B-1213: DataGrid render state (rows, frozen panes, widths, selection).
+    data_grids: HashMap<WidgetId, widgets_remaining::DataGridState>,
+    /// B-1213: Calendar render state (selected dates, bounds, week start).
+    calendars: HashMap<WidgetId, widgets_remaining::CalendarState>,
+    /// B-1213: hierarchical TreeView items mirrored for re-rendering.
+    tree_items: HashMap<WidgetId, Vec<TreeItem>>,
+    /// B-1213: DatePicker values last applied.
+    date_values: HashMap<WidgetId, String>,
+    /// B-1213: Image sources last applied.
+    image_sources: HashMap<WidgetId, String>,
+    /// B-1213: FontDialog placeholder preferences.
+    font_dialog_data: HashMap<WidgetId, FontDialogData>,
+    /// B-1213: TextInput completion corpus exposed as a `<datalist>`.
+    text_completion: HashMap<WidgetId, Vec<String>>,
+    /// B-1213: per-widget theme overrides applied to the DOM.
+    widget_theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
+    /// B-1213: last theme applied through `set_theme`/`set_theme_mode`.
+    theme: Option<Theme>,
     tabs_children: HashMap<WidgetId, Vec<WidgetId>>,
     tabs_headers: HashMap<WidgetId, web_sys::HtmlElement>,
     tabs_contents: HashMap<WidgetId, web_sys::HtmlElement>,
+    tray_placeholders: HashMap<TrayIconId, WebTrayPlaceholder>,
+    tray_stack: Option<web_sys::HtmlElement>,
+    text_measure_cache: RefCell<TextMeasureCache>,
+    /// Persistent, hidden span reused for every DOM measurement (B-1204).
+    /// Created and attached once; measuring only changes its text/style.
+    #[cfg(target_arch = "wasm32")]
+    text_measure_probe: RefCell<Option<web_sys::HtmlElement>>,
+    /// Retained window-level listeners (keyboard + lifecycle), B-1206.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    global_closures: Vec<Closure<dyn FnMut(web_sys::Event)>>,
+    /// DOM elements mapped back to widget ids so keyboard events target the
+    /// focused widget, falling back to the primary window.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    dom_targets: Rc<RefCell<Vec<(WidgetId, web_sys::HtmlElement)>>>,
+    /// First created Window; keyboard events with no focused widget use it.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    primary_window: Rc<RefCell<Option<WidgetId>>>,
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    keyboard_listeners_registered: bool,
 }
 
 impl WebBackend {
@@ -117,9 +362,27 @@ impl WebBackend {
             canvas_scenes: HashMap::new(),
             color_dialog_data: HashMap::new(),
             file_chooser_modes: HashMap::new(),
+            data_grids: HashMap::new(),
+            calendars: HashMap::new(),
+            tree_items: HashMap::new(),
+            date_values: HashMap::new(),
+            image_sources: HashMap::new(),
+            font_dialog_data: HashMap::new(),
+            text_completion: HashMap::new(),
+            widget_theme_overrides: HashMap::new(),
+            theme: None,
             tabs_children: HashMap::new(),
             tabs_headers: HashMap::new(),
             tabs_contents: HashMap::new(),
+            tray_placeholders: HashMap::new(),
+            tray_stack: None,
+            text_measure_cache: RefCell::new(TextMeasureCache::default()),
+            #[cfg(target_arch = "wasm32")]
+            text_measure_probe: RefCell::new(None),
+            global_closures: Vec::new(),
+            dom_targets: Rc::new(RefCell::new(Vec::new())),
+            primary_window: Rc::new(RefCell::new(None)),
+            keyboard_listeners_registered: false,
         }
     }
 
@@ -133,6 +396,14 @@ impl WebBackend {
         self.event_queue.borrow_mut().pop_front()
     }
 
+    /// Number of DOM events waiting to be dispatched.
+    ///
+    /// The capture settle hook (see [`showcase`]) counts a frame as empty only
+    /// when this is zero before and after the frame's event drain.
+    pub fn pending_event_count(&self) -> usize {
+        self.event_queue.borrow().len()
+    }
+
     /// Returns a reference to the HTML element for a given widget, if it exists.
     pub fn element(&self, id: WidgetId) -> Option<&web_sys::HtmlElement> {
         self.elements.get(&id)
@@ -141,6 +412,23 @@ impl WebBackend {
     /// Returns the number of registered widget elements.
     pub fn element_count(&self) -> usize {
         self.elements.len()
+    }
+
+    /// Returns the retained labeled tray placeholder element for `id`, when
+    /// present.
+    ///
+    /// The element is a non-interactive DOM note, never a native tray
+    /// surface.
+    pub fn tray_placeholder_element(&self, id: TrayIconId) -> Option<&web_sys::HtmlElement> {
+        self.tray_placeholders
+            .get(&id)
+            .map(|placeholder| &placeholder.element)
+    }
+
+    fn tray_placeholder_mut(&mut self, id: TrayIconId) -> GuiResult<&mut WebTrayPlaceholder> {
+        self.tray_placeholders
+            .get_mut(&id)
+            .ok_or_else(|| GuiError::Backend(format!("tray icon {} placeholder not found", id.0)))
     }
 
     /// Stores text associated with a widget for intrinsic measurement or headless testing.
@@ -200,6 +488,164 @@ impl WebBackend {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = widget_id;
+        }
+    }
+
+    /// Registers `pagehide` and `beforeunload` listeners that forward
+    /// `UiEvent::WindowClosed` for this window (B-1206).
+    ///
+    /// The listeners live on `window`, so they survive the DOM window element
+    /// being reparented or removed; each closure is retained by the backend.
+    pub fn attach_window_lifecycle_listeners(&mut self, widget_id: WidgetId) {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(win) = web_sys::window() {
+            for event_name in WINDOW_LIFECYCLE_EVENTS {
+                let queue = Rc::clone(&self.event_queue);
+                let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                    move |_e: web_sys::Event| {
+                        queue
+                            .borrow_mut()
+                            .push_back(UiEvent::WindowClosed { widget_id });
+                    },
+                ));
+                let _ = win
+                    .add_event_listener_with_callback(event_name, closure.as_ref().unchecked_ref());
+                self.closures.entry(widget_id).or_default().push(closure);
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = widget_id;
+        }
+    }
+
+    /// Registers one window-level keydown/keyup pair (B-1206).
+    ///
+    /// Events target the widget whose DOM element currently has focus, with
+    /// the primary Window as the fallback for global shortcuts. One listener
+    /// pair is registered per backend, so multiple windows do not duplicate
+    /// key strokes.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    fn ensure_keyboard_listeners(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            if self.keyboard_listeners_registered {
+                return;
+            }
+            let Some(win) = web_sys::window() else {
+                return;
+            };
+            for event_name in ["keydown", "keyup"] {
+                let queue = Rc::clone(&self.event_queue);
+                let targets = Rc::clone(&self.dom_targets);
+                let primary = Rc::clone(&self.primary_window);
+                let is_down = event_name == "keydown";
+                let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                    move |event: web_sys::Event| {
+                        let Ok(keyboard) = event.dyn_into::<web_sys::KeyboardEvent>() else {
+                            return;
+                        };
+                        let Some(widget_id) = keyboard_target(&targets, &primary) else {
+                            return;
+                        };
+                        let key = logical_key_name(&keyboard.key(), &keyboard.code());
+                        let ctrl = keyboard.ctrl_key() || keyboard.meta_key();
+                        let shift = keyboard.shift_key();
+                        let alt = keyboard.alt_key();
+                        queue.borrow_mut().push_back(if is_down {
+                            UiEvent::KeyDown {
+                                widget_id,
+                                key,
+                                ctrl,
+                                shift,
+                                alt,
+                            }
+                        } else {
+                            UiEvent::KeyUp {
+                                widget_id,
+                                key,
+                                ctrl,
+                                shift,
+                                alt,
+                            }
+                        });
+                    },
+                ));
+                let _ = win
+                    .add_event_listener_with_callback(event_name, closure.as_ref().unchecked_ref());
+                self.global_closures.push(closure);
+            }
+            self.keyboard_listeners_registered = true;
+        }
+    }
+
+    /// Registers pointerdown/pointermove/pointerup on one canvas (B-1206).
+    ///
+    /// Coordinates are canvas-relative CSS pixels, which are logical 96-DPI
+    /// units in the browser, matching the `UiEvent::Pointer*` contract.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    fn attach_canvas_pointer_listeners(
+        &mut self,
+        widget_id: WidgetId,
+        canvas: &web_sys::HtmlCanvasElement,
+    ) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = canvas.set_attribute("tabindex", "0");
+            let _ = canvas.style().set_property("touch-action", "none");
+            for event_name in ["pointerdown", "pointermove", "pointerup", "pointercancel"] {
+                let Some(phase) = pointer_phase_for_event(event_name) else {
+                    continue;
+                };
+                let queue = Rc::clone(&self.event_queue);
+                let canvas_for_event = canvas.clone();
+                let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                    move |event: web_sys::Event| {
+                        let Ok(pointer) = event.dyn_into::<web_sys::PointerEvent>() else {
+                            return;
+                        };
+                        let rect = canvas_for_event.get_bounding_client_rect();
+                        let x = (pointer.client_x() as f64 - rect.left()) as f32;
+                        let y = (pointer.client_y() as f64 - rect.top()) as f32;
+                        let button = pointer.button().max(0) as u8;
+                        match phase {
+                            PointerPhase::Down => {
+                                let _ = canvas_for_event.set_pointer_capture(pointer.pointer_id());
+                                queue.borrow_mut().push_back(UiEvent::PointerDown {
+                                    widget_id,
+                                    x,
+                                    y,
+                                    button,
+                                });
+                            }
+                            PointerPhase::Move => {
+                                queue.borrow_mut().push_back(UiEvent::PointerMove {
+                                    widget_id,
+                                    x,
+                                    y,
+                                });
+                            }
+                            PointerPhase::Up => {
+                                let _ =
+                                    canvas_for_event.release_pointer_capture(pointer.pointer_id());
+                                queue.borrow_mut().push_back(UiEvent::PointerUp {
+                                    widget_id,
+                                    x,
+                                    y,
+                                    button,
+                                });
+                            }
+                        }
+                    },
+                ));
+                let _ = canvas
+                    .add_event_listener_with_callback(event_name, closure.as_ref().unchecked_ref());
+                self.closures.entry(widget_id).or_default().push(closure);
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = (widget_id, canvas);
         }
     }
 
@@ -304,6 +750,75 @@ impl WebBackend {
         self.file_chooser_modes.get(&widget_id).copied()
     }
 
+    /// Returns the last row values applied to a DataGrid (B-1213).
+    pub fn data_grid_rows(&self, widget_id: WidgetId) -> Option<&[Vec<String>]> {
+        self.data_grids
+            .get(&widget_id)
+            .map(|state| state.rows.as_slice())
+    }
+
+    /// Returns the frozen-pane configuration applied to a DataGrid (B-1213).
+    pub fn data_grid_frozen_panes(&self, widget_id: WidgetId) -> Option<(usize, usize)> {
+        self.data_grids
+            .get(&widget_id)
+            .map(|state| (state.frozen_rows, state.frozen_cols))
+    }
+
+    /// Returns the selected cell coordinates applied to a DataGrid (B-1213).
+    pub fn data_grid_selection(&self, widget_id: WidgetId) -> Option<&[(usize, usize)]> {
+        self.data_grids
+            .get(&widget_id)
+            .map(|state| state.selection.as_slice())
+    }
+
+    /// Returns the hierarchical items applied to a TreeView (B-1213).
+    pub fn tree_items(&self, widget_id: WidgetId) -> Option<&[TreeItem]> {
+        self.tree_items
+            .get(&widget_id)
+            .map(|items| items.as_slice())
+    }
+
+    /// Returns the selected dates of a Calendar, if any (B-1213).
+    pub fn calendar_selected_dates(&self, widget_id: WidgetId) -> Option<&[CalendarDate]> {
+        self.calendars
+            .get(&widget_id)
+            .map(|state| state.selected_dates.as_slice())
+    }
+
+    /// Returns the DatePicker value last applied, if any (B-1213).
+    pub fn date_value(&self, widget_id: WidgetId) -> Option<&str> {
+        self.date_values.get(&widget_id).map(String::as_str)
+    }
+
+    /// Returns the Image source last applied, if any (B-1213).
+    pub fn image_source(&self, widget_id: WidgetId) -> Option<&str> {
+        self.image_sources.get(&widget_id).map(String::as_str)
+    }
+
+    /// Returns the FontDialog placeholder preferences (B-1213).
+    pub fn font_dialog_data(&self, widget_id: WidgetId) -> Option<&FontDialogData> {
+        self.font_dialog_data.get(&widget_id)
+    }
+
+    /// Returns the TextInput completion corpus (B-1213).
+    pub fn text_completion_items(&self, widget_id: WidgetId) -> Option<&[String]> {
+        self.text_completion
+            .get(&widget_id)
+            .map(|items| items.as_slice())
+    }
+
+    /// Returns the per-widget theme overrides applied by the backend (B-1213).
+    pub fn theme_overrides(&self, widget_id: WidgetId) -> Option<&[ThemeOverride]> {
+        self.widget_theme_overrides
+            .get(&widget_id)
+            .map(|overrides| overrides.as_slice())
+    }
+
+    /// Returns the last theme applied through `set_theme`, if any (B-1213).
+    pub fn active_theme(&self) -> Option<&Theme> {
+        self.theme.as_ref()
+    }
+
     /// Computes intrinsic text dimensions based on character metrics and available space constraints.
     pub fn measure_text_intrinsic(
         text: &str,
@@ -343,24 +858,35 @@ impl WebBackend {
         native_gui_core::layout::Size::new(final_w, final_h)
     }
 
-    #[cfg(target_arch = "wasm32")]
-    /// Measures text in a browser environment using a temporary off-screen DOM span.
-    pub fn measure_dom_text(
-        text: &str,
-        known_dimensions: native_gui_core::layout::Size<Option<f32>>,
-        available_space: native_gui_core::layout::Size<native_gui_core::layout::AvailableSpace>,
-    ) -> Option<native_gui_core::layout::Size<f32>> {
-        let window = web_sys::window()?;
-        let document = window.document()?;
-        let body = document.body()?;
+    /// Returns the number of cached text measurements.
+    ///
+    /// A browser test uses this to prove repeated layout passes hit the
+    /// (text, constraint) cache instead of creating DOM probes (B-1204).
+    pub fn cached_text_measurements(&self) -> usize {
+        self.text_measure_cache.borrow().len()
+    }
 
+    /// Returns the persistent hidden measurement span, creating it once.
+    ///
+    /// The element stays attached to `document.body` for the life of the
+    /// backend. Measuring changes only its text and wrapping styles, so no
+    /// nodes are appended or removed per call and the document tree is
+    /// untouched after the first measurement.
+    #[cfg(target_arch = "wasm32")]
+    fn text_measurement_probe(&self, document: &web_sys::Document) -> Option<web_sys::HtmlElement> {
+        if let Some(probe) = self.text_measure_probe.borrow().as_ref() {
+            return Some(probe.clone());
+        }
+        let body = document.body()?;
         let span = document.create_element("span").ok()?;
         let html_span: web_sys::HtmlElement = span.dyn_into().ok()?;
+        html_span.set_class_name("ng-text-measure");
         let style = html_span.style();
         let _ = style.set_property("position", "absolute");
         let _ = style.set_property("visibility", "hidden");
         let _ = style.set_property("left", "-9999px");
         let _ = style.set_property("top", "-9999px");
+        let _ = style.set_property("pointer-events", "none");
         let _ = style.set_property(
             "font-family",
             "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
@@ -370,24 +896,49 @@ impl WebBackend {
         let _ = style.set_property("margin", "0");
         let _ = style.set_property("padding", "0");
         let _ = style.set_property("border", "none");
-
-        if let Some(w) = known_dimensions
-            .width
-            .or_else(|| available_space.width.into_option())
-        {
-            let _ = style.set_property("max-width", &format!("{}px", w));
-            let _ = style.set_property("white-space", "pre-wrap");
-            let _ = style.set_property("word-break", "break-word");
-        } else {
-            let _ = style.set_property("white-space", "nowrap");
-        }
-
-        html_span.set_text_content(Some(text));
         let _ = body.append_child(&html_span);
-        let rect = html_span.get_bounding_client_rect();
-        let width = rect.width() as f32;
-        let height = rect.height() as f32;
-        let _ = body.remove_child(&html_span);
+        *self.text_measure_probe.borrow_mut() = Some(html_span.clone());
+        Some(html_span)
+    }
+
+    /// Measures text with the persistent off-screen probe and an LRU cache.
+    ///
+    /// A cache miss is the only path that reads geometry from the browser
+    /// (`getBoundingClientRect`); repeat measurements of the same string under
+    /// the same wrapping constraint never force a synchronous layout (B-1204).
+    #[cfg(target_arch = "wasm32")]
+    pub fn measure_dom_text(
+        &self,
+        text: &str,
+        known_dimensions: native_gui_core::layout::Size<Option<f32>>,
+        available_space: native_gui_core::layout::Size<native_gui_core::layout::AvailableSpace>,
+    ) -> Option<native_gui_core::layout::Size<f32>> {
+        let max_width = known_dimensions
+            .width
+            .or_else(|| available_space.width.into_option());
+        let key = TextMeasureKey::new(text, max_width);
+        let cached = self.text_measure_cache.borrow_mut().get(&key);
+        let (width, height) = match cached {
+            Some(measured) => measured,
+            None => {
+                let document = web_sys::window()?.document()?;
+                let probe = self.text_measurement_probe(&document)?;
+                let style = probe.style();
+                if let Some(w) = max_width {
+                    let _ = style.set_property("max-width", &format!("{}px", w));
+                    let _ = style.set_property("white-space", "pre-wrap");
+                    let _ = style.set_property("word-break", "break-word");
+                } else {
+                    let _ = style.remove_property("max-width");
+                    let _ = style.set_property("white-space", "nowrap");
+                }
+                probe.set_text_content(Some(text));
+                let rect = probe.get_bounding_client_rect();
+                let measured = (rect.width() as f32, rect.height() as f32);
+                self.text_measure_cache.borrow_mut().insert(key, measured);
+                measured
+            }
+        };
 
         let final_w = known_dimensions.width.unwrap_or(width);
         let final_h = known_dimensions.height.unwrap_or(height);
@@ -448,6 +999,105 @@ impl WebBackend {
             Err(GuiError::Backend(
                 "DOM document is only available on WebAssembly (wasm32) targets".to_string(),
             ))
+        }
+    }
+
+    /// Rejects a setter whose shared `WidgetProperty` does not apply to the
+    /// registered kind, matching the shared `Ui` validation vocabulary.
+    fn widget_property_guard(
+        &self,
+        widget_id: WidgetId,
+        property: WidgetProperty,
+        error_name: &'static str,
+    ) -> GuiResult<()> {
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !property.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget(error_name));
+            }
+        }
+        Ok(())
+    }
+
+    /// Re-renders a DataGrid `<table>` from the backend's grid state (B-1213).
+    fn refresh_data_grid(
+        &self,
+        widget_id: WidgetId,
+        element: Option<web_sys::HtmlElement>,
+    ) -> GuiResult<()> {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = element {
+            let document = Self::document()?;
+            let state = self
+                .data_grids
+                .get(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            widgets_remaining::render_data_grid(&document, &el, state)?;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = (widget_id, element);
+        Ok(())
+    }
+
+    /// Re-renders a TreeView / Calendar element from stored state (B-1213).
+    fn refresh_tree_view(
+        &self,
+        widget_id: WidgetId,
+        element: Option<web_sys::HtmlElement>,
+    ) -> GuiResult<()> {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = element {
+            let document = Self::document()?;
+            let items = self
+                .tree_items
+                .get(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            widgets_remaining::render_tree_view(&document, &el, items, &[])?;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = (widget_id, element);
+        Ok(())
+    }
+
+    fn refresh_calendar(
+        &self,
+        widget_id: WidgetId,
+        element: Option<web_sys::HtmlElement>,
+    ) -> GuiResult<()> {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = element {
+            let document = Self::document()?;
+            let state = self
+                .calendars
+                .get(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            widgets_remaining::render_calendar(&document, &el, state)?;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = (widget_id, element);
+        Ok(())
+    }
+
+    fn css_rgb(color: Color) -> String {
+        format!("rgb({}, {}, {})", color.r, color.g, color.b)
+    }
+
+    /// Applies one themed property to a live DOM element (B-1213).
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    fn apply_theme_override(element: &web_sys::HtmlElement, theme_override: &ThemeOverride) {
+        let style = element.style();
+        match theme_override {
+            ThemeOverride::Background(color) => {
+                let _ = style.set_property("background-color", &Self::css_rgb(*color));
+            }
+            ThemeOverride::Foreground(color) => {
+                let _ = style.set_property("color", &Self::css_rgb(*color));
+            }
+            ThemeOverride::Padding(padding) => {
+                let _ = style.set_property("padding", &format!("{}px", (*padding).max(0)));
+            }
+            ThemeOverride::FontSize(size) => {
+                let _ = style.set_property("font-size", &format!("{}pt", size.max(0.0)));
+            }
         }
     }
 
@@ -604,7 +1254,7 @@ impl TextMeasure for WebBackend {
 
         #[cfg(target_arch = "wasm32")]
         {
-            if let Some(measured) = Self::measure_dom_text(&text, known_dimensions, available_space)
+            if let Some(measured) = self.measure_dom_text(&text, known_dimensions, available_space)
             {
                 return Some(measured);
             }
@@ -648,7 +1298,19 @@ impl Backend for WebBackend {
             | WidgetKind::AlertDialog
             | WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
-            | WidgetKind::Canvas => {}
+            | WidgetKind::Canvas
+            | WidgetKind::DataGrid
+            | WidgetKind::TreeView
+            | WidgetKind::Calendar
+            | WidgetKind::Toolbar
+            | WidgetKind::DatePicker
+            | WidgetKind::SpinBox
+            | WidgetKind::FontDialog
+            | WidgetKind::RichText
+            | WidgetKind::VulkanCanvas
+            | WidgetKind::MetalCanvas => {}
+            #[cfg(feature = "widgets-media")]
+            WidgetKind::Image => {}
             _ => {
                 return Err(GuiError::UnsupportedWidget(
                     "WidgetKind not yet implemented in native-gui-web",
@@ -689,6 +1351,11 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
                 let style = html_el.style();
+                // B-1203: owned layout writes absolute left/top for every
+                // child, so each flow parent is its own containing block.
+                // Without this, absolute children escape nested containers
+                // and anchor to the root Window instead.
+                let _ = style.set_property("position", "relative");
                 let _ = style.set_property("display", "flex");
                 let _ = style.set_property("box-sizing", "border-box");
                 let dir = spec
@@ -981,6 +1648,9 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
                 let style = html_el.style();
+                // B-1203: GroupBox children are positioned by owned layout,
+                // so the fieldset is an explicit containing block.
+                let _ = style.set_property("position", "relative");
                 let _ = style.set_property("display", "flex");
                 let _ = style.set_property("box-sizing", "border-box");
                 let dir = spec
@@ -1251,6 +1921,9 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
                 let style = html_el.style();
+                // B-1203: each pane is a positioning context so owned-layout
+                // children stay inside the pane that owns them.
+                let _ = style.set_property("position", "relative");
                 let _ = style.set_property("display", "flex");
                 let _ = style.set_property("box-sizing", "border-box");
                 let _ = style.set_property("width", "100%");
@@ -1292,6 +1965,15 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
                 let style = html_el.style();
+                // Bare-mode capture (B-1213): a closed `<dialog>` renders
+                // nothing, so the gallery frame was blank. The showcase mounts
+                // the alert inline instead: `open` plus static positioning
+                // makes the real alert content visible without a modal.
+                let _ = html_el.set_attribute("open", "");
+                let _ = style.set_property("position", "relative");
+                let _ = style.set_property("display", "block");
+                let _ = style.set_property("margin", "4px 0");
+                let _ = style.set_property("box-sizing", "border-box");
                 let _ = style.set_property("border", "1px solid #999");
                 let _ = style.set_property("border-radius", "6px");
                 let _ = style.set_property("padding", "16px");
@@ -1366,7 +2048,17 @@ impl Backend for WebBackend {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
                 let style = html_el.style();
-                let _ = style.set_property("display", "none");
+                // A browser-native file picker is a real control (contract
+                // §8), so keep it visible in the capture instead of hiding it
+                // with `display: none` (B-1213).
+                let _ = style.set_property("display", "inline-block");
+                let _ = style.set_property("margin", "4px 0");
+                let _ = style.set_property("font", "13px system-ui, sans-serif");
+                let _ = style.set_property("color", "#1f2328");
+                if let Some(text) = spec.text.as_deref() {
+                    let _ = html_el.set_attribute("aria-label", text);
+                    let _ = html_el.set_attribute("title", text);
+                }
                 if spec.file_chooser_mode == FileChooserMode::PickFolder {
                     let _ = html_el.set_attribute("webkitdirectory", "");
                 }
@@ -1472,6 +2164,18 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
+            WidgetKind::DataGrid
+            | WidgetKind::TreeView
+            | WidgetKind::Calendar
+            | WidgetKind::Toolbar
+            | WidgetKind::DatePicker
+            | WidgetKind::SpinBox
+            | WidgetKind::FontDialog
+            | WidgetKind::RichText
+            | WidgetKind::VulkanCanvas
+            | WidgetKind::MetalCanvas => widgets_remaining::create_widget(self, &document, spec)?,
+            #[cfg(feature = "widgets-media")]
+            WidgetKind::Image => widgets_remaining::create_widget(self, &document, spec)?,
             _ => unreachable!(),
         };
 
@@ -1501,7 +2205,34 @@ impl Backend for WebBackend {
         }
 
         self.widget_kinds.insert(spec.id, spec.kind);
-        self.elements.insert(spec.id, el);
+        let element = self.elements.insert(spec.id, el);
+        debug_assert!(element.is_none());
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(element) = self.elements.get(&spec.id).cloned() {
+                self.dom_targets
+                    .borrow_mut()
+                    .push((spec.id, element.clone()));
+                match spec.kind {
+                    WidgetKind::Window => {
+                        {
+                            let mut primary = self.primary_window.borrow_mut();
+                            if primary.is_none() {
+                                *primary = Some(spec.id);
+                            }
+                        }
+                        self.ensure_keyboard_listeners();
+                        self.attach_window_lifecycle_listeners(spec.id);
+                    }
+                    WidgetKind::Canvas => {
+                        if let Ok(canvas) = element.dyn_into::<web_sys::HtmlCanvasElement>() {
+                            self.attach_canvas_pointer_listeners(spec.id, &canvas);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
         Ok(())
     }
 
@@ -1907,6 +2638,79 @@ impl Backend for WebBackend {
         Ok(PathBuf::from("/local-storage"))
     }
 
+    fn create_tray_icon(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
+        let document = Self::document()?;
+        let label = widgets_remaining::tray_placeholder_label(
+            &spec.tooltip,
+            spec.menu,
+            spec.icon_bytes.as_ref().map(Vec::len),
+        );
+        let stack = match self.tray_stack.clone() {
+            Some(stack) => stack,
+            None => {
+                let stack = widgets_remaining::create_tray_stack(&document)?;
+                if let Some(body) = document.body() {
+                    let _ = body.append_child(&stack);
+                }
+                self.tray_stack = Some(stack.clone());
+                stack
+            }
+        };
+        let element = widgets_remaining::create_tray_placeholder(&document, &label)?;
+        let _ = stack.append_child(&element);
+        let placeholder = WebTrayPlaceholder {
+            element,
+            tooltip: spec.tooltip.clone(),
+            menu: spec.menu,
+            visible: spec.visible,
+            icon_bytes_len: spec.icon_bytes.as_ref().map(Vec::len),
+        };
+        placeholder.apply_visibility();
+        self.tray_placeholders.insert(spec.id, placeholder);
+        Ok(spec.id)
+    }
+
+    fn destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()> {
+        let placeholder = self.tray_placeholders.remove(&id).ok_or_else(|| {
+            GuiError::Backend(format!("tray icon {} placeholder not found", id.0))
+        })?;
+        placeholder.element.remove();
+        if self.tray_placeholders.is_empty() {
+            if let Some(stack) = self.tray_stack.take() {
+                stack.remove();
+            }
+        }
+        Ok(())
+    }
+
+    fn set_tray_icon_tooltip(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()> {
+        let placeholder = self.tray_placeholder_mut(id)?;
+        placeholder.tooltip = tooltip.to_owned();
+        placeholder.refresh();
+        Ok(())
+    }
+
+    fn set_tray_icon_menu(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()> {
+        let placeholder = self.tray_placeholder_mut(id)?;
+        placeholder.menu = menu;
+        placeholder.refresh();
+        Ok(())
+    }
+
+    fn set_tray_icon_visible(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
+        let placeholder = self.tray_placeholder_mut(id)?;
+        placeholder.visible = visible;
+        placeholder.apply_visibility();
+        Ok(())
+    }
+
+    fn set_tray_icon_icon(&mut self, id: TrayIconId, icon_bytes: Option<Vec<u8>>) -> GuiResult<()> {
+        let placeholder = self.tray_placeholder_mut(id)?;
+        placeholder.icon_bytes_len = icon_bytes.as_ref().map(Vec::len);
+        placeholder.refresh();
+        Ok(())
+    }
+
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
         Ok(self.event_queue.borrow_mut().pop_front())
     }
@@ -2101,77 +2905,135 @@ impl Backend for WebBackend {
     fn set_data_grid_rows(
         &mut self,
         widget_id: WidgetId,
-        _rows: Arc<Vec<Vec<String>>>,
+        rows: Arc<Vec<Vec<String>>>,
     ) -> GuiResult<()> {
-        if !self.elements.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        Err(GuiError::UnsupportedWidget("set_data_grid_rows"))
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::DataGridRows,
+            "set_data_grid_rows",
+        )?;
+        self.data_grids.entry(widget_id).or_default().rows = rows;
+        self.refresh_data_grid(widget_id, element)
     }
 
     fn set_data_grid_model(
         &mut self,
         widget_id: WidgetId,
-        _model: Box<dyn DataGridModel>,
+        model: Box<dyn DataGridModel>,
     ) -> GuiResult<()> {
-        if !self.elements.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        Err(GuiError::UnsupportedWidget("set_data_grid_model"))
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::DataGridModel,
+            "set_data_grid_model",
+        )?;
+        // The DOM mapping materializes the model's visible cells. A lazy
+        // model still reports `row_resident` through the shared spec; the
+        // Web lane has no virtualized viewport to window against yet.
+        let rows: Vec<Vec<String>> = (0..model.row_count())
+            .map(|row| {
+                (0..model.col_count())
+                    .map(|column| model.value_at(row, column))
+                    .collect()
+            })
+            .collect();
+        self.data_grids.entry(widget_id).or_default().rows = Arc::new(rows);
+        self.refresh_data_grid(widget_id, element)
     }
 
     fn set_data_grid_row_height(
         &mut self,
         widget_id: WidgetId,
-        _row: usize,
-        _height: i32,
+        row: usize,
+        height: i32,
     ) -> GuiResult<()> {
-        if !self.elements.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        Err(GuiError::UnsupportedWidget("set_data_grid_row_height"))
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::DataGridRowHeight,
+            "set_data_grid_row_height",
+        )?;
+        self.data_grids
+            .entry(widget_id)
+            .or_default()
+            .row_heights
+            .insert(row, height.max(0));
+        self.refresh_data_grid(widget_id, element)
     }
 
     fn set_data_grid_col_width(
         &mut self,
         widget_id: WidgetId,
-        _col: usize,
-        _width: i32,
+        col: usize,
+        width: i32,
     ) -> GuiResult<()> {
-        if !self.elements.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        Err(GuiError::UnsupportedWidget("set_data_grid_col_width"))
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::DataGridColWidth,
+            "set_data_grid_col_width",
+        )?;
+        self.data_grids
+            .entry(widget_id)
+            .or_default()
+            .col_widths
+            .insert(col, width.max(0));
+        self.refresh_data_grid(widget_id, element)
     }
 
     fn set_data_grid_frozen_panes(
         &mut self,
         widget_id: WidgetId,
-        _frozen_rows: usize,
-        _frozen_cols: usize,
+        frozen_rows: usize,
+        frozen_cols: usize,
     ) -> GuiResult<()> {
-        if !self.elements.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"))
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::DataGridFrozenPanes,
+            "set_data_grid_frozen_panes",
+        )?;
+        let state = self.data_grids.entry(widget_id).or_default();
+        state.frozen_rows = frozen_rows;
+        state.frozen_cols = frozen_cols;
+        self.refresh_data_grid(widget_id, element)
     }
 
     fn set_data_grid_selection(
         &mut self,
         widget_id: WidgetId,
-        _selection: &[(usize, usize)],
+        selection: &[(usize, usize)],
     ) -> GuiResult<()> {
-        if !self.elements.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        Err(GuiError::UnsupportedWidget("set_data_grid_selection"))
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::DataGridSelection,
+            "set_data_grid_selection",
+        )?;
+        self.data_grids.entry(widget_id).or_default().selection = selection.to_vec();
+        self.refresh_data_grid(widget_id, element)
     }
 
-    fn set_tree_items(&mut self, widget_id: WidgetId, _items: &[TreeItem]) -> GuiResult<()> {
-        if !self.elements.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        }
-        Err(GuiError::UnsupportedWidget("set_tree_items"))
+    fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(widget_id, WidgetProperty::TreeItems, "set_tree_items")?;
+        self.tree_items.insert(widget_id, items.to_vec());
+        self.refresh_tree_view(widget_id, element)
     }
 
     fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
@@ -2193,11 +3055,24 @@ impl Backend for WebBackend {
         Ok(())
     }
 
-    fn set_image_source(&mut self, widget_id: WidgetId, _source: &str) -> GuiResult<()> {
-        if !self.elements.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
+    fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(widget_id, WidgetProperty::ImageSource, "set_image_source")?;
+        if let Some(el) = element {
+            let _ = el.set_attribute("src", source);
+            let _ = el.set_attribute(
+                "data-source-kind",
+                if source.starts_with("data:") {
+                    "data-uri"
+                } else {
+                    "url"
+                },
+            );
         }
-        Err(GuiError::UnsupportedWidget("set_image_source"))
+        self.image_sources.insert(widget_id, source.to_owned());
+        Ok(())
     }
 
     fn set_file_chooser_mode(
@@ -2246,11 +3121,210 @@ impl Backend for WebBackend {
         Ok(())
     }
 
-    fn set_date_value(&mut self, widget_id: WidgetId, _date: &str) -> GuiResult<()> {
-        if !self.elements.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
+    fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(widget_id, WidgetProperty::DateValue, "set_date_value")?;
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = element {
+            let _ = el.set_attribute("value", iso_date);
+            if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                input.set_value(iso_date);
+            }
         }
-        Err(GuiError::UnsupportedWidget("set_date_value"))
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = element;
+        self.date_values.insert(widget_id, iso_date.to_owned());
+        Ok(())
+    }
+
+    fn set_font_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &FontDialogData,
+    ) -> GuiResult<()> {
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::FontDialogData,
+            "set_font_dialog_data",
+        )?;
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = element {
+            let document = Self::document()?;
+            widgets_remaining::update_font_dialog_data(&document, &el, data)?;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = element;
+        self.font_dialog_data.insert(widget_id, data.clone());
+        Ok(())
+    }
+
+    fn set_text_completion_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[String],
+    ) -> GuiResult<()> {
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::TextCompletion,
+            "set_text_completion_items",
+        )?;
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = element {
+            let document = Self::document()?;
+            widgets_remaining::attach_completion_datalist(&document, &el, widget_id, items)?;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = element;
+        self.text_completion.insert(widget_id, items.to_vec());
+        Ok(())
+    }
+
+    fn set_calendar_selected_dates(
+        &mut self,
+        widget_id: WidgetId,
+        dates: &[CalendarDate],
+    ) -> GuiResult<()> {
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::CalendarDates,
+            "set_calendar_selected_dates",
+        )?;
+        self.calendars.entry(widget_id).or_default().selected_dates = dates.to_vec();
+        self.refresh_calendar(widget_id, element)
+    }
+
+    fn set_calendar_bounds(
+        &mut self,
+        widget_id: WidgetId,
+        min_date: Option<CalendarDate>,
+        max_date: Option<CalendarDate>,
+    ) -> GuiResult<()> {
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::CalendarBounds,
+            "set_calendar_bounds",
+        )?;
+        let state = self.calendars.entry(widget_id).or_default();
+        state.min_date = min_date;
+        state.max_date = max_date;
+        self.refresh_calendar(widget_id, element)
+    }
+
+    fn set_calendar_first_day_of_week(
+        &mut self,
+        widget_id: WidgetId,
+        first_day: native_gui_core::widgets::CalendarFirstDayOfWeek,
+    ) -> GuiResult<()> {
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::CalendarFirstDayOfWeek,
+            "set_calendar_first_day_of_week",
+        )?;
+        self.calendars.entry(widget_id).or_default().first_day = first_day;
+        self.refresh_calendar(widget_id, element)
+    }
+
+    fn set_calendar_selection_mode(
+        &mut self,
+        widget_id: WidgetId,
+        mode: native_gui_core::widgets::CalendarSelectionMode,
+    ) -> GuiResult<()> {
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        self.widget_property_guard(
+            widget_id,
+            WidgetProperty::CalendarSelectionMode,
+            "set_calendar_selection_mode",
+        )?;
+        let state = self.calendars.entry(widget_id).or_default();
+        state.selection_mode = mode;
+        // Mirrors `Ui::set_calendar_selection_mode`: a mode change clears the
+        // selection because the old dates may not fit the new mode.
+        state.selected_dates.clear();
+        self.refresh_calendar(widget_id, element)
+    }
+
+    fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
+        self.theme = Some(theme.clone());
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Ok(document) = Self::document() {
+                if let Some(body) = document.body() {
+                    let _ = body.set_attribute("data-theme-mode", theme.mode.as_str());
+                }
+            }
+            let windows: Vec<WidgetId> = self
+                .widget_kinds
+                .iter()
+                .filter(|(_, kind)| **kind == WidgetKind::Window)
+                .map(|(id, _)| *id)
+                .collect();
+            for window in windows {
+                if let Some(el) = self.elements.get(&window) {
+                    let style = el.style();
+                    let _ = style
+                        .set_property("background-color", &Self::css_rgb(theme.colors.background));
+                    let _ = style.set_property("color", &Self::css_rgb(theme.colors.text));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn set_theme_override(
+        &mut self,
+        widget_id: WidgetId,
+        theme_override: ThemeOverride,
+    ) -> GuiResult<()> {
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = element {
+            Self::apply_theme_override(&el, &theme_override);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = element;
+        self.widget_theme_overrides
+            .entry(widget_id)
+            .or_default()
+            .push(theme_override);
+        Ok(())
+    }
+
+    fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let element = self
+            .element_or_test_guard(widget_id)
+            .map(|el| el.cloned())?;
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = element {
+            let style = el.style();
+            for property in ["background-color", "color", "padding", "font-size"] {
+                let _ = style.remove_property(property);
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = element;
+        self.widget_theme_overrides.remove(&widget_id);
+        Ok(())
     }
 
     fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
@@ -2272,6 +3346,36 @@ impl Backend for WebBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
         Err(GuiError::UnsupportedWidget("draw_demo_cube"))
+    }
+
+    fn create_gpu_fallback(
+        &mut self,
+        spec: &WidgetSpec,
+        _policy: GpuDegradationPolicy,
+    ) -> GuiResult<()> {
+        // The web lane has no WebGPU/WebGL2 surface. A degradation fallback
+        // is therefore the same labeled placeholder the direct create path
+        // renders, never a fake native surface.
+        if !matches!(
+            spec.kind,
+            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas
+        ) {
+            return Err(GuiError::UnsupportedCapability(
+                "gpu_degradation_fallback".to_owned(),
+            ));
+        }
+        self.create_widget(spec)
+    }
+
+    fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
+        GpuSurfaceCapabilities {
+            vulkan_surface: false,
+            metal_surface: false,
+            directx_surface: false,
+            raw_window_handle: false,
+            diagnostic_placeholder: true,
+            headless_emulation: true,
+        }
     }
 
     fn set_canvas_scene(
@@ -2303,9 +3407,15 @@ impl Backend for WebBackend {
 
 /// Runs the Web application event loop using `request_animation_frame`.
 ///
-/// On WebAssembly targets, this registers a recursive animation frame callback that
-/// drains all pending events queued from DOM listeners and yields back to the browser
-/// event loop so the page remains interactive and responsive.
+/// On WebAssembly targets this registers a recursive animation-frame callback
+/// that drains pending events and yields back to the browser. Events go through
+/// [`Ui::dispatch_events_with`], so pre-dispatch layout/focus work, async
+/// command draining, and registered callbacks run exactly as they do on the
+/// other runners.
+///
+/// This entry point has no application-service dependency. Applications that
+/// want a local JS host, a BFF, or an MCP-backed service layer enable the
+/// opt-in `host` feature and use [`run_web_with_host`](crate::host::run_web_with_host).
 pub fn run_web<F>(mut ui: Ui<WebBackend>, mut update_fn: F)
 where
     F: FnMut(&mut Ui<WebBackend>, UiEvent) -> LoopFlow + 'static,
@@ -2316,10 +3426,17 @@ where
         let g = f.clone();
 
         *g.borrow_mut() = Some(Closure::wrap(Box::new(move || {
-            while let Some(event) = ui.backend_mut().pump_events() {
-                if update_fn(&mut ui, event) == LoopFlow::Exit {
-                    return;
+            let mut exit = false;
+            let result = ui.dispatch_events_with(|ui, event| {
+                if update_fn(ui, event) == LoopFlow::Exit {
+                    exit = true;
+                    return Ok(LoopFlow::Exit);
                 }
+                Ok(LoopFlow::Continue)
+            });
+
+            if result.is_err() || exit {
+                return;
             }
 
             if let Some(window) = web_sys::window() {
@@ -2338,11 +3455,10 @@ where
 
     #[cfg(not(target_arch = "wasm32"))]
     {
-        while let Some(event) = ui.backend_mut().pump_events() {
-            if update_fn(&mut ui, event) == LoopFlow::Exit {
-                return;
-            }
-        }
+        let _ = ui.dispatch_events_with(|ui, event| {
+            update_fn(ui, event);
+            Ok(LoopFlow::Continue)
+        });
     }
 }
 
@@ -2548,197 +3664,20 @@ pub fn start_web_demo(_root_element_id: Option<String>) -> Result<(), String> {
     Ok(())
 }
 
-/// Start an individual widget demonstration or the multi-widget showcase in the browser.
+/// Mounts one named gallery example into the page.
+///
+/// The URL query is the capture contract (`index.html?example=<id>` and
+/// `?mode=bare`); `name` is the shell's fallback when the query omits
+/// `example`. The scene registry, bare-mode handling, and the
+/// `window.__NATIVE_GUI_CAPTURE_READY__` settle hook live in
+/// [`showcase`] (B-1187).
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn start_web_widget(name: &str, root_element_id: Option<String>) -> Result<(), wasm_bindgen::JsValue> {
-    if name == "gui_multi_widget" || name == "showcase" || name == "gui_web_demo" {
-        return start_web_demo(root_element_id);
-    }
-
-    let backend = WebBackend::new();
-    let mut ui = Ui::new(backend);
-
-    let title = format!("Native GUI Web — {}", name);
-    let win_id = ui
-        .create(WidgetKind::Window, Some(&title))
-        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-
-    let main_cont = ui
-        .create(WidgetKind::Container, None)
-        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui
-        .backend_mut()
-        .set_container_direction(main_cont, ContainerDirection::Vertical);
-    let _ = ui.backend_mut().set_container_gap(main_cont, 14);
-    let _ = ui.backend_mut().set_container_padding(main_cont, 20);
-    let _ = ui.attach(win_id, main_cont);
-
-    match name {
-        "gui_widget_button" => {
-            let btn = ui
-                .create(WidgetKind::Button, Some("Submit Action"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.attach(main_cont, btn);
-        }
-        "gui_widget_checkbox" => {
-            let chk = ui
-                .create(WidgetKind::Checkbox, Some("Enable notifications"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.attach(main_cont, chk);
-        }
-        "gui_widget_radio_button" => {
-            let r1 = ui
-                .create(WidgetKind::RadioButton, Some("Option A: Standard tier"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let r2 = ui
-                .create(WidgetKind::RadioButton, Some("Option B: Professional tier"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.attach(main_cont, r1);
-            let _ = ui.attach(main_cont, r2);
-        }
-        "gui_widget_label" => {
-            let lbl = ui
-                .create(WidgetKind::Label, Some("Native GUI Web: Zero-dependency Rust core"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.attach(main_cont, lbl);
-        }
-        "gui_widget_link_label" => {
-            let link = ui
-                .create(WidgetKind::LinkLabel, Some("Rust Language Official Site"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.backend_mut().set_link_url(link, "https://www.rust-lang.org");
-            let _ = ui.attach(main_cont, link);
-        }
-        "gui_widget_text_input" => {
-            let input = ui
-                .create(WidgetKind::TextInput, Some("Interactive Rust DOM Input"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.backend_mut().set_placeholder_text(input, "Type something...");
-            let _ = ui.attach(main_cont, input);
-        }
-        "gui_widget_text_area" => {
-            let area = ui
-                .create(WidgetKind::TextArea, Some("Multiline editor buffer in WASM.\nSupports line breaks and native events."))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.attach(main_cont, area);
-        }
-        "gui_widget_slider" => {
-            let slider = ui
-                .create(WidgetKind::Slider, None)
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.backend_mut().set_slider_range(slider, 0, 100);
-            let _ = ui.backend_mut().set_slider_value(slider, 60);
-            let _ = ui.attach(main_cont, slider);
-        }
-        "gui_widget_progress_bar" => {
-            let progress = ui
-                .create(WidgetKind::ProgressBar, None)
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.backend_mut().set_progress_value(progress, 75);
-            let _ = ui.attach(main_cont, progress);
-        }
-        "gui_widget_separator" => {
-            let lbl1 = ui
-                .create(WidgetKind::Label, Some("Upper Section"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let sep = ui
-                .create(WidgetKind::Separator, None)
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let lbl2 = ui
-                .create(WidgetKind::Label, Some("Lower Section"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.attach(main_cont, lbl1);
-            let _ = ui.attach(main_cont, sep);
-            let _ = ui.attach(main_cont, lbl2);
-        }
-        "gui_widget_group_box" => {
-            let group = ui
-                .create(WidgetKind::GroupBox, Some("Account Settings"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let inner_btn = ui
-                .create(WidgetKind::Button, Some("Configure Security"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.attach(group, inner_btn);
-            let _ = ui.attach(main_cont, group);
-        }
-        "gui_widget_combo_box" => {
-            let combo = ui
-                .create(WidgetKind::ComboBox, None)
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.backend_mut().set_list_items(combo, &[
-                "Release (Optimized)".into(),
-                "Debug (Symbols)".into(),
-                "Profile (Benchmark)".into(),
-            ]);
-            let _ = ui.attach(main_cont, combo);
-        }
-        "gui_widget_list_view" => {
-            let list = ui
-                .create(WidgetKind::ListView, None)
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.backend_mut().set_list_items(list, &[
-                "Item 01: Core Architecture".into(),
-                "Item 02: Layout Engine".into(),
-                "Item 03: Event Dispatcher".into(),
-                "Item 04: HTML5 DOM Bridge".into(),
-            ]);
-            let _ = ui.attach(main_cont, list);
-        }
-        "gui_widget_tabs" => {
-            let tabs = ui
-                .create(WidgetKind::Tabs, None)
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.backend_mut().set_tab_items(tabs, &[
-                "Overview".into(),
-                "Metrics".into(),
-                "Settings".into(),
-            ]);
-            let _ = ui.attach(main_cont, tabs);
-        }
-        "gui_widget_split_pane" => {
-            let split = ui
-                .create(WidgetKind::SplitPane, None)
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.attach(main_cont, split);
-        }
-        "gui_widget_container" => {
-            let box1 = ui
-                .create(WidgetKind::Label, Some("Box Alpha"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let box2 = ui
-                .create(WidgetKind::Label, Some("Box Beta"))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.attach(main_cont, box1);
-            let _ = ui.attach(main_cont, box2);
-        }
-        "gui_widget_window" => {
-            // Window is already created!
-        }
-        _ => {
-            let fallback_lbl = ui
-                .create(WidgetKind::Label, Some(&format!("Native GUI Web Widget: {}", name)))
-                .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-            let _ = ui.attach(main_cont, fallback_lbl);
-        }
-    }
-
-    ui.show(win_id)
-        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-
-    if let Some(ref root_id) = root_element_id {
-        if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
-            if let Some(target) = doc.get_element_by_id(root_id) {
-                if let Some(win_el) = ui.backend().element(win_id) {
-                    let _ = target.append_child(win_el);
-                }
-            }
-        }
-    }
-
-    run_web(ui, |_ui, _event| LoopFlow::Continue);
-
-    Ok(())
+pub fn start_web_widget(
+    name: &str,
+    root_element_id: Option<String>,
+) -> Result<(), wasm_bindgen::JsValue> {
+    showcase::start(name, root_element_id).map_err(|error| wasm_bindgen::JsValue::from_str(&error))
 }
 
 /// Host-side stub for `start_web_widget` ensuring symbol parity on native platforms.
@@ -2746,7 +3685,6 @@ pub fn start_web_widget(name: &str, root_element_id: Option<String>) -> Result<(
 pub fn start_web_widget(_name: &str, _root_element_id: Option<String>) -> Result<(), String> {
     Ok(())
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -2920,6 +3858,109 @@ mod tests {
     }
 
     #[test]
+    fn text_measure_cache_hits_and_evicts_least_recently_used() {
+        let mut cache = TextMeasureCache::default();
+        let key = TextMeasureKey::new("Save File", None);
+
+        assert!(cache.get(&key).is_none());
+        cache.insert(key.clone(), (75.6, 20.0));
+        assert_eq!(cache.get(&key), Some((75.6, 20.0)));
+        assert_eq!(cache.len(), 1);
+
+        // Same string under a different wrapping constraint is a distinct key.
+        let constrained = TextMeasureKey::new("Save File", Some(40.0));
+        assert!(cache.get(&constrained).is_none());
+        cache.insert(constrained.clone(), (40.0, 60.0));
+        assert_eq!(cache.get(&constrained), Some((40.0, 60.0)));
+        assert_eq!(cache.len(), 2);
+
+        // Fill to capacity; refreshing `key` makes its neighbour the LRU entry.
+        let mut cache = TextMeasureCache::default();
+        let keys: Vec<TextMeasureKey> = (0..TEXT_MEASURE_CACHE_CAPACITY)
+            .map(|index| TextMeasureKey::new(&format!("text-{index}"), None))
+            .collect();
+        for (index, key) in keys.iter().enumerate() {
+            cache.insert(key.clone(), (index as f32, 20.0));
+        }
+        assert_eq!(cache.len(), TEXT_MEASURE_CACHE_CAPACITY);
+        assert_eq!(cache.get(&keys[0]), Some((0.0, 20.0)));
+
+        let overflow = TextMeasureKey::new("overflow", None);
+        cache.insert(overflow.clone(), (1.0, 20.0));
+        assert_eq!(cache.len(), TEXT_MEASURE_CACHE_CAPACITY);
+        assert_eq!(
+            cache.get(&keys[0]),
+            Some((0.0, 20.0)),
+            "recently used entry survives eviction"
+        );
+        assert!(cache.get(&keys[1]).is_none(), "LRU entry was evicted");
+        assert_eq!(cache.get(&overflow), Some((1.0, 20.0)));
+    }
+
+    #[test]
+    fn logical_key_names_match_backend_conventions() {
+        assert_eq!(logical_key_name("Enter", "Enter"), "Return");
+        assert_eq!(logical_key_name("Escape", "Escape"), "Escape");
+        assert_eq!(logical_key_name("ArrowUp", "ArrowUp"), "Up");
+        assert_eq!(logical_key_name("ArrowDown", "ArrowDown"), "Down");
+        assert_eq!(logical_key_name("ArrowLeft", "ArrowLeft"), "Left");
+        assert_eq!(logical_key_name("ArrowRight", "ArrowRight"), "Right");
+        assert_eq!(logical_key_name("Backspace", "Backspace"), "BackSpace");
+        assert_eq!(logical_key_name(" ", "Space"), "space");
+        assert_eq!(logical_key_name("A", "KeyA"), "a");
+        assert_eq!(logical_key_name("!", "Digit1"), "!");
+        assert_eq!(logical_key_name("Unidentified", "KeyQ"), "q");
+        assert_eq!(logical_key_name("", "Numpad7"), "7");
+        assert_eq!(logical_key_name("Tab", "Tab"), "Tab");
+    }
+
+    #[test]
+    fn pointer_phases_and_lifecycle_events_are_stable() {
+        assert_eq!(
+            pointer_phase_for_event("pointerdown"),
+            Some(PointerPhase::Down)
+        );
+        assert_eq!(
+            pointer_phase_for_event("pointermove"),
+            Some(PointerPhase::Move)
+        );
+        assert_eq!(pointer_phase_for_event("pointerup"), Some(PointerPhase::Up));
+        assert_eq!(
+            pointer_phase_for_event("pointercancel"),
+            Some(PointerPhase::Up)
+        );
+        assert_eq!(pointer_phase_for_event("click"), None);
+        assert_eq!(WINDOW_LIFECYCLE_EVENTS, &["pagehide", "beforeunload"]);
+    }
+
+    #[test]
+    fn lifecycle_listener_on_a_host_without_dom_is_a_noop() {
+        let mut backend = WebBackend::new();
+        backend.attach_window_lifecycle_listeners(WidgetId(7));
+        assert!(backend.pump_events().is_none());
+    }
+
+    #[test]
+    fn text_measure_cache_key_distinguishes_constraints() {
+        assert_eq!(
+            TextMeasureKey::new("same", None),
+            TextMeasureKey::new("same", None)
+        );
+        assert_ne!(
+            TextMeasureKey::new("same", Some(10.0)),
+            TextMeasureKey::new("same", Some(11.0))
+        );
+        assert_ne!(
+            TextMeasureKey::new("same", Some(10.0)),
+            TextMeasureKey::new("same", None)
+        );
+        assert_ne!(
+            TextMeasureKey::new("one", None),
+            TextMeasureKey::new("two", None)
+        );
+    }
+
+    #[test]
     fn web_backend_layout_geometry_and_flex_flow() {
         // 1. CssGeometry helper formatting
         let geo = CssGeometry::new(25, 40, 200, 80);
@@ -3009,10 +4050,12 @@ mod tests {
     }
 
     #[test]
-    fn web_backend_widget_kind_coverage_and_unsupported_rejection() {
+    fn web_backend_widget_kind_coverage_and_capability_placeholders() {
         let mut backend = WebBackend::new();
 
-        // Supported widgets pass kind validation and attempt DOM document creation:
+        // Every kind has a real DOM mapping or an honest labeled placeholder;
+        // on native test hosts without a browser DOM each call fails with
+        // GuiError::Backend (no document), NOT UnsupportedWidget.
         let supported_kinds = [
             WidgetKind::Window,
             WidgetKind::Container,
@@ -3036,12 +4079,28 @@ mod tests {
             WidgetKind::FileChooserDialog,
             WidgetKind::ColorDialog,
             WidgetKind::Canvas,
+            // B-1185 mappings:
+            WidgetKind::DataGrid,
+            WidgetKind::TreeView,
+            WidgetKind::Calendar,
+            WidgetKind::Toolbar,
+            WidgetKind::DatePicker,
+            WidgetKind::SpinBox,
+            WidgetKind::FontDialog,
+            WidgetKind::RichText,
+            // The GPU kinds are honest labeled placeholders, never fake
+            // surfaces, but they are recognized kinds (not UnsupportedWidget).
+            // FontDialog is likewise a labeled placeholder: browsers expose
+            // no native font dialog.
+            WidgetKind::VulkanCanvas,
+            WidgetKind::MetalCanvas,
+            #[cfg(feature = "widgets-media")]
+            WidgetKind::Image,
         ];
+
         for kind in supported_kinds {
             let spec = WidgetSpec::new(WidgetId(1), kind);
             let res = backend.create_widget(&spec);
-            // On native test hosts without browser DOM, this fails with GuiError::Backend (no DOM),
-            // NOT UnsupportedWidget:
             assert!(
                 matches!(res, Err(GuiError::Backend(_))),
                 "Kind {:?} should be recognized as supported, got: {:?}",
@@ -3050,25 +4109,115 @@ mod tests {
             );
         }
 
-        // Widgets not yet implemented in native-gui-web must be rejected with UnsupportedWidget:
-        let unsupported_kinds = [
-            WidgetKind::DataGrid,
-            WidgetKind::TreeView,
-            WidgetKind::Calendar,
-            WidgetKind::Toolbar,
-        ];
-        for kind in unsupported_kinds {
-            let spec = WidgetSpec::new(WidgetId(2), kind);
-            let res = backend.create_widget(&spec);
-            assert_eq!(
-                res,
-                Err(GuiError::UnsupportedWidget(
-                    "WidgetKind not yet implemented in native-gui-web"
-                )),
-                "Kind {:?} should be unsupported",
-                kind
+        // The placeholder paths are named explicitly: each label includes the
+        // capability and the literal `Web` lane.
+        for (kind, capability, reason) in [
+            (WidgetKind::VulkanCanvas, "VulkanCanvas", "WebGPU"),
+            (WidgetKind::MetalCanvas, "MetalCanvas", "Metal"),
+            (WidgetKind::FontDialog, "FontDialog", "font dialog"),
+        ] {
+            let label = crate::widgets_remaining::placeholder_label(kind)
+                .unwrap_or_else(|| panic!("{capability} must have a placeholder label"));
+            assert!(
+                label.contains(capability),
+                "label missing capability: {label}"
             );
+            assert!(
+                label.contains("Web lane"),
+                "label missing Web lane: {label}"
+            );
+            assert!(label.contains(reason), "label missing reason: {label}");
         }
+        assert!(
+            crate::widgets_remaining::placeholder_label(WidgetKind::Canvas).is_none(),
+            "the 2D Canvas is a real mapping, not a placeholder"
+        );
+
+        // The GPU placeholders must never advertise a native surface. The
+        // diagnostic fallback is a labeled placeholder, not WebGPU/WebGL2.
+        let capabilities = backend.gpu_surface_capabilities();
+        assert!(!capabilities.vulkan_surface);
+        assert!(!capabilities.metal_surface);
+        assert!(!capabilities.directx_surface);
+        assert!(!capabilities.raw_window_handle);
+        assert!(capabilities.diagnostic_placeholder);
+        assert!(capabilities.headless_emulation);
+    }
+
+    #[test]
+    fn tray_placeholder_label_names_capability_and_web_lane() {
+        let label = crate::widgets_remaining::tray_placeholder_label(
+            "Native GUI",
+            Some(MenuId(3)),
+            Some(64),
+        );
+        assert!(label.contains("Tray icon"), "label was: {label}");
+        assert!(
+            label.contains("unsupported on Web lane"),
+            "label must name the Web lane: {label}"
+        );
+        assert!(
+            label.contains("[degraded capability placeholder]"),
+            "label must be visibly degraded: {label}"
+        );
+        assert!(label.contains("tooltip: Native GUI"), "label was: {label}");
+        assert!(label.contains("menu: 3"), "label was: {label}");
+        assert!(label.contains("icon: 64 bytes"), "label was: {label}");
+    }
+
+    #[test]
+    fn diagnostic_gpu_policy_reaches_the_placeholder_path_on_host() {
+        let mut ui = Ui::new(WebBackend::new());
+        ui.set_gpu_degradation_policy(GpuDegradationPolicy::DiagnosticPlaceholder);
+        let result = ui.create(WidgetKind::VulkanCanvas, None);
+        assert!(
+            matches!(result, Err(GuiError::Backend(_))),
+            "the diagnostic policy must mount the labeled placeholder path, got: {result:?}"
+        );
+    }
+
+    #[test]
+    fn tray_request_on_a_host_without_dom_is_a_typed_backend_error() {
+        let mut backend = WebBackend::new();
+        let result = backend.create_tray_icon(&TrayIconSpec::new(TrayIconId(1), "Native GUI"));
+        assert!(
+            matches!(result, Err(GuiError::Backend(_))),
+            "a tray request must fail deterministically without a DOM, got: {result:?}"
+        );
+        assert!(backend.tray_placeholder_element(TrayIconId(1)).is_none());
+    }
+
+    #[test]
+    fn web_backend_remaining_widget_pure_mappings() {
+        use native_gui_core::widgets::{CalendarFirstDayOfWeek, TextRun, TextStyle};
+
+        // February 2024 starts on a Thursday: four leading blanks under a
+        // Sunday-first convention, three under Monday-first.
+        let sunday_cells =
+            crate::widgets_remaining::calendar_month_cells(2024, 2, CalendarFirstDayOfWeek::Sunday);
+        assert_eq!(sunday_cells.len(), 35);
+        assert_eq!(sunday_cells[4], Some(1));
+        assert_eq!(sunday_cells[32], Some(29));
+        assert_eq!(
+            crate::widgets_remaining::calendar_weekday_offset(
+                2024,
+                2,
+                CalendarFirstDayOfWeek::Monday
+            ),
+            3
+        );
+
+        // Styled runs split the text into styled pieces and leave unstyled
+        // tails at the default style.
+        let pieces = crate::widgets_remaining::styled_text_pieces(
+            "hello world",
+            &[TextRun::new(0..5, TextStyle::new().bold(true))],
+        );
+        assert_eq!(pieces.len(), 2);
+        assert_eq!(pieces[0].1, "hello");
+        assert!(pieces[0].2.bold);
+        assert_eq!(pieces[1].1, " world");
+        assert!(!pieces[1].2.bold);
     }
 
     #[test]

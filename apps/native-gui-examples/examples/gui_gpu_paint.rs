@@ -2,6 +2,8 @@
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
@@ -10,6 +12,8 @@ mod platform_backend;
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{Color, ContainerDirection, Ui, WidgetKind};
 
@@ -1792,11 +1796,14 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 fn main() {
     let backend =
         platform_backend::make_backend("NativeGuiRsGpuPaintWidget").expect("create backend");
     let mut ui = Ui::new(backend);
+    platform_backend::configure_gpu_degradation(&mut ui);
 
     let window = ui
         .create(WidgetKind::Window, Some("GPU Canvas Demo"))
@@ -1945,7 +1952,13 @@ fn main() {
         }
     }
 
-    #[cfg(all(not(target_os = "macos"), feature = "vulkan-demo"))]
+    #[cfg(all(
+        any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+        ),
+        feature = "vulkan-demo",
+    ))]
     {
         let handle = ui
             .vulkan_canvas_handle(canvas)
@@ -2039,10 +2052,25 @@ fn main() {
             .expect("vulkan device should become idle");
     }
 
-    #[cfg(all(not(target_os = "macos"), not(feature = "vulkan-demo")))]
+    #[cfg(all(
+        not(target_os = "macos"),
+        not(all(
+            any(
+                all(target_os = "linux", feature = "gtk-backend"),
+                all(target_os = "windows", feature = "windows-backend"),
+            ),
+            feature = "vulkan-demo",
+        )),
+    ))]
     {
-        ui.draw_demo_cube(canvas)
-            .expect("fallback demo cube should draw");
+        if let Err(error) = ui.draw_demo_cube(canvas) {
+            // Web has no 2D substitute; TUI draws its built-in demo cube.
+            // Either way the labeled VulkanCanvas placeholder is already
+            // created, so a typed refusal is not fatal.
+            eprintln!(
+            "No drawable GPU surface on this lane ({error}); showing the labeled VulkanCanvas placeholder."
+        );
+        }
         platform_backend::run_event_loop(ui).expect("event loop should run");
     }
 }
@@ -2051,6 +2079,8 @@ fn main() {
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
 )))]
 fn main() {
     eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");

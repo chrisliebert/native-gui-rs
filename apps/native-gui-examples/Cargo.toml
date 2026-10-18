@@ -14,13 +14,13 @@ serde_json = { workspace = true }
 csv = "1.4.0"
 csv-core = "0.1.13"
 pretty_assertions = "1.4"
+# `dirs` compiles on wasm32 (its unsupported-platform arms return None), and
+# the photo-gallery/file-manager builders are captured on the Web/TUI lanes,
+# so it stays available on every target.
 dirs = "6.0"
-open = "5"
-trash = "5"
-# The vulkan renderer examples use `ash` directly; it must be a direct
-# dependency of this package (Rust 2018 extern prelude) and stays optional so
-# default builds are dependency-light (B-1127).
-ash = { workspace = true, optional = true }
+# The TUI backend is dependency-free and builds on every host, so every
+# `gui_*` example can select it with `--features tui-backend` (B-1186).
+native-gui-tui = { path = "../../crates/native-gui-tui", optional = true }
 ureq = { version = "2", default-features = false }
 image = { version = "0.25", default-features = false, features = [
   "png",
@@ -34,6 +34,18 @@ pulldown-cmark = { version = "0.13.4", default-features = false }
 [target.'cfg(windows)'.dev-dependencies]
 windows = { workspace = true }
 
+# Desktop helpers: these crates spawn a host application, so they have no
+# wasm32 build. Examples that use them are native-gated; scoping the
+# dependencies keeps the Web/TUI lanes buildable (B-1186).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+open = "5"
+trash = "5"
+# The vulkan renderer examples use `ash` directly; it must be a direct
+# dependency of this package (Rust 2018 extern prelude) and stays optional so
+# default builds are dependency-light (B-1127). The renderer is a desktop
+# surface, so `ash` is not built for wasm32 (B-1186).
+ash = { workspace = true, optional = true }
+
 # The shared backend entry point initializes GTK directly.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk4 = { workspace = true, optional = true }
@@ -41,6 +53,14 @@ gtk4 = { workspace = true, optional = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { workspace = true, optional = true }
 objc2-foundation = { workspace = true, optional = true }
+
+# Web backend plus the small DOM seam `platform_backend.rs` needs to publish
+# the capture-ready flag (B-1186).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+native-gui-web = { path = "../../crates/native-gui-web", optional = true }
+web-sys = { version = "0.3", optional = true, features = ["Window"] }
+wasm-bindgen = { version = "0.2", optional = true }
+js-sys = { version = "0.3", optional = true }
 
 [features]
 default = ["serde"]
@@ -52,6 +72,11 @@ win32 = ["native-gui/win32"]
 windows-backend = ["native-gui/windows-backend"]
 cocoa = ["native-gui/cocoa", "dep:objc2", "dep:objc2-foundation"]
 cocoa-backend = ["native-gui/cocoa-backend", "dep:objc2", "dep:objc2-foundation"]
+# Backend selectors for the two non-desktop lanes. They forward to this
+# package's own optional backend crates so the examples build even while the
+# `native-gui` facade features are owned by another lane (B-1186).
+tui-backend = ["dep:native-gui-tui"]
+web-backend = ["dep:native-gui-web", "dep:web-sys", "dep:wasm-bindgen", "dep:js-sys"]
 vulkan-demo = ["dep:ash", "native-gui/vulkan-demo"]
 property-grid = ["native-gui/property-grid"]
 styled-text = ["native-gui/styled-text"]

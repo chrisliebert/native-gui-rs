@@ -1,0 +1,50 @@
+[package]
+name = "native-gui-tui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Headless cell-grid TUI backend for Native GUI screenshots and smoke frames"
+license.workspace = true
+include = [
+  "src/**/*.rs",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+]
+
+[dependencies]
+# Dependency-free leaf crate: the headless renderer uses only the shared
+# backend contract and a built-in bitmap font, so screenshots work with no
+# TTY, no terminal escape output, and no third-party crates.
+native-gui-core = { workspace = true, default-features = false }
+
+# B-1188: headless gallery capture runner. It spawns the real example binaries
+# built by apps/native-gui-examples, so it never re-implements an example.
+# `tui_capture_fixture` is the contract fixture used by tests/tui_capture.rs;
+# it is a real example-shaped binary that exercises the same rendering path.
+[[bin]]
+name = "tui_capture"
+path = "src/bin/tui_capture.rs"
+
+[[bin]]
+name = "tui_capture_fixture"
+path = "src/bin/tui_capture_fixture.rs"
+
+[features]
+default = ["full"]
+# B-1202: the deterministic settle loop plus the capability/action/readback
+# hook overrides. No dependency is added; the facade's `tui-backend` alias
+# enables this together with `tui`.
+e2e = []
+full = [
+    "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
+    "widgets-media", "widgets-canvas", "widgets-chrome", "widgets-pickers",
+]
+widgets-text = ["native-gui-core/widgets-text"]
+widgets-choice = ["native-gui-core/widgets-choice"]
+widgets-range = ["native-gui-core/widgets-range"]
+widgets-data = ["native-gui-core/widgets-data"]
+widgets-media = ["native-gui-core/widgets-media"]
+widgets-canvas = ["native-gui-core/widgets-canvas"]
+widgets-chrome = ["native-gui-core/widgets-chrome"]
+widgets-pickers = ["native-gui-core/widgets-pickers"]
