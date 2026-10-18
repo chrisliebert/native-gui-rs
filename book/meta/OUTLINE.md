@@ -25,7 +25,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.8 | polished* |
 | 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.1 | polished* |
 | 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 6.4 | polished* |
-| 4 | The Architecture: One Model, Four Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 10.4 | polished* |
+| 4 | The Architecture: One Model, Four Desktop Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 10.4 | polished* |
 | 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 12.1 | polished* |
 
 ## Part II — Building Applications

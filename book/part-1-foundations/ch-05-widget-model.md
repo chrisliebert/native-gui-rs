@@ -244,7 +244,7 @@ example uses to route its Open menu item to the toolbar's file chooser.
 
 Every property mutation in the library is spelled `Ui::set_<property>`, and every one
 of them follows the same four-step shape. This is not a style preference; it is the
-mechanism that keeps four backends in step.
+mechanism that keeps four desktop parity lanes (and the web/terminal implementations) in step.
 
 <!-- sample: standalone crate=native-gui -->
 ```rust
@@ -512,7 +512,7 @@ container placement fields — and nothing platform-specific has been typed yet.
 2. Build a `WidgetSpec::new(WidgetId(1), WidgetKind::AlertDialog)` and inspect its
    `alert_level` and `accessibility` fields. Then construct the same spec for
    `WidgetKind::Container` and compare `container_direction`.
-3. Find every place in `examples/gui_text_editor.rs` where the app matches a
+3. Find every place in `apps/native-gui-examples/examples/gui_text_editor.rs` where the app matches a
    `SelectionChanged` by text rather than by `index`, and decide (with Chapter 9 as
    reference) whether each is safe. (There may be none — the rule is exactly that
    strict.)

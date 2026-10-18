@@ -311,4 +311,4 @@ cargo run --features windows-backend --example first_app   # Windows native
 *Sources:* `starter-template/src/main.rs`, `crates/native-gui/src/app.rs`, `crates/native-gui/src/prelude.rs`,
 `crates/native-gui-core/src/error.rs`.
 
-**Next:** [Chapter 4 — The Architecture: One Model, Four Lanes](ch-04-architecture.md) →
+**Next:** [Chapter 4 — The Architecture: One Model, Four Desktop Lanes](ch-04-architecture.md) →

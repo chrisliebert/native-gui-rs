@@ -31,5 +31,5 @@ roughly ninety minutes for reading, plus hands-on time for Chapter 3's exercises
 - [Chapter 1: Why Native](ch-01-why-native.md)
 - [Chapter 2: The Rust GUI Landscape](ch-02-rust-gui-landscape.md)
 - [Chapter 3: Hello, Window](ch-03-hello-window.md)
-- [Chapter 4: The Architecture: One Model, Four Lanes](ch-04-architecture.md)
+- [Chapter 4: The Architecture: One Model, Four Desktop Lanes](ch-04-architecture.md)
 - [Chapter 5: The Widget Model](ch-05-widget-model.md)

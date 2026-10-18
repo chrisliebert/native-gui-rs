@@ -10,7 +10,7 @@
 - [Chapter 1: Why Native](part-1-foundations/ch-01-why-native.md)
 - [Chapter 2: The Rust GUI Landscape](part-1-foundations/ch-02-rust-gui-landscape.md)
 - [Chapter 3: Hello, Window](part-1-foundations/ch-03-hello-window.md)
-- [Chapter 4: The Architecture: One Model, Four Lanes](part-1-foundations/ch-04-architecture.md)
+- [Chapter 4: The Architecture: One Model, Four Desktop Lanes](part-1-foundations/ch-04-architecture.md)
 - [Chapter 5: The Widget Model](part-1-foundations/ch-05-widget-model.md)
 
 # Part II — Building Applications
