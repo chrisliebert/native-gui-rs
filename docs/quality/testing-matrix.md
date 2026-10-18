@@ -1,6 +1,6 @@
 # Testing Matrix
 
-Canonical current platform/backend test matrix for `native-gui`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture across the desktop lanes lives in the single [Screenshot Gallery](../screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. The [archived implementation plan](../archive/infrastructure-testing-matrix-1.md) records the matrix's original design; the live workflow is `.github/workflows/ci.yml`. Wayland headless execution (MATRIX-003) is out of scope as desktop CI explicitly targets X11 via Xvfb for deterministic display and capture harness support.
+Canonical current platform/backend test matrix for `native-gui`. This document is the single source of truth for what the desktop CI currently runs. Screenshots are not embedded here: every capture across the desktop, web, and terminal lanes lives in the single [Screenshot Gallery](../screenshot-gallery.md), generated from `docs/screenshots/manifest.json`. The [archived implementation plan](../archive/infrastructure-testing-matrix-1.md) records the matrix's original design; the live workflow is `.github/workflows/ci.yml`. Wayland headless execution (MATRIX-003) is out of scope as desktop CI explicitly targets X11 via Xvfb for deterministic display and capture harness support.
 
 ## Test levels
 
