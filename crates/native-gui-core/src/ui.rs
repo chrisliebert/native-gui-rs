@@ -168,7 +168,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 152 items: 150 methods declared here, the inherited
+/// The trait carries 153 items: 151 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -183,7 +183,7 @@ impl Operation {
 /// | Text & input properties | 9 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace |
 /// | Value & selection properties | 8 | checked, value/range/step, tab labels, selected index/indices, link URL |
 /// | Layout, containers & flow | 11 | size/min size/layout size, natural size, position, flow padding, container direction/scroll/gap/padding |
-/// | Collections, grids & trees | 15 | list items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, tree items |
+/// | Collections, grids & trees | 16 | list items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
 /// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
 /// | Presentation & tool strips | 10 | background, tooltip, alert level, image source/fit, toolbar items/orientation, typed image resources |
 /// | System tray & status icons | 6 | tray icon lifecycle, pixels, tooltip, context menu, visibility |
@@ -204,7 +204,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/native-gui-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 150 fns + 1 assoc type + 1 supertrait fn = 152
+/// It must print `Backend 151 fns + 1 assoc type + 1 supertrait fn = 153
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -550,6 +550,19 @@ pub trait Backend: TextMeasure {
     fn rows_end_visible(&self, widget_id: WidgetId) -> GuiResult<bool> {
         let _ = widget_id;
         Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
+    }
+    /// Applies incremental row operations to a row widget (PERF-016).
+    ///
+    /// Backends implement this to avoid full table reconstruction on single-cell
+    /// edits, inserts, removes, or moves. The default implementation returns
+    /// `Err(GuiError::UnsupportedCapability("row_delta".to_owned()))`.
+    fn apply_row_delta(
+        &mut self,
+        widget_id: WidgetId,
+        ops: &[crate::widgets::RowOp],
+    ) -> GuiResult<()> {
+        let _ = (widget_id, ops);
+        Err(GuiError::UnsupportedCapability("row_delta".to_owned()))
     }
     /// Sets row-major cell data for a data grid widget (legacy string matrix).
     ///
@@ -3284,44 +3297,78 @@ impl<B: Backend> Ui<B> {
             .is_some_and(|spec| !spec.selected_indices.is_empty());
         let selection_removed = !selection_keys.is_empty() && selection_indices.is_empty();
 
-        // BUG-008: Apply the rows to the backend first. On failure (backend refusal),
-        // return Err with rows, selection, anchor, and keyed baseline all unchanged.
-        match self.widget(widget_id).map(|spec| spec.kind) {
-            Some(WidgetKind::DataList) => {
-                let items: Vec<String> = rows.iter().map(RowSet::text).collect();
-                self.set_data_list_items(widget_id, &items)?;
+        // Try applying incremental delta ops first if available (PERF-016)
+        let mut applied_incrementally = false;
+        if let Some(previous) = self.keyed_rows.get(&widget_id) {
+            if let Some(ops) = crate::widgets::diff_row_ops(previous, rows, &delta) {
+                if self.backend.apply_row_delta(widget_id, &ops).is_ok() {
+                    if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                        match spec.kind {
+                            WidgetKind::DataGrid => {
+                                let grid_rows = Arc::make_mut(&mut spec.data_grid_rows);
+                                crate::widgets::apply_row_ops_to_cells(grid_rows, &ops);
+                            }
+                            WidgetKind::DataList => {
+                                crate::widgets::apply_row_ops_to_items(&mut spec.data_list_items, &ops);
+                            }
+                            WidgetKind::ListView => {
+                                if !spec.list_columns.is_empty() {
+                                    crate::widgets::apply_row_ops_to_cells(&mut spec.list_rows, &ops);
+                                } else {
+                                    crate::widgets::apply_row_ops_to_items(&mut spec.data_list_items, &ops);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    if let Some(baseline) = self.keyed_rows.get_mut(&widget_id) {
+                        crate::widgets::apply_row_ops_to_rows(baseline, &ops);
+                    }
+                    applied_incrementally = true;
+                }
             }
-            Some(WidgetKind::ListView) => {
-                // A columned ListView renders `list_rows`, not the
-                // single-column `data_list_items` contract; keyed rows must
-                // feed the model the lane actually shows (BUG-003).
-                let columned = self
-                    .widget(widget_id)
-                    .is_some_and(|spec| !spec.list_columns.is_empty());
-                if columned {
-                    let cells: Vec<Vec<String>> =
-                        rows.iter().map(|row| row.cells.clone()).collect();
-                    self.set_list_rows(widget_id, &cells)?;
-                } else {
+        }
+
+        if !applied_incrementally {
+            // BUG-008: Apply the rows to the backend first. On failure (backend refusal),
+            // return Err with rows, selection, anchor, and keyed baseline all unchanged.
+            match self.widget(widget_id).map(|spec| spec.kind) {
+                Some(WidgetKind::DataList) => {
                     let items: Vec<String> = rows.iter().map(RowSet::text).collect();
                     self.set_data_list_items(widget_id, &items)?;
                 }
+                Some(WidgetKind::ListView) => {
+                    // A columned ListView renders `list_rows`, not the
+                    // single-column `data_list_items` contract; keyed rows must
+                    // feed the model the lane actually shows (BUG-003).
+                    let columned = self
+                        .widget(widget_id)
+                        .is_some_and(|spec| !spec.list_columns.is_empty());
+                    if columned {
+                        let cells: Vec<Vec<String>> =
+                            rows.iter().map(|row| row.cells.clone()).collect();
+                        self.set_list_rows(widget_id, &cells)?;
+                    } else {
+                        let items: Vec<String> = rows.iter().map(RowSet::text).collect();
+                        self.set_data_list_items(widget_id, &items)?;
+                    }
+                }
+                Some(WidgetKind::DataGrid) => {
+                    // Build the shared cell matrix directly: the previous path
+                    // cloned every cell into a temporary and `set_data_grid_rows`
+                    // cloned it again (PERF-009).
+                    let cells: Arc<Vec<Vec<String>>> =
+                        Arc::new(rows.iter().map(|row| row.cells.clone()).collect());
+                    self.set_data_grid_rows_shared(widget_id, cells)?;
+                }
+                _ => return Err(GuiError::UnsupportedWidget("set_rows_keyed")),
             }
-            Some(WidgetKind::DataGrid) => {
-                // Build the shared cell matrix directly: the previous path
-                // cloned every cell into a temporary and `set_data_grid_rows`
-                // cloned it again (PERF-009).
-                let cells: Arc<Vec<Vec<String>>> =
-                    Arc::new(rows.iter().map(|row| row.cells.clone()).collect());
-                self.set_data_grid_rows_shared(widget_id, cells)?;
-            }
-            _ => return Err(GuiError::UnsupportedWidget("set_rows_keyed")),
-        }
 
-        // Move the keyed rows baseline now that the backend write succeeded,
-        // so that selection setters (which call record_keyed_selection) look up
-        // indices against the new row set.
-        self.keyed_rows.insert(widget_id, rows.to_vec());
+            // Move the keyed rows baseline now that the backend write succeeded,
+            // so that selection setters (which call record_keyed_selection) look up
+            // indices against the new row set.
+            self.keyed_rows.insert(widget_id, rows.to_vec());
+        }
 
         if selection_removed {
             // A refused clear leaves rows and selection untouched.
@@ -12230,6 +12277,12 @@ mod tests {
                 return Err(GuiError::Backend("row write refused".to_owned()));
             }
             self.inner.set_data_list_items(widget_id, items)
+        }
+        fn apply_row_delta(&mut self, widget_id: WidgetId, ops: &[crate::widgets::RowOp]) -> GuiResult<()> {
+            if self.reject_row_writes {
+                return Err(GuiError::Backend("row write refused".to_owned()));
+            }
+            self.inner.apply_row_delta(widget_id, ops)
         }
         fn set_data_grid_rows(
             &mut self,

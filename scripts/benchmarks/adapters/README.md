@@ -48,20 +48,40 @@ the five form entrypoints remain fixture-only until those are implemented.
 - 100k and 1m initial lines, seed 771.
 - Operations: 600 batches of 100 lines at 100 ms period, FIFO queue capacity 10, interleaved W1 probes, searches for `"ERROR"`, scrolls, and zero-drop verification.
 
+## Tauri Task Adapters & Webview Provenance (BENCH-010 / B-780)
+
+Standalone comparator adapters for Tauri 2.x are implemented under `scripts/benchmarks/apps/`:
+- `tauri-min`: Bare-window startup and memory comparator (`W5`/`W6`).
+- `tauri-form`: Settings form adapter with 40 fields across 10 groups, real-time validation, and atomic fsync output (`W1`).
+- `tauri-table`: Bounded viewport browser with 8 columns, stable multi-column sort, row filtering, and CSV export (`W2`).
+- `tauri-log`: Live streaming log viewer with ring buffer, level filtering, and pattern search (`W3`).
+
+### Webview Provenance and Substrate Architecture
+- **Pinned Framework Versions**: Tauri `2.11.5`, `tauri-build` `2.6.3`, `tao` `0.35.3`, `wry` `0.55.1`.
+- **System Engines**:
+  - Windows: Microsoft Edge WebView2 via `webview2-com` `0.38.2` (system evergreen runtime `Microsoft.EdgeWebView2`).
+  - Linux: WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev`, `javascriptcoregtk-4.1`).
+  - macOS: Apple WebKit (`WKWebView`).
+- **Asset Protocol Bundling**: Static production frontend assets in `dist/` embedded directly via `tauri.conf.json` asset protocol (`custom-protocol`). No localhost dev server, devtools, or remote `devUrl`.
+- **Bounded Data Transfer**: Viewport slicing and chunked updates prevent full-dataset serialization over the webview IPC bridge.
+
 ## Execution via Runner
 
 ```bash
 # Form adapter direct execution
 python3 -m scripts.benchmarks.adapters.form_adapter --synthetic --framework native-gui
-python3 -m scripts.benchmarks.adapters.form_adapter --synthetic --framework egui
+python3 -m scripts.benchmarks.adapters.form_adapter --synthetic --framework tauri
 
 # Table adapter direct execution
 python3 -m scripts.benchmarks.adapters.table_adapter --synthetic --framework native-gui --rows 10000 --columns 8
-python3 -m scripts.benchmarks.adapters.table_adapter --synthetic --framework egui --rows 10000 --columns 8
+python3 -m scripts.benchmarks.adapters.table_adapter --synthetic --framework tauri --rows 10000 --columns 8
 
 # Live log viewer direct execution
 python3 -m scripts.benchmarks.adapters.log_adapter --synthetic --framework native-gui --initial-lines 100000
-python3 -m scripts.benchmarks.adapters.log_adapter --synthetic --framework egui --initial-lines 100000
+python3 -m scripts.benchmarks.adapters.log_adapter --synthetic --framework tauri --initial-lines 100000
+
+# Discover all compiled adapter binaries
+python3 scripts/benchmarks/runner/runner.py discover-adapters
 
 # Manifest execution via BENCH-002 runner
 python3 scripts/benchmarks/runner/runner.py run --manifest manifest.json --output raw/run.json --synthetic
