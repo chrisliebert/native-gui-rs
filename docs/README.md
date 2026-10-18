@@ -49,7 +49,7 @@ All screenshots live in exactly one place; supporting pages stay text-only:
 
 | Page | What It Contains | Audience |
 |---|---|---|
-| **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget across Windows, Linux, and macOS captures where they exist, pending cells marked. **Generated.** | Evaluators, docs, release material |
+| **[Screenshot Gallery](screenshot-gallery.md)** | The single visual gallery: every application, demonstration, and core widget across Windows, Linux, macOS, Web, and TUI captures where they exist, pending cells marked. **Generated.** | Evaluators, docs, release material |
 | **[Examples Index](examples-index.md)** | Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them. No embedded images. | Developers |
 | **[Testing Matrix](quality/testing-matrix.md)** | Canonical CI matrix (`MATRIX-001`–`MATRIX-007`), test levels (L0–L4), and the capture/manifest verification workflow. No embedded images. | Contributors, CI |
 | **[Visual Regression Policy](quality/visual-regression.md)** | Blessed-baseline comparison for the captured lanes: pHash threshold table, update review flow, artifact retention, and per-platform exceptions. No embedded images. | Contributors, CI |
