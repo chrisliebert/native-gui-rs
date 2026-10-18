@@ -4,6 +4,17 @@
 //! The shared model lives in `examples/common/controls_lab.rs`; the headless
 //! counterpart is `examples/mock_controls_lab.rs`.
 
+#![cfg_attr(
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )),
+    allow(dead_code)
+)]
+
 #[path = "common/controls_lab.rs"]
 mod controls_lab;
 

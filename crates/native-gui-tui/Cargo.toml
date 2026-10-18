@@ -13,10 +13,14 @@ include = [
 ]
 
 [dependencies]
-# Dependency-free leaf crate: the headless renderer uses only the shared
-# backend contract and a built-in bitmap font, so screenshots work with no
-# TTY, no terminal escape output, and no third-party crates.
+# Local leaf crates only: the headless renderer uses the shared backend
+# contract, a built-in bitmap font, and the backend-generic showcase builders,
+# so screenshots work with no TTY, no terminal escape output, and no
+# third-party crates.
 native-gui-core = { workspace = true, default-features = false }
+# B-1212: pilot gallery ids are built in-process from the same builder code
+# the Web showcase mounts, instead of spawning a second implementation.
+native-gui-showcase = { workspace = true }
 
 # B-1188: headless gallery capture runner. It spawns the real example binaries
 # built by apps/native-gui-examples, so it never re-implements an example.
@@ -44,7 +48,7 @@ widgets-text = ["native-gui-core/widgets-text"]
 widgets-choice = ["native-gui-core/widgets-choice"]
 widgets-range = ["native-gui-core/widgets-range"]
 widgets-data = ["native-gui-core/widgets-data"]
-widgets-media = ["native-gui-core/widgets-media"]
+widgets-media = ["native-gui-core/widgets-media", "native-gui-showcase/widgets-media"]
 widgets-canvas = ["native-gui-core/widgets-canvas"]
 widgets-chrome = ["native-gui-core/widgets-chrome"]
 widgets-pickers = ["native-gui-core/widgets-pickers"]

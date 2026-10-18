@@ -9,6 +9,17 @@
 //! The shared model lives in `examples/common/socket_chat_core.rs`; the
 //! headless counterpart is `examples/mock_socket_chat.rs`.
 
+#![cfg_attr(
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )),
+    allow(dead_code)
+)]
+
 #[path = "common/socket_chat_core.rs"]
 mod socket_chat_core;
 
