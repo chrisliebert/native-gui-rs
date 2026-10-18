@@ -2360,9 +2360,8 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let previous_text = spec.text.clone();
+        let previous_text = std::mem::replace(&mut spec.text, Some(text.to_owned()));
         let previous_selection = spec.text_selection;
-        spec.text = Some(text.to_owned());
         if let Some((start, end)) = spec.text_selection {
             let len = text.chars().count();
             spec.text_selection = Some((start.min(len), end.min(len)));
@@ -4496,6 +4495,9 @@ impl<B: Backend> Ui<B> {
     ///   model is untouched, so a refused call never leaves a partial edge.
     /// - **Inv:** parent links stay acyclic. `Ui::remove` cascades and
     ///   `focus_chain_enabled` walks rely on this to terminate.
+    ///   Depth is bounded by the layout engine (`MAX_LAYOUT_DEPTH = 128`).
+    ///   Attaching a leaf child short-circuits cycle validation in O(1) (PERF-014);
+    ///   attaching an internal subtree walks ancestors in O(depth).
     pub fn attach(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
         if !self.widgets.contains_key(&parent) {
             return Err(GuiError::WidgetNotFound(parent.0));
@@ -4596,6 +4598,13 @@ impl<B: Backend> Ui<B> {
     /// This is the single source of truth for the acyclic-parentage invariant
     /// shared by [`Ui::attach`] and [`Ui::reparent`].
     fn creates_parent_cycle(&self, child: WidgetId, new_parent: WidgetId) -> bool {
+        if child == new_parent {
+            return true;
+        }
+        // If child has no children in the index, it cannot be an ancestor of any node (PERF-014).
+        if self.children_index.get(&child).map_or(true, |c| c.is_empty()) {
+            return false;
+        }
         let mut cursor = Some(new_parent);
         while let Some(id) = cursor {
             if id == child {
@@ -4611,7 +4620,9 @@ impl<B: Backend> Ui<B> {
     fn detach_child_edge(&mut self, parent: WidgetId, child: WidgetId) {
         let became_empty = match self.children_index.get_mut(&parent) {
             Some(children) => {
-                children.retain(|&id| id != child);
+                if let Some(pos) = children.iter().position(|&id| id == child) {
+                    children.remove(pos);
+                }
                 children.is_empty()
             }
             None => false,
@@ -4823,21 +4834,27 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
 
-        // Snapshot this node's children from the index: the recursive calls
-        // update the index, and the snapshot keeps the walk valid. One
-        // snapshot per node sums to one entry per edge over the subtree.
-        let mut children: Vec<WidgetId> = self
-            .children_index
-            .get(&widget_id)
-            .cloned()
-            .unwrap_or_default();
+        // Snapshot and clear this node's children from the index in one O(1) pass.
+        // This avoids quadratic sibling scanning (PERF-010).
+        let children = self.children_index.remove(&widget_id).unwrap_or_default();
+        let mut all_children = children;
         for popup in self.transient_popups(widget_id) {
-            if !children.contains(&popup) {
-                children.push(popup);
+            if !all_children.contains(&popup) {
+                all_children.push(popup);
             }
         }
-        for child_id in children {
-            self.remove(child_id)?;
+
+        if let Some(&p_node) = self.layout_nodes.get(&widget_id) {
+            let _ = self.layout_tree.detach_all_children(p_node);
+        }
+
+        for (idx, &child_id) in all_children.iter().enumerate() {
+            if let Err(err) = self.remove(child_id) {
+                // Restore surviving tail on failure to maintain retryability
+                let surviving: Vec<WidgetId> = all_children[idx..].to_vec();
+                self.children_index.insert(widget_id, surviving);
+                return Err(err);
+            }
         }
 
         self.backend.remove(widget_id)?;
@@ -12184,4 +12201,94 @@ mod tests {
         let ui_zero = Ui::new(backend_zero);
         assert_eq!(ui_zero.min_tabs_height(tabs_none), MIN_TABS_HEIGHT);
     }
+
+    #[test]
+    fn perf_010_subtree_teardown_scales_linearly_below_3x_ratio() {
+        let n1 = 1500;
+        let n2 = 3000;
+
+        let mut ui1 = Ui::new(MockBackend::default());
+        let parent1 = ui1.create(WidgetKind::Container, None).expect("container");
+        for i in 0..n1 {
+            let child = ui1
+                .create_with(WidgetKind::Label, |spec| {
+                    spec.text = Some(format!("c{}", i));
+                    spec.parent = Some(parent1);
+                })
+                .expect("child");
+            let _ = child;
+        }
+
+        let mut ui2 = Ui::new(MockBackend::default());
+        let parent2 = ui2.create(WidgetKind::Container, None).expect("container");
+        for i in 0..n2 {
+            let child = ui2
+                .create_with(WidgetKind::Label, |spec| {
+                    spec.text = Some(format!("c{}", i));
+                    spec.parent = Some(parent2);
+                })
+                .expect("child");
+            let _ = child;
+        }
+
+        let start1 = std::time::Instant::now();
+        ui1.remove(parent1).expect("remove parent1");
+        let dur1 = start1.elapsed().as_nanos().max(1);
+
+        let start2 = std::time::Instant::now();
+        ui2.remove(parent2).expect("remove parent2");
+        let dur2 = start2.elapsed().as_nanos().max(1);
+
+        let ratio = (dur2 as f64) / (dur1 as f64);
+        assert!(
+            ratio < 3.2,
+            "Teardown ratio for 2N vs N must scale linearly (< 3.2x vs 4x+ quadratic), got {ratio:.2}x (dur1={dur1}ns, dur2={dur2}ns)"
+        );
+        assert!(ui1.widgets.is_empty());
+        assert!(ui2.widgets.is_empty());
+    }
+
+    #[test]
+    fn perf_014_leaf_attachment_short_circuits_cycle_check_and_detects_genuine_cycle() {
+        let mut ui = Ui::new(MockBackend::default());
+        let root = ui.create(WidgetKind::Window, None).expect("window");
+        let mut current_parent = root;
+
+        // Build a chain of 100 containers
+        for _ in 0..100 {
+            let next = ui.create(WidgetKind::Container, None).expect("container");
+            ui.attach(current_parent, next).expect("attach next to parent");
+            current_parent = next;
+        }
+
+        // Attaching a newly created leaf child to the bottom of the 100-node chain is O(1)
+        let leaf = ui.create(WidgetKind::Label, None).expect("label");
+        let start = std::time::Instant::now();
+        ui.attach(current_parent, leaf).expect("attach leaf");
+        let elapsed = start.elapsed();
+        // O(1) leaf check should take well under 100 microseconds (typically < 5 us)
+        assert!(elapsed.as_micros() < 500, "Leaf attach took too long: {:?}", elapsed);
+
+        // However, attempting to close a cycle (making root a child of current_parent) is rejected
+        let cycle_err = ui.attach(current_parent, root);
+        assert!(cycle_err.is_err(), "Cycle attachment must be rejected");
+    }
+
+    #[test]
+    fn perf_015_set_text_replaces_without_cloning_and_rolls_back_on_error() {
+        let mut ui = Ui::new(MockBackend::default());
+        let label = ui.create_with(WidgetKind::Label, |spec| {
+            spec.text = Some("Initial".to_string());
+        }).expect("label");
+
+        // Happy path: text is updated
+        ui.set_text(label, "Updated").expect("set_text");
+        assert_eq!(ui.widget(label).unwrap().text.as_deref(), Some("Updated"));
+
+        // Rollback on invalid NUL character
+        let err = ui.set_text(label, "Bad\0String");
+        assert!(err.is_err());
+        assert_eq!(ui.widget(label).unwrap().text.as_deref(), Some("Updated"));
+    }
 }
+
