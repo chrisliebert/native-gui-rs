@@ -65,6 +65,7 @@ impl AccessibleRole {
             WidgetKind::Separator => Self::Separator,
             WidgetKind::GroupBox => Self::Group,
             WidgetKind::Tabs => Self::TabList,
+            #[cfg(feature = "widgets-media")]
             WidgetKind::Image => Self::Image,
             WidgetKind::DatePicker => Self::DatePicker,
             WidgetKind::LinkLabel => Self::Link,
@@ -246,6 +247,7 @@ mod tests {
             (WidgetKind::Separator, AccessibleRole::Separator),
             (WidgetKind::GroupBox, AccessibleRole::Group),
             (WidgetKind::Tabs, AccessibleRole::TabList),
+            #[cfg(feature = "widgets-media")]
             (WidgetKind::Image, AccessibleRole::Image),
             (WidgetKind::DatePicker, AccessibleRole::DatePicker),
             (WidgetKind::LinkLabel, AccessibleRole::Link),

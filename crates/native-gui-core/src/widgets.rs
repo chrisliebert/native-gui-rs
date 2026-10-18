@@ -103,6 +103,7 @@ pub enum WidgetKind {
     Separator,
     GroupBox,
     Tabs,
+    #[cfg(feature = "widgets-media")]
     Image,
     DatePicker,
     LinkLabel,
@@ -154,6 +155,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Separator,
     WidgetKind::GroupBox,
     WidgetKind::Tabs,
+    #[cfg(feature = "widgets-media")]
     WidgetKind::Image,
     WidgetKind::DatePicker,
     WidgetKind::LinkLabel,
@@ -434,7 +436,10 @@ impl WidgetProperty {
             | WidgetProperty::DataGridSelection => &[WidgetKind::DataGrid],
             WidgetProperty::TreeItems => &[WidgetKind::TreeView],
             WidgetProperty::AlertLevel => &[WidgetKind::AlertDialog],
+            #[cfg(feature = "widgets-media")]
             WidgetProperty::ImageSource | WidgetProperty::ImageFit => &[WidgetKind::Image],
+            #[cfg(not(feature = "widgets-media"))]
+            WidgetProperty::ImageSource | WidgetProperty::ImageFit => &[],
             WidgetProperty::ButtonIcon => &[WidgetKind::Button, WidgetKind::FileChooserDialog],
             WidgetProperty::FileChooserMode => &[WidgetKind::FileChooserDialog],
             WidgetProperty::ColorDialogData => &[WidgetKind::ColorDialog],
@@ -2625,6 +2630,7 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::Separator,
         WidgetKind::GroupBox,
         WidgetKind::Tabs,
+        #[cfg(feature = "widgets-media")]
         WidgetKind::Image,
         WidgetKind::DatePicker,
         WidgetKind::LinkLabel,
@@ -2878,6 +2884,7 @@ mod tests {
         assert!(list.contains(&WidgetKind::Separator));
         assert!(list.contains(&WidgetKind::GroupBox));
         assert!(list.contains(&WidgetKind::Tabs));
+        #[cfg(feature = "widgets-media")]
         assert!(list.contains(&WidgetKind::Image));
         assert!(list.contains(&WidgetKind::DatePicker));
         assert!(list.contains(&WidgetKind::LinkLabel));
