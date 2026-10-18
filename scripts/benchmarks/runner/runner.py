@@ -743,7 +743,92 @@ class ProcIdentity:
     start_ticks: int
 
 
+def _read_proc_identity_win32(pid: int) -> ProcIdentity | None:
+    try:
+        import ctypes
+        from ctypes import wintypes
+        kernel32 = ctypes.windll.kernel32
+        h_proc = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h_proc:
+            return None
+        try:
+            ft_create = wintypes.FILETIME()
+            ft_exit = wintypes.FILETIME()
+            ft_kernel = wintypes.FILETIME()
+            ft_user = wintypes.FILETIME()
+            exit_code = wintypes.DWORD()
+            if not kernel32.GetExitCodeProcess(h_proc, ctypes.byref(exit_code)):
+                return None
+            if exit_code.value != 259:  # STILL_ACTIVE = 259
+                return ProcIdentity(pid=pid, state="Z", ppid=0, pgrp=0, start_ticks=0)
+            start_ticks = 0
+            if kernel32.GetProcessTimes(h_proc, ctypes.byref(ft_create), ctypes.byref(ft_exit),
+                                        ctypes.byref(ft_kernel), ctypes.byref(ft_user)):
+                start_ticks = (ft_create.dwHighDateTime << 32) | ft_create.dwLowDateTime
+            return ProcIdentity(pid=pid, state="R", ppid=0, pgrp=0, start_ticks=start_ticks)
+        finally:
+            kernel32.CloseHandle(h_proc)
+    except Exception:
+        return None
+
+
+def _scan_proc_win32() -> dict[int, ProcIdentity]:
+    import ctypes
+    from ctypes import wintypes
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * 260),
+        ]
+
+    kernel32 = ctypes.windll.kernel32
+    h_snap = kernel32.CreateToolhelp32Snapshot(0x00000002, 0)  # TH32CS_SNAPPROCESS
+    if h_snap == -1 or h_snap == 0xFFFFFFFFFFFFFFFF:
+        raise RunnerError("cannot create process snapshot on Windows")
+    entry = PROCESSENTRY32W()
+    entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+    result: dict[int, ProcIdentity] = {}
+    success = kernel32.Process32FirstW(h_snap, ctypes.byref(entry))
+    try:
+        while success:
+            pid = entry.th32ProcessID
+            ppid = entry.th32ParentProcessID
+            start_ticks = 0
+            h_proc = kernel32.OpenProcess(0x1000, False, pid)
+            if h_proc:
+                ft_create = wintypes.FILETIME()
+                ft_exit = wintypes.FILETIME()
+                ft_kernel = wintypes.FILETIME()
+                ft_user = wintypes.FILETIME()
+                if kernel32.GetProcessTimes(h_proc, ctypes.byref(ft_create), ctypes.byref(ft_exit),
+                                            ctypes.byref(ft_kernel), ctypes.byref(ft_user)):
+                    start_ticks = (ft_create.dwHighDateTime << 32) | ft_create.dwLowDateTime
+                kernel32.CloseHandle(h_proc)
+            result[pid] = ProcIdentity(
+                pid=pid,
+                state="R",
+                ppid=ppid,
+                pgrp=ppid,
+                start_ticks=start_ticks,
+            )
+            success = kernel32.Process32NextW(h_snap, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(h_snap)
+    return result
+
+
 def read_proc_identity(pid: int, proc_root: Path = Path("/proc")) -> ProcIdentity | None:
+    if sys.platform == "win32" and proc_root == Path("/proc"):
+        return _read_proc_identity_win32(pid)
     try:
         data = (proc_root / str(pid) / "stat").read_text()
     except (FileNotFoundError, ProcessLookupError):
@@ -767,6 +852,8 @@ def read_proc_identity(pid: int, proc_root: Path = Path("/proc")) -> ProcIdentit
 
 
 def scan_proc(proc_root: Path = Path("/proc")) -> dict[int, ProcIdentity]:
+    if sys.platform == "win32" and proc_root == Path("/proc"):
+        return _scan_proc_win32()
     result: dict[int, ProcIdentity] = {}
     try:
         entries = list(proc_root.iterdir())
@@ -779,6 +866,102 @@ def scan_proc(proc_root: Path = Path("/proc")) -> dict[int, ProcIdentity]:
         if identity is not None:
             result[identity.pid] = identity
     return result
+
+
+def sample_process_tree(root_pid: int, process_table: dict[int, ProcIdentity] | None = None) -> dict[str, Any]:
+    try:
+        now_ns = monotonic_raw_ns()
+    except RunnerError:
+        now_ns = time.monotonic_ns()
+    if process_table is None:
+        try:
+            process_table = scan_proc()
+        except RunnerError:
+            process_table = {}
+    owned = owned_identities(root_pid, process_table)
+    if not any(item.pid == root_pid for item in owned) and root_pid in process_table:
+        owned.append(process_table[root_pid])
+
+    total_memory = 0
+    total_peak = 0
+    total_cpu_usec = 0
+    procs_out = []
+
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        kernel32 = ctypes.windll.kernel32
+        psapi = getattr(ctypes.windll, "psapi", kernel32)
+
+        for item in owned:
+            h_proc = kernel32.OpenProcess(0x0400 | 0x0010, False, item.pid)
+            if not h_proc:
+                h_proc = kernel32.OpenProcess(0x1000, False, item.pid)
+            if h_proc:
+                try:
+                    pmc = PROCESS_MEMORY_COUNTERS()
+                    pmc.cb = ctypes.sizeof(PROCESS_MEMORY_COUNTERS)
+                    if psapi.GetProcessMemoryInfo(h_proc, ctypes.byref(pmc), pmc.cb):
+                        total_memory += pmc.WorkingSetSize
+                        total_peak = max(total_peak, pmc.PeakWorkingSetSize)
+                    ft_create = wintypes.FILETIME()
+                    ft_exit = wintypes.FILETIME()
+                    ft_kernel = wintypes.FILETIME()
+                    ft_user = wintypes.FILETIME()
+                    if kernel32.GetProcessTimes(h_proc, ctypes.byref(ft_create), ctypes.byref(ft_exit),
+                                                ctypes.byref(ft_kernel), ctypes.byref(ft_user)):
+                        k_usec = ((ft_kernel.dwHighDateTime << 32) | ft_kernel.dwLowDateTime) // 10
+                        u_usec = ((ft_user.dwHighDateTime << 32) | ft_user.dwLowDateTime) // 10
+                        total_cpu_usec += (k_usec + u_usec)
+                finally:
+                    kernel32.CloseHandle(h_proc)
+            procs_out.append({"pid": item.pid, "start_ticks": item.start_ticks, "role": "owned"})
+    else:
+        page_size = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
+        for item in owned:
+            try:
+                statm = Path(f"/proc/{item.pid}/statm")
+                if statm.is_file():
+                    fields = statm.read_text().split()
+                    resident = int(fields[1]) * page_size
+                    total_memory += resident
+                    total_peak = max(total_peak, resident)
+                stat = Path(f"/proc/{item.pid}/stat")
+                if stat.is_file():
+                    data = stat.read_text()
+                    close = data.rfind(")")
+                    if close >= 0:
+                        fields = data[close + 2:].split()
+                        utime = int(fields[11])
+                        stime = int(fields[12])
+                        total_cpu_usec += (utime + stime) * 10000
+            except (OSError, ValueError, IndexError):
+                pass
+            procs_out.append({"pid": item.pid, "start_ticks": item.start_ticks, "role": "owned"})
+
+    return {
+        "timestamp_ns": now_ns,
+        "pids": [item.pid for item in owned],
+        "processes": procs_out,
+        "memory_current_bytes": total_memory,
+        "memory_peak_bytes": total_peak,
+        "cpu_usage_usec": total_cpu_usec,
+    }
 
 
 def owned_identities(root_pid: int, process_table: dict[int, ProcIdentity]) -> list[ProcIdentity]:
@@ -912,7 +1095,7 @@ def terminate_owned(process: subprocess.Popen[Any], root_start_ticks: int,
         try:
             current = read_proc_identity(identity.pid)
             if current is not None and current.start_ticks == identity.start_ticks:
-                os.kill(identity.pid, signal.SIGKILL)
+                os.kill(identity.pid, getattr(signal, "SIGKILL", signal.SIGTERM))
         except ProcessLookupError:
             pass
         except OSError as exc:
@@ -1346,6 +1529,13 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                     }
                     cgroup_sampling = False
                     cgroup_inventory_failed = True
+                last_sample = now_ns
+            elif not cgroup_sampling and not cgroup_inventory_failed and now_ns - last_sample >= 50_000_000:
+                try:
+                    sample = sample_process_tree(root_pid)
+                    raw["samples"].append(sample)
+                except Exception:
+                    pass
                 last_sample = now_ns
             try:
                 line = messages.get(timeout=0.02)
