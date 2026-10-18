@@ -22,7 +22,7 @@ Query the read-only tools first: `widget_catalog` (the portable kinds) and `exam
 4. **`crates/native-gui-mock/src/lib.rs`** — `create_widget` is already generic (stores the spec); add any new `set_*` and guard unsupported kinds with `GuiError::UnsupportedWidget`.
 5. **`crates/native-gui-gtk/src/lib.rs`** — add a `WidgetKind::X => { ... }` arm in `create_widget` (see verified mappings below); wire GTK signals into the `events` queue; add `set_*` apply logic if needed.
 6. **`crates/native-gui-win32/src/lib.rs`** — add the `WidgetKind::X` arm in `create_widget`, a default size in the `match kind` of the default-size helper, `set_*` apply logic, and (for event-emitting widgets) a notification-code arm near the bottom of the file.
-7. **Example** — `apps/native-gui-examples/examples/gui_widget_<name>.rs` (native, backend-feature-gated, fallback `main()`). Model it on `apps/native-gui-examples/examples/gui_widget_button.rs`. Headless coverage lives in tests, not in `mock_*` example binaries.
+7. **Examples** — add both the native example `apps/native-gui-examples/examples/gui_widget_<name>.rs` (backend-feature-gated, fallback `main()`, modeled on `gui_widget_button.rs`) and its headless Mock twin `apps/native-gui-examples/examples/mock_widget_<name>.rs`. Wire the mock twin into `scripts/run_mock_widget_examples.sh` and the native example into the platform runner scripts, then verify with `python scripts/check_example_coverage.py`.
 8. **Tests** — add the new kind to `functional_all_widget_kinds_create_attach_show` in `crates/native-gui/tests/functional_flow.rs`; add `#[cfg(test)]` coverage in `crates/native-gui-core/src/widgets.rs`/`crates/native-gui-core/src/ui.rs` for new `set_*` accessors (positive + `WidgetNotFound`/`UnsupportedWidget` paths) using `MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, asserting via `widget_count()`, `widget(...)`, `backend().shown`.
 9. **Docs** — update `docs/reference/widget-reference.md`, the README widget table, and mark the widget done in `docs/roadmaps/widget-expansion-roadmap.md`.
 
@@ -60,7 +60,7 @@ Cocoa is an active first-class backend alongside Mock, GTK4, and Win32. For macO
 | `Calendar` | `gtk::Calendar` | day-selected → `CalendarDateSelected` (single date only) |
 | `LinkLabel` | `gtk::LinkButton` | clicked → `LinkActivated` |
 | `ListView` | `gtk::ListBox` | row-selected → `SelectionChanged` |
-| `TreeView` | `gtk::TextView` (read-only) | — |
+| `TreeView` | `gtk::ListBox` (single-selection) | row-selected → `SelectionChanged` |
 
 GTK Calendar supports one selected date; bounds, non-locale week starts, range/multiple selection, clearing the selection, and month-change events are not implemented.
 
