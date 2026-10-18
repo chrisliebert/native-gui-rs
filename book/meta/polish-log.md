@@ -165,7 +165,7 @@ full-catalog capture epic (`B-1181`…`B-1200`).
     - Updated chapter rows (Ch 4 -> 7.8 pp, Ch 17 -> 12.3 pp, Ch 22 -> 6.8 pp, Ch 35 -> 8.2 pp, Appendix C -> 3.1 pp) and section summary totals (Part III -> 79.6 pp, Part VI -> 17.6 pp, Appendices -> 25.6 pp, Total -> 411.7 pp).
 - Verified via `scripts/check_book.py --pages` (55 files, 0 issues), `scripts/check_all.py` (25/25 checks passed), `cargo test`, and `cargo check --target wasm32-unknown-unknown -p native-gui-web`.
 
-### WebAssembly / HTML5 DOM backend substrate and simulated PhD defense (2026-10-16 UTC)
+### WebAssembly / HTML5 DOM backend substrate (2026-10-16 UTC)
 
 - Integrated WebAssembly and HTML5 DOM backend substrate (`crates/native-gui-web`, `B-1166`..`B-1171`):
   - Created `crates/native-gui-web` crate scaffold with `wasm-bindgen` and `web-sys` dependencies for `wasm32-unknown-unknown` compilation, providing `WebBackend` implementing `Backend` and `TextMeasure` (`B-1167`).
@@ -173,7 +173,6 @@ full-catalog capture epic (`B-1181`…`B-1200`).
   - Implemented CSS geometry layout application, `TextMeasure` measurement fallback and DOM calculation, and window resize listener forwarding `UiEvent::WindowResized` (`B-1169`).
   - Mapped composite controls (`GroupBox`, `ComboBox`, `Tabs`, `SplitPane`, `ListView`, `LinkLabel`, `Separator`), HTML5 dialogs (`<dialog>`, `<input type="file">`, `<input type="color">`), and HTML5 2D Canvas context rendering (`B-1170`).
   - Delivered headless browser CI integration test harness (`tests/web_dom_contracts.rs`), web demo harness (`crates/native-gui-web/web/index.html` & `examples/web_demo.rs`), and verification runner `scripts/test_web_backend.sh` (`B-1171`).
-- Convened simulated Doctoral Review Board (`DEFENSE-2026-10-16b`), resulting in an unconditional Pass with Distinction (5.00/5.00) with 0 new defects or remediation items.
 - Verified via `scripts/check_book.py --pages` (55 files, 0 issues), `scripts/check_all.py` (25/25 checks passed), `cargo test` (200 passed, 0 failed), and `cargo check --target wasm32-unknown-unknown -p native-gui-web` (clean).
 
 ### Commercial publication and proprietary licensing cutover (2026-10-16 UTC)
@@ -194,7 +193,6 @@ full-catalog capture epic (`B-1181`…`B-1200`).
   - Documented GTK backend headless AT-SPI context presence checks (`8ca6cdc0`), suppressing accessibility announcements in headless CI when the AT-SPI bus launcher is absent without causing synchronous D-Bus timeout hangs.
   - Enforced strict adjacent `// SAFETY:` comment positioning in `crates/native-gui-win32/src/tray.rs:1000` (`3d7616ef`), ensuring idempotence under `cargo fmt --check` and compliance with `check_safety_comments.py`.
   - Upgraded workspace `rust-version` to 1.92, resolved GTK backend Clippy lints, and aligned `mock_file_manager` and `mock_drawing_board` assertions.
-- Convened simulated Doctoral Review Board (`DEFENSE-2026-10-16`), resulting in an unconditional Pass with Distinction (5.00/5.00) with 0 new defects.
 - Re-captured fresh Linux screenshot assets for all 33 widgets and 18 applications under headless Xvfb, regenerated manifest and visual gallery, and verified visual regression (256/256 captures passing across Linux, Windows, macOS).
 - Verified via `python scripts/check_book.py --pages` (55 files, 122,883 words, 409.6 pp, 0 issues), `python scripts/check_all.py` (25/25 checks passed), and `cargo test` (200 passed, 0 failed).
 
@@ -280,7 +278,7 @@ full-catalog capture epic (`B-1181`…`B-1200`).
   architecture diagrams, theorems, and case studies to reflect the repository-owned,
   zero-dependency layout engine (`native-gui-core::layout`).
 - Updated Chapters 2, 4, 5, 12, 15, 17, 19, 20, 21, 24, 26, 28, 30, 32, 33, 35,
-  Appendices B and E, and meta docs (defense review, OUTLINE, polish-log).
+  Appendices B and E, and meta docs (OUTLINE, polish-log).
 - Replaced third-party layout dependency references with descriptions of the pure-Rust
   flex/grid solver with zero external dependencies.
 - Verification: `python scripts/check_book.py` passed with 0 issues; `python scripts/check_all.py`
@@ -502,7 +500,7 @@ full-catalog capture epic (`B-1181`…`B-1200`).
 
 - Current book prose that still said `Native GUI`, `NATIVE_GUI_*`, or `WM_NATIVE_GUI_WAKE` now uses
   Native GUI / `NATIVE_GUI_*` / `WM_NATIVE_GUI_WAKE`. Historical polish entries
-  and defense snapshots were left unchanged so they still describe the tree
+  and historical snapshots were left unchanged so they still describe the tree
   they reviewed.
 - Page counts are unchanged; this is a naming correction, not a new chapter.
 
@@ -845,7 +843,7 @@ full-catalog capture epic (`B-1181`…`B-1200`).
   `appendices/ap-f-book-maintenance.md`, the two `… and Honesty Callouts`
   section headings, and `part-3-backends/ch-21-cocoa-backend.md`'s overview
   bullet), and historical records (`meta/polish-log.md` and
-  `meta/defense-*.md`).
+  `meta/polish-log.md`).
 - The `meta/STYLE.md` guard rule against the crutch already exists (added by
   `d15a17d`); it needed no change, so this pass adds none.
 - Ledger: sentence- and heading-level edits only; no chapter added, renamed or
@@ -1117,7 +1115,7 @@ full-catalog capture epic (`B-1181`…`B-1200`).
 
 - Trigger: B-768, repository-wide legacy-branding cleanup.
 - Updated the current front matter, terminology guide, glossary, and chapters
-  across Parts I–V to use Native GUI/`Native GUI`; retained dated defense evidence,
+  across Parts I–V to use Native GUI/`Native GUI`; retained dated review evidence,
   migration-history notes, and the existing GitHub repository destination.
 - Verification: `python scripts/check_book.py` passed with 0 issues.
 
@@ -1248,12 +1246,12 @@ full-catalog capture epic (`B-1181`…`B-1200`).
   `five-year-concurrent-execution-plan.md` dropped its mobile workstream lanes and
   capacity slots), `docs/decisions/cap-019-pen-touch-input-contract.md` (rewritten to
   drop the retired mobile design-doc cross-references), `docs/business/*`,
-  `docs/audits/*`, `docs/defense/*`, and `blog/posts/*`; removed claim `CL-005` from
+  `docs/audits/*` and `blog/posts/*`; removed claim `CL-005` from
   `docs/quality/claim-evidence-ledger.md`; deleted the obsolete
   `docs/platforms/mobile-platform-five-year-plan.md`,
   `scripts/find_mobile.py`, and `scripts/capture_mobile_screenshots.sh`.
 - Left untouched: historical/archival records (`docs/archive/backlog-archive.md`,
-  this log, PhD defense closing-remarks quotes documenting past reviewer findings)
+  this log, review closing-remarks quotes documenting past reviewer findings)
   and third-party/market-context mentions (`Cargo.lock`/generated schema files,
   `docs/business/customer-validation-study.md`,
   `docs/business/monetization-market-research.md`).

@@ -13,7 +13,7 @@ The test matrix turns vague assertions into deterministic artifacts. It defines 
 - The canvas paint evidence harnesses and why stored scene trees are never render evidence.
 - A worked change trace: walking an API enhancement through the matrix from `L1` to `L4`.
 - The application twin pattern (`gui_*` and `mock_*`) and coverage verification.
-- Formal invariants and doctoral defense theorems: dynamic visibility, multi-root layout isolation, bounded task liveness, and coordinate isomorphism.
+- Formal runtime invariants: dynamic visibility, multi-root layout isolation, bounded task liveness, and coordinate isomorphism.
 - The CI topology: Nextest profiles, JUnit test reporting, and artifact schemas.
 - Operational troubleshooting: resolving `LNK1104` stale process locks and triaging red cells.
 
@@ -382,9 +382,9 @@ The script verifies:
 
 ---
 
-## Formal Invariants and Doctoral Defense Theorems
+## Formal Invariants and Their Realization
 
-In October 2026, the project convened a formal Doctoral Review Board Examination (`docs/defense/phd-defense-review-board-examination-2026-10-02.md`) evaluating heterogeneous native toolkit convergence. The examination audited the mathematical soundness of the unified retained-declarative abstract machine across layout, concurrency, and platform coordinate spaces, formalizing four core theorems:
+The project formalizes four runtime invariants of the unified retained-declarative abstract machine across layout, concurrency, and platform coordinate spaces. Each statement below names the code path and the tests that realize it:
 
 ### Theorem 1: Dynamic Visibility Monotonicity in Layout
 
@@ -532,7 +532,7 @@ When introducing a new operating system target, containerized runtime, or distin
 - `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73/74 Cocoa screenshot examples captured (98.6%); one Vulkan canvas example is unsupported (with native MetalCanvas shipped under B-1155).
 - **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
-- The 2026-10-02 Doctoral Review Board Examination established formal proofs for four runtime invariants: dynamic visibility monotonicity (layout `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, and uniform top-left coordinate isomorphism via `isFlipped`.
+- Four runtime invariants are formalized above: dynamic visibility monotonicity (layout `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, and uniform top-left coordinate isomorphism via `isFlipped`.
 - Operational hygiene guards like `check_stale_target_processes.ps1` and Nextest's `ci` profile eliminate binary locks and flake noise in CI.
 - When an automated test turns red, always follow the four-step triage ladder: shared model → platform compilation → native smoke → visual capture.
 
@@ -553,6 +553,6 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ---
 
-*Sources:* `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `docs/defense/phd-defense-review-board-examination-2026-10-02.md`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
+*Sources:* `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

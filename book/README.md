@@ -129,9 +129,6 @@ book changes with it, in the same session:
 - Revision evidence: [`meta/polish-log.md`](meta/polish-log.md).
 - Automated checks: `python scripts/check_book.py` (structure, skeletons, links,
   outline parity; `--pages` accounting).
-- Review evidence: the board examination and its remediation record in
-  [`meta/defense-examination-2026-09-14.md`](meta/defense-examination-2026-09-14.md)
-  and [`meta/defense-remediation-2026-09-14.md`](meta/defense-remediation-2026-09-14.md).
 
 Corrections should be made directly in the affected chapter, with the source of truth
 being the code, then `docs/reference/widget-reference.md`, exactly as `docs/README.md` defines for
