@@ -60,7 +60,7 @@ flowchart LR
     end
 
     subgraph BUDGET["Budget & Verdict Guard"]
-        BUD["Budget Verification\nSub-150ns dispatch\nSub-1.5ms 10k layout\nPrivate Commit < 3 MiB"]
+        BUD["Budget Verification\n< 100 us 10k mutation\n< 1 ms poll dispatch\nCI gate enforced"]
         PASS["CI Regression Gate\nPass or Fail Verdict"]
     end
 

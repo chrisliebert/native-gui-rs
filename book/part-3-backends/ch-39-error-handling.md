@@ -24,7 +24,7 @@ pub type GuiResult<T> = Result<T, GuiError>;
 All widget creation, attachment, property updates, event dispatch, and layout operations flow through this type:
 
 ```rust
-let btn = ui.create_widget(WidgetSpec::new(WidgetId(1), WidgetKind::Button))?;
+let btn = ui.create(WidgetKind::Button, Some("Click Me"))?;
 ui.set_text(btn, "Click Me")?;
 ```
 
@@ -39,7 +39,7 @@ The `GuiError` enum in `crates/native-gui-core/src/error.rs` contains nine varia
 | Variant | Payload | When Returned | Recommended Handling |
 |---|---|---|---|
 | **`WidgetNotFound`** | `u64` (the invalid `WidgetId`) | Calling any method on an ID not registered in `Ui`, or referencing a widget that was previously destroyed via `Ui::remove`. | **Developer Bug / Stale ID:** Ensure widget IDs are tracked accurately and cleared upon removal. |
-| **`InvalidParentChild`** | `{ parent: u64, child: u64 }` | Attempting an invalid tree hierarchy, such as attaching a top-level `Window` to a child `Button`, or creating cycles. | **Structural Bug:** Verify widget layout composition logic. |
+| **`InvalidParentChild`** | `{ parent: u64, child: u64 }` | Attempting an invalid tree hierarchy (such as attaching a top-level `Window` as a child, or invalid parent kind check). Note that shared `Ui::attach` returns `GuiError::Backend` on cycle detection, while lane-specific hierarchy refusals surface via `InvalidParentChild` (e.g. GTK parent-kind check, TUI ancestor check). | **Structural Bug:** Verify widget layout composition logic. |
 | **`UnsupportedWidget`** | `&'static str` (the operation or kind) | Invoking a property setter on a widget kind that fundamentally does not support it (e.g., calling `set_checked` on a `Label`). | **Type Guard Bug:** Respect `WidgetProperty::applicable_kinds()` before mutating widgets. |
 | **`UnsupportedCapability`** | `String` (capability name) | The widget kind logically supports the feature, but the current backend has not implemented the platform bridge yet. | **Graceful Degradation:** Fall back to alternative styling or disable optional feature. Do not crash. |
 | **`Backend`** | `String` (platform error message) | An underlying OS API call failed at runtime (e.g., Win32 `CreateWindowExW` returned NULL, X11 connection closed). | **Operational Failure:** Log error details and notify user via `AlertDialog` or status bar. |
@@ -179,7 +179,7 @@ When a critical operation fails (such as saving a file in a text editor), catch 
 
 ```rust
 if let Err(e) = document.save_to(&path) {
-    let alert = ui.create_widget(WidgetSpec::new(WidgetId(900), WidgetKind::AlertDialog))?;
+    let alert = ui.create(WidgetKind::AlertDialog, Some("Notice"))?;
     ui.set_text(alert, &format!("Failed to save file: {e}"))?;
     ui.set_alert_level(alert, AlertLevel::Error)?;
     ui.show(alert)?;
@@ -199,7 +199,7 @@ fn test_unsupported_widget_property_rejection() {
     let mut ui = Ui::new(backend);
 
     // Creating a label
-    let label = ui.create_widget(WidgetSpec::new(WidgetId(1), WidgetKind::Label)).unwrap();
+    let label = ui.create(WidgetKind::Label, Some("Label")).unwrap();
 
     // Calling set_checked on a Label MUST return UnsupportedWidget
     let result = ui.set_checked(label, true);
@@ -211,7 +211,7 @@ fn test_widget_not_found_on_deleted_element() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
 
-    let btn = ui.create_widget(WidgetSpec::new(WidgetId(10), WidgetKind::Button)).unwrap();
+    let btn = ui.create(WidgetKind::Button, Some("Button")).unwrap();
     ui.remove(btn).unwrap();
 
     // The widget no longer exists
@@ -223,8 +223,8 @@ fn test_widget_not_found_on_deleted_element() {
 
 ## Summary
 
-- **Errors are typed, explicit, and non-panicking.** Every public method that can fail returns `GuiResult<T>`, keeping UI state coherent.
-- **`GuiError` separates failure tiers.** Structural programming errors (`WidgetNotFound`, `InvalidParentChild`, `UnsupportedWidget`) are caught in development. Capability refusals (`UnsupportedCapability`) are handled via graceful degradation. Runtime errors (`Backend`, `ResourceExhausted`) are captured and surfaced.
+- **Errors are typed, explicit, and non-panicking on invalid input.** Public methods return `GuiResult<T>` rather than unwrapping or aborting, reserving assertions strictly for internal engine contract violations and keeping UI state coherent.
+- **`GuiError` separates failure tiers.** Structural and layout invariant errors (`WidgetNotFound`, `InvalidParentChild`, `UnsupportedWidget`, `InvalidNumericInput`, `InvalidLayoutGeometry`) are caught in development. Capability and layout refusals (`UnsupportedCapability`, `UnsupportedLayoutMode`) are handled via graceful degradation or fallback. Runtime substrate failures (`Backend`, `ResourceExhausted`) are captured and surfaced.
 - **Capability refusals prevent silent bugs.** The library returns `UnsupportedCapability` when an OS bridge is missing, allowing applications to substitute text or alternative styles.
 - **Resource exhaustion is detectable.** Calling `err.is_resource_exhaustion()` flags GDI and window handle depletion before an unrecoverable crash occurs.
 - **MockBackend tests all error paths.** You can verify that invalid IDs, illegal parenting, and mismatched properties are rejected cleanly using headless unit tests.

@@ -27,10 +27,10 @@ proves the difference*.
   repository's `add-widget` workflow: design first, Mock first, native parity,
   examples, tests, documentation.
 - **Chapter 41 — Beyond the Desktop: WebAssembly and the Terminal.** The browser
-  substrate: semantic HTML5 controls, the cooperative `run_web` loop, and the 22
-  widget kinds it maps. Then the terminal lane — an in-development cell-grid backend
-  with no captured evidence yet — and the evidence each lane must produce before the
-  book calls it done.
+  substrate: semantic HTML5 controls, the cooperative `run_web` loop, and the 33
+  widget kinds it maps (with 74/74 screenshot captures). Then the terminal lane —
+  a cell-grid backend (`crates/native-gui-tui`) with 74/74 committed screenshot
+  captures — and the evidence each lane must produce before the book calls it done.
 
 Read Part III if you contribute to a backend, debug platform-specific behavior, or
 review cross-platform claims. Chapters 17 and 18 are required reading either way:

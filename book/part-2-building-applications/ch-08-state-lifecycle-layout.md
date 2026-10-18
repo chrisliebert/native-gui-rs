@@ -319,22 +319,26 @@ gap and content inset (Chapter 19). And because `ui!` is
 tokens rather than at a typed diagnostic. That trade is why `Node` remains the
 dynamic API and the macros are an ergonomic layer over it, not a replacement.
 
-### The Coordinate Space Isomorphism
+### Invariant: Bidirectional Coordinate-Space Projection
 
-A critical complexity in the layout lifecycle is the impedance mismatch between the platform coordinate spaces. `Native GUI` uses a **Strict Logical Pixel** model in its owned layout engine. However:
-- **Win32** uses physical pixels by default and relies on Per-Monitor (v2) DPI awareness — the embedded example manifest declares `dpiAware`/`dpiAwareness` PerMonitorV2 and `Win32Backend::new` applies `SetProcessDpiAwarenessContext` best-effort for library hosts and test binaries, so a window reports the display's DPI (`B-559`) — meaning the `Backend` must scale logical output by the specific `HWND`'s DPI scaling factor at rendering time. Sub-pixel remainders are rounded according to the "Coordinate Space Isomorphism Theorem" to prevent cumulative gap drift.
-- **GTK4** strictly uses logical CSS pixels, so the layout engine's coordinates map 1:1, delegating all physical scaling to the Wayland/X11 compositor.
+A central requirement in the layout and event lifecycle is bridging platform coordinate conventions into a consistent representation. *Native GUI* enforces the **Bidirectional Coordinate-Space Invariant**:
+
+- **Invariant Statement**: Layout computation operates exclusively in logical points $(x_L, y_L)$. When applying geometry to native widgets, positions and dimensions map to native coordinates $(x_N, y_N)$ through the backend scale factor $s = \max(\text{scale\_factor}, 1.0)$. In reverse, pointer input events $(x_N, y_N)$ map back to logical space $(x_L = x_N / s, y_L = y_N / s)$ before delivery to application handlers.
+- **Assumptions**:
+  1. **Win32** uses physical pixels by default and relies on Per-Monitor (v2) DPI awareness — the embedded example manifest declares `dpiAware`/`dpiAwareness` PerMonitorV2 and `Win32Backend::new` applies `SetProcessDpiAwarenessContext` best-effort for library hosts and test binaries, so a window reports the display's DPI (`B-559`) — scaling logical output by `dpi / 96.0` and rounding integer remainders per-control to prevent cumulative gap drift.
+  2. **GTK4** strictly uses logical CSS pixels, so the layout engine's coordinates map 1:1, delegating all physical scaling to the Wayland/X11 compositor.
+  3. **Cocoa** views implement `isFlipped = YES` so that the Cartesian origin $(0, 0)$ is pinned at top-left rather than bottom-left, matching the shared layout model.
+- **Realization & Test Citations**: `Ui::logical_pointer_projection` in `crates/native-gui-core/src/ui.rs`, pointer event normalization in `crates/native-gui/tests/functional_flow.rs`, and AppKit coordinate verification in `crates/native-gui/tests/cocoa_contracts.rs`. B-1020 tracks native-lane pointer conformance.
+
 The layout mapping is one-way at `apply_layout`: user-supplied values such as
 `set_position(x, y)` stay logical, and the backend converts computed geometry to
-its native representation. Pointer input takes the reverse path. Before `Ui`
+its native representation. Pointer input takes the reverse path: before `Ui`
 returns a `PointerDown`, `PointerMove`, or `PointerUp`, it divides the backend's
 coordinates by `max(Backend::widget_scale_factor(widget_id), 1.0)`. Application
 handlers therefore receive widget-local logical pixels (96-DPI), matching the
-space used for layout. The backend method defaults to `1.0`; factors below `1.0`
-are also treated as identity. The public `Ui::logical_pointer_projection` helper
+space used for layout. The public `Ui::logical_pointer_projection` helper
 is for raw positions outside the event stream, not for events that `Ui` already
-normalized. B-1020 tracks native-lane conformance and host-gated evidence; the
-shared event contract does not imply native parity.
+normalized.
 
 > **Platform note.** A few container behaviors are native per lane: GTK containers
 > are `gtk::Box` inside `gtk::ScrolledWindow` (scrolling via `set_container_scroll`),

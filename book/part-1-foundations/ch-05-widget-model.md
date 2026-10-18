@@ -305,14 +305,18 @@ Five properties of the model are worth internalising before you use it:
 
 ## The Extensibility Boundary and Closed-World Soundness
 
-The `WidgetKind` enum is a closed set (currently 33 variants). This is a deliberate, mathematically necessary constraint known as the **Closed-World Soundness Theorem**. If applications could define arbitrary custom widget variants that the `MockBackend` didn't know about, the mock oracle could no longer exhaustively prove property layout, interaction routing, and cross-platform equivalency without false negatives. 
-To preserve the rigorous proof environment:
+The `WidgetKind` enum is a closed set (currently 33 variants). This is a deliberate architectural constraint establishing the **Closed-World Model Invariant**:
+
+- **Statement**: Every widget managed by `Ui<B>` belongs to the closed enumeration `WidgetKind`. The property applicability matrix (`WidgetProperty::applicable_kinds`) and backend trait dispatch are total functions over this domain.
+- **Assumptions**: Applications compose custom user interface components from existing primitives (`WidgetKind::Canvas`, containers) rather than injecting unmanaged platform handles (`HWND`, `GtkWidget*`, `NSView*`) directly into the shared widget tree.
+- **Realization & Test Citations**: Compile-time pattern matching in `crates/native-gui-core/src/widgets.rs`, access role derivation in `crates/native-gui-core/src/access.rs`, and the functional test suite in `crates/native-gui/tests/functional_flow.rs` (`functional_all_widget_kinds_create_attach_show`, `functional_setter_guard_matrix_follows_applicability_table`), which verifies lifecycle and guard behavior across every variant.
+
 1. Native-rendered custom controls must be composed of existing primitives (Canvas, Containers) rather than FFI-injected custom HWNDs/GObjects.
 2. An escape hatch exists only through the advanced `BackendCapabilities` extension traits (Chapter 28) for explicitly non-portable, unsafe extensions.
 
-## BiDi Shaping and Typography Isomorphism
+## BiDi Shaping and Platform Typography Delegation
 
-While the owned layout engine computes strict logical bounding boxes, complex text shaping (ligatures, Bidirectional/BiDi reordering, grapheme clustering) is delegated to the native platform (DirectWrite on Win32, Pango on GTK4, CoreText on Cocoa). The mathematical contract lacks a **BiDi Shaping Isomorphism**: without a unified text-measurement boundary in the shared model, line-breaks and cursor-selection offsets inevitably diverge between the logical layout tree and the physical native surface. The framework must implement a unified text-shaping metric abstraction (e.g., a `TextMeasure` trait interface) to guarantee rendering parity.
+While the owned layout engine computes strict logical bounding boxes, complex text shaping (ligatures, Bidirectional/BiDi reordering, grapheme clustering) is delegated to the native platform (DirectWrite on Win32, Pango on GTK4, CoreText on Cocoa). Without a dedicated software font-rasterization engine in the shared core, cross-platform text metrics rely on platform font measurement via `Backend::natural_size`. Text selection bounds and line breaking follow native platform text rules rather than a shared software rasterizer.
 
 At the tracked version the shared model, its rules, its events, and the deterministic
 Mock reference are in place, and all three native lanes compose the real control: Win32

@@ -20,20 +20,20 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `Label` | Static text | `set_text`, `set_background_color`, `set_tooltip` | — | `STATIC` / `Label` / `NSTextField` (non-editable) |
 | `Button` | Push button | `set_text`, `set_enabled`, `set_icon` (stock art beside the label) | `Clicked` (also via `activate`) | `BUTTON` / `Button` / `NSButton` |
 | `Checkbox` | Boolean toggle | `set_checked`, `set_text` | `Toggled` | `BUTTON (BS_AUTOCHECKBOX)` / `CheckButton` / `NSButton` |
-| `RadioButton` | Grouped exclusive choice | `set_checked`, `set_group_name` | `Toggled` | `BUTTON (BS_AUTORADIOBUTTON)` / `CheckButton` (radio) / `NSButton` (radio) |
+| `RadioButton` | Grouped exclusive choice | `set_checked` (grouping is creation-time via `WidgetSpec::with_group_name`) | `Toggled` | `BUTTON (BS_AUTORADIOBUTTON)` / `CheckButton` (radio) / `NSButton` (radio) |
 | `Slider` | Continuous value | `set_range`, `set_step`, `set_value` | `ValueChanged` | `msctls_trackbar32` / `Scale` / `NSSlider` |
 | `SpinBox` | Numeric stepper | `set_range`, `set_step`, `set_value` | `ValueChanged` | `msctls_updown32`+`EDIT` / `SpinButton` / `NSStepper`+field |
-| `ProgressBar` | Task progress | `set_range`, `set_value` | `ProgressChanged` (app-driven) | `msctls_progress32` / `ProgressBar` / `NSProgressIndicator` |
+| `ProgressBar` | Task progress | `set_range`, `set_value` | — (ProgressChanged is reserved vocabulary; no backend emitter yet) | `msctls_progress32` / `ProgressBar` / `NSProgressIndicator` |
 | `Separator` | Visual divider | (size via `set_size`) | — | `STATIC (SS_ETCHED*)` / `Separator` / `NSBox` |
 | `GroupBox` | Labeled frame | `set_text` | — | `BUTTON (BS_GROUPBOX)` / `Frame` / `NSBox` |
 | `Tabs` | Page switcher | `set_tab_items`, `set_selected_index` | `SelectionChanged` | `SysTabControl32` / `Notebook` / `NSTabView` |
-| `Image`‡ | Bitmap display | `set_image_source`, `set_image_fit`† | — | `STATIC (SS_BITMAP)` / `Picture` / `NSImageView` |
-| `DatePicker` | Date entry | `set_date_value` | `DateChanged` | `DATETIMEPICK_CLASS` / `Entry` (formatted) / `NSDatePicker` |
+| `Image`‡ | Bitmap display | `set_image_source`, `set_image_fit`† | `Clicked`, `Activated` | `STATIC (SS_BITMAP)` / `Picture` / `NSImageView` |
+| `DatePicker` | Date entry | `set_date_value` | `DateChanged` | `DATETIMEPICK_CLASS` / `MenuButton`+`Calendar` popover / `NSDatePicker` |
 | `Calendar` | Calendar-view date selection | `set_calendar_selected_dates`, `set_calendar_bounds`, `set_calendar_first_day_of_week`, `set_calendar_selection_mode` | `CalendarDateSelected`, `CalendarMonthChanged` | `MONTHCAL_CLASS` (`SysMonthCal32`) / `Calendar` / `NSDatePicker` (calendar mode) |
 | `LinkLabel` | Hyperlink text | `set_text`, `set_link_url` | `LinkActivated` | `SysLink`-class / `LinkButton` / `NSButton` (link style) |
 | `TextInput` | Single-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged`, `TextSubmitted` | `EDIT` (subclassed for Enter) / `Entry` / `NSTextField` |
 | `TextArea` | Multi-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged` | `EDIT (ES_MULTILINE)` / `TextView`+`ScrolledWindow` / `NSTextView` |
-| `RichText` | Editable text with styled runs and inline images | `set_text`, `set_rich_text_runs`, `set_rich_text_images`, `set_monospace` | `TextChanged`, `TextSubmitted` | `RichEdit` / `TextView` (rich tags) / `NSTextView` (attributed string) |
+| `RichText` | Editable text with styled runs and inline images | `set_text`, `set_rich_text_runs`, `set_rich_text_images`, `set_monospace` | `TextChanged`, `FilesDropped`, `UrlsDropped`, `TextDropped` | `RichEdit` / `TextView` (rich tags) / `NSTextView` (attributed string) |
 | `ComboBox` | Choice from list | `set_data_list_items`, `set_selected_index` | `SelectionChanged` | `COMBOBOX` / `DropDown` / `NSPopUpButton` |
 | `DataList` | Simple list | `set_data_list_items`, `set_selected_index`, `set_selected_indices`, `set_row_drag` | `SelectionChanged`, `MultiSelectionChanged`, `Activated`, `DragStarted`/`Dropped` | `LISTBOX` / `ListBox` / `NSTableView`-class |
 | `ListView` | Multi-column list | as `DataList` + `set_list_columns`/`set_list_rows` | as `DataList` | `SysListView32` (`WC_LISTVIEWW`) / `ListBox` (multi-column) / `NSTableView` |

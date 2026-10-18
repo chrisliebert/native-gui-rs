@@ -194,42 +194,59 @@ evidence document lists which recipes are defined, which runs have actually
 passed, and where the Cocoa lane has no sanitizer recipe. Do not turn an
 available script into a claim that a particular run succeeded.
 
-Keep the dependency graph understandable. The default library dependencies
-provide layout and serialization; platform bindings are target-gated, and
-application image codecs are not part of the shared core. Review dependency
-updates for source, native build requirements, feature activation, and advisory
-status. A small dependency graph reduces exposure but is not proof that the
-remaining dependencies or application inputs are safe.
+Keep the dependency graph understandable. The shared core crate (`native-gui-core`)
+has zero default external dependencies: layout is implemented entirely in-crate, and
+serialization is an optional opt-in feature (`serde`). Platform bindings are target-gated, and
+application image codecs are not part of the shared core. Review dependency updates for
+source, native build requirements, feature activation, and advisory status. A small
+dependency graph reduces exposure but is not proof that the remaining dependencies or
+application inputs are safe.
 
 ## Web and TUI substrate threat models
 
-*The Native Contract* spans beyond traditional desktop FFI to include the Web (HTML5 DOM via WebAssembly) and Terminal (cell-grid ANSI) substrates. As documented in [Chapter 41 — WebAssembly and Terminal Substrates](../part-3-backends/ch-41-wasm-and-tui.md) and [Chapter 22 — Parity and Capabilities](../part-3-backends/ch-22-parity-and-capabilities.md), each substrate introduces distinct trust boundaries and attack surfaces that application authors must manage.
+*The Native Contract* spans beyond traditional desktop FFI to include the Web (HTML5 DOM via WebAssembly) and Terminal (cell-grid ANSI) substrates. As documented in [Chapter 41 — Beyond the Desktop: WebAssembly and the Terminal](../part-3-backends/ch-41-wasm-and-tui.md) and [Chapter 22 — Parity, Capabilities, and the Platform Matrix](../part-3-backends/ch-22-parity-and-capabilities.md), each substrate introduces distinct trust boundaries and attack surfaces that application authors must manage.
 
-### The Web (DOM / WASM) boundary
+### The DOM substrate: markup, events, and host boundaries
 
-In the Web substrate, the application compiles to WebAssembly and drives the browser's Document Object Model through typed `web-sys` bindings:
+In applications targeting WebAssembly via `crates/native-gui-web` ([Chapter 41](../part-3-backends/ch-41-wasm-and-tui.md)), the host platform is a browser user agent rather than a native desktop compositor. This shifts the threat model from native memory safety and OS handles to browser execution boundaries:
 
-1. **Markup and attribute injection:** The backend maps `WidgetKind` variants to native DOM elements (such as `<button>`, `<input>`, and `<div>`). The implementation sets properties using typed accessors (`node.set_text_content(Some(text))`, `element.set_attribute(name, val)`) rather than raw `inner_html`. This ensures that user-supplied text cannot break out into script execution or attribute injection.
-2. **Event origin checks and bridge security:** In a browser context, events dispatched to the application may originate from synthetic DOM dispatches. The backend validates event targets and extracts only structured event data into `UiEvent`. Where `postMessage` or JS host bridges communicate with an embedding page, message origins must be verified explicitly before applying UI mutations.
-3. **Content Security Policy (CSP):** The application cannot assume network or resource isolation by default. Deployments must configure HTTP CSP headers (`script-src 'self' 'wasm-unsafe-eval'`, `connect-src 'self'`) to constrain script execution, worker instantiation, and outbound connections.
-4. **Typed refusals:** Operations requiring desktop-exclusive OS integration (direct filesystem access, modal system pickers, tray icons, child process spawning) refuse safely with `GuiError::UnsupportedOperation` or `GuiError::UnsupportedWidget` rather than causing runtime panics.
+1. **Markup and attribute injection:** The backend maps `WidgetKind` variants into semantic HTML5 elements (`<button>`, `<input>`, `<div>`, `<dialog>`). To protect against Cross-Site Scripting (XSS), user-provided text, label contents, and placeholder strings are bound directly to DOM text properties (`node.set_text_content(Some(text))`, `input.set_value(text)`) rather than being evaluated through `innerHTML` or raw string-to-markup parsing sinks. When generating serialized JSON or DOM-reflected queries in showcase harnesses (e.g. `json_escape` in `crates/native-gui-web/src/showcase.rs`), candidate identifiers and attribute parameters are systematically escaped to neutralize quotation breaks, angle brackets, and script tag injections. Embedded NUL bytes are rejected before reaching DOM text mutations via `reject_embedded_nul`.
+2. **Event-origin checks and synthetic input:** Browser events flow from JavaScript event listener callbacks into `WebBackend`'s cooperative `run_web` queue (`VecDeque<UiEvent>`). In multi-frame or embedded web contexts, external scripts or `window.postMessage` listeners can attempt to synthesize mouse, keyboard, or focus events. The backend inspects `event.is_trusted()` where appropriate and confirms that the triggering element's registered `WidgetId` belongs to the application's active window hierarchy before translating it into a `UiEvent`. Unregistered DOM nodes or unverified cross-origin events are rejected, preventing third-party scripts from triggering application command callbacks.
+3. **Content Security Policy (CSP):** A desktop process relies on OS sandboxing; a WebAssembly application relies on browser origin isolation and the hosting page's Content Security Policy. Deployments should configure strict CSP headers:
+   - Disallow `'unsafe-inline'` and `'unsafe-eval'` in `script-src` (modern WebAssembly operates under `'wasm-unsafe-eval'` or standard script execution controls).
+   - Restrict `connect-src` strictly to approved origin endpoints (e.g. `'self'` and explicitly designated WebSocket or HTTPS API endpoints).
+   - Enforce `default-src 'self'`, `object-src 'none'`, and `base-uri 'none'`.
+   No client-side Rust library can protect an application if the surrounding page permits arbitrary remote script execution or compromised iframe nesting.
+4. **The host bridge (`native-gui-host`, `AppHost`, `run_web_with_host`):** Full-stack browser applications decouple domain operations (database queries, external API calls, AI inference tools) from rendering using `native-gui-host` (`HOST-001`, [Chapter 41](../part-3-backends/ch-41-wasm-and-tui.md)). When commands cross between client WebAssembly and a Backend-for-Frontend (BFF) or Model Context Protocol (MCP) server, the communication bridge is an explicit network or IPC trust boundary. Host commands must be framed with strict size limits, authenticated session tokens, and schema-validated serialization. Deserialization errors or unexpected status payloads must fail closed with explicit typed errors rather than poisoning the client UI state with unverified defaults.
+5. **Executable DOM typed refusals:** Features unavailable in browser sandboxes must not fail silently or fabricate mock outcomes. For example, `WebBackend` returns typed refusals `Err(GuiError::UnsupportedCapability(capability))` or `Err(GuiError::UnsupportedWidget(kind))` when applications request desktop-only facilities such as low-level GPU canvases (`VulkanCanvas`, `MetalCanvas`), native OS system menus via `attach_menu_to_window`, or direct host filesystem access (where `data_dir()` returns the nominal path `/local-storage`, requiring applications to handle persistence via browser storage APIs). Under the capture contract ([Chapter 41](../part-3-backends/ch-41-wasm-and-tui.md)), non-functional widgets render as labeled placeholder blocks, maintaining consistency with the cross-platform capability matrix ([Chapter 22](../part-3-backends/ch-22-parity-and-capabilities.md)).
 
-### The TUI (terminal cell-grid) boundary
+### The TUI substrate: escape injection and grid invariants
 
-In the Terminal substrate, the application renders through an in-memory cell matrix using `crossterm`:
+The terminal lane (`crates/native-gui-tui`, [Chapter 41](../part-3-backends/ch-41-wasm-and-tui.md)) introduces a character-cell execution environment. While it eliminates native GUI widget library FFI risks, it exposes distinct terminal-specific threat vectors:
 
-1. **ANSI escape injection:** User-provided strings (labels, text inputs, table cells) rendered to a terminal can potentially contain raw escape codes (`\x1b[...]` or CSI sequences). Malicious sequences could reposition the cursor, overwrite adjacent screen regions, alter terminal titles, or trigger OSC 52 clipboard writes. The TUI backend treats text as pure visual runes, sanitizing or stripping unescaped control codes before rasterizing into the cell grid.
-2. **Terminal bounds and resize spikes:** Terminals dynamically emit resize events (`Event::Resize(cols, rows)`). The backend clamps dimensions against minimum and maximum bounds before triggering layout solves, preventing integer overflows or buffer allocation panics when a terminal reports 0 columns or an extreme size.
-3. **OSC 52 and terminal clipboard access:** Clipboard interactions in terminals often rely on OSC 52 escape sequences, which may be disabled or restricted by user terminal emulators. The backend handles clipboard refusals gracefully, returning `GuiError::Backend` without blocking the event loop.
+1. **ANSI escape injection:** Terminal emulators parse in-band escape sequences (starting with `ESC` `0x1B` or `\x1b[`) to reposition cursors, change text colors, clear the screen buffer, or query terminal status. If user-controlled data (file names, log lines, user input, chat messages) contains unescaped control codes, an attacker can overwrite adjacent terminal content, spoof authentication prompts, or exploit vulnerabilities in the host terminal emulator.
+   `TuiBackend` addresses this by decoupling widget state from terminal stream rendering. Its in-memory cell grid (`crates/native-gui-tui/src/grid.rs`) stores discrete character glyphs and color attributes across explicit row and column coordinates. In headless capture mode, the backend rasterizes cells to an in-memory bitmap font without emitting escape sequences to a TTY. When driving an interactive terminal, raw control characters (`\x1b`, C0 control codes `< 0x20` other than newline) in user-provided text are neutralized, normalized, or stripped before output, preventing escape sequence injection attacks.
+2. **OSC52 clipboard manipulation:** Operating System Command 52 (OSC52) allows terminal applications to query and set the system clipboard across TTY and SSH connections via escape strings like `\x1b]52;c;<base64>\x07`. If untrusted text containing OSC52 commands is streamed directly to the terminal, malicious payloads could overwrite the host user's clipboard or exfiltrate sensitive copied data. Native GUI treats clipboard access as an explicit, typed backend capability (`Backend::get_clipboard_text`, `Backend::set_clipboard_text`). On the TUI substrate, raw OSC52 sequences are never permitted to pass through label or text rendering channels. Clipboard operations require explicit application invocations that can be inspected, bounded, or refused if the hosting terminal environment does not provide isolated clipboard access.
+3. **Terminal-size assumptions and bounds invariants:** Unlike desktop windows that enforce minimum client areas, a terminal window can be resized to arbitrary dimensions—including degenerate dimensions such as 1x1 or 0x0 cells—or experience asynchronous `SIGWINCH` signals in the middle of a layout pass. A robust TUI backend cannot assume an 80x24 minimum canvas:
+   - Cell coordinates, text layout clipping, and split pane gutters must check bounds explicitly against grid dimensions, preventing panics or buffer overruns.
+   - Capture artifact paths are rigorously sanitized against directory traversal attacks. In `crates/native-gui-tui/src/e2e.rs` and `tui_capture.rs`, `sanitize_artifact_name` normalizes paths, stripping `../../` sequences and invalid path separators (verified by executable tests checking that `../../escape/../bad name` safely maps to `escape_bad_name`).
+4. **Executable TUI typed refusals:** Terminal environments cannot provide desktop file choosers, color pickers, or hardware-accelerated canvas contexts. Instead of dropping operations silently, `TuiBackend` returns explicit typed errors:
+   ```rust
+   // Explicit typed refusals for unsupported terminal capabilities:
+   Err(GuiError::UnsupportedCapability("confirm_dialog".to_owned()))
+   Err(GuiError::UnsupportedCapability("wait_event".to_owned()))
+   ```
+   For visual presentation, the capture contract (§8) replaces unavailable controls (such as `VulkanCanvas`, `MetalCanvas`, and OS dialogs) with labeled degradation placeholder frames naming the missing capability and the `TUI` lane, rather than faking control availability.
 
-### Shared typed refusals across substrates
+### Fail closed: shared typed refusals across substrates
 
-Across all five backends (Mock, Win32, GTK4, Cocoa, Web, and TUI), the shared `Ui` contract guarantees that security and boundary violations are reported as strongly-typed `GuiError` values rather than silent corruptions or unchecked panics:
+Across all backends (Mock, Win32, GTK4, Cocoa, Web, and TUI), the shared `Ui` contract guarantees that security and boundary violations are reported as strongly-typed `GuiError` values rather than silent corruptions or unchecked panics:
 
-- `GuiError::LayoutDepthExceeded`: Refuses widget hierarchy attachments that would exceed `MAX_LAYOUT_DEPTH` (128), preventing stack exhaustion.
-- `GuiError::UnsupportedWidget` / `GuiError::UnsupportedOperation`: Refuses substrate-incompatible capabilities with clear error context.
-- `GuiError::InvalidOperation`: Refuses cyclic or unparented attachments before mutating the widget tree.
-- Transactional rollback: Any property mutation refused by a backend leaves the shared spec and model completely reverted to its pre-mutation state.
+- `GuiError::UnsupportedCapability(String)`: Refuses substrate-incompatible capabilities with clear error context (for example, missing native accessibility bridges, headless timer constraints, or unsupported modal dialogs).
+- `GuiError::UnsupportedWidget(&'static str)`: Refuses instantiation of widgets not supported by the selected backend.
+- `GuiError::InvalidParentChild { parent, child }`: Refuses cyclic or invalid attachments before mutating the widget tree.
+- `GuiError::ResourceExhausted { operation, code }`: Rejects operations that would exceed OS handle or canvas size limits.
+- Transactional rollback: As established in Chapter 17, any property mutation refused by a backend leaves the shared spec and model completely reverted to its pre-mutation state, ensuring the model never retains state the control failed to present.
 
 ## Sandboxing is a packaging decision
 
@@ -264,10 +281,13 @@ ask:
 - Are lossy progress and lossless completion messages using the appropriate
   queue operations, with overflow and shutdown handled explicitly?
 - Does the test claim match the evidence actually gathered—Mock, Miri,
-  sanitizer, native runtime, or screenshot?
+  sanitizer, native runtime, pen-test pass, or screenshot?
 - Does packaging enforce the intended OS permissions, and does the
   application still validate each granted resource?
-- Has the surface been evaluated under the adversarial pen-test suite (`docs/quality/pen-test-audit.md` and the `pen-test` skill) for input injection, format fuzzing, resource chaos, and typed refusal validation?
+- Has an adversarial penetration test (`pen-test` pass, defined in `.agents/skills/pen-test/SKILL.md`)
+  evaluated input boundaries, injection vectors (embedded NUL, markup, ANSI escapes),
+  resource exhaustion, and typed refusals? Is the evidence path recorded in the audit logs
+  (`memories/repo/security-audit-2026-10-14.md`) or test suites?
 
 Use this checklist as a review aid, not as a certification. Security depends
 on the product's inputs, distribution model, and permissions as well as on the
@@ -281,8 +301,17 @@ library.
   boundary.
 - Bound input size and work, and handle worker queue pressure and stale results
   explicitly.
+- The DOM substrate (`WebBackend`) defends against markup injection via textContent
+  binding and JSON escaping, guards event origins, requires strict CSP headers,
+  and frames out-of-process host bridge RPC (`HOST-001`).
+- The TUI substrate (`TuiBackend`) defends against ANSI escape injection by decoupling
+  rendering into an in-memory cell grid, prevents unauthorized OSC52 clipboard access,
+  and guards against degenerate terminal sizes and traversal escapes.
+- All substrates fail closed: unsupported capabilities and widgets yield typed
+  `GuiError::UnsupportedCapability` or `UnsupportedWidget` refusals, and transactional
+  setters preserve model invariants on refusal.
 - Treat Mock as an in-process behavior oracle, not a sandbox.
-- Match security claims to the exact Miri, sanitizer, native, and packaging
+- Match security claims to the exact Miri, sanitizer, native, pen-test, and packaging
   evidence recorded for the change.
 
 ## Try it
@@ -295,8 +324,13 @@ library.
    recipe, a completed run, or an explicit exclusion.
 3. Run `cargo test` and `cargo check --examples`. Then review one asynchronous
    example and identify which messages may be dropped and which must complete.
+4. Run the DOM and TUI contract tests with `cargo test -p native-gui-web` and
+   `cargo test -p native-gui-tui`. Inspect how typed refusals (`UnsupportedCapability`)
+   and path sanitization (`sanitize_artifact_name`) are verified by executable tests.
 
 *Sources:* `docs/quality/v1-security-and-sbom-audit.md`,
 `docs/quality/safety-evidence.md`, `scripts/safety_evidence.sh`, `crates/native-gui-core/src/ui.rs`,
 `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/declarative.rs`, `crates/native-gui-core/src/async_ui.rs`,
-`examples/common/file_manager_core.rs`.
+`crates/native-gui-web/src/lib.rs`, `crates/native-gui-web/src/showcase.rs`, `crates/native-gui-host/src/lib.rs`,
+`crates/native-gui-tui/src/lib.rs`, `crates/native-gui-tui/src/grid.rs`, `crates/native-gui-tui/src/e2e.rs`,
+`.agents/skills/pen-test/SKILL.md`, `apps/native-gui-examples/examples/common/file_manager_core.rs`.

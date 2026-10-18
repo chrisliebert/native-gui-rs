@@ -82,11 +82,9 @@ fixed ordering you can rely on:
    to `update`.
 4. On `AppFlow::Exit` or window close: call `finish`, tear down, return.
 
-Nothing in that list mentions a platform. The same four steps run on every lane;
-only step 1 differs, and it is compiled once per build.
+On desktop and headless lanes (Win32, GTK4, Cocoa, and Mock), the same four steps run synchronously in a blocking loop until the window closes or `AppFlow::Exit` is returned; only step 1 differs, compiled once per build. The WebAssembly substrate (`crates/native-gui-web`) scopes out this blocking lifecycle: because browsers forbid blocking the UI thread, `app::run` on wasm32 mounts the DOM hierarchy, installs a cooperative `requestAnimationFrame` callback to drain queued events, and returns control immediately to the browser runtime (Chapter 41).
 
-> **Honesty.** `run` drives a *blocking* desktop event loop. Application lifecycle and
-> backgrounding remain the responsibility of the host application.
+> **Honesty.** On desktop lanes, `run` drives a *blocking* native event loop (`Ui::run_until_closed`). On WebAssembly, `app::run` registers a cooperative frame pump and returns before application exit. Application lifecycle and backgrounding remain the responsibility of the host application.
 
 ## Typed routing with `Routes<M>`
 

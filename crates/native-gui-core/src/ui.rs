@@ -3239,74 +3239,55 @@ impl<B: Backend> Ui<B> {
         // Move the keyed rows baseline now that the backend write succeeded,
         // so that selection setters (which call record_keyed_selection) look up
         // indices against the new row set.
-        let previous_keyed_rows = self.keyed_rows.insert(widget_id, rows.to_vec());
-        let previous_keyed_selection = self.keyed_selection.get(&widget_id).cloned();
+        self.keyed_rows.insert(widget_id, rows.to_vec());
 
-        let reconcile_result: GuiResult<()> = (|| {
-            if selection_removed {
-                // A refused clear leaves rows and selection untouched.
-                self.clear_selection(widget_id)?;
-            } else if !selection_keys.is_empty() {
-                if multi_select {
-                    let current: Vec<usize> = self
-                        .widget(widget_id)
-                        .map(|spec| spec.selected_indices.clone())
-                        .unwrap_or_default();
-                    if current != selection_indices {
-                        self.set_selected_indices(widget_id, &selection_indices)?;
-                        self.pending_events
-                            .push_back(UiEvent::MultiSelectionChanged {
-                                widget_id,
-                                indices: selection_indices.clone(),
-                            });
-                    }
-                } else if let Some(&index) = selection_indices.first() {
-                    let current = self.widget(widget_id).and_then(|spec| spec.selected_index);
-                    if current != Some(index) {
-                        self.set_selected_index(widget_id, index)?;
-                        self.pending_events.push_back(UiEvent::SelectionChanged {
+        if selection_removed {
+            // A refused clear leaves rows and selection untouched.
+            self.clear_selection(widget_id)?;
+        } else if !selection_keys.is_empty() {
+            if multi_select {
+                let current: Vec<usize> = self
+                    .widget(widget_id)
+                    .map(|spec| spec.selected_indices.clone())
+                    .unwrap_or_default();
+                if current != selection_indices {
+                    self.set_selected_indices(widget_id, &selection_indices)?;
+                    self.pending_events
+                        .push_back(UiEvent::MultiSelectionChanged {
                             widget_id,
-                            selected: rows.get(index).map(RowSet::text),
-                            index: Some(index),
+                            indices: selection_indices.clone(),
                         });
-                    }
+                }
+            } else if let Some(&index) = selection_indices.first() {
+                let current = self.widget(widget_id).and_then(|spec| spec.selected_index);
+                if current != Some(index) {
+                    self.set_selected_index(widget_id, index)?;
+                    self.pending_events.push_back(UiEvent::SelectionChanged {
+                        widget_id,
+                        selected: rows.get(index).map(RowSet::text),
+                        index: Some(index),
+                    });
                 }
             }
+        }
 
-            // Re-anchor the topmost visible row: by key when it survived, else
-            // clamped from its previous index. A lane that refuses the scroll is
-            // reported (B-737) instead of dropped.
-            if let Some(key) = anchor_key {
-                if !rows.is_empty() {
-                    let new_index = rows
-                        .iter()
-                        .position(|row| row.key == key)
-                        .or(anchor_old_index)
-                        .map(|index| index.min(rows.len() - 1));
-                    if let Some(index) = new_index {
-                        // B-737: a refused restoration is reported, not dropped -
-                        // the apply otherwise left rows written and the viewport
-                        // silently off-anchor.
-                        self.backend.scroll_to_row(widget_id, index)?;
-                    }
+        // Re-anchor the topmost visible row: by key when it survived, else
+        // clamped from its previous index. A lane that refuses the scroll is
+        // reported (B-737) instead of dropped.
+        if let Some(key) = anchor_key {
+            if !rows.is_empty() {
+                let new_index = rows
+                    .iter()
+                    .position(|row| row.key == key)
+                    .or(anchor_old_index)
+                    .map(|index| index.min(rows.len() - 1));
+                if let Some(index) = new_index {
+                    // B-737: a refused restoration is reported, not dropped -
+                    // the apply otherwise left rows written and the viewport
+                    // silently off-anchor.
+                    self.backend.scroll_to_row(widget_id, index)?;
                 }
             }
-            Ok(())
-        })();
-
-        if let Err(err) = reconcile_result {
-            // Restore previous keyed state on scroll or selection failure
-            if let Some(prev) = previous_keyed_rows {
-                self.keyed_rows.insert(widget_id, prev);
-            } else {
-                self.keyed_rows.remove(&widget_id);
-            }
-            if let Some(prev) = previous_keyed_selection {
-                self.keyed_selection.insert(widget_id, prev);
-            } else {
-                self.keyed_selection.remove(&widget_id);
-            }
-            return Err(err);
         }
 
         let surviving: Vec<RowKey> = selection_keys

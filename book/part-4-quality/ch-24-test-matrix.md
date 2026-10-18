@@ -121,14 +121,17 @@ The repository maps platform targets and backends to canonical cell identifiers 
 | `MATRIX-007` | macOS 14 / Apple Silicon | Cocoa | `cocoa-backend` | `L0`–`L4` | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`<br/>`cargo test --features cocoa-backend --test cocoa_contracts`<br/>`cargo check --examples --features cocoa-backend`<br/>`bash scripts/capture_macos_screenshots.sh`<br/>`python scripts/update_screenshot_gallery.py --verify` | JUnit XML<br/>`docs/screenshots/macos/**/*.png`<br/>`docs/screenshots/manifest.json` | **Live** (`L0` compile, `L1` unit, `L2` functional, `L3` live AppKit contracts & window smoke, `L4` 73/74 captures (98.6%); one unsupported Vulkan canvas cell, native MetalCanvas shipped) |
 
 Two lanes sit outside that numbered set. The WebAssembly lane has contract-level
-evidence but no `MATRIX` cell: `cargo test -p native-gui-web` runs its host suite,
+evidence: `cargo test -p native-gui-web` runs its host suite,
 `cargo check --target wasm32-unknown-unknown -p native-gui-web --tests --example
 web_demo` is its `L0` gate, and `scripts/test_web_backend.sh` adds a browser suite when
-`wasm-pack` is installed. Its screenshot lane is marked *in development* at 18 of 74
-manifest entries. The terminal (TUI) lane has an in-development crate and a capture contract, but no
-numbered test cell, headless runner, or captures. Epic `B-1181` tracks both gaps through `B-1200`; until `B-1200`'s CI capture
-cell lands, treat Web and TUI evidence as local lanes rather than matrix rows. Chapter
-41 documents the Web backend and the terminal plan.
+`wasm-pack` is installed. Its screenshot lane has 74 of 74 manifest entries captured
+(`docs/screenshots/manifest.json`, SHA-256 `4e9c07095ef871aad3a12db6f07ccc573ece3c449737949d0e570110c3d0d450`).
+The terminal (TUI) lane (`crates/native-gui-tui`) similarly delivers 74 of 74 committed captures
+via `scripts/capture_tui_screenshots.sh`. Both lanes are verified in CI by the dedicated
+`screenshot-capture` workflow job (`B-1200`), joining the desktop captures (macOS 73/74,
+Windows 72/74, Linux 71/74). Until dedicated execution cells are numbered in the matrix table,
+treat Web and TUI runtime verification as specialized capture and contract lanes. Chapter
+41 documents the Web backend and the terminal architecture.
 
 
 The GTK contract suite also covers the Notepad resize path: its mapped client
@@ -386,7 +389,7 @@ The script verifies:
 
 The project formalizes four runtime invariants of the unified retained-declarative abstract machine across layout, concurrency, and platform coordinate spaces. Each statement below names the code path and the tests that realize it:
 
-### Theorem 1: Dynamic Visibility Monotonicity in Layout
+### Invariant 1: Dynamic Visibility Monotonicity in Layout
 
 Let $G = (V, E)$ be the retained widget tree with layout root $r \in V$. Let $\mathcal{T} : V \to \text{LayoutNode}$ be the bijective embedding into the layout graph. Let $v : V \to \{\text{true}, \text{false}\}$ denote explicit widget visibility (`Ui::show` / `Ui::hide`).
 
@@ -394,39 +397,39 @@ Let $G = (V, E)$ be the retained widget tree with layout root $r \in V$. Let $\m
 A node $u \in V$ is effectively visible, denoted $\mathcal{V}(u) = \text{true}$, if and only if every ancestor on the path to root $r$ is explicitly visible:
 $$ \mathcal{V}(u) \iff \bigwedge_{w \in \operatorname{Path}(r, u)} v(w) $$
 
-**Theorem 1.1 (Zero-Area Bounding and Non-Displacement):**
+**Invariant 1.1 (Zero-Area Bounding and Non-Displacement):**
 Under `Ui::compute_layout`, if $\mathcal{V}(u) = \text{false}$, then:
 $$ \operatorname{Area}(\operatorname{Box}(u)) = \operatorname{Width}(u) \times \operatorname{Height}(u) = 0 $$
 and node $u$ contributes zero displacement to any adjacent sibling $w \in \operatorname{Siblings}(u)$ along the container's primary layout axis:
 $$ \operatorname{Offset}_{\text{axis}}(w) = \sum_{k < w, \, \mathcal{V}(k) = \text{true}} \left(\operatorname{Size}_{\text{axis}}(k) + \operatorname{Gap}\right) $$
 
-*Proof and Realization (B-657):* In `crates/native-gui-core/src/ui.rs`, `Ui::is_effectively_hidden` recursively evaluates the ancestor chain. When $\mathcal{V}(u) = \text{false}$, the layout engine sets `display: Display::None`. By the flexbox specification, nodes with `Display::None` generate no layout box and contribute zero dimension to the parent flex stream. In `Ui::compute_layout`, effective visibility clamps dimensions to $(0, 0)$ and suppresses child frame emission, eliminating ghost spacing and sibling displacement.
+*Realization and Verification (B-657):* In `crates/native-gui-core/src/ui.rs`, `Ui::is_effectively_hidden` recursively evaluates the ancestor chain. When $\mathcal{V}(u) = \text{false}$, the layout engine sets `display: Display::None`. By the flexbox specification, nodes with `Display::None` generate no layout box and contribute zero dimension to the parent flex stream. In `Ui::compute_layout`, effective visibility clamps dimensions to $(0, 0)$ and suppresses child frame emission, eliminating ghost spacing and sibling displacement.
 
-### Theorem 2: Disjoint Multi-Root Layout Isolation
+### Invariant 2: Disjoint Multi-Root Layout Isolation
 
 Let $R \subset V$ be the set of registered layout roots in `Ui::layout_roots` (`HashSet<WidgetId>`). Let $T(r) = (V_r, E_r)$ denote the subtree rooted at $r \in R$.
 
-**Theorem 2.1 (Subtree Disjointness Invariant):**
+**Invariant 2.1 (Subtree Disjointness Invariant):**
 If all registered layout roots are disjoint:
 $$ \forall r_1, r_2 \in R \quad (r_1 \ne r_2 \implies V_{r_1} \cap V_{r_2} = \emptyset) $$
 then any resize perturbation $\Delta(w, h)$ applied to $r_1$ leaves the layout of $T(r_2)$ strictly invariant:
 $$ \frac{\partial \operatorname{Layout}(u)}{\partial \operatorname{Size}(r_1)} = 0, \quad \forall u \in V_{r_2} $$
 
-*Proof and Realization (B-648):* Secondary dialogs, floating palettes, and inspector windows register as separate layout roots via `Ui::add_layout_root`. In `Ui::compute_layout(r, w, h)`, layout recomputation is strictly scoped to the perturbed node $\mathcal{T}(r)$ and its descendants. Because disjoint subtrees share no layout edges in the layout graph, secondary window resize operations cannot alter the geometry or trigger unintended re-layouts of the primary application window.
+*Realization and Verification (B-648):* Secondary dialogs, floating palettes, and inspector windows register as separate layout roots via `Ui::add_layout_root`. In `Ui::compute_layout(r, w, h)`, layout recomputation is strictly scoped to the perturbed node $\mathcal{T}(r)$ and its descendants. Because disjoint subtrees share no layout edges in the layout graph, secondary window resize operations cannot alter the geometry or trigger unintended re-layouts of the primary application window.
 
-### Theorem 3: Bounded Mailbox Backpressure and Liveness
+### Invariant 3: Bounded Mailbox Backpressure and Liveness
 
-Let $\mathcal{M}$ be the bounded task channel of capacity $C = 1024$ associated with `UiProxy`. Let $\lambda_{\text{prod}}$ be the arrival rate of asynchronous worker tasks, and $\mu_{\text{cons}}$ be the UI thread event pump consumption rate.
+Let $\mathcal{M}$ be the bounded task channel of default capacity $C = 256$ (`DEFAULT_TASK_QUEUE_CAPACITY` in `crates/native-gui-core/src/async_ui.rs`) associated with `UiProxy`. Let $\lambda_{\text{prod}}$ be the arrival rate of asynchronous worker tasks, and $\mu_{\text{cons}}$ be the UI thread event pump consumption rate.
 
-**Theorem 3.1 (Lossless Determinism):**
+**Invariant 3.1 (Lossless Determinism and FIFO Dispatch):**
 For any task $t \in \mathcal{M}$ submitted via `UiProxy::send_lossless(t)`, if the channel reaches capacity ($|\mathcal{M}| = C$), the producing thread suspends execution without dropped frames or message corruption:
 $$ \mathbb{P}(\operatorname{Drop}(t)) = 0 $$
-Furthermore, upon UI thread pump resumption ($\mu_{\text{cons}} > 0$), progress is guaranteed with FIFO ordering:
+Under the liveness assumption that the UI thread continues to pump events ($\mu_{\text{cons}} > 0$ via `Ui::dispatch_events` or `app::run`), progress is guaranteed with FIFO ordering:
 $$ t_1 \prec_{\text{enqueue}} t_2 \implies t_1 \prec_{\text{dispatch}} t_2 $$
 
-*Proof and Realization (M15 / B-649):* Threaded worker tasks communicate with the UI thread exclusively through `UiProxy`. Tasks submitted through `send_lossless` block producing threads cleanly when the bounded queue saturates, preventing unconstrained memory growth while guaranteeing that every task executes in strict FIFO sequence when the main event loop drains the mailbox.
+*Realization and Verification (M15 / B-649):* Threaded worker tasks communicate with the UI thread exclusively through `UiProxy`. Tasks submitted through `send_lossless` block producing threads cleanly when the bounded queue saturates, preventing unconstrained memory growth while guaranteeing that every task executes in strict FIFO sequence when the main event loop drains the mailbox.
 
-### Theorem 4: Platform Coordinate Space Isomorphism
+### Invariant 4: Platform Coordinate Space Homomorphism
 
 AppKit default views place $(0, 0)$ at the bottom-left with $Y$ increasing upward, contrasting with Win32, GTK4, and standard screen geometry ($y=0$ at top-left, increasing downward).
 
@@ -434,6 +437,8 @@ AppKit default views place $(0, 0)$ at the bottom-left with $Y$ increasing upwar
 All container views and custom controls created by `Native GUI` on macOS (`NativeGuiContainerView`, `NativeGuiWindowView`, `NativeGuiImageView`, `NativeGuiCanvasView`) implement `isFlipped -> YES`. Consequently:
 $$ \mathbf{x}_{\text{AppKit}} = (x, y), \quad \text{where } (0, 0) \text{ is Top-Left and } y \text{ increases downwards} $$
 This guarantees that container hierarchies remain strictly homomorphic across Win32, GTK4, Cocoa, and Mock backends without per-widget Cartesian coordinate flips or child inversion bugs.
+
+*Realization and Verification (B-650 / B-657):* In `crates/native-gui-cocoa/src/lib.rs`, every registered container and custom view class implements the `isFlipped` selector returning `YES`. This invariant is verified at runtime against real AppKit windows in `crates/native-gui/tests/cocoa_contracts.rs`, proving that computed layout frames and pointer event coordinates match the shared top-left model.
 
 ---
 
@@ -528,7 +533,7 @@ When introducing a new operating system target, containerized runtime, or distin
 
 - The **Evidence Ladder** grades claims across five strict levels: `L0` (Compile), `L1` (Unit Semantics), `L2` (Mock Functional Flows), `L3` (Native Backend Smoke), and `L4` (Visual Ground Truth).
 - The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
-- The WebAssembly and terminal lanes sit outside that numbered set: Web has a host contract suite and a wasm32 compile gate but no `MATRIX` cell or CI capture job, and TUI has an in-development crate but no captures (`B-1181`…`B-1200`).
+- The WebAssembly and terminal lanes sit outside that numbered set: both have full 74/74 screenshot captures (`docs/screenshots/manifest.json`) verified by the CI `screenshot-capture` job (`B-1200`), with Web backed by host/wasm32 contract suites and TUI backed by headless cell-grid rendering.
 - `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73/74 Cocoa screenshot examples captured (98.6%); one Vulkan canvas example is unsupported (with native MetalCanvas shipped under B-1155).
 - **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.

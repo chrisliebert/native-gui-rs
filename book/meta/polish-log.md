@@ -2,6 +2,31 @@
 
 ## Maintenance updates
 
+### PhD dissertation defense book remediation (2026-10-18 UTC)
+
+Trigger: B-1258, B-1267, B-1268, B-1269 (findings from doctoral dissertation defense 2026-10-17 / 2026-10-18b).
+
+- **Chapter 12 (Themes, Styling, Stock Art):** Reconciled `ThemeCapabilities` to three fields (`system_detection`, `change_events`, `high_contrast_detection`) reflecting shipped Win32/GTK4/Cocoa high-contrast (B-832) and native theming (B-230); documented transactional setter invariant (BUG-007); corrected `art.native_stock_icons` -> `art.native_icons` (`ArtCapabilities`) and `FontDescriptor.size_pt`; updated worked i18n snippet to executable sample tagged `<!-- sample: standalone crate=native-gui -->`.
+- **Chapter 17 (Backend Contract):** Reconciled method count to 152 items (150 declared methods, 1 inherited `TextMeasurer` method, 1 associated `type NativeHandle`); updated `set_data_grid_rows` to `rows: Arc<Vec<Vec<String>>>` with ownership/cloning rationale and BUG-004 setter acceptance invariant; updated `add_submenu` to include `slot_id: MenuItemId` with stable ordering explanation.
+- **Chapter 23 (Porting a Widget End to End):** Added Cocoa porting step (Step 7) detailing `NSOutlineView`, `set_tree_model`, and AppKit hierarchy mapping; eliminated "no `mock_*` binary" contradiction and documented the 35/35 `gui_widget_*` and `mock_widget_*` twin pairs enforced by `scripts/check_example_coverage.py`; reconciled workflow to 11 steps and 11 artifacts across Mermaid diagram, headings, and summary; clarified that the canary test iterates `ALL_KINDS` while compile-time completeness is enforced by exhaustive pattern matches (`AccessibleRole::for_kind`); cited `CONTRIBUTING.md:164` and `AGENTS.md` for doc-first roadmap rule; updated `add-widget` skills.
+- **Chapter 29 (File Manager):** Reconciled user stories to fifteen (`GH-020`..`GH-034`) and twin scenarios to 21 with updated quoted output (`mock_file_manager PASS — 21 scenarios, 10 widgets, 3 visible entries, status: 3 items (4.2 KB)`); updated core unit test count to 29; reframed user stories and twin scenarios as a structured traceability matrix.
+- **Chapter 30 (Paint App):** Rewrote Section 2 around the raster buffer preview path (`apply_surface`) used by `gui_drawing_board.rs`, noting that `CanvasScene` is a retained vector capability used by the WYSIWYG builder; replaced listings with real `begin_stroke`, `stroke_active`, `stroke_to`, `end_stroke`, and `apply_surface` calls; replaced Listing 30.2 with a compilable standalone test using `PaintDocument`, `PaintTool`, `Rgba`, marked with `<!-- sample: standalone crate=native-gui prelude=apps/native-gui-examples/examples/common/drawing_board_core.rs -->`; reframed Decision 4 (1:1 coordinate mapping) and Decision 5 (`PaintTool`); corrected war stories (B-457 Win32 fallback-cube repaint bug, removed unverified B-625, documented B-001/B-008 rename and B-558 scaled layout test run); reconciled scenario counts to 22.
+- **Chapter 31 (Photo Gallery):** Updated architecture to reflect FIFO worker pool (`ThumbnailPool`), disk caching, and `ui.set_image_source`; documented cooperative folder generation tokens for dropping stale thumbnail decodes; clarified single-selection v1 (`Option<PhotoId>`) with deferred multi-selection batching; corrected `set_rows` -> `set_rows_keyed`; reconciled headless twin scenarios to 16 and removed unimplemented 2,000-item fixture and priority queue claims.
+- **Harness & Scripts:** Extended `scripts/check_book_samples.py` with `PRELUDE_DEPENDENCIES` for `drawing_board_core.rs` (enabling `image` codecs); verified standalone crate-backed sample compilation.
+
+Changes:
+- `book/part-2-building-applications/ch-12-themes-styling-artprov.md`
+- `book/part-3-backends/ch-17-backend-contract.md`
+- `book/part-3-backends/ch-23-porting-a-widget.md`
+- `book/part-5-case-studies/ch-29-file-manager.md`
+- `book/part-5-case-studies/ch-30-paint-app.md`
+- `book/part-5-case-studies/ch-31-photo-gallery.md`
+- `.agents/skills/add-widget/SKILL.md` and `.github/skills/add-widget/SKILL.md`
+- `scripts/check_book_samples.py`
+- `book/meta/OUTLINE.md`: Re-measured with `python scripts/check_book.py --pages`: 130,896 words / 436.3 pp.
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book_samples.py --compile` (2/2 passing), `python scripts/check_skill_parity.py` (0 issues), `python scripts/check_agent_customization.py` (0 issues), `python scripts/check_mojibake.py` (OK), `cargo test -p native-gui-core --lib` (437 passed).
+
 ### Widget-family projection formalization (2026-10-18 UTC)
 
 Trigger: B-1229, adding the formal definition of the eight `widgets-*` features

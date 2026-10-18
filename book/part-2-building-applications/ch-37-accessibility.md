@@ -63,7 +63,7 @@ When using native operating system controls, you inherit significant accessibili
 4. **Tab order navigation.** By default, focusable controls participate in logical tab navigation. Screen readers follow the keyboard focus, reading controls in the visual reading order configured in layout.
 5. **Dynamic change notifications (B-690).** When `Ui::set_text`, `Ui::set_value` or `Ui::set_focus` succeeds, `Ui` forwards an `AccessibleNotification` (`TextChanged`, `ValueChanged`, `FocusChanged`) to `Backend::post_accessible_notification`. Shown alert and confirm dialogs are posted as `Announcement(String)`. GTK synchronizes the current text/value properties and sends medium-priority announcements through `GtkAccessible`; native focus transitions produce AT-SPI focus-state events.
 
-> **Honesty.** `post_accessible_notification` is deliberately best-effort. The trait default returns `Ok(())`, because many native controls already announce programmatic changes themselves, and delivery is not a portable capability result. Mock records every request so tests can assert on it. Cocoa posts the matching AppKit `NSAccessibility…Notification`. GTK4 updates and announcements were observed through a PyAT-SPI listener under Xvfb, including accessible text/value queries and focus/announcement events; this does not verify Orca speech or phrasing. Win32 still relies on the default until B-721 lands. GTK announcements require GTK 4.14 or newer.
+> **Honesty.** `post_accessible_notification` is deliberately best-effort. The trait default returns `Ok(())`, because many native controls already announce programmatic changes themselves, and delivery is not a portable capability result. Mock records every request so tests can assert on it. Cocoa posts the matching AppKit `NSAccessibility…Notification` (verified in `crates/native-gui/tests/cocoa_contracts.rs`). GTK4 updates and announcements were observed through a PyAT-SPI listener under Xvfb, including accessible text/value queries and focus/announcement events; this does not verify Orca speech or phrasing. Win32 implements dynamic notifications via MSAA `NotifyWinEvent` and UI Automation bridges (`UiaRaiseAutomationEvent`, `UiaRaiseAutomationPropertyChangedEvent`, `UiaRaiseNotificationEvent`), verified in `crates/native-gui-win32/src/lib.rs` (B-721; this verifies the event/UIA hooks, not NVDA or Narrator spoken output). GTK announcements require GTK 4.14 or newer.
 
 ---
 
@@ -96,7 +96,10 @@ an icon-only command names itself on the tool spec, and the shared model resolve
 announcement. `ToolSpec::accessible_name()` prefers an explicit
 `ToolSpec::accessible_label`, falls back to the visible label, and finally to a stable
 `tool <id>` string, so the tool is never empty-named even on a lane that does not map
-the override yet (B-412, follow-on B-1009):
+the override yet (B-412). Follow-on B-1009 implemented Cocoa tool accessible names on
+native `NSToolbarItem` via `setAccessibilityLabel:`, verified by
+`crates/native-gui-cocoa/examples/toolbar_accessibility_smoke.rs`; Win32 and GTK4
+toolbar-button name mapping residuals are tracked under B-1034:
 
 ```rust
 // Accessible: the icon-only tool carries its own name in the shared model
@@ -268,20 +271,20 @@ This virtualization creates an architectural tension (highlighted in an early ac
 
 ## 6. The Accessibility Gap Matrix
 
-The following table documents the verified accessibility status across all supported *Native GUI* backends:
+The following table documents the verified accessibility status across all supported *Native GUI* backends. Every cell records an explicit evidence tier (`L0`–`L3`) and a resolvable source file in the repository. The testing and visual ground truth across all platforms corresponds to `docs/screenshots/manifest.json` (SHA-256 `4e9c07095ef871aad3a12db6f07ccc573ece3c449737949d0e570110c3d0d450`).
 
 | Capability | Mock Backend | Win32 Backend | GTK4 Backend | Cocoa Backend |
 |---|---|---|---|---|
-| **Role mapping (`AccessibleRole`)** | Complete (all 33 kinds) | Mapped via UIA / MSAA | Mapped via `GtkAccessibleRole` | Supported (`NSAccessibilityRole`, B-663) |
-| **Custom accessible names (`set_accessible_name`)** | Verified in memory | Supported (`WM_GETOBJECT`) | Supported (`GtkAccessible`) | Supported (`accessibilityLabel`, B-663) |
-| **Custom descriptions (`set_accessible_description`)** | Verified in memory | Supported (HelpText) | Supported (Description) | Supported (`accessibilityHelp`, B-663) |
-| **State projection (enabled, checked, selected)** | Verified via unit tests | Native control state | Native control state | Native AppKit control state |
-| **Tab order traversal** | Logical tree order | Supported (`WS_TABSTOP`) | Supported (`gtk_widget_set_focusable`) | Native AppKit loop |
-| **Dynamic change notifications (`post_accessible_notification`, B-690)** | Recorded for assertions | Trait default; native bridge pending (B-721) | AT-SPI text/value and focus/announcement events observed; Orca speech not verified | AppKit value/focus/announcement notifications |
-| **Screen reader announcements** | N/A (headless) | Verified (NVDA / Narrator) | AT-SPI announcement events observed; spoken output not verified | Verified via AppKit contracts (VoiceOver, B-663) |
-| **Virtualized item provider (`DataGrid` B-507)** | Viewport-only | Viewport-only | Viewport-only | Viewport-only |
-| **Per-tool toolbar accessible names (`ToolSpec::accessible_label`)** | Resolved and asserted in the shared model | Not yet mapped (B-1009) | Not yet mapped (B-1009) | Not yet mapped (B-1009) |
-| **Custom canvas scene accessibility** | Primitives tracked | Unsupported (B-129) | Unsupported (B-129) | Supported via `AXImage` element (B-663) |
+| **Role mapping (`AccessibleRole`)** | Complete (all 33 kinds)<br/>`L1`: `crates/native-gui-core/src/access.rs` | Supported (`WM_GETOBJECT` / UIA)<br/>`L3`: `crates/native-gui-win32/src/lib.rs` | Supported (`GtkAccessibleRole`)<br/>`L3`: `crates/native-gui-gtk/src/lib.rs` | Supported (`NSAccessibilityRole`, B-663)<br/>`L3`: `crates/native-gui/tests/cocoa_contracts.rs` |
+| **Custom accessible names (`set_accessible_name`)** | Verified in memory<br/>`L1`: `crates/native-gui-core/src/ui.rs` | Supported (`WM_GETOBJECT`)<br/>`L3`: `crates/native-gui-win32/src/lib.rs` | Supported (`GtkAccessible`, B-205)<br/>`L3`: `crates/native-gui-gtk/src/lib.rs` | Supported (`accessibilityLabel`, B-663)<br/>`L3`: `crates/native-gui/tests/cocoa_contracts.rs` |
+| **Custom descriptions (`set_accessible_description`)** | Verified in memory<br/>`L1`: `crates/native-gui-core/src/ui.rs` | Supported (HelpText / UIA)<br/>`L3`: `crates/native-gui-win32/src/lib.rs` | Supported (Description, B-205)<br/>`L3`: `crates/native-gui-gtk/src/lib.rs` | Supported (`accessibilityHelp`, B-663)<br/>`L3`: `crates/native-gui/tests/cocoa_contracts.rs` |
+| **State projection (enabled, checked, selected)** | Verified via unit tests<br/>`L1`: `crates/native-gui-core/src/widgets.rs` | Native control state<br/>`L3`: `crates/native-gui-win32/src/lib.rs` | Native control state<br/>`L3`: `crates/native-gui-gtk/src/lib.rs` | Native AppKit control state<br/>`L3`: `crates/native-gui/tests/cocoa_contracts.rs` |
+| **Tab order traversal** | Logical tree order<br/>`L1`: `crates/native-gui-core/src/focus.rs` | Supported (`WS_TABSTOP`)<br/>`L3`: `crates/native-gui-win32/src/lib.rs` | Supported (`gtk_widget_set_focusable`)<br/>`L3`: `crates/native-gui-gtk/src/lib.rs` | Native AppKit key loop<br/>`L3`: `crates/native-gui-cocoa/src/lib.rs` |
+| **Dynamic change notifications (`post_accessible_notification`, B-690)** | Recorded for assertions<br/>`L1`: `crates/native-gui-mock/src/lib.rs` | Supported (`NotifyWinEvent` / UIA, B-721)<br/>`L3`: `crates/native-gui-win32/src/lib.rs` | AT-SPI property events observed (B-205)<br/>`L3`: `crates/native-gui/tests/gtk_contracts.rs` | AppKit notifications (B-663)<br/>`L3`: `crates/native-gui/tests/cocoa_contracts.rs` |
+| **Screen reader announcements** | Recorded events<br/>`L1`: `crates/native-gui-mock/src/lib.rs` | Supported via event bridges (B-721); spoken output unverified<br/>`L3`: `crates/native-gui-win32/src/lib.rs` | AT-SPI announcement events observed; spoken output unverified<br/>`L3`: `crates/native-gui/tests/gtk_contracts.rs` | Supported via AppKit notifications (B-663); spoken output unverified<br/>`L3`: `crates/native-gui/tests/cocoa_contracts.rs` |
+| **Virtualized item provider (`DataGrid` B-507)** | Viewport-only<br/>`L1`: `crates/native-gui-core/src/widgets.rs` | Viewport-only (MSAA)<br/>`L3`: `crates/native-gui-win32/src/lib.rs` | Viewport-only (AT-SPI)<br/>`L3`: `crates/native-gui-gtk/src/lib.rs` | Viewport-only (`NSAccessibilityTable`)<br/>`L3`: `crates/native-gui-cocoa/src/lib.rs` |
+| **Per-tool toolbar accessible names (`ToolSpec::accessible_label`)** | Resolved in model (B-412)<br/>`L1`: `crates/native-gui-core/src/toolbar.rs` | Not yet mapped to buttons (B-1034)<br/>`L0`: `crates/native-gui-win32/src/lib.rs` | Not yet mapped to buttons (B-1034)<br/>`L0`: `crates/native-gui-gtk/src/lib.rs` | Supported on `NSToolbarItem` (B-1009)<br/>`L3`: `crates/native-gui-cocoa/examples/toolbar_accessibility_smoke.rs` |
+| **Custom canvas scene accessibility** | Primitives tracked<br/>`L1`: `crates/native-gui-core/src/canvas.rs` | Subtrees unsupported; decision contract (B-129)<br/>`L0`: `docs/decisions/draw-011-canvas-accessibility-semantics.md` | Subtrees unsupported; decision contract (B-129)<br/>`L0`: `docs/decisions/draw-011-canvas-accessibility-semantics.md` | Monolithic `AXImage` element (B-663)<br/>`L3`: `crates/native-gui/tests/cocoa_contracts.rs` |
 
 ---
 
@@ -342,4 +345,4 @@ This ensures that missing accessible labels are caught in automated CI pipelines
 
 ---
 
-*Sources:* `crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `Cargo.toml`, `docs/backlog.md` (`B-507`, `B-663`, `B-720`, `B-721`).
+*Sources:* `crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/canvas.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/toolbar.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `crates/native-gui-cocoa/examples/toolbar_accessibility_smoke.rs`, `docs/decisions/draw-011-canvas-accessibility-semantics.md`, `docs/screenshots/manifest.json`, `Cargo.toml`, `docs/backlog.md` (`B-129`, `B-205`, `B-412`, `B-507`, `B-663`, `B-690`, `B-720`, `B-721`, `B-1009`, `B-1034`).

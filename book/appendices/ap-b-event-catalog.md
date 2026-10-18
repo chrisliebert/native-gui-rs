@@ -96,11 +96,9 @@ UiEvent::Clicked {
     widget_id: WidgetId,
 }
 ```
-- **Produced By:** `Button`, `LinkLabel`, `Image` (when enabled via `set_clickable`),
-  `FileChooserDialog` (activation button), `AlertDialog` (confirmation button). Synthesized
-  programmatically by `Ui::activate`. The tray-icon service (CAP-006) reuses the same
-  variant: a plain click on a status item with no bound menu arrives as `Clicked` with the
-  tray id in the `widget_id` slot, because a tray icon has no `WidgetId` of its own.
+- **Produced By:** `Button`, `Image` (single click; PG-101), tray-icon service (CAP-006),
+  and synthesized programmatically by `Ui::activate` (Mock emits `Clicked` on activate).
+  (Native `LinkLabel` emits `LinkActivated`; native dialogs emit their own response variants).
 - **Native Origin:**
   - **Win32:** `WM_COMMAND` with notification code `BN_CLICKED` or `STN_CLICKED` on subclassed controls.
   - **GTK4:** `gtk::Button::connect_clicked` signal; `gtk::GestureClick` on custom widgets.
@@ -136,7 +134,7 @@ UiEvent::TextChanged {
     text: String,
 }
 ```
-- **Produced By:** `TextInput`, `TextArea`. Emitted per individual keystroke or paste edit.
+- **Produced By:** `TextInput`, `TextArea`, `RichText`. Emitted per individual keystroke or paste edit.
 - **Native Origin:**
   - **Win32:** `WM_COMMAND` with `EN_CHANGE` on `EDIT` controls.
   - **GTK4:** `gtk::Editable::connect_changed` on `Entry`, `GtkTextBuffer::connect_changed` on `TextView`.
@@ -235,7 +233,7 @@ UiEvent::ProgressChanged {
     value: f64,
 }
 ```
-- **Produced By:** `ProgressBar`. Emitted when progress transitions (range `0.0` to `1.0`).
+- **Produced By:** `ProgressBar` (reserved vocabulary; no native backend emitter yet). Emitted when progress transitions (range `0.0` to `1.0`).
 
 ---
 
@@ -617,28 +615,31 @@ UiEvent::FocusChanged {
 ```rust
 UiEvent::ThemeChanged {
     mode: ThemeMode,
+    high_contrast: bool,
 }
 ```
 - **Produced By:** Backends with OS theme monitoring. Informs the application that the system switched
-  between light and dark modes.
+  between light and dark modes or high-contrast settings.
 
 ### `DisplayChanged`
 ```rust
+#[cfg(feature = "displays")]
 UiEvent::DisplayChanged {
     display: DisplayInfo,
 }
 ```
-- **Produced By:** Window migration across monitors with distinct scale factors or resolution transitions.
+- **Produced By:** Window migration across monitors with distinct scale factors or resolution transitions. Feature-gated by `displays`.
 
 ### `TasksPending` & `Task`
 ```rust
 UiEvent::TasksPending // Internal sentinel
 
+#[cfg(feature = "async")]
 UiEvent::Task(TaskEvent) // Asynchronous background task notification
 ```
 - **`TasksPending`:** Private engine wake hook. Consumed during event draining; never exposed to user code.
-- **`Task`:** Carries `Progress { task_id, progress }`, `Finished { task_id, result }`, or `Failed { task_id, error }`
-  posted by worker threads through `UiProxy`.
+- **`Task`:** Feature-gated by `async`. Carries `Progress { task, value }`, `Finished { task }`, `Failed { task, message }`,
+  or `Aborted { widget_id, command, reason }` (`crates/native-gui-core/src/async_ui.rs`) posted by worker threads through `UiProxy`.
 
 ---
 
@@ -689,7 +690,7 @@ UiEvent::Task(TaskEvent) // Asynchronous background task notification
 | `Char` | `widget_id`, `text` | Focused Widget | Win32 `WM_CHAR`, GTK insert text, Cocoa insertText |
 | `CompositionChanged` | `widget_id`, `text` | Focused Widget | Win32 `WM_IME_COMPOSITION`, GTK preedit, Cocoa marked text |
 | `FocusChanged` | `widget_id`, `focused` | Focusable Widget | Win32 `WM_SETFOCUS`/`KILLFOCUS`, GTK focus, Cocoa responder |
-| `ThemeChanged` | `mode` | System Environment | OS light/dark mode switch |
+| `ThemeChanged` | `mode`, `high_contrast` | System Environment | OS light/dark mode switch |
 | `DisplayChanged` | `display` | Window Environment | Win32 `WM_DPICHANGED`, GTK surface change, Cocoa screen change |
 | `TasksPending` | *none* | Engine Internal | Thread wake hook pipe marker (filtered from app) |
 | `Task` | `TaskEvent` enum | Worker Threads | `UiProxy` background task notifications |

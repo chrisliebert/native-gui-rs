@@ -134,20 +134,35 @@ def check_code_parity(repo_root: Path, book_root: Path) -> list[str]:
         w_text = widgets_rs.read_text(encoding="utf-8")
         m = re.search(r"pub enum WidgetKind\s*\{(.*?)\n\}", w_text, re.DOTALL)
         if m:
-            raw_lines = [
-                line.strip().rstrip(",")
-                for line in m.group(1).splitlines()
-                if line.strip()
-                and not line.strip().startswith("//")
-                and not line.strip().startswith("#")
-                and not line.strip().startswith("/*")
-                and not line.strip().startswith("*")
-            ]
-            w_variants = [re.sub(r"[\s\{].*", "", v).strip() for v in raw_lines if v]
+            code_kinds = set(re.findall(r"^\s*(?:#\[.*?\]\s*)*([A-Z][A-Za-z0-9]+)\s*,", m.group(1), re.MULTILINE))
             ap_a_text = ap_a_path.read_text(encoding="utf-8")
-            for kind in w_variants:
-                if f"`{kind}`" not in ap_a_text:
+            table_match = re.search(r"\| Kind \| Purpose \|.*?\|\s*\n\|[-| ]+\n(.*?)\n\n", ap_a_text, re.DOTALL)
+            if table_match:
+                rows = [r.strip() for r in table_match.group(1).strip().splitlines() if r.strip().startswith("|")]
+                doc_kinds: list[str] = []
+                for r in rows:
+                    cells = [c.strip() for c in r.split("|")[1:-1]]
+                    if cells:
+                        k = re.sub(r"[`†‡\s]", "", cells[0])
+                        if k:
+                            doc_kinds.append(k)
+                        row_text = " | ".join(cells)
+                        if k == "Calendar" and "pending" in cells[4].lower():
+                            issues.append("appendices/ap-a-widget-quick-reference.md: Calendar has stale pending status")
+                        elif k == "ListView" and ("tracked as B-562" in row_text or "tracked as `B-562`" in row_text):
+                            issues.append("appendices/ap-a-widget-quick-reference.md: ListView has stale tracking reference (B-562-B-564 are done)")
+                        elif k in ("ColorDialog", "FontDialog") and ("tracked as B-095" in row_text or "tracked as B-097" in row_text):
+                            issues.append(f"appendices/ap-a-widget-quick-reference.md: {k} has stale GTK/Win32 tracking reference (Win32 is done)")
+                        elif k == "RadioButton" and "set_group_name" in cells[2] and "creation-time" not in cells[2]:
+                            issues.append("appendices/ap-a-widget-quick-reference.md: RadioButton lists nonexistent Ui::set_group_name setter")
+                missing_kinds = sorted(code_kinds - set(doc_kinds))
+                for kind in missing_kinds:
                     issues.append(f"appendices/ap-a-widget-quick-reference.md: missing WidgetKind::{kind}")
+                extra_kinds = sorted(set(doc_kinds) - code_kinds)
+                for kind in extra_kinds:
+                    issues.append(f"appendices/ap-a-widget-quick-reference.md: unknown WidgetKind::{kind}")
+            else:
+                issues.append("appendices/ap-a-widget-quick-reference.md: main widget table not found")
 
     # 2. UiEvent in Appendix B
     events_rs = core_src / "events.rs"
@@ -156,11 +171,30 @@ def check_code_parity(repo_root: Path, book_root: Path) -> list[str]:
         e_text = events_rs.read_text(encoding="utf-8")
         m = re.search(r"pub enum UiEvent\s*\{(.*?)\n\}", e_text, re.DOTALL)
         if m:
-            e_variants = re.findall(r"^\s{4}([A-Z][A-Za-z0-9_]+)\b", m.group(1), re.MULTILINE)
+            code_events = set(re.findall(r"^\s*([A-Z][A-Za-z0-9]+)\s*[{,(]?", m.group(1), re.MULTILINE))
             ap_b_text = ap_b_path.read_text(encoding="utf-8")
-            for event in e_variants:
-                if f"`{event}`" not in ap_b_text and f"UiEvent::{event}" not in ap_b_text:
-                    issues.append(f"appendices/ap-b-event-catalog.md: missing UiEvent::{event}")
+            table_match = re.search(r"## 11\. Complete Summary Reference Table\s*\n\s*\| Variant \|.*?\n\|[-| ]+\n(.*?)\n---", ap_b_text, re.DOTALL)
+            if table_match:
+                rows = [r.strip() for r in table_match.group(1).strip().splitlines() if r.strip().startswith("|")]
+                doc_events: list[str] = []
+                for r in rows:
+                    cells = [c.strip() for c in r.split("|")[1:-1]]
+                    if cells:
+                        ev = re.sub(r"[`\s]", "", cells[0])
+                        if ev:
+                            doc_events.append(ev)
+                missing_events = sorted(code_events - set(doc_events))
+                for ev in missing_events:
+                    issues.append(f"appendices/ap-b-event-catalog.md: missing UiEvent::{ev}")
+                extra_events = sorted(set(doc_events) - code_events)
+                for ev in extra_events:
+                    issues.append(f"appendices/ap-b-event-catalog.md: unknown UiEvent::{ev}")
+                for ev in sorted(code_events):
+                    pattern = rf"(?:###\s+`{ev}`|###\s+`[^`]+`\s*&\s*`{ev}`|\|\s*`{ev}`\s*\|)"
+                    if not re.search(pattern, ap_b_text):
+                        issues.append(f"appendices/ap-b-event-catalog.md: missing catalog body entry for UiEvent::{ev}")
+            else:
+                issues.append("appendices/ap-b-event-catalog.md: Complete Summary Reference Table not found")
 
     # 3. GuiError in Chapter 39
     error_rs = core_src / "error.rs"
@@ -169,11 +203,28 @@ def check_code_parity(repo_root: Path, book_root: Path) -> list[str]:
         err_text = error_rs.read_text(encoding="utf-8")
         m = re.search(r"pub enum GuiError\s*\{(.*?)\n\}", err_text, re.DOTALL)
         if m:
-            err_variants = re.findall(r"^\s{4}([A-Z][A-Za-z0-9_]+)\b", m.group(1), re.MULTILINE)
+            code_errors = set(re.findall(r"^\s*([A-Z][A-Za-z0-9]+)\s*[{,(]?", m.group(1), re.MULTILINE))
             ch_39_text = ch_39_path.read_text(encoding="utf-8")
-            for err in err_variants:
-                if f"`{err}`" not in ch_39_text:
+            table_match = re.search(r"\| Variant \| Payload \| When Returned \| Recommended Handling \|\s*\n\|[-| ]+\n(.*?)\n\n", ch_39_text, re.DOTALL)
+            if table_match:
+                rows = [r.strip() for r in table_match.group(1).strip().splitlines() if r.strip().startswith("|")]
+                doc_errors: list[str] = []
+                for r in rows:
+                    cells = [c.strip() for c in r.split("|")[1:-1]]
+                    if cells:
+                        err = re.sub(r"[`*\s]", "", cells[0])
+                        if err:
+                            doc_errors.append(err)
+                missing_errors = sorted(code_errors - set(doc_errors))
+                for err in missing_errors:
                     issues.append(f"part-3-backends/ch-39-error-handling.md: missing GuiError::{err}")
+                extra_errors = sorted(set(doc_errors) - code_errors)
+                for err in extra_errors:
+                    issues.append(f"part-3-backends/ch-39-error-handling.md: unknown GuiError::{err}")
+                if re.search(r"\bcontains six variants\b", ch_39_text, re.IGNORECASE) or re.search(r"\ball six `?GuiError`? variants\b", ch_39_text, re.IGNORECASE):
+                    issues.append(f"part-3-backends/ch-39-error-handling.md: stale variant count (claims six variants, enum has {len(code_errors)})")
+            else:
+                issues.append("part-3-backends/ch-39-error-handling.md: GuiError taxonomy table not found")
 
     return issues
 
@@ -244,29 +295,54 @@ def self_test() -> int:
         (fake_core / "events.rs").write_text("pub enum UiEvent {\n    First,\n    Second,\n}\n", encoding="utf-8")
         (fake_core / "error.rs").write_text("pub enum GuiError {\n    BadInput,\n    Failed,\n}\n", encoding="utf-8")
 
-        (fake_book / "appendices" / "ap-a-widget-quick-reference.md").write_text("| `Alpha` | `Beta` |\n", encoding="utf-8")
-        (fake_book / "appendices" / "ap-b-event-catalog.md").write_text("| `First` | `Second` |\n", encoding="utf-8")
-        (fake_book / "part-3-backends" / "ch-39-error-handling.md").write_text("| `BadInput` | `Failed` |\n", encoding="utf-8")
+        # Healthy fixture
+        (fake_book / "appendices" / "ap-a-widget-quick-reference.md").write_text(
+            "# Appendix A\n\n| Kind | Purpose | Key setters | Key events | Native anchors |\n|---|---|---|---|---|\n| `Alpha` | test | s | e | a |\n| `Beta` | test | s | e | a |\n\n",
+            encoding="utf-8",
+        )
+        (fake_book / "appendices" / "ap-b-event-catalog.md").write_text(
+            "# Appendix B\n\n### `First`\n\n### `Second`\n\n## 11. Complete Summary Reference Table\n\n| Variant | Payload | Sources | Origin |\n|---|---|---|---|\n| `First` | p | s | o |\n| `Second` | p | s | o |\n\n---\n",
+            encoding="utf-8",
+        )
+        (fake_book / "part-3-backends" / "ch-39-error-handling.md").write_text(
+            "# Chapter 39\n\n| Variant | Payload | When Returned | Recommended Handling |\n|---|---|---|---|\n| **`BadInput`** | p | w | r |\n| **`Failed`** | p | w | r |\n\n",
+            encoding="utf-8",
+        )
 
         parity_ok = check_code_parity(repo_fixture, fake_book)
         if parity_ok:
             print(f"SELF-TEST FAIL: healthy parity fixture reported {parity_ok}")
             return 1
 
-        # Drift fixture: remove Beta, Second, Failed
-        (fake_book / "appendices" / "ap-a-widget-quick-reference.md").write_text("| `Alpha` |\n", encoding="utf-8")
-        (fake_book / "appendices" / "ap-b-event-catalog.md").write_text("| `First` |\n", encoding="utf-8")
-        (fake_book / "part-3-backends" / "ch-39-error-handling.md").write_text("| `BadInput` |\n", encoding="utf-8")
+        # Drift fixture: remove Beta, Second, Failed, and add stale count / status
+        (fake_book / "appendices" / "ap-a-widget-quick-reference.md").write_text(
+            "# Appendix A\n\n| Kind | Purpose | Key setters | Key events | Native anchors |\n|---|---|---|---|---|\n| `Alpha` | test | s | e | a |\n| `Calendar` | test | s | e | Win32 mapping pending |\n\n",
+            encoding="utf-8",
+        )
+        (fake_book / "appendices" / "ap-b-event-catalog.md").write_text(
+            "# Appendix B\n\n### `First`\n\n## 11. Complete Summary Reference Table\n\n| Variant | Payload | Sources | Origin |\n|---|---|---|---|\n| `First` | p | s | o |\n\n---\n",
+            encoding="utf-8",
+        )
+        (fake_book / "part-3-backends" / "ch-39-error-handling.md").write_text(
+            "# Chapter 39\n\nThe enum contains six variants.\n\n| Variant | Payload | When Returned | Recommended Handling |\n|---|---|---|---|\n| **`BadInput`** | p | w | r |\n\n",
+            encoding="utf-8",
+        )
 
         parity_drift = check_code_parity(repo_fixture, fake_book)
         drift_joined = "\n".join(parity_drift)
-        expected_drift = ["missing WidgetKind::Beta", "missing UiEvent::Second", "missing GuiError::Failed"]
+        expected_drift = [
+            "missing WidgetKind::Beta",
+            "Calendar has stale pending status",
+            "missing UiEvent::Second",
+            "missing GuiError::Failed",
+            "stale variant count (claims six variants",
+        ]
         missing_drift = [e for e in expected_drift if e not in drift_joined]
         if missing_drift:
             print(f"SELF-TEST FAIL: expected drift {missing_drift} in {parity_drift}")
             return 1
 
-        print("SELF-TEST PASS (7 fixture expectations met)")
+        print("SELF-TEST PASS (9 fixture expectations met)")
         return 0
 
 
