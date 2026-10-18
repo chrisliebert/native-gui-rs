@@ -10,6 +10,7 @@ members = [
   "crates/native-gui-web",
   "crates/native-gui-host",
   "crates/native-gui-tui",
+  "crates/native-gui-showcase",
   "apps/native-gui-builder",
   "apps/native-gui-examples",
   "tools/mcp",
@@ -36,6 +37,7 @@ native-gui-win32 = { path = "crates/native-gui-win32", version = "1.0.0", defaul
 native-gui-cocoa = { path = "crates/native-gui-cocoa", version = "1.0.0", default-features = false }
 native-gui-mock = { path = "crates/native-gui-mock", version = "1.0.0", default-features = false }
 native-gui-host = { path = "crates/native-gui-host", version = "1.0.0", default-features = false }
+native-gui-showcase = { path = "crates/native-gui-showcase", version = "1.0.0" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 ash = "0.38"

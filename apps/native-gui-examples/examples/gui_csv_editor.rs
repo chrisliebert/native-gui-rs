@@ -4,6 +4,17 @@
 //! `NATIVE_GUI_SHOWCASE_STEP=<id>` (for example `validate`) starts in that action's
 //! result state on the bundled sales-pipeline sample (B-1038).
 
+#![cfg_attr(
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+        all(target_arch = "wasm32", feature = "web-backend"),
+        all(not(target_arch = "wasm32"), feature = "tui-backend"),
+    )),
+    allow(dead_code)
+)]
+
 #[path = "common/csv_editor/mod.rs"]
 mod csv_editor;
 
