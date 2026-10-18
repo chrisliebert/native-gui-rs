@@ -72,9 +72,12 @@ For low-vision users, `Theme::high_contrast(preset)` returns one of four built-i
 high-contrast token sets: `HighContrastPreset::BlackOnWhite`, `WhiteOnBlack`,
 `Desert`, and `NightSky`. They are modeled on the Windows contrast themes and GTK's
 `HighContrast`/`HighContrastInverse`. Unit tests check every foreground token
-against `background` and `surface` at WCAG 2.1 AAA (at least 7:1). Backends report
-system light/dark preference and high-contrast detection via `ThemeCapabilities::high_contrast_detection`
-(shipped in B-832); query `ui.system_high_contrast()` or offer the presets as an explicit user setting.
+against `background` and `surface` at WCAG 2.1 AAA (at least 7:1). Desktop backends
+observe OS high-contrast state through the `ThemeCapabilities::high_contrast_detection`
+capability: query `ui.system_high_contrast()` to read the platform state (Windows
+`SPI_GETHIGHCONTRAST`, Linux/GNOME `a11y.interface high-contrast` settings, or macOS
+`NSWorkspace.accessibilityDisplayShouldIncreaseContrast`), or offer high-contrast presets as
+an explicit user setting.
 
 Spacing and typography scales are similarly direct (`ThemeSpacing { xs, sm, md, lg,
 xl }`, `ThemeTypography { body_size, label_size, title_size, heading_size }`); use
@@ -100,10 +103,15 @@ acceptance. Application code should therefore treat theme application as a **bes
 enrichment**, not a structural truth: your layout and text must remain usable under
 the platform's own styling when a lane declines.
 
-> **Honesty.** Native theme application (GTK CSS, Win32 brushes/colors, Cocoa
-> appearance) is implemented across all desktop backends (B-230); each reports
-> `ThemeCapabilities::all()`. Third-party or custom backends that decline theme support
-> return typed refusals without mutating the caller's model.
+> **Honesty.** Native theme application is implemented across all desktop backends (Win32,
+> GTK4, Cocoa) and verified in Mock tests. Each desktop backend implements `set_theme`
+> through native OS primitives:
+> - **Win32:** Paints control backgrounds and text via `WM_CTLCOLOR*` brushes, window class backgrounds, and DWM immersive dark mode (`DWMWA_USE_IMMERSIVE_DARK_MODE`).
+> - **GTK4:** Injects dynamic CSS rules through a custom `gtk::CssProvider` and updates Adwaita light/dark settings.
+> - **Cocoa:** Sets `NSAppearance` (`NSAppearanceNameAqua` / `NSAppearanceNameDarkAqua`) on `NSApp` and top-level `NSWindow`s and updates view backgrounds.
+> - **Mock:** Records active theme and override tokens in memory for headless assertions.
+>
+> All four desktop backends report `ThemeCapabilities::all()`. Third-party or custom backends that decline theme support return typed refusals (`UnsupportedCapability("theme")`) without mutating the caller's model.
 
 ### Following the system
 

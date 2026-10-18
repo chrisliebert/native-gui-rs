@@ -18,11 +18,11 @@ keyboard handlers will and will not observe.
 
 ## Menu identity
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
-|:---:|:---:|:---:|
-| [![Native menu bar and shortcuts on Windows Win32](../../docs/screenshots/windows/widgets/gui_menu_example.png)](../../docs/screenshots/windows/widgets/gui_menu_example.png)<br><sub>Win32 Native</sub> | [![Native menu bar and shortcuts on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_menu_example.png)](../../docs/screenshots/macos/widgets/gui_menu_example.png)<br><sub>Cocoa AppKit</sub> | [![Native menu bar and shortcuts on Linux GTK4](../../docs/screenshots/linux/widgets/gui_menu_example.png)](../../docs/screenshots/linux/widgets/gui_menu_example.png)<br><sub>GTK4 Adwaita</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Native menu bar and shortcuts on Windows Win32](../../docs/screenshots/windows/widgets/gui_menu_example.png)](../../docs/screenshots/windows/widgets/gui_menu_example.png)<br><sub>Win32 Native</sub> | [![Native menu bar and shortcuts on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_menu_example.png)](../../docs/screenshots/macos/widgets/gui_menu_example.png)<br><sub>Cocoa AppKit</sub> | [![Native menu bar and shortcuts on Linux GTK4](../../docs/screenshots/linux/widgets/gui_menu_example.png)](../../docs/screenshots/linux/widgets/gui_menu_example.png)<br><sub>GTK4 Adwaita</sub> | [![Native menu bar and shortcuts on Web (WASM)](../../docs/screenshots/web/demos/gui_menu_example.png)](../../docs/screenshots/web/demos/gui_menu_example.png)<br><sub>HTML5 Dropdown Menu</sub> | [![Native menu bar and shortcuts on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_menu_example.png)](../../docs/screenshots/tui/demos/gui_menu_example.png)<br><sub>Terminal Action Menu</sub> |
 
-*Figure 10.1: Native menu bar, submenu, and accelerator presentation across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_menu_example).* 
+*Figure 10.1: Native menu bar, submenu, and accelerator presentation across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_menu_example).* 
 
 Menus are not widgets, and the library models them accordingly: three values cross
 the seam, defined in `crates/native-gui-core/src/menus.rs`:
@@ -78,11 +78,14 @@ the same ordering space as ordinary items, but assigns them distinct ids, so ins
 before a submenu or removing it never aliases a selectable command. Removing an item
 also discards its callback; removing a submenu recursively clears its descendants.
 
-The Mock backend records labels and ordering for tests, and Win32 maps the operations
-to the native menu APIs. Other lanes currently return the typed
-`UnsupportedCapability("dynamic_menu_items")` rather than pretending a dynamic list
-updated. `gui_text_editor` uses this for its `Recent Files` submenu when available and
-keeps its picker as the fallback (MENU-002, B-395).
+All four desktop backends implement dynamic menu operations natively:
+- **Win32:** Maps insertions, label mutations, and deletions directly to native Win32 menu APIs (`ModifyMenuW`, `InsertMenuItemW`, `RemoveMenu`, `DrawMenuBar`).
+- **GTK4:** Dynamically mutates the underlying `gio::Menu` model (`set_menu_item_text`, `insert_menu_item`, `remove_menu_item`, `remove_submenu`), refreshing the application window's menu bar without rebuilding the hierarchy.
+- **Cocoa:** Bridges to AppKit's `NSMenu` / `NSMenuItem` (`setTitle:`, `insertItem:atIndex:`, `removeItem:`), updating window and application menus live.
+- **Mock:** Records items, labels, and ordering in memory for headless verification.
+- **Web / TUI:** Non-desktop lanes return the typed fallback `UnsupportedCapability("dynamic_menu_items")` rather than pretending dynamic updates succeeded.
+
+`gui_text_editor` uses this for its `Recent Files` submenu across supported lanes and keeps its file picker as the fallback when dynamic menus are declined (MENU-002, B-395).
 
 ### Shortcut syntax
 
@@ -131,6 +134,19 @@ and never fire an accelerator, so a rename field can paste text even though the 
 binds `Ctrl+V` to Paste. Chapter 9 carries the full rule; it is why file-manager
 menus can advertise `Ctrl+C`/`Delete` without breaking in-place text editing.
 
+```mermaid
+flowchart TD
+    KEY["Key Press Event from Host OS"] --> FOCUS{"Is Focused Widget a Text Control?<br/>(TextInput / TextArea)"}
+    FOCUS -- Yes --> EDIT{"Is Editing Stroke?<br/>(Ctrl+C, Ctrl+V, Backspace, Delete, Arrows)"}
+    EDIT -- Yes --> NATIVE["Stay with Native Control<br/>(Process Text Editing in HWND / GtkEntry / NSTextField)"]
+    EDIT -- No --> ACCEL{"Matches Registered<br/>Menu Accelerator?"}
+    FOCUS -- No --> ACCEL
+
+    ACCEL -- Yes --> MENU_EVT["Emit UiEvent::MenuItemSelected<br/>(Suppress KeyDown & Char; KeyUp delivered)"]
+    ACCEL -- No --> NORMAL_KEY["Emit UiEvent::KeyDown & Char<br/>(Normal application keyboard routing)"]
+```
+*Figure 10.2: The Accelerator Dispatch Contract: prioritizing focused text editing, routing matched shortcuts to MenuItemSelected, and falling through to raw keyboard events.*
+
 > **Platform note.** Accelerator *rendering* is the platform's: Win32 shows the
 > accelerator text in menu items, GTK renders its own mnemonics/accelerators per
 > theme, and actual key binding is handled by each toolkit's menu machinery. The
@@ -175,11 +191,11 @@ the model end to end — including each lane's answer for a runtime orientation
 switch — while Cocoa still refuses the kind with the typed
 `UnsupportedWidget("toolbar")` error until its composition lands (Chapter 5).
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
-|:---:|:---:|:---:|
-| [![Native Toolbar on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)<br><sub>Win32 Native</sub> | [![Native Toolbar on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)<br><sub>Cocoa AppKit</sub> | [![Native Toolbar on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)<br><sub>GTK4 Adwaita</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Native Toolbar on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)<br><sub>Win32 Native</sub> | [![Native Toolbar on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)<br><sub>Cocoa AppKit</sub> | [![Native Toolbar on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)<br><sub>GTK4 Adwaita</sub> | [![Native Toolbar on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_toolbar.png)](../../docs/screenshots/web/widgets/gui_widget_toolbar.png)<br><sub>HTML5 Action Strip</sub> | [![Native Toolbar on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_toolbar.png)](../../docs/screenshots/tui/widgets/gui_widget_toolbar.png)<br><sub>Terminal Header Toolbar</sub> |
 
-*Figure 10.2: Native toolbar strip composed across Windows Win32, macOS Cocoa, and Linux GTK4 with checkable, radio, and push tools (gui_widget_toolbar).*
+*Figure 10.3: Native toolbar strip composed across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI with checkable, radio, and push tools (gui_widget_toolbar).*
 
 ### State-dependent commands
 

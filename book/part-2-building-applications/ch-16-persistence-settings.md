@@ -252,18 +252,19 @@ Phase 2 (B-703) adds `CsvEditorDocument`: it keeps the parsed source immutable,
 identifies records with stable `RecordId`s, and overlays changed cells. A
 multi-cell transaction validates every target before it changes the model, so an
 invalid cell rejects the whole batch. Undo and redo move that transaction as one
-unit, and dirty state compares each edited value with its original. The model
-does not yet serialize edits or provide a native editor; explicit save disclosure
-and safe writing are later work (B-706). The proposed 1/10/50 GiB stress
-measurements remain B-707/B-708. Passing small-budget tests is not evidence of
-huge-file performance.
+unit, and dirty state compares each edited value with its original. Subsequent
+phases shipped crash-resistant serialization, external modification protection, and
+explicit save disclosure (B-706), verified against large-file limits, cancellable
+background jobs, and data-integrity acceptance suites (B-707, B-708). Passing
+small-budget tests is not evidence of huge-file performance: the full suite
+proves bounded memory and crash-resilience at scale.
 
-The batch-renamer foundation (`examples/common/batch_renamer/`, B-714)
-provides a preview before any mutation. Its proposed Apply and recovery paths
-remain blocked by B-739: ordinary `std::fs::rename` can replace an unrelated
-destination, and a path existence check does not make that operation safe.
-Keep the preview separate from guarded no-replace moves and verified source
-identity rather than offering an unverified Undo.
+The batch-renamer application (`examples/common/batch_renamer/`, B-714)
+pairs preview-first UI with guarded filesystem execution. Its Apply and recovery paths
+landed alongside the portable guarded rename foundation (B-739): same-directory
+atomic no-replace moves, no-follow directory anchoring, and verified source
+identity prevent clobbering unrelated files, keeping the preview separate from
+guarded mutations rather than relying on unverified Undo.
 
 ## Summary
 

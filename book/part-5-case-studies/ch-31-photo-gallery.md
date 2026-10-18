@@ -43,17 +43,26 @@ the results reach widgets only through the queue.
 
 The pipeline:
 
-```text
-scan folder (fast, metadata only)
-        │
-        ▼
-queue of candidate images ──► worker pool (decode + downscale)
-        │                              │
-        │                              ▼  UiProxy posts
-        │                     placeholders upgraded to thumbnails
-        ▼
-grid rows display: name + placeholder bitmap → thumbnail bitmap
+```mermaid
+flowchart TD
+    SCAN["Folder Scanner<br/>(Fast filesystem metadata only)"] --> QUEUE["Candidate Image Queue<br/>(FIFO Channel, Bounded 256)"]
+    SCAN --> GRID_LAYOUT["Immediate Grid Layout<br/>(Lightweight tile placeholders allocated instantly)"]
+    
+    subgraph WORKERS ["Background ThumbnailPool (image crate)"]
+        W1["Worker Thread 1<br/>Decode & Downscale"]
+        W2["Worker Thread 2<br/>Decode & Downscale"]
+        DISK_CACHE[("Disk Thumbnail Cache<br/>(Fast cache hits)")]
+    end
+
+    QUEUE --> WORKERS
+    WORKERS --> DISK_CACHE
+    WORKERS -->|Generation Token Valid| PROXY["UiProxy Command Channel<br/>(Thread-safe wake hook)"]
+    WORKERS -.->|Folder Generation Stale| DROP["Drop Obsolete Decode"]
+
+    PROXY -->|ui.set_image_source()| TILES["Tile Grid Display<br/>(Smoothly upgrade placeholder bitmap to thumbnail)"]
+    GRID_LAYOUT -.-> TILES
 ```
+*Figure 31.2: Asynchronous Photo Gallery Pipeline: folder metadata scan, FIFO thumbnail worker pool, generation-token cancellation, and non-blocking UiProxy tile upgrading.*
 
 Mechanics that matter:
 

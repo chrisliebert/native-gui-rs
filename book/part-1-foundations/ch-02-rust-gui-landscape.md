@@ -79,7 +79,7 @@ Concretely, the library occupies this position:
 | Unsafe code | Confined to backends; the shared model and your application code are safe Rust |
 | Platform parity | Tracked per-widget in a live matrix with test levels `L0–L4` |
 
-![Architectural comparison: one shared model dispatching to native backends](../../docs/screenshots/blog/architecture-diagram.png)
+[![Architectural comparison: one shared model dispatching to native backends](../../docs/screenshots/blog/architecture-diagram.png)](../../docs/screenshots/blog/architecture-diagram.png)
 *Figure 2.1: The Native GUI architecture: one shared, backend-agnostic model compiling down to native Win32, GTK4, Cocoa, and headless Mock backends (blog/architecture-diagram).*
 
 Two consequences deserve emphasis because they shape how you will write code.

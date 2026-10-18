@@ -61,7 +61,7 @@ flowchart TB
   end
   subgraph NATIVE[Native GUI]
     NUI[Rust app: shared Ui and WidgetSpec] --> NSEAM[Backend seam]
-    NSEAM --> NCTRL[Native Win32 or GTK4 controls in the OS window]
+    NSEAM --> NCTRL[Native controls: Win32 HWND, GTK4, Cocoa AppKit, Web DOM, TUI Grid]
   end
 ```
 
