@@ -1,4 +1,4 @@
-# Chapter 4 — The Architecture: One Model, Four Lanes
+# Chapter 4 — The Architecture: One Model, Four Desktop Lanes
 
 You can use this library for a long time without understanding its internals. But the
 moment something behaves differently on one platform, or you contribute a widget, or

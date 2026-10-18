@@ -29,7 +29,9 @@ this library, so it is worth studying slowly.
 *Figure 6.1: The repository's Text Editor example running across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_text_editor).* 
 
 The repository's application examples — notepad, calculator, todo board, file
-manager, paint, photo gallery, and the WYSIWYG builder — all share one structure:
+manager, paint, photo gallery, and the WYSIWYG builder — all live in the
+`apps/native-gui-examples/` crate (throughout this book, paths written as `examples/...`
+refer to `apps/native-gui-examples/examples/...`) and all share one structure:
 
 ```text
 examples/common/<app>_core.rs     pure Rust: state, rules, persistence

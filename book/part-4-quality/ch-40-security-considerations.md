@@ -334,3 +334,5 @@ library.
 `crates/native-gui-web/src/lib.rs`, `crates/native-gui-web/src/showcase.rs`, `crates/native-gui-host/src/lib.rs`,
 `crates/native-gui-tui/src/lib.rs`, `crates/native-gui-tui/src/grid.rs`, `crates/native-gui-tui/src/e2e.rs`,
 `.agents/skills/pen-test/SKILL.md`, `apps/native-gui-examples/examples/common/file_manager_core.rs`.
+
+**Next:** [Part V — Case Studies](../part-5-case-studies/00-part-intro.md) →

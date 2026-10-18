@@ -271,3 +271,5 @@ Before filing a bug or debugging deep native FFI code, run through this verifica
 ---
 
 *Sources:* `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/error.rs`, `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui-core/src/async_ui.rs`.
+
+**Next:** [Chapter 40: Security Considerations](ch-40-security-considerations.md) →

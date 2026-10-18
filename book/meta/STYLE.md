@@ -80,8 +80,8 @@ Anything that only compiles on one OS must be gated in the sample's text: say
 - **Descriptive alt text.** Always provide concise, screen-reader-friendly alt text.
 - **Caption line.** Every screenshot must be immediately followed by an italicized caption
   line starting with `*Figure <Chapter>.<Sequence>: <Description> (<source_example_if_applicable>).*`
-- **Five-platform visual parity.** Screenshot figures and visual comparisons must display all five platforms (Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI) side-by-side or stacked, with explicit notes where capability degradation placeholders apply (such as GPU-specific targets: `VulkanCanvas` on Windows/Linux vs `MetalCanvas` on macOS vs labeled placeholders on Web/TUI).
-- **Honesty.** State the platforms (e.g., Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI) explicitly in the caption.
+- **Visual containment and curated platform scoping.** Multi-platform comparison figures must be visually contained within bordered comparison tables with explicit column header badges (`Windows · Win32`, `macOS · Cocoa`, etc.), clickable full-resolution thumbnail links, and technology subcaptions. Five-platform comparisons (including Web WASM and TUI Cell Grid) are showcased where cross-substrate reach adds direct instructional value (Chapters 3, 5, 22, 25, and Appendix A). Specialized desktop chapters (layout, events, native menus, dialogs, GPU canvases, background workers, and full case-study applications) focus on the native desktop triad (Windows Win32, macOS Cocoa, Linux GTK4) in spacious 3-column container tables so that desktop controls remain crisp, legible, and uncluttered by non-desktop degradation placeholders.
+- **Honesty.** State the platforms (e.g., Windows Win32, macOS Cocoa, Linux GTK4) explicitly in the caption.
   Never present mockups as shipped implementations or overstate backend maturity.
 
 ## Data visualizations
