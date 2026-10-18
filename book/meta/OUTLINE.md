@@ -32,7 +32,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 12.9 | polished* |
+| 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 13.0 | polished* |
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 7.1 | polished* |
 | 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 18.4 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 10.4 | polished* |
@@ -156,13 +156,13 @@ Part IV and book totals were re-measured after the additions.
 |---|---|---|
 | Front matter | 10 | 8.0 |
 | Part I | 68 | 42.8 |
-| Part II | 138 | 135.5 |
+| Part II | 138 | 135.6 |
 | Part III | 104 | 97.0 |
 | Part IV | 68 | 73.2 |
 | Part V | 74 | 42.0 |
 | Part VI | 26 | 17.8 |
 | Appendices | 35 | 30.4 |
-| **Total** | **523** | **446.2** |
+| **Total** | **523** | **446.3** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

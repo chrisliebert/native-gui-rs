@@ -213,7 +213,10 @@ A few mappings deserve a note because they reveal design decisions:
   kind with `UnsupportedWidget` until the native mappings land (tracked as `B-095`
   and `B-097`), which is why the table above omits them.
 
-![GTK4 GroupBox rendering with a checkbox child on Linux](../../docs/screenshots/linux/widgets/gui_widget_group_box.png)
+| Linux · GTK4 |
+|:---:|
+| [![GTK4 GroupBox rendering with a checkbox child on Linux](../../docs/screenshots/linux/widgets/gui_widget_group_box.png)](../../docs/screenshots/linux/widgets/gui_widget_group_box.png)<br><sub>GTK4 GtkFrame with Adwaita Styling</sub> |
+
 *Figure 20.2: The GroupBox example on the GTK4 lane — a Frame rendering the same shared spec as the Win32 capture in Chapter 19 (gui_widget_group_box).*
 
 ## Signals: the queueing discipline
@@ -278,7 +281,10 @@ tokens) through CSS on the widget tree. Consequences you can *see*:
   `fit_providers`) and reloads them in place. On widget teardown, `remove()` unregisters
   each provider from the display with `style_context_remove_provider_for_display`.
 
-![GTK4 ComboBox (DropDown) in default Adwaita style on Linux](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)
+| Linux · GTK4 |
+|:---:|
+| [![GTK4 ComboBox (DropDown) in default Adwaita style on Linux](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)<br><sub>GTK4 GtkDropDown Widget</sub> |
+
 *Figure 20.3: A ComboBox — a `gtk::DropDown` since the GTK 4.10 migration — in the default Adwaita style: CSS owns the visuals that Win32 paints with brushes and WM_CTLCOLOR messages (gui_widget_combo_box).*
 
 ## Accessibility metadata
@@ -324,7 +330,10 @@ use the GTK 4.14 API, so the GTK backend now requires GTK 4.14 or newer.
   severity title heads the dialog and whose message becomes its body (the modern
   dialog has no message-type icon; Chapter 11).
 
-![GTK4 Entry with focus ring and typed text on Linux](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)
+| Linux · GTK4 |
+|:---:|
+| [![GTK4 Entry with focus ring and typed text on Linux](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)<br><sub>GTK4 GtkEntry Control</sub> |
+
 *Figure 20.4: A gtk::Entry with the Adwaita focus ring; changed/activate signals feed TextChanged and TextSubmitted through the queueing discipline above (gui_widget_text_input).*
 
 ## Debugging checklist

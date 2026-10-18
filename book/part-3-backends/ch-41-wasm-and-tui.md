@@ -99,6 +99,12 @@ placeholder note in a fixed viewport stack (`ng-tray-placeholder-stack`). The
 mapping is deliberately semantic: when the platform has an element for the
 concept, the backend uses it and lets the user agent own the chrome.
 
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![Minimal native window on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_window.png)](../../docs/screenshots/windows/widgets/gui_widget_window.png)<br><sub>Win32 Window</sub> | [![Minimal native window on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_window.png)](../../docs/screenshots/macos/widgets/gui_widget_window.png)<br><sub>Cocoa NSWindow</sub> | [![Minimal native window on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_window.png)](../../docs/screenshots/linux/widgets/gui_widget_window.png)<br><sub>GTK4 AppWindow</sub> | [![Minimal native window on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_window.png)](../../docs/screenshots/web/widgets/gui_widget_window.png)<br><sub>HTML5 DOM Canvas</sub> | [![Minimal native window on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_window.png)](../../docs/screenshots/tui/widgets/gui_widget_window.png)<br><sub>Terminal Cell Grid</sub> |
+
+*Figure 41.1: WebAssembly and terminal targets in the platform spectrum: semantic HTML5 DOM and character-cell grid alongside desktop native chrome across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_window).*
+
 | Widget kinds | DOM element(s) | Events forwarded |
 |---|---|---|
 | `Window` | `div.ng-window` with `role="application"`, appended to `document.body` | `WindowResized` |
@@ -297,6 +303,41 @@ visible tray request renders a reserved footer placeholder naming `Tray icon` an
 `TUI` lane rather than falling through to a typed refusal (`B-1192`). Its unit tests
 include a catalog-wide render check, the RGBA snapshot, and the PNG encoder. Treat the
 API as provisional: this is the first cut of the lane, not its final surface.
+
+```mermaid
+flowchart TD
+    subgraph CORE["Shared Model (crates/native-gui-core)"]
+        UI["Ui<B: Backend>"]
+        SPEC["WidgetSpec Graph"]
+        LAYOUT["Zero-Dependency Layout (Flex & Grid)"]
+        UI --> SPEC
+        SPEC --> LAYOUT
+    end
+
+    subgraph WEB_BACKEND["crates/native-gui-web (wasm32)"]
+        WEB_BE["WebBackend (DOM Mapper)"]
+        HTML5["Semantic HTML5 Elements (<button>, <input>, <dialog>)"]
+        DOM_MEAS["DOM Text Measurement"]
+        RAF["cooperative run_web (requestAnimationFrame)"]
+        WEB_BE --> HTML5
+        WEB_BE --> DOM_MEAS
+        WEB_BE --> RAF
+    end
+
+    subgraph TUI_BACKEND["crates/native-gui-tui (terminal)"]
+        TUI_BE["TuiBackend (Cell Grid)"]
+        GRID["Cell Buffer (80x24 / 640x384)"]
+        FONT["Embedded 8x16 Bitmap Font"]
+        SNAP["snapshot_rgba() / save_png()"]
+        TUI_BE --> GRID
+        GRID --> FONT
+        FONT --> SNAP
+    end
+
+    LAYOUT -->|DOM Geometry| WEB_BE
+    LAYOUT -->|Cell Quantization| TUI_BE
+```
+*Figure 41.2: Beyond the desktop: WebAssembly semantic DOM elements and terminal cell-grid rasterization through the shared layout and widget graph.*
 
 The capture contract (`B-1182`, `docs/design/tui-and-wasm-screenshot-contract.md`) is the
 stable part. It fixes the TUI viewport at 80 x 24 cells rasterized at 8 x 16 px per cell

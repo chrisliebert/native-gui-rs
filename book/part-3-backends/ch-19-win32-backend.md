@@ -98,7 +98,10 @@ never inflates into an anchored sibling's space — and an auto-sized anchored c
 is still clamped to its parent's box, so a pinned widget without an explicit size
 cannot spill into a neighbouring pane.
 
-![Win32 GroupBox framing a checkbox child control](../../docs/screenshots/windows/widgets/gui_widget_group_box.png)
+| Windows · Win32 |
+|:---:|
+| [![Win32 GroupBox framing a checkbox child control](../../docs/screenshots/windows/widgets/gui_widget_group_box.png)](../../docs/screenshots/windows/widgets/gui_widget_group_box.png)<br><sub>Win32 BUTTON Class Frame</sub> |
+
 *Figure 19.1: A BUTTON-class GroupBox kept exactly as the system made it, framing a child checkbox in the native system font (gui_widget_group_box).*
 
 ## The bridging pattern
@@ -251,7 +254,10 @@ MSAA-layer facts and UIA roadmap facts distinct (Chapter 22).
   created lazily, registered with `TTM_ADDTOOLW` (`TTF_IDISHWND | TTF_SUBCLASS`),
   and updated with `TTM_SETTOOLINFOW`; `remove()` destroys it with its owner.
 
-![Native EDIT control with placeholder text on Windows](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)
+| Windows · Win32 |
+|:---:|
+| [![Native EDIT control with placeholder text on Windows](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)<br><sub>Win32 EDIT Control</sub> |
+
 *Figure 19.3: A native EDIT control with the system caret and focus ring — the surface the IME, Enter-to-submit, and clipboard paths above act on (gui_widget_text_input).*
 
 ## The debugging checklist
@@ -296,7 +302,10 @@ comments — if you port or extend Win32 widgets, keep the same habit: **every
 platform quirk that could cost a future maintainer an afternoon gets a comment at
 the site and, if user-visible, a note in `docs/reference/widget-reference.md`.**
 
-![COMBOBOX control with its drop-down arrow on Windows](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png)
+| Windows · Win32 |
+|:---:|
+| [![COMBOBOX control with its drop-down arrow on Windows](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png)](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png)<br><sub>Win32 COMBOBOX Control</sub> |
+
 *Figure 19.4: A native COMBOBOX control with its drop-down arrow; the attached-list quirk in the table above is documented lane behavior, not a missing feature (gui_widget_combo_box).*
 
 ## Summary
