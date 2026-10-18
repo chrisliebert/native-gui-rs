@@ -39,6 +39,8 @@ Keep these responsibilities distinct:
 |---|---|---|
 | Safe shared API | Typed widget and event values; ownership stays behind the backend interface. | That application decisions are authorized or semantically safe. |
 | Native backend | Translation between the shared contract and OS controls, handles, and callbacks. | That every OS call is harmless or that a native control is a sandbox. |
+| Web (DOM) backend | HTML5 DOM mapping, browser sandbox isolation, event-origin validation. | CSP compliance, safe JS bridge endpoints, or safe handling of embedding pages. |
+| TUI backend | Terminal cell-grid isolation, ANSI escape filtering, terminal bounds checking. | Host terminal authorization, terminal emulator vulnerability mitigation. |
 | Application model | Validation and policy for files, user content, permissions, and actions. | Isolation from other processes or the host operating system. |
 | OS sandbox | Process-level restrictions configured by packaging and entitlements. | Correct application-level validation or safe handling of granted resources. |
 
@@ -188,6 +190,36 @@ updates for source, native build requirements, feature activation, and advisory
 status. A small dependency graph reduces exposure but is not proof that the
 remaining dependencies or application inputs are safe.
 
+## Web and TUI substrate threat models
+
+*The Native Contract* spans beyond traditional desktop FFI to include the Web (HTML5 DOM via WebAssembly) and Terminal (cell-grid ANSI) substrates. As documented in [Chapter 41 — WebAssembly and Terminal Substrates](../part-3-backends/ch-41-wasm-and-tui.md) and [Chapter 22 — Parity and Capabilities](../part-3-backends/ch-22-parity-and-capabilities.md), each substrate introduces distinct trust boundaries and attack surfaces that application authors must manage.
+
+### The Web (DOM / WASM) boundary
+
+In the Web substrate, the application compiles to WebAssembly and drives the browser's Document Object Model through typed `web-sys` bindings:
+
+1. **Markup and attribute injection:** The backend maps `WidgetKind` variants to native DOM elements (such as `<button>`, `<input>`, and `<div>`). The implementation sets properties using typed accessors (`node.set_text_content(Some(text))`, `element.set_attribute(name, val)`) rather than raw `inner_html`. This ensures that user-supplied text cannot break out into script execution or attribute injection.
+2. **Event origin checks and bridge security:** In a browser context, events dispatched to the application may originate from synthetic DOM dispatches. The backend validates event targets and extracts only structured event data into `UiEvent`. Where `postMessage` or JS host bridges communicate with an embedding page, message origins must be verified explicitly before applying UI mutations.
+3. **Content Security Policy (CSP):** The application cannot assume network or resource isolation by default. Deployments must configure HTTP CSP headers (`script-src 'self' 'wasm-unsafe-eval'`, `connect-src 'self'`) to constrain script execution, worker instantiation, and outbound connections.
+4. **Typed refusals:** Operations requiring desktop-exclusive OS integration (direct filesystem access, modal system pickers, tray icons, child process spawning) refuse safely with `GuiError::UnsupportedOperation` or `GuiError::UnsupportedWidget` rather than causing runtime panics.
+
+### The TUI (terminal cell-grid) boundary
+
+In the Terminal substrate, the application renders through an in-memory cell matrix using `crossterm`:
+
+1. **ANSI escape injection:** User-provided strings (labels, text inputs, table cells) rendered to a terminal can potentially contain raw escape codes (`\x1b[...]` or CSI sequences). Malicious sequences could reposition the cursor, overwrite adjacent screen regions, alter terminal titles, or trigger OSC 52 clipboard writes. The TUI backend treats text as pure visual runes, sanitizing or stripping unescaped control codes before rasterizing into the cell grid.
+2. **Terminal bounds and resize spikes:** Terminals dynamically emit resize events (`Event::Resize(cols, rows)`). The backend clamps dimensions against minimum and maximum bounds before triggering layout solves, preventing integer overflows or buffer allocation panics when a terminal reports 0 columns or an extreme size.
+3. **OSC 52 and terminal clipboard access:** Clipboard interactions in terminals often rely on OSC 52 escape sequences, which may be disabled or restricted by user terminal emulators. The backend handles clipboard refusals gracefully, returning `GuiError::Backend` without blocking the event loop.
+
+### Shared typed refusals across substrates
+
+Across all five backends (Mock, Win32, GTK4, Cocoa, Web, and TUI), the shared `Ui` contract guarantees that security and boundary violations are reported as strongly-typed `GuiError` values rather than silent corruptions or unchecked panics:
+
+- `GuiError::LayoutDepthExceeded`: Refuses widget hierarchy attachments that would exceed `MAX_LAYOUT_DEPTH` (128), preventing stack exhaustion.
+- `GuiError::UnsupportedWidget` / `GuiError::UnsupportedOperation`: Refuses substrate-incompatible capabilities with clear error context.
+- `GuiError::InvalidOperation`: Refuses cyclic or unparented attachments before mutating the widget tree.
+- Transactional rollback: Any property mutation refused by a backend leaves the shared spec and model completely reverted to its pre-mutation state.
+
 ## Sandboxing is a packaging decision
 
 The library does not create an operating-system sandbox. If your product
@@ -224,6 +256,7 @@ ask:
   sanitizer, native runtime, or screenshot?
 - Does packaging enforce the intended OS permissions, and does the
   application still validate each granted resource?
+- Has the surface been evaluated under the adversarial pen-test suite (`docs/quality/pen-test-audit.md` and the `pen-test` skill) for input injection, format fuzzing, resource chaos, and typed refusal validation?
 
 Use this checklist as a review aid, not as a certification. Security depends
 on the product's inputs, distribution model, and permissions as well as on the
