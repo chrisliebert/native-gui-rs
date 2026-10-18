@@ -347,3 +347,6 @@ This ensures that missing accessible labels are caught in automated CI pipelines
 ---
 
 *Sources:* `crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/canvas.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/focus.rs`, `crates/native-gui-core/src/toolbar.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `crates/native-gui-cocoa/examples/toolbar_accessibility_smoke.rs`, `docs/decisions/draw-011-canvas-accessibility-semantics.md`, `docs/screenshots/manifest.json`, `Cargo.toml`, `docs/backlog.md` (`B-129`, `B-205`, `B-412`, `B-507`, `B-663`, `B-690`, `B-720`, `B-721`, `B-1009`, `B-1034`).
+
+**Next:** [Part III — The Backends](../part-3-backends/00-part-intro.md) →
+

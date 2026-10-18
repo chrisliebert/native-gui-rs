@@ -426,3 +426,6 @@ The following checklist summarizes the division of responsibility:
 ---
 
 *Sources:* `crates/native-gui/build.rs`, `Cargo.toml`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`, `.github/workflows/ci.yml`, `docs/quality/testing-matrix.md`.
+
+**Next:** [Chapter 37 — Accessibility](ch-37-accessibility.md) →
+
