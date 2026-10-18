@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>W1 Settings Form (Tauri)</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 20px; }
+    .group { border: 1px solid #ccc; border-radius: 4px; padding: 10px; margin-bottom: 12px; }
+    .field { margin-bottom: 8px; }
+    .field label { display: inline-block; width: 120px; }
+    .error { color: #d32f2f; font-size: 12px; margin-left: 8px; }
+    button:disabled { opacity: 0.5; }
+    #status { margin-left: 10px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>W1 Settings Form</h1>
+  <form id="settings-form" onsubmit="return false;">
+    <div id="groups"></div>
+    <div style="margin-top: 16px;">
+      <button id="save-btn" disabled>Save</button>
+      <span id="status"></span>
+    </div>
+  </form>
+  <script>
+    const GROUPS = 10;
+    const CHOICES = ["A", "B", "C"];
+    const container = document.getElementById("groups");
+    for (let g = 0; g < GROUPS; g++) {
+      const groupDiv = document.createElement("div");
+      groupDiv.className = "group";
+      groupDiv.innerHTML = `
+        <h3>Group ${g}</h3>
+        <div class="field">
+          <label>Text:</label>
+          <input type="text" id="text_${g}" value="init${g}" />
+          <span class="error" id="text_err_${g}"></span>
+        </div>
+        <div class="field">
+          <label>Enabled:</label>
+          <input type="checkbox" id="check_${g}" ${g % 2 === 0 ? "checked" : ""} />
+        </div>
+        <div class="field">
+          <label>Integer:</label>
+          <input type="number" id="int_${g}" value="${g * 10}" />
+          <span class="error" id="int_err_${g}"></span>
+        </div>
+        <div class="field">
+          <label>Choice:</label>
+          <select id="choice_${g}">
+            <option value="A" ${CHOICES[g % 3] === "A" ? "selected" : ""}>A</option>
+            <option value="B" ${CHOICES[g % 3] === "B" ? "selected" : ""}>B</option>
+            <option value="C" ${CHOICES[g % 3] === "C" ? "selected" : ""}>C</option>
+          </select>
+        </div>
+      `;
+      container.appendChild(groupDiv);
+    }
+  </script>
+</body>
+</html>

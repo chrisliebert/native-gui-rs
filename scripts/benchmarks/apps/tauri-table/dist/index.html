@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>W2 Data Table Browser (Tauri)</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 16px; display: flex; flex-direction: column; height: 95vh; }
+    .toolbar { margin-bottom: 12px; display: flex; gap: 8px; align-items: center; }
+    .table-container { flex: 1; overflow: auto; border: 1px solid #ccc; position: relative; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #f0f0f0; position: sticky; top: 0; padding: 6px 8px; border-bottom: 2px solid #ccc; text-align: left; }
+    td { padding: 4px 8px; border-bottom: 1px solid #eee; }
+    tr:nth-child(even) { background: #fafafa; }
+    .status { margin-top: 8px; font-size: 13px; color: #555; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <input type="text" id="filter" placeholder="Filter rows..." />
+    <button id="export-btn">Export CSV</button>
+    <span id="export-status"></span>
+  </div>
+  <div class="table-container" id="scroll-container">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Col 1</th><th>Col 2</th><th>Col 3</th><th>Col 4</th><th>Col 5</th><th>Col 6</th><th>Col 7</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+  <div class="status" id="footer-status">Showing 0 rows</div>
+</body>
+</html>
