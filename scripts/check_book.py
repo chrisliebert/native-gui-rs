@@ -114,6 +114,67 @@ def check_root(root: Path) -> list[str]:
     else:
         issues.append("meta/OUTLINE.md missing")
 
+    # 5. code parity for WidgetKind, UiEvent, and GuiError
+    issues.extend(check_code_parity(root.parent, root))
+
+    return issues
+
+
+def check_code_parity(repo_root: Path, book_root: Path) -> list[str]:
+    """Check parity between core Rust enum definitions and book reference chapters."""
+    issues: list[str] = []
+    core_src = repo_root / "crates" / "native-gui-core" / "src"
+    if not core_src.is_dir():
+        return issues
+
+    # 1. WidgetKind in Appendix A
+    widgets_rs = core_src / "widgets.rs"
+    ap_a_path = book_root / "appendices" / "ap-a-widget-quick-reference.md"
+    if widgets_rs.exists() and ap_a_path.exists():
+        w_text = widgets_rs.read_text(encoding="utf-8")
+        m = re.search(r"pub enum WidgetKind\s*\{(.*?)\n\}", w_text, re.DOTALL)
+        if m:
+            raw_lines = [
+                line.strip().rstrip(",")
+                for line in m.group(1).splitlines()
+                if line.strip()
+                and not line.strip().startswith("//")
+                and not line.strip().startswith("#")
+                and not line.strip().startswith("/*")
+                and not line.strip().startswith("*")
+            ]
+            w_variants = [re.sub(r"[\s\{].*", "", v).strip() for v in raw_lines if v]
+            ap_a_text = ap_a_path.read_text(encoding="utf-8")
+            for kind in w_variants:
+                if f"`{kind}`" not in ap_a_text:
+                    issues.append(f"appendices/ap-a-widget-quick-reference.md: missing WidgetKind::{kind}")
+
+    # 2. UiEvent in Appendix B
+    events_rs = core_src / "events.rs"
+    ap_b_path = book_root / "appendices" / "ap-b-event-catalog.md"
+    if events_rs.exists() and ap_b_path.exists():
+        e_text = events_rs.read_text(encoding="utf-8")
+        m = re.search(r"pub enum UiEvent\s*\{(.*?)\n\}", e_text, re.DOTALL)
+        if m:
+            e_variants = re.findall(r"^\s{4}([A-Z][A-Za-z0-9_]+)\b", m.group(1), re.MULTILINE)
+            ap_b_text = ap_b_path.read_text(encoding="utf-8")
+            for event in e_variants:
+                if f"`{event}`" not in ap_b_text and f"UiEvent::{event}" not in ap_b_text:
+                    issues.append(f"appendices/ap-b-event-catalog.md: missing UiEvent::{event}")
+
+    # 3. GuiError in Chapter 39
+    error_rs = core_src / "error.rs"
+    ch_39_path = book_root / "part-3-backends" / "ch-39-error-handling.md"
+    if error_rs.exists() and ch_39_path.exists():
+        err_text = error_rs.read_text(encoding="utf-8")
+        m = re.search(r"pub enum GuiError\s*\{(.*?)\n\}", err_text, re.DOTALL)
+        if m:
+            err_variants = re.findall(r"^\s{4}([A-Z][A-Za-z0-9_]+)\b", m.group(1), re.MULTILINE)
+            ch_39_text = ch_39_path.read_text(encoding="utf-8")
+            for err in err_variants:
+                if f"`{err}`" not in ch_39_text:
+                    issues.append(f"part-3-backends/ch-39-error-handling.md: missing GuiError::{err}")
+
     return issues
 
 
@@ -170,7 +231,42 @@ def self_test() -> int:
         if missing:
             print(f"SELF-TEST FAIL: expected {missing} in {issues}")
             return 1
-        print("SELF-TEST PASS (4 fixture expectations met)")
+
+        # Code-parity fixture tests
+        repo_fixture = Path(tmp) / "fake_repo"
+        fake_core = repo_fixture / "crates" / "native-gui-core" / "src"
+        fake_core.mkdir(parents=True)
+        fake_book = repo_fixture / "book"
+        (fake_book / "appendices").mkdir(parents=True)
+        (fake_book / "part-3-backends").mkdir(parents=True)
+
+        (fake_core / "widgets.rs").write_text("pub enum WidgetKind {\n    Alpha,\n    Beta,\n}\n", encoding="utf-8")
+        (fake_core / "events.rs").write_text("pub enum UiEvent {\n    First,\n    Second,\n}\n", encoding="utf-8")
+        (fake_core / "error.rs").write_text("pub enum GuiError {\n    BadInput,\n    Failed,\n}\n", encoding="utf-8")
+
+        (fake_book / "appendices" / "ap-a-widget-quick-reference.md").write_text("| `Alpha` | `Beta` |\n", encoding="utf-8")
+        (fake_book / "appendices" / "ap-b-event-catalog.md").write_text("| `First` | `Second` |\n", encoding="utf-8")
+        (fake_book / "part-3-backends" / "ch-39-error-handling.md").write_text("| `BadInput` | `Failed` |\n", encoding="utf-8")
+
+        parity_ok = check_code_parity(repo_fixture, fake_book)
+        if parity_ok:
+            print(f"SELF-TEST FAIL: healthy parity fixture reported {parity_ok}")
+            return 1
+
+        # Drift fixture: remove Beta, Second, Failed
+        (fake_book / "appendices" / "ap-a-widget-quick-reference.md").write_text("| `Alpha` |\n", encoding="utf-8")
+        (fake_book / "appendices" / "ap-b-event-catalog.md").write_text("| `First` |\n", encoding="utf-8")
+        (fake_book / "part-3-backends" / "ch-39-error-handling.md").write_text("| `BadInput` |\n", encoding="utf-8")
+
+        parity_drift = check_code_parity(repo_fixture, fake_book)
+        drift_joined = "\n".join(parity_drift)
+        expected_drift = ["missing WidgetKind::Beta", "missing UiEvent::Second", "missing GuiError::Failed"]
+        missing_drift = [e for e in expected_drift if e not in drift_joined]
+        if missing_drift:
+            print(f"SELF-TEST FAIL: expected drift {missing_drift} in {parity_drift}")
+            return 1
+
+        print("SELF-TEST PASS (7 fixture expectations met)")
         return 0
 
 

@@ -10,11 +10,15 @@ model.
 **In this chapter:**
 
 - The trust boundaries between application code, the shared model, native
-  backends, and operating-system services.
+  backends (desktop trio), and non-desktop substrates (DOM and TUI).
 - How to validate paths, serialized UI data, text, and image inputs.
+- Defending against markup injection, event-origin spoofing, ANSI escapes, and
+  OSC52 clipboard manipulation.
+- How shared typed refusals (`UnsupportedCapability`, `UnsupportedWidget`) and
+  transactional setters fail closed across platforms.
 - What the Mock backend, Miri, and native sanitizers do—and do not—prove.
-- Where operating-system sandboxing belongs in a desktop application.
-- A release checklist for security-sensitive changes.
+- Where operating-system sandboxing belongs in a desktop or browser application.
+- A release checklist incorporating adversarial `pen-test` evidence.
 
 ## Start with the trust boundary
 
@@ -28,9 +32,10 @@ you are about to perform.
 The library separates the shared model from the native platform boundary. The
 shared `Ui`, widget metadata, event types, and Mock backend are written in safe
 Rust; native backends contain the platform-specific FFI needed to create and
-operate Win32, GTK4, and Cocoa controls. The public API does not make an
-application secure automatically: your application still chooses which files
-to open, how much data to accept, which URLs to launch, and what persisted
+operate Win32, GTK4, and Cocoa controls. Non-desktop backends translate the model
+into semantic HTML5 DOM elements or terminal character cells. The public API does
+not make an application secure automatically: your application still chooses which
+files to open, how much data to accept, which URLs to launch, and what persisted
 input means.
 
 Keep these responsibilities distinct:
@@ -38,9 +43,9 @@ Keep these responsibilities distinct:
 | Boundary | What it establishes | What it does not establish |
 |---|---|---|
 | Safe shared API | Typed widget and event values; ownership stays behind the backend interface. | That application decisions are authorized or semantically safe. |
-| Native backend | Translation between the shared contract and OS controls, handles, and callbacks. | That every OS call is harmless or that a native control is a sandbox. |
-| Web (DOM) backend | HTML5 DOM mapping, browser sandbox isolation, event-origin validation. | CSP compliance, safe JS bridge endpoints, or safe handling of embedding pages. |
-| TUI backend | Terminal cell-grid isolation, ANSI escape filtering, terminal bounds checking. | Host terminal authorization, terminal emulator vulnerability mitigation. |
+| Native backend (Win32, GTK4, Cocoa) | Translation between the shared contract and OS controls, handles, and callbacks. | That every OS call is harmless or that a native control is a sandbox. |
+| DOM substrate (`WebBackend`) | HTML5 DOM mapping, browser sandbox isolation, event-origin validation. | CSP compliance, safe JS bridge endpoints, or safe handling of embedding pages. |
+| TUI substrate (`TuiBackend`) | Terminal cell-grid isolation, ANSI escape filtering, terminal bounds checking. | Host terminal authorization, terminal emulator vulnerability mitigation. |
 | Application model | Validation and policy for files, user content, permissions, and actions. | Isolation from other processes or the host operating system. |
 | OS sandbox | Process-level restrictions configured by packaging and entitlements. | Correct application-level validation or safe handling of granted resources. |
 
@@ -50,29 +55,33 @@ flowchart TD
         U_FILE["User Files and Drop Paths"]
         U_STR["Clipboard & Raw Text"]
         U_SET["Persisted Config (JSON / settings)"]
+        U_NET["DOM Events & Terminal Control Streams"]
     end
 
     subgraph SANIT["Sanitization and Transactional Layer (Core)"]
         S_NUL["Embedded NUL Byte Rejection (B-1159/B-1160)"]
         S_PATH["Canonical Path & Reparse Point Checks"]
         S_BOUNDS["Bounded Allocation & FIFO Queue Limits"]
+        S_ESC["ANSI Escape & JSON/Attr Sanitization"]
     end
 
     subgraph CORE_SAFE["Safe Shared Model (Ui, WidgetSpec)"]
         WIDGETS["Retained State & Typed Signals"]
         DISPATCH["Non-Reentrant Event Dispatch"]
+        REFUSAL["Typed Refusals (UnsupportedCapability)"]
     end
 
-    subgraph FFI_SEAM["FFI and Native Platform Boundary"]
-        SAFETY["Mandatory // SAFETY: Comments & Scoped Pointers"]
+    subgraph PLATFORMS["Platform Substrates & FFI Seam"]
         OS_CTL["OS Controls (HWND, GtkWidget, NSView)"]
+        DOM_CTL["DOM Backend (HTML5 Elements, CSP, Host Bridge)"]
+        TUI_CTL["TUI Backend (Cell Grid, Bounded Viewport)"]
     end
 
     EXT --> SANIT
     SANIT --> CORE_SAFE
-    CORE_SAFE --> FFI_SEAM
+    CORE_SAFE --> PLATFORMS
 ```
-*Figure 40.1: Defense-in-Depth Trust Boundaries: input sanitization, bounded model invariants, and auditable FFI boundaries.*
+*Figure 40.1: Defense-in-Depth Trust Boundaries: input sanitization, bounded model invariants, and auditable platform substrates.*
 
 The native boundary deserves focused review whenever code changes a pointer
 lifetime, transfers ownership to a callback, accepts a native handle, or maps a
