@@ -2,6 +2,24 @@
 
 ## Maintenance updates
 
+### Five-platform visual containment and table layout polish (2026-10-18 UTC)
+
+Trigger: Visual containment and cross-platform labeling polish across *The Native Contract*; replacing unconstrained stacked images with visually contained 5-column comparison table containers and custom mdBook CSS.
+
+- **Visual Comparison Containers:** Converted all 35 multi-platform comparison figures across 20 book chapters (`ch-03`, `ch-05`, `ch-06`, `ch-07`, `ch-08`, `ch-09`, `ch-10`, `ch-11`, `ch-12`, `ch-13`, `ch-14`, `ch-15`, `ch-16`, `ch-22`, `ch-25`, `ch-28`, `ch-29`, `ch-30`, `ch-31`, `ch-32`) from loose vertical image stacks into bordered 5-column table containers with explicit platform header badges (`Windows · Win32`, `macOS · Cocoa`, `Linux · GTK4`, `Web · WASM`, `TUI · Cell Grid`), clickable full-resolution thumbnail links, and technology subcaptions (`Win32 Native`, `Cocoa AppKit`, `GTK4 Adwaita`, `HTML5 DOM`, `Terminal Grid`).
+- **Appendix A Visual Atlas:** Wrapped all 155 table screenshot cells with direct clickable links to the underlying captures, preventing layout blowout while enabling instant full-size inspection.
+- **mdBook Theme & CSS:** Created `book/theme/custom.css` and registered `additional-css` in `book/book.toml`: styles comparison tables with rounded borders, subtle drop shadows, responsive image constraints (`max-width: 100%`, `max-height: 240px`), muted subcaption typography, and centered figure captions.
+- **Book Ledger:** Re-measured `book/meta/OUTLINE.md` using `scripts/check_book.py --pages`: **134,645 words ≈ 448.8 pages** across 56 content files.
+
+Changes:
+- `book/book.toml`
+- `book/theme/custom.css`
+- `book/meta/OUTLINE.md`
+- `book/appendices/ap-a-widget-quick-reference.md`
+- 20 chapter files in `book/part-*/`
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_mojibake.py` (OK), `python scripts/check_corruption.py` (OK), `python scripts/check_skill_parity.py` (OK).
+
 ### Pass 102 — Crate-backed standalone sample expansion (2026-10-18 UTC)
 
 Trigger: B-1271 (BOOK-014); expanding crate-backed standalone sample coverage across *The Native Contract* from 2 to 31 verified programs compiled via `check_book_samples.py --compile`.
