@@ -152,10 +152,25 @@ Phase 6, not guessed from candidate names.
    "native-gui-template": [{"from": "starter-template/", "to": ""}], "lab": [...]}}`. Rules are
    exact paths, `dir/` prefixes, fnmatch globs, or relocations; lab-only content goes under `"lab"`. Every tracked file must
    match exactly once; classify `scripts/` into core hygiene, apps capture, tools, or lab.
-5. Overlays per public repo: root `Cargo.toml` (native-gui: crates-only workspace; native-gui-apps and
+5. **Classify each app/example by license intent before it enters the export map.** For every
+   `apps/native-gui-examples/examples/gui_*` and `mock_*` twin (and each app-style demo),
+   decide one of:
+   - **MIT (public):** ships in `native-gui-apps` under the public license (MIT-only or
+     `MIT OR Apache-2.0`, whichever the maintainer locked in step 7). These are reference
+     implementations and the WYSIWYG builder template.
+   - **Reserved for sale (lab-only):** stays out of all public repos. Assign it to `"lab"` in
+     the export map so it never appears in a public snapshot. These are the apps you may try
+     to sell outright under a separate commercial license (e.g. a time-tracking/invoicing app,
+     a POS, a vertical B2B tool). Do not mix MIT-licensed and for-sale code in the same
+     public crate or example folder.
+   Record the decision in `private/go-live/app-license-intent.json` (schema: `{"apps": {
+   "<example-name>": "mit" | "commercial", ...}}`) and keep it in `private/` (lab-only).
+   Cross-check: no `"commercial"` app may appear under `"native-gui-apps"` in the export map,
+   and no public `LICENSE` may cover commercial-only code.
+6. Overlays per public repo: root `Cargo.toml` (native-gui: crates-only workspace; native-gui-apps and
    native-gui-tools: their own workspace with `native-gui = { git = "https://github.com/<org>/native-gui" }`),
    `README.md`, `LICENSE`, `.github/workflows/ci.yml`, public `AGENTS.md`.
-6. Governance for public `native-gui` (root or overlay): `GOVERNANCE.md` (BDFL model: maintainer
+7. Governance for public `native-gui` (root or overlay): `GOVERNANCE.md` (BDFL model: maintainer
    decides, path to a steering group later), `SECURITY.md` (private reporting via GitHub
    security advisories), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), and a DCO
    section in `CONTRIBUTING.md` requiring `Signed-off-by:` (enforced by the DCO GitHub app).
