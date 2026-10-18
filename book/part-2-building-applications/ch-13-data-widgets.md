@@ -251,7 +251,7 @@ UiEvent::Activated { widget_id, index: Option<usize> }
 Rules that keep selection bugs out of your app:
 
 - **`index` is authoritative; `selected` is a label.** Titles are not unique — this
-  repository's file manager once identified rows by name, and a defense review
+  repository's file manager once identified rows by name, and an early review
   (`B-017`) fixed the whole family of bugs by making position the identity. If the
   lane cannot report an index, your fallback logic lives behind one helper — the
   file manager's `row_index` — never scattered through handlers.

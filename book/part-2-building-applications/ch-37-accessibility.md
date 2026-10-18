@@ -254,7 +254,7 @@ flowchart TD
 ```
 *Figure 37.2: The virtualization impedance mismatch: assistive technology expects the full semantic collection, while the graphics engine instantiates only the visible viewport.*
 
-This virtualization creates an architectural tension (highlighted in doctoral defense review findings and tracked under backlog item B-507):
+This virtualization creates an architectural tension (highlighted in an early accessibility review and tracked under backlog item B-507):
 
 1. **Viewport truncation:** If assistive technology inspects the native control tree, it sees only the 30 active rows. A blind user pressing "Down Arrow" past the bottom of the visible screen may hear nothing if offscreen rows do not yet exist as accessibility nodes.
 2. **Collection interfaces:** To solve this, platform accessibility APIs specify specialized virtualized collection interfaces:
@@ -342,4 +342,4 @@ This ensures that missing accessible labels are caught in automated CI pipelines
 
 ---
 
-*Sources:* `crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `Cargo.toml`, `book/meta/defense-critical-review-2026-09-24.md`, `docs/backlog.md` (`B-507`, `B-663`, `B-720`, `B-721`).
+*Sources:* `crates/native-gui-core/src/access.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `Cargo.toml`, `docs/backlog.md` (`B-507`, `B-663`, `B-720`, `B-721`).
