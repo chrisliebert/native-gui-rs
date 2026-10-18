@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-18T06:33:10.380786+00:00",
+  "last_updated": "2026-10-18T06:33:45.884073+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -275,7 +275,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_controls_lab.png",
-          "size_bytes": 16662
+          "size_bytes": 15522
         },
         "macos": {
           "status": "captured",
@@ -717,7 +717,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_job_runner.png",
-          "size_bytes": 33518
+          "size_bytes": 36215
         },
         "macos": {
           "status": "captured",
@@ -785,7 +785,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_log_viewer.png",
-          "size_bytes": 17405
+          "size_bytes": 55699
         },
         "macos": {
           "status": "captured",
@@ -1159,7 +1159,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_sqlite_explorer.png",
-          "size_bytes": 45082
+          "size_bytes": 58608
         },
         "macos": {
           "status": "captured",
@@ -2553,7 +2553,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 21928
+          "size_bytes": 36179
         },
         "macos": {
           "status": "captured",
