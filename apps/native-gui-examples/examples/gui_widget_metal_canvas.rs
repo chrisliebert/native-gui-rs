@@ -1,4 +1,16 @@
-#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+#[cfg(any(
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(
+        not(target_arch = "wasm32"),
+        feature = "tui-backend",
+        not(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+        )),
+    ),
+))]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
 
@@ -588,7 +600,69 @@ fn main() {
     }
 }
 
-#[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
+// Web/TUI have no Metal surface. The contract's degradation rule is a labeled
+// placeholder, and both backends render `WidgetKind::MetalCanvas` that way, so
+// this path builds the same widget tree without the objc2 renderer.
+#[cfg(any(
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(
+        not(target_arch = "wasm32"),
+        feature = "tui-backend",
+        not(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+        )),
+    ),
+))]
+fn main() {
+    use native_gui::{ContainerDirection, Ui, WidgetKind};
+
+    let backend =
+        platform_backend::make_backend("NativeGuiRsMetalCanvasWidget").expect("create backend");
+    let mut ui = Ui::new(backend);
+    platform_backend::configure_gpu_degradation(&mut ui);
+
+    let window = ui
+        .create(WidgetKind::Window, Some("MetalCanvas widget example"))
+        .expect("window should be created");
+    ui.set_size(window, 960, 640)
+        .expect("window size should be set");
+
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("container direction should be set");
+
+    let canvas = ui
+        .create(WidgetKind::MetalCanvas, None)
+        .expect("metal canvas placeholder should be created");
+    ui.set_min_size(canvas, 900, 500)
+        .expect("canvas minimum size should be set");
+    ui.set_flex_grow(canvas, 1.0).expect("canvas should grow");
+
+    ui.attach(window, container).expect("attach container");
+    ui.attach(container, canvas).expect("attach canvas");
+    ui.set_layout_root(window).expect("layout root");
+    ui.show(window).expect("show window");
+
+    platform_backend::run_event_loop(ui).expect("event loop should run");
+}
+
+#[cfg(not(any(
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(
+        not(target_arch = "wasm32"),
+        feature = "tui-backend",
+        not(any(
+            all(target_os = "linux", feature = "gtk-backend"),
+            all(target_os = "windows", feature = "windows-backend"),
+            all(target_os = "macos", feature = "cocoa-backend"),
+        )),
+    ),
+)))]
 fn main() {
     eprintln!("This example requires macOS and the cocoa-backend feature: cargo run --features cocoa-backend --example gui_widget_metal_canvas");
 }

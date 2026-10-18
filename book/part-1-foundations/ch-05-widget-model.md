@@ -18,21 +18,27 @@ specs, and expect typed answers.**
 
 ## The vocabulary: `WidgetKind`
 
-Thirty-one variants. The list is closed on purpose: a shared vocabulary is only
+Thirty-three variants. The list is closed on purpose: a shared vocabulary is only
 shared if it is enumerated somewhere, and new kinds enter through a documented design
 process (Chapter 23) rather than by accretion.
 
 | Group | Variants |
 |---|---|
 | Structure | `Window`, `Container`, `GroupBox`, `SplitPane`, `Tabs`, `Separator` |
-| Text | `Label`, `LinkLabel`, `TextInput`, `TextArea` |
+| Text | `Label`, `LinkLabel`, `TextInput`, `TextArea`, `RichText` |
 | Buttons & toggles | `Button`, `Checkbox`, `RadioButton` |
 | Numeric | `Slider`, `SpinBox`, `ProgressBar` |
 | Choices | `ComboBox`, `DatePicker`, `Calendar` |
 | Data | `DataList`, `ListView`, `TreeView`, `DataGrid` |
-| Media & drawing | `Image`, `Canvas`, `VulkanCanvas` |
+| Media & drawing | `Image`, `Canvas`, `VulkanCanvas`, `MetalCanvas` |
 | Tool strips | `Toolbar` |
 | Dialogs | `FileChooserDialog`, `AlertDialog`, `ColorDialog`, `FontDialog` |
+
+In default builds (`default = ["full"]`), all 33 variants are compiled in.
+When compiling with `default-features = false`, eight widget-family features
+(`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`,
+`widgets-media`, `widgets-canvas`, `widgets-chrome`, `widgets-pickers`) allow
+applications to compile out unreached widget kinds and their backend arms (B-1023).
 
 ![Inventory of Native GUI widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)
 *Figure 5.1: The core widget vocabulary rendered as native OS controls (blog/widget-vocabulary).*

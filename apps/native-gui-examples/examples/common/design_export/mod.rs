@@ -13,6 +13,24 @@ use native_gui::WidgetKind;
 use native_gui_builder::wysiwyg::document::{DesignDocument, LayoutProps, NodeId};
 use native_gui_builder::wysiwyg::{json, preview};
 
+/// Widget families a generated project must build with.
+///
+/// The generated manifest keeps `default-features = false` so the export does
+/// not pull in unselected backends, but the design document can reference any
+/// `WidgetKind`. Without these families the generated project stops compiling
+/// as soon as the design uses a gated kind (for example `WidgetKind::Image`,
+/// which lives behind `widgets-media`).
+const GENERATED_WIDGET_FAMILIES: [&str; 8] = [
+    "widgets-text",
+    "widgets-choice",
+    "widgets-range",
+    "widgets-data",
+    "widgets-media",
+    "widgets-canvas",
+    "widgets-chrome",
+    "widgets-pickers",
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExportKind {
     Rust,
@@ -223,8 +241,13 @@ fn render_cargo_toml(
             .to_string_lossy(),
     );
     let app_name = project_name(&doc.window.title);
+    let widget_features = GENERATED_WIDGET_FAMILIES
+        .iter()
+        .map(|feature| format!("\"{feature}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
     Ok(format!(
-        "[package]\nname = \"{package_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n\n[dependencies]\nnative-gui = {{ path = \"{checkout_path}\", default-features = false }}\n\n[features]\ndefault = [\"mock\"]\nmock = [\"native-gui/mock\"]\nwindows-backend = [\"native-gui/windows-backend\"]\ngtk-backend = [\"native-gui/gtk-backend\"]\ncocoa-backend = [\"native-gui/cocoa-backend\"]\n\n# This export intentionally points at the current native-gui checkout. native-gui is not\n# advertised as an available crates.io dependency. See README.md before moving\n# this project outside that checkout.\n# Application id: {app_name}\n"
+        "[package]\nname = \"{package_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n\n[dependencies]\nnative-gui = {{ path = \"{checkout_path}\", default-features = false, features = [{widget_features}] }}\n\n[features]\ndefault = [\"mock\"]\nmock = [\"native-gui/mock\"]\nwindows-backend = [\"native-gui/windows-backend\"]\ngtk-backend = [\"native-gui/gtk-backend\"]\ncocoa-backend = [\"native-gui/cocoa-backend\"]\n\n# This export intentionally points at the current native-gui checkout. native-gui is not\n# advertised as an available crates.io dependency. See README.md before moving\n# this project outside that checkout.\n# Application id: {app_name}\n"
     ))
 }
 

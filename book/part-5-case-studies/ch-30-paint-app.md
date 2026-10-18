@@ -424,7 +424,7 @@ the paint application and its drawing backends.
 - **The Symptom:** A developer attempting to run `cargo check --examples --features gtk-backend`
   on Linux encountered a fatal compiler error: `E0433: failed to resolve: use of undeclared crate or module 'windows'`.
   The Linux build had failed on code inside a paint example.
-- **Root Cause Analysis:** In `examples/gui_vulkan_paint.rs`, mouse coordinate queries
+- **Root Cause Analysis:** In `examples/gui_gpu_paint.rs`, mouse coordinate queries
   used Win32 API functions (`GetAsyncKeyState`, `GetCursorPos`, `ScreenToClient`) inside
   the drawing loop. The import statements at the top of the file lacked target-operating-system
   cfg attributes (`#[cfg(target_os = "windows")]`), leaking Windows-specific crate

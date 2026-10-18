@@ -5,20 +5,47 @@
 #[path = "common/batch_renamer/mod.rs"]
 mod batch_renamer;
 
-use native_gui::app;
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[path = "common/platform_backend.rs"]
+mod platform_backend;
+
 use native_gui::GuiResult;
 
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
 fn main() -> GuiResult<()> {
-    if !app::has_native_backend() {
-        eprintln!("Batch Renamer preview requires gtk-backend, windows-backend or cocoa-backend. Apply is blocked by B-739.");
-        return Ok(());
-    }
     let folder = std::env::var_os("NATIVE_GUI_BATCH_RENAMER_FOLDER").map(std::path::PathBuf::from);
     let sample = folder.is_none();
-    app::run(
+    platform_backend::run_app(
+        "NativeGuiRsBatchRenamer",
         "Batch Renamer",
         batch_renamer::shell::RenamerApp::with_startup_folder(folder.as_deref())
             .with_sample_data(sample)
             .with_mutation(true),
     )
+}
+
+#[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+)))]
+fn main() -> GuiResult<()> {
+    eprintln!(
+        "Batch Renamer preview requires gtk-backend, windows-backend or cocoa-backend. Apply is blocked by B-739."
+    );
+    Ok(())
 }

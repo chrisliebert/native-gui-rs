@@ -306,6 +306,19 @@ not a lie.
 > other extreme — no operating-system message pump at all — and would drive the same
 > queue from its own input loop; that lane is in development (`B-1183`, Chapter 41).
 
+> **Host services are a different seam (`HOST-001`).**
+> A browser deployment can run entirely in the page or against a BFF/MCP service
+> layer. That choice must not become a `Backend` implementation: `Backend` is
+> synchronous and owns DOM handles, while MCP is an asynchronous tool protocol.
+> `native-gui-host` provides an optional `AppHost` seam (`capabilities()` plus
+> `invoke()`) with local, mock, and page-injected implementations;
+> `native-gui-web` exposes the browser bridge behind the opt-in `host` feature, so
+> `run_web` and standalone apps pay nothing for it. Event handlers start host calls
+> and return; results become `HostCommand`s applied by the runner on a later tick,
+> never `UiEvent`s. The browser keeps `Ui`, `WebBackend`, and dispatch, while the
+> page chooses local, BFF, or MCP at runtime. MCP's stdio transport is not
+> browser-reachable; production uses Streamable HTTP through a same-origin BFF.
+
 The shared `Ui` normalizes `PointerDown`, `PointerMove`, and `PointerUp` once on
 the event-return path, before either method hands an event to application code.
 The lane's `widget_scale_factor(widget_id)` defaults to `1.0`; if its pointer
@@ -418,8 +431,8 @@ skill's checklist (Chapter 23) is the per-widget version of the same process.
 ## The method inventory, compressed
 
 The authoritative group table is attached to `Backend` in
-`crates/native-gui-core/src/ui.rs`: seventeen groups, 144 declared methods plus the
-associated native-handle type and inherited text measurement. Its printed
+`crates/native-gui-core/src/ui.rs`: seventeen groups, 150 declared methods plus the
+associated native-handle type and inherited text measurement (152 trait items total). Its printed
 counter anchors real declarations, not occurrences inside its own documentation.
 `backend_inventory_matches_declarations_and_group_totals` checks both the
 declared count and the sum of the group table.

@@ -155,14 +155,13 @@
       border-radius: 4px;
       color: #79c0ff;
     }
-    /* Bare mode for headless screenshot capture */
+    /* Bare mode for headless screenshot capture (contract §4: 1280x800). */
     body.bare-mode {
-      background: #f6f8fa;
-      padding: 20px;
+      background: #ffffff;
+      padding: 0;
       margin: 0;
-      display: flex;
-      justify-content: center;
-      align-items: flex-start;
+      display: block;
+      min-height: 800px;
     }
     body.bare-mode header,
     body.bare-mode #status-bar,
@@ -170,18 +169,30 @@
       display: none !important;
     }
     body.bare-mode main {
-      max-width: 800px;
-      width: 100%;
-      border: 1px solid #d0d7de;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      max-width: none;
+      width: 1280px;
+      height: 800px;
+      margin: 0;
+      border: 0;
+      box-shadow: none;
       background: #ffffff;
-      padding: 20px;
+      padding: 0;
+      display: block;
     }
     body.bare-mode #app-container {
       background: transparent;
+      width: 1280px;
+      height: 800px;
       padding: 0;
+      margin: 0;
       min-height: auto;
+      border: 0;
       box-shadow: none;
+    }
+    body.bare-mode #app-root {
+      width: 1280px;
+      height: 800px;
+      overflow: hidden;
     }
   </style>
 </head>
@@ -255,13 +266,39 @@
           document.body.classList.add("bare-mode");
         }
 
-        // Mount Native GUI application into #app-root
+        // Capture settle contract §5.1: reset the page-global before the
+        // mount and publish the example id plus the fixed viewport. The Rust
+        // showcase module owns the boolean; it flips it to true only after
+        // fonts are ready and two consecutive frames have no pending UiEvent.
+        window.__NATIVE_GUI_CAPTURE_READY__ = false;
+        window.__NATIVE_GUI_CAPTURE_READY_INFO__ = undefined;
+        window.__NATIVE_GUI_CAPTURE_ERROR__ = undefined;
+        window.__NATIVE_GUI_CAPTURE_INFO__ = {
+          example: example,
+          width: 1280,
+          height: 800,
+          devicePixelRatio: 1,
+        };
+        window.__NATIVE_GUI_CAPTURE_VIEWPORT__ = "1280x800@1";
+
+        try {
+          if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready;
+          }
+        } catch (_fontsErr) {
+          // A browser without the Font Loading API still has usable system
+          // fonts; the Rust settle hook reports readiness.
+        }
+        window.__NATIVE_GUI_FONTS_READY__ = true;
+
+        // Mount the real example scene into #app-root.
         if (wasmModule.start_web_widget) {
           wasmModule.start_web_widget(example, "app-root");
+          statusEl.textContent = `● WebAssembly runtime: Active (${example} mounted to #app-root)`;
         } else {
           wasmModule.start_web_demo("app-root");
+          statusEl.textContent = "● WebAssembly runtime: Active (multi-widget demo mounted)";
         }
-        statusEl.textContent = `● WebAssembly runtime: Active (${example} mounted to #app-root)`;
         statusEl.style.color = "#3fb950";
       } catch (err) {
         console.warn("Wasm package not yet compiled to ./pkg/ — displaying preview fallback mode.", err);

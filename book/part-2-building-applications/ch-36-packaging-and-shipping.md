@@ -22,6 +22,15 @@ cargo build --release --features windows-backend
 cargo build --release --features gtk-backend
 ```
 
+You can optimize the binary footprint even further by compiling out widget
+families your application never instantiates. Setting `default-features = false`
+lets you select only the target backend (`windows-backend`, `gtk-backend`, or
+`cocoa-backend`) and the exact widget families required: `widgets-text`,
+`widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`,
+`widgets-canvas`, `widgets-chrome`, and `widgets-pickers` (B-1023). Unreached
+`WidgetKind` variants and their backend control arms are eliminated at compile
+time, producing an even leaner binary.
+
 However, native compilation shifts the packaging responsibility. A native binary directly invokes operating system dynamic libraries and system services:
 - On **Windows**, the binary invokes `user32.dll`, `gdi32.dll`, `comctl32.dll`, `shell32.dll`, and `ole32.dll`. These dynamic link libraries are guaranteed to exist on every Windows installation from Windows 7 through Windows 11.
 - On **Linux**, the binary dynamically links against `libgtk-4.so.1`, `libglib-2.0.so.0`, `libcairo.so.2`, and `libpango-1.0.so.0`. These libraries must be present on the host or bundled within an application container.

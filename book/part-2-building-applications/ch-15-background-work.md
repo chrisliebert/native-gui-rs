@@ -287,8 +287,10 @@ the design:
   `tokio`, and post results via `UiProxy` — without the library imposing one.
 
 > **Honesty.** The wake hook, proxy, and task events are implemented across Mock,
-> GTK, and Win32; a lane without the hook applies commands at the next event, as
-> described. The operation-id and wake-hook contract targets desktop event loops.
+> GTK, Win32, and Cocoa (B-666); a lane without the hook applies commands at the next
+> event, as described. The operation-id and wake-hook contract targets desktop event
+> loops. Browser and remote domain services follow a separate seam (the optional
+> `AppHost` service bridge, Chapters 17 and 41).
 
 ## Summary
 

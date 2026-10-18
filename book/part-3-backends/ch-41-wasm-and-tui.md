@@ -20,9 +20,13 @@ not claim while the capture evidence is missing.
 - The browser as a native platform: why semantic HTML5 controls are the authentic
   controls there.
 - The `native-gui-web` crate, its `WebBackend`, and the 33 `WidgetKind` variants it
-  creates, including the two GPU kinds that render labeled placeholders.
+  creates: 30 authentic HTML controls or structures, 3 labeled capability placeholders
+  (`FontDialog`, `VulkanCanvas`, `MetalCanvas`), and the fixed viewport tray stack.
 - The cooperative `run_web` event loop, DOM text measurement, CSS geometry, and the
   dialogs and 2D canvas the lane supports.
+- Application host services (`HOST-001`): separating domain operations from the
+  rendering `Backend` via `native-gui-host`, `AppHost`, and `run_web_with_host`,
+  enabling both standalone and full-stack (BFF / MCP) deployments.
 - Evidence: contract tests, the wasm32 compile lane, the partial screenshot gallery,
   and the gaps the project tracks.
 - The terminal lane (TUI): in development — what the crate and capture contract
@@ -85,10 +89,12 @@ names in the sample are the crate, the backend constructor, and the runner.
 ### The widget-to-DOM mapping
 
 `WebBackend::create_widget` now accepts all 33 `WidgetKind` variants in a
-default-features build. Thirty-one create a real HTML control or structure; the two GPU
-kinds create the capture contract's labeled placeholder. The mapping is deliberately
-semantic: when the platform has an element for the concept, the backend uses it and lets
-the user agent own the chrome.
+default-features build. Thirty create a real HTML control or structure; three
+(`FontDialog`, `VulkanCanvas`, and `MetalCanvas`) create the capture contract's
+labeled placeholder. In addition, system tray icon requests yield a labeled DOM
+placeholder note in a fixed viewport stack (`ng-tray-placeholder-stack`). The
+mapping is deliberately semantic: when the platform has an element for the
+concept, the backend uses it and lets the user agent own the chrome.
 
 | Widget kinds | DOM element(s) | Events forwarded |
 |---|---|---|
@@ -114,12 +120,12 @@ the user agent own the chrome.
 | `DataGrid` | `table[role="grid"]` with `tbody`/`tr`/`td` built from `spec.data_grid_rows` | — |
 | `TreeView` | nested `ul[role="tree"]` / `li[role="treeitem"]` | — |
 | `Calendar` | `div[role="grid"]` month grid | — |
-| `Toolbar` | `div[role="toolbar"]` with `<button>` tools | — |
+| `Toolbar` | `div[role="toolbar"]` with `<button>` tools | `ToolActivated`, `ToolToggled`, `ToolDropdown` |
 | `Image` | `img` (`widgets-media` feature) | — |
 | `DatePicker` | `input[type="date"]` | `DateChanged` |
 | `SpinBox` | `input[type="number"]` | `ValueChanged` |
-| `FontDialog` | `dialog` with family, size, and weight controls | `FontSelected` |
-| `RichText` | `div` of styled `span` runs | — |
+| `FontDialog` | labeled, non-interactive placeholder naming the capability and the `Web` lane (browsers expose no native font panel) | — |
+| `RichText` | `div` of styled `span` runs and inline `img` elements | — |
 | `VulkanCanvas`, `MetalCanvas` | labeled, non-interactive placeholder naming the capability and the `Web` lane | — |
 
 Creation is not the whole contract. Several setters for the newer kinds still return
@@ -182,13 +188,54 @@ an `<input type="color">`, and `show_confirm_dialog` delegates to the browser's
 real `<canvas>`; `set_size` also sets its backing-store dimensions, and
 `set_canvas_scene` validates the scene and renders the supported primitives through
 `CanvasRenderingContext2D`. The GPU demos are separate: `draw_demo_cube` returns
-`UnsupportedWidget`, and `VulkanCanvas` and `MetalCanvas` are not in the accepted set.
-A browser WebGPU or WebGL surface is future work, not a capability the lane claims.
+`UnsupportedWidget`; `VulkanCanvas` and `MetalCanvas` are accepted by
+`create_widget` and render the contract's labeled capability placeholders. A browser
+WebGPU or WebGL surface is future work, not a capability the lane claims.
 
 > **Platform note.** The Web lane's event loop is cooperative, not blocking. If you
 > write a runner above the shared model, call `poll_event` and yield, or use `run_web`.
 > A loop that calls `wait_event` in a browser does not merely spin; it throws the typed
 > `GuiError::Backend` and leaves the page unrendered.
+
+## Application host services: Standalone versus Full-Stack (`HOST-001`)
+
+Desktop applications frequently call local operating-system services or perform
+background filesystem I/O. In a browser, applications split into two deployment
+architectures:
+
+1. **Standalone** — all domain operations run in-page or in the WebAssembly module,
+   persisting to browser storage (`localStorage` or IndexedDB). No network service
+   is required.
+2. **Full stack** — the exact same user interface interacts with a backend-for-frontend
+   (BFF), an MCP tool server, or an external API layer.
+
+The architectural decision recorded in `HOST-001` (`docs/decisions/host-001-app-host-service-seam.md`)
+is that **a remote service layer is an application service provider, never a rendering
+`Backend`.** The `Backend` trait is synchronous, local, thread-affine, and owns DOM
+handles; an MCP or BFF service is asynchronous, network-oriented, and session-based.
+Making a `Backend`-over-network would turn every widget mutation into a network round
+trip and violate the contract's ordering and synchronization invariants.
+
+Instead, the library decouples application services via the leaf crate `native-gui-host`:
+
+- **The `AppHost` trait.** Defines `capabilities() -> HostCapabilities` and
+  `invoke(HostCall) -> HostFuture`. Wire arguments and responses are JSON strings,
+  avoiding heavy serialization dependencies.
+- **Commands, not events.** Handlers invoke host operations (`context.invoke(...)`)
+  and yield control back to the UI turn immediately. When the host future resolves,
+  the runner converts the response into `HostCommand` mutations (`SetText`, `SetValue`,
+  etc.) applied on a subsequent animation tick. Host responses are task results,
+  never fake `UiEvent`s, and external async callbacks never touch the `Ui` directly.
+- **`native-gui-web` host bridge.** Exposed behind the opt-in `host` feature
+  (`native-gui-web/host`), `run_web_with_host` coordinates `WebBackend` event dispatch
+  and host-command draining. The page installs a host object on `window.nativeGuiHost`
+  before startup. If present, `js_host()` wraps it; otherwise, the app defaults to
+  in-process `LocalHost` or `MockHost`.
+- **One WASM binary, runtime selection.** Because the bridge is runtime-detected, the
+  identical compiled `.wasm` file runs standalone on static file hosting and full-stack
+  behind a BFF or MCP gateway without recompilation. MCP's standard child-process stdio
+  transport is not browser-reachable; production uses Streamable HTTP through a
+  same-origin BFF that handles authentication and tool allowlisting.
 
 ## Evidence and limits of the Web lane
 
@@ -273,11 +320,16 @@ show the labeled placeholder rather than a fabricated success.
   legitimate targets; the browser has a working backend and the terminal has a
   first-cut, in-development one.
 - `WebBackend` in `crates/native-gui-web` implements `Backend` and `TextMeasure` for
-  `wasm32-unknown-unknown`, creating all 33 `WidgetKind` variants: 31 as semantic
-  HTML5 controls or structures and 2 GPU kinds as labeled placeholders.
+  `wasm32-unknown-unknown`, creating all 33 `WidgetKind` variants: 30 as semantic
+  HTML5 controls or structures, 3 (`FontDialog`, `VulkanCanvas`, `MetalCanvas`) as
+  labeled capability placeholders, and system tray requests as fixed viewport DOM notes.
 - Browser event delivery is cooperative. `run_web` drains a `VecDeque<UiEvent>` on each
   `requestAnimationFrame`; `wait_event` cannot block, so `run_until_closed` is not the
   browser runner.
+- The `AppHost` seam in `native-gui-host` decouples application domain services (local,
+  BFF, or MCP tools) from the rendering `Backend`. `run_web_with_host` applies host
+  responses as `HostCommand`s on a subsequent turn; the same compiled `.wasm` runs
+  standalone or full-stack based on page bootstrap (`HOST-001`).
 - The Web lane applies computed bounds as absolute CSS pixels, measures text through a
   hidden DOM span on wasm32 with an intrinsic fallback elsewhere, and supports
   `<dialog>`, file and color inputs, and a 2D `<canvas>`.
@@ -312,11 +364,15 @@ show the labeled placeholder rather than a fabricated success.
    artifact exists in the working tree. The point is the same discipline Chapter 22
    applies to desktop parity: a row is a plan, not evidence.
 
-*Sources:* `crates/native-gui-web/src/lib.rs`, `crates/native-gui-web/Cargo.toml`, `crates/native-gui-tui/src/lib.rs`, `crates/native-gui-tui/src/grid.rs`, `crates/native-gui-tui/Cargo.toml`,
-`crates/native-gui-web/tests/web_dom_contracts.rs`,
+*Sources:* `crates/native-gui-web/src/lib.rs`, `crates/native-gui-web/Cargo.toml`,
+`crates/native-gui-host/src/lib.rs`, `crates/native-gui-host/Cargo.toml`,
+`crates/native-gui-web/src/host.rs`, `crates/native-gui-web/web/host.js`,
+`crates/native-gui-tui/src/lib.rs`, `crates/native-gui-tui/src/grid.rs`,
+`crates/native-gui-tui/Cargo.toml`, `crates/native-gui-web/tests/web_dom_contracts.rs`,
 `crates/native-gui-web/examples/web_demo.rs`, `crates/native-gui-web/web/index.html`,
 `scripts/test_web_backend.sh`, `scripts/capture_web_screenshots.sh`,
 `scripts/update_screenshot_gallery.py`, `docs/design/wasm-dom-backend.md`,
+`docs/decisions/host-001-app-host-service-seam.md`,
 `docs/design/tui-and-wasm-screenshot-contract.md`, `docs/screenshot-gallery.md`,
 `docs/quality/testing-matrix.md`, `Cargo.toml` (workspace members),
 `docs/backlog.md` (`B-1181`…`B-1200`).

@@ -30,6 +30,8 @@ The checker compares one *lane* at a time - a directory under
 | `linux` | blocking | 6 | exact |
 | `windows` | blocking | 6 | exact |
 | `macos` | blocking | 6 | exact |
+| `web` | blocking | 6 | exact (1280x800) |
+| `tui` | blocking | 0 | exact (640x384) |
 
 The threshold table above is **machine-pinned**: `python
 scripts/visual_regression.py --self-test` parses it and fails if it disagrees
@@ -91,7 +93,9 @@ scratch runs; CI never passes it.
 1. **Capture or change intentionally.** Re-captures come from the owning
    capture lane (`scripts/capture_gui_widget_screenshots.sh`,
    `scripts/capture_linux_screenshots.sh`,
-   `scripts/capture_windows_screenshots.ps1`); there is no other way to
+   `scripts/capture_windows_screenshots.ps1`,
+   `scripts/capture_web_screenshots.sh`,
+   `scripts/capture_tui_screenshots.sh`); there is no other way to
    produce new pixels.
 2. **Inspect the new capture.** Open the changed PNG and sweep it for the
    gallery-review defect classes (blank, clipped, contaminated, wrong window).

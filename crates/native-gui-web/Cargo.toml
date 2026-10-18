@@ -10,6 +10,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 native-gui-core = { path = "../native-gui-core", default-features = false }
+native-gui-host = { workspace = true, optional = true }
 wasm-bindgen = "0.2"
 js-sys = "0.3"
 web-sys = { version = "0.3", features = [
@@ -20,6 +21,9 @@ web-sys = { version = "0.3", features = [
   "DomRect",
   "Event",
   "MouseEvent",
+  "PointerEvent",
+  "PointerEventInit",
+  "KeyboardEventInit",
   "Node",
   "CssStyleDeclaration",
   "HtmlButtonElement",
@@ -29,6 +33,9 @@ web-sys = { version = "0.3", features = [
   "InputEvent",
   "KeyboardEvent",
   "EventTarget",
+  "Location",
+  "DomTokenList",
+  "NodeList",
   "HtmlDialogElement",
   "HtmlSelectElement",
   "HtmlOptionElement",
@@ -39,10 +46,18 @@ web-sys = { version = "0.3", features = [
 ] }
 
 [dev-dependencies]
+native-gui-mock = { workspace = true }
 wasm-bindgen-test = "0.3"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-futures = { version = "0.4", optional = true }
 
 [features]
 default = ["full"]
+# Optional application-service bridge (local JS host, BFF, or MCP adapter).
+# Off by default: `run_web` has no host dependency and the wasm bundle pays
+# nothing for the seam. Enable for apps that support full-stack mode.
+host = ["dep:native-gui-host", "dep:wasm-bindgen-futures"]
 full = [
     "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
     "widgets-media", "widgets-canvas", "widgets-chrome", "widgets-pickers",
@@ -55,3 +70,7 @@ widgets-media = ["native-gui-core/widgets-media"]
 widgets-canvas = ["native-gui-core/widgets-canvas"]
 widgets-chrome = ["native-gui-core/widgets-chrome"]
 widgets-pickers = ["native-gui-core/widgets-pickers"]
+
+[[example]]
+name = "web_host_demo"
+required-features = ["host"]

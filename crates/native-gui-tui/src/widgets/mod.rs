@@ -1,0 +1,107 @@
+//! Per-kind cell-grid renderers.
+//!
+//! B-1183 ships the four foundational kinds; B-1184 maps the rest of the
+//! [`native_gui_core::WidgetKind`] catalog as separate family modules so this
+//! file stays a thin dispatch table.
+
+mod basic;
+mod canvas;
+mod choice;
+mod chrome;
+mod data;
+#[cfg(feature = "widgets-media")]
+mod image;
+pub(crate) mod menus;
+mod pickers;
+mod placeholder;
+mod range;
+mod text;
+
+use native_gui_core::{WidgetKind, WidgetSpec};
+
+use crate::render::{Painter, Rect};
+
+/// Draws `spec` into `rect`.
+pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
+    match spec.kind {
+        WidgetKind::Window => painter.draw_window(spec, rect),
+        WidgetKind::Container => basic::draw_container(painter, spec, rect),
+        WidgetKind::Label => basic::draw_label(painter, spec, rect),
+        WidgetKind::Button => basic::draw_button(painter, spec, rect),
+        WidgetKind::RadioButton => choice::draw_radio_button(painter, spec, rect),
+        WidgetKind::Slider => range::draw_slider(painter, spec, rect),
+        WidgetKind::SpinBox => range::draw_spin_box(painter, spec, rect),
+        WidgetKind::Separator => chrome::draw_separator(painter, spec, rect),
+        WidgetKind::GroupBox => chrome::draw_group_box(painter, spec, rect),
+        WidgetKind::Tabs => choice::draw_tabs(painter, spec, rect),
+        #[cfg(feature = "widgets-media")]
+        WidgetKind::Image => image::draw_image(painter, spec, rect),
+        WidgetKind::DatePicker => pickers::draw_date_picker(painter, spec, rect),
+        WidgetKind::LinkLabel => text::draw_link_label(painter, spec, rect),
+        WidgetKind::ListView => data::draw_list_view(painter, spec, rect),
+        WidgetKind::TreeView => data::draw_tree_view(painter, spec, rect),
+        WidgetKind::SplitPane => chrome::draw_split_pane(painter, spec, rect),
+        WidgetKind::FileChooserDialog => pickers::draw_file_chooser(painter, spec, rect),
+        WidgetKind::AlertDialog => chrome::draw_alert_dialog(painter, spec, rect),
+        WidgetKind::TextInput => text::draw_text_input(painter, spec, rect),
+        WidgetKind::TextArea => text::draw_text_area(painter, spec, rect),
+        WidgetKind::VulkanCanvas => canvas::draw_vulkan_canvas(painter, spec, rect),
+        WidgetKind::MetalCanvas => canvas::draw_metal_canvas(painter, spec, rect),
+        WidgetKind::Checkbox => choice::draw_checkbox(painter, spec, rect),
+        WidgetKind::ComboBox => choice::draw_combo_box(painter, spec, rect),
+        WidgetKind::ProgressBar => range::draw_progress_bar(painter, spec, rect),
+        WidgetKind::DataList => data::draw_data_list(painter, spec, rect),
+        WidgetKind::DataGrid => data::draw_data_grid(painter, spec, rect),
+        WidgetKind::Canvas => canvas::draw_canvas(painter, spec, rect),
+        WidgetKind::ColorDialog => pickers::draw_color_dialog(painter, spec, rect),
+        WidgetKind::FontDialog => pickers::draw_font_dialog(painter, spec, rect),
+        WidgetKind::Toolbar => chrome::draw_toolbar(painter, spec, rect),
+        WidgetKind::Calendar => chrome::draw_calendar(painter, spec, rect),
+        WidgetKind::RichText => text::draw_rich_text(painter, spec, rect),
+        _ => basic::draw_placeholder(painter, spec, rect),
+    }
+}
+
+/// Stable human-readable label for a widget kind.
+///
+/// The TUI uses these labels in placeholders and tests, so the spelling is
+/// part of this lane's output contract.
+pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
+    match kind {
+        WidgetKind::Window => "Window",
+        WidgetKind::Container => "Container",
+        WidgetKind::Label => "Label",
+        WidgetKind::Button => "Button",
+        WidgetKind::RadioButton => "RadioButton",
+        WidgetKind::Slider => "Slider",
+        WidgetKind::SpinBox => "SpinBox",
+        WidgetKind::Separator => "Separator",
+        WidgetKind::GroupBox => "GroupBox",
+        WidgetKind::Tabs => "Tabs",
+        #[cfg(feature = "widgets-media")]
+        WidgetKind::Image => "Image",
+        WidgetKind::DatePicker => "DatePicker",
+        WidgetKind::LinkLabel => "LinkLabel",
+        WidgetKind::ListView => "ListView",
+        WidgetKind::TreeView => "TreeView",
+        WidgetKind::SplitPane => "SplitPane",
+        WidgetKind::FileChooserDialog => "FileChooserDialog",
+        WidgetKind::AlertDialog => "AlertDialog",
+        WidgetKind::TextInput => "TextInput",
+        WidgetKind::TextArea => "TextArea",
+        WidgetKind::VulkanCanvas => "VulkanCanvas",
+        WidgetKind::MetalCanvas => "MetalCanvas",
+        WidgetKind::Checkbox => "Checkbox",
+        WidgetKind::ComboBox => "ComboBox",
+        WidgetKind::ProgressBar => "ProgressBar",
+        WidgetKind::DataList => "DataList",
+        WidgetKind::DataGrid => "DataGrid",
+        WidgetKind::Canvas => "Canvas",
+        WidgetKind::ColorDialog => "ColorDialog",
+        WidgetKind::FontDialog => "FontDialog",
+        WidgetKind::Toolbar => "Toolbar",
+        WidgetKind::Calendar => "Calendar",
+        WidgetKind::RichText => "RichText",
+        _ => "Unknown",
+    }
+}
