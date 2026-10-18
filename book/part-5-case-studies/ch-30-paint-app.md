@@ -47,7 +47,9 @@ deterministically without an active display server.
 ![Paint case study on Windows Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)
 ![Paint case study on macOS Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)
 ![Paint case study on Linux GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)
-*Figure 30.1: The Paint application running across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom), demonstrating native toolbar controls, palette swatches, and high-DPI canvas integration (`gui_drawing_board`).*
+![Paint case study on Web (WASM)](../../docs/screenshots/web/apps/gui_drawing_board.png)
+![Paint case study on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_drawing_board.png)
+*Figure 30.1: The Paint application running across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI, demonstrating native toolbar controls, palette swatches, and high-DPI canvas integration (`gui_drawing_board`).*
 
 The paint application is split into four decoupled components across the repository:
 

@@ -36,7 +36,9 @@ sequenceDiagram
 ![Background task progress on Windows Win32](../../docs/screenshots/windows/widgets/gui_background_tasks.png)
 ![Background task progress on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_background_tasks.png)
 ![Background task progress on Linux GTK4](../../docs/screenshots/linux/widgets/gui_background_tasks.png)
-*Figure 15.2: The background-task demonstration reporting progress through the UI across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_background_tasks).* 
+![Background task progress on Web (WASM)](../../docs/screenshots/web/demos/gui_background_tasks.png)
+![Background task progress on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_background_tasks.png)
+*Figure 15.2: The background-task demonstration reporting progress through the UI across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_background_tasks).* 
 
 Background threads never touch `Ui`, never borrow widgets, never hold a `Signal`.
 They hold a cloneable, `Send` handle — `UiProxy` — and post `TaskCommand` values
@@ -220,7 +222,9 @@ the child — remote work needs a boundary the flag can interrupt, not just a fl
 ![Process monitor on Windows Win32](../../docs/screenshots/windows/widgets/gui_process_monitor.png)
 ![Process monitor on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_process_monitor.png)
 ![Process monitor on Linux GTK4](../../docs/screenshots/linux/widgets/gui_process_monitor.png)
-*Figure 15.3: Child process execution and output log streamed safely through UiProxy across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_process_monitor).*
+![Process monitor on Web (WASM)](../../docs/screenshots/web/demos/gui_process_monitor.png)
+![Process monitor on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_process_monitor.png)
+*Figure 15.3: Child process execution and output log streamed safely through UiProxy across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_process_monitor).*
 
 ### Define and edit queued commands
 

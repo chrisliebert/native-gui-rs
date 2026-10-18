@@ -21,7 +21,9 @@ keyboard handlers will and will not observe.
 ![Native menu bar and shortcuts on Windows Win32](../../docs/screenshots/windows/widgets/gui_menu_example.png)
 ![Native menu bar and shortcuts on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_menu_example.png)
 ![Native menu bar and shortcuts on Linux GTK4](../../docs/screenshots/linux/widgets/gui_menu_example.png)
-*Figure 10.1: Native menu bar, submenu, and accelerator presentation across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_menu_example).* 
+![Native menu bar and shortcuts on Web (WASM)](../../docs/screenshots/web/demos/gui_menu_example.png)
+![Native menu bar and shortcuts on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_menu_example.png)
+*Figure 10.1: Native menu bar, submenu, and accelerator presentation across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_menu_example).* 
 
 Menus are not widgets, and the library models them accordingly: three values cross
 the seam, defined in `crates/native-gui-core/src/menus.rs`:
@@ -176,7 +178,9 @@ switch — while Cocoa still refuses the kind with the typed
 ![Native Toolbar on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)
 ![Native Toolbar on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)
 ![Native Toolbar on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)
-*Figure 10.2: Native toolbar strip composed across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) with checkable, radio, and push tools (gui_widget_toolbar).*
+![Native Toolbar on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_toolbar.png)
+![Native Toolbar on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_toolbar.png)
+*Figure 10.2: Native toolbar strip composed across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI with checkable, radio, and push tools (gui_widget_toolbar).*
 
 ### State-dependent commands
 

@@ -23,7 +23,9 @@ end-to-end; keep it near you whenever an interaction "doesn't fire."
 ![Keyboard and IME event stream on Windows Win32](../../docs/screenshots/windows/widgets/gui_keyboard.png)
 ![Keyboard and IME event stream on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_keyboard.png)
 ![Keyboard and IME event stream on Linux GTK4](../../docs/screenshots/linux/widgets/gui_keyboard.png)
-*Figure 9.1: The keyboard and IME demonstration exposes the normalized event stream across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_keyboard).* 
+![Keyboard and IME event stream on Web (WASM)](../../docs/screenshots/web/demos/gui_keyboard.png)
+![Keyboard and IME event stream on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_keyboard.png)
+*Figure 9.1: The keyboard and IME demonstration exposes the normalized event stream across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_keyboard).* 
 
 `crates/native-gui-core/src/events.rs` defines `UiEvent` as a single enum. At the tracked version its
 variants group into seven families. The table names each variant, the widget or
@@ -260,7 +262,9 @@ the shared layer, per `crates/native-gui-core/src/focus.rs` and the `Ui` API:
 ![Focus traversal and tab order on Windows Win32](../../docs/screenshots/windows/widgets/gui_taborder.png)
 ![Focus traversal and tab order on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_taborder.png)
 ![Focus traversal and tab order on Linux GTK4](../../docs/screenshots/linux/widgets/gui_taborder.png)
-*Figure 9.3: Form focus traversal showing creation-order navigation skipping disabled and non-focusable controls across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_taborder).*
+![Focus traversal and tab order on Web (WASM)](../../docs/screenshots/web/demos/gui_taborder.png)
+![Focus traversal and tab order on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_taborder.png)
+*Figure 9.3: Form focus traversal showing creation-order navigation skipping disabled and non-focusable controls across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_taborder).*
 
 ## Dialogs, drops, and lifecycle payloads in practice
 

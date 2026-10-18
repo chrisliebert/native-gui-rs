@@ -20,7 +20,9 @@ the library's data and layout layers under pressure.
 ![Photo gallery lighttable on Windows Win32](../../docs/screenshots/windows/apps/gui_photo_gallery.png)
 ![Photo gallery lighttable on macOS Cocoa](../../docs/screenshots/macos/apps/gui_photo_gallery.png)
 ![Photo gallery lighttable on Linux GTK4](../../docs/screenshots/linux/apps/gui_photo_gallery.png)
-*Figure 31.1: The Photo Gallery example running across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_photo_gallery).* 
+![Photo gallery lighttable on Web (WASM)](../../docs/screenshots/web/apps/gui_photo_gallery.png)
+![Photo gallery lighttable on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_photo_gallery.png)
+*Figure 31.1: The Photo Gallery example running across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_photo_gallery).* 
 
 `docs/prds/prd-photo-gallery.md` defines the app the way the repository's other PRDs do —
 user stories, UX design, architecture, delivery plan — and the user stories share one

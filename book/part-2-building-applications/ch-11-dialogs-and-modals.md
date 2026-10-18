@@ -22,7 +22,9 @@ interception — and the patterns that keep flows coherent across lanes.
 ![Native file chooser on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png)
 ![Native file chooser on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_file_chooser_dialog.png)
 ![Native file chooser on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_file_chooser_dialog.png)
-*Figure 11.1: The FileChooserDialog control across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) before opening the platform picker (gui_widget_file_chooser_dialog).* 
+![Native file chooser on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_file_chooser_dialog.png)
+![Native file chooser on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_file_chooser_dialog.png)
+*Figure 11.1: The FileChooserDialog control across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI before opening the platform picker (gui_widget_file_chooser_dialog).* 
 
 The file chooser is a **widget**: you create it, place it in your layout like any
 other control (usually a toolbar button), and the platform presents the native
@@ -87,7 +89,9 @@ the moment you need an *answer*, you want the confirm flow below.
 ![Native message dialog on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png)
 ![Native message dialog on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_alert_dialog.png)
 ![Native message dialog on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png)
-*Figure 11.2: Native alert dialog presenting an information prompt across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_widget_alert_dialog).*
+![Native message dialog on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_alert_dialog.png)
+![Native message dialog on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_alert_dialog.png)
+*Figure 11.2: Native alert dialog presenting an information prompt across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_alert_dialog).*
 
 > **Honesty.** Because `AlertDialog` has no response channel, anything requiring a
 > Yes/No or OK/Cancel decision uses `show_confirm_dialog` (with its

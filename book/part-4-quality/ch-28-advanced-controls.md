@@ -90,7 +90,9 @@ its window.
 ![Accessibility inspector readout on Windows Win32](../../docs/screenshots/windows/widgets/gui_access.png)
 ![Accessibility inspector readout on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_access.png)
 ![Accessibility inspector readout on Linux GTK4](../../docs/screenshots/linux/widgets/gui_access.png)
-*Figure 28.1: The gui_access example across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) — accessible names, roles, and state rendered from the shared model as a live inspector readout (CAP-001) (gui_access).*
+![Accessibility inspector readout on Web (WASM)](../../docs/screenshots/web/demos/gui_access.png)
+![Accessibility inspector readout on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_access.png)
+*Figure 28.1: The gui_access example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI — accessible names, roles, and state rendered from the shared model as a live inspector readout (CAP-001) (gui_access).*
 
 ## Async semantics: `OperationId`, `DecisionToken`
 
@@ -355,7 +357,9 @@ semantics through the shared model:
 ![Spin control on Windows Win32](../../docs/screenshots/windows/widgets/gui_spin_control.png)
 ![Spin control on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_spin_control.png)
 ![Spin control on Linux GTK4](../../docs/screenshots/linux/widgets/gui_spin_control.png)
-*Figure 28.2: The gui_spin_control example across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) — value/step semantics with a formatted display, exercised through the shared model (gui_spin_control).*
+![Spin control on Web (WASM)](../../docs/screenshots/web/demos/gui_spin_control.png)
+![Spin control on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_spin_control.png)
+*Figure 28.2: The gui_spin_control example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI — value/step semantics with a formatted display, exercised through the shared model (gui_spin_control).*
 
 ## Reading the labels
 

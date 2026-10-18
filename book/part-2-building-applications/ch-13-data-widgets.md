@@ -22,7 +22,9 @@ large data sets manageable.
 ![Data grid on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)
 ![Data grid on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png)
 ![Data grid on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)
-*Figure 13.1: The DataGrid widget with rows and cell selection across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_widget_data_grid).* 
+![Data grid on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_data_grid.png)
+![Data grid on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_data_grid.png)
+*Figure 13.1: The DataGrid widget with rows and cell selection across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_data_grid).* 
 
 | Widget | Native mapping | Use for |
 |---|---|---|
@@ -60,7 +62,9 @@ when the data changed (below).
 ![DataList on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_data_list.png)
 ![DataList on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_data_list.png)
 ![DataList on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_data_list.png)
-*Figure 13.2: The DataList widget rendering homogeneous list items across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_widget_data_list).*
+![DataList on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_data_list.png)
+![DataList on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_data_list.png)
+*Figure 13.2: The DataList widget rendering homogeneous list items across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_data_list).*
 
 ### Columns and keyed updates
 
@@ -97,7 +101,9 @@ ui.set_tree_items(tree_view, &[tree])?;
 ![TreeView on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png)
 ![TreeView on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_tree_view.png)
 ![TreeView on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_tree_view.png)
-*Figure 13.3: Hierarchical TreeView outline with expandable nodes across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_widget_tree_view).*
+![TreeView on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_tree_view.png)
+![TreeView on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_tree_view.png)
+*Figure 13.3: Hierarchical TreeView outline with expandable nodes across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_tree_view).*
 
 > **Honesty.** The first cut renders trees as *selectable indented rows* — the
 > library flattens `TreeItem`s with `indented_rows()` (two spaces per depth) and

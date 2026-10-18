@@ -27,7 +27,9 @@ three, and states exactly where native support stands today.
 ![Theme tokens on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_theme.png)
 ![Theme tokens on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_theme.png)
 ![Theme tokens on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_theme.png)
-*Figure 12.1: Theme demonstration rendered across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) controls (gui_widget_theme).* 
+![Theme tokens on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_theme.png)
+![Theme tokens on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_theme.png)
+*Figure 12.1: Theme demonstration rendered across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI controls (gui_widget_theme).* 
 
 `crates/native-gui-core/src/theme.rs` defines a **fully resolved theme**: no variables, no cascade, no
 lookup indirection — just the values your code uses directly.
@@ -162,7 +164,9 @@ Example Browser's `examples/assets/native_gui_mark.png` is its 96px raster versi
 ![Background colors on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)
 ![Background colors on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_background_colors.png)
 ![Background colors on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)
-*Figure 12.2: Dynamic background color customization across container and control hierarchy across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_widget_background_colors).*
+![Background colors on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_background_colors.png)
+![Background colors on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_background_colors.png)
+*Figure 12.2: Dynamic background color customization across container and control hierarchy across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_background_colors).*
 
 ## Stock art: the icon story
 
@@ -225,7 +229,9 @@ let icon = if art.native_icons {
 ![Stock art provider on Windows Win32](../../docs/screenshots/windows/widgets/gui_artprov.png)
 ![Stock art provider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_artprov.png)
 ![Stock art provider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_artprov.png)
-*Figure 12.3: Stock art provider resolving small/large raster variants and theme palettes across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_artprov).*
+![Stock art provider on Web (WASM)](../../docs/screenshots/web/demos/gui_artprov.png)
+![Stock art provider on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_artprov.png)
+*Figure 12.3: Stock art provider resolving small/large raster variants and theme palettes across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_artprov).*
 
 ### Putting icons into a UI
 

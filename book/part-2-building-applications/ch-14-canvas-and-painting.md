@@ -21,7 +21,9 @@ beside ordinary controls.
 ![Drawing Board on Windows Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)
 ![Drawing Board on macOS Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)
 ![Drawing Board on Linux GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)
-*Figure 14.1: The Drawing Board example combines native platform controls with a Canvas drawing surface across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_drawing_board).* 
+![Drawing Board on Web (WASM)](../../docs/screenshots/web/apps/gui_drawing_board.png)
+![Drawing Board on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_drawing_board.png)
+*Figure 14.1: The Drawing Board example combines native platform controls with a Canvas drawing surface across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_drawing_board).* 
 
 A canvas scene is a **logical drawing surface** described as data:
 
@@ -204,7 +206,9 @@ match ui.vulkan_canvas_handle(canvas)? {
 
 ![Vulkan paint surface on Windows Win32](../../docs/screenshots/windows/widgets/gui_vulkan_paint.png)
 ![Vulkan paint surface on Linux GTK4](../../docs/screenshots/linux/demos/gui_gpu_paint.png)
-*Figure 14.3: High-performance Vulkan canvas embedded alongside native desktop controls on Windows Win32 (top) and Linux GTK4 (bottom); on macOS Cocoa, the platform GPU target is MetalCanvas via CAMetalLayer (gui_gpu_paint).*
+![Vulkan paint surface on Web (WASM)](../../docs/screenshots/web/demos/gui_gpu_paint.png)
+![Vulkan paint surface on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_gpu_paint.png)
+*Figure 14.3: High-performance canvas embedded alongside controls on Windows Win32 (top) and Linux GTK4 (middle); macOS targets MetalCanvas via CAMetalLayer, while Web and TUI display labeled capability refusal placeholders (gui_gpu_paint).*
 
 The handle enum is the chapter's other big idea: **platform differences as data.**
 Your surface-creation code matches once and owns one branch per native variant;

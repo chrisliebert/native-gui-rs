@@ -196,7 +196,9 @@ ordering contracts in Chapter 9.
 ![Declarative UI demo on Windows Win32](../../docs/screenshots/windows/widgets/gui_declarative_demo.png)
 ![Declarative UI demo on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_declarative_demo.png)
 ![Declarative UI demo on Linux GTK4](../../docs/screenshots/linux/widgets/gui_declarative_demo.png)
-*Figure 7.2: Declarative UI application tree demonstrating typed routing and reactive bindings across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_declarative_demo).*
+![Declarative UI demo on Web (WASM)](../../docs/screenshots/web/demos/gui_declarative_demo.png)
+![Declarative UI demo on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_declarative_demo.png)
+*Figure 7.2: Declarative UI application tree demonstrating typed routing and reactive bindings across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_declarative_demo).*
 
 ## `Bindings`: zero-churn idle frames
 

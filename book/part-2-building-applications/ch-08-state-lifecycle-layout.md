@@ -352,17 +352,23 @@ normalized.
 ![Container directions layout on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_container_directions.png)
 ![Container directions layout on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_container_directions.png)
 ![Container directions layout on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_container_directions.png)
-*Figure 8.2: Container layout with horizontal and vertical stacking across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_widget_container_directions).*
+![Container directions layout on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_container_directions.png)
+![Container directions layout on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_container_directions.png)
+*Figure 8.2: Container layout with horizontal and vertical stacking across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_container_directions).*
 
 ![Scrollable container viewport on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)
 ![Scrollable container viewport on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_container_scroll.png)
 ![Scrollable container viewport on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_container_scroll.png)
-*Figure 8.3: Scrollable container viewport with native scroll bars across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_container_scroll).*
+![Scrollable container viewport on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_container_scroll.png)
+![Scrollable container viewport on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_container_scroll.png)
+*Figure 8.3: Scrollable container viewport with native scroll bars across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_container_scroll).*
 
 ![Split pane container on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png)
 ![Split pane container on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_split_pane.png)
 ![Split pane container on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_split_pane.png)
-*Figure 8.4: Split pane layout container with draggable pane divider across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_split_pane).*
+![Split pane container on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_split_pane.png)
+![Split pane container on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_split_pane.png)
+*Figure 8.4: Split pane layout container with draggable pane divider across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_split_pane).*
 
 ## The sync discipline
 

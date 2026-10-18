@@ -23,7 +23,9 @@ incremental adoption — appears in it at least once, solved and tested.
 ![WYSIWYG builder on Windows Win32](../../docs/screenshots/windows/apps/gui_wysiwyg_editor.png)
 ![WYSIWYG builder on macOS Cocoa](../../docs/screenshots/macos/apps/gui_wysiwyg_editor.png)
 ![WYSIWYG builder on Linux GTK4](../../docs/screenshots/linux/apps/gui_wysiwyg_editor.png)
-*Figure 32.1: The WYSIWYG Builder's four-pane native interface across Windows Win32 (top), macOS Cocoa (middle), and Linux GTK4 (bottom) (gui_wysiwyg_editor).* 
+![WYSIWYG builder on Web (WASM)](../../docs/screenshots/web/apps/gui_wysiwyg_editor.png)
+![WYSIWYG builder on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_wysiwyg_editor.png)
+*Figure 32.1: The WYSIWYG Builder's four-pane native interface across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_wysiwyg_editor).* 
 
 `docs/design/wysiwyg-editor-design.md` (with a five-year improvement plan and a generated
 coverage ledger) defines the editor in four layers, and the implementation follows

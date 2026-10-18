@@ -80,8 +80,8 @@ Anything that only compiles on one OS must be gated in the sample's text: say
 - **Descriptive alt text.** Always provide concise, screen-reader-friendly alt text.
 - **Caption line.** Every screenshot must be immediately followed by an italicized caption
   line starting with `*Figure <Chapter>.<Sequence>: <Description> (<source_example_if_applicable>).*`
-- **Three-platform visual parity.** Screenshot figures and visual comparisons must display all three native desktop platforms (Windows Win32, macOS Cocoa, and Linux GTK4) side-by-side or stacked, with the sole exception of GPU-specific targets (`VulkanCanvas` on Windows/Linux vs `MetalCanvas` on macOS).
-- **Honesty.** State the platforms (e.g., Windows Win32, macOS Cocoa, Linux GTK4) explicitly in the caption.
+- **Five-platform visual parity.** Screenshot figures and visual comparisons must display all five platforms (Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI) side-by-side or stacked, with explicit notes where capability degradation placeholders apply (such as GPU-specific targets: `VulkanCanvas` on Windows/Linux vs `MetalCanvas` on macOS vs labeled placeholders on Web/TUI).
+- **Honesty.** State the platforms (e.g., Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI) explicitly in the caption.
   Never present mockups as shipped implementations or overstate backend maturity.
 
 ## Data visualizations
