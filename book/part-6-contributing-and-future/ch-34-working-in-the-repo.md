@@ -235,7 +235,7 @@ agent or human follows. `.agents/skills/` is the runtime-discovered copy and
 | `book-update` | Maintaining this book (Appendix F) |
 | `dispatch-wave` | Rolling backlog drain: verify finished lanes and refill free slots while unrelated agents continue |
 | `dev-cycle` | The composite loop: review, capture, gallery triage, then backlog waves until only host-gated rows remain |
-| `phd-review` | Adversarial multi-persona review that files remediation rows |
+| `phd-review` | Adversarial architecture review that files remediation rows |
 | `pen-test` | Adversarial input/IPC injection, fuzzing, resource-exhaustion chaos, and exploit-prevention audits (Chapter 40) |
 
 The pattern is worth copying wholesale: when a workflow has more than three steps and

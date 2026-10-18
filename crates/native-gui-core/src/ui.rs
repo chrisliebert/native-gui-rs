@@ -5242,6 +5242,9 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Adds a theme override for one widget (CAP-004).
+    ///
+    /// The override is stored on the `Ui` record only after the backend accepts
+    /// it, so a refusing backend never leaves a phantom override (BUG-007).
     pub fn set_theme_override(
         &mut self,
         widget_id: WidgetId,
@@ -5250,12 +5253,12 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
-        let result = self.backend.set_theme_override(widget_id, theme_override);
+        self.backend.set_theme_override(widget_id, theme_override)?;
         self.theme_overrides
             .entry(widget_id)
             .or_default()
             .push(theme_override);
-        result
+        Ok(())
     }
 
     /// Returns the theme overrides registered for a widget.
@@ -5271,9 +5274,9 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
-        let result = self.backend.clear_theme_overrides(widget_id);
+        self.backend.clear_theme_overrides(widget_id)?;
         self.theme_overrides.remove(&widget_id);
-        result
+        Ok(())
     }
 
     /// Returns a cloneable handle for posting commands from worker threads.
@@ -11753,6 +11756,8 @@ mod tests {
         reject_file_drop: bool,
         reject_add_child: bool,
         reject_row_writes: bool,
+        reject_theme: bool,
+        reject_theme_override: bool,
         add_child_calls: usize,
     }
 
@@ -12032,6 +12037,28 @@ mod tests {
         fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
             self.inner.show_confirm_dialog(token, title, message)
         }
+        fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
+            if self.reject_theme {
+                return Err(GuiError::Backend("theme rejected".to_owned()));
+            }
+            self.inner.set_theme(theme)
+        }
+        fn set_theme_override(
+            &mut self,
+            widget_id: WidgetId,
+            theme_override: ThemeOverride,
+        ) -> GuiResult<()> {
+            if self.reject_theme_override {
+                return Err(GuiError::Backend("theme override rejected".to_owned()));
+            }
+            self.inner.set_theme_override(widget_id, theme_override)
+        }
+        fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            if self.reject_theme_override {
+                return Err(GuiError::Backend("clear theme override rejected".to_owned()));
+            }
+            self.inner.clear_theme_overrides(widget_id)
+        }
     }
 
     #[test]
@@ -12290,6 +12317,34 @@ mod tests {
         let err = ui.set_text(label, "Bad\0String");
         assert!(err.is_err());
         assert_eq!(ui.widget(label).unwrap().text.as_deref(), Some("Updated"));
+    }
+
+    #[test]
+    fn bug_007_refusing_backend_preserves_theme_and_overrides() {
+        let backend = CustomMeasuringBackend {
+            reject_theme: true,
+            reject_theme_override: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let button = ui.create(WidgetKind::Button, Some("Test")).expect("button");
+
+        // Initial theme is Light
+        assert_eq!(ui.theme_mode(), ThemeMode::Light);
+
+        // Attempting to change theme when backend refuses must not alter ui.theme
+        let err = ui.set_theme_mode(ThemeMode::Dark);
+        assert!(err.is_err(), "refusing backend must error");
+        assert_eq!(ui.theme_mode(), ThemeMode::Light, "theme must remain Light on error");
+
+        // Attempting to set theme override when backend refuses must not alter theme_overrides
+        let override_spec = ThemeOverride::Background(crate::Color::rgb(255, 0, 0));
+        let err = ui.set_theme_override(button, override_spec);
+        assert!(err.is_err(), "refusing backend must error on theme override");
+        assert!(
+            ui.theme_overrides(button).is_empty(),
+            "theme overrides must remain empty when backend rejects"
+        );
     }
 }
 
