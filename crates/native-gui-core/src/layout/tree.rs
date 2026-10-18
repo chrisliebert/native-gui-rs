@@ -267,6 +267,8 @@ impl LayoutTree {
             self.propagate_dirty(old_p_id);
         } else {
             self.roots.retain(|&r| r != child);
+            // B-1251: Child is no longer a root, prune any cache entry it held
+            self.cache.retain(|k, _| k.node_id != child);
         }
 
         let p_node = self.slots[parent.index].node.as_mut().unwrap();
@@ -349,11 +351,15 @@ impl LayoutTree {
             }
             p_node.revision += 1;
             self.propagate_dirty(p_id);
-        } else if let Some(pos) = self.roots.iter().position(|&r| r == node) {
-            self.roots.swap_remove(pos);
+        } else {
+            if let Some(pos) = self.roots.iter().position(|&r| r == node) {
+                self.roots.swap_remove(pos);
+            }
+            // B-1251 / B-1276: Root-bounded cache: only root nodes are cached, so removing a root
+            // only prunes that specific root from the cache, while removing non-root nodes incurs
+            // zero cache lookup or retain overhead.
+            self.cache.retain(|k, _| k.node_id != node);
         }
-
-        self.cache.retain(|k, _| !subtree.contains(&k.node_id));
 
         for id in subtree {
             let slot = &mut self.slots[id.index];
@@ -480,6 +486,11 @@ impl LayoutTree {
         self.cache.clear();
     }
 
+    /// Returns the number of entries currently stored in the layout cache.
+    pub fn cache_len(&self) -> usize {
+        self.cache.len()
+    }
+
     /// Computes layout for the given root node under available space constraints.
     pub fn compute_layout(
         &mut self,
@@ -509,6 +520,7 @@ impl LayoutTree {
         self.validate_node_id(root)?;
 
         let root_node = self.node(root)?;
+        let is_root = root_node.parent.is_none();
         let is_dirty = root_node.dirty;
         let meas_rev = root_node.measurement_revision;
         let style_rev = root_node.style_revision;
@@ -521,7 +533,7 @@ impl LayoutTree {
             style_revision: style_rev,
         };
 
-        if !is_dirty {
+        if is_root && !is_dirty {
             if let Some(cached) = self.cache.get(&key) {
                 self.metrics.cache_hits += 1;
                 self.metrics.solves += 1;
@@ -533,6 +545,19 @@ impl LayoutTree {
         self.metrics.solves += 1;
 
         let rect = self.solve_node(root, Point::ZERO, available_space, &mut measure_fn)?;
+        if is_root {
+            // B-1251 / B-1276: Root-bounded cache invariant: retain at most one entry
+            // per root so self.cache.len() <= self.roots.len() holds at all times.
+            self.cache.retain(|k, _| k.node_id != root);
+            self.cache.insert(
+                key,
+                CachedLayout {
+                    layout: rect,
+                    unrounded: rect,
+                    content_size: Size::new(rect.width, rect.height),
+                },
+            );
+        }
         Ok(rect)
     }
 
@@ -623,14 +648,9 @@ impl LayoutTree {
             ));
         }
 
-        let (meas_rev, style_rev, is_leaf, style) = {
+        let (is_leaf, style) = {
             let n = self.node(node_id)?;
-            (
-                n.measurement_revision,
-                n.style_revision,
-                n.children.is_empty(),
-                n.style.clone(),
-            )
+            (n.children.is_empty(), n.style.clone())
         };
         let display = style.display;
         let auto_w = style.size.width.is_auto();
@@ -929,26 +949,6 @@ impl LayoutTree {
         n.layout = rect;
         n.unrounded_layout = rect;
         n.dirty = false;
-
-        // B-1251: Cache only root nodes (depth == 0) because non-root entries
-        // are never queried from the layout cache and would otherwise grow unevicted.
-        if depth == 0 {
-            let cache_key = LayoutCacheKey {
-                node_id,
-                available_width: available_space.width.into(),
-                available_height: available_space.height.into(),
-                measurement_revision: meas_rev,
-                style_revision: style_rev,
-            };
-            self.cache.insert(
-                cache_key,
-                CachedLayout {
-                    layout: rect,
-                    unrounded: rect,
-                    content_size: Size::new(resolved_width, resolved_height),
-                },
-            );
-        }
 
         Ok(rect)
     }
