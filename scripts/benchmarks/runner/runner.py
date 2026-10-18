@@ -1277,6 +1277,7 @@ def run_manifest(manifest: dict[str, Any], output: Path,
             "block": manifest["block"],
             "session": manifest["session"],
             "paired_order": manifest["paired_order"],
+            "observer": manifest.get("observer"),
         }
         raw["process"]["request_timestamp_ns"] = monotonic_raw_ns()
         process.stdin.write(json.dumps(request, separators=(",", ":")) + "\n")
