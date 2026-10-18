@@ -212,6 +212,12 @@ required-features = ["bench"]
 name = "memory_footprint"
 harness = false
 
+[[bench]]
+name = "keyed_rows"
+harness = false
+required-features = ["bench"]
+
+
 [[test]]
 name = "cocoa_contracts"
 harness = false
