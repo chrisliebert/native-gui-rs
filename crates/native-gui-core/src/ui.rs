@@ -3124,16 +3124,22 @@ impl<B: Backend> Ui<B> {
         let plain_selected_index = self
             .require_property(widget_id, WidgetProperty::KeyedRows)?
             .selected_index;
-        let previous = self.keyed_rows.get(&widget_id).cloned().unwrap_or_default();
+        // Diff against a borrowed baseline: the no-op path is common (an app
+        // re-applying its model each tick) and previously cloned the whole
+        // table before discovering there was nothing to do (PERF-009).
+        let delta = match self.keyed_rows.get(&widget_id) {
+            Some(previous) => diff_rows(previous, rows)?,
+            None => diff_rows(&[], rows)?,
+        };
+        if delta.is_noop() {
+            return Ok(delta);
+        }
+
         let tracked_selection = self
             .keyed_selection
             .get(&widget_id)
             .cloned()
             .unwrap_or_default();
-        let delta = diff_rows(&previous, rows)?;
-        if delta.is_noop() {
-            return Ok(delta);
-        }
 
         // Read the pre-apply scroll anchor through the lane's capability
         // before touching rows; a refusal skips re-anchoring.
@@ -3142,19 +3148,27 @@ impl<B: Backend> Ui<B> {
             Err(GuiError::UnsupportedCapability(_)) => None,
             Err(error) => return Err(error),
         };
-        let anchor_old_index =
-            anchor_key.and_then(|key| previous.iter().position(|row| row.key == key));
 
-        // The selection follows the remembered keys; a selection made
-        // before keyed rows existed falls back to the previous rows'
-        // keys, so an index-only selection is preserved too.
-        let selection_keys = if tracked_selection.is_empty() {
-            plain_selected_index
-                .and_then(|index| previous.get(index))
-                .map(|row| vec![row.key])
-                .unwrap_or_default()
-        } else {
-            tracked_selection
+        // Resolve the old anchor position and the index-only selection
+        // fallback against the stored baseline without cloning it; only a
+        // real change needs the new baseline copy (PERF-009).
+        let (anchor_old_index, selection_keys) = {
+            let previous = self.keyed_rows.get(&widget_id);
+            let anchor_old_index = anchor_key.and_then(|key| {
+                previous.and_then(|old_rows| old_rows.iter().position(|row| row.key == key))
+            });
+            // The selection follows the remembered keys; a selection made
+            // before keyed rows existed falls back to the previous rows'
+            // keys, so an index-only selection is preserved too.
+            let selection_keys = if tracked_selection.is_empty() {
+                plain_selected_index
+                    .and_then(|index| previous.and_then(|rows| rows.get(index)))
+                    .map(|row| vec![row.key])
+                    .unwrap_or_default()
+            } else {
+                tracked_selection
+            };
+            (anchor_old_index, selection_keys)
         };
         let selection_indices: Vec<usize> = selection_keys
             .iter()
@@ -3175,8 +3189,12 @@ impl<B: Backend> Ui<B> {
                 self.set_data_list_items(widget_id, &items)?;
             }
             Some(WidgetKind::DataGrid) => {
-                let cells: Vec<Vec<String>> = rows.iter().map(|row| row.cells.clone()).collect();
-                self.set_data_grid_rows(widget_id, &cells)?;
+                // Build the shared cell matrix directly: the previous path
+                // cloned every cell into a temporary and `set_data_grid_rows`
+                // cloned it again (PERF-009).
+                let cells: Arc<Vec<Vec<String>>> =
+                    Arc::new(rows.iter().map(|row| row.cells.clone()).collect());
+                self.set_data_grid_rows_shared(widget_id, cells)?;
             }
             _ => return Err(GuiError::UnsupportedWidget("set_rows_keyed")),
         }
@@ -3344,11 +3362,19 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         rows: &[Vec<String>],
     ) -> GuiResult<()> {
+        self.set_data_grid_rows_shared(widget_id, Arc::new(rows.to_vec()))
+    }
+
+    /// Installs an already-shared row matrix on the spec and the backend
+    /// (B-870), skipping the second copy a `&[Vec<String>]` round-trip costs.
+    fn set_data_grid_rows_shared(
+        &mut self,
+        widget_id: WidgetId,
+        rows: Arc<Vec<Vec<String>>>,
+    ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::DataGridRows)?;
-        // One allocation backs both the manager spec and the backend (B-870).
-        let shared = Arc::new(rows.to_vec());
-        spec.data_grid_rows = Arc::clone(&shared);
-        self.backend.set_data_grid_rows(widget_id, shared)
+        spec.data_grid_rows = Arc::clone(&rows);
+        self.backend.set_data_grid_rows(widget_id, rows)
     }
 
     /// Sets a virtual data model for a data grid widget.
@@ -4017,8 +4043,13 @@ impl<B: Backend> Ui<B> {
             .is_some_and(|spec| spec.kind == WidgetKind::Window)
         {
             if let Ok(mut root_style) = self.layout_tree.style(root_owned_node).cloned() {
-                root_style.align_items = Some(crate::layout::AlignItems::Stretch);
-                let _ = self.layout_tree.set_style(root_owned_node, root_style);
+                // Value-guard the normalization: rewriting an unchanged style
+                // bumps `style_revision` and re-dirties the root, which would
+                // defeat the layout cache on every pass (PERF-008, B-1242).
+                if root_style.align_items != Some(crate::layout::AlignItems::Stretch) {
+                    root_style.align_items = Some(crate::layout::AlignItems::Stretch);
+                    let _ = self.layout_tree.set_style(root_owned_node, root_style);
+                }
             }
             let children: Vec<LayoutNodeId> = self
                 .layout_tree
@@ -4026,16 +4057,23 @@ impl<B: Backend> Ui<B> {
                 .map(|c| c.to_vec())
                 .unwrap_or_default();
             for child in children {
+                // Check before cloning: most children are already normalized,
+                // and a 10k-child window would otherwise clone 10k Styles
+                // (304 B each) on every pass.
+                let needs_normalizing = self.layout_tree.style(child).is_ok_and(|style| {
+                    style.size.width == crate::layout::Dimension::Auto
+                        && style.size.height == crate::layout::Dimension::Auto
+                        && style.flex_grow == 0.0
+                });
+                if !needs_normalizing {
+                    continue;
+                }
                 if let Ok(mut style) = self.layout_tree.style(child).cloned() {
-                    let auto_size = style.size.width == crate::layout::Dimension::Auto
-                        && style.size.height == crate::layout::Dimension::Auto;
-                    if auto_size && style.flex_grow == 0.0 {
-                        style.flex_grow = 1.0;
-                        style.align_self = Some(crate::layout::AlignSelf::Stretch);
-                        style.min_size.width = crate::layout::Dimension::length(0.0);
-                        style.min_size.height = crate::layout::Dimension::length(0.0);
-                        let _ = self.layout_tree.set_style(child, style);
-                    }
+                    style.flex_grow = 1.0;
+                    style.align_self = Some(crate::layout::AlignSelf::Stretch);
+                    style.min_size.width = crate::layout::Dimension::length(0.0);
+                    style.min_size.height = crate::layout::Dimension::length(0.0);
+                    let _ = self.layout_tree.set_style(child, style);
                 }
             }
         }
@@ -4065,6 +4103,7 @@ impl<B: Backend> Ui<B> {
             height: crate::layout::AvailableSpace::Definite(height),
         };
 
+        let cache_hits_before = self.layout_tree.metrics().cache_hits;
         if let Err(err) = self
             .layout_tree
             .compute_layout(root_owned_node, available_space)
@@ -4073,53 +4112,60 @@ impl<B: Backend> Ui<B> {
             return Err(err);
         }
 
-        let mut widget_updates: Vec<LayoutUpdate> = Vec::new();
-        for (id, node) in &self.layout_nodes {
-            if *id == root_id {
-                continue;
-            }
-            if let Ok(layout) = self.layout_tree.layout(*node) {
-                let layout = self.parent_local_layout_rect(*id, layout)?;
-                let is_hidden = self.is_effectively_hidden(*id);
-                let (w, h) = if is_hidden {
-                    (0, 0)
-                } else {
-                    (layout.width as i32, layout.height as i32)
-                };
-                let (x, y) = (layout.x as i32, layout.y as i32);
-                let spec = self.widgets.get(id);
-                let size_changed = if is_hidden {
-                    spec.is_some_and(|spec| spec.size != Some((0, 0)))
-                } else {
-                    w > 0 && h > 0 && spec.is_some_and(|spec| spec.size != Some((w, h)))
-                };
-                let position_changed =
-                    !is_hidden && spec.is_some_and(|spec| spec.position != Some((x, y)));
-                if size_changed || position_changed {
-                    widget_updates.push((
-                        *id,
-                        size_changed.then_some((w, h)),
-                        position_changed.then_some((x, y)),
-                    ));
+        // A root cache hit means no style or measurement revision in the
+        // subtree changed, so the cached geometry is already applied: skip
+        // the whole-tree write-back scan (PERF-008, B-1242).
+        if self.layout_tree.metrics().cache_hits == cache_hits_before {
+            let mut widget_updates: Vec<LayoutUpdate> = Vec::new();
+            for (id, node) in &self.layout_nodes {
+                if *id == root_id {
+                    continue;
+                }
+                if let Ok(layout) = self.layout_tree.layout(*node) {
+                    let layout = self.parent_local_layout_rect(*id, layout)?;
+                    let is_hidden = self.is_effectively_hidden(*id);
+                    let (w, h) = if is_hidden {
+                        (0, 0)
+                    } else {
+                        (layout.width as i32, layout.height as i32)
+                    };
+                    let (x, y) = (layout.x as i32, layout.y as i32);
+                    let spec = self.widgets.get(id);
+                    let size_changed = if is_hidden {
+                        spec.is_some_and(|spec| spec.size != Some((0, 0)))
+                    } else {
+                        w > 0 && h > 0 && spec.is_some_and(|spec| spec.size != Some((w, h)))
+                    };
+                    let position_changed =
+                        !is_hidden && spec.is_some_and(|spec| spec.position != Some((x, y)));
+                    if size_changed || position_changed {
+                        widget_updates.push((
+                            *id,
+                            size_changed.then_some((w, h)),
+                            position_changed.then_some((x, y)),
+                        ));
+                    }
                 }
             }
-        }
-        // Native coordinate conversion can depend on the parent's current size.
-        self.sort_layout_updates_parent_first(&mut widget_updates);
-        for (id, size, position) in widget_updates {
-            if let Some((w, h)) = size {
-                let (expand_width, expand_height) = self.computed_layout_expansion(id);
-                self.apply_computed_size(id, w, h, expand_width, expand_height);
-            }
-            if let Some((x, y)) = position {
-                self.apply_computed_position(id, x, y);
+            // Native coordinate conversion can depend on the parent's current size.
+            self.sort_layout_updates_parent_first(&mut widget_updates);
+            for (id, size, position) in widget_updates {
+                if let Some((w, h)) = size {
+                    let (expand_width, expand_height) = self.computed_layout_expansion(id);
+                    self.apply_computed_size(id, w, h, expand_width, expand_height);
+                }
+                if let Some((x, y)) = position {
+                    self.apply_computed_position(id, x, y);
+                }
             }
         }
         Ok(())
     }
 
     fn sort_layout_updates_parent_first(&self, updates: &mut [LayoutUpdate]) {
-        updates.sort_by_key(|(widget_id, _, _)| {
+        // `sort_by_cached_key` computes each depth once instead of walking
+        // the parent chain on every comparison (PERF-008, B-1242).
+        updates.sort_by_cached_key(|(widget_id, _, _)| {
             let mut depth = 0;
             let mut parent = self.widgets.get(widget_id).and_then(|spec| spec.parent);
             while let Some(parent_id) = parent {
@@ -4603,6 +4649,11 @@ impl<B: Backend> Ui<B> {
     /// Whether the widget is effectively hidden, either directly via [`Self::hide`]
     /// or by having an ancestor that is hidden (B-657).
     pub fn is_effectively_hidden(&self, widget_id: WidgetId) -> bool {
+        // Most UIs never hide anything; avoid walking the parent chain for
+        // every widget on every layout pass (PERF-008, B-1242).
+        if self.hidden_widgets.is_empty() {
+            return false;
+        }
         let mut cursor = Some(widget_id);
         while let Some(id) = cursor {
             if self.hidden_widgets.contains(&id) {
@@ -5093,6 +5144,9 @@ impl<B: Backend> Ui<B> {
     ///
     /// `scale` models the display density (1 = 96 dpi, 2 = 200 %, …) and is
     /// clamped to `1..=4`; the raster edge is `size.pixels() * scale`.
+    ///
+    /// Every call re-rasterizes the glyph (there is no cache), so resolve an
+    /// icon once and reuse the returned value when drawing it repeatedly.
     pub fn stock_icon_at_scale(&self, role: IconRole, size: IconSize, scale: u32) -> StockIcon {
         crate::artprov::render_stock_icon(role, size, self.theme.mode, scale)
     }
@@ -11214,6 +11268,56 @@ mod tests {
         assert_eq!(
             item2_y_after, 70,
             "item2 must now be placed after item1 (30) + chooser (40)"
+        );
+    }
+
+    #[test]
+    fn unchanged_window_layout_pass_reuses_the_cached_root() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+        ui.attach(window, column).expect("attach column");
+        for _ in 0..8 {
+            let label = ui.create(WidgetKind::Label, Some("row")).expect("label");
+            ui.attach(column, label).expect("attach label");
+        }
+
+        ui.compute_layout(window, 640.0, 480.0)
+            .expect("initial pass");
+        let hits = ui.layout_tree.metrics().cache_hits;
+        let misses = ui.layout_tree.metrics().cache_misses;
+        let solves = ui.layout_tree.metrics().solves;
+        let style_updates = ui.layout_tree.metrics().style_updates;
+        let geometry: Vec<Option<(i32, i32)>> =
+            ui.widgets.values().map(|spec| spec.position).collect();
+
+        // PERF-008 (B-1242): neither the Window normalization nor the child
+        // normalization may rewrite an unchanged style, and the write-back
+        // scan is skipped entirely on a root cache hit.
+        ui.compute_layout(window, 640.0, 480.0)
+            .expect("second pass");
+        let metrics = ui.layout_tree.metrics();
+        assert_eq!(metrics.cache_hits, hits + 1, "the second pass is a hit");
+        assert_eq!(metrics.cache_misses, misses, "no solve on the second pass");
+        assert_eq!(metrics.solves, solves + 1);
+        assert_eq!(
+            metrics.style_updates, style_updates,
+            "an unchanged pass must not rewrite layout styles"
+        );
+        let geometry_after: Vec<Option<(i32, i32)>> =
+            ui.widgets.values().map(|spec| spec.position).collect();
+        assert_eq!(geometry_after, geometry, "cached geometry is unchanged");
+
+        // A real resize still has to solve.
+        ui.compute_layout(window, 641.0, 480.0)
+            .expect("resize pass");
+        assert_eq!(
+            ui.layout_tree.metrics().cache_misses,
+            misses + 1,
+            "a size change is a cache miss"
         );
     }
 

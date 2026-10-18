@@ -1448,3 +1448,16 @@ full-catalog capture epic (`B-1181`…`B-1200`).
   adapter, not a hosted BFF or app-domain MCP server; those remain deployment
   choices.
 - Verification: `python scripts/check_book.py` (0 issues).
+
+### Layout cache and keyed-row copy audit (2026-10-18 UTC, PERF-008/PERF-009)
+
+- Chapter 8 gains the "Unchanged passes are cached" contract bullet: root cache
+  keyed by available space and revisions, the Window normalization value guard,
+  the skipped geometry write-back on a hit, and the two pinned benchmark lanes
+  (`flat_10k_full_pass` forces a relayout, `flat_10k_cached_pass` measures the
+  hit).
+- `book/meta/SOURCES.md` already maps Chapter 8 to `ui.rs` and the layout tree;
+  no new source path is needed.
+- Status discipline: the cached-pass figure (~0.12 µs at 10k nodes on the audit
+  host) is a Mock-engine number, not a presented-frame or native-lane claim.
+- Verification: `python scripts/check_book.py`.
