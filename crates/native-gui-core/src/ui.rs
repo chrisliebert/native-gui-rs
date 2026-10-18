@@ -1342,6 +1342,10 @@ pub struct Ui<B: Backend> {
     /// the pass visits each invalidated branch exactly once and clean
     /// branches keep their layout caches, natural sizes, and geometry.
     layout_dirty: std::collections::HashSet<WidgetId>,
+    /// Set when an imperative `set_position` moved a widget outside the layout
+    /// engine. A warm pass must still write computed geometry back then, so
+    /// the spec does not keep an app position the flow pass owns (PERF-008).
+    layout_geometry_overridden: bool,
     /// Last applied keyed rows per widget (`set_rows_keyed`, DX-009): the
     /// diff baseline for the next keyed apply.
     keyed_rows: HashMap<WidgetId, Vec<RowSet>>,
@@ -1434,6 +1438,7 @@ impl<B: Backend> Ui<B> {
             widgets: HashMap::new(),
             children_index: HashMap::new(),
             layout_dirty: std::collections::HashSet::new(),
+            layout_geometry_overridden: false,
             keyed_rows: HashMap::new(),
             keyed_selection: HashMap::new(),
             menus: HashMap::new(),
@@ -1533,8 +1538,15 @@ impl<B: Backend> Ui<B> {
         }
 
         // A parent configured at creation time joins the adjacency index
-        // exactly like an `attach` would (B-525).
+        // exactly like an `attach` would (B-525). Validate it before the
+        // backend allocates anything: a bad parent must not leave an orphan
+        // widget or an edge no widget owns (BUG-001).
         let configured_parent = spec.parent;
+        if let Some(parent) = configured_parent {
+            if !self.widgets.contains_key(&parent) {
+                return Err(GuiError::WidgetNotFound(parent.0));
+            }
+        }
 
         let (is_gpu_canvas, capability_name) = match spec.kind {
             WidgetKind::VulkanCanvas => (true, "vulkan_surface"),
@@ -1571,10 +1583,6 @@ impl<B: Backend> Ui<B> {
         }
         self.widgets.insert(id, spec);
 
-        if let Some(parent) = configured_parent {
-            self.children_index.entry(parent).or_default().push(id);
-        }
-
         let mut owned_style = crate::layout::Style::default();
         if kind == WidgetKind::Container || kind == WidgetKind::Window {
             owned_style.align_items = Some(crate::layout::AlignItems::Stretch);
@@ -1591,9 +1599,14 @@ impl<B: Backend> Ui<B> {
         self.layout_nodes.insert(id, owned_node);
 
         if let Some(parent) = configured_parent {
-            if let Some(&p_node) = self.layout_nodes.get(&parent) {
-                let _ = self.layout_tree.attach_child(p_node, owned_node);
+            // The native lane must actually parent the control: GTK and Cocoa
+            // build it unparented at creation, so recording the edge without
+            // this call left a widget the lane could never show (BUG-001).
+            if let Err(error) = self.backend.add_child(parent, id) {
+                self.discard_failed_create(id);
+                return Err(error);
             }
+            self.record_parent_edge(parent, id);
         }
 
         // A creation-time size request (`WidgetSpec::with_size` and friends)
@@ -3060,9 +3073,15 @@ impl<B: Backend> Ui<B> {
 
     /// Sets items for a data list widget.
     pub fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
-        let spec = self.require_property(widget_id, WidgetProperty::DataListItems)?;
-        spec.data_list_items = items.to_vec();
-        self.backend.set_data_list_items(widget_id, items)
+        // Store only after the lane accepts the write, so a refusal leaves the
+        // shared model and the native record in agreement (BUG-004).
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataListItems)?;
+        self.backend.set_data_list_items(widget_id, items)?;
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.data_list_items = items.to_vec();
+        }
+        Ok(())
     }
 
     /// Replaces the column headers of a columned list (WINWIDGET-012).
@@ -3184,9 +3203,25 @@ impl<B: Backend> Ui<B> {
         }
 
         match self.widget(widget_id).map(|spec| spec.kind) {
-            Some(WidgetKind::DataList) | Some(WidgetKind::ListView) => {
+            Some(WidgetKind::DataList) => {
                 let items: Vec<String> = rows.iter().map(RowSet::text).collect();
                 self.set_data_list_items(widget_id, &items)?;
+            }
+            Some(WidgetKind::ListView) => {
+                // A columned ListView renders `list_rows`, not the
+                // single-column `data_list_items` contract; keyed rows must
+                // feed the model the lane actually shows (BUG-003).
+                let columned = self
+                    .widget(widget_id)
+                    .is_some_and(|spec| !spec.list_columns.is_empty());
+                if columned {
+                    let cells: Vec<Vec<String>> =
+                        rows.iter().map(|row| row.cells.clone()).collect();
+                    self.set_list_rows(widget_id, &cells)?;
+                } else {
+                    let items: Vec<String> = rows.iter().map(RowSet::text).collect();
+                    self.set_data_list_items(widget_id, &items)?;
+                }
             }
             Some(WidgetKind::DataGrid) => {
                 // Build the shared cell matrix directly: the previous path
@@ -3372,9 +3407,16 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         rows: Arc<Vec<Vec<String>>>,
     ) -> GuiResult<()> {
-        let spec = self.require_property(widget_id, WidgetProperty::DataGridRows)?;
-        spec.data_grid_rows = Arc::clone(&rows);
-        self.backend.set_data_grid_rows(widget_id, rows)
+        // Same ordering as `set_data_list_items`: the spec mirrors a write the
+        // lane actually accepted (BUG-004).
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataGridRows)?;
+        self.backend
+            .set_data_grid_rows(widget_id, Arc::clone(&rows))?;
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.data_grid_rows = rows;
+        }
+        Ok(())
     }
 
     /// Sets a virtual data model for a data grid widget.
@@ -3555,6 +3597,9 @@ impl<B: Backend> Ui<B> {
         };
 
         spec.position = Some((x, y));
+        // The engine still owns flow geometry; the next pass must restore it
+        // even when the root layout cache is warm (PERF-008).
+        self.layout_geometry_overridden = true;
         self.backend.set_position(widget_id, x, y)
     }
 
@@ -4114,8 +4159,11 @@ impl<B: Backend> Ui<B> {
 
         // A root cache hit means no style or measurement revision in the
         // subtree changed, so the cached geometry is already applied: skip
-        // the whole-tree write-back scan (PERF-008, B-1242).
-        if self.layout_tree.metrics().cache_hits == cache_hits_before {
+        // the whole-tree write-back scan (PERF-008, B-1242) unless an
+        // imperative `set_position` left a spec position the engine owns.
+        if self.layout_tree.metrics().cache_hits == cache_hits_before
+            || self.layout_geometry_overridden
+        {
             let mut widget_updates: Vec<LayoutUpdate> = Vec::new();
             for (id, node) in &self.layout_nodes {
                 if *id == root_id {
@@ -4158,6 +4206,7 @@ impl<B: Backend> Ui<B> {
                     self.apply_computed_position(id, x, y);
                 }
             }
+            self.layout_geometry_overridden = false;
         }
         Ok(())
     }
@@ -4460,6 +4509,34 @@ impl<B: Backend> Ui<B> {
             ));
         }
 
+        // Attach natively first: a lane that refuses (an invalid parent kind,
+        // a lost native handle) must leave the shared model untouched, so the
+        // app can retry or reparent without a phantom edge (BUG-001).
+        self.backend.add_child(parent, child)?;
+        self.record_parent_edge(parent, child);
+        Ok(())
+    }
+
+    /// Rolls back a widget whose creation-time attachment the backend
+    /// refused, so a failed create leaves no phantom widget in the model
+    /// (BUG-001).
+    fn discard_failed_create(&mut self, id: WidgetId) {
+        let _ = self.backend.remove(id);
+        if let Some(node) = self.layout_nodes.remove(&id) {
+            let _ = self.layout_tree.remove_node(node);
+        }
+        self.widgets.remove(&id);
+        self.gpu_degraded.remove(&id);
+        self.layout_dirty.remove(&id);
+        self.hidden_widgets.remove(&id);
+    }
+
+    /// Records an already-attached parent edge in the shared model and layout
+    /// tree, then schedules the child's branch for style seeding.
+    ///
+    /// Used after the backend accepted the attachment, so the model never
+    /// claims an edge the lane refused.
+    fn record_parent_edge(&mut self, parent: WidgetId, child: WidgetId) {
         // Move the child's edge in the adjacency index: release the previous
         // parent's entry before recording the new one, so re-attaching or
         // moving a widget never leaves a stale or duplicated edge (B-525).
@@ -4467,11 +4544,9 @@ impl<B: Backend> Ui<B> {
             self.detach_child_edge(previous, child);
         }
 
-        let child_spec = self
-            .widgets
-            .get_mut(&child)
-            .expect("child existence checked above");
-        child_spec.parent = Some(parent);
+        if let Some(child_spec) = self.widgets.get_mut(&child) {
+            child_spec.parent = Some(parent);
+        }
         self.children_index.entry(parent).or_default().push(child);
         if let (Some(&parent_node), Some(&child_node)) = (
             self.layout_nodes.get(&parent),
@@ -4479,13 +4554,9 @@ impl<B: Backend> Ui<B> {
         ) {
             let _ = self.layout_tree.attach_child(parent_node, child_node);
         }
-        let attached = self.backend.add_child(parent, child);
-        if attached.is_ok() {
-            // The new parent's direction can wake an auto axis of the
-            // child's leaves (PERF-006).
-            self.invalidate_layout(child);
-        }
-        attached
+        // The new parent's direction can wake an auto axis of the child's
+        // leaves (PERF-006).
+        self.invalidate_layout(child);
     }
 
     /// Reparents an existing child to a new parent.
@@ -4512,31 +4583,11 @@ impl<B: Backend> Ui<B> {
             ));
         }
 
-        // Keep the adjacency index in step with the parent pointer: release
-        // the old edge, then record the new one (B-525).
-        if let Some(previous) = self.widgets.get(&child).and_then(|spec| spec.parent) {
-            self.detach_child_edge(previous, child);
-        }
-        if let Some(spec) = self.widgets.get_mut(&child) {
-            spec.parent = Some(new_parent);
-        }
-        self.children_index
-            .entry(new_parent)
-            .or_default()
-            .push(child);
-        if let (Some(&parent_node), Some(&child_node)) = (
-            self.layout_nodes.get(&new_parent),
-            self.layout_nodes.get(&child),
-        ) {
-            let _ = self.layout_tree.attach_child(parent_node, child_node);
-        }
-        let reparented = self.backend.reparent(child, new_parent);
-        if reparented.is_ok() {
-            // The new parent's direction can wake an auto axis of the
-            // child's leaves (PERF-006).
-            self.invalidate_layout(child);
-        }
-        reparented
+        // Same ordering as `attach`: the lane decides first, the shared model
+        // records only what the lane actually did (BUG-001).
+        self.backend.reparent(child, new_parent)?;
+        self.record_parent_edge(new_parent, child);
+        Ok(())
     }
 
     /// Returns `true` when making `child` a child of `new_parent` would close
@@ -4816,6 +4867,12 @@ impl<B: Backend> Ui<B> {
         self.drag_sources.remove(&widget_id);
         self.drag_targets.remove(&widget_id);
         self.layout_root_sizes.remove(&widget_id);
+        // Registered callbacks and theme overrides are keyed by widget id;
+        // dropping them here keeps repeated dialog/multi-window teardown from
+        // retaining every closed window's closures (BUG-002).
+        self.on_window_close.remove(&widget_id);
+        self.on_window_resize.remove(&widget_id);
+        self.theme_overrides.remove(&widget_id);
         if self.focused == Some(widget_id) {
             self.focused = None;
         }
@@ -8023,6 +8080,57 @@ mod tests {
             ui.visible_anchor(button).expect_err("button rejected"),
             GuiError::UnsupportedWidget("visible_anchor")
         );
+    }
+
+    #[test]
+    fn keyed_rows_feed_a_columned_list_view_through_list_rows() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let list = ui
+            .create(WidgetKind::ListView, Some("Files"))
+            .expect("list");
+        ui.set_list_columns(list, &[ColumnSpec::new("Name"), ColumnSpec::new("Size")])
+            .expect("columns");
+
+        let delta = ui
+            .set_rows_keyed(
+                list,
+                &[
+                    RowSet::new(1, &["a.txt", "12 KB"]),
+                    RowSet::new(2, &["b.txt", "8 KB"]),
+                ],
+            )
+            .expect("keyed rows");
+        assert_eq!(delta.inserted, 2);
+
+        // The columned lane renders `list_rows`; the single-column model must
+        // not be the one updated behind its back (BUG-003).
+        let spec = ui.widget(list).expect("spec");
+        assert_eq!(
+            spec.list_rows,
+            vec![
+                vec!["a.txt".to_owned(), "12 KB".to_owned()],
+                vec!["b.txt".to_owned(), "8 KB".to_owned()],
+            ]
+        );
+        assert!(spec.data_list_items.is_empty());
+
+        // Selection follows the keyed rows as usual.
+        ui.set_selected_index(list, 1).expect("select");
+        assert_eq!(ui.selected_row_key(list), Some(RowKey(2)));
+
+        // A no-column ListView keeps the single-column contract.
+        let plain = ui
+            .create(WidgetKind::ListView, Some("Plain"))
+            .expect("plain list");
+        ui.set_rows_keyed(plain, &[RowSet::new(7, &["only"])])
+            .expect("plain keyed rows");
+        assert_eq!(
+            ui.widget(plain).expect("spec").data_list_items,
+            vec!["only".to_owned()]
+        );
+        assert!(ui.widget(plain).expect("spec").list_rows.is_empty());
     }
 
     #[test]
@@ -11272,6 +11380,221 @@ mod tests {
     }
 
     #[test]
+    fn warm_layout_pass_restores_flow_geometry_after_set_position() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+        ui.attach(window, column).expect("column");
+        let label = ui.create(WidgetKind::Label, Some("row")).expect("label");
+        ui.attach(column, label).expect("label");
+
+        ui.compute_layout(window, 640.0, 480.0).expect("cold pass");
+        let computed = ui.widget(label).and_then(|spec| spec.position);
+        ui.set_position(label, 123, 45)
+            .expect("imperative position");
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.position),
+            Some((123, 45))
+        );
+
+        // PERF-008: skipping the write-back on a warm pass must not let an
+        // imperative position outlive the flow pass that owns it.
+        ui.compute_layout(window, 640.0, 480.0).expect("warm pass");
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.position),
+            computed,
+            "a layout pass restores computed flow geometry"
+        );
+    }
+
+    #[test]
+    fn creation_time_parent_attaches_through_the_backend() {
+        let mut ui = Ui::new(CustomMeasuringBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let child = ui
+            .create_with(WidgetKind::Label, |spec| {
+                spec.text = Some("child".to_owned());
+                spec.parent = Some(window);
+            })
+            .expect("create with parent");
+
+        // GTK and Cocoa build the native control unparented, so the shared
+        // model may only record the edge after the lane accepted it (BUG-001).
+        assert_eq!(ui.backend().add_child_calls, 1);
+        assert_eq!(ui.widget(child).and_then(|spec| spec.parent), Some(window));
+        assert_eq!(
+            ui.children_index.get(&window),
+            Some(&vec![child]),
+            "exactly one edge is recorded"
+        );
+        assert_eq!(ui.layout_nodes.len(), ui.widget_count());
+    }
+
+    #[test]
+    fn creation_time_parent_must_exist_before_any_widget_is_created() {
+        let mut ui = Ui::new(CustomMeasuringBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let before = ui.widget_count();
+
+        let error = ui
+            .create_with(WidgetKind::Label, |spec| {
+                spec.parent = Some(WidgetId(999));
+            })
+            .expect_err("a missing parent is refused like attach does");
+        assert_eq!(error, GuiError::WidgetNotFound(999));
+        assert_eq!(ui.widget_count(), before, "no orphan widget is created");
+        assert_eq!(ui.layout_nodes.len(), before, "no orphan layout node");
+        assert!(
+            !ui.children_index.contains_key(&WidgetId(999)),
+            "a refused creation records no edge"
+        );
+        assert_eq!(
+            ui.backend().created.len(),
+            before,
+            "nothing reached the lane"
+        );
+
+        // The valid parent still works afterwards.
+        let child = ui
+            .create_with(WidgetKind::Label, |spec| spec.parent = Some(window))
+            .expect("valid creation-time parent");
+        assert_eq!(ui.widget(child).and_then(|spec| spec.parent), Some(window));
+    }
+
+    #[test]
+    fn refused_creation_time_attachment_rolls_the_widget_back() {
+        let backend = CustomMeasuringBackend {
+            reject_add_child: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let before = ui.widget_count();
+
+        let error = ui
+            .create_with(WidgetKind::Label, |spec| spec.parent = Some(window))
+            .expect_err("the lane refuses the attachment");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert_eq!(ui.widget_count(), before, "the widget is rolled back");
+        assert_eq!(ui.layout_nodes.len(), before);
+        assert_eq!(
+            ui.backend().created.len(),
+            before,
+            "the refused native widget is removed"
+        );
+        assert!(!ui.children_index.contains_key(&window) || ui.children_index[&window].is_empty());
+    }
+
+    #[test]
+    fn refused_attach_and_reparent_leave_the_previous_edge_in_place() {
+        let backend = CustomMeasuringBackend {
+            reject_add_child: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        // Attach the fixture first; the rejection is switched on only for
+        // the calls under test.
+        ui.backend_mut().reject_add_child = false;
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let first = ui
+            .create(WidgetKind::Container, Some("first"))
+            .expect("first");
+        let second = ui
+            .create(WidgetKind::Container, Some("second"))
+            .expect("second");
+        let child = ui.create(WidgetKind::Label, Some("child")).expect("child");
+        ui.attach(window, first).expect("window -> first");
+        ui.attach(window, second).expect("window -> second");
+        ui.backend_mut().reject_add_child = true;
+
+        let error = ui.attach(first, child).expect_err("attach is refused");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert_eq!(
+            ui.widget(child).and_then(|spec| spec.parent),
+            None,
+            "a refused attach must not claim a parent"
+        );
+        assert!(
+            !ui.children_index
+                .get(&first)
+                .is_some_and(|children| children.contains(&child)),
+            "a refused attach must not record an index edge"
+        );
+
+        // The same rollback holds for a reparent.
+        ui.backend_mut().reject_add_child = false;
+        ui.attach(second, child).expect("seed the old edge");
+        ui.backend_mut().reject_add_child = true;
+        let error = ui.reparent(child, first).expect_err("reparent is refused");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert_eq!(
+            ui.widget(child).and_then(|spec| spec.parent),
+            Some(second),
+            "the previous parent edge survives a refused reparent"
+        );
+        assert!(ui.children_index[&second].contains(&child));
+        assert!(!ui
+            .children_index
+            .get(&first)
+            .is_some_and(|children| children.contains(&child)));
+    }
+
+    #[test]
+    fn refused_row_writes_leave_the_spec_rows_untouched() {
+        let backend = CustomMeasuringBackend {
+            reject_row_writes: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let list = ui.create(WidgetKind::DataList, Some("list")).expect("list");
+        ui.set_data_list_items(list, &["seed".to_owned()])
+            .expect_err("the lane refuses row writes");
+        assert!(
+            ui.widget(list).expect("spec").data_list_items.is_empty(),
+            "a refused list write stores nothing"
+        );
+
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        let error = ui
+            .set_data_grid_rows(grid, &[vec!["a".to_owned()]])
+            .expect_err("the lane refuses grid rows");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert!(
+            ui.widget(grid).expect("spec").data_grid_rows.is_empty(),
+            "a refused grid write stores nothing"
+        );
+
+        // Acceptance stores the value in both places.
+        ui.backend_mut().reject_row_writes = false;
+        ui.set_data_list_items(list, &["seed".to_owned()])
+            .expect("accepted");
+        assert_eq!(
+            ui.widget(list).expect("spec").data_list_items,
+            vec!["seed".to_owned()]
+        );
+    }
+
+    #[test]
+    fn remove_drops_window_callbacks_and_theme_overrides() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        ui.on_window_close(window, || {}).expect("close callback");
+        ui.on_window_resize(window, |_, _| {})
+            .expect("resize callback");
+        let _ = ui.set_theme_override(window, ThemeOverride::Padding(4));
+
+        ui.remove(window).expect("remove");
+        assert!(!ui.on_window_close.contains_key(&window));
+        assert!(!ui.on_window_resize.contains_key(&window));
+        assert!(!ui.theme_overrides.contains_key(&window));
+        assert!(ui.widgets.is_empty());
+    }
+
+    #[test]
     fn unchanged_window_layout_pass_reuses_the_cached_root() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -11410,6 +11733,9 @@ mod tests {
         inner: MockBackend,
         tabs_natural_height: Option<i32>,
         reject_file_drop: bool,
+        reject_add_child: bool,
+        reject_row_writes: bool,
+        add_child_calls: usize,
     }
 
     impl std::ops::Deref for CustomMeasuringBackend {
@@ -11529,6 +11855,9 @@ mod tests {
             self.inner.set_min_size(widget_id, width, height)
         }
         fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+            if self.reject_row_writes {
+                return Err(GuiError::Backend("row write refused".to_owned()));
+            }
             self.inner.set_data_list_items(widget_id, items)
         }
         fn set_data_grid_rows(
@@ -11536,6 +11865,9 @@ mod tests {
             widget_id: WidgetId,
             rows: Arc<Vec<Vec<String>>>,
         ) -> GuiResult<()> {
+            if self.reject_row_writes {
+                return Err(GuiError::Backend("row write refused".to_owned()));
+            }
             self.inner.set_data_grid_rows(widget_id, rows)
         }
         fn set_data_grid_model(
@@ -11646,6 +11978,10 @@ mod tests {
             self.inner.metal_canvas_handle(widget_id)
         }
         fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
+            self.add_child_calls += 1;
+            if self.reject_add_child {
+                return Err(GuiError::Backend("attach refused".to_owned()));
+            }
             self.inner.add_child(parent, child)
         }
         fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
@@ -11720,6 +12056,7 @@ mod tests {
             inner: MockBackend::default(),
             tabs_natural_height: Some(44),
             reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
         };
         let mut ui = Ui::new(backend);
 
@@ -11777,6 +12114,7 @@ mod tests {
             inner: MockBackend::default(),
             tabs_natural_height: Some(36),
             reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
         };
         let mut ui36 = Ui::new(backend36);
         let window36 = ui36.create(WidgetKind::Window, Some("w")).expect("window");
@@ -11831,6 +12169,7 @@ mod tests {
             inner: MockBackend::default(),
             tabs_natural_height: None,
             reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
         };
         let ui_none = Ui::new(backend_none);
         let tabs_none = WidgetId(42);
@@ -11840,6 +12179,7 @@ mod tests {
             inner: MockBackend::default(),
             tabs_natural_height: Some(0),
             reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
         };
         let ui_zero = Ui::new(backend_zero);
         assert_eq!(ui_zero.min_tabs_height(tabs_none), MIN_TABS_HEIGHT);

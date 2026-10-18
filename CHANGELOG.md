@@ -22,6 +22,13 @@ The format is based on Keep a Changelog.
 
 ### Fixed
 - Fixed the web runner to dispatch through `Ui::dispatch_events_with`, so pre-dispatch layout/focus work, async command draining, and registered callbacks run in browser apps.
+- Creation-time parents (`WidgetSpec::parent` / `with_parent`) now behave like `attach`: the parent is validated before any widget is allocated, the native lane is actually asked to parent the control (GTK and Cocoa previously built it unparented and could never show it), and a lane refusal rolls the widget back instead of leaving an orphan edge (`BUG-001`).
+- `Ui::attach`/`reparent` are now atomic against backend refusal: the shared model and layout index record the edge only after the lane accepts it, so a rejected attach can no longer leave a phantom parent or a duplicate index entry (`BUG-001`).
+- `Ui::remove` now drops the removed widget's `on_window_close`/`on_window_resize` callbacks and theme overrides; repeated dialog or multi-window teardown no longer retains every closed window's closures (500 create/remove cycles retained 4.36 MB, now a few KiB) (`BUG-002`).
+- Keyed row updates on a columned `ListView` now write `list_rows` (the model the lane renders) instead of the single-column `data_list_items` (`BUG-003`).
+- `set_data_list_items` and `set_data_grid_rows` store their rows only after the backend accepts the write, matching the documented setter convention (`BUG-004`).
+- `clamp_to_displays` now keeps a saved window position only when a grabbable strip of its titlebar (100 px or half the width, whichever is smaller) is on a connected display, instead of accepting a one-pixel sliver; a work area shorter than the titlebar no longer inverts the vertical clamp.
+- A warm layout pass now restores computed flow geometry after an imperative `Ui::set_position`, preserving the pre-cache behavior that a layout pass owns flow positions (`PERF-008` follow-up).
 
 ### Performance
 - Restored the layout cache for Window roots (`PERF-008`, `B-1242`): `compute_layout` now value-guards its Window normalization, checks children before cloning their styles, and skips the whole-tree geometry write-back when the solve is a root cache hit. A repeated 10,000-node pass on the Mock backend drops from ~4.1 ms and 8.1 MB allocated per call to ~0.12 µs, while a forced relayout is unchanged; the Criterion suite now pins both the forced-relayout and cached-pass lanes and asserts a cache hit on the second identical pass.
