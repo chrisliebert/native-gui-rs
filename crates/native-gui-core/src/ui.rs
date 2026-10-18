@@ -2433,9 +2433,12 @@ impl<B: Backend> Ui<B> {
                 "Text selection start must be <= end".to_owned(),
             ));
         }
-        let spec = self.require_property(widget_id, WidgetProperty::TextSelection)?;
-        spec.text_selection = Some((start, end));
-        self.backend.set_text_selection(widget_id, start, end)
+        self.require_property(widget_id, WidgetProperty::TextSelection)?;
+        self.backend.set_text_selection(widget_id, start, end)?;
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.text_selection = Some((start, end));
+        }
+        Ok(())
     }
 
     /// Sets the completion/suggestion item list for a `TextInput`
@@ -2487,16 +2490,22 @@ impl<B: Backend> Ui<B> {
 
     /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`, `RichText`, B-1054).
     pub fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
-        let spec = self.require_property(widget_id, WidgetProperty::Monospace)?;
-        spec.monospace = monospace;
-        self.backend.set_monospace(widget_id, monospace)
+        self.require_property(widget_id, WidgetProperty::Monospace)?;
+        self.backend.set_monospace(widget_id, monospace)?;
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.monospace = monospace;
+        }
+        Ok(())
     }
 
     /// Sets styled text runs on a `RichText` widget (MD-003a, B-795).
     pub fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
-        let spec = self.require_property(widget_id, WidgetProperty::RichTextRuns)?;
-        spec.rich_text_runs = runs.to_vec();
-        self.backend.set_rich_text_runs(widget_id, runs)
+        self.require_property(widget_id, WidgetProperty::RichTextRuns)?;
+        self.backend.set_rich_text_runs(widget_id, runs)?;
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.rich_text_runs = runs.to_vec();
+        }
+        Ok(())
     }
 
     /// Sets inline images on a `RichText` widget (MD-005, B-800).
@@ -2505,23 +2514,39 @@ impl<B: Backend> Ui<B> {
         widget_id: WidgetId,
         images: &[RichTextImage],
     ) -> GuiResult<()> {
-        let spec = self.require_property(widget_id, WidgetProperty::RichTextImages)?;
-        spec.rich_text_images = images.to_vec();
-        self.backend.set_rich_text_images(widget_id, images)
+        self.require_property(widget_id, WidgetProperty::RichTextImages)?;
+        self.backend.set_rich_text_images(widget_id, images)?;
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.rich_text_images = images.to_vec();
+        }
+        Ok(())
     }
 
     /// Updates checked state for a widget that supports it.
     pub fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::Checked)?;
+        let previous = spec.checked;
         spec.checked = Some(checked);
-        self.backend.set_checked(widget_id, checked)
+        if let Err(error) = self.backend.set_checked(widget_id, checked) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.checked = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets numeric value for widgets that support it.
     pub fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::Value)?;
+        let previous = spec.value;
         spec.value = Some(value);
-        self.backend.set_value(widget_id, value)?;
+        if let Err(error) = self.backend.set_value(widget_id, value) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.value = previous;
+            }
+            return Err(error);
+        }
         self.backend
             .post_accessible_notification(widget_id, AccessibleNotification::ValueChanged)
     }
@@ -2535,8 +2560,15 @@ impl<B: Backend> Ui<B> {
         }
 
         let spec = self.require_property(widget_id, WidgetProperty::Range)?;
+        let previous = spec.range;
         spec.range = Some((min, max));
-        self.backend.set_range(widget_id, min, max)
+        if let Err(error) = self.backend.set_range(widget_id, min, max) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.range = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets step value for widgets that support it.
@@ -2546,8 +2578,15 @@ impl<B: Backend> Ui<B> {
         }
 
         let spec = self.require_property(widget_id, WidgetProperty::Step)?;
+        let previous = spec.step;
         spec.step = Some(step);
-        self.backend.set_step(widget_id, step)
+        if let Err(error) = self.backend.set_step(widget_id, step) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.step = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets selected index for widgets that support item/page selection.
@@ -2557,10 +2596,16 @@ impl<B: Backend> Ui<B> {
     /// by identity instead of by position.
     pub fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::SelectedIndex)?;
+        let previous = spec.selected_index;
         spec.selected_index = Some(index);
-        let result = self.backend.set_selected_index(widget_id, index);
+        if let Err(error) = self.backend.set_selected_index(widget_id, index) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.selected_index = previous;
+            }
+            return Err(error);
+        }
         self.record_keyed_selection(widget_id, &[index]);
-        result
+        Ok(())
     }
 
     /// Sets page labels for a tabs widget.
@@ -2614,10 +2659,16 @@ impl<B: Backend> Ui<B> {
         indices: &[usize],
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::SelectedIndices)?;
+        let previous = spec.selected_indices.clone();
         spec.selected_indices = indices.to_vec();
-        let result = self.backend.set_selected_indices(widget_id, indices);
+        if let Err(error) = self.backend.set_selected_indices(widget_id, indices) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.selected_indices = previous;
+            }
+            return Err(error);
+        }
         self.record_keyed_selection(widget_id, indices);
-        result
+        Ok(())
     }
 
     /// Enables/disables row drag-source and drop-target behavior on a row
@@ -2633,9 +2684,18 @@ impl<B: Backend> Ui<B> {
         target: bool,
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::RowDrag)?;
+        let previous_source = spec.row_drag_source;
+        let previous_target = spec.row_drop_target;
         spec.row_drag_source = source;
         spec.row_drop_target = target;
-        self.backend.set_row_drag(widget_id, source, target)
+        if let Err(error) = self.backend.set_row_drag(widget_id, source, target) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.row_drag_source = previous_source;
+                spec.row_drop_target = previous_target;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Configures an additive text/custom-MIME drag source.
@@ -2749,14 +2809,21 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        let previous_size = spec.size;
         spec.size = Some((width, height));
+        if let Err(error) = self.backend.set_size(widget_id, width, height) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.size = previous_size;
+            }
+            return Err(error);
+        }
         self.sync_layout_size(widget_id, width, height);
         if self.layout_roots.contains(&widget_id) {
             self.layout_root_sizes
                 .insert(widget_id, (width as f32, height as f32));
             self.invalidate_layout(widget_id);
         }
-        self.backend.set_size(widget_id, width, height)
+        Ok(())
     }
 
     /// Sets how much of its parent container's spare main-axis space a
@@ -2825,6 +2892,7 @@ impl<B: Backend> Ui<B> {
         if !self.widgets.contains_key(&widget_id) || !self.layout_nodes.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
+        self.backend.set_min_size(widget_id, width, height)?;
         let previous = if width == 0 && height == 0 {
             self.min_sizes.remove(&widget_id)
         } else {
@@ -2833,7 +2901,7 @@ impl<B: Backend> Ui<B> {
         if previous.unwrap_or((0, 0)) != (width, height) {
             self.invalidate_layout(widget_id);
         }
-        self.backend.set_min_size(widget_id, width, height)
+        Ok(())
     }
 
     /// Returns the minimum recorded by [`Self::set_min_size`], `(0, 0)` when
@@ -2963,7 +3031,7 @@ impl<B: Backend> Ui<B> {
     ) -> GuiResult<()> {
         let spec = self
             .widgets
-            .get_mut(&widget_id)
+            .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         if spec.kind != WidgetKind::Window {
             return Err(GuiError::UnsupportedWidget("set_window_min_size"));
@@ -3024,7 +3092,7 @@ impl<B: Backend> Ui<B> {
     pub fn set_resizable(&mut self, widget_id: WidgetId, resizable: bool) -> GuiResult<()> {
         let spec = self
             .widgets
-            .get_mut(&widget_id)
+            .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         if spec.kind != WidgetKind::Window {
             return Err(GuiError::UnsupportedWidget("set_resizable"));
@@ -3103,8 +3171,15 @@ impl<B: Backend> Ui<B> {
         columns: &[ColumnSpec],
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::ListViewColumns)?;
+        let previous = spec.list_columns.clone();
         spec.list_columns = columns.to_vec();
-        self.backend.set_list_columns(widget_id, columns)
+        if let Err(error) = self.backend.set_list_columns(widget_id, columns) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.list_columns = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Replaces the row cells of a columned list (WINWIDGET-012).
@@ -3115,8 +3190,15 @@ impl<B: Backend> Ui<B> {
     /// capability refusal with [`Self::set_list_columns`].
     pub fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::ListViewRows)?;
+        let previous = spec.list_rows.clone();
         spec.list_rows = rows.to_vec();
-        self.backend.set_list_rows(widget_id, rows)
+        if let Err(error) = self.backend.set_list_rows(widget_id, rows) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.list_rows = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Applies a keyed row update to a row widget (DX-009).
@@ -3489,8 +3571,15 @@ impl<B: Backend> Ui<B> {
     /// Sets hierarchical items for a tree view widget.
     pub fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::TreeItems)?;
+        let previous = spec.tree_items.clone();
         spec.tree_items = items.to_vec();
-        self.backend.set_tree_items(widget_id, items)
+        if let Err(error) = self.backend.set_tree_items(widget_id, items) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.tree_items = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets the current scene for a canvas widget.
@@ -3518,8 +3607,15 @@ impl<B: Backend> Ui<B> {
         if !(spec.kind == WidgetKind::VulkanCanvas && gpu_canvas_fallback) {
             spec.ensure_property(WidgetProperty::CanvasScene)?;
         }
+        let previous = spec.canvas_scene.clone();
         spec.canvas_scene = Some(scene.clone());
-        self.backend.set_canvas_scene(widget_id, scene)
+        if let Err(error) = self.backend.set_canvas_scene(widget_id, scene) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.canvas_scene = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets the raster surface painted beneath a canvas widget's scene.
@@ -3534,8 +3630,15 @@ impl<B: Backend> Ui<B> {
         surface: &crate::CanvasSurface,
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::CanvasSurface)?;
+        let previous = spec.canvas_surface.clone();
         spec.canvas_surface = Some(surface.clone());
-        self.backend.set_canvas_surface(widget_id, surface)
+        if let Err(error) = self.backend.set_canvas_surface(widget_id, surface) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.canvas_surface = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Copies a widget's content into the shared clipboard.
@@ -3605,11 +3708,18 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        let previous = spec.position;
         spec.position = Some((x, y));
+        if let Err(error) = self.backend.set_position(widget_id, x, y) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.position = previous;
+            }
+            return Err(error);
+        }
         // The engine still owns flow geometry; the next pass must restore it
         // even when the root layout cache is warm (PERF-008).
         self.layout_geometry_overridden = true;
-        self.backend.set_position(widget_id, x, y)
+        Ok(())
     }
 
     /// Sets background color for a widget.
@@ -3618,15 +3728,29 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        let previous = spec.background_color;
         spec.background_color = Some(color);
-        self.backend.set_background_color(widget_id, color)
+        if let Err(error) = self.backend.set_background_color(widget_id, color) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.background_color = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets alert severity for an alert dialog widget.
     pub fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::AlertLevel)?;
+        let previous = spec.alert_level;
         spec.alert_level = Some(level);
-        self.backend.set_alert_level(widget_id, level)
+        if let Err(error) = self.backend.set_alert_level(widget_id, level) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.alert_level = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets image source for an image widget.
@@ -3716,8 +3840,15 @@ impl<B: Backend> Ui<B> {
     /// forwards to the backend so unsupported lanes report a typed error.
     pub fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::ImageFit)?;
+        let previous = spec.image_fit;
         spec.image_fit = fit;
-        self.backend.set_image_fit(widget_id, fit)
+        if let Err(error) = self.backend.set_image_fit(widget_id, fit) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.image_fit = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets what a `FileChooserDialog` lets the user pick (PG-103).
@@ -3731,8 +3862,15 @@ impl<B: Backend> Ui<B> {
         mode: FileChooserMode,
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::FileChooserMode)?;
+        let previous = spec.file_chooser_mode;
         spec.file_chooser_mode = mode;
-        self.backend.set_file_chooser_mode(widget_id, mode)
+        if let Err(error) = self.backend.set_file_chooser_mode(widget_id, mode) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.file_chooser_mode = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets the stock-art icon rendered beside a button's label
@@ -3745,8 +3883,15 @@ impl<B: Backend> Ui<B> {
     /// the typed unsupported error instead of silently dropping the call.
     pub fn set_icon(&mut self, widget_id: WidgetId, icon: Option<IconRole>) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::ButtonIcon)?;
+        let previous = spec.icon;
         spec.icon = icon;
-        self.backend.set_icon(widget_id, icon)
+        if let Err(error) = self.backend.set_icon(widget_id, icon) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.icon = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets the preferences of a colour-dialog widget (NPC-003).
@@ -3765,8 +3910,15 @@ impl<B: Backend> Ui<B> {
         data.validate()
             .map_err(|error| GuiError::Backend(error.to_string()))?;
 
+        let previous = spec.color_dialog_data.clone();
         spec.color_dialog_data = Some(data.clone());
-        self.backend.set_color_dialog_data(widget_id, &data)
+        if let Err(error) = self.backend.set_color_dialog_data(widget_id, &data) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.color_dialog_data = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets the preferences of a font-dialog widget (NPC-005).
@@ -3784,8 +3936,15 @@ impl<B: Backend> Ui<B> {
         data.validate()
             .map_err(|error| GuiError::Backend(error.to_string()))?;
 
+        let previous = spec.font_dialog_data.clone();
         spec.font_dialog_data = Some(data.clone());
-        self.backend.set_font_dialog_data(widget_id, &data)
+        if let Err(error) = self.backend.set_font_dialog_data(widget_id, &data) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.font_dialog_data = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Replaces the rows of a toolbar widget (NPC-007).
@@ -3805,8 +3964,15 @@ impl<B: Backend> Ui<B> {
         toolbar::validate_toolbar_items(&items)
             .map_err(|error| GuiError::Backend(error.to_string()))?;
 
+        let previous = spec.toolbar_items.clone();
         spec.toolbar_items = items.clone();
-        self.backend.set_toolbar_items(widget_id, &items)
+        if let Err(error) = self.backend.set_toolbar_items(widget_id, &items) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.toolbar_items = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets the stacking orientation of a toolbar widget (NPC-007).
@@ -3816,8 +3982,15 @@ impl<B: Backend> Ui<B> {
         orientation: ToolbarOrientation,
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::ToolbarOrientation)?;
+        let previous = spec.toolbar_orientation;
         spec.toolbar_orientation = orientation;
-        self.backend.set_toolbar_orientation(widget_id, orientation)
+        if let Err(error) = self.backend.set_toolbar_orientation(widget_id, orientation) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.toolbar_orientation = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Applies a programmatic checked-state change to a toolbar tool
@@ -3836,11 +4009,14 @@ impl<B: Backend> Ui<B> {
         checked: bool,
     ) -> GuiResult<Vec<(ToolId, bool)>> {
         let spec = self.require_property(widget_id, WidgetProperty::ToolbarItems)?;
-        let changes = toolbar::set_tool_state(&mut spec.toolbar_items, tool_id, checked)
+        let mut updated_items = spec.toolbar_items.clone();
+        let changes = toolbar::set_tool_state(&mut updated_items, tool_id, checked)
             .map_err(|error| GuiError::Backend(error.to_string()))?;
         if !changes.is_empty() {
-            let items = spec.toolbar_items.clone();
-            self.backend.set_toolbar_items(widget_id, &items)?;
+            self.backend.set_toolbar_items(widget_id, &updated_items)?;
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.toolbar_items = updated_items;
+            }
         }
         Ok(changes)
     }
@@ -3960,15 +4136,29 @@ impl<B: Backend> Ui<B> {
     /// Sets date value (`YYYY-MM-DD`) for a date picker widget.
     pub fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::DateValue)?;
+        let previous = spec.date_value.clone();
         spec.date_value = Some(iso_date.to_owned());
-        self.backend.set_date_value(widget_id, iso_date)
+        if let Err(error) = self.backend.set_date_value(widget_id, iso_date) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.date_value = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets URL for a link label widget.
     pub fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::LinkUrl)?;
+        let previous = spec.link_url.clone();
         spec.link_url = Some(url.to_owned());
-        self.backend.set_link_url(widget_id, url)
+        if let Err(error) = self.backend.set_link_url(widget_id, url) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.link_url = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets stacking direction for a container widget.
@@ -3978,7 +4168,14 @@ impl<B: Backend> Ui<B> {
         direction: ContainerDirection,
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::ContainerDirection)?;
+        let previous = spec.container_direction;
         spec.container_direction = Some(direction);
+        if let Err(error) = self.backend.set_container_direction(widget_id, direction) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.container_direction = previous;
+            }
+            return Err(error);
+        }
         // Keep the layout tree in sync so `compute_layout` agrees with the
         // native auto-layout direction (imperative and declarative authoring
         // must produce the same result).
@@ -3994,7 +4191,7 @@ impl<B: Backend> Ui<B> {
         // The children's natural-width rule follows the parent's direction,
         // so a direction change reschedules the subtree (PERF-006).
         self.invalidate_layout(widget_id);
-        self.backend.set_container_direction(widget_id, direction)
+        Ok(())
     }
 
     /// Sets the uniform spacing between a flow container's children, in
@@ -4007,6 +4204,7 @@ impl<B: Backend> Ui<B> {
     /// it to their own spacing (GTK box `spacing`).
     pub fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::ContainerGap)?;
+        let previous = spec.container_gap;
         let gap = gap.max(0);
         spec.container_gap = Some(gap);
         if let Some(&node) = self.layout_nodes.get(&widget_id) {
@@ -4019,7 +4217,24 @@ impl<B: Backend> Ui<B> {
                 let _ = self.layout_tree.set_style(node, style);
             }
         }
-        self.backend.set_container_gap(widget_id, gap)
+        if let Err(error) = self.backend.set_container_gap(widget_id, gap) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.container_gap = previous;
+            }
+            if let Some(&node) = self.layout_nodes.get(&widget_id) {
+                if let Ok(mut style) = self.layout_tree.style(node).cloned() {
+                    let prev_gap = previous.unwrap_or(0);
+                    let length = crate::layout::LengthPercentage::length(prev_gap as f32);
+                    style.gap = crate::layout::Size {
+                        width: length,
+                        height: length,
+                    };
+                    let _ = self.layout_tree.set_style(node, style);
+                }
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets the uniform inset between a flow container's edges and its flow
@@ -4027,6 +4242,7 @@ impl<B: Backend> Ui<B> {
     /// clamp to 0.
     pub fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::ContainerPadding)?;
+        let previous = spec.container_padding;
         let padding = padding.max(0);
         spec.container_padding = Some(padding);
         if let Some(&node) = self.layout_nodes.get(&widget_id) {
@@ -4041,7 +4257,26 @@ impl<B: Backend> Ui<B> {
                 let _ = self.layout_tree.set_style(node, style);
             }
         }
-        self.backend.set_container_padding(widget_id, padding)
+        if let Err(error) = self.backend.set_container_padding(widget_id, padding) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.container_padding = previous;
+            }
+            if let Some(&node) = self.layout_nodes.get(&widget_id) {
+                if let Ok(mut style) = self.layout_tree.style(node).cloned() {
+                    let prev_pad = previous.unwrap_or(0);
+                    let length = crate::layout::LengthPercentage::length(prev_pad as f32);
+                    style.padding = crate::layout::Rect {
+                        left: length,
+                        right: length,
+                        top: length,
+                        bottom: length,
+                    };
+                    let _ = self.layout_tree.set_style(node, style);
+                }
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Sets scroll configuration for a container widget.
@@ -4052,10 +4287,18 @@ impl<B: Backend> Ui<B> {
         horizontal: bool,
     ) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::ContainerScroll)?;
+        let previous_vert = spec.container_scroll_vertical;
+        let previous_horiz = spec.container_scroll_horizontal;
         spec.container_scroll_vertical = vertical;
         spec.container_scroll_horizontal = horizontal;
-        self.backend
-            .set_container_scroll(widget_id, vertical, horizontal)
+        if let Err(error) = self.backend.set_container_scroll(widget_id, vertical, horizontal) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.container_scroll_vertical = previous_vert;
+                spec.container_scroll_horizontal = previous_horiz;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Draws the built-in colored cube demo into a `WidgetKind::VulkanCanvas`.
@@ -4948,8 +5191,15 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
+        let previous = spec.enabled;
         spec.enabled = Some(enabled);
-        self.backend.set_enabled(widget_id, enabled)
+        if let Err(error) = self.backend.set_enabled(widget_id, enabled) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.enabled = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Programmatically activates a clickable widget (button, file chooser,
@@ -5042,8 +5292,15 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        let previous = spec.focusable;
         spec.focusable = Some(focusable);
-        self.backend.set_focusable(widget_id, focusable)
+        if let Err(error) = self.backend.set_focusable(widget_id, focusable) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.focusable = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Returns whether a widget is focusable, respecting per-kind defaults.
