@@ -177,6 +177,17 @@ In real applications, user input triggers property mutations followed by layout 
 
 Both runs complete well within the 16.67 ms frame deadline, proving that dynamic UI updates (e.g., streaming status updates, table filtering, or accordion expansions) do not introduce UI stutter even on massive un-virtualized graphs.
 
+### 4.5 Layout Cache Behavior (PERF-008 / B-1242)
+The post-cutover engine caches the root layout keyed by available space and style/measurement revisions. `Ui::compute_layout` now value-guards its Window normalization and skips the geometry write-back when the solve was a root cache hit, so re-running layout on an unchanged tree costs a hash lookup instead of a full pass. `benches/layout_computation.rs` pins both behaviors with a setup assertion (`cache_hits` must advance on the second identical pass):
+
+| Lane | What it measures | Measured (Mock, 10,002 nodes) |
+|---|---|---|
+| `layout_computation/flat_10k_full_pass` | Forced relayout: the viewport width alternates every iteration | 3.28 – 4.09 ms |
+| `layout_computation/flat_10k_cached_pass` | Same-size pass on an unchanged tree | 121.8 – 124.0 ns |
+| `layout_computation/flat_10k_resize_sweep` | 128 px width steps (each step is a real solve) | 2.22 – 2.40 ms per step |
+
+Applications that defensively call `compute_layout` every frame now pay the cached-pass cost; only a style, measurement, size, or structure change forces the full-pass cost. Benchmark runs before B-1242 measured the full-pass cost on every iteration, so the older `1.19 – 1.34 ms` figure above is not directly comparable to these post-fix numbers on the same host.
+
 ---
 
 ## 5. PRD §8.3 Budget Verification & Event Dispatch Latency
