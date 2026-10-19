@@ -53,3 +53,4 @@ efc01aa52  2026-10-09 reviewed rename (docs + crate internals): 'refactor(docs):
 35c999f43  2026-10-10 B-1100/B-1119 cutover to repository-owned layout engine: deliberate removal of Taffy bridge code and redundant dual-engine converter tests; owned engine is sole implementation and passes full test matrix
 72491c158  2026-10-10 B-1141 replace TODO Board E2E lookalike with shared production app: deleted duplicate 300-line synthetic state in apps/native-gui-examples/tests/e2e_reference_suites.rs and replaced with shared todo_board module; all 27 reference tests pass
 a3bd5721d docs/backlog.md 2026-10-18 B-896 archive_backlog_done: 42 completed rows archived to docs/archive/backlog-archive.md
+98bd222d7 docs/backlog.md 2026-10-18 B-896 archive_backlog_done: archived completed rows to docs/archive/backlog-archive.md
