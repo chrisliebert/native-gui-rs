@@ -1799,7 +1799,9 @@ def command_generate(chapters: Sequence[Chapter], args: argparse.Namespace) -> i
                     # leftover WAV skips the encode only when its MP3 already
                     # postdates it (interrupted-run resume). A stale MP3 from an
                     # earlier narration predates either WAV, so it is replaced.
-                    if wav_fresh or not _mp3_is_current(wav_output, mp3_path):
+                    if mp3_path.is_file() and not wav_output.is_file():
+                        pass  # already encoded and cleaned up by parallel worker
+                    elif wav_fresh or not _mp3_is_current(wav_output, mp3_path):
                         mp3_encoder.encode(wav_output, mp3_path)
                         print(f"    encoded -> {mp3_path.name}")
                     entry["output"] = mp3_path.name
