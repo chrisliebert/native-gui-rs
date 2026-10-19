@@ -300,14 +300,16 @@ fn acquire_lock(repo_root: &Path) -> Result<LockGuard, ToolError> {
                 let _ = writeln!(file, "pid {}", std::process::id());
                 return Ok(LockGuard { path });
             }
-            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists
+                || err.kind() == std::io::ErrorKind::PermissionDenied =>
+            {
                 if lock_is_stale(&path) {
                     let _ = fs::remove_file(&path);
                     continue;
                 }
                 if Instant::now() >= deadline {
                     return Err(ToolError::Locked(format!(
-                        "timed out after {}s waiting for {} (another writer holds the lock)",
+                        "timed out after {}s waiting for {} (another writer holds the lock: {err})",
                         LOCK_TIMEOUT.as_secs(),
                         path.display()
                     )));
