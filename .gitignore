@@ -8,3 +8,4 @@ book/book/
 /examples
 .venv
 crates/native-gui-web/web/pkg/native_gui_web_bg.wasm
+book/media/
