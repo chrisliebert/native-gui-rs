@@ -102,7 +102,9 @@ fn main() {
     ui.set_flex_grow(h_two, 1.0)
         .expect("horizontal button two should grow");
 
+    ui.set_container_padding(root, 16).expect("root padding");
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 540, 360).expect("window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

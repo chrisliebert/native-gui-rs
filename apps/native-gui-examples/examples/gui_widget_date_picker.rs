@@ -48,7 +48,12 @@ fn main() {
         .expect("date picker should grow");
     ui.set_date_value(date_picker, "2026-03-06")
         .expect("set date value");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 360, 140).expect("set window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

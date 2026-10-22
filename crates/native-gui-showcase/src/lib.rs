@@ -466,6 +466,8 @@ pub fn frame<B: Backend>(
         ui.set_size(window_id, width, height)?;
     }
     let root = container(ui, ContainerDirection::Vertical)?;
+    ui.set_container_padding(root, 16)?;
+    ui.set_flex_grow(root, 1.0)?;
     attach(ui, window_id, root)?;
     Ok((window_id, root))
 }
@@ -1132,6 +1134,7 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_drawing_board").unwrap(),
         Some((1120, 780)),
     )?;
+    ui.set_flex_grow(root, 1.0)?;
     let toolbar = row(ui, root)?;
     ui.set_container_gap(toolbar, 4)?;
     ui.set_min_size(toolbar, 0, 40)?;
@@ -1657,7 +1660,7 @@ fn scene_job_runner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 /// `gui_log_viewer` — the seeded cluster log and selected entry detail.
 fn scene_log_viewer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, title_for("gui_log_viewer").unwrap(), Some((960, 780)))?;
+    let (window, root) = frame(ui, title_for("gui_log_viewer").unwrap(), Some((960, 820)))?;
     ui.set_container_padding(root, 12)?;
     ui.set_container_gap(root, 8)?;
     let heading = row(ui, root)?;
@@ -2580,7 +2583,7 @@ fn scene_access<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// stock-art provider, so the preview rows name each role instead of drawing
 /// an imitation of the native raster.
 fn scene_artprov<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, root) = frame(ui, title_for("gui_artprov").unwrap(), Some((1120, 780)))?;
+    let (window, root) = frame(ui, title_for("gui_artprov").unwrap(), Some((1120, 880)))?;
     let heading = child(
         ui,
         root,
@@ -3350,14 +3353,19 @@ fn scene_tray_icon<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_dialog_confirm<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_dialog_confirm").unwrap())?;
+    ui.set_size(window, 520, 160)?;
     let container = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
+    ui.set_container_padding(container, 16)?;
+    ui.set_container_gap(container, 16)?;
+    ui.set_flex_grow(container, 1.0)?;
     let prompt = ui.create(
         WidgetKind::Label,
         Some("Do you want to save changes to 'annual_report_2026.csv' before exiting?"),
     )?;
     let button_bar = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(button_bar, ContainerDirection::Horizontal)?;
+    ui.set_container_gap(button_bar, 8)?;
     let save = ui.create(WidgetKind::Button, Some("Save"))?;
     let dont_save = ui.create(WidgetKind::Button, Some("Don't Save"))?;
     let cancel = ui.create(WidgetKind::Button, Some("Cancel"))?;
@@ -3372,7 +3380,8 @@ fn scene_dialog_confirm<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_alert_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     use native_gui_core::AlertLevel;
-    let (window, container) = frame(ui, title_for("gui_widget_alert_dialog").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_alert_dialog").unwrap(), Some((420, 200)))?;
+    ui.set_container_gap(container, 10)?;
     let info = ui.create(WidgetKind::AlertDialog, Some("This is an info message"))?;
     let warning = ui.create(WidgetKind::AlertDialog, Some("This is a warning message"))?;
     let error = ui.create(WidgetKind::AlertDialog, Some("This is an error message"))?;
@@ -3415,7 +3424,7 @@ fn scene_background_colors<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_button").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_button").unwrap(), Some((360, 140)))?;
     let button = ui.create(WidgetKind::Button, Some("Press"))?;
     attach(ui, container, button)?;
     Ok(window)
@@ -3444,7 +3453,7 @@ fn scene_calendar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_checkbox<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_checkbox").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_checkbox").unwrap(), Some((360, 140)))?;
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Enable option"))?;
     ui.set_checked(checkbox, true)?;
     attach(ui, container, checkbox)?;
@@ -3468,8 +3477,9 @@ fn scene_color_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_combo_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_combo_box").unwrap(), None)?;
-    let combo = ui.create(WidgetKind::ComboBox, None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_combo_box").unwrap(), Some((360, 140)))?;
+    let combo = ui.create(WidgetKind::ComboBox, Some("Option A|Option B|Option C"))?;
+    ui.set_selected_index(combo, 0)?;
     attach(ui, container, combo)?;
     Ok(window)
 }
@@ -3622,7 +3632,7 @@ fn scene_data_list<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_date_picker<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_date_picker").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_date_picker").unwrap(), Some((360, 140)))?;
     let picker = ui.create(WidgetKind::DatePicker, None)?;
     attach(ui, container, picker)?;
     ui.set_min_size(picker, 240, 32)?;
@@ -3635,7 +3645,7 @@ fn scene_file_chooser_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> 
     let (window, container) = frame(
         ui,
         title_for("gui_widget_file_chooser_dialog").unwrap(),
-        None,
+        Some((360, 140)),
     )?;
     let chooser = ui.create(WidgetKind::FileChooserDialog, Some("Choose a file..."))?;
     attach(ui, container, chooser)?;
@@ -3663,6 +3673,7 @@ fn scene_font_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_group_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_group_box").unwrap())?;
+    ui.set_size(window, 380, 180)?;
     let group = ui.create(WidgetKind::GroupBox, Some("Settings"))?;
     ui.set_container_direction(group, ContainerDirection::Vertical)?;
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Enable feature"))?;
@@ -3695,14 +3706,14 @@ fn scene_image<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 // ---------------------------------------------------------------------------
 
 fn scene_label<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_label").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_label").unwrap(), Some((360, 140)))?;
     let label = ui.create(WidgetKind::Label, Some("Hello from Label"))?;
     attach(ui, container, label)?;
     Ok(window)
 }
 
 fn scene_link_label<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_link_label").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_link_label").unwrap(), Some((360, 140)))?;
     let link = ui.create(WidgetKind::LinkLabel, Some("Open project docs"))?;
     ui.set_link_url(link, "https://example.com/docs")?;
     attach(ui, container, link)?;
@@ -3741,14 +3752,14 @@ fn scene_metal_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_progress_bar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_progress_bar").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_progress_bar").unwrap(), Some((400, 140)))?;
     let progress = ui.create(WidgetKind::ProgressBar, Some("80%"))?;
     attach(ui, container, progress)?;
     Ok(window)
 }
 
 fn scene_radio_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_radio_button").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_radio_button").unwrap(), Some((360, 140)))?;
     let radio = ui.create(WidgetKind::RadioButton, Some("Enable mode"))?;
     ui.set_checked(radio, true)?;
     attach(ui, container, radio)?;
@@ -3756,7 +3767,7 @@ fn scene_radio_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_separator<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_separator").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_separator").unwrap(), Some((400, 160)))?;
     let top = ui.create(WidgetKind::Label, Some("Above"))?;
     let separator = ui.create(WidgetKind::Separator, None)?;
     let bottom = ui.create(WidgetKind::Label, Some("Below"))?;
@@ -3767,7 +3778,7 @@ fn scene_separator<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_slider<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_slider").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_slider").unwrap(), Some((400, 160)))?;
     let slider = ui.create(WidgetKind::Slider, Some("Value"))?;
     ui.set_range(slider, 0, 100)?;
     ui.set_step(slider, 5)?;
@@ -3777,7 +3788,7 @@ fn scene_slider<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_spin_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_spin_box").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_spin_box").unwrap(), Some((360, 140)))?;
     let spin = ui.create(WidgetKind::SpinBox, None)?;
     attach(ui, container, spin)?;
     ui.set_range(spin, 1, 10)?;
@@ -3811,7 +3822,9 @@ fn scene_split_pane<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_tabs<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_tabs").unwrap())?;
+    ui.set_size(window, 520, 300)?;
     let container = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_padding(container, 16)?;
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
     let tabs = ui.create(WidgetKind::Tabs, None)?;
     let tab_one = ui.create(WidgetKind::Label, Some("Tab one content"))?;
@@ -3832,7 +3845,10 @@ fn scene_tabs<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_text_area<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_text_area").unwrap())?;
+    ui.set_size(window, 520, 300)?;
     let container = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_padding(container, 16)?;
+    ui.set_flex_grow(container, 1.0)?;
     let text_area = ui.create(
         WidgetKind::TextArea,
         Some("Type multiple lines here...\nLine 2\nLine 3"),
@@ -4025,7 +4041,8 @@ fn toolbar_items() -> Vec<ToolbarItem> {
 }
 
 fn scene_toolbar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, column) = frame(ui, title_for("gui_widget_toolbar").unwrap(), None)?;
+    let (window, column) = frame(ui, title_for("gui_widget_toolbar").unwrap(), Some((620, 220)))?;
+    ui.set_container_gap(column, 12)?;
     let toolbar = ui.create_with(WidgetKind::Toolbar, |spec| {
         spec.text = Some("Main".to_owned());
         spec.toolbar_items = toolbar_items();
@@ -4075,15 +4092,19 @@ fn scene_tree_view<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_vulkan_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_vulkan_canvas").unwrap(), None)?;
+    let (window, container) = frame(ui, title_for("gui_widget_vulkan_canvas").unwrap(), Some((960, 640)))?;
     let canvas = ui.create(WidgetKind::VulkanCanvas, None)?;
+    ui.set_flex_grow(canvas, 1.0)?;
     attach(ui, container, canvas)?;
     Ok(window)
 }
 
 fn scene_window<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_window").unwrap())?;
+    ui.set_size(window, 420, 180)?;
     let container = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_padding(container, 16)?;
+    ui.set_flex_grow(container, 1.0)?;
     let label = ui.create(
         WidgetKind::Label,
         Some("Native Window widget host\nResizing and close guards enabled"),

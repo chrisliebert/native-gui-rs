@@ -69,8 +69,15 @@ fn main() {
     ui.attach(container, prompt).expect("attach prompt");
     ui.attach(container, button_bar).expect("attach button bar");
     ui.attach(window, container).expect("attach container");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
+    ui.set_container_gap(container, 16).expect("container gap");
+    ui.set_container_gap(button_bar, 8).expect("button gap");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
 
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 520, 160).expect("window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("run event loop");
 }

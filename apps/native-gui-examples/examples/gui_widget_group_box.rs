@@ -48,6 +48,7 @@ fn main() {
     ui.set_flex_grow(group_box, 1.0)
         .expect("group box should grow");
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 380, 180).expect("window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

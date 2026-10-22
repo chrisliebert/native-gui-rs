@@ -381,6 +381,7 @@ fn native_main() {
     ui.set_container_direction(root, ContainerDirection::Vertical)
         .expect("root direction");
     ui.attach(window, root).expect("attach root");
+    ui.set_flex_grow(root, 1.0).expect("root grows");
 
     // Menu bar.
     let menu_bar = ui.create_menu().expect("menu bar");

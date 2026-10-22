@@ -1447,6 +1447,7 @@ fn main() {
     ui.set_flex_grow(canvas, 1.0).expect("canvas should grow");
 
     ui.attach(window, container).expect("attach container");
+    ui.set_flex_grow(container, 1.0).expect("container should grow");
 
     #[cfg(all(
         any(

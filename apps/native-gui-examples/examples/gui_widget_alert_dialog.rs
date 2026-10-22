@@ -58,8 +58,14 @@ fn main() {
         .expect("attach warning alert");
     ui.attach(container, error_alert)
         .expect("attach error alert");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
+    ui.set_container_gap(container, 10).expect("container gap");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
 
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 420, 200).expect("set window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }
