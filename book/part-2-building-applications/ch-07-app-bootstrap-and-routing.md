@@ -1,5 +1,13 @@
 # Chapter 7 — App Bootstrap and Typed Routing
 
+![Chapter 7 Illustration](../media/ch07-1792459702858-0e04dbcc.jpg)
+
+> **The Hollow Bell**  
+> *High in a stone belfry under a pale moon, a woman kneels upon the cold flagstones to unlock a weathered metal dispatch box. An immense cracked bronze bell looms in silence overhead. Behind her, phantom sketches of railroad tracks and paper boats evoke journeys planned and pathways charted, waiting for the bell to toll and set the station into motion.*
+>
+> **The Engineering Reality**  
+> An application does not simply appear on screen; it must wake from slumber through a deterministic bootstrap lifecycle. Chapter 7 covers application initialization, parsing command-line route parameters (the instructions in the lockbox), setting up dependency injection, and navigating along typed routing tracks between distinct views without tearing down the native event loop.
+
 Chapter 3 showed the first app; this chapter explains the machinery behind it and the
 developer-experience layer (`DX`) the project built on top: the `App` trait's exact
 contract, the `Routes` message system and its precedence rules, and `Bindings`, the

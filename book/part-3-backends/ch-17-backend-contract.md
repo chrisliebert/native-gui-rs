@@ -1,5 +1,13 @@
 # Chapter 17 — The Backend Contract
 
+![Chapter 17 Illustration](../media/ch17-1792464091029-1e92fd38.jpg)
+
+> **What She Left on the Platform**  
+> *As the midnight steam locomotive #17 rolls into the snow-dusted depot under a cracked station clock, a traveler prepares to board the heavy iron engine. In her hand is a satchel packed with essentials, while discarded drafts and crumpled notes scatter across the platform behind her. On the boards, her shadow waves a fond farewell to the familiar terminal.*
+>
+> **The Engineering Reality**  
+> Chapter 17 marks the architectural turning point of the book: transitioning from high-level application code down to the iron machinery of the `Backend` trait contract. Application logic stays cleanly on the platform, while the low-level trait implementations bridge into the platform's native windowing subsystem with strict, unsafe-isolated guarantees.
+
 This is the chapter the book is named for. The `Backend` trait in `crates/native-gui-core/src/ui.rs` is the
 complete list of promises a platform makes to every application built on this
 library — and, read in reverse, the complete checklist for anyone implementing a new

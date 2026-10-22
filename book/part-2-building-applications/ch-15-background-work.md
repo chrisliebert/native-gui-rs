@@ -1,5 +1,13 @@
 # Chapter 15 — Background Work and Async UI
 
+![Chapter 15 Illustration](../media/ch15-1792461565022-733f0247.jpg)
+
+> **What the Lanterns Refused to Reveal**  
+> *By the still waters of a nocturnal lake, a woman watches glowing sky lanterns drift silently into the heavens, each carrying an ethereal silhouette toward distant shores. Her fingers clutch an open pocket watch inscribed "XV - NOT YET" upon a stone pavilion—waiting patiently for the distant signals to return before she can take the next step.*
+>
+> **The Engineering Reality**  
+> Long-running computations, file I/O, and network requests must never freeze the UI thread. The floating lanterns represent asynchronous background tasks (spawned onto worker threads or tokio runtimes), while the woman with her watch is the main event loop, staying completely responsive while waiting for worker channels to yield results back to the GUI.
+
 A desktop application that freezes is a desktop application users distrust. The rule
 is absolute: **never block the UI thread.** The library makes that rule livable with
 one carefully bounded mechanism — `UiProxy` — plus task lifecycle events that let

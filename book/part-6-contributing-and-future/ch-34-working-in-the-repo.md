@@ -1,5 +1,13 @@
 # Chapter 34 — Working in the Repository
 
+![Chapter 34 Illustration](../media/ch34-1792464323997-e464e59d.jpg)
+
+> **The Assembly by the Lake**  
+> *Beside a tranquil lake where a classical rotunda temple stands half-submerged in the evening tide, a fellowship of cloaked architects gathers in council. Spread out before them on the shoreline is an intricate map of branching river channels. Nearby on a pillar marked "34", an hourglass, a seal, and an iron key mark where collective bargains are struck beneath indifferent stars.*
+>
+> **The Engineering Reality**  
+> Contributing to a massive native GUI monorepo requires rigorous workflow discipline. Chapter 34 guides contributors through the Native GUI repository: workspace crate layout, automated hygiene checks (`check_all.py`), running the comprehensive test matrix, maintaining documentation invariants, and collaborating with autonomous subagents during concurrent dispatch cycles.
+
 This chapter is for people about to change the codebase: the conventions that keep a
 multi-contributor, multi-*agent* project navigable, the checklist a change must pass,
 and the shared backlog protocol that lets concurrent work sessions coordinate without

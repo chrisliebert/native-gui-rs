@@ -149,6 +149,12 @@ fn main() {
     for button in [check_left, toggle_bold, disable_new, vertical] {
         ui.attach(row, button).expect("attach button");
     }
+    ui.set_container_padding(column, 16)
+        .expect("container padding");
+    ui.set_container_gap(column, 12).expect("column gap");
+    ui.set_container_gap(row, 8).expect("row gap");
+    ui.set_flex_grow(column, 1.0).expect("column grows");
+    ui.set_size(window, 620, 220).expect("window size");
 
     ui.set_text(
         status,

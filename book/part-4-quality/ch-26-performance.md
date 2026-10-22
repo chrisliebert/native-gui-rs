@@ -1,5 +1,13 @@
 # Chapter 26 — Performance and Benchmarks
 
+![Chapter 26 Illustration](../media/ch26-1792464206453-fb2313ea.jpg)
+
+> **The Silent Chime**  
+> *High on a timber overlook above a fog-covered graveyard, an ancient stone belfry holds an enormous bronze church bell. A jagged hole breaks through its side, and icicles hang from its lip. A solitary traveler rests a hand against the cold metal, waiting for the dawn when its resonant chime will ring out across the valley without friction or dissonance.*
+>
+> **The Engineering Reality**  
+> A GUI that drops frames or consumes gigabytes of memory is a broken bell—it stutters and jars the user. Chapter 26 presents the performance architecture of Native GUI: sub-millisecond event dispatching, zero-allocation layout algorithms, cache-friendly flat tree storage, and empirical benchmarks comparing memory footprint and startup times against Electron and Tauri.
+
 Performance claims are the easiest thing in software to fake and the most expensive
 to inherit. This project's countermeasure is a small, careful measurement system:
 Criterion benchmarks for the framework's own costs, memory and binary-size scripts

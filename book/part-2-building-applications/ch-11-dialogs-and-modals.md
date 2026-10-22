@@ -1,5 +1,13 @@
 # Chapter 11 — Dialogs, Pickers, and Modals
 
+![Chapter 11 Illustration](../media/ch11-1792461381081-113b4a0a.jpg)
+
+> **The Threshold of Shadows**  
+> *Before passing through the stone archway into the starlit night, a traveler in a wide-brimmed hat halts on the threshold, pocket watch dangling from gloved fingers under the carriage lamp. Time stands suspended while the open ledger on the flagstones displays a constellation map stamped with an urgent red seal, demanding confirmation before the journey can proceed.*
+>
+> **The Engineering Reality**  
+> Modal dialogs, file pickers, and confirmation alerts freeze normal event dispatching. When a modal opens, time stops for the main interface: the user must make an explicit decision or select a file before the application can resume. Chapter 11 covers native message boxes, file choosers, color pickers, and reentrancy-safe modal loops across Win32, GTK, and Cocoa.
+
 Dialogs are where your application talks *back*: asking for a file, confirming a
 destructive action, warning about unsaved work, protecting an in-progress close. They
 are also where cross-platform applications most often degrade into inconsistency,

@@ -1,5 +1,13 @@
 # Chapter 30 — Case Study: A Paint App
 
+![Chapter 30 Illustration](../media/ch30-1792464270257-68f8159f.jpg)
+
+> **The Stroke of Light**  
+> *Beneath a blood-red lunar eclipse framed by a gothic window, a cloaked guardian drags the tip of a broadsword across cracked stone flagstones. From the blade's point bursts a brilliant golden vector of light, parting a swirling river of deep cosmic blue paint. Spectral smoke figures shield their eyes in awe as pure artistic color erupts through the dark stone.*
+>
+> **The Engineering Reality**  
+> Building a paint application tests every aspect of a GUI toolkit's rendering and input capabilities. Chapter 30 walks through implementing a native raster and vector paint tool: capturing pointer motion at high polling rates, drawing smooth antialiased strokes on a hardware-accelerated canvas, managing undo/redo stacks, and exporting finished canvases to PNG.
+
 A paint program is the classic boundary test for a native-controls library: the
 application chrome is ordinary GUI, but the canvas is anything but ordinary. An
 office tool or settings dialog deals with standard buttons, labels, and text

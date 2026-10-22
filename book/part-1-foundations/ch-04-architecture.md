@@ -1,5 +1,13 @@
 # Chapter 4 — The Architecture: One Model, Four Desktop Lanes
 
+![Chapter 4 Illustration](../media/ch04-1792459228775-14ae3eea.jpg)
+
+> **When the Known Becomes the Doorway**  
+> *A wanderer steps out through a high arched four-pane window toward a stormy parapet and distant castle tower, leaving behind a study where an enchanted mirror reflects not the room, but a sinister birch wood with glowing yellow eyes. The manuscripts on the desk warn of false reflections—mirrors that lie about what lies ahead—while a green oil lamp illuminates the threshold between safety and tempest.*
+>
+> **The Engineering Reality**  
+> Cross-platform toolkits often present a "mirror that lies": an emulated canvas claiming identical look-and-feel across operating systems, only to stumble over system fonts, IME keyboards, and platform conventions. Native GUI divides its architecture into four distinct window panes: Win32, GTK4, Cocoa, and Mock. A single pure state model sits on the desk, crossing over cleanly into each host OS lane without emulation or illusion.
+
 You can use this library for a long time without understanding its internals. But the
 moment something behaves differently on one platform, or you contribute a widget, or
 you debug an event that "didn't fire," the architecture is the map you need. This

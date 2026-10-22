@@ -1,5 +1,13 @@
 # Chapter 32 — Case Study: The WYSIWYG Builder
 
+![Chapter 32 Illustration](../media/ch32-1792464294291-3aca3906.jpg)
+
+> **The Well of Echoes**  
+> *Leaning over the stone parapet of an ancient cistern under a crescent moon, a surveyor lowers a lantern into the void. Plumes of luminous white vapor spiral upward, shaping themselves into ethereal human forms whispering that "the echo remembers." On the wall behind him, his shadow stretches out in synchronized gesture, mirroring every stroke of the open technical sketchbook at his feet.*
+>
+> **The Engineering Reality**  
+> A WYSIWYG (What You See Is What You Get) builder is a visual tool that inspects and mutates live UI trees. Chapter 32 breaks down the design of a visual UI designer: rendering live widget previews, hit-testing components for drag-and-drop rearrangement, property inspector panels, and bidirectional synchronization between visual trees and emitted Rust source code.
+
 The WYSIWYG builder is the project's most ambitious application: a visual designer
 for the widget vocabulary itself, built with the library it designs for. It is also
 the case study that most repays study, because every hard problem in application

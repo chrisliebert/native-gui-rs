@@ -1,5 +1,13 @@
 # Chapter 12 — Themes, Styling, and Stock Art
 
+![Chapter 12 Illustration](../media/ch12-1792461415900-9734a7e8.jpg)
+
+> **The Broken Accord**  
+> *Pressed between the pages of an open volume on a study desk, purple petals preserve the memory of an unspoken pact. A carved runestone illustration declares "THE ACCORD IS BROKEN", flanked by dark feathers and an ornate skeleton key. Handwritten margin notes whisper of testimony and memory, signaling that the old aesthetic order has yielded to new forms.*
+>
+> **The Engineering Reality**  
+> Desktop themes cannot be treated as arbitrary CSS overlays; they represent a covenant between the application and the host operating system. Chapter 12 details Native GUI's styling engine: respecting OS light/dark modes, high-contrast accessibility themes, platform-native color palettes, and stock iconography providers (`ArtProvider`) that harmonize with the user's desktop environment.
+
 Every native-controls application faces the same styling question: how much do you
 style, and how much do you leave to the platform? Style too little and your app looks
 unfinished next to the OS; style too much and you fight every platform's design

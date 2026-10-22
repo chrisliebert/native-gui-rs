@@ -1,5 +1,13 @@
 # Chapter 23 — Porting a Widget End to End
 
+![Chapter 23 Illustration](../media/ch23-1792464163434-bd8480e0.jpg)
+
+> **Reconstructing the Fallen**  
+> *In the crumbling tiers of an ancient amphitheater bathed in twin-moon twilight, a cloaked woman raises a green lantern over the shattered marble torso of a classical monument. Below on the stone steps, a weary adventurer sits beside an antique revolver, a broken hourglass leaking violet sand, and scattered maps, preparing to reconstruct the fractured stone piece by piece.*
+>
+> **The Engineering Reality**  
+> When a new control is added to Native GUI—such as a DatePicker, Slider, or ProgressBar—it must be implemented across all backends. Chapter 23 provides a step-by-step masterclass in porting a widget: defining the `WidgetKind` variant and spec, writing the Mock backend implementation, creating the Win32 `HWND` control, building the GTK4 widget, and wiring the macOS Cocoa view.
+
 This is the working chapter. Everything the book has taught about the shared model,
 the contract, and the lanes comes together in one repeatable process: adding a widget
 (or a setter, or an event) to the library correctly. The project formalizes the

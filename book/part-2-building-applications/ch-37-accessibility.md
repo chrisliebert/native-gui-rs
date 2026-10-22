@@ -1,5 +1,13 @@
 # Chapter 37 — Accessibility
 
+![Chapter 37 Illustration](../media/ch37-1792464368952-5ef78a56.jpg)
+
+> **The Chorus of Voices**  
+> *Standing upon the stone flagstones of a ruined classical amphitheater at sunset, a traveler in a green cloak cups her ear to catch the melodic strains of a ghostly choir. Translucent hooded spirits sing with open oval mouths, their musical notes floating upward into the twilight. Deprived of clear vision in the fading dusk, she navigates the space guided entirely by the clear voices of the choir.*
+>
+> **The Engineering Reality**  
+> Accessibility is not an optional afterthought; it is fundamental to the native contract. When assistive technologies (screen readers, voice control) inspect an application, they rely on semantic trees rather than raw pixels. Chapter 37 explores Native GUI's accessibility architecture: mapping widgets to Microsoft UI Automation on Windows, NSAccessibility on macOS, and AT-SPI on Linux.
+
 Every desktop application interacts with a diverse population of users, including individuals who navigate using screen readers, braille displays, voice control, or high-contrast screen magnifiers. A graphical library that renders controls must expose semantic information to the operating system's assistive technology (AT) subsystem: what a control is (its role), what it is called (its accessible name), what it is currently doing (its state), and what actions can be performed on it. *Native GUI* provides a unified accessibility model (CAP-001) that bridges the shared widget tree into platform-native accessibility APIs: UI Automation and MSAA on Windows, AT-SPI2 on Linux, and `NSAccessibility` on macOS. This chapter explains how the accessibility contract works, what the library handles automatically, what you must provide as an application author, and where the boundaries of native virtualization lie.
 
 **In this chapter:**

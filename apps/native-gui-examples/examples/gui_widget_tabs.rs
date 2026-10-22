@@ -62,7 +62,10 @@ fn main() {
     ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()])
         .expect("set tab labels");
     ui.set_selected_index(tabs, 0).expect("select first tab");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 520, 300).expect("window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

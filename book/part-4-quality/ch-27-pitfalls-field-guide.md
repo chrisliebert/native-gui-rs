@@ -1,5 +1,13 @@
 # Chapter 27 — Cross-Platform Pitfalls: A Field Guide
 
+![Chapter 27 Illustration](../media/ch27-1792464223787-7347eac9.jpg)
+
+> **The Court of Unintended Consequences**  
+> *A lone figure ascends cracked marble steps toward an eerie nocturnal courtroom, carrying a broadsheet stamped "VERDICT" in crimson wax. Above the colonnade, massive unbalanced scales hang precarious in the dark, while through arched windows the glowing eyes of twenty-seven silent witnesses observe. Scattered on the steps lie a bloodstained glove, a pocket watch, and warning broadsheets.*
+>
+> **The Engineering Reality**  
+> Writing cross-platform GUI code is fraught with treacherous pitfalls: reentrancy deadlocks during modal loops, coordinate origin differences (top-left on Windows vs bottom-left on Cocoa), DPI scaling rounding errors, and thread-affinity violations. Chapter 27 is an adversarial field guide cataloging the most dangerous bugs and how to prevent them.
+
 This chapter is a catalog of the ways cross-platform GUI code actually breaks — each
 entry with the symptom you observe, the cause underneath, and the pattern that fixes
 it. Every entry comes from this repository's history: a review finding, a regression,

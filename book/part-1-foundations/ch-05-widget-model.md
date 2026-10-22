@@ -1,5 +1,13 @@
 # Chapter 5 — The Widget Model
 
+![Chapter 5 Illustration](../media/ch05-1792459251537-eab7efa9.jpg)
+
+> **The Shadow Archives**  
+> *Under the flickering light of a single tallow candle, an investigator pieces together an intricate cartography of clues across a massive parchment map. Every photograph, classified file card, and architectural blueprint is pinned at an exact coordinate, forming a rigorous taxonomy of evidence where nothing is left to chance and every missing record is methodically tracked.*
+>
+> **The Engineering Reality**  
+> In Native GUI, widgets are not loose, untyped DOM nodes or dynamic objects scattered across memory. They are governed by a closed-world taxonomy: `WidgetKind`, `WidgetSpec`, and strongly typed `WidgetId`s. Every button, label, container, and text field has an exact address and invariant in the widget tree, allowing declarative specification and zero-cost dispatching.
+
 This library has a center of gravity: the pair `WidgetKind` + `WidgetSpec`, the
 vocabulary of widgets and the data describing each instance. If Chapter 4 explained
 how the layers connect, this chapter explains what actually flows through them — and
@@ -461,11 +469,11 @@ fn build_settings<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 ```
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Composite native controls on Windows Win32](../../docs/screenshots/windows/widgets/gui_multi_widget.png)](../../docs/screenshots/windows/widgets/gui_multi_widget.png)<br><sub>Win32 Controls</sub> | [![Composite native controls on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_multi_widget.png)](../../docs/screenshots/macos/widgets/gui_multi_widget.png)<br><sub>Cocoa AppKit</sub> | [![Composite native controls on Linux GTK4](../../docs/screenshots/linux/widgets/gui_multi_widget.png)](../../docs/screenshots/linux/widgets/gui_multi_widget.png)<br><sub>GTK4 Adwaita</sub> | [![Composite native controls on Web (WASM)](../../docs/screenshots/web/demos/gui_multi_widget.png)](../../docs/screenshots/web/demos/gui_multi_widget.png)<br><sub>HTML5 DOM</sub> | [![Composite native controls on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_multi_widget.png)](../../docs/screenshots/tui/demos/gui_multi_widget.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Composite native controls on Windows Win32](../../docs/screenshots/windows/widgets/gui_multi_widget.png)](../../docs/screenshots/windows/widgets/gui_multi_widget.png)<br><sub>Win32 Controls</sub> | [![Composite native controls on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_multi_widget.png)](../../docs/screenshots/macos/widgets/gui_multi_widget.png)<br><sub>Cocoa AppKit</sub> | [![Composite native controls on Linux GTK4](../../docs/screenshots/linux/widgets/gui_multi_widget.png)](../../docs/screenshots/linux/widgets/gui_multi_widget.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 5.3: Composite native window exercising buttons, labels, text inputs, and choice widgets across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_multi_widget).*
+*Figure 5.3: Composite native window exercising buttons, labels, text inputs, and choice widgets across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 (gui_multi_widget).*
 
 Reading the listing against this chapter's rules:
 

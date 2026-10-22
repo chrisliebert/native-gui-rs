@@ -1,5 +1,13 @@
 # Chapter 36 — Packaging, Distribution, and Shipping
 
+![Chapter 36 Illustration](../media/ch36-1792464351107-cacea21e.jpg)
+
+> **The Packaged Legacy**  
+> *In a cozy, wood-paneled attic lit by the warm glow of an oil lamp, an author reviews an open manuscript while neatly bound packages tied with string rest in orderly stacks on either side. Through the skylight, the moon illuminates a distant hill, while upon the desk, keys, letters, and wax seals signify that the work has been bundled, sealed, and prepared for shipment into the wide world.*
+>
+> **The Engineering Reality**  
+> Writing software is only half the battle; getting it into users' hands safely is the other half. Chapter 36 covers packaging and shipping Native GUI applications: building Windows MSIX and standalone installers, creating signed and notarized macOS `.app` bundles and DMGs, packaging Linux Flatpaks and AppImages, and setting up reproducible CI release workflows.
+
 You have written your application, attached your widgets, structured your event loop, wired background workers, and verified your business logic against the Mock backend. You run `cargo build --release`, and Cargo leaves a single executable in `target/release/`. If you double-click that binary on your development machine, it runs. But shipping software to end users requires far more than copying a raw compiler output: desktop operating systems expect application bundles, embedded metadata manifests, vector or multi-resolution icons, cryptographic code signatures, and installer packages that register uninstallers and desktop shortcuts. This chapter shows you how to take a *Native GUI* release binary and package it for production deployment on Windows, Linux, and macOS.
 
 **In this chapter:**

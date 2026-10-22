@@ -1,5 +1,13 @@
 # Chapter 13 — Data Widgets: Lists, Trees, and Grids
 
+![Chapter 13 Illustration](../media/ch13-1792461527709-1dcb8437.jpg)
+
+> **The Council of Records**  
+> *Cloaked figures gather in solemn assembly around an immense oak conference table beneath gothic lancet windows. At the head sits a leader with a bell talisman, while an officer gestures toward an open ledger of covenants. Maps with wax seals cover the board, and in the foreground, a single pristine white rose is cataloged under a glass bell jar labeled "NULL & VOID".*
+>
+> **The Engineering Reality**  
+> Tabular and hierarchical data—lists, trees, and data grids—are the backbone of enterprise desktop software. Chapter 13 covers Native GUI's high-performance data widgets: virtualized row rendering to handle millions of records with sub-millisecond scrolling, tree expansion models, column resizing, and declarative data adapters that avoid storing duplicate copies of business data in the UI layer.
+
 Most desktop applications are, at heart, a table. Files, messages, tasks, inventory,
 results — the data widget is where your core model meets the user's eyes, and where
 scale, selection, and identity bugs concentrate. This chapter covers the shared

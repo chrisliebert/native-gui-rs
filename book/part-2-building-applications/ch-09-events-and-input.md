@@ -1,5 +1,13 @@
 # Chapter 9 — Events and Input
 
+![Chapter 9 Illustration](../media/ch09-1792461331044-62c9491c.jpg)
+
+> **The Touch That Leaves a Mark**  
+> *In the silent vaults of the shadow archive, metal drawers slide open unprompted, spilling incandescent blue light into the dark. On the manuscript table below, an inked coffee cup has left an indelible fingerprint—a permanent record of human touch left behind in haste alongside an illuminated letter declaring that the archive never forgets.*
+>
+> **The Engineering Reality**  
+> Every mouse click, pointer hover, scroll gesture, and keystroke is an external mark stamped into the system's event queue. Chapter 9 covers Native GUI's input pipeline: intercepting OS messages, projecting screen coordinates into widget hit tests, managing keyboard focus, handling IME composition, and dispatching typed `UiEvent`s cleanly to event listeners.
+
 Events are where a GUI library either tells the truth or loses your afternoons. This
 chapter catalogs the full `UiEvent` vocabulary in the version this book tracks, gives
 you the delivery APIs and their ordering guarantees, and documents the two input

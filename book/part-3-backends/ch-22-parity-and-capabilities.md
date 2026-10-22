@@ -1,5 +1,13 @@
 # Chapter 22 — Parity, Capabilities, and the Platform Matrix
 
+![Chapter 22 Illustration](../media/ch22-1792464153171-286d6c51.jpg)
+
+> **The Ledger of Discrepancies**  
+> *By the glow of a carriage lantern, a scholar pores over an open ledger where dozens of contractual entries have been systematically struck through with bold X marks. He lifts an official sealed decree, comparing each clause against reality. In the background, a veiled observer with a pocket watch waits by the rainy window, while the scales in the margin weigh coins against a beating heart.*
+>
+> **The Engineering Reality**  
+> Not every operating system implements every widget natively. Windows has native status bars, macOS uses top-level menu bars, and Linux features header bars. Chapter 22 introduces Native GUI's Capability Matrix: querying runtime platform capabilities, graceful feature degradation, and maintaining a strict contract where unsupported features fail fast and visibly rather than silently misbehaving.
+
 Cross-platform libraries fail at the same place: the space between "it compiles
 everywhere" and "it works everywhere." This project fights that space with two
 systems — a **parity convention** that defines when a widget is done, and a
@@ -55,19 +63,19 @@ flowchart TD
 *Figure 22.1: The Four-Backend Parity Gate Workflow: staged verification from Mock semantic oracle through the native platform trio to visual ground truth.*
 
 Point 2 is easiest to see in practice: the figures below show the same example
-binaries running across all five platforms (Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI).
+binaries running across the native desktop trio (Windows Win32, macOS Cocoa, and Linux GTK4).
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Button on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_button.png)](../../docs/screenshots/windows/widgets/gui_widget_button.png)<br><sub>Win32 Native</sub> | [![Button on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_button.png)](../../docs/screenshots/macos/widgets/gui_widget_button.png)<br><sub>Cocoa AppKit</sub> | [![Button on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_button.png)](../../docs/screenshots/linux/widgets/gui_widget_button.png)<br><sub>GTK4 Adwaita</sub> | [![Button on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_button.png)](../../docs/screenshots/web/widgets/gui_widget_button.png)<br><sub>HTML5 DOM</sub> | [![Button on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_button.png)](../../docs/screenshots/tui/widgets/gui_widget_button.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Button on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_button.png)](../../docs/screenshots/windows/widgets/gui_widget_button.png)<br><sub>Win32 Native</sub> | [![Button on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_button.png)](../../docs/screenshots/macos/widgets/gui_widget_button.png)<br><sub>Cocoa AppKit</sub> | [![Button on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_button.png)](../../docs/screenshots/linux/widgets/gui_widget_button.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 22.2: The same gui_widget_button example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI: one shared API, authentic per-platform styling (gui_widget_button).*
+*Figure 22.2: The same gui_widget_button example across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4: one shared API, authentic per-platform styling (gui_widget_button).*
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Slider on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_slider.png)](../../docs/screenshots/windows/widgets/gui_widget_slider.png)<br><sub>Win32 Native</sub> | [![Slider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_slider.png)](../../docs/screenshots/macos/widgets/gui_widget_slider.png)<br><sub>Cocoa AppKit</sub> | [![Slider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_slider.png)](../../docs/screenshots/linux/widgets/gui_widget_slider.png)<br><sub>GTK4 Adwaita</sub> | [![Slider on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_slider.png)](../../docs/screenshots/web/widgets/gui_widget_slider.png)<br><sub>HTML5 DOM</sub> | [![Slider on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_slider.png)](../../docs/screenshots/tui/widgets/gui_widget_slider.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Slider on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_slider.png)](../../docs/screenshots/windows/widgets/gui_widget_slider.png)<br><sub>Win32 Native</sub> | [![Slider on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_slider.png)](../../docs/screenshots/macos/widgets/gui_widget_slider.png)<br><sub>Cocoa AppKit</sub> | [![Slider on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_slider.png)](../../docs/screenshots/linux/widgets/gui_widget_slider.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 22.3: The same gui_widget_slider example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI: the classic trackbar, Aqua slider, and Adwaita scale, all driving the same ValueChanged contract (gui_widget_slider).*
+*Figure 22.3: The same gui_widget_slider example across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4: the classic trackbar, Aqua slider, and Adwaita scale, all driving the same ValueChanged contract (gui_widget_slider).*
 
 ## The Web and terminal lanes
 

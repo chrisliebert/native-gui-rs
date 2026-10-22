@@ -1,5 +1,13 @@
 # Chapter 41 — Beyond the Desktop: WebAssembly and the Terminal
 
+![Chapter 41 Illustration](../media/ch41-1792464477455-2d6ed7ce.jpg)
+
+> **The Roots of the World Tree**  
+> *Around a council table in a stone chamber, delegates study an open codex illustrating the vast roots and canopy of the World Tree. Through an arched window under a crescent moon, the ancient tree itself glows with emerald light from within its hollow trunk. On the wooden board lie an hourglass, burned candles, keys, and maps, while the margin inscription observes: "They agreed but the tree remembers. No one leaves with both hands empty."*
+>
+> **The Engineering Reality**  
+> Although Native GUI is built for desktop operating systems, its architecture extends far beyond traditional desktop windows. Chapter 41 explores taking the Native GUI contract to WebAssembly via the browser DOM (`native-gui-web`) and terminal emulators via ANSI text surfaces (`native-gui-tui`), demonstrating how the same widget tree and event semantics can flourish across entirely different environments.
+
 A window is not a requirement of the seam (the `Backend` trait). It is a requirement of
 the applications this book has taught so far. The contract asks a backend to create
 widgets, attach them to a hierarchy, apply properties, return normalized `UiEvent`
@@ -99,11 +107,11 @@ placeholder note in a fixed viewport stack (`ng-tray-placeholder-stack`). The
 mapping is deliberately semantic: when the platform has an element for the
 concept, the backend uses it and lets the user agent own the chrome.
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Minimal native window on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_window.png)](../../docs/screenshots/windows/widgets/gui_widget_window.png)<br><sub>Win32 Window</sub> | [![Minimal native window on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_window.png)](../../docs/screenshots/macos/widgets/gui_widget_window.png)<br><sub>Cocoa NSWindow</sub> | [![Minimal native window on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_window.png)](../../docs/screenshots/linux/widgets/gui_widget_window.png)<br><sub>GTK4 AppWindow</sub> | [![Minimal native window on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_window.png)](../../docs/screenshots/web/widgets/gui_widget_window.png)<br><sub>HTML5 DOM Canvas</sub> | [![Minimal native window on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_window.png)](../../docs/screenshots/tui/widgets/gui_widget_window.png)<br><sub>Terminal Cell Grid</sub> |
+| Web · WASM | TUI · Cell Grid |
+|:---:|:---:|
+| [![Minimal window on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_window.png)](../../docs/screenshots/web/widgets/gui_widget_window.png)<br><sub>HTML5 DOM Canvas</sub> | [![Minimal window on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_window.png)](../../docs/screenshots/tui/widgets/gui_widget_window.png)<br><sub>Terminal Cell Grid</sub> |
 
-*Figure 41.1: WebAssembly and terminal targets in the platform spectrum: semantic HTML5 DOM and character-cell grid alongside desktop native chrome across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_window).*
+*Figure 41.1: WebAssembly (DOM) and terminal (cell grid) non-desktop renderers (gui_widget_window).*
 
 | Widget kinds | DOM element(s) | Events forwarded |
 |---|---|---|

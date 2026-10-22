@@ -1,5 +1,13 @@
 # Chapter 19 — Win32: Real Controls on Windows
 
+![Chapter 19 Illustration](../media/ch19-1792464117812-350f8ebf.jpg)
+
+> **The Reckoning of the Bridge**  
+> *A cloaked traveler traverses a stone bridge spanning a foggy abyss, approaching an ancient arch carved with Roman numeral "XIX". From the mist, spectral figures of past trials reach out with gavels and legal scrolls, while broken hourglasses litter the crossing. In the darkness below the arches, watchful eyes gleam, testing the traveler's footing on every mossy paving stone.*
+>
+> **The Engineering Reality**  
+> The Win32 API is one of computing's oldest, most resilient bridges—carrying decades of legacy backward compatibility. Chapter 19 explores building real Windows controls: managing `HWND` handles, writing subclassed `WndProc` message procedures, handling `WM_COMMAND` and `WM_NOTIFY`, and taming the subtleties of Microsoft's C FFI from safe, idiomatic Rust.
+
 The Win32 lane is this project's proof that "native controls" is not a slogan: every
 widget becomes a real `HWND`, text is paint-set by the system's own controls, menus
 are `HMENU`s, and accessibility rides the OS's `IAccessible` machinery. It is also

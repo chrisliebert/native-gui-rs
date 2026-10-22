@@ -1,5 +1,13 @@
 # Chapter 40 — Security Considerations
 
+![Chapter 40 Illustration](../media/ch40-1792464426731-0fa0f3a4.jpg)
+
+> **The Fortress of Secrets**  
+> *In a secluded attic room under the evening sky, an intelligence operative writes in an encrypted journal, holding a confidential dispatch securely against her chest. On the wall behind her, a map of Europe is crisscrossed with red yarn linking critical nodes. Beside a cracked window looking out over the city rooftops, a suitcase of classified papers and a ticking pocket watch stand vigilant against intrusion.*
+>
+> **The Engineering Reality**  
+> Desktop applications interact directly with sensitive user resources—files, clipboards, processes, and network sockets. Chapter 40 examines security in Native GUI: process sandboxing (Windows AppContainer, macOS Sandbox), preventing clipboard injection attacks, sanitizing file dialog paths, defending against DLL hijacking, and eliminating memory vulnerabilities through Rust's type system.
+
 Desktop applications handle user-controlled files, text, persisted settings, and
 native operating-system resources. This chapter gives you a practical way to
 reason about those boundaries when building with *Native GUI*: what the

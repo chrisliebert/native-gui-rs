@@ -1,5 +1,13 @@
 # Chapter 24 — The Test Matrix
 
+![Chapter 24 Illustration](../media/ch24-1792464183773-b68a4197.jpg)
+
+> **The Last Witness**  
+> *Rain lashes violently across a rooftop terrace as jagged lightning fractures the midnight sky over a soot-stained industrial city. A detective grips a waterlogged telegram: "IT ENDS TONIGHT. - STOP - YOU WERE WARNED". At his feet on the wet flagstones lie a briefcase of dossiers, a shattered pocket watch, and a spent brass casing. He finally understands what was meant by "the last witness."*
+>
+> **The Engineering Reality**  
+> Software stability is proven only under the relentless storm of automated testing. Chapter 24 details Native GUI's multi-layered Test Matrix: Level 0 unit tests, Level 1 backend contract tests, Level 2 cross-platform integration tests, Level 3 headless visual assertions, and Level 4 end-to-end stress tests—guaranteeing zero regressions across all OS targets.
+
 The test matrix is this project's answer to the oldest question in cross-platform GUI development: *how do you know?*
 
 In native graphical software, "it compiles on my laptop" is not a proof. A button widget can compile cleanly against Win32 headers while crashing during high-DPI window repositioning; a table view can lay out flawlessly on GTK while dropping rows on Cocoa; a text input can pass every unit test on Linux while dropping dead during Windows IME composition. The native contract requires that every claim of cross-platform parity be backed by reproducible, tiered evidence.

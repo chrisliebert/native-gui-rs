@@ -1,5 +1,13 @@
 # Chapter 18 — The Mock Backend
 
+![Chapter 18 Illustration](../media/ch18-1792464104997-2f076b6f.jpg)
+
+> **The Faceless Ally**  
+> *Around a stone chamber table illuminated by a wrought-iron chandelier, battle-hardened commanders and mystics seat a mysterious ally. Clad in a dark cowl, the figure possesses no flesh or features—only hollow darkness and two piercing white points of light. It speaks no words and draws no blade, yet mirrors every command and seal with dispassionate, infallible fidelity.*
+>
+> **The Engineering Reality**  
+> The Mock backend is the headless phantom of Native GUI. It implements every single method of the `Backend` trait without touching an OS window server or graphics card. This enables lightning-fast automated headless testing, event playback, CI verification on servers without displays, and deterministic assertion of widget trees.
+
 Every GUI project eventually wishes it could test the GUI without the GUI. This
 project did something unusual: it built that wish into the architecture as a
 first-class lane — `MockBackend` — and then made every other backend prove itself

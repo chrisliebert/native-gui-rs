@@ -1,5 +1,13 @@
 # Chapter 6 — Anatomy of a Real App: Notepad
 
+![Chapter 6 Illustration](../media/ch06-1792459650949-c8fa3756.jpg)
+
+> **The Letters That Would Not Stay Buried**  
+> *In the quiet seclusion of a dusty attic lit by a solitary candle and a rainy skylight, a young woman unties a black ribbon to read forgotten correspondence. Beside her sits a spiral notebook cataloging every revelation, surrounded by vintage portrait photographs and a pinned map. On the roof beams above, a silent black cat keeps vigil over the unburied words.*
+>
+> **The Engineering Reality**  
+> A real-world desktop text editor—like the classic Notepad—is at its core a custodian of human words. Chapter 6 walks through building a complete, production-ready Notepad application in Native GUI: managing a multiline `TextArea`, wiring file opening and saving dialogs, tracking dirty document state, handling keyboard shortcuts (`Ctrl+S`, `Ctrl+O`), and updating the window title with uncompromising native responsiveness.
+
 Counter apps teach syntax; real apps teach architecture. This chapter dissects the
 repository's notepad example — a complete text editor with file open/save, dirty
 tracking, undo/redo, find & replace, recent files, menus, and a headless test twin —

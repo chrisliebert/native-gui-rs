@@ -1,5 +1,13 @@
 # Chapter 2 — The Rust GUI Landscape
 
+![Chapter 2 Illustration](../media/ch02-1792459109610-3dccb418.jpg)
+
+> **The Threshold of Echoes**  
+> *Before venturing into the whispering forest of ancient trees, the traveler in coat and fedora heeds the warning etched into stone and leaf: "Listen before you speak." Strange echoes reverberate among the glowing boughs—some clear, some deceptive, some calling out with the siren songs of bygone expeditions. A brass pocket watch rests beside fallen autumn leaves on the stone path, measuring the passing moments while ravens watch silently from moss-covered branches.*
+>
+> **The Engineering Reality**  
+> The Rust GUI ecosystem is a vast wilderness of competing philosophies—immediate-mode toolkits (egui), custom retained renderers (iced), webview shells (Tauri), and C/C++ FFI wrappers (gtk-rs, slint). Before declaring an architecture or writing a line of code, an engineer must listen carefully to each approach's real tradeoffs: memory consumption, accessibility support, DPI handling, and native OS integration.
+
 Rust has more GUI libraries than most people expect, and they disagree about
 fundamentals: who owns the event loop, who draws, who owns state, who defines the
 widget vocabulary. This chapter maps the terrain and places `Native GUI` on it,

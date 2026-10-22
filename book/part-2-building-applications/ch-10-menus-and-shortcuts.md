@@ -1,5 +1,13 @@
 # Chapter 10 — Menus, Shortcuts, and Context Menus
 
+![Chapter 10 Illustration](../media/ch10-1792461354036-d3b24801.jpg)
+
+> **The Threshold of Forgetting**  
+> *Standing at a fateful crossroads divided by an ivy-clad pillar, a traveler in a yellow coat gazes back toward the warm sunset glow of home, while to her right stretches an endless, misty gallery of identical closed doors. Each door along the foggy corridor represents a branching path, a choice, or a shortcut into the unknown—some accessible only for a single fleeting moment.*
+>
+> **The Engineering Reality**  
+> Menus and keyboard shortcuts represent the branching decision tree of an application. Chapter 10 explores constructing native menu bars, pop-up context menus, and global accelerators. Just like the doors along the corridor, menu actions must be enabled, disabled, validated, and bound to platform-native conventions (`Command` on macOS, `Ctrl` on Windows and Linux).
+
 Menus are the most platform-conventional surface an application has: users navigate
 them by muscle memory, OS guidelines prescribe their structure, and accessibility
 tooling expects them to exist. This chapter covers the library's menu system end to
@@ -18,11 +26,11 @@ keyboard handlers will and will not observe.
 
 ## Menu identity
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Native menu bar and shortcuts on Windows Win32](../../docs/screenshots/windows/widgets/gui_menu_example.png)](../../docs/screenshots/windows/widgets/gui_menu_example.png)<br><sub>Win32 Native</sub> | [![Native menu bar and shortcuts on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_menu_example.png)](../../docs/screenshots/macos/widgets/gui_menu_example.png)<br><sub>Cocoa AppKit</sub> | [![Native menu bar and shortcuts on Linux GTK4](../../docs/screenshots/linux/widgets/gui_menu_example.png)](../../docs/screenshots/linux/widgets/gui_menu_example.png)<br><sub>GTK4 Adwaita</sub> | [![Native menu bar and shortcuts on Web (WASM)](../../docs/screenshots/web/demos/gui_menu_example.png)](../../docs/screenshots/web/demos/gui_menu_example.png)<br><sub>HTML5 Dropdown Menu</sub> | [![Native menu bar and shortcuts on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_menu_example.png)](../../docs/screenshots/tui/demos/gui_menu_example.png)<br><sub>Terminal Action Menu</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Native menu bar and shortcuts on Windows Win32](../../docs/screenshots/windows/widgets/gui_menu_example.png)](../../docs/screenshots/windows/widgets/gui_menu_example.png)<br><sub>Win32 Native</sub> | [![Native menu bar and shortcuts on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_menu_example.png)](../../docs/screenshots/macos/widgets/gui_menu_example.png)<br><sub>Cocoa AppKit</sub> | [![Native menu bar and shortcuts on Linux GTK4](../../docs/screenshots/linux/widgets/gui_menu_example.png)](../../docs/screenshots/linux/widgets/gui_menu_example.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 10.1: Native menu bar, submenu, and accelerator presentation across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_menu_example).* 
+*Figure 10.1: Native menu bar, submenu, and accelerator presentation across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 (gui_menu_example).*
 
 Menus are not widgets, and the library models them accordingly: three values cross
 the seam, defined in `crates/native-gui-core/src/menus.rs`:
@@ -191,11 +199,11 @@ the model end to end — including each lane's answer for a runtime orientation
 switch — while Cocoa still refuses the kind with the typed
 `UnsupportedWidget("toolbar")` error until its composition lands (Chapter 5).
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Native Toolbar on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)<br><sub>Win32 Native</sub> | [![Native Toolbar on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)<br><sub>Cocoa AppKit</sub> | [![Native Toolbar on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)<br><sub>GTK4 Adwaita</sub> | [![Native Toolbar on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_toolbar.png)](../../docs/screenshots/web/widgets/gui_widget_toolbar.png)<br><sub>HTML5 Action Strip</sub> | [![Native Toolbar on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_toolbar.png)](../../docs/screenshots/tui/widgets/gui_widget_toolbar.png)<br><sub>Terminal Header Toolbar</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Native Toolbar on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)<br><sub>Win32 Native</sub> | [![Native Toolbar on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)<br><sub>Cocoa AppKit</sub> | [![Native Toolbar on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 10.3: Native toolbar strip composed across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI with checkable, radio, and push tools (gui_widget_toolbar).*
+*Figure 10.3: Native toolbar strip composed across Windows Win32, macOS Cocoa, and Linux GTK4 with checkable, radio, and push tools (gui_widget_toolbar).*
 
 ### State-dependent commands
 

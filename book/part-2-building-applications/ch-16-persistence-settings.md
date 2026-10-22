@@ -1,5 +1,13 @@
 # Chapter 16 — Persistence and Settings
 
+![Chapter 16 Illustration](../media/ch16-1792461630135-bb5c73b5.jpg)
+
+> **The Veiled Reckoning**  
+> *In an immense vaulted library where loose manuscripts flutter down an iron spiral staircase, a scholar holds her lantern before an antique mirror. But the reflection looking back is not her present self; it is a stern matriarch pointing an accusing finger across time. The Latin inscription below reminds all who enter: "The veil is torn. The reckoning comes."*
+>
+> **The Engineering Reality**  
+> When an application closes, its state must survive until the next launch. Chapter 16 details persistent settings architectures: window geometry caching, user preferences, schema migration, and cross-platform config storage (Registry on Windows, `NSUserDefaults` on macOS, XDG specifications on Linux) to ensure the application faithfully restores its state across sessions.
+
 An application that forgets everything between launches is a prototype. Real
 applications persist documents, preferences, window state, and history — and they do
 it without corrupting files on crash, without writing into whatever directory the

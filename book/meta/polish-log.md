@@ -2,6 +2,41 @@
 
 ## Maintenance updates
 
+### Refactor Chapter 21 Cocoa widget presentation to section-aligned tables (B-1283, 2026-10-21 UTC)
+
+Trigger: B-1283 (BOOK-014); eliminate structural presentation asymmetry in Chapter 21 (Cocoa backend) by decomposing the combined 3-column control table into individual section-aligned 1-column tables matching Chapters 19 (Win32) and 20 (GTK4).
+
+- **Chapter 21 Cocoa (`book/part-3-backends/ch-21-cocoa-backend.md`):** Refactored Figure 21.2 from a lumped 3-column table (`NSBox Frame | NSTextField Input | NSPopUpButton Dropdown`) into three separate section-aligned 1-column tables (`| macOS · Cocoa |`) with dedicated figure captions:
+  - Figure 21.2: GroupBox (`gui_widget_group_box.png`) at the end of Section 2 (AppKit Control Mapping), matching Chapter 20 Figure 20.2.
+  - Figure 21.3: TextInput (`gui_widget_text_input.png`) at the end of Section 3 (Event-Bridge Architecture and Bridged Queue Staging), showing native focus ring and text entry event flow.
+  - Figure 21.4: ComboBox (`gui_widget_combo_box.png`) at the end of Section 7 (Modern AppKit Convergence and Control Realization), illustrating native pop-up disclosure affordances.
+  - Preserved monotonic figure sequence (Figure 21.1 through Figure 21.4) without skips or duplicates.
+- **Book Ledger (`book/meta/OUTLINE.md`):** Updated Chapter 21 page metrics to 20.6 pp (6,173 words).
+- **Files touched:**
+  - `book/part-3-backends/ch-21-cocoa-backend.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+  - `docs/backlog.md`
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --pages`, `python scripts/check_mojibake.py` (0 issues), `git diff --check` (clean).
+
+
+### Refocus book visuals on native desktop GUI triad (2026-10-21 UTC)
+
+Trigger: Focus book visuals on native desktop GUI (Win32, Cocoa, GTK4); eliminate all five-platform combined screenshot grids; scope WASM and TUI screenshots exclusively to a brief mention in Chapter 41.
+
+- **Curated Desktop Focus (`book/meta/STYLE.md`):** Updated visual presentation standards to mandate 3-column container tables for the native desktop triad (Windows Win32, macOS Cocoa, Linux GTK4); prohibited combining all five platforms together in comparison figures so non-desktop placeholders never dilute the focus on native desktop capabilities.
+- **Appendix A Visual Atlas (`book/appendices/ap-a-widget-quick-reference.md`):** Refactored all six category tables (Layout, Text and Choice, Input, Data, Feedback and Dialogs, Drawing) across 32 widget kinds from 6-column matrices to crisp 4-column tables (Kind, Win32, Cocoa, GTK4); updated introductory prose to direct readers to `docs/screenshot-gallery.md` for full 5-lane coverage including experimental Web and TUI captures.
+- **Foundational Chapters:** Replaced 5-platform screenshot grids in Chapter 3 (Figures 3.1 and 3.2: `gui_widget_window` and `gui_widget_button`) and Chapter 5 (Figure 5.3: `gui_multi_widget`) with 3-column desktop triad figures.
+- **Application Building Chapters:** Replaced 5-platform screenshot grids in Chapter 10 (Figures 10.1 and 10.3: `gui_menu_example` and `gui_widget_toolbar`) with 3-column desktop triad figures.
+- **Backend Parity & Quality Chapters:** Replaced 5-platform screenshot grids in Chapter 22 (Figures 22.2 and 22.3: `gui_widget_button` and `gui_widget_slider`), Chapter 25 (Figure 25.2: `gui_controls_lab`), and Chapter 28 (Figures 28.2 and 28.3: `gui_access` and `gui_spin_control`) with 3-column desktop triad figures.
+- **Non-Desktop Scoping (Chapter 41):** Refactored Figure 41.1 from a 5-platform combined grid into a dedicated 2-column showcase comparing Web WASM DOM and TUI character-cell grid rendering, providing visual evidence for their existence without grouping them with native desktop controls.
+- **Ledger Metrics (`book/meta/OUTLINE.md`):** Updated page counts for Chapters 3, 5, 10, 22, 25, 28, 41, and Appendix A; total book ledger updated to 134,763 words ≈ 449.2 pages across 56 files.
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --pages`, `python scripts/check_mojibake.py` (0 issues).
+
+
+
 ### Formal bisimulation verification and benchmark process tree attribution (2026-10-18 UTC)
 
 Trigger: Composite dev-cycle Iteration 1 closeout (B-1278, B-1279):

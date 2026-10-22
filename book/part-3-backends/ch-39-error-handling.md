@@ -1,5 +1,13 @@
 # Chapter 39 — Error Handling and the GuiError Taxonomy
 
+![Chapter 39 Illustration](../media/ch39-1792464395628-479ee707.jpg)
+
+> **The Broken Seal**  
+> *Deep within a vaulted stone crypt beneath a circular constellation rose window, a hooded seeker touches a cracked floor medallion pulsing with luminous violet energy. In the alcove shadows behind her, the dark silhouette of a magistrate in a powdered judicial wig watches with glowing eyes. On the stones lie an overturned chalice, an iron key, and scattered pages recording past judgments.*
+>
+> **The Engineering Reality**  
+> Native GUI rejects panicking or silent failure when interacting with host platform APIs. Chapter 39 details the comprehensive `GuiError` taxonomy: fail-closed semantics, strongly typed error variants (`WindowCreationFailed`, `BackendNotAvailable`, `WidgetNotFound`), and ensuring that all OS-level error codes (such as Win32 `GetLastError()` or POSIX errors) are cleanly mapped into idiomatic Rust `Result`s.
+
 In desktop GUI software, errors cannot simply terminate the process with a `panic!` or write a stack trace to standard error. If an application crashes when a user clicks a button or opens a file, unsaved document data is destroyed. At the same time, native desktop development encounters diverse failure modes: an operating system running out of GDI handles, a backend lacking a specific platform feature (such as native stock art or accessibility bridges), a programmer referencing a destroyed widget ID, or an underlying window creation call failing. *Native GUI* provides a structured, exhaustive error model centered around `GuiResult<T>` and the `GuiError` enum. This chapter details the error taxonomy, distinguishes typed capability refusals from runtime failures, and provides actionable handling patterns for production applications.
 
 **In this chapter:**

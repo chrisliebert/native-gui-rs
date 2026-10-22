@@ -1,5 +1,13 @@
 # Chapter 33 — Migrating from Webview Shells and Toolkits
 
+![Chapter 33 Illustration](../media/ch33-1792464314974-f4680d62.jpg)
+
+> **The Looming Shadows**  
+> *At a candle-lit circular table, three mortal leaders—a matriarch in feathered mantle, a battle-weary soldier, and a young scout—pour over open grimoires and treaties. Looming directly behind their chairs are two massive, horned shadow beasts with hollow eyes, resting heavy skeletal claws upon the chair backs in a silent reminder of the monstrous pacts of the past.*
+>
+> **The Engineering Reality**  
+> Developers migrating from Electron or heavy webview frameworks often feel trapped by the enormous memory footprints, multi-process bloat, and translation overhead of embedded browsers. Chapter 33 is a battle-tested roadmap for breaking free from webview monstrosities: replacing HTML/CSS with native widgets, translating JavaScript state stores to idiomatic Rust models, and achieving orders-of-magnitude faster performance.
+
 Migration chapters are usually written by vendors with a stake in the answer. This
 one tries a different approach: it states what moves cleanly, what needs redesign,
 what does not survive, and what the repository's own audit documents can do to turn

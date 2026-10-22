@@ -1,5 +1,13 @@
 # Chapter 31 — Case Study: A Photo Gallery
 
+![Chapter 31 Illustration](../media/ch31-1792464280802-fbd74611.jpg)
+
+> **The Gallery of Truth**  
+> *In the pouring rain outside a classical civic hall, an impassioned confrontation erupts across the wet cobbles. A sister in a dark habit holding a document faces a furious magistrate who clutches a legal tome marked "31". Scattered between them across the stones lie photographic portraits and case files, their stark monochrome images capturing incontrovertible proof that defies denial.*
+>
+> **The Engineering Reality**  
+> Photo galleries require handling massive collections of images without running out of RAM or dropping below 60 FPS. Chapter 31 explores building a photo gallery in Native GUI: background thread thumbnail generation, LRU image caching, virtualized grid layouts, metadata parsing (EXIF), and smooth responsive resizing.
+
 A photo gallery is the scale test: hundreds or thousands of items, thumbnails that
 are expensive to produce, layout that must stay fluid while they arrive, and a
 selection model users drive at speed. This case study covers how the gallery example

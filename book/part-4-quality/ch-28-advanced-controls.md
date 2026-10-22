@@ -1,5 +1,13 @@
 # Chapter 28 — Advanced Controls: The Frontier
 
+![Chapter 28 Illustration](../media/ch28-1792464233577-dce27ba6.jpg)
+
+> **The Frontier of Understanding**  
+> *By an open window looking out on rain-slicked cobbles and flickering gas lamps, a woman with braided silver hair writes in her journal: "I finally understand why you left." On the wooden desk, bundles of tied letters, burnt correspondence, and a portrait marked "RETURN TO SENDER" bear testimony to a long, hard-won journey from raw experience to mature clarity.*
+>
+> **The Engineering Reality**  
+> Real-world desktop applications require more than simple buttons and labels. Chapter 28 explores Native GUI's advanced controls: date pickers, virtualized tree views, splitters, tabbed containers, and rich text editors—examining how to wrap platform-specific native controls while exposing a consistent, ergonomic Rust API.
+
 Property grids, code editors, embedded web content — the "everything apps" of the
 desktop world. These are the features every mature toolkit has and every young one
 lacks, and this project is building them deliberately: feature-gated, capability-
@@ -121,11 +129,11 @@ One capability family already ships an inspector you can run: the `gui_access`
 example renders the shared role/state model as a live readout of every control in
 its window.
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Accessibility inspector readout on Windows Win32](../../docs/screenshots/windows/widgets/gui_access.png)](../../docs/screenshots/windows/widgets/gui_access.png)<br><sub>Win32 Native</sub> | [![Accessibility inspector readout on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_access.png)](../../docs/screenshots/macos/widgets/gui_access.png)<br><sub>Cocoa AppKit</sub> | [![Accessibility inspector readout on Linux GTK4](../../docs/screenshots/linux/widgets/gui_access.png)](../../docs/screenshots/linux/widgets/gui_access.png)<br><sub>GTK4 Adwaita</sub> | [![Accessibility inspector readout on Web (WASM)](../../docs/screenshots/web/demos/gui_access.png)](../../docs/screenshots/web/demos/gui_access.png)<br><sub>ARIA Accessibility Tree</sub> | [![Accessibility inspector readout on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_access.png)](../../docs/screenshots/tui/demos/gui_access.png)<br><sub>Terminal Semantic Bridge</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Accessibility inspector readout on Windows Win32](../../docs/screenshots/windows/widgets/gui_access.png)](../../docs/screenshots/windows/widgets/gui_access.png)<br><sub>Win32 Native</sub> | [![Accessibility inspector readout on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_access.png)](../../docs/screenshots/macos/widgets/gui_access.png)<br><sub>Cocoa AppKit</sub> | [![Accessibility inspector readout on Linux GTK4](../../docs/screenshots/linux/widgets/gui_access.png)](../../docs/screenshots/linux/widgets/gui_access.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 28.2: The gui_access example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI — accessible names, roles, and state rendered from the shared model as a live inspector readout (CAP-001) (gui_access).*
+*Figure 28.2: The gui_access example across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 — accessible names, roles, and state rendered from the shared model as a live inspector readout (CAP-001) (gui_access).*
 
 ## Async semantics: `OperationId`, `DecisionToken`
 
@@ -392,11 +400,11 @@ While the advanced families land, the base controls stay the acceptance floor fo
 every lane — the spin-control example exercises value, step, and formatted-display
 semantics through the shared model:
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Spin control on Windows Win32](../../docs/screenshots/windows/widgets/gui_spin_control.png)](../../docs/screenshots/windows/widgets/gui_spin_control.png)<br><sub>Win32 Native</sub> | [![Spin control on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_spin_control.png)](../../docs/screenshots/macos/widgets/gui_spin_control.png)<br><sub>Cocoa AppKit</sub> | [![Spin control on Linux GTK4](../../docs/screenshots/linux/widgets/gui_spin_control.png)](../../docs/screenshots/linux/widgets/gui_spin_control.png)<br><sub>GTK4 Adwaita</sub> | [![Spin control on Web (WASM)](../../docs/screenshots/web/demos/gui_spin_control.png)](../../docs/screenshots/web/demos/gui_spin_control.png)<br><sub>HTML5 Number Input</sub> | [![Spin control on TUI (Cell Grid)](../../docs/screenshots/tui/demos/gui_spin_control.png)](../../docs/screenshots/tui/demos/gui_spin_control.png)<br><sub>Terminal Numeric Stepper</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Spin control on Windows Win32](../../docs/screenshots/windows/widgets/gui_spin_control.png)](../../docs/screenshots/windows/widgets/gui_spin_control.png)<br><sub>Win32 Native</sub> | [![Spin control on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_spin_control.png)](../../docs/screenshots/macos/widgets/gui_spin_control.png)<br><sub>Cocoa AppKit</sub> | [![Spin control on Linux GTK4](../../docs/screenshots/linux/widgets/gui_spin_control.png)](../../docs/screenshots/linux/widgets/gui_spin_control.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 28.3: The gui_spin_control example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI — value/step semantics with a formatted display, exercised through the shared model (gui_spin_control).*
+*Figure 28.3: The gui_spin_control example across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 — value/step semantics with a formatted display, exercised through the shared model (gui_spin_control).*
 
 ## Reading the labels
 

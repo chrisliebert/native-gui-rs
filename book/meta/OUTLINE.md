@@ -24,9 +24,9 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.8 | polished* |
 | 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 5.1 | polished* |
-| 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 6.4 | polished* |
+| 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 6.2 | polished* |
 | 4 | The Architecture: One Model, Four Desktop Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 10.4 | polished* |
-| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 12.1 | polished* |
+| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 12.0 | polished* |
 
 ## Part II — Building Applications
 
@@ -36,7 +36,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 7.1 | polished* |
 | 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 18.5 | polished* |
 | 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 10.4 | polished* |
-| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 8.5 | polished* |
+| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 8.3 | polished* |
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 9.8 | polished* |
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 15.8 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 10.6 | polished* |
@@ -54,21 +54,21 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 7.0 | polished* |
 | 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 9.0 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 12.4 | polished* |
-| 21 | Cocoa: Real Controls on macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 20.4 | polished* |
-| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 7.8 | polished* |
+| 21 | Cocoa: Real Controls on macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 20.6 | polished* |
+| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 7.6 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 8.0 | polished* |
 | 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 6.4 | draft |
-| 41 | Beyond the Desktop: WebAssembly and the Terminal | `part-3-backends/ch-41-wasm-and-tui.md` | 12 | 13.0 | draft |
+| 41 | Beyond the Desktop: WebAssembly and the Terminal | `part-3-backends/ch-41-wasm-and-tui.md` | 12 | 12.8 | draft |
 
 ## Part IV — Quality and Operations
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 18.0 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 11.4 | polished* |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 11.3 | polished* |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 9.3 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.9 | polished* |
-| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 10.1 | polished* |
+| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 10.0 | polished* |
 | 38 | Debugging and Diagnostics | `part-4-quality/ch-38-debugging-and-diagnostics.md` | 14 | 6.5 | draft |
 | 40 | Security Considerations | `part-4-quality/ch-40-security-considerations.md` | 14 | 11.7 | polished* |
 
@@ -93,7 +93,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Appendix | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 6.3 | polished* |
+| A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 5.5 | polished* |
 | B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 11.7 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 5.6 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
@@ -119,7 +119,7 @@ and the planned competitive task benchmark epic with required Tauri and
 large-grid proof-point scope
 (B-769/B-779/B-782; B-770-B-778, B-780/B-781, B-783-B-785):
 41 chapters + 6 appendices + front matter + part intros = 56 content files,
-135,043 words ≈ **450.1 pages**; the current measurement is
+134,763 words ≈ **449.2 pages**; the current measurement is
 **135,043 words ≈ 450.1 pages** (`python scripts/check_book.py --pages` is authoritative; re-measured 2026-10-18 after four comprehensive graphics & book polish passes: Pass 1 five-platform visual parity across 29 comparison tables and backend platform cards; Pass 2 Mermaid architectural diagram additions and ASCII conversions across Chapters 8, 10, 12, 28, 30, 31, 41; Pass 3 quantitative SVG charts and full-resolution image inspection link wrappers; Pass 4 publication-grade theme-responsive CSS in theme/custom.css for light/dark modes, tables, SVGs, Mermaid diagrams, and high-DPI cards); the preceding 2026-10-18 measurement was 133,863 words / 446.2 pages; the preceding 2026-10-18 measurement was 130,896 words / 436.3 pages after the PhD defense remediation across Chapters 12, 17, 23, 29, 30, 31, 40 and Appendices A/B/C (B-1258, B-1266, B-1267, B-1268, B-1269); the preceding 2026-10-18 measurement was 129,501 words / 431.7 pages after the B-1229 widget-family projection formalization (Chapter 4, Appendix C); the preceding 2026-10-18 measurement was 128,638 words / 428.8 pages after the B-1228 Web/TUI capture-evidence resync (Chapter 41, Preface, Appendix C); the measurement before that was 128,177 words / 427.3 pages after the HOST-001 host-service seam sync (Chapters 15, 17, 41, Appendix C), B-1023 widget-family feature gating (Chapters 5, 36, Appendix A), B-1185 web DOM mappings and tray placeholder stack (Chapters 22, 41, Appendix C), and backend method inventory update (Chapter 17); the preceding 2026-10-18 measurement was 127,441 words / 424.8 pages after initial Chapter 41 addition; earlier 2026-10-15 measurement was 122,744 words / 409.1 pages after comprehensive book audit and eradication of outdated screenshots, variant counts, and platform claims across Chapters 3, 5, 9, 11, 13, 17, 18, 21, 23, 24, 27, 35, 37 and Appendices A and C, including the full three-platform Visual Atlas in Appendix A; architectural visualization enrichment across 17 chapters and the three-platform screenshot synchronization across Chapters 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 22, 25, 28, 29, 30, 31, 32; the 2026-10-14 `MetalCanvas` sync (B-1155) and input-hardening entries (B-1159, B-1160); the 2026-10-07 EVENT-009 normalized pointer
 contract sync in Chapters 8/9/14/17 and Appendix B (B-1019), following the
 SAFETY-checker scope resync in Chapters 19/21, the toolbar accessible-name and

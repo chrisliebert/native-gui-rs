@@ -1,5 +1,13 @@
 # Chapter 20 — GTK4: Real Controls on Linux
 
+![Chapter 20 Illustration](../media/ch20-1792464131127-6ad15c55.jpg)
+
+> **The Truth Underfoot**  
+> *In a rain-washed garret listening to the storm beat against church steeples outside, a woman in a cloche hat levers up a weathered attic floorboard. Beneath the dust lies a concealed treasure trove: a rusted metal strongbox, tied bundles of correspondence, an antique doll, and keys. The inscription at the foot of the page observes: "...the truth had been underfoot all along."*
+>
+> **The Engineering Reality**  
+> For Linux desktop applications, the GTK4 toolkit is the bedrock beneath the floorboards. Chapter 20 covers wiring Native GUI into GTK4: navigating GObject inheritance hierarchies, signal connections, GLib main event contexts, Wayland versus X11 display boundaries, and integrating GNOME's modern Libadwaita styling.
+
 The GTK4 lane is the project's Linux story and, in many ways, its most direct: GTK's
 object model maps almost one-to-one onto the shared widget vocabulary, signals map
 naturally onto `UiEvent`, and CSS does the styling that Win32 does with brushes. The

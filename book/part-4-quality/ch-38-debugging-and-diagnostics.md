@@ -1,5 +1,13 @@
 # Chapter 38 — Debugging and Diagnostics
 
+![Chapter 38 Illustration](../media/ch38-1792464386502-488ad6e8.jpg)
+
+> **The Inquest**  
+> *Around an ancient council table in a vaulted stone chamber, three investigators conduct an intense inquest. A wounded officer with an eye patch points an accusatory finger at an empty chair, while a sorceress stamps official document #338. On the table, a bleeding mask, an overturned chalice spilling wine into a hangman's miniature noose, and a green candle declare: "No one leaves until the debt is named."*
+>
+> **The Engineering Reality**  
+> When native crashes, memory leaks, or layout glitches occur, developers cannot rely on web browser developer consoles. Chapter 38 covers native debugging and diagnostics: using WinDbg, LLDB, and Valgrind, enabling Native GUI's internal debug logging, tracing window message cascades, and pinpointing memory and layout anomalies down to the exact line of code.
+
 Debugging a cross-platform native GUI application is fundamentally different from debugging a web page or a command-line tool. You cannot simply open a browser DOM inspector to inspect elements, nor can you rely exclusively on `println!` statements when the operating system's native message pump is running. When a window fails to render, when an event handler triggers a deadlock, or when a widget behaves differently on Linux than on Windows, you need concrete diagnostics: native toolkit inspectors, system debuggers, event trace logging, and headless deterministic simulation. This chapter provides recipes for debugging *Native GUI* applications across all supported lanes, diagnosing frozen event loops, and using the headless Mock backend as a diagnostic oracle.
 
 **In this chapter:**

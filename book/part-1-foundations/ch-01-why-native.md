@@ -1,5 +1,12 @@
 # Chapter 1 — Why Native
 
+![Chapter 1 Illustration](../media/ch01-1792458868306-5258fd32.jpg)
+
+> **The Awakening at the Threshold**  
+> *In the quiet dawn of an old cobblestone city, a wanderer pushes open a weathered green wooden door marked simply "1". Upon his shoulder perches a steadfast black cat, whiskers twitching in the cool morning air. Scattered at his feet on the worn stones lie the remnants of yesterday's rushed journey—a crumpled transit ticket, a ticking brass pocket watch, a dropped quill, and an open notebook with unfinished thoughts. Behind him lies the cozy warmth of familiar rooms; ahead stretches an empty alleyway bathed in pastel sunrise, flanked by leaning chimney tops and lantern light. He pauses on the doorstep, one boot firmly planted on the ancient paving stones, stepping out into the crisp, unadorned reality of the new day.*
+>
+> **The Engineering Reality**  
+> In desktop software, developers often remain trapped in the cluttered baggage of web runtimes—carrying hundred-megabyte runtimes, IPC bridges, and ticking timers just to show a window. Stepping through the green door into Native GUI means stripping away that excess weight. With a single boot on the host platform's native ground, your Rust application awakens instantly, binding directly to operating system controls with zero browser bloat, sub-millisecond startup, and the timeless reliability of the OS itself.
 You are about to make a choice that shapes everything else about your desktop
 application: who draws the pixels. This chapter argues that letting the operating
 system draw them — with controls the OS itself owns — is a defensible engineering

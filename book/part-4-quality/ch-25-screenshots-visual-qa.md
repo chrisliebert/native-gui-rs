@@ -1,5 +1,13 @@
 # Chapter 25 — Screenshots and Visual QA
 
+![Chapter 25 Illustration](../media/ch25-1792464196550-8c92993c.jpg)
+
+> **The Frozen Vow**  
+> *At the crest of a frost-bound ridge, an ancient stone arch carved with glowing golden runes frames a wintry valley. A red-haired traveler rests her hand upon the icy pillar as three hooded figures with lanterns approach through the mist. Beside her on a fallen runestone, an ominous warning glows in violet: "What was sworn shall be unmade."*
+>
+> **The Engineering Reality**  
+> Unit tests cannot detect that a button is clipped by two pixels or rendered with the wrong font color. Chapter 25 covers automated visual QA and screenshot regression testing: capturing serialized framebuffers across Windows, Linux, and macOS, comparing them against golden baseline snapshots, and flagging visual drift before code merges.
+
 Automated tests cannot tell you that a button is the wrong shade, that a layout
 clipped a label, or that a theme looks broken. For a native-controls library, pixels
 are a first-class output, and the project treats them that way: every widget example
@@ -233,11 +241,11 @@ that boundary).
 Beyond the widget grid, the gallery carries application captures — among them the
 Controls Lab, the interactive widget preview with a live event readout:
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Controls Lab on Windows Win32](../../docs/screenshots/windows/apps/gui_controls_lab.png)](../../docs/screenshots/windows/apps/gui_controls_lab.png)<br><sub>Win32 Native</sub> | [![Controls Lab on macOS Cocoa](../../docs/screenshots/macos/apps/gui_controls_lab.png)](../../docs/screenshots/macos/apps/gui_controls_lab.png)<br><sub>Cocoa AppKit</sub> | [![Controls Lab on Linux GTK4](../../docs/screenshots/linux/apps/gui_controls_lab.png)](../../docs/screenshots/linux/apps/gui_controls_lab.png)<br><sub>GTK4 Adwaita</sub> | [![Controls Lab on Web (WASM)](../../docs/screenshots/web/apps/gui_controls_lab.png)](../../docs/screenshots/web/apps/gui_controls_lab.png)<br><sub>HTML5 DOM</sub> | [![Controls Lab on TUI (Cell Grid)](../../docs/screenshots/tui/apps/gui_controls_lab.png)](../../docs/screenshots/tui/apps/gui_controls_lab.png)<br><sub>Terminal Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Controls Lab on Windows Win32](../../docs/screenshots/windows/apps/gui_controls_lab.png)](../../docs/screenshots/windows/apps/gui_controls_lab.png)<br><sub>Win32 Native</sub> | [![Controls Lab on macOS Cocoa](../../docs/screenshots/macos/apps/gui_controls_lab.png)](../../docs/screenshots/macos/apps/gui_controls_lab.png)<br><sub>Cocoa AppKit</sub> | [![Controls Lab on Linux GTK4](../../docs/screenshots/linux/apps/gui_controls_lab.png)](../../docs/screenshots/linux/apps/gui_controls_lab.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 25.2: The Controls Lab application across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI — the interactive widget preview with a live event readout entering the same gallery and manifest system (gui_controls_lab).*
+*Figure 25.2: The Controls Lab application across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 — the interactive widget preview with a live event readout entering the gallery system (gui_controls_lab).*
 
 ## Action showcases: one capture per action
 

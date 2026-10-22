@@ -1,5 +1,13 @@
 # Chapter 14 — Canvas, Surfaces, and Custom Painting
 
+![Chapter 14 Illustration](../media/ch14-1792461544879-f0a6ccb2.jpg)
+
+> **The Conspirators' Canvas**  
+> *In a stone tower chamber lit by black candles, conspirators spread hand-drawn battle lines across the table under a crescent moon. One unmasks their true face while another inks new coordinates into an open ledger with a feather quill. An hourglass lies on its side and red wax seals bind the terms, drafting a visual realm that defies conventional rules.*
+>
+> **The Engineering Reality**  
+> When standard native controls are insufficient, developers require an immediate canvas to draw custom 2D vector shapes, charts, and hardware-accelerated graphics. Chapter 14 introduces Native GUI's custom painting surface: bridging directly to Direct2D on Windows, Cairo on GTK, and Core Graphics/Metal on macOS for smooth, pixel-perfect 60 FPS drawing.
+
 Native controls cover application chrome; they do not cover a drawing surface. Every
 real product eventually needs one — a chart, a diagram, a paint canvas, a designer.
 This chapter covers the library's answer: the **Canvas** widget with its retained

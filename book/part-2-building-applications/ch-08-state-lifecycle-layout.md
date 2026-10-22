@@ -1,5 +1,13 @@
 # Chapter 8 — State, Lifecycle, and Layout
 
+![Chapter 8 Illustration](../media/ch08-1792459925283-d5aa2ae8.jpg)
+
+> **The Hidden Map**  
+> *Hands rest upon an open cartographer's parchment charting a jagged coastline and forbidding interior wastes. Every headland, forest boundary, and watchtower is marked with measured precision under the banker's green lamp. Beside the map, a compass and pocket watch track bearing and time, guiding the traveler through treacherous terrain toward the red crosses of destination.*
+>
+> **The Engineering Reality**  
+> GUI layout is applied cartography. Every widget must be measured, positioned, and assigned its bounding box across dynamic screen dimensions. Chapter 8 explores Native GUI's owned flexbox and grid layout algorithms: propagating constraints from root to leaf, executing measurement passes, and dirtying layout nodes efficiently without thrashing the host window server.
+
 An application has three kinds of state, and confusing them is the most common source
 of GUI bugs: your **model** (what the app knows), the **widget states** the library
 tracks (what the user sees and can touch), and the **layout** derived from both (where

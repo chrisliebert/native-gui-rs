@@ -1,5 +1,13 @@
 # Chapter 29 — Case Study: A File Manager
 
+![Chapter 29 Illustration](../media/ch29-1792464250107-9a05bf93.jpg)
+
+> **The Exchange of Domains**  
+> *In a stone-walled tower room adorned with castle tapestries, two figures sit opposite each other across a broad wooden table. A woman in an emerald cloak embroidered with ravens studies a treaty, while a scarred gentleman offers a glass vial of glowing purple elixir. Between them lies a map partitioned into colored domains, charting the careful custody and transfer of precious artifacts.*
+>
+> **The Engineering Reality**  
+> A file manager is the canonical dual-pane desktop application. Chapter 29 breaks down the architecture of building a complete native file manager: dual directory panes, async filesystem scanning, tree navigation, file metadata inspection, drag-and-drop operations, and clipboard file handling—all using native controls.
+
 The file manager is the repository's largest application and its best-documented
 epic: fifteen user stories (`GH-020`…`GH-034`), three delivery phases, a dedicated PRD,
 and a trail of backlog rows where application needs turned into library capabilities.

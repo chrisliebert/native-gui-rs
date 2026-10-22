@@ -1,5 +1,13 @@
 # Chapter 35 — The Road Ahead
 
+![Chapter 35 Illustration](../media/ch35-1792464338682-da4b914f.jpg)
+
+> **The Unclaimed Throne**  
+> *In the crumbling hall of an ancient sanctuary beneath shattered stained-glass portraits of departed kings, a cloaked seeker reaches out toward a thorn-encircled silver crown resting upon a velvet throne. Beside the dais lie a broken sword and an ancient treaty scroll, while an inscription in the margin solemnly warns: "It remembers every head it failed."*
+>
+> **The Engineering Reality**  
+> The desktop GUI landscape is littered with fallen giants—MFC, Motif, Swing, WPF, and abandoned custom toolkits. Chapter 35 maps out the future of Native GUI toward v1.0 and beyond: multi-window support, mobile and tablet targets, internationalization, and solidifying a truly native, lightweight, and modern standard for cross-platform desktop development in Rust.
+
 Every technical book ends with a forecast, and most forecasts rot. This one is built
 differently: it reports the project's roadmap stack, its capacity reality, and a
 maturity assessment you can check against the same evidence this book has used

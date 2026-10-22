@@ -1,5 +1,13 @@
 # Chapter 21 — Cocoa: Real Controls on macOS
 
+![Chapter 21 Illustration](../media/ch21-1792464142478-39ab186c.jpg)
+
+> **The High Tribunal**  
+> *Clasping a confidential dossier marked "CASE 21" to her chest, an investigator ascends the cracked marble steps of a neoclassical hall of justice. Above the pillared pediment, phantom jurists raise hands in the sunset clouds, weighing their verdicts on floating scales of justice. At the foot of the stairs, a judge's gavel and a white lily rest in quiet testimony.*
+>
+> **The Engineering Reality**  
+> macOS is a platform defined by strict aesthetic conventions, demanding typography, and unwavering human interface guidelines. Chapter 21 examines the Cocoa backend: bridging into AppKit using `objc2`, interfacing with `NSApplication`, `NSWindow`, and `NSView`, respecting the macOS main-thread run loop, and ensuring full compliance with Apple's notarization requirements.
+
 The macOS lane is a first-class native backend in the repository, and this
 chapter treats that as the engineering fact it is. What exists: a working `MacosBackend`
 behind the `cocoa-backend` Cargo feature running on real Mac hardware (73 of the 74
@@ -163,11 +171,11 @@ exhaustive mapping across all 33 `WidgetKind` variants:
 
 Every one of the 33 `WidgetKind` variants is accounted for — with full native AppKit mappings across controls, dialogs, collections, and GPU surfaces. Unknown future kinds degrade safely to a plain `NSView`.
 
-| NSBox Frame | NSTextField Input | NSPopUpButton Dropdown |
-|:---:|:---:|:---:|
-| [![Cocoa GroupBox framing child controls on macOS](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)<br><sub>Cocoa NSBox Frame</sub> | [![Native NSTextField single-line entry with macOS focus ring](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)<br><sub>Cocoa NSTextField Input</sub> | [![Native NSPopUpButton dropdown on macOS](../../docs/screenshots/macos/widgets/gui_widget_combo_box.png)](../../docs/screenshots/macos/widgets/gui_widget_combo_box.png)<br><sub>Cocoa NSPopUpButton Dropdown</sub> |
+| macOS · Cocoa |
+|:---:|
+| [![Cocoa GroupBox framing child controls on macOS](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)<br><sub>Cocoa NSBox Frame</sub> |
 
-*Figure 21.2: Native AppKit controls on macOS Cocoa: NSBox titled frame (left), NSTextField with native focus ring (center), and NSPopUpButton dropdown (right).*
+*Figure 21.2: An NSBox titled frame grouping child controls on macOS, retaining native title positioning and standard Aqua inset styling (gui_widget_group_box).*
 
 ---
 
@@ -290,6 +298,12 @@ fn pump_native_events(&mut self) {
 
 This staging completely separates AppKit's internal Objective-C dispatch stack from the
 application's event consumer loop.
+
+| macOS · Cocoa |
+|:---:|
+| [![Native NSTextField single-line entry with macOS focus ring](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)<br><sub>Cocoa NSTextField Input</sub> |
+
+*Figure 21.3: A native NSTextField single-line entry with macOS focus ring; text changes and action delegates feed events into the staged bridged event queue (gui_widget_text_input).*
 
 ---
 
@@ -612,6 +626,12 @@ engine (`crates/native-gui-core/src/ui.rs`):
 - **Tab Strip Minimum Height Floor**: Childless `Tabs` widgets or tabs hosting empty container
   pages enforce `MIN_TABS_HEIGHT = 30.0` pt, preventing the tab header from collapsing to zero
   height and displacing subsequent controls.
+
+| macOS · Cocoa |
+|:---:|
+| [![Native NSPopUpButton dropdown on macOS](../../docs/screenshots/macos/widgets/gui_widget_combo_box.png)](../../docs/screenshots/macos/widgets/gui_widget_combo_box.png)<br><sub>Cocoa NSPopUpButton Dropdown</sub> |
+
+*Figure 21.4: A native ComboBox dropdown on macOS with system disclosure styling and pop-up menu realization (gui_widget_combo_box).*
 
 ---
 

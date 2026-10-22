@@ -1,5 +1,13 @@
 # Chapter 3 — Hello, Window
 
+![Chapter 3 Illustration](../media/ch03-1792459156660-d071a418.jpg)
+
+> **The Veiled Threshold**  
+> *Parting the heavy velvet drapes, a seeker finds a celestial portal carved with crescent moon phases unlocked by an antique brass key. Beyond the threshold, space itself swirls in a luminous cosmic vortex of violet mist and distant stars. On the checkerboard floor below, an open grimoire filled with geometric diagrams and train ticket #3 marks where the known rules of space begin to bend, beckoning the traveler into the unknown.*
+>
+> **The Engineering Reality**  
+> Creating the very first native window is the fundamental rite of passage in desktop software. Calling `Window::new()` bridges the application across the threshold of the operating system's window manager, requesting an HWND, GtkWindow, or NSWindow. Across that threshold, the event loop awakens, turning raw system events into a living, responsive viewport.
+
 Every framework should be judged by its first thirty lines. This chapter builds a
 complete, runnable native window — the same source on Windows, Linux, and headless
 CI — and then opens the hood far enough that the rest of the book has an anchor. By
@@ -85,11 +93,11 @@ feature enabled. The guard exists so that this example — which doubles as the
 tutorial's — runs meaningfully under `cargo run --example first_app` with default
 features in CI.
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Minimal native window on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_window.png)](../../docs/screenshots/windows/widgets/gui_widget_window.png)<br><sub>Win32 Window</sub> | [![Minimal native window on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_window.png)](../../docs/screenshots/macos/widgets/gui_widget_window.png)<br><sub>Cocoa NSWindow</sub> | [![Minimal native window on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_window.png)](../../docs/screenshots/linux/widgets/gui_widget_window.png)<br><sub>GTK4 AppWindow</sub> | [![Minimal native window on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_window.png)](../../docs/screenshots/web/widgets/gui_widget_window.png)<br><sub>HTML5 DOM Canvas</sub> | [![Minimal native window on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_window.png)](../../docs/screenshots/tui/widgets/gui_widget_window.png)<br><sub>Terminal Cell Grid</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Minimal native window on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_window.png)](../../docs/screenshots/windows/widgets/gui_widget_window.png)<br><sub>Win32 Window</sub> | [![Minimal native window on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_window.png)](../../docs/screenshots/macos/widgets/gui_widget_window.png)<br><sub>Cocoa NSWindow</sub> | [![Minimal native window on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_window.png)](../../docs/screenshots/linux/widgets/gui_widget_window.png)<br><sub>GTK4 AppWindow</sub> |
 
-*Figure 3.1: A minimal native window frame initialized across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_window).*
+*Figure 3.1: A minimal native window frame initialized across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_window).*
 
 Three moving parts carry the whole design:
 
@@ -105,11 +113,11 @@ Three moving parts carry the whole design:
    every `UiEvent` variant and comparing `WidgetId`s, your code answers
    `Msg::Increment` — or ignores it, because routing is ignore-by-default.
 
-| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
-|:---:|:---:|:---:|:---:|:---:|
-| [![Native push button on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_button.png)](../../docs/screenshots/windows/widgets/gui_widget_button.png)<br><sub>Win32 Button</sub> | [![Native push button on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_button.png)](../../docs/screenshots/macos/widgets/gui_widget_button.png)<br><sub>Cocoa NSButton</sub> | [![Native push button on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_button.png)](../../docs/screenshots/linux/widgets/gui_widget_button.png)<br><sub>GTK4 Button</sub> | [![Native push button on Web (WASM)](../../docs/screenshots/web/widgets/gui_widget_button.png)](../../docs/screenshots/web/widgets/gui_widget_button.png)<br><sub>HTML5 DOM Button</sub> | [![Native push button on TUI (Cell Grid)](../../docs/screenshots/tui/widgets/gui_widget_button.png)](../../docs/screenshots/tui/widgets/gui_widget_button.png)<br><sub>Terminal Cell Button</sub> |
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
+|:---:|:---:|:---:|
+| [![Native push button on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_button.png)](../../docs/screenshots/windows/widgets/gui_widget_button.png)<br><sub>Win32 Button</sub> | [![Native push button on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_button.png)](../../docs/screenshots/macos/widgets/gui_widget_button.png)<br><sub>Cocoa NSButton</sub> | [![Native push button on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_button.png)](../../docs/screenshots/linux/widgets/gui_widget_button.png)<br><sub>GTK4 Button</sub> |
 
-*Figure 3.2: Native push button control across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI (gui_widget_button).*
+*Figure 3.2: Native push button control across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_button).*
 
 Chapter 7 dissects the app pattern and the routing system in depth. For now, the
 important claim: **nothing in this listing is platform-specific.** There is no
