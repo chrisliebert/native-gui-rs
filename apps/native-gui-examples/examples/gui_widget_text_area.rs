@@ -49,7 +49,12 @@ fn main() {
     ui.set_flex_grow(text_area, 1.0).expect("text area grows");
     ui.attach(window, container).expect("attach container");
     ui.attach(container, text_area).expect("attach text area");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container grows");
     ui.set_layout_root(window).expect("register layout root");
+    ui.set_size(window, 520, 300).expect("window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

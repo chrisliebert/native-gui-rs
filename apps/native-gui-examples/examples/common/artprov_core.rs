@@ -143,7 +143,7 @@ impl ArtprovDemo {
             WidgetKind::Window,
             Some("Stock art & icon provider — role / DPI / theme resolution (CAP-004d)"),
         )?;
-        ui.set_size(window, 1120, 820)?;
+        ui.set_size(window, 1120, 880)?;
 
         let art_dir = ui.app_data_dir()?.join("native-gui").join("artprov");
         std::fs::create_dir_all(&art_dir)

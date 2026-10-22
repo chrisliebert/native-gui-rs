@@ -52,15 +52,13 @@ fn relayout<B: native_gui::Backend>(
     ui: &mut Ui<B>,
     widgets: &artprov_core::ArtprovWidgets,
     width: i32,
-    height: i32,
+    _height: i32,
 ) {
     let content_width = (width - 40).max(760);
     let columns = if width >= 1400 { 3 } else { 2 };
     let col_width = (content_width / columns).max(360);
     let _ = ui.set_size(widgets.heading, content_width, 22);
     let _ = ui.set_size(widgets.subtitle, content_width, 20);
-    let _ = ui.set_position(widgets.status, 20, (height - 100).max(772));
-    let _ = ui.set_size(widgets.status, content_width, 86);
 
     for (index, row) in widgets.previews.iter().enumerate() {
         let col = index as i32 % columns;
@@ -76,7 +74,7 @@ fn relayout<B: native_gui::Backend>(
     }
 
     let preview_rows = ((widgets.previews.len() as i32 + columns - 1) / columns).max(1);
-    let native_top = (height - 220).max(106 + preview_rows * 96 + 12);
+    let native_top = 106 + preview_rows * 96 + 12;
     let _ = ui.set_position(widgets.native_heading, 20, native_top);
     let _ = ui.set_size(widgets.native_heading, content_width, 18);
     for (index, row) in widgets.native.iter().enumerate() {
@@ -87,6 +85,11 @@ fn relayout<B: native_gui::Backend>(
         let _ = ui.set_position(row.status, x + 174, y);
         let _ = ui.set_size(row.status, (content_width / 2 - 190).max(220), 20);
     }
+
+    let native_rows = ((widgets.native.len() as i32 + 1) / 2).max(1);
+    let status_top = native_top + 24 + native_rows * 34 + 8;
+    let _ = ui.set_position(widgets.status, 20, status_top);
+    let _ = ui.set_size(widgets.status, content_width, 68);
 }
 
 #[cfg(any(
@@ -101,7 +104,7 @@ fn main() {
     let mut ui = Ui::new(backend);
     let mut demo = artprov_core::ArtprovDemo::build(&mut ui).expect("build artprov demo");
 
-    relayout(&mut ui, &demo.widgets, 1120, 820);
+    relayout(&mut ui, &demo.widgets, 1120, 880);
     demo.render(&mut ui).expect("initial render");
     ui.show(demo.widgets.window).expect("show window");
 

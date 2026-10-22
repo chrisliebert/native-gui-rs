@@ -257,7 +257,7 @@ impl LogViewerApp {
 impl<B: Backend> App<B> for LogViewerApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let window = ui.create(WidgetKind::Window, Some("Log Viewer"))?;
-        ui.set_size(window, 960, 780)?;
+        ui.set_size(window, 960, 820)?;
 
         let root = child(ui, window, WidgetKind::Container, "Root")?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -322,7 +322,7 @@ impl<B: Backend> App<B> for LogViewerApp {
         ui.set_container_direction(rows, ContainerDirection::Vertical)?;
         ui.set_container_gap(rows, 2)?;
         ui.set_container_scroll(rows, true, false)?;
-        ui.set_size(rows, 936, 400)?;
+        ui.set_size(rows, 936, 380)?;
 
         let detail_header = child(ui, split, WidgetKind::Container, "DetailHeader")?;
         ui.set_container_direction(detail_header, ContainerDirection::Horizontal)?;

@@ -849,7 +849,7 @@ mod tests {
         let (ui, scene) = build("gui_widget_button");
         assert_eq!(scene.title, "Button widget example");
         assert_eq!(scene.widget_count, 3, "window + container + button");
-        assert_eq!(ui.widget(scene.window).and_then(|spec| spec.size), None);
+        assert_eq!(ui.widget(scene.window).and_then(|spec| spec.size), Some((360, 140)));
 
         let (ui, _) = build("gui_widget_slider");
         let slider = find_kind(&ui, WidgetKind::Slider).expect("slider");
