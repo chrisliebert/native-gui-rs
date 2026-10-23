@@ -90,6 +90,15 @@ mappings are live across Win32 (`B-568`), GTK4 (`B-569`), and Cocoa (`B-570`),
 with in-place patches on same-length updates, native scroll anchoring, and
 real-app adoption in the file manager and photo gallery (`B-571`).
 
+Under B-1278, the incremental row-delta calculus (`diff_row_ops` and
+`apply_row_ops`) is backed by a formal differential and property bisimulation
+test suite (`crates/native-gui-core/tests/row_delta_bisimulation.rs`). Across
+10,000 pseudo-random mutations—arbitrary insertions, deletions, re-orderings,
+and slice swaps—the property test asserts strict observational bisimulation
+between applying fine-grained row-delta operations and performing full vector
+replacement: both paths yield identical sequence ordering, element state, and key
+invariants.
+
 ### Trees
 
 `TreeView` content is hierarchical:
@@ -451,8 +460,8 @@ all, and the shell's half is three lines that cannot go wrong quietly.
    example currently violates it and fix it.
 
 *Sources:* `crates/native-gui-core/src/widgets.rs` (`TreeItem`, `DataGridModel`, `GridCell*`),
-`crates/native-gui-core/src/ui.rs` (content/selection/drag APIs), `examples/common/data_grid_demo.rs`,
-`examples/common/file_manager_core.rs`, `examples/gui_widget_data_grid.rs`,
-`examples/common/csv_editor/**`, `apps/native-gui-examples/tests/csv_interaction.rs`.
+`crates/native-gui-core/src/ui.rs` (content/selection/drag APIs), `crates/native-gui-core/tests/row_delta_bisimulation.rs`,
+`examples/common/data_grid_demo.rs`, `examples/common/file_manager_core.rs`, `examples/gui_widget_data_grid.rs`,
+`examples/common/csv_editor/**`, `apps/native-gui-examples/tests/csv_interaction.rs`, `docs/backlog.md` (B-1278).
 
 **Next:** [Chapter 14 — Canvas, Surfaces, and Custom Painting](ch-14-canvas-and-painting.md) →

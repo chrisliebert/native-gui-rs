@@ -50,7 +50,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | **`L0`** | Compile Validity | Validates Rust syntax, type signatures, feature gates, and OS binding FFI compatibility. | `cargo check --examples --features <backend>` | Any host with target toolchain (cross-compiles supported) | Compiler exit code (0 / 101) |
 | **`L1`** | Unit Semantics | Validates domain invariants: widget property storage, enum round-trips, kind guards, error taxonomy. | `cargo test --lib` (Mock) | Headless workstation or CI runner | Test runner summary |
-| **`L2`** | Mock Functional Flows | Validates multi-widget hierarchy, layout compute, event translation, action-queue pipelines, app state machines. | `cargo test --test functional_flow`<br/>`cargo run --example mock_*` | Headless workstation or CI runner | Scenario PASS/FAIL traces |
+| **`L2`** | Mock Functional Flows & Bisimulation | Validates multi-widget hierarchy, layout compute, event translation, action queues, property/differential bisimulation (`row_delta_bisimulation.rs`). | `cargo test --test functional_flow`<br/>`cargo test -p native-gui-core --test row_delta_bisimulation`<br/>`cargo run --example mock_*` | Headless workstation or CI runner | Scenario PASS/FAIL traces |
 | **`L3`** | Native Backend Smoke | Validates real OS control creation (`CreateWindowExW`, `gtk_box_new`, `NSView`), window messaging, event loop spin, clean teardown. | `bash scripts/run_widget_examples_headless.sh`<br/>`powershell .\scripts\run_windows_widget_examples.ps1` | Linux with Xvfb or native Windows desktop | Process exit codes (124=timeout pass) |
 | **`L4`** | Visual Ground Truth | Validates actual rasterized display: font metrics, layout reflow, color blending, high-DPI scaling, screenshot manifest integrity. | `bash scripts/capture_gui_widget_screenshots.sh`<br/>`python scripts/update_screenshot_gallery.py --verify` | Linux with Xvfb + ImageMagick or native desktop | PNG screenshots, `manifest.json`, visual gallery |
 
@@ -397,7 +397,7 @@ The script verifies:
 
 ## Formal Invariants and Their Realization
 
-The project formalizes four runtime invariants of the unified retained-declarative abstract machine across layout, concurrency, and platform coordinate spaces. Each statement below names the code path and the tests that realize it:
+The project formalizes five runtime invariants of the unified retained-declarative abstract machine across layout, concurrency, platform coordinate spaces, and delta mutation calculus. Each statement below names the code path and the tests that realize it:
 
 ### Invariant 1: Dynamic Visibility Monotonicity in Layout
 
@@ -449,6 +449,21 @@ $$ \mathbf{x}_{\text{AppKit}} = (x, y), \quad \text{where } (0, 0) \text{ is Top
 This guarantees that container hierarchies remain strictly homomorphic across Win32, GTK4, Cocoa, and Mock backends without per-widget Cartesian coordinate flips or child inversion bugs.
 
 *Realization and Verification (B-650 / B-657):* In `crates/native-gui-cocoa/src/lib.rs`, every registered container and custom view class implements the `isFlipped` selector returning `YES`. This invariant is verified at runtime against real AppKit windows in `crates/native-gui/tests/cocoa_contracts.rs`, proving that computed layout frames and pointer event coordinates match the shared top-left model.
+
+### Invariant 5: Observational Bisimulation of Incremental Row Deltas
+
+Let $\mathcal{R}$ be an ordered sequence of keyed rows $R = \langle r_1, r_2, \dots, r_n \rangle$ where each row has unique key $k(r_i) \in \mathcal{K}$ and cell values $c(r_i)$. Let $R'$ be an arbitrary updated sequence.
+
+Let $\Delta = \operatorname{diff\_row\_ops}(R, R')$ compute the minimal patch sequence of `RowOp` operations (`Insert`, `Remove`, `Update`).
+Let $\operatorname{apply\_row\_ops}(R, \Delta)$ be the in-place incremental application of $\Delta$.
+
+**Invariant 5.1 (Observational Bisimulation):**
+For all initial states $R$ and target states $R'$:
+$$ \operatorname{apply\_row\_ops}(R, \operatorname{diff\_row\_ops}(R, R')) \equiv R' $$
+And for any projection $\pi \in \{\text{cells}, \text{items}, \text{keys}\}$:
+$$ \pi(\operatorname{apply\_row\_ops}(R, \Delta)) = \pi(R') $$
+
+*Realization and Verification (B-1278):* In `crates/native-gui-core/tests/row_delta_bisimulation.rs`, a differential and property bisimulation test suite executes 10,000 pseudo-random mutation cycles (using deterministic LCG seeding) exercising random permutations, deletions, insertions, and duplicate key handling across `RowSet`, cell matrices (`Vec<Vec<String>>`), and text item vectors (`Vec<String>`). The tests verify that incremental delta application is strictly bisimilar to full tabular replacement, preserving selection anchors and scroll positions without full model rebuilds.
 
 ---
 
@@ -547,7 +562,7 @@ When introducing a new operating system target, containerized runtime, or distin
 - `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73/74 Cocoa screenshot examples captured (98.6%); one Vulkan canvas example is unsupported (with native MetalCanvas shipped under B-1155).
 - **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
-- Four runtime invariants are formalized above: dynamic visibility monotonicity (layout `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, and uniform top-left coordinate isomorphism via `isFlipped`.
+- Five runtime invariants are formalized above: dynamic visibility monotonicity (layout `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, uniform top-left coordinate isomorphism via `isFlipped`, and observational bisimulation of incremental row-delta updates.
 - Operational hygiene guards like `check_stale_target_processes.ps1` and Nextest's `ci` profile eliminate binary locks and flake noise in CI.
 - When an automated test turns red, always follow the four-step triage ladder: shared model → platform compilation → native smoke → visual capture.
 
@@ -568,6 +583,6 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ---
 
-*Sources:* `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
+*Sources:* `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/native-gui-core/tests/row_delta_bisimulation.rs`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

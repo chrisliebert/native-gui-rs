@@ -198,6 +198,26 @@ response rather than substituting first-window appearance or internal dispatch.
 Memory includes the owned process tree; build and shipping costs have separate
 boundaries. A capability gap stays in the report as an explicit non-ranked cell.
 
+### Multi-process resource attribution (B-1279)
+
+Modern desktop application architectures frequently spawn multi-process helper
+hierarchies—for example, WebKit/Chromium renderers in Tauri, WebView2 broker
+processes on Windows, or worker sub-processes. Measuring only the root process ID
+yields artificially depressed memory (RSS) and CPU time metrics, distorting comparisons
+against single-process native runtimes. Under B-1279, the benchmark runner
+(`scripts/benchmarks/runner/runner.py`) aggregates resource consumption across
+the entire process tree:
+
+- On **Windows**, it performs recursive descendant traversal via the Toolhelp32
+  API (`CreateToolhelp32Snapshot`, `Process32First`, `Process32Next`), summing
+  working-set memory and user/kernel CPU times across all child processes.
+- On **Linux**, it recursively inspects `/proc/<pid>/task` and `/proc/<pid>/children`
+  or attaches to cgroups v2 memory controller hierarchies.
+- Comprehensive unit test fixtures in
+  `crates/native-gui/tests/benchmarks/runner/test_runner.py`
+  (`ProcessTreeAttributionTests`) verify accurate tree summation, dead process
+  handling, and monotonic timer fallbacks.
+
 The bundled W1-W3 Python adapters and five standalone form entrypoints are
 protocol fixtures, not native task applications (B-1067). You must opt in with
 `synthetic=true` or the fixture CLI flag; native or malformed requests fail
@@ -346,7 +366,8 @@ lane. A number without provenance is an anecdote, however precise it looks.
    re-runs per frame) and write the budget you would add for it — envelope or slope
    — and the test that would enforce it.
 
-*Sources:* `crates/native-gui/benches/*.rs`, `docs/benchmarks/benchmark-results.md`,
+*Sources:* `scripts/benchmarks/runner/runner.py`, `crates/native-gui/tests/benchmarks/runner/test_runner.py`,
+`crates/native-gui/benches/*.rs`, `docs/benchmarks/benchmark-results.md`,
 `docs/benchmarks/comparison.json`, `docs/visualizations/release-executable-size.svg`,
 `docs/visualizations/startup-samples.svg`, `docs/visualizations/layout-time.svg`,
 `docs/visualizations/widget-graph-memory.svg`,

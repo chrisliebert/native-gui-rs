@@ -732,11 +732,17 @@ div > em:last-child {{
 
 /* Tables */
 table {{
+    table-layout: fixed;
     width: 100%;
     border-collapse: collapse;
     margin: 16px 0;
     font-size: 9pt;
     break-inside: avoid;
+}}
+table td img,
+td img {{
+    max-width: 100%;
+    height: auto;
 }}
 th, td {{
     border: 1px solid #d0d7de;

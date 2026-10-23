@@ -4,15 +4,18 @@
 
 ### Eliminate orphan heading and intra-heading slicing across book PDF layout (2026-10-22 UTC)
 
-Trigger: User reported layout glitch showing sliced \## Bindings: zero-churn idle frames\ orphan header immediately following Figure 7.2 comparison table at page boundary in generated book PDF.
+Trigger: User reported layout glitch showing sliced `## Bindings: zero-churn idle frames` orphan header immediately following Figure 7.2 comparison table at page boundary in generated book PDF.
 
-- **Headings Fragmentation Protection (\scripts/build_book_pdf.py\):** Added comprehensive \reak-inside: avoid;\ and \page-break-inside: avoid;\ to all headings (\h1..h6\) to prevent Chromium from slicing heading letterforms across page bottom boundaries.
-- **Orphan Heading Prevention (\scripts/build_book_pdf.py\):** Added forward/backward break constraints (\h1 + *, h2 + *, h3 + *, h4 + *, h5 + *, h6 + * { break-before: avoid; break-after: avoid; }\) and set \orphans: 3; widows: 3;\ on paragraphs, requiring sufficient vertical space for both heading and substantive section body before initiating a section on a page, forcing orphan headings to break cleanly to the top of the next page.
-- **Caption & Table Break Containment (\ook/theme/custom.css\, \scripts/build_book_pdf.py\):** Enforced \reak-before: avoid;\ on figure caption elements (\	able + p\, \p > em:first-child\) and calibrated \	able td img\ max-height to 200px (down from 240px) to prevent multi-platform comparison tables from consuming disproportionate page height and forcing subsequent section starts into awkward margin slivers.
-- **Browser Session Isolation (\scripts/build_book_pdf.py\):** Configured temporary isolated \--user-data-dir\ during headless Chromium/Edge PDF export to avoid collisions with active browser processes.
+- **Headings Fragmentation Protection (`scripts/build_book_pdf.py`):** Added comprehensive `break-inside: avoid;` and `page-break-inside: avoid;` to all headings (`h1`..`h6`) to prevent Chromium from slicing heading letterforms across page bottom boundaries.
+- **Orphan Heading Prevention (`scripts/build_book_pdf.py`):** Added forward/backward break constraints (`h1 + *, h2 + *, h3 + *, h4 + *, h5 + *, h6 + * { break-before: avoid; break-after: avoid; }`) and set `orphans: 3; widows: 3;` on paragraphs, requiring sufficient vertical space for both heading and substantive section body before initiating a section on a page, forcing orphan headings to break cleanly to the top of the next page.
+- **Caption & Table Break Containment (`book/theme/custom.css`, `scripts/build_book_pdf.py`):** Enforced `break-before: avoid;` on figure caption elements (`table + p`, `p > em:first-child`) and calibrated `table td img` max-height to 200px (down from 240px) to prevent multi-platform comparison tables from consuming disproportionate page height and forcing subsequent section starts into awkward margin slivers.
+- **Browser Session Isolation (`scripts/build_book_pdf.py`):** Configured temporary isolated `--user-data-dir` during headless Chromium/Edge PDF export to avoid collisions with active browser processes.
 - **Files touched:**
-  - \scripts/build_book_pdf.py  - \ook/theme/custom.css  - \ook/meta/polish-log.md
-Verification: \python scripts/check_mojibake.py\ (0 issues), \python scripts/build_book_pdf.py --keep-html\, pypdf inspection confirming Figure 7.2 terminates cleanly with its caption at Page 54, and \## Bindings: zero-churn idle frames\ starts cleanly at the top of Page 55 without clipping or orphan fragmentation.
+  - `scripts/build_book_pdf.py`
+  - `book/theme/custom.css`
+  - `book/meta/polish-log.md`
+
+Verification: `python scripts/check_mojibake.py` (0 issues), `python scripts/build_book_pdf.py --keep-html`, pypdf inspection confirming Figure 7.2 terminates cleanly with its caption at Page 54, and `## Bindings: zero-churn idle frames` starts cleanly at the top of Page 55 without clipping or orphan fragmentation.
 
 ### Refactor Chapter 21 Cocoa widget presentation to section-aligned tables (B-1283, 2026-10-21 UTC)
 

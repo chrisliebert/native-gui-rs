@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="460" viewBox="0 0 840 460" role="img" aria-labelledby="title desc">
+  <title id="title">Bare-window post-show working set and private commit</title>
+  <desc id="desc">Windows 11 ARM64, September 25, 2026. Whole process working set sampled 3 seconds post-show. Linear scale from 0 to 140 MiB. native-gui: 16.34 MiB working set, 2.44 MiB private commit. Tauri: 29.18 MiB working set (excludes WebView2 system runtime). egui: 65.08 MiB working set. iced: 129.00 MiB working set. Electron: 105.12 MiB main process, 315.36 MiB 4-process tree. Source: docs/benchmarks/comparison.json and comparison-webview.json.</desc>
+  <rect width="840" height="460" rx="12" fill="#ffffff"/>
+  <g font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" fill="#172b4d">
+    <!-- Header -->
+    <text x="28" y="36" font-size="22" font-weight="700">Bare-window post-show working set (whole process)</text>
+    <text x="28" y="62" font-size="14" fill="#5e6c84">Windows 11 ARM64 | 2026-09-25 | 3 s post-show | bare window runtime floor</text>
+
+    <!-- Grid lines -->
+    <g stroke="#ebecf0" stroke-width="1">
+      <path d="M190 85V335 M270 85V335 M350 85V335 M430 85V335 M510 85V335 M590 85V335 M670 85V335 M750 85V335"/>
+    </g>
+
+    <!-- Bars: native-gui -->
+    <!-- Scale: 190 to 750 = 560 px for 140 MiB -> 4.0 px / MiB -->
+    <g data-framework="native-gui">
+      <!-- Total Working Set: 16.34 MiB -> 65.36 px -->
+      <rect x="190" y="95" width="65.36" height="30" rx="4" fill="#93c5fd"/>
+      <!-- Private Commit: 2.44 MiB -> 9.76 px -->
+      <rect x="190" y="95" width="9.76" height="30" rx="3" fill="#1d4ed8"/>
+      <text x="28" y="116" font-size="16" font-weight="600">native-gui</text>
+      <text x="265" y="116" font-size="15" font-weight="700" fill="#1d4ed8">16.34 MiB</text>
+      <text x="345" y="116" font-size="13" fill="#5e6c84">(2.44 MiB private commit)</text>
+    </g>
+
+    <!-- Bars: Tauri -->
+    <g data-framework="Tauri">
+      <!-- Total Working Set: 29.18 MiB -> 116.72 px -->
+      <rect x="190" y="145" width="116.72" height="30" rx="4" fill="#93c5fd"/>
+      <text x="28" y="166" font-size="16" font-weight="600">Tauri</text>
+      <text x="317" y="166" font-size="15" font-weight="700" fill="#0052cc">29.18 MiB</text>
+      <text x="397" y="166" font-size="13" fill="#5e6c84">(excl. WebView2 runtime)</text>
+    </g>
+
+    <!-- Bars: egui -->
+    <g data-framework="egui">
+      <!-- Total Working Set: 65.08 MiB -> 260.32 px -->
+      <rect x="190" y="195" width="260.32" height="30" rx="4" fill="#93c5fd"/>
+      <text x="28" y="216" font-size="16" font-weight="600">egui</text>
+      <text x="460" y="216" font-size="15" font-weight="700" fill="#0052cc">65.08 MiB</text>
+      <text x="540" y="216" font-size="13" fill="#5e6c84">(eframe glow)</text>
+    </g>
+
+    <!-- Bars: iced -->
+    <g data-framework="iced">
+      <!-- Total Working Set: 129.00 MiB -> 516.00 px -->
+      <rect x="190" y="245" width="516.00" height="30" rx="4" fill="#93c5fd"/>
+      <text x="28" y="266" font-size="16" font-weight="600">iced</text>
+      <text x="715" y="266" font-size="15" font-weight="700" fill="#0052cc">129.00 MiB</text>
+    </g>
+
+    <!-- Bars: Electron -->
+    <g data-framework="Electron">
+      <!-- Main Process WS: 105.12 MiB -> 420.48 px -->
+      <rect x="190" y="295" width="420.48" height="30" rx="4" fill="#93c5fd"/>
+      <!-- Process Tree Indicator / Badge -->
+      <rect x="620" y="295" width="130" height="30" rx="4" fill="#fef3c7" stroke="#f59e0b" stroke-dasharray="3 3"/>
+      <text x="28" y="316" font-size="16" font-weight="600">Electron</text>
+      <text x="535" y="316" font-size="14" font-weight="600" fill="#0052cc">105.1 MiB</text>
+      <text x="632" y="315" font-size="12" font-weight="700" fill="#b45309">315.4 MiB tree</text>
+    </g>
+
+    <!-- Axis ticks and labels -->
+    <g font-size="13" fill="#5e6c84" text-anchor="middle">
+      <text x="190" y="352">0</text>
+      <text x="270" y="352">20</text>
+      <text x="350" y="352">40</text>
+      <text x="430" y="352">60</text>
+      <text x="510" y="352">80</text>
+      <text x="590" y="352">100</text>
+      <text x="670" y="352">120</text>
+      <text x="750" y="352">140 MiB</text>
+    </g>
+
+    <!-- Legend -->
+    <g font-size="13" fill="#334155">
+      <rect x="190" y="375" width="16" height="12" rx="2" fill="#1d4ed8"/>
+      <text x="212" y="386">Private commit (native-gui exclusive heap/stack)</text>
+
+      <rect x="190" y="397" width="16" height="12" rx="2" fill="#93c5fd"/>
+      <text x="212" y="408">Whole-process working set (includes mapped OS system libraries)</text>
+
+      <rect x="540" y="375" width="16" height="12" rx="2" fill="#fef3c7" stroke="#f59e0b" stroke-dasharray="2 2"/>
+      <text x="562" y="386">Process-tree total (Chromium children)</text>
+    </g>
+
+    <!-- Footnotes -->
+    <text x="28" y="435" font-size="12" fill="#64748b">Scope: Single-window release builds sampled at 3 s post-show. System prerequisites (WebView2) noted.</text>
+    <text x="28" y="451" font-size="12" fill="#64748b">Source: comparison.json and comparison-webview.json | Reference host: Windows 11 ARM64 (Qualcomm 12-core).</text>
+  </g>
+</svg>

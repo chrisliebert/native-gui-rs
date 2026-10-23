@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="420" viewBox="0 0 840 420" role="img" aria-labelledby="title desc">
+  <title id="title">Headless benchmark execution vs CI performance budgets</title>
+  <desc id="desc">Windows 11 ARM64, September 25, 2026. MockBackend on 10,000-node trees. Comparison of PRD Section 8.3 CI budgets against measured medians. set_text on 10k tree: budget 100 us, measured 92.8 ns (1,078x headroom). set_background on 10k tree: budget 100 us, measured 29.0 ns (3,448x headroom). poll_empty_queue: budget 1 ms, measured 24.4 ns (40,984x headroom). poll_one_queued_event: budget 1 ms, measured 57.2 ns (17,482x headroom). Source: docs/benchmarks/benchmark-results.md.</desc>
+  <rect width="840" height="420" rx="12" fill="#ffffff"/>
+  <g font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" fill="#172b4d">
+    <!-- Header -->
+    <text x="28" y="36" font-size="22" font-weight="700">Headless benchmark execution vs CI budgets (PRD §8.3)</text>
+    <text x="28" y="62" font-size="14" fill="#5e6c84">Windows 11 ARM64 | 2026-09-25 | MockBackend | 10,000-node tree mutation &amp; event poll</text>
+
+    <!-- Column labels -->
+    <text x="28" y="96" font-size="13" font-weight="600" fill="#64748b">BENCHMARK / WORKLOAD</text>
+    <text x="280" y="96" font-size="13" font-weight="600" fill="#64748b">CI BUDGET ENVELOPE (100%)</text>
+    <text x="690" y="96" font-size="13" font-weight="600" fill="#64748b" text-anchor="middle">HEADROOM</text>
+
+    <!-- Row 1: set_text -->
+    <g transform="translate(0, 110)">
+      <text x="28" y="24" font-size="15" font-weight="600">set_text (10k tree)</text>
+      <text x="28" y="42" font-size="12" fill="#64748b">Budget: &lt; 100 µs (100,000 ns)</text>
+
+      <!-- Budget Cap Bar (width: 380px) -->
+      <rect x="280" y="8" width="380" height="34" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+      <!-- Measured time indicator (< 0.1% of bar width, drawn as a clear distinct marker) -->
+      <rect x="281" y="9" width="4" height="32" rx="2" fill="#2563eb"/>
+      <circle cx="283" cy="25" r="5" fill="#2563eb"/>
+      <!-- Callout badge for measured ns -->
+      <rect x="296" y="13" width="76" height="24" rx="3" fill="#eff6ff" stroke="#bfdbfe"/>
+      <text x="334" y="29" font-size="12" font-weight="700" fill="#1d4ed8" text-anchor="middle">92.8 ns</text>
+
+      <!-- Headroom badge -->
+      <rect x="680" y="10" width="132" height="30" rx="4" fill="#dcfce7" stroke="#86efac"/>
+      <text x="746" y="30" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">1,078× margin</text>
+    </g>
+
+    <!-- Row 2: set_background -->
+    <g transform="translate(0, 170)">
+      <text x="28" y="24" font-size="15" font-weight="600">set_background (10k tree)</text>
+      <text x="28" y="42" font-size="12" fill="#64748b">Budget: &lt; 100 µs (100,000 ns)</text>
+
+      <!-- Budget Cap Bar -->
+      <rect x="280" y="8" width="380" height="34" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+      <rect x="281" y="9" width="4" height="32" rx="2" fill="#2563eb"/>
+      <circle cx="283" cy="25" r="5" fill="#2563eb"/>
+      <!-- Callout badge -->
+      <rect x="296" y="13" width="76" height="24" rx="3" fill="#eff6ff" stroke="#bfdbfe"/>
+      <text x="334" y="29" font-size="12" font-weight="700" fill="#1d4ed8" text-anchor="middle">29.0 ns</text>
+
+      <!-- Headroom badge -->
+      <rect x="680" y="10" width="132" height="30" rx="4" fill="#dcfce7" stroke="#86efac"/>
+      <text x="746" y="30" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">3,448× margin</text>
+    </g>
+
+    <!-- Row 3: poll_empty_queue -->
+    <g transform="translate(0, 230)">
+      <text x="28" y="24" font-size="15" font-weight="600">poll_empty_queue</text>
+      <text x="28" y="42" font-size="12" fill="#64748b">Budget: &lt; 1 ms (1,000,000 ns)</text>
+
+      <!-- Budget Cap Bar -->
+      <rect x="280" y="8" width="380" height="34" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+      <rect x="281" y="9" width="4" height="32" rx="2" fill="#2563eb"/>
+      <circle cx="283" cy="25" r="5" fill="#2563eb"/>
+      <!-- Callout badge -->
+      <rect x="296" y="13" width="76" height="24" rx="3" fill="#eff6ff" stroke="#bfdbfe"/>
+      <text x="334" y="29" font-size="12" font-weight="700" fill="#1d4ed8" text-anchor="middle">24.4 ns</text>
+
+      <!-- Headroom badge -->
+      <rect x="680" y="10" width="132" height="30" rx="4" fill="#dcfce7" stroke="#86efac"/>
+      <text x="746" y="30" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">40,984× margin</text>
+    </g>
+
+    <!-- Row 4: poll_one_queued_event -->
+    <g transform="translate(0, 290)">
+      <text x="28" y="24" font-size="15" font-weight="600">poll_one_queued_event</text>
+      <text x="28" y="42" font-size="12" fill="#64748b">Budget: &lt; 1 ms (1,000,000 ns)</text>
+
+      <!-- Budget Cap Bar -->
+      <rect x="280" y="8" width="380" height="34" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+      <rect x="281" y="9" width="4" height="32" rx="2" fill="#2563eb"/>
+      <circle cx="283" cy="25" r="5" fill="#2563eb"/>
+      <!-- Callout badge -->
+      <rect x="296" y="13" width="76" height="24" rx="3" fill="#eff6ff" stroke="#bfdbfe"/>
+      <text x="334" y="29" font-size="12" font-weight="700" fill="#1d4ed8" text-anchor="middle">57.2 ns</text>
+
+      <!-- Headroom badge -->
+      <rect x="680" y="10" width="132" height="30" rx="4" fill="#dcfce7" stroke="#86efac"/>
+      <text x="746" y="30" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">17,482× margin</text>
+    </g>
+
+    <!-- Bottom note -->
+    <g fill="#475569" font-size="12">
+      <text x="28" y="380">Enforcement: Verified as CI gates by scripts/benchmarks/check_bench_budgets.sh; violations fail the build.</text>
+      <text x="28" y="398">Source: docs/benchmarks/benchmark-results.md | Criterion 0.8.2 scoped run under wave-3 agent load (2026-09-25).</text>
+    </g>
+  </g>
+</svg>

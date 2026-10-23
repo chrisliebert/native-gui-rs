@@ -16,6 +16,7 @@ updating the book, or if you want to copy the pattern for your own project's doc
 | `book/meta/SOURCES.md` | Chapter → `crates/`/`examples/`/`docs/` mapping plus a high-traffic-file fan-out table |
 | `book/meta/polish-log.md` | Every revision pass: the 20-pass first-draft cadence and all later maintenance entries |
 | `.github/skills/book-update/SKILL.md` | The workflow an agent or contributor follows |
+| `scripts/build_book_pdf.py` | Compiles book Markdown (`SUMMARY.md`) into publication-grade styled PDF via headless browser DevTools Protocol |
 | `scripts/check_book.py` | Structure/skeleton/link/outline checker; `--pages` accounting, `--self-test` fixtures |
 | `scripts/check_book_samples.py` | Rust-fence inventory; compiles only explicit standalone samples, never inferred fragments |
 | `AGENTS.md` (Book convention) | Makes book maintenance a project requirement |
@@ -54,6 +55,24 @@ script is a report-only maintenance tool, not a CI compile gate, until a chapter
 adds explicit standalone examples. The fixture test
 `python scripts/check_book_samples_test.py` protects the marker rule; a future CI
 decision should add both commands only after at least one standalone sample exists.
+
+## Publication PDF compilation
+
+Run `python scripts/build_book_pdf.py` to synthesize *The Native Contract* into a
+publication-grade, self-contained PDF (`book/the-native-contract.pdf`). The script
+walks `book/SUMMARY.md`, resolves chapter order and relative assets, embeds Pygments
+syntax highlighting and custom paged-media CSS (`book/theme/custom.css`), and drives
+headless Chromium or Microsoft Edge via the Chrome DevTools Protocol (`Page.printToPDF`).
+
+Key options include:
+- `--keep-html`: Preserves the intermediate compiled HTML document for inspecting layout and typography.
+- `--output <path>`: Directs PDF generation to a custom output path.
+- `--title <title>`: Sets custom document metadata.
+
+Fixed table layout constraints (`table-layout: fixed; width: 100%`) and heading
+break-containment rules (`break-inside: avoid;`, `break-before: avoid;`) ensure
+cross-platform comparison tables and chapter sections render cleanly across physical
+page bounds without orphan headers or margin clipping.
 
 ## Adding a chapter or appendix
 
@@ -96,7 +115,7 @@ with the evidence. If the correction reveals a *library* gap rather than a book
 error, file a backlog row too — the book's accuracy is downstream of the project's,
 and the backlog is where the project's promises live.
 
-*Sources:* `book/meta/*`, `.github/skills/book-update/SKILL.md`, `AGENTS.md`.
+*Sources:* `book/meta/*`, `scripts/build_book_pdf.py`, `book/theme/custom.css`, `.github/skills/book-update/SKILL.md`, `AGENTS.md`.
 
 **See also:** Chapter 34 (working in the repository), `book/README.md` (status and
 tracked version).
