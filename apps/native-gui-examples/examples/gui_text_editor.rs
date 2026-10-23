@@ -541,6 +541,7 @@ fn main() {
                 .child(
                     Container::horizontal()
                         .bind_id(&mut toolbar_row)
+                        .min_height(36.0)
                         .padding(8.0)
                         .gap(8.0, 8.0)
                         .bg_color(Color::rgb(220, 220, 220)),
