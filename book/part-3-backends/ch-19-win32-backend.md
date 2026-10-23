@@ -144,12 +144,12 @@ sequenceDiagram
     participant CHILD as Child Control<br/>(BUTTON / EDIT HWND)
     participant PARENT as Parent Window<br/>Procedure (WNDPROC)
     participant BRIDGE as Message Bridger<br/>(0x8001..0x8011)
-    participant DISPATCH as map_message_to_event
+    participant DISPATCH as map_message_<br/>to_event
     participant QUEUE as Ui Event Queue
 
     CHILD->>PARENT: WM_COMMAND / WM_NOTIFY (BN_CLICKED / EN_CHANGE)
     PARENT->>BRIDGE: PostMessageW(WM_BRIDGED_CLICK, widget_id, 0)
-    Note over PARENT,BRIDGE: Decouples OS callback from active Ui borrow
+    Note over PARENT,BRIDGE: Decouples OS callback<br/>from active Ui borrow
     
     BRIDGE->>DISPATCH: Window message loop receives 0x8001..0x8011
     DISPATCH->>QUEUE: UiEvent::Clicked(widget_id)

@@ -158,13 +158,13 @@ sequenceDiagram
     participant OS as Operating System<br/>(WinProc / GDK / AppKit)
     participant BE as Platform Backend
     participant Q as Ui Event Queue<br/>(FIFO)
-    participant UI as Ui::dispatch_events
+    participant UI as Ui::<br/>dispatch_events
     participant APP as Application<br/>Handler
 
     OS->>BE: Native Event (WM_COMMAND / key-press / mouse-down)
     BE->>BE: Normalize to UiEvent enum
     BE->>Q: push_back(UiEvent)
-    Note over BE,Q: Fast return to OS pump (Zero Re-entrancy)
+    Note over BE,Q: Fast return to OS pump<br/>(Zero Re-entrancy)
     
     UI->>Q: drain()
     loop For each queued event

@@ -1786,6 +1786,7 @@ impl Win32Backend {
                     buttons.push(TBBUTTON {
                         iBitmap: I_IMAGENONE,
                         fsStyle: BTNS_SEP as u8,
+                        iString: -1,
                         ..Default::default()
                     });
                     // Separators keep an (empty) entry so the tooltip table
@@ -1794,10 +1795,12 @@ impl Win32Backend {
                 }
                 ToolbarItem::Tool(tool) => {
                     self.toolbar_commands.insert(command, (widget_id, tool.id));
-                    labels.extend(tool.label.encode_utf16());
-                    labels.push(0);
-                    slots.push((index, slot));
-                    slot += 1;
+                    if tool.display != ToolDisplay::IconOnly {
+                        labels.extend(tool.label.encode_utf16());
+                        labels.push(0);
+                        slots.push((index, slot));
+                        slot += 1;
+                    }
                     // Only tools that actually show art consume an image-list
                     // slot; `TextOnly` tools keep `I_IMAGENONE`.
                     let mut bitmap = I_IMAGENONE;
@@ -1854,6 +1857,7 @@ impl Win32Backend {
                         idCommand: command as i32,
                         fsState: toolbar_button_state(tool),
                         fsStyle: toolbar_button_style(tool),
+                        iString: -1,
                         ..Default::default()
                     });
                 }
@@ -1875,16 +1879,18 @@ impl Win32Backend {
                 Some(WPARAM(std::mem::size_of::<TBBUTTON>())),
                 Some(LPARAM(0)),
             );
-            let first = SendMessageW(
-                hwnd,
-                TB_ADDSTRINGW,
-                Some(WPARAM(0)),
-                Some(LPARAM(labels.as_ptr() as isize)),
-            )
-            .0 as i32;
-            if first >= 0 {
-                for (index, slot) in &slots {
-                    buttons[*index].iString = (first + *slot as i32) as isize;
+            if !slots.is_empty() {
+                let first = SendMessageW(
+                    hwnd,
+                    TB_ADDSTRINGW,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(labels.as_ptr() as isize)),
+                )
+                .0 as i32;
+                if first >= 0 {
+                    for (index, slot) in &slots {
+                        buttons[*index].iString = (first + *slot as i32) as isize;
+                    }
                 }
             }
             if !buttons.is_empty() {

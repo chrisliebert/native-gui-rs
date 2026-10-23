@@ -532,6 +532,7 @@ fn main() {
 
     let mut app = Window::new("Text Editor")
         .bind_id(&mut window_id)
+        .size(760.0, 520.0)
         .bg_color(Color::rgb(240, 240, 240))
         .child(
             Container::vertical()
