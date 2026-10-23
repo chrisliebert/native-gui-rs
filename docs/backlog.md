@@ -1169,6 +1169,35 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
   - Native Linux host & GTK4/Xvfb: B-1272, B-1273, B-1274, B-1277, B-1289, B-1291, B-1294 (Linux GTK4 captures, native row delta, declarative demo decorations and TextArea sizing).
 - **Outcome:** **Complete Host-Dispatchable Wave Drain Reached**. All host-dispatchable backlog items (B-1302, B-1303) verified closed; remaining 26 open rows legitimately gated on foreign platforms (macOS Cocoa, Linux GTK4), dedicated benchmark hardware, parent trackers, operator flow, or cross-cutting dependency gates.
 
+## Concurrent workstream dispatch (2026-10-23, Wave 79) - Host Quiescence Re-Audit & Matrix Parity Confirmation
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=5). **Host:** Windows (`aarch64-pc-windows-msvc`, 12 cores, 32 GB RAM). **Coordinator:** Antigravity (Backlog Dev dispatch-wave).
+- **Preconditions and working tree:** clean working tree; `check_backlog.py` 0 issues (21 warnings on archive/cell length only); git status clean.
+- **Backlog state & triage:**
+  - Audited full live backlog table: 70 total rows (44 done, 26 open, 0 claimed, max ID `B-1303`).
+  - Evaluated all 26 open items for host dispatchability: 0 rows dispatchable on active Windows host (D = empty).
+  - Ready rows: 0. Scope-waiting rows: 0.
+- **Pending cross-cutting / dependency-blocked rows (3 rows):**
+  - `B-1047`: CAP-009 Phase 2 native drag sessions (child of `B-575`, blocked on `B-575` Phase 1 Mock foundation).
+  - `B-1023`: Cross-cutting widget-family feature slicing across core, facade, and all backends with `tools/size-probe`.
+  - `B-1282`: Web (WASM) element-scoped crop capture harness (requires headless browser/Playwright environment).
+- **Gated / non-dispatchable rows on this Windows host (23 rows):**
+  - Benchmark rig & competitor toolchains (7 rows): `B-776`, `B-777`, `B-778`, `B-781`, `B-784`, `B-785`, `B-1236` (SCOPE-FROZEN per v1.0 PRD non-goals; deferred until desktop parity; dedicated multi-framework rigs).
+  - Parent / epic trackers (3 rows): `B-573` (CAP-008 window capabilities), `B-575` (CAP-009 drag-and-drop), `B-576` (CAP-010 motion/timer/animation).
+  - Operator-directed specialized flow (1 row): `B-1148` (`/go-live` phase 1 repository split).
+  - Native macOS host & Cocoa runtime (5 rows): `B-1165`, `B-1231`, `B-1281`, `B-1287`, `B-1293` (AppKit runtime verification, NSOutlineView expansion, declarative demo Label realizing & cursor).
+  - Native Linux host & GTK4/Xvfb (7 rows): `B-1272`, `B-1273`, `B-1274`, `B-1277`, `B-1289`, `B-1291`, `B-1294` (Linux GTK4/Xvfb display, native row delta, declarative demo decorations and TextArea sizing).
+- **Verification & Quiescence Gates:**
+  - `cargo check --examples --features windows-backend`: PASS (exit code 0).
+  - `cargo test --no-default-features --features windows-backend`: PASS (exit code 0).
+  - `cargo test -p native-gui-win32 --lib`: PASS (108/108 tests passed).
+  - `scripts/run_windows_widget_examples.ps1`: PASS (all 51 examples completed cleanly with 3000ms bounded autoclose).
+  - `cargo check --target aarch64-apple-darwin --lib/--examples --features cocoa`: PASS (cross-target compile verified off-Mac).
+  - `python scripts/check_all.py`: PASS (26/26 checks passed).
+  - `python scripts/check_backlog.py`: PASS (0 issues).
+  - `git diff --check`: PASS (clean).
+- **Outcome:** **Complete Host-Dispatchable Wave Drain Reached (Host Quiescence Confirmed)**. Active dispatchable set is empty (D = empty). Zero unresolved failures or unverified claims. All remaining open items are legitimately gated on external platforms, dedicated benchmark hardware, or operator intervention.
+
 
 
 
