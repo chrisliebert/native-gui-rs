@@ -1746,3 +1746,105 @@ fn test_secondary_window_and_dynamic_dialog_inventory() {
         }
     }
 }
+
+#[test]
+fn test_calculator_app_layout() {
+    use native_gui::declarative::{Button as DeclButton, Container, DeclarativeUi, Label, Window};
+    use native_gui::{ThemeMode, Ui, WidgetId};
+
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+    ui.set_theme_mode(ThemeMode::Dark).unwrap();
+    let theme = ui.theme().clone();
+    let spacing = theme.spacing;
+    let chrome = theme.colors.background;
+    let face = theme.colors.surface;
+
+    let mut window_id = WidgetId(0);
+    let mut display_id = WidgetId(0);
+    let mut status_id = WidgetId(0);
+    let mut keypad_id = WidgetId(0);
+
+    let mut app = Window::new("Calculator")
+        .size(420.0, 284.0)
+        .bind_id(&mut window_id)
+        .bg_color(chrome)
+        .child(
+            Container::vertical()
+                .size(388.0, 252.0)
+                .percent_size(1.0, 1.0)
+                .padding(spacing.lg as f32)
+                .gap(spacing.md as f32, spacing.md as f32)
+                .bg_color(chrome)
+                .child(
+                    Label::new("0")
+                        .bind_id(&mut display_id)
+                        .min_size(388.0, 48.0)
+                        .flex_grow(0.22)
+                        .bg_color(face),
+                )
+                .child(
+                    // Status line: transient menu feedback lives here, never
+                    // in the calculator display (B-036).
+                    Container::horizontal()
+                        .min_size(388.0, 20.0)
+                        .flex_grow(0.08)
+                        .bg_color(chrome)
+                        .child(
+                            Label::new("")
+                                .bind_id(&mut status_id)
+                                .min_size(388.0, 20.0)
+                                .flex_grow(1.0)
+                                .bg_color(face),
+                        ),
+                )
+                .child(
+                    Container::vertical()
+                        .bind_id(&mut keypad_id)
+                        .min_size(388.0, 168.0)
+                        .flex_grow(0.7)
+                        .gap(spacing.md as f32, spacing.md as f32)
+                        .bg_color(chrome),
+                ),
+        );
+
+    ui.render(&mut app).expect("failed to render declarative UI");
+
+    let _ = ui.set_min_size(display_id, 388, 48);
+    let _ = ui.set_min_size(status_id, 388, 20);
+    let _ = ui.set_min_size(keypad_id, 388, 168);
+
+    let rows: &[&[(&str, i32)]] = &[
+        &[("7", 42), ("8", 42), ("9", 42), ("÷", 42), ("Undo", 42), ("Clear", 42)],
+        &[("4", 42), ("5", 42), ("6", 42), ("×", 42), ("(", 42), (")", 42)],
+        &[("1", 42), ("2", 42), ("3", 42), ("−", 42), ("x²", 42), ("√", 42)],
+        &[("0", 42), (".", 42), ("%", 42), ("+", 42), ("＝", 90)],
+    ];
+    let gap = theme.spacing.sm as f32;
+
+    for row_buttons in rows {
+        let mut row_node = Container::horizontal()
+            .min_size(388.0, 36.0)
+            .gap(gap, gap)
+            .flex_grow(1.0);
+        let row_id = ui.render(&mut row_node).expect("row should render");
+        ui.attach(keypad_id, row_id).expect("row should attach");
+        let _ = ui.set_min_size(row_id, 388, 36);
+
+        for &(label, width) in *row_buttons {
+            let mut btn_id = WidgetId(0);
+            let mut btn_node = DeclButton::new(label)
+                .bind_id(&mut btn_id)
+                .flex_grow(width as f32);
+            ui.render(&mut btn_node).expect("button should render");
+            ui.attach(row_id, btn_id).expect("button should attach");
+            let _ = ui.set_min_size(btn_id, width, 36);
+        }
+    }
+
+    ui.set_size(window_id, 420, 284).unwrap();
+    ui.compute_layout(window_id, 420.0, 284.0).unwrap();
+
+    let verifier = LayoutVerifier::new();
+    let _report = verifier.assert_valid(&ui, window_id);
+}

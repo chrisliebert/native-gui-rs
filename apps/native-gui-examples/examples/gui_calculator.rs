@@ -124,7 +124,7 @@ fn add_button_row(
 ) {
     let gap = theme.spacing.sm as f32;
     let mut row_node = Container::horizontal()
-        .percent_size(1.0, 1.0)
+        .min_size(388.0, 36.0)
         .gap(gap, gap)
         .flex_grow(1.0);
     let row_id = ui.render(&mut row_node).expect("row should render");
@@ -173,12 +173,12 @@ fn main() {
     let mut keypad_id = WidgetId(0);
 
     let mut app = Window::new("Calculator")
-        .size(420.0, 340.0)
+        .size(420.0, 284.0)
         .bind_id(&mut window_id)
         .bg_color(chrome)
         .child(
             Container::vertical()
-                .size(388.0, 292.0)
+                .size(388.0, 252.0)
                 .percent_size(1.0, 1.0)
                 .padding(spacing.lg as f32)
                 .gap(spacing.md as f32, spacing.md as f32)
@@ -186,6 +186,7 @@ fn main() {
                 .child(
                     Label::new("0")
                         .bind_id(&mut display_id)
+                        .min_size(388.0, 48.0)
                         .flex_grow(0.22)
                         .bg_color(face),
                 )
@@ -193,11 +194,13 @@ fn main() {
                     // Status line: transient menu feedback lives here, never
                     // in the calculator display (B-036).
                     Container::horizontal()
+                        .min_size(388.0, 20.0)
                         .flex_grow(0.08)
                         .bg_color(chrome)
                         .child(
                             Label::new("")
                                 .bind_id(&mut status_id)
+                                .min_size(388.0, 20.0)
                                 .flex_grow(1.0)
                                 .bg_color(face),
                         ),
@@ -205,7 +208,7 @@ fn main() {
                 .child(
                     Container::vertical()
                         .bind_id(&mut keypad_id)
-                        .percent_size(1.0, 1.0)
+                        .min_size(388.0, 168.0)
                         .flex_grow(0.7)
                         .gap(spacing.md as f32, spacing.md as f32)
                         .bg_color(chrome),
@@ -318,8 +321,8 @@ fn main() {
     })
     .expect("register close callback");
 
-    ui.set_size(window_id, 420, 340).unwrap();
-    ui.compute_layout(window_id, 420.0, 340.0).unwrap();
+    ui.set_size(window_id, 420, 284).unwrap();
+    ui.compute_layout(window_id, 420.0, 284.0).unwrap();
     ui.show(window_id).expect("show window");
     // Library-managed resize: `dispatch_events` recomputes the layout whenever
     // the window is resized. No manual resize plumbing.
@@ -330,7 +333,7 @@ fn main() {
     let mut copy_requested = false;
     let mut paste_requested = false;
     let mut scientific_mode = true;
-    let mut window_size: (i32, i32) = (420, 340);
+    let mut window_size: (i32, i32) = (420, 284);
 
     // B-442: a capture/smoke runner can bound this run with
     // NATIVE_GUI_CALCULATOR_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).

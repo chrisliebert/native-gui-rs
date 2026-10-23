@@ -63,9 +63,9 @@ fn main() {
     demo.render(&mut ui).expect("initial render");
     ui.set_layout_root(demo.widgets.window)
         .expect("register layout root");
-    ui.set_size(demo.widgets.window, 1180, 740)
+    ui.set_size(demo.widgets.window, 1180, 800)
         .expect("set window size");
-    ui.compute_layout(demo.widgets.window, 1180.0, 740.0)
+    ui.compute_layout(demo.widgets.window, 1180.0, 800.0)
         .expect("compute layout");
     ui.show(demo.widgets.window).expect("show window");
 
