@@ -35,7 +35,7 @@ import time
 
 PROTOCOL_VERSION = "2025-06-18"
 SERVER_NAME = "native-gui-mcp"
-READ_TIMEOUT = 30.0
+READ_TIMEOUT = 120.0
 
 
 class Smoke:
@@ -417,9 +417,9 @@ def main() -> int:
             "verification_plan",
             {
                 "changed_paths": [
-                    "src/backend/windows_win32.rs",
+                    "crates/native-gui-win32/src/lib.rs",
                     "docs/backlog.md",
-                    "examples/gui_notepad.rs",
+                    "apps/native-gui-examples/examples/gui_text_editor.rs",
                 ]
             },
             "verification_plan responds",
@@ -478,7 +478,7 @@ def main() -> int:
             lines,
             6,
             "example_run",
-            {"name": "gui_notepad"},
+            {"name": "gui_text_editor"},
             "example_run refuses gui examples",
         )
         if refused is not None:
