@@ -2,10 +2,10 @@
 
 ![Chapter 3 Illustration](../media/ch03-1792459156660-d071a418.jpg)
 
-> **The Veiled Threshold**  
+> **The Veiled Threshold**
 > *Parting the heavy velvet drapes, a seeker finds a celestial portal carved with crescent moon phases unlocked by an antique brass key. Beyond the threshold, space itself swirls in a luminous cosmic vortex of violet mist and distant stars. On the checkerboard floor below, an open grimoire filled with geometric diagrams and train ticket #3 marks where the known rules of space begin to bend, beckoning the traveler into the unknown.*
 >
-> **The Engineering Reality**  
+> **The Engineering Reality**
 > Creating the very first native window is the fundamental rite of passage in desktop software. Calling `Window::new()` bridges the application across the threshold of the operating system's window manager, requesting an HWND, GtkWindow, or NSWindow. Across that threshold, the event loop awakens, turning raw system events into a living, responsive viewport.
 
 Every framework should be judged by its first thirty lines. This chapter builds a
@@ -206,7 +206,7 @@ sequenceDiagram
     App-->>Run: return Ok(window_id)
     Run->>Ui: ui.show(window_id)
     Ui->>OS: ShowWindow / gtk_widget_show / makeKeyAndOrderFront:
-    
+
     loop Native Message Pump
         OS->>Backend: Raw window message / signal
         Backend->>Ui: dispatch_events() -> UiEvent

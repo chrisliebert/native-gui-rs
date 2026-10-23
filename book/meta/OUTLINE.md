@@ -155,14 +155,14 @@ Part IV and book totals were re-measured after the additions.
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
 | Front matter | 10 | 8.0 |
-| Part I | 68 | 45.5 |
+| Part I | 68 | 46.0 |
 | Part II | 138 | 142.5 |
 | Part III | 104 | 102.4 |
 | Part IV | 68 | 77.5 |
 | Part V | 74 | 44.3 |
 | Part VI | 26 | 18.7 |
 | Appendices | 35 | 30.1 |
-| **Total** | **523** | **469.0** |
+| **Total** | **523** | **469.5** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

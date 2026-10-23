@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-23T03:44:58.019221+00:00",
+  "last_updated": "2026-10-23T03:57:51.753325+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1227,7 +1227,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_text_editor.png",
-          "size_bytes": 39571
+          "size_bytes": 18688
         },
         "macos": {
           "status": "captured",
