@@ -34,7 +34,7 @@ fn main() {
     let mut button_id = WidgetId(0);
     let mut counter_label = WidgetId(0);
     let mut app = Window::new("Declarative Native UI")
-        .size(520.0, 260.0)
+        .size(600.0, 300.0)
         .child(
             Container::vertical()
                 .percent_size(1.0, 1.0)
@@ -43,7 +43,8 @@ fn main() {
                 .child(Label::new("Welcome to the 10x declarative rewrite!"))
                 .child(
                     Button::new("Increment Counter")
-                        .size(200.0, 36.0)
+                        .size(240.0, 36.0)
+                        .min_height(36.0)
                         .bind_id(&mut button_id),
                 )
                 .child(Label::new("Counter: 0").bind_id(&mut counter_label))
@@ -63,9 +64,9 @@ fn main() {
         .expect("Failed to render declarative UI");
 
     // Compute a padded, spaced layout and apply bounds natively.
-    ui.set_size(root_id, 520, 260)
+    ui.set_size(root_id, 600, 300)
         .expect("size declarative window");
-    ui.compute_layout(root_id, 520.0, 260.0)
+    ui.compute_layout(root_id, 600.0, 300.0)
         .expect("Failed to compute layout");
 
     ui.show(root_id).unwrap();

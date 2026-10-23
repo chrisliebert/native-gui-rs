@@ -6,7 +6,7 @@ argument-hint: '[widget-name]'
 
 # Add a Widget
 
-Adds a shared widget end-to-end (or ports one to a missing backend) following the checklist `CONTRIBUTING.md` requires: Mock first, then native parity, examples, tests, docs.
+Adds a shared widget end-to-end (or ports one to a missing backend) following the checklist `CONTRIBUTING.md` requires: Mock first, then native parity, examples, tests, docs, screenshot capture, and cross-platform visual inspection.
 
 ## Before you start
 
@@ -25,6 +25,14 @@ Query the read-only tools first: `widget_catalog` (the portable kinds) and `exam
 7. **Examples** — add both the native example `apps/native-gui-examples/examples/gui_widget_<name>.rs` (backend-feature-gated, fallback `main()`, modeled on `gui_widget_button.rs`) and its headless Mock twin `apps/native-gui-examples/examples/mock_widget_<name>.rs`. Wire the mock twin into `scripts/run_mock_widget_examples.sh` and the native example into the platform runner scripts, then verify with `python scripts/check_example_coverage.py`.
 8. **Tests** — add the new kind to `functional_all_widget_kinds_create_attach_show` in `crates/native-gui/tests/functional_flow.rs`; add `#[cfg(test)]` coverage in `crates/native-gui-core/src/widgets.rs`/`crates/native-gui-core/src/ui.rs` for new `set_*` accessors (positive + `WidgetNotFound`/`UnsupportedWidget` paths) using `MockBackend::default()`, `Ui::new`, `create`/`attach`/`show`, asserting via `widget_count()`, `widget(...)`, `backend().shown`.
 9. **Docs** — update `docs/reference/widget-reference.md`, the README widget table, and mark the widget done in `docs/roadmaps/widget-expansion-roadmap.md`.
+10. **Screenshot capture & cross-platform visual inspection** —
+    - Capture the native widget example screenshot on the active host (`scripts/capture_windows_screenshots.ps1 -Example gui_widget_<name>`, or Linux/macOS equivalent).
+    - Visually inspect the capture for layout glitches: clipped labels or descenders ('g', 'y', 'p', 'q'), crushed widget height/width (0px bounds), missing border/focus affordances, or unpainted gutters.
+    - Compare with existing captures of the widget (or sibling controls) across other platforms in `docs/screenshots/<platform>/widgets/`.
+    - Apply the **True Platform Difference vs. Layout Glitch** discriminator (`gallery-review` skill):
+      - *True Platform Difference*: Ensure the widget reflects authentic native OS affordances (e.g. AppKit pill styling on macOS, Fluent/classic rectangular borders on Win32, Adwaita styling on GTK). Preserve native platform fidelity.
+      - *Layout Glitch / Parity Bug*: If default sizing, intrinsic dimensions, or container constraints produce truncation or collapsed geometry on any platform, log an evidence-backed row in `docs/backlog.md` and implement the layout fix immediately if on the active host.
+    - Regenerate and verify the gallery: `python scripts/update_screenshot_gallery.py --verify`.
 
 ## Cocoa (macOS)
 
@@ -39,6 +47,7 @@ Cocoa is an active first-class backend alongside Mock, GTK4, and Win32. For macO
 - `cargo run --features gtk --example gui_widget_<name>` (native; needs GTK4 + display)
 - On Windows: `cargo check --examples --features win32` and `cargo test --no-default-features --features win32`
 - macOS/Cocoa: `cargo check --target aarch64-apple-darwin --lib --features cocoa` (works from any host; details in the `macos-verify` skill)
+- Screenshot & gallery verification: `python scripts/update_screenshot_gallery.py --verify`
 
 ## Verified GTK4 mappings (from `crates/native-gui-gtk/src/lib.rs`)
 
