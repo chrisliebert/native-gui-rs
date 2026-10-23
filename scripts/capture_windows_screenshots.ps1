@@ -863,16 +863,12 @@ foreach ($ex in $TargetExamples) {
                 $screenCopyOk = $false
                 try {
                     $graphics.CopyFromScreen($extRect.Left, $extRect.Top, 0, 0, (New-Object System.Drawing.Size $width, $height))
-                    $isUniform = Test-UniformBitmap $bmp
-                    $screenCopyOk = -not $isUniform
-                    Write-Host "  [DEBUG] CopyFromScreen succeeded, isUniform=$isUniform"
+                    $screenCopyOk = -not (Test-UniformBitmap $bmp)
                 }
                 catch {
-                    Write-Host "  [DEBUG] CopyFromScreen threw: $($_.Exception.Message)"
                     $screenCopyOk = $false
                 }
                 $graphics.Dispose()
-                Write-Host "  [DEBUG] screenCopyOk=$screenCopyOk, extRect=($($extRect.Left), $($extRect.Top), $width, $height)"
 
                 if (-not $screenCopyOk) {
                     # Copying failed (locked or fully occluded screen); render
