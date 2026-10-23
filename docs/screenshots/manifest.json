@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-23T04:48:43.134071+00:00",
+  "last_updated": "2026-10-23T04:51:00.363195+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -751,7 +751,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_keyboard.png",
-          "size_bytes": 25635
+          "size_bytes": 23101
         },
         "macos": {
           "status": "captured",
