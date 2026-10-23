@@ -35,7 +35,32 @@ import time
 
 PROTOCOL_VERSION = "2025-06-18"
 SERVER_NAME = "native-gui-mcp"
-READ_TIMEOUT = 120.0
+STARTUP_TIMEOUT = 300.0
+READ_TIMEOUT = 60.0
+
+
+def resolve_binary(binary: str | None) -> str | None:
+    if binary:
+        return binary
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    target_dir = os.environ.get("CARGO_TARGET_DIR", os.path.join(repo_root, "target"))
+    exe_name = "native-gui-mcp.exe" if os.name == "nt" else "native-gui-mcp"
+    candidate = os.path.join(target_dir, "debug", exe_name)
+    if os.path.isfile(candidate):
+        bin_mtime = os.path.getmtime(candidate)
+        mcp_dir = os.path.join(repo_root, "tools", "mcp")
+        stale = False
+        for root, _, files in os.walk(mcp_dir):
+            for file in files:
+                if file.endswith((".rs", ".toml")):
+                    if os.path.getmtime(os.path.join(root, file)) > bin_mtime:
+                        stale = True
+                        break
+            if stale:
+                break
+        if not stale:
+            return candidate
+    return None
 
 
 class Smoke:
@@ -115,11 +140,13 @@ def send(process: subprocess.Popen, message: dict) -> None:
     process.stdin.flush()
 
 
-def receive(smoke: Smoke, lines: "queue.Queue", name: str) -> dict | None:
+def receive(
+    smoke: Smoke, lines: "queue.Queue", name: str, timeout: float = READ_TIMEOUT
+) -> dict | None:
     try:
-        line = lines.get(timeout=READ_TIMEOUT)
+        line = lines.get(timeout=timeout)
     except queue.Empty:
-        smoke.check(name, False, f"no response within {READ_TIMEOUT:.0f}s")
+        smoke.check(name, False, f"no response within {timeout:.0f}s")
         return None
     if line is None:
         smoke.check(name, False, "server closed stdout early")
@@ -190,7 +217,7 @@ def run_backlog_round_trip(smoke: Smoke, binary: str | None) -> None:
                     "params": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {}},
                 },
             )
-            receive(smoke, lines, "scratch initialize responds")
+            receive(smoke, lines, "scratch initialize responds", timeout=STARTUP_TIMEOUT)
             send(process, {"jsonrpc": "2.0", "method": "notifications/initialized"})
 
             validate = call_tool(
@@ -297,7 +324,8 @@ def main() -> int:
     args = parser.parse_args()
 
     smoke = Smoke()
-    process = spawn(args.binary)
+    binary = resolve_binary(args.binary)
+    process = spawn(binary)
     lines = start_reader(process)
 
     try:
@@ -315,7 +343,7 @@ def main() -> int:
                 },
             },
         )
-        response = receive(smoke, lines, "initialize responds")
+        response = receive(smoke, lines, "initialize responds", timeout=STARTUP_TIMEOUT)
         if response is not None:
             result = response.get("result", {})
             smoke.check(
@@ -509,7 +537,7 @@ def main() -> int:
             )
 
         # 7. Serialized backlog tools against a scratch repository.
-        run_backlog_round_trip(smoke, args.binary)
+        run_backlog_round_trip(smoke, binary)
 
         # 8. EOF shutdown: closing stdin must end the server cleanly.
         assert process.stdin is not None
