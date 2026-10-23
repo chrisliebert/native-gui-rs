@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-23T19:35:31.097274+00:00",
+  "last_updated": "2026-10-23T19:50:52.378140+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -479,7 +479,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_event_dispatch.png",
-          "size_bytes": 10198
+          "size_bytes": 10169
         },
         "macos": {
           "status": "captured",
