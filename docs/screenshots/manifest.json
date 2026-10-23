@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-23T19:50:52.378140+00:00",
+  "last_updated": "2026-10-23T19:53:59.518551+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -819,7 +819,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_markdown_editor.png",
-          "size_bytes": 13368
+          "size_bytes": 51783
         },
         "macos": {
           "status": "captured",
@@ -1159,7 +1159,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_sqlite_explorer.png",
-          "size_bytes": 83547
+          "size_bytes": 83562
         },
         "macos": {
           "status": "captured",
