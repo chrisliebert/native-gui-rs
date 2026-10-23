@@ -69,19 +69,22 @@ Never conduct an audit purely on theoretical abstractions. Gather empirical grou
 1. **L0/L1:** `cargo check --all-targets`, `cargo test --lib` (verify unit test counts and pass rates).
 2. **L2:** `cargo test --tests` (verify functional scenarios and layout regression suites like `apps/native-gui-examples/tests/dialog_layout_regression.rs`).
 3. **L3:** Native platform test passes (`cargo test --features <backend> --lib`).
-4. **L4 / Visual Assets:** Run `python scripts/update_screenshot_gallery.py --verify` and review stored PNGs across `docs/screenshots/<platform>/` for visual defects (blank controls, overlapping labels, missing native affordances).
+4. **L4 / Visual Assets:** Run `python scripts/update_screenshot_gallery.py --verify` and review stored PNGs across `docs/screenshots/<platform>/`. Conduct side-by-side cross-platform visual comparisons (Win32 vs GTK4 vs Cocoa). Apply the discriminator from `gallery-review`:
+   - Distinguish **True Platform Differences** (native HIG button styling, system font metrics, window chrome, native control affordances) from **Layout Glitches / Parity Bugs** (clipped text descenders, crushed 0px heights, dead zones, unpainted gutters, missing child widgets).
 
 ### Step 3: Synthesize the Defect Taxonomy
 Group discovered defects into a structured taxonomy:
-- *Container Frame Degeneracy:* Nested containers, coordinate flipping (`isFlipped`), subview recursion.
+- *Container Frame Degeneracy & Layout Glitches:* Nested containers, coordinate flipping (`isFlipped`), subview recursion, unpainted gutters, and cross-platform geometry collapses.
 - *Complex Control Realization:* Compound controls (e.g. SpinBox stepper + text field), scroll enclosures (`NSScrollView` `documentView` sizing), layer-backing (`wantsLayer`).
-- *Visual Affordance & Asset Pipeline Gaps:* Missing link styling, corrupt/blank screenshot captures, missing vector icons.
+- *Visual Affordance & Asset Pipeline Gaps:* Missing link styling, corrupt/blank screenshot captures, missing vector icons, checkbox/radio dot rendering failures.
+- *Cross-Platform Visual Disparity:* Divergences between platform captures that cannot be justified by native HIG conventions (e.g., clipped label descenders on Cocoa while Win32 renders full bounds, keypad column truncation on GTK).
 - *Hardware Isolation:* GPU surface bridges (Vulkan, Metal, DirectComposition).
 
 ### Step 4: Adversarial Cross-Examination
 Construct realistic, probing dialogue between the candidate working group and the synthetic examination board personas:
-- Have each professor press the candidate on an unproven assumption, empirical visual bug, or concurrency edge case.
+- Have each professor press the candidate on an unproven assumption, empirical visual bug, cross-platform visual disparity, or concurrency edge case.
 - Demand that the candidate provide both the **root cause mechanism** and the **mathematical/architectural justification**.
+- Interrogate whether visual differences are genuine platform affordances or unhandled layout engine regressions.
 
 ### Step 5: Mathematical Formalization & Rebuttal
 Express the architecture and the reflow calculus using clean LaTeX/KaTeX:
@@ -96,11 +99,12 @@ Translate every finding into a concrete remediation plan:
 1. **Prioritize Phases:**
    - Phase 1: Layout & Recursive Propagation (P1)
    - Phase 2: Composite Controls & Enclosures (P1)
-   - Phase 3: Affordances & Asset Resilience (P1/P2)
+   - Phase 3: Affordances, Cross-Platform Visual Parity & Asset Resilience (P1/P2)
    - Phase 4: Formal Safety, Monograph & Claim Ledger Synchronization (P2)
 2. **Construct Detailed Work Orders:**
    - Specify target files (`crates/native-gui-*/src/...`, `apps/native-gui-examples/examples/...`, `crates/native-gui/tests/...`).
-   - Specify concrete code actions (e.g. override `isFlipped`, recurse `apply_frame`, set `clipView.bounds`).
+   - Specify concrete code actions (e.g. override `isFlipped`, recurse `apply_frame`, set `clipView.bounds`, adjust intrinsic height for font descenders).
+   - Reference exact screenshot paths for evidence and peer comparison.
    - Define unambiguous, measurable success criteria.
 3. **File Rows in `docs/backlog.md`:**
    - Follow the 8-cell table format strictly:

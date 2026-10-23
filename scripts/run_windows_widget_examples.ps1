@@ -32,6 +32,11 @@ function Stop-LaunchedExamples {
 $TargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
 if (-not [System.IO.Path]::IsPathRooted($TargetDir)) { $TargetDir = Join-Path $RootDir $TargetDir }
 
+# B-1297: bound headless execution so unmonitored test runs never block indefinitely (RUNNER-004)
+if ([string]::IsNullOrEmpty($env:NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS)) {
+    $env:NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS = '3000'
+}
+
 $examples = @(
   'gui_widget_window'
   'gui_widget_container'

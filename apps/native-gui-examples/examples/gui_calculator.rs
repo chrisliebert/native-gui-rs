@@ -123,10 +123,13 @@ fn add_button_row(
     theme: &Theme,
 ) {
     let gap = theme.spacing.sm as f32;
-    let mut row_node = Container::horizontal().gap(gap, gap).flex_grow(1.0);
+    let mut row_node = Container::horizontal()
+        .percent_size(1.0, 1.0)
+        .gap(gap, gap)
+        .flex_grow(1.0);
     let row_id = ui.render(&mut row_node).expect("row should render");
     ui.attach(parent, row_id).expect("row should attach");
-    let _ = ui.set_min_size(row_id, 286, 36);
+    let _ = ui.set_min_size(row_id, 388, 36);
 
     for &(label, token, width) in buttons {
         let mut btn_id = WidgetId(0);
@@ -170,12 +173,12 @@ fn main() {
     let mut keypad_id = WidgetId(0);
 
     let mut app = Window::new("Calculator")
-        .size(318.0, 322.0)
+        .size(420.0, 340.0)
         .bind_id(&mut window_id)
         .bg_color(chrome)
         .child(
             Container::vertical()
-                .size(286.0, 274.0)
+                .size(388.0, 292.0)
                 .percent_size(1.0, 1.0)
                 .padding(spacing.lg as f32)
                 .gap(spacing.md as f32, spacing.md as f32)
@@ -202,6 +205,7 @@ fn main() {
                 .child(
                     Container::vertical()
                         .bind_id(&mut keypad_id)
+                        .percent_size(1.0, 1.0)
                         .flex_grow(0.7)
                         .gap(spacing.md as f32, spacing.md as f32)
                         .bg_color(chrome),
@@ -211,9 +215,9 @@ fn main() {
     ui.render(&mut app)
         .expect("failed to render declarative UI");
 
-    let _ = ui.set_min_size(display_id, 286, 48);
-    let _ = ui.set_min_size(status_id, 286, 20);
-    let _ = ui.set_min_size(keypad_id, 286, 168);
+    let _ = ui.set_min_size(display_id, 388, 48);
+    let _ = ui.set_min_size(status_id, 388, 20);
+    let _ = ui.set_min_size(keypad_id, 388, 168);
 
     // Heading typography from the theme scale (portable `FontSize`
     // override; per-widget padding stays out - typed Win32/Cocoa refusal).
@@ -314,8 +318,8 @@ fn main() {
     })
     .expect("register close callback");
 
-    ui.set_size(window_id, 318, 322).unwrap();
-    ui.compute_layout(window_id, 318.0, 322.0).unwrap();
+    ui.set_size(window_id, 420, 340).unwrap();
+    ui.compute_layout(window_id, 420.0, 340.0).unwrap();
     ui.show(window_id).expect("show window");
     // Library-managed resize: `dispatch_events` recomputes the layout whenever
     // the window is resized. No manual resize plumbing.
@@ -326,7 +330,7 @@ fn main() {
     let mut copy_requested = false;
     let mut paste_requested = false;
     let mut scientific_mode = true;
-    let mut window_size: (i32, i32) = (318, 322);
+    let mut window_size: (i32, i32) = (420, 340);
 
     // B-442: a capture/smoke runner can bound this run with
     // NATIVE_GUI_CALCULATOR_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
