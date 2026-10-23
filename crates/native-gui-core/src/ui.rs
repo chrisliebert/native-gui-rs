@@ -6316,6 +6316,11 @@ impl<B: Backend> Ui<B> {
     pub fn add_layout_root(&mut self, window_id: WidgetId) -> GuiResult<()> {
         self.ensure_window(window_id, WidgetProperty::LayoutRoot)?;
         self.layout_roots.insert(window_id);
+        if let Some((w, h)) = self.widgets.get(&window_id).and_then(|spec| spec.size) {
+            self.layout_root_sizes
+                .insert(window_id, (w as f32, h as f32));
+            self.invalidate_layout(window_id);
+        }
         Ok(())
     }
 

@@ -163,7 +163,9 @@ fn set_web_capture_ready() {
         )),
     ),
 )))]
-fn announce_capture_ready_now(_ui: &mut Ui<NativeBackend>) {}
+fn announce_capture_ready_now(ui: &mut Ui<NativeBackend>) {
+    ui.flush_layout_roots();
+}
 
 /// Selects the GPU degradation policy for this lane.
 ///
