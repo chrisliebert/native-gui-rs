@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-23T16:54:34.911059+00:00",
+  "last_updated": "2026-10-23T18:59:31.529571+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -207,7 +207,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_calculator.png",
-          "size_bytes": 12964
+          "size_bytes": 12230
         },
         "macos": {
           "status": "captured",
@@ -377,7 +377,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_dialog_confirm.png",
-          "size_bytes": 11026
+          "size_bytes": 11676
         },
         "macos": {
           "status": "captured",
@@ -751,7 +751,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_keyboard.png",
-          "size_bytes": 60186
+          "size_bytes": 63724
         },
         "macos": {
           "status": "captured",

@@ -77,7 +77,7 @@ fn main() {
         .expect("container should grow");
 
     ui.set_layout_root(window).expect("layout root");
-    ui.set_size(window, 800, 160).expect("window size");
+    ui.set_size(window, 920, 160).expect("window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("run event loop");
 }
