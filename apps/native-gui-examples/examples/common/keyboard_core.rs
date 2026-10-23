@@ -67,6 +67,7 @@ impl KeyboardDemo {
             WidgetKind::Window,
             Some("Keyboard & IME — key/char ordering (CAP-002c)"),
         )?;
+        ui.set_layout_root(window)?;
         ui.set_size(window, 800, 600)?;
 
         let root = ui.create(WidgetKind::Container, None)?;

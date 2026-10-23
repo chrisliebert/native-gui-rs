@@ -63,6 +63,7 @@ fn main() {
     demo.render(&mut ui).expect("initial render");
     ui.set_layout_root(demo.widgets.window)
         .expect("register layout root");
+    ui.flush_layout_roots();
     ui.show(demo.widgets.window).expect("show window");
 
     // Focus the typing target up front: its FocusChanged event is the first
