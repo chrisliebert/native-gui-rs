@@ -129,6 +129,9 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     let help = ui.add_submenu(menu_bar, "Help")?;
     let mi_about = ui.add_menu_item(help, "About Calendar Planner")?;
     ui.attach_menu_to_window(window, menu_bar)?;
+    // B-878 / B-1303: re-apply size after attaching menu so the client area
+    // is not reduced by the menu bar height on Win32.
+    ui.set_size(window, 640, 460)?;
 
     let menu = PlannerMenuIds {
         mi_save,

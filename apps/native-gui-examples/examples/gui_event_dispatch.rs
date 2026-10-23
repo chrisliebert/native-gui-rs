@@ -46,7 +46,7 @@ fn main() {
     let mut checkbox = WidgetId(0);
     let mut combo_box = WidgetId(0);
     let mut app = Window::new("Event dispatch example")
-        .size(620.0, 280.0)
+        .size(620.0, 340.0)
         .child(
             Container::vertical()
                 .percent_size(1.0, 1.0)
@@ -59,6 +59,7 @@ fn main() {
                 )
                 .child(
                     Container::horizontal()
+                        .min_size(584.0, 32.0)
                         .gap(12.0, 0.0)
                         .child(
                             Button::new("Click me")
@@ -78,8 +79,8 @@ fn main() {
                 ),
         );
     let window = ui.render(&mut app).expect("render example window");
-    ui.set_size(window, 620, 280).expect("size example window");
-    ui.compute_layout(window, 620.0, 280.0)
+    ui.set_size(window, 620, 340).expect("size example window");
+    ui.compute_layout(window, 620.0, 340.0)
         .expect("layout example window");
 
     ui.on_window_resize(window, |width, height| {
