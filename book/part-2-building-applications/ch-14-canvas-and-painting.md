@@ -221,7 +221,7 @@ match ui.vulkan_canvas_handle(canvas)? {
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
-| [![Vulkan paint surface on Windows Win32](../../docs/screenshots/windows/demos/gui_gpu_paint.png)](../../docs/screenshots/windows/demos/gui_gpu_paint.png)<br><sub>Win32 Vulkan</sub> | [![Vulkan paint surface on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_gpu_paint.png)](../../docs/screenshots/macos/widgets/gui_gpu_paint.png)<br><sub>Cocoa Metal</sub> | [![Vulkan paint surface on Linux GTK4](../../docs/screenshots/linux/demos/gui_gpu_paint.png)](../../docs/screenshots/linux/demos/gui_gpu_paint.png)<br><sub>GTK4 Vulkan</sub> |
+| [![Vulkan paint surface on Windows Win32](../../docs/screenshots/windows/demos/gui_gpu_paint.png)](../../docs/screenshots/windows/demos/gui_gpu_paint.png)<br><sub>Win32 Vulkan</sub> | [![Vulkan paint surface on macOS Cocoa](../../docs/screenshots/macos/demos/gui_gpu_paint.png)](../../docs/screenshots/macos/demos/gui_gpu_paint.png)<br><sub>Cocoa Metal</sub> | [![Vulkan paint surface on Linux GTK4](../../docs/screenshots/linux/demos/gui_gpu_paint.png)](../../docs/screenshots/linux/demos/gui_gpu_paint.png)<br><sub>GTK4 Vulkan</sub> |
 
 *Figure 14.3: High-performance GPU canvas across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_gpu_paint).*
 

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-18T07:16:08.267897+00:00",
+  "last_updated": "2026-10-23T03:44:58.019221+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -653,7 +653,7 @@
         },
         "macos": {
           "status": "captured",
-          "path": "screenshots/macos/widgets/gui_gpu_paint.png",
+          "path": "screenshots/macos/demos/gui_gpu_paint.png",
           "size_bytes": 102923
         },
         "linux": {
