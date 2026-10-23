@@ -24155,6 +24155,102 @@ mod tests {
         ui.remove(window).ok();
     }
 
+    /// Runtime evidence for B-1286 (THEME-005): Win32 dark theme attaches dark
+    /// background brush to `Container`, dispatches `LVM_SETBKCOLOR` and
+    /// `LVM_SETTEXTCOLOR` to `SysListView32`, and styles `DataGrid` custom cell
+    /// paint with theme background, text, and border colors.
+    #[test]
+    fn theme_application_styles_container_syslistview_and_datagrid() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiThemeB1286Smoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("B-1286 smoke"))
+            .expect("window");
+        let container = ui
+            .create(WidgetKind::Container, None)
+            .expect("container");
+        let list = ui
+            .create(WidgetKind::ListView, None)
+            .expect("list");
+        let grid = ui
+            .create(WidgetKind::DataGrid, None)
+            .expect("grid");
+
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, list).expect("attach list");
+        ui.attach(container, grid).expect("attach grid");
+
+        // Set columns to swap list to SysListView32 (B-562)
+        ui.set_list_columns(list, &[ColumnSpec::new("Name").with_width(120)])
+            .expect("columns");
+
+        let container_hwnd = ui.backend().widgets.get(&container).expect("container").hwnd;
+        let list_hwnd = ui.backend().widgets.get(&list).expect("list").hwnd;
+        let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
+
+        let dark = native_gui_core::Theme::dark();
+        ui.set_theme_mode(ThemeMode::Dark).expect("apply dark theme");
+
+        // SAFETY: HWNDs are live on the UI thread and properties/messages obey Win32 ABI.
+        unsafe {
+            assert!(
+                !GetPropW(container_hwnd, w!("NATIVE_GUI_BG_BRUSH")).0.is_null(),
+                "themed container must carry a background fill brush"
+            );
+            assert_eq!(
+                read_color_prop(container_hwnd, w!("NATIVE_GUI_BG_COLOR")),
+                Some(colorref(dark.colors.background)),
+                "container background color matches theme background"
+            );
+
+            // SysListView32 responds to LVM_GETBKCOLOR (0x1000) and LVM_GETTEXTCOLOR (0x1023)
+            const LVM_GETBKCOLOR: u32 = 0x1000;
+            const LVM_GETTEXTCOLOR: u32 = 0x1023;
+            let bk = SendMessageW(list_hwnd, LVM_GETBKCOLOR, Some(WPARAM(0)), Some(LPARAM(0))).0 as u32;
+            let fg = SendMessageW(list_hwnd, LVM_GETTEXTCOLOR, Some(WPARAM(0)), Some(LPARAM(0))).0 as u32;
+            assert_eq!(
+                COLORREF(bk),
+                colorref(dark.colors.surface),
+                "SysListView32 background color reflects theme surface"
+            );
+            assert_eq!(
+                COLORREF(fg),
+                colorref(dark.colors.text),
+                "SysListView32 text color reflects theme text"
+            );
+
+            // DataGrid dark theme properties
+            assert!(
+                !GetPropW(grid_hwnd, w!("NATIVE_GUI_DARK_MODE")).0.is_null(),
+                "DataGrid records dark mode property"
+            );
+            assert_eq!(
+                read_color_prop(grid_hwnd, w!("NATIVE_GUI_BG_COLOR")),
+                Some(colorref(dark.colors.background)),
+                "DataGrid background color matches theme background"
+            );
+            assert_eq!(
+                read_color_prop(grid_hwnd, w!("NATIVE_GUI_FG_COLOR")),
+                Some(colorref(dark.colors.text)),
+                "DataGrid foreground color matches theme text"
+            );
+            assert_eq!(
+                read_color_prop(grid_hwnd, w!("NATIVE_GUI_SURFACE_COLOR")),
+                Some(colorref(dark.colors.surface)),
+                "DataGrid surface color matches theme surface"
+            );
+            assert_eq!(
+                read_color_prop(grid_hwnd, w!("NATIVE_GUI_BORDER_COLOR")),
+                Some(colorref(dark.colors.border)),
+                "DataGrid border color matches theme border"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
     /// Runtime evidence for B-231: the backend advertises system detection and
     /// change events, `system_theme_mode` resolves the Windows app theme from
     /// the registry (matching a direct probe), and a `WM_SETTINGCHANGE`
