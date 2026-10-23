@@ -1006,6 +1006,9 @@ impl<B: Backend> App<B> for MarkPad {
             ui.add_menu_item_with_shortcut(help_menu, "About Markdown Editor", Some("F1"))?;
 
         ui.attach_menu_to_window(window, menu_bar)?;
+        // B-878 / B-1303: re-apply size after attaching menu so the client area
+        // is not reduced by the menu bar height on Win32.
+        ui.set_size(window, 960, 640)?;
 
         // A lane without close interception (TUI/Web) degrades to a direct
         // close; the typed unsupported capability must not abort the app

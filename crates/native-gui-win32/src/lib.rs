@@ -7125,8 +7125,45 @@ impl Backend for Win32Backend {
 
         // SAFETY: The HMENU belongs to the live window/menu tree on the UI thread; item strings outlive synchronous menu calls and handles are detached before destruction.
         unsafe {
+            let mut client_rect = RECT::default();
+            let has_client = GetClientRect(window.hwnd, &mut client_rect).is_ok()
+                && (client_rect.right > client_rect.left && client_rect.bottom > client_rect.top);
+
             SetMenu(window.hwnd, Some(*menu)).map_err(|e| GuiError::Backend(e.to_string()))?;
             DrawMenuBar(window.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
+
+            if has_client {
+                let width = client_rect.right - client_rect.left;
+                let height = client_rect.bottom - client_rect.top;
+                let mut rect = RECT {
+                    left: 0,
+                    top: 0,
+                    right: width,
+                    bottom: height,
+                };
+                let style = WINDOW_STYLE(GetWindowLongPtrW(window.hwnd, GWL_STYLE) as u32);
+                let ex_style =
+                    WINDOW_EX_STYLE(GetWindowLongPtrW(window.hwnd, GWL_EXSTYLE) as u32);
+                let _ = AdjustWindowRectEx(&mut rect, style, true, ex_style);
+                let needed_w = rect.right - rect.left;
+                let needed_h = rect.bottom - rect.top;
+                let mut win_rect = RECT::default();
+                if GetWindowRect(window.hwnd, &mut win_rect).is_ok() {
+                    let cur_w = win_rect.right - win_rect.left;
+                    let cur_h = win_rect.bottom - win_rect.top;
+                    if cur_h < needed_h || cur_w < needed_w {
+                        let _ = SetWindowPos(
+                            window.hwnd,
+                            None,
+                            0,
+                            0,
+                            needed_w.max(cur_w),
+                            needed_h.max(cur_h),
+                            SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOZORDER,
+                        );
+                    }
+                }
+            }
         }
 
         Ok(())
