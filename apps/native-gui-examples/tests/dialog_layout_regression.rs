@@ -1848,3 +1848,77 @@ fn test_calculator_app_layout() {
     let verifier = LayoutVerifier::new();
     let _report = verifier.assert_valid(&ui, window_id);
 }
+
+#[test]
+fn test_event_dispatch_action_row_layout() {
+    use native_gui::declarative::{
+        Button as DeclButton, Checkbox as DeclCheckbox, ComboBox as DeclComboBox, Container,
+        DeclarativeUi, TextArea, Window,
+    };
+    use native_gui::{Ui, WidgetId};
+
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let mut window_id = WidgetId(0);
+    let mut input_id = WidgetId(0);
+    let mut button_id = WidgetId(0);
+    let mut checkbox_id = WidgetId(0);
+    let mut combo_id = WidgetId(0);
+
+    let mut app = Window::new("Event dispatch example")
+        .bind_id(&mut window_id)
+        .size(620.0, 340.0)
+        .child(
+            Container::vertical()
+                .percent_size(1.0, 1.0)
+                .padding(18.0)
+                .gap(0.0, 12.0)
+                .child(
+                    TextArea::new("type here\nsecond line")
+                        .flex_grow(1.0)
+                        .bind_id(&mut input_id),
+                )
+                .child(
+                    Container::horizontal()
+                        .min_size(584.0, 32.0)
+                        .gap(12.0, 0.0)
+                        .child(
+                            DeclButton::new("Click me")
+                                .size(110.0, 32.0)
+                                .bind_id(&mut button_id),
+                        )
+                        .child(
+                            DeclCheckbox::new("Enable")
+                                .size(140.0, 32.0)
+                                .bind_id(&mut checkbox_id),
+                        )
+                        .child(
+                            DeclComboBox::new("Alpha|Beta|Gamma")
+                                .size(220.0, 32.0)
+                                .bind_id(&mut combo_id),
+                        ),
+                ),
+        );
+
+    ui.render(&mut app).expect("render declarative UI");
+    ui.set_size(window_id, 620, 340).unwrap();
+    ui.compute_layout(window_id, 620.0, 340.0).unwrap();
+
+    let verifier = LayoutVerifier::new();
+    let report = verifier.assert_valid(&ui, window_id);
+    assert!(report.is_valid());
+
+    let btn_rect = verifier.rect_of(&ui, button_id).expect("button rect");
+    let chk_rect = verifier.rect_of(&ui, checkbox_id).expect("checkbox rect");
+    let cmb_rect = verifier.rect_of(&ui, combo_id).expect("combo rect");
+
+    // Assert action row has full 32px height and stays within window bounds with at least 18px padding.
+    assert_eq!(btn_rect.height, 32);
+    assert_eq!(chk_rect.height, 32);
+    assert_eq!(cmb_rect.height, 32);
+    assert!(btn_rect.bottom() <= 340 - 18, "button bottom {} must be <= 322", btn_rect.bottom());
+    assert!(chk_rect.bottom() <= 340 - 18, "checkbox bottom {} must be <= 322", chk_rect.bottom());
+    assert!(cmb_rect.bottom() <= 340 - 18, "combo bottom {} must be <= 322", cmb_rect.bottom());
+}
+

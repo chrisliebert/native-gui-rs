@@ -1516,6 +1516,9 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     let help = ui.add_submenu(menu_bar, "Help")?;
     let mi_about = ui.add_menu_item(help, "About Job Runner")?;
     ui.attach_menu_to_window(window, menu_bar)?;
+    // B-878 / B-1303: re-apply size after attaching menu so the client area
+    // is not reduced by the menu bar height on Win32.
+    ui.set_size(window, 1040, 680)?;
 
     let menu = JobRunnerMenuIds {
         mi_new_job,
