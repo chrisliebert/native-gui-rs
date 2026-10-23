@@ -185,6 +185,43 @@ The bootstrap is small enough to describe completely. In `crates/native-gui/src/
 4. **Exits** when the window closes or `update` returns `AppFlow::Exit`, then calls
    **`App::finish`** for teardown — the natural home for final saves.
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Main as "main()"
+    participant Run as "app::run(&str, App)"
+    participant Backend as "Backend Engine (Win32 / GTK4 / Cocoa)"
+    participant App as "Counter (App<B>)"
+    participant Ui as "Ui<B> Context"
+    participant OS as "OS Window Subsystem"
+
+    Main->>Run: app::run("Counter", counter)
+    Run->>Backend: Backend::new() [selects platform lane]
+    Run->>Ui: Ui::new(backend)
+    Run->>App: build(&mut ui)
+    App->>Ui: ui.create(WidgetKind::Window, "Counter")
+    Ui->>Backend: create_window(...)
+    Backend->>OS: CreateWindowExW / gtk_application_window_new / NSWindow init
+    App->>Ui: ui.create(Button) & ui.attach(...)
+    App-->>Run: return Ok(window_id)
+    Run->>Ui: ui.show(window_id)
+    Ui->>OS: ShowWindow / gtk_widget_show / makeKeyAndOrderFront:
+    
+    loop Native Message Pump
+        OS->>Backend: Raw window message / signal
+        Backend->>Ui: dispatch_events() -> UiEvent
+        Ui->>App: update(&mut ui, event)
+        App->>Ui: ui.set_text(label, count)
+        Ui->>Backend: set_text(...)
+        Backend->>OS: SetWindowTextW / gtk_label_set_text / setStringValue:
+    end
+
+    OS->>Run: Window closed or AppFlow::Exit
+    Run->>App: finish(&mut ui)
+    Run-->>Main: return Ok(())
+```
+*Figure 3.3: The Native Control Bootstrap and Runloop Lifecycle: from `app::run` initialization through native control instantiation, layout-directed showing, message pump dispatch, and graceful teardown.*
+
 Two helpers expose the compile-time choice to your own code, without duplicating the
 `cfg!` logic:
 
@@ -222,8 +259,8 @@ pub enum GuiError {
   the name identifies the operation.
 - `UnsupportedCapability(name)` — the operation is valid, but this backend does not
   implement it; degradation is expected and explicit. A lane that cannot honor a
-    request never silently ignores it — this variant is the whole
-    refusal mechanism in one line.
+  request never silently ignores it — this variant is the whole
+  refusal mechanism in one line.
 - `Backend(message)` — a platform call failed; the backend supplies context.
 
 Because `GuiError` implements `std::error::Error` and `main` may return

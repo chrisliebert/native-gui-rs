@@ -67,6 +67,38 @@ lifecycle across toolkits whose idioms differ.
 
 **Defining trait:** the OS renders; the library translates.
 
+```mermaid
+flowchart TD
+    subgraph F1["Family 1: Webview Shells (Tauri, Electron)"]
+        direction TB
+        A1["Rust App Logic"] <-->|"IPC JSON Bridge"| B1["Browser Engine (WebView2, Chromium)"]
+        B1 --> C1["DOM Tree & CSS Cascade"]
+        C1 --> D1["Browser Compositor / WebGL"]
+    end
+
+    subgraph F2["Family 2: Immediate-Mode (egui)"]
+        direction TB
+        A2["Rust App Logic"] -->|"Frame Loop (~60 Hz)"| B2["Immediate Calls ui.button()"]
+        B2 --> C2["Tessellation Engine (Vertex Mesh)"]
+        C2 --> D2["Direct GPU Paint (wgpu, glow)"]
+    end
+
+    subgraph F3["Family 3: Retained Custom Renderers (iced, Slint)"]
+        direction TB
+        A3["Rust App Logic & Messages"] --> B3["Retained Virtual Widget Tree"]
+        B3 --> C3["Custom Layout & Style Solver"]
+        C3 --> D3["Framework Vector Rasterizer"]
+    end
+
+    subgraph F4["Family 4: Native Controls (Native GUI)"]
+        direction TB
+        A4["Rust App Logic & Signals"] --> B4["Shared Model (Ui, WidgetSpec)"]
+        B4 -->|"Zero-Cost Trait Seam"| C4["Native Backend Adapters"]
+        C4 --> D4["Genuine OS Controls (HWND, GtkWidget, NSView)"]
+    end
+```
+*Figure 2.1: The Rust GUI Paradigm Spectrum: comparison of runtime pipelines and OS boundaries across Webview shells, Immediate-mode GPU painters, Retained custom scene graphs, and genuine native controls.*
+
 ## Where Native GUI sits
 
 `Native GUI` is a Family 4 library with an unusual commitment: the vocabulary and
@@ -88,7 +120,7 @@ Concretely, the library occupies this position:
 | Platform parity | Tracked per-widget in a live matrix with test levels `L0–L4` |
 
 [![Architectural comparison: one shared model dispatching to native backends](../../docs/screenshots/blog/architecture-diagram.png)](../../docs/screenshots/blog/architecture-diagram.png)
-*Figure 2.1: The Native GUI architecture: one shared, backend-agnostic model compiling down to native Win32, GTK4, Cocoa, and headless Mock backends (blog/architecture-diagram).*
+*Figure 2.2: The Native GUI architecture: one shared, backend-agnostic model compiling down to native Win32, GTK4, Cocoa, and headless Mock backends (blog/architecture-diagram).*
 
 Two consequences deserve emphasis because they shape how you will write code.
 

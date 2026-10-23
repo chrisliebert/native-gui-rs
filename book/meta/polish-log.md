@@ -2,6 +2,48 @@
 
 ## Maintenance updates
 
+### Enhance book with rich architectural and quantitative visualizations (2026-10-23 UTC)
+
+Trigger: Visual enrichment and pedagogical upgrade across foundations and performance chapters.
+
+- **Rust GUI Paradigm Spectrum (Chapter 2, `book/part-1-foundations/ch-02-rust-gui-landscape.md`):** Added Figure 2.1 (Mermaid flowchart) illustrating the four competing architectural paradigms in the Rust GUI ecosystem: Webview shells (Tauri, Electron), Immediate-mode GPU painters (egui), Retained custom scene graphs (iced, Slint), and genuine Native Control wrappers (Native GUI); renumbered Figure 2.1 to Figure 2.2 preserving strict monotonic figure sequence.
+- **Native Control Bootstrap & Runloop Lifecycle (Chapter 3, `book/part-1-foundations/ch-03-hello-window.md`):** Added Figure 3.3 (Mermaid sequence diagram) detailing the full runtime lifecycle from `app::run` initialization through backend platform selection, widget instantiation, layout calculation, showing, native message pump dispatch, and graceful exit teardown.
+- **Quantitative Benchmark Visualizations (`docs/visualizations/`):**
+  - Created `docs/visualizations/process-memory-breakdown.svg`: High-resolution vector chart comparing single-process whole-process working set, private commit, and multi-process tree totals across Native GUI (16.34 MiB WS / 2.44 MiB private), Tauri, egui, iced, and Electron (105.12 MiB main / 315.36 MiB process tree floor).
+  - Created `docs/visualizations/benchmark-budget-headroom.svg`: High-resolution vector chart visualizing PRD Section 8.3 CI budgets versus measured nanosecond execution on 10,000-node trees, demonstrating 1,078x to 40,984x headroom.
+- **Ledger Updates (`book/meta/OUTLINE.md`, `book/meta/polish-log.md`):** Refreshed chapter page counts in `OUTLINE.md` (Chapter 2: 6.1 pp, Chapter 3: 7.1 pp; total book 140,886 words ≈ 469.6 pp).
+- **Files touched:**
+  - `docs/visualizations/process-memory-breakdown.svg`
+  - `docs/visualizations/benchmark-budget-headroom.svg`
+  - `book/part-1-foundations/ch-02-rust-gui-landscape.md`
+  - `book/part-1-foundations/ch-03-hello-window.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --pages`, `xml.etree.ElementTree` SVG XML validation.
+
+### Synchronize book with Wave 74 visual contract, formal bisimulation suites, and PDF build pipeline (2026-10-23 UTC)
+
+Trigger: B-1278 (row-delta differential and property bisimulation test suite), B-1279 (benchmark runner multi-process tree resource attribution on Windows/Linux), B-1288 (macOS `gui_gpu_paint` directory path reconciliation), and publication PDF build pipeline (`scripts/build_book_pdf.py`).
+
+- **Data Widgets & Keyed Row Deltas (Chapter 13, `book/part-2-building-applications/ch-13-data-widgets.md`):** Documented the formal differential and property bisimulation verification suite (`crates/native-gui-core/tests/row_delta_bisimulation.rs`) under B-1278, proving strict observational bisimulation between incremental delta splicing and full vector replacement across 10,000 pseudo-random mutations.
+- **Test Matrix & Formal Invariants (Chapter 24, `book/part-4-quality/ch-24-test-matrix.md`):** Formalized Invariant 5 (Observational Bisimulation of Incremental Row Deltas), updated the L2 evidence ladder to include property bisimulation testing, and updated the formal invariants summary and sources.
+- **Performance Benchmarks & Process Tree Accounting (Chapter 26, `book/part-4-quality/ch-26-performance.md`):** Added Section 4.1 detailing multi-process resource attribution under B-1279, documenting Windows Toolhelp32 snapshotting and Linux procfs/cgroups v2 child process tree aggregation in `scripts/benchmarks/runner/runner.py` with test fixtures in `crates/native-gui/tests/benchmarks/runner/test_runner.py`.
+- **Canvas & GPU Painting Path Parity (Chapter 14, `book/part-2-building-applications/ch-14-canvas-and-painting.md`):** Reconciled Figure 14.3 macOS Metal screenshot link to `docs/screenshots/macos/demos/gui_gpu_paint.png` matching Windows and Linux substrate layouts (B-1288).
+- **Book Maintenance & PDF Compilation (Appendix F, `book/appendices/ap-f-book-maintenance.md`):** Documented `scripts/build_book_pdf.py` in the moving parts table, added the "Publication PDF compilation" guide covering DevTools Protocol headless PDF generation, paged media CSS geometry, and break containment rules.
+- **Source Ledger & Metric Updates (`book/meta/SOURCES.md`, `book/meta/OUTLINE.md`):** Updated chapter mappings for Chapters 13, 24, 26, and Appendix F; refreshed word and page metrics in `OUTLINE.md` (total book: 140,578 words ≈ 468.6 pages across 56 files).
+- **Files touched:**
+  - `book/part-2-building-applications/ch-13-data-widgets.md`
+  - `book/part-2-building-applications/ch-14-canvas-and-painting.md`
+  - `book/part-4-quality/ch-24-test-matrix.md`
+  - `book/part-4-quality/ch-26-performance.md`
+  - `book/appendices/ap-f-book-maintenance.md`
+  - `book/meta/SOURCES.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+
+Verification: `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --pages`, `python scripts/check_mojibake.py` (0 issues), `python scripts/check_all.py` (26/26 passed).
+
 ### Eliminate orphan heading and intra-heading slicing across book PDF layout (2026-10-22 UTC)
 
 Trigger: User reported layout glitch showing sliced `## Bindings: zero-churn idle frames` orphan header immediately following Figure 7.2 comparison table at page boundary in generated book PDF.
