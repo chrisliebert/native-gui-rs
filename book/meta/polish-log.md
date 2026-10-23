@@ -2,6 +2,14 @@
 
 ## Maintenance updates
 
+### Headless runner bounded execution and cross-target example isolation (B-1297, B-1298, 2026-10-23 UTC)
+
+Trigger: Composite dev-cycle closeout (B-1297, B-1298) and adversarial defense (docs/defense/phd-defense-examination-2026-10-23c.md):
+- **Bounded headless runner execution (B-1297):** In `scripts/run_windows_widget_examples.ps1`, enforced a mandatory 3000ms default autoclose budget fallback (`$env:NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS = '3000'` when null or empty) ensuring all 52 widget examples execute and terminate deterministically in unconfigured shells without blocking on `Wait-Process`.
+- **Target-conditional compilation isolation:** Enforced `#[cfg(all(target_os = "windows", feature = "win32"))]` guards on Win32-specific example binaries (`apps/native-gui-examples/examples/test_window_size.rs`), ensuring off-Mac Darwin cross-compilation lanes (`cargo check --target aarch64-apple-darwin --examples --features cocoa`) remain completely clean.
+- **Backlog and monograph typographical hygiene (B-1298):** Corrected Wave 75 lane scope truncations in `docs/backlog.md` and verified clean backlog hygiene.
+- **Verification:** `powershell -File scripts/run_windows_widget_examples.ps1` (52/52 clean completions in pristine subshell), `cargo check --target aarch64-apple-darwin --examples --features cocoa` (clean, exit 0), `python scripts/check_book.py` (0 issues), `python scripts/check_backlog.py` (0 issues), `git diff --check` (clean).
+
 ### Enhance book with rich architectural and quantitative visualizations (2026-10-23 UTC)
 
 Trigger: Visual enrichment and pedagogical upgrade across foundations and performance chapters.

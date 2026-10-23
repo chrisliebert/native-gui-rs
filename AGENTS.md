@@ -52,6 +52,15 @@
 5. Tools already **save to disk** — do not ask the user to open dirty tabs.
 6. After tools, summarize paths changed and how to verify.
 
+## Visual inspection & cross-platform screenshot workflow
+- **Capture screenshots** when UI, widget, layout, or example code changes (`scripts/capture_windows_screenshots.ps1`, `scripts/capture_linux_screenshots.sh`, `scripts/capture_macos_screenshots.sh`).
+- **Analyze captures for layout glitches**: inspect for clipped descenders, crushed widget bounds (0px width/height), container collapse, dead-zone gutters, and missing child widgets.
+- **Cross-platform comparison**: compare captures against peer platforms in `docs/screenshots/<platform>/` (Win32, GTK4, Cocoa).
+- **Distinguish platform differences from bugs**:
+  - *True Platform Difference*: Native OS design language, HIG compliance, system font baselines (San Francisco vs Segoe UI vs Cantarell), window chrome (traffic lights vs caption buttons, global menu bar vs in-window menu bar), and native control affordances (macOS pill buttons, Win32 flat borders, GTK Adwaita curves). Preserve native fidelity.
+  - *Layout Glitch / Parity Bug*: Flexbox/container collapse, clipped descenders, missing native affordances (no dropdown arrow, missing radio dot), 0px element collapse, coordinate flips, unpainted gutters.
+- **Action**: Log any layout glitch or parity bug as an evidence-backed row in `docs/backlog.md` with screenshot paths and root causes; implement and fix when dispatchable on the active host.
+
 ## Efficiency
 - Read only what the task needs.
 - Ignore `node_modules`, `dist`, `build`, `target`, `.git`, venv folders.

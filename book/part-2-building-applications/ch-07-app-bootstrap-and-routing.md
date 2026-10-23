@@ -208,7 +208,7 @@ ordering contracts in Chapter 9.
 
 *Figure 7.2: Declarative UI application tree demonstrating typed routing and reactive bindings across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_declarative_demo).*
 
-## `Bindings`: zero-churn idle frames
+## Bindings: zero-churn idle frames
 
 Every `Ui::set_*` call is a native operation. Setting a label to the string it
 already displays is not free: on real toolkits it costs a cross-boundary call and,

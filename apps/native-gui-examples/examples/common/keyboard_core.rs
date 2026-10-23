@@ -68,7 +68,7 @@ impl KeyboardDemo {
             Some("Keyboard & IME — key/char ordering (CAP-002c)"),
         )?;
         ui.set_layout_root(window)?;
-        ui.set_size(window, 800, 600)?;
+        ui.set_size(window, 1180, 740)?;
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -84,22 +84,24 @@ impl KeyboardDemo {
             ),
         )?;
         ui.attach(root, heading)?;
-        ui.set_min_size(heading, 0, 20)?;
+        ui.set_min_size(heading, 0, 26)?;
 
         let input_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(input_row, ContainerDirection::Horizontal)?;
         ui.set_container_gap(input_row, 8)?;
-        ui.set_min_size(input_row, 0, 28)?;
+        ui.set_min_size(input_row, 0, 32)?;
         ui.attach(root, input_row)?;
 
         let message_label = ui.create(WidgetKind::Label, Some("Message"))?;
         ui.attach(input_row, message_label)?;
-        ui.set_size(message_label, 70, 26)?;
+        ui.set_size(message_label, 120, 28)?;
+        ui.set_min_size(message_label, 120, 28)?;
 
         let input = ui.create(WidgetKind::TextInput, Some(""))?;
         ui.attach(input_row, input)?;
-        ui.set_min_size(input, 120, 26)?;
+        ui.set_min_size(input, 140, 28)?;
         ui.set_flex_grow(input, 1.0)?;
+        ui.set_placeholder_text(input, "Type message here...")?;
         ui.set_tooltip(
             input,
             "Keyboard events for this field land in the log below",
@@ -107,39 +109,41 @@ impl KeyboardDemo {
 
         let clear_button = ui.create(WidgetKind::Button, Some("Clear log"))?;
         ui.attach(input_row, clear_button)?;
-        ui.set_size(clear_button, 100, 26)?;
+        ui.set_size(clear_button, 120, 28)?;
 
         let status = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(root, status)?;
-        ui.set_min_size(status, 0, 18)?;
+        ui.set_min_size(status, 0, 26)?;
 
         let info_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(info_row, ContainerDirection::Horizontal)?;
         ui.set_container_gap(info_row, 16)?;
-        ui.set_min_size(info_row, 0, 20)?;
+        ui.set_min_size(info_row, 0, 28)?;
         ui.attach(root, info_row)?;
 
         let preedit = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(info_row, preedit)?;
+        ui.set_size(preedit, 480, 26)?;
+        ui.set_min_size(preedit, 0, 26)?;
         ui.set_flex_grow(preedit, 1.0)?;
-        ui.set_min_size(preedit, 0, 18)?;
 
         let committed = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(info_row, committed)?;
+        ui.set_size(committed, 480, 26)?;
+        ui.set_min_size(committed, 0, 26)?;
         ui.set_flex_grow(committed, 1.0)?;
-        ui.set_min_size(committed, 0, 18)?;
 
         let counters = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(root, counters)?;
-        ui.set_min_size(counters, 0, 18)?;
+        ui.set_min_size(counters, 0, 26)?;
 
         let log_heading = ui.create(WidgetKind::Label, Some("Event log (oldest first)"))?;
         ui.attach(root, log_heading)?;
-        ui.set_min_size(log_heading, 0, 18)?;
+        ui.set_min_size(log_heading, 0, 26)?;
 
         let log_list = ui.create(WidgetKind::DataList, None)?;
         ui.attach(root, log_list)?;
-        ui.set_min_size(log_list, 0, 100)?;
+        ui.set_min_size(log_list, 0, 120)?;
         ui.set_flex_grow(log_list, 1.0)?;
         ui.set_background_color(log_list, Color::rgb(245, 248, 252))?;
 
@@ -152,8 +156,8 @@ impl KeyboardDemo {
             ),
         )?;
         ui.attach(root, detail_panel)?;
-        ui.set_min_size(detail_panel, 0, 50)?;
-        ui.set_flex_grow(detail_panel, 0.4)?;
+        ui.set_min_size(detail_panel, 0, 80)?;
+        ui.set_flex_grow(detail_panel, 0.3)?;
         ui.set_background_color(detail_panel, Color::rgb(245, 248, 252))?;
 
         // Contract notes: the rules the stream above demonstrates. These are
@@ -161,33 +165,33 @@ impl KeyboardDemo {
         let notes_box = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(notes_box, ContainerDirection::Vertical)?;
         ui.set_container_gap(notes_box, 2)?;
-        ui.set_min_size(notes_box, 0, 76)?;
+        ui.set_min_size(notes_box, 0, 114)?;
         ui.attach(root, notes_box)?;
 
         let notes_heading = ui.create(WidgetKind::Label, Some("Contract notes"))?;
         ui.attach(notes_box, notes_heading)?;
-        ui.set_min_size(notes_heading, 0, 18)?;
+        ui.set_min_size(notes_heading, 0, 26)?;
 
         let note_stroke = ui.create(
             WidgetKind::Label,
             Some("Strokes: KeyDown → Char → KeyUp per text stroke; a Char may arrive without KeyDown (IME pick)."),
         )?;
         ui.attach(notes_box, note_stroke)?;
-        ui.set_min_size(note_stroke, 0, 16)?;
+        ui.set_min_size(note_stroke, 0, 26)?;
 
         let note_accel = ui.create(
             WidgetKind::Label,
             Some("Accelerators: a claimed menu shortcut suppresses KeyDown/Char; the KeyUp still arrives."),
         )?;
         ui.attach(notes_box, note_accel)?;
-        ui.set_min_size(note_accel, 0, 16)?;
+        ui.set_min_size(note_accel, 0, 26)?;
 
         let note_ime = ui.create(
             WidgetKind::Label,
             Some("Composition: Some(preedit) while composing, one None at the end; commits emit Char."),
         )?;
         ui.attach(notes_box, note_ime)?;
-        ui.set_min_size(note_ime, 0, 16)?;
+        ui.set_min_size(note_ime, 0, 26)?;
 
         let widgets = KeyboardWidgets {
             window,

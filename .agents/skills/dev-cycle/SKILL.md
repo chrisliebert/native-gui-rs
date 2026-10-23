@@ -1,6 +1,6 @@
 ---
 name: dev-cycle
-description: 'Run the full composite development cycle for Native GUI end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review`, backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, an adversarial `pen-test` security pass over the changed surfaces, then re-capture, docs/book/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
+description: 'Run the full composite development cycle for Native GUI end to end: preflight baseline, adversarial `phd-review`, fresh serialized screenshot collection, `gallery-review` (including cross-platform visual comparison and glitch vs platform-difference triage), backlog triage, successive `dispatch-wave` cycles with between-wave gates, a final cross-phase bug hunt and fixes, an adversarial `pen-test` security pass over the changed surfaces, then re-capture, docs/book/changelog closeout, optional re-examination, and a final blocker-resolution pass before the report. Use for "run the dev cycle", "full development loop", "review then burn down the backlog", "drive the backlog to zero", or any request chaining phd-review, screenshots, gallery-review, and dispatch-wave. Accepts an iteration count (for example "10") to run the whole cycle that many times, sequentially.'
 argument-hint: 'Optional: iteration count, review scope, lane count, wave cap, phase controls — e.g. "iterations: 10", "scope: Cocoa layout; 4 lanes; max 6 waves; skip review", or "resume"'
 ---
 
@@ -111,7 +111,7 @@ Before filing, query `docs/backlog.md` **and** `docs/archive/backlog-archive.md`
 
 ## Phase 2 — Screenshot collection
 
-Capture fresh evidence for every lane this host can produce, **serially** — one capture run at a time, never alongside another session's capture.
+Capture fresh evidence for every lane this host can produce, **serially** — one capture run at a time, never alongside another session's capture. Fresh screenshots must be collected whenever UI components, widgets, layout calculus, or examples are modified or evaluated.
 
 | Host | Command | Notes |
 |---|---|---|
@@ -127,7 +127,11 @@ Rules:
 
 ## Phase 3 — Visual triage (`gallery-review`)
 
-Load `gallery-review` and run it end to end over the freshly captured lanes. Because Phase 2 just re-captured, defects on this host's lane are presumptively **current-code** defects; other lanes keep the stale-vs-current triage. File grouped-by-root-cause rows with asset paths and evidence, de-duplicated against Phase 1 rows (link with `Depends on …` when a visual defect is the symptom of a review finding).
+Load `gallery-review` and run it end to end over the freshly captured lanes. Mandate cross-platform comparative review: for every example captured on this host, inspect it alongside stored captures from peer platforms (`docs/screenshots/windows/`, `docs/screenshots/linux/`, `docs/screenshots/macos/`). Apply the discriminator from `gallery-review`:
+- **True Platform Differences** (native HIG conventions, system font metrics, OS window chrome, native control affordances like macOS pill buttons or Win32 classic dropdowns) are verified and preserved for native fidelity.
+- **Layout Glitches / Parity Bugs** (container collapse, clipped text/descenders, crushed 0px heights, dead zones, unpainted gutters, missing child widgets) are classified as bugs and filed as evidence-backed rows in `docs/backlog.md` with screenshot paths and root causes.
+
+Because Phase 2 just re-captured, defects on this host's lane are presumptively **current-code** defects; other lanes keep the stale-vs-current triage. File grouped-by-root-cause rows with asset paths and evidence, de-duplicated against Phase 1 rows (link with `Depends on …` when a visual defect is the symptom of a review finding). Dispatchable layout glitches on this host are routed directly into the Phase 4/5 wave loop so they are fixed and re-verified.
 
 ## Phase 4 — Backlog triage and gating
 
@@ -212,11 +216,12 @@ actually touched, not another architecture defense or screenshot review.
    Check for concrete missed regressions, stale assumptions or incomplete
    fixes; avoid speculative cleanup and duplicate findings already filed by
    `phd-review`, `gallery-review` or wave lanes.
-3. For each actionable bug found, record or extend a backlog row, claim it
-   before editing, add a regression test where practical, make the smallest
-   complete fix, and run the targeted test plus the applicable
-   `test-matrix` lanes. Mark the row done only with the actual verification
-   result. Process fixes serially so each has a clear owner and green gate.
+3. For each actionable bug found (including visual/layout glitches spotted during
+   triage), record or extend a backlog row, claim it before editing, add a regression
+   test or scratch visual capture where practical, make the smallest complete fix,
+   and run the targeted test plus the applicable `test-matrix` lanes. Mark the row done
+   only with the actual verification result. Process fixes serially so each has a
+   clear owner and green gate.
 4. If a finding needs another host, human evidence, broad cross-lane work or
    unavailable resources, leave it open with the exact blocker and closing
    host/lane. Do not fabricate a fix or reopen a full dispatch wave at
@@ -238,7 +243,7 @@ actually touched, not another architecture defense or screenshot review.
 
 ## Phase 8 — Re-capture and closeout
 
-1. **Re-capture** the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), then regenerate and `--verify` the gallery. Spot-check changed captures visually against the defects they were meant to fix.
+1. **Re-capture** the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), then regenerate and `--verify` the gallery. Spot-check changed captures visually against the defects they were meant to fix, and cross-compare against peer platforms to confirm visual parity and layout health without compromising native platform fidelity.
 2. **Book.** Load `book-update`: update chapters that own changed files (`book/meta/SOURCES.md`), refresh `book/meta/OUTLINE.md`, append a polish-log pass; `python scripts/check_book.py`.
 3. **Claims.** Add or update `docs/quality/claim-evidence-ledger.md` rows for any support/parity claim that changed; `python scripts/check_claims.py`.
 4. **Status docs.** Sync `docs/quality/testing-matrix.md`, the widget reference/README widget table (when widgets changed), and roadmap status — never overstate capability.

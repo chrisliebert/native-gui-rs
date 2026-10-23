@@ -38,7 +38,7 @@ Use [macos-dev](../macos-dev/SKILL.md) to select the live priority. ObjC2 modern
 2. **`crates/native-gui/src/lib.rs`** — done in B-178: gating is `#[cfg(all(target_os = "macos", feature = "cocoa"))]`; keep it aligned with GTK/Win32.
 3. **`crates/native-gui-cocoa/src/lib.rs`** — extend the existing `MacosBackend` (B-178: struct, full `Backend` impl, AppKit pump, lifecycle; read the file first). Add the remaining widget arms and `set_*` apply logic, mirroring `Win32Backend` (`crates/native-gui-win32/src/lib.rs`).
 4. **`apps/native-gui-examples/examples/common/platform_backend.rs`** — done in B-440: the macOS arm selects `MacosBackend` and drives the AppKit pump via `Ui::run_until_closed`; keep it aligned when the backend API changes.
-5. **Widget arms** — one `WidgetKind::X => { ... }` arm in `create_widget`; `set_*` apply logic next to the other backends' implementations (reuse `set_text`, `set_value`, `set_range`, `set_step`, `set_selected_index`, `set_data_list_items`, `set_data_grid_rows`, `set_tree_items`, `set_image_source`, `set_date_value`, `set_link_url`, `set_checked` — new `Backend` methods only if a capability is genuinely new).
+5. **Widget arms** — one `WidgetKind::X => { ... }` arm in `create_widget`; `set_*` apply logic next to the other backends' implementations (reuse `set_text`, `set_value`, `set_range`, `set_step`, `set_selected_index`, `set_selected_indices`, `set_row_drag`, `set_data_list_items`, `set_data_grid_rows`, `set_tree_items`, `set_image_source`, `set_date_value`, `set_link_url`, `set_checked` — new `Backend` methods only if a capability is genuinely new).
 6. **Tests/docs** — the shared test suite is Mock-only; add nothing Mock-specific for Cocoa. Update the Detailed Design section of `docs/platforms/macos.md` when mappings change, and follow `add-widget` for README/`docs/reference/widget-reference.md` parity bookkeeping.
 
 ## Implementing the `Backend` trait (`crates/native-gui-core/src/ui.rs`)
@@ -92,7 +92,7 @@ Every required method must exist. Use `GuiError::UnsupportedWidget("...")` for k
 - **Callbacks.** Target-action and delegates need Objective-C objects: `objc2::define_class!` (objc2) or `objc::declare::ClassDecl` (legacy). Store a pointer back to the backend's event queue (e.g. `Rc<RefCell<VecDeque<UiEvent>>>` or an `Arc` if needed) — never the whole `Ui`.
 - **Coordinates.** AppKit origin is bottom-left. Translate the library's top-left coordinates: `y_bottom = parent_height - y - height`, or use a flipped custom `NSView`. Positions are relative to the parent's bounds.
 - **Memory.** `alloc`/`init` returns +1 retained (legacy: balance with `autorelease`/`release`; objc2: `Retained<T>`). Keep owned references in the backend table; don't drop the window's owner.
-- **Native look.** Set `bezelStyle` on buttons, `NSButton` types per mapping table — bare `NSButton` fails the "native control" product requirement.
+- **Native look & cross-platform visual inspection.** Set `bezelStyle` on buttons, `NSButton` types per mapping table — bare `NSButton` fails the "native control" product requirement. Compare macOS captures against Win32/GTK captures: preserve true platform differences (macOS pill styling, SF Pro baseline, traffic lights), but aggressively identify and fix AppKit layout glitches (e.g., sliced font descenders due to insufficient intrinsic height, inverted Y coordinates from missing `isFlipped`, or `clipView.bounds` coordinate desync).
 
 ## Verification
 
@@ -112,7 +112,6 @@ are Mac-only regardless (MATRIX-007 runs the headless unit/bridge suite in CI,
 B-463; live windows, events, and screenshots stay Mac-only).
 
 ## Next macOS session (prepared 2026-09-18)
-
 
 Use [macos-dev](../macos-dev/SKILL.md) for the live task order. The B-xxx
 sequence in the 2026-09-18 runbook snapshot below is historical, not a current

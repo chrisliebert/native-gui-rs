@@ -1,12 +1,12 @@
 ---
 name: gallery-review
-description: 'Review the Native GUI screenshot gallery end to end: verify the generated manifest/gallery output, visually sweep every captured platform lane for defective captures (blank, contaminated, clipped, missing native affordances, stale), re-capture suspects into a scratch directory to separate stale assets from current-code bugs, and file evidence-backed rows in `docs/backlog.md`. Use for "review the gallery", "analyze the screenshots", screenshot QA/triage, or before release/marketing material embeds captures.'
+description: 'Review the Native GUI screenshot gallery end to end: verify the generated manifest/gallery output, visually sweep captured platform lanes for layout glitches, compare identical examples across platforms (Win32, GTK4, Cocoa), distinguish true native platform differences from layout glitches/parity bugs, re-capture suspects into scratch storage, and file actionable evidence-backed rows in `docs/backlog.md`.'
 argument-hint: '(none — sweeps every captured lane; optionally name an example or lane)'
 ---
 
 # Screenshot Gallery Review
 
-Reviews the shared screenshot matrix for defects, separates stale assets from current-code bugs, and files precise findings in the shared backlog. **This workflow reviews and files — it does not fix backend/layout code.** Fixes go through the normal backlog claiming rules.
+Reviews the shared screenshot matrix for defects, separates stale assets from current-code bugs, compares rendering across platforms to distinguish intentional OS affordances from layout glitches, and files precise findings in the shared backlog. **This workflow reviews and files — it does not fix backend/layout code unless claimed.** Fixes go through the normal backlog claiming rules.
 
 ## Sources of truth
 
@@ -51,7 +51,7 @@ Read the manifest `summary` (or run `--stats`). Lane rules:
 - **linux (GTK4)** — needs a Linux host with Xvfb; from Windows, compare content/consistency only and mark runtime findings lane-pending.
 - **macos (Cocoa)** — captured (49 assets): 31 frames were re-cropped in place (B-446) and 18 are known defective pending an on-Mac re-capture (B-447/B-448). `scripts/capture_macos_screenshots.sh` is window-scoped and size-validated (a desktop grab now fails loudly); legacy assets are repaired with `scripts/crop_macos_screenshots.py` (needs `pillow`+`numpy`). Compile/test claims belong to the `macos-verify` skill.
 
-## Step 3 — Visual sweep
+## Step 3 — Visual sweep & layout glitch inspection
 
 Open every capture that has a real file. `view_image` renders them; for bulk triage on Linux, build a contact sheet (`magick montage`) and inspect outliers at full resolution.
 
@@ -64,11 +64,11 @@ Defect classes to check:
 | Dead zone | Window frame (caption buttons) ends well before the image edge — the crop is larger than the app window |
 | Layout gutter | Window is full size but content occupies only a strip; the rest is unpainted white |
 | Missing native affordance | No check box, radio dot, drop-down arrow, stepper arrows, tab strip, link underline |
-| Clipped content | Rows/columns/text cut off by the window edge (e.g. keypad missing its right column) |
+| Clipped content | Rows/columns/text cut off by the window edge (e.g. keypad missing its right column, text descenders sliced) |
 | Missing children | Panes, rows, or siblings absent from a container that should lay them out |
 | Contrast defect | Themed foreground/background mismatch (light text on light strip) |
 | Stale asset | Capture no longer matches the example source (old widget set, old UI, pre-fix state) |
-| Degenerate geometry | Content collapsed to ~1px columns/rows |
+| Degenerate geometry | Content collapsed to ~1px columns/rows or 0px widget heights |
 
 Pixel probes (dimensions, corners, suspected dead zones):
 
@@ -99,10 +99,43 @@ Per-capture checklist:
 1. Caption matches the example's window title.
 2. Expected widgets/panes/rows are visible (compare against the example source).
 3. Native affordances render (Step 3 table).
-4. Nothing is clipped or collapsed.
+4. Nothing is clipped or collapsed (including font descenders: 'g', 'y', 'p', 'q').
 5. No foreign window content.
-6. No unexplained dead space (dead zone vs layout gutter — the caption-button position tells them apart).
+6. No unexplained dead space (dead zone vs layout gutter — caption-button position tells them apart).
 7. Theme colors produce readable foreground/background pairs.
+
+## Step 3B — Cross-platform comparative sweep & defect discrimination
+
+Whenever reviewing screenshots, do not examine captures in platform isolation. Compare identical examples across platforms (`docs/screenshots/windows/`, `docs/screenshots/linux/`, and `docs/screenshots/macos/`).
+
+### The Discriminator: True Platform Difference vs. Layout Glitch / Bug
+
+When widgets look noticeably different across platforms, evaluate whether the divergence is an intended platform affordance or an unintended rendering defect using this rubric:
+
+| Dimension | True Platform Difference (Native HIG / OS Convention) | Layout Glitch / Parity Bug (Defect to Log & Fix) |
+|---|---|---|
+| **Control Shape & Borders** | macOS pill-shaped buttons (`NSRoundedBezelStyle`), Win32 rectangular Fluent/classic buttons, GTK rounded-corner flat buttons. | Button crushed to 0px width/height, button label truncated while window has excess space, missing button border leading to unclickable invisible zone. |
+| **Window Chrome & Menus** | macOS window traffic lights (top-left) + global app menu bar; Win32/GTK top-right caption buttons + in-window menu bar (`HMENU` / `GtkPopoverMenuBar`). | Menu bar overlapping window client area, title bar clipped, window failing to resize children on maximize/restore. |
+| **Typography & Metrics** | San Francisco (macOS) vs Segoe UI (Windows) vs Cantarell/DejaVu (Linux) native font metrics, anti-aliasing styles, and baseline alignments. | Font descenders cut off ('g', 'p', 'y', 'q' sliced at baseline), label line height truncated, text clipping horizontally when auto-wrap is expected. |
+| **Selection & Affordances** | macOS blue/accent pill selection highlight, Win32 solid rectangular highlight, GTK Adwaita selection; native disclosure triangles vs plus/minus glyphs. | Checkbox missing check mark when checked, RadioButton missing selected dot, ComboBox missing dropdown arrow, TreeView rows overlapping or failing to indent. |
+| **Containers & Sizing** | Native margins and spacing conventions (e.g. macOS 20pt window padding vs Windows 8-12px padding; GTK 12px box spacing). | Container collapsed to 0px height/width, layout gutters (window has huge white unpainted dead zones because container did not expand), children overlapping each other. |
+| **Compound Controls** | Win32 UpDown buddy control vs GTK SpinButton arrows vs AppKit NSStepper attached to NSTextField. | Stepper arrows detached or rendering outside the text box, SpinBox text field 0px wide, slider track missing or thumb rendered outside track boundaries. |
+| **Scroll Enclosures** | macOS overlay scrollbars (visible only during scroll) vs Win32 persistent scrollbar track vs GTK auto-hiding scrollbars. | Content clipping without scrollbars enabled, `NSScrollView` / `GtkScrolledWindow` failing to synchronize `documentView` bounds causing blank panes. |
+
+### Decision Rules
+
+1. **If True Platform Difference**:
+   - Confirm that the rendering strictly adheres to the native platform's Human Interface Guidelines (HIG) and OS expectations.
+   - Preserve native platform fidelity: do **NOT** force foreign styling, faux-native drawn widgets, or artificial homogenizing borders.
+   - Ensure the layout remains balanced and legible within the platform's conventions.
+2. **If Layout Glitch / Parity Bug**:
+   - Treat as an actionable defect.
+   - Verify whether the bug is reproduced on current code (Step 4).
+   - Log an evidence-backed row in `docs/backlog.md` (Step 5) with:
+     - Visible symptom and exact paths of both the offending capture and healthy peer-platform captures.
+     - Root cause analysis (e.g., container constraint calculation, coordinate inversion `isFlipped`, DPI scaling truncation, missing intrinsic size calculation).
+     - Target files and closing host lane.
+   - If dispatchable on the active host (e.g., Win32 bug on a Windows host), claim and implement the fix as part of the current wave/cycle, re-capture, and visually verify the resolution.
 
 ## Step 4 — Fresh-capture triage (stale asset vs current-code bug)
 
@@ -133,11 +166,10 @@ GTK lane equivalent (needs a Linux host): `bash scripts/capture_linux_screenshot
 
 Follow the claiming rules in `docs/backlog.md`:
 
-1. Re-read the tail of the backlog and take the next free `B-xxx` IDs; append rows at the end — never edit another agent's row.
 1. Re-read the active backlog and take the next free `B-xxx` ID; append rows at the end — never edit another agent's row. Use `docs/archive/backlog-archive.md` only to check completed history and avoid duplicate findings; never claim or reuse an archived ID. If the archive is empty or unavailable, report the integrity gap instead of treating historical references as open.
 2. Group by root cause, not per file: one row may list many captures when a single layout/theme defect explains them.
 3. Reference the owning lane/row (`B-209` Win32 auto-layout, `B-230` theme application, `B-219` capture tooling, `B-227` GTK image raster, `B-252`…`B-254` gallery lanes) and add `Depends on …` so the fix lane absorbs the finding.
-4. Row shape: **Item** = visible symptom + exact asset paths + the example names; **Source** = `gallery review <date>` + the commands that produced the evidence; **Plan** = re-capture list and `--verify`; **Notes** = classification (current-code vs stale vs lane-pending).
+4. Row shape: **Item** = visible symptom + exact asset paths + peer-platform comparison paths + the example names; **Source** = `gallery review <date>` + the commands that produced the evidence; **Plan** = re-capture list and `--verify`; **Notes** = classification (current-code vs stale vs lane-pending, plus True Platform Difference vs Glitch discrimination).
 5. Platform findings you cannot verify from this host (GTK runtime from Windows, Cocoa) are recorded as lane-pending notes, not confirmed code bugs.
 
 ## Step 6 — Generated-doc hygiene
@@ -162,11 +194,12 @@ bash scripts/verify_screenshot_manifest.sh           # legacy GTK manifest contr
 | Capture tooling (wrong window, contamination, console selection) | B-219, B-220, B-222 |
 | GTK asset gaps/staleness | B-227, B-254 |
 | Stale captures after example rewrites | B-254 |
+| Cross-platform baseline & descender clipping (Cocoa vs Win32 vs GTK) | B-446, B-447 |
 
 ## Report format
 
 - **Lanes reviewed**: platform, captured/total, verification commands
-- **Defects confirmed**: asset path → class → evidence (fresh vs stored)
+- **Defects confirmed**: asset path → class → evidence (fresh vs stored) + cross-platform comparative observations
 - **Assets classified stale**: path + the fix that obsoleted them
 - **Backlog rows filed**: IDs
 - **Lane-pending observations**: anything needing another host, with the CI lane that covers it
