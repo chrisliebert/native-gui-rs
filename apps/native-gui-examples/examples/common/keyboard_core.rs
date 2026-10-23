@@ -72,7 +72,7 @@ impl KeyboardDemo {
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.set_container_padding(root, 16)?;
-        ui.set_container_gap(root, 8)?;
+        ui.set_container_gap(root, 6)?;
         ui.set_flex_grow(root, 1.0)?;
         ui.attach(window, root)?;
 
@@ -88,6 +88,7 @@ impl KeyboardDemo {
         let input_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(input_row, ContainerDirection::Horizontal)?;
         ui.set_container_gap(input_row, 8)?;
+        ui.set_min_size(input_row, 0, 28)?;
         ui.attach(root, input_row)?;
 
         let message_label = ui.create(WidgetKind::Label, Some("Message"))?;
@@ -105,7 +106,7 @@ impl KeyboardDemo {
 
         let clear_button = ui.create(WidgetKind::Button, Some("Clear log"))?;
         ui.attach(input_row, clear_button)?;
-        ui.set_size(clear_button, 120, 26)?;
+        ui.set_size(clear_button, 100, 26)?;
 
         let status = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(root, status)?;
@@ -114,6 +115,7 @@ impl KeyboardDemo {
         let info_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(info_row, ContainerDirection::Horizontal)?;
         ui.set_container_gap(info_row, 16)?;
+        ui.set_min_size(info_row, 0, 20)?;
         ui.attach(root, info_row)?;
 
         let preedit = ui.create(WidgetKind::Label, Some(""))?;
@@ -136,7 +138,7 @@ impl KeyboardDemo {
 
         let log_list = ui.create(WidgetKind::DataList, None)?;
         ui.attach(root, log_list)?;
-        ui.set_min_size(log_list, 0, 120)?;
+        ui.set_min_size(log_list, 0, 100)?;
         ui.set_flex_grow(log_list, 1.0)?;
         ui.set_background_color(log_list, Color::rgb(245, 248, 252))?;
 
@@ -158,6 +160,7 @@ impl KeyboardDemo {
         let notes_box = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(notes_box, ContainerDirection::Vertical)?;
         ui.set_container_gap(notes_box, 2)?;
+        ui.set_min_size(notes_box, 0, 76)?;
         ui.attach(root, notes_box)?;
 
         let notes_heading = ui.create(WidgetKind::Label, Some("Contract notes"))?;
