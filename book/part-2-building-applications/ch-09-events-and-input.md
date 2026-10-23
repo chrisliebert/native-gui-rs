@@ -155,11 +155,11 @@ reference implementation.
 
 ```mermaid
 sequenceDiagram
-    participant OS as "Operating System (WinProc / GDK / AppKit)"
-    participant BE as "Platform Backend"
-    participant Q as "Ui Event Queue (FIFO)"
-    participant UI as "Ui::dispatch_events"
-    participant APP as "Application Handler"
+    participant OS as Operating System<br/>(WinProc / GDK / AppKit)
+    participant BE as Platform Backend
+    participant Q as Ui Event Queue<br/>(FIFO)
+    participant UI as Ui::dispatch_events
+    participant APP as Application<br/>Handler
 
     OS->>BE: Native Event (WM_COMMAND / key-press / mouse-down)
     BE->>BE: Normalize to UiEvent enum

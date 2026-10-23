@@ -173,7 +173,7 @@ To prevent silent rendering failures, the test matrix mandates **Canvas Paint Ev
 sequenceDiagram
     participant Test as Test Harness
     participant App as GUI Canvas App
-    participant OS as OS Compositor / DC
+    participant OS as OS Compositor<br/>/ DC
     participant Probe as Pixel Probe
 
     Test->>App: Launch / Show Window

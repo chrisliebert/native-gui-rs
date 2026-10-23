@@ -187,13 +187,12 @@ The bootstrap is small enough to describe completely. In `crates/native-gui/src/
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    participant Main as "main()"
-    participant Run as "app::run(&str, App)"
-    participant Backend as "Backend Engine (Win32 / GTK4 / Cocoa)"
-    participant App as "Counter (App<B>)"
-    participant Ui as "Ui<B> Context"
-    participant OS as "OS Window Subsystem"
+    participant Main as main()
+    participant Run as app::run
+    participant Backend as Platform Backend<br/>(Win32 · GTK4 · Cocoa)
+    participant App as Counter<br/>(App)
+    participant Ui as Ui Context
+    participant OS as OS Window<br/>Subsystem
 
     Main->>Run: app::run("Counter", counter)
     Run->>Backend: Backend::new() [selects platform lane]

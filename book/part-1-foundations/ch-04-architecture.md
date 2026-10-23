@@ -209,7 +209,7 @@ Chapter 3, at the level of the seam:
 
 ```mermaid
 sequenceDiagram
-    participant OS as Native toolkit (HWND / GtkWidget)
+    participant OS as Native Toolkit<br/>(HWND / GtkWidget)
     participant B as Backend
     participant U as Ui(B)
     participant A as Your App

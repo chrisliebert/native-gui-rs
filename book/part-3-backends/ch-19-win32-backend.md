@@ -141,11 +141,11 @@ letting the queue drain (Chapter 15).
 
 ```mermaid
 sequenceDiagram
-    participant CHILD as "Child Control (BUTTON / EDIT HWND)"
-    participant PARENT as "Parent Window Procedure (WNDPROC)"
-    participant BRIDGE as "Message Bridger (0x8001..0x8011)"
-    participant DISPATCH as "map_message_to_event"
-    participant QUEUE as "Ui Event Queue"
+    participant CHILD as Child Control<br/>(BUTTON / EDIT HWND)
+    participant PARENT as Parent Window<br/>Procedure (WNDPROC)
+    participant BRIDGE as Message Bridger<br/>(0x8001..0x8011)
+    participant DISPATCH as map_message_to_event
+    participant QUEUE as Ui Event Queue
 
     CHILD->>PARENT: WM_COMMAND / WM_NOTIFY (BN_CLICKED / EN_CHANGE)
     PARENT->>BRIDGE: PostMessageW(WM_BRIDGED_CLICK, widget_id, 0)
