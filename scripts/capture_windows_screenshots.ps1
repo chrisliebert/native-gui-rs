@@ -875,16 +875,11 @@ foreach ($ex in $TargetExamples) {
                 Write-Host "  [DEBUG] screenCopyOk=$screenCopyOk, extRect=($($extRect.Left), $($extRect.Top), $width, $height)"
 
                 if (-not $screenCopyOk) {
-                    Write-Host "  [DEBUG] Falling back to PrintWindow!"
                     # Copying failed (locked or fully occluded screen); render
-                    # the window itself instead of ever saving the desktop.
-                    # PrintWindow paints at the window's native size, so size
-                    # the bitmap without this thread's DPI override and crop out
-                    # the invisible drop shadow / resize border seam (B-1232).
+                    # the window itself via PrintWindow (PW_RENDERFULLCONTENT).
+                    # Measure both rects in physical pixels so crop offsets
+                    # match extended frame bounds without DPI mismatch.
                     $bmp.Dispose()
-                    if ($prevContext -ne [IntPtr]::Zero) {
-                        [Win32Capture]::SetThreadDpiAwarenessContext($prevContext) | Out-Null
-                    }
                     $nativeRect = New-Object RECT
                     [Win32Capture]::GetExtendedFrameBounds($hWnd, [ref]$nativeRect) | Out-Null
                     $winRect = New-Object RECT
@@ -895,9 +890,6 @@ foreach ($ex in $TargetExamples) {
                     $cropY = [Math]::Max(0, $nativeRect.Top - $winRect.Top)
                     $cropW = [Math]::Max(1, [Math]::Min($fullWidth - $cropX, $nativeRect.Right - $nativeRect.Left))
                     $cropH = [Math]::Max(1, [Math]::Min($fullHeight - $cropY, $nativeRect.Bottom - $nativeRect.Top))
-                    Write-Host "  [DEBUG] nativeRect=($($nativeRect.Left), $($nativeRect.Top), $($nativeRect.Right), $($nativeRect.Bottom))"
-                    Write-Host "  [DEBUG] winRect=($($winRect.Left), $($winRect.Top), $($winRect.Right), $($winRect.Bottom))"
-                    Write-Host "  [DEBUG] crop=($cropX, $cropY, $cropW, $cropH), full=($fullWidth, $fullHeight)"
 
                     $fullBmp = New-Object System.Drawing.Bitmap $fullWidth, $fullHeight
                     $graphics = [System.Drawing.Graphics]::FromImage($fullBmp)
@@ -909,10 +901,6 @@ foreach ($ex in $TargetExamples) {
                     $cropRect = New-Object System.Drawing.Rectangle $cropX, $cropY, $cropW, $cropH
                     $bmp = $fullBmp.Clone($cropRect, $fullBmp.PixelFormat)
                     $fullBmp.Dispose()
-
-                    if ($prevContext -ne [IntPtr]::Zero) {
-                        [Win32Capture]::EnablePhysicalPixels() | Out-Null
-                    }
                 }
 
                 [Win32Capture]::ReleaseTopMost($hWnd)
