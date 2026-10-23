@@ -863,14 +863,19 @@ foreach ($ex in $TargetExamples) {
                 $screenCopyOk = $false
                 try {
                     $graphics.CopyFromScreen($extRect.Left, $extRect.Top, 0, 0, (New-Object System.Drawing.Size $width, $height))
-                    $screenCopyOk = -not (Test-UniformBitmap $bmp)
+                    $isUniform = Test-UniformBitmap $bmp
+                    $screenCopyOk = -not $isUniform
+                    Write-Host "  [DEBUG] CopyFromScreen succeeded, isUniform=$isUniform"
                 }
                 catch {
+                    Write-Host "  [DEBUG] CopyFromScreen threw: $($_.Exception.Message)"
                     $screenCopyOk = $false
                 }
                 $graphics.Dispose()
+                Write-Host "  [DEBUG] screenCopyOk=$screenCopyOk, extRect=($($extRect.Left), $($extRect.Top), $width, $height)"
 
                 if (-not $screenCopyOk) {
+                    Write-Host "  [DEBUG] Falling back to PrintWindow!"
                     # Copying failed (locked or fully occluded screen); render
                     # the window itself instead of ever saving the desktop.
                     # PrintWindow paints at the window's native size, so size
@@ -890,6 +895,9 @@ foreach ($ex in $TargetExamples) {
                     $cropY = [Math]::Max(0, $nativeRect.Top - $winRect.Top)
                     $cropW = [Math]::Max(1, [Math]::Min($fullWidth - $cropX, $nativeRect.Right - $nativeRect.Left))
                     $cropH = [Math]::Max(1, [Math]::Min($fullHeight - $cropY, $nativeRect.Bottom - $nativeRect.Top))
+                    Write-Host "  [DEBUG] nativeRect=($($nativeRect.Left), $($nativeRect.Top), $($nativeRect.Right), $($nativeRect.Bottom))"
+                    Write-Host "  [DEBUG] winRect=($($winRect.Left), $($winRect.Top), $($winRect.Right), $($winRect.Bottom))"
+                    Write-Host "  [DEBUG] crop=($cropX, $cropY, $cropW, $cropH), full=($fullWidth, $fullHeight)"
 
                     $fullBmp = New-Object System.Drawing.Bitmap $fullWidth, $fullHeight
                     $graphics = [System.Drawing.Graphics]::FromImage($fullBmp)
