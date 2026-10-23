@@ -2,6 +2,13 @@
 
 ## Maintenance updates
 
+### Win32 in-window menu client area theft compensation and event dispatch flex boundedness (B-1302, B-1303, 2026-10-23 UTC)
+
+Trigger: Composite dev-cycle closeout (B-1302, B-1303) and adversarial defense proceeding (`docs/defense/phd-defense-examination-2026-10-23d.md`):
+- **Win32 in-window menu frame inset compensation (B-1303):** In `crates/native-gui-win32/src/lib.rs`, hardened `attach_menu_to_window` to query `GetClientRect`, calculate non-client frame metrics via `AdjustWindowRectEx` with `has_menu = true`, and dynamically resize outer bounds via `SetWindowPos`, guaranteeing zero client area theft when menus attach to pre-sized windows. Re-applied post-attachment window sizing across `spreadsheet_app.rs`, `job_runner.rs`, `markdown_editor.rs`, `gui_calendar_planner.rs`, and `sqlite_explorer.rs`.
+- **Declarative vertical flex boundedness in `gui_event_dispatch` (B-1302):** Sized window height from 280 to 340 in `apps/native-gui-examples/examples/gui_event_dispatch.rs`; added regression test `test_event_dispatch_action_row_layout` in `apps/native-gui-examples/tests/dialog_layout_regression.rs` asserting $\operatorname{Box}(\text{Button}).y_2 \le 340 - 18 = 322$.
+- **Verification:** `cargo test -p native-gui-examples --test dialog_layout_regression` (23 passed), `cargo test -p native-gui-win32` (108 passed), `python scripts/check_safety_comments.py --all` (clean across Cocoa, GTK, and Win32), `python scripts/update_screenshot_gallery.py --verify` (valid), `python scripts/check_book.py` (0 issues), `python scripts/check_backlog.py` (0 issues), `git diff --check` (clean).
+
 ### Headless runner bounded execution and cross-target example isolation (B-1297, B-1298, 2026-10-23 UTC)
 
 Trigger: Composite dev-cycle closeout (B-1297, B-1298) and adversarial defense (docs/defense/phd-defense-examination-2026-10-23c.md):

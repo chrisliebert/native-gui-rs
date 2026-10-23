@@ -1907,11 +1907,10 @@ fn test_event_dispatch_action_row_layout() {
 
     let verifier = LayoutVerifier::new();
     let report = verifier.assert_valid(&ui, window_id);
-    assert!(report.is_valid());
 
-    let btn_rect = verifier.rect_of(&ui, button_id).expect("button rect");
-    let chk_rect = verifier.rect_of(&ui, checkbox_id).expect("checkbox rect");
-    let cmb_rect = verifier.rect_of(&ui, combo_id).expect("combo rect");
+    let btn_rect = report.widget_bounds[&button_id];
+    let chk_rect = report.widget_bounds[&checkbox_id];
+    let cmb_rect = report.widget_bounds[&combo_id];
 
     // Assert action row has full 32px height and stays within window bounds with at least 18px padding.
     assert_eq!(btn_rect.height, 32);
