@@ -90,7 +90,7 @@ table tbody tr:last-child td {
 /* 2. Platform Comparison Image Containers */
 table td img {
   max-width: 100%;
-  max-height: 240px;
+  max-height: 200px;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -192,4 +192,11 @@ div > em:last-child {
   line-height: 1.45;
   margin-top: 0.4rem;
   margin-bottom: 1.4rem;
+  break-before: avoid;
+  page-break-before: avoid;
+}
+
+table + p:has(> em:first-child) {
+  break-before: avoid;
+  page-break-before: avoid;
 }

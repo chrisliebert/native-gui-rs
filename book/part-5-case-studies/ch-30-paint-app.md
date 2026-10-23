@@ -148,7 +148,7 @@ graph TD
     ToolFSM -->|PointerUp: Commit Stroke| RasterOps
     RasterOps -->|Mutate Buffer & Emit Patch| DocModel
     DocModel -->|Push Invertible Patch| UndoRedo
-    DocModel -->|Arc<[u8]> Update| CanvasSurfaceBridge
+    DocModel -->|Arc Buffer Update| CanvasSurfaceBridge
     CanvasSurfaceBridge -->|Underlying Surface Refresh| CanvasWidget
     Menu -->|Open / Save As| CodecIO
     CodecIO -->|Ingest / Encode Pixels| DocModel

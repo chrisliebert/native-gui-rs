@@ -67,7 +67,7 @@ flowchart TD
     WORKERS -->|Generation Token Valid| PROXY["UiProxy Command Channel<br/>(Thread-safe wake hook)"]
     WORKERS -.->|Folder Generation Stale| DROP["Drop Obsolete Decode"]
 
-    PROXY -->|ui.set_image_source()| TILES["Tile Grid Display<br/>(Smoothly upgrade placeholder bitmap to thumbnail)"]
+    PROXY -->|ui.set_image_source| TILES["Tile Grid Display<br/>(Smoothly upgrade placeholder bitmap to thumbnail)"]
     GRID_LAYOUT -.-> TILES
 ```
 *Figure 31.2: Asynchronous Photo Gallery Pipeline: folder metadata scan, FIFO thumbnail worker pool, generation-token cancellation, and non-blocking UiProxy tile upgrading.*

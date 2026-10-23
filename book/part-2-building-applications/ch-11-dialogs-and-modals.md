@@ -141,8 +141,8 @@ proceed or cancel. Two tokens, one action, no modal call stacks.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Idle: Application Running
-    Idle --> ModalActive: Ui::show_confirm_dialog(title, msg)
+    [*] --> Idle : Application Running
+    Idle --> ModalActive : Ui&#58;&#58;show_confirm_dialog(title, msg)
     note right of ModalActive
         Monotonic Token allocated
         OS Modal or Sheet presented
@@ -156,7 +156,7 @@ stateDiagram-v2
         pushed to Ui queue
     end note
 
-    EventQueued --> Idle: Ui::dispatch_events drains response
+    EventQueued --> Idle : Ui&#58;&#58;dispatch_events drains response
 ```
 *Figure 11.3: Programmatic Confirm Dialog Lifecycle: token-associated request dispatch, OS modal suspension, and asynchronous event response pairing.*
 

@@ -11,11 +11,15 @@ Usage:
 """
 
 import argparse
+import concurrent.futures
+import hashlib
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import zipfile
 from pathlib import Path
 
 try:
@@ -29,6 +33,7 @@ except ImportError:
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
 BOOK_DIR = WORKSPACE_ROOT / "book"
 MEDIA_DIR = BOOK_DIR / "media"
+DIAGRAMS_DIR = MEDIA_DIR / "diagrams"
 CUSTOM_CSS_PATH = BOOK_DIR / "theme" / "custom.css"
 DEFAULT_OUTPUT_PDF = BOOK_DIR / "the-native-contract.pdf"
 
@@ -207,26 +212,128 @@ def transform_callouts(md_text):
     return "\n".join(out)
 
 
-def transform_mermaid_blocks(md_text):
-    """Format Mermaid blocks as readable architectural diagram panels."""
+def find_mermaid_cli():
+    """Detect available Mermaid CLI executable (mmdc or npx)."""
+    mmdc_path = shutil.which("mmdc")
+    if mmdc_path:
+        return [mmdc_path]
+    npx_path = shutil.which("npx")
+    if npx_path:
+        return [npx_path, "-y", "@mermaid-js/mermaid-cli"]
+    return None
+
+
+def render_mermaid_diagram(code, diagrams_dir, mmdc_cmd):
+    """Render a Mermaid diagram snippet to an SVG file with content-hash caching."""
+    diag_hash = hashlib.sha256(code.encode("utf-8")).hexdigest()[:12]
+    svg_path = diagrams_dir / f"mermaid-{diag_hash}.svg"
+    if svg_path.is_file() and svg_path.stat().st_size > 0:
+        return svg_path
+
+    if not mmdc_cmd:
+        return None
+
+    diagrams_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", suffix=".mmd", delete=False, encoding="utf-8") as tf:
+        tf.write(code)
+        temp_mmd = Path(tf.name)
+
+    try:
+        cmd = list(mmdc_cmd) + [
+            "-i", str(temp_mmd),
+            "-o", str(svg_path),
+            "-b", "transparent"
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        if res.returncode == 0 and svg_path.is_file() and svg_path.stat().st_size > 0:
+            return svg_path
+        else:
+            err_line = res.stderr.strip().splitlines()[-1] if res.stderr else "syntax error"
+            print(f"    [warn] Failed to render diagram {diag_hash}: {err_line}")
+            return None
+    except Exception as e:
+        print(f"    [warn] Error invoking mmdc for diagram {diag_hash}: {e}")
+        return None
+    finally:
+        try:
+            temp_mmd.unlink()
+        except Exception:
+            pass
+
+
+def prerender_all_diagrams(sections, diagrams_dir, mmdc_cmd):
+    """Scan and batch pre-render all Mermaid diagrams concurrently."""
+    if not mmdc_cmd:
+        print("Mermaid CLI not available; skipping diagram pre-rendering.")
+        return
+
+    pattern = re.compile(r'```mermaid\n([\s\S]*?)\n```', re.MULTILINE)
+    all_codes = set()
+    for sec in sections:
+        md_file = BOOK_DIR / sec["rel_path"]
+        if not md_file.is_file():
+            continue
+        with open(md_file, "r", encoding="utf-8") as f:
+            file_content = f.read()
+        for m in pattern.findall(file_content):
+            all_codes.add(m.strip())
+
+    uncached = []
+    for c in all_codes:
+        diag_hash = hashlib.sha256(c.encode("utf-8")).hexdigest()[:12]
+        svg_path = diagrams_dir / f"mermaid-{diag_hash}.svg"
+        if not (svg_path.is_file() and svg_path.stat().st_size > 0):
+            uncached.append(c)
+
+    if not uncached:
+        print(f"All {len(all_codes)} Mermaid diagrams are up-to-date in cache.")
+        return
+
+    print(f"Rendering {len(uncached)} new/updated Mermaid diagrams to SVG (parallel)...")
+    diagrams_dir.mkdir(parents=True, exist_ok=True)
+    workers = min(4, os.cpu_count() or 2)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(render_mermaid_diagram, c, diagrams_dir, mmdc_cmd) for c in uncached]
+        concurrent.futures.wait(futures)
+    print("Mermaid diagram rendering complete.")
+
+
+def transform_mermaid_blocks(md_text, diagrams_dir, mmdc_cmd):
+    """Render Mermaid blocks to SVGs and embed them as publication diagram panels."""
     pattern = re.compile(r'```mermaid\n([\s\S]*?)\n```', re.MULTILINE)
 
     def replace_mermaid(match):
         code = match.group(1).strip()
-        # Clean HTML escaping
-        safe_code = code.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        return (
-            f'<div class="mermaid-diagram-card">\n'
-            f'  <div class="diagram-tag">Architectural Diagram</div>\n'
-            f'  <pre class="mermaid-code"><code>{safe_code}</code></pre>\n'
-            f'</div>'
-        )
+        svg_path = render_mermaid_diagram(code, diagrams_dir, mmdc_cmd)
+        if svg_path and svg_path.is_file():
+            svg_uri = svg_path.resolve().as_uri()
+            return (
+                f'<div class="mermaid-diagram-card">\n'
+                f'  <div class="diagram-tag">Architectural Diagram</div>\n'
+                f'  <img class="mermaid-svg" src="{svg_uri}" alt="Architectural Diagram">\n'
+                f'</div>'
+            )
+        else:
+            safe_code = code.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            return (
+                f'<div class="mermaid-diagram-card">\n'
+                f'  <div class="diagram-tag">Architectural Diagram</div>\n'
+                f'  <pre class="mermaid-code"><code>{safe_code}</code></pre>\n'
+                f'</div>'
+            )
 
     return pattern.sub(replace_mermaid, md_text)
 
 
 def compile_book_html(sections):
     """Compile all Markdown sections into a single self-contained HTML publication."""
+    mmdc_cmd = find_mermaid_cli()
+    if mmdc_cmd:
+        print(f"Detected Mermaid renderer: {' '.join(mmdc_cmd)}")
+        prerender_all_diagrams(sections, DIAGRAMS_DIR, mmdc_cmd)
+    else:
+        print("Warning: Mermaid renderer (mmdc or npx) not found. Diagrams will be rendered as code.")
+
     md_converter = markdown.Markdown(
         extensions=[
             "extra",
@@ -307,7 +414,7 @@ def compile_book_html(sections):
         # Preprocessing transforms
         processed_md = resolve_image_sources(raw_md, md_file)
         processed_md = transform_callouts(processed_md)
-        processed_md = transform_mermaid_blocks(processed_md)
+        processed_md = transform_mermaid_blocks(processed_md, DIAGRAMS_DIR, mmdc_cmd)
 
         # Convert to HTML
         md_converter.reset()
@@ -376,6 +483,11 @@ body {{
     background: #ffffff;
     margin: 0;
     padding: 0;
+}}
+
+p {{
+    orphans: 3;
+    widows: 3;
 }}
 
 /* Page Break Management */
@@ -455,7 +567,25 @@ body {{
     padding-top: 5mm;
 }}
 
-/* Headings */
+/* Headings - prevent orphan headers and intra-heading slicing */
+h1, h2, h3, h4, h5, h6 {{
+    break-after: avoid;
+    break-after: avoid-page;
+    page-break-after: avoid;
+    break-inside: avoid;
+    page-break-inside: avoid;
+}}
+
+/* Lock heading to immediately following section content (requires at least 2 content blocks to start section) */
+h1 + *, h2 + *, h3 + *, h4 + *, h5 + *, h6 + * {{
+    break-before: avoid;
+    break-before: avoid-page;
+    page-break-before: avoid;
+    break-after: avoid;
+    break-after: avoid-page;
+    page-break-after: avoid;
+}}
+
 h1 {{
     font-size: 20pt;
     font-weight: 700;
@@ -464,7 +594,6 @@ h1 {{
     padding-bottom: 6px;
     margin-top: 0;
     margin-bottom: 14px;
-    break-after: avoid;
 }}
 h2 {{
     font-size: 14pt;
@@ -474,7 +603,6 @@ h2 {{
     margin-bottom: 10px;
     border-bottom: 1px solid #eaecef;
     padding-bottom: 4px;
-    break-after: avoid;
 }}
 h3 {{
     font-size: 11.5pt;
@@ -482,13 +610,11 @@ h3 {{
     color: #24292f;
     margin-top: 16px;
     margin-bottom: 8px;
-    break-after: avoid;
 }}
 h4, h5, h6 {{
     font-size: 10.5pt;
     font-weight: 600;
     color: #57606a;
-    break-after: avoid;
 }}
 
 /* Images & Chapter Illustrations */
@@ -591,6 +717,19 @@ pre code {{
     break-inside: avoid;
 }}
 
+/* Figure Captions & Visual Blocks */
+table + p,
+.platform-card + p,
+.mermaid-diagram-card + p,
+p > em:first-child,
+div > em:last-child {{
+    break-before: avoid;
+    break-before: avoid-page;
+    page-break-before: avoid;
+    break-inside: avoid;
+    page-break-inside: avoid;
+}}
+
 /* Tables */
 table {{
     width: 100%;
@@ -614,20 +753,31 @@ tr:nth-child(even) {{
 
 /* Mermaid Diagram Cards */
 .mermaid-diagram-card {{
-    background: #f6f8fa;
+    background: #fbfcfd;
     border: 1px solid #d0d7de;
-    border-radius: 6px;
-    padding: 12px 14px;
-    margin: 14px 0;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 18px 0;
     break-inside: avoid;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }}
 .diagram-tag {{
-    font-size: 8pt;
+    font-size: 7.5pt;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #57606a;
-    margin-bottom: 6px;
+    letter-spacing: 0.06em;
+    color: #6e7781;
+    margin-bottom: 10px;
+    text-align: left;
+}}
+.mermaid-svg {{
+    max-width: 100%;
+    max-height: 520px;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+    object-fit: contain;
 }}
 .mermaid-code {{
     background: transparent;
@@ -635,6 +785,7 @@ tr:nth-child(even) {{
     padding: 0;
     margin: 0;
     font-size: 8pt;
+    text-align: left;
 }}
 
 /* Embedded Pygments Style */
@@ -670,10 +821,12 @@ def build_pdf_with_browser(html_path, output_pdf_path, browser_exe):
         '<span class="pageNumber"></span></div>'
     )
 
+    user_data_dir = tempfile.mkdtemp(prefix="book_pdf_browser_")
     cmd = [
         browser_exe,
         "--headless=new",
         "--disable-gpu",
+        f"--user-data-dir={user_data_dir}",
         "--run-all-compositor-stages-before-draw",
         "--generate-pdf-document-outline",
         "--display-header-footer",
@@ -683,16 +836,19 @@ def build_pdf_with_browser(html_path, output_pdf_path, browser_exe):
         html_abs.as_uri(),
     ]
 
-    print(f"Executing: {os.path.basename(browser_exe)} --headless=new --print-to-pdf")
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        print(f"Browser exited with error code {res.returncode}")
-        print("STDERR:", res.stderr)
-        return False
+    try:
+        print(f"Executing: {os.path.basename(browser_exe)} --headless=new --print-to-pdf")
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            print(f"Browser exited with error code {res.returncode}")
+            print("STDERR:", res.stderr)
+            return False
 
-    if pdf_abs.is_file() and pdf_abs.stat().st_size > 0:
-        return True
-    return False
+        if pdf_abs.is_file() and pdf_abs.stat().st_size > 0:
+            return True
+        return False
+    finally:
+        shutil.rmtree(user_data_dir, ignore_errors=True)
 
 
 def build_pdf_with_wkhtmltopdf(html_path, output_pdf_path, wkhtml_exe):
@@ -768,6 +924,12 @@ def main():
         print(f"\nSUCCESS: PDF built successfully!")
         print(f"Output File: {output_pdf}")
         print(f"File Size:   {size_mb:.2f} MB")
+
+        zip_path = BOOK_DIR / "the-native-contract.zip"
+        if zip_path.is_file():
+            print(f"Updating archive: {zip_path.name}...")
+            with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.write(output_pdf, arcname=output_pdf.name)
 
         if args.open:
             if sys.platform == "win32":
