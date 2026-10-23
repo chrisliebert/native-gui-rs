@@ -3304,6 +3304,9 @@ unsafe extern "system" fn window_proc(
             // window props; they carry no allocation of their own.
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_COLOR"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_FG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SURFACE_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BORDER_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DARK_MODE"));
             // Release the canvas scene attached by `set_canvas_scene`.
             let scene_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"));
             if !scene_prop.0.is_null() {
@@ -9935,6 +9938,9 @@ impl Backend for Win32Backend {
             }
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_COLOR"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_FG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SURFACE_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BORDER_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DARK_MODE"));
             // Link statics own an underlined font created by
             // `apply_link_style`.
             let link_font = GetPropW(hwnd, w!("NATIVE_GUI_LINK_FONT"));
@@ -12736,6 +12742,7 @@ impl Win32Backend {
                 }
             }
         }
+        self.apply_widget_theme(widget_id, WidgetKind::ListView, new_hwnd)?;
         Ok(())
     }
 
@@ -12766,11 +12773,65 @@ impl Win32Backend {
                     apply_immersive_dark_title_bar(hwnd, theme.mode == ThemeMode::Dark);
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
+                WidgetKind::Container | WidgetKind::SplitPane => {
+                    // Respect explicit background color overrides if already set (B-1286).
+                    if !self.widget_background_colors.contains_key(&widget_id) {
+                        attach_background_brush(hwnd, theme.colors.background)?;
+                    }
+                    let _ = InvalidateRect(Some(hwnd), None, true);
+                }
                 WidgetKind::TextInput | WidgetKind::TextArea => {
                     if !self.widget_background_colors.contains_key(&widget_id) {
                         attach_background_brush(hwnd, theme.colors.surface)?;
                     }
                     attach_foreground_color(hwnd, theme.colors.text);
+                }
+                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView => {
+                    const LVM_SETBKCOLOR: u32 = 0x1001;
+                    const LVM_SETTEXTCOLOR: u32 = 0x1024;
+                    const LVM_SETTEXTBKCOLOR: u32 = 0x1026;
+                    if is_list_view_control(hwnd) {
+                        let surface = colorref(theme.colors.surface);
+                        let text = colorref(theme.colors.text);
+                        let _ = SendMessageW(
+                            hwnd,
+                            LVM_SETBKCOLOR,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(surface.0 as isize)),
+                        );
+                        let _ = SendMessageW(
+                            hwnd,
+                            LVM_SETTEXTCOLOR,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(text.0 as isize)),
+                        );
+                        let _ = SendMessageW(
+                            hwnd,
+                            LVM_SETTEXTBKCOLOR,
+                            Some(WPARAM(0)),
+                            Some(LPARAM(surface.0 as isize)),
+                        );
+                    }
+                    if !self.widget_background_colors.contains_key(&widget_id) {
+                        attach_background_brush(hwnd, theme.colors.surface)?;
+                    }
+                    attach_foreground_color(hwnd, theme.colors.text);
+                    let _ = InvalidateRect(Some(hwnd), None, true);
+                }
+                WidgetKind::DataGrid => {
+                    if !self.widget_background_colors.contains_key(&widget_id) {
+                        attach_background_brush(hwnd, theme.colors.background)?;
+                    }
+                    attach_foreground_color(hwnd, theme.colors.text);
+                    set_color_prop(hwnd, w!("NATIVE_GUI_SURFACE_COLOR"), theme.colors.surface);
+                    set_color_prop(hwnd, w!("NATIVE_GUI_BORDER_COLOR"), theme.colors.border);
+                    let is_dark = theme.mode == ThemeMode::Dark;
+                    if is_dark {
+                        let _ = SetPropW(hwnd, w!("NATIVE_GUI_DARK_MODE"), Some(HANDLE(1 as *mut _)));
+                    } else {
+                        let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DARK_MODE"));
+                    }
+                    let _ = InvalidateRect(Some(hwnd), None, true);
                 }
                 _ if theme_text_kind(kind) => {
                     attach_foreground_color(hwnd, theme.colors.text);
@@ -15463,6 +15524,18 @@ unsafe extern "system" fn data_grid_window_proc(
             return LRESULT(0);
         }
 
+        const WM_ERASEBKGND: u32 = 0x0014;
+        if msg == WM_ERASEBKGND {
+            let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
+            if !prop.0.is_null() {
+                let hdc = HDC(wparam.0 as *mut _);
+                let mut rect = RECT::default();
+                let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rect);
+                let _ = windows::Win32::Graphics::Gdi::FillRect(hdc, &rect, HBRUSH(prop.0));
+                return LRESULT(1);
+            }
+        }
+
         if msg == WM_GETOBJECT {
             // MSAA clients (and the UIA MSAA bridge) ask for the client object.
             if lparam.0 as i32 == OBJID_CLIENT.0 {
@@ -15573,6 +15646,15 @@ unsafe extern "system" fn data_grid_window_proc(
             let mut ps = windows::Win32::Graphics::Gdi::PAINTSTRUCT::default();
             let hdc = windows::Win32::Graphics::Gdi::BeginPaint(hwnd, &mut ps);
 
+            let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
+            if !prop.0.is_null() {
+                let _ = windows::Win32::Graphics::Gdi::FillRect(
+                    hdc,
+                    &ps.rcPaint,
+                    HBRUSH(prop.0),
+                );
+            }
+
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
             if !ptr.is_null() {
                 let state = &*ptr;
@@ -15640,6 +15722,24 @@ unsafe extern "system" fn data_grid_window_proc(
                     }
                 };
 
+                let is_dark_mode = !GetPropW(hwnd, w!("NATIVE_GUI_DARK_MODE")).0.is_null();
+                let theme_bg = read_color_prop(hwnd, w!("NATIVE_GUI_BG_COLOR"));
+                let theme_fg = read_color_prop(hwnd, w!("NATIVE_GUI_FG_COLOR"));
+                let theme_surface = read_color_prop(hwnd, w!("NATIVE_GUI_SURFACE_COLOR"));
+                let theme_border = read_color_prop(hwnd, w!("NATIVE_GUI_BORDER_COLOR"));
+
+                let grid_border_pen = if is_dark_mode {
+                    let border_clr = theme_border.unwrap_or(COLORREF(0x003A_3A3A));
+                    Some(CreatePen(PS_SOLID, 1, border_clr))
+                } else {
+                    None
+                };
+                let old_pen = if let Some(pen) = grid_border_pen {
+                    SelectObject(hdc, HGDIOBJ(pen.0))
+                } else {
+                    HGDIOBJ::default()
+                };
+
                 let draw_cell = |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
                     let cell_h = row_heights.get(r).copied().unwrap_or(1).max(1);
                     let cell_w = col_widths.get(c).copied().unwrap_or(1).max(1);
@@ -15674,17 +15774,33 @@ unsafe extern "system" fn data_grid_window_proc(
                         text.encode_utf16().chain(std::iter::once(0)).collect();
 
                     let bg_color = if is_selected {
-                        0x00FFD7B3 // Light blue in BGR format
+                        if is_dark_mode {
+                            0x0066_4422 // Dark theme selection blue in BGR format
+                        } else {
+                            0x00FFD7B3 // Light blue in BGR format
+                        }
                     } else if is_frozen_r || is_frozen_c {
-                        0x00EEEEEE
+                        if is_dark_mode {
+                            theme_surface.map(|c| c.0).unwrap_or(0x0025_2525)
+                        } else {
+                            0x00EEEEEE
+                        }
                     } else if let Some(color) = &attr.bg_color {
                         (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
+                    } else if let Some(bg) = theme_bg {
+                        bg.0
+                    } else if is_dark_mode {
+                        0x001E_1E1E
                     } else {
                         0x00FFFFFF
                     };
 
                     let text_color = if let Some(color) = &attr.text_color {
                         (color.b as u32) << 16 | (color.g as u32) << 8 | (color.r as u32)
+                    } else if let Some(fg) = theme_fg {
+                        fg.0
+                    } else if is_dark_mode {
+                        0x00F0_F0F0
                     } else {
                         0x00000000
                     };
@@ -15807,6 +15923,11 @@ unsafe extern "system" fn data_grid_window_proc(
 
                 // B-917: release the visible-band pin opened for this pass.
                 model.clear_pinned_band();
+
+                if let Some(pen) = grid_border_pen {
+                    let _ = SelectObject(hdc, old_pen);
+                    let _ = DeleteObject(HGDIOBJ(pen.0));
+                }
 
                 if !previous_ui_font.0.is_null() {
                     let _ = windows::Win32::Graphics::Gdi::SelectObject(hdc, previous_ui_font);
@@ -16017,6 +16138,16 @@ unsafe extern "system" fn data_grid_window_proc(
             if !ptr.is_null() {
                 let _ = Box::from_raw(ptr);
             }
+            let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
+            if !prop.0.is_null() {
+                let _ = DeleteObject(HGDIOBJ(prop.0));
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
+            }
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_FG_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SURFACE_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BORDER_COLOR"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DARK_MODE"));
             drop_a11y_snapshot(hwnd);
         }
 
