@@ -30,6 +30,8 @@ fn gtk_native_contracts() {
     println!("gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970: passed");
     gtk_system_tray_contracts();
     println!("gtk_system_tray_contracts: passed");
+    gtk_color_and_font_dialog_contracts();
+    println!("gtk_color_and_font_dialog_contracts: passed");
     gtk_native_contract_invariants();
 }
 
@@ -256,6 +258,35 @@ fn e2e_native_actions_use_signals_and_live_readback() {
     );
     driver.ui_mut().remove(window).unwrap();
 }
+
+fn gtk_color_and_font_dialog_contracts() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_dialogs"));
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Color & Font Dialog Test"))
+        .expect("create window");
+    let color_dialog = ui
+        .create(WidgetKind::ColorDialog, Some("Choose color"))
+        .expect("create color dialog");
+    let font_dialog = ui
+        .create(WidgetKind::FontDialog, Some("Choose font"))
+        .expect("create font dialog");
+
+    ui.attach(window, color_dialog).expect("attach color dialog");
+    ui.attach(window, font_dialog).expect("attach font dialog");
+
+    let color_data = native_gui::ColorDialogData::new(native_gui::Rgba::rgb(10, 20, 30));
+    ui.set_color_dialog_data(color_dialog, color_data)
+        .expect("set_color_dialog_data succeeds");
+
+    let font_data = native_gui::FontDialogData::new(native_gui::FontDescriptor::new("Sans", 12.0));
+    ui.set_font_dialog_data(font_dialog, font_data)
+        .expect("set_font_dialog_data succeeds");
+
+    ui.remove(window).expect("remove window cascades");
+}
+
 /// THEOREM-001b (B-529): GTK native contract verification.
 ///
 /// Asserts that the GTK backend honors the refusal taxonomy and tree invariants

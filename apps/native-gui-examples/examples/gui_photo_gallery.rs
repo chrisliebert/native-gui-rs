@@ -87,6 +87,8 @@ fn main() {
         About,
         /// The main window was resized (B-810): re-fit the tile grid.
         Resized(i32, i32),
+        /// The user moved the gallery/inspector divider.
+        SplitPaneMoved(i32, i32),
     }
 
     /// The responsive tile grid (B-810): a `MAX_GRID_ROWS` x
@@ -145,6 +147,8 @@ fn main() {
         ui: &mut Ui<B>,
         window: WidgetId,
         size: (i32, i32),
+        split_pane: WidgetId,
+        split_ratio: u8,
         grid: WidgetId,
         tile_grid: &mut TileGrid,
         viewer_pane: WidgetId,
@@ -161,9 +165,15 @@ fn main() {
                     .and_then(|spec| spec.size)
                     .filter(|(width, height)| *width > 0 && *height > 0)
             };
-            if let Some((width, height)) = computed(ui, grid) {
+            if let (Some((split_width, _)), Some((_, height))) =
+                (computed(ui, split_pane), computed(ui, grid))
+            {
+                // The native SplitPane owns its child allocation. The shared
+                // flex tree cannot observe a user's divider drag, so use the
+                // split position reported by the backend to size the tiles.
+                let width = ((split_width as u32 * u32::from(split_ratio)) / 100).max(1);
                 let fit = photo_gallery::layout::fit_tile_grid(
-                    (width as u32, height as u32),
+                    (width, height as u32),
                     shell::TILE_SIZE,
                     shell::TILE_GAP,
                     (shell::MAX_GRID_COLUMNS, shell::MAX_GRID_ROWS),
@@ -198,6 +208,7 @@ fn main() {
     /// in the toolbar while the sidebar is collapsed.
     const COMPACT_WIDTH: i32 = 780;
     const INSPECTOR_MIN_WIDTH: i32 = 190;
+    const INITIAL_GALLERY_SPLIT_RATIO: u8 = 72;
     const CELL_COLOR: Color = Color::rgb(0x20, 0x24, 0x2A);
     const SELECTED_COLOR: Color = Color::rgb(0x3D, 0x6E, 0xA5);
     /// Inspector preview letterbox while no thumbnail is available.
@@ -517,7 +528,7 @@ fn main() {
         .create_with(WidgetKind::SplitPane, |spec| {
             // Give the gallery most of the initial width; GTK and Cocoa keep
             // the divider interactive so the inspector can be resized.
-            spec.split_ratio = Some(72);
+            spec.split_ratio = Some(INITIAL_GALLERY_SPLIT_RATIO);
         })
         .expect("create content split");
     ui.set_container_direction(content_row, ContainerDirection::Horizontal)
@@ -1143,6 +1154,7 @@ fn main() {
     // (B-810), so the first page already uses the whole grid viewport.
     let mut window_size = (1100, 740);
     let mut compact_layout = window_size.0 < COMPACT_WIDTH;
+    let mut gallery_split_ratio = INITIAL_GALLERY_SPLIT_RATIO;
     render_viewer(
         &mut ui,
         &state,
@@ -1155,6 +1167,8 @@ fn main() {
         &mut ui,
         window,
         window_size,
+        content_row,
+        gallery_split_ratio,
         grid,
         &mut tile_grid,
         viewer_pane,
@@ -1427,6 +1441,13 @@ fn main() {
                 } if widget_id == window && width > 0 && height > 0 => {
                     actions.push(Action::Resized(width, height));
                 }
+                UiEvent::SplitPaneMoved {
+                    widget_id,
+                    position,
+                    extent,
+                } if widget_id == content_row && extent > 0 => {
+                    actions.push(Action::SplitPaneMoved(position, extent));
+                }
                 _ => {}
             }
         })
@@ -1443,7 +1464,6 @@ fn main() {
         for action in actions {
             match action {
                 Action::Resized(width, height) => {
-                    eprintln!("gallery resize event: {width}x{height}");
                     window_size = (width, height);
                     let next_compact_layout = width < COMPACT_WIDTH;
                     if next_compact_layout != compact_layout {
@@ -1461,6 +1481,13 @@ fn main() {
                         compact_layout = next_compact_layout;
                     }
                     relayout_pending = true;
+                }
+                Action::SplitPaneMoved(position, extent) => {
+                    let ratio = (position.saturating_mul(100) / extent).clamp(1, 99) as u8;
+                    if ratio != gallery_split_ratio {
+                        gallery_split_ratio = ratio;
+                        relayout_pending = true;
+                    }
                 }
                 Action::OpenRequested => {
                     let _ = ui.activate(open_chooser);
@@ -1727,6 +1754,8 @@ fn main() {
                 &mut ui,
                 window,
                 window_size,
+                content_row,
+                gallery_split_ratio,
                 grid,
                 &mut tile_grid,
                 viewer_pane,
