@@ -37,3 +37,8 @@ widgets-media = ["native-gui-core/widgets-media"]
 widgets-canvas = ["native-gui-core/widgets-canvas"]
 widgets-chrome = ["native-gui-core/widgets-chrome"]
 widgets-pickers = ["native-gui-core/widgets-pickers"]
+
+[[test]]
+name = "animated_image"
+required-features = ["widgets-media"]
+
