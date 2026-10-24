@@ -449,13 +449,6 @@
       "sha256": "be0a3e5cbad938eeb8e257a322439b7b19139f5c0433c469d90055ea75757e9d",
       "width": 1600
     },
-    "widgets/gui_gpu_paint.png": {
-      "height": 1344,
-      "mean_gray": 116.5,
-      "phash": "5c3930abe38dad51",
-      "sha256": "581b939edad87cac1d44998bd05b74cff0ea336c97646476c3c882c60ff5e0c0",
-      "width": 1920
-    },
     "widgets/gui_keyboard.png": {
       "height": 1264,
       "mean_gray": 248.2,
@@ -763,6 +756,13 @@
       "phash": "f8b8f0e0f0e0f0f1",
       "sha256": "c59dafc3f263b3421ade3d423c5c453d971b9504b48a609cade7581da8d7ae12",
       "width": 1600
+    },
+    "demos/gui_gpu_paint.png": {
+      "height": 1344,
+      "mean_gray": 116.5,
+      "phash": "5c3930abe38dad51",
+      "sha256": "581b939edad87cac1d44998bd05b74cff0ea336c97646476c3c882c60ff5e0c0",
+      "width": 1920
     }
   },
   "generated": "2026-10-13T05:38:49Z",
