@@ -121,7 +121,7 @@ concept, the backend uses it and lets the user agent own the chrome.
 | `Button` | `button[type="button"]` | `Clicked` |
 | `TextInput` | `input[type="text"]` | `TextChanged` |
 | `TextArea` | `textarea` | `TextChanged` |
-| `Checkbox`, `RadioButton` | `input[type="checkbox"]`, `input[type="radio"]` | `Toggled` |
+| `Checkbox`, `RadioButton` | `label.ng-checkbox` / `label.ng-radio-button` enclosing `input` and `span` with container-scoped grouping (`ng-radio-group-<id>`) and mutual exclusion | `Toggled` |
 | `Slider` | `input[type="range"]` | `ValueChanged` |
 | `ProgressBar` | `progress` | — |
 | `GroupBox` | `fieldset` + `legend` | — |

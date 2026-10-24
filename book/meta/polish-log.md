@@ -1805,3 +1805,13 @@ full-catalog capture epic (`B-1181`…`B-1200`).
   Win32 sash dragging and Cocoa `NSSplitViewDelegate` remain explicitly
   host-gated on Windows and macOS.
 - Verification: `python scripts/check_book.py` (0 issues), `cargo test --test functional_flow` (58/58 passed).
+
+### WebAssembly radio group mutual exclusion and container scoping (2026-10-24 UTC, B-1319)
+
+- Chapter 41 (`ch-41-wasm-and-tui.md`) and Appendix C (`ap-c-feature-matrix.md`):
+  documented semantic HTML5 projection calculus for checkable controls in `native-gui-web`.
+  `WebBackend` maintains radio group membership tracking (`radio_groups` and `group_members`),
+  scopes default radio button grouping to parent containers (`ng-radio-group-<parent_id>`) to
+  prevent cross-container mutual exclusion collisions, and enforces mutual exclusion across
+  `checked_states` and the browser DOM in `set_checked`.
+- Verification: `python scripts/check_book.py` (0 issues), `cargo test -p native-gui-web` (44 lib + 10 integration passed), `bash scripts/test_web_backend.sh`.

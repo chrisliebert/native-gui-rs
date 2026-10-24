@@ -318,6 +318,10 @@ pub struct WebBackend {
     theme: Option<Theme>,
     /// B-1312: checked state tracking for Checkbox and RadioButton.
     checked_states: HashMap<WidgetId, bool>,
+    /// B-1319: radio button group name per widget.
+    radio_groups: HashMap<WidgetId, String>,
+    /// B-1319: member widgets per radio group name.
+    group_members: HashMap<String, Vec<WidgetId>>,
     tabs_children: HashMap<WidgetId, Vec<WidgetId>>,
     tabs_headers: HashMap<WidgetId, web_sys::HtmlElement>,
     tabs_contents: HashMap<WidgetId, web_sys::HtmlElement>,
@@ -374,6 +378,8 @@ impl WebBackend {
             widget_theme_overrides: HashMap::new(),
             theme: None,
             checked_states: HashMap::new(),
+            radio_groups: HashMap::new(),
+            group_members: HashMap::new(),
             tabs_children: HashMap::new(),
             tabs_headers: HashMap::new(),
             tabs_contents: HashMap::new(),
@@ -447,6 +453,49 @@ impl WebBackend {
     /// Returns the live or recorded checked state of a checkbox or radio button (B-1312).
     pub fn is_checked(&self, widget_id: WidgetId) -> Option<bool> {
         self.checked_states.get(&widget_id).copied()
+    }
+
+    /// Returns the radio group name associated with a radio button, if any (B-1319).
+    pub fn radio_group(&self, widget_id: WidgetId) -> Option<&str> {
+        self.radio_groups.get(&widget_id).map(String::as_str)
+    }
+
+    /// Returns the member widget IDs belonging to a named radio group, if any (B-1319).
+    pub fn radio_group_members(&self, group_name: &str) -> Option<&[WidgetId]> {
+        self.group_members.get(group_name).map(|v| v.as_slice())
+    }
+
+    /// Resolves the effective HTML/DOM radio group name from a widget specification or metadata (B-1319).
+    pub fn resolve_radio_group_name(
+        widget_id: WidgetId,
+        parent_id: Option<WidgetId>,
+        group_name: Option<&str>,
+    ) -> String {
+        if let Some(g) = group_name {
+            g.to_string()
+        } else if let Some(parent) = parent_id {
+            format!("ng-radio-group-{}", parent.0)
+        } else {
+            format!("ng-radio-group-{}", widget_id.0)
+        }
+    }
+
+    /// Registers a radio button widget for simulated test execution without browser DOM (B-1319).
+    pub fn register_test_radio(&mut self, widget_id: WidgetId, group_name: Option<&str>) {
+        self.register_test_radio_scoped(widget_id, None, group_name);
+    }
+
+    /// Registers a radio button widget with optional container parent scoping for simulated test execution (B-1319).
+    pub fn register_test_radio_scoped(
+        &mut self,
+        widget_id: WidgetId,
+        parent_id: Option<WidgetId>,
+        group_name: Option<&str>,
+    ) {
+        self.register_test_widget(widget_id, WidgetKind::RadioButton);
+        let name = Self::resolve_radio_group_name(widget_id, parent_id, group_name);
+        self.radio_groups.insert(widget_id, name.clone());
+        self.group_members.entry(name).or_default().push(widget_id);
     }
 
     /// Returns the recorded layout bounds `(x, y, width, height)` for a widget.
@@ -1584,11 +1633,17 @@ impl Backend for WebBackend {
                 })?;
                 input_el.set_class_name("ng-radio-input");
                 let _ = input_el.set_attribute("type", "radio");
-                let group_name = spec
-                    .group_name
-                    .as_deref()
-                    .unwrap_or("ng-radio-group");
-                let _ = input_el.set_attribute("name", group_name);
+                let group_name = Self::resolve_radio_group_name(
+                    spec.id,
+                    spec.parent,
+                    spec.group_name.as_deref(),
+                );
+                let _ = input_el.set_attribute("name", &group_name);
+                self.radio_groups.insert(spec.id, group_name.clone());
+                self.group_members
+                    .entry(group_name)
+                    .or_default()
+                    .push(spec.id);
 
                 let text_span = document.create_element("span").map_err(|e| {
                     GuiError::Backend(format!("create_element span failed: {:?}", e))
@@ -2262,6 +2317,26 @@ impl Backend for WebBackend {
             self.texts.insert(spec.id, text.clone());
         }
         if let Some(checked) = spec.checked {
+            if spec.kind == WidgetKind::RadioButton && checked {
+                if let Some(group_name) = self.radio_groups.get(&spec.id).cloned() {
+                    if let Some(siblings) = self.group_members.get(&group_name).cloned() {
+                        for sibling_id in siblings {
+                            if sibling_id != spec.id {
+                                self.checked_states.insert(sibling_id, false);
+                                if let Some(s_el) = self.elements.get(&sibling_id) {
+                                    if let Ok(input) = s_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                                        input.set_checked(false);
+                                    } else if let Ok(Some(input_el)) = s_el.query_selector("input") {
+                                        if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
+                                            input.set_checked(false);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             self.checked_states.insert(spec.id, checked);
         }
 
@@ -2393,6 +2468,14 @@ impl Backend for WebBackend {
         self.tabs_headers.remove(&widget_id);
         self.tabs_contents.remove(&widget_id);
         self.checked_states.remove(&widget_id);
+        if let Some(group_name) = self.radio_groups.remove(&widget_id) {
+            if let Some(members) = self.group_members.get_mut(&group_name) {
+                members.retain(|&id| id != widget_id);
+                if members.is_empty() {
+                    self.group_members.remove(&group_name);
+                }
+            }
+        }
         #[cfg(target_arch = "wasm32")]
         el.remove();
         #[cfg(not(target_arch = "wasm32"))]
@@ -2454,7 +2537,7 @@ impl Backend for WebBackend {
     }
 
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
-        let el = self.element_or_test_guard(widget_id)?;
+        let el = self.element_or_test_guard(widget_id)?.cloned();
         let kind = self
             .widget_kinds
             .get(&widget_id)
@@ -2463,7 +2546,30 @@ impl Backend for WebBackend {
         if !matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
             return Err(GuiError::UnsupportedWidget("set_checked"));
         }
-        if let Some(el) = el {
+        if kind == WidgetKind::RadioButton && checked {
+            if let Some(group_name) = self.radio_groups.get(&widget_id).cloned() {
+                let siblings = self
+                    .group_members
+                    .get(&group_name)
+                    .cloned()
+                    .unwrap_or_default();
+                for sibling_id in siblings {
+                    if sibling_id != widget_id {
+                        self.checked_states.insert(sibling_id, false);
+                        if let Some(s_el) = self.elements.get(&sibling_id) {
+                            if let Ok(input) = s_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                                input.set_checked(false);
+                            } else if let Ok(Some(input_el)) = s_el.query_selector("input") {
+                                if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
+                                    input.set_checked(false);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(ref el) = el {
             if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
                 input.set_checked(checked);
             } else if let Ok(Some(input_el)) = el.query_selector("input") {
@@ -4689,5 +4795,135 @@ mod tests {
         // 5. Cleanup removes checked state
         backend.remove(check_id).unwrap();
         assert_eq!(backend.is_checked(check_id), None);
+    }
+
+    #[test]
+    fn web_backend_radio_button_mutual_exclusion_in_group() {
+        let mut backend = WebBackend::new();
+
+        let r1 = WidgetId(601);
+        let r2 = WidgetId(602);
+        let r3 = WidgetId(603);
+
+        backend.register_test_radio(r1, Some("delivery-mode"));
+        backend.register_test_radio(r2, Some("delivery-mode"));
+        backend.register_test_radio(r3, Some("delivery-mode"));
+
+        assert_eq!(backend.radio_group(r1), Some("delivery-mode"));
+        assert_eq!(backend.radio_group(r2), Some("delivery-mode"));
+        assert_eq!(backend.radio_group(r3), Some("delivery-mode"));
+        assert_eq!(
+            backend.radio_group_members("delivery-mode"),
+            Some(&[r1, r2, r3][..])
+        );
+
+        // Initially none is checked
+        assert_eq!(backend.is_checked(r1), None);
+        assert_eq!(backend.is_checked(r2), None);
+        assert_eq!(backend.is_checked(r3), None);
+
+        // Check r1
+        assert!(backend.set_checked(r1, true).is_ok());
+        assert_eq!(backend.is_checked(r1), Some(true));
+        assert_eq!(backend.is_checked(r2), Some(false));
+        assert_eq!(backend.is_checked(r3), Some(false));
+
+        // Check r2 -> r2 becomes true, r1 becomes false
+        assert!(backend.set_checked(r2, true).is_ok());
+        assert_eq!(backend.is_checked(r1), Some(false));
+        assert_eq!(backend.is_checked(r2), Some(true));
+        assert_eq!(backend.is_checked(r3), Some(false));
+
+        // Check r3 -> r3 becomes true, r2 becomes false
+        assert!(backend.set_checked(r3, true).is_ok());
+        assert_eq!(backend.is_checked(r1), Some(false));
+        assert_eq!(backend.is_checked(r2), Some(false));
+        assert_eq!(backend.is_checked(r3), Some(true));
+    }
+
+    #[test]
+    fn web_backend_radio_button_independent_groups() {
+        let mut backend = WebBackend::new();
+
+        let g1_r1 = WidgetId(611);
+        let g1_r2 = WidgetId(612);
+        let g2_r1 = WidgetId(621);
+        let g2_r2 = WidgetId(622);
+
+        backend.register_test_radio(g1_r1, Some("group-1"));
+        backend.register_test_radio(g1_r2, Some("group-1"));
+        backend.register_test_radio(g2_r1, Some("group-2"));
+        backend.register_test_radio(g2_r2, Some("group-2"));
+
+        // Check g1_r1
+        assert!(backend.set_checked(g1_r1, true).is_ok());
+        assert_eq!(backend.is_checked(g1_r1), Some(true));
+        assert_eq!(backend.is_checked(g1_r2), Some(false));
+
+        // Check g2_r1 -> does not affect group 1
+        assert!(backend.set_checked(g2_r1, true).is_ok());
+        assert_eq!(backend.is_checked(g2_r1), Some(true));
+        assert_eq!(backend.is_checked(g2_r2), Some(false));
+        assert_eq!(backend.is_checked(g1_r1), Some(true));
+
+        // Check g2_r2 -> unchecks g2_r1, group 1 still unchanged
+        assert!(backend.set_checked(g2_r2, true).is_ok());
+        assert_eq!(backend.is_checked(g2_r2), Some(true));
+        assert_eq!(backend.is_checked(g2_r1), Some(false));
+        assert_eq!(backend.is_checked(g1_r1), Some(true));
+    }
+
+    #[test]
+    fn web_backend_radio_button_container_scoping_and_removal() {
+        let mut backend = WebBackend::new();
+
+        let container_a = WidgetId(630);
+        let container_b = WidgetId(640);
+
+        let ra1 = WidgetId(631);
+        let ra2 = WidgetId(632);
+        let rb1 = WidgetId(641);
+        let rb2 = WidgetId(642);
+
+        // Register in different containers without explicit group name
+        backend.register_test_radio_scoped(ra1, Some(container_a), None);
+        backend.register_test_radio_scoped(ra2, Some(container_a), None);
+        backend.register_test_radio_scoped(rb1, Some(container_b), None);
+        backend.register_test_radio_scoped(rb2, Some(container_b), None);
+
+        assert_eq!(backend.radio_group(ra1), Some("ng-radio-group-630"));
+        assert_eq!(backend.radio_group(ra2), Some("ng-radio-group-630"));
+        assert_eq!(backend.radio_group(rb1), Some("ng-radio-group-640"));
+        assert_eq!(backend.radio_group(rb2), Some("ng-radio-group-640"));
+
+        // Mutual exclusion within container A
+        assert!(backend.set_checked(ra1, true).is_ok());
+        assert_eq!(backend.is_checked(ra1), Some(true));
+        assert_eq!(backend.is_checked(ra2), Some(false));
+
+        // Checking rb1 in container B does not uncheck ra1 in container A
+        assert!(backend.set_checked(rb1, true).is_ok());
+        assert_eq!(backend.is_checked(rb1), Some(true));
+        assert_eq!(backend.is_checked(rb2), Some(false));
+        assert_eq!(backend.is_checked(ra1), Some(true));
+
+        // Checking ra2 unchecks ra1, rb1 remains checked
+        assert!(backend.set_checked(ra2, true).is_ok());
+        assert_eq!(backend.is_checked(ra2), Some(true));
+        assert_eq!(backend.is_checked(ra1), Some(false));
+        assert_eq!(backend.is_checked(rb1), Some(true));
+
+        // Removal cleanup
+        assert!(backend.remove(ra1).is_ok());
+        assert_eq!(backend.radio_group(ra1), None);
+        assert_eq!(backend.is_checked(ra1), None);
+        assert_eq!(
+            backend.radio_group_members("ng-radio-group-630"),
+            Some(&[ra2][..])
+        );
+
+        assert!(backend.remove(ra2).is_ok());
+        assert_eq!(backend.radio_group(ra2), None);
+        assert_eq!(backend.radio_group_members("ng-radio-group-630"), None);
     }
 }
