@@ -213,6 +213,7 @@ const CBS_DROPDOWNLIST: u32 = 0x0003;
 
 /// `CBS_DROPDOWN` from the Win32 combo-box style set: an editable text box
 /// paired with a drop-down list.
+#[allow(dead_code)]
 const CBS_DROPDOWN: u32 = 0x0002;
 
 /// `CB_SETCURSEL` selects an item without sending `CBN_SELCHANGE`.
@@ -6825,10 +6826,7 @@ impl Backend for Win32Backend {
             }
             if spec.kind == WidgetKind::MultiSelect {
                 let items = combo_box_options(spec);
-                // SAFETY: The MultiSelect list box HWND is live; items is populated from validated strings.
-                unsafe {
-                    set_data_list_items(hwnd, &items);
-                }
+                set_data_list_items(hwnd, &items);
             }
 
             if spec.kind == WidgetKind::Toolbar {
