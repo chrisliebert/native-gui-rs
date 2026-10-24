@@ -1,4 +1,5 @@
 #[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
     all(target_arch = "wasm32", feature = "web-backend"),
@@ -8,6 +9,7 @@
 mod platform_backend;
 
 #[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
     all(target_arch = "wasm32", feature = "web-backend"),
@@ -19,6 +21,7 @@ use native_gui::{
 };
 
 #[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
     all(target_arch = "wasm32", feature = "web-backend"),
@@ -89,11 +92,12 @@ fn main() {
 }
 
 #[cfg(not(any(
+    all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
     all(target_os = "macos", feature = "cocoa-backend"),
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 )))]
 fn main() {
-    eprintln!("This example requires Windows (--features windows-backend) or macOS (--features cocoa-backend).");
+    eprintln!("This example requires a supported backend: --features gtk-backend, windows-backend, cocoa-backend, web-backend, or tui-backend.");
 }
