@@ -4,6 +4,43 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 
 > Completed items (`B-001` through `B-863`) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling. Keep the active table small: `python scripts/archive_backlog_done.py` moves the completed tail across (B-896), and `check_backlog.py` warns once more than 60 completed rows are active or a cell passes 1,200 characters.
 
+## Concurrent workstream dispatch (2026-10-24, wave 90) — /dispatch-wave
+
+Operator invoked `/dispatch-wave`.
+
+**Preflight (executed via tools):**
+- Host: macOS (`aarch64-apple-darwin`, Apple Silicon, macOS 27.0.1, Liquid Retina Display 2x).
+- `python scripts/check_backlog.py`: 72 rows checked, 0 issues (archive warnings only, pre-existing).
+- Active rows: 72 total (43 `done`, 29 `open`, 0 `claimed`).
+- Active max ID: `B-1330`.
+- Clean working tree: verified. Resolved and committed B-1305 and B-1314 closures; blessed `docs/screenshots/baselines/macos.json` (109 fingerprints passed); working tree clean.
+- Full backlog scan: audited all 29 remaining open rows across the active backlog:
+  - 8 Windows Win32 host-gated rows (`B-1304`, `B-1306`..`B-1311`, `B-1329`).
+  - 2 Multi-platform partial rows with Win32 arms remaining (`B-1318` Win32 arm, `B-1320` Win32 arm; Cocoa arms verified complete).
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — SCOPE-FROZEN per v1.0 PRD non-goals).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576`).
+  - 1 Drag dependency (`B-1047` — child of B-575).
+  - 1 Cross-cutting architectural refactor (`B-1023` — family 1 and family 2 landed; held for multi-backend sync).
+  - 1 Web WASM browser harness (`B-1282` — Playwright/Node environment).
+  - 1 Operator go-live workflow (`B-1148` — `/go-live`).
+  - 5 macOS screenshot capture rows (`B-1165`, `B-1231`, `B-1281`, `B-1287`, `B-1323` — host-gated on operator Screen Recording TCC permissions in System Settings).
+- Zero ready, dispatchable, host-runnable code rows identified on this macOS host. Clean working tree confirmed.
+
+**Lane design:** None dispatched. Concurrency ceiling N=5 respected; no work fabricated to fill slots ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"). Foreign host-gated rows (Windows), benchmark rigs, parent trackers, cross-cutting families, and TCC-gated screenshot tasks held per protocol.
+
+**Outcome:** Complete Host-Dispatchable Wave Drain confirmed. No lanes launched. Host quiescence confirmed.
+
+**Verification:**
+- `python scripts/check_backlog.py`: 0 issues.
+- `cargo test`: 172 passed, 0 failed.
+- `cargo test -p native-gui-cocoa`: 62 passed, 0 failed.
+- `cargo test --features cocoa`: 172 passed, 0 failed.
+- `cargo check --examples`: passed (0 warnings/errors).
+- `cargo build --features cocoa --examples`: passed.
+- `python scripts/visual_regression.py --lanes macos`: 109/109 passed.
+- `python scripts/update_screenshot_gallery.py --verify`: passed.
+- `git diff --check`: clean.
+
 ## Concurrent workstream dispatch (2026-10-24, wave 89) — /dispatch-wave
 
 Operator invoked `/dispatch-wave`.
