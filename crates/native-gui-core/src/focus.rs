@@ -56,6 +56,7 @@ mod standalone_stubs {
         Separator,
         GroupBox,
         Tabs,
+        #[cfg(feature = "widgets-media")]
         Image,
         DatePicker,
         LinkLabel,
