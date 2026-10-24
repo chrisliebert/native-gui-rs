@@ -211,6 +211,10 @@ const TAB_STRIP_FALLBACK_INSET: i32 = 26;
 /// `COMBOBOX` window permanently expands the option list below the control.
 const CBS_DROPDOWNLIST: u32 = 0x0003;
 
+/// `CBS_DROPDOWN` from the Win32 combo-box style set: an editable text box
+/// paired with a drop-down list.
+const CBS_DROPDOWN: u32 = 0x0002;
+
 /// `CB_SETCURSEL` selects an item without sending `CBN_SELCHANGE`.
 const CB_SETCURSEL: u32 = 0x014E;
 
@@ -2069,6 +2073,7 @@ impl Win32Backend {
             WidgetKind::VulkanCanvas => (640, 480),
             WidgetKind::Checkbox => (160, 28),
             WidgetKind::ComboBox => (200, 32),
+            WidgetKind::MultiSelect => (200, 120),
             WidgetKind::ProgressBar => (240, 24),
             WidgetKind::DataList => (320, 200),
             WidgetKind::DataGrid => (420, 240),
@@ -6574,6 +6579,23 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                WidgetKind::MultiSelect => {
+                    const LBS_MULTIPLESEL: u32 = 0x0008;
+                    (
+                        w!("LISTBOX"),
+                        WS_CHILD
+                            | WS_VISIBLE
+                            | WS_BORDER
+                            | WS_VSCROLL
+                            | WS_TABSTOP
+                            | WINDOW_STYLE(LBS_MULTIPLESEL),
+                        self.parent_hwnd(spec.parent)?,
+                        spec.position.map(|value| value.0).unwrap_or(0),
+                        spec.position.map(|value| value.1).unwrap_or(0),
+                        640,
+                        480,
+                    )
+                }
                 WidgetKind::ProgressBar => (
                     w!("msctls_progress32"),
                     WS_CHILD | WS_VISIBLE,
@@ -6800,6 +6822,13 @@ impl Backend for Win32Backend {
 
             if spec.kind == WidgetKind::ComboBox {
                 populate_combo_box(hwnd, spec);
+            }
+            if spec.kind == WidgetKind::MultiSelect {
+                let items = combo_box_options(spec);
+                // SAFETY: The MultiSelect list box HWND is live; items is populated from validated strings.
+                unsafe {
+                    set_data_list_items(hwnd, &items);
+                }
             }
 
             if spec.kind == WidgetKind::Toolbar {
@@ -8598,7 +8627,7 @@ impl Backend for Win32Backend {
                     mark_list_view_silent(hwnd, || list_view_clear_selection(hwnd));
                 }
             }
-            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView => {
+            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::MultiSelect => {
                 const LB_SETSEL: u32 = 0x0185;
                 const LB_SETCURSEL: u32 = 0x0186;
                 let hwnd = widget.hwnd;
@@ -12900,7 +12929,7 @@ impl Win32Backend {
                     }
                     attach_foreground_color(hwnd, theme.colors.text);
                 }
-                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView => {
+                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::MultiSelect => {
                     const LVM_SETBKCOLOR: u32 = 0x1001;
                     const LVM_SETTEXTCOLOR: u32 = 0x1024;
                     const LVM_SETTEXTBKCOLOR: u32 = 0x1026;
@@ -13225,6 +13254,7 @@ impl Win32Backend {
             const WM_SIZE: u32 = 0x0005;
             const BN_CLICKED: u16 = 0;
             const CBN_SELCHANGE: u16 = 1;
+            const CBN_EDITCHANGE: u16 = 5;
             const LBN_SELCHANGE: u16 = 1;
             const LBN_DBLCLK: u16 = 3;
             const EN_CHANGE: u16 = 0x0300;
@@ -14091,6 +14121,12 @@ impl Win32Backend {
                         index: (index >= 0).then_some(index as usize),
                     })
                 }
+                WidgetKind::ComboBox if notification_code == CBN_EDITCHANGE => {
+                    Some(UiEvent::TextChanged {
+                        widget_id,
+                        text: window_text(source_hwnd),
+                    })
+                }
                 WidgetKind::LinkLabel if notification_code == BN_CLICKED => {
                     let url = self
                         .link_urls
@@ -14120,7 +14156,10 @@ impl Win32Backend {
                     let (_, index) = list_box_selection(source_hwnd);
                     Some(UiEvent::Activated { widget_id, index })
                 }
-                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView
+                WidgetKind::DataList
+                | WidgetKind::ListView
+                | WidgetKind::TreeView
+                | WidgetKind::MultiSelect
                     if notification_code == LBN_SELCHANGE =>
                 {
                     notify_win_event(EVENT_OBJECT_SELECTION, source_hwnd, OBJID_CLIENT.0, 0);

@@ -727,6 +727,13 @@ impl ComboBox {
     }
 }
 
+pub struct MultiSelect;
+impl MultiSelect {
+    pub fn new<'a>(text: impl Into<String>) -> Node<'a> {
+        Node::new(WidgetKind::MultiSelect).text(text)
+    }
+}
+
 pub struct ProgressBar;
 impl ProgressBar {
     pub fn new() -> Node<'static> {

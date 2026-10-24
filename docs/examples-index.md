@@ -157,6 +157,7 @@ five-lane comparisons live in the
 | [`gui_gpu_paint`](../apps/native-gui-examples/examples/gui_gpu_paint.rs) | — |
 | [`gui_keyboard`](../apps/native-gui-examples/examples/gui_keyboard.rs) | `mock_keyboard` |
 | [`gui_menu_example`](../apps/native-gui-examples/examples/gui_menu_example.rs) | — |
+| [`gui_multi_select_dropdown`](../apps/native-gui-examples/examples/gui_multi_select_dropdown.rs) | `mock_multi_select_dropdown` |
 | [`gui_multi_state_tabs`](../apps/native-gui-examples/examples/gui_multi_state_tabs.rs) | `mock_multi_state_tabs` |
 | [`gui_multi_widget`](../apps/native-gui-examples/examples/gui_multi_widget.rs) | — |
 | [`gui_process_monitor`](../apps/native-gui-examples/examples/gui_process_monitor.rs) | `mock_process_monitor` |
@@ -199,6 +200,7 @@ Matrix](screenshot-gallery.md#core-widget-matrix).
 | [`gui_widget_link_label`](../apps/native-gui-examples/examples/gui_widget_link_label.rs) | `mock_widget_link_label` |
 | [`gui_widget_list_view`](../apps/native-gui-examples/examples/gui_widget_list_view.rs) | `mock_widget_list_view` |
 | [`gui_widget_metal_canvas`](../apps/native-gui-examples/examples/gui_widget_metal_canvas.rs) | `mock_widget_metal_canvas` |
+| [`gui_widget_multi_select`](../apps/native-gui-examples/examples/gui_widget_multi_select.rs) | `mock_widget_multi_select` |
 | [`gui_widget_progress_bar`](../apps/native-gui-examples/examples/gui_widget_progress_bar.rs) | `mock_widget_progress_bar` |
 | [`gui_widget_radio_button`](../apps/native-gui-examples/examples/gui_widget_radio_button.rs) | `mock_widget_radio_button` |
 | [`gui_widget_separator`](../apps/native-gui-examples/examples/gui_widget_separator.rs) | `mock_widget_separator` |

@@ -41,6 +41,7 @@ examples=(
   mock_widget_metal_canvas
   mock_widget_checkbox
   mock_widget_combo_box
+  mock_widget_multi_select
   mock_widget_alert_dialog
   mock_widget_color_dialog
   mock_widget_font_dialog
@@ -53,6 +54,7 @@ examples=(
   mock_widget_container_scroll
   mock_widget_file_chooser_dialog
   mock_widget_theme
+  mock_multi_select_dropdown
   mock_dialog_confirm
   mock_form_validation
   mock_multi_state_tabs
