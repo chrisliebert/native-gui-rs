@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-24T18:12:23.450371+00:00",
+  "last_updated": "2026-10-24T18:20:51.261815+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -44,7 +44,7 @@
       "total": 76
     },
     "macos": {
-      "captured": 72,
+      "captured": 73,
       "total": 76
     },
     "linux": {
@@ -1638,9 +1638,9 @@
           "size_bytes": 9883
         },
         "macos": {
-          "status": "in-development",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_container_directions.png",
+          "size_bytes": 76738
         },
         "linux": {
           "status": "captured",
