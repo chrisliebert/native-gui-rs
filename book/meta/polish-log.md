@@ -1793,3 +1793,15 @@ full-catalog capture epic (`B-1181`…`B-1200`).
 - Status discipline: the cached-pass figure (~0.12 µs at 10k nodes on the audit
   host) is a Mock-engine number, not a presented-frame or native-lane claim.
 - Verification: `python scripts/check_book.py`.
+
+### Split-pane divider tracking and event catalog parity (2026-10-24 UTC, B-1317/B-1318)
+
+- Appendix B (`ap-b-event-catalog.md`) adds `UiEvent::SplitPaneMoved`: the first
+  pane's extent along the split axis, the total extent across both panes, and the
+  ratio derivation rules; summary table row synchronized with core `events.rs`.
+- `crates/native-gui-mock/src/lib.rs` adds `MockBackend::inject_split_pane_moved`
+  for deterministic headless testing of split divider relayout workflows.
+- Status discipline: GTK4 and Mock backends implement divider tracking; native
+  Win32 sash dragging and Cocoa `NSSplitViewDelegate` remain explicitly
+  host-gated on Windows and macOS.
+- Verification: `python scripts/check_book.py` (0 issues), `cargo test --test functional_flow` (58/58 passed).

@@ -866,6 +866,50 @@ fn functional_font_dialog_clamps_preview_and_selection() {
 }
 
 #[test]
+fn functional_split_pane_moved_event_dispatch() {
+    let backend = MockBackend::default();
+    let mut ui = Ui::new(backend);
+
+    let window = ui.create(WidgetKind::Window, Some("Split")).unwrap();
+    let split = ui
+        .create_with(WidgetKind::SplitPane, |spec| {
+            spec.split_ratio = Some(40);
+        })
+        .unwrap();
+    let left = ui.create(WidgetKind::Button, Some("Left")).unwrap();
+    let right = ui.create(WidgetKind::Button, Some("Right")).unwrap();
+    ui.attach(window, split).unwrap();
+    ui.attach(split, left).unwrap();
+    ui.attach(split, right).unwrap();
+
+    // Verify error when injecting SplitPaneMoved on non-SplitPane widget
+    assert_eq!(
+        ui.backend_mut().inject_split_pane_moved(left, 100, 400),
+        Err(GuiError::UnsupportedWidget("SplitPaneMoved"))
+    );
+    assert_eq!(
+        ui.backend_mut().inject_split_pane_moved(WidgetId(9999), 100, 400),
+        Err(GuiError::WidgetNotFound(9999))
+    );
+
+    // Inject valid SplitPaneMoved event
+    ui.backend_mut()
+        .inject_split_pane_moved(split, 240, 600)
+        .unwrap();
+
+    let mut seen = Vec::new();
+    ui.dispatch_events(|event| seen.push(event)).unwrap();
+    assert_eq!(
+        seen,
+        vec![UiEvent::SplitPaneMoved {
+            widget_id: split,
+            position: 240,
+            extent: 600,
+        }]
+    );
+}
+
+#[test]
 fn functional_widget_lifecycle_remove_hide_enable() {
     let backend = MockBackend::default();
     let mut ui = Ui::new(backend);
