@@ -21,8 +21,9 @@ use native_gui_core::widgets::RowOp;
 use native_gui_core::VulkanCanvasHandle;
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene,
-    CanvasSurface, Color, ColumnSpec, ContainerDirection, FileChooserMode, GpuSurfaceCapabilities,
-    ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, TrayIconId, TrayIconSpec, UiEvent,
+    CanvasSurface, Color, ColorDialogData, ColumnSpec, ContainerDirection, FileChooserMode,
+    FontDescriptor, FontDialogData, FontEffects, FontWeight, GpuSurfaceCapabilities, ImageFit,
+    LabelAlignment, LabelWrap, MenuId, MenuItemId, Rgba, TrayIconId, TrayIconSpec, UiEvent,
     WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
@@ -2328,6 +2329,8 @@ enum NativeWidget {
     TreeView(NativeDataList),
     FileChooserDialog(gtk::Button),
     AlertDialog(gtk::Button),
+    ColorDialog(gtk::Button),
+    FontDialog(gtk::Button),
     TextInput(gtk::Entry),
     TextArea(gtk::TextView),
     RichText(gtk::TextView),
@@ -2432,6 +2435,8 @@ impl NativeWidget {
             NativeWidget::TreeView(_) => WidgetKind::TreeView,
             NativeWidget::FileChooserDialog(_) => WidgetKind::FileChooserDialog,
             NativeWidget::AlertDialog(_) => WidgetKind::AlertDialog,
+            NativeWidget::ColorDialog(_) => WidgetKind::ColorDialog,
+            NativeWidget::FontDialog(_) => WidgetKind::FontDialog,
             NativeWidget::TextInput(_) => WidgetKind::TextInput,
             NativeWidget::TextArea(_) => WidgetKind::TextArea,
             NativeWidget::RichText(_) => WidgetKind::RichText,
@@ -2479,8 +2484,10 @@ impl NativeWidget {
             NativeWidget::ListView(value) | NativeWidget::TreeView(value) => {
                 value.list.upcast_ref()
             }
-            NativeWidget::FileChooserDialog(value) => value.upcast_ref(),
-            NativeWidget::AlertDialog(value) => value.upcast_ref(),
+            NativeWidget::FileChooserDialog(value)
+            | NativeWidget::AlertDialog(value)
+            | NativeWidget::ColorDialog(value)
+            | NativeWidget::FontDialog(value) => value.upcast_ref(),
             NativeWidget::TextInput(value) => value.upcast_ref(),
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => value.upcast_ref(),
             NativeWidget::VulkanCanvas(value) => value.area.upcast_ref(),
@@ -2559,6 +2566,8 @@ pub struct GtkBackend {
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
     /// Picker mode per file chooser, read at dialog time (PG-103).
     file_chooser_modes: Rc<RefCell<HashMap<WidgetId, FileChooserMode>>>,
+    color_dialog_data: Rc<RefCell<HashMap<WidgetId, ColorDialogData>>>,
+    font_dialog_data: Rc<RefCell<HashMap<WidgetId, FontDialogData>>>,
     bg_providers: HashMap<WidgetId, gtk::CssProvider>,
     padding_providers: HashMap<WidgetId, gtk::CssProvider>,
     flow_padding_providers: HashMap<WidgetId, gtk::CssProvider>,
@@ -2714,6 +2723,8 @@ impl GtkBackend {
             close_guards: Rc::new(RefCell::new(HashSet::new())),
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
             file_chooser_modes: Rc::new(RefCell::new(HashMap::new())),
+            color_dialog_data: Rc::new(RefCell::new(HashMap::new())),
+            font_dialog_data: Rc::new(RefCell::new(HashMap::new())),
             bg_providers: HashMap::new(),
             padding_providers: HashMap::new(),
             flow_padding_providers: HashMap::new(),
@@ -2763,7 +2774,12 @@ impl GtkBackend {
     /// B-483 toolbar contract.
     fn refresh_button_presentation(&self, widget_id: WidgetId) -> GuiResult<()> {
         let button = match self.widgets.get(&widget_id) {
-            Some(NativeWidget::Button(button) | NativeWidget::FileChooserDialog(button)) => button,
+            Some(
+                NativeWidget::Button(button)
+                | NativeWidget::FileChooserDialog(button)
+                | NativeWidget::ColorDialog(button)
+                | NativeWidget::FontDialog(button),
+            ) => button,
             Some(_) => return Err(GuiError::UnsupportedWidget("set_icon")),
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
@@ -4355,6 +4371,78 @@ fn char_offset_from_byte_offset(text: &str, byte_offset: usize) -> usize {
     text[..boundary].chars().count()
 }
 
+fn rgba_to_gdk(rgba: Rgba) -> gtk::gdk::RGBA {
+    gtk::gdk::RGBA::new(
+        rgba.r as f32 / 255.0,
+        rgba.g as f32 / 255.0,
+        rgba.b as f32 / 255.0,
+        rgba.a as f32 / 255.0,
+    )
+}
+
+fn gdk_to_rgba(rgba: &gtk::gdk::RGBA) -> Rgba {
+    Rgba::new(
+        (rgba.red() * 255.0).round().clamp(0.0, 255.0) as u8,
+        (rgba.green() * 255.0).round().clamp(0.0, 255.0) as u8,
+        (rgba.blue() * 255.0).round().clamp(0.0, 255.0) as u8,
+        (rgba.alpha() * 255.0).round().clamp(0.0, 255.0) as u8,
+    )
+}
+
+fn font_descriptor_to_pango(desc: &FontDescriptor) -> gtk::pango::FontDescription {
+    let mut pango_desc = gtk::pango::FontDescription::new();
+    pango_desc.set_family(&desc.family);
+    pango_desc.set_size((desc.size_pt * gtk::pango::SCALE as f32) as i32);
+    let pango_weight = match desc.weight {
+        FontWeight::Thin => gtk::pango::Weight::Thin,
+        FontWeight::Light => gtk::pango::Weight::Light,
+        FontWeight::Regular => gtk::pango::Weight::Normal,
+        FontWeight::Medium => gtk::pango::Weight::Medium,
+        FontWeight::Semibold => gtk::pango::Weight::Semibold,
+        FontWeight::Bold => gtk::pango::Weight::Bold,
+        FontWeight::Black => gtk::pango::Weight::Heavy,
+    };
+    pango_desc.set_weight(pango_weight);
+    pango_desc.set_style(if desc.italic {
+        gtk::pango::Style::Italic
+    } else {
+        gtk::pango::Style::Normal
+    });
+    pango_desc
+}
+
+fn pango_to_font_descriptor(desc: &gtk::pango::FontDescription) -> FontDescriptor {
+    let family = desc
+        .family()
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| "Sans".to_string());
+    let size_pt = if desc.is_size_absolute() {
+        desc.size() as f32
+    } else {
+        (desc.size() as f32) / (gtk::pango::SCALE as f32)
+    };
+    let weight = match desc.weight() {
+        gtk::pango::Weight::Thin | gtk::pango::Weight::Ultralight => FontWeight::Thin,
+        gtk::pango::Weight::Light => FontWeight::Light,
+        gtk::pango::Weight::Normal => FontWeight::Regular,
+        gtk::pango::Weight::Medium => FontWeight::Medium,
+        gtk::pango::Weight::Semibold => FontWeight::Semibold,
+        gtk::pango::Weight::Bold => FontWeight::Bold,
+        gtk::pango::Weight::Ultrabold | gtk::pango::Weight::Heavy => FontWeight::Black,
+        _ => FontWeight::Regular,
+    };
+    let italic = matches!(
+        desc.style(),
+        gtk::pango::Style::Italic | gtk::pango::Style::Oblique
+    );
+    FontDescriptor {
+        family,
+        size_pt,
+        weight,
+        italic,
+    }
+}
+
 impl native_gui_core::ui::TextMeasure for GtkBackend {
     fn measure_text(
         &self,
@@ -5663,15 +5751,153 @@ impl Backend for GtkBackend {
                 NativeWidget::Canvas(area)
             }
             WidgetKind::ColorDialog => {
-                // NPC-004 owns the `gtk::ColorDialog` mapping; this arm keeps
-                // the Linux build exhaustive while the lane refuses the kind
-                // with the same typed error the other backends report.
-                return Err(GuiError::UnsupportedWidget("color_dialog"));
+                let label = spec
+                    .text
+                    .clone()
+                    .unwrap_or_else(|| "Choose Color…".to_owned());
+                let button = gtk::Button::with_label(&label);
+                let (width, height) = spec.size.unwrap_or((180, 40));
+                button.set_size_request(width, height);
+                self.button_labels.insert(spec.id, label);
+
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                let color_data = Rc::clone(&self.color_dialog_data);
+                if let Some(ref data) = spec.color_dialog_data {
+                    color_data.borrow_mut().insert(spec.id, data.clone());
+                }
+
+                button.connect_clicked(move |value| {
+                    let owner_window = value
+                        .root()
+                        .and_then(|root| root.downcast::<gtk::Window>().ok());
+
+                    let current_data = color_data
+                        .borrow()
+                        .get(&widget_id)
+                        .cloned()
+                        .unwrap_or_default();
+
+                    let initial_gdk = rgba_to_gdk(current_data.initial);
+
+                    let title = value
+                        .label()
+                        .map(|s| s.to_string())
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or_else(|| "Choose Color".to_owned());
+
+                    let dialog = gtk::ColorDialog::builder()
+                        .title(title)
+                        .modal(true)
+                        .with_alpha(current_data.show_alpha)
+                        .build();
+
+                    let response_events = Rc::clone(&events);
+                    let response_color_data = Rc::clone(&color_data);
+
+                    dialog.choose_rgba(
+                        owner_window.as_ref(),
+                        Some(&initial_gdk),
+                        None::<&gtk::gio::Cancellable>,
+                        move |result| {
+                            let selected = match result {
+                                Ok(rgba) => {
+                                    let chosen = gdk_to_rgba(&rgba);
+                                    if let Some(data) =
+                                        response_color_data.borrow_mut().get_mut(&widget_id)
+                                    {
+                                        data.remember_accepted(chosen);
+                                    }
+                                    Some(chosen)
+                                }
+                                Err(_) => None,
+                            };
+
+                            response_events.borrow_mut().push_back(UiEvent::ColorSelected {
+                                widget_id,
+                                color: selected,
+                            });
+                        },
+                    );
+                });
+
+                NativeWidget::ColorDialog(button)
             }
             WidgetKind::FontDialog => {
-                // NPC-006 owns the `gtk::FontDialog` mapping; refuse with the
-                // same typed error until it lands.
-                return Err(GuiError::UnsupportedWidget("font_dialog"));
+                let label = spec
+                    .text
+                    .clone()
+                    .unwrap_or_else(|| "Choose Font…".to_owned());
+                let button = gtk::Button::with_label(&label);
+                let (width, height) = spec.size.unwrap_or((180, 40));
+                button.set_size_request(width, height);
+                self.button_labels.insert(spec.id, label);
+
+                let widget_id = spec.id;
+                let events = Rc::clone(&events);
+                let font_data = Rc::clone(&self.font_dialog_data);
+                if let Some(ref data) = spec.font_dialog_data {
+                    font_data.borrow_mut().insert(spec.id, data.clone());
+                }
+
+                button.connect_clicked(move |value| {
+                    let owner_window = value
+                        .root()
+                        .and_then(|root| root.downcast::<gtk::Window>().ok());
+
+                    let current_data = font_data
+                        .borrow()
+                        .get(&widget_id)
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            FontDialogData::new(FontDescriptor::new("Sans", 12.0))
+                        });
+
+                    let initial_pango = font_descriptor_to_pango(&current_data.initial);
+
+                    let title = value
+                        .label()
+                        .map(|s| s.to_string())
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or_else(|| "Choose Font".to_owned());
+
+                    let dialog = gtk::FontDialog::builder()
+                        .title(title)
+                        .modal(true)
+                        .build();
+
+                    let response_events = Rc::clone(&events);
+                    let response_font_data = Rc::clone(&font_data);
+
+                    dialog.choose_font(
+                        owner_window.as_ref(),
+                        Some(&initial_pango),
+                        None::<&gtk::gio::Cancellable>,
+                        move |result| {
+                            let selected = match result {
+                                Ok(desc) => {
+                                    let mut parsed = pango_to_font_descriptor(&desc);
+                                    parsed.size_pt = current_data.clamp_size(parsed.size_pt);
+                                    let effects = current_data.effects;
+                                    if let Some(data) =
+                                        response_font_data.borrow_mut().get_mut(&widget_id)
+                                    {
+                                        data.initial = parsed.clone();
+                                    }
+                                    Some((parsed, effects))
+                                }
+                                Err(_) => None,
+                            };
+
+                            response_events.borrow_mut().push_back(UiEvent::FontSelected {
+                                widget_id,
+                                selection: selected,
+                            });
+                        },
+                    );
+                });
+
+                NativeWidget::FontDialog(button)
             }
             WidgetKind::Toolbar => {
                 // GTK4 has no `GtkToolbar`; the lane composes a `gtk::Box` of
@@ -5884,11 +6110,24 @@ impl Backend for GtkBackend {
         if let Some(role) = spec.icon {
             if matches!(
                 spec.kind,
-                WidgetKind::Button | WidgetKind::FileChooserDialog
+                WidgetKind::Button
+                    | WidgetKind::FileChooserDialog
+                    | WidgetKind::ColorDialog
+                    | WidgetKind::FontDialog
             ) {
                 // ARTPROV-UI-005 (B-586): a declarative icon applies after
                 // registration like the other creation-time spec fields.
                 self.set_icon(spec.id, Some(role))?;
+            }
+        }
+        if spec.kind == WidgetKind::ColorDialog {
+            if let Some(ref data) = spec.color_dialog_data {
+                self.color_dialog_data.borrow_mut().insert(spec.id, data.clone());
+            }
+        }
+        if spec.kind == WidgetKind::FontDialog {
+            if let Some(ref data) = spec.font_dialog_data {
+                self.font_dialog_data.borrow_mut().insert(spec.id, data.clone());
             }
         }
         if spec.kind == WidgetKind::TextInput && !spec.completion_items.is_empty() {
@@ -6257,7 +6496,10 @@ impl Backend for GtkBackend {
         // recorded halves instead of replacing the icon child.
         let icon_capable = matches!(
             widget,
-            NativeWidget::Button(_) | NativeWidget::FileChooserDialog(_)
+            NativeWidget::Button(_)
+                | NativeWidget::FileChooserDialog(_)
+                | NativeWidget::ColorDialog(_)
+                | NativeWidget::FontDialog(_)
         );
         if icon_capable {
             self.button_labels.insert(widget_id, text.to_owned());
@@ -6294,7 +6536,10 @@ impl Backend for GtkBackend {
                 frame.set_label(Some(text));
             }
             // Icon-capable buttons returned above (ARTPROV-UI-005).
-            NativeWidget::Button(_) | NativeWidget::FileChooserDialog(_) => {
+            NativeWidget::Button(_)
+            | NativeWidget::FileChooserDialog(_)
+            | NativeWidget::ColorDialog(_)
+            | NativeWidget::FontDialog(_) => {
                 unreachable!("icon-capable buttons recompose above")
             }
             NativeWidget::ComboBox(_)
@@ -6975,6 +7220,9 @@ impl Backend for GtkBackend {
                 | NativeWidget::LinkLabel(_)
                 | NativeWidget::Button(_)
                 | NativeWidget::FileChooserDialog(_)
+                | NativeWidget::AlertDialog(_)
+                | NativeWidget::ColorDialog(_)
+                | NativeWidget::FontDialog(_)
                 | NativeWidget::Checkbox(_)
                 | NativeWidget::RadioButton(_)
                 | NativeWidget::TextInput(_)
@@ -8091,7 +8339,12 @@ impl Backend for GtkBackend {
 
     fn set_icon(&mut self, widget_id: WidgetId, icon: Option<IconRole>) -> GuiResult<()> {
         match self.widgets.get(&widget_id) {
-            Some(NativeWidget::Button(_) | NativeWidget::FileChooserDialog(_)) => {}
+            Some(
+                NativeWidget::Button(_)
+                | NativeWidget::FileChooserDialog(_)
+                | NativeWidget::ColorDialog(_)
+                | NativeWidget::FontDialog(_),
+            ) => {}
             Some(_) => return Err(GuiError::UnsupportedWidget("set_icon")),
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         }
@@ -8104,6 +8357,38 @@ impl Backend for GtkBackend {
             }
         }
         self.refresh_button_presentation(widget_id)
+    }
+
+    fn set_color_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &ColorDialogData,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::ColorDialogData)?;
+        if !matches!(widget, NativeWidget::ColorDialog(_)) {
+            return Err(GuiError::UnsupportedWidget("set_color_dialog_data"));
+        }
+        self.color_dialog_data.borrow_mut().insert(widget_id, data.clone());
+        Ok(())
+    }
+
+    fn set_font_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &FontDialogData,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::FontDialogData)?;
+        if !matches!(widget, NativeWidget::FontDialog(_)) {
+            return Err(GuiError::UnsupportedWidget("set_font_dialog_data"));
+        }
+        self.font_dialog_data.borrow_mut().insert(widget_id, data.clone());
+        Ok(())
     }
 
     fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
@@ -8820,6 +9105,8 @@ impl Backend for GtkBackend {
         }
         self.canvas_scenes.remove(&widget_id);
         self.canvas_surfaces.remove(&widget_id);
+        self.color_dialog_data.borrow_mut().remove(&widget_id);
+        self.font_dialog_data.borrow_mut().remove(&widget_id);
         Ok(())
     }
 
@@ -8863,7 +9150,9 @@ impl Backend for GtkBackend {
         match widget {
             NativeWidget::Button(button)
             | NativeWidget::FileChooserDialog(button)
-            | NativeWidget::AlertDialog(button) => {
+            | NativeWidget::AlertDialog(button)
+            | NativeWidget::ColorDialog(button)
+            | NativeWidget::FontDialog(button) => {
                 button.emit_clicked();
                 Ok(())
             }
