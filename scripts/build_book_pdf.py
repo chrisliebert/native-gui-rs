@@ -866,8 +866,64 @@ tr:nth-child(even) {{
     return html_template
 
 
+def _headless_new_rejected(stderr, stdout):
+    """True when the browser does not understand --headless=new."""
+    text = f"{stderr or ''}\n{stdout or ''}".lower()
+    if "headless" not in text:
+        return False
+    markers = (
+        "unrecognized",
+        "unknown",
+        "not supported",
+        "unsupported",
+        "bad flag",
+        "invalid",
+    )
+    return any(marker in text for marker in markers)
+
+
+def _run_browser_print(browser_exe, html_uri, pdf_abs, headless_flag, header_template, footer_template):
+    """One headless print attempt. Returns (ok, retry_with_old_headless)."""
+    user_data_dir = tempfile.mkdtemp(prefix="book_pdf_browser_")
+    cmd = [
+        browser_exe,
+        headless_flag,
+        "--disable-gpu",
+        f"--user-data-dir={user_data_dir}",
+        "--run-all-compositor-stages-before-draw",
+        "--generate-pdf-document-outline",
+        "--display-header-footer",
+        f"--header-template={header_template}",
+        f"--footer-template={footer_template}",
+        f"--print-to-pdf={pdf_abs}",
+        html_uri,
+    ]
+    try:
+        print(f"Executing: {os.path.basename(browser_exe)} {headless_flag} --print-to-pdf")
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        produced = pdf_abs.is_file() and pdf_abs.stat().st_size > 0
+        if res.returncode == 0 and produced:
+            return True, False
+        if pdf_abs.is_file() and pdf_abs.stat().st_size == 0:
+            try:
+                pdf_abs.unlink()
+            except OSError:
+                pass
+        # Older Chromium rejects --headless=new before it prints. Retry that case once.
+        retry = headless_flag == "--headless=new" and (
+            _headless_new_rejected(res.stderr, res.stdout) or not produced
+        )
+        if not retry:
+            print(f"Browser exited with error code {res.returncode}")
+            if res.stderr:
+                print("STDERR:", res.stderr)
+        return False, retry
+    finally:
+        shutil.rmtree(user_data_dir, ignore_errors=True)
+
+
 def build_pdf_with_browser(html_path, output_pdf_path, browser_exe):
-    """Render HTML to PDF using headless Chrome or Edge."""
+    """Render HTML to PDF using headless Chrome, Chromium, or Edge."""
     html_abs = Path(html_path).resolve()
     pdf_abs = Path(output_pdf_path).resolve()
 
@@ -884,34 +940,19 @@ def build_pdf_with_browser(html_path, output_pdf_path, browser_exe):
         '<span class="pageNumber"></span></div>'
     )
 
-    user_data_dir = tempfile.mkdtemp(prefix="book_pdf_browser_")
-    cmd = [
-        browser_exe,
-        "--headless=new",
-        "--disable-gpu",
-        f"--user-data-dir={user_data_dir}",
-        "--run-all-compositor-stages-before-draw",
-        "--generate-pdf-document-outline",
-        "--display-header-footer",
-        f"--header-template={header_template}",
-        f"--footer-template={footer_template}",
-        f"--print-to-pdf={pdf_abs}",
-        html_abs.as_uri(),
-    ]
-
-    try:
-        print(f"Executing: {os.path.basename(browser_exe)} --headless=new --print-to-pdf")
-        res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode != 0:
-            print(f"Browser exited with error code {res.returncode}")
-            print("STDERR:", res.stderr)
-            return False
-
-        if pdf_abs.is_file() and pdf_abs.stat().st_size > 0:
-            return True
+    html_uri = html_abs.as_uri()
+    ok, retry = _run_browser_print(
+        browser_exe, html_uri, pdf_abs, "--headless=new", header_template, footer_template
+    )
+    if ok:
+        return True
+    if not retry:
         return False
-    finally:
-        shutil.rmtree(user_data_dir, ignore_errors=True)
+    print("`--headless=new` failed; retrying once with `--headless`.")
+    ok, _ignored = _run_browser_print(
+        browser_exe, html_uri, pdf_abs, "--headless", header_template, footer_template
+    )
+    return ok
 
 
 def build_pdf_with_wkhtmltopdf(html_path, output_pdf_path, wkhtml_exe):
@@ -951,11 +992,7 @@ def main():
 
     engine_name, engine_path = find_pdf_engine(args.engine)
     if not engine_name:
-        print("Error: No suitable PDF rendering engine found (Chrome, Chromium, Edge, or wkhtmltopdf).")
-        print("Note: 'pip install wkhtmltopdf' only installs a Python wrapper, not the system binary.")
-        print("To resolve, install a supported engine:")
-        print("  - Chromium / Chrome: sudo apt install chromium-browser (or snap install chromium)")
-        print("  - wkhtmltopdf:       sudo apt install wkhtmltopdf")
+        print_missing_engine_help()
         sys.exit(1)
 
     print(f"Selected PDF Engine: {engine_name} ({engine_path})")
