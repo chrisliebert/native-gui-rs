@@ -452,7 +452,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Calendar => (280, 200),
         WidgetKind::LinkLabel => (200, 20),
         WidgetKind::SplitPane => (400, 300),
-        WidgetKind::ListView | WidgetKind::DataList => (240, 200),
+        WidgetKind::ListView | WidgetKind::DataList | WidgetKind::MultiSelect => (240, 200),
         WidgetKind::TreeView => (240, 220),
         WidgetKind::DataGrid => (400, 200),
         WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
@@ -9162,7 +9162,8 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             WidgetKind::ListView
             | WidgetKind::TreeView
             | WidgetKind::DataList
-            | WidgetKind::DataGrid => create_collection_view(spec, rect),
+            | WidgetKind::DataGrid
+            | WidgetKind::MultiSelect => create_collection_view(spec, rect),
             // `WidgetKind` is `#[non_exhaustive]`: a kind added by a future
             // release (or one this backend does not render) degrades to a plain
             // AppKit view rather than guessing at a control.

@@ -969,6 +969,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                         | WidgetKind::Tabs
                         | WidgetKind::DataList
                         | WidgetKind::DataGrid
+                        | WidgetKind::MultiSelect
                         | WidgetKind::TextInput
                         | WidgetKind::TextArea
                 ),
@@ -1413,7 +1414,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
             WidgetKind::Checkbox | WidgetKind::RadioButton => (120, 24),
             WidgetKind::Slider | WidgetKind::ProgressBar => (160, 24),
             WidgetKind::SpinBox => (80, 24),
-            WidgetKind::ComboBox | WidgetKind::DataList => (140, 28),
+            WidgetKind::ComboBox | WidgetKind::DataList | WidgetKind::MultiSelect => (140, 28),
             WidgetKind::Label => (100, 20),
             WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => (220, 160),
             #[cfg(feature = "widgets-canvas")]

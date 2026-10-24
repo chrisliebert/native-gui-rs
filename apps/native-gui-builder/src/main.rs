@@ -168,6 +168,7 @@ fn kind_name(kind: WidgetKind) -> &'static str {
         WidgetKind::ComboBox => "ComboBox",
         WidgetKind::ProgressBar => "ProgressBar",
         WidgetKind::DataList => "DataList",
+        WidgetKind::MultiSelect => "MultiSelect",
         WidgetKind::DataGrid => "DataGrid",
         WidgetKind::Canvas => "Canvas",
         WidgetKind::ColorDialog => "ColorDialog",

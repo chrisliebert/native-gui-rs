@@ -184,7 +184,8 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::ColorDialog
         | WidgetKind::FontDialog
         | WidgetKind::Calendar
-        | WidgetKind::RichText => true,
+        | WidgetKind::RichText
+        | WidgetKind::MultiSelect => true,
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => true,
     }
@@ -1881,6 +1882,7 @@ mod tests {
             (WidgetKind::FontDialog, true),
             (WidgetKind::Toolbar, false),
             (WidgetKind::Calendar, true),
+            (WidgetKind::MultiSelect, true),
         ];
 
         // Canary: the table must stay in lockstep with the abstractable set.

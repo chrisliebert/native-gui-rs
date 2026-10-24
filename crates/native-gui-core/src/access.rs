@@ -90,6 +90,7 @@ impl AccessibleRole {
             WidgetKind::Toolbar => Self::Toolbar,
             WidgetKind::Calendar => Self::DatePicker,
             WidgetKind::RichText => Self::TextArea,
+            WidgetKind::MultiSelect => Self::List,
         }
     }
 
@@ -273,6 +274,7 @@ mod tests {
             (WidgetKind::FontDialog, AccessibleRole::Dialog),
             (WidgetKind::Toolbar, AccessibleRole::Toolbar),
             (WidgetKind::Calendar, AccessibleRole::DatePicker),
+            (WidgetKind::MultiSelect, AccessibleRole::List),
         ];
 
         // Canary: the table must stay in lockstep with the abstractable set.

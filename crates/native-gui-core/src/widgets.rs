@@ -140,6 +140,8 @@ pub enum WidgetKind {
     Calendar,
     /// Editable text widget with styled runs (MD-003a, B-795).
     RichText,
+    /// Multiple selection choice list or dropdown.
+    MultiSelect,
 }
 
 /// Every [`WidgetKind`] variant, in declaration order (B-380).
@@ -185,6 +187,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Toolbar,
     WidgetKind::Calendar,
     WidgetKind::RichText,
+    WidgetKind::MultiSelect,
 ];
 
 /// A kind-restricted widget property, shared by [`crate::Ui`] and the backends
@@ -423,6 +426,7 @@ impl WidgetProperty {
                 WidgetKind::ListView,
                 WidgetKind::DataList,
                 WidgetKind::TreeView,
+                WidgetKind::MultiSelect,
             ],
             WidgetProperty::RowDrag => &[
                 WidgetKind::ListView,
@@ -430,7 +434,11 @@ impl WidgetProperty {
                 WidgetKind::DataGrid,
                 WidgetKind::TreeView,
             ],
-            WidgetProperty::DataListItems => &[WidgetKind::DataList, WidgetKind::ListView],
+            WidgetProperty::DataListItems => &[
+                WidgetKind::DataList,
+                WidgetKind::ListView,
+                WidgetKind::MultiSelect,
+            ],
             WidgetProperty::ListViewColumns | WidgetProperty::ListViewRows => {
                 &[WidgetKind::ListView]
             }
@@ -2942,6 +2950,7 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::FontDialog,
         WidgetKind::Toolbar,
         WidgetKind::Calendar,
+        WidgetKind::MultiSelect,
     ]
 }
 
@@ -3196,7 +3205,8 @@ mod tests {
         assert!(list.contains(&WidgetKind::FontDialog));
         assert!(list.contains(&WidgetKind::Toolbar));
         assert!(list.contains(&WidgetKind::Calendar));
-        let mut expected_len = 28;
+        assert!(list.contains(&WidgetKind::MultiSelect));
+        let mut expected_len = 29;
         if cfg!(feature = "widgets-media") {
             expected_len += 1;
         }

@@ -52,6 +52,7 @@ examples=(
   gui_widget_vulkan_canvas
   gui_widget_checkbox
   gui_widget_combo_box
+  gui_widget_multi_select
   gui_spin_control
   gui_widget_progress_bar
   gui_widget_data_list
@@ -59,6 +60,7 @@ examples=(
   gui_widget_toolbar
   gui_widget_background_colors
   gui_widget_theme
+  gui_multi_select_dropdown
   gui_menu_example
   gui_event_dispatch
   gui_tray_icon

@@ -35,6 +35,7 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `TextArea` | Multi-line text | `set_text`, `set_text_selection`, clipboard APIs | `TextChanged` | `EDIT (ES_MULTILINE)` / `TextView`+`ScrolledWindow` / `NSTextView` |
 | `RichText` | Editable text with styled runs and inline images | `set_text`, `set_rich_text_runs`, `set_rich_text_images`, `set_monospace` | `TextChanged`, `FilesDropped`, `UrlsDropped`, `TextDropped` | `RichEdit` / `TextView` (rich tags) / `NSTextView` (attributed string) |
 | `ComboBox` | Choice from list | `set_data_list_items`, `set_selected_index` | `SelectionChanged` | `COMBOBOX` / `DropDown` / `NSPopUpButton` |
+| `MultiSelect` | Multiple choices from list | `set_data_list_items`, `set_selected_indices` | `MultiSelectionChanged` | `LISTBOX (LBS_MULTIPLESEL)` / `ListBox (SelectionMode::Multiple)` / `NSTableView` |
 | `DataList` | Simple list | `set_data_list_items`, `set_selected_index`, `set_selected_indices`, `set_row_drag` | `SelectionChanged`, `MultiSelectionChanged`, `Activated`, `DragStarted`/`Dropped` | `LISTBOX` / `ListBox` / `NSTableView`-class |
 | `ListView` | Multi-column list | as `DataList` + `set_list_columns`/`set_list_rows` | as `DataList` | `SysListView32` (`WC_LISTVIEWW`) / `ListBox` (multi-column) / `NSTableView` |
 | `TreeView` | Hierarchy (first cut: indented rows) | `set_tree_items`, `set_selected_index`, drag setters | `SelectionChanged`, `Activated`, drag pair | `LISTBOX` / `ListBox` (indented) / outline-view class |

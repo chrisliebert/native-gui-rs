@@ -1098,6 +1098,17 @@ A captured demo frame is not proof of GPU availability on another host.*
 
 *Preview: A compact single-choice control (Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI; `gui_widget_combo_box`).*
 
+### MultiSelect
+
+- Kind: `WidgetKind::MultiSelect`
+- Purpose: select multiple options from a choice list.
+- Key options:
+  - `text` can carry option source (`Option A|Option B|...`).
+  - `selected_indices`: array of selected zero-based indices.
+- Common APIs: `Ui::set_selected_indices(...)`, `Ui::set_data_list_items(...)`.
+- Events: `UiEvent::MultiSelectionChanged`.
+- Example: [gui_widget_multi_select.rs](../../apps/native-gui-examples/examples/gui_widget_multi_select.rs)
+
 ### ProgressBar
 
 - Kind: `WidgetKind::ProgressBar`

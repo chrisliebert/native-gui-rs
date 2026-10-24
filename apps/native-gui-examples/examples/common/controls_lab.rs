@@ -59,7 +59,7 @@ pub struct CatalogEntry {
 }
 
 /// Every portable widget kind, grouped by category.
-pub const CATALOG: [CatalogEntry; 31] = [
+pub const CATALOG: [CatalogEntry; 32] = [
     CatalogEntry {
         kind: WidgetKind::Window,
         name: "Window",
@@ -167,6 +167,12 @@ pub const CATALOG: [CatalogEntry; 31] = [
         name: "RadioButton",
         category: Category::Choice,
         description: "One-of-many option",
+    },
+    CatalogEntry {
+        kind: WidgetKind::MultiSelect,
+        name: "MultiSelect",
+        category: Category::Choice,
+        description: "Multiple choice selection list",
     },
     CatalogEntry {
         kind: WidgetKind::DataList,
