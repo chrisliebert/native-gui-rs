@@ -300,8 +300,9 @@ fn acquire_lock(repo_root: &Path) -> Result<LockGuard, ToolError> {
                 let _ = writeln!(file, "pid {}", std::process::id());
                 return Ok(LockGuard { path });
             }
-            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists
-                || err.kind() == std::io::ErrorKind::PermissionDenied =>
+            Err(err)
+                if err.kind() == std::io::ErrorKind::AlreadyExists
+                    || err.kind() == std::io::ErrorKind::PermissionDenied =>
             {
                 if lock_is_stale(&path) {
                     let _ = fs::remove_file(&path);
