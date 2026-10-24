@@ -15,6 +15,7 @@ Usage:
 import argparse
 import concurrent.futures
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -270,14 +271,122 @@ def transform_callouts(md_text):
 
 
 def find_mermaid_cli():
-    """Detect available Mermaid CLI executable (mmdc or npx)."""
+    """Detect available Mermaid CLI executable (official mmdc or npx)."""
     mmdc_path = shutil.which("mmdc")
     if mmdc_path:
-        return [mmdc_path]
+        # Check if this is the unofficial Python package mmdc (which lacks full DOM / Intl support)
+        # or the official Node.js @mermaid-js/mermaid-cli executable.
+        try:
+            res = subprocess.run([mmdc_path, "--version"], capture_output=True, text=True, timeout=5)
+            output = (res.stdout + res.stderr).lower()
+            if "mermaidx" in output or "deprecationwarning" in output or "0.7." in output:
+                mmdc_path = None
+        except Exception:
+            pass
+        if mmdc_path:
+            return [mmdc_path]
+
     npx_path = shutil.which("npx")
     if npx_path:
         return [npx_path, "-y", "@mermaid-js/mermaid-cli"]
     return None
+
+
+def find_mermaid_js():
+    """Locate a standalone mermaid.js bundle."""
+    for p in WORKSPACE_ROOT.glob(".venv/**/mmdc/assets/mermaid.js"):
+        if p.is_file():
+            return p
+    try:
+        import mmdc
+        p = Path(mmdc.__file__).parent / "assets" / "mermaid.js"
+        if p.is_file():
+            return p
+    except Exception:
+        pass
+    local_p = BOOK_DIR / "theme" / "mermaid.min.js"
+    if local_p.is_file():
+        return local_p
+    return None
+
+
+def render_mermaid_batch_browser(codes, diagrams_dir, browser_exe, mermaid_js_path):
+    """Render a batch of Mermaid diagram codes to SVG files using headless browser."""
+    if not codes or not browser_exe or not mermaid_js_path:
+        return 0
+
+    diagrams_dir.mkdir(parents=True, exist_ok=True)
+    diag_dict = {hashlib.sha256(c.encode("utf-8")).hexdigest()[:12]: c for c in codes}
+    diag_json = json.dumps(diag_dict)
+
+    temp_html = BOOK_DIR / f".temp_mermaid_{os.getpid()}.html"
+    html_content = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="{mermaid_js_path.resolve().as_uri()}"></script>
+</head>
+<body>
+<div id="results"></div>
+<script>
+window.__diags = {diag_json};
+window.addEventListener('load', async () => {{
+    mermaid.initialize({{ startOnLoad: false, theme: 'default' }});
+    const results = document.getElementById('results');
+    for (const [id, code] of Object.entries(window.__diags)) {{
+        const div = document.createElement('div');
+        div.id = 'container_' + id;
+        try {{
+            const res = await mermaid.render('svg_' + id, code);
+            div.innerHTML = res.svg;
+        }} catch(e) {{
+            div.innerHTML = '<error>' + e.message + '</error>';
+        }}
+        results.appendChild(div);
+    }}
+}});
+</script>
+</body>
+</html>"""
+
+    try:
+        temp_html.write_text(html_content, encoding="utf-8")
+        timeout_budget = max(10000, len(codes) * 1000)
+        cmd = [
+            browser_exe,
+            "--headless=new",
+            "--disable-gpu",
+            f"--virtual-time-budget={timeout_budget}",
+            "--dump-dom",
+            temp_html.resolve().as_uri(),
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        success_count = 0
+        for h in diag_dict:
+            start = res.stdout.find(f'id="svg_{h}"')
+            if start == -1:
+                continue
+
+            svg_tag_start = res.stdout.rfind('<svg', 0, start)
+            next_container = res.stdout.find('id="container_', start)
+            search_limit = next_container if next_container != -1 else len(res.stdout)
+            svg_end = res.stdout.rfind('</svg>', start, search_limit) + 6
+
+            svg_data = res.stdout[svg_tag_start:svg_end]
+            svg_file = diagrams_dir / f"mermaid-{h}.svg"
+            svg_file.write_text(svg_data, encoding="utf-8")
+            success_count += 1
+
+        return success_count
+    except Exception as e:
+        print(f"    [warn] Browser Mermaid batch rendering error: {e}")
+        return 0
+    finally:
+        if temp_html.is_file():
+            try:
+                temp_html.unlink()
+            except Exception:
+                pass
 
 
 def render_mermaid_diagram(code, diagrams_dir, mmdc_cmd):
@@ -318,12 +427,8 @@ def render_mermaid_diagram(code, diagrams_dir, mmdc_cmd):
             pass
 
 
-def prerender_all_diagrams(sections, diagrams_dir, mmdc_cmd):
+def prerender_all_diagrams(sections, diagrams_dir, mmdc_cmd, browser_exe=None):
     """Scan and batch pre-render all Mermaid diagrams concurrently."""
-    if not mmdc_cmd:
-        print("Mermaid CLI not available; skipping diagram pre-rendering.")
-        return
-
     pattern = re.compile(r'```mermaid\n([\s\S]*?)\n```', re.MULTILINE)
     all_codes = set()
     for sec in sections:
@@ -346,13 +451,31 @@ def prerender_all_diagrams(sections, diagrams_dir, mmdc_cmd):
         print(f"All {len(all_codes)} Mermaid diagrams are up-to-date in cache.")
         return
 
-    print(f"Rendering {len(uncached)} new/updated Mermaid diagrams to SVG (parallel)...")
-    diagrams_dir.mkdir(parents=True, exist_ok=True)
-    workers = min(4, os.cpu_count() or 2)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(render_mermaid_diagram, c, diagrams_dir, mmdc_cmd) for c in uncached]
-        concurrent.futures.wait(futures)
-    print("Mermaid diagram rendering complete.")
+    # 1. Prefer headless browser batch renderer if browser and mermaid.js are available
+    mermaid_js_path = find_mermaid_js()
+    if browser_exe and mermaid_js_path:
+        print(f"Rendering {len(uncached)} Mermaid diagram(s) using headless browser + mermaid.js ({len(all_codes)} total)...")
+        rendered = render_mermaid_batch_browser(uncached, diagrams_dir, browser_exe, mermaid_js_path)
+        print(f"Headless browser rendered {rendered}/{len(uncached)} diagrams.")
+        uncached = [
+            c for c in uncached
+            if not (diagrams_dir / f"mermaid-{hashlib.sha256(c.encode('utf-8')).hexdigest()[:12]}.svg").is_file()
+        ]
+        if not uncached:
+            print("Mermaid diagram rendering complete.")
+            return
+
+    # 2. Fall back to mmdc_cmd CLI if available
+    if mmdc_cmd:
+        print(f"Rendering {len(uncached)} remaining Mermaid diagram(s) to SVG (parallel)...")
+        diagrams_dir.mkdir(parents=True, exist_ok=True)
+        workers = min(4, os.cpu_count() or 2)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(render_mermaid_diagram, c, diagrams_dir, mmdc_cmd) for c in uncached]
+            concurrent.futures.wait(futures)
+        print("Mermaid diagram rendering complete.")
+    else:
+        print("Mermaid CLI not available; remaining diagrams will be rendered as code.")
 
 
 def transform_mermaid_blocks(md_text, diagrams_dir, mmdc_cmd):
@@ -382,14 +505,18 @@ def transform_mermaid_blocks(md_text, diagrams_dir, mmdc_cmd):
     return pattern.sub(replace_mermaid, md_text)
 
 
-def compile_book_html(sections):
+def compile_book_html(sections, browser_exe=None):
     """Compile all Markdown sections into a single self-contained HTML publication."""
     mmdc_cmd = find_mermaid_cli()
-    if mmdc_cmd:
+    mermaid_js_path = find_mermaid_js()
+    if browser_exe and mermaid_js_path:
+        print(f"Detected Mermaid renderer: headless browser ({os.path.basename(browser_exe)}) with {mermaid_js_path.name}")
+        prerender_all_diagrams(sections, DIAGRAMS_DIR, mmdc_cmd, browser_exe=browser_exe)
+    elif mmdc_cmd:
         print(f"Detected Mermaid renderer: {' '.join(mmdc_cmd)}")
-        prerender_all_diagrams(sections, DIAGRAMS_DIR, mmdc_cmd)
+        prerender_all_diagrams(sections, DIAGRAMS_DIR, mmdc_cmd, browser_exe=browser_exe)
     else:
-        print("Warning: Mermaid renderer (mmdc or npx) not found. Diagrams will be rendered as code.")
+        print("Warning: Mermaid renderer (browser/mmdc/npx) not found. Diagrams will be rendered as code.")
 
     md_converter = markdown.Markdown(
         extensions=[
@@ -1001,7 +1128,7 @@ def main():
     sections = parse_summary(summary_file)
     print(f"Discovered {len(sections)} sections in SUMMARY.md.")
 
-    html_content = compile_book_html(sections)
+    html_content = compile_book_html(sections, browser_exe=engine_path if engine_name in ("chrome", "edge") else None)
 
     temp_html_path = BOOK_DIR / "the-native-contract-compiled.html"
     print(f"Writing compiled book HTML to {temp_html_path.name}...")
