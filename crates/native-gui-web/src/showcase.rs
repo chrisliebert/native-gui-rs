@@ -1048,8 +1048,11 @@ mod tests {
             Some("2026-09-15")
         );
 
-        let (ui, _) = build("gui_gpu_paint");
-        assert!(find_kind(&ui, WidgetKind::VulkanCanvas).is_some());
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let (ui, _) = build("gui_gpu_paint");
+            assert!(find_kind(&ui, WidgetKind::VulkanCanvas).is_some());
+        }
 
         let (ui, _) = build("gui_tray_icon");
         assert!(ui.widget_count() >= 8);
@@ -1142,14 +1145,17 @@ mod tests {
             .collect();
         assert_eq!(done_lists.len(), 1, "the Done column keeps its task");
 
-        let (ui, _) = build("gui_wysiwyg_editor");
-        let canvas = find_kind(&ui, WidgetKind::Canvas).expect("design canvas");
-        assert_eq!(
-            ui.widget(canvas).map(|spec| spec
-                .canvas_scene
-                .as_ref()
-                .map(|scene| scene.primitives.len())),
-            Some(Some(5))
-        );
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let (ui, _) = build("gui_wysiwyg_editor");
+            let canvas = find_kind(&ui, WidgetKind::Canvas).expect("design canvas");
+            assert_eq!(
+                ui.widget(canvas).map(|spec| spec
+                    .canvas_scene
+                    .as_ref()
+                    .map(|scene| scene.primitives.len())),
+                Some(Some(5))
+            );
+        }
     }
 }

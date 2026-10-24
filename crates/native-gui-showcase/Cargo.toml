@@ -20,6 +20,7 @@ native-gui-core = { workspace = true }
 # default; the Web and TUI crates forward their own `widgets-media` feature so
 # a minimal build does not pull the media family in through this crate.
 widgets-media = ["native-gui-core/widgets-media"]
+widgets-canvas = ["native-gui-core/widgets-canvas"]
 
 [dev-dependencies]
-native-gui-mock = { workspace = true }
+native-gui-mock = { workspace = true, default-features = true }

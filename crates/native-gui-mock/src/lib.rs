@@ -2978,11 +2978,14 @@ impl Backend for MockBackend {
         };
         spec.ensure_property(WidgetProperty::DrawDemoCube)?;
         if self.gpu_fallbacks.contains_key(&widget_id) {
+            #[cfg(feature = "widgets-canvas")]
             let cap = if spec.kind == WidgetKind::MetalCanvas {
                 "metal_surface"
             } else {
                 "vulkan_surface"
             };
+            #[cfg(not(feature = "widgets-canvas"))]
+            let cap = "vulkan_surface";
             return Err(GuiError::UnsupportedCapability(cap.to_owned()));
         }
         Ok(())
@@ -2993,9 +2996,15 @@ impl Backend for MockBackend {
         spec: &WidgetSpec,
         policy: GpuDegradationPolicy,
     ) -> GuiResult<()> {
+        let _ = spec;
+        let _ = policy;
+        #[cfg(feature = "widgets-canvas")]
         if spec.kind != WidgetKind::VulkanCanvas && spec.kind != WidgetKind::MetalCanvas {
             return Err(GuiError::UnsupportedWidget("vulkan_canvas"));
         }
+        #[cfg(not(feature = "widgets-canvas"))]
+        return Err(GuiError::UnsupportedWidget("vulkan_canvas"));
+        #[allow(unreachable_code)]
         let capabilities = self.gpu_surface_capabilities();
         let supported = match policy {
             GpuDegradationPolicy::StrictFail => false,
@@ -3020,9 +3029,12 @@ impl Backend for MockBackend {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if spec.kind != WidgetKind::VulkanCanvas
-            || self.gpu_fallbacks.get(&widget_id) != Some(&GpuDegradationPolicy::Canvas2DFallback)
-        {
+        #[cfg(feature = "widgets-canvas")]
+        let skip_property = spec.kind == WidgetKind::VulkanCanvas
+            && self.gpu_fallbacks.get(&widget_id) == Some(&GpuDegradationPolicy::Canvas2DFallback);
+        #[cfg(not(feature = "widgets-canvas"))]
+        let skip_property = false;
+        if !skip_property {
             spec.ensure_property(WidgetProperty::CanvasScene)?;
         }
         spec.canvas_scene = Some(scene.clone());

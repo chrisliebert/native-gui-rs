@@ -1093,8 +1093,13 @@ impl Backend for TuiBackend {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
-        self.demo_cubes.insert(widget_id);
-        Ok(())
+        #[cfg(not(feature = "widgets-canvas"))]
+        return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
+        #[cfg(feature = "widgets-canvas")]
+        {
+            self.demo_cubes.insert(widget_id);
+            Ok(())
+        }
     }
 
     fn set_canvas_scene(
@@ -1102,8 +1107,17 @@ impl Backend for TuiBackend {
         widget_id: WidgetId,
         scene: &native_gui_core::CanvasScene,
     ) -> GuiResult<()> {
-        self.spec_mut(widget_id)?.canvas_scene = Some(scene.clone());
-        Ok(())
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = scene;
+            let _ = self.spec_mut(widget_id)?;
+            Err(GuiError::UnsupportedWidget("set_canvas_scene"))
+        }
+        #[cfg(feature = "widgets-canvas")]
+        {
+            self.spec_mut(widget_id)?.canvas_scene = Some(scene.clone());
+            Ok(())
+        }
     }
 
     fn native_handle(&self, _widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
@@ -1529,8 +1543,10 @@ mod tests {
     use super::*;
     use native_gui_core::widgets::ALL_KINDS;
     use native_gui_core::Ui;
+    #[cfg(feature = "widgets-canvas")]
+    use native_gui_core::{CanvasPrimitive, CanvasScene};
     use native_gui_core::{
-        CanvasPrimitive, CanvasScene, ColumnSpec, FontDescriptor, MenuId, MenuItemId, Rgba,
+        ColumnSpec, FontDescriptor, MenuId, MenuItemId, Rgba,
         TextStyle, ThemeMode, ToolId,
     };
     use std::sync::Arc;
@@ -1644,7 +1660,9 @@ mod tests {
     #[test]
     fn capability_placeholders_name_the_capability_and_tui_lane() {
         let capabilities = [
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas,
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas,
             WidgetKind::FileChooserDialog,
             WidgetKind::ColorDialog,
@@ -1676,7 +1694,9 @@ mod tests {
     #[test]
     fn narrow_capability_placeholders_still_name_capability_and_lane() {
         for kind in [
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas,
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas,
             WidgetKind::FileChooserDialog,
             WidgetKind::ColorDialog,
@@ -1778,6 +1798,7 @@ mod tests {
         assert!(!backend.frame_text().contains("Tray icon - unsupported"));
     }
 
+    #[cfg(feature = "widgets-canvas")]
     #[test]
     fn gpu_placeholders_report_no_gpu_surface() {
         let mut backend = TuiBackend::default();
@@ -1820,6 +1841,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "widgets-canvas")]
     #[test]
     fn diagnostic_gpu_policy_mounts_a_labeled_placeholder_on_tui() {
         let mut ui = Ui::new(TuiBackend::default());
@@ -2017,7 +2039,9 @@ mod tests {
                 spec.placeholder_text = Some("type here".to_owned());
             }
             WidgetKind::TextArea => spec.text = Some("area text".to_owned()),
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => {}
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => {}
             WidgetKind::Checkbox => {
                 spec.text = Some("Enabled".to_owned());
@@ -2040,6 +2064,7 @@ mod tests {
                     vec!["Bob".to_owned(), "7".to_owned()],
                 ]);
             }
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => {
                 let mut scene = CanvasScene::new(100.0, 60.0);
                 scene.primitives.push(CanvasPrimitive::Text {
@@ -2129,13 +2154,16 @@ mod tests {
             WidgetKind::AlertDialog => "Something happened",
             WidgetKind::TextInput => "input text",
             WidgetKind::TextArea => "area text",
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => "VulkanCanvas",
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => "MetalCanvas",
             WidgetKind::Checkbox => "[x]",
             WidgetKind::ComboBox => "Choice",
             WidgetKind::ProgressBar => "50%",
             WidgetKind::DataList => "Alpha",
             WidgetKind::DataGrid => "Alice",
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => "canvas text",
             WidgetKind::ColorDialog => "ColorDialog",
             WidgetKind::FontDialog => "FontDialog",

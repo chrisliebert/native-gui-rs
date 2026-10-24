@@ -253,6 +253,7 @@ unsafe extern "C-unwind" {
     );
 }
 
+#[cfg(feature = "widgets-canvas")]
 #[allow(clippy::duplicated_attributes)]
 #[link(name = "Metal", kind = "framework")]
 #[link(name = "QuartzCore", kind = "framework")]
@@ -280,9 +281,11 @@ use native_gui_core::toolbar::{
 };
 use native_gui_core::tray::{TrayIconId, TrayIconSpec};
 use native_gui_core::ui::{Backend, VulkanCanvasHandle};
+#[cfg(feature = "widgets-canvas")]
+use native_gui_core::widgets::{CanvasPrimitive, CanvasRect};
 use native_gui_core::widgets::{
-    AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, CanvasPrimitive,
-    CanvasRect, Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, LabelAlignment,
+    AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode,
+    Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, LabelAlignment,
     LabelWrap, TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 use native_gui_core::windowing::{Stacking, WindowCapabilities, WindowOptions};
@@ -326,8 +329,11 @@ const NS_VARIABLE_STATUS_ITEM_LENGTH: f64 = -1.0;
 /// type is 2, so the mask is 4): the click a menu-less status item reports.
 /// An item that carries a menu lets AppKit pop that menu instead (B-980).
 const NS_EVENT_MASK_LEFT_MOUSE_UP: u64 = 1 << 2;
+#[cfg(feature = "widgets-canvas")]
 const NS_TRACKING_AREA_MOUSE_MOVED: u64 = 1 << 1;
+#[cfg(feature = "widgets-canvas")]
 const NS_TRACKING_AREA_ACTIVE_IN_KEY_WINDOW: u64 = 1 << 4;
+#[cfg(feature = "widgets-canvas")]
 const NS_TRACKING_AREA_IN_VISIBLE_RECT: u64 = 1 << 7;
 /// Largest accepted edge (in pixels) of a raw square icon raster, so a
 /// mis-detected buffer cannot ask AppKit for an absurd bitmap (B-980).
@@ -347,6 +353,7 @@ const NS_ALERT_STYLE_CRITICAL: i64 = 2;
 const NS_DATE_PICKER_STYLE_CLOCK_AND_CALENDAR: u64 = 1;
 /// `NSDatePickerElementFlagYearMonthDay`; excludes the time-of-day elements.
 const NS_DATE_PICKER_ELEMENTS_YEAR_MONTH_DAY: u64 = 0x00e0;
+#[cfg(feature = "widgets-canvas")]
 /// `NSCompositingOperationSourceOver`, used when drawing canvas images.
 const NS_COMPOSITING_OPERATION_SOURCE_OVER: i64 = 2;
 /// Pasteboard type for plain UTF-8 text (`NSPasteboardTypeString`).
@@ -452,6 +459,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
             (220, 36)
         }
         WidgetKind::AlertDialog => (180, 40),
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => (320, 240),
         _ => (200, 24),
     }
@@ -827,6 +835,7 @@ fn ns_role_string(role: AccessibleRole) -> &'static str {
 fn role_override_for_kind(kind: WidgetKind) -> Option<&'static str> {
     match kind {
         WidgetKind::Container => Some(ns_role_string(AccessibleRole::Container)),
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => Some(ns_role_string(AccessibleRole::Canvas)),
         WidgetKind::LinkLabel => Some(ns_role_string(AccessibleRole::Link)),
         _ => None,
@@ -855,6 +864,7 @@ unsafe fn apply_accessible_metadata(view: id, spec: &WidgetSpec) {
             let _: () = msg_send![view, setAccessibilityRole: value];
             release_object(value);
         }
+        #[cfg(feature = "widgets-canvas")]
         if spec.kind == WidgetKind::Canvas {
             // A leaf drawing surface: standard controls are accessibility
             // elements already, so the custom view opts in explicitly and the
@@ -881,6 +891,7 @@ thread_local! {
     static LINK_URLS: RefCell<HashMap<u64, String>> = RefCell::new(HashMap::new());
 }
 
+#[cfg(feature = "widgets-canvas")]
 thread_local! {
     /// Latest `CanvasScene` per canvas widget id; `NativeGuiCanvasView` replays it
     /// in `drawRect:` and `set_canvas_scene` requests a redraw.
@@ -1725,11 +1736,13 @@ unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
 /// `NSRect` as seen by the canvas `drawRect:` override. The upstream geometry
 /// types do not implement `objc::Encode`, so a transparent wrapper carries the
 /// modern `CGRect` encoding; layout and ABI match `NSRect` exactly.
+#[cfg(feature = "widgets-canvas")]
 #[repr(transparent)]
 #[derive(Clone, Copy)]
 #[allow(dead_code)] // The dirty rect is provided by AppKit; its value is unused.
 struct CanvasDirtyRect(NSRect);
 
+#[cfg(feature = "widgets-canvas")]
 // SAFETY: repr(transparent) preserves NSRect's layout, and its encoding is used unchanged.
 unsafe impl objc2::encode::Encode for CanvasDirtyRect {
     const ENCODING: objc2::encode::Encoding = NSRect::ENCODING;
@@ -1747,6 +1760,7 @@ unsafe impl objc2::encode::Encode for ImageDirtyRect {
     const ENCODING: objc2::encode::Encoding = NSRect::ENCODING;
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Converts a shared-model canvas rectangle into an `NSRect`. The canvas view
 /// is flipped, so no coordinate translation is needed.
 fn canvas_rect(rect: CanvasRect) -> NSRect {
@@ -1910,6 +1924,7 @@ unsafe fn apply_app_appearance(app: id, mode: ThemeMode) {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Sets the current fill or stroke color for canvas drawing.
 unsafe fn apply_ns_color(color: Color, for_stroke: bool) {
     // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
@@ -1923,6 +1938,7 @@ unsafe fn apply_ns_color(color: Color, for_stroke: bool) {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Draws a `CanvasSurface` at the view origin (PA-101a). The bitmap rep is
 /// filled with premultiplied RGB (AppKit requirement); alpha is preserved.
 unsafe fn draw_canvas_surface(surface: &native_gui_core::CanvasSurface) {
@@ -1986,6 +2002,7 @@ unsafe fn draw_canvas_surface(surface: &native_gui_core::CanvasSurface) {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Replays a canvas scene into the current graphics context (called from the
 /// flipped canvas view's `drawRect:`).
 unsafe fn draw_canvas_scene(scene: &native_gui_core::CanvasScene, paint_background: bool) {
@@ -2191,6 +2208,7 @@ unsafe fn show_alert_dialog_for(widget_id: WidgetId) {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Gives a canvas a soft page shadow (Preview's document idiom) so its
 /// bounds stay visible on the white window background of current macOS
 /// without painting over any of its pixels (B-654).
@@ -2209,6 +2227,7 @@ unsafe fn apply_canvas_page_shadow(view: id) {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Draws the owning widget's scene; registered as `drawRect:` on
 /// `NativeGuiCanvasView`.
 unsafe extern "C-unwind" fn draw_canvas_rect(this: id, _cmd: Sel, _dirty: CanvasDirtyRect) {
@@ -2231,6 +2250,7 @@ unsafe extern "C-unwind" fn draw_canvas_rect(this: id, _cmd: Sel, _dirty: Canvas
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 #[derive(Clone, Copy)]
 enum CanvasPointerPhase {
     Down(u8),
@@ -2238,10 +2258,12 @@ enum CanvasPointerPhase {
     Up(u8),
 }
 
+#[cfg(feature = "widgets-canvas")]
 fn native_canvas_button(button_number: i64) -> u8 {
     button_number.saturating_add(1).clamp(1, i64::from(u8::MAX)) as u8
 }
 
+#[cfg(feature = "widgets-canvas")]
 fn queue_canvas_pointer_event(widget_id: WidgetId, x: f32, y: f32, phase: CanvasPointerPhase) {
     let event = match phase {
         CanvasPointerPhase::Down(button) => UiEvent::PointerDown {
@@ -2261,6 +2283,7 @@ fn queue_canvas_pointer_event(widget_id: WidgetId, x: f32, y: f32, phase: Canvas
     push_bridged_event(event);
 }
 
+#[cfg(feature = "widgets-canvas")]
 unsafe fn bridge_canvas_pointer_event(this: id, event: id, phase: CanvasPointerPhase) {
     // SAFETY: AppKit invokes these callbacks on the main thread with live view/event objects; both selectors return NSPoint-compatible values.
     unsafe {
@@ -2271,6 +2294,7 @@ unsafe fn bridge_canvas_pointer_event(this: id, event: id, phase: CanvasPointerP
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 unsafe extern "C-unwind" fn canvas_pointer_input(this: id, command: Sel, event: id) {
     // SAFETY: AppKit invokes these selectors on the main thread with live canvas/event objects; the selector-specific ABI matches each registration.
     unsafe {
@@ -2300,6 +2324,7 @@ unsafe extern "C-unwind" fn canvas_pointer_input(this: id, command: Sel, event: 
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 unsafe extern "C-unwind" fn canvas_view_did_move_to_window(this: id, _cmd: Sel) {
     // SAFETY: AppKit invokes this callback on the main thread with the canvas alive.
     unsafe {
@@ -2311,6 +2336,7 @@ unsafe extern "C-unwind" fn canvas_view_did_move_to_window(this: id, _cmd: Sel) 
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 unsafe fn install_canvas_tracking_area(view: id) {
     // SAFETY: AppKit is on the main thread and retains the tracking area added to this live view.
     unsafe {
@@ -2331,12 +2357,14 @@ unsafe fn install_canvas_tracking_area(view: id) {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Reports a top-left origin for the canvas view so scene coordinates apply
 /// directly.
 unsafe extern "C-unwind" fn canvas_is_flipped(_this: id, _cmd: Sel) -> BOOL {
     YES
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Reports that the canvas can take keyboard focus: `keyDown:`/`keyUp:`
 /// (CAP-002c) need the view to be a valid first responder, and B-224's
 /// `Backend::set_focus` checks `acceptsFirstResponder` before
@@ -2394,6 +2422,7 @@ unsafe fn event_modifiers(event: id) -> (bool, bool, bool) {
     )
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Reports a canvas stroke through the shared keyboard contract (B-225):
 /// `KeyDown` first, then the layout-committed text as `Char` when the stroke
 /// produced any, matching the Win32 lane's ordering. Menu key equivalents are
@@ -2425,6 +2454,7 @@ unsafe extern "C-unwind" fn canvas_key_down(this: id, _cmd: Sel, event: id) {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Reports the release of a canvas stroke as `KeyUp` (B-225).
 unsafe extern "C-unwind" fn canvas_key_up(this: id, _cmd: Sel, event: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
@@ -2455,6 +2485,7 @@ unsafe impl objc2::encode::Encode for BridgePoint {
     const ENCODING: objc2::encode::Encoding = NSPoint::ENCODING;
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Returns the process-wide canvas view class, registering it on first use.
 fn canvas_view_class() -> &'static Class {
     if let Some(class) = class_get("NativeGuiCanvasView") {
@@ -6782,6 +6813,7 @@ impl MacosBackend {
                     let border: u64 = msg_send![entry.view, borderType];
                     Some(border == NS_BEZEL_BORDER)
                 }
+                #[cfg(feature = "widgets-canvas")]
                 WidgetKind::Canvas => {
                     let shadow: id = msg_send![entry.view, shadow];
                     Some(shadow != nil)
@@ -7693,6 +7725,7 @@ impl MacosBackend {
                         None => NSPoint::new(frame.x as f64, frame.y as f64),
                     };
                     let _: () = msg_send![view, setFrameOrigin: origin];
+                    #[cfg(feature = "widgets-canvas")]
                     if kind == WidgetKind::MetalCanvas {
                         let layer: id = msg_send![view, layer];
                         if layer != nil {
@@ -8933,6 +8966,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 button
             }
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => {
                 let view: id = msg_send![canvas_view_class(), alloc];
                 let view: id = msg_send![view, initWithFrame: rect];
@@ -8945,9 +8979,11 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 view
             }
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => {
                 return Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()));
             }
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => {
                 let view: id = msg_send![class!(NSView), alloc];
                 let view: id = msg_send![view, initWithFrame: rect];
@@ -11960,46 +11996,54 @@ impl Backend for MacosBackend {
     }
 
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let kind = self.kind_of(widget_id)?;
-        ensure_property(kind, WidgetProperty::DrawDemoCube)?;
-        if kind == WidgetKind::MetalCanvas {
-            let handle = self.metal_canvas_handle(widget_id)?;
-            if handle.ca_metal_layer != 0 && handle.mtl_device != 0 {
-                // SAFETY: AppKit and Metal stay on the main thread; receivers are live and selector ABIs match.
-                unsafe {
-                    let layer = handle.ca_metal_layer as id;
-                    let device = handle.mtl_device as id;
-                    let drawable: id = msg_send![layer, nextDrawable];
-                    if drawable != nil {
-                        let texture: id = msg_send![drawable, texture];
-                        if texture != nil {
-                            let pass_desc: id =
-                                msg_send![class!(MTLRenderPassDescriptor), renderPassDescriptor];
-                            let color_attachments: id = msg_send![pass_desc, colorAttachments];
-                            let attachment: id =
-                                msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
-                            let _: () = msg_send![attachment, setTexture: texture];
-                            let _: () = msg_send![attachment, setLoadAction: 2u64];
-                            let _: () = msg_send![attachment, setStoreAction: 1u64];
-                            let queue: id = msg_send![device, newCommandQueue];
-                            if queue != nil {
-                                let cmd_buf: id = msg_send![queue, commandBuffer];
-                                let encoder: id = msg_send![
-                                    cmd_buf,
-                                    renderCommandEncoderWithDescriptor: pass_desc
-                                ];
-                                let _: () = msg_send![encoder, endEncoding];
-                                let _: () = msg_send![cmd_buf, presentDrawable: drawable];
-                                let _: () = msg_send![cmd_buf, commit];
-                                release_object(queue);
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let kind = self.kind_of(widget_id)?;
+            ensure_property(kind, WidgetProperty::DrawDemoCube)?;
+            if kind == WidgetKind::MetalCanvas {
+                let handle = self.metal_canvas_handle(widget_id)?;
+                if handle.ca_metal_layer != 0 && handle.mtl_device != 0 {
+                    // SAFETY: AppKit and Metal stay on the main thread; receivers are live and selector ABIs match.
+                    unsafe {
+                        let layer = handle.ca_metal_layer as id;
+                        let device = handle.mtl_device as id;
+                        let drawable: id = msg_send![layer, nextDrawable];
+                        if drawable != nil {
+                            let texture: id = msg_send![drawable, texture];
+                            if texture != nil {
+                                let pass_desc: id =
+                                    msg_send![class!(MTLRenderPassDescriptor), renderPassDescriptor];
+                                let color_attachments: id = msg_send![pass_desc, colorAttachments];
+                                let attachment: id =
+                                    msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
+                                let _: () = msg_send![attachment, setTexture: texture];
+                                let _: () = msg_send![attachment, setLoadAction: 2u64];
+                                let _: () = msg_send![attachment, setStoreAction: 1u64];
+                                let queue: id = msg_send![device, newCommandQueue];
+                                if queue != nil {
+                                    let cmd_buf: id = msg_send![queue, commandBuffer];
+                                    let encoder: id = msg_send![
+                                        cmd_buf,
+                                        renderCommandEncoderWithDescriptor: pass_desc
+                                    ];
+                                    let _: () = msg_send![encoder, endEncoding];
+                                    let _: () = msg_send![cmd_buf, presentDrawable: drawable];
+                                    let _: () = msg_send![cmd_buf, commit];
+                                    release_object(queue);
+                                }
                             }
                         }
                     }
                 }
+                Ok(())
+            } else {
+                Err(Self::not_implemented("draw_demo_cube"))
             }
-            Ok(())
-        } else {
-            Err(Self::not_implemented("draw_demo_cube"))
+        }
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget_id;
+            Err(GuiError::UnsupportedWidget("draw_demo_cube"))
         }
     }
 
@@ -12008,18 +12052,27 @@ impl Backend for MacosBackend {
         widget_id: WidgetId,
         scene: &native_gui_core::CanvasScene,
     ) -> GuiResult<()> {
-        let (view, kind) = {
-            let entry = self.native(widget_id)?;
-            (entry.view, entry.kind)
-        };
-        ensure_property(kind, WidgetProperty::CanvasScene)?;
-        CANVAS_SCENES.with(|scenes| scenes.borrow_mut().insert(widget_id.0, scene.clone()));
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        unsafe {
-            // Replaying happens in the view's `drawRect:` override.
-            let _: () = msg_send![view, setNeedsDisplay: YES];
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let (view, kind) = {
+                let entry = self.native(widget_id)?;
+                (entry.view, entry.kind)
+            };
+            ensure_property(kind, WidgetProperty::CanvasScene)?;
+            CANVAS_SCENES.with(|scenes| scenes.borrow_mut().insert(widget_id.0, scene.clone()));
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                // Replaying happens in the view's `drawRect:` override.
+                let _: () = msg_send![view, setNeedsDisplay: YES];
+            }
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget_id;
+            let _ = scene;
+            Err(GuiError::UnsupportedWidget("set_canvas_scene"))
+        }
     }
 
     fn set_canvas_surface(
@@ -12027,18 +12080,27 @@ impl Backend for MacosBackend {
         widget_id: WidgetId,
         surface: &native_gui_core::CanvasSurface,
     ) -> GuiResult<()> {
-        let (view, kind) = {
-            let entry = self.native(widget_id)?;
-            (entry.view, entry.kind)
-        };
-        ensure_property(kind, WidgetProperty::CanvasSurface)?;
-        CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().insert(widget_id.0, surface.clone()));
-        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-        unsafe {
-            // Replaying happens in the view's `drawRect:` override.
-            let _: () = msg_send![view, setNeedsDisplay: YES];
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let (view, kind) = {
+                let entry = self.native(widget_id)?;
+                (entry.view, entry.kind)
+            };
+            ensure_property(kind, WidgetProperty::CanvasSurface)?;
+            CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().insert(widget_id.0, surface.clone()));
+            // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+            unsafe {
+                // Replaying happens in the view's `drawRect:` override.
+                let _: () = msg_send![view, setNeedsDisplay: YES];
+            }
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget_id;
+            let _ = surface;
+            Err(GuiError::UnsupportedWidget("set_canvas_surface"))
+        }
     }
 
     fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
@@ -12051,15 +12113,23 @@ impl Backend for MacosBackend {
         &self,
         widget_id: WidgetId,
     ) -> GuiResult<native_gui_core::ui::MetalCanvasHandle> {
-        let kind = self.kind_of(widget_id)?;
-        ensure_property(kind, WidgetProperty::MetalHandle)?;
-        METAL_CANVAS_HANDLES.with(|handles| {
-            handles
-                .borrow()
-                .get(&widget_id.0)
-                .copied()
-                .ok_or(GuiError::WidgetNotFound(widget_id.0))
-        })
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let kind = self.kind_of(widget_id)?;
+            ensure_property(kind, WidgetProperty::MetalHandle)?;
+            METAL_CANVAS_HANDLES.with(|handles| {
+                handles
+                    .borrow()
+                    .get(&widget_id.0)
+                    .copied()
+                    .ok_or(GuiError::WidgetNotFound(widget_id.0))
+            })
+        }
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget_id;
+            Err(GuiError::UnsupportedWidget("get_metal_canvas_handle"))
+        }
     }
 
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
@@ -12170,12 +12240,15 @@ impl Backend for MacosBackend {
         self.split_ratios.remove(&widget_id);
         self.layout_managed.remove(&widget_id);
         LINK_URLS.with(|urls| urls.borrow_mut().remove(&widget_id.0));
+        #[cfg(feature = "widgets-canvas")]
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
+        #[cfg(feature = "widgets-canvas")]
         CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().remove(&widget_id.0));
         ALERT_INFO.with(|map| map.borrow_mut().remove(&widget_id.0));
         CALENDAR_VISIBLE_MONTHS.with(|months| months.borrow_mut().remove(&widget_id.0));
         COLOR_DIALOG_DATA.with(|map| map.borrow_mut().remove(&widget_id.0));
         FONT_DIALOG_DATA.with(|map| map.borrow_mut().remove(&widget_id.0));
+        #[cfg(feature = "widgets-canvas")]
         METAL_CANVAS_HANDLES.with(|handles| handles.borrow_mut().remove(&widget_id.0));
         picker_widget_removed(widget_id);
         COMPLETIONS.with(|map| map.borrow_mut().remove(&widget_id.0));
@@ -12849,10 +12922,15 @@ impl Backend for MacosBackend {
                 let is_media = entry.kind == WidgetKind::Image;
                 #[cfg(not(feature = "widgets-media"))]
                 let is_media = false;
+                #[cfg(feature = "widgets-canvas")]
+                let is_canvas = entry.kind == WidgetKind::Canvas;
+                #[cfg(not(feature = "widgets-canvas"))]
+                let is_canvas = false;
                 is_media
+                    || is_canvas
                     || matches!(
                         entry.kind,
-                        WidgetKind::Canvas | WidgetKind::TextInput | WidgetKind::TextArea
+                        WidgetKind::TextInput | WidgetKind::TextArea
                     )
             }
             _ => false,
@@ -13091,6 +13169,7 @@ mod tests {
             role_override_for_kind(WidgetKind::Container),
             Some("AXGroup")
         );
+        #[cfg(feature = "widgets-canvas")]
         assert_eq!(role_override_for_kind(WidgetKind::Canvas), Some("AXImage"));
         assert_eq!(
             role_override_for_kind(WidgetKind::LinkLabel),
@@ -13611,6 +13690,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn canvas_view_registers_native_pointer_callbacks() {
         let _guard = class_registration_guard();
         let class = canvas_view_class();
@@ -13631,6 +13711,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn canvas_mouse_callbacks_bridge_appkit_events() {
         let _guard = class_registration_guard();
         let _ = drain_bridged_events();
@@ -15067,6 +15148,7 @@ mod tests {
     /// threads are on, so the flow parent here is a top-level `Container`:
     /// the flow rules the defect lives in are identical.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn automatic_layout_honors_min_size_floor() {
         let _guard = class_registration_guard();
         let backend = MacosBackend::new().expect("backend should initialize");
@@ -15132,6 +15214,7 @@ mod tests {
     /// B-971: an unknown widget id is refused, and the refusal leaves the
     /// recorded floors untouched (transactional, Mock/Win32 parity).
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn set_min_size_refuses_unknown_widgets() {
         let _guard = class_registration_guard();
         let backend = MacosBackend::new().expect("backend should initialize");

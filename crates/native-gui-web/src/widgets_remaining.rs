@@ -138,6 +138,7 @@ pub(crate) fn create_widget(
         WidgetKind::SpinBox => create_spin_box(backend, document, spec),
         WidgetKind::FontDialog => create_font_dialog_placeholder(document, spec),
         WidgetKind::RichText => create_rich_text(document, spec),
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => {
             create_gpu_placeholder(document, spec)
         }
@@ -154,7 +155,9 @@ pub(crate) fn create_widget(
 /// (`Web`), as required by the screenshot contract §8.1.
 pub(crate) fn placeholder_label(kind: WidgetKind) -> Option<String> {
     let (capability, reason) = match kind {
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::VulkanCanvas => ("VulkanCanvas", VULKAN_REASON),
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => ("MetalCanvas", METAL_REASON),
         WidgetKind::FontDialog => ("FontDialog", FONT_DIALOG_REASON),
         _ => return None,
@@ -183,7 +186,9 @@ pub(crate) fn tray_placeholder_label(
     label
 }
 
+#[allow(dead_code)]
 const VULKAN_REASON: &str = "no WebGPU/WebGL2 surface is created by the native-gui-web lane";
+#[allow(dead_code)]
 const METAL_REASON: &str = "Metal is not a browser API";
 const FONT_DIALOG_REASON: &str = "browsers expose no native font dialog";
 const TRAY_REASON: &str = "no browser notification-area API exists";
@@ -1240,6 +1245,7 @@ fn floor_boundary(text: &str, index: usize) -> usize {
 // Capability placeholders
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "widgets-canvas")]
 fn create_gpu_placeholder(
     document: &web_sys::Document,
     spec: &WidgetSpec,
