@@ -75,6 +75,10 @@ fn main() {
     // window resize; no manual plumbing needed.
     ui.set_layout_root(root_id).expect("register layout root");
 
+    // B-1293: Unfocus any child control before capture so the screenshot shows
+    // a clean, settled window state without a blinking insertion cursor or focus ring.
+    let _ = ui.focus(root_id);
+
     let mut counter = 0;
 
     let mut closed = false;

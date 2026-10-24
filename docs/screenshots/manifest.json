@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-24T03:23:51.166017+00:00",
+  "last_updated": "2026-10-24T16:37:40.092674+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -348,7 +348,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_declarative_demo.png",
-          "size_bytes": 56202
+          "size_bytes": 74567
         },
         "linux": {
           "status": "captured",

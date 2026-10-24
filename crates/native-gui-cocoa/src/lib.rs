@@ -12367,9 +12367,35 @@ impl Backend for MacosBackend {
     }
 
     fn set_focus(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let view = self.native(widget_id)?.view;
+        let entry = self.native(widget_id)?;
+        let view = entry.view;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
+            if entry.kind == WidgetKind::Window {
+                let previous: id = msg_send![view, firstResponder];
+                let _: BOOL = msg_send![view, makeFirstResponder: nil];
+                if previous != nil && previous != view {
+                    let previous_widget = self.widgets.iter().find_map(|(id, e)| {
+                        if e.view == previous {
+                            return Some(*id);
+                        }
+                        if e.kind == WidgetKind::TextArea {
+                            let doc: id = msg_send![e.view, documentView];
+                            if doc == previous {
+                                return Some(*id);
+                            }
+                        }
+                        None
+                    });
+                    if let Some(previous_id) = previous_widget {
+                        self.events.push_back(UiEvent::FocusChanged {
+                            widget_id: previous_id,
+                            focused: false,
+                        });
+                    }
+                }
+                return Ok(());
+            }
             // AppKit routes keyboard focus through the window's first
             // responder: `acceptsFirstResponder` decides whether the view can
             // take it and `makeFirstResponder:` applies it (B-224). The
@@ -12380,24 +12406,42 @@ impl Backend for MacosBackend {
                     "macOS backend: cannot focus a widget without a window".to_owned(),
                 ));
             }
-            let accepted: BOOL = msg_send![view, acceptsFirstResponder];
+            let target_view: id = if entry.kind == WidgetKind::TextArea {
+                let doc: id = msg_send![view, documentView];
+                if doc != nil {
+                    doc
+                } else {
+                    view
+                }
+            } else {
+                view
+            };
+            let accepted: BOOL = msg_send![target_view, acceptsFirstResponder];
             if accepted == NO {
                 return Err(GuiError::Backend(
                     "macOS backend: widget does not accept first responder".to_owned(),
                 ));
             }
             let previous: id = msg_send![window, firstResponder];
-            let changed: BOOL = msg_send![window, makeFirstResponder: view];
+            let changed: BOOL = msg_send![window, makeFirstResponder: target_view];
             if changed == NO {
                 return Err(GuiError::Backend(
                     "macOS backend: makeFirstResponder failed".to_owned(),
                 ));
             }
-            if previous != view {
-                let previous_widget = self
-                    .widgets
-                    .iter()
-                    .find_map(|(id, entry)| (entry.view == previous).then_some(*id));
+            if previous != target_view {
+                let previous_widget = self.widgets.iter().find_map(|(id, e)| {
+                    if e.view == previous {
+                        return Some(*id);
+                    }
+                    if e.kind == WidgetKind::TextArea {
+                        let doc: id = msg_send![e.view, documentView];
+                        if doc == previous {
+                            return Some(*id);
+                        }
+                    }
+                    None
+                });
                 if let Some(previous_id) = previous_widget {
                     self.events.push_back(UiEvent::FocusChanged {
                         widget_id: previous_id,

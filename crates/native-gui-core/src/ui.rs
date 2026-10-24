@@ -2382,7 +2382,7 @@ impl<B: Backend> Ui<B> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let previous_text = std::mem::replace(&mut spec.text, Some(text.to_owned()));
+        let previous_text = spec.text.replace(text.to_owned());
         let previous_selection = spec.text_selection;
         if let Some((start, end)) = spec.text_selection {
             let len = text.chars().count();
@@ -4929,7 +4929,7 @@ impl<B: Backend> Ui<B> {
             return true;
         }
         // If child has no children in the index, it cannot be an ancestor of any node (PERF-014).
-        if self.children_index.get(&child).map_or(true, |c| c.is_empty()) {
+        if self.children_index.get(&child).is_none_or(|c| c.is_empty()) {
             return false;
         }
         let mut cursor = Some(new_parent);
