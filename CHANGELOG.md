@@ -7,7 +7,13 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Added
+- Implemented native `ColorDialog` and `FontDialog` widget mappings in `GtkBackend` (`crates/native-gui-gtk/src/lib.rs`, `B-1316`): modal dialog execution using modern GTK4 `gtk::ColorDialog` (`choose_rgba`) and `gtk::FontDialog` (`choose_font`), with `set_color_dialog_data` and `set_font_dialog_data` setters, terminal `UiEvent::ColorSelected` and `UiEvent::FontSelected` event dispatch, and selection caching (`remember_accepted`); enabled Linux targets in `gui_widget_color_dialog.rs` and `gui_widget_font_dialog.rs`.
+- Added `UiEvent::SplitPaneMoved` event to core and native backends (`B-1317`, `B-1318`): reports divider position and total extent on split pane adjustments, enabling dynamic responsive child container relayout; wired GTK4 `GtkPaned` `notify::position` signal forwarding, updated book event catalog, and added `MockBackend::inject_split_pane_moved` for deterministic headless test verification.
 - Implemented native `Backend::apply_row_delta` in `GtkBackend` (`crates/native-gui-gtk/src/lib.rs`, `B-1277`): brings Linux GTK4 to full incremental row-delta parity with Mock and Win32 for `DataGrid`, `DataList`, and `ListView`, executing $O(|\Delta|)$ insertions, updates, removals, moves, and reorders in-place on underlying GtkListBox rows and SimpleDataGridModel models without full table recreation; verified with `gtk_backend_apply_row_delta_contract` unit test.
+
+### Fixed
+- Fixed Photo Gallery thumbnail grid responsiveness on GTK4 (`apps/native-gui-examples/examples/gui_photo_gallery.rs`, `B-1317`): made thumbnail tile widths flexible, decoupled row height from viewport height, and subscribed to `SplitPaneMoved` divider drags to refit the thumbnail grid dynamically.
+- Captured Linux GTK4 native screenshots for `gui_widget_color_dialog` and `gui_widget_font_dialog` under Xvfb (`B-1274`), advancing Linux GTK capture coverage to 73/74 (98.6%, 100% of non-Metal examples).
 
 ### Fixed
 - Fixed GTK4 canvas container cross-axis allocation and white canvas surface fill (`crates/native-gui-gtk/src/lib.rs`, `B-1273`): included `WidgetKind::Canvas` and `WidgetKind::VulkanCanvas` in `box_child_fills_cross_axis` so canvas surfaces expand along container cross-axes, and filled the background in `paint_demo_cube` with solid white (`#FFFFFF`) to eliminate transparent window background gutters; re-captured `docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png` (960x640, 100% white client canvas).
