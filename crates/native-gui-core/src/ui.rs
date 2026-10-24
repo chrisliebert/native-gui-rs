@@ -9685,6 +9685,24 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(feature = "widgets-media"))]
+    fn image_setters_return_unsupported_when_media_is_compiled_out() {
+        let mut ui = Ui::new(MockBackend::default());
+        let label = ui
+            .create(WidgetKind::Label, Some("label"))
+            .expect("label should be created");
+
+        assert_eq!(
+            ui.set_image_source(label, "./icon.png"),
+            Err(GuiError::UnsupportedWidget("set_image_source"))
+        );
+        assert_eq!(
+            ui.set_image_fit(label, ImageFit::Contain),
+            Err(GuiError::UnsupportedWidget("set_image_fit"))
+        );
+    }
+
+    #[test]
     #[cfg(feature = "widgets-media")]
     fn set_image_fit_round_trips_and_rejects_non_image() {
         let backend = MockBackend::default();

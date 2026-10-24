@@ -3509,10 +3509,21 @@ mod tests {
         let mut operations = Vec::new();
         for &property in WidgetProperty::ALL {
             let row = property.applicable_kinds();
-            assert!(
-                !row.is_empty(),
-                "{property:?} must accept at least one kind"
+            let image_property = matches!(
+                property,
+                WidgetProperty::ImageSource | WidgetProperty::ImageFit
             );
+            if cfg!(feature = "widgets-media") || !image_property {
+                assert!(
+                    !row.is_empty(),
+                    "{property:?} must accept at least one kind"
+                );
+            } else {
+                assert!(
+                    row.is_empty(),
+                    "{property:?} must have no applicable kind when widgets-media is off"
+                );
+            }
             for kind in row {
                 assert!(
                     ALL_KINDS.contains(kind),
@@ -3545,6 +3556,13 @@ mod tests {
         let declared = kinds.len();
         kinds.dedup();
         assert_eq!(declared, kinds.len(), "ALL_KINDS contains duplicates");
+
+        if !cfg!(feature = "widgets-media") {
+            assert!(ALL_KINDS.iter().all(|kind| {
+                !WidgetProperty::ImageSource.supports(*kind)
+                    && !WidgetProperty::ImageFit.supports(*kind)
+            }));
+        }
     }
 
     /// Declaration-order index for [`WidgetKind`], used only to build
