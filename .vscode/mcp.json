@@ -2,13 +2,12 @@
   "servers": {
     "rustAnalyzer": {
       "type": "stdio",
-      "command": "rust-analyzer-mcp",
+      "command": "/home/chris/.cargo/bin/rust-analyzer-mcp",
       "cwd": "${workspaceFolder}"
     },
     "native-gui": {
       "type": "stdio",
-      "command": "cargo",
-      "args": ["run", "--quiet", "-p", "native-gui-mcp"],
+      "command": "${workspaceFolder}/target/debug/native-gui-mcp",
       "cwd": "${workspaceFolder}"
     }
   }
