@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-24T01:10:56.976306+00:00",
+  "last_updated": "2026-10-24T01:12:50.247056+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -489,7 +489,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_event_dispatch.png",
-          "size_bytes": 7189
+          "size_bytes": 7188
         },
         "web": {
           "status": "captured",
