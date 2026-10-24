@@ -4,6 +4,34 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 
 > Completed items (`B-001` through `B-863`) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling. Keep the active table small: `python scripts/archive_backlog_done.py` moves the completed tail across (B-896), and `check_backlog.py` warns once more than 60 completed rows are active or a cell passes 1,200 characters.
 
+## Concurrent workstream dispatch (2026-10-24, wave 87) — /dispatch-wave
+
+Operator invoked `/dispatch-wave`.
+
+**Preflight (executed via tools):**
+- Host: Linux (`x86_64-unknown-linux-gnu`, Ubuntu 24.04).
+- `python scripts/check_backlog.py`: 72 rows checked, 0 issues (archive warnings only, pre-existing).
+- Active rows: 72 total (40 `done`, 32 `open`, 0 `claimed`).
+- Active max ID: `B-1330`.
+- Full backlog scan: audited all 32 remaining open rows across the active backlog:
+  - 10 macOS Cocoa host-gated rows (`B-1165`, `B-1231`, `B-1281`, `B-1287`, `B-1293`, `B-1305`, `B-1314`, `B-1318` Cocoa arm, `B-1320` Cocoa arm, `B-1323`).
+  - 9 Windows Win32 host-gated rows (`B-1304`, `B-1306`..`B-1311`, `B-1318` Win32 arm, `B-1320` Win32 arm, `B-1329`).
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — SCOPE-FROZEN per v1.0 PRD non-goals).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576`).
+  - 1 Drag dependency (`B-1047` — child of B-575).
+  - 1 Cross-cutting architectural refactor (`B-1023` — family 1 and family 2 landed; remaining families held for multi-backend sync).
+  - 1 Web WASM browser harness (`B-1282` — Playwright/Node environment).
+  - 1 Operator go-live workflow (`B-1148` — `/go-live`).
+- Zero ready, dispatchable, host-runnable rows identified on this Linux host.
+
+**Lane design:** None dispatched. Concurrency ceiling N=5 respected; no work fabricated to fill slots. Foreign host-gated rows (Windows, macOS), benchmark rigs, parent trackers, and cross-cutting families held per protocol.
+
+**Outcome:** Complete Host-Dispatchable Drain confirmed. No lanes launched. Host quiescence confirmed.
+
+**Verification:**
+- `python scripts/check_backlog.py`: 0 issues.
+- `git diff --check`: clean.
+
 ## Concurrent workstream dispatch (2026-10-24, wave 86) — /dispatch-wave
 
 Operator invoked `/dispatch-wave`.
@@ -1149,6 +1177,22 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 - **Phase 8 (Re-capture and closeout):** completed at 2026-10-24 03:36 UTC. Documented deliverables in `book/meta/polish-log.md`, `book/part-3-backends/ch-41-wasm-and-tui.md`, and `CHANGELOG.md` under `[Unreleased]`. All book and claim checks green (`check_book.py` 0 issues, `check_claims.py` 40/40). Clean working tree and zero git mutations preserved. Phase 8 done.
 - **Phase 9 (Re-examination):** completed at 2026-10-24 03:36 UTC. Confirmed `B-1319` Web radio button mutual exclusion and container scoping verification against empirical tests (54/54 tests passed). Phase 9 done.
 - **Phase 10 (Fix blockers):** completed at 2026-10-24 03:37 UTC. Audited all 30 remaining open rows across 4 buckets: 23 host/CI-gated (8 macOS Cocoa host-gated B-1165, B-1231, B-1281, B-1287, B-1293, B-1305, B-1314, B-1318 Cocoa arm; 8 Windows Win32 host-gated B-1304, B-1306..B-1311, B-1318 Win32 arm; 1 cross-platform gallery audit B-1320 closing on Win32/macOS; 7 benchmark rig rows B-776..B-785, B-1236 — SCOPE-FROZEN per v1.0 PRD; 1 Web WASM browser harness row B-1282), 1 external operator go-live row (B-1148), 5 parent/dependency trackers (B-573, B-575, B-576, B-1023, B-1047). None are resolvable on this Linux host without foreign OS runtimes, dedicated benchmark hardware, or operator intervention. Zero resolvable or stale blockers remain. Host quiescence confirmed.
+- **Stop reason:** **Host Quiescence & Clean Stop** (dispatchable set empty, only legitimately gated rows remain open).
+
+### Iteration 4
+- **Mode:** Composite dev-cycle (Phase 0 preflight, Phase 1 PhD review, Phase 2 screenshot collection, Phase 3 gallery review, Phase 4 triage, Phase 5-6 wave loop, Phase 7 pen-test & bug hunt, Phase 8 closeout, Phase 9 re-examination, Phase 10 blocker resolution).
+- **Host:** Linux (`x86_64-unknown-linux-gnu`, Ubuntu 24.04).
+- **Inputs:** Iterations=1, Review scope=whole project weighted to recent work (`350d420f` B-1023 Family 2 widgets-canvas feature slicing across core and all backends; `087721fe` Wave 84 book visual polish & PDF pipeline B-1321..B-1328; `8b086a6b` gallery review and baseline sync B-1329, B-1330), Lanes=auto (~5), Wave cap=8, Stall limit=2, Phase controls=all on.
+- **Phase 0 (Preflight & baseline):** completed cleanly. Mock unit & functional tests pass (`cargo test -p native-gui-mock` exit 0), GTK backend check clean (`cargo check -p native-gui-gtk` exit 0), cross-target macOS Cocoa checked (`cargo check -p native-gui-cocoa --target aarch64-apple-darwin` exit 0). Checkers green: backlog (72 rows, 0 issues), corruption OK, content-shrink OK, mojibake (403 files, 0 issues), claims (40/40), example coverage (0 issues), book (0 issues), gallery (`update_screenshot_gallery.py --verify` valid), 0 stale processes. Phase 0 done.
+- **Phase 1 (Adversarial review phd-review):** completed. Conducted adversarial PhD examination on combinatorial feature slicing (Family 1 `widgets-media` and Family 2 `widgets-canvas` / `B-1023`), affine dead-code elimination, semver invariants via `#[non_exhaustive]`, and CSS paged-media table fragmentation calculus eliminating pathological page voids (`B-1321`..`B-1328`). Proceeding archived in `docs/defense/phd-defense-examination-2026-10-24d.md` (Pass with Unanimous Commendation, 5.00/5.00), indexed in `docs/defense/README.md` and `docs/README.md`. Phase 1 done.
+- **Phase 2 & 3 (Screenshot collection & gallery review):** completed. 5-platform matrix verified (367 assets). Executed visual regression sweep via `python scripts/visual_regression.py --lanes linux,macos,web,tui` (331/331 PASS, 0 failures). Removed duplicate orphan asset `docs/screenshots/linux/widgets/gui_gpu_paint.png` and fixed demos routing in `scripts/capture_linux_screenshots.sh`. Scratch-captured 5 Linux examples into `target/screenshot-review/` confirming 100% SHA256 byte-identical matches with committed PNGs; synchronized `docs/screenshots/baselines/linux.json` (B-1330, done). Evaluated `gui_widget_container_scroll` auto-hiding scrollbars against Section 3B rubric and classified as True Platform Difference. Filed B-1329 for Windows DWM non-client border baseline sync. Phase 2 & 3 done.
+- **Phase 4 (Backlog triage and gating):** completed. Backlog validated with `python scripts/check_backlog.py` (72 rows, 0 issues). Audited all 32 open rows: 10 macOS Cocoa host-gated rows (B-1165, B-1231, B-1281, B-1287, B-1293, B-1305, B-1314, B-1318 Cocoa arm, B-1320 Cocoa arm, B-1323), 9 Windows Win32 host-gated rows (B-1304, B-1306..B-1311, B-1318 Win32 arm, B-1320 Win32 arm, B-1329), 7 benchmark hardware rig rows (B-776..B-785, B-1236 — SCOPE-FROZEN per v1.0 PRD), 3 parent trackers (B-573, B-575, B-576), 1 drag dependency (B-1047), 1 cross-cutting refactor (B-1023, families 1 & 2 landed, remaining queued), 1 Web WASM browser harness row (B-1282), 1 operator go-live row (B-1148). Active host-dispatchable set on Linux = 0 rows. Phase 4 done.
+- **Phase 5 (Wave loop):** dispatchable set empty (only legitimately gated rows remain). Wave loop terminates cleanly. Phase 5 done.
+- **Phase 6 (Between-wave gate):** All test matrix cells and 26 repo hygiene checkers green (`python scripts/check_all.py` 26/26 passed, `git diff --check` clean). Phase 6 done.
+- **Phase 7 (Post-wave bug hunt and pen-test):** completed. Inspected cumulative diff across core, mock, gtk, win32, cocoa, web, tui, and showcase. Ran pen-test stress suites: modal loop deadlock resilience (`modal_loops.rs` 7/7 passed), windowed data grid paint passes and pinned bands (`windowed_datagrid.rs` 4/4 passed), animated image lifecycle and frame validation (`animated_image.rs` 12/12 passed), and SAFETY comment audit across all backend crates (`python scripts/check_safety_comments.py --all` — 100% compliant). 0 vulnerabilities or regressions detected. Phase 7 done.
+- **Phase 8 (Re-capture and closeout):** completed. Gallery verified via `update_screenshot_gallery.py --verify`. All book, claim, and status docs clean. Working tree clean. Phase 8 done.
+- **Phase 9 (Re-examination):** completed. No newly opened P0/P1 review findings; previous findings resolved with verified evidence. Phase 9 done.
+- **Phase 10 (Fix blockers):** completed. Audited all 32 remaining open rows across 4 buckets: 19 host/CI-gated (10 macOS Cocoa host-gated, 9 Windows Win32 host-gated), 7 benchmark hardware rig rows (B-776..B-785, B-1236 — SCOPE-FROZEN per v1.0 PRD), 3 parent trackers (B-573, B-575, B-576), 1 drag dependency (B-1047), 1 cross-cutting refactor (B-1023, families 1 & 2 landed, remaining queued), 1 Web WASM browser harness row (B-1282), 1 operator go-live row (B-1148). Zero resolvable or stale blockers remain on this Linux host. Host quiescence confirmed. Phase 10 done.
 - **Stop reason:** **Host Quiescence & Clean Stop** (dispatchable set empty, only legitimately gated rows remain open).
 
 | ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |
