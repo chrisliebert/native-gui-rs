@@ -178,6 +178,7 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::UrlsDropped { widget_id, .. }
         | UiEvent::TextDropped { widget_id, .. }
         | UiEvent::WindowResized { widget_id, .. }
+        | UiEvent::SplitPaneMoved { widget_id, .. }
         | UiEvent::CloseRequested { widget_id }
         | UiEvent::WindowClosed { widget_id }
         | UiEvent::PopupDismissed { widget_id, .. }
