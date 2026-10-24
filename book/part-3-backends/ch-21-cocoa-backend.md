@@ -214,6 +214,7 @@ The backend registers eleven runtime classes covering delegates, observers, targ
    Implements both `NSTableViewDataSource` / `NSTableViewDelegate` and
    `NSOutlineViewDataSource` / `NSOutlineViewDelegate`:
    - `numberOfRowsInTableView:` / `tableView:objectValueForTableColumn:row:`: Serves flat and grid data.
+   - `apply_row_delta` support: Executes incremental row mutations (insertions, deletions, and in-place splices) via localized index sets and `reloadDataForRowIndexes:columnIndexes:` or `insertRowsAtIndexes:withAnimation:`, avoiding $O(N)$ full table reconstruction (`B-1305`).
    - `tableViewSelectionDidChange:`: Translates selection changes into `UiEvent::SelectionChanged`
      or `UiEvent::MultiSelectionChanged`.
    - `tableView:heightOfRow:`: Applies custom per-row height overrides (`set_data_grid_row_height`).
@@ -560,6 +561,7 @@ fn plan_split(extent: i32, divider: i32, ratio: u8) -> (i32, i32) {
   (defaulting to 50/50).
 - Layout ownership is preserved: the `SplitPane` retains exclusive ownership over child pane frames,
   preventing outer layout passes from collapsing pane boundaries.
+- **Continuous Divider Tracking (`SplitPaneMoved`)**: The split view attaches an internal `NSSplitViewDelegate` implementing `splitViewDidResizeSubviews:`. When the user drags the divider bar, AppKit calls the delegate, which calculates the leading pane's extent along the split axis and posts `UiEvent::SplitPaneMoved { widget_id, position, extent }` to the event queue (`B-1318`). Event dispatch is decoupled from the delegate callback, preventing reentrant layout oscillations while enabling dynamic multi-pane reflow (as demonstrated in `gui_photo_gallery` grid wrapping).
 
 ### 7.3 Surface Boundary Realization: `NSBezelBorder` and `NSShadow`
 

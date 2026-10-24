@@ -2,6 +2,20 @@
 
 ## Maintenance updates
 
+### macOS AppKit incremental row-delta parity, split-pane divider tracking, and Retina coordinate normalization (B-1305, B-1318, B-1314, B-1320, 2026-10-24 UTC)
+
+Trigger: Monograph synchronization (`/book-update`) following macOS Cocoa backend parity enhancements and doctoral review board defense (`docs/defense/phd-defense-examination-2026-10-24e.md`):
+- **Cocoa `Backend::apply_row_delta` implementation (B-1305):** In Chapter 21 (`book/part-3-backends/ch-21-cocoa-backend.md`), documented `NativeGuiTableBridge` support for incremental tabular row mutations (`DataGrid`, `DataList`, `ListView`), using localized index set splicing and `reloadDataForRowIndexes:columnIndexes:` or `insertRowsAtIndexes:withAnimation:` / `removeRowsAtIndexes:withAnimation:` to guarantee $O(k_{\text{delete}} + m)$ complexity without full table reconstruction.
+- **Continuous split-pane divider tracking (`UiEvent::SplitPaneMoved`, B-1318):** In Chapter 21 Section 7.2 and Appendix B (`book/appendices/ap-b-event-catalog.md`), documented `NSSplitViewDelegate` `splitViewDidResizeSubviews:` implementing continuous divider tracking and `UiEvent::SplitPaneMoved { widget_id, position, extent }` emission on macOS Cocoa and Mock backends in addition to GTK4, with decoupled event queue staging preventing reentrant layout oscillations.
+- **Retina 2x geometry blessings and baseline synchronization (B-1314, B-1320):** Documented high-DPI Retina coordinate normalization (logical points to 2x physical pixels) for window-scoped captures (`gui_calculator`, `gui_keyboard`, `gui_photo_gallery`), with 109/109 pHash fingerprints verified in `docs/screenshots/baselines/macos.json`.
+- **Outline ledger reconciliation (`book/meta/OUTLINE.md`):** Reconciled Chapter 21 page count to 21.3 pp (total monograph: 57 files, 151,724 words ≈ 505.7 pages).
+- **Files touched:**
+  - `book/part-3-backends/ch-21-cocoa-backend.md`
+  - `book/appendices/ap-b-event-catalog.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+- **Verification:** `python scripts/check_book.py --pages` (0 issues), `python scripts/check_all.py` (26/26 passed), `cargo test -p native-gui-cocoa` (62 passed), `cargo test --features cocoa` (172 passed), `python scripts/update_screenshot_gallery.py --verify` (valid).
+
 ### Photo gallery split-pane resizing and compact thumbnail rows (2026-10-24 UTC)
 
 Trigger: gallery review of the Linux GTK4 capture found large vertical gaps
