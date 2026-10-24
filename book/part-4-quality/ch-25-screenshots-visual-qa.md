@@ -218,6 +218,7 @@ One generated gallery plus focused companions, each for a different reader:
 |---|---|---|
 | `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (73/74), macOS (73/74), Linux (71/74), Web (74/74), and TUI (74/74) |
 | [Appendix G](../appendices/ap-g-screenshot-atlas.md) | Book readers | Every captured screenshot embedded in five-platform comparison rows; unavailable cells retain their pending or unsupported status |
+| `docs/screenshots/showcase.json` | Maintainers | Catalog of action states with available Windows and macOS screenshots, plus pending cells for lanes without a capture |
 | `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
 | `gui_example_browser` | Newcomers | In-app launcher that reads `docs/screenshots/manifest.json` and each example's `//!` header, shows the host-preferred capture (falling back to another platform's), and launches the selection with `cargo run` |
 | `docs/reference/widget-reference.md` | API users | Hand-maintained visual reference with captioned previews reusing canonical screenshot assets |
@@ -235,8 +236,8 @@ use the gallery only to choose an example or inspect committed visual evidence.
 The Example Browser's summary, About, and widget-detail labels use the shared
 `LabelWrap::WordChar` API, letting each native backend wrap against its actual
 allocated width instead of an application-estimated character count.
-Run `python scripts/update_book_screenshot_atlas.py` after the manifest changes
-to refresh Appendix G from those same capture paths. Run
+Run `python scripts/update_book_screenshot_atlas.py` after either screenshot
+catalog changes to refresh Appendix G from those capture paths. Run
 `python scripts/update_book_screenshot_atlas.py --check` to verify that the
 appendix still matches the manifest. The atlas embeds every captured PNG as a
 linked thumbnail and prints the manifest state in cells with no image.
@@ -322,7 +323,8 @@ serialized from the tours by the same test, which fails when the catalog is
 stale. `update_screenshot_gallery.py` renders it into `docs/showcase/`: one page
 per app, each action with its per-platform capture or an explicit *pending*
 marker. `--verify` rejects stale pages, captures for steps that do not exist,
-and corrupt PNGs.
+and corrupt PNGs. Appendix G includes every captured action-state PNG from this
+catalog alongside the primary 74-example matrix.
 
 Writing the tours also found real defects. CSV Workbench refused a paste made
 right after import ("paste cannot add rows or columns"), because paste was the
@@ -443,9 +445,9 @@ let a stale image speak for current code.
 - The Web (74/74) and TUI (74/74) lanes provide complete screenshot coverage alongside
   desktop captures (macOS 73/74, Windows 73/74, Linux 71/74); the CI `screenshot-capture`
   job enforces manifest consistency and baseline thresholds (`B-1200`).
-- Appendix G embeds all 365 captured images in cross-platform comparison rows, preserving
-  pending and unsupported cells; its generator checks every referenced PNG and can be
-  run in `--check` mode for manifest drift.
+- Appendix G embeds all 403 captured images: the 365 primary example-matrix captures and
+  38 action-state captures. It preserves pending and unsupported cells; its generator
+  checks each referenced PNG and can run in `--check` mode for catalog drift.
 - The manifest is the claim list; `verify_screenshot_manifest.sh` enforces example ⇄
   capture ⇄ gallery consistency and distinguishes missing, blank, and drifted
   assets.
@@ -477,6 +479,7 @@ let a stale image speak for current code.
 `docs/examples-index.md`, `docs/quality/testing-matrix.md`,
 `docs/screenshots/linux/apps/gui_text_editor.png`, `docs/screenshots/manifest.json`,
 `scripts/update_book_screenshot_atlas.py`, `book/appendices/ap-g-screenshot-atlas.md`,
+`docs/screenshots/showcase.json`,
 `docs/screenshots/windows/widgets/gui_spin_control.png`,
 `docs/screenshots/linux/widgets/gui_spin_control.png`,
 `docs/screenshots/macos/widgets/gui_spin_control.png`,

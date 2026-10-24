@@ -57,7 +57,7 @@ Legend: **SRC** = library source, **EX** = examples, **DOC** = documentation,
 | D Glossary | SRC public exports (`crates/native-gui/src/lib.rs`), DOC `docs/README.md` |
 | E Further Reading | DOC `docs/README.md`, the docs set |
 | F Book Maintenance | `book/meta/*`, SCRIPT `scripts/build_book_pdf.py`, `book/theme/custom.css`, `.github/skills/book-update/SKILL.md`, DOC `AGENTS.md` |
-| G Complete Screenshot Atlas | SCRIPT `scripts/update_book_screenshot_atlas.py`, DOC `docs/screenshots/manifest.json`, `docs/screenshots/{windows,macos,linux,web,tui}/`, Chapter 25 comparison notes, DOC `docs/backlog.md` (B-1291/B-1304) |
+| G Complete Screenshot Atlas | SCRIPT `scripts/update_book_screenshot_atlas.py`, DOC `docs/screenshots/manifest.json`, `docs/screenshots/showcase.json`, `docs/screenshots/{windows,macos,linux,web,tui}/`, DOC `docs/showcase/*.md`, Chapter 25 comparison notes, DOC `docs/backlog.md` (B-1291/B-1304) |
 
 ## High-traffic files
 

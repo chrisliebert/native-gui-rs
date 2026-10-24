@@ -65,7 +65,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 19.0 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 13.6 | current |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 13.7 | current |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 10.2 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.9 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 10.0 | polished* |
@@ -99,9 +99,9 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 2.2 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 3.2 | polished* |
-| G | Complete Screenshot Atlas | `appendices/ap-g-screenshot-atlas.md` | 18 | 22.0 | current |
+| G | Complete Screenshot Atlas | `appendices/ap-g-screenshot-atlas.md` | 30 | 33.1 | current |
 
-Re-measured 2026-10-23 after adding the complete five-lane screenshot atlas and comparison notes (Appendix G, Chapters 22, 24, and 25): 57 content files, 148,016 words ≈ **493.4 pages**. The previous measurement was 2026-10-18 after four comprehensive graphics and book-polish passes. Earlier measurements follow. Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
+Re-measured 2026-10-23 after adding the complete five-lane screenshot atlas, all action showcase captures, and platform comparison notes (Appendix G, Chapters 22, 24, and 25): 57 content files, 151,387 words ≈ **504.6 pages**. Before adding the action-state captures, the same-day measurement was 148,016 words ≈493.4 pages. The previous 2026-10-18 measurement was 135,043 words ≈450.1 pages after four comprehensive graphics and book-polish passes. Earlier measurements follow. Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
 platform-specific contributor setup guidance,
 GTK Calendar documentation (B-722/B-725), GTK worker-task wake behavior (B-686),
 Cocoa unsafe-site checker documentation (B-687), the CAP-026 implementation-status reconciliation,
@@ -159,11 +159,11 @@ Part IV and book totals were re-measured after the additions.
 | Part I | 68 | 46.0 |
 | Part II | 138 | 142.4 |
 | Part III | 104 | 102.4 |
-| Part IV | 68 | 79.4 |
+| Part IV | 68 | 79.5 |
 | Part V | 74 | 44.3 |
 | Part VI | 26 | 18.7 |
-| Appendices | 35 | 52.1 |
-| **Total** | **523** | **493.4** |
+| Appendices | 35 | 63.2 |
+| **Total** | **523** | **504.6** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

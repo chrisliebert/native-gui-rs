@@ -2,14 +2,15 @@
 
 ## Maintenance updates
 
-### Complete five-lane screenshot atlas and platform comparison (2026-10-23 UTC)
+### Complete screenshot atlas and five-lane platform comparison (2026-10-23 UTC)
 
 Trigger: gallery-review request to include every captured image in *The Native Contract* and compare platform differences.
 
-- **Appendix G:** Added a manifest-driven five-column atlas for all 74 examples. Its linked thumbnails include all 365 captured PNGs across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid; pending and unsupported cells remain explicit. `scripts/update_book_screenshot_atlas.py --check` detects drift and verifies captured paths.
+- **Appendix G:** Added a catalog-driven five-column atlas for all 74 examples and all 36 action showcase states. Its linked thumbnails include all 403 captured PNGs: 365 primary-matrix captures and 38 action-state captures across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid; pending and unsupported cells remain explicit. `scripts/update_book_screenshot_atlas.py --check` detects catalog drift and verifies captured paths.
 - **Chapter 25:** Documented how to compare the five rendering substrates and separate native control, font, chrome, and theme differences from layout glitches. Recorded the stale GTK `gui_widget_tabs` capture tracked by B-1291 and the Win32 `gui_spin_control` overlap as Windows-host-pending finding B-1304.
-- **Scope and inventory:** Updated `book/meta/STYLE.md` to preserve focused desktop figures while making Appendix G exhaustive; refreshed the Win32 count to 73/74 in Chapters 22, 24, and 25; added Appendix G to the summary, source map, and outline. The outline now measures 57 content files at 148,016 words (493.4 pages); Chapter 25 is 13.6 pages and Appendix G is 22.0 pages.
-- **Verification:** `python scripts/update_screenshot_gallery.py --verify` passed; `python scripts/update_book_screenshot_atlas.py --check` reported current; `python scripts/check_book.py` reported 0 issues; `python scripts/check_book.py --pages` reported 57 files / 148,016 words / 493.4 pages; `bash scripts/verify_screenshot_manifest.sh` validated 35 features; `python scripts/check_backlog.py` reported 0 issues. A fresh Linux recapture could not run because `xdotool` is not installed; the stored GTK concern remains under B-1291.
+- **Scope and inventory:** Updated `book/meta/STYLE.md` to preserve focused desktop figures while making Appendix G exhaustive; refreshed the Win32 count to 73/74 in Chapters 22, 24, and 25; added Appendix G to the summary, source map, and outline.
+- **Ledger:** 57 content files at 151,387 words (504.6 pages); Chapter 25 is 13.7 pages and Appendix G is 33.1 pages.
+- **Verification:** `python scripts/update_screenshot_gallery.py --verify` passed; `python scripts/update_book_screenshot_atlas.py --check` reported current; `python scripts/check_book.py` reported 0 issues; `python scripts/check_book.py --pages` reported 57 files / 151,387 words / 504.6 pages; `bash scripts/verify_screenshot_manifest.sh` validated 35 features; `python scripts/check_backlog.py` reported 0 issues. Contact-sheet review swept all 365 primary captures and 38 action captures. A fresh Linux recapture could not run because `xdotool` is not installed; the stored GTK concern remains under B-1291.
 
 ### Win32 in-window menu client area theft compensation and event dispatch flex boundedness (B-1302, B-1303, 2026-10-23 UTC)
 

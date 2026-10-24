@@ -1,10 +1,12 @@
 # Appendix G — Complete Screenshot Atlas
 
-This atlas is generated from [`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json). Each comparison row uses the same example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; pending and unsupported cells keep their manifest status visible.
+This atlas is generated from the primary and action-state screenshot catalogs: [`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json) and [`docs/screenshots/showcase.json`](../../docs/screenshots/showcase.json). Each comparison row uses the same example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; cells without an image are labeled Pending Capture or Unsupported.
 
 **Manifest snapshot:** 2026-10-23 · 74 examples · 365 captured screenshots (Windows 73/74, macOS 73/74, Linux 71/74, Web 74/74, TUI 74/74).
 
-A valid manifest proves that each captured file exists and passes the gallery's mechanical checks. It does not prove that the image matches current code or that the layout is correct. Read the comparison notes in [Chapter 25](../part-4-quality/ch-25-screenshots-visual-qa.md) and consult the active backlog before making a parity claim.
+**Action showcases:** 36 states across 2 applications · 38 captured PNGs (Windows 2, macOS 36, Linux 0, Web 0, TUI 0).
+
+The screenshot verification scripts check catalog references and image files. They do not prove that an image matches current code or that its layout is correct. Read the comparison notes in [Chapter 25](../part-4-quality/ch-25-screenshots-visual-qa.md) and consult the active backlog before making a parity claim.
 
 ## Applications
 
@@ -604,6 +606,374 @@ A valid manifest proves that each captured file exists and passes the gallery's 
 
 *Figure G.74: Window (`gui_widget_window`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
-*Sources:* `scripts/update_book_screenshot_atlas.py`, `docs/screenshots/manifest.json`, `docs/screenshots/{windows,macos,linux,web,tui}/`.
+## Action showcase states
+
+These captures show named results reached through an app action. A missing lane cell means that state has no screenshot in the showcase catalog yet.
+
+### SQLite Explorer (`gui_sqlite_explorer`)
+
+**Database overview** (`overview`) — The users table on first launch, with the table list, schema details, and the first page of results.
+
+Trigger: Launch.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![SQLite Explorer — Database overview action screenshot on Windows · Win32](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/overview.png)](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/overview.png)<br><sub>Win32 Native</sub> | [![SQLite Explorer — Database overview action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/overview.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/overview.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.75: SQLite Explorer, Database overview (`gui_sqlite_explorer/overview`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Browse a table** (`browse-table`) — Picking a table shows its schema and runs SELECT * on it.
+
+Trigger: Tables list › products.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Browse a table action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/browse-table.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/browse-table.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.76: SQLite Explorer, Browse a table (`gui_sqlite_explorer/browse-table`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Open sample database** (`open-sample`) — Reloads the bundled sample database and returns to the first table.
+
+Trigger: File › Open Sample Database.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Open sample database action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/open-sample.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/open-sample.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.77: SQLite Explorer, Open sample database (`gui_sqlite_explorer/open-sample`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Refresh data** (`refresh`) — Re-reads the schema and re-runs the current query from the first page.
+
+Trigger: File › Refresh Data (Ctrl+R).
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Refresh data action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/refresh.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/refresh.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.78: SQLite Explorer, Refresh data (`gui_sqlite_explorer/refresh`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Export results as CSV** (`export-csv`) — Writes every matched row, in display order, to a CSV file and reports the path.
+
+Trigger: File › Export Results as CSV… (Ctrl+E).
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Export results as CSV action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/export-csv.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/export-csv.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.79: SQLite Explorer, Export results as CSV (`gui_sqlite_explorer/export-csv`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Schema details** (`schema-details`) — Column names, types, keys, and foreign keys for the selected table.
+
+Trigger: View › Schema Details.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Schema details action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/schema-details.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/schema-details.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.80: SQLite Explorer, Schema details (`gui_sqlite_explorer/schema-details`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**ER diagram** (`er-diagram`) — The entity-relationship diagram of the whole database, with primary keys and foreign-key links.
+
+Trigger: View › ER Diagram.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — ER diagram action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.81: SQLite Explorer, ER diagram (`gui_sqlite_explorer/er-diagram`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**SELECT * on the selected table** (`select-all`) — Replaces the query with SELECT * for the selected table and runs it.
+
+Trigger: View › SELECT *.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — SELECT * on the selected table action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/select-all.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/select-all.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.82: SQLite Explorer, SELECT * on the selected table (`gui_sqlite_explorer/select-all`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**PRAGMA table_info** (`pragma-info`) — SQLite's column metadata for the selected table, as a result set.
+
+Trigger: View › PRAGMA info.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — PRAGMA table_info action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/pragma-info.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/pragma-info.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.83: SQLite Explorer, PRAGMA table_info (`gui_sqlite_explorer/pragma-info`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Run a custom query** (`run-query`) — A filtered, ordered SELECT typed into the editor and executed read-only.
+
+Trigger: Query › Run Query (F5).
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Run a custom query action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/run-query.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/run-query.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.84: SQLite Explorer, Run a custom query (`gui_sqlite_explorer/run-query`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Clear the query editor** (`clear-query`) — Empties the query editor and keeps the previous results on screen.
+
+Trigger: Query › Clear (Ctrl+L).
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Clear the query editor action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/clear-query.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/clear-query.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.85: SQLite Explorer, Clear the query editor (`gui_sqlite_explorer/clear-query`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Cancel a query** (`cancel-query`) — Signals the running query to stop; the status bar confirms the cancellation.
+
+Trigger: Query › Cancel (Esc).
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Cancel a query action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/cancel-query.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/cancel-query.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.86: SQLite Explorer, Cancel a query (`gui_sqlite_explorer/cancel-query`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Sample join** (`sample-join`) — Orders joined to the customers who placed them.
+
+Trigger: Query › Sample: Join.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Sample join action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sample-join.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sample-join.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.87: SQLite Explorer, Sample join (`gui_sqlite_explorer/sample-join`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Tricky identifiers** (`sample-tricky`) — Bracketed, quoted, and back-ticked identifiers with Unicode data, quoted correctly.
+
+Trigger: Query › Sample: Tricky IDs.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Tricky identifiers action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sample-tricky.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sample-tricky.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.88: SQLite Explorer, Tricky identifiers (`gui_sqlite_explorer/sample-tricky`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Next page** (`next-page`) — Page two of the 79 order line items.
+
+Trigger: Navigate › Next Page.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Next page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/next-page.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/next-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.89: SQLite Explorer, Next page (`gui_sqlite_explorer/next-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Last page** (`last-page`) — Jumps to the final, partially filled page.
+
+Trigger: Navigate › Last Page.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Last page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/last-page.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/last-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.90: SQLite Explorer, Last page (`gui_sqlite_explorer/last-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Previous page** (`previous-page`) — Steps back one page from the end.
+
+Trigger: Navigate › Previous Page.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Previous page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/previous-page.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/previous-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.91: SQLite Explorer, Previous page (`gui_sqlite_explorer/previous-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**First page** (`first-page`) — Returns to the first page from deep in the result set.
+
+Trigger: Navigate › First Page.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — First page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/first-page.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/first-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.92: SQLite Explorer, First page (`gui_sqlite_explorer/first-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Cycle page size** (`page-size`) — Switches from 10 to 25 rows per page.
+
+Trigger: Navigate › Cycle Page Size.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Cycle page size action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/page-size.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/page-size.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.93: SQLite Explorer, Cycle page size (`gui_sqlite_explorer/page-size`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Sort by a column** (`sort-column`) — Clicking the price header sorts the catalogue by price.
+
+Trigger: Click a results column header.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — Sort by a column action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sort-column.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sort-column.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.94: SQLite Explorer, Sort by a column (`gui_sqlite_explorer/sort-column`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**About** (`about`) — Product and database summary in the status bar.
+
+Trigger: Help › About SQLite Explorer.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![SQLite Explorer — About action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/about.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/about.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.95: SQLite Explorer, About (`gui_sqlite_explorer/about`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+### CSV Workbench (`gui_csv_editor`)
+
+**Open a CSV and preview the import** (`open-preview`) — The sniffed import proposal: detected delimiter, header row, and a preview page of records, waiting for confirmation.
+
+Trigger: Open CSV….
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| [![CSV Workbench — Open a CSV and preview the import action screenshot on Windows · Win32](../../docs/screenshots/windows/showcase/gui_csv_editor/open-preview.png)](../../docs/screenshots/windows/showcase/gui_csv_editor/open-preview.png)<br><sub>Win32 Native</sub> | [![CSV Workbench — Open a CSV and preview the import action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/open-preview.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/open-preview.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.96: CSV Workbench, Open a CSV and preview the import (`gui_csv_editor/open-preview`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Confirm the import** (`confirm-import`) — The confirmed document, indexed and shown one page at a time in the grid.
+
+Trigger: Confirm import.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Confirm the import action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/confirm-import.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/confirm-import.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.97: CSV Workbench, Confirm the import (`gui_csv_editor/confirm-import`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Next page** (`next-page`) — Page two of the indexed records; indexing continues on demand as you page.
+
+Trigger: Next / index.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Next page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/next-page.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/next-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.98: CSV Workbench, Next page (`gui_csv_editor/next-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Previous page** (`previous-page`) — Back to the first page, header row included.
+
+Trigger: Previous page.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Previous page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/previous-page.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/previous-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.99: CSV Workbench, Previous page (`gui_csv_editor/previous-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Inspect a cell** (`select-cell`) — Selecting a cell loads its value into the inspector below the grid.
+
+Trigger: Click a grid cell.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Inspect a cell action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/select-cell.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/select-cell.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.100: CSV Workbench, Inspect a cell (`gui_csv_editor/select-cell`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Filter records** (`filter`) — Every record that mentions Germany in any column.
+
+Trigger: Filter.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Filter records action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/filter.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/filter.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.101: CSV Workbench, Filter records (`gui_csv_editor/filter`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Reset the view** (`reset-view`) — Clears the filter and sort and returns to all document records.
+
+Trigger: Reset view.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Reset the view action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/reset-view.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/reset-view.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.102: CSV Workbench, Reset the view (`gui_csv_editor/reset-view`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Sort by the selected column** (`sort`) — Deals sorted by stage, the column of the selected cell.
+
+Trigger: Sort col.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Sort by the selected column action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/sort.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/sort.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.103: CSV Workbench, Sort by the selected column (`gui_csv_editor/sort`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Validate a column** (`validate`) — Validate counts blanks once and applies the type the column fits (number here), flagging the 3 blank amounts and the TBD one.
+
+Trigger: Validate.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Validate a column action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/validate.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/validate.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.104: CSV Workbench, Validate a column (`gui_csv_editor/validate`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Edit a cell** (`apply-cell`) — A deal moved to Closed Won through the inspector, committed as an undoable transaction.
+
+Trigger: Apply cell.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Edit a cell action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/apply-cell.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/apply-cell.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.105: CSV Workbench, Edit a cell (`gui_csv_editor/apply-cell`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Undo an edit** (`undo`) — The previous edit rolled back.
+
+Trigger: Undo.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Undo an edit action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/undo.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/undo.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.106: CSV Workbench, Undo an edit (`gui_csv_editor/undo`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Redo an edit** (`redo`) — The undone edit re-applied.
+
+Trigger: Redo.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Redo an edit action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/redo.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/redo.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.107: CSV Workbench, Redo an edit (`gui_csv_editor/redo`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Copy cells** (`copy`) — The selected cell copied to the clipboard as quoted TSV.
+
+Trigger: Copy.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Copy cells action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/copy.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/copy.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.108: CSV Workbench, Copy cells (`gui_csv_editor/copy`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Paste cells** (`paste`) — A copied company name pasted into another deal as one edit transaction.
+
+Trigger: Paste.
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Paste cells action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/paste.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/paste.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.109: CSV Workbench, Paste cells (`gui_csv_editor/paste`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Export the visible records** (`export`) — The filtered German deals written to a new CSV file.
+
+Trigger: Export visible….
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | [![CSV Workbench — Export the visible records action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/export.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/export.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+
+*Figure G.110: CSV Workbench, Export the visible records (`gui_csv_editor/export`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+*Sources:* `scripts/update_book_screenshot_atlas.py`, `docs/screenshots/manifest.json`, `docs/screenshots/showcase.json`, `docs/screenshots/{windows,macos,linux,web,tui}/`.
 
 **See also:** [Chapter 25 — Screenshots and Visual QA](../part-4-quality/ch-25-screenshots-visual-qa.md).

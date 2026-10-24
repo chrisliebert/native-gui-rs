@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "docs" / "screenshots" / "manifest.json"
+SHOWCASE_PATH = ROOT / "docs" / "screenshots" / "showcase.json"
 OUTPUT_PATH = ROOT / "book" / "appendices" / "ap-g-screenshot-atlas.md"
 
 PLATFORMS = (
@@ -29,11 +30,11 @@ CATEGORY_TITLES = {
 }
 
 
-def load_manifest() -> dict:
+def load_json(path: Path) -> dict:
     try:
-        return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"cannot read {MANIFEST_PATH}: {exc}") from exc
+        raise ValueError(f"cannot read {path}: {exc}") from exc
 
 
 def relative_screenshot_path(raw_path: str) -> str:
@@ -68,7 +69,33 @@ def cell_markup(entry: dict, platform: str, label: str, technology: str) -> str:
     return f"*{status.replace('_', ' ').title()}*"
 
 
-def render(manifest: dict) -> str:
+def image_markup(alt: str, raw_path: str, technology: str) -> str:
+    relative_path = relative_screenshot_path(raw_path)
+    absolute_path = (ROOT / "docs" / Path(*PurePosixPath(raw_path).parts)).resolve()
+    if not absolute_path.is_relative_to(ROOT / "docs" / "screenshots"):
+        raise ValueError(f"screenshot path leaves docs/screenshots: {raw_path}")
+    if not absolute_path.is_file():
+        raise ValueError(f"missing screenshot: {raw_path}")
+    return f"[![{alt}]({relative_path})]({relative_path})<br><sub>{technology}</sub>"
+
+
+def showcase_cell_markup(
+    app_id: str,
+    step_id: str,
+    title: str,
+    platform: str,
+    label: str,
+    technology: str,
+) -> str:
+    raw_path = PurePosixPath("screenshots", platform, "showcase", app_id, f"{step_id}.png")
+    path = ROOT / "docs" / Path(*raw_path.parts)
+    if not path.is_file():
+        return "*Pending capture*"
+    alt = f"{title} action screenshot on {label}"
+    return image_markup(alt, raw_path.as_posix(), technology)
+
+
+def render(manifest: dict, showcase_manifest: dict) -> str:
     entries = manifest.get("entries")
     if not isinstance(entries, list):
         raise ValueError("manifest has no entries list")
@@ -86,22 +113,69 @@ def render(manifest: dict) -> str:
                 counts[platform] += 1
                 captured += 1
 
+    showcase_apps = showcase_manifest.get("apps")
+    if not isinstance(showcase_apps, list):
+        raise ValueError("showcase manifest has no apps list")
+
+    app_ids: set[str] = set()
+    step_keys: set[tuple[str, str]] = set()
+    showcase_counts: Counter[str] = Counter()
+    showcase_captures: set[str] = set()
+    for app in showcase_apps:
+        app_id = app.get("app")
+        if not app_id or app_id in app_ids or PurePosixPath(app_id).name != app_id:
+            raise ValueError(f"showcase manifest has an unsafe or duplicate app id: {app_id!r}")
+        app_ids.add(app_id)
+        steps = app.get("steps")
+        if not isinstance(steps, list):
+            raise ValueError(f"showcase app {app_id} has no steps list")
+        for step in steps:
+            step_id = step.get("id")
+            key = (app_id, step_id or "")
+            if not step_id or PurePosixPath(step_id).name != step_id or key in step_keys:
+                raise ValueError(f"showcase manifest has an unsafe or duplicate step id: {key!r}")
+            step_keys.add(key)
+            for platform, _, _ in PLATFORMS:
+                raw_path = PurePosixPath(
+                    "screenshots", platform, "showcase", app_id, f"{step_id}.png"
+                )
+                if (ROOT / "docs" / Path(*raw_path.parts)).is_file():
+                    showcase_counts[platform] += 1
+                    showcase_captures.add(raw_path.as_posix())
+
+    for platform, _, _ in PLATFORMS:
+        showcase_dir = ROOT / "docs" / "screenshots" / platform / "showcase"
+        if not showcase_dir.exists():
+            continue
+        for path in showcase_dir.rglob("*.png"):
+            raw_path = path.relative_to(ROOT / "docs").as_posix()
+            if raw_path not in showcase_captures:
+                raise ValueError(f"unlisted showcase screenshot: docs/{raw_path}")
+
     updated = str(manifest.get("last_updated", "unknown"))[:10]
     lines = [
         "# Appendix G — Complete Screenshot Atlas",
         "",
-        "This atlas is generated from [`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json). "
+        "This atlas is generated from the primary and action-state screenshot catalogs: "
+        "[`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json) and "
+        "[`docs/screenshots/showcase.json`](../../docs/screenshots/showcase.json). "
         "Each comparison row uses the same example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, "
-        "and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; pending and unsupported "
-        "cells keep their manifest status visible.",
+        "and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; cells without an image "
+        "are labeled Pending Capture or Unsupported.",
         "",
-        f"**Manifest snapshot:** {updated} · {len(entries)} examples · {captured} captured screenshots "
+        f"**Example-matrix snapshot:** {updated} · {len(entries)} examples · {captured} captured screenshots "
         f"(Windows {counts['windows']}/{len(entries)}, macOS {counts['macos']}/{len(entries)}, "
         f"Linux {counts['linux']}/{len(entries)}, Web {counts['web']}/{len(entries)}, "
         f"TUI {counts['tui']}/{len(entries)}).",
         "",
-        "A valid manifest proves that each captured file exists and passes the gallery's mechanical checks. "
-        "It does not prove that the image matches current code or that the layout is correct. Read the "
+        f"**Action showcases:** {len(step_keys)} states across {len(showcase_apps)} applications · "
+        f"{sum(showcase_counts.values())} captured PNGs "
+        f"(Windows {showcase_counts['windows']}, macOS {showcase_counts['macos']}, "
+        f"Linux {showcase_counts['linux']}, Web {showcase_counts['web']}, "
+        f"TUI {showcase_counts['tui']}).",
+        "",
+        "The screenshot verification scripts check catalog references and image files. They do not prove that "
+        "an image matches current code or that its layout is correct. Read the "
         "comparison notes in [Chapter 25](../part-4-quality/ch-25-screenshots-visual-qa.md) and consult "
         "the active backlog before making a parity claim.",
         "",
@@ -144,8 +218,52 @@ def render(manifest: dict) -> str:
 
     lines.extend(
         [
+            "## Action showcase states",
+            "",
+            "These captures show named results reached through an app action. A missing lane cell means that state has no screenshot in the showcase catalog yet.",
+            "",
+        ]
+    )
+    example_titles = {entry["id"]: entry["title"] for entry in entries}
+    for app in showcase_apps:
+        app_id = app["app"]
+        app_title = example_titles.get(app_id, app_id)
+        lines.extend([f"### {app_title} (`{app_id}`)", ""])
+        for step in app["steps"]:
+            step_id = step["id"]
+            step_title = step["title"]
+            figure += 1
+            lines.append(f"**{step_title}** (`{step_id}`) — {step['description']}")
+            lines.append("")
+            lines.append(f"Trigger: {step['trigger']}.")
+            lines.append("")
+            lines.append("| " + " | ".join(p[1] for p in PLATFORMS) + " |")
+            lines.append("|" + "|".join(":---:" for _ in PLATFORMS) + "|")
+            cells = []
+            for platform, platform_label, technology in PLATFORMS:
+                cell = showcase_cell_markup(
+                    app_id,
+                    step_id,
+                    f"{app_title} — {step_title}",
+                    platform,
+                    platform_label,
+                    technology,
+                )
+                cells.append(cell)
+            lines.append("| " + " | ".join(cells) + " |")
+            lanes = ", ".join(p[1].replace(" · ", " ") for p in PLATFORMS)
+            lines.extend(
+                [
+                    "",
+                    f"*Figure G.{figure}: {app_title}, {step_title} (`{app_id}/{step_id}`) across {lanes}.*",
+                    "",
+                ]
+            )
+
+    lines.extend(
+        [
             "*Sources:* `scripts/update_book_screenshot_atlas.py`, `docs/screenshots/manifest.json`, "
-            "`docs/screenshots/{windows,macos,linux,web,tui}/`.",
+            "`docs/screenshots/showcase.json`, `docs/screenshots/{windows,macos,linux,web,tui}/`.",
             "",
             "**See also:** [Chapter 25 — Screenshots and Visual QA](../part-4-quality/ch-25-screenshots-visual-qa.md).",
             "",
@@ -164,7 +282,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        expected = render(load_manifest())
+        expected = render(load_json(MANIFEST_PATH), load_json(SHOWCASE_PATH))
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
