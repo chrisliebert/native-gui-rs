@@ -525,6 +525,124 @@ fn test_wasm_browser_checkbox_and_radio_dom_structure() {
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen_test]
+fn test_wasm_browser_radio_button_groups_and_container_scoping() {
+    let mut backend = WebBackend::new();
+
+    // 1. Root Window and Containers
+    let win_id = WidgetId(705);
+    let win_spec = WidgetSpec::new(win_id, WidgetKind::Window);
+    assert!(backend.create_widget(&win_spec).is_ok());
+
+    let c1_id = WidgetId(710);
+    let mut c1_spec = WidgetSpec::new(c1_id, WidgetKind::Container);
+    c1_spec.parent = Some(win_id);
+    assert!(backend.create_widget(&c1_spec).is_ok());
+
+    let c2_id = WidgetId(720);
+    let mut c2_spec = WidgetSpec::new(c2_id, WidgetKind::Container);
+    c2_spec.parent = Some(win_id);
+    assert!(backend.create_widget(&c2_spec).is_ok());
+
+    // 2. Container 1 scoped default radios
+    let r1_id = WidgetId(711);
+    let mut r1_spec = WidgetSpec::new(r1_id, WidgetKind::RadioButton);
+    r1_spec.parent = Some(c1_id);
+    r1_spec.text = Some("C1 Option 1".to_string());
+    assert!(backend.create_widget(&r1_spec).is_ok());
+
+    let r2_id = WidgetId(712);
+    let mut r2_spec = WidgetSpec::new(r2_id, WidgetKind::RadioButton);
+    r2_spec.parent = Some(c1_id);
+    r2_spec.text = Some("C1 Option 2".to_string());
+    assert!(backend.create_widget(&r2_spec).is_ok());
+
+    // 3. Container 2 scoped default radios
+    let r3_id = WidgetId(721);
+    let mut r3_spec = WidgetSpec::new(r3_id, WidgetKind::RadioButton);
+    r3_spec.parent = Some(c2_id);
+    r3_spec.text = Some("C2 Option 1".to_string());
+    assert!(backend.create_widget(&r3_spec).is_ok());
+
+    let r4_id = WidgetId(722);
+    let mut r4_spec = WidgetSpec::new(r4_id, WidgetKind::RadioButton);
+    r4_spec.parent = Some(c2_id);
+    r4_spec.text = Some("C2 Option 2".to_string());
+    assert!(backend.create_widget(&r4_spec).is_ok());
+
+    // 4. Custom named group radios
+    let r5_id = WidgetId(731);
+    let mut r5_spec = WidgetSpec::new(r5_id, WidgetKind::RadioButton);
+    r5_spec.group_name = Some("custom-group".to_string());
+    r5_spec.text = Some("Custom 1".to_string());
+    assert!(backend.create_widget(&r5_spec).is_ok());
+
+    let r6_id = WidgetId(732);
+    let mut r6_spec = WidgetSpec::new(r6_id, WidgetKind::RadioButton);
+    r6_spec.group_name = Some("custom-group".to_string());
+    r6_spec.text = Some("Custom 2".to_string());
+    assert!(backend.create_widget(&r6_spec).is_ok());
+
+    // Verify DOM name attributes
+    let query_name = |id: WidgetId| -> String {
+        let el = backend.element(id).cloned().expect("element exists");
+        let input: web_sys::HtmlInputElement = el
+            .query_selector("input[type='radio']")
+            .unwrap()
+            .expect("radio input exists")
+            .dyn_into()
+            .unwrap();
+        input.get_attribute("name").expect("name attribute")
+    };
+
+    assert_eq!(query_name(r1_id), "ng-radio-group-710");
+    assert_eq!(query_name(r2_id), "ng-radio-group-710");
+    assert_eq!(query_name(r3_id), "ng-radio-group-720");
+    assert_eq!(query_name(r4_id), "ng-radio-group-720");
+    assert_eq!(query_name(r5_id), "custom-group");
+    assert_eq!(query_name(r6_id), "custom-group");
+
+    // Mutual exclusion within Container 1
+    assert!(backend.set_checked(r1_id, true).is_ok());
+    assert_eq!(backend.is_checked(r1_id), Some(true));
+    assert_eq!(backend.is_checked(r2_id), Some(false));
+    assert_eq!(backend.native_read_checked(r1_id).unwrap(), Some(true));
+    assert_eq!(backend.native_read_checked(r2_id).unwrap(), Some(false));
+
+    assert!(backend.set_checked(r2_id, true).is_ok());
+    assert_eq!(backend.is_checked(r1_id), Some(false));
+    assert_eq!(backend.is_checked(r2_id), Some(true));
+    assert_eq!(backend.native_read_checked(r1_id).unwrap(), Some(false));
+    assert_eq!(backend.native_read_checked(r2_id).unwrap(), Some(true));
+
+    // Independent groups: checking r3 in Container 2 does not affect Container 1
+    assert!(backend.set_checked(r3_id, true).is_ok());
+    assert_eq!(backend.is_checked(r3_id), Some(true));
+    assert_eq!(backend.is_checked(r4_id), Some(false));
+    assert_eq!(backend.is_checked(r2_id), Some(true));
+    assert_eq!(backend.native_read_checked(r3_id).unwrap(), Some(true));
+    assert_eq!(backend.native_read_checked(r2_id).unwrap(), Some(true));
+
+    // Custom group independent
+    assert!(backend.set_checked(r5_id, true).is_ok());
+    assert_eq!(backend.is_checked(r5_id), Some(true));
+    assert_eq!(backend.is_checked(r6_id), Some(false));
+    assert_eq!(backend.is_checked(r3_id), Some(true));
+    assert_eq!(backend.is_checked(r2_id), Some(true));
+
+    // Cleanup
+    assert!(backend.remove(r1_id).is_ok());
+    assert!(backend.remove(r2_id).is_ok());
+    assert!(backend.remove(r3_id).is_ok());
+    assert!(backend.remove(r4_id).is_ok());
+    assert!(backend.remove(r5_id).is_ok());
+    assert!(backend.remove(r6_id).is_ok());
+    assert!(backend.remove(c1_id).is_ok());
+    assert!(backend.remove(c2_id).is_ok());
+    assert!(backend.remove(win_id).is_ok());
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen_test]
 fn test_wasm_browser_css_layout_and_styles() {
     let mut backend = WebBackend::new();
 
@@ -1324,4 +1442,132 @@ fn test_host_checkbox_and_radio_button_contracts() {
         Err(GuiError::UnsupportedWidget("set_checked"))
     );
     assert_eq!(backend.native_read_checked(label).unwrap(), None);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn test_host_radio_button_mutual_exclusion_in_group() {
+    let mut backend = WebBackend::new();
+
+    let r1 = WidgetId(811);
+    let r2 = WidgetId(812);
+    let r3 = WidgetId(813);
+
+    backend.register_test_radio(r1, Some("view-mode"));
+    backend.register_test_radio(r2, Some("view-mode"));
+    backend.register_test_radio(r3, Some("view-mode"));
+
+    assert_eq!(backend.radio_group(r1), Some("view-mode"));
+    assert_eq!(backend.radio_group(r2), Some("view-mode"));
+    assert_eq!(backend.radio_group(r3), Some("view-mode"));
+    assert_eq!(
+        backend.radio_group_members("view-mode"),
+        Some(&[r1, r2, r3][..])
+    );
+
+    // Initial state None
+    assert_eq!(backend.is_checked(r1), None);
+    assert_eq!(backend.is_checked(r2), None);
+    assert_eq!(backend.is_checked(r3), None);
+
+    // Check r1
+    assert!(backend.set_checked(r1, true).is_ok());
+    assert_eq!(backend.is_checked(r1), Some(true));
+    assert_eq!(backend.is_checked(r2), Some(false));
+    assert_eq!(backend.is_checked(r3), Some(false));
+
+    // Check r2 -> r1 becomes false
+    assert!(backend.set_checked(r2, true).is_ok());
+    assert_eq!(backend.is_checked(r1), Some(false));
+    assert_eq!(backend.is_checked(r2), Some(true));
+    assert_eq!(backend.is_checked(r3), Some(false));
+
+    // Check r3 -> r2 becomes false
+    assert!(backend.set_checked(r3, true).is_ok());
+    assert_eq!(backend.is_checked(r1), Some(false));
+    assert_eq!(backend.is_checked(r2), Some(false));
+    assert_eq!(backend.is_checked(r3), Some(true));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn test_host_radio_button_independent_groups() {
+    let mut backend = WebBackend::new();
+
+    let g1_r1 = WidgetId(821);
+    let g1_r2 = WidgetId(822);
+    let g2_r1 = WidgetId(831);
+    let g2_r2 = WidgetId(832);
+
+    backend.register_test_radio(g1_r1, Some("group-alpha"));
+    backend.register_test_radio(g1_r2, Some("group-alpha"));
+    backend.register_test_radio(g2_r1, Some("group-beta"));
+    backend.register_test_radio(g2_r2, Some("group-beta"));
+
+    assert!(backend.set_checked(g1_r1, true).is_ok());
+    assert_eq!(backend.is_checked(g1_r1), Some(true));
+    assert_eq!(backend.is_checked(g1_r2), Some(false));
+
+    // Setting group-beta does not uncheck group-alpha
+    assert!(backend.set_checked(g2_r1, true).is_ok());
+    assert_eq!(backend.is_checked(g2_r1), Some(true));
+    assert_eq!(backend.is_checked(g2_r2), Some(false));
+    assert_eq!(backend.is_checked(g1_r1), Some(true));
+
+    assert!(backend.set_checked(g2_r2, true).is_ok());
+    assert_eq!(backend.is_checked(g2_r2), Some(true));
+    assert_eq!(backend.is_checked(g2_r1), Some(false));
+    assert_eq!(backend.is_checked(g1_r1), Some(true));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn test_host_radio_button_container_scoping_and_removal() {
+    let mut backend = WebBackend::new();
+
+    let parent_a = WidgetId(840);
+    let parent_b = WidgetId(850);
+
+    let ra1 = WidgetId(841);
+    let ra2 = WidgetId(842);
+    let rb1 = WidgetId(851);
+    let rb2 = WidgetId(852);
+
+    backend.register_test_radio_scoped(ra1, Some(parent_a), None);
+    backend.register_test_radio_scoped(ra2, Some(parent_a), None);
+    backend.register_test_radio_scoped(rb1, Some(parent_b), None);
+    backend.register_test_radio_scoped(rb2, Some(parent_b), None);
+
+    assert_eq!(backend.radio_group(ra1), Some("ng-radio-group-840"));
+    assert_eq!(backend.radio_group(ra2), Some("ng-radio-group-840"));
+    assert_eq!(backend.radio_group(rb1), Some("ng-radio-group-850"));
+    assert_eq!(backend.radio_group(rb2), Some("ng-radio-group-850"));
+
+    // Scoped container mutual exclusion
+    assert!(backend.set_checked(ra1, true).is_ok());
+    assert_eq!(backend.is_checked(ra1), Some(true));
+    assert_eq!(backend.is_checked(ra2), Some(false));
+
+    assert!(backend.set_checked(rb1, true).is_ok());
+    assert_eq!(backend.is_checked(rb1), Some(true));
+    assert_eq!(backend.is_checked(rb2), Some(false));
+    assert_eq!(backend.is_checked(ra1), Some(true));
+
+    assert!(backend.set_checked(ra2, true).is_ok());
+    assert_eq!(backend.is_checked(ra2), Some(true));
+    assert_eq!(backend.is_checked(ra1), Some(false));
+    assert_eq!(backend.is_checked(rb1), Some(true));
+
+    // Removal cleanup
+    assert!(backend.remove(ra1).is_ok());
+    assert_eq!(backend.radio_group(ra1), None);
+    assert_eq!(backend.is_checked(ra1), None);
+    assert_eq!(
+        backend.radio_group_members("ng-radio-group-840"),
+        Some(&[ra2][..])
+    );
+
+    assert!(backend.remove(ra2).is_ok());
+    assert_eq!(backend.radio_group(ra2), None);
+    assert_eq!(backend.radio_group_members("ng-radio-group-840"), None);
 }
