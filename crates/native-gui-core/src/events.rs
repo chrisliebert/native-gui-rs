@@ -296,6 +296,14 @@ pub enum UiEvent {
         width: i32,
         height: i32,
     },
+    /// A native split-pane divider moved or its allocation changed.
+    /// `position` is the first pane's extent along the split axis; `extent`
+    /// is the total extent along that axis.
+    SplitPaneMoved {
+        widget_id: WidgetId,
+        position: i32,
+        extent: i32,
+    },
     /// An OS close request (the window's X button, Alt+F4, the system menu)
     /// for a window with close interception enabled (`Ui::set_close_guard`,
     /// PA-101f). The window stays open until the app approves the close —
