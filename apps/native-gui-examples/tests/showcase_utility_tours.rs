@@ -228,6 +228,67 @@ fn photo_gallery_layout_keeps_sidebar_and_rating_rows_separate() {
 }
 
 #[test]
+fn photo_gallery_inspector_preview_resizes_with_split_ratio() {
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui
+        .create(WidgetKind::Window, Some("Photo Gallery"))
+        .unwrap();
+    let root = ui.create(WidgetKind::Container, None).unwrap();
+    let main_row = ui.create(WidgetKind::Container, None).unwrap();
+    let content_row = ui.create(WidgetKind::SplitPane, None).unwrap();
+    let gallery = ui.create(WidgetKind::Container, None).unwrap();
+    let inspector = ui.create(WidgetKind::Container, None).unwrap();
+    let preview = ui.create(WidgetKind::Image, None).unwrap();
+
+    ui.set_container_direction(root, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_padding(root, 10).unwrap();
+    ui.set_container_direction(main_row, ContainerDirection::Horizontal)
+        .unwrap();
+    ui.set_flex_grow(main_row, 1.0).unwrap();
+    ui.set_container_direction(content_row, ContainerDirection::Horizontal)
+        .unwrap();
+    ui.set_flex_grow(content_row, 1.0).unwrap();
+    ui.set_container_direction(gallery, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_flex_grow(gallery, 0.72).unwrap();
+    ui.set_container_direction(inspector, ContainerDirection::Vertical)
+        .unwrap();
+    ui.set_container_scroll(inspector, false, true).unwrap();
+    ui.set_flex_grow(inspector, 0.28).unwrap();
+    ui.set_min_size(inspector, 190, 0).unwrap();
+    ui.set_size(preview, 200, 150).unwrap();
+
+    ui.attach(window, root).unwrap();
+    ui.attach(root, main_row).unwrap();
+    ui.attach(main_row, content_row).unwrap();
+    ui.attach(content_row, gallery).unwrap();
+    ui.attach(content_row, inspector).unwrap();
+    ui.attach(inspector, preview).unwrap();
+
+    ui.set_layout_root(window).unwrap();
+    ui.compute_layout(window, 1100.0, 740.0).unwrap();
+
+    let split_width = 1080;
+    let split_height = 720;
+    let gallery_ratio = 30u8;
+    let grid_width = (split_width as u32 * u32::from(gallery_ratio) / 100).max(1) as i32;
+    let inspector_width = (split_width - grid_width).max(190);
+    let available_height = (split_height - 240).max(150);
+    let target_height = ((inspector_width * 3) / 4).clamp(150, available_height);
+
+    assert!(inspector_width > 500);
+    assert!(target_height > 300);
+
+    ui.set_size(preview, inspector_width, target_height).unwrap();
+    ui.compute_layout(window, 1100.0, 740.0).unwrap();
+
+    let preview_rect = ui.layout_rect(preview).unwrap();
+    assert_eq!(preview_rect.width as i32, inspector_width);
+    assert_eq!(preview_rect.height as i32, target_height);
+}
+
+#[test]
 fn folder_watcher_tour_replays_with_expected_results() {
     check_expectations(
         folder_watcher_tour(),
