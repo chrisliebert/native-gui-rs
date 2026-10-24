@@ -541,25 +541,47 @@ def compile_book_html(sections, browser_exe=None):
         with open(CUSTOM_CSS_PATH, "r", encoding="utf-8") as f:
             custom_css = f.read()
 
-    # Cover image path
-    cover_img_path = MEDIA_DIR / "cover-1792378750780-190e98c8.jpg"
-    cover_uri = cover_img_path.as_uri() if cover_img_path.is_file() else ""
+    # Cover image path: check for explicit cover files or any cover* in MEDIA_DIR
+    cover_candidates = [
+        MEDIA_DIR / "cover-the-native-contract.jpg",
+        MEDIA_DIR / "cover-the-native-contract.png",
+        MEDIA_DIR / "cover-the-native-contract.svg",
+        MEDIA_DIR / "cover.jpg",
+        MEDIA_DIR / "cover.png",
+        MEDIA_DIR / "cover.svg",
+        MEDIA_DIR / "cover-1792378750780-190e98c8.jpg",
+    ] + sorted(MEDIA_DIR.glob("cover*"))
+
+    cover_uri = ""
+    for cand in cover_candidates:
+        if cand.is_file() and cand.stat().st_size > 0:
+            cover_uri = cand.resolve().as_uri()
+            break
 
     body_html_parts = []
 
-    # 1. Front Cover Page
-    if cover_uri:
-        body_html_parts.append(f"""
-        <div class="book-cover-page">
-            <img class="cover-image" src="{cover_uri}" alt="The Native Contract Cover">
-            <div class="cover-text">
-                <h1 class="cover-title">The Native Contract</h1>
-                <h2 class="cover-subtitle">Building Cross-Platform Desktop Applications in Rust with Native Controls</h2>
-                <div class="cover-authors">Native GUI Architecture Team &amp; Maintainers</div>
-                <div class="cover-meta">First Edition &bull; Production Reference &bull; ~500 Pages</div>
-            </div>
+    # 1. Front Cover Page (always generated)
+    cover_img_html = f'<img class="cover-image" src="{cover_uri}" alt="The Native Contract Cover">' if cover_uri else """
+        <div class="cover-emblem">
+            <svg width="180" height="180" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="15" y="15" width="90" height="90" rx="16" stroke="#0969da" stroke-width="4" fill="#f0f6fc"/>
+                <path d="M35 45h50M35 60h50M35 75h30" stroke="#0969da" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="80" cy="75" r="8" fill="#1a7f37"/>
+            </svg>
         </div>
-        """)
+    """
+
+    body_html_parts.append(f"""
+    <div class="book-cover-page">
+        {cover_img_html}
+        <div class="cover-text">
+            <h1 class="cover-title">The Native Contract</h1>
+            <h2 class="cover-subtitle">Building Cross-Platform Desktop Applications in Rust with Native Controls</h2>
+            <div class="cover-authors">Chris Liebert</div>
+            <div class="cover-meta">First Edition &bull; Production Reference &bull; ~500 Pages</div>
+        </div>
+    </div>
+    """)
 
     # 2. Table of Contents
     body_html_parts.append("""
@@ -678,41 +700,54 @@ p {{
 .book-cover-page {{
     break-before: page;
     break-after: page;
+    page-break-before: always;
+    page-break-after: always;
     text-align: center;
-    padding-top: 10mm;
+    padding-top: 25mm;
+    padding-bottom: 20mm;
+    margin: 0 auto;
+}}
+.cover-emblem {{
+    margin: 0 auto 30px auto;
+    display: inline-block;
 }}
 .cover-image {{
     max-width: 90%;
-    max-height: 50vh;
+    max-height: 52vh;
     border-radius: 8px;
     box-shadow: 0 8px 30px rgba(0,0,0,0.18);
-    margin-bottom: 20px;
+    margin: 0 auto 25px auto;
+    display: block;
 }}
 .cover-title {{
-    font-size: 28pt;
+    font-size: 32pt;
     font-weight: 800;
     color: #0969da;
-    margin: 15px 0 5px 0;
-    letter-spacing: -0.02em;
+    margin: 15px 0 8px 0;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
 }}
 .cover-subtitle {{
-    font-size: 13pt;
+    font-size: 13.5pt;
     font-weight: 400;
     color: #57606a;
-    max-width: 80%;
-    margin: 0 auto 20px auto;
-    line-height: 1.4;
+    max-width: 82%;
+    margin: 0 auto 28px auto;
+    line-height: 1.45;
 }}
 .cover-authors {{
-    font-size: 11pt;
-    font-weight: 600;
-    color: #24292f;
-    margin-top: 25px;
+    font-size: 15pt;
+    font-weight: 700;
+    color: #1f2328;
+    margin-top: 35px;
+    letter-spacing: 0.01em;
 }}
 .cover-meta {{
-    font-size: 9.5pt;
+    font-size: 9pt;
     color: #8c959f;
-    margin-top: 8px;
+    margin-top: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
 }}
 
 .toc-page {{
@@ -1059,7 +1094,7 @@ def build_pdf_with_browser(html_path, output_pdf_path, browser_exe):
     header_template = (
         '<div style="font-size:7pt; font-family:-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; '
         'width:100%; display:flex; justify-content:space-between; color:#8c959f; padding:0 20mm;">'
-        '<span>The Native Contract</span><span>Native GUI</span></div>'
+        '<span>The Native Contract</span><span>Chris Liebert</span></div>'
     )
     footer_template = (
         '<div style="font-size:8pt; font-family:-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; '
