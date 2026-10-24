@@ -218,6 +218,13 @@
       "sha256": "7cc86a5338c4d8807ae69669822647747389ad9a72764f9055a491983017cd14",
       "width": 540
     },
+    "widgets/gui_multi_select_dropdown.png": {
+      "height": 342,
+      "mean_gray": 241.7,
+      "phash": "8303b3f8970c6cf9",
+      "sha256": "16bbdaac19270b99813d5c7a5ad7095fb290829522a4460b69bbefb96df3a145",
+      "width": 400
+    },
     "widgets/gui_multi_state_tabs.png": {
       "height": 480,
       "mean_gray": 245.2,
@@ -421,6 +428,13 @@
       "sha256": "1b5a3b191c767a85a8b15105882d4b774b97f4e5d465a78a267350667908a637",
       "width": 480
     },
+    "widgets/gui_widget_multi_select.png": {
+      "height": 200,
+      "mean_gray": 241.5,
+      "phash": "0ff0f0e00f0ff0f1",
+      "sha256": "61b5cfdda36caea9b493e8ac5063e98b60c62d55089976740b0423c4bc3acbbe",
+      "width": 360
+    },
     "widgets/gui_widget_progress_bar.png": {
       "height": 140,
       "mean_gray": 243.2,
@@ -520,7 +534,7 @@
       "width": 420
     }
   },
-  "generated": "2026-10-24T16:03:41Z",
+  "generated": "2026-10-24T17:56:44Z",
   "generator": "scripts/visual_regression.py",
   "lane": "linux",
   "schema": "native-gui-visual-baselines/1",
