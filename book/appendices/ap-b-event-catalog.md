@@ -404,6 +404,16 @@ UiEvent::WindowResized {
 - **Produced By:** Top-level windows. Automatically triggers owned layout recomputations when a layout root
   is registered on the window via `Ui::set_layout_root`.
 
+### `SplitPaneMoved`
+```rust
+UiEvent::SplitPaneMoved {
+    widget_id: WidgetId,
+    position: i32,
+    extent: i32,
+}
+```
+- **Produced By:** GTK4 split-pane containers (`WidgetKind::SplitPane`, backed by `GtkPaned`) when the divider position changes. `position` is the first pane's extent along the split axis; `extent` is the total container extent along that axis.
+
 ### `CloseRequested`
 ```rust
 UiEvent::CloseRequested {
@@ -672,6 +682,7 @@ UiEvent::Task(TaskEvent) // Asynchronous background task notification
 | `MenuItemSelected` | `menu_id`, `item_id` | Menus, Accelerators | Win32 `WM_COMMAND`, GTK `GAction`, Cocoa `NSMenuItem` action |
 | `DialogResponse` | `token`, `confirmed` | Window / App | `Ui::show_confirm_dialog` response |
 | `WindowResized` | `widget_id`, `width`, `height` | Window | Win32 `WM_SIZE`, GTK `resize`, Cocoa `windowDidResize` |
+| `SplitPaneMoved` | `widget_id`, `position`, `extent` | SplitPane | Native split-pane divider move or allocation update |
 | `CloseRequested` | `widget_id` | Window (Close Guard) | Win32 `WM_CLOSE`, GTK `close-request`, Cocoa window should close |
 | `WindowClosed` | `widget_id` | Window | Win32 `WM_DESTROY`, GTK window destroy |
 | `ColorChanged` | `widget_id`, `color` | ColorDialog | Color chooser live preview hover |

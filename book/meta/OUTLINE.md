@@ -78,7 +78,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 29 | Case Study: File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 8.8 | polished* |
 | 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 13.0 | polished* |
-| 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 4.9 | polished* |
+| 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 5.3 | polished* |
 | 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 10.1 | polished* |
 | 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 6.5 | polished* |
 
@@ -94,14 +94,14 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Appendix | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 5.5 | polished* |
-| B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 11.7 | polished* |
+| B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 12.0 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 5.6 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 2.2 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 3.2 | polished* |
 | G | Complete Screenshot Atlas | `appendices/ap-g-screenshot-atlas.md` | 30 | 33.1 | current |
 
-Re-measured 2026-10-23 after security audit and skills catalog synchronization (Chapters 34 and 40, Appendix F): 57 content files, 151,437 words ≈ **504.8 pages**. Before this maintenance pass, the five-lane screenshot atlas update was 151,387 words ≈ 504.6 pages. Before adding the action-state captures, the same-day measurement was 148,016 words ≈493.4 pages. The previous 2026-10-18 measurement was 135,043 words ≈450.1 pages after four comprehensive graphics and book-polish passes. Earlier measurements follow. Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
+Re-measured 2026-10-24 after the photo-gallery resize update and event-catalog addition (Chapter 31, Appendix B): 57 content files, 151,608 words ≈ **505.4 pages**. The 2026-10-23 measurement after security audit and skills catalog synchronization (Chapters 34 and 40, Appendix F) was 151,437 words ≈ 504.8 pages; before that, the five-lane screenshot atlas update was 151,387 words ≈ 504.6 pages. Before adding the action-state captures, the same-day measurement was 148,016 words ≈493.4 pages. The previous 2026-10-18 measurement was 135,043 words ≈450.1 pages after four comprehensive graphics and book-polish passes. Earlier measurements follow. Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
 platform-specific contributor setup guidance,
 GTK Calendar documentation (B-722/B-725), GTK worker-task wake behavior (B-686),
 Cocoa unsafe-site checker documentation (B-687), the CAP-026 implementation-status reconciliation,
@@ -160,10 +160,10 @@ Part IV and book totals were re-measured after the additions.
 | Part II | 138 | 142.4 |
 | Part III | 104 | 102.4 |
 | Part IV | 68 | 79.6 |
-| Part V | 74 | 44.3 |
+| Part V | 74 | 44.7 |
 | Part VI | 26 | 18.8 |
-| Appendices | 35 | 63.2 |
-| **Total** | **523** | **504.8** |
+| Appendices | 35 | 63.5 |
+| **Total** | **523** | **505.4** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

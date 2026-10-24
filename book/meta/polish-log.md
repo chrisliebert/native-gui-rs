@@ -2,6 +2,20 @@
 
 ## Maintenance updates
 
+### Photo gallery split-pane resizing and compact thumbnail rows (2026-10-24 UTC)
+
+Trigger: gallery review of the Linux GTK4 capture found large vertical gaps
+between thumbnail rows and a narrow, non-responsive inspector. Chapter 31 now
+documents the draggable 72/28 gallery/inspector split, GTK4 `SplitPaneMoved`
+events, the grid refit after dragging, and flexible tile widths. The tile rows
+keep their height without stretching into the unused grid viewport.
+
+- **Verification:** `cargo build --features gtk-backend --example gui_photo_gallery`;
+  `scripts/capture_linux_screenshots.sh --example gui_photo_gallery --output-dir
+  /tmp/native-gui-gallery-final --delay 3`; a synthetic pointer drag moved the
+  divider from x=849 to x=760 and reflowed the grid from four columns to three;
+  `python scripts/check_book.py`.
+
 ### Linux GTK4 incremental row-delta parity, canvas cross-axis container allocation, and compact widget gallery verification (B-1277, B-1273, B-1291, B-1294, 2026-10-24 UTC)
 
 Trigger: Composite dev-cycle closeout (`/dev-cycle 10`, Iteration 1) and adversarial defense proceeding (`docs/defense/phd-defense-examination-2026-10-24.md`):

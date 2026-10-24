@@ -105,6 +105,14 @@ and the inspector's rating rows reserve 32 pixels of height so stacked button
 rows remain distinct. The geometry regression test runs headlessly alongside the
 utility showcase tours.
 
+The gallery and inspector sit in a horizontal `SplitPane`, initially giving the
+gallery 72% of the content width. On GTK4, dragging the divider emits
+`UiEvent::SplitPaneMoved`; the example turns the new position into a width ratio
+and refits the grid. Rows keep a minimum height but no fixed width, and tiles grow
+to fill each row, so narrowing the gallery changes the column count without
+leaving oversized gaps between thumbnail rows. The inspector has a minimum width
+of 190 pixels and expands as the divider moves.
+
 **Layout should lag the model, not block on it.** When a folder opens, the model
 knows the item count immediately (names + metadata), while thumbnails arrive later.
 The app's posture: lay out *placeholders* at full row count from the start; upgrade
@@ -165,6 +173,8 @@ would hide behind fast hardware.
   stale decodes are discarded cooperatively by generation token.
 - The native gallery refits a reusable tile pool to the live viewport; minimum
   dimensions on the sidebar and inspector rows keep adjacent controls separate.
+  Its draggable split gives the inspector more room on demand, while divider
+  events refit the tile grid and preserve compact thumbnail rows.
 - Selection is single-selection positional in the widget and keyed in the core;
   rows update via `set_rows_keyed`.
 - The twin tests 16 headless scenarios and surfaces algorithmic regressions that

@@ -4613,6 +4613,21 @@ impl Backend for GtkBackend {
                     paned.set_position(split_position(ratio, extent));
                     gtk::glib::ControlFlow::Break
                 });
+                let widget_id = spec.id;
+                let split_events = Rc::clone(&events);
+                paned.connect_position_notify(move |paned| {
+                    let extent = match paned.orientation() {
+                        gtk::Orientation::Horizontal => paned.width(),
+                        _ => paned.height(),
+                    };
+                    if extent > 0 {
+                        split_events.borrow_mut().push_back(UiEvent::SplitPaneMoved {
+                            widget_id,
+                            position: paned.position(),
+                            extent,
+                        });
+                    }
+                });
                 // Without an authored size a paned has a 1px natural extent
                 // and loses both panes (B-750); give it a usable default
                 // that any explicit or computed size replaces.

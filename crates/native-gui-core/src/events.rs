@@ -296,7 +296,7 @@ pub enum UiEvent {
         width: i32,
         height: i32,
     },
-    /// A native split-pane divider moved or its allocation changed.
+    /// A split-pane backend reported a changed divider position.
     /// `position` is the first pane's extent along the split axis; `extent`
     /// is the total extent along that axis.
     SplitPaneMoved {
