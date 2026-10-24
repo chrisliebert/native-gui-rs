@@ -5836,6 +5836,22 @@ impl Backend for GtkBackend {
                     );
                 });
 
+                let auto_open = std::env::var("NATIVE_GUI_AUTO_OPEN_COLOR_CHOOSER")
+                    .ok()
+                    .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+                    .unwrap_or(false);
+                if auto_open {
+                    let opened_once = Rc::new(RefCell::new(false));
+                    let opened_once_map = Rc::clone(&opened_once);
+                    button.connect_map(move |value| {
+                        if *opened_once_map.borrow() {
+                            return;
+                        }
+                        *opened_once_map.borrow_mut() = true;
+                        value.emit_clicked();
+                    });
+                }
+
                 NativeWidget::ColorDialog(button)
             }
             WidgetKind::FontDialog => {
@@ -5911,6 +5927,22 @@ impl Backend for GtkBackend {
                         },
                     );
                 });
+
+                let auto_open = std::env::var("NATIVE_GUI_AUTO_OPEN_FONT_CHOOSER")
+                    .ok()
+                    .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+                    .unwrap_or(false);
+                if auto_open {
+                    let opened_once = Rc::new(RefCell::new(false));
+                    let opened_once_map = Rc::clone(&opened_once);
+                    button.connect_map(move |value| {
+                        if *opened_once_map.borrow() {
+                            return;
+                        }
+                        *opened_once_map.borrow_mut() = true;
+                        value.emit_clicked();
+                    });
+                }
 
                 NativeWidget::FontDialog(button)
             }
@@ -14954,6 +14986,69 @@ mod tests {
         verify_apply_row_delta_data_list_incremental_updates();
         verify_apply_row_delta_list_view_columned_incremental_updates();
         verify_apply_row_delta_unsupported_widget_and_not_found();
+    }
+
+    /// B-1316: verify GTK4 `ColorDialog` widget creation and data setter contract.
+    #[test]
+    fn gtk_backend_color_dialog_contract() {
+        let mut backend = backend();
+        let missing_id = WidgetId(999);
+        let data = ColorDialogData::new(Rgba::rgb(255, 0, 0));
+        assert!(matches!(
+            backend.set_color_dialog_data(missing_id, &data),
+            Err(GuiError::WidgetNotFound(999))
+        ));
+
+        let button_id = create(&mut backend, 101, WidgetKind::Button, Some("Regular Button"));
+        assert!(matches!(
+            backend.set_color_dialog_data(button_id, &data),
+            Err(GuiError::UnsupportedWidget("set_color_dialog_data"))
+        ));
+
+        let color_id = create(&mut backend, 102, WidgetKind::ColorDialog, Some("Choose color…"));
+        let widget = backend.widgets.get(&color_id).expect("color dialog exists");
+        assert_eq!(widget.kind(), WidgetKind::ColorDialog);
+
+        assert!(backend.set_color_dialog_data(color_id, &data).is_ok());
+        let stored = backend
+            .color_dialog_data
+            .borrow()
+            .get(&color_id)
+            .cloned()
+            .expect("stored color data");
+        assert_eq!(stored.initial, Rgba::rgb(255, 0, 0));
+    }
+
+    /// B-1316: verify GTK4 `FontDialog` widget creation and data setter contract.
+    #[test]
+    fn gtk_backend_font_dialog_contract() {
+        let mut backend = backend();
+        let missing_id = WidgetId(999);
+        let data = FontDialogData::new(FontDescriptor::new("Sans", 14.0));
+        assert!(matches!(
+            backend.set_font_dialog_data(missing_id, &data),
+            Err(GuiError::WidgetNotFound(999))
+        ));
+
+        let label_id = create(&mut backend, 201, WidgetKind::Label, Some("Label"));
+        assert!(matches!(
+            backend.set_font_dialog_data(label_id, &data),
+            Err(GuiError::UnsupportedWidget("set_font_dialog_data"))
+        ));
+
+        let font_id = create(&mut backend, 202, WidgetKind::FontDialog, Some("Choose font…"));
+        let widget = backend.widgets.get(&font_id).expect("font dialog exists");
+        assert_eq!(widget.kind(), WidgetKind::FontDialog);
+
+        assert!(backend.set_font_dialog_data(font_id, &data).is_ok());
+        let stored = backend
+            .font_dialog_data
+            .borrow()
+            .get(&font_id)
+            .cloned()
+            .expect("stored font data");
+        assert_eq!(stored.initial.family, "Sans");
+        assert_eq!(stored.initial.size_pt, 14.0);
     }
 }
 
