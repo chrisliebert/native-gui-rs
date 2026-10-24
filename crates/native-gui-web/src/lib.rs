@@ -9,9 +9,9 @@ use native_gui_core::events::UiEvent;
 use native_gui_core::menus::{MenuId, MenuItemId};
 use native_gui_core::pickers::{ColorDialogData, FontDialogData, Rgba};
 use native_gui_core::ui::TextMeasure;
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(all(feature = "widgets-canvas", any(target_arch = "wasm32", test)))]
 use native_gui_core::widgets::CanvasPrimitive;
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(all(feature = "widgets-canvas", any(target_arch = "wasm32", test)))]
 use native_gui_core::widgets::CanvasRect;
 use native_gui_core::widgets::{
     AlertLevel, CalendarDate, CanvasScene, Color, ContainerDirection, DataGridModel,
@@ -640,6 +640,7 @@ impl WebBackend {
     ///
     /// Coordinates are canvas-relative CSS pixels, which are logical 96-DPI
     /// units in the browser, matching the `UiEvent::Pointer*` contract.
+    #[cfg(feature = "widgets-canvas")]
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     fn attach_canvas_pointer_listeners(
         &mut self,
@@ -1213,7 +1214,7 @@ impl WebBackend {
         Ok(())
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(feature = "widgets-canvas", target_arch = "wasm32"))]
     fn render_canvas_scene(ctx: &web_sys::CanvasRenderingContext2d, scene: &CanvasScene) {
         ctx.clear_rect(
             0.0,
@@ -1355,7 +1356,6 @@ impl Backend for WebBackend {
             | WidgetKind::AlertDialog
             | WidgetKind::FileChooserDialog
             | WidgetKind::ColorDialog
-            | WidgetKind::Canvas
             | WidgetKind::DataGrid
             | WidgetKind::TreeView
             | WidgetKind::Calendar
@@ -1363,7 +1363,9 @@ impl Backend for WebBackend {
             | WidgetKind::DatePicker
             | WidgetKind::SpinBox
             | WidgetKind::FontDialog
-            | WidgetKind::RichText
+            | WidgetKind::RichText => {}
+            #[cfg(feature = "widgets-canvas")]
+            WidgetKind::Canvas
             | WidgetKind::VulkanCanvas
             | WidgetKind::MetalCanvas => {}
             #[cfg(feature = "widgets-media")]
@@ -2249,6 +2251,7 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => {
                 let el = document.create_element("canvas").map_err(|e| {
                     GuiError::Backend(format!("create_element canvas failed: {:?}", e))
@@ -2284,8 +2287,9 @@ impl Backend for WebBackend {
             | WidgetKind::DatePicker
             | WidgetKind::SpinBox
             | WidgetKind::FontDialog
-            | WidgetKind::RichText
-            | WidgetKind::VulkanCanvas
+            | WidgetKind::RichText => widgets_remaining::create_widget(self, &document, spec)?,
+            #[cfg(feature = "widgets-canvas")]
+            WidgetKind::VulkanCanvas
             | WidgetKind::MetalCanvas => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => widgets_remaining::create_widget(self, &document, spec)?,
@@ -2360,6 +2364,7 @@ impl Backend for WebBackend {
                         self.ensure_keyboard_listeners();
                         self.attach_window_lifecycle_listeners(spec.id);
                     }
+                    #[cfg(feature = "widgets-canvas")]
                     WidgetKind::Canvas => {
                         if let Ok(canvas) = element.dyn_into::<web_sys::HtmlCanvasElement>() {
                             self.attach_canvas_pointer_listeners(spec.id, &canvas);
@@ -3596,10 +3601,14 @@ impl Backend for WebBackend {
         // The web lane has no WebGPU/WebGL2 surface. A degradation fallback
         // is therefore the same labeled placeholder the direct create path
         // renders, never a fake native surface.
-        if !matches!(
+        #[cfg(feature = "widgets-canvas")]
+        let is_gpu = matches!(
             spec.kind,
             WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas
-        ) {
+        );
+        #[cfg(not(feature = "widgets-canvas"))]
+        let is_gpu = false;
+        if !is_gpu {
             return Err(GuiError::UnsupportedCapability(
                 "gpu_degradation_fallback".to_owned(),
             ));
@@ -3624,24 +3633,32 @@ impl Backend for WebBackend {
         scene: &native_gui_core::CanvasScene,
     ) -> GuiResult<()> {
         let _el = self.element_or_test_guard(widget_id)?;
-        if let Some(kind) = self.widget_kinds.get(&widget_id) {
-            if !matches!(kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas) {
-                return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
-            }
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = scene;
+            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
         }
-        scene.validate()?;
-        #[cfg(target_arch = "wasm32")]
-        if let Some(el) = _el {
-            if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
-                if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
-                    if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
-                        Self::render_canvas_scene(&ctx, scene);
+        #[cfg(feature = "widgets-canvas")]
+        {
+            if let Some(kind) = self.widget_kinds.get(&widget_id) {
+                if !matches!(kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas) {
+                    return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
+                }
+            }
+            scene.validate()?;
+            #[cfg(target_arch = "wasm32")]
+            if let Some(el) = _el {
+                if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
+                    if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
+                        if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
+                            Self::render_canvas_scene(&ctx, scene);
+                        }
                     }
                 }
             }
+            self.canvas_scenes.insert(widget_id, scene.clone());
+            Ok(())
         }
-        self.canvas_scenes.insert(widget_id, scene.clone());
-        Ok(())
     }
 }
 
@@ -3827,36 +3844,39 @@ pub fn start_web_demo(root_element_id: Option<String>) -> Result<(), wasm_bindge
     let _ = ui.attach(slider_row, progress);
 
     // 2D HTML5 Canvas
-    let canvas = ui
-        .create(WidgetKind::Canvas, None)
-        .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
-    let _ = ui.backend_mut().set_size(canvas, 400, 120);
-    let mut scene = CanvasScene::new(400.0, 120.0);
-    scene.primitives.push(CanvasPrimitive::Rect {
-        rect: CanvasRect {
-            x: 10,
-            y: 10,
-            width: 380,
-            height: 100,
-        },
-        fill: Some(Color::rgb(240, 244, 248)),
-        stroke: Some(Color::rgb(41, 128, 185)),
-        stroke_width: 2,
-    });
-    scene.primitives.push(CanvasPrimitive::Line {
-        from: (20, 60),
-        to: (380, 60),
-        color: Color::rgb(52, 152, 219),
-        width: 2,
-    });
-    scene.primitives.push(CanvasPrimitive::Text {
-        pos: (40, 40),
-        text: "HTML5 2D Retained Canvas in Native GUI".to_string(),
-        color: Color::rgb(44, 62, 80),
-        size: 14,
-    });
-    let _ = ui.backend_mut().set_canvas_scene(canvas, &scene);
-    let _ = ui.attach(main_cont, canvas);
+    #[cfg(feature = "widgets-canvas")]
+    {
+        let canvas = ui
+            .create(WidgetKind::Canvas, None)
+            .map_err(|e| wasm_bindgen::JsValue::from_str(&e.to_string()))?;
+        let _ = ui.backend_mut().set_size(canvas, 400, 120);
+        let mut scene = CanvasScene::new(400.0, 120.0);
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 10,
+                y: 10,
+                width: 380,
+                height: 100,
+            },
+            fill: Some(Color::rgb(240, 244, 248)),
+            stroke: Some(Color::rgb(41, 128, 185)),
+            stroke_width: 2,
+        });
+        scene.primitives.push(CanvasPrimitive::Line {
+            from: (20, 60),
+            to: (380, 60),
+            color: Color::rgb(52, 152, 219),
+            width: 2,
+        });
+        scene.primitives.push(CanvasPrimitive::Text {
+            pos: (40, 40),
+            text: "HTML5 2D Retained Canvas in Native GUI".to_string(),
+            color: Color::rgb(44, 62, 80),
+            size: 14,
+        });
+        let _ = ui.backend_mut().set_canvas_scene(canvas, &scene);
+        let _ = ui.attach(main_cont, canvas);
+    }
 
     // Show root window
     ui.show(win_id)
@@ -4318,6 +4338,7 @@ mod tests {
             WidgetKind::AlertDialog,
             WidgetKind::FileChooserDialog,
             WidgetKind::ColorDialog,
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas,
             // B-1185 mappings:
             WidgetKind::DataGrid,
@@ -4332,7 +4353,9 @@ mod tests {
             // surfaces, but they are recognized kinds (not UnsupportedWidget).
             // FontDialog is likewise a labeled placeholder: browsers expose
             // no native font dialog.
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas,
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas,
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image,
@@ -4351,9 +4374,24 @@ mod tests {
 
         // The placeholder paths are named explicitly: each label includes the
         // capability and the literal `Web` lane.
+        #[cfg(feature = "widgets-canvas")]
         for (kind, capability, reason) in [
             (WidgetKind::VulkanCanvas, "VulkanCanvas", "WebGPU"),
             (WidgetKind::MetalCanvas, "MetalCanvas", "Metal"),
+        ] {
+            let label = crate::widgets_remaining::placeholder_label(kind)
+                .unwrap_or_else(|| panic!("{capability} must have a placeholder label"));
+            assert!(
+                label.contains(capability),
+                "label missing capability: {label}"
+            );
+            assert!(
+                label.contains("Web lane"),
+                "label missing Web lane: {label}"
+            );
+            assert!(label.contains(reason), "label missing reason: {label}");
+        }
+        for (kind, capability, reason) in [
             (WidgetKind::FontDialog, "FontDialog", "font dialog"),
         ] {
             let label = crate::widgets_remaining::placeholder_label(kind)
@@ -4368,6 +4406,7 @@ mod tests {
             );
             assert!(label.contains(reason), "label missing reason: {label}");
         }
+        #[cfg(feature = "widgets-canvas")]
         assert!(
             crate::widgets_remaining::placeholder_label(WidgetKind::Canvas).is_none(),
             "the 2D Canvas is a real mapping, not a placeholder"
@@ -4405,6 +4444,7 @@ mod tests {
         assert!(label.contains("icon: 64 bytes"), "label was: {label}");
     }
 
+    #[cfg(feature = "widgets-canvas")]
     #[test]
     fn diagnostic_gpu_policy_reaches_the_placeholder_path_on_host() {
         let mut ui = Ui::new(WebBackend::new());
@@ -4616,6 +4656,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "widgets-canvas")]
     #[test]
     fn web_backend_canvas_scene_setup_and_validation() {
         let mut backend = WebBackend::new();

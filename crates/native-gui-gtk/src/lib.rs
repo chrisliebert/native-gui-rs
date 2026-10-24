@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
+#[cfg(feature = "widgets-canvas")]
 use std::os::raw::{c_int, c_uint, c_ulong, c_void};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -19,8 +20,10 @@ use native_gui_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride}
 use native_gui_core::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use native_gui_core::widgets::RowOp;
 use native_gui_core::VulkanCanvasHandle;
+#[cfg(feature = "widgets-canvas")]
+use native_gui_core::{CanvasPrimitive, CanvasRect};
 use native_gui_core::{
-    AccessibleNotification, AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene,
+    AccessibleNotification, AlertLevel, Backend, CanvasScene,
     CanvasSurface, Color, ColorDialogData, ColumnSpec, ContainerDirection, FileChooserMode,
     FontDescriptor, FontDialogData, FontWeight, GpuSurfaceCapabilities, ImageFit,
     LabelAlignment, LabelWrap, MenuId, MenuItemId, Rgba, TrayIconId, TrayIconSpec, UiEvent,
@@ -30,6 +33,7 @@ use native_gui_core::{
 /// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
 /// probed on the wave host, `32767` rasterizes and `32768` reports
 /// `InvalidSize`.
+#[cfg(feature = "widgets-canvas")]
 const CAIRO_MAX_RASTER_EDGE: u32 = 32767;
 
 /// Validates a canvas surface against the GTK lane's raster limits and
@@ -40,6 +44,7 @@ const CAIRO_MAX_RASTER_EDGE: u32 = 32767;
 /// and the cairo-rs bindings panic on widths above `i32::MAX` and on buffers
 /// that cannot cover `stride * height`. A panic raised inside a GTK draw
 /// callback is not recoverable, so the entry points refuse instead.
+#[cfg(feature = "widgets-canvas")]
 fn canvas_surface_raster_geometry(surface: &CanvasSurface) -> GuiResult<(i32, i32, i32)> {
     let width = surface.width();
     let height = surface.height();
@@ -56,6 +61,7 @@ fn canvas_surface_raster_geometry(surface: &CanvasSurface) -> GuiResult<(i32, i3
 
 /// Draws a `CanvasSurface` at the canvas origin (PA-101a), premultiplying
 /// into cairo's native-endian `ARgb32` layout.
+#[cfg(feature = "widgets-canvas")]
 fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
     let Ok((width, height, stride)) = canvas_surface_raster_geometry(surface) else {
         // Un-rasterizable surfaces are refused at the entry points
@@ -215,6 +221,7 @@ fn install_display_bridge(events: &Rc<RefCell<VecDeque<UiEvent>>>, surface: &gtk
 /// Renders the canvas content through cairo using the shared scene model.
 /// The backend does not invent a white background or editor grid; it only
 /// paints the app-owned `CanvasSurface` and the stored `CanvasScene`.
+#[cfg(feature = "widgets-canvas")]
 fn draw_canvas_content(
     ctx: &gtk::cairo::Context,
     scene: &Option<CanvasScene>,
@@ -1786,6 +1793,10 @@ const DEFAULT_PROGRESS_BAR_SIZE: (i32, i32) = (240, 24);
 /// size (GALLERY-005b/B-567 - a nested horizontal group's buttons were
 /// rendering as full-height ribbons because GTK's default is Fill).
 fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
+    #[cfg(feature = "widgets-canvas")]
+    if matches!(kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas) {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Container
@@ -1797,8 +1808,6 @@ fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
             | WidgetKind::DataList
             | WidgetKind::DataGrid
             | WidgetKind::TreeView
-            | WidgetKind::Canvas
-            | WidgetKind::VulkanCanvas
     )
 }
 
@@ -1900,12 +1909,14 @@ struct NativeToolbar {
     syncing: Rc<Cell<bool>>,
 }
 
+#[cfg(feature = "widgets-canvas")]
 #[derive(Clone, Copy)]
 struct X11ChildWindow {
     display: usize,
     window: u64,
 }
 
+#[cfg(feature = "widgets-canvas")]
 struct NativeVulkanCanvas {
     area: gtk::DrawingArea,
     x11_child: Rc<RefCell<Option<X11ChildWindow>>>,
@@ -1917,6 +1928,7 @@ struct NativeVulkanCanvas {
 /// B-436: cairo fallback cube for runs without a Vulkan renderer. Mirrors the
 /// Win32 GDI cube (`paint_colored_cube`): the same six painter-sorted faces
 /// around the canvas centre, so the lanes stay visually aligned.
+#[cfg(feature = "widgets-canvas")]
 fn paint_demo_cube(cr: &gtk::cairo::Context, width: f64, height: f64) {
     let width = width.max(1.0);
     let height = height.max(1.0);
@@ -1994,6 +2006,7 @@ fn paint_demo_cube(cr: &gtk::cairo::Context, width: f64, height: f64) {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 #[link(name = "X11")]
 // SAFETY: External C declarations from standard X11 library (libX11.so).
 // The caller must provide valid Display pointers and Window IDs allocated by the X server.
@@ -2023,6 +2036,7 @@ unsafe extern "C" {
     fn XFlush(display: *mut c_void) -> c_int;
 }
 
+#[cfg(feature = "widgets-canvas")]
 fn x11_canvas_geometry(
     area: &gtk::DrawingArea,
     root_window: &gtk::Window,
@@ -2040,6 +2054,7 @@ fn x11_canvas_geometry(
     ))
 }
 
+#[cfg(feature = "widgets-canvas")]
 fn move_resize_x11_child_window(
     area: &gtk::DrawingArea,
     root_window: &gtk::Window,
@@ -2063,6 +2078,7 @@ fn move_resize_x11_child_window(
 }
 
 /// B-964: Destroys the X11 child window created for Vulkan rendering and flushes the X display.
+#[cfg(feature = "widgets-canvas")]
 fn destroy_x11_child_window(x11_child: X11ChildWindow) {
     // SAFETY: x11_child is a handle pair the X11 path validated before storing it (live GDK-owned X11 Display*, non-zero child window from XCreateSimpleWindow), and the caller removes it from canvas.x11_child before this teardown, so XDestroyWindow runs exactly once for that window.
     unsafe {
@@ -2334,12 +2350,14 @@ enum NativeWidget {
     TextInput(gtk::Entry),
     TextArea(gtk::TextView),
     RichText(gtk::TextView),
+    #[cfg(feature = "widgets-canvas")]
     VulkanCanvas(NativeVulkanCanvas),
     Checkbox(gtk::CheckButton),
     ComboBox(gtk::DropDown),
     ProgressBar(gtk::ProgressBar),
     DataList(NativeDataList),
     DataGrid(NativeDataGrid),
+    #[cfg(feature = "widgets-canvas")]
     Canvas(gtk::DrawingArea),
     Toolbar(NativeToolbar),
     Calendar(NativeCalendar),
@@ -2440,12 +2458,14 @@ impl NativeWidget {
             NativeWidget::TextInput(_) => WidgetKind::TextInput,
             NativeWidget::TextArea(_) => WidgetKind::TextArea,
             NativeWidget::RichText(_) => WidgetKind::RichText,
+            #[cfg(feature = "widgets-canvas")]
             NativeWidget::VulkanCanvas(_) => WidgetKind::VulkanCanvas,
             NativeWidget::Checkbox(_) => WidgetKind::Checkbox,
             NativeWidget::ComboBox(_) => WidgetKind::ComboBox,
             NativeWidget::ProgressBar(_) => WidgetKind::ProgressBar,
             NativeWidget::DataList(_) => WidgetKind::DataList,
             NativeWidget::DataGrid(_) => WidgetKind::DataGrid,
+            #[cfg(feature = "widgets-canvas")]
             NativeWidget::Canvas(_) => WidgetKind::Canvas,
             NativeWidget::Toolbar(_) => WidgetKind::Toolbar,
             NativeWidget::Calendar(_) => WidgetKind::Calendar,
@@ -2490,6 +2510,7 @@ impl NativeWidget {
             | NativeWidget::FontDialog(value) => value.upcast_ref(),
             NativeWidget::TextInput(value) => value.upcast_ref(),
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => value.upcast_ref(),
+            #[cfg(feature = "widgets-canvas")]
             NativeWidget::VulkanCanvas(value) => value.area.upcast_ref(),
             NativeWidget::Checkbox(value) => value.upcast_ref(),
             NativeWidget::ComboBox(value) => value.upcast_ref(),
@@ -2497,6 +2518,7 @@ impl NativeWidget {
             NativeWidget::DataList(value) if value.scrolling => value.scroller.upcast_ref(),
             NativeWidget::DataList(value) => value.list.upcast_ref(),
             NativeWidget::DataGrid(value) => value.area.upcast_ref(),
+            #[cfg(feature = "widgets-canvas")]
             NativeWidget::Canvas(value) => value.upcast_ref(),
             NativeWidget::Toolbar(value) => value.root.upcast_ref(),
             NativeWidget::Calendar(value) => value.calendar.upcast_ref(),
@@ -5160,6 +5182,7 @@ impl Backend for GtkBackend {
                 });
                 NativeWidget::RichText(text_view)
             }
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => {
                 let canvas = gtk::DrawingArea::new();
                 let (width, height) = spec.size.unwrap_or((640, 360));
@@ -5705,6 +5728,7 @@ impl Backend for GtkBackend {
                     selection_gesture,
                 })
             }
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => {
                 // PERF-005b/B-540: refuse a spec surface the lane cannot
                 // rasterize before any state is built (the shared model
@@ -6098,7 +6122,11 @@ impl Backend for GtkBackend {
             // `KeyDown` of a typed stroke (the Win32 lane reports at the
             // subclass proc for the same reason).
             keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-            if spec.kind == WidgetKind::Canvas {
+            #[cfg(feature = "widgets-canvas")]
+            let is_canvas = spec.kind == WidgetKind::Canvas;
+            #[cfg(not(feature = "widgets-canvas"))]
+            let is_canvas = false;
+            if is_canvas {
                 let im_context = gtk::IMMulticontext::new();
                 im_context.set_client_widget(Some(native.widget()));
                 bridge_im_context_events(
@@ -6599,12 +6627,14 @@ impl Backend for GtkBackend {
             | NativeWidget::Tabs(_)
             | NativeWidget::ListView(_)
             | NativeWidget::TreeView(_)
-            | NativeWidget::VulkanCanvas(_)
             | NativeWidget::DataList(_)
             | NativeWidget::DataGrid(_)
-            | NativeWidget::Canvas(_)
             | NativeWidget::Toolbar(_)
             | NativeWidget::Calendar(_) => {
+                return Err(GuiError::UnsupportedWidget("set_text"));
+            }
+            #[cfg(feature = "widgets-canvas")]
+            NativeWidget::VulkanCanvas(_) | NativeWidget::Canvas(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             #[cfg(feature = "widgets-media")]
@@ -8698,33 +8728,44 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        let NativeWidget::VulkanCanvas(canvas) = widget else {
-            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
-        };
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let NativeWidget::VulkanCanvas(canvas) = widget else {
+                return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
+            };
 
-        // B-436: the fallback cube is painted by the area's cairo draw func,
-        // so every repaint replays it (parity with the Win32 GDI path) and
-        // examples without a Vulkan renderer keep running. If the example
-        // already fetched the Vulkan host handle, the mapped X11 child
-        // window would cover the drawing area, so hide it while the software
-        // fallback owns the canvas.
-        canvas.demo_cube.set(true);
-        if let Some(child) = *canvas.x11_child.borrow() {
-            // SAFETY: child is a handle pair the X11 path validated before storing it (live GDK-owned X11 Display*, non-zero child window from XCreateSimpleWindow); XUnmapWindow only unmaps that window and XFlush drains that connection.
-            unsafe {
-                XUnmapWindow(child.display as *mut c_void, child.window as c_ulong);
-                XFlush(child.display as *mut c_void);
+            // B-436: the fallback cube is painted by the area's cairo draw func,
+            // so every repaint replays it (parity with the Win32 GDI path) and
+            // examples without a Vulkan renderer keep running. If the example
+            // already fetched the Vulkan host handle, the mapped X11 child
+            // window would cover the drawing area, so hide it while the software
+            // fallback owns the canvas.
+            canvas.demo_cube.set(true);
+            if let Some(child) = *canvas.x11_child.borrow() {
+                // SAFETY: child is a handle pair the X11 path validated before storing it (live GDK-owned X11 Display*, non-zero child window from XCreateSimpleWindow); XUnmapWindow only unmaps that window and XFlush drains that connection.
+                unsafe {
+                    XUnmapWindow(child.display as *mut c_void, child.window as c_ulong);
+                    XFlush(child.display as *mut c_void);
+                }
             }
+            canvas.area.queue_draw();
+            Ok(())
         }
-        canvas.area.queue_draw();
-        Ok(())
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget;
+            Err(GuiError::UnsupportedWidget("draw_demo_cube"))
+        }
     }
 
     fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        #[cfg(not(feature = "widgets-canvas"))]
+        let _ = widget;
 
+        #[cfg(feature = "widgets-canvas")]
         if let NativeWidget::VulkanCanvas(canvas) = widget {
             let Some(root) = canvas.area.root() else {
                 return Err(GuiError::Backend(
@@ -8861,21 +8902,30 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let NativeWidget::Canvas(area) = widget else {
-            return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
-        };
-        if scene
-            .primitives
-            .iter()
-            .any(|primitive| matches!(primitive, CanvasPrimitive::Image { .. }))
+        #[cfg(feature = "widgets-canvas")]
         {
-            return Err(GuiError::UnsupportedWidget("canvas_image"));
+            let NativeWidget::Canvas(area) = widget else {
+                return Err(GuiError::UnsupportedWidget("set_canvas_scene"));
+            };
+            if scene
+                .primitives
+                .iter()
+                .any(|primitive| matches!(primitive, CanvasPrimitive::Image { .. }))
+            {
+                return Err(GuiError::UnsupportedWidget("canvas_image"));
+            }
+            if let Some(cell) = self.canvas_scenes.get(&widget_id) {
+                *cell.borrow_mut() = Some(scene.clone());
+                area.queue_draw();
+            }
+            Ok(())
         }
-        if let Some(cell) = self.canvas_scenes.get(&widget_id) {
-            *cell.borrow_mut() = Some(scene.clone());
-            area.queue_draw();
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget;
+            let _ = scene;
+            Err(GuiError::UnsupportedWidget("set_canvas_scene"))
         }
-        Ok(())
     }
 
     fn set_canvas_surface(
@@ -8886,18 +8936,27 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let NativeWidget::Canvas(area) = widget else {
-            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
-        };
-        // PERF-005b/B-540: refuse a surface the X11/cairo raster pipeline
-        // cannot take before touching backend state, so a refusal leaves the
-        // previously stored surface (if any) in place.
-        canvas_surface_raster_geometry(surface)?;
-        if let Some(cell) = self.canvas_surfaces.get(&widget_id) {
-            *cell.borrow_mut() = Some(surface.clone());
-            area.queue_draw();
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let NativeWidget::Canvas(area) = widget else {
+                return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
+            };
+            // PERF-005b/B-540: refuse a surface the X11/cairo raster pipeline
+            // cannot take before touching backend state, so a refusal leaves the
+            // previously stored surface (if any) in place.
+            canvas_surface_raster_geometry(surface)?;
+            if let Some(cell) = self.canvas_surfaces.get(&widget_id) {
+                *cell.borrow_mut() = Some(surface.clone());
+                area.queue_draw();
+            }
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget;
+            let _ = surface;
+            Err(GuiError::UnsupportedWidget("set_canvas_surface"))
+        }
     }
 
     fn reparent(&mut self, widget_id: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
@@ -9145,6 +9204,7 @@ impl Backend for GtkBackend {
         // B-962: unregister all display CSS providers for this widget.
         self.remove_widget_css_providers(widget_id);
         // B-964: destroy X11 child window for Vulkan canvas if allocated.
+        #[cfg(feature = "widgets-canvas")]
         if let Some(NativeWidget::VulkanCanvas(canvas)) = self.widgets.get(&widget_id) {
             if let Some(child) = canvas.x11_child.borrow_mut().take() {
                 destroy_x11_child_window(child);
@@ -10291,6 +10351,7 @@ mod tests {
     /// Backend error - it flags the drawing area so the cairo draw func
     /// paints it on every repaint.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn draw_demo_cube_flags_the_gtk_canvas() {
         let mut backend = backend();
         let canvas = create(&mut backend, 44, WidgetKind::VulkanCanvas, None);
@@ -10753,6 +10814,7 @@ mod tests {
     /// both cases the context is discoverable through the widget's key
     /// controller, and a commit on it reaches the backend event queue.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn canvas_and_text_input_bridge_discovered_im_contexts() {
         use gtk::prelude::*;
 
@@ -12902,6 +12964,7 @@ mod tests {
     /// cannot take is refused with a typed error at both entry points, and a
     /// refusal leaves the previously stored surface in place.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn oversized_canvas_surface_is_refused_with_a_typed_error() {
         let mut backend = backend();
         let canvas = create(&mut backend, 80, WidgetKind::Canvas, None);

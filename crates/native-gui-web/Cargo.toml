@@ -50,7 +50,7 @@ web-sys = { version = "0.3", features = [
 ] }
 
 [dev-dependencies]
-native-gui-mock = { workspace = true }
+native-gui-mock = { workspace = true, default-features = true }
 wasm-bindgen-test = "0.3"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -71,7 +71,7 @@ widgets-choice = ["native-gui-core/widgets-choice"]
 widgets-range = ["native-gui-core/widgets-range"]
 widgets-data = ["native-gui-core/widgets-data"]
 widgets-media = ["native-gui-core/widgets-media", "native-gui-showcase/widgets-media"]
-widgets-canvas = ["native-gui-core/widgets-canvas"]
+widgets-canvas = ["native-gui-core/widgets-canvas", "native-gui-showcase/widgets-canvas"]
 widgets-chrome = ["native-gui-core/widgets-chrome"]
 widgets-pickers = ["native-gui-core/widgets-pickers"]
 

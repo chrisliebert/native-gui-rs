@@ -1416,6 +1416,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
             WidgetKind::ComboBox | WidgetKind::DataList => (140, 28),
             WidgetKind::Label => (100, 20),
             WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => (220, 160),
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas | WidgetKind::VulkanCanvas => (300, 200),
             _ => (100, 30),
         }

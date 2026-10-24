@@ -711,7 +711,9 @@ impl AlertDialog {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 pub struct VulkanCanvas;
+#[cfg(feature = "widgets-canvas")]
 impl VulkanCanvas {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::VulkanCanvas)
@@ -1276,6 +1278,7 @@ mod tests {
             AlertDialog::new("").kind,
             TextInput::new("").kind,
             TextArea::new("").kind,
+            #[cfg(feature = "widgets-canvas")]
             VulkanCanvas::new().kind,
             ComboBox::new("").kind,
             ProgressBar::new().kind,
@@ -1305,6 +1308,7 @@ mod tests {
             WidgetKind::AlertDialog,
             WidgetKind::TextInput,
             WidgetKind::TextArea,
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas,
             WidgetKind::Checkbox,
             WidgetKind::ComboBox,

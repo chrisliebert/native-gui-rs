@@ -34,7 +34,9 @@ pub(crate) struct RenderContext<'a> {
     pub(crate) data_grid_col_widths: &'a HashMap<(WidgetId, usize), i32>,
     pub(crate) data_grid_frozen_panes: &'a HashMap<WidgetId, (usize, usize)>,
     pub(crate) data_grid_selection: &'a HashMap<WidgetId, Vec<(usize, usize)>>,
+    #[allow(dead_code)]
     pub(crate) demo_cubes: &'a HashSet<WidgetId>,
+    #[allow(dead_code)]
     pub(crate) gpu_fallbacks: &'a HashSet<WidgetId>,
     /// Visible tray requests rendered as capability placeholders.
     pub(crate) tray_placeholders: &'a [TuiTrayPlaceholder],
@@ -491,7 +493,9 @@ impl<'c, 'a> Painter<'c, 'a> {
             WidgetKind::FileChooserDialog | WidgetKind::ColorDialog | WidgetKind::FontDialog => {
                 (48, 7)
             }
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => (24, 10),
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => (48, 10),
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => (24, 8),

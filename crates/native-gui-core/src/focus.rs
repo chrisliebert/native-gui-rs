@@ -67,12 +67,14 @@ mod standalone_stubs {
         AlertDialog,
         TextInput,
         TextArea,
+        #[cfg(feature = "widgets-canvas")]
         VulkanCanvas,
         Checkbox,
         ComboBox,
         ProgressBar,
         DataList,
         DataGrid,
+        #[cfg(feature = "widgets-canvas")]
         Canvas,
         ColorDialog,
         FontDialog,
@@ -103,12 +105,14 @@ mod standalone_stubs {
             WidgetKind::AlertDialog,
             WidgetKind::TextInput,
             WidgetKind::TextArea,
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas,
             WidgetKind::Checkbox,
             WidgetKind::ComboBox,
             WidgetKind::ProgressBar,
             WidgetKind::DataList,
             WidgetKind::DataGrid,
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas,
             WidgetKind::ColorDialog,
             WidgetKind::FontDialog,
@@ -155,9 +159,9 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::GroupBox
         | WidgetKind::ProgressBar
         | WidgetKind::SplitPane
-        | WidgetKind::VulkanCanvas
-        | WidgetKind::MetalCanvas
         | WidgetKind::Toolbar => false,
+        #[cfg(feature = "widgets-canvas")]
+        WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => false,
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => false,
         WidgetKind::Button
@@ -179,9 +183,10 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::AlertDialog
         | WidgetKind::ColorDialog
         | WidgetKind::FontDialog
-        | WidgetKind::Canvas
         | WidgetKind::Calendar
         | WidgetKind::RichText => true,
+        #[cfg(feature = "widgets-canvas")]
+        WidgetKind::Canvas => true,
     }
 }
 
@@ -1863,12 +1868,14 @@ mod tests {
             (WidgetKind::AlertDialog, true),
             (WidgetKind::TextInput, true),
             (WidgetKind::TextArea, true),
+            #[cfg(feature = "widgets-canvas")]
             (WidgetKind::VulkanCanvas, false),
             (WidgetKind::Checkbox, true),
             (WidgetKind::ComboBox, true),
             (WidgetKind::ProgressBar, false),
             (WidgetKind::DataList, true),
             (WidgetKind::DataGrid, true),
+            #[cfg(feature = "widgets-canvas")]
             (WidgetKind::Canvas, true),
             (WidgetKind::ColorDialog, true),
             (WidgetKind::FontDialog, true),

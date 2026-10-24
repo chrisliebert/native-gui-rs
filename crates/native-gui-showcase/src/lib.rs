@@ -26,11 +26,13 @@
 //! by [`is_supported`] when `widgets-media` is active.
 
 use native_gui_core::{
-    Backend, CalendarDate, CalendarFirstDayOfWeek, CanvasPrimitive, CanvasRect, CanvasScene, Color,
+    Backend, CalendarDate, CalendarFirstDayOfWeek, Color,
     ColorDialogData, ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, GuiError,
     GuiResult, IconRole, Rgba, Theme, ThemeMode, ThemeOverride, ToolDisplay, ToolId, ToolSpec,
     ToolbarItem, ToolbarOrientation, TreeItem, Ui, WidgetId, WidgetKind,
 };
+#[cfg(feature = "widgets-canvas")]
+use native_gui_core::{CanvasPrimitive, CanvasRect, CanvasScene};
 
 /// Window title for `gui_batch_renamer`.
 const TITLE_BATCH_RENAMER: &str = "Batch Renamer - Preview Only";
@@ -1190,56 +1192,70 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_background_color(scroll, Color::rgb(0xEE, 0xEE, 0xEE))?;
     ui.set_min_size(scroll, 800, 500)?;
     ui.set_flex_grow(scroll, 1.0)?;
-    let canvas = ui.create_with(WidgetKind::Canvas, |spec| {
-        spec.size = Some((800, 600));
-    })?;
-    attach(ui, scroll, canvas)?;
-    ui.set_min_size(canvas, 800, 600)?;
-    ui.set_flex_grow(canvas, 1.0)?;
-    // Representative starter artwork, mirroring the example's seeded scene
-    // without depending on a native raster surface.
-    let mut scene = CanvasScene::new(800.0, 600.0);
-    scene.primitives.push(CanvasPrimitive::Rect {
-        rect: CanvasRect {
-            x: 40,
-            y: 40,
-            width: 220,
-            height: 140,
-        },
-        fill: Some(Color::rgb(40, 80, 200)),
-        stroke: None,
-        stroke_width: 0,
-    });
-    scene.primitives.push(CanvasPrimitive::Rect {
-        rect: CanvasRect {
-            x: 300,
-            y: 70,
-            width: 160,
-            height: 90,
-        },
-        fill: Some(Color::rgb(250, 220, 60)),
-        stroke: Some(Color::rgb(120, 20, 20)),
-        stroke_width: 2,
-    });
-    scene.primitives.push(CanvasPrimitive::Line {
-        from: (60, 260),
-        to: (520, 300),
-        color: Color::rgb(220, 30, 30),
-        width: 6,
-    });
-    scene.primitives.push(CanvasPrimitive::Line {
-        from: (560, 80),
-        to: (720, 240),
-        color: Color::rgb(60, 170, 70),
-        width: 4,
-    });
-    scene.primitives.push(CanvasPrimitive::Text {
-        pos: (60, 360),
-        text: "Drawing Board — representative starter artwork".to_owned(),
-        color: Color::rgb(20, 40, 90),
-        size: 18,
-    });
-    ui.set_canvas_scene(canvas, &scene)?;
+    #[cfg(feature = "widgets-canvas")]
+    {
+        let canvas = ui.create_with(WidgetKind::Canvas, |spec| {
+            spec.size = Some((800, 600));
+        })?;
+        attach(ui, scroll, canvas)?;
+        ui.set_min_size(canvas, 800, 600)?;
+        ui.set_flex_grow(canvas, 1.0)?;
+        // Representative starter artwork, mirroring the example's seeded scene
+        // without depending on a native raster surface.
+        let mut scene = CanvasScene::new(800.0, 600.0);
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 40,
+                y: 40,
+                width: 220,
+                height: 140,
+            },
+            fill: Some(Color::rgb(40, 80, 200)),
+            stroke: None,
+            stroke_width: 0,
+        });
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 300,
+                y: 70,
+                width: 160,
+                height: 90,
+            },
+            fill: Some(Color::rgb(250, 220, 60)),
+            stroke: Some(Color::rgb(120, 20, 20)),
+            stroke_width: 2,
+        });
+        scene.primitives.push(CanvasPrimitive::Line {
+            from: (60, 260),
+            to: (520, 300),
+            color: Color::rgb(220, 30, 30),
+            width: 6,
+        });
+        scene.primitives.push(CanvasPrimitive::Line {
+            from: (560, 80),
+            to: (720, 240),
+            color: Color::rgb(60, 170, 70),
+            width: 4,
+        });
+        scene.primitives.push(CanvasPrimitive::Text {
+            pos: (60, 360),
+            text: "Drawing Board — representative starter artwork".to_owned(),
+            color: Color::rgb(20, 40, 90),
+            size: 18,
+        });
+        ui.set_canvas_scene(canvas, &scene)?;
+    }
+    #[cfg(not(feature = "widgets-canvas"))]
+    {
+        let placeholder = child(
+            ui,
+            scroll,
+            WidgetKind::Label,
+            Some("[Canvas drawing board requires the widgets-canvas feature]"),
+        )?;
+        ui.set_min_size(placeholder, 800, 600)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+    }
     let status = child(
         ui,
         root,
@@ -2373,59 +2389,73 @@ fn scene_wysiwyg_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_min_size(viewport, 500, 360)?;
     ui.set_flex_grow(viewport, 1.0)?;
     ui.set_background_color(viewport, Color::rgb(245, 248, 252))?;
-    let canvas = ui.create_with(WidgetKind::Canvas, |spec| {
-        spec.size = Some((480, 340));
-    })?;
-    attach(ui, viewport, canvas)?;
-    ui.set_min_size(canvas, 480, 340)?;
-    ui.set_flex_grow(canvas, 1.0)?;
-    let mut scene = CanvasScene::new(480.0, 340.0);
-    scene.primitives.push(CanvasPrimitive::Rect {
-        rect: CanvasRect {
-            x: 24,
-            y: 24,
-            width: 432,
-            height: 292,
-        },
-        fill: Some(Color::rgb(255, 255, 255)),
-        stroke: Some(Color::rgb(91, 112, 140)),
-        stroke_width: 1,
-    });
-    scene.primitives.push(CanvasPrimitive::Rect {
-        rect: CanvasRect {
-            x: 48,
-            y: 56,
-            width: 384,
-            height: 48,
-        },
-        fill: Some(Color::rgb(230, 236, 245)),
-        stroke: None,
-        stroke_width: 0,
-    });
-    scene.primitives.push(CanvasPrimitive::Text {
-        pos: (72, 86),
-        text: "Welcome".to_owned(),
-        color: Color::rgb(20, 40, 90),
-        size: 22,
-    });
-    scene.primitives.push(CanvasPrimitive::Rect {
-        rect: CanvasRect {
-            x: 72,
-            y: 136,
-            width: 160,
-            height: 40,
-        },
-        fill: Some(Color::rgb(43, 108, 176)),
-        stroke: None,
-        stroke_width: 0,
-    });
-    scene.primitives.push(CanvasPrimitive::Text {
-        pos: (104, 162),
-        text: "Continue".to_owned(),
-        color: Color::rgb(255, 255, 255),
-        size: 16,
-    });
-    ui.set_canvas_scene(canvas, &scene)?;
+    #[cfg(feature = "widgets-canvas")]
+    {
+        let canvas = ui.create_with(WidgetKind::Canvas, |spec| {
+            spec.size = Some((480, 340));
+        })?;
+        attach(ui, viewport, canvas)?;
+        ui.set_min_size(canvas, 480, 340)?;
+        ui.set_flex_grow(canvas, 1.0)?;
+        let mut scene = CanvasScene::new(480.0, 340.0);
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 24,
+                y: 24,
+                width: 432,
+                height: 292,
+            },
+            fill: Some(Color::rgb(255, 255, 255)),
+            stroke: Some(Color::rgb(91, 112, 140)),
+            stroke_width: 1,
+        });
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 48,
+                y: 56,
+                width: 384,
+                height: 48,
+            },
+            fill: Some(Color::rgb(230, 236, 245)),
+            stroke: None,
+            stroke_width: 0,
+        });
+        scene.primitives.push(CanvasPrimitive::Text {
+            pos: (72, 86),
+            text: "Welcome".to_owned(),
+            color: Color::rgb(20, 40, 90),
+            size: 22,
+        });
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 72,
+                y: 136,
+                width: 160,
+                height: 40,
+            },
+            fill: Some(Color::rgb(43, 108, 176)),
+            stroke: None,
+            stroke_width: 0,
+        });
+        scene.primitives.push(CanvasPrimitive::Text {
+            pos: (104, 162),
+            text: "Continue".to_owned(),
+            color: Color::rgb(255, 255, 255),
+            size: 16,
+        });
+        ui.set_canvas_scene(canvas, &scene)?;
+    }
+    #[cfg(not(feature = "widgets-canvas"))]
+    {
+        let placeholder = child(
+            ui,
+            viewport,
+            WidgetKind::Label,
+            Some("[WYSIWYG design canvas requires the widgets-canvas feature]"),
+        )?;
+        ui.set_min_size(placeholder, 480, 340)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+    }
     child(
         ui,
         center,
@@ -2963,9 +2993,23 @@ fn scene_gpu_paint<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     // The Web backend has no Vulkan/Metal surface; its diagnostic policy
     // mounts the shared labeled `VulkanCanvas — unsupported on Web lane`
     // placeholder (contract §8.3) rather than a fake viewport.
-    let canvas = child(ui, root, WidgetKind::VulkanCanvas, None)?;
-    ui.set_min_size(canvas, 900, 500)?;
-    ui.set_flex_grow(canvas, 1.0)?;
+    #[cfg(feature = "widgets-canvas")]
+    {
+        let canvas = child(ui, root, WidgetKind::VulkanCanvas, None)?;
+        ui.set_min_size(canvas, 900, 500)?;
+        ui.set_flex_grow(canvas, 1.0)?;
+    }
+    #[cfg(not(feature = "widgets-canvas"))]
+    {
+        let placeholder = child(
+            ui,
+            root,
+            WidgetKind::Label,
+            Some("[GPU canvas requires the widgets-canvas feature]"),
+        )?;
+        ui.set_min_size(placeholder, 900, 500)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+    }
     // Do not paint a dark surface behind the placeholder: the shared
     // placeholder owns its own light, labeled frame and the capability title
     // must stay legible against it (contract §8.1).
@@ -3746,8 +3790,21 @@ fn scene_list_view<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_metal_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, container) = frame(ui, title_for("gui_widget_metal_canvas").unwrap(), None)?;
-    let canvas = ui.create(WidgetKind::MetalCanvas, None)?;
-    attach(ui, container, canvas)?;
+    #[cfg(feature = "widgets-canvas")]
+    {
+        let canvas = ui.create(WidgetKind::MetalCanvas, None)?;
+        attach(ui, container, canvas)?;
+    }
+    #[cfg(not(feature = "widgets-canvas"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[MetalCanvas widget requires the widgets-canvas feature]"),
+        )?;
+        ui.set_min_size(placeholder, 200, 100)?;
+    }
     Ok(window)
 }
 
@@ -4093,9 +4150,23 @@ fn scene_tree_view<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_vulkan_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, container) = frame(ui, title_for("gui_widget_vulkan_canvas").unwrap(), Some((960, 640)))?;
-    let canvas = ui.create(WidgetKind::VulkanCanvas, None)?;
-    ui.set_flex_grow(canvas, 1.0)?;
-    attach(ui, container, canvas)?;
+    #[cfg(feature = "widgets-canvas")]
+    {
+        let canvas = ui.create(WidgetKind::VulkanCanvas, None)?;
+        ui.set_flex_grow(canvas, 1.0)?;
+        attach(ui, container, canvas)?;
+    }
+    #[cfg(not(feature = "widgets-canvas"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[VulkanCanvas widget requires the widgets-canvas feature]"),
+        )?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 

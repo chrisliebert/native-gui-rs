@@ -2,6 +2,7 @@
 #![warn(unsafe_op_in_unsafe_fn)]
 
 use std::cell::{Cell, Ref, RefCell};
+#[cfg(feature = "widgets-canvas")]
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::mem::{size_of, ManuallyDrop};
@@ -18,6 +19,7 @@ use windows::Win32::Graphics::Dwm::{
     DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS,
     DWMWA_USE_IMMERSIVE_DARK_MODE,
 };
+#[allow(unused_imports)]
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC,
     CreateDIBSection, CreateFontIndirectW, CreateFontW, CreatePen, CreateSolidBrush, DeleteDC,
@@ -174,9 +176,11 @@ use native_gui_core::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOr
 use native_gui_core::windowing::{
     Stacking, WindowCapabilities, WindowOptions, WindowPlacement, WindowRole, WindowShape,
 };
+#[cfg(feature = "widgets-canvas")]
+use native_gui_core::CanvasPrimitive;
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
-    CalendarSelectionMode, CanvasPrimitive, CanvasScene, CanvasSurface, Color, ColorDialogData,
+    CalendarSelectionMode, CanvasScene, CanvasSurface, Color, ColorDialogData,
     ColumnSpec, ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects,
     FontWeight, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, PopupDismissReason, Rgba,
     RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy, TrayIconId,
@@ -2061,6 +2065,7 @@ impl Win32Backend {
             WidgetKind::TextInput => (240, 32),
             WidgetKind::TextArea => (320, 160),
             WidgetKind::RichText => (320, 160),
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => (640, 480),
             WidgetKind::Checkbox => (160, 28),
             WidgetKind::ComboBox => (200, 32),
@@ -2068,6 +2073,7 @@ impl Win32Backend {
             WidgetKind::DataList => (320, 200),
             WidgetKind::DataGrid => (420, 240),
             WidgetKind::Container => (0, 0),
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => (640, 480),
             WidgetKind::ColorDialog => (220, 36),
             WidgetKind::FontDialog => (220, 36),
@@ -2751,6 +2757,7 @@ unsafe extern "system" fn window_proc(
         const WM_DESTROY: u32 = 0x0002;
         const WM_SETFOCUS: u32 = 0x0007;
         const WM_KILLFOCUS: u32 = 0x0008;
+        #[allow(dead_code)]
         const WM_PAINT: u32 = 0x000F;
         const WM_ERASEBKGND: u32 = 0x0014;
         const WM_CTLCOLORBTN: u32 = 0x0135;
@@ -3267,6 +3274,7 @@ unsafe extern "system" fn window_proc(
             }
         }
 
+        #[cfg(feature = "widgets-canvas")]
         if msg == WM_PAINT {
             // Canvas widgets replay their raster surface (PA-101a) and/or their
             // stored scene; both are attached as window properties by
@@ -3313,18 +3321,21 @@ unsafe extern "system" fn window_proc(
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SURFACE_COLOR"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_BORDER_COLOR"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DARK_MODE"));
-            // Release the canvas scene attached by `set_canvas_scene`.
-            let scene_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"));
-            if !scene_prop.0.is_null() {
-                drop(Box::from_raw(scene_prop.0 as *mut CanvasScene));
+            #[cfg(feature = "widgets-canvas")]
+            {
+                // Release the canvas scene attached by `set_canvas_scene`.
+                let scene_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"));
+                if !scene_prop.0.is_null() {
+                    drop(Box::from_raw(scene_prop.0 as *mut CanvasScene));
+                }
+                // Release the raster surface attached by `set_canvas_surface`.
+                let surface_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SURFACE"));
+                if !surface_prop.0.is_null() {
+                    drop(Box::from_raw(surface_prop.0 as *mut CanvasSurfaceProp));
+                }
+                // The demo-cube flag carries no allocation of its own.
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE"));
             }
-            // Release the raster surface attached by `set_canvas_surface`.
-            let surface_prop = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SURFACE"));
-            if !surface_prop.0.is_null() {
-                drop(Box::from_raw(surface_prop.0 as *mut CanvasSurfaceProp));
-            }
-            // The demo-cube flag carries no allocation of its own.
-            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE"));
             // Release the toolbar tooltip table attached by `apply_toolbar_items`.
             let tips_prop = GetPropW(hwnd, w!("NATIVE_GUI_TOOLBAR_TIPS"));
             if !tips_prop.0.is_null() {
@@ -3367,12 +3378,15 @@ struct A11ySnapshot {
 /// other kind is a standard control, which receives the accessibility
 /// subclass installed by `create_widget` (B-221) instead.
 fn backend_owned_window(kind: WidgetKind) -> bool {
+    #[cfg(feature = "widgets-canvas")]
+    if kind == WidgetKind::Canvas {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Window
             | WidgetKind::Container
             | WidgetKind::SplitPane
-            | WidgetKind::Canvas
             | WidgetKind::DataGrid
     )
 }
@@ -3497,6 +3511,7 @@ unsafe extern "system" fn control_subclass_proc(
     // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
     unsafe {
         const WM_DESTROY: u32 = 0x0002;
+        #[allow(dead_code)]
         const WM_PAINT: u32 = 0x000F;
         const WM_SETFOCUS: u32 = 0x0007;
         const WM_KILLFOCUS: u32 = 0x0008;
@@ -3654,6 +3669,7 @@ unsafe extern "system" fn control_subclass_proc(
             drop_ime_result(hwnd);
         }
 
+        #[cfg(feature = "widgets-canvas")]
         if msg == WM_PAINT {
             // `VulkanCanvas` is a standard STATIC control, so its own paint would
             // erase the built-in demo cube; when the window carries the flag,
@@ -5082,6 +5098,7 @@ unsafe fn scroll_grid_row_into_view(hwnd: HWND, row: usize) {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Raw `CanvasScene` pointer for `hwnd`, when the window carries one
 /// (DEFENSE-007b canvas item providers read the scene through it).
 unsafe fn canvas_scene_ptr(hwnd: HWND) -> Option<*const CanvasScene> {
@@ -5096,11 +5113,13 @@ unsafe fn canvas_scene_ptr(hwnd: HWND) -> Option<*const CanvasScene> {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 unsafe fn canvas_primitive_count(hwnd: HWND) -> usize {
     // SAFETY: NATIVE_GUI_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
     unsafe { canvas_scene_ptr(hwnd).map_or(0, |ptr| (*ptr).primitives.len()) }
 }
 
+#[cfg(feature = "widgets-canvas")]
 unsafe fn canvas_primitive_name(hwnd: HWND, index: usize) -> String {
     // SAFETY: NATIVE_GUI_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
     unsafe {
@@ -5130,6 +5149,7 @@ unsafe fn canvas_primitive_name(hwnd: HWND, index: usize) -> String {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 unsafe fn canvas_primitive_control_type(hwnd: HWND, index: usize) -> UIA_CONTROLTYPE_ID {
     // SAFETY: The provider HWND is valid for this UIA callback and the returned host provider is an owned COM interface reference.
     unsafe {
@@ -5146,6 +5166,7 @@ unsafe fn canvas_primitive_control_type(hwnd: HWND, index: usize) -> UIA_CONTROL
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 unsafe fn canvas_primitive_bounds(hwnd: HWND, index: usize) -> Option<(i32, i32, i32, i32)> {
     // SAFETY: NATIVE_GUI_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
     unsafe {
@@ -5176,6 +5197,7 @@ unsafe fn canvas_primitive_bounds(hwnd: HWND, index: usize) -> Option<(i32, i32,
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 unsafe fn canvas_primitive_screen_rect(hwnd: HWND, index: usize) -> Option<RECT> {
     // SAFETY: The live canvas HWND owns its scene snapshot; primitive indexes are checked against the scene and geometry is copied by value before provider/message storage is reused.
     unsafe {
@@ -5191,6 +5213,7 @@ unsafe fn canvas_primitive_screen_rect(hwnd: HWND, index: usize) -> Option<RECT>
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 unsafe fn canvas_primitive_at_point(hwnd: HWND, x: i32, y: i32) -> Option<usize> {
     // SAFETY: NATIVE_GUI_CANVAS_SCENE stores the backend-owned scene for this live HWND; primitive indexes are bounds-checked and the scene borrow stays within the UI-thread call.
     unsafe {
@@ -5214,6 +5237,7 @@ impl NativeGuiUiaProvider {
     }
 
     /// The UIA fragment for one `Canvas` primitive.
+    #[cfg(feature = "widgets-canvas")]
     fn canvas_fragment(&self, index: usize) -> IRawElementProviderFragment {
         NativeGuiUiaCanvasPrimitive::new(self.handle(), index).into()
     }
@@ -5227,6 +5251,7 @@ impl IRawElementProviderFragment_Impl for NativeGuiUiaProvider_Impl {
     ) -> windows::core::Result<IRawElementProviderFragment> {
         let hwnd = self.handle();
         if direction == NavigateDirection_FirstChild {
+            #[cfg(feature = "widgets-canvas")]
             if
             // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
             unsafe { canvas_primitive_count(hwnd) } > 0 {
@@ -5240,11 +5265,14 @@ impl IRawElementProviderFragment_Impl for NativeGuiUiaProvider_Impl {
             return uia_null_interface();
         }
         if direction == NavigateDirection_LastChild {
-            let canvas_count =
-            // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
-            unsafe { canvas_primitive_count(hwnd) };
-            if canvas_count > 0 {
-                return Ok(self.canvas_fragment(canvas_count - 1));
+            #[cfg(feature = "widgets-canvas")]
+            {
+                let canvas_count =
+                // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
+                unsafe { canvas_primitive_count(hwnd) };
+                if canvas_count > 0 {
+                    return Ok(self.canvas_fragment(canvas_count - 1));
+                }
             }
             let count =
             // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
@@ -5303,6 +5331,7 @@ impl IRawElementProviderFragmentRoot_Impl for NativeGuiUiaProvider_Impl {
         let _ =
         // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
         unsafe { ScreenToClient(hwnd, &mut point) };
+        #[cfg(feature = "widgets-canvas")]
         if let Some(index) =
             // SAFETY: The live provider/interface reference is held through this synchronous COM/UIA call; ABI outputs are initialized locally, returned interfaces use reference-counted ownership, and model-derived indexes are checked.
             unsafe { canvas_primitive_at_point(hwnd, point.x, point.y) }
@@ -5654,6 +5683,7 @@ impl IScrollItemProvider_Impl for NativeGuiUiaGridRow_Impl {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// UIA element provider for one `Canvas` primitive (DEFENSE-007b, part b): the
 /// primitive appears as a virtual fragment under the canvas element, announces
 /// its name and control type, and serves bounding rect and fragment navigation.
@@ -5663,6 +5693,7 @@ struct NativeGuiUiaCanvasPrimitive {
     index: usize,
 }
 
+#[cfg(feature = "widgets-canvas")]
 impl NativeGuiUiaCanvasPrimitive {
     fn new(canvas: HWND, index: usize) -> Self {
         Self {
@@ -5685,6 +5716,7 @@ impl NativeGuiUiaCanvasPrimitive {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 #[allow(non_snake_case)]
 impl IRawElementProviderSimple_Impl for NativeGuiUiaCanvasPrimitive_Impl {
     fn ProviderOptions(&self) -> windows::core::Result<ProviderOptions> {
@@ -5740,6 +5772,7 @@ impl IRawElementProviderSimple_Impl for NativeGuiUiaCanvasPrimitive_Impl {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 #[allow(non_snake_case)]
 impl IRawElementProviderFragment_Impl for NativeGuiUiaCanvasPrimitive_Impl {
     fn Navigate(
@@ -6509,6 +6542,7 @@ impl Backend for Win32Backend {
                         480,
                     )
                 }
+                #[cfg(feature = "widgets-canvas")]
                 WidgetKind::VulkanCanvas => (
                     w!("STATIC"),
                     WS_CHILD | WS_VISIBLE | WS_BORDER,
@@ -6571,6 +6605,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-canvas")]
                 WidgetKind::Canvas => (
                     PCWSTR(self.class_name.as_ptr()),
                     WS_CHILD | WS_VISIBLE | WS_TABSTOP,
@@ -6850,6 +6885,7 @@ impl Backend for Win32Backend {
                 let _ = self.set_value(spec.id, value);
             }
 
+            #[cfg(feature = "widgets-canvas")]
             if spec.kind == WidgetKind::Canvas {
                 // Seed from a declarative spec so the first paint already has
                 // the scene and surface; `set_canvas_scene`/`set_canvas_surface`
@@ -9634,29 +9670,37 @@ impl Backend for Win32Backend {
     }
 
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        widget.ensure_property(WidgetProperty::DrawDemoCube)?;
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            widget.ensure_property(WidgetProperty::DrawDemoCube)?;
 
-        self.demo_cube_widgets.insert(widget_id);
+            self.demo_cube_widgets.insert(widget_id);
 
-        // SAFETY: The target HWND is live and position values are scalar coordinates supplied by validated app geometry.
-        unsafe {
-            // Remember the cube as a window property so `WM_PAINT` replays
-            // it; the immediate draw below is wiped by the next paint of the
-            // canvas class background (B-457). The value is a presence marker
-            // only (both checks test `GetPropW(..).0.is_null()`), so store the
-            // real handle instead of a fabricated pointer (B-347 pattern).
-            let _ = SetPropW(
-                widget.hwnd,
-                w!("NATIVE_GUI_DEMO_CUBE"),
-                Some(HANDLE(widget.hwnd.0)),
-            );
-            draw_colored_cube_gdi(widget.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
-            let _ = InvalidateRect(Some(widget.hwnd), None, false);
+            // SAFETY: The target HWND is live and position values are scalar coordinates supplied by validated app geometry.
+            unsafe {
+                // Remember the cube as a window property so `WM_PAINT` replays
+                // it; the immediate draw below is wiped by the next paint of the
+                // canvas class background (B-457). The value is a presence marker
+                // only (both checks test `GetPropW(..).0.is_null()`), so store the
+                // real handle instead of a fabricated pointer (B-347 pattern).
+                let _ = SetPropW(
+                    widget.hwnd,
+                    w!("NATIVE_GUI_DEMO_CUBE"),
+                    Some(HANDLE(widget.hwnd.0)),
+                );
+                draw_colored_cube_gdi(widget.hwnd).map_err(|e| GuiError::Backend(e.to_string()))?;
+                let _ = InvalidateRect(Some(widget.hwnd), None, false);
+            }
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget_id;
+            Err(GuiError::UnsupportedWidget("draw_demo_cube"))
+        }
     }
 
     fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
@@ -9766,40 +9810,49 @@ impl Backend for Win32Backend {
     }
 
     fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        widget.ensure_property(WidgetProperty::CanvasScene)?;
-        if scene
-            .primitives
-            .iter()
-            .any(|primitive| matches!(primitive, CanvasPrimitive::Image { .. }))
+        #[cfg(feature = "widgets-canvas")]
         {
-            // GDI cannot decode image files; report the gap instead of
-            // silently skipping the primitive (typed canvas images are owned
-            // by the drawing epic, B-125).
-            return Err(GuiError::UnsupportedWidget("canvas_image"));
-        }
-        let hwnd = widget.hwnd;
-        self.canvas_scenes.insert(widget_id, scene.clone());
-
-        // SAFETY: The live HWND's NATIVE_GUI_CANVAS_SCENE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-        unsafe {
-            // The native window owns the painted scene through a property so
-            // `window_proc` can replay it during `WM_PAINT`.
-            let existing = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"));
-            if !existing.0.is_null() {
-                drop(Box::from_raw(existing.0 as *mut CanvasScene));
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            widget.ensure_property(WidgetProperty::CanvasScene)?;
+            if scene
+                .primitives
+                .iter()
+                .any(|primitive| matches!(primitive, CanvasPrimitive::Image { .. }))
+            {
+                // GDI cannot decode image files; report the gap instead of
+                // silently skipping the primitive (typed canvas images are owned
+                // by the drawing epic, B-125).
+                return Err(GuiError::UnsupportedWidget("canvas_image"));
             }
-            let boxed = Box::into_raw(Box::new(scene.clone()));
-            let _ = SetPropW(
-                hwnd,
-                w!("NATIVE_GUI_CANVAS_SCENE"),
-                Some(HANDLE(boxed as *mut _)),
-            );
-            let _ = InvalidateRect(Some(hwnd), None, true);
+            let hwnd = widget.hwnd;
+            self.canvas_scenes.insert(widget_id, scene.clone());
+
+            // SAFETY: The live HWND's NATIVE_GUI_CANVAS_SCENE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+            unsafe {
+                // The native window owns the painted scene through a property so
+                // `window_proc` can replay it during `WM_PAINT`.
+                let existing = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SCENE"));
+                if !existing.0.is_null() {
+                    drop(Box::from_raw(existing.0 as *mut CanvasScene));
+                }
+                let boxed = Box::into_raw(Box::new(scene.clone()));
+                let _ = SetPropW(
+                    hwnd,
+                    w!("NATIVE_GUI_CANVAS_SCENE"),
+                    Some(HANDLE(boxed as *mut _)),
+                );
+                let _ = InvalidateRect(Some(hwnd), None, true);
+            }
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget_id;
+            let _ = scene;
+            Err(GuiError::UnsupportedWidget("set_canvas_scene"))
+        }
     }
 
     fn set_canvas_surface(
@@ -9807,30 +9860,39 @@ impl Backend for Win32Backend {
         widget_id: WidgetId,
         surface: &CanvasSurface,
     ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-        widget.ensure_property(WidgetProperty::CanvasSurface)?;
-        let hwnd = widget.hwnd;
-        self.canvas_surfaces.insert(widget_id, surface.clone());
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let Some(widget) = self.widgets.get(&widget_id) else {
+                return Err(GuiError::WidgetNotFound(widget_id.0));
+            };
+            widget.ensure_property(WidgetProperty::CanvasSurface)?;
+            let hwnd = widget.hwnd;
+            self.canvas_surfaces.insert(widget_id, surface.clone());
 
-        // SAFETY: The live HWND's NATIVE_GUI_CANVAS_SURFACE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
-        unsafe {
-            // The native window owns the display bitmap through a property so
-            // `window_proc` can blit it during `WM_PAINT`.
-            let existing = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SURFACE"));
-            if !existing.0.is_null() {
-                drop(Box::from_raw(existing.0 as *mut CanvasSurfaceProp));
+            // SAFETY: The live HWND's NATIVE_GUI_CANVAS_SURFACE property is backend-installed state; its opaque value is null-checked before interpretation and remains tied to that window's lifetime.
+            unsafe {
+                // The native window owns the display bitmap through a property so
+                // `window_proc` can blit it during `WM_PAINT`.
+                let existing = GetPropW(hwnd, w!("NATIVE_GUI_CANVAS_SURFACE"));
+                if !existing.0.is_null() {
+                    drop(Box::from_raw(existing.0 as *mut CanvasSurfaceProp));
+                }
+                let boxed = Box::into_raw(Box::new(CanvasSurfaceProp::new(surface)));
+                let _ = SetPropW(
+                    hwnd,
+                    w!("NATIVE_GUI_CANVAS_SURFACE"),
+                    Some(HANDLE(boxed as *mut _)),
+                );
+                let _ = InvalidateRect(Some(hwnd), None, true);
             }
-            let boxed = Box::into_raw(Box::new(CanvasSurfaceProp::new(surface)));
-            let _ = SetPropW(
-                hwnd,
-                w!("NATIVE_GUI_CANVAS_SURFACE"),
-                Some(HANDLE(boxed as *mut _)),
-            );
-            let _ = InvalidateRect(Some(hwnd), None, true);
+            Ok(())
         }
-        Ok(())
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget_id;
+            let _ = surface;
+            Err(GuiError::UnsupportedWidget("set_canvas_surface"))
+        }
     }
 
     fn reparent(&mut self, widget_id: WidgetId, new_parent: WidgetId) -> GuiResult<()> {
@@ -9875,12 +9937,15 @@ impl Backend for Win32Backend {
             }
         }
 
-        let demo_widgets: Vec<WidgetId> = self.demo_cube_widgets.iter().copied().collect();
-        for demo_id in demo_widgets {
-            if let Some(native) = self.widgets.get(&demo_id) {
-                // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
-                unsafe {
-                    let _ = draw_colored_cube_gdi(native.hwnd);
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let demo_widgets: Vec<WidgetId> = self.demo_cube_widgets.iter().copied().collect();
+            for demo_id in demo_widgets {
+                if let Some(native) = self.widgets.get(&demo_id) {
+                    // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
+                    unsafe {
+                        let _ = draw_colored_cube_gdi(native.hwnd);
+                    }
                 }
             }
         }
@@ -11731,6 +11796,7 @@ unsafe fn set_data_grid_rows(hwnd: HWND, rows: &[Vec<String>]) -> windows::core:
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 unsafe fn draw_colored_cube_gdi(hwnd: HWND) -> windows::core::Result<()> {
     // SAFETY: Bitmap/DC/image handles remain live for this GDI operation; dimensions bound pixel storage and each acquired or selected object is restored/released on the matching path.
     unsafe {
@@ -11746,6 +11812,7 @@ unsafe fn draw_colored_cube_gdi(hwnd: HWND) -> windows::core::Result<()> {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Draws the built-in colored cube into `hdc` for a `width` x `height`
 /// canvas: six painter-sorted polygon faces around the canvas centre.
 /// Shared by the immediate `draw_demo_cube` call and the `WM_PAINT` replay.
@@ -12429,6 +12496,7 @@ unsafe fn apply_immersive_dark_title_bar(hwnd: HWND, dark: bool) {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Display form of a `CanvasSurface` for GDI: BGRA rows with alpha
 /// composited over white, because `StretchDIBits` ignores the alpha channel.
 struct CanvasSurfaceProp {
@@ -12437,6 +12505,7 @@ struct CanvasSurfaceProp {
     dib: Vec<u8>,
 }
 
+#[cfg(feature = "widgets-canvas")]
 impl CanvasSurfaceProp {
     fn new(surface: &CanvasSurface) -> Self {
         let mut dib = Vec::with_capacity(surface.pixels().len());
@@ -12457,6 +12526,7 @@ impl CanvasSurfaceProp {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Blits the composited surface into `hdc` at 1:1. Called from `WM_PAINT` for
 /// windows carrying the `NATIVE_GUI_CANVAS_SURFACE` property.
 unsafe fn paint_canvas_surface(hdc: HDC, surface: &CanvasSurfaceProp) {
@@ -12492,6 +12562,7 @@ unsafe fn paint_canvas_surface(hdc: HDC, surface: &CanvasSurfaceProp) {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
 /// Replays a `CanvasScene` into `hdc` with GDI, in top-left scene
 /// coordinates. Called from `window_proc`'s `WM_PAINT` handling for windows
 /// carrying the `NATIVE_GUI_CANVAS_SCENE` property (see `set_canvas_scene`).
@@ -13554,7 +13625,14 @@ impl Win32Backend {
                 WM_BRIDGED_POINTER_DOWN | WM_BRIDGED_POINTER_MOVE | WM_BRIDGED_POINTER_UP
             ) {
                 let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
-                if native.kind != WidgetKind::Canvas {
+                #[cfg(feature = "widgets-canvas")]
+                let is_canvas = native.kind == WidgetKind::Canvas;
+                #[cfg(not(feature = "widgets-canvas"))]
+                let is_canvas = {
+                    let _ = native;
+                    false
+                };
+                if !is_canvas {
                     return None;
                 }
                 let x = (msg.lParam.0 as u32 & 0xFFFF) as i16 as f32;
@@ -13993,6 +14071,7 @@ impl Win32Backend {
                     uia_notify_value_changed(source_hwnd, None, value);
                     Some(UiEvent::ValueChanged { widget_id, value })
                 }
+                #[cfg(feature = "widgets-canvas")]
                 WidgetKind::VulkanCanvas => None,
                 WidgetKind::ComboBox if notification_code == CBN_SELCHANGE => {
                     const CB_GETCURSEL: u32 = 0x0147;
@@ -15544,6 +15623,7 @@ unsafe extern "system" fn data_grid_window_proc(
 ) -> LRESULT {
     // SAFETY: Windows supplies this system-ABI callback for the active window/message dispatch; message structures are borrowed only for that call and payload pointers are used only in matching message branches.
     unsafe {
+        #[allow(dead_code)]
         const WM_PAINT: u32 = 0x000F;
         const WM_DESTROY: u32 = 0x0002;
         const WM_VSCROLL: u32 = 0x0115;
@@ -16590,7 +16670,9 @@ pub(crate) unsafe fn capture_hwnd_rgba(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui_core::{CanvasRect, Ui};
+    #[cfg(feature = "widgets-canvas")]
+    use native_gui_core::CanvasRect;
+    use native_gui_core::Ui;
 
     #[test]
     fn embedded_nul_is_rejected_before_native_encode() {
@@ -18332,6 +18414,7 @@ mod tests {
     /// queries with the shared CAP-001 metadata, and standard controls report
     /// the typed capability error instead of a silent no-op.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn accessible_object_exposes_shared_metadata() {
         let _guard = native_test_guard();
         let initialized =
@@ -18560,6 +18643,7 @@ mod tests {
     /// mapped control type, and live state, while every property the
     /// provider does not model keeps answering from the host provider.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn uia_root_provider_serves_backend_owned_classes() {
         use windows::Win32::UI::Accessibility::{
             CUIAutomation, IUIAutomation, UIA_InvokePatternId,
@@ -19029,6 +19113,7 @@ mod tests {
     /// Each primitive announces its name, control type, automation id, and
     /// bounding rectangle to a real `CUIAutomation` client.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn uia_canvas_serves_primitives_as_fragments() {
         use windows::Win32::UI::Accessibility::{
             CUIAutomation, IUIAutomation, TreeScope_Children, UIA_PaneControlTypeId,
@@ -20234,7 +20319,8 @@ mod tests {
         };
         use std::cell::{Cell as StdCell, RefCell};
         use std::rc::Rc;
-        use windows::Win32::Graphics::Gdi::{InvalidateRect, UpdateWindow};
+        #[allow(unused_imports)]
+use windows::Win32::Graphics::Gdi::{InvalidateRect, UpdateWindow};
 
         /// A windowed model wrapped so the test can observe the band calls a
         /// backend makes through the `dyn DataGridModel` it holds.
@@ -20612,6 +20698,7 @@ mod tests {
     /// never surface as text; and surrogate pairs are joined into one
     /// non-BMP `Char`.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn keyboard_text_input_follows_the_ordering_contract() {
         let _guard = native_test_guard();
         const WM_KEYDOWN: u32 = 0x0100;
@@ -20947,6 +21034,7 @@ mod tests {
     /// exactly once. Non-empty preedits need a live IME, so only the
     /// lifecycle is asserted here; a real IME run stays a manual/CI step.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn ime_composition_lifecycle_reports_preedit_and_end() {
         let _guard = native_test_guard();
         const WM_IME_STARTCOMPOSITION: u32 = 0x010D;
@@ -21916,7 +22004,8 @@ mod tests {
     #[test]
     fn gdi_exhaustion_surfaces_as_typed_errors_and_recovers() {
         let _guard = native_test_guard();
-        use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
+        #[allow(unused_imports)]
+use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
 
         /// Releases the flooding brushes even if an assertion unwinds.
         struct GdiFlood(Vec<HBRUSH>);
@@ -23570,6 +23659,7 @@ mod tests {
     /// under `target/canvas-evidence/win32/`, and asserts the scene colors
     /// per stage so a stored scene can never pass as render evidence.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn canvas_paint_evidence_captures_show_replace_invalidate_resize() {
         let _guard = native_test_guard();
         use windows::Win32::Graphics::Gdi::UpdateWindow;
@@ -23732,9 +23822,11 @@ mod tests {
     /// composited RGBA buffer into the canvas window and the retained scene
     /// draws on top of it.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn canvas_surface_paints_pixels_and_scene_overlays() {
         let _guard = native_test_guard();
-        use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
+        #[allow(unused_imports)]
+use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
         let backend = Win32Backend::new("NativeGuiSurfaceSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -23803,7 +23895,8 @@ mod tests {
     #[test]
     fn themed_window_direct_static_borrows_the_window_brush() {
         let _guard = native_test_guard();
-        use windows::Win32::Graphics::Gdi::{GetBkColor, GetPixel, UpdateWindow};
+        #[allow(unused_imports)]
+use windows::Win32::Graphics::Gdi::{GetBkColor, GetPixel, UpdateWindow};
         const WM_CTLCOLORSTATIC: u32 = 0x0138;
 
         let backend = Win32Backend::new("NativeGuiThemeStaticSmoke").expect("backend");
@@ -23917,7 +24010,8 @@ mod tests {
     #[test]
     fn background_color_paints_owner_draw_buttons() {
         let _guard = native_test_guard();
-        use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
+        #[allow(unused_imports)]
+use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
         let backend = Win32Backend::new("NativeGuiButtonPaintSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -23980,7 +24074,8 @@ mod tests {
     #[test]
     fn background_brush_swap_releases_the_previous_handle() {
         let _guard = native_test_guard();
-        use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
+        #[allow(unused_imports)]
+use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
 
         let backend = Win32Backend::new("NativeGuiBrushSwapSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -24034,9 +24129,11 @@ mod tests {
     /// window property, so a repaint after `draw_demo_cube` replays the cube
     /// instead of erasing it with the canvas class background.
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn demo_cube_survives_a_repaint() {
         let _guard = native_test_guard();
-        use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
+        #[allow(unused_imports)]
+use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
         let backend = Win32Backend::new("NativeGuiDemoCubeSmoke").expect("backend");
         let mut ui = Ui::new(backend);
