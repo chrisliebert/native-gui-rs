@@ -2200,6 +2200,10 @@ impl Backend for MockBackend {
     }
 
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
+        #[cfg(not(feature = "widgets-media"))]
+        if WidgetProperty::ImageSource.supports(spec.kind) {
+            return Err(GuiError::UnsupportedWidget("unsupported widget kind"));
+        }
         self.created.insert(spec.id, spec.clone());
         Ok(())
     }
@@ -3881,6 +3885,28 @@ impl native_gui_core::advanced::PropertyGridBackend for MockBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(feature = "widgets-media"))]
+    #[test]
+    fn image_kind_is_refused_when_core_media_is_enabled_without_mock_media() {
+        let image_kinds = native_gui_core::widgets::ALL_KINDS
+            .iter()
+            .copied()
+            .filter(|kind| WidgetProperty::ImageSource.supports(*kind))
+            .collect::<Vec<_>>();
+
+        let mut backend = MockBackend::default();
+        if let Some(kind) = image_kinds.first().copied() {
+            let spec = WidgetSpec::new(WidgetId(1), kind);
+            assert_eq!(
+                backend.create_widget(&spec),
+                Err(GuiError::UnsupportedWidget("unsupported widget kind"))
+            );
+            assert!(backend.created.is_empty());
+        } else {
+            assert!(WidgetProperty::ImageSource.applicable_kinds().is_empty());
+        }
+    }
 
     #[test]
     fn test_programmatic_setters_are_silent() {

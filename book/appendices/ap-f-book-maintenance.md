@@ -16,7 +16,7 @@ updating the book, or if you want to copy the pattern for your own project's doc
 | `book/meta/SOURCES.md` | Chapter → `crates/`/`examples/`/`docs/` mapping plus a high-traffic-file fan-out table |
 | `book/meta/polish-log.md` | Every revision pass: the 20-pass first-draft cadence and all later maintenance entries |
 | `.github/skills/book-update/SKILL.md` | The workflow an agent or contributor follows |
-| `scripts/build_book_pdf.py` | Compiles book Markdown (`SUMMARY.md`) into publication-grade styled PDF via headless browser DevTools Protocol |
+| `scripts/build_book_pdf.py` | Compiles book Markdown (`SUMMARY.md`) into a styled PDF via headless Chrome/Chromium `--print-to-pdf` |
 | `scripts/check_book.py` | Structure/skeleton/link/outline checker; `--pages` accounting, `--self-test` fixtures |
 | `scripts/check_book_samples.py` | Rust-fence inventory; compiles only explicit standalone samples, never inferred fragments |
 | `AGENTS.md` (Book convention) | Makes book maintenance a project requirement |
@@ -62,8 +62,12 @@ automated workspace hygiene gate. The fixture test
 Run `python scripts/build_book_pdf.py` to synthesize *The Native Contract* into a
 publication-grade, self-contained PDF (`book/the-native-contract.pdf`). The script
 walks `book/SUMMARY.md`, resolves chapter order and relative assets, embeds Pygments
-syntax highlighting and custom paged-media CSS (`book/theme/custom.css`), and drives
-headless Chromium or Microsoft Edge via the Chrome DevTools Protocol (`Page.printToPDF`).
+syntax highlighting and custom paged-media CSS (`book/theme/custom.css`), and prints
+with headless Chrome or Chromium (`google-chrome`, `google-chrome-stable`, `chromium`,
+`chromium-browser`, or `chrome`) or Microsoft Edge (`msedge`, `microsoft-edge`).
+Those browsers are invoked with `--print-to-pdf`, not the DevTools Protocol.
+A system `wkhtmltopdf` binary is the fallback. The PyPI package `wkhtmltopdf` is not
+that binary.
 
 Key options include:
 - `--keep-html`: Preserves the intermediate compiled HTML document for inspecting layout and typography.

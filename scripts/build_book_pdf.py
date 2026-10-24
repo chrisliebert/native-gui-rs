@@ -4,7 +4,9 @@ build_book_pdf.py — Build a publication-grade PDF of "The Native Contract".
 
 Compiles all sections from `book/SUMMARY.md` into a styled, unified publication
 document with syntax highlighting, illustrations, tables, and callouts, then
-renders it to PDF using headless Chrome/Edge or wkhtmltopdf with interactive bookmarks.
+renders it to PDF with headless Chrome/Chromium (`google-chrome`, `google-chrome-stable`,
+`chromium`, `chromium-browser`, or `chrome`), Microsoft Edge, or a system
+`wkhtmltopdf` binary. The PyPI package `wkhtmltopdf` is not that binary.
 
 Usage:
     python scripts/build_book_pdf.py [--output PATH] [--keep-html] [--engine ENGINE] [--open]
@@ -38,46 +40,101 @@ CUSTOM_CSS_PATH = BOOK_DIR / "theme" / "custom.css"
 DEFAULT_OUTPUT_PDF = BOOK_DIR / "the-native-contract.pdf"
 
 
+def _first_executable(candidates):
+    """Return the first candidate that exists and is executable."""
+    for candidate in candidates:
+        if candidate and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def print_missing_engine_help():
+    """Explain that a real browser or wkhtmltopdf binary is required."""
+    print("Error: No PDF rendering engine found.")
+    print("Need an executable named google-chrome, google-chrome-stable, chromium,")
+    print("chromium-browser, chrome, microsoft-edge, msedge, or wkhtmltopdf.")
+    print("`pip install wkhtmltopdf` does not install that executable.")
+    print("It is an old Python wrapper that still shells out to the missing binary.")
+    print()
+    if sys.platform.startswith("linux"):
+        print("On Linux, install one of:")
+        print("  Chromium:    sudo snap install chromium")
+        print("               or sudo apt install chromium-browser")
+        print("               (only if your distro still packages it)")
+        print("  Chrome:      Google Chrome (google-chrome-stable)")
+        print("  wkhtmltopdf: sudo apt install wkhtmltopdf")
+        print("               (only if your repos still ship it; many current")
+        print("               Debian and Ubuntu releases do not)")
+    elif sys.platform == "win32":
+        print("On Windows, install Google Chrome or Microsoft Edge,")
+        print("or add wkhtmltopdf.exe to PATH.")
+    elif sys.platform == "darwin":
+        print("On macOS, install Google Chrome or Microsoft Edge.")
+        print("A system wkhtmltopdf binary also works if one is still installed.")
+    else:
+        print("Install Google Chrome, Chromium, Microsoft Edge, or the wkhtmltopdf binary.")
+
+
 def find_pdf_engine(preferred_engine=None):
-    """Detect available PDF rendering engines (Chrome, Edge, wkhtmltopdf)."""
+    """Detect Chrome/Chromium, Edge, or a system wkhtmltopdf binary."""
     engines = []
 
-    # Common Windows paths for Chrome and Edge
-    chrome_paths = [
-        shutil.which("chrome"),
-        shutil.which("google-chrome"),
+    chrome_names = (
+        "google-chrome",
+        "google-chrome-stable",
+        "chromium",
+        "chromium-browser",
+        "chrome",
+    )
+    chrome_paths = [shutil.which(name) for name in chrome_names] + [
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
+        "/snap/bin/chromium",
+        "/opt/google/chrome/chrome",
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
     ]
-    edge_paths = [
-        shutil.which("msedge"),
-        shutil.which("edge"),
+    edge_names = (
+        "microsoft-edge",
+        "microsoft-edge-stable",
+        "msedge",
+        "edge",
+    )
+    edge_paths = [shutil.which(name) for name in edge_names] + [
+        "/usr/bin/microsoft-edge",
+        "/usr/bin/microsoft-edge-stable",
+        "/opt/microsoft/msedge/msedge",
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
     ]
     wkhtml_paths = [
         shutil.which("wkhtmltopdf"),
+        "/usr/bin/wkhtmltopdf",
+        "/usr/local/bin/wkhtmltopdf",
         r"C:\dev\bin\wkhtmltopdf.exe",
+        r"C:\Program Files\wkhtmltopdf\bin\wkhtmltopdf.exe",
     ]
 
-    for p in chrome_paths:
-        if p and os.path.isfile(p):
-            engines.append(("chrome", p))
-            break
-
-    for p in edge_paths:
-        if p and os.path.isfile(p):
-            engines.append(("edge", p))
-            break
-
-    for p in wkhtml_paths:
-        if p and os.path.isfile(p):
-            engines.append(("wkhtmltopdf", p))
-            break
+    chrome = _first_executable(chrome_paths)
+    if chrome:
+        engines.append(("chrome", chrome))
+    edge = _first_executable(edge_paths)
+    if edge:
+        engines.append(("edge", edge))
+    wkhtml = _first_executable(wkhtml_paths)
+    if wkhtml:
+        engines.append(("wkhtmltopdf", wkhtml))
 
     if preferred_engine:
+        # `--engine=chromium` uses the same --print-to-pdf path as Chrome.
+        target_engine = "chrome" if preferred_engine == "chromium" else preferred_engine
         for name, path in engines:
-            if name == preferred_engine:
+            if name == target_engine:
                 return name, path
         print(f"Warning: Preferred engine '{preferred_engine}' not found.")
 
@@ -888,13 +945,17 @@ def main():
     parser = argparse.ArgumentParser(description="Build The Native Contract book as a publication PDF.")
     parser.add_argument("-o", "--output", default=str(DEFAULT_OUTPUT_PDF), help="Output PDF file path")
     parser.add_argument("--keep-html", action="store_true", help="Keep the compiled intermediate HTML file")
-    parser.add_argument("--engine", choices=["chrome", "edge", "wkhtmltopdf"], help="Force specific PDF engine")
+    parser.add_argument("--engine", choices=["chrome", "chromium", "edge", "wkhtmltopdf"], help="Force specific PDF engine")
     parser.add_argument("--open", action="store_true", help="Open the generated PDF after building")
     args = parser.parse_args()
 
     engine_name, engine_path = find_pdf_engine(args.engine)
     if not engine_name:
-        print("Error: No suitable PDF rendering engine found (Chrome, Edge, or wkhtmltopdf).")
+        print("Error: No suitable PDF rendering engine found (Chrome, Chromium, Edge, or wkhtmltopdf).")
+        print("Note: 'pip install wkhtmltopdf' only installs a Python wrapper, not the system binary.")
+        print("To resolve, install a supported engine:")
+        print("  - Chromium / Chrome: sudo apt install chromium-browser (or snap install chromium)")
+        print("  - wkhtmltopdf:       sudo apt install wkhtmltopdf")
         sys.exit(1)
 
     print(f"Selected PDF Engine: {engine_name} ({engine_path})")

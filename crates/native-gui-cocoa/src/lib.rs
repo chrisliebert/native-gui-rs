@@ -10172,6 +10172,10 @@ impl Backend for MacosBackend {
     type NativeHandle = VulkanCanvasHandle;
 
     fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
+        #[cfg(not(feature = "widgets-media"))]
+        if WidgetProperty::ImageSource.supports(spec.kind) {
+            return Err(GuiError::UnsupportedWidget("unsupported widget kind"));
+        }
         if self.widgets.contains_key(&spec.id) {
             return Err(GuiError::Backend(format!(
                 "macOS backend: widget {} already exists",
