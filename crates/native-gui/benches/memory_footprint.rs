@@ -16,6 +16,7 @@ struct CountingAllocator;
 
 static LIVE_BYTES: AtomicUsize = AtomicUsize::new(0);
 
+// SAFETY: CountingAllocator forwards all allocations to the standard System allocator, tracking live bytes in atomic counters without modifying allocated memory.
 unsafe impl GlobalAlloc for CountingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let ptr = System.alloc(layout);

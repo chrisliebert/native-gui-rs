@@ -245,6 +245,7 @@ fn accessibility_attribute_propagation_contract(ui: &mut Ui<MacosBackend>) {
         .expect("set_accessible_description link");
 
     // 2. Validate live AppKit properties match WidgetSpec
+    // SAFETY: Querying NSApplication and its windows array via ObjC runtime msg_send on the main test thread is safe with initialized AppKit.
     unsafe {
         let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
         let windows: *mut AnyObject = msg_send![app, windows];
@@ -414,6 +415,7 @@ fn accessibility_attribute_propagation_contract(ui: &mut Ui<MacosBackend>) {
     ui.set_accessible_description(creation_button, "Dismisses the active modal sheet")
         .expect("update description");
 
+    // SAFETY: Querying NSApplication and traversing target window views via ObjC runtime msg_send on the main test thread is safe with initialized AppKit.
     unsafe {
         let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
         let windows: *mut AnyObject = msg_send![app, windows];
