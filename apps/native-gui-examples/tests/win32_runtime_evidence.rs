@@ -246,6 +246,7 @@ mod win32_evidence {
 
         std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(100));
+            // SAFETY: Posting WM_CLOSE to a valid HWND located via FindWindowW is thread-safe on Windows.
             unsafe {
                 use windows::core::w;
                 use windows::Win32::Foundation::{LPARAM, WPARAM};
