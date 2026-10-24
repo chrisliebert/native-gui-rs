@@ -316,6 +316,8 @@ pub struct WebBackend {
     widget_theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
     /// B-1213: last theme applied through `set_theme`/`set_theme_mode`.
     theme: Option<Theme>,
+    /// B-1312: checked state tracking for Checkbox and RadioButton.
+    checked_states: HashMap<WidgetId, bool>,
     tabs_children: HashMap<WidgetId, Vec<WidgetId>>,
     tabs_headers: HashMap<WidgetId, web_sys::HtmlElement>,
     tabs_contents: HashMap<WidgetId, web_sys::HtmlElement>,
@@ -371,6 +373,7 @@ impl WebBackend {
             text_completion: HashMap::new(),
             widget_theme_overrides: HashMap::new(),
             theme: None,
+            checked_states: HashMap::new(),
             tabs_children: HashMap::new(),
             tabs_headers: HashMap::new(),
             tabs_contents: HashMap::new(),
@@ -439,6 +442,11 @@ impl WebBackend {
     /// Returns text associated with a widget, if any.
     pub fn widget_text(&self, widget_id: WidgetId) -> Option<&str> {
         self.texts.get(&widget_id).map(|s| s.as_str())
+    }
+
+    /// Returns the live or recorded checked state of a checkbox or radio button (B-1312).
+    pub fn is_checked(&self, widget_id: WidgetId) -> Option<bool> {
+        self.checked_states.get(&widget_id).copied()
     }
 
     /// Returns the recorded layout bounds `(x, y, width, height)` for a widget.
@@ -1512,15 +1520,38 @@ impl Backend for WebBackend {
                 html_el
             }
             WidgetKind::Checkbox => {
-                let el = document.create_element("input").map_err(|e| {
-                    GuiError::Backend(format!("create_element checkbox failed: {:?}", e))
+                let label_el = document.create_element("label").map_err(|e| {
+                    GuiError::Backend(format!("create_element label failed: {:?}", e))
                 })?;
-                el.set_class_name("ng-checkbox");
-                let _ = el.set_attribute("type", "checkbox");
-                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                label_el.set_class_name("ng-checkbox");
+                let input_el = document.create_element("input").map_err(|e| {
+                    GuiError::Backend(format!("create_element input checkbox failed: {:?}", e))
+                })?;
+                input_el.set_class_name("ng-checkbox-input");
+                let _ = input_el.set_attribute("type", "checkbox");
+
+                let text_span = document.create_element("span").map_err(|e| {
+                    GuiError::Backend(format!("create_element span failed: {:?}", e))
+                })?;
+                text_span.set_class_name("ng-checkbox-label");
+                if let Some(text) = &spec.text {
+                    text_span.set_text_content(Some(text));
+                }
+
+                let _ = label_el.append_child(&input_el);
+                let _ = label_el.append_child(&text_span);
+
+                let html_el: web_sys::HtmlElement = label_el.dyn_into().map_err(|e| {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
-                if let Ok(input) = html_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                let style = html_el.style();
+                let _ = style.set_property("display", "inline-flex");
+                let _ = style.set_property("align-items", "center");
+                let _ = style.set_property("gap", "6px");
+                let _ = style.set_property("cursor", "pointer");
+                let _ = style.set_property("user-select", "none");
+
+                if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
                     if let Some(checked) = spec.checked {
                         input.set_checked(checked);
                     }
@@ -1544,16 +1575,43 @@ impl Backend for WebBackend {
                 html_el
             }
             WidgetKind::RadioButton => {
-                let el = document.create_element("input").map_err(|e| {
-                    GuiError::Backend(format!("create_element radio failed: {:?}", e))
+                let label_el = document.create_element("label").map_err(|e| {
+                    GuiError::Backend(format!("create_element label failed: {:?}", e))
                 })?;
-                el.set_class_name("ng-radio-button");
-                let _ = el.set_attribute("type", "radio");
-                let _ = el.set_attribute("name", "ng-radio-group");
-                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
+                label_el.set_class_name("ng-radio-button");
+                let input_el = document.create_element("input").map_err(|e| {
+                    GuiError::Backend(format!("create_element input radio failed: {:?}", e))
+                })?;
+                input_el.set_class_name("ng-radio-input");
+                let _ = input_el.set_attribute("type", "radio");
+                let group_name = spec
+                    .group_name
+                    .as_deref()
+                    .unwrap_or("ng-radio-group");
+                let _ = input_el.set_attribute("name", group_name);
+
+                let text_span = document.create_element("span").map_err(|e| {
+                    GuiError::Backend(format!("create_element span failed: {:?}", e))
+                })?;
+                text_span.set_class_name("ng-radio-label");
+                if let Some(text) = &spec.text {
+                    text_span.set_text_content(Some(text));
+                }
+
+                let _ = label_el.append_child(&input_el);
+                let _ = label_el.append_child(&text_span);
+
+                let html_el: web_sys::HtmlElement = label_el.dyn_into().map_err(|e| {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
-                if let Ok(input) = html_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                let style = html_el.style();
+                let _ = style.set_property("display", "inline-flex");
+                let _ = style.set_property("align-items", "center");
+                let _ = style.set_property("gap", "6px");
+                let _ = style.set_property("cursor", "pointer");
+                let _ = style.set_property("user-select", "none");
+
+                if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
                     if let Some(checked) = spec.checked {
                         input.set_checked(checked);
                     }
@@ -2203,6 +2261,9 @@ impl Backend for WebBackend {
         if let Some(text) = &spec.text {
             self.texts.insert(spec.id, text.clone());
         }
+        if let Some(checked) = spec.checked {
+            self.checked_states.insert(spec.id, checked);
+        }
 
         self.widget_kinds.insert(spec.id, spec.kind);
         let element = self.elements.insert(spec.id, el);
@@ -2306,6 +2367,14 @@ impl Backend for WebBackend {
     }
 
     fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let el = self.elements.remove(&widget_id);
+        #[cfg(not(target_arch = "wasm32"))]
+        if el.is_none() && !self.widget_kinds.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        #[cfg(target_arch = "wasm32")]
+        let el = el.ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+
         self.closures.remove(&widget_id);
         self.widget_kinds.remove(&widget_id);
         self.texts.remove(&widget_id);
@@ -2323,36 +2392,46 @@ impl Backend for WebBackend {
         self.tabs_children.remove(&widget_id);
         self.tabs_headers.remove(&widget_id);
         self.tabs_contents.remove(&widget_id);
-        let el = self
-            .elements
-            .remove(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        self.checked_states.remove(&widget_id);
+        #[cfg(target_arch = "wasm32")]
         el.remove();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(el) = el {
+            el.remove();
+        }
         Ok(())
     }
 
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
-        let el = self
-            .elements
-            .get(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
-            input.set_value(text);
-        } else if let Ok(textarea) = el.clone().dyn_into::<web_sys::HtmlTextAreaElement>() {
-            textarea.set_value(text);
-        } else if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::GroupBox) {
-            let first = el.first_element_child();
-            if let Some(legend) = first {
-                if legend.tag_name().eq_ignore_ascii_case("legend") {
-                    legend.set_text_content(Some(text));
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(el) = el {
+            if matches!(
+                self.widget_kinds.get(&widget_id),
+                Some(WidgetKind::Checkbox | WidgetKind::RadioButton)
+            ) {
+                if let Ok(Some(span_el)) = el.query_selector("span") {
+                    span_el.set_text_content(Some(text));
+                } else {
+                    el.set_text_content(Some(text));
+                }
+            } else if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                input.set_value(text);
+            } else if let Ok(textarea) = el.clone().dyn_into::<web_sys::HtmlTextAreaElement>() {
+                textarea.set_value(text);
+            } else if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::GroupBox) {
+                let first = el.first_element_child();
+                if let Some(legend) = first {
+                    if legend.tag_name().eq_ignore_ascii_case("legend") {
+                        legend.set_text_content(Some(text));
+                    } else {
+                        el.set_text_content(Some(text));
+                    }
                 } else {
                     el.set_text_content(Some(text));
                 }
             } else {
                 el.set_text_content(Some(text));
             }
-        } else {
-            el.set_text_content(Some(text));
         }
         self.texts.insert(widget_id, text.to_string());
         Ok(())
@@ -2375,16 +2454,59 @@ impl Backend for WebBackend {
     }
 
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
-        let el = self
-            .elements
+        let el = self.element_or_test_guard(widget_id)?;
+        let kind = self
+            .widget_kinds
             .get(&widget_id)
+            .copied()
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
-            input.set_checked(checked);
-            Ok(())
-        } else {
-            Err(GuiError::UnsupportedWidget("set_checked"))
+        if !matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
+            return Err(GuiError::UnsupportedWidget("set_checked"));
         }
+        if let Some(el) = el {
+            if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                input.set_checked(checked);
+            } else if let Ok(Some(input_el)) = el.query_selector("input") {
+                if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
+                    input.set_checked(checked);
+                } else {
+                    return Err(GuiError::UnsupportedWidget("set_checked"));
+                }
+            } else {
+                return Err(GuiError::UnsupportedWidget("set_checked"));
+            }
+        }
+        self.checked_states.insert(widget_id, checked);
+        Ok(())
+    }
+
+    fn native_read_checked(&self, widget_id: WidgetId) -> GuiResult<Option<bool>> {
+        let kind = self
+            .widget_kinds
+            .get(&widget_id)
+            .copied()
+            .or_else(|| {
+                self.elements.get(&widget_id).map(|_| WidgetKind::Checkbox)
+            });
+        let Some(kind) = kind else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
+            return Ok(None);
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(el) = self.elements.get(&widget_id) {
+                if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                    return Ok(Some(input.checked()));
+                } else if let Ok(Some(input_el)) = el.query_selector("input") {
+                    if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
+                        return Ok(Some(input.checked()));
+                    }
+                }
+            }
+        }
+        Ok(self.checked_states.get(&widget_id).copied())
     }
 
     fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
@@ -2441,9 +2563,15 @@ impl Backend for WebBackend {
         if enabled {
             let _ = el.remove_attribute("disabled");
             let _ = el.set_attribute("aria-disabled", "false");
+            if let Ok(Some(input_el)) = el.query_selector("input") {
+                let _ = input_el.remove_attribute("disabled");
+            }
         } else {
             let _ = el.set_attribute("disabled", "");
             let _ = el.set_attribute("aria-disabled", "true");
+            if let Ok(Some(input_el)) = el.query_selector("input") {
+                let _ = input_el.set_attribute("disabled", "");
+            }
         }
         Ok(())
     }
@@ -2457,6 +2585,12 @@ impl Backend for WebBackend {
         if let Ok(dialog) = el.clone().dyn_into::<web_sys::HtmlDialogElement>() {
             let _ = dialog.show_modal();
             return Ok(());
+        }
+        if let Ok(Some(input_el)) = el.query_selector("input") {
+            if let Ok(input_html) = input_el.dyn_into::<web_sys::HtmlElement>() {
+                input_html.click();
+                return Ok(());
+            }
         }
         el.click();
         Ok(())
@@ -4501,5 +4635,59 @@ mod tests {
                 widget_id: alert_id
             }
         );
+    }
+
+    #[test]
+    fn web_backend_checkbox_and_radio_button_contracts() {
+        let mut backend = WebBackend::new();
+
+        // 1. Checkbox text and checked state tracking
+        let check_id = WidgetId(501);
+        backend.register_test_widget(check_id, WidgetKind::Checkbox);
+
+        assert!(backend.set_text(check_id, "Enable option").is_ok());
+        assert_eq!(backend.widget_text(check_id), Some("Enable option"));
+
+        assert_eq!(backend.is_checked(check_id), None);
+        assert_eq!(backend.native_read_checked(check_id).unwrap(), None);
+
+        assert!(backend.set_checked(check_id, true).is_ok());
+        assert_eq!(backend.is_checked(check_id), Some(true));
+        assert_eq!(backend.native_read_checked(check_id).unwrap(), Some(true));
+
+        assert!(backend.set_checked(check_id, false).is_ok());
+        assert_eq!(backend.is_checked(check_id), Some(false));
+        assert_eq!(backend.native_read_checked(check_id).unwrap(), Some(false));
+
+        // 2. RadioButton text and checked state tracking
+        let radio_id = WidgetId(502);
+        backend.register_test_widget(radio_id, WidgetKind::RadioButton);
+
+        assert!(backend.set_text(radio_id, "Enable mode").is_ok());
+        assert_eq!(backend.widget_text(radio_id), Some("Enable mode"));
+
+        assert!(backend.set_checked(radio_id, true).is_ok());
+        assert_eq!(backend.is_checked(radio_id), Some(true));
+        assert_eq!(backend.native_read_checked(radio_id).unwrap(), Some(true));
+
+        // 3. Rejection of set_checked on non-checkable widgets
+        let button_id = WidgetId(503);
+        backend.register_test_widget(button_id, WidgetKind::Button);
+        assert_eq!(
+            backend.set_checked(button_id, true),
+            Err(GuiError::UnsupportedWidget("set_checked"))
+        );
+        assert_eq!(backend.native_read_checked(button_id).unwrap(), None);
+
+        // 4. Missing widget lookup
+        let missing = WidgetId(999);
+        assert_eq!(
+            backend.native_read_checked(missing),
+            Err(GuiError::WidgetNotFound(999))
+        );
+
+        // 5. Cleanup removes checked state
+        backend.remove(check_id).unwrap();
+        assert_eq!(backend.is_checked(check_id), None);
     }
 }

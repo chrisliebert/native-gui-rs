@@ -430,7 +430,16 @@ fn test_wasm_browser_input_and_toggle_events() {
         .element(check_id)
         .cloned()
         .expect("Checkbox must exist");
-    let check_html: web_sys::HtmlInputElement = check_el.clone().dyn_into().unwrap();
+    let check_html: web_sys::HtmlInputElement = check_el
+        .clone()
+        .dyn_into::<web_sys::HtmlInputElement>()
+        .or_else(|el| {
+            el.query_selector("input")
+                .unwrap()
+                .unwrap()
+                .dyn_into::<web_sys::HtmlInputElement>()
+        })
+        .unwrap();
     check_html.set_checked(true);
 
     let change_event = web_sys::Event::new("change").unwrap();
@@ -444,6 +453,74 @@ fn test_wasm_browser_input_and_toggle_events() {
             checked: true,
         })
     );
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen_test]
+fn test_wasm_browser_checkbox_and_radio_dom_structure() {
+    let mut backend = WebBackend::new();
+
+    // 1. Create Checkbox with label and checked state
+    let check_id = WidgetId(701);
+    let mut check_spec = WidgetSpec::new(check_id, WidgetKind::Checkbox);
+    check_spec.text = Some("Enable option".to_string());
+    check_spec.checked = Some(true);
+    assert!(backend.create_widget(&check_spec).is_ok());
+
+    let check_el = backend.element(check_id).cloned().expect("Checkbox must exist");
+    assert_eq!(check_el.tag_name().to_lowercase(), "label");
+    assert!(check_el.class_name().contains("ng-checkbox"));
+
+    let input_el: web_sys::HtmlInputElement = check_el
+        .query_selector("input[type='checkbox']")
+        .unwrap()
+        .expect("Checkbox input must exist")
+        .dyn_into()
+        .unwrap();
+    assert!(input_el.checked());
+
+    let span_el = check_el
+        .query_selector("span")
+        .unwrap()
+        .expect("Checkbox label span must exist");
+    assert_eq!(span_el.text_content().unwrap(), "Enable option");
+
+    // Dynamic set_text updates span without touching input
+    assert!(backend.set_text(check_id, "Updated option").is_ok());
+    assert_eq!(span_el.text_content().unwrap(), "Updated option");
+    assert!(input_el.checked());
+
+    // set_checked updates input
+    assert!(backend.set_checked(check_id, false).is_ok());
+    assert!(!input_el.checked());
+    assert_eq!(backend.native_read_checked(check_id).unwrap(), Some(false));
+
+    // 2. Create RadioButton with label, group, and checked state
+    let radio_id = WidgetId(702);
+    let mut radio_spec = WidgetSpec::new(radio_id, WidgetKind::RadioButton);
+    radio_spec.text = Some("Enable mode".to_string());
+    radio_spec.group_name = Some("custom-group".to_string());
+    radio_spec.checked = Some(true);
+    assert!(backend.create_widget(&radio_spec).is_ok());
+
+    let radio_el = backend.element(radio_id).cloned().expect("Radio must exist");
+    assert_eq!(radio_el.tag_name().to_lowercase(), "label");
+    assert!(radio_el.class_name().contains("ng-radio-button"));
+
+    let radio_input: web_sys::HtmlInputElement = radio_el
+        .query_selector("input[type='radio']")
+        .unwrap()
+        .expect("Radio input must exist")
+        .dyn_into()
+        .unwrap();
+    assert!(radio_input.checked());
+    assert_eq!(radio_input.get_attribute("name").unwrap(), "custom-group");
+
+    let radio_span = radio_el
+        .query_selector("span")
+        .unwrap()
+        .expect("Radio label span must exist");
+    assert_eq!(radio_span.text_content().unwrap(), "Enable mode");
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -1217,4 +1294,34 @@ fn test_wasm_data_grid_completion_and_theme_setters_render() {
     backend.remove(grid).expect("remove grid");
     backend.remove(input).expect("remove input");
     backend.remove(label).expect("remove label");
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn test_host_checkbox_and_radio_button_contracts() {
+    let mut backend = WebBackend::new();
+
+    let check = WidgetId(801);
+    backend.register_test_widget(check, WidgetKind::Checkbox);
+    assert!(backend.set_text(check, "Enable option").is_ok());
+    assert_eq!(backend.widget_text(check), Some("Enable option"));
+    assert!(backend.set_checked(check, true).is_ok());
+    assert_eq!(backend.is_checked(check), Some(true));
+    assert_eq!(backend.native_read_checked(check).unwrap(), Some(true));
+
+    let radio = WidgetId(802);
+    backend.register_test_widget(radio, WidgetKind::RadioButton);
+    assert!(backend.set_text(radio, "Enable mode").is_ok());
+    assert_eq!(backend.widget_text(radio), Some("Enable mode"));
+    assert!(backend.set_checked(radio, true).is_ok());
+    assert_eq!(backend.is_checked(radio), Some(true));
+    assert_eq!(backend.native_read_checked(radio).unwrap(), Some(true));
+
+    let label = WidgetId(803);
+    backend.register_test_widget(label, WidgetKind::Label);
+    assert_eq!(
+        backend.set_checked(label, true),
+        Err(GuiError::UnsupportedWidget("set_checked"))
+    );
+    assert_eq!(backend.native_read_checked(label).unwrap(), None);
 }
