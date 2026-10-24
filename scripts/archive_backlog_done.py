@@ -86,7 +86,7 @@ def archivable(text: str, keep_recent: int) -> tuple[list[str], list[str]] | Non
     if not done:
         return None
 
-    done_sorted = sorted(done, key=lambda row: ROW_RE.match(row).group(1))  # type: ignore[union-attr]
+    done_sorted = sorted(done, key=lambda row: int(ROW_RE.match(row).group(1).split("-")[1]))  # type: ignore[union-attr]
     keep = {id(row) for row in done_sorted[-keep_recent:]} if keep_recent > 0 else set()
     moved = [row for row in rows if status_of(row) == "done" and id(row) not in keep]
     if not moved:
