@@ -55,26 +55,27 @@ That file is the canonical performance evidence (part of the project's benchmark
 workstream).
 
 ```mermaid
-flowchart LR
+flowchart TD
     subgraph BENCH["Criterion Suites (crates/native-gui/benches)"]
-        B1["widget_creation\n(Creation cost scaling)"]
-        B2["event_dispatch\n(Drain throughput)"]
-        B3["layout_computation\n(Flex & Grid solver time)"]
-        B4["memory_footprint\n(Heap allocations)"]
+        direction LR
+        B1["widget_creation<br/>(Creation cost scaling)"]
+        B2["event_dispatch<br/>(Drain throughput)"]
+        B3["layout_computation<br/>(Flex & Grid solver time)"]
+        B4["memory_footprint<br/>(Heap allocations)"]
     end
 
-    subgraph ORACLE["MockBackend Oracle"]
-        DET["Deterministic Execution\nNo OS variance, headless CI"]
+    subgraph PIPELINE["Execution & Guard Pipeline"]
+        direction LR
+        DET["MockBackend Oracle<br/>(Deterministic headless CI)"]
+        BUD["Budget Verification<br/>(&lt;100 µs mutation / &lt;1 ms poll)"]
+        PASS["CI Regression Gate<br/>(Pass / Fail Verdict)"]
+        DET --> BUD --> PASS
     end
 
-    subgraph BUDGET["Budget & Verdict Guard"]
-        BUD["Budget Verification\n< 100 us 10k mutation\n< 1 ms poll dispatch\nCI gate enforced"]
-        PASS["CI Regression Gate\nPass or Fail Verdict"]
-    end
-
-    BENCH --> ORACLE
-    ORACLE --> BUDGET
-    BUDGET --> PASS
+    B1 --> DET
+    B2 --> DET
+    B3 --> DET
+    B4 --> DET
 ```
 *Figure 26.1: Headless Benchmark Verification Pipeline: isolating framework runtime costs from toolkit variance via MockBackend and gating performance budgets.*
 

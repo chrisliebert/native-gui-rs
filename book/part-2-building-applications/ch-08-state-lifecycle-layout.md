@@ -545,38 +545,29 @@ During a cross-monitor drag:
 
 ```mermaid
 flowchart TD
-    subgraph DESKTOP ["Multi-Monitor Virtual Desktop Boundary"]
-        direction LR
-        subgraph MON1 ["Monitor 1: 100% Scale (96 DPI)"]
-            direction TB
-            W1["<b>Native GUI Window</b><br/>Scale: 1.0x (96 DPI)<br/>Client: 800x600 px<br/><i>Standard GDI / CSS / Points</i>"]
-        end
-
-        subgraph BOUNDARY ["Virtual Desktop Boundary"]
-            CROSS{{"Window Midpoint<br/>Crosses Boundary"}}
-        end
-
-        subgraph MON2 ["Monitor 2: 200% Scale (192 DPI)"]
-            direction TB
-            W2["<b>Native GUI Window</b><br/>Scale: 2.0x (192 DPI)<br/>Client: 1600x1200 px<br/><i>Crisp 2x vector & font assets</i>"]
-        end
-
-        W1 ==>|"Drag across boundary"| CROSS
-        CROSS ==>|"Active display changes"| W2
-    end
-
-    subgraph HANDSHAKE ["OS Handshake & DIP Re-layout Lifecycle"]
+    subgraph DESKTOP ["1. Multi-Monitor Display Boundary"]
         direction TB
-        S1["<b>1. OS Message Dispatch</b><br/>Win32: <code>WM_DPICHANGED</code> (suggested bounds in LPARAM)<br/>GTK4: <code>notify::scale-factor</code> on GdkSurface<br/>Cocoa: <code>windowDidChangeBackingProperties</code>"]
-        S2["<b>2. Native Metric & Font Synchronization</b><br/>Win32: <code>-MulDiv(pt, dpi, 72)</code> font rebuild + <code>WM_SETFONT</code><br/>GTK4: CSS scale sync + Cairo surface buffer allocation<br/>Cocoa: Backing store scale update (points to backing pixels)"]
-        S3["<b>3. Native Window Repositioning</b><br/>Commit OS suggested rectangle via <code>SetWindowPos</code><br/>(Smooth transition without position warps or jumping)"]
-        S4["<b>4. Layout Engine DIP Recomputation</b><br/>Call <code>ui.compute_layout()</code> on layout root<br/>DIP constraints remain invariant; geometry scales to viewport"]
-        S5["<b>5. Event Dispatch to Application Loop</b><br/>Push <code>UiEvent::DisplayChanged { scale: 2.0 }</code><br/>App reallocates custom drawing surfaces & raster caches"]
-
-        S1 --> S2 --> S3 --> S4 --> S5
+        MON1["<b>Monitor 1 (100% / 96 DPI)</b><br/>Scale: 1.0x · 800x600 px<br/><i>Standard GDI / CSS / Points</i>"]
+        CROSS{{"Window Midpoint<br/>Crosses Boundary"}}
+        MON2["<b>Monitor 2 (200% / 192 DPI)</b><br/>Scale: 2.0x · 1600x1200 px<br/><i>Crisp 2x vector assets</i>"]
+        MON1 ==>|"Drag across boundary"| CROSS
+        CROSS ==>|"Active display transitions"| MON2
     end
 
-    CROSS -.->|"Triggers display transition"| S1
+    subgraph SYNC ["2. OS Handshake & Metric Sync"]
+        direction TB
+        S1["<b>1. OS Message Dispatch</b><br/>Win32: <code>WM_DPICHANGED</code><br/>GTK4: <code>notify::scale-factor</code><br/>Cocoa: <code>windowDidChangeBackingProperties</code>"]
+        S2["<b>2. Metric & Font Synchronization</b><br/>Win32: font rebuild via <code>-MulDiv</code><br/>GTK4: CSS scale sync + Cairo buffer<br/>Cocoa: Backing store scale update"]
+        S3["<b>3. Native Window Repositioning</b><br/>Commit suggested bounds via <code>SetWindowPos</code><br/>(Smooth transition without jumping)"]
+        S1 --> S2 --> S3
+    end
+
+    subgraph DISPATCH ["3. Layout Engine & App Dispatch"]
+        direction TB
+        S4["<b>4. Layout Engine DIP Recomputation</b><br/>Call <code>ui.compute_layout()</code> on layout root<br/>DIP constraints invariant; scales to viewport"]
+        S5["<b>5. Application Event Dispatch</b><br/>Push <code>UiEvent::DisplayChanged { scale: 2.0 }</code><br/>App reallocates custom surfaces & caches"]
+        S4 --> S5
+    end
 ```
 
 *Figure 8.6: Cross-monitor drag and DPI transition lifecycle across displays with divergent scale factors (100% to 200%).*

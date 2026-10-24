@@ -7,6 +7,7 @@
 >
 > **The Engineering Reality**  
 > In desktop software, developers often remain trapped in the cluttered baggage of web runtimes—carrying hundred-megabyte runtimes, IPC bridges, and ticking timers just to show a window. Stepping through the green door into Native GUI means stripping away that excess weight. With a single boot on the host platform's native ground, your Rust application awakens instantly, binding directly to operating system controls with zero browser bloat, sub-millisecond startup, and the timeless reliability of the OS itself.
+
 You are about to make a choice that shapes everything else about your desktop
 application: who draws the pixels. This chapter argues that letting the operating
 system draw them — with controls the OS itself owns — is a defensible engineering
@@ -45,17 +46,21 @@ release.
 ```mermaid
 flowchart TD
     subgraph WEB["Approach 1: Webview Shell"]
+        direction LR
         W_UI["HTML / CSS / DOM Tree"] --> W_IPC["IPC Serialization Bridge"]
         W_IPC --> W_SYS["Embedded Browser Engine (WebView2, WebKitGTK)"]
     end
     subgraph GPU["Approach 2: Custom GPU Painter"]
+        direction LR
         G_UI["Custom Immediate / Retained Model"] --> G_REN["Framework Vector & Glyph Rasterizer"]
         G_REN --> G_PIX["Synthetic Canvas Pixels (HIG Uncanny Valley)"]
     end
     subgraph NAT["Approach 3: Native GUI"]
+        direction LR
         N_UI["Shared Backend-Agnostic Model"] --> N_SEAM["Zero-Cost Backend Trait Seam"]
         N_SEAM --> N_OS["Genuine Native Controls (Win32 HWND, GTK4, Cocoa NSView, Web DOM, TUI)"]
     end
+    WEB ~~~ GPU ~~~ NAT
 ```
 *Figure 1.1: The Desktop GUI Trilemma: architectural tradeoffs between embedded web engines, custom GPU renderers, and genuine platform controls.*
 

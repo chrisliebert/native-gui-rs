@@ -58,31 +58,39 @@ Keep these responsibilities distinct:
 | OS sandbox | Process-level restrictions configured by packaging and entitlements. | Correct application-level validation or safe handling of granted resources. |
 
 ```mermaid
-flowchart TD
+flowchart LR
     subgraph EXT["External Untrusted Inputs"]
+        direction TB
         U_FILE["User Files and Drop Paths"]
         U_STR["Clipboard & Raw Text"]
         U_SET["Persisted Config (JSON / settings)"]
         U_NET["DOM Events & Terminal Control Streams"]
+        U_FILE ~~~ U_STR ~~~ U_SET ~~~ U_NET
     end
 
     subgraph SANIT["Sanitization and Transactional Layer (Core)"]
+        direction TB
         S_NUL["Embedded NUL Byte Rejection (B-1159/B-1160)"]
         S_PATH["Canonical Path & Reparse Point Checks"]
         S_BOUNDS["Bounded Allocation & FIFO Queue Limits"]
         S_ESC["ANSI Escape & JSON/Attr Sanitization"]
+        S_NUL ~~~ S_PATH ~~~ S_BOUNDS ~~~ S_ESC
     end
 
     subgraph CORE_SAFE["Safe Shared Model (Ui, WidgetSpec)"]
+        direction TB
         WIDGETS["Retained State & Typed Signals"]
         DISPATCH["Non-Reentrant Event Dispatch"]
         REFUSAL["Typed Refusals (UnsupportedCapability)"]
+        WIDGETS ~~~ DISPATCH ~~~ REFUSAL
     end
 
     subgraph PLATFORMS["Platform Substrates & FFI Seam"]
+        direction TB
         OS_CTL["OS Controls (HWND, GtkWidget, NSView)"]
         DOM_CTL["DOM Backend (HTML5 Elements, CSP, Host Bridge)"]
         TUI_CTL["TUI Backend (Cell Grid, Bounded Viewport)"]
+        OS_CTL ~~~ DOM_CTL ~~~ TUI_CTL
     end
 
     EXT --> SANIT

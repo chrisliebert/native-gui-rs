@@ -200,7 +200,7 @@ def resolve_image_sources(md_text, md_file_path):
         return match.group(0)
 
     # Markdown images: ![alt](src)
-    md_text = re.sub(r'!\[([^\]]*)\]\(([^)]+)\)', replace_img, md_text)
+    md_text = re.sub(r'!\[([^\n\]]*)\]\(([^)\s]+)\)', replace_img, md_text)
 
     # HTML <img> tags if any: <img src="...">
     def replace_html_img(match):
@@ -215,6 +215,53 @@ def resolve_image_sources(md_text, md_file_path):
 
     md_text = re.sub(r'src="([^"]+)"', replace_html_img, md_text)
     return md_text
+
+
+def resolve_internal_links(md_text, md_file_path, sections):
+    """Rewrite relative markdown links to book chapters into internal #section-{idx} anchors."""
+    parent_dir = md_file_path.parent
+    if isinstance(sections, dict):
+        path_to_section = sections
+    else:
+        path_to_section = {
+            Path(sec["rel_path"]).as_posix(): idx
+            for idx, sec in enumerate(sections, 1)
+        }
+
+    def replace_link(match):
+        text = match.group(1)
+        target = match.group(2).strip()
+
+        # Skip external URLs, mailto, in-page anchors
+        if (
+            target.startswith("http://")
+            or target.startswith("https://")
+            or target.startswith("mailto:")
+            or target.startswith("#")
+        ):
+            return match.group(0)
+
+        parts = target.split("#", 1)
+        file_part = parts[0].strip()
+        anchor_part = f"#{parts[1].strip()}" if len(parts) > 1 else ""
+
+        if not file_part.endswith(".md"):
+            return match.group(0)
+
+        try:
+            resolved_target = (parent_dir / file_part).resolve()
+            rel_to_book = resolved_target.relative_to(BOOK_DIR).as_posix()
+            if rel_to_book in path_to_section:
+                sec_idx = path_to_section[rel_to_book]
+                target_anchor = anchor_part if anchor_part else f"#section-{sec_idx}"
+                return f"[{text}]({target_anchor})"
+        except ValueError:
+            pass
+
+        return match.group(0)
+
+    # Match markdown links [Text](target.md) not preceded by !
+    return re.sub(r'(?<!\!)\[([^\]\n]+)\]\(([^)\s]+\.md(?:#[^)]*)?)\)', replace_link, md_text)
 
 
 def transform_callouts(md_text):
@@ -591,14 +638,30 @@ def compile_book_html(sections, browser_exe=None):
     """)
 
     last_part = None
-    for sec in sections:
+    for idx, sec in enumerate(sections, 1):
         part = sec["part"]
         if part and part != last_part:
-            body_html_parts.append(f'<h2 class="toc-part-title">{part}</h2>')
             last_part = part
+            is_intro = (
+                sec["rel_path"].endswith("00-part-intro.md")
+                or sec["title"].strip().lower() == part.strip().lower()
+            )
+            if is_intro:
+                body_html_parts.append(
+                    f'<h2 class="toc-part-title"><a href="#section-{idx}">{part}</a></h2>'
+                )
+                continue
+            else:
+                body_html_parts.append(f'<h2 class="toc-part-title">{part}</h2>')
 
-        clean_title = re.sub(r'^(?:Chapter \d+:\s*|Appendix [A-F]:\s*)', '', sec["title"])
-        body_html_parts.append(f'<div class="toc-item"><span class="toc-item-title">{sec["title"]}</span></div>')
+        body_html_parts.append(
+            f'<div class="toc-item">'
+            f'<a class="toc-link" href="#section-{idx}">'
+            f'<span class="toc-item-title">{sec["title"]}</span>'
+            f'<span class="toc-leader"></span>'
+            f'</a>'
+            f'</div>'
+        )
 
     body_html_parts.append("""
         </div>
@@ -607,6 +670,10 @@ def compile_book_html(sections, browser_exe=None):
 
     # 3. Content Sections
     print(f"Compiling {len(sections)} sections from SUMMARY.md...")
+    path_to_section = {
+        Path(sec["rel_path"]).as_posix(): idx
+        for idx, sec in enumerate(sections, 1)
+    }
     for idx, sec in enumerate(sections, 1):
         rel_path = sec["rel_path"]
         md_file = BOOK_DIR / rel_path
@@ -619,6 +686,7 @@ def compile_book_html(sections, browser_exe=None):
 
         # Preprocessing transforms
         processed_md = resolve_image_sources(raw_md, md_file)
+        processed_md = resolve_internal_links(processed_md, md_file, path_to_section)
         processed_md = transform_callouts(processed_md)
         processed_md = transform_mermaid_blocks(processed_md, DIAGRAMS_DIR, mmdc_cmd)
 
@@ -655,6 +723,27 @@ def compile_book_html(sections, browser_exe=None):
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         font-size: 9pt;
         color: #6e7781;
+    }}
+}}
+
+@page :first {{
+    @top-left {{
+        content: "";
+    }}
+    @top-right {{
+        content: "";
+    }}
+    @top-center {{
+        content: "";
+    }}
+    @bottom-left {{
+        content: "";
+    }}
+    @bottom-right {{
+        content: "";
+    }}
+    @bottom-center {{
+        content: "";
     }}
 }}
 
@@ -774,10 +863,41 @@ p {{
     border-bottom: 1px solid #eaecef;
     padding-bottom: 3px;
 }}
+.toc-part-title a {{
+    color: inherit;
+    text-decoration: none;
+}}
+.toc-part-title a:hover {{
+    text-decoration: underline;
+}}
 .toc-item {{
     font-size: 9.5pt;
     padding: 3px 0;
+    line-height: 1.4;
+}}
+.toc-link {{
+    display: flex;
+    align-items: baseline;
+    text-decoration: none;
     color: #24292f;
+    width: 100%;
+}}
+.toc-link:hover {{
+    color: #0969da;
+}}
+.toc-item-title {{
+    flex-shrink: 0;
+    max-width: 90%;
+}}
+.toc-leader {{
+    flex-grow: 1;
+    border-bottom: 1px dotted #8c959f;
+    margin-left: 8px;
+    margin-right: 4px;
+    height: 1px;
+    min-width: 20px;
+    position: relative;
+    top: -3px;
 }}
 
 .book-part-intro,
@@ -906,7 +1026,7 @@ blockquote p:last-child {{
 /* Code Blocks & Inlines */
 code {{
     font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-    font-size: 9pt;
+    font-size: 8.5pt;
     background-color: #eff1f3;
     padding: 2px 5px;
     border-radius: 4px;
@@ -915,25 +1035,37 @@ code {{
 
 pre {{
     font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-    font-size: 8.5pt;
+    font-size: 8pt;
     background-color: #f6f8fa;
     border: 1px solid #d0d7de;
     border-radius: 6px;
     padding: 10px 12px;
-    overflow-x: auto;
     line-height: 1.45;
     break-inside: avoid;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: break-word;
 }}
 pre code {{
     background-color: transparent;
     padding: 0;
     color: inherit;
+    font-size: 8pt;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: break-word;
 }}
 
 .codehilite {{
     margin: 12px 0;
     border-radius: 6px;
     break-inside: avoid;
+}}
+.codehilite pre {{
+    font-size: 8pt;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: break-word;
 }}
 
 /* Figure Captions & Visual Blocks */
@@ -956,7 +1088,20 @@ table {{
     border-collapse: collapse;
     margin: 16px 0;
     font-size: 9pt;
+    break-inside: auto;
+    page-break-inside: auto;
+}}
+table.compact {{
     break-inside: avoid;
+    page-break-inside: avoid;
+}}
+thead {{
+    display: table-header-group;
+}}
+tr {{
+    break-inside: avoid;
+    break-inside: avoid-page;
+    page-break-inside: avoid;
 }}
 table td img,
 td img {{
@@ -1091,16 +1236,8 @@ def build_pdf_with_browser(html_path, output_pdf_path, browser_exe):
 
     pdf_abs.parent.mkdir(parents=True, exist_ok=True)
 
-    header_template = (
-        '<div style="font-size:7pt; font-family:-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; '
-        'width:100%; display:flex; justify-content:space-between; color:#8c959f; padding:0 20mm;">'
-        '<span>The Native Contract</span><span>Chris Liebert</span></div>'
-    )
-    footer_template = (
-        '<div style="font-size:8pt; font-family:-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; '
-        'width:100%; text-align:center; color:#6e7781;">'
-        '<span class="pageNumber"></span></div>'
-    )
+    header_template = " "
+    footer_template = " "
 
     html_uri = html_abs.as_uri()
     ok, retry = _run_browser_print(

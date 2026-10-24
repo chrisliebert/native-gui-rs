@@ -36,46 +36,48 @@ crate. The canonical diagram (kept in the repository's
 ```mermaid
 flowchart TB
     subgraph APP["Applications and examples"]
-        CORE["Shared app core - examples/common/*.rs"]
-        GUI["Native entry points - gui_* examples"]
-        MOCKX["Headless entry points - mock_* walkthroughs"]
+        direction LR
+        GUI["Native entry points<br/>gui_* examples"]
+        MOCKX["Headless entry points<br/>mock_* walkthroughs"]
+        CORE["Shared app core<br/>examples/common/*.rs"]
+        GUI --> CORE
+        MOCKX --> CORE
     end
 
-    subgraph API["Shared, backend-agnostic model - crates/native-gui-core (via the crates/native-gui facade)"]
-        UI["Ui(B: Backend) - widget graph, callbacks, clipboard"]
-        MODEL["WidgetKind / WidgetSpec / WidgetId / Color"]
-        EVENTS["UiEvent + dispatch_events / run_until_closed"]
-        MENUS["Menus - MenuId / MenuItemId"]
-        LAYOUT["declarative.rs + owned layout"]
-        STATE["state.rs - reactive signals (Signal(T))"]
+    subgraph API["Shared, backend-agnostic model (crates/native-gui-core)"]
+        direction TB
+        UI["Ui(B: Backend) — widget graph, callbacks, clipboard"]
+        subgraph APIMODELS["Core Components"]
+            direction LR
+            MODEL["WidgetKind / Spec / Color"]
+            EVENTS["UiEvent / Event Loop"]
+            MENUS["Menus / Declarative Layout"]
+            STATE["Signals (Signal<T>)"]
+        end
+        UI --> APIMODELS
     end
 
-    SEAM{{"Backend trait - the only platform seam"}}
+    SEAM{{"Backend trait — the only platform seam"}}
 
-    subgraph BACKENDS["Backends - per-platform crates"]
-        MOCKB["MockBackend - crates/native-gui-mock, always compiled, headless widget graph"]
-        GTKB["GtkBackend - crates/native-gui-gtk, Linux + gtk-backend feature"]
-        WINB["Win32Backend - crates/native-gui-win32, Windows + windows-backend feature"]
-        COCOAB["MacosBackend - crates/native-gui-cocoa, macOS + cocoa-backend feature"]
-        WEBB["WebBackend - crates/native-gui-web, wasm32-unknown-unknown target"]
+    subgraph BACKENDS["Backends — per-platform crates"]
+        direction LR
+        MOCKB["MockBackend<br/>(crates/native-gui-mock)"]
+        GTKB["GtkBackend<br/>(crates/native-gui-gtk)"]
+        WINB["Win32Backend<br/>(crates/native-gui-win32)"]
+        COCOAB["MacosBackend<br/>(crates/native-gui-cocoa)"]
+        WEBB["WebBackend<br/>(crates/native-gui-web)"]
     end
 
     subgraph NATIVE["Native toolkits"]
+        direction LR
         GTK["GTK4 widgets"]
         WIN["Win32 controls"]
         NS["AppKit controls"]
         DOM["HTML5 DOM controls"]
     end
 
-    GUI --> CORE
-    MOCKX --> CORE
     CORE -->|"Ui::new(backend)"| UI
-    UI --> MODEL
-    UI --> EVENTS
-    UI --> MENUS
-    UI --> LAYOUT
-    UI --> STATE
-    UI -->|delegates every widget operation| SEAM
+    UI -->|delegates widget operations| SEAM
     SEAM --> MOCKB
     SEAM --> GTKB
     SEAM --> WINB

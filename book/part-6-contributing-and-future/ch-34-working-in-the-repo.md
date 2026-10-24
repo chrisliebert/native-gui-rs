@@ -150,17 +150,25 @@ reason* — which is why this book can cite evidence for nearly every claim it m
 The workflow those rules encode, as one picture:
 
 ```mermaid
-flowchart LR
-  A[Pick the highest-priority open row] --> B[Claim: status + name + plan]
-  B --> C{New capability?}
-  C -- yes --> D[Doc-first: roadmap and widget reference]
-  C -- no --> E
-  D --> E[Mock implementation + unit and functional tests]
-  E --> F[Native lane parity behind the feature gates]
-  F --> G[Headless walkthrough scenarios for app pairs]
-  G --> H[Gates: cargo test, check examples, lane clippy, hygiene scripts]
-  H --> I[Docs, README, CHANGELOG, book chapter plus outline and polish log]
-  I --> J[Mark the row done with the evidence, then loop]
+flowchart TB
+    subgraph TIER1 ["1. Scoping & Implementation"]
+        direction LR
+        A["Pick highest-priority<br/>open row"] --> B["Claim: status +<br/>name + plan"]
+        B --> C{"New<br/>capability?"}
+        C -- yes --> D["Doc-first: roadmap<br/>& reference"]
+        C -- no --> E["Mock implementation +<br/>unit & functional tests"]
+        D --> E
+        E --> F["Native lane parity<br/>behind feature gates"]
+    end
+
+    subgraph TIER2 ["2. Verification & Closeout"]
+        direction LR
+        G["Headless walkthrough<br/>app pair scenarios"] --> H["Named gates: tests,<br/>examples, clippy, hygiene"]
+        H --> I["Docs, README, CHANGELOG,<br/>book chapter sync"]
+        I --> J["Mark row done with<br/>evidence, then loop"]
+    end
+
+    TIER1 --> TIER2
 ```
 
 *Figure 34.1: The change workflow every backlog row follows — claim before work,
