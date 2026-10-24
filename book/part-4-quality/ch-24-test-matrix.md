@@ -137,7 +137,7 @@ web_demo` is its `L0` gate, and `scripts/test_web_backend.sh` adds a browser sui
 The terminal (TUI) lane (`crates/native-gui-tui`) similarly delivers 74 of 74 committed captures
 via `scripts/capture_tui_screenshots.sh`. Both lanes are verified in CI by the dedicated
 `screenshot-capture` workflow job (`B-1200`), joining the desktop captures (macOS 73/74,
-Windows 72/74, Linux 71/74). Until dedicated execution cells are numbered in the matrix table,
+Windows 73/74, Linux 71/74). Until dedicated execution cells are numbered in the matrix table,
 treat Web and TUI runtime verification as specialized capture and contract lanes. Chapter
 41 documents the Web backend and the terminal architecture.
 

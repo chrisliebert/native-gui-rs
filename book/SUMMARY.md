@@ -77,3 +77,4 @@
 - [Appendix D: Glossary](appendices/ap-d-glossary.md)
 - [Appendix E: Further Reading and Source Map](appendices/ap-e-further-reading.md)
 - [Appendix F: How This Book Is Maintained](appendices/ap-f-book-maintenance.md)
+- [Appendix G: Complete Screenshot Atlas](appendices/ap-g-screenshot-atlas.md)

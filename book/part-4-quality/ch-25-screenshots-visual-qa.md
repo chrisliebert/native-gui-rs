@@ -6,22 +6,23 @@
 > *At the crest of a frost-bound ridge, an ancient stone arch carved with glowing golden runes frames a wintry valley. A red-haired traveler rests her hand upon the icy pillar as three hooded figures with lanterns approach through the mist. Beside her on a fallen runestone, an ominous warning glows in violet: "What was sworn shall be unmade."*
 >
 > **The Engineering Reality**  
-> Unit tests cannot detect that a button is clipped by two pixels or rendered with the wrong font color. Chapter 25 covers automated visual QA and screenshot regression testing: capturing serialized framebuffers across Windows, Linux, and macOS, comparing them against golden baseline snapshots, and flagging visual drift before code merges.
+> Unit tests cannot detect that a button is clipped by two pixels or rendered with the wrong font color. Chapter 25 covers visual QA across Windows, macOS, Linux, the browser, and the terminal: capturing each lane, checking repeatability against its own baseline, and comparing same-example evidence before code merges.
 
 Automated tests cannot tell you that a button is the wrong shade, that a layout
 clipped a label, or that a theme looks broken. For a native-controls library, pixels
 are a first-class output, and the project treats them that way: every widget example
 can be captured per platform, every capture is tracked in a manifest, the gallery is
 generated from the manifest, and the whole pipeline is verified by script. This
-chapter covers the capture system, the manifest contract, the gallery, and the
-human review process that closes the loop.
+chapter covers the capture system, the manifest contract, the five-lane gallery,
+the complete screenshot atlas in Appendix G, and the human review process that
+closes the loop.
 
 **In this chapter:**
 
 - The capture pipeline: script → PNGs → manifest.
 - The manifest contract and the verifying script.
-- The gallery document and the examples index, and how they are generated.
-- Cross-platform capture: Windows (72/74), Linux (71/74), macOS (73/74), WebAssembly (74/74),
+- The gallery document, examples index, and complete book atlas, and how they are generated.
+- Cross-platform capture: Windows (73/74), Linux (71/74), macOS (73/74), WebAssembly (74/74),
   and terminal (TUI, 74/74) lanes.
 - The human review loop (the `gallery-review` workflow).
 - Accuracy in visual claims: pending states, captures vs ideals.
@@ -207,7 +208,7 @@ The shared `docs/screenshots/manifest.json` inventories applications, demos, and
 widgets; `docs/screenshots/widgets/manifest.json` is the legacy GTK widget view.
 The generator reads the files on disk and produces these manifests. Consumers
 then use the recorded paths and statuses across the captured lanes
-(Windows, Linux, macOS, and Web).
+(Windows, macOS, Linux, Web, and TUI).
 
 ## The gallery
 
@@ -215,7 +216,8 @@ One generated gallery plus focused companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
-| `docs/screenshot-gallery.md` | Evaluators | The single visual gallery: one comparison matrix for every app, demo, and widget across Windows (72/74), macOS (73/74), Linux (71/74), Web (74/74), and TUI (74/74) |
+| `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (73/74), macOS (73/74), Linux (71/74), Web (74/74), and TUI (74/74) |
+| [Appendix G](../appendices/ap-g-screenshot-atlas.md) | Book readers | Every captured screenshot embedded in five-platform comparison rows; unavailable cells retain their pending or unsupported status |
 | `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
 | `gui_example_browser` | Newcomers | In-app launcher that reads `docs/screenshots/manifest.json` and each example's `//!` header, shows the host-preferred capture (falling back to another platform's), and launches the selection with `cargo run` |
 | `docs/reference/widget-reference.md` | API users | Hand-maintained visual reference with captioned previews reusing canonical screenshot assets |
@@ -233,6 +235,11 @@ use the gallery only to choose an example or inspect committed visual evidence.
 The Example Browser's summary, About, and widget-detail labels use the shared
 `LabelWrap::WordChar` API, letting each native backend wrap against its actual
 allocated width instead of an application-estimated character count.
+Run `python scripts/update_book_screenshot_atlas.py` after the manifest changes
+to refresh Appendix G from those same capture paths. Run
+`python scripts/update_book_screenshot_atlas.py --check` to verify that the
+appendix still matches the manifest. The atlas embeds every captured PNG as a
+linked thumbnail and prints the manifest state in cells with no image.
 The blog-specific assets (`docs/screenshots/blog/`) and brand assets
 (`screenshots/brand/`) are *authored*, not generated; they are explicitly excluded
 from the widget capture system (the launch-material work `B-062`/`B-064` established
@@ -246,6 +253,39 @@ Controls Lab, the interactive widget preview with a live event readout:
 | [![Controls Lab on Windows Win32](../../docs/screenshots/windows/apps/gui_controls_lab.png)](../../docs/screenshots/windows/apps/gui_controls_lab.png)<br><sub>Win32 Native</sub> | [![Controls Lab on macOS Cocoa](../../docs/screenshots/macos/apps/gui_controls_lab.png)](../../docs/screenshots/macos/apps/gui_controls_lab.png)<br><sub>Cocoa AppKit</sub> | [![Controls Lab on Linux GTK4](../../docs/screenshots/linux/apps/gui_controls_lab.png)](../../docs/screenshots/linux/apps/gui_controls_lab.png)<br><sub>GTK4 Adwaita</sub> |
 
 *Figure 25.2: The Controls Lab application across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 — the interactive widget preview with a live event readout entering the gallery system (gui_controls_lab).*
+
+## Comparing the five lanes
+
+Compare the same example and state across the full matrix in [Appendix G](../appendices/ap-g-screenshot-atlas.md).
+The shared model supplies the widget and event contract; each lane renders that
+contract through a different substrate, so pixel equality is not the goal.
+
+| Lane | What the capture shows | Read this as |
+|---|---|---|
+| Windows · Win32 | Windows window chrome and native controls, with system font metrics and rectangular control borders. | Compare control presence, text, selection, and layout bounds; allow native border, spacing, and font differences. |
+| macOS · Cocoa | AppKit controls and traffic lights, commonly at Retina pixel dimensions. | Compare the same semantic state; native control proportions, typography, and window chrome follow AppKit conventions. |
+| Linux · GTK4 | GTK controls styled by the active theme, with GTK spacing and selection treatment. | Compare widget structure and bounds; color, corner, and baseline details can follow the GTK theme. |
+| Web · WASM | HTML controls in a browser viewport, without desktop window chrome. | Compare the DOM-backed state and page layout; browser control styling and viewport whitespace are not native window evidence. |
+| TUI · Cell Grid | Text, borders, selection, and placeholders rasterized on an 80 × 24 cell grid. | Compare labels and state transitions in the grid; it has no pixel-level or desktop-control parity claim. |
+
+Control shape, font, window chrome, and theme color are expected platform
+differences when the same content remains readable and occupies its intended
+bounds. Missing controls, overlapping siblings, clipped text, or a large blank
+area beside a collapsed layout are glitches. The stored Linux GTK4
+`gui_widget_tabs` image is a known stale-frame example: its 640 × 480 capture
+shows the tab content compressed into a narrow strip, and the GTK recapture is
+tracked by B-1291. It is not evidence that the current GTK tab layout should be
+small. The stored Windows `gui_spin_control` image shows the ComboBox and
+Preview TextArea overlapping, while its Linux and Cocoa peers display the full
+content. That is a layout glitch rather than a native styling difference; a
+fresh Windows capture is still needed to decide whether the committed image is
+stale or current (B-1304).
+
+When you compare captures, first confirm that each cell represents the same
+example state and is marked `captured` in the manifest. Then inspect the native
+window edges and control bounds before comparing colors or typography. The
+manifest and Appendix G describe stored evidence; neither claims that every
+image is fresh or visually correct.
 
 ## Action showcases: one capture per action
 
@@ -401,8 +441,11 @@ let a stale image speak for current code.
   imagemagick + manifest), Windows and macOS have their own scripts into the same
   schema, and Web adds a headless-Firefox script into `docs/screenshots/web/`.
 - The Web (74/74) and TUI (74/74) lanes provide complete screenshot coverage alongside
-  desktop captures (macOS 73/74, Windows 72/74, Linux 71/74); the CI `screenshot-capture`
+  desktop captures (macOS 73/74, Windows 73/74, Linux 71/74); the CI `screenshot-capture`
   job enforces manifest consistency and baseline thresholds (`B-1200`).
+- Appendix G embeds all 365 captured images in cross-platform comparison rows, preserving
+  pending and unsupported cells; its generator checks every referenced PNG and can be
+  run in `--check` mode for manifest drift.
 - The manifest is the claim list; `verify_screenshot_manifest.sh` enforces example ⇄
   capture ⇄ gallery consistency and distinguishes missing, blank, and drifted
   assets.
@@ -416,13 +459,14 @@ let a stale image speak for current code.
 
 ## Try it
 
-1. Run `python scripts/update_screenshot_gallery.py --verify` and
+1. Run `python scripts/update_screenshot_gallery.py --verify`,
+   `python scripts/update_book_screenshot_atlas.py --check`, and
    `bash scripts/verify_screenshot_manifest.sh` from the repository root.
    Explain which failures each command can detect and which need visual review.
-2. Open `docs/screenshot-gallery.md` and compare one example across the three
-   desktop columns. Use `docs/screenshots/manifest.json` to distinguish capture
-   status from backend maturity; explain why a captured cell does not prove
-   interaction correctness.
+2. Open [Appendix G](../appendices/ap-g-screenshot-atlas.md) and compare one
+   example across all five lanes. Use `docs/screenshots/manifest.json` to
+   distinguish capture status from backend maturity; explain why a captured
+   cell does not prove interaction correctness or visual freshness.
 3. Pick a screen from your own application and implement the five-step loop above —
    one script, one manifest entry, one scheduled review. The habit costs an hour;
    the first stale-capture bug it prevents pays for it.
@@ -432,6 +476,12 @@ let a stale image speak for current code.
 `scripts/capture_*.{ps1,sh}`, `docs/screenshot-gallery.md`,
 `docs/examples-index.md`, `docs/quality/testing-matrix.md`,
 `docs/screenshots/linux/apps/gui_text_editor.png`, `docs/screenshots/manifest.json`,
+`scripts/update_book_screenshot_atlas.py`, `book/appendices/ap-g-screenshot-atlas.md`,
+`docs/screenshots/windows/widgets/gui_spin_control.png`,
+`docs/screenshots/linux/widgets/gui_spin_control.png`,
+`docs/screenshots/macos/widgets/gui_spin_control.png`,
+`docs/screenshots/linux/widgets/gui_widget_tabs.png`,
+`docs/backlog.md` (B-1291, B-1304),
 `.github/skills/gallery-review/SKILL.md`.
 
 **Next:** [Chapter 26 — Performance and Benchmarks](ch-26-performance.md) →

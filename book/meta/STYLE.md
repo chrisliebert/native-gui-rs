@@ -33,7 +33,7 @@ sessions. These rules are binding for every chapter and every maintenance update
 | Native Linux backend | **GTK4** | GTK 4 via `gtk4-rs` |
 | macOS backend | **Cocoa** | AppKit via `objc2` / `objc2-app-kit` |
 | Browser backend | **Web** (`WebBackend`) | WebAssembly on `wasm32-unknown-unknown`; semantic HTML5 controls via `wasm-bindgen` / `web-sys`; not a webview |
-| Terminal backend (in development) | **terminal lane (TUI)** | Cell-grid backend in `crates/native-gui-tui`; captures pending |
+| Terminal backend (in development) | **terminal lane (TUI)** | Cell-grid backend in `crates/native-gui-tui`; 74/74 captures in the current manifest |
 | A property of a backend that may be missing | **capability** | Missing capabilities surface as `GuiError::UnsupportedCapability` |
 | Consistent behavior across lanes | **parity** | Consistent behavior across Mock, GTK4, Win32, and Cocoa |
 
@@ -80,7 +80,7 @@ Anything that only compiles on one OS must be gated in the sample's text: say
 - **Descriptive alt text.** Always provide concise, screen-reader-friendly alt text.
 - **Caption line.** Every screenshot must be immediately followed by an italicized caption
   line starting with `*Figure <Chapter>.<Sequence>: <Description> (<source_example_if_applicable>).*`
-- **Visual containment and curated platform scoping.** Multi-platform comparison figures must be visually contained within bordered comparison tables with explicit column header badges (`Windows · Win32`, `macOS · Cocoa`, `Linux · GTK4`), clickable full-resolution thumbnail links, and technology subcaptions. Figures across the book focus squarely on the native desktop triad (Windows Win32, macOS Cocoa, Linux GTK4) in spacious 3-column container tables so that desktop controls remain crisp, legible, and uncluttered. To preserve the book's awesome focus on native desktop GUI, screenshots from all five platforms (Win32, Cocoa, GTK4, Web WASM, and TUI) are never lumped together in comparison grids; WASM and TUI screenshots appear only in a brief, targeted mention of their existence within Chapter 41.
+- **Visual containment and platform scope.** Multi-platform comparison figures use bordered tables with explicit column badges, clickable full-resolution thumbnail links, and technology subcaptions. Use the three-column desktop triad (`Windows · Win32`, `macOS · Cocoa`, `Linux · GTK4`) when the discussion is specifically about native desktop controls. Appendix G is the complete capture inventory: each example uses a five-column table (`Windows · Win32`, `macOS · Cocoa`, `Linux · GTK4`, `Web · WASM`, `TUI · Cell Grid`) and shows pending or unsupported cells as text. Other chapters may use five-column tables when Web or TUI behavior is part of the comparison. Keep browser and cell-grid differences explicit; their inclusion documents those renderers and does not claim native desktop widget parity.
 - **Honesty.** State the platforms (e.g., Windows Win32, macOS Cocoa, Linux GTK4) explicitly in the caption.
   Never present mockups as shipped implementations or overstate backend maturity.
 
