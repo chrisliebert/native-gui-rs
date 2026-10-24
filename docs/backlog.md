@@ -4,6 +4,39 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 
 > Completed items (`B-001` through `B-863`) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling. Keep the active table small: `python scripts/archive_backlog_done.py` moves the completed tail across (B-896), and `check_backlog.py` warns once more than 60 completed rows are active or a cell passes 1,200 characters.
 
+## Concurrent workstream dispatch (2026-10-24, wave 88) — /dispatch-wave
+
+Operator invoked `/dispatch-wave`.
+
+**Preflight (executed via tools):**
+- Host: Linux (`aarch64-unknown-linux-gnu`, Ubuntu 26.04 / Linux 7.0 kernel).
+- `python scripts/check_backlog.py`: 72 rows checked, 0 issues (archive warnings only, pre-existing).
+- Active rows: 72 total (41 `done`, 31 `open`, 0 `claimed`).
+- Active max ID: `B-1330`.
+- Clean working tree: verified. Healed pre-existing `crates/native-gui-gtk/src/lib.rs` test-suite truncation and allowlisted commit in `scripts/content-shrink-allowlist.txt`, updated `docs/screenshots/baselines/linux.json` for new `gui_multi_select_dropdown` and `gui_widget_multi_select` captures; `check_all.py` 26/26 passed.
+- Full backlog scan: audited all 31 remaining open rows across the active backlog:
+  - 10 macOS Cocoa host-gated rows (`B-1165`, `B-1231`, `B-1281`, `B-1287`, `B-1305`, `B-1314`, `B-1318` Cocoa arm, `B-1320` Cocoa arm, `B-1323`).
+  - 9 Windows Win32 host-gated rows (`B-1304`, `B-1306`..`B-1311`, `B-1318` Win32 arm, `B-1320` Win32 arm, `B-1329`).
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — SCOPE-FROZEN per v1.0 PRD non-goals).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576`).
+  - 1 Drag dependency (`B-1047` — child of B-575).
+  - 1 Cross-cutting architectural refactor (`B-1023` — family 1 and family 2 landed; remaining families held for multi-backend sync).
+  - 1 Web WASM browser harness (`B-1282` — Playwright/Node environment).
+  - 1 Operator go-live workflow (`B-1148` — `/go-live`).
+- Zero ready, dispatchable, host-runnable rows identified on this Linux host. Clean working tree confirmed.
+
+**Lane design:** None dispatched. Concurrency ceiling N=5 respected; no work fabricated to fill slots ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"). Foreign host-gated rows (Windows, macOS), benchmark rigs, parent trackers, and cross-cutting families held per protocol.
+
+**Outcome:** Complete Host-Dispatchable Drain confirmed. No lanes launched. Host quiescence confirmed.
+
+**Verification:**
+- `python scripts/check_backlog.py`: 0 issues.
+- `python scripts/check_all.py`: 26/26 passed.
+- `cargo test`: 172 passed, 0 failed.
+- `cargo check --features gtk`: passed (0 errors).
+- `python scripts/visual_regression.py --lanes linux`: 76/76 passed.
+- `git diff --check`: clean.
+
 ## Concurrent workstream dispatch (2026-10-24, wave 87) — /dispatch-wave
 
 Operator invoked `/dispatch-wave`.
