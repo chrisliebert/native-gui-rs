@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-24T01:12:50.247056+00:00",
+  "last_updated": "2026-10-24T01:35:12.677884+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -217,7 +217,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_calculator.png",
-          "size_bytes": 11530
+          "size_bytes": 11553
         },
         "web": {
           "status": "captured",
@@ -829,7 +829,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_markdown_editor.png",
-          "size_bytes": 99904
+          "size_bytes": 107610
         },
         "web": {
           "status": "captured",
@@ -1101,7 +1101,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_spin_control.png",
-          "size_bytes": 20082
+          "size_bytes": 16277
         },
         "web": {
           "status": "captured",
@@ -1441,7 +1441,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_calendar.png",
-          "size_bytes": 14636
+          "size_bytes": 14888
         },
         "web": {
           "status": "captured",
@@ -1475,7 +1475,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_checkbox.png",
-          "size_bytes": 1902
+          "size_bytes": 1819
         },
         "web": {
           "status": "captured",
@@ -1611,7 +1611,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_container_directions.png",
-          "size_bytes": 7100
+          "size_bytes": 7396
         },
         "web": {
           "status": "captured",
@@ -2257,7 +2257,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_tabs.png",
-          "size_bytes": 4592
+          "size_bytes": 4502
         },
         "web": {
           "status": "captured",
@@ -2291,7 +2291,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_text_area.png",
-          "size_bytes": 2046
+          "size_bytes": 2621
         },
         "web": {
           "status": "captured",
