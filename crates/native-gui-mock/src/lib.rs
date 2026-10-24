@@ -1743,6 +1743,31 @@ impl MockBackend {
         spec.ensure_property(WidgetProperty::TextCompletion)
     }
 
+    /// Injects a divider movement on a `SplitPane` widget (B-1318).
+    ///
+    /// Validates that `widget_id` exists and is a `SplitPane`, then queues
+    /// [`UiEvent::SplitPaneMoved`].
+    pub fn inject_split_pane_moved(
+        &mut self,
+        widget_id: WidgetId,
+        position: i32,
+        extent: i32,
+    ) -> GuiResult<()> {
+        let spec = self
+            .created
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if spec.kind != WidgetKind::SplitPane {
+            return Err(GuiError::UnsupportedWidget("SplitPaneMoved"));
+        }
+        self.push_event(UiEvent::SplitPaneMoved {
+            widget_id,
+            position,
+            extent,
+        });
+        Ok(())
+    }
+
     /// Simulates a user click on a toolbar tool (NPC-007).
     ///
     /// Applies the shared [`native_gui_core::toolbar::click_tool`] rules to the stored

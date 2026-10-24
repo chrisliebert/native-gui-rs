@@ -152,6 +152,8 @@ fn main() {
         split_ratio: u8,
         grid: WidgetId,
         tile_grid: &mut TileGrid,
+        inspector_preview: WidgetId,
+        inspector_preview_size: &mut (i32, i32),
         viewer_pane: WidgetId,
         viewer_image: WidgetId,
         state: &mut ShellState,
@@ -166,7 +168,7 @@ fn main() {
                     .and_then(|spec| spec.size)
                     .filter(|(width, height)| *width > 0 && *height > 0)
             };
-            if let (Some((split_width, _)), Some((_, height))) =
+            if let (Some((split_width, split_height)), Some((_, height))) =
                 (computed(ui, split_pane), computed(ui, grid))
             {
                 // The native SplitPane owns its child allocation. The shared
@@ -183,6 +185,20 @@ fn main() {
                     tile_grid.apply(ui, fit);
                     state.set_grid_shape(ratings, fit.columns, fit.tiles_per_page());
                     shape_changed = true;
+                    stable = false;
+                }
+
+                // The inspector expands as the divider moves. Size its preview
+                // image to consume the inspector column's width and scale its
+                // height with the available viewport while keeping the metadata
+                // and rating controls below it visible.
+                let inspector_width = (split_width as i32 - width as i32).max(INSPECTOR_MIN_WIDTH);
+                let available_height = (split_height - 240).max(150);
+                let target_height = ((inspector_width * 3) / 4).clamp(150, available_height);
+                let target_size = (inspector_width, target_height);
+                if *inspector_preview_size != target_size {
+                    let _ = ui.set_size(inspector_preview, inspector_width, target_height);
+                    *inspector_preview_size = target_size;
                     stable = false;
                 }
             }
@@ -552,6 +568,8 @@ fn main() {
         .expect("create inspector");
     ui.set_container_direction(inspector, ContainerDirection::Vertical)
         .expect("inspector direction");
+    ui.set_container_scroll(inspector, false, true)
+        .expect("inspector scrolls vertically");
     ui.set_container_gap(inspector, 8).expect("inspector gap");
     ui.set_flex_grow(inspector, 0.28)
         .expect("inspector follows divider");
@@ -656,6 +674,7 @@ fn main() {
     let inspector_preview = ui
         .create(WidgetKind::Image, None)
         .expect("create inspector preview");
+    let mut inspector_preview_size = (200, 150);
     ui.set_size(inspector_preview, 200, 150)
         .expect("preview size");
     ui.set_image_fit(inspector_preview, ImageFit::Contain)
@@ -1170,6 +1189,8 @@ fn main() {
         gallery_split_ratio,
         grid,
         &mut tile_grid,
+        inspector_preview,
+        &mut inspector_preview_size,
         viewer_pane,
         viewer_image,
         &mut state,
@@ -1757,6 +1778,8 @@ fn main() {
                 gallery_split_ratio,
                 grid,
                 &mut tile_grid,
+                inspector_preview,
+                &mut inspector_preview_size,
                 viewer_pane,
                 viewer_image,
                 &mut state,
@@ -1810,7 +1833,7 @@ fn main() {
         // Tiles and the preview appear (`show`) once their thumbnails land;
         // a hidden widget is laid out at 0 x 0, so run an incremental pass to
         // hand the revealed widgets their fitted size again (B-810).
-        if dirty || reveal_pending || inspector_dirty || viewer_dirty {
+        if dirty || reveal_pending || inspector_dirty || viewer_dirty || relayout_pending {
             let _ = ui.compute_layout(window, window_size.0 as f32, window_size.1 as f32);
         }
     }
