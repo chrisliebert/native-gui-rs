@@ -147,9 +147,9 @@ stops native URI propagation (`glib::Propagation::Stop`) so the application main
 strict inspection authority over link navigation before external browsers are invoked
 (`B-961`), while clipboard reads isolate main-context iterations to prevent nested
 message pumping from servicing unvalidated re-entrant events during paste (`B-963`).
-The repository records this audit in the [security audit entry](../../memories/repo/security-audit-2026-10-14.md)
-and re-runs it as an adversarial pass through the repository's `pen-test` skill
-(defined in `.agents/skills/pen-test/SKILL.md` and executed during composite development
+The repository records these audits in the security audit entries ([2026-10-14](../../memories/repo/security-audit-2026-10-14.md) and [2026-10-23](../../memories/repo/security-audit-2026-10-23.md))
+and re-runs them as adversarial passes through the repository's `pen-test` and `security-audit-core` skills
+(defined in `.agents/skills/` and executed during composite development
 cycles). Your application policy still owns the rest: bidirectional
 control characters, length limits, and what counts as acceptable content.
 
@@ -292,10 +292,10 @@ ask:
   sanitizer, native runtime, pen-test pass, or screenshot?
 - Does packaging enforce the intended OS permissions, and does the
   application still validate each granted resource?
-- Has an adversarial penetration test (`pen-test` pass, defined in `.agents/skills/pen-test/SKILL.md`)
+- Has an adversarial penetration test or security audit (`pen-test` and `security-audit-core` passes, defined in `.agents/skills/`)
   evaluated input boundaries, injection vectors (embedded NUL, markup, ANSI escapes),
-  resource exhaustion, and typed refusals? Is the evidence path recorded in the audit logs
-  (`memories/repo/security-audit-2026-10-14.md`) or test suites?
+  resource exhaustion, SAFETY comments, and typed refusals? Is the evidence path recorded in the audit logs
+  (`memories/repo/security-audit-2026-10-14.md`, `memories/repo/security-audit-2026-10-23.md`) or test suites?
 
 Use this checklist as a review aid, not as a certification. Security depends
 on the product's inputs, distribution model, and permissions as well as on the
@@ -337,10 +337,12 @@ library.
    and path sanitization (`sanitize_artifact_name`) are verified by executable tests.
 
 *Sources:* `docs/quality/v1-security-and-sbom-audit.md`,
-`docs/quality/safety-evidence.md`, `scripts/safety_evidence.sh`, `crates/native-gui-core/src/ui.rs`,
+`docs/quality/safety-evidence.md`, `scripts/safety_evidence.sh`, `scripts/check_safety_comments.py`,
+`memories/repo/security-audit-2026-10-14.md`, `memories/repo/security-audit-2026-10-23.md`,
+`crates/native-gui-core/src/ui.rs`,
 `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/declarative.rs`, `crates/native-gui-core/src/async_ui.rs`,
 `crates/native-gui-web/src/lib.rs`, `crates/native-gui-web/src/showcase.rs`, `crates/native-gui-host/src/lib.rs`,
 `crates/native-gui-tui/src/lib.rs`, `crates/native-gui-tui/src/grid.rs`, `crates/native-gui-tui/src/e2e.rs`,
-`.agents/skills/pen-test/SKILL.md`, `apps/native-gui-examples/examples/common/file_manager_core.rs`.
+`.agents/skills/pen-test/SKILL.md`, `.agents/skills/security-audit-core/SKILL.md`, `apps/native-gui-examples/examples/common/file_manager_core.rs`.
 
 **Next:** [Part V — Case Studies](../part-5-case-studies/00-part-intro.md) →

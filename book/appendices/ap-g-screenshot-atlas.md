@@ -2,7 +2,7 @@
 
 This atlas is generated from the primary and action-state screenshot catalogs: [`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json) and [`docs/screenshots/showcase.json`](../../docs/screenshots/showcase.json). Each comparison row uses the same example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; cells without an image are labeled Pending Capture or Unsupported.
 
-**Manifest snapshot:** 2026-10-23 · 74 examples · 365 captured screenshots (Windows 73/74, macOS 73/74, Linux 71/74, Web 74/74, TUI 74/74).
+**Example-matrix snapshot:** 2026-10-24 · 74 examples · 365 captured screenshots (Windows 73/74, macOS 73/74, Linux 71/74, Web 74/74, TUI 74/74).
 
 **Action showcases:** 36 states across 2 applications · 38 captured PNGs (Windows 2, macOS 36, Linux 0, Web 0, TUI 0).
 

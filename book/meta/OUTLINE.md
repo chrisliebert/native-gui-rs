@@ -22,43 +22,43 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 7.8 | polished* |
+| 1 | Why Native | `part-1-foundations/ch-01-why-native.md` | 14 | 8.5 | polished* |
 | 2 | The Rust GUI Landscape | `part-1-foundations/ch-02-rust-gui-landscape.md` | 12 | 6.1 | polished* |
 | 3 | Hello, Window | `part-1-foundations/ch-03-hello-window.md` | 14 | 7.1 | polished* |
-| 4 | The Architecture: One Model, Four Desktop Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 10.4 | polished* |
-| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 12.0 | polished* |
+| 4 | The Architecture: One Model, Four Desktop Lanes | `part-1-foundations/ch-04-architecture.md` | 14 | 10.9 | polished* |
+| 5 | The Widget Model | `part-1-foundations/ch-05-widget-model.md` | 14 | 12.4 | polished* |
 
 ## Part II — Building Applications
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 13.0 | polished* |
-| 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 7.1 | polished* |
-| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 18.5 | polished* |
-| 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 10.4 | polished* |
-| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 8.3 | polished* |
-| 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 9.8 | polished* |
-| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 15.8 | polished* |
+| 6 | Anatomy of a Real App: Notepad | `part-2-building-applications/ch-06-notepad-walkthrough.md` | 16 | 13.4 | polished* |
+| 7 | App Bootstrap and Typed Routing | `part-2-building-applications/ch-07-app-bootstrap-and-routing.md` | 14 | 7.5 | polished* |
+| 8 | State, Lifecycle, and Layout | `part-2-building-applications/ch-08-state-lifecycle-layout.md` | 14 | 19.3 | polished* |
+| 9 | Events and Input | `part-2-building-applications/ch-09-events-and-input.md` | 16 | 10.7 | polished* |
+| 10 | Menus, Shortcuts, and Context Menus | `part-2-building-applications/ch-10-menus-and-shortcuts.md` | 12 | 8.7 | polished* |
+| 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 10.2 | polished* |
+| 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 16.2 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 11.2 | polished* |
-| 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 6.5 | polished* |
-| 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 8.8 | polished* |
-| 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 7.1 | polished* |
-| 36 | Packaging, Distribution, and Shipping | `part-2-building-applications/ch-36-packaging-and-shipping.md` | 14 | 8.9 | draft |
-| 37 | Accessibility | `part-2-building-applications/ch-37-accessibility.md` | 14 | 10.6 | draft |
+| 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 6.9 | polished* |
+| 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 9.2 | polished* |
+| 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 7.5 | polished* |
+| 36 | Packaging, Distribution, and Shipping | `part-2-building-applications/ch-36-packaging-and-shipping.md` | 14 | 9.3 | draft |
+| 37 | Accessibility | `part-2-building-applications/ch-37-accessibility.md` | 14 | 11.1 | draft |
 
 ## Part III — The Backends
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 13.2 | polished* |
-| 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 7.0 | polished* |
-| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 9.0 | polished* |
-| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 12.4 | polished* |
-| 21 | Cocoa: Real Controls on macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 20.6 | polished* |
-| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 7.6 | polished* |
-| 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 8.0 | polished* |
-| 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 6.4 | draft |
-| 41 | Beyond the Desktop: WebAssembly and the Terminal | `part-3-backends/ch-41-wasm-and-tui.md` | 12 | 12.8 | draft |
+| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 13.7 | polished* |
+| 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 7.4 | polished* |
+| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 9.4 | polished* |
+| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 12.8 | polished* |
+| 21 | Cocoa: Real Controls on macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 21.0 | polished* |
+| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 8.0 | polished* |
+| 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 8.4 | polished* |
+| 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 6.8 | draft |
+| 41 | Beyond the Desktop: WebAssembly and the Terminal | `part-3-backends/ch-41-wasm-and-tui.md` | 12 | 13.3 | draft |
 
 ## Part IV — Quality and Operations
 
@@ -67,27 +67,27 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 19.0 | polished* |
 | 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 13.7 | current |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 10.2 | polished* |
-| 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.9 | polished* |
-| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 10.0 | polished* |
-| 38 | Debugging and Diagnostics | `part-4-quality/ch-38-debugging-and-diagnostics.md` | 14 | 6.5 | draft |
-| 40 | Security Considerations | `part-4-quality/ch-40-security-considerations.md` | 14 | 11.7 | polished* |
+| 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 6.3 | polished* |
+| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 10.3 | polished* |
+| 38 | Debugging and Diagnostics | `part-4-quality/ch-38-debugging-and-diagnostics.md` | 14 | 7.0 | draft |
+| 40 | Security Considerations | `part-4-quality/ch-40-security-considerations.md` | 14 | 12.2 | polished* |
 
 ## Part V — Case Studies
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 29 | Case Study: File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 8.4 | polished* |
-| 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 12.6 | polished* |
-| 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 4.5 | polished* |
-| 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 9.6 | polished* |
-| 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 6.1 | polished* |
+| 29 | Case Study: File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 8.8 | polished* |
+| 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 13.0 | polished* |
+| 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 4.9 | polished* |
+| 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 10.1 | polished* |
+| 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 6.5 | polished* |
 
 ## Part VI — Contributing and the Future
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 8.7 | current |
-| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 8.5 | current |
+| 34 | Working in the Repository | `part-6-contributing-and-future/ch-34-working-in-the-repo.md` | 14 | 9.2 | current |
+| 35 | The Road Ahead | `part-6-contributing-and-future/ch-35-road-ahead.md` | 12 | 8.9 | current |
 
 ## Appendices
 
@@ -101,7 +101,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 3.2 | polished* |
 | G | Complete Screenshot Atlas | `appendices/ap-g-screenshot-atlas.md` | 30 | 33.1 | current |
 
-Re-measured 2026-10-23 after adding the complete five-lane screenshot atlas, all action showcase captures, and platform comparison notes (Appendix G, Chapters 22, 24, and 25): 57 content files, 151,387 words ≈ **504.6 pages**. Before adding the action-state captures, the same-day measurement was 148,016 words ≈493.4 pages. The previous 2026-10-18 measurement was 135,043 words ≈450.1 pages after four comprehensive graphics and book-polish passes. Earlier measurements follow. Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
+Re-measured 2026-10-23 after security audit and skills catalog synchronization (Chapters 34 and 40, Appendix F): 57 content files, 151,437 words ≈ **504.8 pages**. Before this maintenance pass, the five-lane screenshot atlas update was 151,387 words ≈ 504.6 pages. Before adding the action-state captures, the same-day measurement was 148,016 words ≈493.4 pages. The previous 2026-10-18 measurement was 135,043 words ≈450.1 pages after four comprehensive graphics and book-polish passes. Earlier measurements follow. Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
 platform-specific contributor setup guidance,
 GTK Calendar documentation (B-722/B-725), GTK worker-task wake behavior (B-686),
 Cocoa unsafe-site checker documentation (B-687), the CAP-026 implementation-status reconciliation,
@@ -159,11 +159,11 @@ Part IV and book totals were re-measured after the additions.
 | Part I | 68 | 46.0 |
 | Part II | 138 | 142.4 |
 | Part III | 104 | 102.4 |
-| Part IV | 68 | 79.5 |
+| Part IV | 68 | 79.6 |
 | Part V | 74 | 44.3 |
-| Part VI | 26 | 18.7 |
+| Part VI | 26 | 18.8 |
 | Appendices | 35 | 63.2 |
-| **Total** | **523** | **504.6** |
+| **Total** | **523** | **504.8** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

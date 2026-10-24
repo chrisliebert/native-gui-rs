@@ -245,6 +245,8 @@ agent or human follows. `.agents/skills/` is the runtime-discovered copy and
 | `dev-cycle` | The composite loop: review, capture, gallery triage, then backlog waves until only host-gated rows remain |
 | `phd-review` | Adversarial architecture review that files remediation rows |
 | `pen-test` | Adversarial input/IPC injection, fuzzing, resource-exhaustion chaos, and exploit-prevention audits (Chapter 40) |
+| `security-audit-core` | Focused security, hygiene, and integrity audit of core and backends (SAFETY comments, FFI boundaries, zero-network) |
+| `go-live` | Driving monorepo split into public core/apps/tools/template crates and publication readiness |
 
 The pattern is worth copying wholesale: when a workflow has more than three steps and
 gets repeated, write it down where the tooling will find it. A skill is cheaper than

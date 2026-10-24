@@ -50,11 +50,12 @@ method, a trait fragment, or a sequence that relies on surrounding application
 state, and wrapping them into invented imports and a `main` function would test the
 harness rather than the book.
 
-The first audit found 108 fragments and zero standalone samples. Therefore the
-script is a report-only maintenance tool, not a CI compile gate, until a chapter
-adds explicit standalone examples. The fixture test
-`python scripts/check_book_samples_test.py` protects the marker rule; a future CI
-decision should add both commands only after at least one standalone sample exists.
+The first audit found 108 fragments and zero standalone samples. Later passes
+added explicit standalone markers (`<!-- sample: standalone crate=native-gui -->`),
+bringing the verified standalone count to 34 crate-backed samples (alongside 162
+fragments), and wiring `check_book_samples.py` directly into `check_all.py` as an
+automated workspace hygiene gate. The fixture test
+`python scripts/check_book_samples_test.py` continues to protect the marker rules.
 
 ## Publication PDF compilation
 

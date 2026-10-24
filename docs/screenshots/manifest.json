@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-23T19:53:59.518551+00:00",
+  "last_updated": "2026-10-24T00:59:28.107386+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -387,7 +387,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_dialog_confirm.png",
-          "size_bytes": 9159
+          "size_bytes": 10471
         },
         "web": {
           "status": "captured",
@@ -489,7 +489,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_event_dispatch.png",
-          "size_bytes": 6469
+          "size_bytes": 7190
         },
         "web": {
           "status": "captured",
@@ -1339,7 +1339,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_alert_dialog.png",
-          "size_bytes": 8467
+          "size_bytes": 9142
         },
         "web": {
           "status": "captured",
@@ -1543,7 +1543,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_combo_box.png",
-          "size_bytes": 1736
+          "size_bytes": 1725
         },
         "web": {
           "status": "captured",
@@ -1747,7 +1747,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_date_picker.png",
-          "size_bytes": 1697
+          "size_bytes": 1769
         },
         "web": {
           "status": "captured",
@@ -1781,7 +1781,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_file_chooser_dialog.png",
-          "size_bytes": 1898
+          "size_bytes": 16025
         },
         "web": {
           "status": "captured",
@@ -1849,7 +1849,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_group_box.png",
-          "size_bytes": 2785
+          "size_bytes": 2332
         },
         "web": {
           "status": "captured",
@@ -2087,7 +2087,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_radio_button.png",
-          "size_bytes": 2027
+          "size_bytes": 2829
         },
         "web": {
           "status": "captured",
@@ -2393,7 +2393,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_toolbar.png",
-          "size_bytes": 15895
+          "size_bytes": 19356
         },
         "web": {
           "status": "captured",
@@ -2495,7 +2495,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_window.png",
-          "size_bytes": 2958
+          "size_bytes": 3404
         },
         "web": {
           "status": "captured",

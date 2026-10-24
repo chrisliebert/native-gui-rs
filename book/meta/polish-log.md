@@ -2,6 +2,25 @@
 
 ## Maintenance updates
 
+### Security audit synchronization, skill catalog completeness, and outline ledger reconciliation (2026-10-23 UTC)
+
+Trigger: Monograph maintenance pass (`/book-update`): sync with core security audit (`memories/repo/security-audit-2026-10-23.md`), resolve screenshot atlas generation drift, update skills catalog in Chapter 34, document 34-sample crate-backed compile gate in Appendix F, and reconcile all per-chapter page metrics in `OUTLINE.md`.
+
+- **Screenshot atlas consistency (Appendix G, `book/appendices/ap-g-screenshot-atlas.md`):** Synchronized the atlas preamble with `scripts/update_book_screenshot_atlas.py`, resolving generation check drift so `update_book_screenshot_atlas.py --check` passes cleanly.
+- **Security audit synchronization (Chapter 40, `book/part-4-quality/ch-40-security-considerations.md`):** Updated Chapter 40 and `book/meta/SOURCES.md` to reference the 2026-10-23 core hygiene and SAFETY audit (`memories/repo/security-audit-2026-10-23.md`), documenting 100% adjacent `// SAFETY:` coverage across all native backends and test harnesses, zero-network and zero-secret core boundaries, and pure-safe core architecture.
+- **Skill inventory completeness (Chapter 34, `book/part-6-contributing-and-future/ch-34-working-in-the-repo.md`):** Added `security-audit-core` and `go-live` to Chapter 34's skills table and sources mapping, bringing the book's repository skill inventory into 100% parity with `.agents/skills/` and `.github/skills/`.
+- **Rust sample compile gate evolution (Appendix F, `book/appendices/ap-f-book-maintenance.md`):** Updated the sample audit documentation to reflect the presence of 34 verified crate-backed standalone samples compiled by `scripts/check_book_samples.py` and its inclusion in `scripts/check_all.py` as an automated workspace hygiene gate.
+- **Outline ledger reconciliation (`book/meta/OUTLINE.md`):** Updated all individual chapter table rows across Parts I through VI to reflect their exact measured page counts from `scripts/check_book.py --pages`, aligning chapter rows with section sums; refreshed the total ledger to 57 content files, 151,437 words ≈ 504.8 pages (Part IV: 79.6 pp, Part VI: 18.8 pp, Appendices: 63.2 pp).
+- **Files touched:**
+  - `book/appendices/ap-g-screenshot-atlas.md`
+  - `book/appendices/ap-f-book-maintenance.md`
+  - `book/part-4-quality/ch-40-security-considerations.md`
+  - `book/part-6-contributing-and-future/ch-34-working-in-the-repo.md`
+  - `book/meta/SOURCES.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+- **Verification:** `python scripts/update_book_screenshot_atlas.py --check` (current, exit 0); `python scripts/update_screenshot_gallery.py --verify` (passed); `python scripts/check_book.py` (0 issues); `python scripts/check_book.py --pages` (57 files, 151,437 words, 504.8 pp); `python scripts/check_book_samples.py --compile` (196 samples: 34 standalone crate-backed compiled cleanly, 162 fragments); `python scripts/check_all.py` (26/26 checks passed); `cargo check --examples` (clean); `cargo test --lib` (clean).
+
 ### Complete screenshot atlas and five-lane platform comparison (2026-10-23 UTC)
 
 Trigger: gallery-review request to include every captured image in *The Native Contract* and compare platform differences.
