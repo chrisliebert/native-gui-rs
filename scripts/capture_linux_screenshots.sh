@@ -161,6 +161,7 @@ fi
 
 mkdir -p "${OUTPUT_DIR}/widgets"
 mkdir -p "${OUTPUT_DIR}/apps"
+mkdir -p "${OUTPUT_DIR}/demos"
 if [[ "${SHOWCASE}" -eq 1 ]]; then
   mkdir -p "${OUTPUT_DIR}/showcase"
 fi
@@ -575,6 +576,8 @@ prepare_gallery_fixture() {
 for example in "${examples[@]}"; do
   if [[ "${example}" =~ ^(gui_todo_board|gui_file_manager|gui_batch_renamer|gui_text_editor|gui_calculator|gui_wysiwyg_editor|gui_controls_lab|gui_preferences|gui_wizard|gui_drawing_board|gui_photo_gallery|gui_example_browser|gui_csv_editor|gui_http_inspector|gui_job_runner|gui_log_viewer|gui_markdown_editor|gui_sqlite_explorer)$ ]]; then
     dest_file="${OUTPUT_DIR}/apps/${example}.png"
+  elif [[ "${example}" == "gui_gpu_paint" ]]; then
+    dest_file="${OUTPUT_DIR}/demos/${example}.png"
   else
     dest_file="${OUTPUT_DIR}/widgets/${example}.png"
   fi
