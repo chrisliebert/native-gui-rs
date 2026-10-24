@@ -22,7 +22,7 @@ use native_gui_core::VulkanCanvasHandle;
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene,
     CanvasSurface, Color, ColorDialogData, ColumnSpec, ContainerDirection, FileChooserMode,
-    FontDescriptor, FontDialogData, FontEffects, FontWeight, GpuSurfaceCapabilities, ImageFit,
+    FontDescriptor, FontDialogData, FontWeight, GpuSurfaceCapabilities, ImageFit,
     LabelAlignment, LabelWrap, MenuId, MenuItemId, Rgba, TrayIconId, TrayIconSpec, UiEvent,
     WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
