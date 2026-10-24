@@ -114,7 +114,9 @@ pub enum WidgetKind {
     AlertDialog,
     TextInput,
     TextArea,
+    #[cfg(feature = "widgets-canvas")]
     VulkanCanvas,
+    #[cfg(feature = "widgets-canvas")]
     /// Native Apple Metal rendering surface backed by `CAMetalLayer` on macOS.
     MetalCanvas,
     Checkbox,
@@ -122,6 +124,7 @@ pub enum WidgetKind {
     ProgressBar,
     DataList,
     DataGrid,
+    #[cfg(feature = "widgets-canvas")]
     Canvas,
     /// Portable colour picker (NPC-003); the native dialog mappings land in
     /// NPC-004, so lanes without them report the typed unsupported error.
@@ -166,13 +169,16 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::AlertDialog,
     WidgetKind::TextInput,
     WidgetKind::TextArea,
+    #[cfg(feature = "widgets-canvas")]
     WidgetKind::VulkanCanvas,
+    #[cfg(feature = "widgets-canvas")]
     WidgetKind::MetalCanvas,
     WidgetKind::Checkbox,
     WidgetKind::ComboBox,
     WidgetKind::ProgressBar,
     WidgetKind::DataList,
     WidgetKind::DataGrid,
+    #[cfg(feature = "widgets-canvas")]
     WidgetKind::Canvas,
     WidgetKind::ColorDialog,
     WidgetKind::FontDialog,
@@ -459,12 +465,21 @@ impl WidgetProperty {
             WidgetProperty::ContainerGap | WidgetProperty::ContainerPadding => {
                 &[WidgetKind::Container, WidgetKind::GroupBox]
             }
+            #[cfg(feature = "widgets-canvas")]
             WidgetProperty::CanvasScene | WidgetProperty::CanvasSurface => &[WidgetKind::Canvas],
+            #[cfg(not(feature = "widgets-canvas"))]
+            WidgetProperty::CanvasScene | WidgetProperty::CanvasSurface => &[],
             WidgetProperty::CloseGuard
             | WidgetProperty::LayoutRoot
             | WidgetProperty::WindowCallback => &[WidgetKind::Window],
+            #[cfg(feature = "widgets-canvas")]
             WidgetProperty::NativeHandle => &[WidgetKind::VulkanCanvas],
+            #[cfg(not(feature = "widgets-canvas"))]
+            WidgetProperty::NativeHandle => &[],
+            #[cfg(feature = "widgets-canvas")]
             WidgetProperty::DrawDemoCube => &[WidgetKind::VulkanCanvas, WidgetKind::MetalCanvas],
+            #[cfg(not(feature = "widgets-canvas"))]
+            WidgetProperty::DrawDemoCube => &[],
             WidgetProperty::CopyToClipboard | WidgetProperty::PasteFromClipboard => &[
                 WidgetKind::DataList,
                 WidgetKind::ListView,
@@ -500,7 +515,10 @@ impl WidgetProperty {
                 WidgetKind::Label,
                 WidgetKind::RichText,
             ],
+            #[cfg(feature = "widgets-canvas")]
             WidgetProperty::MetalHandle => &[WidgetKind::MetalCanvas],
+            #[cfg(not(feature = "widgets-canvas"))]
+            WidgetProperty::MetalHandle => &[],
         }
     }
 
@@ -2911,12 +2929,14 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::AlertDialog,
         WidgetKind::TextInput,
         WidgetKind::TextArea,
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::VulkanCanvas,
         WidgetKind::Checkbox,
         WidgetKind::ComboBox,
         WidgetKind::ProgressBar,
         WidgetKind::DataList,
         WidgetKind::DataGrid,
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas,
         WidgetKind::ColorDialog,
         WidgetKind::FontDialog,
@@ -3164,17 +3184,26 @@ mod tests {
         assert!(list.contains(&WidgetKind::FileChooserDialog));
         assert!(list.contains(&WidgetKind::AlertDialog));
         assert!(list.contains(&WidgetKind::TextArea));
+        #[cfg(feature = "widgets-canvas")]
         assert!(list.contains(&WidgetKind::VulkanCanvas));
         assert!(list.contains(&WidgetKind::Checkbox));
         assert!(list.contains(&WidgetKind::ProgressBar));
         assert!(list.contains(&WidgetKind::DataList));
         assert!(list.contains(&WidgetKind::DataGrid));
+        #[cfg(feature = "widgets-canvas")]
         assert!(list.contains(&WidgetKind::Canvas));
         assert!(list.contains(&WidgetKind::ColorDialog));
         assert!(list.contains(&WidgetKind::FontDialog));
         assert!(list.contains(&WidgetKind::Toolbar));
         assert!(list.contains(&WidgetKind::Calendar));
-        assert_eq!(list.len(), 31);
+        let mut expected_len = 28;
+        if cfg!(feature = "widgets-media") {
+            expected_len += 1;
+        }
+        if cfg!(feature = "widgets-canvas") {
+            expected_len += 2;
+        }
+        assert_eq!(list.len(), expected_len);
     }
 
     #[test]
@@ -3513,7 +3542,17 @@ mod tests {
                 property,
                 WidgetProperty::ImageSource | WidgetProperty::ImageFit
             );
-            if cfg!(feature = "widgets-media") || !image_property {
+            let canvas_property = matches!(
+                property,
+                WidgetProperty::CanvasScene
+                    | WidgetProperty::CanvasSurface
+                    | WidgetProperty::NativeHandle
+                    | WidgetProperty::DrawDemoCube
+                    | WidgetProperty::MetalHandle
+            );
+            if (cfg!(feature = "widgets-media") || !image_property)
+                && (cfg!(feature = "widgets-canvas") || !canvas_property)
+            {
                 assert!(
                     !row.is_empty(),
                     "{property:?} must accept at least one kind"
@@ -3521,7 +3560,7 @@ mod tests {
             } else {
                 assert!(
                     row.is_empty(),
-                    "{property:?} must have no applicable kind when widgets-media is off"
+                    "{property:?} must have no applicable kind when its feature is off"
                 );
             }
             for kind in row {
@@ -3561,6 +3600,16 @@ mod tests {
             assert!(ALL_KINDS.iter().all(|kind| {
                 !WidgetProperty::ImageSource.supports(*kind)
                     && !WidgetProperty::ImageFit.supports(*kind)
+            }));
+        }
+
+        if !cfg!(feature = "widgets-canvas") {
+            assert!(ALL_KINDS.iter().all(|kind| {
+                !WidgetProperty::CanvasScene.supports(*kind)
+                    && !WidgetProperty::CanvasSurface.supports(*kind)
+                    && !WidgetProperty::NativeHandle.supports(*kind)
+                    && !WidgetProperty::DrawDemoCube.supports(*kind)
+                    && !WidgetProperty::MetalHandle.supports(*kind)
             }));
         }
     }

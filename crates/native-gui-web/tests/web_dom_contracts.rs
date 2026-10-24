@@ -12,7 +12,7 @@ use native_gui_core::{Theme, ThemeOverride};
 use native_gui_web::WebBackend;
 use std::sync::Arc;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "widgets-canvas"))]
 use native_gui_core::widgets::{CanvasPrimitive, CanvasRect, CanvasScene};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::JsCast;
@@ -284,7 +284,7 @@ fn test_wasm_browser_keyboard_events_reach_the_queue() {
 
 /// B-1206: canvas pointer events are mapped to the existing Pointer* variants
 /// with canvas-relative logical coordinates.
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "widgets-canvas"))]
 #[wasm_bindgen_test]
 fn test_wasm_browser_canvas_pointer_events_reach_the_queue() {
     let mut backend = WebBackend::new();
@@ -680,7 +680,7 @@ fn test_wasm_browser_css_layout_and_styles() {
     );
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "widgets-canvas"))]
 #[wasm_bindgen_test]
 fn test_wasm_browser_canvas_dom_element() {
     let mut backend = WebBackend::new();
@@ -785,7 +785,7 @@ fn test_wasm_font_dialog_placeholder_is_not_a_fake_dialog() {
     backend.remove(font_id).expect("cleanup");
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "widgets-canvas"))]
 #[wasm_bindgen_test]
 fn test_wasm_gpu_placeholders_create_no_canvas_surface() {
     let mut backend = WebBackend::new();

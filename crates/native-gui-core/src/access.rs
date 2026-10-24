@@ -76,12 +76,14 @@ impl AccessibleRole {
             WidgetKind::AlertDialog => Self::Alert,
             WidgetKind::TextInput => Self::TextInput,
             WidgetKind::TextArea => Self::TextArea,
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => Self::Canvas,
             WidgetKind::Checkbox => Self::CheckBox,
             WidgetKind::ComboBox => Self::ComboBox,
             WidgetKind::ProgressBar => Self::ProgressBar,
             WidgetKind::DataList => Self::List,
             WidgetKind::DataGrid => Self::Table,
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => Self::Canvas,
             WidgetKind::ColorDialog => Self::Dialog,
             WidgetKind::FontDialog => Self::Dialog,
@@ -258,12 +260,14 @@ mod tests {
             (WidgetKind::AlertDialog, AccessibleRole::Alert),
             (WidgetKind::TextInput, AccessibleRole::TextInput),
             (WidgetKind::TextArea, AccessibleRole::TextArea),
+            #[cfg(feature = "widgets-canvas")]
             (WidgetKind::VulkanCanvas, AccessibleRole::Canvas),
             (WidgetKind::Checkbox, AccessibleRole::CheckBox),
             (WidgetKind::ComboBox, AccessibleRole::ComboBox),
             (WidgetKind::ProgressBar, AccessibleRole::ProgressBar),
             (WidgetKind::DataList, AccessibleRole::List),
             (WidgetKind::DataGrid, AccessibleRole::Table),
+            #[cfg(feature = "widgets-canvas")]
             (WidgetKind::Canvas, AccessibleRole::Canvas),
             (WidgetKind::ColorDialog, AccessibleRole::Dialog),
             (WidgetKind::FontDialog, AccessibleRole::Dialog),

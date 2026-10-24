@@ -1567,7 +1567,9 @@ impl<B: Backend> Ui<B> {
         }
 
         let (is_gpu_canvas, capability_name) = match spec.kind {
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => (true, "vulkan_surface"),
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => (true, "metal_surface"),
             _ => (false, ""),
         };
@@ -1577,7 +1579,9 @@ impl<B: Backend> Ui<B> {
             GpuSurfaceCapabilities::none()
         };
         let gpu_degraded = match spec.kind {
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => !gpu_capabilities.vulkan_surface,
+            #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => !gpu_capabilities.metal_surface,
             _ => false,
         };
@@ -3649,13 +3653,18 @@ impl<B: Backend> Ui<B> {
             ));
         }
 
+        #[cfg(feature = "widgets-canvas")]
         let gpu_canvas_fallback =
             self.gpu_degraded.get(&widget_id) == Some(&GpuDegradationPolicy::Canvas2DFallback);
         let spec = self
             .widgets
             .get_mut(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if !(spec.kind == WidgetKind::VulkanCanvas && gpu_canvas_fallback) {
+        #[cfg(feature = "widgets-canvas")]
+        let skip_property_check = spec.kind == WidgetKind::VulkanCanvas && gpu_canvas_fallback;
+        #[cfg(not(feature = "widgets-canvas"))]
+        let skip_property_check = false;
+        if !skip_property_check {
             spec.ensure_property(WidgetProperty::CanvasScene)?;
         }
         let previous = spec.canvas_scene.clone();
@@ -6779,6 +6788,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn canvas_surface_round_trips_and_rejects_other_kinds() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -6818,6 +6828,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn canvas_scene_rejects_invalid_logical_size() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -6871,6 +6882,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn unavailable_vulkan_canvas_strictly_fails_with_typed_capability_error() {
         let mut backend = MockBackend::default();
         let mut capabilities = GpuSurfaceCapabilities::all();
@@ -6887,6 +6899,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn gpu_diagnostic_placeholder_policy_is_deterministic_in_mock() {
         let mut backend = MockBackend::default();
         let mut capabilities = GpuSurfaceCapabilities::all();
@@ -6916,6 +6929,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn gpu_canvas_fallback_accepts_canvas_scenes_and_refuses_without_support() {
         let mut backend = MockBackend::default();
         let mut capabilities = GpuSurfaceCapabilities::all();
@@ -6954,6 +6968,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn vulkan_canvas_handle_returns_backend_handle() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -6970,6 +6985,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn draw_demo_cube_requires_vulkan_canvas_widget() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -6986,6 +7002,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn draw_demo_cube_accepts_vulkan_canvas_widget() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -7232,8 +7249,8 @@ mod tests {
             .create(WidgetKind::Window, Some("Pointer"))
             .expect("window should be created");
         let canvas = ui
-            .create(WidgetKind::Canvas, None)
-            .expect("canvas should be created");
+            .create(WidgetKind::Button, Some("target"))
+            .expect("target should be created");
         ui.attach(window, canvas).expect("attach canvas");
         ui.show(window).expect("show window");
 
@@ -7337,8 +7354,8 @@ mod tests {
             .create(WidgetKind::Window, Some("Pointer"))
             .expect("window should be created");
         let canvas = ui
-            .create(WidgetKind::Canvas, None)
-            .expect("canvas should be created");
+            .create(WidgetKind::Button, Some("target"))
+            .expect("target should be created");
         ui.attach(window, canvas).expect("attach canvas");
         ui.show(window).expect("show window");
         ui.backend_mut().set_displays(vec![DisplayInfo::new(
@@ -10074,6 +10091,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn set_accessible_metadata_updates_spec_and_backend() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);

@@ -5,6 +5,7 @@
 //! file stays a thin dispatch table.
 
 mod basic;
+#[cfg(feature = "widgets-canvas")]
 mod canvas;
 mod choice;
 mod chrome;
@@ -45,13 +46,16 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::AlertDialog => chrome::draw_alert_dialog(painter, spec, rect),
         WidgetKind::TextInput => text::draw_text_input(painter, spec, rect),
         WidgetKind::TextArea => text::draw_text_area(painter, spec, rect),
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::VulkanCanvas => canvas::draw_vulkan_canvas(painter, spec, rect),
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => canvas::draw_metal_canvas(painter, spec, rect),
         WidgetKind::Checkbox => choice::draw_checkbox(painter, spec, rect),
         WidgetKind::ComboBox => choice::draw_combo_box(painter, spec, rect),
         WidgetKind::ProgressBar => range::draw_progress_bar(painter, spec, rect),
         WidgetKind::DataList => data::draw_data_list(painter, spec, rect),
         WidgetKind::DataGrid => data::draw_data_grid(painter, spec, rect),
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => canvas::draw_canvas(painter, spec, rect),
         WidgetKind::ColorDialog => pickers::draw_color_dialog(painter, spec, rect),
         WidgetKind::FontDialog => pickers::draw_font_dialog(painter, spec, rect),
@@ -89,13 +93,16 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::AlertDialog => "AlertDialog",
         WidgetKind::TextInput => "TextInput",
         WidgetKind::TextArea => "TextArea",
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::VulkanCanvas => "VulkanCanvas",
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => "MetalCanvas",
         WidgetKind::Checkbox => "Checkbox",
         WidgetKind::ComboBox => "ComboBox",
         WidgetKind::ProgressBar => "ProgressBar",
         WidgetKind::DataList => "DataList",
         WidgetKind::DataGrid => "DataGrid",
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => "Canvas",
         WidgetKind::ColorDialog => "ColorDialog",
         WidgetKind::FontDialog => "FontDialog",
