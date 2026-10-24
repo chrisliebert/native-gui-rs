@@ -65,7 +65,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 19.0 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 11.3 | polished* |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 13.6 | current |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 10.2 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 5.9 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 10.0 | polished* |
@@ -101,7 +101,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 3.2 | polished* |
 | G | Complete Screenshot Atlas | `appendices/ap-g-screenshot-atlas.md` | 18 | 22.0 | current |
 
-Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
+Re-measured 2026-10-23 after adding the complete five-lane screenshot atlas and comparison notes (Appendix G, Chapters 22, 24, and 25): 57 content files, 148,016 words ≈ **493.4 pages**. The previous measurement was 2026-10-18 after four comprehensive graphics and book-polish passes. Earlier measurements follow. Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
 platform-specific contributor setup guidance,
 GTK Calendar documentation (B-722/B-725), GTK worker-task wake behavior (B-686),
 Cocoa unsafe-site checker documentation (B-687), the CAP-026 implementation-status reconciliation,
@@ -120,8 +120,8 @@ and the planned competitive task benchmark epic with required Tauri and
 large-grid proof-point scope
 (B-769/B-779/B-782; B-770-B-778, B-780/B-781, B-783-B-785):
 41 chapters + 6 appendices + front matter + part intros = 56 content files,
-134,763 words ≈ **449.2 pages**; the current measurement is
-**135,043 words ≈ 450.1 pages** (`python scripts/check_book.py --pages` is authoritative; re-measured 2026-10-18 after four comprehensive graphics & book polish passes: Pass 1 five-platform visual parity across 29 comparison tables and backend platform cards; Pass 2 Mermaid architectural diagram additions and ASCII conversions across Chapters 8, 10, 12, 28, 30, 31, 41; Pass 3 quantitative SVG charts and full-resolution image inspection link wrappers; Pass 4 publication-grade theme-responsive CSS in theme/custom.css for light/dark modes, tables, SVGs, Mermaid diagrams, and high-DPI cards); the preceding 2026-10-18 measurement was 133,863 words / 446.2 pages; the preceding 2026-10-18 measurement was 130,896 words / 436.3 pages after the PhD defense remediation across Chapters 12, 17, 23, 29, 30, 31, 40 and Appendices A/B/C (B-1258, B-1266, B-1267, B-1268, B-1269); the preceding 2026-10-18 measurement was 129,501 words / 431.7 pages after the B-1229 widget-family projection formalization (Chapter 4, Appendix C); the preceding 2026-10-18 measurement was 128,638 words / 428.8 pages after the B-1228 Web/TUI capture-evidence resync (Chapter 41, Preface, Appendix C); the measurement before that was 128,177 words / 427.3 pages after the HOST-001 host-service seam sync (Chapters 15, 17, 41, Appendix C), B-1023 widget-family feature gating (Chapters 5, 36, Appendix A), B-1185 web DOM mappings and tray placeholder stack (Chapters 22, 41, Appendix C), and backend method inventory update (Chapter 17); the preceding 2026-10-18 measurement was 127,441 words / 424.8 pages after initial Chapter 41 addition; earlier 2026-10-15 measurement was 122,744 words / 409.1 pages after comprehensive book audit and eradication of outdated screenshots, variant counts, and platform claims across Chapters 3, 5, 9, 11, 13, 17, 18, 21, 23, 24, 27, 35, 37 and Appendices A and C, including the full three-platform Visual Atlas in Appendix A; architectural visualization enrichment across 17 chapters and the three-platform screenshot synchronization across Chapters 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 22, 25, 28, 29, 30, 31, 32; the 2026-10-14 `MetalCanvas` sync (B-1155) and input-hardening entries (B-1159, B-1160); the 2026-10-07 EVENT-009 normalized pointer
+134,763 words ≈ **449.2 pages**; the 2026-10-18 measurement was
+**135,043 words ≈ 450.1 pages** (`python scripts/check_book.py --pages` is authoritative; that measurement followed four comprehensive graphics & book polish passes: Pass 1 five-platform visual parity across 29 comparison tables and backend platform cards; Pass 2 Mermaid architectural diagram additions and ASCII conversions across Chapters 8, 10, 12, 28, 30, 31, 41; Pass 3 quantitative SVG charts and full-resolution image inspection link wrappers; Pass 4 publication-grade theme-responsive CSS in theme/custom.css for light/dark modes, tables, SVGs, Mermaid diagrams, and high-DPI cards); the preceding 2026-10-18 measurement was 133,863 words / 446.2 pages; the preceding 2026-10-18 measurement was 130,896 words / 436.3 pages after the PhD defense remediation across Chapters 12, 17, 23, 29, 30, 31, 40 and Appendices A/B/C (B-1258, B-1266, B-1267, B-1268, B-1269); the preceding 2026-10-18 measurement was 129,501 words / 431.7 pages after the B-1229 widget-family projection formalization (Chapter 4, Appendix C); the preceding 2026-10-18 measurement was 128,638 words / 428.8 pages after the B-1228 Web/TUI capture-evidence resync (Chapter 41, Preface, Appendix C); the measurement before that was 128,177 words / 427.3 pages after the HOST-001 host-service seam sync (Chapters 15, 17, 41, Appendix C), B-1023 widget-family feature gating (Chapters 5, 36, Appendix A), B-1185 web DOM mappings and tray placeholder stack (Chapters 22, 41, Appendix C), and backend method inventory update (Chapter 17); the preceding 2026-10-18 measurement was 127,441 words / 424.8 pages after initial Chapter 41 addition; earlier 2026-10-15 measurement was 122,744 words / 409.1 pages after comprehensive book audit and eradication of outdated screenshots, variant counts, and platform claims across Chapters 3, 5, 9, 11, 13, 17, 18, 21, 23, 24, 27, 35, 37 and Appendices A and C, including the full three-platform Visual Atlas in Appendix A; architectural visualization enrichment across 17 chapters and the three-platform screenshot synchronization across Chapters 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 22, 25, 28, 29, 30, 31, 32; the 2026-10-14 `MetalCanvas` sync (B-1155) and input-hardening entries (B-1159, B-1160); the 2026-10-07 EVENT-009 normalized pointer
 contract sync in Chapters 8/9/14/17 and Appendix B (B-1019), following the
 SAFETY-checker scope resync in Chapters 19/21, the toolbar accessible-name and
 tray-icon API sync in Chapters 5/37 and Appendices A/B, and the Cocoa
@@ -157,13 +157,13 @@ Part IV and book totals were re-measured after the additions.
 |---|---|---|
 | Front matter | 10 | 8.0 |
 | Part I | 68 | 46.0 |
-| Part II | 138 | 142.5 |
+| Part II | 138 | 142.4 |
 | Part III | 104 | 102.4 |
-| Part IV | 68 | 77.5 |
+| Part IV | 68 | 79.4 |
 | Part V | 74 | 44.3 |
 | Part VI | 26 | 18.7 |
-| Appendices | 35 | 30.1 |
-| **Total** | **523** | **469.5** |
+| Appendices | 35 | 52.1 |
+| **Total** | **523** | **493.4** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.
