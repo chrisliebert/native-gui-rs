@@ -106,8 +106,15 @@ fn main() {
         fn apply<B: Backend>(&mut self, ui: &mut Ui<B>, fit: photo_gallery::layout::TileGridFit) {
             let resize = fit.tile != self.fit.tile;
             let (width, height) = (fit.tile.0 as i32, fit.tile.1 as i32);
+            let row_width = (fit.columns as u32 * fit.tile.0
+                + fit.columns.saturating_sub(1) as u32 * shell::TILE_GAP)
+                as i32;
             self.active.clear();
             for (row_index, row) in self.rows.iter().enumerate() {
+                // Keep the row itself at the tile height. If it expands to
+                // the whole grid viewport, GTK distributes the spare height
+                // across rows and leaves large blank bands between photos.
+                let _ = ui.set_size(*row, row_width.max(1), height.max(1));
                 let _ = if row_index < fit.rows {
                     ui.show(*row)
                 } else {
@@ -142,7 +149,6 @@ fn main() {
         tile_grid: &mut TileGrid,
         viewer_pane: WidgetId,
         viewer_image: WidgetId,
-        (content_row, inspector): (WidgetId, WidgetId),
         state: &mut ShellState,
         ratings: &dyn RatingLookup,
     ) -> bool {
@@ -177,16 +183,6 @@ fn main() {
                     stable = false;
                 }
             }
-            // The inspector keeps its budgeted width but follows the content
-            // row's height, so its bottom controls stay visible.
-            if let (Some((_, row_height)), Some((_, inspector_height))) =
-                (computed(ui, content_row), computed(ui, inspector))
-            {
-                if row_height != inspector_height {
-                    let _ = ui.set_size(inspector, INSPECTOR_WIDTH, row_height);
-                    stable = false;
-                }
-            }
             if stable {
                 break;
             }
@@ -197,9 +193,11 @@ fn main() {
     /// Tile colors: every tile gets the neutral cell color and the selection
     /// the accent color (there is no border API, so selection is a
     /// background change).
-    /// Inspector column width budget (B-461); its height follows the
-    /// content row (B-810).
-    const INSPECTOR_WIDTH: i32 = 226;
+    /// Below this width, the places/collections sidebar gives its space to
+    /// the gallery and inspector panes. The filter combo remains available
+    /// in the toolbar while the sidebar is collapsed.
+    const COMPACT_WIDTH: i32 = 780;
+    const INSPECTOR_MIN_WIDTH: i32 = 190;
     const CELL_COLOR: Color = Color::rgb(0x20, 0x24, 0x2A);
     const SELECTED_COLOR: Color = Color::rgb(0x3D, 0x6E, 0xA5);
     /// Inspector preview letterbox while no thumbnail is available.
@@ -516,14 +514,18 @@ fn main() {
         .expect("collections fill the sidebar height");
 
     let content_row = ui
-        .create(WidgetKind::Container, None)
-        .expect("create content row");
+        .create_with(WidgetKind::SplitPane, |spec| {
+            // Give the gallery most of the initial width; GTK and Cocoa keep
+            // the divider interactive so the inspector can be resized.
+            spec.split_ratio = Some(72);
+        })
+        .expect("create content split");
     ui.set_container_direction(content_row, ContainerDirection::Horizontal)
         .expect("content row direction");
-    ui.set_container_gap(content_row, 12)
-        .expect("content row gap");
     ui.set_flex_grow(content_row, 1.0)
         .expect("content row grows");
+    ui.set_min_size(content_row, 640, 0)
+        .expect("content split minimum width");
 
     let right = ui
         .create(WidgetKind::Container, None)
@@ -531,7 +533,7 @@ fn main() {
     ui.set_container_direction(right, ContainerDirection::Vertical)
         .expect("right direction");
     ui.set_container_gap(right, 10).expect("right gap");
-    ui.set_flex_grow(right, 1.0).expect("grid column grows");
+    ui.set_flex_grow(right, 0.72).expect("grid column grows");
 
     let inspector = ui
         .create(WidgetKind::Container, None)
@@ -539,15 +541,10 @@ fn main() {
     ui.set_container_direction(inspector, ContainerDirection::Vertical)
         .expect("inspector direction");
     ui.set_container_gap(inspector, 8).expect("inspector gap");
-    // Inspector column geometry (B-461): the lane budget inside the 1100 px
-    // window is sidebar 210 + gap + grid 640 + gap + inspector 226, so the
-    // column and its controls stay inside the client area instead of spilling
-    // past the right window edge (the pre-fix layout clipped the rating
-    // buttons and the counts line there). Its height is re-pinned to the
-    // content row by `relayout` (B-810) so the slideshow controls at the
-    // bottom are not clipped when the window grows.
-    ui.set_size(inspector, INSPECTOR_WIDTH, 620)
-        .expect("inspector size");
+    ui.set_flex_grow(inspector, 0.28)
+        .expect("inspector follows divider");
+    ui.set_min_size(inspector, INSPECTOR_MIN_WIDTH, 0)
+        .expect("inspector minimum width");
 
     let toolbar = ui
         .create(WidgetKind::Container, None)
@@ -555,10 +552,9 @@ fn main() {
     ui.set_container_direction(toolbar, ContainerDirection::Horizontal)
         .expect("toolbar direction");
     ui.set_container_gap(toolbar, 8).expect("toolbar gap");
-    // The toolbar and control rows keep a fixed size: their content is
-    // left-aligned, and the explicit height stops the native entries and
-    // combos from clipping.
-    ui.set_size(toolbar, 640, 36).expect("toolbar size");
+    // The toolbar and control rows keep minimum heights: their content is
+    // left-aligned, and the widths follow their contents.
+    ui.set_min_size(toolbar, 0, 36).expect("toolbar height");
 
     let controls = ui
         .create(WidgetKind::Container, None)
@@ -566,7 +562,7 @@ fn main() {
     ui.set_container_direction(controls, ContainerDirection::Horizontal)
         .expect("controls direction");
     ui.set_container_gap(controls, 8).expect("controls gap");
-    ui.set_size(controls, 640, 32).expect("controls size");
+    ui.set_min_size(controls, 0, 32).expect("controls height");
 
     // Two control rows (B-461): search + filter and sort + descending. One
     // combined row measured ~824 px, which pushed the whole right column (and
@@ -579,8 +575,8 @@ fn main() {
         .expect("sort controls direction");
     ui.set_container_gap(controls_sort, 8)
         .expect("sort controls gap");
-    ui.set_size(controls_sort, 640, 32)
-        .expect("sort controls size");
+    ui.set_min_size(controls_sort, 0, 32)
+        .expect("sort controls height");
 
     // The grid stretches across the column and grows into its height; the
     // tile pool is sized to the computed viewport by `relayout` (B-810).
@@ -603,6 +599,11 @@ fn main() {
             .expect("tile row direction");
         ui.set_container_gap(row, shell::TILE_GAP as i32)
             .expect("tile row gap");
+        let initial_row_width = (shell::GRID_COLUMNS as u32 * shell::TILE_SIZE.0
+            + shell::GRID_COLUMNS.saturating_sub(1) as u32 * shell::TILE_GAP)
+            as i32;
+        ui.set_size(row, initial_row_width.max(1), shell::TILE_SIZE.1 as i32)
+            .expect("tile row size");
         ui.attach(grid, row).expect("attach tile row");
         if row_index >= shell::GRID_ROWS {
             ui.hide(row).expect("spare rows start hidden");
@@ -1141,6 +1142,7 @@ fn main() {
     // Fit the tile grid to the default window before the first render
     // (B-810), so the first page already uses the whole grid viewport.
     let mut window_size = (1100, 740);
+    let mut compact_layout = window_size.0 < COMPACT_WIDTH;
     render_viewer(
         &mut ui,
         &state,
@@ -1157,7 +1159,6 @@ fn main() {
         &mut tile_grid,
         viewer_pane,
         viewer_image,
-        (content_row, inspector),
         &mut state,
         &store,
     );
@@ -1442,7 +1443,23 @@ fn main() {
         for action in actions {
             match action {
                 Action::Resized(width, height) => {
+                    eprintln!("gallery resize event: {width}x{height}");
                     window_size = (width, height);
+                    let next_compact_layout = width < COMPACT_WIDTH;
+                    if next_compact_layout != compact_layout {
+                        let _ = if next_compact_layout {
+                            ui.hide(places_list)
+                        } else {
+                            ui.show(places_list)
+                        };
+                        let _ = if next_compact_layout {
+                            ui.hide(collections)
+                        } else {
+                            ui.show(collections)
+                        };
+                        let _ = ui.set_min_size(left, if next_compact_layout { 0 } else { 210 }, 0);
+                        compact_layout = next_compact_layout;
+                    }
                     relayout_pending = true;
                 }
                 Action::OpenRequested => {
@@ -1714,7 +1731,6 @@ fn main() {
                 &mut tile_grid,
                 viewer_pane,
                 viewer_image,
-                (content_row, inspector),
                 &mut state,
                 &store,
             )
