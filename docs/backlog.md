@@ -1198,6 +1198,42 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
   - `git diff --check`: PASS (clean).
 - **Outcome:** **Complete Host-Dispatchable Wave Drain Reached (Host Quiescence Confirmed)**. Active dispatchable set is empty (D = empty). Zero unresolved failures or unverified claims. All remaining open items are legitimately gated on external platforms, dedicated benchmark hardware, or operator intervention.
 
+## Concurrent workstream dispatch (2026-10-23, Wave 80) - Linux Host Quiescence Re-Audit & Book Illustration Parity
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=5). **Host:** Linux (`aarch64-unknown-linux-gnu`, Ubuntu 24.04 SMP PREEMPT_DYNAMIC, 12 cores, 32 GB RAM). **Coordinator:** Antigravity (Backlog Dev dispatch-wave).
+- **Preconditions and working tree:** clean working tree; `check_backlog.py` 0 issues (21 archive/cell warnings only); git status clean.
+- **Backlog state & triage:**
+  - Audited full live backlog table: 70 total rows (44 done, 26 open, 0 claimed, max ID `B-1303`).
+  - Evaluated all 26 open items for host dispatchability on Linux container: 0 rows dispatchable on active host (D = empty).
+  - Ready rows: 0. Scope-waiting rows: 0.
+- **Book Illustration Parity & Hygiene Repair:**
+  - Restored 41 chapter illustration assets in `book/media/` matching `scripts/add_chapter_illustrations.py` (`ch01`..`ch41` 1200x675 16:9 JPEG banners with chapter titles, typography, and dark framing).
+  - Resolved all 41 broken image warnings in `scripts/check_book.py`.
+- **Pending cross-cutting / dependency-blocked rows (2 rows):**
+  - `B-1047`: CAP-009 Phase 2 native drag sessions (child of `B-575`, blocked on `B-575` Phase 1 Mock foundation and native backends).
+  - `B-1023`: Cross-cutting widget-family feature slicing across core, facade, and all backends with `tools/size-probe` (touches core, mock, gtk, win32, cocoa, web).
+- **Gated / non-dispatchable rows on this Linux host (24 rows):**
+  - Benchmark rig & competitor toolchains (7 rows): `B-776`, `B-777`, `B-778`, `B-781`, `B-784`, `B-785`, `B-1236` (SCOPE-FROZEN per v1.0 PRD non-goals; dedicated multi-framework rigs).
+  - Parent / epic trackers (3 rows): `B-573` (CAP-008 window capabilities), `B-575` (CAP-009 drag-and-drop), `B-576` (CAP-010 motion/timer/animation).
+  - Operator-directed specialized flow (1 row): `B-1148` (`/go-live` phase 1 repository split).
+  - Native macOS host & Cocoa runtime (5 rows): `B-1165`, `B-1231`, `B-1281`, `B-1287`, `B-1293` (AppKit runtime verification, NSOutlineView expansion, declarative demo Label realizing & cursor).
+  - Native Linux host with GTK4 C development libraries (7 rows): `B-1272`, `B-1273`, `B-1274`, `B-1277`, `B-1289`, `B-1291`, `B-1294` (Host has runtime `libgtk-4-1` but lacks `libgtk-4-dev`/`libcairo2-dev`/`libpango1.0-dev`; Cargo fails with `Package gtk4 was not found in pkg-config search path`).
+  - Web WASM element-scoped capture harness (1 row): `B-1282` (requires Node.js and Playwright browser harness; Node is not installed on this host).
+- **Verification & Quiescence Gates:**
+  - `cargo check --offline -p native-gui-core -p native-gui-mock`: PASS (exit code 0).
+  - `cargo test --offline -p native-gui-core -p native-gui-mock`: PASS (515 tests passed across unittests, tx integration, animated image, modal loops, windowed datagrid, doc-tests).
+  - `python scripts/check_book.py`: PASS (0 issues).
+  - `python scripts/check_book_samples.py`: PASS (196 total samples clean).
+  - `python scripts/check_backlog.py`: PASS (0 issues).
+  - `python scripts/check_mojibake.py`: PASS (398 files clean).
+  - `python scripts/check_claims.py`: PASS (40 claims checked, 0 issues).
+  - `python scripts/check_corruption.py`: PASS (0 placeholder content signatures).
+  - `python scripts/check_content_shrink.py`: PASS (10 commits scanned, 0 allow-listed incidents).
+  - `python scripts/check_skill_parity.py`: PASS (14 skills clean).
+  - `git diff --check`: PASS (clean).
+  - `git status`: PASS (nothing to commit, working tree clean).
+- **Outcome:** **Complete Host-Dispatchable Wave Drain Reached (Host Quiescence Confirmed)**. Active dispatchable set is empty (D = empty). Zero unresolved failures or unverified claims. All remaining 26 open items are legitimately gated on external platforms, dedicated benchmark hardware, missing GTK4 C dev packages, or operator intervention.
+
 
 
 

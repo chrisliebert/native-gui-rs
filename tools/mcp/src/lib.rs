@@ -58,8 +58,10 @@ pub(crate) const EXAMPLES_DIR: &str = "apps/native-gui-examples/examples";
 pub(crate) const E2E_REFERENCE_SOURCE: &str =
     "apps/native-gui-examples/tests/e2e_reference_suites.rs";
 
-/// Pinned MCP protocol revision reported by `initialize`.
+/// Pinned MCP protocol revision reported by `initialize` by default.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
+/// Supported MCP protocol revisions for version negotiation during `initialize`.
+pub const SUPPORTED_PROTOCOL_VERSIONS: &[&str] = &["2024-11-05", "2025-06-18"];
 /// Server name reported by `initialize`.
 pub const SERVER_NAME: &str = "native-gui-mcp";
 /// Default row cap for `backlog_query` (the schema allows 1..=200).
@@ -177,7 +179,13 @@ impl Server {
             .and_then(Value::as_str)
             .unwrap_or_default();
         match method {
-            "initialize" => Some(success(id, self.initialize_result())),
+            "initialize" => {
+                let requested = request
+                    .get("params")
+                    .and_then(|p| p.get("protocolVersion"))
+                    .and_then(Value::as_str);
+                Some(success(id, self.initialize_result(requested)))
+            }
             "ping" => Some(success(id, json!({}))),
             "tools/list" => Some(success(id, json!({ "tools": self.tool_descriptors() }))),
             "tools/call" => Some(self.handle_tool_call(id, request.get("params"))),
@@ -189,9 +197,13 @@ impl Server {
         }
     }
 
-    fn initialize_result(&self) -> Value {
+    fn initialize_result(&self, requested_version: Option<&str>) -> Value {
+        let negotiated = match requested_version {
+            Some(version) if SUPPORTED_PROTOCOL_VERSIONS.contains(&version) => version,
+            _ => PROTOCOL_VERSION,
+        };
         json!({
-            "protocolVersion": PROTOCOL_VERSION,
+            "protocolVersion": negotiated,
             "capabilities": { "tools": { "listChanged": false } },
             "serverInfo": { "name": SERVER_NAME, "version": env!("CARGO_PKG_VERSION") },
         })
@@ -726,6 +738,34 @@ mod tests {
             false
         );
         assert_eq!(response["result"]["serverInfo"]["name"], SERVER_NAME);
+    }
+
+    #[test]
+    fn initialize_negotiates_supported_protocol_versions() {
+        let legacy_response = request(
+            &server(),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": { "protocolVersion": "2024-11-05", "capabilities": {} },
+            }),
+        );
+        assert_eq!(legacy_response["result"]["protocolVersion"], "2024-11-05");
+
+        let unknown_response = request(
+            &server(),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "initialize",
+                "params": { "protocolVersion": "1999-01-01", "capabilities": {} },
+            }),
+        );
+        assert_eq!(
+            unknown_response["result"]["protocolVersion"],
+            PROTOCOL_VERSION
+        );
     }
 
     #[test]
