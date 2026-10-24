@@ -2246,7 +2246,7 @@ pub fn example_browser_tour() -> Tour<ShowcaseExampleBrowserApp> {
                 script: |app| vec![Input::Click(app.inner.ids.chips[3])],
                 expect: Some(Expect {
                     widget: eb_count,
-                    contains: "36 of",
+                    contains: "37 of",
                 }),
             },
             Step {
@@ -2262,7 +2262,7 @@ pub fn example_browser_tour() -> Tour<ShowcaseExampleBrowserApp> {
                 },
                 expect: Some(Expect {
                     widget: eb_count,
-                    contains: "73 of 73",
+                    contains: "75 of 75",
                 }),
             },
         ],

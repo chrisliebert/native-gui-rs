@@ -1349,6 +1349,7 @@ impl Backend for WebBackend {
             | WidgetKind::Separator
             | WidgetKind::LinkLabel
             | WidgetKind::ComboBox
+            | WidgetKind::MultiSelect
             | WidgetKind::ListView
             | WidgetKind::DataList
             | WidgetKind::Tabs
@@ -1908,12 +1909,14 @@ impl Backend for WebBackend {
                 }
                 html_el
             }
-            WidgetKind::ListView | WidgetKind::DataList => {
+            WidgetKind::ListView | WidgetKind::DataList | WidgetKind::MultiSelect => {
                 let el = document.create_element("select").map_err(|e| {
                     GuiError::Backend(format!("create_element select failed: {:?}", e))
                 })?;
                 let class_name = if spec.kind == WidgetKind::ListView {
                     "ng-list-view"
+                } else if spec.kind == WidgetKind::MultiSelect {
+                    "ng-multi-select"
                 } else {
                     "ng-data-list"
                 };

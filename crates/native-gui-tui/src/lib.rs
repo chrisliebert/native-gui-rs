@@ -2055,7 +2055,7 @@ mod tests {
                 spec.value = Some(50);
                 spec.range = Some((0, 100));
             }
-            WidgetKind::DataList => {
+            WidgetKind::DataList | WidgetKind::MultiSelect => {
                 spec.data_list_items = vec!["Alpha".to_owned(), "Beta".to_owned()];
             }
             WidgetKind::DataGrid => {

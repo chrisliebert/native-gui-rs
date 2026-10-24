@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-24T16:37:40.092674+00:00",
+  "last_updated": "2026-10-24T16:46:27.760492+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -41,23 +41,23 @@
   "summary": {
     "windows": {
       "captured": 73,
-      "total": 74
+      "total": 76
     },
     "macos": {
       "captured": 73,
-      "total": 74
+      "total": 76
     },
     "linux": {
-      "captured": 73,
-      "total": 74
+      "captured": 75,
+      "total": 76
     },
     "web": {
       "captured": 74,
-      "total": 74
+      "total": 76
     },
     "tui": {
       "captured": 74,
-      "total": 74
+      "total": 76
     }
   },
   "entries": [
@@ -874,6 +874,40 @@
           "status": "captured",
           "path": "screenshots/tui/demos/gui_menu_example.png",
           "size_bytes": 983567
+        }
+      }
+    },
+    {
+      "id": "gui_multi_select_dropdown",
+      "title": "Multi Select Dropdown",
+      "category": "demo",
+      "description": "Example demonstration.",
+      "widget_doc": "reference/widget-reference.md",
+      "platforms": {
+        "windows": {
+          "status": "pending",
+          "path": null,
+          "size_bytes": 0
+        },
+        "macos": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_multi_select_dropdown.png",
+          "size_bytes": 16330
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
+        },
+        "tui": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },
@@ -2030,6 +2064,40 @@
           "status": "captured",
           "path": "screenshots/tui/widgets/gui_widget_metal_canvas.png",
           "size_bytes": 983567
+        }
+      }
+    },
+    {
+      "id": "gui_widget_multi_select",
+      "title": "Multi Select",
+      "category": "widget",
+      "description": "Example demonstration.",
+      "widget_doc": "reference/widget-reference.md",
+      "platforms": {
+        "windows": {
+          "status": "pending",
+          "path": null,
+          "size_bytes": 0
+        },
+        "macos": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_multi_select.png",
+          "size_bytes": 5108
+        },
+        "web": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
+        },
+        "tui": {
+          "status": "in-development",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },

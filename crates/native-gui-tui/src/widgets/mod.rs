@@ -53,7 +53,7 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::Checkbox => choice::draw_checkbox(painter, spec, rect),
         WidgetKind::ComboBox => choice::draw_combo_box(painter, spec, rect),
         WidgetKind::ProgressBar => range::draw_progress_bar(painter, spec, rect),
-        WidgetKind::DataList => data::draw_data_list(painter, spec, rect),
+        WidgetKind::DataList | WidgetKind::MultiSelect => data::draw_data_list(painter, spec, rect),
         WidgetKind::DataGrid => data::draw_data_grid(painter, spec, rect),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => canvas::draw_canvas(painter, spec, rect),
@@ -101,6 +101,7 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::ComboBox => "ComboBox",
         WidgetKind::ProgressBar => "ProgressBar",
         WidgetKind::DataList => "DataList",
+        WidgetKind::MultiSelect => "MultiSelect",
         WidgetKind::DataGrid => "DataGrid",
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => "Canvas",
