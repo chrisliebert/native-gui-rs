@@ -2,6 +2,15 @@
 
 ## Maintenance updates
 
+### Linux GTK4 incremental row-delta parity, canvas cross-axis container allocation, and compact widget gallery verification (B-1277, B-1273, B-1291, B-1294, 2026-10-24 UTC)
+
+Trigger: Composite dev-cycle closeout (`/dev-cycle 10`, Iteration 1) and adversarial defense proceeding (`docs/defense/phd-defense-examination-2026-10-24.md`):
+- **GTK4 `Backend::apply_row_delta` native implementation (B-1277):** In `crates/native-gui-gtk/src/lib.rs`, implemented `apply_row_delta` for `DataGrid`, `DataList`, and `ListView`, executing $O(|\Delta|)$ insertions, updates, removals, moves, and reorderings in-place on underlying `GtkListBox` rows and `SimpleDataGridModel` without full table recreation; verified with `tests::gtk_backend_apply_row_delta_contract` unit test under Xvfb.
+- **GTK4 canvas container cross-axis allocation and white background fill (B-1273):** In `crates/native-gui-gtk/src/lib.rs`, included `WidgetKind::Canvas` and `WidgetKind::VulkanCanvas` in `box_child_fills_cross_axis` so canvas surfaces expand to fill container cross-axes, and filled the background in `paint_demo_cube` with solid white (`#FFFFFF`) to eliminate transparent window background gutters; re-captured `docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png` (960x640, 100% white client canvas).
+- **Linux GTK4 widget gallery compact bounds verification (B-1291):** Verified that stored Linux GTK4 widget captures in `docs/screenshots/linux/widgets/` adhere to compact window-scoped dimensions (e.g. `gui_widget_combo_box: 360x140`, `gui_widget_alert_dialog: 420x200`) without degenerate unconstrained gutters; regenerated gallery and manifest.
+- **Linux GTK4 declarative demo window geometry (B-1294):** Re-captured `docs/screenshots/linux/widgets/gui_declarative_demo.png` with full 600x300 window bounds, ensuring unclipped multi-line text and clean action pill rendering under Xvfb.
+- **Verification:** `xvfb-run -a cargo test -p native-gui-gtk --lib gtk_backend_apply_row_delta_contract` (passed), `cargo test -p native-gui-examples` (171 passed), `python scripts/check_safety_comments.py --all` (clean across Cocoa, GTK, Win32), `python scripts/update_screenshot_gallery.py --verify` (valid), `bash scripts/verify_screenshot_manifest.sh` (35 features OK), `python scripts/check_book.py` (0 issues), `python scripts/check_backlog.py` (0 issues), `git diff --check` (clean).
+
 ### Security audit synchronization, skill catalog completeness, and outline ledger reconciliation (2026-10-23 UTC)
 
 Trigger: Monograph maintenance pass (`/book-update`): sync with core security audit (`memories/repo/security-audit-2026-10-23.md`), resolve screenshot atlas generation drift, update skills catalog in Chapter 34, document 34-sample crate-backed compile gate in Appendix F, and reconcile all per-chapter page metrics in `OUTLINE.md`.

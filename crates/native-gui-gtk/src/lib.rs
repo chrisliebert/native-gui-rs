@@ -17,6 +17,7 @@ use native_gui_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, 
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
 use native_gui_core::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
+use native_gui_core::widgets::RowOp;
 use native_gui_core::VulkanCanvasHandle;
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CanvasPrimitive, CanvasRect, CanvasScene,
@@ -800,6 +801,90 @@ fn splice_list_rows(
                 list.remove(&surplus);
             }
         }
+    }
+}
+
+/// Applies incremental row operations to a `GtkListBox` (B-1277).
+///
+/// Updates cell contents in place where possible, inserts/removes individual
+/// row widgets incrementally, moves existing `GtkListBoxRow` widgets, and
+/// reorders without destroying the list or dropping selection state.
+fn apply_row_ops_to_list_box(
+    list: &gtk::ListBox,
+    ops: &[RowOp],
+    columns: &[ColumnSpec],
+    groups: &[gtk::SizeGroup],
+    drop: Option<&(Rc<RefCell<VecDeque<UiEvent>>>, WidgetId)>,
+) {
+    for op in ops {
+        match op {
+            RowOp::Insert { index, row } => {
+                let text = row.text();
+                let cells: &[String] = if columns.is_empty() {
+                    std::slice::from_ref(&text)
+                } else {
+                    row.cells.as_slice()
+                };
+                let content = new_row_content(cells, columns, groups, drop);
+                list.insert(&content, *index as i32);
+            }
+            RowOp::Update { index, row } => {
+                if let Some(list_row) = list.row_at_index(*index as i32) {
+                    if let Some(content) = list_row.child() {
+                        let text = row.text();
+                        let cells: &[String] = if columns.is_empty() {
+                            std::slice::from_ref(&text)
+                        } else {
+                            row.cells.as_slice()
+                        };
+                        if !update_row_cells_in_place(&content, cells) {
+                            let replacement = new_row_content(cells, columns, groups, drop);
+                            list_row.set_child(Some(&replacement));
+                        }
+                    }
+                }
+            }
+            RowOp::Remove { index, .. } => {
+                if let Some(list_row) = list.row_at_index(*index as i32) {
+                    list.remove(&list_row);
+                }
+            }
+            RowOp::Move {
+                from_index,
+                to_index,
+                ..
+            } => {
+                if *from_index != *to_index {
+                    if let Some(list_row) = list.row_at_index(*from_index as i32) {
+                        list.remove(&list_row);
+                        list.insert(&list_row, *to_index as i32);
+                    }
+                }
+            }
+            RowOp::Reorder { order } => {
+                let mut current_rows = Vec::new();
+                let mut child = list.first_child();
+                while let Some(c) = child {
+                    child = c.next_sibling();
+                    if let Ok(r) = c.downcast::<gtk::ListBoxRow>() {
+                        current_rows.push(r);
+                    }
+                }
+                if order.len() == current_rows.len() {
+                    for r in &current_rows {
+                        list.remove(r);
+                    }
+                    for (new_pos, &old_idx) in order.iter().enumerate() {
+                        if let Some(r) = current_rows.get(old_idx) {
+                            list.insert(r, new_pos as i32);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if !columns.is_empty() {
+        update_list_headers(list, columns, groups);
     }
 }
 
@@ -1711,6 +1796,8 @@ fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
             | WidgetKind::DataList
             | WidgetKind::DataGrid
             | WidgetKind::TreeView
+            | WidgetKind::Canvas
+            | WidgetKind::VulkanCanvas
     )
 }
 
@@ -1832,6 +1919,12 @@ struct NativeVulkanCanvas {
 fn paint_demo_cube(cr: &gtk::cairo::Context, width: f64, height: f64) {
     let width = width.max(1.0);
     let height = height.max(1.0);
+
+    // B-1273: Fill canvas surface background with white (matching Win32/Web canvas presentation),
+    // eliminating transparent gutters where the window background shows through unpainted.
+    cr.set_source_rgb(1.0, 1.0, 1.0);
+    cr.rectangle(0.0, 0.0, width, height);
+    let _ = cr.fill();
 
     let vertices = [
         [-1.0, -1.0, -1.0],
@@ -2444,6 +2537,12 @@ pub struct GtkBackend {
     /// B-811: list-level drop target per drop-enabled row widget, so drops
     /// below the last row or onto an empty list still land.
     row_list_drop_targets: HashMap<WidgetId, gtk::DropTarget>,
+    /// DataGrid row data cache for incremental delta operations (B-1277).
+    data_grid_rows: HashMap<WidgetId, std::sync::Arc<Vec<Vec<String>>>>,
+    /// DataList items cache for incremental delta operations (B-1277).
+    data_list_items: HashMap<WidgetId, Vec<String>>,
+    /// ListView row cell cache for incremental delta operations (B-1277).
+    list_view_rows: HashMap<WidgetId, Vec<Vec<String>>>,
     /// Page labels for `Tabs` widgets (B-349), seeded from `spec.tab_items`
     /// and updated by `set_tab_items`; consumed when a page is attached.
     tab_items: HashMap<WidgetId, Vec<String>>,
@@ -2603,6 +2702,9 @@ impl GtkBackend {
             row_drag_sources: HashMap::new(),
             row_drop_targets: HashSet::new(),
             row_list_drop_targets: HashMap::new(),
+            data_grid_rows: HashMap::new(),
+            data_list_items: HashMap::new(),
+            list_view_rows: HashMap::new(),
             tab_items: HashMap::new(),
             label_wrap_modes: HashMap::new(),
             completions: HashMap::new(),
@@ -4692,6 +4794,7 @@ impl Backend for GtkBackend {
                 let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
                 if spec.list_columns.is_empty() {
                     let items = data_list_items(spec);
+                    self.data_list_items.insert(widget_id, items.clone());
                     set_data_list_widget_items(&list, &items, drop_config);
                 } else {
                     // Creation-time column model (WINWIDGET-012/B-563):
@@ -4709,6 +4812,7 @@ impl Backend for GtkBackend {
                     } else {
                         spec.list_rows.clone()
                     };
+                    self.list_view_rows.insert(widget_id, rows.clone());
                     splice_list_rows(
                         &list,
                         &[],
@@ -5061,6 +5165,7 @@ impl Backend for GtkBackend {
                 scroller.set_propagate_natural_height(false);
                 scroller.set_propagate_natural_width(false);
                 let items = data_list_items(spec);
+                self.data_list_items.insert(spec.id, items.clone());
                 let drop_config = spec.row_drop_target.then(|| (Rc::clone(&events), spec.id));
                 set_data_list_widget_items(&list, &items, drop_config);
 
@@ -5084,6 +5189,8 @@ impl Backend for GtkBackend {
                 let selection = Rc::new(RefCell::new(std::collections::HashSet::new()));
 
                 if !spec.data_grid_rows.is_empty() {
+                    self.data_grid_rows
+                        .insert(spec.id, std::sync::Arc::clone(&spec.data_grid_rows));
                     let simple = native_gui_core::widgets::SimpleDataGridModel {
                         rows: spec.data_grid_rows.as_ref().clone(),
                     };
@@ -7134,6 +7241,7 @@ impl Backend for GtkBackend {
         if !columns.is_empty() {
             update_list_headers(list, &columns, &groups);
         }
+        self.data_list_items.insert(widget_id, items.to_vec());
         Ok(())
     }
 
@@ -7220,6 +7328,7 @@ impl Backend for GtkBackend {
         if !column_model.is_empty() {
             update_list_headers(list, &column_model, &groups);
         }
+        self.list_view_rows.insert(widget_id, rows.to_vec());
         Ok(())
     }
 
@@ -7289,6 +7398,129 @@ impl Backend for GtkBackend {
         visible.ok_or_else(|| GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
     }
 
+    fn apply_row_delta(
+        &mut self,
+        widget_id: WidgetId,
+        ops: &[native_gui_core::widgets::RowOp],
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        match widget {
+            NativeWidget::DataGrid(_) => {
+                widget.ensure_property(WidgetProperty::DataGridRows)?;
+            }
+            NativeWidget::DataList(_) => {
+                widget.ensure_property(WidgetProperty::DataListItems)?;
+            }
+            NativeWidget::ListView(_) => {
+                if self.list_columns.contains_key(&widget_id) {
+                    widget.ensure_property(WidgetProperty::ListViewRows)?;
+                } else {
+                    widget.ensure_property(WidgetProperty::DataListItems)?;
+                }
+            }
+            _ => return Err(GuiError::UnsupportedWidget("apply_row_delta")),
+        }
+
+        match widget {
+            NativeWidget::DataGrid(grid) => {
+                let mut rows = self
+                    .data_grid_rows
+                    .get(&widget_id)
+                    .map(|arc| (**arc).clone())
+                    .unwrap_or_else(|| {
+                        if let Some(model) = grid.model.borrow().as_ref() {
+                            let r_count = model.row_count();
+                            let c_count = model.col_count();
+                            let mut m_rows = Vec::with_capacity(r_count);
+                            for r in 0..r_count {
+                                let mut row = Vec::with_capacity(c_count);
+                                for c in 0..c_count {
+                                    row.push(model.value_at(r, c));
+                                }
+                                m_rows.push(row);
+                            }
+                            m_rows
+                        } else {
+                            Vec::new()
+                        }
+                    });
+
+                native_gui_core::widgets::apply_row_ops_to_cells(&mut rows, ops);
+
+                let row_count = rows.len();
+                let col_count = rows.first().map(Vec::len).unwrap_or(0);
+                grid.area.set_content_width(data_grid_content_extent(
+                    col_count,
+                    GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH,
+                ));
+                grid.area
+                    .set_content_height(data_grid_content_extent(row_count, 24));
+                *grid.model.borrow_mut() =
+                    Some(Box::new(native_gui_core::widgets::SimpleDataGridModel {
+                        rows: rows.clone(),
+                    }));
+                grid.area.queue_draw();
+                self.data_grid_rows
+                    .insert(widget_id, std::sync::Arc::new(rows));
+                Ok(())
+            }
+            NativeWidget::DataList(data_list) => {
+                let list = data_list.list.clone();
+                let (columns, groups) = self.list_column_record(widget_id);
+                let drop_config = self
+                    .row_drop_targets
+                    .contains(&widget_id)
+                    .then(|| (Rc::clone(&self.events), widget_id));
+
+                let items = self.data_list_items.entry(widget_id).or_insert_with(|| {
+                    row_contents(&list)
+                        .into_iter()
+                        .map(|c| c.into_iter().next().unwrap_or_default())
+                        .collect()
+                });
+                native_gui_core::widgets::apply_row_ops_to_items(items, ops);
+
+                self.echo_suppression.set(self.echo_suppression.get() + 1);
+                apply_row_ops_to_list_box(&list, ops, &columns, &groups, drop_config.as_ref());
+                self.echo_suppression.set(self.echo_suppression.get() - 1);
+                Ok(())
+            }
+            NativeWidget::ListView(data_list) => {
+                let list = data_list.list.clone();
+                let (columns, groups) = self.list_column_record(widget_id);
+                let drop_config = self
+                    .row_drop_targets
+                    .contains(&widget_id)
+                    .then(|| (Rc::clone(&self.events), widget_id));
+
+                if !columns.is_empty() {
+                    let rows = self
+                        .list_view_rows
+                        .entry(widget_id)
+                        .or_insert_with(|| row_contents(&list));
+                    native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
+                } else {
+                    let items = self.data_list_items.entry(widget_id).or_insert_with(|| {
+                        row_contents(&list)
+                            .into_iter()
+                            .map(|c| c.into_iter().next().unwrap_or_default())
+                            .collect()
+                    });
+                    native_gui_core::widgets::apply_row_ops_to_items(items, ops);
+                }
+
+                self.echo_suppression.set(self.echo_suppression.get() + 1);
+                apply_row_ops_to_list_box(&list, ops, &columns, &groups, drop_config.as_ref());
+                self.echo_suppression.set(self.echo_suppression.get() - 1);
+                Ok(())
+            }
+            _ => Err(GuiError::UnsupportedWidget("apply_row_delta")),
+        }
+    }
+
     fn set_data_grid_rows(
         &mut self,
         widget_id: WidgetId,
@@ -7318,6 +7550,7 @@ impl Backend for GtkBackend {
             rows: rows.as_ref().clone(),
         }));
         grid.area.queue_draw();
+        self.data_grid_rows.insert(widget_id, std::sync::Arc::clone(&rows));
         Ok(())
     }
 
@@ -8570,6 +8803,9 @@ impl Backend for GtkBackend {
         self.label_wrap_modes.remove(&widget_id);
         // WINWIDGET-012 (B-563): the column record goes with the widget.
         self.list_columns.remove(&widget_id);
+        self.data_grid_rows.remove(&widget_id);
+        self.data_list_items.remove(&widget_id);
+        self.list_view_rows.remove(&widget_id);
         // ARTPROV-UI-005 (B-586): the button presentation record dies with
         // the widget too.
         self.button_labels.remove(&widget_id);
@@ -14042,6 +14278,378 @@ mod tests {
         assert_eq!(backend.tray_icon_bytes(TrayIconId(701)), None);
 
         std::env::remove_var("NATIVE_GUI_FORCE_STATUS_NOTIFIER_HOST");
+    }
+
+    /// B-1277: verify `Backend::apply_row_delta` native implementation for `DataGrid`:
+    /// Insert, Update, Remove, Move, and Reorder operations.
+    fn verify_apply_row_delta_data_grid_crud_and_reorder() {
+        use native_gui_core::widgets::{RowKey, RowOp, RowSet};
+
+        let mut backend = backend();
+        let id = create(&mut backend, 910, WidgetKind::DataGrid, None);
+
+        let initial_rows = std::sync::Arc::new(vec![
+            vec!["1".to_owned(), "Alice".to_owned()],
+            vec!["2".to_owned(), "Bob".to_owned()],
+            vec!["3".to_owned(), "Charlie".to_owned()],
+        ]);
+        backend
+            .set_data_grid_rows(id, initial_rows)
+            .expect("initial grid rows");
+
+        let (model_rc, area) = match backend.widgets.get(&id).unwrap() {
+            NativeWidget::DataGrid(g) => (Rc::clone(&g.model), g.area.clone()),
+            _ => panic!("expected DataGrid"),
+        };
+        assert_eq!(model_rc.borrow().as_ref().unwrap().row_count(), 3);
+        assert_eq!(area.content_height(), 72);
+
+        // 1. Insert at index 1
+        let insert_op = RowOp::Insert {
+            index: 1,
+            row: RowSet::new(15, &["1.5", "Alex"]),
+        };
+        backend
+            .apply_row_delta(id, &[insert_op])
+            .expect("insert row delta");
+        {
+            let model = model_rc.borrow();
+            let m = model.as_ref().unwrap();
+            assert_eq!(m.row_count(), 4);
+            assert_eq!(m.value_at(0, 1), "Alice");
+            assert_eq!(m.value_at(1, 1), "Alex");
+            assert_eq!(m.value_at(2, 1), "Bob");
+            assert_eq!(m.value_at(3, 1), "Charlie");
+        }
+        assert_eq!(area.content_height(), 96);
+
+        // 2. Update at index 2 (Bob -> Robert)
+        let update_op = RowOp::Update {
+            index: 2,
+            row: RowSet::new(2, &["2", "Robert"]),
+        };
+        backend
+            .apply_row_delta(id, &[update_op])
+            .expect("update row delta");
+        {
+            let model = model_rc.borrow();
+            let m = model.as_ref().unwrap();
+            assert_eq!(m.row_count(), 4);
+            assert_eq!(m.value_at(2, 1), "Robert");
+        }
+
+        // 3. Remove at index 0 (key 1)
+        let remove_op = RowOp::Remove {
+            index: 0,
+            key: RowKey(1),
+        };
+        backend
+            .apply_row_delta(id, &[remove_op])
+            .expect("remove row delta");
+        {
+            let model = model_rc.borrow();
+            let m = model.as_ref().unwrap();
+            assert_eq!(m.row_count(), 3);
+            assert_eq!(m.value_at(0, 1), "Alex");
+            assert_eq!(m.value_at(1, 1), "Robert");
+            assert_eq!(m.value_at(2, 1), "Charlie");
+        }
+        assert_eq!(area.content_height(), 72);
+
+        // 4. Move from index 2 to index 0 (Charlie moves to top)
+        let move_op = RowOp::Move {
+            from_index: 2,
+            to_index: 0,
+            key: RowKey(3),
+        };
+        backend
+            .apply_row_delta(id, &[move_op])
+            .expect("move row delta");
+        {
+            let model = model_rc.borrow();
+            let m = model.as_ref().unwrap();
+            assert_eq!(m.row_count(), 3);
+            assert_eq!(m.value_at(0, 1), "Charlie");
+            assert_eq!(m.value_at(1, 1), "Alex");
+            assert_eq!(m.value_at(2, 1), "Robert");
+        }
+
+        // 5. Reorder with permutation [2, 0, 1] -> Robert, Charlie, Alex
+        let reorder_op = RowOp::Reorder {
+            order: vec![2, 0, 1],
+        };
+        backend
+            .apply_row_delta(id, &[reorder_op])
+            .expect("reorder row delta");
+        {
+            let model = model_rc.borrow();
+            let m = model.as_ref().unwrap();
+            assert_eq!(m.row_count(), 3);
+            assert_eq!(m.value_at(0, 1), "Robert");
+            assert_eq!(m.value_at(1, 1), "Charlie");
+            assert_eq!(m.value_at(2, 1), "Alex");
+        }
+    }
+
+    /// B-1277: verify `Backend::apply_row_delta` incremental updates on `DataList`.
+    fn verify_apply_row_delta_data_list_incremental_updates() {
+        use native_gui_core::widgets::{RowKey, RowOp, RowSet};
+
+        let mut backend = backend();
+        let id = create(&mut backend, 911, WidgetKind::DataList, None);
+
+        backend
+            .set_data_list_items(
+                id,
+                &["Alpha".to_owned(), "Bravo".to_owned(), "Charlie".to_owned()],
+            )
+            .expect("seed items");
+
+        let list = backend.widgets[&id].list_box().cloned().expect("list box");
+        assert_eq!(
+            row_contents(&list),
+            vec![vec!["Alpha"], vec!["Bravo"], vec!["Charlie"]]
+        );
+
+        // 1. Insert at index 1
+        backend
+            .apply_row_delta(
+                id,
+                &[RowOp::Insert {
+                    index: 1,
+                    row: RowSet::new(15, &["Avocado"]),
+                }],
+            )
+            .expect("insert");
+        assert_eq!(
+            row_contents(&list),
+            vec![
+                vec!["Alpha"],
+                vec!["Avocado"],
+                vec!["Bravo"],
+                vec!["Charlie"]
+            ]
+        );
+
+        // 2. Update at index 2 (Bravo -> Blueberry)
+        backend
+            .apply_row_delta(
+                id,
+                &[RowOp::Update {
+                    index: 2,
+                    row: RowSet::new(20, &["Blueberry"]),
+                }],
+            )
+            .expect("update");
+        assert_eq!(
+            row_contents(&list),
+            vec![
+                vec!["Alpha"],
+                vec!["Avocado"],
+                vec!["Blueberry"],
+                vec!["Charlie"]
+            ]
+        );
+
+        // 3. Remove at index 0
+        backend
+            .apply_row_delta(
+                id,
+                &[RowOp::Remove {
+                    index: 0,
+                    key: RowKey(1),
+                }],
+            )
+            .expect("remove");
+        assert_eq!(
+            row_contents(&list),
+            vec![vec!["Avocado"], vec!["Blueberry"], vec!["Charlie"]]
+        );
+
+        // 4. Move from index 2 to index 0
+        backend
+            .apply_row_delta(
+                id,
+                &[RowOp::Move {
+                    from_index: 2,
+                    to_index: 0,
+                    key: RowKey(3),
+                }],
+            )
+            .expect("move");
+        assert_eq!(
+            row_contents(&list),
+            vec![vec!["Charlie"], vec!["Avocado"], vec!["Blueberry"]]
+        );
+
+        // 5. Reorder [1, 2, 0] -> Avocado, Blueberry, Charlie
+        backend
+            .apply_row_delta(id, &[RowOp::Reorder { order: vec![1, 2, 0] }])
+            .expect("reorder");
+        assert_eq!(
+            row_contents(&list),
+            vec![vec!["Avocado"], vec!["Blueberry"], vec!["Charlie"]]
+        );
+    }
+
+    /// B-1277: verify `Backend::apply_row_delta` incremental updates on columned `ListView`.
+    fn verify_apply_row_delta_list_view_columned_incremental_updates() {
+        use native_gui_core::widgets::{RowKey, RowOp, RowSet};
+
+        let mut backend = backend();
+        let id = create(&mut backend, 912, WidgetKind::ListView, None);
+
+        let cols = vec![
+            ColumnSpec::new("ID").with_width(80),
+            ColumnSpec::new("Color").with_width(120),
+        ];
+        backend.set_list_columns(id, &cols).expect("set columns");
+        backend
+            .set_list_rows(
+                id,
+                &[
+                    vec!["1".to_owned(), "Red".to_owned()],
+                    vec!["2".to_owned(), "Green".to_owned()],
+                    vec!["3".to_owned(), "Blue".to_owned()],
+                ],
+            )
+            .expect("set rows");
+
+        let list = backend.widgets[&id].list_box().cloned().expect("list box");
+        assert_eq!(
+            row_contents(&list),
+            vec![
+                vec!["1", "Red"],
+                vec!["2", "Green"],
+                vec!["3", "Blue"],
+            ]
+        );
+        assert!(list.row_at_index(0).unwrap().header().is_some());
+
+        // 1. Insert at index 0
+        backend
+            .apply_row_delta(
+                id,
+                &[RowOp::Insert {
+                    index: 0,
+                    row: RowSet::new(10, &["0", "Black"]),
+                }],
+            )
+            .expect("insert");
+        assert_eq!(
+            row_contents(&list),
+            vec![
+                vec!["0", "Black"],
+                vec!["1", "Red"],
+                vec!["2", "Green"],
+                vec!["3", "Blue"],
+            ]
+        );
+        assert!(list.row_at_index(0).unwrap().header().is_some());
+        assert!(list.row_at_index(1).unwrap().header().is_none());
+
+        // 2. Update at index 1
+        backend
+            .apply_row_delta(
+                id,
+                &[RowOp::Update {
+                    index: 1,
+                    row: RowSet::new(1, &["1", "Crimson"]),
+                }],
+            )
+            .expect("update");
+        assert_eq!(
+            row_contents(&list),
+            vec![
+                vec!["0", "Black"],
+                vec!["1", "Crimson"],
+                vec!["2", "Green"],
+                vec!["3", "Blue"],
+            ]
+        );
+
+        // 3. Remove at index 0
+        backend
+            .apply_row_delta(
+                id,
+                &[RowOp::Remove {
+                    index: 0,
+                    key: RowKey(10),
+                }],
+            )
+            .expect("remove");
+        assert_eq!(
+            row_contents(&list),
+            vec![
+                vec!["1", "Crimson"],
+                vec!["2", "Green"],
+                vec!["3", "Blue"],
+            ]
+        );
+        assert!(list.row_at_index(0).unwrap().header().is_some());
+
+        // 4. Move index 2 to index 0 (Blue moves to top)
+        backend
+            .apply_row_delta(
+                id,
+                &[RowOp::Move {
+                    from_index: 2,
+                    to_index: 0,
+                    key: RowKey(3),
+                }],
+            )
+            .expect("move");
+        assert_eq!(
+            row_contents(&list),
+            vec![
+                vec!["3", "Blue"],
+                vec!["1", "Crimson"],
+                vec!["2", "Green"],
+            ]
+        );
+        assert!(list.row_at_index(0).unwrap().header().is_some());
+        assert!(list.row_at_index(1).unwrap().header().is_none());
+
+        // 5. Reorder [2, 0, 1] -> Green, Blue, Crimson
+        backend
+            .apply_row_delta(id, &[RowOp::Reorder { order: vec![2, 0, 1] }])
+            .expect("reorder");
+        assert_eq!(
+            row_contents(&list),
+            vec![
+                vec!["2", "Green"],
+                vec!["3", "Blue"],
+                vec!["1", "Crimson"],
+            ]
+        );
+        assert!(list.row_at_index(0).unwrap().header().is_some());
+    }
+
+    /// B-1277: verify `Backend::apply_row_delta` error paths for missing/unsupported widgets.
+    fn verify_apply_row_delta_unsupported_widget_and_not_found() {
+        let mut backend = backend();
+        let button_id = create(&mut backend, 913, WidgetKind::Button, Some("Click"));
+
+        // Missing widget returns WidgetNotFound
+        assert!(matches!(
+            backend.apply_row_delta(WidgetId(9999), &[]),
+            Err(GuiError::WidgetNotFound(9999))
+        ));
+
+        // Unsupported widget returns UnsupportedWidget
+        assert!(matches!(
+            backend.apply_row_delta(button_id, &[]),
+            Err(GuiError::UnsupportedWidget("apply_row_delta"))
+        ));
+    }
+
+    /// B-1277: verify `Backend::apply_row_delta` native implementation across DataGrid, DataList, and ListView.
+    #[test]
+    fn gtk_backend_apply_row_delta_contract() {
+        verify_apply_row_delta_data_grid_crud_and_reorder();
+        verify_apply_row_delta_data_list_incremental_updates();
+        verify_apply_row_delta_list_view_columned_incremental_updates();
+        verify_apply_row_delta_unsupported_widget_and_not_found();
     }
 }
 
