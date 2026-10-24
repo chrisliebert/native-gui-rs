@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-24T00:59:28.107386+00:00",
+  "last_updated": "2026-10-24T01:10:56.976306+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -81,7 +81,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_access.png",
-          "size_bytes": 56369
+          "size_bytes": 84232
         },
         "web": {
           "status": "captured",
@@ -115,7 +115,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_artprov.png",
-          "size_bytes": 93931
+          "size_bytes": 134421
         },
         "web": {
           "status": "captured",
@@ -149,7 +149,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_background_tasks.png",
-          "size_bytes": 18960
+          "size_bytes": 24246
         },
         "web": {
           "status": "captured",
@@ -353,7 +353,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_declarative_demo.png",
-          "size_bytes": 8511
+          "size_bytes": 17649
         },
         "web": {
           "status": "captured",
@@ -489,7 +489,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_event_dispatch.png",
-          "size_bytes": 7190
+          "size_bytes": 7189
         },
         "web": {
           "status": "captured",
@@ -625,7 +625,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_form_validation.png",
-          "size_bytes": 18998
+          "size_bytes": 24946
         },
         "web": {
           "status": "captured",
@@ -761,7 +761,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_keyboard.png",
-          "size_bytes": 34063
+          "size_bytes": 83416
         },
         "web": {
           "status": "captured",
@@ -863,7 +863,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_menu_example.png",
-          "size_bytes": 9652
+          "size_bytes": 13268
         },
         "web": {
           "status": "captured",
@@ -897,7 +897,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_multi_state_tabs.png",
-          "size_bytes": 19803
+          "size_bytes": 24458
         },
         "web": {
           "status": "captured",
@@ -931,7 +931,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_multi_widget.png",
-          "size_bytes": 9609
+          "size_bytes": 14845
         },
         "web": {
           "status": "captured",
@@ -1067,7 +1067,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_socket_chat.png",
-          "size_bytes": 21402
+          "size_bytes": 30155
         },
         "web": {
           "status": "captured",
@@ -1101,7 +1101,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_spin_control.png",
-          "size_bytes": 11478
+          "size_bytes": 20082
         },
         "web": {
           "status": "captured",
@@ -1203,7 +1203,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_taborder.png",
-          "size_bytes": 23979
+          "size_bytes": 28623
         },
         "web": {
           "status": "captured",
@@ -1305,7 +1305,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_tray_icon.png",
-          "size_bytes": 18046
+          "size_bytes": 28796
         },
         "web": {
           "status": "captured",
@@ -2461,7 +2461,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_vulkan_canvas.png",
-          "size_bytes": 7415
+          "size_bytes": 7448
         },
         "web": {
           "status": "captured",
