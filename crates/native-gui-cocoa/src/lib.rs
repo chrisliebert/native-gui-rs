@@ -883,6 +883,8 @@ thread_local! {
     /// Last reported content frame size per window widget id, to prevent infinite
     /// `WindowResized` notification loops when `setContentSize:` is called.
     static WINDOW_LAST_SIZES: RefCell<HashMap<u64, (i32, i32)>> = RefCell::new(HashMap::new());
+    /// Last reported divider position and total extent per split pane widget id (B-1318).
+    static SPLIT_LAST_POSITIONS: RefCell<HashMap<u64, (i32, i32)>> = RefCell::new(HashMap::new());
 }
 
 thread_local! {
@@ -1155,6 +1157,65 @@ unsafe extern "C-unwind" fn handle_window_did_resize(this: id, _cmd: Sel, notifi
                 width: w,
                 height: h,
             });
+        }
+    }
+}
+
+/// `NSSplitViewDelegate` handler: reports continuous or final split pane divider movements
+/// as [`UiEvent::SplitPaneMoved`] (B-1318).
+unsafe extern "C-unwind" fn handle_split_view_did_resize_subviews(
+    this: id,
+    _cmd: Sel,
+    notification: id,
+) {
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        if notification == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
+        let split: id = msg_send![notification, object];
+        if split == nil {
+            return;
+        }
+        let subviews: id = msg_send![split, subviews];
+        if subviews == nil {
+            return;
+        }
+        let count: u64 = msg_send![subviews, count];
+        if count == 0 {
+            return;
+        }
+        let first: id = msg_send![subviews, objectAtIndex: 0u64];
+        if first == nil {
+            return;
+        }
+        let first_frame: NSRect = msg_send![first, frame];
+        let split_frame: NSRect = msg_send![split, frame];
+        let is_vertical: BOOL = msg_send![split, isVertical];
+        let (pos, extent) = if is_vertical == YES {
+            (first_frame.size.width as i32, split_frame.size.width as i32)
+        } else {
+            (first_frame.size.height as i32, split_frame.size.height as i32)
+        };
+        if extent > 0 {
+            let changed = SPLIT_LAST_POSITIONS.with(|pos_map| {
+                let mut map = pos_map.borrow_mut();
+                if let Some(&(last_pos, last_ext)) = map.get(&widget_id) {
+                    if last_pos == pos && last_ext == extent {
+                        return false;
+                    }
+                }
+                map.insert(widget_id, (pos, extent));
+                true
+            });
+            if changed {
+                push_bridged_event(UiEvent::SplitPaneMoved {
+                    widget_id: WidgetId(widget_id),
+                    position: pos,
+                    extent,
+                });
+            }
         }
     }
 }
@@ -1577,6 +1638,24 @@ fn window_delegate_class() -> &'static Class {
     decl.register()
 }
 
+/// Returns the process-wide split view delegate class, registering it on first use (B-1318).
+fn split_view_delegate_class() -> &'static Class {
+    if let Some(class) = class_get("NativeGuiSplitViewDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NativeGuiSplitViewDelegate", class!(NSObject))
+        .expect("NativeGuiSplitViewDelegate class registration");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(splitViewDidResizeSubviews:),
+            handle_split_view_did_resize_subviews as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
 /// Returns the process-wide appearance observer class, registering it on
 /// first use (CAP-004c).
 fn appearance_observer_class() -> &'static Class {
@@ -1729,6 +1808,16 @@ unsafe fn make_window_delegate(widget_id: WidgetId) -> id {
         let delegate: id = msg_send![window_delegate_class(), new];
         (*delegate).set_ivar("nativeGuiWidgetId", widget_id.0);
         (*delegate).set_ivar("nativeGuiCloseGuard", 0u64);
+        delegate
+    }
+}
+
+/// Creates a split view delegate instance bound to `widget_id` (B-1318).
+unsafe fn make_split_view_delegate(widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+    unsafe {
+        let delegate: id = msg_send![split_view_delegate_class(), new];
+        (*delegate).set_ivar("nativeGuiWidgetId", widget_id.0);
         delegate
     }
 }
@@ -6044,6 +6133,11 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             }
             WidgetKind::Window => {
                 let delegate = make_window_delegate(spec.id);
+                let _: () = msg_send![view, setDelegate: delegate];
+                Ok(Some(delegate))
+            }
+            WidgetKind::SplitPane => {
+                let delegate = make_split_view_delegate(spec.id);
                 let _: () = msg_send![view, setDelegate: delegate];
                 Ok(Some(delegate))
             }
@@ -11247,6 +11341,122 @@ impl Backend for MacosBackend {
         }
     }
 
+    fn apply_row_delta(
+        &mut self,
+        widget_id: WidgetId,
+        ops: &[native_gui_core::widgets::RowOp],
+    ) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        match kind {
+            WidgetKind::DataGrid => {
+                ensure_property(kind, WidgetProperty::DataGridRows)?;
+            }
+            WidgetKind::DataList => {
+                ensure_property(kind, WidgetProperty::DataListItems)?;
+            }
+            WidgetKind::ListView => {
+                let is_columned = with_collection(widget_id, |entry| {
+                    !entry.rows.list_columns().is_empty()
+                })
+                .unwrap_or(false);
+                if is_columned {
+                    ensure_property(kind, WidgetProperty::ListViewRows)?;
+                } else {
+                    ensure_property(kind, WidgetProperty::DataListItems)?;
+                }
+            }
+            _ => return Err(GuiError::UnsupportedWidget("apply_row_delta")),
+        }
+
+        let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+
+        with_collection(widget_id, |entry| {
+            match &mut entry.rows {
+                CollectionRows::Grid { rows, model } => {
+                    *model = None;
+                    native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
+                    let row_count = rows.len();
+                    let col_count = rows.first().map_or(0, |r| r.len());
+                    entry
+                        .selection
+                        .retain(|&(r, c)| r < row_count && c < col_count);
+                    entry.selection_gesture.reset(&entry.selection);
+                }
+                CollectionRows::List {
+                    items,
+                    columns,
+                    rows,
+                } => {
+                    if columns.is_empty() {
+                        native_gui_core::widgets::apply_row_ops_to_items(items, ops);
+                    } else {
+                        native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
+                    }
+                }
+                _ => {}
+            }
+        })
+        .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+
+        if table == nil {
+            return Ok(());
+        }
+
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            if ops.iter().any(|op| matches!(op, native_gui_core::widgets::RowOp::Reorder { .. })) {
+                let _: () = msg_send![table, reloadData];
+            } else {
+                let column_count: u64 = msg_send![table, numberOfColumns];
+                let all_columns: id = msg_send![class!(NSMutableIndexSet), indexSet];
+                for c in 0..column_count {
+                    let _: () = msg_send![all_columns, addIndex: c];
+                }
+
+                let _: () = msg_send![table, beginUpdates];
+                for op in ops {
+                    match op {
+                        native_gui_core::widgets::RowOp::Insert { index, .. } => {
+                            let idx_set = make_index_set(&[*index]);
+                            let _: () = msg_send![
+                                table,
+                                insertRowsAtIndexes: idx_set,
+                                withAnimation: NS_TABLE_ANIMATION_NONE
+                            ];
+                        }
+                        native_gui_core::widgets::RowOp::Remove { index, .. } => {
+                            let idx_set = make_index_set(&[*index]);
+                            let _: () = msg_send![
+                                table,
+                                removeRowsAtIndexes: idx_set,
+                                withAnimation: NS_TABLE_ANIMATION_NONE
+                            ];
+                        }
+                        native_gui_core::widgets::RowOp::Update { index, .. } => {
+                            let idx_set = make_index_set(&[*index]);
+                            let _: () = msg_send![
+                                table,
+                                reloadDataForRowIndexes: idx_set,
+                                columnIndexes: all_columns
+                            ];
+                        }
+                        native_gui_core::widgets::RowOp::Move { from_index, to_index, .. } => {
+                            let _: () = msg_send![
+                                table,
+                                moveRowAtIndex: *from_index as i64,
+                                toIndex: *to_index as i64
+                            ];
+                        }
+                        native_gui_core::widgets::RowOp::Reorder { .. } => unreachable!(),
+                    }
+                }
+                let _: () = msg_send![table, endUpdates];
+            }
+        }
+
+        Ok(())
+    }
+
     fn set_data_grid_rows(
         &mut self,
         widget_id: WidgetId,
@@ -12259,6 +12469,7 @@ impl Backend for MacosBackend {
         self.timers
             .retain(|_, timer| timer.widget_scope.map(|(id, _)| id) != Some(widget_id));
         WINDOW_LAST_SIZES.with(|sizes| sizes.borrow_mut().remove(&widget_id.0));
+        SPLIT_LAST_POSITIONS.with(|pos| pos.borrow_mut().remove(&widget_id.0));
         COLLECTIONS.with(|collections| {
             if let Some(mut entry) = collections.borrow_mut().remove(&widget_id.0) {
                 entry.release_identities();
@@ -15658,5 +15869,127 @@ mod tests {
 
         // Cleanup
         let _ = backend.cancel_timer(t1);
+    }
+
+    #[test]
+    fn test_cocoa_apply_row_delta() {
+        let mut backend = CocoaBackend::new().expect("backend");
+        let grid_id = WidgetId(9101);
+        let mut grid_spec = WidgetSpec::new(grid_id, WidgetKind::DataGrid);
+        grid_spec.data_grid_rows = Arc::new(vec![
+            vec!["A0".to_owned(), "B0".to_owned()],
+            vec!["A1".to_owned(), "B1".to_owned()],
+            vec!["A2".to_owned(), "B2".to_owned()],
+        ]);
+        backend.create_widget(&grid_spec).expect("create grid");
+
+        use native_gui_core::widgets::{RowKey, RowOp, RowSet};
+
+        // 1. Insert row at index 1
+        let insert_op = RowOp::Insert {
+            index: 1,
+            row: RowSet {
+                key: RowKey(101),
+                cells: vec!["A_new".to_owned(), "B_new".to_owned()],
+            },
+        };
+        backend
+            .apply_row_delta(grid_id, &[insert_op])
+            .expect("apply insert");
+        with_collection(grid_id, |entry| {
+            assert_eq!(entry.rows.row_count(), 4);
+            assert_eq!(entry.rows.cell(1, 0), "A_new");
+        });
+
+        // 2. Update row at index 0
+        let update_op = RowOp::Update {
+            index: 0,
+            row: RowSet {
+                key: RowKey(102),
+                cells: vec!["A0_updated".to_owned(), "B0_updated".to_owned()],
+            },
+        };
+        backend
+            .apply_row_delta(grid_id, &[update_op])
+            .expect("apply update");
+        with_collection(grid_id, |entry| {
+            assert_eq!(entry.rows.cell(0, 0), "A0_updated");
+        });
+
+        // 3. Move row from index 1 to 2
+        let move_op = RowOp::Move {
+            from_index: 1,
+            to_index: 2,
+            key: RowKey(101),
+        };
+        backend
+            .apply_row_delta(grid_id, &[move_op])
+            .expect("apply move");
+        with_collection(grid_id, |entry| {
+            assert_eq!(entry.rows.cell(2, 0), "A_new");
+        });
+
+        // 4. Remove row at index 2
+        let remove_op = RowOp::Remove {
+            index: 2,
+            key: RowKey(101),
+        };
+        backend
+            .apply_row_delta(grid_id, &[remove_op])
+            .expect("apply remove");
+        with_collection(grid_id, |entry| {
+            assert_eq!(entry.rows.row_count(), 3);
+        });
+
+        // 5. Unsupported widget check
+        let btn_id = WidgetId(9102);
+        backend
+            .create_widget(&WidgetSpec::new(btn_id, WidgetKind::Button))
+            .expect("create button");
+        assert!(backend.apply_row_delta(btn_id, &[]).is_err());
+    }
+
+    #[test]
+    fn test_cocoa_split_pane_moved_event() {
+        let mut backend = CocoaBackend::new().expect("backend");
+        let split_id = WidgetId(9201);
+        let left_id = WidgetId(9202);
+        let right_id = WidgetId(9203);
+
+        let mut split_spec = WidgetSpec::new(split_id, WidgetKind::SplitPane);
+        split_spec.split_ratio = Some(75);
+        backend
+            .create_widget(&split_spec)
+            .expect("create split");
+        backend
+            .create_widget(&WidgetSpec::new(left_id, WidgetKind::Container))
+            .expect("create left");
+        backend
+            .create_widget(&WidgetSpec::new(right_id, WidgetKind::Container))
+            .expect("create right");
+
+        backend.add_child(split_id, left_id).expect("attach left");
+        backend.add_child(split_id, right_id).expect("attach right");
+        backend.set_size(split_id, 400, 300).expect("set size");
+
+        let mut found_split_event = false;
+        while let Ok(Some(event)) = backend.poll_event() {
+            if let UiEvent::SplitPaneMoved {
+                widget_id,
+                position,
+                extent,
+            } = event
+            {
+                if widget_id == split_id {
+                    assert!(extent > 0);
+                    assert!(position > 0);
+                    found_split_event = true;
+                }
+            }
+        }
+        assert!(
+            found_split_event,
+            "SplitPaneMoved must be emitted for split view"
+        );
     }
 }
