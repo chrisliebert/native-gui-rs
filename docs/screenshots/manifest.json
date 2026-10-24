@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-24T01:35:12.677884+00:00",
+  "last_updated": "2026-10-24T02:01:28.386819+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -48,7 +48,7 @@
       "total": 74
     },
     "linux": {
-      "captured": 71,
+      "captured": 73,
       "total": 74
     },
     "web": {
@@ -965,7 +965,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_photo_gallery.png",
-          "size_bytes": 105406
+          "size_bytes": 102772
         },
         "web": {
           "status": "captured",
@@ -1507,9 +1507,9 @@
           "size_bytes": 43270
         },
         "linux": {
-          "status": "pending",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_color_dialog.png",
+          "size_bytes": 5798
         },
         "web": {
           "status": "captured",
@@ -1813,9 +1813,9 @@
           "size_bytes": 42870
         },
         "linux": {
-          "status": "pending",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_font_dialog.png",
+          "size_bytes": 6087
         },
         "web": {
           "status": "captured",

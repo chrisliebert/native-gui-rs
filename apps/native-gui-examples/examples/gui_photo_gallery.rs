@@ -107,16 +107,14 @@ fn main() {
         /// tile size, and hides the pool tiles outside the fitted shape.
         fn apply<B: Backend>(&mut self, ui: &mut Ui<B>, fit: photo_gallery::layout::TileGridFit) {
             let resize = fit.tile != self.fit.tile;
-            let (width, height) = (fit.tile.0 as i32, fit.tile.1 as i32);
-            let row_width = (fit.columns as u32 * fit.tile.0
-                + fit.columns.saturating_sub(1) as u32 * shell::TILE_GAP)
-                as i32;
+            let height = fit.tile.1 as i32;
             self.active.clear();
             for (row_index, row) in self.rows.iter().enumerate() {
                 // Keep the row itself at the tile height. If it expands to
                 // the whole grid viewport, GTK distributes the spare height
                 // across rows and leaves large blank bands between photos.
-                let _ = ui.set_size(*row, row_width.max(1), height.max(1));
+                // Its width stays flexible so GTK can honor divider drags.
+                let _ = ui.set_min_size(*row, 0, height.max(1));
                 let _ = if row_index < fit.rows {
                     ui.show(*row)
                 } else {
@@ -124,7 +122,10 @@ fn main() {
                 };
                 for (column, tile) in self.pool[row_index].iter().enumerate() {
                     if resize {
-                        let _ = ui.set_size(*tile, width, height);
+                        // The tile minimum controls its height only. Its
+                        // width grows with the row and can shrink when the
+                        // inspector divider moves.
+                        let _ = ui.set_min_size(*tile, 1, height.max(1));
                     }
                     if row_index < fit.rows && column < fit.columns {
                         self.active.push(*tile);
@@ -610,11 +611,8 @@ fn main() {
             .expect("tile row direction");
         ui.set_container_gap(row, shell::TILE_GAP as i32)
             .expect("tile row gap");
-        let initial_row_width = (shell::GRID_COLUMNS as u32 * shell::TILE_SIZE.0
-            + shell::GRID_COLUMNS.saturating_sub(1) as u32 * shell::TILE_GAP)
-            as i32;
-        ui.set_size(row, initial_row_width.max(1), shell::TILE_SIZE.1 as i32)
-            .expect("tile row size");
+        ui.set_min_size(row, 0, shell::TILE_SIZE.1 as i32)
+            .expect("tile row minimum height");
         ui.attach(grid, row).expect("attach tile row");
         if row_index >= shell::GRID_ROWS {
             ui.hide(row).expect("spare rows start hidden");
@@ -622,8 +620,9 @@ fn main() {
         let mut row_tiles = Vec::with_capacity(shell::MAX_GRID_COLUMNS);
         for _ in 0..shell::MAX_GRID_COLUMNS {
             let tile = ui.create(WidgetKind::Image, None).expect("create tile");
-            ui.set_size(tile, shell::TILE_SIZE.0 as i32, shell::TILE_SIZE.1 as i32)
-                .expect("tile size");
+            ui.set_min_size(tile, 1, shell::TILE_SIZE.1 as i32)
+                .expect("tile minimum size");
+            ui.set_flex_grow(tile, 1.0).expect("tile width grows");
             ui.set_focusable(tile, true).expect("tiles opt into focus");
             ui.attach(row, tile).expect("attach tile");
             ui.hide(tile).expect("tiles start hidden");

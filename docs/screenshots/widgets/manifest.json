@@ -28,7 +28,7 @@
     {
       "feature": "gui_widget_color_dialog",
       "screenshot": "screenshots/linux/widgets/gui_widget_color_dialog.png",
-      "status": "pending"
+      "status": "captured"
     },
     {
       "feature": "gui_widget_combo_box",
@@ -73,7 +73,7 @@
     {
       "feature": "gui_widget_font_dialog",
       "screenshot": "screenshots/linux/widgets/gui_widget_font_dialog.png",
-      "status": "pending"
+      "status": "captured"
     },
     {
       "feature": "gui_widget_group_box",
