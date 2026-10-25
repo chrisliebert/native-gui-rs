@@ -130,6 +130,7 @@ fn main() {
     ui.attach(window, container).expect("attach container");
 
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 560, 340).expect("set window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("run event loop");
 }
