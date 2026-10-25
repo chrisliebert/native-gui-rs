@@ -490,6 +490,14 @@ pub trait Backend: TextMeasure {
     }
     /// Sets items for a data list widget.
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()>;
+    /// Replaces a `ComboBox`'s options after creation (dogfood report #7).
+    /// Must not emit `SelectionChanged`. The default reports
+    /// `UnsupportedCapability("combo_box_items")`; options given at creation
+    /// (`Ui::create_combo_box`) work on every lane.
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let _ = (widget_id, items);
+        Err(GuiError::UnsupportedCapability("combo_box_items".to_owned()))
+    }
     /// Sets column headers for the columned list contract (WINWIDGET-012).
     ///
     /// The default reports the typed [`GuiError::UnsupportedCapability`]
@@ -3278,6 +3286,91 @@ impl<B: Backend> Ui<B> {
             .ensure_property(WidgetProperty::MetalHandle)?;
 
         self.backend.metal_canvas_handle(widget_id)
+    }
+
+    /// Validates choice items for `ComboBox`/`MultiSelect` (dogfood report #7):
+    /// every item must be non-empty after trimming and must not contain `|`
+    /// (the legacy creation-text separator) or NUL.
+    fn validate_choice_items<S: AsRef<str>>(items: &[S]) -> GuiResult<Vec<String>> {
+        items
+            .iter()
+            .map(|item| {
+                let item = item.as_ref();
+                if item.trim().is_empty() {
+                    return Err(GuiError::Backend(
+                        "choice items must not be empty".to_owned(),
+                    ));
+                }
+                if item.contains('|') || item.contains('\0') {
+                    return Err(GuiError::Backend(format!(
+                        "choice item {item:?} must not contain '|' or NUL"
+                    )));
+                }
+                Ok(item.trim().to_owned())
+            })
+            .collect()
+    }
+
+    /// Creates a `ComboBox` with typed options (dogfood report #7),
+    /// replacing the legacy `create(WidgetKind::ComboBox, Some("A|B|C"))`
+    /// form (still accepted, but deprecated in the docs). Works on every lane.
+    /// The first option is selected.
+    pub fn create_combo_box<S: AsRef<str>>(&mut self, items: &[S]) -> GuiResult<WidgetId> {
+        let items = Self::validate_choice_items(items)?;
+        self.create(WidgetKind::ComboBox, Some(&items.join("|")))
+    }
+
+    /// Replaces the options of a choice widget from a slice (dogfood report
+    /// #7). `ComboBox` goes through `Backend::set_combo_box_items` (Mock and
+    /// GTK today; other lanes report `UnsupportedCapability`), keeping the
+    /// selected index when it is still in range and otherwise selecting the
+    /// first option, silently. `MultiSelect`, `DataList` and `ListView`
+    /// forward to [`Self::set_data_list_items`].
+    pub fn set_items<S: AsRef<str>>(&mut self, widget_id: WidgetId, items: &[S]) -> GuiResult<()> {
+        let kind = self.widget_spec(widget_id)?.kind;
+        if kind != WidgetKind::ComboBox {
+            let items: Vec<String> = if kind == WidgetKind::MultiSelect {
+                Self::validate_choice_items(items)?
+            } else {
+                items.iter().map(|item| item.as_ref().to_owned()).collect()
+            };
+            return self.set_data_list_items(widget_id, &items);
+        }
+        let items = Self::validate_choice_items(items)?;
+        self.backend.set_combo_box_items(widget_id, &items)?;
+        let previous = self.widgets.get(&widget_id).and_then(|spec| spec.selected_index);
+        let selected = match previous {
+            Some(index) if index < items.len() => Some(index),
+            _ if items.is_empty() => None,
+            _ => Some(0),
+        };
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.text = Some(items.join("|"));
+            spec.selected_index = selected;
+        }
+        Ok(())
+    }
+
+    /// The options of a choice widget: a `ComboBox`/`MultiSelect`'s options
+    /// (parsed from the creation text, or the last [`Self::set_items`]), or a
+    /// `DataList`/`ListView`'s items.
+    pub fn items(&self, widget_id: WidgetId) -> GuiResult<Vec<String>> {
+        let spec = self.widget_spec(widget_id)?;
+        Ok(match spec.kind {
+            WidgetKind::ComboBox | WidgetKind::MultiSelect
+                if spec.data_list_items.is_empty() =>
+            {
+                spec.text
+                    .as_deref()
+                    .unwrap_or("")
+                    .split('|')
+                    .map(str::trim)
+                    .filter(|item| !item.is_empty())
+                    .map(ToOwned::to_owned)
+                    .collect()
+            }
+            _ => spec.data_list_items.clone(),
+        })
     }
 
     /// Sets items for a data list widget.

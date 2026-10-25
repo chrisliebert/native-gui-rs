@@ -2689,6 +2689,22 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if spec.kind != WidgetKind::ComboBox {
+            return Err(GuiError::UnsupportedWidget("set_combo_box_items"));
+        }
+        spec.text = Some(items.join("|"));
+        spec.selected_index = match spec.selected_index {
+            Some(index) if index < items.len() => Some(index),
+            _ if items.is_empty() => None,
+            _ => Some(0),
+        };
+        Ok(())
+    }
+
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
