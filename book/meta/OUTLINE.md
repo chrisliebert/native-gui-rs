@@ -52,7 +52,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 13.7 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 7.4 | polished* |
-| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 9.4 | polished* |
+| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 9.6 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 12.8 | polished* |
 | 21 | Cocoa: Real Controls on macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 21.3 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 8.0 | polished* |
@@ -157,13 +157,13 @@ Part IV and book totals were re-measured after the additions.
 |---|---|---|
 | Front matter | 10 | 8.0 |
 | Part I | 68 | 46.0 |
-| Part II | 138 | 142.4 |
-| Part III | 104 | 102.4 |
-| Part IV | 68 | 79.6 |
+| Part II | 138 | 142.2 |
+| Part III | 104 | 102.9 |
+| Part IV | 68 | 79.7 |
 | Part V | 74 | 44.7 |
 | Part VI | 26 | 18.8 |
-| Appendices | 35 | 63.5 |
-| **Total** | **523** | **505.4** |
+| Appendices | 35 | 63.6 |
+| **Total** | **523** | **506.0** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

@@ -412,7 +412,7 @@ UiEvent::SplitPaneMoved {
     extent: i32,
 }
 ```
-- **Produced By:** GTK4 (`GtkPaned`), macOS Cocoa (`NSSplitView` via `NSSplitViewDelegate`), and Mock backend split-pane containers (`WidgetKind::SplitPane`) when the divider position changes (`B-1318`). `position` is the first pane's extent along the split axis; `extent` is the total container extent along that axis. Native Win32 support is tracked under `B-1318`.
+- **Produced By:** Win32, GTK4 (`GtkPaned`), macOS Cocoa (`NSSplitView` via `NSSplitViewDelegate`), and Mock backend split-pane containers (`WidgetKind::SplitPane`) when the divider position changes or the container is resized (`B-1318`). `position` is the first pane's extent along the split axis; `extent` is the total container extent along that axis.
 
 ### `CloseRequested`
 ```rust

@@ -67,10 +67,12 @@ The backend registers one custom class per instance. Members of it:
 
 Labels remain `STATIC` controls. `LabelWrap::None` keeps the control to one
 automatic line while respecting authored line breaks; the other modes use
-measured GDI widths to insert word- or character-boundary line breaks. The
-backend retains each label's original text and recomputes the rendered breaks
-when text, width, or wrap mode changes, so generated CRLFs never become part
-of the next layout input.
+measured GDI widths to insert word- or character-boundary line breaks. To avoid
+single-line truncation on multiline text with explicit newlines, the backend
+omits `SS_ENDELLIPSIS` and measures each line's bounding box independently to
+calculate total vertical extent (`B-1308`). The backend retains each label's
+original text and recomputes the rendered breaks when text, width, or wrap mode
+changes, so generated CRLFs never become part of the next layout input.
 
 The window class name for app windows created through `app::run` is
 `NativeGuiRsApp` — deliberately stable, because platform tooling (this repository's
@@ -104,7 +106,10 @@ sibling and shrinks to end where that sibling begins (`B-482`). Without it, a
 a pinned progress/status row. Flexible growth obeys the same boundary — the pane
 never inflates into an anchored sibling's space — and an auto-sized anchored child
 is still clamped to its parent's box, so a pinned widget without an explicit size
-cannot spill into a neighbouring pane.
+cannot spill into a neighbouring pane. Furthermore, whenever a
+`SplitPane` is laid out or resized, the Win32 backend calculates pane extents
+and emits `UiEvent::SplitPaneMoved { widget_id, position, extent }` (`B-1318`),
+delivering continuous divider tracking parity with GTK4 and Cocoa.
 
 | Windows · Win32 |
 |:---:|

@@ -106,9 +106,9 @@ rows remain distinct. The geometry regression test runs headlessly alongside the
 utility showcase tours.
 
 The gallery and inspector sit in a horizontal `SplitPane`, initially giving the
-gallery 72% of the content width. On GTK4, dragging the divider emits
-`UiEvent::SplitPaneMoved`; the example turns the new position into a width ratio
-and refits the grid. Rows keep a minimum height but no fixed width, and tiles grow
+gallery 72% of the content width. Across native desktop backends (Win32, GTK4,
+Cocoa), dragging the divider emits `UiEvent::SplitPaneMoved`; the example turns
+the new position into a width ratio and refits the grid. Rows keep a minimum height but no fixed width, and tiles grow
 to fill each row, so narrowing the gallery changes the column count without
 leaving oversized gaps between thumbnail rows. The inspector has a minimum width
 of 190 pixels and expands as the divider moves.

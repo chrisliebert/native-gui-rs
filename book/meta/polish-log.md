@@ -2,6 +2,20 @@
 
 ## Maintenance updates
 
+### Win32 continuous split-pane divider tracking and multiline static label measurement (B-1318, B-1308, 2026-10-24 UTC)
+
+Trigger: Monograph synchronization (`/book-update`) following Wave 94 Win32 backend parity and layout refinements:
+- **Win32 continuous split-pane divider tracking (`UiEvent::SplitPaneMoved`, B-1318):** In Chapter 19 (`book/part-3-backends/ch-19-win32-backend.md`) Section "Auto-layout", Chapter 31 (`book/part-5-case-studies/ch-31-photo-gallery.md`), and Appendix B (`book/appendices/ap-b-event-catalog.md`), documented Win32 split-pane container layout extent calculation and `UiEvent::SplitPaneMoved { widget_id, position, extent }` emission on divider repositioning and container resizing, achieving complete cross-platform parity with GTK4 (`GtkPaned`), macOS Cocoa (`NSSplitView`), and Mock backends.
+- **Win32 multiline static label measurement (`B-1308`):** In Chapter 19 (`book/part-3-backends/ch-19-win32-backend.md`), documented `SS_ENDELLIPSIS` omission when explicit newlines are present and independent line bounding box measurement, preventing single-line truncation of multiline static labels.
+- **Outline ledger reconciliation (`book/meta/OUTLINE.md`):** Updated Chapter 19 to 9.6 pp (total monograph: 57 files, 151,788 words ≈ 506.0 pages).
+- **Files touched:**
+  - `book/appendices/ap-b-event-catalog.md`
+  - `book/part-3-backends/ch-19-win32-backend.md`
+  - `book/part-5-case-studies/ch-31-photo-gallery.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+- **Verification:** `python scripts/check_book.py --pages` (0 issues), `python scripts/check_book_samples.py` (197 samples passed), `python scripts/check_all.py` (26/26 passed).
+
 ### macOS AppKit incremental row-delta parity, split-pane divider tracking, and Retina coordinate normalization (B-1305, B-1318, B-1314, B-1320, 2026-10-24 UTC)
 
 Trigger: Monograph synchronization (`/book-update`) following macOS Cocoa backend parity enhancements and doctoral review board defense (`docs/defense/phd-defense-examination-2026-10-24e.md`):
