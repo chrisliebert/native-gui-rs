@@ -1,3 +1,4 @@
+#![deny(rustdoc::broken_intra_doc_links)]
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
