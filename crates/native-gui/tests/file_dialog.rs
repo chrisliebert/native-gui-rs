@@ -1,4 +1,4 @@
-//! Dogfood report #5: function-style file dialogs with filters, a suggested
+//! Dogfooding: function-style file dialogs with filters, a suggested
 //! name and a starting folder, answered headlessly on Mock.
 #![cfg(feature = "mock")]
 

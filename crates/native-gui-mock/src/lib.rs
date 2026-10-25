@@ -337,7 +337,7 @@ pub struct MockBackend {
     /// return value stays `None` - this counter is pure instrumentation for
     /// the layout invalidation-bound tests.
     pub natural_size_probes: AtomicUsize,
-    /// Opt-in deterministic natural sizes (dogfood report #2): when `true`,
+    /// Opt-in deterministic natural sizes (found while dogfooding): when `true`,
     /// `natural_size` reports a fixed per-kind size (see
     /// [`MockBackend::mock_natural_size`]) so layouts can be asserted
     /// headlessly. Off by default, so existing Mock layouts are unchanged.
@@ -405,7 +405,7 @@ pub struct MockBackend {
     pub tray_icons: HashMap<TrayIconId, MockTrayIconState>,
     /// Requests recorded by `show_confirm_dialog`: `(token, title, message)`.
     pub confirm_requests: Vec<(u64, String, String)>,
-    /// Requests recorded by `show_file_dialog` (dogfood report #5): `(token,
+    /// Requests recorded by `show_file_dialog` (found while dogfooding): `(token,
     /// request)`. Answer one with [`MockBackend::inject_file_dialog_result`].
     pub file_dialog_requests: Vec<(u64, native_gui_core::file_dialog::FileDialog)>,
     /// Per-window close-request interception flags (PA-101f); a guarded

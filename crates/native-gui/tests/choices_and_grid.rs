@@ -1,4 +1,4 @@
-//! Dogfood report #6 and #7: typed ComboBox items and a DataGrid column API
+//! Dogfooding: typed ComboBox items and a DataGrid column API
 //! that keeps the header out of the data indices.
 #![cfg(feature = "mock")]
 
