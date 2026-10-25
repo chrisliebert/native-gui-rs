@@ -17285,9 +17285,15 @@ mod tests {
     fn test_win32_split_pane_moved_event() {
         let _guard = native_test_guard();
         let mut backend = Win32Backend::new("NativeGuiSplitMovedSmoke").expect("backend");
+        let window_id = WidgetId(9200);
         let split_id = WidgetId(9201);
         let left_id = WidgetId(9202);
         let right_id = WidgetId(9203);
+
+        backend
+            .create_widget(&WidgetSpec::new(window_id, WidgetKind::Window))
+            .expect("create window");
+        backend.set_size(window_id, 500, 400).expect("window size");
 
         let mut split_spec = WidgetSpec::new(split_id, WidgetKind::SplitPane);
         split_spec.split_ratio = Some(75);
@@ -17299,6 +17305,7 @@ mod tests {
             .create_widget(&WidgetSpec::new(right_id, WidgetKind::Container))
             .expect("create right");
 
+        backend.add_child(window_id, split_id).expect("attach split");
         backend.add_child(split_id, left_id).expect("attach left");
         backend.add_child(split_id, right_id).expect("attach right");
         backend.set_size(split_id, 400, 300).expect("set size");
@@ -17327,7 +17334,11 @@ mod tests {
     fn test_multiline_label_measurement() {
         let _guard = native_test_guard();
         let mut backend = Win32Backend::new("NativeGuiMultilineLabelSmoke").expect("backend");
+        let window_id = WidgetId(9300);
         let label_id = WidgetId(9301);
+        backend
+            .create_widget(&WidgetSpec::new(window_id, WidgetKind::Window))
+            .expect("create window");
         let text = "Native Window widget host\nResizing and close guards enabled";
         let mut spec = WidgetSpec::new(label_id, WidgetKind::Label);
         spec.text = Some(text.to_owned());
