@@ -32,6 +32,9 @@ fn main() {
     let window = ui
         .create(WidgetKind::Window, Some("GroupBox widget example"))
         .expect("window should be created");
+    let container = ui
+        .create(WidgetKind::Container, None)
+        .expect("container should be created");
     let group_box = ui
         .create(WidgetKind::GroupBox, Some("Settings"))
         .expect("group box should be created");
@@ -39,7 +42,12 @@ fn main() {
         .create(WidgetKind::Checkbox, Some("Enable feature"))
         .expect("checkbox should be created");
 
-    ui.attach(window, group_box).expect("attach group box");
+    ui.attach(window, container).expect("attach container");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
+    ui.attach(container, group_box).expect("attach group box");
     ui.set_container_direction(group_box, ContainerDirection::Vertical)
         .expect("set group box direction");
     ui.attach(group_box, checkbox).expect("attach checkbox");
@@ -48,7 +56,7 @@ fn main() {
     ui.set_flex_grow(group_box, 1.0)
         .expect("group box should grow");
     ui.set_layout_root(window).expect("layout root");
-    ui.set_size(window, 380, 180).expect("window size");
+    ui.set_size(window, 420, 220).expect("window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }
