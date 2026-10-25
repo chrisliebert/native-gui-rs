@@ -6641,6 +6641,77 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn native_window_handle(
+        &self,
+        window_id: WidgetId,
+    ) -> GuiResult<native_gui_core::window_handle::NativeWindowHandle> {
+        use native_gui_core::window_handle::NativeWindowHandle;
+        let Some(widget) = self.widgets.get(&window_id) else {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        };
+        let NativeWidget::Window(window) = widget else {
+            return Err(GuiError::UnsupportedWidget("native_window_handle"));
+        };
+        let Some(surface) = window.surface() else {
+            return Err(GuiError::Backend(
+                "GTK surface is not available yet; call after showing the window".to_owned(),
+            ));
+        };
+        if let Ok(wayland_surface) = surface.clone().downcast::<gdk4_wayland::WaylandSurface>() {
+            let Ok(wayland_display) = wayland_surface
+                .display()
+                .downcast::<gdk4_wayland::WaylandDisplay>()
+            else {
+                return Err(GuiError::Backend(
+                    "Failed to access Wayland display".to_owned(),
+                ));
+            };
+            // SAFETY: wayland_surface is a live WaylandSurface GObject of this window, so gdk_wayland_surface_get_wl_surface returns its wl_surface pointer (null-checked below).
+            let wl_surface = unsafe {
+                gdk4_wayland::ffi::gdk_wayland_surface_get_wl_surface(
+                    wayland_surface.to_glib_none().0,
+                )
+            };
+            // SAFETY: wayland_display is the live WaylandDisplay of that surface, so gdk_wayland_display_get_wl_display returns its wl_display pointer (null-checked below).
+            let wl_display = unsafe {
+                gdk4_wayland::ffi::gdk_wayland_display_get_wl_display(
+                    wayland_display.to_glib_none().0,
+                )
+            };
+            if wl_surface.is_null() || wl_display.is_null() {
+                return Err(GuiError::Backend(
+                    "Wayland native handles are not available yet".to_owned(),
+                ));
+            }
+            return Ok(NativeWindowHandle::Wayland {
+                surface: wl_surface as usize,
+                display: wl_display as usize,
+            });
+        }
+        if let Ok(x11_surface) = surface.clone().downcast::<gdk4_x11::X11Surface>() {
+            let Ok(x11_display) = x11_surface.display().downcast::<gdk4_x11::X11Display>() else {
+                return Err(GuiError::Backend("Failed to access X11 display".to_owned()));
+            };
+            // SAFETY: x11_display is the live X11Display of this surface, so gdk_x11_display_get_xdisplay returns the Xlib Display* GDK owns for it (null-checked below).
+            let xdisplay = unsafe {
+                gdk4_x11::ffi::gdk_x11_display_get_xdisplay(x11_display.to_glib_none().0)
+            };
+            let xid = x11_surface.xid();
+            if xdisplay.is_null() || xid == 0 {
+                return Err(GuiError::Backend(
+                    "X11 native handles are not available yet".to_owned(),
+                ));
+            }
+            return Ok(NativeWindowHandle::X11 {
+                window: xid as u64,
+                display: xdisplay as usize,
+            });
+        }
+        Err(GuiError::UnsupportedCapability(
+            "native_window_handle (unknown GDK backend)".to_owned(),
+        ))
+    }
+
     fn show_file_dialog(
         &mut self,
         token: u64,
@@ -12313,6 +12384,34 @@ mod tests {
 
     /// Dogfood report #7: replacing a ComboBox's options swaps the
     /// DropDown model silently and keeps an in-range selection.
+    #[test]
+    fn native_window_handle_reports_the_realized_x11_window() {
+        use native_gui_core::window_handle::NativeWindowHandle;
+        let mut backend = backend();
+        create(&mut backend, 160, WidgetKind::Window, Some("handles"));
+        // Not realized yet: an error, never a placeholder.
+        assert!(backend.native_window_handle(WidgetId(160)).is_err());
+        Backend::show(&mut backend, WidgetId(160)).expect("show");
+        assert!(pump_until(&mut backend, |b| b
+            .native_window_handle(WidgetId(160))
+            .is_ok()));
+        match backend.native_window_handle(WidgetId(160)) {
+            Ok(NativeWindowHandle::X11 { window, display }) => {
+                assert_ne!(window, 0);
+                assert_ne!(display, 0);
+            }
+            Ok(NativeWindowHandle::Wayland { surface, display }) => {
+                assert_ne!(surface, 0);
+                assert_ne!(display, 0);
+            }
+            other => panic!("unexpected handle: {other:?}"),
+        }
+        assert!(matches!(
+            backend.native_window_handle(WidgetId(999)),
+            Err(GuiError::WidgetNotFound(999))
+        ));
+    }
+
     #[test]
     fn combo_box_items_replace_the_model_silently() {
         use gtk::prelude::*;

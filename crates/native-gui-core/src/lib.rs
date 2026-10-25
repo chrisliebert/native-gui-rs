@@ -91,6 +91,7 @@ pub mod toolbar;
 pub mod tray;
 pub mod ui;
 pub mod widgets;
+pub mod window_handle;
 #[cfg(feature = "window-state")]
 pub mod window_state;
 pub mod windowing;
