@@ -67,6 +67,8 @@ full = [
 ]
 developer = ["full", "e2e", "advanced-controls"]
 serde = ["native-gui-core/serde"]
+# `raw-window-handle` 0.6 interop: `Ui::window_handle(window)` (dogfood #13).
+raw-window-handle = ["native-gui-core/raw-window-handle"]
 i18n = ["native-gui-core/i18n"]
 # Widget families (B-1023): compile out unreached widget kinds and their backend arms.
 widgets-text = [
