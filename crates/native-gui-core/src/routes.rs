@@ -333,7 +333,7 @@ mod tests {
     #[test]
     fn one_click_is_one_message() {
         let id = WidgetId(5);
-        let sequence = vec![
+        let sequence = [
             UiEvent::FocusChanged {
                 widget_id: id,
                 focused: true,
