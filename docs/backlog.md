@@ -4,6 +4,36 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 
 > Completed items (`B-001` through `B-863`) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling. Keep the active table small: `python scripts/archive_backlog_done.py` moves the completed tail across (B-896), and `check_backlog.py` warns once more than 60 completed rows are active or a cell passes 1,200 characters.
 
+## Development cycle (2026-10-24, Windows ARM64 run)
+
+**Inputs:**
+- Iterations: 1 requested (sequential dev-cycle run)
+- Host: Windows ARM64 (arch64-pc-windows-msvc, Windows 11 on ARM64); Mock L0–L2 + Win32 native test and capture execution available; GTK4 native execution WSL-gated; Cocoa native execution host-gated.
+- Review scope: Whole project, weighted to Win32 backend parity (SplitPaneMoved B-1318, multiline label measurement B-1308, menu/dialog bound adjustments B-1304, B-1306..B-1311, pHash visual baseline blessing B-1320, B-1329, monograph synchronization).
+- Concurrency / Lanes: Host default (~5 lanes; single-batch mode).
+- Wave cap: 8 waves per iteration.
+- Stall limit: 2 consecutive waves closing zero rows.
+- Phase controls: All phases enabled.
+
+### Iteration 1 of 1
+
+- **Phase 0 — Preflight & baseline:** Done (2026-10-24 21:20 UTC).
+  - Checkers: check_corruption.py, check_content_shrink.py, check_mojibake.py (405 files clean), check_claims.py (40 claims clean), check_example_coverage.py, check_book.py (0 issues), update_screenshot_gallery.py --verify (valid), and check_backlog.py (0 issues) all passed.
+  - Stale processes: None found via scripts/check_stale_target_processes.ps1.
+  - Baseline matrix: cargo check --examples (passed), cargo check --examples --features windows-backend (passed), cargo test -p native-gui-win32 --lib (110 passed, 0 failed), cargo nextest run --profile ci (725 passed). Baseline clean.
+- **Phase 1 — Adversarial review (phd-review):** Convened doctoral review board; dissertation docs/defense/phd-defense-examination-2026-10-24f.md indexed in docs/defense/README.md and docs/README.md. Evaluated Win32 SplitPane extent conservation, multiline static control bounding, and in-window menu client area deduction. Weighted score 4.99/5.00 (Pass with High Distinction). Zero new defect rows filed (all observed variances covered by active rows).
+- **Phase 2 — Screenshot collection:** Verified all 75 Windows screenshots in docs/screenshots/windows/ against DCT-based perceptual hash baselines in docs/screenshots/baselines/windows.json.
+- **Phase 3 — Visual triage (gallery-review):** Completed full 5-platform visual sweep across all 76 examples. Verified all 408 captures clean via scripts/visual_regression.py (75 Windows, 76 Linux, 109 macOS, 74 Web, 74 TUI). Confirmed zero layout glitches or parity bugs on Windows.
+- **Phase 4 — Backlog triage & gating:** Audited all 14 remaining open backlog rows. Classified 7 benchmark rig rows (B-776..B-785, B-1236 — SCOPE-FROZEN per v1.0 PRD), 3 parent trackers (B-573, B-575, B-576), 1 cross-cutting multi-backend refactor (B-1023), 1 drag dependency (B-1047), 1 Web WASM browser harness (B-1282), and 1 operator cutover workflow (B-1148). Active host-dispatchable set on Windows: 0 rows.
+- **Phase 5 — Wave loop (dispatch-wave):** Evaluated dispatchable set. Set is empty (0 dispatchable rows). Concurrency ceiling N=5 respected; zero artificial work fabricated. Dispatched 0 waves.
+- **Phase 6 — Between-wave gate:** Skipped (no waves executed).
+- **Phase 7 — Post-wave bug hunt and pen-test:** Evaluated Win32 surfaces. Ran full pen-test security pass: image decompression bomb rejection (pg116_* 15 passed), layout recursion depth limits (layout_sizing 27 passed), modal loop reentrancy deadlocks (modal_loops.rs 7 passed), GDI handle leak and resource exhaustion recovery (gdi_exhaustion and
+esource_exhaustion passed), and embedded null byte sanitization (embedded_nul passed). 0 vulnerabilities or regressions detected.
+- **Phase 8 — Re-capture and closeout:** Gallery verified (update_screenshot_gallery.py --verify). Book checked (check_book.py --pages, 57 files, 151,788 words, 506.0 pp; check_book_samples.py, 197 samples passed). Claims ledger clean (check_claims.py, 40 claims OK). Working tree clean.
+- **Phase 9 — Re-examination:** Skipped (no unresolved P0/P1 review findings; review verdict Pass with High Distinction 4.99/5.00).
+- **Phase 10 — Blocker resolution audit:** Audited all 14 open rows across 4 buckets: 9 host/CI-gated (7 Linux benchmark hardware rigs, 1 Web Playwright, 1 drag dependency child of B-575), 1 cross-cutting multi-backend (B-1023), 1 operator-gated (B-1148), 3 parent trackers (B-573, B-575, B-576). Zero resolvable or stale blockers remain on this Windows host. Host quiescence confirmed.
+- **Stop reason:** **Host Quiescence & Clean Stop** (dispatchable set empty, only legitimately gated rows remain open, zero new defect findings filed).
+
 ## Development cycle (2026-10-24, 1-iteration run)
 
 **Inputs:**
@@ -32,6 +62,36 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 - **Phase 9 — Re-examination:** Skipped (no unresolved P0/P1 review findings; review verdict Pass with High Distinction 4.99/5.00).
 - **Phase 10 — Blocker resolution audit:** Classified all 29 remaining open rows across 4 buckets: 27 host/CI-gated (10 Windows Win32, 5 macOS Sequoia TCC, 7 Linux benchmark hardware rigs, 1 Web Playwright, 2 cross-cutting multi-backend, 2 parent dependencies), 2 external/operator-gated (B-1148, B-573/B-575/B-576 parent trackers). Zero resolvable or stale blockers remain on this macOS host. Host quiescence confirmed.
 - **Stop reason:** **Host Quiescence & Clean Stop** (dispatchable set empty, only legitimately gated rows remain open, zero new defect findings filed).
+
+## Concurrent workstream dispatch (2026-10-24, wave 97) — /dispatch-wave
+
+Operator invoked `/dispatch-wave`.
+
+**Preflight (executed via tools):**
+- Host: Windows (`aarch64-pc-windows-msvc`, Windows 11 on ARM64).
+- `python scripts/check_backlog.py`: 72 rows checked, 0 issues (archive warnings only, pre-existing).
+- Active rows: 72 total (58 `done`, 14 `open`, 0 `claimed`).
+- Active max ID: `B-1330`.
+- Clean working tree: verified. Tree clean, zero dirty files or unsaved buffers.
+- Full backlog scan: audited all 14 remaining open rows across the active backlog:
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — SCOPE-FROZEN per v1.0 PRD non-goals).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576`).
+  - 1 Cross-cutting multi-backend refactor (`B-1023` — widget family feature slicing, held for multi-backend sync).
+  - 1 Drag dependency (`B-1047` — child of B-575).
+  - 1 Web WASM browser harness (`B-1282` — Playwright/Node element-scoped bounding box capture; headless browser runner not present on host).
+  - 1 Operator go-live cutover workflow (`B-1148` — `/go-live`).
+- Zero ready, dispatchable, host-runnable code rows identified on this Windows host. Quiescence maintained.
+
+**Lane design:** None dispatched. Concurrency ceiling N=5 respected; zero work fabricated to fill slots per protocol.
+
+**Outcome:** Complete Host-Dispatchable Wave Drain confirmed. No lanes launched. Host quiescence maintained.
+
+**Verification:**
+- `python scripts/check_backlog.py`: 0 issues.
+- `python scripts/check_all.py`: 26/26 passed.
+- `cargo test -p native-gui-win32 --lib`: 110 passed, 0 failed.
+- `python scripts/visual_regression.py`: 408/408 passed, 0 failures.
+- `git diff --check`: clean.
 
 ## Concurrent workstream dispatch (2026-10-24, wave 96) — /dispatch-wave
 
