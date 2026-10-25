@@ -227,10 +227,7 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
             let vert_fn: Id = msg_send![library, newFunctionWithName: &*vert_name];
             let frag_fn: Id = msg_send![library, newFunctionWithName: &*frag_name];
 
-            let pipe_desc_class = AnyClass::get(
-                std::ffi::CStr::from_bytes_with_nul(b"MTLRenderPipelineDescriptor\0").unwrap(),
-            )
-            .ok_or_else(|| {
+            let pipe_desc_class = AnyClass::get(c"MTLRenderPipelineDescriptor").ok_or_else(|| {
                 GuiError::Backend("missing MTLRenderPipelineDescriptor class".to_owned())
             })?;
             let pipe_desc: Id = msg_send![pipe_desc_class, new];
@@ -253,10 +250,7 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 ));
             }
 
-            let ds_desc_class = AnyClass::get(
-                std::ffi::CStr::from_bytes_with_nul(b"MTLDepthStencilDescriptor\0").unwrap(),
-            )
-            .ok_or_else(|| {
+            let ds_desc_class = AnyClass::get(c"MTLDepthStencilDescriptor").ok_or_else(|| {
                 GuiError::Backend("missing MTLDepthStencilDescriptor class".to_owned())
             })?;
             let ds_desc: Id = msg_send![ds_desc_class, new];
@@ -352,10 +346,7 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                     if !self.depth_texture.is_null() {
                         let _: () = msg_send![self.depth_texture, release];
                     }
-                    let tex_desc_class = AnyClass::get(
-                        std::ffi::CStr::from_bytes_with_nul(b"MTLTextureDescriptor\0").unwrap(),
-                    )
-                    .ok_or_else(|| {
+                    let tex_desc_class = AnyClass::get(c"MTLTextureDescriptor").ok_or_else(|| {
                         GuiError::Backend("missing MTLTextureDescriptor class".to_owned())
                     })?;
                     let depth_desc: Id = msg_send![
@@ -373,10 +364,7 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                     self.depth_height = height;
                 }
 
-                let pass_desc_class = AnyClass::get(
-                    std::ffi::CStr::from_bytes_with_nul(b"MTLRenderPassDescriptor\0").unwrap(),
-                )
-                .ok_or_else(|| {
+                let pass_desc_class = AnyClass::get(c"MTLRenderPassDescriptor").ok_or_else(|| {
                     GuiError::Backend("missing MTLRenderPassDescriptor class".to_owned())
                 })?;
                 let pass_desc: Id = msg_send![pass_desc_class, renderPassDescriptor];
