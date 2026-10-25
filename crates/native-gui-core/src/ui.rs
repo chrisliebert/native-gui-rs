@@ -496,7 +496,9 @@ pub trait Backend: TextMeasure {
     /// (`Ui::create_combo_box`) work on every lane.
     fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let _ = (widget_id, items);
-        Err(GuiError::UnsupportedCapability("combo_box_items".to_owned()))
+        Err(GuiError::UnsupportedCapability(
+            "combo_box_items".to_owned(),
+        ))
     }
     /// Sets column headers for the columned list contract (WINWIDGET-012).
     ///
@@ -3105,7 +3107,14 @@ impl<B: Backend> Ui<B> {
             let Some(spec) = self.widgets.get(&id) else {
                 continue;
             };
-            let _ = write!(out, "{:indent$}#{} {:?}", "", id.0, spec.kind, indent = depth * 2);
+            let _ = write!(
+                out,
+                "{:indent$}#{} {:?}",
+                "",
+                id.0,
+                spec.kind,
+                indent = depth * 2
+            );
             if let Some(text) = spec.text.as_deref().filter(|text| !text.is_empty()) {
                 let short: String = text.chars().take(32).collect();
                 let ellipsis = if text.chars().count() > 32 { "…" } else { "" };
@@ -3346,7 +3355,10 @@ impl<B: Backend> Ui<B> {
         }
         let items = Self::validate_choice_items(items)?;
         self.backend.set_combo_box_items(widget_id, &items)?;
-        let previous = self.widgets.get(&widget_id).and_then(|spec| spec.selected_index);
+        let previous = self
+            .widgets
+            .get(&widget_id)
+            .and_then(|spec| spec.selected_index);
         let selected = match previous {
             Some(index) if index < items.len() => Some(index),
             _ if items.is_empty() => None,
@@ -3365,9 +3377,7 @@ impl<B: Backend> Ui<B> {
     pub fn items(&self, widget_id: WidgetId) -> GuiResult<Vec<String>> {
         let spec = self.widget_spec(widget_id)?;
         Ok(match spec.kind {
-            WidgetKind::ComboBox | WidgetKind::MultiSelect
-                if spec.data_list_items.is_empty() =>
-            {
+            WidgetKind::ComboBox | WidgetKind::MultiSelect if spec.data_list_items.is_empty() => {
                 spec.text
                     .as_deref()
                     .unwrap_or("")
@@ -3792,7 +3802,11 @@ impl<B: Backend> Ui<B> {
         } else {
             self.data_grid_columns.insert(widget_id, columns.to_vec());
         }
-        let data = self.data_grid_data.get(&widget_id).cloned().unwrap_or_default();
+        let data = self
+            .data_grid_data
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
         self.set_data_grid_data_rows(widget_id, &data)?;
         for (index, column) in columns.iter().enumerate() {
             if let Some(width) = column.width {
@@ -5060,9 +5074,8 @@ impl<B: Backend> Ui<B> {
                 .and_then(|spec| spec.parent)
                 .and_then(|parent| self.widgets.get(&parent))
                 .is_some_and(|parent| parent.kind == WidgetKind::SplitPane);
-            let wants_width = !in_split_pane
-                && parent_row
-                && style.size.width == crate::layout::Dimension::Auto;
+            let wants_width =
+                !in_split_pane && parent_row && style.size.width == crate::layout::Dimension::Auto;
             let wants_height =
                 !in_split_pane && style.size.height == crate::layout::Dimension::Auto;
             let natural = if !is_hidden && is_leaf && (wants_width || wants_height) {

@@ -51,7 +51,8 @@ fn cancel_is_an_empty_path_list_and_tokens_are_distinct() -> GuiResult<()> {
     let second = ui.show_file_dialog(FileDialog::open_multiple().filter("Text", &["*.txt"]))?;
     assert_ne!(first, second);
 
-    ui.backend_mut().inject_file_dialog_result(first, Vec::new())?;
+    ui.backend_mut()
+        .inject_file_dialog_result(first, Vec::new())?;
     assert_eq!(
         ui.poll_event()?,
         Some(UiEvent::FileDialogResponse {
@@ -78,6 +79,8 @@ fn cancel_is_an_empty_path_list_and_tokens_are_distinct() -> GuiResult<()> {
 #[test]
 fn invalid_requests_are_refused_before_reaching_the_backend() {
     let mut ui = Ui::new(MockBackend::default());
-    assert!(ui.show_file_dialog(FileDialog::open().title("bad\0title")).is_err());
+    assert!(ui
+        .show_file_dialog(FileDialog::open().title("bad\0title"))
+        .is_err());
     assert!(ui.backend().file_dialog_requests.is_empty());
 }

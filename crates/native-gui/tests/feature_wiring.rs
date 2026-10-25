@@ -17,5 +17,8 @@ fn gtk_backend_does_not_require_e2e() {
     // e2e" CI step.
     let gtk_backend = cfg!(feature = "gtk-backend");
     let gtk = cfg!(feature = "gtk");
-    assert!(!gtk_backend || gtk, "gtk-backend must select the gtk backend");
+    assert!(
+        !gtk_backend || gtk,
+        "gtk-backend must select the gtk backend"
+    );
 }

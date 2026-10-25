@@ -96,7 +96,10 @@ impl FileDialog {
     pub fn filter(mut self, name: impl Into<String>, patterns: &[&str]) -> Self {
         self.filters.push(FileFilter {
             name: name.into(),
-            patterns: patterns.iter().map(|pattern| (*pattern).to_owned()).collect(),
+            patterns: patterns
+                .iter()
+                .map(|pattern| (*pattern).to_owned())
+                .collect(),
         });
         self
     }

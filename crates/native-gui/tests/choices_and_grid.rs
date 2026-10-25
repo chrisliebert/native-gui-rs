@@ -18,13 +18,27 @@ fn combo_box_items_are_a_slice() -> GuiResult<()> {
     ui.set_selected_index(combo, 2)?;
     ui.set_items(combo, &["Wishlist", "Applied", "Offer", "Rejected"])?;
     assert_eq!(ui.items(combo)?.len(), 4);
-    assert_eq!(ui.selected_index(combo)?, Some(2), "index kept while in range");
+    assert_eq!(
+        ui.selected_index(combo)?,
+        Some(2),
+        "index kept while in range"
+    );
     ui.set_items(combo, &["Only"])?;
-    assert_eq!(ui.selected_index(combo)?, Some(0), "falls back to the first option");
+    assert_eq!(
+        ui.selected_index(combo)?,
+        Some(0),
+        "falls back to the first option"
+    );
     assert_eq!(ui.poll_event()?, None, "replacing items is silent");
 
-    assert!(ui.create_combo_box(&["a|b"]).is_err(), "'|' is rejected, not split");
-    assert!(ui.set_items(combo, &[" "]).is_err(), "empty items are rejected");
+    assert!(
+        ui.create_combo_box(&["a|b"]).is_err(),
+        "'|' is rejected, not split"
+    );
+    assert!(
+        ui.set_items(combo, &[" "]).is_err(),
+        "empty items are rejected"
+    );
     Ok(())
 }
 
@@ -45,7 +59,10 @@ fn data_grid_columns_keep_the_header_out_of_data_indices() -> GuiResult<()> {
     let grid = ui.create(WidgetKind::DataGrid, None)?;
     ui.set_data_grid_columns(
         grid,
-        &[ColumnSpec::new("#").with_width(40), ColumnSpec::new("Position")],
+        &[
+            ColumnSpec::new("#").with_width(40),
+            ColumnSpec::new("Position"),
+        ],
     )?;
     ui.set_data_grid_data_rows(
         grid,

@@ -48,7 +48,8 @@ fn gtk_shell_layout_needs_no_min_size() {
     let shell = layout_shell::build_shell(&mut ui).expect("build shell");
     ui.set_size(shell.window, 900, 533).expect("size");
     ui.show(shell.window).expect("show");
-    ui.compute_layout(shell.window, 900.0, 533.0).expect("layout");
+    ui.compute_layout(shell.window, 900.0, 533.0)
+        .expect("layout");
     layout_shell::assert_shell_layout(&ui, &shell);
     ui.remove(shell.window).expect("remove");
 }
