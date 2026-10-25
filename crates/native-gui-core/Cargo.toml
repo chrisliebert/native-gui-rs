@@ -44,7 +44,7 @@ widgets-pickers = []
 # Serialization derives and window-state JSON persistence; intentionally not
 # part of `full`, so default builds stay dependency-free (B-1127).
 serde = ["dep:serde", "dep:serde_json"]
-# `raw-window-handle` 0.6 interop for top-level windows (dogfood report #13):
+# `raw-window-handle` 0.6 interop for top-level windows (found while dogfooding):
 # `Ui::window_handle` returns a value implementing `HasWindowHandle` and
 # `HasDisplayHandle` (wgpu, glutin, softbuffer, ...). Not part of `full`.
 raw-window-handle = ["dep:raw-window-handle"]

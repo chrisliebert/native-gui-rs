@@ -9,7 +9,7 @@ fn e2e_enables_mock() {
 
 #[test]
 fn gtk_backend_does_not_require_e2e() {
-    // Dogfood report #10: `gtk-backend` used to force `e2e` (and Mock) into
+    // Dogfooding: `gtk-backend` used to force `e2e` (and Mock) into
     // every GTK app. It is now a plain backend selector; the GTK CI cell
     // passes `--features gtk-backend,e2e` explicitly so the GTK E2E suites
     // still run (see .github/workflows/ci.yml). This test only documents the

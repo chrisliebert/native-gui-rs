@@ -149,7 +149,7 @@ jobs:
         if: matrix.backend == 'gtk'
         run: xvfb-run -a cargo test --features gtk-backend,e2e -- --nocapture
 
-      # Dogfood report #10: an app selecting only `gtk-backend` must build
+      # Dogfooding: an app selecting only `gtk-backend` must build
       # without the E2E driver or the Mock backend.
       - name: Check gtk-backend without e2e
         if: matrix.backend == 'gtk'
@@ -160,7 +160,7 @@ jobs:
             exit 1
           fi
 
-      # Dogfood report #13: raw-window-handle 0.6 interop for a realized GTK window.
+      # Dogfooding: raw-window-handle 0.6 interop for a realized GTK window.
       - name: GTK raw-window-handle smoke
         if: matrix.backend == 'gtk'
         run: xvfb-run -a cargo test --features gtk-backend,raw-window-handle --test gtk_window_handle

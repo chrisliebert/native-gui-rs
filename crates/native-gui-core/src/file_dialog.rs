@@ -1,4 +1,4 @@
-//! Function-style native file dialogs (dogfood report #5).
+//! Function-style native file dialogs (found while dogfooding).
 //!
 //! [`crate::ui::Ui::show_file_dialog`] opens a native open/save/folder dialog
 //! described by a [`FileDialog`] request and returns a token; the answer

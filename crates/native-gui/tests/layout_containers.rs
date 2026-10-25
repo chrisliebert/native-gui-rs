@@ -1,4 +1,4 @@
-//! Dogfood report #2: containers are measured from their children and
+//! Dogfooding: containers are measured from their children and
 //! SplitPane panes stretch, so a typical "input row + split pane (grid |
 //! details)" window needs no `set_min_size` pixel workarounds.
 #![cfg(feature = "mock")]

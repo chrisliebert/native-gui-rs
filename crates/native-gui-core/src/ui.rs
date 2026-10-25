@@ -490,7 +490,7 @@ pub trait Backend: TextMeasure {
     }
     /// Sets items for a data list widget.
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()>;
-    /// Replaces a `ComboBox`'s options after creation (dogfood report #7).
+    /// Replaces a `ComboBox`'s options after creation (found while dogfooding).
     /// Must not emit `SelectionChanged`. The default reports
     /// `UnsupportedCapability("combo_box_items")`; options given at creation
     /// (`Ui::create_combo_box`) work on every lane.
@@ -1144,7 +1144,7 @@ pub trait Backend: TextMeasure {
     }
 
     /// Returns the platform handles of a realized top-level window
-    /// (dogfood report #13).
+    /// (found while dogfooding).
     ///
     /// The default reports `UnsupportedCapability("native_window_handle")`,
     /// so existing backends keep compiling. Backends return an error rather
@@ -1656,7 +1656,7 @@ impl<B: Backend> Ui<B> {
 
         let mut owned_style = crate::layout::Style::default();
         // SplitPane panes fill the pane on the cross axis like a Container's
-        // children (dogfood report #2: a padded Container in a SplitPane kept
+        // children (dogfooding: a padded Container in a SplitPane kept
         // its padding-only height instead of stretching).
         if matches!(
             kind,
@@ -2111,7 +2111,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Returns the platform handles of a top-level window, for interop with
-    /// renderers and native APIs (dogfood report #13).
+    /// renderers and native APIs (found while dogfooding).
     ///
     /// The window must exist and be realized (shown at least once). Backends
     /// without support (Mock, TUI, Web, and currently Win32/Cocoa unless they
@@ -3139,7 +3139,7 @@ impl<B: Backend> Ui<B> {
     /// indented text tree, one widget per line: id, kind, text, the
     /// parent-local rect from the last [`Self::compute_layout`], and flags
     /// for hidden widgets, `flex_grow`, and app minimum sizes. A debugging
-    /// aid for "why is this row zero pixels tall?" (dogfood report #2);
+    /// aid for "why is this row zero pixels tall?" (found while dogfooding);
     /// the format is for humans and may change.
     ///
     /// ```
@@ -3361,7 +3361,7 @@ impl<B: Backend> Ui<B> {
         self.backend.metal_canvas_handle(widget_id)
     }
 
-    /// Validates choice items for `ComboBox`/`MultiSelect` (dogfood report #7):
+    /// Validates choice items for `ComboBox`/`MultiSelect` (found while dogfooding):
     /// every item must be non-empty after trimming and must not contain `|`
     /// (the legacy creation-text separator) or NUL.
     fn validate_choice_items<S: AsRef<str>>(items: &[S]) -> GuiResult<Vec<String>> {
@@ -3384,7 +3384,7 @@ impl<B: Backend> Ui<B> {
             .collect()
     }
 
-    /// Creates a `ComboBox` with typed options (dogfood report #7),
+    /// Creates a `ComboBox` with typed options (found while dogfooding),
     /// replacing the legacy `create(WidgetKind::ComboBox, Some("A|B|C"))`
     /// form (still accepted, but deprecated in the docs). Works on every lane.
     /// The first option is selected.
@@ -5123,7 +5123,7 @@ impl<B: Backend> Ui<B> {
                 });
             let is_hidden = self.is_effectively_hidden(id);
             // A SplitPane pane fills its pane on both axes, so its natural
-            // size is never pinned (dogfood report #2).
+            // size is never pinned (found while dogfooding).
             let in_split_pane = self
                 .widgets
                 .get(&id)

@@ -67,7 +67,7 @@ full = [
 ]
 developer = ["full", "e2e", "advanced-controls"]
 serde = ["native-gui-core/serde"]
-# `raw-window-handle` 0.6 interop: `Ui::window_handle(window)` (dogfood #13).
+# `raw-window-handle` 0.6 interop: `Ui::window_handle(window)` (found while dogfooding).
 raw-window-handle = ["native-gui-core/raw-window-handle"]
 i18n = ["native-gui-core/i18n"]
 # Widget families (B-1023): compile out unreached widget kinds and their backend arms.
@@ -162,7 +162,7 @@ e2e = [
     "native-gui-tui?/e2e",
 ]
 gtk = ["dep:native-gui-gtk", "dep:gtk4"]
-# `gtk-backend` selects the GTK4 backend only (dogfood report #10): it used
+# `gtk-backend` selects the GTK4 backend only (found while dogfooding): it used
 # to pull in `e2e` (and through it the Mock backend), so every GTK app
 # compiled the test driver. Tests that drive the GTK adapter enable
 # `--features gtk-backend,e2e` explicitly.

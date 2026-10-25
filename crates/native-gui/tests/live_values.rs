@@ -1,4 +1,4 @@
-//! Live-value getters (dogfood report #4): `Ui::text`, `is_checked`,
+//! Live-value getters (found while dogfooding): `Ui::text`, `is_checked`,
 //! `selected_index`, `value` report what the *user* last did, not only the
 //! last programmatic write.
 #![cfg(feature = "mock")]
