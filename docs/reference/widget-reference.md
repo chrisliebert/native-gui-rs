@@ -346,6 +346,24 @@ core is the reference adopter: its former per-column dirty flags are now
 `Bindings`, with `mock_todo_board` asserting zero idle writes before and after
 mutations.
 
+### Reading current values
+
+`Ui` mirrors user edits and programmatic writes into its widget model, so you
+can read a control's current value without tracking every event yourself:
+`Ui::text`, `Ui::is_checked`, `Ui::selected_index`, `Ui::selected_indices`,
+`Ui::value` and `Ui::date_value`. Each returns `GuiError::WidgetNotFound` for
+an unknown id.
+
+### Debugging layout
+
+`Ui::debug_layout(root)` returns an indented text dump of the computed layout:
+id, kind, text, position and size. It flags `[ZERO-SIZE]` and `[hidden]`
+nodes and shows `grow=` and `min=`. Print it when a widget doesn't appear or
+a row collapses. For headless layout assertions,
+`MockBackend::with_natural_sizes()` gives every widget kind a deterministic
+natural size (for example, a button is 32 px high), so containers measure
+their children the way native lanes do.
+
 ## Layout Node Field Mapping (native-gui → layout engine → wxSizer equivalent)
 
 The declarative layout API (`native_gui::declarative::Node`, rendered via `DeclarativeUi::render`) combines flexbox and CSS Grid layout algorithms (backed by the repository-owned layout engine) with native container property forwarding. Desktop developers familiar with wxWidgets sizers (`wxBoxSizer`, `wxWrapSizer`, `wxGridBagSizer`, `wxFlexGridSizer`) can map concepts directly to `Node` fields and builder methods:
@@ -866,6 +884,12 @@ Native expand/collapse affordances differ by backend.*
 - Key options: `text` (button label), `size`, `file_chooser_mode` (`FileChooserMode::{OpenFile, PickFolder}`; `OpenFile` is the default), `icon` (optional `IconRole`, e.g. `IconRole::Open`/`IconRole::Folder`).
 - Common APIs: `Ui::set_text(...)`, `Ui::set_file_chooser_mode(...)`, `Ui::set_icon(...)` (ARTPROV-UI-005, B-586; same contract as `Button`).
 - Events: `UiEvent::SelectionChanged` (`Some(path)` on choose, `None` on cancel).
+- Function-style alternative: `Ui::show_file_dialog(FileDialog::open() / open_multiple() / save() / pick_folder())`
+  supports a title, file-type filters, a suggested file name and a starting
+  folder, and doesn't need a widget. The answer arrives as
+  `UiEvent::FileDialogResponse { token, paths }`, where empty `paths` means
+  cancelled. It is supported on GTK and Mock (`MockBackend::inject_file_dialog_result`
+  answers it in tests); other lanes return `UnsupportedCapability("file_dialog")`.
 - Mode: `PickFolder` maps to GTK `FileDialog::select_folder` (with `open` for `OpenFile`), Win32 `SHBrowseForFolderW` (classic-dialog fallback when COM initialization fails), and Cocoa `NSOpenPanel.canChooseDirectories`; a backend without a folder picker returns the typed `UnsupportedCapability("file_chooser_pick_folder")` (PG-103).
 - Example: [gui_widget_file_chooser_dialog.rs](../../apps/native-gui-examples/examples/gui_widget_file_chooser_dialog.rs)
 
@@ -1087,9 +1111,15 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Kind: `WidgetKind::ComboBox`
 - Purpose: select one option from a drop-down list.
 - Key options:
-  - `text` can carry option source in examples (`Option A|Option B|...`).
+  - Items: create with `Ui::create_combo_box(&["Small", "Medium", "Large"])`.
+    The older `text` form (`"Option A|Option B"`) still works but is
+    deprecated, because an item can't contain `|`.
   - `selected_index`.
-- Common APIs: `Ui::set_selected_index(...)`, `Ui::set_text(...)`.
+- Common APIs: `Ui::set_selected_index(...)` and `Ui::selected_index(...)`.
+  `Ui::set_items(...)` replaces the options at runtime and keeps the
+  selection when it is still in range (GTK and Mock; other lanes return
+  `UnsupportedCapability("combo_box_items")`). `Ui::items(...)` reads the
+  options back.
 - Events: `UiEvent::SelectionChanged`.
 - Example: [gui_widget_combo_box.rs](../../apps/native-gui-examples/examples/gui_widget_combo_box.rs)
 
@@ -1164,6 +1194,11 @@ A captured demo frame is not proof of GPU availability on another host.*
   `grid_column_refresh_smoke` (B-1052).
 - Key options: `data_grid_rows`.
 - Common APIs:
+  - `Ui::set_data_grid_columns(id, &[ColumnSpec::new("Name"), ColumnSpec::new("Status")])`
+    declares a header row, and `Ui::set_data_grid_data_rows(...)` sets the
+    data under it. Selection events still report raw rows: use
+    `Ui::data_grid_data_row(id, raw)` to map one to a data row (`None` for the
+    header), and `Ui::select_data_grid_row(id, Some(i))` to select a data row.
   - `Ui::set_data_grid_rows(...)`
   - `Ui::set_rows_keyed(...)` (DX-009 keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
   - `Ui::rows_end_visible(...)` (B-737 follow-tail check: whether the last row is inside the viewport)

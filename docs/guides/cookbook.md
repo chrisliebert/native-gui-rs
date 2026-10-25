@@ -412,7 +412,49 @@ On the Mock backend the request is recorded
 whole flow is headless-testable. Always compare `token` before acting, and
 never chain dependent writes from both callbacks of the same dialog.
 
-### File and folder chooser
+### Open and save dialogs (function style)
+
+For "Open…" and "Save As…" commands, show a dialog directly. You don't need
+to create a widget. `show_file_dialog` returns a token, and the answer
+arrives later as `UiEvent::FileDialogResponse`. An empty `paths` list means
+the user cancelled. On Mock, `inject_file_dialog_result` answers the dialog,
+so you can test the whole flow headlessly:
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::backend::mock::MockBackend;
+# use std::path::PathBuf;
+# fn main() -> GuiResult<()> {
+use native_gui::FileDialog;
+
+let mut ui = Ui::new(MockBackend::default());
+let save_token = ui.show_file_dialog(
+    FileDialog::save()
+        .title("Export jobs")
+        .filter("JSON", &["*.json"])
+        .filter("CSV", &["*.csv"])
+        .suggested_name("jobs.json"),
+)?;
+
+// Headless test: answer as if the user picked a file.
+ui.backend_mut()
+    .inject_file_dialog_result(save_token, vec![PathBuf::from("/tmp/jobs.json")])?;
+
+match ui.poll_event()? {
+    Some(UiEvent::FileDialogResponse { token, paths }) if token == save_token => {
+        assert_eq!(paths, vec![PathBuf::from("/tmp/jobs.json")]);
+    }
+    other => panic!("unexpected event: {other:?}"),
+}
+# Ok(())
+# }
+```
+
+Supported on GTK and Mock. Other lanes return
+`GuiError::UnsupportedCapability("file_dialog")`; fall back to the widget
+form below there.
+
+### File and folder chooser widget
 
 ```rust
 # use native_gui::prelude::*;
