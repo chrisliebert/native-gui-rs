@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-24T19:11:09.255919+00:00",
+  "last_updated": "2026-10-25T00:35:08.211780+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -450,7 +450,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_drawing_board.png",
-          "size_bytes": 540600
+          "size_bytes": 539244
         },
         "linux": {
           "status": "captured",

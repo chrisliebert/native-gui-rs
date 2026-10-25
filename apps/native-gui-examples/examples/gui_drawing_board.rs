@@ -570,7 +570,7 @@ fn native_main() {
     let status = ui
         .create(WidgetKind::Label, Some(""))
         .expect("status label");
-    ui.set_min_size(status, 0, 24).expect("status size");
+    ui.set_min_size(status, 800, 24).expect("status size");
     ui.attach(root, status).expect("attach status");
 
     // Save As prompt (GH-056): created once, shown by Ctrl+Shift+S / the
