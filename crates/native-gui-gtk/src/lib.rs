@@ -6582,6 +6582,33 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(NativeWidget::ComboBox(combo_box)) = self.widgets.get(&widget_id) else {
+            return match self.widgets.get(&widget_id) {
+                None => Err(GuiError::WidgetNotFound(widget_id.0)),
+                Some(_) => Err(GuiError::UnsupportedWidget("set_combo_box_items")),
+            };
+        };
+        let combo_box = combo_box.clone();
+        let previous = combo_box.selected();
+        let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+        let model = gtk::StringList::new(&refs);
+        // Swapping the model re-selects natively; the shared contract keeps
+        // the index when still valid, silently (no SelectionChanged echo).
+        self.without_echo(|| {
+            combo_box.set_model(Some(&model));
+            let keep = previous != gtk::INVALID_LIST_POSITION && (previous as usize) < items.len();
+            combo_box.set_selected(if keep {
+                previous
+            } else if items.is_empty() {
+                gtk::INVALID_LIST_POSITION
+            } else {
+                0
+            });
+        });
+        Ok(())
+    }
+
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
         let parent = self.widgets.values().find_map(|widget| match widget {
             NativeWidget::Window(window) => Some(window.clone()),
@@ -12276,6 +12303,41 @@ mod tests {
         assert!(events(&mut backend).iter().any(|event| matches!(
             event, UiEvent::TextChanged { widget_id, text } if *widget_id == id && text == "typed"
         )));
+    }
+
+    /// Dogfood report #7: replacing a ComboBox's options swaps the
+    /// DropDown model silently and keeps an in-range selection.
+    #[test]
+    fn combo_box_items_replace_the_model_silently() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let mut spec = WidgetSpec::new(WidgetId(150), WidgetKind::ComboBox);
+        spec.text = Some("A|B|C".to_owned());
+        backend.create_widget(&spec).unwrap();
+        let combo = WidgetId(150);
+        backend.set_selected_index(combo, 2).unwrap();
+        let _ = events(&mut backend);
+
+        backend
+            .set_combo_box_items(combo, &["W".into(), "X".into(), "Y".into(), "Z".into()])
+            .unwrap();
+        let NativeWidget::ComboBox(drop_down) = backend.widgets.get(&combo).unwrap() else {
+            panic!()
+        };
+        let model = drop_down.model().expect("model");
+        assert_eq!(model.n_items(), 4);
+        assert_eq!(drop_down.selected(), 2);
+        backend.set_combo_box_items(combo, &["only".into()]).unwrap();
+        let NativeWidget::ComboBox(drop_down) = backend.widgets.get(&combo).unwrap() else {
+            panic!()
+        };
+        assert_eq!(drop_down.selected(), 0);
+        let echoes: Vec<UiEvent> = events(&mut backend)
+            .into_iter()
+            .filter(|event| matches!(event, UiEvent::SelectionChanged { .. }))
+            .collect();
+        assert!(echoes.is_empty(), "silent replacement; saw {echoes:?}");
     }
 
     /// Dogfood report #3 / B-585: `set_text` on single- and multi-line
