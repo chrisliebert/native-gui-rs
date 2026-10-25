@@ -1198,7 +1198,10 @@ A captured demo frame is not proof of GPU availability on another host.*
     declares a header row, and `Ui::set_data_grid_data_rows(...)` sets the
     data under it. Selection events still report raw rows: use
     `Ui::data_grid_data_row(id, raw)` to map one to a data row (`None` for the
-    header), and `Ui::select_data_grid_row(id, Some(i))` to select a data row.
+    header), and `Ui::select_data_grid_row(id, Some(i))` to select a data row. Column widths
+    (`ColumnSpec::with_width`) are a hint. They are applied only where
+    `set_data_grid_col_width` is supported; the GTK lane currently ignores
+    them.
   - `Ui::set_data_grid_rows(...)`
   - `Ui::set_rows_keyed(...)` (DX-009 keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
   - `Ui::rows_end_visible(...)` (B-737 follow-tail check: whether the last row is inside the viewport)
