@@ -168,7 +168,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 153 items: 151 methods declared here, the inherited
+/// The trait carries 156 items: 154 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -183,17 +183,17 @@ impl Operation {
 /// | Text & input properties | 9 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace |
 /// | Value & selection properties | 8 | checked, value/range/step, tab labels, selected index/indices, link URL |
 /// | Layout, containers & flow | 11 | size/min size/layout size, natural size, position, flow padding, container direction/scroll/gap/padding |
-/// | Collections, grids & trees | 16 | list items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
+/// | Collections, grids & trees | 17 | list items, runtime combo-box items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
 /// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
 /// | Presentation & tool strips | 10 | background, tooltip, alert level, image source/fit, toolbar items/orientation, typed image resources |
 /// | System tray & status icons | 6 | tray icon lifecycle, pixels, tooltip, context menu, visibility |
-/// | Dialogs & window chrome | 10 | confirm dialog, close guard, file-chooser mode, color/font dialog data, window min size/resizable, extended window capabilities/options, popup dismissal |
+/// | Dialogs & window chrome | 11 | confirm dialog, function-style file dialog, close guard, file-chooser mode, color/font dialog data, window min size/resizable, extended window capabilities/options, popup dismissal |
 /// | Clipboard, drops & data directory | 9 | clipboard text/image, paste image, app data directory, file/URL/text drop targets, MIME drag capabilities/source/target options |
 /// | Focus & accessibility | 5 | focus/focusable, accessible name/description, post notification |
 /// | Theming & stock art | 9 | theme apply/override/capabilities, system mode/high contrast, stock-art icon set/query, art capabilities |
 /// | Events, tasks & lane introspection | 10 | event polling/blocking, wake hook, advanced-control hosting, backend name, timer and motion capabilities/start/scoped start/cancel |
 /// | Canvas, GPU & displays | 10 | scenes/surfaces, demo cube, GPU fallback/surface capabilities, display capabilities/enumeration/scale |
-/// | Native handles & text measurement | 3 | Vulkan-canvas native handle and its associated type, inherited `measure_text` |
+/// | Native handles & text measurement | 4 | Vulkan-canvas native handle and its associated type, top-level window handle, inherited `measure_text` |
 /// | Screenshot & E2E adapters | 14 | window/widget capture, native readbacks and simulated input, E2E capability/actions/poll |
 ///
 /// # Maintenance
@@ -204,7 +204,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/native-gui-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 151 fns + 1 assoc type + 1 supertrait fn = 153
+/// It must print `Backend 154 fns + 1 assoc type + 1 supertrait fn = 156
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
