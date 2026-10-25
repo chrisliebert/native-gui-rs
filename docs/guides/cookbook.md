@@ -105,7 +105,7 @@ enum Msg {
 }
 
 let mut routes = Routes::new();
-routes.on(save_button, Msg::Save); // any event addressed to the button
+routes.on(save_button, Msg::Save); // user actions only (click/Enter/toggle/selection), never focus or keys
 routes.on_event(name_input, |event| match event {
     // payload mapper: ignore everything you do not handle
     UiEvent::TextSubmitted { text, .. } => Some(Msg::Rename(text.clone())),
@@ -130,6 +130,11 @@ ui.run_routed(&routes, |ui, message| {
 Notes:
 
 - Re-registering an id replaces its earlier route.
+- `routes.on(id, msg)` answers *actions* only (`UiEvent::is_action`): a click,
+  activation, Enter, toggle, or selection/value change. Focus, key, pointer and
+  hover events on the same widget are ignored, so one click is one message and a
+  button that merely receives focus never fires. `routes.on_any(id, msg)` keeps the
+  old every-event behaviour; `on_event` picks events explicitly.
 - Callbacks registered through `Ui::on_*` still run first for the same event;
   routes run after them. An event with no route never reaches the handler.
 - `routes.translate(&event)` is a pure function: use it in unit tests, or the
