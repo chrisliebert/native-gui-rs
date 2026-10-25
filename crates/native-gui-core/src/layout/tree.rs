@@ -663,7 +663,13 @@ impl LayoutTree {
         };
         let min = length(pick(&style.min_size)).unwrap_or(0.0);
         let max = length(pick(&style.max_size)).unwrap_or(f32::INFINITY);
-        let clamp = |value: f32| if min > max { min } else { value.clamp(min, max) };
+        let clamp = |value: f32| {
+            if min > max {
+                min
+            } else {
+                value.clamp(min, max)
+            }
+        };
         if let Some(px) = length(pick(&style.size)) {
             return Ok(clamp(px));
         }
@@ -673,7 +679,10 @@ impl LayoutTree {
                 Size::new(None, None),
                 Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
             );
-            measured.map_or(0.0, |size| if along_width { size.width } else { size.height })
+            measured.map_or(
+                0.0,
+                |size| if along_width { size.width } else { size.height },
+            )
         } else if style.display == Display::Grid {
             0.0
         } else {
@@ -708,7 +717,11 @@ impl LayoutTree {
                 count += 1;
             }
             if along_main {
-                let gap = match if along_width { style.gap.width } else { style.gap.height } {
+                let gap = match if along_width {
+                    style.gap.width
+                } else {
+                    style.gap.height
+                } {
                     LengthPercentage::Length(px) => px.max(0.0),
                     LengthPercentage::Percent(_) => 0.0,
                 };

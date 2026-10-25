@@ -64,12 +64,21 @@ fn debug_layout_dumps_the_computed_tree() -> GuiResult<()> {
     ui.compute_layout(shell.window, 900.0, 533.0)?;
     let dump = ui.debug_layout(shell.window)?;
     let first = dump.lines().next().unwrap_or_default();
-    assert!(first.starts_with(&format!("#{} Window", shell.window.0)), "{dump}");
+    assert!(
+        first.starts_with(&format!("#{} Window", shell.window.0)),
+        "{dump}"
+    );
     let row_line = dump
         .lines()
-        .find(|line| line.trim_start().starts_with(&format!("#{} Container", shell.add_row.0)))
+        .find(|line| {
+            line.trim_start()
+                .starts_with(&format!("#{} Container", shell.add_row.0))
+        })
         .expect("row listed");
-    assert!(row_line.starts_with("    #"), "row is indented under root: {dump}");
+    assert!(
+        row_line.starts_with("    #"),
+        "row is indented under root: {dump}"
+    );
     assert!(row_line.ends_with("@(8, 8) 884x32"), "{row_line}");
     assert!(dump.contains("\"Delete job\""), "{dump}");
     assert!(dump.contains("grow=1"), "{dump}");

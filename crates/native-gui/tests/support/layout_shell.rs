@@ -113,4 +113,3 @@ pub fn assert_shell_layout<B: Backend>(ui: &Ui<B>, shell: &Shell) {
     );
     let _ = shell.window;
 }
-
