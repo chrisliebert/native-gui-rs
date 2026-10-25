@@ -298,6 +298,7 @@ The shared event architecture strictly separates **user intent** from **programm
    - `Checkbox`, `RadioButton`, `ComboBox`: Silenced via `without_echo` suppression depth counter around native `set_active` and `set_selected` (B-572).
    - `DataList`, `ListView`, `TreeView`: Silenced via user-gesture gate requiring preceding pointer/keyboard events (`wire_list_box_selection`, B-545).
    - `Slider`, `SpinBox`: Native `value-changed` signal fires synchronously on `set_value`; per this contract, native writes are wrapped in `without_echo` and the signal handler respects `echo_suppression`.
+   - `TextInput`, `TextArea`, `RichText`: Native `changed` fires synchronously inside `GtkEntry::set_text` / `GtkTextBuffer::set_text`; `set_text` wraps the write in `without_echo` and the `changed` handlers drop the event (and any pending coalesced edit) while `echo_suppression` is held. Regression test: `programmatic_set_text_is_silent_but_native_edits_report`.
    - `TextInput`, `TextArea`: Native `changed` signals are bridged through `bridge_text_changes` via GLib idle callbacks (`idle_add_local_once`); per this contract, programmatic writes suppress idle emission so `set_text` does not echo `TextChanged`.
 
 Blocking dispatch: `Ui::wait_event()` blocks inside the platform event system

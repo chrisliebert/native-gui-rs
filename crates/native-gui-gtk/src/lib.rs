@@ -5126,7 +5126,13 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let changed_events = Rc::clone(&events);
                 let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+                let suppressed = Rc::clone(&echo_suppression);
                 entry.connect_changed(move |value| {
+                    if suppressed.get() > 0 {
+                        // B-585: programmatic `set_text` is silent.
+                        pending_text.borrow_mut().take();
+                        return;
+                    }
                     bridge_text_changes(
                         widget_id,
                         &changed_events,
@@ -5157,7 +5163,13 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+                let suppressed = Rc::clone(&echo_suppression);
                 text_area.buffer().connect_changed(move |buffer| {
+                    if suppressed.get() > 0 {
+                        // B-585: programmatic `set_text` is silent.
+                        pending_text.borrow_mut().take();
+                        return;
+                    }
                     let start = buffer.start_iter();
                     let end = buffer.end_iter();
                     let text = buffer.text(&start, &end, true).to_string();
@@ -5177,7 +5189,13 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+                let suppressed = Rc::clone(&echo_suppression);
                 text_view.buffer().connect_changed(move |buffer| {
+                    if suppressed.get() > 0 {
+                        // B-585: programmatic `set_text` is silent.
+                        pending_text.borrow_mut().take();
+                        return;
+                    }
                     let start = buffer.start_iter();
                     let end = buffer.end_iter();
                     let text = buffer.text(&start, &end, true).to_string();
@@ -6626,16 +6644,18 @@ impl Backend for GtkBackend {
             // B-809: rewriting identical text resets the cursor to 0, so an
             // app that echoes `TextChanged` back through `set_text` would
             // insert each keystroke at the start ("fish" -> "hsif").
+            // B-585: programmatic writes are silent (no `TextChanged` echo);
+            // the `changed` handlers skip while `echo_suppression` is held.
             NativeWidget::TextInput(value) => {
                 if value.text() != text {
-                    value.set_text(text);
+                    self.without_echo(|| value.set_text(text));
                 }
             }
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
                 let buffer = value.buffer();
                 let (start, end) = buffer.bounds();
                 if buffer.text(&start, &end, true) != text {
-                    buffer.set_text(text);
+                    self.without_echo(|| buffer.set_text(text));
                 }
             }
             NativeWidget::Checkbox(value) => value.set_label(Some(text)),
@@ -10949,8 +10969,8 @@ mod tests {
             .collect();
         assert_eq!(
             text_changes,
-            vec![(input, "typed".to_owned())],
-            "setting the text reports TextChanged once (the value signal); saw {after:?}"
+            Vec::<(WidgetId, String)>::new(),
+            "programmatic set_text is silent (B-585); saw {after:?}"
         );
         assert!(
             !after
@@ -12176,6 +12196,37 @@ mod tests {
         entry.set_text("typed");
         assert!(events(&mut backend).iter().any(|event| matches!(
             event, UiEvent::TextChanged { widget_id, text } if *widget_id == id && text == "typed"
+        )));
+    }
+
+    /// Dogfood report #3 / B-585: `set_text` on single- and multi-line
+    /// text controls emits no `TextChanged`, while a native (user) edit
+    /// still does.
+    #[test]
+    fn programmatic_set_text_is_silent_but_native_edits_report() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let input = create(&mut backend, 140, WidgetKind::TextInput, None);
+        let area = create(&mut backend, 141, WidgetKind::TextArea, None);
+        let _ = events(&mut backend);
+
+        backend.set_text(input, "from app").unwrap();
+        backend.set_text(area, "notes from app").unwrap();
+        backend.set_text(input, "").unwrap();
+        let echoes: Vec<UiEvent> = events(&mut backend)
+            .into_iter()
+            .filter(|event| matches!(event, UiEvent::TextChanged { .. }))
+            .collect();
+        assert!(echoes.is_empty(), "no programmatic echo; saw {echoes:?}");
+
+        let NativeWidget::TextArea(view) = backend.widgets.get(&area).unwrap() else {
+            panic!()
+        };
+        view.buffer().set_text("user typed");
+        assert!(events(&mut backend).iter().any(|event| matches!(
+            event,
+            UiEvent::TextChanged { widget_id, text } if *widget_id == area && text == "user typed"
         )));
     }
 
