@@ -153,7 +153,7 @@ fn main() {
     ui.attach(container, title).expect("attach title");
 
     let options = &["Rust", "TypeScript", "Python", "Go", "C++", "Zig"];
-    let mut multi_select =
+    let multi_select =
         MultiSelectDropdown::new(&mut ui, container, options).expect("multi select dropdown");
 
     let status_label = ui

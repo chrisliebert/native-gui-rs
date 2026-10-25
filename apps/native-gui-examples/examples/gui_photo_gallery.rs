@@ -192,7 +192,7 @@ fn main() {
                 // image to consume the inspector column's width and scale its
                 // height with the available viewport while keeping the metadata
                 // and rating controls below it visible.
-                let inspector_width = (split_width as i32 - width as i32).max(INSPECTOR_MIN_WIDTH);
+                let inspector_width = (split_width - width as i32).max(INSPECTOR_MIN_WIDTH);
                 let available_height = (split_height - 240).max(150);
                 let target_height = ((inspector_width * 3) / 4).clamp(150, available_height);
                 let target_size = (inspector_width, target_height);
