@@ -88,8 +88,32 @@ impl<M: Clone + 'static> Routes<M> {
         Self::default()
     }
 
-    /// Routes every event addressed to `id` to a fixed message.
+    /// Routes user *actions* on `id` to a fixed message.
+    ///
+    /// Only action events ([`UiEvent::is_action`]: a click, activation,
+    /// Enter in a text field, a toggle, a selection or value change, …)
+    /// translate. Incidental events addressed to the same widget — focus
+    /// changes, raw key/pointer strokes, hover, live text edits — are
+    /// ignored, so a button that merely receives focus (for example the
+    /// first focusable control when a GTK window opens, or a Tab press)
+    /// does not fire its message, and one click produces one message.
+    ///
+    /// Use [`Routes::on_any`] for the previous "every event" behaviour, or
+    /// [`Routes::on_event`] to choose events explicitly.
     pub fn on(&mut self, id: WidgetId, message: M) {
+        self.widget.insert(
+            id,
+            Box::new(move |event| event.is_action().then(|| message.clone())),
+        );
+    }
+
+    /// Routes *every* event addressed to `id` — including focus, key,
+    /// pointer, and hover events — to a fixed message.
+    ///
+    /// This is the pre-1.1 behaviour of [`Routes::on`]. It is rarely what an
+    /// application wants for a button; prefer [`Routes::on`] or
+    /// [`Routes::on_event`].
+    pub fn on_any(&mut self, id: WidgetId, message: M) {
         self.widget
             .insert(id, Box::new(move |_event| Some(message.clone())));
     }
@@ -231,7 +255,7 @@ mod tests {
     }
 
     #[test]
-    fn fixed_routes_translate_any_event_addressed_to_the_widget() {
+    fn fixed_routes_translate_action_events_addressed_to_the_widget() {
         let mut routes = Routes::new();
         routes.on(WidgetId(7), Msg::Fixed);
 
@@ -248,6 +272,100 @@ mod tests {
             }),
             Some(Msg::Fixed)
         );
+    }
+
+    /// Regression (dogfood report #1): `on` must not fire for focus, key,
+    /// pointer, or hover traffic. GTK focuses the first button when a window
+    /// opens, which used to turn the tutorial's Quit button into an instant
+    /// exit, and one click used to produce two messages (focus + click).
+    #[test]
+    fn fixed_routes_ignore_incidental_events() {
+        let id = WidgetId(7);
+        let mut routes = Routes::new();
+        routes.on(id, Msg::Fixed);
+
+        let incidental = vec![
+            UiEvent::FocusChanged {
+                widget_id: id,
+                focused: true,
+            },
+            UiEvent::FocusChanged {
+                widget_id: id,
+                focused: false,
+            },
+            UiEvent::KeyDown {
+                widget_id: id,
+                key: "Tab".into(),
+                ctrl: false,
+                shift: false,
+                alt: false,
+            },
+            UiEvent::KeyUp {
+                widget_id: id,
+                key: "Tab".into(),
+                ctrl: false,
+                shift: false,
+                alt: false,
+            },
+            UiEvent::TextChanged {
+                widget_id: id,
+                text: "typing".into(),
+            },
+            UiEvent::WindowResized {
+                widget_id: id,
+                width: 10,
+                height: 10,
+            },
+            UiEvent::ToolHovered {
+                widget_id: id,
+                tool_id: None,
+            },
+        ];
+        for event in incidental {
+            assert_eq!(routes.translate(&event), None, "{event:?} must not route");
+        }
+    }
+
+    /// The GTK event sequence for "Tab onto the button, click it, Tab away"
+    /// yields exactly one message through `on`, and every event through
+    /// `on_any`.
+    #[test]
+    fn one_click_is_one_message() {
+        let id = WidgetId(5);
+        let sequence = vec![
+            UiEvent::FocusChanged {
+                widget_id: id,
+                focused: true,
+            },
+            UiEvent::Clicked { widget_id: id },
+            UiEvent::KeyDown {
+                widget_id: id,
+                key: "Tab".into(),
+                ctrl: false,
+                shift: false,
+                alt: false,
+            },
+            UiEvent::FocusChanged {
+                widget_id: id,
+                focused: false,
+            },
+        ];
+
+        let mut routes = Routes::new();
+        routes.on(id, Msg::Fixed);
+        let fired = sequence
+            .iter()
+            .filter(|event| routes.translate(event).is_some())
+            .count();
+        assert_eq!(fired, 1);
+
+        let mut any = Routes::new();
+        any.on_any(id, Msg::Fixed);
+        let fired_any = sequence
+            .iter()
+            .filter(|event| any.translate(event).is_some())
+            .count();
+        assert_eq!(fired_any, sequence.len());
     }
 
     #[test]
@@ -421,7 +539,7 @@ mod tests {
     fn every_widget_addressed_event_resolves_a_route() {
         let id = WidgetId(9);
         let mut routes = Routes::new();
-        routes.on(id, Msg::Fixed);
+        routes.on_any(id, Msg::Fixed);
 
         let events = vec![
             UiEvent::Clicked { widget_id: id },
