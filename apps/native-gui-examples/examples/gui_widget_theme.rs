@@ -223,6 +223,7 @@ fn main() {
     apply_theme_mode(&mut ui, ThemeMode::Dark);
 
     ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 480, 480).expect("set window size");
     ui.show(window).expect("show window");
 
     let mut mode = ThemeMode::Dark;
