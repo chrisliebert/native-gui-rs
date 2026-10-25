@@ -8,72 +8,97 @@ Tests can run **in-process** using the strongly typed Rust API (`Driver`, `Scena
 
 ## 1. Quickstart: Writing an In-Process Test Scenario
 
-An in-process scenario creates an application shell, wraps it in a [`Driver`], and drives interactions:
+An in-process test builds the application UI on the headless Mock backend,
+wraps it in a [`Driver`] together with the app's event handler, and drives it
+through [`Locator`] queries. Enable the `e2e` feature in your
+`[dev-dependencies]` (`native-gui = { version = "1", features = ["e2e"] }`).
+
+> This snippet is compiled by `cargo test --doc --features e2e` in CI, so it
+> tracks the real API. In your own `tests/*.rs` file, put `#[test]` on the
+> function instead of calling it from `main`.
 
 ```rust
-use native_gui::backend::mock::MockBackend;
-use native_gui::e2e::{Driver, Locator, ScenarioRegistry, WaitOptions};
-use native_gui::ui::{LoopFlow, Ui};
-use native_gui::widgets::{ContainerDirection, WidgetKind};
-use std::time::Duration;
+use native_gui::e2e::{Driver, Locator};
+use native_gui::prelude::*;
 
-#[test]
-fn test_login_flow() {
+fn login_flow() -> GuiResult<()> {
+    // 1. Build the application UI.
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui.create(WidgetKind::Window, Some("Login App"))?;
+    let column = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(column, ContainerDirection::Vertical)?;
+    let username = ui.create(WidgetKind::TextInput, Some(""))?;
+    let submit = ui.create(WidgetKind::Button, Some("Sign In"))?;
+    let status = ui.create(WidgetKind::Label, Some("Please log in"))?;
+    ui.attach(window, column)?; // attach(parent, child)
+    ui.attach(column, username)?;
+    ui.attach(column, submit)?;
+    ui.attach(column, status)?;
+    ui.show(window)?;
+
+    // 2. Wrap it in a Driver with the app's event handler.
+    let mut driver = Driver::new(ui, move |ui: &mut Ui<MockBackend>, event| {
+        if let UiEvent::Clicked { widget_id } = event {
+            if widget_id == submit {
+                let name = ui.text(username)?.to_owned();
+                ui.set_text(status, &format!("Welcome, {name}!"))?;
+            }
+        }
+        Ok(LoopFlow::Continue)
+    });
+
+    // 3. Drive the journey like a user would.
+    let input = driver.expect_one(&Locator::kind(WidgetKind::TextInput))?;
+    input.type_text(&mut driver, "Alice")?;
+    driver.expect_one(&Locator::text("Sign In"))?.click(&mut driver)?;
+
+    // 4. Assert on what the user sees.
+    let label = driver.expect_one(&Locator::text("Welcome, Alice!"))?;
+    assert!(label.is_visible(&driver)?);
+    assert_eq!(driver.ui().text(status)?, "Welcome, Alice!");
+    Ok(())
+}
+# fn main() { login_flow().unwrap(); }
+```
+
+### Named scenarios and reports: `ScenarioRegistry`
+
+[`ScenarioRegistry`] runs named scenarios on a fresh Mock `Driver` each, records
+the steps and events, writes failure artifacts, and produces a JUnit/JSON
+[`HarnessReport`]. The scenario builds its UI through `ctx.driver.ui_mut()`;
+the registry's handler only records events (read them with `ctx.events()`), so
+put app logic you want exercised in a plain `Driver` test as above.
+
+```rust
+use native_gui::e2e::{Locator, ScenarioRegistry};
+use native_gui::prelude::*;
+
+fn scenarios() {
     let mut registry = ScenarioRegistry::new();
-
-    registry.register_fn("user_login_success", |ctx| {
-        // 1. Build application UI
-        let mut ui = Ui::new(MockBackend::default());
-        let window = ui.create(WidgetKind::Window, Some("Login App"))?;
-        let container = ui.create(WidgetKind::Container, None)?;
-        ui.set_container_direction(container, ContainerDirection::Vertical)?;
-
-        let username_input = ui.create(WidgetKind::TextInput, Some(""))?;
-        let submit_button = ui.create(WidgetKind::Button, Some("Sign In"))?;
-        let status_label = ui.create(WidgetKind::Label, Some("Please log in"))?;
-
-        ui.attach(container, window)?;
-        ui.attach(username_input, container)?;
-        ui.attach(submit_button, container)?;
-        ui.attach(status_label, container)?;
+    registry.register_fn("search_box_accepts_typing", |ctx| {
+        let ui = ctx.driver.ui_mut();
+        let window = ui.create(WidgetKind::Window, Some("Search"))?;
+        let query = ui.create(WidgetKind::TextInput, Some(""))?;
+        ui.attach(window, query)?;
         ui.show(window)?;
 
-        // 2. Set up event handler
-        let driver = Driver::new(ui, move |ui, ev| {
-            if let native_gui::events::UiEvent::Clicked { widget_id } = ev {
-                if widget_id == submit_button {
-                    ui.set_text(status_label, "Welcome, Alice!")?;
-                }
-            }
-            Ok(LoopFlow::Continue)
-        });
-        ctx.set_driver(driver);
+        ctx.step("type a query");
+        let input = ctx.driver.expect_one(&Locator::kind(WidgetKind::TextInput))?;
+        input.type_text(ctx.driver, "rust gui")?;
 
-        // 3. Drive scenario
-        ctx.step("Enter username", |d| {
-            let input = d.expect_one(&Locator::kind(WidgetKind::TextInput))?;
-            input.type_text(d, "Alice")?;
-            Ok(())
-        })?;
-
-        ctx.step("Click sign in", |d| {
-            let btn = d.expect_one(&Locator::text("Sign In"))?;
-            btn.click(d)?;
-            Ok(())
-        })?;
-
-        ctx.step("Verify welcome message", |d| {
-            let label = d.expect_one(&Locator::text("Welcome, Alice!"))?;
-            assert!(label.is_visible(d)?);
-            Ok(())
-        })?;
-
+        ctx.step("the input holds the query");
+        assert_eq!(input.text(ctx.driver)?, "rust gui");
+        assert!(ctx
+            .events()
+            .iter()
+            .any(|event| matches!(event, UiEvent::TextChanged { .. })));
         Ok(())
     });
 
     let report = registry.run_all();
-    assert_eq!(report.failed(), 0);
+    assert_eq!(report.failed(), 0, "{}", report.to_json());
 }
+# fn main() { scenarios(); }
 ```
 
 ---
@@ -120,8 +145,21 @@ Real native controls may transition states asynchronously. `Driver` enforces rea
 - **Modal Blocking**: If a modal dialog is active (`driver.set_active_modal(Some(id))`), actions targeting non-modal widgets fail with a typed readiness error until the modal closes.
 - **Explicit Waits**:
   ```rust
+  # use native_gui::prelude::*;
+  # use native_gui::e2e::*;
+  # use std::time::Duration;
+  # fn demo() -> GuiResult<()> {
+  # let mut ui = Ui::new(MockBackend::default());
+  # let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+  # let done = ui.create(WidgetKind::Label, Some("Job Completed"))?;
+  # ui.attach(window, done)?;
+  # ui.show(window)?;
+  # let mut driver = Driver::new(ui, |_ui: &mut Ui<MockBackend>, _event| Ok(LoopFlow::Continue));
   let options = WaitOptions::new(Duration::from_secs(5));
   let element = driver.wait_for(&Locator::text("Job Completed"), options)?;
+  # Ok(())
+  # }
+  # fn main() { demo().unwrap(); }
   ```
 
 ---
@@ -137,6 +175,8 @@ When any scenario executed by [`ScenarioRegistry`] fails, the harness automatica
 
 Reports can be exported to JSON or JUnit XML for CI ingestion:
 ```rust
+# use native_gui::e2e::ScenarioRegistry;
+# let registry = ScenarioRegistry::new();
 let report = registry.run_all();
 let junit_xml = report.to_junit_xml();
 let json_str = report.to_json();
@@ -149,26 +189,32 @@ let json_str = report.to_json();
 `native-gui-e2e` includes dependency-free RGBA image comparison and PNG encoding:
 
 ```rust
-use native_gui::e2e::{CaptureTarget, ImageDiffOptions, MaskRect};
+# fn demo(driver: &mut native_gui::e2e::Driver<native_gui::backend::mock::MockBackend, native_gui::e2e::MockLoopHandler>) -> native_gui::error::GuiResult<()> {
+use native_gui::e2e::{CaptureImage, CaptureTarget, ImageDiffOptions, Locator};
 
 // 1. Capture current viewport
 let current = driver.screenshot(CaptureTarget::Viewport)?;
 
 // 2. Load expected baseline
-let baseline = native_gui::e2e::CaptureImage::load_png("tests/goldens/dialog_baseline.png")?;
+let baseline = CaptureImage::load_png("tests/goldens/dialog_baseline.png")?;
 
 // 3. Diff with options and exclusion masks
-let options = ImageDiffOptions {
-    tolerance: 2,               // Channel difference allowance (0-255)
-    max_mismatched_ratio: 0.005, // 0.5% pixel mismatch threshold
-    diff_output_path: Some("target/diffs/dialog_diff.png".into()),
-    diff_mask: vec![
-        MaskRect { x: 500, y: 10, width: 80, height: 20 }, // Mask out clock/timer
-    ],
-};
+let options = ImageDiffOptions::new()
+    .with_tolerance(2)                    // channel difference allowance (0-255)
+    .with_max_mismatch_percent(0.5)       // up to 0.5% of pixels may differ
+    .with_mask_rect(500, 10, 80, 20)      // mask out a clock/timer
+    .with_mask_element(Locator::text("Elapsed: 00:01")) // or a widget, by locator
+    .with_diff_output_dir("target/diffs");
 
 let result = current.diff(&baseline, &options)?;
-assert!(result.is_match, "Visual regression detected: {} pixels mismatched", result.mismatched_pixels);
+assert!(
+    result.is_match(),
+    "Visual regression detected: {} pixels mismatched",
+    result.mismatched_pixels()
+);
+# Ok(())
+# }
+# fn main() {}
 ```
 
 ---
@@ -180,6 +226,8 @@ Applications can embed [`RemoteDriverServer`] to allow external tools (Python, N
 ### Starting the Server
 
 ```rust
+# use native_gui::prelude::*;
+# fn demo(ui: Ui<MockBackend>, handler: native_gui::e2e::MockLoopHandler) -> Result<(), Box<dyn std::error::Error>> {
 use native_gui::e2e::{Driver, RemoteDriverServer};
 
 // Create driver around your app's UI and loop
@@ -191,6 +239,9 @@ let mut server = RemoteDriverServer::new(driver)
 
 // Serve requests over stdio (standard input/output)
 server.serve_stdio()?;
+# Ok(())
+# }
+# fn main() {}
 ```
 
 ### JSON Protocol Commands
