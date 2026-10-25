@@ -671,6 +671,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Install MSRV toolchain
-        uses: dtolnay/rust-toolchain@1.88
+        uses: dtolnay/rust-toolchain@1.92
       - name: Check with MSRV (default features)
         run: cargo check --lib
