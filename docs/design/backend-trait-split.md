@@ -1,6 +1,6 @@
 # Design: splitting the `Backend` trait
 
-Status: proposal, not implemented (dogfood report item #14).
+Status: proposal, not implemented (from a dogfooding report).
 Scope: `native-gui-core::ui::Backend` and the six in-tree backends
 (GTK, Win32, Cocoa, Mock, TUI, Web).
 

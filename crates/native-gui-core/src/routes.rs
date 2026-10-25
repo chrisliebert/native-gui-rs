@@ -275,7 +275,7 @@ mod tests {
         );
     }
 
-    /// Regression (dogfood report #1): `on` must not fire for focus, key,
+    /// Regression (found while dogfooding): `on` must not fire for focus, key,
     /// pointer, or hover traffic. GTK focuses the first button when a window
     /// opens, which used to turn the tutorial's Quit button into an instant
     /// exit, and one click used to produce two messages (focus + click).

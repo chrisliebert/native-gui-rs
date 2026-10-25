@@ -40,7 +40,7 @@ fn gtk_native_contracts() {
 #[path = "support/layout_shell.rs"]
 mod layout_shell;
 
-/// Dogfood report #2: the input-row + split-pane shell lays out on GTK with
+/// Dogfooding: the input-row + split-pane shell lays out on GTK with
 /// real natural sizes and no `set_min_size` workarounds.
 fn gtk_shell_layout_needs_no_min_size() {
     gtk::init().expect("GTK test display must be available");

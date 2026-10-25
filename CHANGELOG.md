@@ -7,8 +7,8 @@ The format is based on Keep a Changelog.
 ## [Unreleased]
 
 ### Changed (breaking)
-- `gtk-backend` no longer enables `e2e` (and through it the Mock backend). A crate that uses `native_gui::e2e` or Mock types with only `gtk-backend` must add `e2e` (or `mock`) explicitly. `tui-backend` is unchanged. (Dogfood report #10)
-- `Routes::on(id, msg)` now fires only for user actions, as defined by the new `UiEvent::is_action()`. Actions are clicks, activation, Enter, toggles, selection, value and date changes, and tool, link and menu acceptance. It no longer fires for focus, key, pointer or text-edit notifications, so a focused Quit button no longer quits and one click gives one message. Use the new `Routes::on_any` for the old every-event behaviour. (Dogfood report #1)
+- `gtk-backend` no longer enables `e2e` (and through it the Mock backend). A crate that uses `native_gui::e2e` or Mock types with only `gtk-backend` must add `e2e` (or `mock`) explicitly. `tui-backend` is unchanged.
+- `Routes::on(id, msg)` now fires only for user actions, as defined by the new `UiEvent::is_action()`. Actions are clicks, activation, Enter, toggles, selection, value and date changes, and tool, link and menu acceptance. It no longer fires for focus, key, pointer or text-edit notifications, so a focused Quit button no longer quits and one click gives one message. Use the new `Routes::on_any` for the old every-event behaviour.
 
 ### Added (dogfood improvements)
 - Live-value getters mirrored from user events: `Ui::text`, `is_checked`, `selected_index`, `selected_indices`, `value`, `date_value`.

@@ -838,7 +838,7 @@ impl LayoutTree {
                     (child_node.style.clone(), child_node.children.is_empty())
                 };
                 let mut measured_size = None;
-                // Dogfood report #2 / LAYOUT-CONTENT: an auto-sized *container*
+                // Dogfooding / LAYOUT-CONTENT: an auto-sized *container*
                 // child contributes its content extent along the parent's main
                 // axis (CSS `flex-basis: auto` -> content size), so a row of
                 // controls inside a column is as tall as its tallest control

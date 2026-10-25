@@ -12382,7 +12382,7 @@ mod tests {
         )));
     }
 
-    /// Dogfood report #7: replacing a ComboBox's options swaps the
+    /// Dogfooding: replacing a ComboBox's options swaps the
     /// DropDown model silently and keeps an in-range selection.
     #[test]
     fn native_window_handle_reports_the_realized_x11_window() {
@@ -12447,7 +12447,7 @@ mod tests {
         assert!(echoes.is_empty(), "silent replacement; saw {echoes:?}");
     }
 
-    /// Dogfood report #3 / B-585: `set_text` on single- and multi-line
+    /// Dogfooding / B-585: `set_text` on single- and multi-line
     /// text controls emits no `TextChanged`, while a native (user) edit
     /// still does.
     #[test]

@@ -4,7 +4,7 @@
     feature = "raw-window-handle"
 ))]
 
-//! Dogfood report #13: a realized GTK window exposes raw-window-handle 0.6
+//! Dogfooding: a realized GTK window exposes raw-window-handle 0.6
 //! handles. Run under a display:
 //! `xvfb-run -a cargo test --features gtk-backend,raw-window-handle --test gtk_window_handle`.
 //! One test per file so `gtk::init` never races.

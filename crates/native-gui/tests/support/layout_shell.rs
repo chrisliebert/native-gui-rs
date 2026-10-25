@@ -1,5 +1,5 @@
 //! Shared "input row + split pane (grid | details)" shell for the layout
-//! regression tests (dogfood report #2), used by the Mock and GTK suites.
+//! regression tests (found while dogfooding), used by the Mock and GTK suites.
 #![allow(dead_code)]
 
 use native_gui::prelude::*;
