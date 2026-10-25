@@ -6703,7 +6703,7 @@ impl Backend for GtkBackend {
                 ));
             }
             return Ok(NativeWindowHandle::X11 {
-                window: xid as u64,
+                window: xid,
                 display: xdisplay as usize,
             });
         }
