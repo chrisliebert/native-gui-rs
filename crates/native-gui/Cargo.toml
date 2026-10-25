@@ -160,7 +160,11 @@ e2e = [
     "native-gui-tui?/e2e",
 ]
 gtk = ["dep:native-gui-gtk", "dep:gtk4"]
-gtk-backend = ["gtk", "e2e"]
+# `gtk-backend` selects the GTK4 backend only (dogfood report #10): it used
+# to pull in `e2e` (and through it the Mock backend), so every GTK app
+# compiled the test driver. Tests that drive the GTK adapter enable
+# `--features gtk-backend,e2e` explicitly.
+gtk-backend = ["gtk"]
 win32 = ["dep:native-gui-win32"]
 windows-backend = ["win32"]
 cocoa = ["dep:native-gui-cocoa"]
@@ -169,8 +173,8 @@ cocoa-backend = ["cocoa"]
 # target-scoped to wasm32 above, so `web` is inert on desktop hosts; on wasm32
 # it exposes `backend::web` and aliases `NativeBackend` to `WebBackend`.
 # `web-backend` mirrors the `gtk-backend`/`cocoa-backend` naming the examples
-# and the capture harness select. `native-gui-web` has no e2e adapter yet, so
-# unlike `gtk-backend` the alias does not pull `e2e` in.
+# and the capture harness select. Like `gtk-backend`, the alias does not
+# pull `e2e` in.
 web = ["dep:native-gui-web"]
 web-backend = ["web"]
 # TUI (non-wasm headless cell grid) selector (B-1202). `tui-backend` mirrors

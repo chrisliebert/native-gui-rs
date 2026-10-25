@@ -21,8 +21,9 @@
 //!
 //! `mock` enables the headless backend and its prelude/extension exports;
 //! `e2e` also enables Mock. `gtk`, `win32`, and `cocoa` select the native backend
-//! on their respective hosts without requiring Mock (the compatibility
-//! `gtk-backend` alias also enables `e2e`). On `wasm32-unknown-unknown`, `web`
+//! on their respective hosts without requiring Mock; the `gtk-backend`,
+//! `windows-backend`, and `cocoa-backend` aliases do the same (add `e2e`
+//! explicitly to drive a native backend from tests). On `wasm32-unknown-unknown`, `web`
 //! (or its `web-backend` alias) selects `native-gui-web`'s DOM backend and is
 //! inert on desktop hosts. `tui` (or `tui-backend`, which also enables the
 //! deterministic e2e adapter) selects the headless cell-grid backend on

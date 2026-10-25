@@ -58,7 +58,9 @@ jobs:
           - name: gtk-ubuntu
             os: ubuntu-latest
             backend: gtk
-            features: "gtk-backend"
+            # `gtk-backend` no longer implies `e2e`; the GTK cell runs the
+            # E2E adapter suites, so it selects both explicitly.
+            features: "gtk-backend,e2e"
           - name: win32-windows
             os: windows-latest
             backend: win32
@@ -145,7 +147,18 @@ jobs:
 
       - name: Run GTK contracts and E2E suites (B-911)
         if: matrix.backend == 'gtk'
-        run: xvfb-run -a cargo test --features gtk-backend -- --nocapture
+        run: xvfb-run -a cargo test --features gtk-backend,e2e -- --nocapture
+
+      # Dogfood report #10: an app selecting only `gtk-backend` must build
+      # without the E2E driver or the Mock backend.
+      - name: Check gtk-backend without e2e
+        if: matrix.backend == 'gtk'
+        run: |
+          cargo check --no-default-features --features gtk-backend
+          if cargo tree -p native-gui --no-default-features --features gtk-backend -e normal | grep -q native-gui-mock; then
+            echo "gtk-backend pulled native-gui-mock into the dependency graph" >&2
+            exit 1
+          fi
 
       # Backlog B-432 / IRB-006: the app walkthroughs under `examples/mock_*.rs`
       # are `main()` PASS/FAIL flows, so `cargo test --examples` never executes
