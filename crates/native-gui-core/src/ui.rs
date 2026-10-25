@@ -1433,6 +1433,12 @@ pub struct Ui<B: Backend> {
     /// Layout minimums recorded by `set_min_size` (B-819); `seed_branch`
     /// re-applies them on every pass.
     min_sizes: HashMap<WidgetId, (i32, i32)>,
+    /// Declared DataGrid columns (`set_data_grid_columns`, dogfood report
+    /// #6): the header is rendered as native row 0 and data rows are 0-based.
+    data_grid_columns: HashMap<WidgetId, Vec<ColumnSpec>>,
+    /// Data rows last set through `set_data_grid_data_rows`, kept so a later
+    /// column change can re-render header + data.
+    data_grid_data: HashMap<WidgetId, Vec<Vec<String>>>,
     /// Preferred width constraints recorded by `set_preferred_width` (B-817).
     preferred_widths: HashMap<WidgetId, u32>,
     /// Minimum window sizes recorded by `set_window_min_size` (B-820).
@@ -1499,6 +1505,8 @@ impl<B: Backend> Ui<B> {
             layout_roots: HashSet::new(),
             hidden_widgets: HashSet::new(),
             min_sizes: HashMap::new(),
+            data_grid_columns: HashMap::new(),
+            data_grid_data: HashMap::new(),
             preferred_widths: HashMap::new(),
             window_min_sizes: HashMap::new(),
             window_resizable: HashMap::new(),
@@ -3759,6 +3767,109 @@ impl<B: Backend> Ui<B> {
         self.set_data_grid_rows_shared(widget_id, Arc::new(rows.to_vec()))
     }
 
+    /// Declares a `DataGrid`'s columns separately from its data (dogfood
+    /// report #6), so the header is no longer data row 0 by convention.
+    ///
+    /// The header row is rendered natively as row 0 (on every lane), data
+    /// rows set with [`Self::set_data_grid_data_rows`] follow it, and
+    /// [`Self::data_grid_data_row`] maps the raw row of a
+    /// `SelectionChanged`/`GridCellClicked`/`Activated` event back to a
+    /// 0-based data index. Column widths are applied best-effort: lanes that
+    /// report `UnsupportedCapability` for `set_data_grid_col_width` keep
+    /// their default widths. Passing an empty slice removes the header.
+    ///
+    /// Non-breaking: grids that never call this keep the raw
+    /// [`Self::set_data_grid_rows`] behaviour.
+    pub fn set_data_grid_columns(
+        &mut self,
+        widget_id: WidgetId,
+        columns: &[ColumnSpec],
+    ) -> GuiResult<()> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataGridRows)?;
+        if columns.is_empty() {
+            self.data_grid_columns.remove(&widget_id);
+        } else {
+            self.data_grid_columns.insert(widget_id, columns.to_vec());
+        }
+        let data = self.data_grid_data.get(&widget_id).cloned().unwrap_or_default();
+        self.set_data_grid_data_rows(widget_id, &data)?;
+        for (index, column) in columns.iter().enumerate() {
+            if let Some(width) = column.width {
+                match self.set_data_grid_col_width(widget_id, index, width) {
+                    Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Sets a `DataGrid`'s data rows (0-based), rendering the header from
+    /// [`Self::set_data_grid_columns`] above them when columns are declared.
+    pub fn set_data_grid_data_rows(
+        &mut self,
+        widget_id: WidgetId,
+        rows: &[Vec<String>],
+    ) -> GuiResult<()> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataGridRows)?;
+        let mut native = Vec::with_capacity(rows.len() + 1);
+        if let Some(columns) = self.data_grid_columns.get(&widget_id) {
+            native.push(columns.iter().map(|column| column.title.clone()).collect());
+        }
+        native.extend(rows.iter().cloned());
+        self.set_data_grid_rows_shared(widget_id, Arc::new(native))?;
+        self.data_grid_data.insert(widget_id, rows.to_vec());
+        Ok(())
+    }
+
+    /// The declared columns of a `DataGrid` (empty when none).
+    pub fn data_grid_columns(&self, widget_id: WidgetId) -> &[ColumnSpec] {
+        self.data_grid_columns
+            .get(&widget_id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    /// Maps a raw grid row (as reported by `SelectionChanged`,
+    /// `GridCellClicked`, `GridSelectionChanged` or `Activated`) to a 0-based
+    /// data row: `None` for the header row. Without declared columns the raw
+    /// row is returned unchanged.
+    pub fn data_grid_data_row(&self, widget_id: WidgetId, raw_row: usize) -> Option<usize> {
+        if self.data_grid_columns.contains_key(&widget_id) {
+            raw_row.checked_sub(1)
+        } else {
+            Some(raw_row)
+        }
+    }
+
+    /// Highlights one whole data row (0-based; header-aware) or clears the
+    /// highlight with `None` - the one-call form of building a
+    /// `(row, col)` list for [`Self::set_data_grid_selection`].
+    pub fn select_data_grid_row(
+        &mut self,
+        widget_id: WidgetId,
+        data_row: Option<usize>,
+    ) -> GuiResult<()> {
+        let header = usize::from(self.data_grid_columns.contains_key(&widget_id));
+        let columns = self
+            .data_grid_columns
+            .get(&widget_id)
+            .map(Vec::len)
+            .or_else(|| {
+                self.widgets
+                    .get(&widget_id)
+                    .and_then(|spec| spec.data_grid_rows.first().map(Vec::len))
+            })
+            .unwrap_or(0);
+        let selection: Vec<(usize, usize)> = match data_row {
+            Some(row) => (0..columns).map(|col| (row + header, col)).collect(),
+            None => Vec::new(),
+        };
+        self.set_data_grid_selection(widget_id, &selection)
+    }
+
     /// Installs an already-shared row matrix on the spec and the backend
     /// (B-870), skipping the second copy a `&[Vec<String>]` round-trip costs.
     fn set_data_grid_rows_shared(
@@ -5452,6 +5563,8 @@ impl<B: Backend> Ui<B> {
         self.min_sizes.remove(&widget_id);
         self.preferred_widths.remove(&widget_id);
         self.window_min_sizes.remove(&widget_id);
+        self.data_grid_columns.remove(&widget_id);
+        self.data_grid_data.remove(&widget_id);
         self.window_resizable.remove(&widget_id);
         self.window_options.remove(&widget_id);
         self.drag_sources.remove(&widget_id);
