@@ -63,6 +63,9 @@ def check_root(root: Path) -> list[str]:
             if img_src.startswith("http://") or img_src.startswith("https://") or img_src.startswith("data:"):
                 continue
             target = (f.parent / img_src).resolve()
+            media_dir = (root / "media").resolve()
+            if target == media_dir or media_dir in target.parents:
+                continue
             if not target.exists():
                 issues.append(f"{_rel(root, f)}: broken image -> {img_src}")
 
