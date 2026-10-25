@@ -6257,6 +6257,7 @@ impl<B: Backend> Ui<B> {
                 }
             }
         }
+        self.mirror_user_value(event);
         if let UiEvent::ToolToggled {
             widget_id,
             tool_id,
@@ -6276,6 +6277,130 @@ impl<B: Backend> Ui<B> {
             }
         }
         self.dispatch_registered_callbacks(event);
+    }
+
+    /// Mirrors values the *user* changed into the shared spec, so the live
+    /// getters ([`Self::text`], [`Self::is_checked`],
+    /// [`Self::selected_index`], [`Self::value`], [`Self::date_value`]) report
+    /// what the native control shows rather than the last programmatic write.
+    fn mirror_user_value(&mut self, event: &UiEvent) {
+        match event {
+            UiEvent::TextChanged { widget_id, text }
+            | UiEvent::TextSubmitted { widget_id, text } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    if matches!(
+                        spec.kind,
+                        WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+                    ) {
+                        spec.text = Some(text.clone());
+                    }
+                }
+            }
+            UiEvent::Toggled { widget_id, checked } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    if spec.ensure_property(WidgetProperty::Checked).is_ok() {
+                        spec.checked = Some(*checked);
+                    }
+                }
+            }
+            UiEvent::SelectionChanged {
+                widget_id, index, ..
+            } => {
+                let mirrored = match self.widgets.get_mut(widget_id) {
+                    Some(spec) if spec.ensure_property(WidgetProperty::SelectedIndex).is_ok() => {
+                        spec.selected_index = *index;
+                        true
+                    }
+                    _ => false,
+                };
+                if mirrored {
+                    if let Some(index) = index {
+                        self.record_keyed_selection(*widget_id, &[*index]);
+                    }
+                }
+            }
+            UiEvent::MultiSelectionChanged { widget_id, indices } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    if spec
+                        .ensure_property(WidgetProperty::SelectedIndices)
+                        .is_ok()
+                    {
+                        spec.selected_indices = indices.clone();
+                    }
+                }
+            }
+            UiEvent::ValueChanged { widget_id, value } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    if spec.ensure_property(WidgetProperty::Value).is_ok() {
+                        spec.value = Some(*value);
+                    }
+                }
+            }
+            UiEvent::DateChanged {
+                widget_id,
+                iso_date,
+            } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    spec.date_value = Some(iso_date.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The live text of a widget: the user's latest edit for text controls
+    /// (mirrored from `TextChanged`/`TextSubmitted` during dispatch), else
+    /// the last value written with [`Self::set_text`] or at creation.
+    ///
+    /// Returns `""` for a widget that never had text.
+    pub fn text(&self, widget_id: WidgetId) -> GuiResult<&str> {
+        let spec = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        Ok(spec.text.as_deref().unwrap_or(""))
+    }
+
+    /// The live checked state of a check-capable widget (`Checkbox`,
+    /// `RadioButton`, …), kept in sync with user `Toggled` events.
+    ///
+    /// Returns `false` when the state was never set or reported.
+    pub fn is_checked(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let spec = self.widget_spec(widget_id)?;
+        spec.ensure_property(WidgetProperty::Checked)?;
+        Ok(spec.checked.unwrap_or(false))
+    }
+
+    /// The live selected index of a selection widget (`ComboBox`,
+    /// `ListView`, `DataList`, `Tabs`, …), kept in sync with user
+    /// `SelectionChanged` events. `None` means nothing is selected.
+    pub fn selected_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        let spec = self.widget_spec(widget_id)?;
+        spec.ensure_property(WidgetProperty::SelectedIndex)?;
+        Ok(spec.selected_index)
+    }
+
+    /// The live selected indices of a multi-selection widget, kept in sync
+    /// with user `MultiSelectionChanged` events.
+    pub fn selected_indices(&self, widget_id: WidgetId) -> GuiResult<&[usize]> {
+        let spec = self.widget_spec(widget_id)?;
+        spec.ensure_property(WidgetProperty::SelectedIndices)?;
+        Ok(&spec.selected_indices)
+    }
+
+    /// The live numeric value of a range widget (`Slider`, `SpinBox`,
+    /// `ProgressBar`), kept in sync with user `ValueChanged` events.
+    pub fn value(&self, widget_id: WidgetId) -> GuiResult<Option<i32>> {
+        let spec = self.widget_spec(widget_id)?;
+        spec.ensure_property(WidgetProperty::Value)?;
+        Ok(spec.value)
+    }
+
+    /// The live ISO date of a date widget, kept in sync with user
+    /// `DateChanged` events.
+    pub fn date_value(&self, widget_id: WidgetId) -> GuiResult<Option<&str>> {
+        let spec = self.widget_spec(widget_id)?;
+        Ok(spec.date_value.as_deref())
     }
 
     /// Registers a callback triggered when the given window closes.
