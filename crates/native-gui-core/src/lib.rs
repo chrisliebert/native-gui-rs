@@ -123,6 +123,7 @@ pub use drag::{
 };
 pub use error::{GuiError, GuiResult};
 pub use events::{AccessibleNotification, UiEvent};
+pub use file_dialog::{FileDialog, FileFilter};
 pub use focus::{default_focusable, is_focusable};
 pub use image_resource::{
     ImageData, ImageResourceCapabilities, ImageResourceId, MAX_IMAGE_RESOURCE_BYTES,
@@ -150,7 +151,6 @@ pub use toolbar::{
     ToolDisplay, ToolId, ToolInteraction, ToolSpec, ToolUpdate, ToolbarError, ToolbarItem,
     ToolbarOrientation,
 };
-pub use file_dialog::{FileDialog, FileFilter};
 pub use tray::{TrayEvent, TrayIconId, TrayIconSpec};
 pub use ui::{
     Backend, Capability, InputMode, LoopFlow, MetalCanvasHandle, Operation, RunStop, Ui,

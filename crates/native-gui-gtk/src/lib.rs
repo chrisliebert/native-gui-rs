@@ -6689,7 +6689,13 @@ impl Backend for GtkBackend {
                 .push_back(UiEvent::FileDialogResponse { token, paths });
         };
         let single = move |result: Result<gtk::gio::File, gtk::glib::Error>| {
-            respond(result.ok().and_then(|file| file.path()).into_iter().collect());
+            respond(
+                result
+                    .ok()
+                    .and_then(|file| file.path())
+                    .into_iter()
+                    .collect(),
+            );
         };
         let cancellable = None::<&gtk::gio::Cancellable>;
         match request.mode {
@@ -12328,7 +12334,9 @@ mod tests {
         let model = drop_down.model().expect("model");
         assert_eq!(model.n_items(), 4);
         assert_eq!(drop_down.selected(), 2);
-        backend.set_combo_box_items(combo, &["only".into()]).unwrap();
+        backend
+            .set_combo_box_items(combo, &["only".into()])
+            .unwrap();
         let NativeWidget::ComboBox(drop_down) = backend.widgets.get(&combo).unwrap() else {
             panic!()
         };

@@ -552,9 +552,10 @@ impl MockBackend {
             WidgetKind::ComboBox => (120, 32),
             WidgetKind::Slider | WidgetKind::ProgressBar => (160, 24),
             WidgetKind::SpinBox => (96, 32),
-            WidgetKind::DataGrid | WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView => {
-                (240, 160)
-            }
+            WidgetKind::DataGrid
+            | WidgetKind::DataList
+            | WidgetKind::ListView
+            | WidgetKind::TreeView => (240, 160),
             _ => (100, 32),
         })
     }
@@ -2965,7 +2966,9 @@ impl Backend for MockBackend {
         if !self.natural_sizes {
             return None;
         }
-        self.created.get(&widget_id).and_then(Self::mock_natural_size)
+        self.created
+            .get(&widget_id)
+            .and_then(Self::mock_natural_size)
     }
 
     fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
