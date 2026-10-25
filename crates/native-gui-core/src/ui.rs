@@ -1118,6 +1118,21 @@ pub trait Backend: TextMeasure {
     /// `UiEvent::DialogResponse { token, confirmed }`.
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()>;
 
+    /// Shows a native file dialog described by `request` (dogfood report
+    /// #5). The answer must arrive later as
+    /// `UiEvent::FileDialogResponse { token, paths }` (empty `paths` when
+    /// cancelled). The default reports
+    /// `UnsupportedCapability("file_dialog")`, so existing backends keep
+    /// compiling; use the `FileChooserDialog` widget there.
+    fn show_file_dialog(
+        &mut self,
+        token: u64,
+        request: &crate::file_dialog::FileDialog,
+    ) -> GuiResult<()> {
+        let _ = (token, request);
+        Err(GuiError::UnsupportedCapability("file_dialog".to_owned()))
+    }
+
     /// Enables or disables close-request interception for a window (PA-101f).
     ///
     /// While guarded, an OS close request (the X button, Alt+F4, the system
@@ -2030,6 +2045,34 @@ impl<B: Backend> Ui<B> {
         let token = self.next_dialog_token;
         self.next_dialog_token = self.next_dialog_token.saturating_add(1);
         self.backend.show_confirm_dialog(token, title, message)?;
+        Ok(token)
+    }
+
+    /// Opens a native file dialog without creating a widget (dogfood report
+    /// #5) and returns a token. The answer arrives as
+    /// [`UiEvent::FileDialogResponse`] `{ token, paths }`; `paths` is empty
+    /// when the user cancelled. Lanes without a function-style dialog report
+    /// `GuiError::UnsupportedCapability("file_dialog")` (Win32 and Cocoa
+    /// today); the `FileChooserDialog` widget keeps working everywhere.
+    ///
+    /// ```
+    /// use native_gui_core::file_dialog::FileDialog;
+    /// # fn demo<B: native_gui_core::ui::Backend>(ui: &mut native_gui_core::ui::Ui<B>) -> native_gui_core::error::GuiResult<()> {
+    /// let token = ui.show_file_dialog(
+    ///     FileDialog::save()
+    ///         .title("Save jobs")
+    ///         .filter("JSON", &["*.json"])
+    ///         .suggested_name("jobs.json"),
+    /// )?;
+    /// // later: UiEvent::FileDialogResponse { token, paths } => ...
+    /// # let _ = token; Ok(())
+    /// # }
+    /// ```
+    pub fn show_file_dialog(&mut self, request: crate::file_dialog::FileDialog) -> GuiResult<u64> {
+        request.validate()?;
+        let token = self.next_dialog_token;
+        self.backend.show_file_dialog(token, &request)?;
+        self.next_dialog_token = self.next_dialog_token.saturating_add(1);
         Ok(token)
     }
 

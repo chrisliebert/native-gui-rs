@@ -6614,6 +6614,85 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn show_file_dialog(
+        &mut self,
+        token: u64,
+        request: &native_gui_core::file_dialog::FileDialog,
+    ) -> GuiResult<()> {
+        let parent = self.widgets.values().find_map(|widget| match widget {
+            NativeWidget::Window(window) => Some(window.clone()),
+            _ => None,
+        });
+        let (default_title, accept) = match request.mode {
+            FileChooserMode::OpenFile => ("Select File", "Open"),
+            FileChooserMode::PickFolder => ("Select Folder", "Select Folder"),
+            FileChooserMode::SaveFile => ("Save As", "Save"),
+        };
+        let dialog = gtk::FileDialog::builder()
+            .title(request.title.as_deref().unwrap_or(default_title))
+            .modal(true)
+            .accept_label(accept)
+            .build();
+        if !request.filters.is_empty() {
+            let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
+            for spec in &request.filters {
+                let filter = gtk::FileFilter::new();
+                filter.set_name(Some(&spec.name));
+                for pattern in &spec.patterns {
+                    filter.add_pattern(pattern);
+                }
+                filters.append(&filter);
+            }
+            if let Some(first) = filters.item(0).and_downcast::<gtk::FileFilter>() {
+                dialog.set_default_filter(Some(&first));
+            }
+            dialog.set_filters(Some(&filters));
+        }
+        if let Some(folder) = &request.folder {
+            dialog.set_initial_folder(Some(&gtk::gio::File::for_path(folder)));
+        }
+        if let Some(name) = &request.suggested_name {
+            dialog.set_initial_name(Some(name));
+        }
+
+        let events = Rc::clone(&self.events);
+        let respond = move |paths: Vec<std::path::PathBuf>| {
+            events
+                .borrow_mut()
+                .push_back(UiEvent::FileDialogResponse { token, paths });
+        };
+        let single = move |result: Result<gtk::gio::File, gtk::glib::Error>| {
+            respond(result.ok().and_then(|file| file.path()).into_iter().collect());
+        };
+        let cancellable = None::<&gtk::gio::Cancellable>;
+        match request.mode {
+            FileChooserMode::OpenFile if request.multiple => {
+                let events = Rc::clone(&self.events);
+                dialog.open_multiple(parent.as_ref(), cancellable, move |result| {
+                    let paths = result
+                        .ok()
+                        .map(|files| {
+                            (0..files.n_items())
+                                .filter_map(|index| files.item(index))
+                                .filter_map(|item| item.downcast::<gtk::gio::File>().ok())
+                                .filter_map(|file| file.path())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    events
+                        .borrow_mut()
+                        .push_back(UiEvent::FileDialogResponse { token, paths });
+                });
+            }
+            FileChooserMode::OpenFile => dialog.open(parent.as_ref(), cancellable, single),
+            FileChooserMode::PickFolder => {
+                dialog.select_folder(parent.as_ref(), cancellable, single)
+            }
+            FileChooserMode::SaveFile => dialog.save(parent.as_ref(), cancellable, single),
+        }
+        Ok(())
+    }
+
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
