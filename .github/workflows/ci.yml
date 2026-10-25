@@ -227,6 +227,18 @@ jobs:
         if: matrix.backend == 'mock' && runner.os == 'Linux'
         run: cargo test --doc
 
+      # Dogfood report item 2: the tutorial, cookbook and e2e-guide snippets are
+      # compiled as doctests (`guide_doctests` in crates/native-gui/src/lib.rs);
+      # the e2e guide needs the `e2e` feature. The drift lint catches stale MSRV
+      # claims and path dependencies on the virtual workspace root.
+      - name: Run guide doctests (e2e guide)
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        run: cargo test -p native-gui --doc --features e2e
+
+      - name: Check user-facing doc drift
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        run: python3 scripts/check_doc_drift.py
+
       - name: Test MCP stdio prototype (tooling)
         if: matrix.backend == 'mock' && runner.os == 'Linux'
         run: cargo test --example mcp_stdio_prototype

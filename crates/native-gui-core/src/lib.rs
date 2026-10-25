@@ -1,11 +1,7 @@
-//! `native-gui` provides a cross-platform native GUI library for Rust desktop applications provides a high-energy, cross-platform
-//! GUI abstraction with direct native OS backends (Win32, GTK4, Cocoa).
-//!
-//! # Pure Native Power. Zero Webview Waste.
-//!
-//! - **Zero Nuclear Waste**: Pure native controls (16 MiB RAM vs 300+ MiB Electron process trees).
-//! - **Instant Ignition**: Cold-starts in under 10 ms with sub-millisecond event dispatch.
-//! - **True Native Voltage**: Direct Win32 `HWND`, GTK4 `GtkWidget`, and macOS `NSView` controls.
+//! `native-gui-core` is the backend-independent core of `native-gui`, a
+//! cross-platform GUI library for Rust desktop applications that drives the
+//! operating system's own controls (Win32, GTK4, Cocoa) through pluggable
+//! backends. Applications normally depend on the `native-gui` facade crate.
 //!
 //! The crate exposes:
 //! - a shared widget model (`WidgetKind`, `WidgetSpec`, including `TextArea`, `FileChooserDialog`, `AlertDialog`, and `VulkanCanvas`)
@@ -57,6 +53,7 @@
 //! enables enumeration types/methods and display-change events. The `mock`
 //! feature exposes the embedded test backend and implies `displays`.
 
+#![deny(rustdoc::broken_intra_doc_links)]
 pub mod access;
 pub mod advanced;
 pub mod artprov;
