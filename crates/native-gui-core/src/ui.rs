@@ -1143,6 +1143,22 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedCapability("file_dialog".to_owned()))
     }
 
+    /// Returns the platform handles of a realized top-level window
+    /// (dogfood report #13).
+    ///
+    /// The default reports `UnsupportedCapability("native_window_handle")`,
+    /// so existing backends keep compiling. Backends return an error rather
+    /// than a placeholder when the window is not realized yet.
+    fn native_window_handle(
+        &self,
+        window_id: WidgetId,
+    ) -> GuiResult<crate::window_handle::NativeWindowHandle> {
+        let _ = window_id;
+        Err(GuiError::UnsupportedCapability(
+            "native_window_handle".to_owned(),
+        ))
+    }
+
     /// Enables or disables close-request interception for a window (PA-101f).
     ///
     /// While guarded, an OS close request (the X button, Alt+F4, the system
@@ -2092,6 +2108,46 @@ impl<B: Backend> Ui<B> {
         self.backend.show_file_dialog(token, &request)?;
         self.next_dialog_token = self.next_dialog_token.saturating_add(1);
         Ok(token)
+    }
+
+    /// Returns the platform handles of a top-level window, for interop with
+    /// renderers and native APIs (dogfood report #13).
+    ///
+    /// The window must exist and be realized (shown at least once). Backends
+    /// without support (Mock, TUI, Web, and currently Win32/Cocoa unless they
+    /// implement it) return [`GuiError::UnsupportedCapability`]. See also
+    /// [`Ui::window_handle`] behind the `raw-window-handle` feature.
+    pub fn native_window_handle(
+        &self,
+        window_id: WidgetId,
+    ) -> GuiResult<crate::window_handle::NativeWindowHandle> {
+        let spec = self
+            .widgets
+            .get(&window_id)
+            .ok_or(GuiError::WidgetNotFound(window_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("native_window_handle"));
+        }
+        self.backend.native_window_handle(window_id)
+    }
+
+    /// Returns a `raw-window-handle` 0.6 view of a top-level window that
+    /// implements `HasWindowHandle` and `HasDisplayHandle`.
+    ///
+    /// The result borrows the `Ui`, so the window cannot be removed while it
+    /// is in use. Requires the `raw-window-handle` feature.
+    ///
+    /// ```ignore
+    /// let handle = ui.window_handle(window)?;
+    /// let surface = wgpu_instance.create_surface(handle)?; // any rwh 0.6 consumer
+    /// ```
+    #[cfg(feature = "raw-window-handle")]
+    pub fn window_handle(
+        &self,
+        window_id: WidgetId,
+    ) -> GuiResult<crate::window_handle::UiWindowHandle<'_>> {
+        self.native_window_handle(window_id)
+            .map(crate::window_handle::UiWindowHandle::new)
     }
 
     /// Enables or disables close-request interception for a window (GH-056).
