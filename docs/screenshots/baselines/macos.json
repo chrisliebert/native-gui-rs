@@ -31,9 +31,9 @@
     },
     "apps/gui_drawing_board.png": {
       "height": 1624,
-      "mean_gray": 243.7,
-      "phash": "7307c627f88507d9",
-      "sha256": "e66231bc6d41bb984ae51ff9f81605fbd5d73ec5f8774f52f07d9ed12bc4bd65",
+      "mean_gray": 242.1,
+      "phash": "7384e731f80513f9",
+      "sha256": "5fd173a14240c2b41a3230d71a77c081ac6258060e2e46046fc165ec0386abdc",
       "width": 2240
     },
     "apps/gui_example_browser.png": {
@@ -765,7 +765,7 @@
       "width": 840
     }
   },
-  "generated": "2026-10-24T19:11:22Z",
+  "generated": "2026-10-25T00:35:24Z",
   "generator": "scripts/visual_regression.py",
   "lane": "macos",
   "schema": "native-gui-visual-baselines/1",
