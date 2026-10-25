@@ -337,6 +337,11 @@ pub struct MockBackend {
     /// return value stays `None` - this counter is pure instrumentation for
     /// the layout invalidation-bound tests.
     pub natural_size_probes: AtomicUsize,
+    /// Opt-in deterministic natural sizes (dogfood report #2): when `true`,
+    /// `natural_size` reports a fixed per-kind size (see
+    /// [`MockBackend::mock_natural_size`]) so layouts can be asserted
+    /// headlessly. Off by default, so existing Mock layouts are unchanged.
+    pub natural_sizes: bool,
     /// Fixture anchor index per keyed row widget (`visible_anchor_index`,
     /// DX-009); an absent entry means "no observable scroll position".
     pub scroll_anchors: HashMap<WidgetId, usize>,
@@ -490,6 +495,67 @@ pub struct MockBackend {
 }
 
 impl MockBackend {
+    /// A Mock backend whose leaves report deterministic natural sizes, so
+    /// `Ui::compute_layout` produces realistic, assertable geometry headlessly
+    /// (rows as tall as their tallest control, text-sized buttons, ...).
+    ///
+    /// ```
+    /// use native_gui_core::ui::Ui;
+    /// use native_gui_core::widgets::{ContainerDirection, WidgetKind};
+    /// use native_gui_mock::MockBackend;
+    ///
+    /// let mut ui = Ui::new(MockBackend::with_natural_sizes());
+    /// let window = ui.create(WidgetKind::Window, Some("w")).unwrap();
+    /// let column = ui.create(WidgetKind::Container, None).unwrap();
+    /// ui.set_container_direction(column, ContainerDirection::Vertical).unwrap();
+    /// let row = ui.create(WidgetKind::Container, None).unwrap();
+    /// ui.set_container_direction(row, ContainerDirection::Horizontal).unwrap();
+    /// let ok = ui.create(WidgetKind::Button, Some("OK")).unwrap();
+    /// ui.attach(window, column).unwrap();
+    /// ui.attach(column, row).unwrap();
+    /// ui.attach(row, ok).unwrap();
+    /// ui.set_layout_root(window).unwrap();
+    /// ui.compute_layout(window, 400.0, 300.0).unwrap();
+    /// assert_eq!(ui.layout_rect(row).unwrap().height, 32.0);
+    /// ```
+    pub fn with_natural_sizes() -> Self {
+        Self {
+            natural_sizes: true,
+            ..Self::default()
+        }
+    }
+
+    /// The deterministic natural size Mock reports for `spec` when
+    /// [`MockBackend::natural_sizes`] is on: 8 px per character of text plus
+    /// chrome, and fixed sizes for editors, lists and canvases. Containers
+    /// and windows report `None` (they are measured from their children).
+    pub fn mock_natural_size(spec: &WidgetSpec) -> Option<(i32, i32)> {
+        let chars = spec
+            .text
+            .as_deref()
+            .unwrap_or("")
+            .lines()
+            .map(|line| line.chars().count())
+            .max()
+            .unwrap_or(0) as i32;
+        let text_w = chars * 8;
+        Some(match spec.kind {
+            WidgetKind::Window | WidgetKind::Container | WidgetKind::SplitPane => return None,
+            WidgetKind::Label => (text_w.max(8), 20),
+            WidgetKind::Button => ((text_w + 24).max(64), 32),
+            WidgetKind::Checkbox | WidgetKind::RadioButton => (text_w + 24, 24),
+            WidgetKind::TextInput => (160, 32),
+            WidgetKind::TextArea | WidgetKind::RichText => (240, 96),
+            WidgetKind::ComboBox => (120, 32),
+            WidgetKind::Slider | WidgetKind::ProgressBar => (160, 24),
+            WidgetKind::SpinBox => (96, 32),
+            WidgetKind::DataGrid | WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView => {
+                (240, 160)
+            }
+            _ => (100, 32),
+        })
+    }
+
     fn default_image_resource_capabilities() -> ImageResourceCapabilities {
         ImageResourceCapabilities {
             rgba: true,
@@ -2836,9 +2902,12 @@ impl Backend for MockBackend {
         Ok(())
     }
 
-    fn natural_size(&self, _widget_id: WidgetId) -> Option<(i32, i32)> {
+    fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         self.natural_size_probes.fetch_add(1, Ordering::Relaxed);
-        None
+        if !self.natural_sizes {
+            return None;
+        }
+        self.created.get(&widget_id).and_then(Self::mock_natural_size)
     }
 
     fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
