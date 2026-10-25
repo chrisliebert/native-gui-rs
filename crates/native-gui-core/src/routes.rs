@@ -230,6 +230,7 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::CalendarMonthChanged { widget_id, .. } => Some(*widget_id),
         UiEvent::MenuItemSelected { .. }
         | UiEvent::DialogResponse { .. }
+        | UiEvent::FileDialogResponse { .. }
         | UiEvent::DragCancelled { .. }
         | UiEvent::TimerFired { .. }
         | UiEvent::ThemeChanged { .. }
