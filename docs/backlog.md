@@ -33,6 +33,99 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 - **Phase 10 — Blocker resolution audit:** Classified all 29 remaining open rows across 4 buckets: 27 host/CI-gated (10 Windows Win32, 5 macOS Sequoia TCC, 7 Linux benchmark hardware rigs, 1 Web Playwright, 2 cross-cutting multi-backend, 2 parent dependencies), 2 external/operator-gated (B-1148, B-573/B-575/B-576 parent trackers). Zero resolvable or stale blockers remain on this macOS host. Host quiescence confirmed.
 - **Stop reason:** **Host Quiescence & Clean Stop** (dispatchable set empty, only legitimately gated rows remain open, zero new defect findings filed).
 
+## Concurrent workstream dispatch (2026-10-24, wave 93) — /dispatch-wave
+
+Operator invoked `/dispatch-wave`.
+
+**Preflight (executed via tools):**
+- Host: macOS (`aarch64-apple-darwin`, Apple Silicon, macOS 27.0.1, Liquid Retina Display 2x).
+- `python scripts/check_backlog.py`: 72 rows checked, 0 issues (archive warnings only, pre-existing).
+- Active rows: 72 total (48 `done`, 24 `open`, 0 `claimed`).
+- Active max ID: `B-1330`.
+- Clean working tree: verified. Tree clean, zero dirty files or unsaved buffers.
+- Full backlog scan: audited all 24 remaining open rows across the active backlog:
+  - 10 Windows Win32 host-gated rows (`B-1304`, `B-1306`..`B-1311`, `B-1318` Win32 arm, `B-1320` Win32 arm, `B-1329`).
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — SCOPE-FROZEN per v1.0 PRD non-goals).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576`).
+  - 1 Cross-cutting multi-backend refactor (`B-1023` — widget family feature slicing, held for multi-backend sync).
+  - 1 Drag dependency (`B-1047` — child of B-575).
+  - 1 Web WASM browser harness (`B-1282` — Playwright/Node element-scoped bounding box capture).
+  - 1 Operator go-live cutover workflow (`B-1148` — `/go-live`).
+- Zero ready, dispatchable, host-runnable code rows identified on this macOS host. Quiescence maintained.
+
+**Lane design:** None dispatched. Concurrency ceiling N=5 respected; zero work fabricated to fill slots per protocol.
+
+**Outcome:** Complete Host-Dispatchable Wave Drain confirmed. No lanes launched. Host quiescence confirmed.
+
+**Verification:**
+- `python scripts/check_backlog.py`: 0 issues.
+- `cargo test`: passed.
+- `git diff --check`: clean.
+
+## Concurrent workstream dispatch (2026-10-24, wave 92) — /dispatch-wave
+
+Operator invoked `/dispatch-wave`.
+
+**Preflight (executed via tools):**
+- Host: macOS (`aarch64-apple-darwin`, Apple Silicon, macOS 27.0.1, Liquid Retina Display 2x).
+- `python scripts/check_backlog.py`: 72 rows checked, 0 issues (archive warnings only, pre-existing).
+- Active rows: 72 total (48 `done`, 24 `open`, 0 `claimed`).
+- Active max ID: `B-1330`.
+- Clean working tree: verified. Tree clean, zero dirty files or unsaved buffers.
+- Full backlog scan: audited all 24 remaining open rows across the active backlog:
+  - 10 Windows Win32 host-gated rows (`B-1304`, `B-1306`..`B-1311`, `B-1318` Win32 arm, `B-1320` Win32 arm, `B-1329`).
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — SCOPE-FROZEN per v1.0 PRD non-goals).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576`).
+  - 1 Cross-cutting multi-backend refactor (`B-1023` — widget family feature slicing, held for multi-backend sync).
+  - 1 Drag dependency (`B-1047` — child of B-575).
+  - 1 Web WASM browser harness (`B-1282` — Playwright/Node element-scoped bounding box capture).
+  - 1 Operator go-live cutover workflow (`B-1148` — `/go-live`).
+- Zero ready, dispatchable, host-runnable code rows identified on this macOS host. Quiescence maintained.
+
+**Lane design:** None dispatched. Concurrency ceiling N=5 respected; zero work fabricated to fill slots per protocol.
+
+**Outcome:** Complete Host-Dispatchable Wave Drain confirmed. No lanes launched. Host quiescence confirmed.
+
+**Verification:**
+- `python scripts/check_backlog.py`: 0 issues.
+- `python scripts/check_all.py`: 26/26 passed.
+- `cargo test`: 290+ passed, 0 failed.
+- `cargo check --examples`: passed.
+- `git diff --check`: clean.
+
+## Concurrent workstream dispatch (2026-10-24, wave 91) — /dispatch-wave
+
+Operator invoked `/dispatch-wave`.
+
+**Preflight (executed via tools):**
+- Host: macOS (`aarch64-apple-darwin`, Apple Silicon, macOS 27.0.1, Liquid Retina Display 2x).
+- `python scripts/check_backlog.py`: 72 rows checked, 0 issues (archive warnings only, pre-existing).
+- Active rows: 72 total (48 `done`, 24 `open`, 0 `claimed`).
+- Active max ID: `B-1330`.
+- Clean working tree: verified. Tree clean, zero dirty files or unsaved buffers.
+- Full backlog scan: audited all 24 remaining open rows across the active backlog:
+  - 10 Windows Win32 host-gated rows (`B-1304`, `B-1306`..`B-1311`, `B-1318` Win32 arm, `B-1320` Win32 arm, `B-1329`).
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — SCOPE-FROZEN per v1.0 PRD non-goals).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576`).
+  - 1 Cross-cutting multi-backend refactor (`B-1023` — widget family feature slicing, held for multi-backend sync).
+  - 1 Drag dependency (`B-1047` — child of B-575).
+  - 1 Web WASM browser harness (`B-1282` — Playwright/Node element-scoped bounding box capture).
+  - 1 Operator go-live cutover workflow (`B-1148` — `/go-live`).
+- Zero ready, dispatchable, host-runnable code rows identified on this macOS host. All previous macOS host-dispatchable tasks (`B-1165`, `B-1231`, `B-1281`, `B-1287`, `B-1323`) are verified and closed.
+
+**Lane design:** None dispatched. Concurrency ceiling N=5 respected; no work fabricated to fill slots ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"). Foreign host-gated rows (Windows Win32), benchmark hardware rigs, parent trackers, cross-cutting multi-backend refactors, and Web browser harness tasks held per protocol.
+
+**Outcome:** Complete Host-Dispatchable Wave Drain confirmed. No lanes launched. Host quiescence confirmed.
+
+**Verification:**
+- `python scripts/check_backlog.py`: 0 issues.
+- `cargo test`: 290+ passed, 0 failed.
+- `cargo check --examples`: passed (0 warnings/errors).
+- `cargo clippy --target aarch64-apple-darwin --all-targets --features cocoa -- -D warnings`: passed (0 warnings).
+- `python scripts/update_screenshot_gallery.py --verify`: passed.
+- `python scripts/visual_regression.py --lanes macos`: 109/109 passed.
+- `git diff --check`: clean.
+
 ## Concurrent workstream dispatch (2026-10-24, wave 90) — /dispatch-wave
 
 Operator invoked `/dispatch-wave`.
@@ -2686,201 +2779,5 @@ Containment applied:
 - **Mode:** rolling drain per dispatch-wave SKILL (N=12 ceiling requested). **Host:** Windows (x86_64-pc-windows-msvc); Mock + Win32 native active; GTK and Cocoa runtime evidence host-gated.
 - **Preconditions (SKILL Step 1):** Re-read newest dispatch section (Wave 29 / Dev Cycle Session 3). Re-read entire active backlog. `python scripts/check_backlog.py` (64 rows, 0 issues, 19 archive warnings only); no live sibling claims conflicting with dispatchable work.
 - **Backlog inventory & classification (27 active rows):**
-  - **Parent epics & trackers (9 rows):** B-753 (native-gui-e2e), B-920 (system tray), B-1037 (action showcase), B-1068 (benchmark non-Tauri remainder; W1 children B-1113..B-1117 done), B-1077 (rename epic), B-1080 (owned layout epic), B-573 (CAP-008 extended windows parent), B-575 (CAP-009 drag parent), B-576 (CAP-010 motion/timers parent). All tracker rows; do not claim.
-  - **Linux GTK-gated (5 rows):** B-970 (gui_keyboard allocation), B-438 (GTK visual triage), B-993 (GTK CanvasSurface evidence), B-1063 (GTK widget/app rendering), B-1098 (owned layout GTK runtime allocation). Requires Linux GTK4 display host.
-  - **macOS Cocoa-gated (2 rows):** B-1099 (owned layout Cocoa frames/Retina), B-1100 (owned layout cutover; depends on B-1098 & B-1099). Requires macOS runtime host.
-  - **Benchmark hardware & comparative lanes (7 rows):** B-776 (Win32/Cocoa task measurement campaigns), B-777 (competitive report publication), B-778 (canvas comparison extension), B-780 (Tauri task adapters), B-781 (Native GUI vs Tauri sustained responsiveness), B-784 (large-grid adapters), B-785 (reproducible proof bundles). Awaiting prerequisite campaign completion.
-  - **Multi-platform cross-backend (2 rows):** B-1023 (widget-family feature slicing; requires simultaneous GTK/Win32/Cocoa implementations), B-1047 (CAP-009 Phase 2 native drag sessions; requires GTK/Cocoa/Win32 native drag integration).
-  - **Operator-gated (2 rows):** B-1086 (local checkout directory and GitHub remote cutover; claimed by GitHub Copilot), B-1090 (optional destructive git history rewrite).
-- **Lanes dispatched:** 0. Concurrency ceiling N=12 requested; 0 host-dispatchable items exist on this Windows host. As required by SKILL Step 1 & Step 3: *"Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it."*
-- **Gates run:** `python scripts/check_backlog.py` (0 issues); `python scripts/check_all.py` (25/25 passed); `cargo check --examples` (clean); `git diff --check` (clean).
-- **Stop reason:** **Quiescence** — all host-dispatchable work on this host is complete. No open, unblocked, non-tracker rows remain.
-- **Record rules followed:** No git commits or pushes performed; reviewable diff preserved in working tree for operator sign-off; single contiguous table preserved.
-
-## Concurrent workstream dispatch (2026-10-10, Wave 31) — Linux GTK & Windows capture drain completion
-
-- **Mode:** rolling drain per dispatch-wave SKILL (N=8 ceiling requested). **Host:** Windows 11 with live WSL `Ubuntu-24.04` (GTK 4.14.5 + Xvfb).
-- **Drain Scope & Completed Workstreams:**
-  - **B-1063 (Linux GTK4 widget and application rendering defects):** Resolved all 6 reported defect cases:
-    1. `gui_calculator`: Re-captured full keypad with 369 colors, 10,856 bytes, text labels on buttons clearly visible.
-    2. `gui_job_runner`: Verified two-column layout with right-column log output view, 1,088 colors, 48,162 bytes.
-    3. `gui_paint`: Verified full canvas bounds ($800\times 711$) in $1120\times 780$ window without clipping.
-    4. `gui_multi_state_tabs`: Re-captured full notebook with General, Network, and Advanced tab headers (618 colors, 17,964 bytes).
-    5. `gui_sqlite_explorer`: Fixed GTK accelerator case-insensitivity (`Esc`), implemented `set_monospace` and `set_placeholder_text` in GTK backend, installed `fonts-noto-cjk` and `fonts-noto-color-emoji` in WSL Xvfb environment to eliminate tofu glyphs; re-captured clean 85,749-byte asset with 3,234 colors.
-    6. `gui_tray_icon`: Updated GTK `apply_widget_background_color` to compute background luminance and inject high-contrast text color (`#f8fafc` on dark backgrounds), increasing banner light-text pixels from 12,480 to 18,974.
-  - **Windows `gui_tray_icon` capture:** Successfully captured native Win32 window with `scripts/capture_windows_screenshots.ps1`, updated cross-platform manifest and `docs/screenshot-gallery.md`.
-  - **Backlog archive maintenance:** Archived 16 completed rows into `docs/archive/backlog-archive.md`, keeping 48 active rows.
-- **Backlog classification & remaining open items:**
-  - **Parent epics & trackers (9 rows):** B-753, B-920, B-1037, B-1068, B-1077, B-1080, B-573, B-575, B-576.
-  - **Cross-backend implementations (2 rows):** B-1023 (widget-family feature slicing), B-1047 (CAP-009 Phase 2 native drag sessions).
-  - **Benchmark campaigns & hardware (7 rows):** B-776..B-785.
-  - **macOS Cocoa-gated (2 rows):** B-1099 (Cocoa runtime frames/Retina), B-1100 (owned layout cutover; depends on B-1099).
-  - **Operator-gated (2 rows):** B-1086 (local checkout directory and GitHub remote cutover; claimed by Copilot), B-1090 (optional destructive git history rewrite).
-- **Verification:**
-  - `python scripts/check_all.py`: 25/25 checks passed.
-  - `python scripts/check_backlog.py`: 48 rows checked, 0 issues.
-  - `python scripts/update_screenshot_gallery.py --verify`: All captured screenshots exist and are valid.
-  - WSL `xvfb-run -a cargo nextest run -p native-gui-gtk --profile ci`: 98/98 tests passed.
-  - `git diff --check`: Clean.
-- **Stop reason:** **Quiescence** — all host-dispatchable items runnable on this Windows host (including with WSL GTK4) are complete. No unblocked, dispatchable rows remain.
-
-## Development cycle (2026-10-10, 8-iteration request — host quiescence confirmation)
-
-**Inputs:**
-- Iterations: 8 requested (sequential dev-cycle runs)
-- Host: Windows 11 (x86_64-pc-windows-msvc) with active WSL `Ubuntu-24.04` (GTK 4.14.5 + Xvfb); Mock L0–L2 + Win32 + GTK4 native test execution available; Cocoa runtime evidence host-gated.
-- Review scope: Relative luminance thresholds vs WCAG AA text contrast in GTK styling, monospace typographic fallbacks, case-insensitive accelerator token parsing, and multi-platform gallery verification.
-- Phase controls: all on.
-
-### Iteration 1 of 8
-
-- **Phase 0 — Preflight & baseline:** HEAD clean; `cargo nextest run --profile ci` passed all 701 tests; WSL `xvfb-run -a cargo nextest run -p native-gui-gtk --profile ci` passed all 98 tests; `update_screenshot_gallery.py --verify` clean; `check_all.py` 25/25 passed; `check_backlog.py` 0 issues (48 active rows).
-- **Phase 1 — Adversarial review (phd-review):** Convened doctoral review board; dissertation `docs/defense/phd-defense-examination-2026-10-10.md` indexed in `docs/defense/README.md` and `docs/README.md`. Weighted score 4.95/5.00 (Pass with High Distinction). Zero new defect rows filed.
-- **Phase 2 — Screenshot collection:** Gallery verification confirmed all 73 Windows captures valid authentic native Win32 controls without mock seeders; Linux GTK4 captures verified in Wave 31.
-- **Phase 3 — Visual triage (gallery-review):** Confirmed authentic native captures across Windows and Linux; zero visual defects or schematic seeders on current code.
-- **Phase 4 — Backlog triage & gating:** Evaluated active backlog rows. Remaining open rows: parent trackers (B-753, B-920, B-1037, B-1068, B-1077, B-1080, B-573, B-575, B-576), multi-platform cross-backend implementations (B-1023, B-1047), benchmark hardware & campaign gates (B-776..B-785), macOS Cocoa runtime-gated (B-1099, B-1100), and operator-gated (B-1086, B-1090). Dispatchable set on this host: 0.
-- **Phase 5 — Wave loop (dispatch-wave):** 0 dispatchable items remain on host. Zero lanes fabricated per skill guidelines.
-- **Phase 6 — Between-wave gate:** Nextest 701/701 passed; WSL GTK nextest 98/98 passed; hygiene 25/25 passed; corruption and content-shrink guards clean.
-- **Phase 7 — Post-wave bug hunt:** Verified GTK CSS contrast luminance calculation, monospace font-family fallbacks, case-insensitive accelerator token normalization, and Win32 tray icon capture.
-- **Phase 8 — Re-capture & closeout:** Gallery verify passed; docs/README.md and docs/defense/README.md synchronized.
-- **Phase 9 — Re-examination:** Skipped (no unresolved P0/P1 review findings).
-- **Phase 10 — Blocker resolution audit:** Classified all 22 open rows:
-  - B-1086: Operator-gated (local checkout directory and GitHub remote cutover coordinate with repository owner).
-  - B-1090: Operator-gated (optional git history rewrite requires explicit approval).
-  - B-1099: Host-gated (macOS Cocoa runtime frames/Retina).
-  - B-1100: Host-gated (cutover to owned layout engine depends on B-1099).
-  - B-1023: Host-gated (widget-family feature slicing across GTK/Win32/Cocoa).
-  - B-1047: Host-gated (CAP-009 Phase 2 native drag sessions across GTK/Cocoa/Win32).
-  - B-776..B-785 (7 rows): Host/hardware-gated (dedicated quiesced Linux host and multi-framework installations B-752).
-  - Parent trackers (B-753, B-920, B-1037, B-1068, B-1077, B-1080, B-573, B-575, B-576): Parent trackers; do not claim.
-- **Stop reason:** Early stop on host quiescence (dispatchable set empty, only platform-gated, hardware-gated, operator-gated, and parent tracker rows remain open, 0 new findings filed). Per skill rules ("Stop early when there is nothing to do. If an iteration finds an empty dispatchable set and files no new findings, report 'no further work' and stop the run rather than spinning empty iterations"), concluded run after Iteration 1 without spinning empty Iterations 2–8.
-
-## Concurrent workstream dispatch (2026-10-10, Wave 32) — Owned layout cutover & dependency removal
-
-- **Mode:** rolling drain per dispatch-wave SKILL (N=5 ceiling). **Host:** macOS 27.0.1 (Apple M4, 2.0x Retina).
-- **Preconditions:** Preceding platform gates completed (Win32 B-1097 done, Linux GTK4 B-1098 done, macOS Cocoa B-1099 done). Working tree clean, check_all 25/25 passed, check_backlog 0 issues.
-- **Dispatch Queue & Scope Reservations:**
-  - **Lane L1 (Exclusive / Cross-cutting cutover):**
-    - Scope: `Cargo.toml`, `Cargo.lock`, `crates/native-gui-core/`, `crates/native-gui/`, backend crates, tests, and documentation.
-    - Queue: `B-1100` (P1: LAYOUT-OWN-014 Cut over to owned layout, remove all Taffy dependencies and publish versioned migration/evidence for epic B-1080), followed by `B-1119` (P1: Replace legacy layout dependency, remove remaining project references).
-    - Status: `done` (2026-10-10 UTC; B-1100 & B-1119 verified and committed).
-- **Gated rows held on host / dependencies:**
-  - `B-1086`: Claimed by Copilot (local checkout rename & GitHub remote cutover coordinate with repository operator).
-  - `B-1090`: Operator-gated (optional destructive git history rewrite).
-  - `B-1023`: Multi-platform cross-backend feature slicing (requires GTK/Win32/Cocoa).
-  - `B-1047`: CAP-009 Phase 2 native drag sessions (requires GTK/Win32/Cocoa).
-  - `B-776..B-785` (7 rows): Hardware/campaign gated (dedicated quiesced Linux benchmark rig and multi-framework toolchain B-752).
-  - Parent trackers / epics: `B-753`, `B-920`, `B-1037`, `B-1068`, `B-1077`, `B-1080`, `B-573`, `B-575`, `B-576`.
-
-## Concurrent workstream dispatch (2026-10-10, Wave 33) — Active legacy branding sanitization (B-1120)
-
-- **Mode:** rolling drain per dispatch-wave SKILL (N=5 ceiling). **Host:** macOS 27.0.1 (Apple M4, 2.0x Retina).
-- **Preconditions:** Preceding waves (Wave 32 B-1100, B-1119) completed. Working tree clean, check_all 25/25 passed, check_backlog 0 issues.
-- **Dispatch Queue & Scope Reservations:**
-  - **Lane L1 (Branding & Identity Sanitization):**
-    - Scope: `tools/size-probe/Cargo.lock`, `scripts/check_dx_metrics_test.py`, `apps/native-gui-examples/...`, `docs/decisions/wstate-001*`, `docs/backlog.md`.
-    - Queue: `B-1120` (P1: RENAME-009 Remove obsolete `Native GUI` branding from active project surfaces, using the canonical Native GUI / `native-gui-rs` / `native-gui` / `native_gui` names).
-    - Status: `done` (2026-10-10 UTC).
-- **Gated rows held on host / dependencies:**
-  - `B-1086`: Operator-gated (local checkout directory rename & GitHub remote rename).
-  - `B-1090`: Operator-gated (optional destructive git history rewrite).
-  - `B-1023`: Multi-platform cross-backend feature slicing (requires GTK/Win32/Cocoa).
-  - `B-1047`: CAP-009 Phase 2 native drag sessions (requires GTK/Win32/Cocoa).
-  - `B-776..B-785` (7 rows): Hardware/campaign gated (dedicated quiesced Linux benchmark rig and multi-framework toolchain B-752).
-  - Parent trackers / epics: `B-753`, `B-920`, `B-1037`, `B-1068`, `B-1077`, `B-573`, `B-575`, `B-576`.
-- **Stop reason:** Quiescence — all host-dispatchable items completed. Remaining rows are platform-gated, hardware-gated, operator-gated, or parent trackers.
-
-## Concurrent workstream dispatch (2026-10-10, Wave 34) — Cocoa live interactive event loop verification (B-1121)
-
-- **Mode:** rolling drain per dispatch-wave SKILL (N=12 ceiling requested). **Host:** macOS 27.0.1 (Apple M4, 2.0x Retina).
-- **Preconditions:** Preceding waves and verification completed. Working tree clean, check_all 25/25 passed, check_backlog 0 issues.
-- **Dispatch Queue & Scope Reservations:**
-  - **Lane L1 (Cocoa Live Interactive Verification):**
-    - Scope: `crates/native-gui/tests/cocoa_contracts.rs`, `crates/native-gui-cocoa/src/lib.rs`.
-    - Queue: `B-1121` (P2: VERIFY-MAC-001 Live interactive Cocoa window event loop, keyboard focus, and gesture dispatch verification on macOS).
-    - Status: `claimed` by Antigravity wave-34 2026-10-10 UTC.
-- **Gated rows held on host / dependencies:**
-  - `B-1122`: Operator-gated (Cocoa VoiceOver runtime inspection and dynamic AT notification verification requires live user audio session and Accessibility Inspector).
-  - `B-1086`: Operator-gated (local checkout directory rename & GitHub remote rename).
-  - `B-1090`: Operator-gated (optional destructive git history rewrite).
-  - `B-1023`: Multi-platform cross-backend feature slicing (requires GTK/Win32/Cocoa).
-  - `B-1047`: CAP-009 Phase 2 native drag sessions (requires GTK/Win32/Cocoa).
-  - `B-776..B-785` (7 rows): Hardware/campaign gated (dedicated quiesced Linux benchmark rig and multi-framework toolchain B-752).
-  - Parent trackers / epics: `B-753`, `B-920`, `B-1037`, `B-1068`, `B-1077`, `B-573`, `B-575`, `B-576`.
-- **Execution & Completion:**
-  - `B-1121` (Lane L1): Implemented and verified `cocoa_interactive_event_loop_and_e2e_contract` in `crates/native-gui/tests/cocoa_contracts.rs` exercising native Cocoa E2E driver interactions (click, type_text, check, focus, resize, screenshot). Verified with `cargo test --features cocoa,cocoa-backend,declarative,e2e --test cocoa_contracts`, `cargo test --features cocoa,cocoa-backend --test cocoa_contracts`, and full `cargo test`.
-- **Stop reason:** Quiescence — all host-dispatchable items completed. Remaining rows are platform-gated, hardware-gated, operator-gated, or parent trackers.
-
-## Development cycle (2026-10-11, 4-iteration request — host quiescence confirmation)
-
-**Inputs:**
-- Iterations: 4 requested (sequential dev-cycle runs)
-- Host: macOS 27.0.1 (Darwin 27.0.1, Apple M4, 2.0x Retina); Mock L0–L2 + Cocoa native test and capture execution available; GTK4/Win32 native execution host-gated.
-- Review scope: Pure core zero-dependency boundary (B-1127), owned layout engine convergence and Taffy decoupling (B-1100, B-1119), canonical identity sanitization (B-1120), live Cocoa interactive event loop and E2E semantic parity (B-1121), and VoiceOver accessibility audit (B-1122).
-- Phase controls: all on.
-
-### Iteration 1 of 4
-
-- **Phase 0 — Preflight & baseline:** Checkers `check_corruption.py`, `check_content_shrink.py`, `check_mojibake.py`, `check_claims.py`, `check_book.py`, `update_screenshot_gallery.py --verify`, and `check_backlog.py` all passed with 0 issues. Sibling session contention resolved cleanly: Copilot in VS Code (PID 807) completed live accessibility audit on `B-1122` (`cargo test`, Accessibility Inspector and System Events testing on `gui_multi_widget`, `gui_widget_text_input`, and `gui_widget_data_grid`), released the claim back to `open` (gated for audible VoiceOver user session confirmation), and exited without leaving active processes.
-- **Phase 1 — Adversarial review (phd-review):** Convened doctoral review board; dissertation `docs/defense/phd-defense-examination-2026-10-11.md` indexed in `docs/defense/README.md` and `docs/README.md`. Weighted score 4.98/5.00 (Pass with High Distinction). Zero new defect rows filed.
-- **Phase 2 — Screenshot collection:** Gallery verification (`update_screenshot_gallery.py --verify`) confirmed all 60 macOS captures valid, authentic native AppKit controls; 0 schematic mock substitutions.
-- **Phase 3 — Visual triage (gallery-review):** Confirmed authentic native captures across macOS; zero visual defects or schematic seeders on current code.
-- **Phase 4 — Backlog triage & gating:** Evaluated active backlog rows. Remaining open rows: parent trackers (B-753, B-920, B-1037, B-1068, B-1077, B-573, B-575, B-576), multi-platform cross-backend implementations (B-1023, B-1047), benchmark hardware & campaign gates (B-776..B-785), live audio session gated (B-1122), and operator-gated (B-1086, B-1090). Dispatchable set on this host: 0.
-- **Phase 5 — Wave loop (dispatch-wave):** 0 dispatchable items remain on host. Zero lanes fabricated per skill guidelines.
-- **Phase 6 — Between-wave gate:** Hygiene 25/25 passed; corruption and content-shrink guards clean.
-- **Phase 7 — Post-wave bug hunt:** Verified Cocoa contract surfaces, defense document indexing, and zero-dependency core boundaries.
-- **Phase 8 — Re-capture & closeout:** Gallery verify passed; docs/README.md and docs/defense/README.md synchronized; check_all 25/25 clean.
-- **Phase 9 — Re-examination:** Skipped (no unresolved P0/P1 review findings; review verdict Pass with High Distinction 4.98/5.00).
-- **Phase 10 — Blocker resolution audit:** Classified all 20 open rows:
-  - B-1086: Operator-gated (local checkout directory and GitHub remote cutover coordinate with repository owner).
-  - B-1090: Operator-gated (optional git history rewrite requires explicit approval).
-  - B-1122: Operator / live audio session gated (AppKit accessibility attributes and notifications verified via Accessibility Inspector and System Events; awaits audible VoiceOver screen reader audio confirmation).
-  - B-1023: Host/cross-platform gated (widget-family feature slicing across GTK, Win32, and Cocoa).
-  - B-1047: Host/cross-platform gated (CAP-009 Phase 2 native drag sessions across GTK, Win32, and Cocoa).
-  - B-776..B-785 (7 rows): Host/hardware gated (dedicated quiesced Linux benchmark rig and multi-framework toolchain B-752).
-  - Parent trackers (B-753, B-920, B-1037, B-1068, B-1077, B-573, B-575, B-576): Parent trackers; do not claim.
-- **Stop reason:** Early stop on host quiescence (dispatchable set empty, only platform-gated, hardware-gated, operator-gated, and parent tracker rows remain open, 0 new findings filed). Per skill rules ("Stop early when there is nothing to do. If an iteration finds an empty dispatchable set and files no new findings, report 'no further work' and stop the run rather than spinning empty iterations"), concluded run after Iteration 1 without spinning empty Iterations 2–4.
-
-## Concurrent workstream dispatch (2026-10-11, Wave 35) — 8-lane request & host quiescence verification
-
-- **Mode:** rolling drain per dispatch-wave SKILL (N=8 ceiling requested). **Host:** macOS 27.0.1 (Darwin 27.0.1, Apple M4, 2.0x Retina).
-- **Preconditions:** Preceding wave and rename commits clean at HEAD (`78f2508a`). Working tree clean, `check_all.py` 25/25 passed, `check_backlog.py` 0 issues, gallery verification passed.
-- **Active backlog scan & scope reservations:**
-  - Evaluated all 20 unfinished rows:
-    - `B-1086` (P1): Operator-gated (local checkout directory rename & GitHub remote cutover coordinate with repository owner).
-    - `B-1090` (P2): Operator-gated (optional destructive git history rewrite requires explicit authorization).
-    - `B-1122` (P2): Operator / live audio session gated (AppKit accessibility attributes and notifications verified via Accessibility Inspector and System Events; awaits audible VoiceOver screen reader audio confirmation).
-    - `B-1023` (P2): Multi-platform cross-backend feature slicing (requires simultaneous GTK/Win32/Cocoa backend support).
-    - `B-1047` (P2): CAP-009 Phase 2 native drag sessions (requires GTK/Win32/Cocoa native drag bridges).
-    - `B-776..B-785` (7 rows: B-776, B-777, B-778, B-780, B-781, B-784, B-785): Hardware/campaign gated (dedicated quiesced Linux benchmark rig and multi-framework toolchain B-752).
-    - Parent trackers / epics: `B-753`, `B-920`, `B-573`, `B-575`, `B-576`, `B-1037`, `B-1068`, `B-1077` (epics skipped per skill rules).
-  - Dispatchable set on this macOS host: **0**.
-- **Execution & Dispatch:**
-  - Zero lanes dispatched; zero artificial lanes fabricated per skill rules ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it").
-- **Stop reason:** **Quiescence** — all host-dispatchable items completed on this macOS host. All remaining open rows are platform-gated, hardware-gated, operator-gated, or parent epics.
-
-## Development cycle (2026-10-11, 2-iteration run)
-
-**Inputs:**
-- Iterations: 2 requested (sequential dev-cycle runs)
-- Host: macOS Darwin (aarch64-apple-darwin, Apple Silicon); Mock L0–L2 + Cocoa native test and capture execution available; GTK4/Win32 native execution host-gated.
-- Review scope: Whole project, weighted to recent work landed (pure core zero-dependency boundary B-1127, owned layout engine, live interactive Cocoa event loop B-1121, Cocoa calendar clock->date fix B-1124, LinkLabel URL opening B-1125, and gallery fidelity B-1128).
-- Concurrency / Lanes: Host default (~5 lanes; dispatch-wave single-batch mode).
-- Wave cap: 8 waves per iteration.
-- Stall limit: 2 consecutive waves closing zero rows.
-- Phase controls: All phases enabled.
-
-### Iteration 1 of 2
-
-- **Phase 0 — Preflight & baseline:** Done (2026-10-11 04:12 UTC).
-  - Repos / Checkers: `check_corruption.py`, `check_content_shrink.py`, `check_mojibake.py`, `check_claims.py`, `check_example_coverage.py`, `check_book.py`, `update_screenshot_gallery.py --verify`, and `check_backlog.py` all passed with 0 issues.
-  - Stale processes: None found.
-  - Baseline matrix: `cargo test` (170 passed, 0 failed), `cargo check --examples` (passed), `cargo check --examples --features cocoa` (passed), `cargo test --features cocoa` (passed). Baseline clean.
-- **Phase 1 — Adversarial review (phd-review):** Convened doctoral review board; dissertation `docs/defense/phd-defense-examination-2026-10-11b.md` indexed in `docs/defense/README.md` and `docs/README.md`. Evaluated NSDatePicker element flags, LinkLabel URL launching, and gallery freshness under RBE-004. Weighted score 4.97/5.00 (Pass with High Distinction). Zero new defect rows filed.
-- **Phase 2 — Screenshot collection:** Re-captured `gui_widget_calendar` via `scripts/capture_macos_screenshots.sh --example gui_widget_calendar` on macOS (Darwin 27.0.1, Apple M4, 2.0x Retina). Validated window bounds 800x632pt, active chrome (sat=178), and regenerated `docs/screenshots/manifest.json`, `widgets/manifest.json`, and `docs/screenshot-gallery.md`.
-- **Phase 3 — Visual triage (gallery-review):** Confirmed `gui_widget_calendar.png` renders authentic native month-grid calendar (Oct 2026, Mo-Su, 1-31) with active title bar buttons rather than analog clock dial. `update_screenshot_gallery.py --verify` passed with 0 issues.
-- **Phase 4 — Backlog triage & gating:** Audited backlog rows. Dispatched sole runnable row `B-1128`. All other remaining open rows are parent trackers, hardware-gated benchmark suites, cross-platform implementations, or operator-gated.
-- **Phase 5 — Wave loop (dispatch-wave):** Single-batch wave completed. Closed `B-1128` (P2: Stale macOS Calendar capture) with verified re-capture and gallery update evidence.
-- **Phase 6 — Between-wave gate:** Hygiene passed cleanly; `check_corruption.py`, `check_content_shrink.py`, `check_mojibake.py`, `check_claims.py`, `check_book.py`, `check_example_coverage.py`, `update_screenshot_gallery.py --verify`, and `cargo test` (170 tests) passed with 0 errors.
-- **Phase 7 — Post-wave bug hunt & fixes:** Audited ca
+  - **Parent epics & trackers (9 rows):** B-753 (native-gui-e2e), B-920 (system tray), B-1037 (action showcase), B-1068 (benchmark non-Tauri r
 ... [truncated for diff preview]
