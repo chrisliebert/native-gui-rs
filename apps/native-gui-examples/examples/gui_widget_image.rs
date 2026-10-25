@@ -51,6 +51,9 @@ fn main() {
     ui.attach(container, image).expect("attach image");
     ui.set_image_source(image, IMAGE_SOURCE)
         .expect("set image source");
+    ui.set_min_size(image, 320, 200).expect("min size");
+    ui.set_layout_root(window).expect("layout root");
+    ui.set_size(window, 380, 260).expect("set window size");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }
