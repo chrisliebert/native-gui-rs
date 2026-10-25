@@ -591,29 +591,60 @@ unsafe fn measure_text(hwnd: HWND, text: &str) -> Option<(i32, i32)> {
         } else {
             HGDIOBJ::default()
         };
-        let mut size = SIZE::default();
-        let wide: Vec<u16> = text.encode_utf16().collect();
-        let measured = GetTextExtentPoint32W(hdc, &wide, &mut size);
+        let result = if text.contains('\n') {
+            let mut sample_size = SIZE::default();
+            let sample_wide: [u16; 1] = [b'A' as u16];
+            let _ = GetTextExtentPoint32W(hdc, &sample_wide, &mut sample_size);
+            let default_line_height = sample_size.cy.max(1);
+
+            let mut max_width = 0i32;
+            let mut total_height = 0i32;
+            let mut any_measured = false;
+
+            for line in text.split('\n') {
+                let trimmed = line.strip_suffix('\r').unwrap_or(line);
+                let wide: Vec<u16> = trimmed.encode_utf16().collect();
+                let mut size = SIZE::default();
+                let measured = GetTextExtentPoint32W(hdc, &wide, &mut size);
+                if measured.as_bool() {
+                    any_measured = true;
+                    max_width = max_width.max(size.cx);
+                    total_height += if size.cy > 0 { size.cy } else { default_line_height };
+                } else {
+                    total_height += default_line_height;
+                }
+            }
+            if any_measured && (max_width > 0 || total_height > 0) {
+                Some((max_width, total_height))
+            } else {
+                None
+            }
+        } else {
+            let mut size = SIZE::default();
+            let wide: Vec<u16> = text.encode_utf16().collect();
+            let measured = GetTextExtentPoint32W(hdc, &wide, &mut size);
+            if measured.as_bool() && size.cx > 0 {
+                Some((size.cx, size.cy))
+            } else {
+                None
+            }
+        };
         if !previous.0.is_null() {
             let _ = SelectObject(hdc, previous);
         }
         let _ = ReleaseDC(Some(hwnd), hdc);
-        if measured.as_bool() && size.cx > 0 {
-            Some((size.cx, size.cy))
-        } else {
-            None
-        }
+        result
     }
 }
 
-fn label_static_style_bits(alignment: LabelAlignment, wrap: LabelWrap) -> u32 {
+fn label_static_style_bits(alignment: LabelAlignment, wrap: LabelWrap, text: &str) -> u32 {
     let alignment_style = match alignment {
         LabelAlignment::Left => SS_LEFT.0,
         LabelAlignment::Center => SS_CENTER.0,
         LabelAlignment::Right => SS_RIGHT.0,
     };
     alignment_style
-        | if wrap == LabelWrap::None {
+        | if wrap == LabelWrap::None && !text.contains('\n') {
             SS_ENDELLIPSIS.0
         } else {
             0
@@ -624,6 +655,7 @@ fn apply_label_static_style(
     hwnd: HWND,
     alignment: LabelAlignment,
     wrap: LabelWrap,
+    text: &str,
 ) -> GuiResult<()> {
     // The low five style bits select the STATIC alignment; SS_ENDELLIPSIS is
     // independently managed to keep no-wrap labels from expanding.
@@ -631,7 +663,7 @@ fn apply_label_static_style(
     // SAFETY: `hwnd` is a live label control owned by this backend; style reads/writes and frame recalculation run synchronously on the UI thread.
     unsafe {
         let current = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
-        let next = (current & !managed) | label_static_style_bits(alignment, wrap);
+        let next = (current & !managed) | label_static_style_bits(alignment, wrap, text);
         if next != current {
             SetLastError(WIN32_ERROR(0));
             let previous = SetWindowLongPtrW(hwnd, GWL_STYLE, next as isize);
@@ -1245,6 +1277,8 @@ pub struct Win32Backend {
     /// the split pane's own main axis given to its first flow child. Unset
     /// panes open at 50% (GTK B-546 parity).
     split_ratios: HashMap<WidgetId, u8>,
+    /// Last reported divider position and total extent per split pane widget id (B-1318).
+    split_last_positions: HashMap<WidgetId, (i32, i32)>,
     /// Last item list applied to a list-box widget (DataList/ListView/
     /// TreeView), keyed by widget (B-568/DX-009): `set_data_list_items`
     /// patches changed rows in place instead of emptying and refilling the
@@ -1515,6 +1549,7 @@ impl Win32Backend {
                 container_gaps: HashMap::new(),
                 container_paddings: HashMap::new(),
                 split_ratios: HashMap::new(),
+                split_last_positions: HashMap::new(),
                 data_list_items: HashMap::new(),
                 data_grid_rows: HashMap::new(),
                 list_view_columns: HashMap::new(),
@@ -2670,6 +2705,47 @@ impl Win32Backend {
                     (*height).max(1),
                     SWP_NOZORDER | SWP_NOACTIVATE,
                 );
+            }
+        }
+
+        // B-1318: emit SplitPaneMoved when a SplitPane is laid out or resized (matching GTK and Cocoa parity).
+        if parent.kind == WidgetKind::SplitPane && !placements.is_empty() {
+            let direction = self
+                .container_directions
+                .get(&parent_id)
+                .copied()
+                .unwrap_or(ContainerDirection::Horizontal);
+            let horizontal = direction == ContainerDirection::Horizontal;
+            let padding = self
+                .container_paddings
+                .get(&parent_id)
+                .copied()
+                .unwrap_or(0)
+                .max(0);
+            let extent = if horizontal {
+                (available.0 - 2 * padding).max(1)
+            } else {
+                (available.1 - 2 * padding).max(1)
+            };
+            let position = if horizontal {
+                placements[0].1 .2
+            } else {
+                placements[0].1 .3
+            };
+            if extent > 0 {
+                let changed = match self.split_last_positions.get(&parent_id) {
+                    Some(&(last_pos, last_ext)) => last_pos != position || last_ext != extent,
+                    None => true,
+                };
+                if changed {
+                    self.split_last_positions
+                        .insert(parent_id, (position, extent));
+                    self.pending_events.push_back(UiEvent::SplitPaneMoved {
+                        widget_id: parent_id,
+                        position,
+                        extent,
+                    });
+                }
             }
         }
 
@@ -6349,6 +6425,7 @@ impl Backend for Win32Backend {
                         | WINDOW_STYLE(label_static_style_bits(
                             spec.label_alignment,
                             spec.label_wrap,
+                            spec.text.as_deref().unwrap_or(""),
                         )),
                     self.parent_hwnd(spec.parent)?,
                     spec.position.map(|value| value.0).unwrap_or(0),
@@ -7650,6 +7727,9 @@ impl Backend for Win32Backend {
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
         if kind == WidgetKind::Label {
+            if let Some(state) = self.label_states.get(&widget_id) {
+                let _ = apply_label_static_style(hwnd, state.alignment, state.wrap, &text);
+            }
             self.label_states
                 .get_mut(&widget_id)
                 .expect("label state checked before native update")
@@ -7695,7 +7775,7 @@ impl Backend for Win32Backend {
         let state = self.label_states.get(&widget_id).ok_or_else(|| {
             GuiError::Backend(format!("missing label state for widget {}", widget_id.0))
         })?;
-        apply_label_static_style(hwnd, alignment, state.wrap)?;
+        apply_label_static_style(hwnd, alignment, state.wrap, &state.text)?;
         self.label_states
             .get_mut(&widget_id)
             .expect("label state checked before style update")
@@ -7715,7 +7795,7 @@ impl Backend for Win32Backend {
         })?;
         let rendered = render_label_text(hwnd, &state.text, state.width, wrap)?;
         let rendered_w = to_wide(&rendered);
-        apply_label_static_style(hwnd, state.alignment, wrap)?;
+        apply_label_static_style(hwnd, state.alignment, wrap, &state.text)?;
         // SAFETY: The live label HWND and owned UTF-16 line buffer remain valid through the synchronous text update.
         unsafe {
             SetWindowTextW(hwnd, PCWSTR(rendered_w.as_ptr()))
@@ -10146,6 +10226,8 @@ impl Backend for Win32Backend {
             self.tab_items.remove(&widget_id);
         }
 
+        self.split_ratios.remove(&widget_id);
+        self.split_last_positions.remove(&widget_id);
         self.widgets.remove(&widget_id);
         self.widget_parents.remove(&widget_id);
         self.child_order.remove(&widget_id);
@@ -17196,6 +17278,92 @@ mod tests {
             first_width > 0 && first_width > trailing_width,
             "the first pane takes the clamped majority: first={first_width} trailing={trailing_width}"
         );
+    }
+
+    /// B-1318: `SplitPane` emits `UiEvent::SplitPaneMoved` when laid out or resized.
+    #[test]
+    fn test_win32_split_pane_moved_event() {
+        let _guard = native_test_guard();
+        let mut backend = Win32Backend::new("NativeGuiSplitMovedSmoke").expect("backend");
+        let split_id = WidgetId(9201);
+        let left_id = WidgetId(9202);
+        let right_id = WidgetId(9203);
+
+        let mut split_spec = WidgetSpec::new(split_id, WidgetKind::SplitPane);
+        split_spec.split_ratio = Some(75);
+        backend.create_widget(&split_spec).expect("create split");
+        backend
+            .create_widget(&WidgetSpec::new(left_id, WidgetKind::Container))
+            .expect("create left");
+        backend
+            .create_widget(&WidgetSpec::new(right_id, WidgetKind::Container))
+            .expect("create right");
+
+        backend.add_child(split_id, left_id).expect("attach left");
+        backend.add_child(split_id, right_id).expect("attach right");
+        backend.set_size(split_id, 400, 300).expect("set size");
+
+        let mut last_split_event = None;
+        while let Ok(Some(event)) = backend.poll_event() {
+            if let UiEvent::SplitPaneMoved {
+                widget_id,
+                position,
+                extent,
+            } = event
+            {
+                if widget_id == split_id {
+                    last_split_event = Some((position, extent));
+                }
+            }
+        }
+        let (position, extent) =
+            last_split_event.expect("SplitPaneMoved must be emitted for split view");
+        assert_eq!(extent, 400);
+        assert_eq!(position, split_position(75, 400));
+    }
+
+    /// B-1308: Multiline label measurement and static style bits omit `SS_ENDELLIPSIS`.
+    #[test]
+    fn test_multiline_label_measurement() {
+        let _guard = native_test_guard();
+        let mut backend = Win32Backend::new("NativeGuiMultilineLabelSmoke").expect("backend");
+        let label_id = WidgetId(9301);
+        let text = "Native Window widget host\nResizing and close guards enabled";
+        let mut spec = WidgetSpec::new(label_id, WidgetKind::Label);
+        spec.text = Some(text.to_owned());
+        backend.create_widget(&spec).expect("create label");
+
+        let widget = backend.widgets.get(&label_id).expect("label widget");
+        // SAFETY: widget.hwnd is live on the test thread; text is a valid Rust string slice.
+        let measured = unsafe { measure_text(widget.hwnd, text) };
+        assert!(
+            measured.is_some(),
+            "measure_text should succeed for multiline label"
+        );
+        let (width, height) = measured.unwrap();
+        assert!(width > 0, "width should be positive: {width}");
+        assert!(
+            height > 20,
+            "multiline height should reflect both lines: {height}"
+        );
+
+        // Also verify leaf_size includes both lines
+        let leaf = backend.leaf_size(widget);
+        assert!(
+            leaf.1 >= height + 10,
+            "leaf_size height should cover multiline text + padding: {leaf:?}"
+        );
+
+        // And verify that SS_ENDELLIPSIS is NOT present in window style
+        // SAFETY: widget.hwnd is a live static control on this test thread.
+        unsafe {
+            let style = GetWindowLongPtrW(widget.hwnd, GWL_STYLE) as u32;
+            assert_eq!(
+                style & SS_ENDELLIPSIS.0,
+                0,
+                "SS_ENDELLIPSIS must NOT be set on multiline static label"
+            );
+        }
     }
 
     /// B-568 (DX-009a) runtime evidence: the Win32 keyed-collection
