@@ -405,6 +405,9 @@ pub struct MockBackend {
     pub tray_icons: HashMap<TrayIconId, MockTrayIconState>,
     /// Requests recorded by `show_confirm_dialog`: `(token, title, message)`.
     pub confirm_requests: Vec<(u64, String, String)>,
+    /// Requests recorded by `show_file_dialog` (dogfood report #5): `(token,
+    /// request)`. Answer one with [`MockBackend::inject_file_dialog_result`].
+    pub file_dialog_requests: Vec<(u64, native_gui_core::file_dialog::FileDialog)>,
     /// Per-window close-request interception flags (PA-101f); a guarded
     /// window reports `CloseRequested` instead of `WindowClosed`.
     pub close_guards: HashMap<WidgetId, bool>,
@@ -1810,6 +1813,34 @@ impl MockBackend {
         spec.ensure_property(WidgetProperty::TextCompletion)
     }
 
+    /// Answers a pending `Ui::show_file_dialog` request as the user would:
+    /// queues [`UiEvent::FileDialogResponse`] with `paths` (pass an empty
+    /// vector to simulate Cancel). Unknown or already-answered tokens are
+    /// refused, so a test cannot answer a dialog the app never opened.
+    pub fn inject_file_dialog_result(
+        &mut self,
+        token: u64,
+        paths: Vec<std::path::PathBuf>,
+    ) -> GuiResult<()> {
+        let Some(position) = self
+            .file_dialog_requests
+            .iter()
+            .position(|(pending, _)| *pending == token)
+        else {
+            return Err(GuiError::Backend(format!(
+                "no pending file dialog with token {token}"
+            )));
+        };
+        let (_, request) = self.file_dialog_requests.remove(position);
+        if !request.multiple && paths.len() > 1 {
+            return Err(GuiError::Backend(
+                "a single-selection file dialog answers with at most one path".to_owned(),
+            ));
+        }
+        self.push_event(UiEvent::FileDialogResponse { token, paths });
+        Ok(())
+    }
+
     /// Injects a divider movement on a `SplitPane` widget (B-1318).
     ///
     /// Validates that `widget_id` exists and is a `SplitPane`, then queues
@@ -2339,6 +2370,17 @@ impl Backend for MockBackend {
         // `UiEvent::DialogResponse` to simulate the user's answer.
         self.confirm_requests
             .push((token, title.to_owned(), message.to_owned()));
+        Ok(())
+    }
+
+    fn show_file_dialog(
+        &mut self,
+        token: u64,
+        request: &native_gui_core::file_dialog::FileDialog,
+    ) -> GuiResult<()> {
+        // Headless backend: record the request; tests answer it with
+        // `inject_file_dialog_result`.
+        self.file_dialog_requests.push((token, request.clone()));
         Ok(())
     }
 

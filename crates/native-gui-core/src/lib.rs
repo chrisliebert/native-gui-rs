@@ -71,6 +71,7 @@ pub mod displays;
 pub mod drag;
 pub mod error;
 pub mod events;
+pub mod file_dialog;
 
 pub mod focus;
 #[cfg(feature = "i18n")]
@@ -149,6 +150,7 @@ pub use toolbar::{
     ToolDisplay, ToolId, ToolInteraction, ToolSpec, ToolUpdate, ToolbarError, ToolbarItem,
     ToolbarOrientation,
 };
+pub use file_dialog::{FileDialog, FileFilter};
 pub use tray::{TrayEvent, TrayIconId, TrayIconSpec};
 pub use ui::{
     Backend, Capability, InputMode, LoopFlow, MetalCanvasHandle, Operation, RunStop, Ui,

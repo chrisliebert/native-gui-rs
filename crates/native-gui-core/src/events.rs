@@ -135,6 +135,13 @@ pub enum UiEvent {
         token: u64,
         confirmed: bool,
     },
+    /// A function-style file dialog (`Ui::show_file_dialog`) was answered;
+    /// `token` matches the value returned when it was shown. `paths` holds
+    /// the chosen file(s) or folder, and is empty when the user cancelled.
+    FileDialogResponse {
+        token: u64,
+        paths: Vec<std::path::PathBuf>,
+    },
     /// Live colour preview from an open `ColorDialog` (NPC-003).
     ///
     /// Capability-gated: lanes advertise whether the native chooser emits
