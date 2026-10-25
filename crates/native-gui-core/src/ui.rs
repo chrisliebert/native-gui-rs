@@ -1606,7 +1606,13 @@ impl<B: Backend> Ui<B> {
         self.widgets.insert(id, spec);
 
         let mut owned_style = crate::layout::Style::default();
-        if kind == WidgetKind::Container || kind == WidgetKind::Window {
+        // SplitPane panes fill the pane on the cross axis like a Container's
+        // children (dogfood report #2: a padded Container in a SplitPane kept
+        // its padding-only height instead of stretching).
+        if matches!(
+            kind,
+            WidgetKind::Container | WidgetKind::Window | WidgetKind::SplitPane
+        ) {
             owned_style.align_items = Some(crate::layout::AlignItems::Stretch);
         }
         if self.hidden_widgets.contains(&id) {
@@ -3010,6 +3016,77 @@ impl<B: Backend> Ui<B> {
         };
         let rect = self.layout_tree.layout(node)?;
         self.parent_local_layout_rect(widget_id, rect)
+    }
+
+    /// Renders the computed layout of `root` and its descendants as an
+    /// indented text tree, one widget per line: id, kind, text, the
+    /// parent-local rect from the last [`Self::compute_layout`], and flags
+    /// for hidden widgets, `flex_grow`, and app minimum sizes. A debugging
+    /// aid for "why is this row zero pixels tall?" (dogfood report #2);
+    /// the format is for humans and may change.
+    ///
+    /// ```
+    /// # use native_gui_core::ui::Ui;
+    /// # use native_gui_core::widgets::WidgetKind;
+    /// # fn demo<B: native_gui_core::ui::Backend>(ui: &mut Ui<B>) -> native_gui_core::error::GuiResult<()> {
+    /// let window = ui.create(WidgetKind::Window, Some("Main"))?;
+    /// ui.compute_layout(window, 640.0, 480.0)?;
+    /// eprintln!("{}", ui.debug_layout(window)?);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn debug_layout(&self, root: WidgetId) -> GuiResult<String> {
+        use std::fmt::Write as _;
+        if !self.widgets.contains_key(&root) {
+            return Err(GuiError::WidgetNotFound(root.0));
+        }
+        let mut out = String::new();
+        let mut stack = vec![(root, 0usize)];
+        while let Some((id, depth)) = stack.pop() {
+            let Some(spec) = self.widgets.get(&id) else {
+                continue;
+            };
+            let _ = write!(out, "{:indent$}#{} {:?}", "", id.0, spec.kind, indent = depth * 2);
+            if let Some(text) = spec.text.as_deref().filter(|text| !text.is_empty()) {
+                let short: String = text.chars().take(32).collect();
+                let ellipsis = if text.chars().count() > 32 { "…" } else { "" };
+                let _ = write!(out, " {short:?}{ellipsis}");
+            }
+            match self.layout_rect(id) {
+                Ok(rect) => {
+                    let _ = write!(
+                        out,
+                        " @({}, {}) {}x{}",
+                        rect.x, rect.y, rect.width, rect.height
+                    );
+                    if !self.is_effectively_hidden(id) && (rect.width <= 0.0 || rect.height <= 0.0)
+                    {
+                        out.push_str(" [ZERO-SIZE]");
+                    }
+                }
+                Err(_) => out.push_str(" @(no layout node)"),
+            }
+            if self.is_effectively_hidden(id) {
+                out.push_str(" [hidden]");
+            }
+            if let Some(&node) = self.layout_nodes.get(&id) {
+                if let Ok(style) = self.layout_tree.style(node) {
+                    if style.flex_grow > 0.0 {
+                        let _ = write!(out, " grow={}", style.flex_grow);
+                    }
+                }
+            }
+            if let Some((w, h)) = self.min_sizes.get(&id) {
+                let _ = write!(out, " min={w}x{h}");
+            }
+            out.push('\n');
+            if let Some(children) = self.children_index.get(&id) {
+                for child in children.iter().rev() {
+                    stack.push((*child, depth + 1));
+                }
+            }
+        }
+        Ok(out)
     }
 
     fn parent_local_layout_rect(
@@ -4728,8 +4805,19 @@ impl<B: Backend> Ui<B> {
                     )
                 });
             let is_hidden = self.is_effectively_hidden(id);
-            let wants_width = parent_row && style.size.width == crate::layout::Dimension::Auto;
-            let wants_height = style.size.height == crate::layout::Dimension::Auto;
+            // A SplitPane pane fills its pane on both axes, so its natural
+            // size is never pinned (dogfood report #2).
+            let in_split_pane = self
+                .widgets
+                .get(&id)
+                .and_then(|spec| spec.parent)
+                .and_then(|parent| self.widgets.get(&parent))
+                .is_some_and(|parent| parent.kind == WidgetKind::SplitPane);
+            let wants_width = !in_split_pane
+                && parent_row
+                && style.size.width == crate::layout::Dimension::Auto;
+            let wants_height =
+                !in_split_pane && style.size.height == crate::layout::Dimension::Auto;
             let natural = if !is_hidden && is_leaf && (wants_width || wants_height) {
                 self.backend.natural_size(id)
             } else {
