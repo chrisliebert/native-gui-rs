@@ -56,7 +56,7 @@ fn main() {
     let window = ui
         .create(WidgetKind::Window, Some("Spin control example"))
         .expect("window should be created");
-    ui.set_size(window, 440, 220)
+    ui.set_size(window, 460, 320)
         .expect("window size should be set");
 
     let container = ui
