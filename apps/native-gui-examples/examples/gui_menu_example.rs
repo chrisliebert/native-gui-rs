@@ -59,7 +59,7 @@ fn main() {
     let mut ui = Ui::new(backend);
 
     let mut last_activated_label = WidgetId(0);
-    let mut app = Window::new("Native menu example").size(540.0, 270.0).child(
+    let mut app = Window::new("Native menu example").size(540.0, 320.0).child(
         Container::vertical()
             .percent_size(1.0, 1.0)
             .padding(16.0)
@@ -83,9 +83,9 @@ fn main() {
             ),
     );
     let window = ui.render(&mut app).expect("render menu example window");
-    ui.set_size(window, 540, 270)
+    ui.set_size(window, 540, 320)
         .expect("size menu example window");
-    ui.compute_layout(window, 540.0, 270.0)
+    ui.compute_layout(window, 540.0, 320.0)
         .expect("layout menu example window");
 
     native_gui::menu! { ui => window:
@@ -97,6 +97,13 @@ fn main() {
             quit "Quit" @ "Ctrl+Q",
         },
     }
+
+    // B-878 / B-1303 / B-1311: re-apply size and compute layout after attaching menu so the client area
+    // is not reduced by the menu bar height on Win32.
+    ui.set_size(window, 540, 320)
+        .expect("re-size menu example window");
+    ui.compute_layout(window, 540.0, 320.0)
+        .expect("re-layout menu example window");
 
     let should_exit = Rc::new(Cell::new(false));
     let should_exit_for_cb = Rc::clone(&should_exit);
