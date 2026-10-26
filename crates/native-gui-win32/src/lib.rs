@@ -9810,6 +9810,25 @@ impl Backend for Win32Backend {
         }
     }
 
+    fn native_window_handle(
+        &self,
+        window_id: WidgetId,
+    ) -> GuiResult<native_gui_core::window_handle::NativeWindowHandle> {
+        let Some(widget) = self.widgets.get(&window_id) else {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        };
+        if widget.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("native_window_handle"));
+        }
+        if widget.hwnd.0.is_null() {
+            return Err(GuiError::Backend("window HWND is not available".to_owned()));
+        }
+        Ok(native_gui_core::window_handle::NativeWindowHandle::Win32 {
+            hwnd: widget.hwnd.0 as usize,
+            hinstance: self.hinstance.0 as usize,
+        })
+    }
+
     fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));

@@ -1203,7 +1203,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
     /// Captures an in-memory RGBA8 screenshot for the given target surface.
     ///
     /// For headless testing ([`MockBackend`]), renders deterministic synthetic
-    /// widget and window layouts via [`Self::mock_screenshot`].
+    /// widget and window layouts via the Mock renderer.
     ///
     /// For native backends (`gtk`, `win32`, `cocoa`), delegates directly to the
     /// shared [`Backend::capture_window_rgba`] and [`Backend::capture_widget_rgba`]

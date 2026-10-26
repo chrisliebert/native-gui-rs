@@ -58,7 +58,9 @@ jobs:
           - name: gtk-ubuntu
             os: ubuntu-latest
             backend: gtk
-            features: "gtk-backend"
+            # `gtk-backend` no longer implies `e2e`; the GTK cell runs the
+            # E2E adapter suites, so it selects both explicitly.
+            features: "gtk-backend,e2e"
           - name: win32-windows
             os: windows-latest
             backend: win32
@@ -145,7 +147,23 @@ jobs:
 
       - name: Run GTK contracts and E2E suites (B-911)
         if: matrix.backend == 'gtk'
-        run: xvfb-run -a cargo test --features gtk-backend -- --nocapture
+        run: xvfb-run -a cargo test --features gtk-backend,e2e -- --nocapture
+
+      # Dogfooding: an app selecting only `gtk-backend` must build
+      # without the E2E driver or the Mock backend.
+      - name: Check gtk-backend without e2e
+        if: matrix.backend == 'gtk'
+        run: |
+          cargo check --no-default-features --features gtk-backend
+          if cargo tree -p native-gui --no-default-features --features gtk-backend -e normal | grep -q native-gui-mock; then
+            echo "gtk-backend pulled native-gui-mock into the dependency graph" >&2
+            exit 1
+          fi
+
+      # Dogfooding: raw-window-handle 0.6 interop for a realized GTK window.
+      - name: GTK raw-window-handle smoke
+        if: matrix.backend == 'gtk'
+        run: xvfb-run -a cargo test --features gtk-backend,raw-window-handle --test gtk_window_handle
 
       # Backlog B-432 / IRB-006: the app walkthroughs under `examples/mock_*.rs`
       # are `main()` PASS/FAIL flows, so `cargo test --examples` never executes
@@ -226,6 +244,18 @@ jobs:
       - name: Run doctests
         if: matrix.backend == 'mock' && runner.os == 'Linux'
         run: cargo test --doc
+
+      # Dogfood report item 2: the tutorial, cookbook and e2e-guide snippets are
+      # compiled as doctests (`guide_doctests` in crates/native-gui/src/lib.rs);
+      # the e2e guide needs the `e2e` feature. The drift lint catches stale MSRV
+      # claims and path dependencies on the virtual workspace root.
+      - name: Run guide doctests (e2e guide)
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        run: cargo test -p native-gui --doc --features e2e
+
+      - name: Check user-facing doc drift
+        if: matrix.backend == 'mock' && runner.os == 'Linux'
+        run: python3 scripts/check_doc_drift.py
 
       - name: Test MCP stdio prototype (tooling)
         if: matrix.backend == 'mock' && runner.os == 'Linux'
@@ -641,6 +671,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Install MSRV toolchain
-        uses: dtolnay/rust-toolchain@1.88
+        uses: dtolnay/rust-toolchain@1.92
       - name: Check with MSRV (default features)
         run: cargo check --lib

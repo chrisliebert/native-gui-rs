@@ -12314,6 +12314,28 @@ impl Backend for MacosBackend {
         }
     }
 
+    fn native_window_handle(
+        &self,
+        window_id: WidgetId,
+    ) -> GuiResult<native_gui_core::window_handle::NativeWindowHandle> {
+        let Some(entry) = self.widgets.get(&window_id) else {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        };
+        if entry.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("native_window_handle"));
+        }
+        // SAFETY: Called on the AppKit main thread; the retained entry is a live NSWindow, and contentView returns its (possibly nil) content NSView, which is nil-checked below.
+        let content: id = unsafe { msg_send![entry.view, contentView] };
+        if content == nil {
+            return Err(GuiError::Backend(
+                "NSWindow has no content view yet".to_owned(),
+            ));
+        }
+        Ok(native_gui_core::window_handle::NativeWindowHandle::AppKit {
+            ns_view: content as usize,
+        })
+    }
+
     fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::NativeHandle)?;

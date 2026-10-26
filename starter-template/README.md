@@ -24,10 +24,11 @@ native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-fe
 ```
 
 Cargo.lock records the resolved Git revision. While developing against a local
-checkout, replace that dependency with:
+checkout, point the dependency at the facade crate inside the workspace
+(`crates/native-gui`, not the repository root, which is a virtual workspace):
 
 ```toml
-native-gui = { path = "path/to/native-gui", default-features = false }
+native-gui = { path = "path/to/native-gui-rs/crates/native-gui", default-features = false }
 ```
 
 ## Run it

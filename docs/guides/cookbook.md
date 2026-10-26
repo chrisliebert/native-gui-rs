@@ -29,7 +29,8 @@ use native_gui::prelude::*;
 Implement `App` once; `app::run` picks the backend for the build and owns the
 window and the event loop.
 
-```rust
+```rust,no_run
+# use native_gui::prelude::*;
 struct MyApp {
     status: WidgetId,
     /* ... widget ids and model state ... */
@@ -77,6 +78,13 @@ need a display. Ask `app::has_native_backend()` when you want a clear message
 instead of an event loop that waits for a window that cannot appear:
 
 ```rust
+# use native_gui::prelude::*;
+# struct MyApp;
+# impl MyApp { fn new() -> Self { MyApp } }
+# impl<B: Backend> App<B> for MyApp {
+#     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> { ui.create(WidgetKind::Window, Some("My App")) }
+#     fn update(&mut self, _ui: &mut Ui<B>, _event: UiEvent) -> GuiResult<AppFlow> { Ok(AppFlow::Exit) }
+# }
 fn main() -> GuiResult<()> {
     if !app::has_native_backend() {
         println!("built for the Mock backend; enable a backend feature to open a window");
@@ -96,7 +104,44 @@ of this skeleton.
 `update` never matches every event variant or compares widget ids. Translation
 is ignore-by-default and testable without a window.
 
-```rust
+```rust,no_run
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Unused {}
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 #[derive(Clone)]
 enum Msg {
     Save,
@@ -105,7 +150,7 @@ enum Msg {
 }
 
 let mut routes = Routes::new();
-routes.on(save_button, Msg::Save); // any event addressed to the button
+routes.on(save_button, Msg::Save); // user actions only (click/Enter/toggle/selection), never focus or keys
 routes.on_event(name_input, |event| match event {
     // payload mapper: ignore everything you do not handle
     UiEvent::TextSubmitted { text, .. } => Some(Msg::Rename(text.clone())),
@@ -125,11 +170,18 @@ ui.run_routed(&routes, |ui, message| {
     }
     Ok(LoopFlow::Continue)
 })?;
+# Ok(())
+# }
 ```
 
 Notes:
 
 - Re-registering an id replaces its earlier route.
+- `routes.on(id, msg)` answers *actions* only (`UiEvent::is_action`): a click,
+  activation, Enter, toggle, or selection/value change. Focus, key, pointer and
+  hover events on the same widget are ignored, so one click is one message and a
+  button that merely receives focus never fires. `routes.on_any(id, msg)` keeps the
+  old every-event behaviour; `on_event` picks events explicitly.
 - Callbacks registered through `Ui::on_*` still run first for the same event;
   routes run after them. An event with no route never reaches the handler.
 - `routes.translate(&event)` is a pure function: use it in unit tests, or the
@@ -141,6 +193,45 @@ Notes:
 writes, so a render/sync step can run as often as you like:
 
 ```rust
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut owned_ui = Ui::new(MockBackend::default());
+# let ui = &mut owned_ui;
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 let mut bindings = Bindings::new();
 
 // In your sync step:
@@ -149,6 +240,8 @@ bindings.checked(ui, autosave, model.autosave)?;
 bindings.value(ui, progress, model.percent())?;
 bindings.enabled(ui, save_button, model.is_dirty())?;
 bindings.rows(ui, recent_files, &model.recent_names())?;
+# Ok(())
+# }
 ```
 
 Each call returns `bool` (written or skipped) and updates the
@@ -156,9 +249,49 @@ Each call returns `bool` (written or skipped) and updates the
 performs zero widget writes:
 
 ```rust
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 let before = bindings.writes();
 render(&mut ui, &model, &mut bindings)?; // nothing changed
 assert_eq!(bindings.writes(), before);
+# Ok(())
+# }
 ```
 
 `bindings.clear()` forgets every cached value when you change widgets outside
@@ -171,9 +304,49 @@ changed); stable-key row updates are a separate, design-first follow-up
 ### Alert
 
 ```rust
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 let alert = ui.create(WidgetKind::AlertDialog, Some("Saved to disk"))?;
 ui.set_alert_level(alert, AlertLevel::Warning)?; // Info | Warning | Error
 ui.attach(root, alert)?;
+# Ok(())
+# }
 ```
 
 Clicking the alert shows the platform-native dialog for its level; there is
@@ -182,6 +355,44 @@ no response event because the dialog has a single dismiss action.
 ### Confirm (Yes/No with a response)
 
 ```rust
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 // Ask (returns the token that correlates the answer):
 let token = ui.show_confirm_dialog("Delete the selected files?", "This cannot be undone.")?;
 
@@ -191,6 +402,8 @@ if let UiEvent::DialogResponse { token: answer, confirmed } = event {
         delete_selection()?;
     }
 }
+# Ok(())
+# }
 ```
 
 `show_confirm_dialog` uses the native modal sheet/dialog on GTK and Win32.
@@ -199,9 +412,89 @@ On the Mock backend the request is recorded
 whole flow is headless-testable. Always compare `token` before acting, and
 never chain dependent writes from both callbacks of the same dialog.
 
-### File and folder chooser
+### Open and save dialogs (function style)
+
+For "Open…" and "Save As…" commands, show a dialog directly. You don't need
+to create a widget. `show_file_dialog` returns a token, and the answer
+arrives later as `UiEvent::FileDialogResponse`. An empty `paths` list means
+the user cancelled. On Mock, `inject_file_dialog_result` answers the dialog,
+so you can test the whole flow headlessly:
 
 ```rust
+# use native_gui::prelude::*;
+# use native_gui::backend::mock::MockBackend;
+# use std::path::PathBuf;
+# fn main() -> GuiResult<()> {
+use native_gui::FileDialog;
+
+let mut ui = Ui::new(MockBackend::default());
+let save_token = ui.show_file_dialog(
+    FileDialog::save()
+        .title("Export jobs")
+        .filter("JSON", &["*.json"])
+        .filter("CSV", &["*.csv"])
+        .suggested_name("jobs.json"),
+)?;
+
+// Headless test: answer as if the user picked a file.
+ui.backend_mut()
+    .inject_file_dialog_result(save_token, vec![PathBuf::from("/tmp/jobs.json")])?;
+
+match ui.poll_event()? {
+    Some(UiEvent::FileDialogResponse { token, paths }) if token == save_token => {
+        assert_eq!(paths, vec![PathBuf::from("/tmp/jobs.json")]);
+    }
+    other => panic!("unexpected event: {other:?}"),
+}
+# Ok(())
+# }
+```
+
+Supported on GTK and Mock. Other lanes return
+`GuiError::UnsupportedCapability("file_dialog")`; fall back to the widget
+form below there.
+
+### File and folder chooser widget
+
+```rust
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 use native_gui::FileChooserMode;
 
 let chooser = ui.create(WidgetKind::FileChooserDialog, Some("Choose a folder"))?;
@@ -214,6 +507,8 @@ routes.on_event(chooser, |event| match event {
     UiEvent::SelectionChanged { selected, .. } => Some(Msg::Folder(selected.clone())),
     _ => None,
 });
+# Ok(())
+# }
 ```
 
 ### Prompt windows (create once, show/hide)
@@ -222,6 +517,44 @@ For a short in-app prompt (new-folder name, Save As target), create the window
 and its widgets once, then toggle visibility instead of rebuilding:
 
 ```rust
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 let prompt = ui.create(WidgetKind::Window, Some("Rename"))?;
 let prompt_input = ui.create(WidgetKind::TextInput, None)?;
 ui.attach(prompt, prompt_input)?;
@@ -229,6 +562,8 @@ ui.hide(prompt)?;
 
 // On the action: ui.show(prompt)?;
 // On cancel/submit: ui.hide(prompt)?;
+# Ok(())
+# }
 ```
 
 `gui_paint`'s Save As prompt is the full reference (prefill, Enter submits,
@@ -238,6 +573,44 @@ re-parented by `attach`, so the create-once pattern is safe.
 ### Unsaved-changes guard
 
 ```rust
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 ui.set_close_guard(window, true)?; // intercept the window's X button / Alt+F4
 
 // In the event loop:
@@ -252,6 +625,8 @@ if let UiEvent::DialogResponse { token, confirmed } = event {
         ui.remove(window)?;                 // ... and close
     }
 }
+# Ok(())
+# }
 ```
 
 Route both the X button and your Exit menu item through the same request
@@ -260,10 +635,50 @@ function so the guard cannot be bypassed.
 ## Menus
 
 ```rust
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 let file_menu = ui.create_menu()?;
 let open_item = ui.add_menu_item_with_shortcut(file_menu, "Open", Some("Ctrl+O"))?;
 let save_item = ui.add_menu_item_with_shortcut(file_menu, "Save", Some("Ctrl+S"))?;
 ui.attach_menu_to_window(window, file_menu)?;
+# Ok(())
+# }
 ```
 
 - Shortcuts accept `Ctrl+Q`, `Ctrl+Shift+S`, `Alt+F4`, `F5`, and friends;
@@ -276,10 +691,50 @@ ui.attach_menu_to_window(window, file_menu)?;
   event, so one route table covers menu bar and right-click:
 
 ```rust
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 let ctx_menu = ui.create_menu()?;
 let rename_item = ui.add_menu_item(ctx_menu, "Rename")?;
 ui.attach_context_menu(file_grid, ctx_menu)?; // right-click on GTK/Win32
 routes.on_menu(rename_item, Msg::RenameSelection);
+# Ok(())
+# }
 ```
 
 ## Persistence
@@ -289,6 +744,7 @@ directory (GTK user data dir, `%APPDATA%` on Windows, a temp dir on Mock) —
 never next to the current working directory:
 
 ```rust
+# use native_gui::prelude::*;
 fn state_path(ui: &Ui<impl Backend>) -> std::io::Result<std::path::PathBuf> {
     let dir = ui
         .app_data_dir()
@@ -297,6 +753,10 @@ fn state_path(ui: &Ui<impl Backend>) -> std::io::Result<std::path::PathBuf> {
     std::fs::create_dir_all(&dir)?;
     Ok(dir.join("state.json"))
 }
+# fn main() {
+#     let ui = Ui::new(MockBackend::default());
+#     let _ = state_path(&ui);
+# }
 ```
 
 Version the payload and write atomically so a crash cannot truncate the
@@ -324,6 +784,12 @@ fn load(path: &std::path::Path) -> Option<Saved> {
         _ => None,                                      // fall back to defaults
     }
 }
+# fn main() {
+#     let path = std::env::temp_dir().join("native-gui-cookbook-state.json");
+#     save(&path, &Saved { version: 1 }).unwrap();
+#     assert!(load(&path).is_some());
+#     let _ = std::fs::remove_file(&path);
+# }
 ```
 
 Every app in this repository follows the same shape — see
@@ -338,7 +804,45 @@ Worker threads never touch `Ui` or `Signal`: they post bounded commands
 through a `UiProxy`, and the UI thread applies them in FIFO order on its next
 event-loop turn.
 
-```rust
+```rust,no_run
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 use native_gui::TaskEvent;
 
 let proxy = ui.task_proxy();          // cloneable, Send
@@ -371,6 +875,8 @@ loop {
         _ => {}
     }
 }
+# Ok(())
+# }
 ```
 
 - `UiProxy::post` / `set_text` / `set_value` / `set_checked` / `set_enabled` /
@@ -397,6 +903,44 @@ child on a `CANCEL_POLL` cadence while output is quiet.
 ## Theming
 
 ```rust
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 use native_gui::{Theme, ThemeMode, ThemeOverride};
 
 ui.set_theme_mode(ThemeMode::Dark)?;   // apply the built-in dark token set
@@ -410,9 +954,11 @@ ui.set_theme_override(card, ThemeOverride::FontSize(15.0))?;
 if let Some(mode) = ui.system_theme_mode() {
     ui.set_theme_mode(mode)?;
 }
-if let UiEvent::ThemeChanged { mode } = event {
+if let UiEvent::ThemeChanged { mode, .. } = event {
     ui.set_theme_mode(mode)?;          // informational: follow it, or ignore it
 }
+# Ok(())
+# }
 ```
 
 - `ui.theme_capabilities()` reports whether the lane can detect the system
@@ -427,11 +973,51 @@ if let UiEvent::ThemeChanged { mode } = event {
 ## Accessibility and focus
 
 ```rust
+# use native_gui::prelude::*;
+# #[derive(Clone)]
+# enum Msg { RenameSelection, Folder(Option<String>) }
+# struct Model { autosave: bool }
+# impl Model {
+#     fn status_line(&self) -> String { "Ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { self.autosave }
+#     fn recent_names(&self) -> Vec<String> { vec!["a.txt".into()] }
+# }
+# fn delete_selection() -> GuiResult<()> { Ok(()) }
+# fn render(ui: &mut Ui<MockBackend>, model: &Model, bindings: &mut Bindings) -> GuiResult<()> {
+#     let _ = (ui, model, bindings);
+#     Ok(())
+# }
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# let status = ui.create(WidgetKind::Label, Some("Ready"))?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
+# let name_input = ui.create(WidgetKind::TextInput, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let autosave = ui.create(WidgetKind::Checkbox, Some("Autosave"))?;
+# let recent_files = ui.create(WidgetKind::DataList, None)?;
+# let file_grid = ui.create(WidgetKind::DataGrid, None)?;
+# let card = ui.create(WidgetKind::Container, None)?;
+# let tile = ui.create(WidgetKind::Label, Some("Tile"))?;
+# let menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item(menu, "Quit")?;
+# let mut routes: Routes<Msg> = Routes::new();
+# let mut bindings = Bindings::new();
+# let model = Model { autosave: true };
+# let event = UiEvent::Clicked { widget_id: save_button };
+# let mut pending_close: Option<u64> = None;
+# let _ = (&mut routes, &mut bindings, &model, &event, &mut pending_close, root, status, name_input, progress,
+#     autosave, recent_files, file_grid, card, tile, quit_item);
 ui.set_accessible_name(save_button, "Save document")?;
 ui.set_accessible_description(save_button, "Writes changes to the open file")?;
 ui.set_focusable(tile, true)?;   // opt a normally non-focusable kind into the tab order
 let _ = ui.focus_next()?;        // traversal follows creation order, skipping
 let _ = ui.focus_previous()?;    // non-focusable and disabled widgets
+# Ok(())
+# }
 ```
 
 - The accessible metadata is portable model data; the Win32 UIA/MSAA bridge
