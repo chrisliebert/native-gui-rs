@@ -393,6 +393,25 @@ UiEvent::DialogResponse {
 - **Produced By:** Asynchronous response from programmatic confirm dialogs (`Ui::show_confirm_dialog`).
   The `token` correlates with the return value of `show_confirm_dialog`.
 
+### `FileDialogResponse`
+```rust
+UiEvent::FileDialogResponse {
+    token: u64,
+    paths: Vec<std::path::PathBuf>,
+}
+```
+- **Produced By:** Asynchronous response from function-style file dialogs (`Ui::show_file_dialog`).
+  The `token` correlates with the return value of `show_file_dialog`. An empty `paths` vector indicates
+  the user cancelled the dialog.
+- **Handling Example:**
+  ```rust
+  UiEvent::FileDialogResponse { token, paths } => {
+      if let Some(path) = paths.first() {
+          load_document(&mut ui, path)?;
+      }
+  }
+  ```
+
 ### `WindowResized`
 ```rust
 UiEvent::WindowResized {
@@ -681,6 +700,7 @@ UiEvent::Task(TaskEvent) // Asynchronous background task notification
 | `ToolContext` | `widget_id`, `tool_id` | Toolbar | Tool secondary right-click |
 | `MenuItemSelected` | `menu_id`, `item_id` | Menus, Accelerators | Win32 `WM_COMMAND`, GTK `GAction`, Cocoa `NSMenuItem` action |
 | `DialogResponse` | `token`, `confirmed` | Window / App | `Ui::show_confirm_dialog` response |
+| `FileDialogResponse` | `token`, `paths` | Window / App | `Ui::show_file_dialog` response |
 | `WindowResized` | `widget_id`, `width`, `height` | Window | Win32 `WM_SIZE`, GTK `resize`, Cocoa `windowDidResize` |
 | `SplitPaneMoved` | `widget_id`, `position`, `extent` | SplitPane | Native split-pane divider move or allocation update |
 | `CloseRequested` | `widget_id` | Window (Close Guard) | Win32 `WM_CLOSE`, GTK `close-request`, Cocoa window should close |

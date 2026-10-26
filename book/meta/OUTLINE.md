@@ -94,7 +94,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Appendix | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 5.5 | polished* |
-| B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 12.0 | polished* |
+| B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 12.2 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 5.6 | polished* |
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 2.2 | polished* |
@@ -162,8 +162,8 @@ Part IV and book totals were re-measured after the additions.
 | Part IV | 68 | 79.7 |
 | Part V | 74 | 44.7 |
 | Part VI | 26 | 18.8 |
-| Appendices | 35 | 63.6 |
-| **Total** | **523** | **506.0** |
+| Appendices | 35 | 63.8 |
+| **Total** | **523** | **506.4** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

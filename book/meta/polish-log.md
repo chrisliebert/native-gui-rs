@@ -2,6 +2,17 @@
 
 ## Maintenance updates
 
+### Function-style file dialog event catalog synchronization (UiEvent::FileDialogResponse, 2026-10-25 UTC)
+
+Trigger: Monograph synchronization (`/book-update`) following addition of function-style file dialogs (`Ui::show_file_dialog`):
+- **Event catalog synchronization (`UiEvent::FileDialogResponse`):** In Appendix B (`book/appendices/ap-b-event-catalog.md`), added catalog body entry and summary table entry for `UiEvent::FileDialogResponse { token, paths }`, detailing asynchronous response delivery from function-style file dialogs with empty paths indicating user cancellation.
+- **Outline ledger reconciliation (`book/meta/OUTLINE.md`):** Updated Appendix B to 12.2 pp (total monograph: 57 files, 151,927 words ≈ 506.4 pages).
+- **Files touched:**
+  - `book/appendices/ap-b-event-catalog.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+- **Verification:** `python scripts/check_book.py --pages` (0 issues), `python scripts/check_book_samples.py` (198 samples passed), `python scripts/check_all.py` (26/26 passed).
+
 ### Win32 continuous split-pane divider tracking and multiline static label measurement (B-1318, B-1308, 2026-10-24 UTC)
 
 Trigger: Monograph synchronization (`/book-update`) following Wave 94 Win32 backend parity and layout refinements:
