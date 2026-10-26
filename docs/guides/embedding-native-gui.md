@@ -51,17 +51,18 @@ native-gui = { git = "https://github.com/chrisliebert/native-gui-rs", default-fe
 ### Local Checkout or Monorepo Embedding
 
 If embedding `native-gui` as a submodule, sibling workspace member, or local path
-dependency:
+dependency (point `path` at the `crates/native-gui` facade crate inside the
+checkout — the repository root is a virtual workspace and cannot be a dependency):
 
 ```toml
 [target.'cfg(target_os = "linux")'.dependencies]
-native-gui = { path = "../native-gui", default-features = false, features = ["gtk-backend"] }
+native-gui = { path = "../native-gui-rs/crates/native-gui", default-features = false, features = ["gtk-backend"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-native-gui = { path = "../native-gui", default-features = false, features = ["windows-backend"] }
+native-gui = { path = "../native-gui-rs/crates/native-gui", default-features = false, features = ["windows-backend"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-native-gui = { path = "../native-gui", default-features = false, features = ["cocoa-backend"] }
+native-gui = { path = "../native-gui-rs/crates/native-gui", default-features = false, features = ["cocoa-backend"] }
 ```
 
 ---

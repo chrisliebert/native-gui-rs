@@ -224,6 +224,11 @@ where
     A: App<GtkBackend>,
 {
     gtk4::init().map_err(|err| GuiError::Backend(err.to_string()))?;
+    // Name the process for the desktop (file-chooser "Recent", portal and
+    // window-switcher labels) unless the host already chose one.
+    if gtk4::glib::application_name().is_none() {
+        gtk4::glib::set_application_name(title);
+    }
     let backend = GtkBackend::new(&gtk_app_id(title));
     run_with(title, backend, app)
 }
@@ -328,6 +333,16 @@ pub fn run<A>(title: &str, app: A) -> GuiResult<()>
 where
     A: App<MockBackend>,
 {
+    // Dogfood report: a build without a backend feature silently "ran" and
+    // exited/hung with no window. Say so once, on stderr, so it is obvious.
+    // Set `NATIVE_GUI_QUIET_MOCK=1` to silence it (e.g. in headless CI).
+    if std::env::var_os("NATIVE_GUI_QUIET_MOCK").is_none() {
+        eprintln!(
+            "[native-gui] \"{title}\": no native backend feature is enabled, running on \
+             the headless Mock backend (no window will open). Enable `gtk`, `win32`, or \
+             `cocoa` on native-gui to open a native window."
+        );
+    }
     run_with(title, MockBackend::default(), app)
 }
 

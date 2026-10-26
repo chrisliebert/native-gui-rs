@@ -5126,7 +5126,13 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let changed_events = Rc::clone(&events);
                 let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+                let suppressed = Rc::clone(&echo_suppression);
                 entry.connect_changed(move |value| {
+                    if suppressed.get() > 0 {
+                        // B-585: programmatic `set_text` is silent.
+                        pending_text.borrow_mut().take();
+                        return;
+                    }
                     bridge_text_changes(
                         widget_id,
                         &changed_events,
@@ -5157,7 +5163,13 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+                let suppressed = Rc::clone(&echo_suppression);
                 text_area.buffer().connect_changed(move |buffer| {
+                    if suppressed.get() > 0 {
+                        // B-585: programmatic `set_text` is silent.
+                        pending_text.borrow_mut().take();
+                        return;
+                    }
                     let start = buffer.start_iter();
                     let end = buffer.end_iter();
                     let text = buffer.text(&start, &end, true).to_string();
@@ -5177,7 +5189,13 @@ impl Backend for GtkBackend {
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+                let suppressed = Rc::clone(&echo_suppression);
                 text_view.buffer().connect_changed(move |buffer| {
+                    if suppressed.get() > 0 {
+                        // B-585: programmatic `set_text` is silent.
+                        pending_text.borrow_mut().take();
+                        return;
+                    }
                     let start = buffer.start_iter();
                     let end = buffer.end_iter();
                     let text = buffer.text(&start, &end, true).to_string();
@@ -6564,6 +6582,33 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(NativeWidget::ComboBox(combo_box)) = self.widgets.get(&widget_id) else {
+            return match self.widgets.get(&widget_id) {
+                None => Err(GuiError::WidgetNotFound(widget_id.0)),
+                Some(_) => Err(GuiError::UnsupportedWidget("set_combo_box_items")),
+            };
+        };
+        let combo_box = combo_box.clone();
+        let previous = combo_box.selected();
+        let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+        let model = gtk::StringList::new(&refs);
+        // Swapping the model re-selects natively; the shared contract keeps
+        // the index when still valid, silently (no SelectionChanged echo).
+        self.without_echo(|| {
+            combo_box.set_model(Some(&model));
+            let keep = previous != gtk::INVALID_LIST_POSITION && (previous as usize) < items.len();
+            combo_box.set_selected(if keep {
+                previous
+            } else if items.is_empty() {
+                gtk::INVALID_LIST_POSITION
+            } else {
+                0
+            });
+        });
+        Ok(())
+    }
+
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
         let parent = self.widgets.values().find_map(|widget| match widget {
             NativeWidget::Window(window) => Some(window.clone()),
@@ -6593,6 +6638,162 @@ impl Backend for GtkBackend {
                 });
             },
         );
+        Ok(())
+    }
+
+    fn native_window_handle(
+        &self,
+        window_id: WidgetId,
+    ) -> GuiResult<native_gui_core::window_handle::NativeWindowHandle> {
+        use native_gui_core::window_handle::NativeWindowHandle;
+        let Some(widget) = self.widgets.get(&window_id) else {
+            return Err(GuiError::WidgetNotFound(window_id.0));
+        };
+        let NativeWidget::Window(window) = widget else {
+            return Err(GuiError::UnsupportedWidget("native_window_handle"));
+        };
+        let Some(surface) = window.surface() else {
+            return Err(GuiError::Backend(
+                "GTK surface is not available yet; call after showing the window".to_owned(),
+            ));
+        };
+        if let Ok(wayland_surface) = surface.clone().downcast::<gdk4_wayland::WaylandSurface>() {
+            let Ok(wayland_display) = wayland_surface
+                .display()
+                .downcast::<gdk4_wayland::WaylandDisplay>()
+            else {
+                return Err(GuiError::Backend(
+                    "Failed to access Wayland display".to_owned(),
+                ));
+            };
+            // SAFETY: wayland_surface is a live WaylandSurface GObject of this window, so gdk_wayland_surface_get_wl_surface returns its wl_surface pointer (null-checked below).
+            let wl_surface = unsafe {
+                gdk4_wayland::ffi::gdk_wayland_surface_get_wl_surface(
+                    wayland_surface.to_glib_none().0,
+                )
+            };
+            // SAFETY: wayland_display is the live WaylandDisplay of that surface, so gdk_wayland_display_get_wl_display returns its wl_display pointer (null-checked below).
+            let wl_display = unsafe {
+                gdk4_wayland::ffi::gdk_wayland_display_get_wl_display(
+                    wayland_display.to_glib_none().0,
+                )
+            };
+            if wl_surface.is_null() || wl_display.is_null() {
+                return Err(GuiError::Backend(
+                    "Wayland native handles are not available yet".to_owned(),
+                ));
+            }
+            return Ok(NativeWindowHandle::Wayland {
+                surface: wl_surface as usize,
+                display: wl_display as usize,
+            });
+        }
+        if let Ok(x11_surface) = surface.clone().downcast::<gdk4_x11::X11Surface>() {
+            let Ok(x11_display) = x11_surface.display().downcast::<gdk4_x11::X11Display>() else {
+                return Err(GuiError::Backend("Failed to access X11 display".to_owned()));
+            };
+            // SAFETY: x11_display is the live X11Display of this surface, so gdk_x11_display_get_xdisplay returns the Xlib Display* GDK owns for it (null-checked below).
+            let xdisplay = unsafe {
+                gdk4_x11::ffi::gdk_x11_display_get_xdisplay(x11_display.to_glib_none().0)
+            };
+            let xid = x11_surface.xid();
+            if xdisplay.is_null() || xid == 0 {
+                return Err(GuiError::Backend(
+                    "X11 native handles are not available yet".to_owned(),
+                ));
+            }
+            return Ok(NativeWindowHandle::X11 {
+                window: xid,
+                display: xdisplay as usize,
+            });
+        }
+        Err(GuiError::UnsupportedCapability(
+            "native_window_handle (unknown GDK backend)".to_owned(),
+        ))
+    }
+
+    fn show_file_dialog(
+        &mut self,
+        token: u64,
+        request: &native_gui_core::file_dialog::FileDialog,
+    ) -> GuiResult<()> {
+        let parent = self.widgets.values().find_map(|widget| match widget {
+            NativeWidget::Window(window) => Some(window.clone()),
+            _ => None,
+        });
+        let (default_title, accept) = match request.mode {
+            FileChooserMode::OpenFile => ("Select File", "Open"),
+            FileChooserMode::PickFolder => ("Select Folder", "Select Folder"),
+            FileChooserMode::SaveFile => ("Save As", "Save"),
+        };
+        let dialog = gtk::FileDialog::builder()
+            .title(request.title.as_deref().unwrap_or(default_title))
+            .modal(true)
+            .accept_label(accept)
+            .build();
+        if !request.filters.is_empty() {
+            let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
+            for spec in &request.filters {
+                let filter = gtk::FileFilter::new();
+                filter.set_name(Some(&spec.name));
+                for pattern in &spec.patterns {
+                    filter.add_pattern(pattern);
+                }
+                filters.append(&filter);
+            }
+            if let Some(first) = filters.item(0).and_downcast::<gtk::FileFilter>() {
+                dialog.set_default_filter(Some(&first));
+            }
+            dialog.set_filters(Some(&filters));
+        }
+        if let Some(folder) = &request.folder {
+            dialog.set_initial_folder(Some(&gtk::gio::File::for_path(folder)));
+        }
+        if let Some(name) = &request.suggested_name {
+            dialog.set_initial_name(Some(name));
+        }
+
+        let events = Rc::clone(&self.events);
+        let respond = move |paths: Vec<std::path::PathBuf>| {
+            events
+                .borrow_mut()
+                .push_back(UiEvent::FileDialogResponse { token, paths });
+        };
+        let single = move |result: Result<gtk::gio::File, gtk::glib::Error>| {
+            respond(
+                result
+                    .ok()
+                    .and_then(|file| file.path())
+                    .into_iter()
+                    .collect(),
+            );
+        };
+        let cancellable = None::<&gtk::gio::Cancellable>;
+        match request.mode {
+            FileChooserMode::OpenFile if request.multiple => {
+                let events = Rc::clone(&self.events);
+                dialog.open_multiple(parent.as_ref(), cancellable, move |result| {
+                    let paths = result
+                        .ok()
+                        .map(|files| {
+                            (0..files.n_items())
+                                .filter_map(|index| files.item(index))
+                                .filter_map(|item| item.downcast::<gtk::gio::File>().ok())
+                                .filter_map(|file| file.path())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    events
+                        .borrow_mut()
+                        .push_back(UiEvent::FileDialogResponse { token, paths });
+                });
+            }
+            FileChooserMode::OpenFile => dialog.open(parent.as_ref(), cancellable, single),
+            FileChooserMode::PickFolder => {
+                dialog.select_folder(parent.as_ref(), cancellable, single)
+            }
+            FileChooserMode::SaveFile => dialog.save(parent.as_ref(), cancellable, single),
+        }
         Ok(())
     }
 
@@ -6626,16 +6827,18 @@ impl Backend for GtkBackend {
             // B-809: rewriting identical text resets the cursor to 0, so an
             // app that echoes `TextChanged` back through `set_text` would
             // insert each keystroke at the start ("fish" -> "hsif").
+            // B-585: programmatic writes are silent (no `TextChanged` echo);
+            // the `changed` handlers skip while `echo_suppression` is held.
             NativeWidget::TextInput(value) => {
                 if value.text() != text {
-                    value.set_text(text);
+                    self.without_echo(|| value.set_text(text));
                 }
             }
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
                 let buffer = value.buffer();
                 let (start, end) = buffer.bounds();
                 if buffer.text(&start, &end, true) != text {
-                    buffer.set_text(text);
+                    self.without_echo(|| buffer.set_text(text));
                 }
             }
             NativeWidget::Checkbox(value) => value.set_label(Some(text)),
@@ -10949,8 +11152,8 @@ mod tests {
             .collect();
         assert_eq!(
             text_changes,
-            vec![(input, "typed".to_owned())],
-            "setting the text reports TextChanged once (the value signal); saw {after:?}"
+            Vec::<(WidgetId, String)>::new(),
+            "programmatic set_text is silent (B-585); saw {after:?}"
         );
         assert!(
             !after
@@ -12176,6 +12379,102 @@ mod tests {
         entry.set_text("typed");
         assert!(events(&mut backend).iter().any(|event| matches!(
             event, UiEvent::TextChanged { widget_id, text } if *widget_id == id && text == "typed"
+        )));
+    }
+
+    /// Dogfooding: replacing a ComboBox's options swaps the
+    /// DropDown model silently and keeps an in-range selection.
+    #[test]
+    fn native_window_handle_reports_the_realized_x11_window() {
+        use native_gui_core::window_handle::NativeWindowHandle;
+        let mut backend = backend();
+        create(&mut backend, 160, WidgetKind::Window, Some("handles"));
+        // Not realized yet: an error, never a placeholder.
+        assert!(backend.native_window_handle(WidgetId(160)).is_err());
+        Backend::show(&mut backend, WidgetId(160)).expect("show");
+        assert!(pump_until(&mut backend, |b| b
+            .native_window_handle(WidgetId(160))
+            .is_ok()));
+        match backend.native_window_handle(WidgetId(160)) {
+            Ok(NativeWindowHandle::X11 { window, display }) => {
+                assert_ne!(window, 0);
+                assert_ne!(display, 0);
+            }
+            Ok(NativeWindowHandle::Wayland { surface, display }) => {
+                assert_ne!(surface, 0);
+                assert_ne!(display, 0);
+            }
+            other => panic!("unexpected handle: {other:?}"),
+        }
+        assert!(matches!(
+            backend.native_window_handle(WidgetId(999)),
+            Err(GuiError::WidgetNotFound(999))
+        ));
+    }
+
+    #[test]
+    fn combo_box_items_replace_the_model_silently() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let mut spec = WidgetSpec::new(WidgetId(150), WidgetKind::ComboBox);
+        spec.text = Some("A|B|C".to_owned());
+        backend.create_widget(&spec).unwrap();
+        let combo = WidgetId(150);
+        backend.set_selected_index(combo, 2).unwrap();
+        let _ = events(&mut backend);
+
+        backend
+            .set_combo_box_items(combo, &["W".into(), "X".into(), "Y".into(), "Z".into()])
+            .unwrap();
+        let NativeWidget::ComboBox(drop_down) = backend.widgets.get(&combo).unwrap() else {
+            panic!()
+        };
+        let model = drop_down.model().expect("model");
+        assert_eq!(model.n_items(), 4);
+        assert_eq!(drop_down.selected(), 2);
+        backend
+            .set_combo_box_items(combo, &["only".into()])
+            .unwrap();
+        let NativeWidget::ComboBox(drop_down) = backend.widgets.get(&combo).unwrap() else {
+            panic!()
+        };
+        assert_eq!(drop_down.selected(), 0);
+        let echoes: Vec<UiEvent> = events(&mut backend)
+            .into_iter()
+            .filter(|event| matches!(event, UiEvent::SelectionChanged { .. }))
+            .collect();
+        assert!(echoes.is_empty(), "silent replacement; saw {echoes:?}");
+    }
+
+    /// Dogfooding / B-585: `set_text` on single- and multi-line
+    /// text controls emits no `TextChanged`, while a native (user) edit
+    /// still does.
+    #[test]
+    fn programmatic_set_text_is_silent_but_native_edits_report() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let input = create(&mut backend, 140, WidgetKind::TextInput, None);
+        let area = create(&mut backend, 141, WidgetKind::TextArea, None);
+        let _ = events(&mut backend);
+
+        backend.set_text(input, "from app").unwrap();
+        backend.set_text(area, "notes from app").unwrap();
+        backend.set_text(input, "").unwrap();
+        let echoes: Vec<UiEvent> = events(&mut backend)
+            .into_iter()
+            .filter(|event| matches!(event, UiEvent::TextChanged { .. }))
+            .collect();
+        assert!(echoes.is_empty(), "no programmatic echo; saw {echoes:?}");
+
+        let NativeWidget::TextArea(view) = backend.widgets.get(&area).unwrap() else {
+            panic!()
+        };
+        view.buffer().set_text("user typed");
+        assert!(events(&mut backend).iter().any(|event| matches!(
+            event,
+            UiEvent::TextChanged { widget_id, text } if *widget_id == area && text == "user typed"
         )));
     }
 

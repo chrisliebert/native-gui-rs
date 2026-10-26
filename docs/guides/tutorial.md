@@ -17,7 +17,7 @@ For the full documentation map and source-of-truth rules, see
 
 ## Prerequisites
 
-- Rust 1.88 or newer (`cargo`, `rustc`)
+- Rust 1.92 or newer (`cargo`, `rustc`) — the workspace `rust-version`
 - Linux: GTK4 development libraries + `--features gtk-backend`
 - Windows: `--features windows-backend`
 - macOS: Xcode Command Line Tools + `--features cocoa-backend`; Cocoa remains in development
@@ -28,7 +28,7 @@ This tutorial uses desktop filesystem paths, native desktop controls, and standa
 
 This is the whole app — one `main`, no `#[cfg]`, no direct backend setup:
 
-```rust
+```rust,no_run
 use native_gui::prelude::*;
 
 #[derive(Clone)]
@@ -116,11 +116,9 @@ the app code. Guard a headless run with `app::has_native_backend()` (or
 waits for a window that cannot appear — exactly what `first_app` does.
 
 The [`starter-template/`](../../starter-template) supplies the same app structure
-and scaffolding. Check its dependency name and imports before copying it: a
-template from before the `native-gui` package rename may still use `native-gui`.
-When switching its dependency to `native-gui`, also change the import from
-`native_gui::prelude::*` to `native_gui::prelude::*` and retarget the forwarded
-backend features as shown above.
+and scaffolding, already using the `native-gui` package and
+`native_gui::prelude::*`; retarget its forwarded backend features as shown above
+if you need a different backend selection.
 Within this checkout, `native-gui = { path = "../crates/native-gui", default-features = false, features = ["mock", "routes"] }` replaces
 the Git dependency when the new crate is a direct child of the repository.
 Use the appropriate relative path if you place it elsewhere.
@@ -138,6 +136,20 @@ scroll state). `Bindings` remembers the last value written per widget and
 skips unchanged writes:
 
 ```rust
+# use native_gui::prelude::*;
+# struct Model;
+# impl Model {
+#     fn status_line(&self) -> String { "ready".into() }
+#     fn percent(&self) -> i32 { 40 }
+#     fn is_dirty(&self) -> bool { true }
+# }
+# fn main() -> GuiResult<()> {
+# let model = Model;
+# let mut mock_ui = Ui::new(MockBackend::default());
+# let ui = &mut mock_ui;
+# let status = ui.create(WidgetKind::Label, None)?;
+# let progress = ui.create(WidgetKind::ProgressBar, None)?;
+# let save_button = ui.create(WidgetKind::Button, Some("Save"))?;
 use native_gui::prelude::*;
 
 let mut bindings = Bindings::new();
@@ -148,6 +160,8 @@ bindings.value(ui, progress, model.percent())?;
 bindings.enabled(ui, save_button, model.is_dirty())?;
 assert_eq!(bindings.writes(), 3);
 assert_eq!(bindings.skipped(), 0);
+# Ok(())
+# }
 ```
 
 On an idle pass the same calls return `false` and perform zero widget
@@ -162,6 +176,8 @@ after changing widgets outside the binding set.
 directly:
 
 ```rust
+# use native_gui::prelude::*;
+# fn main() -> GuiResult<()> {
 use native_gui::prelude::*;
 
 let mut ui = Ui::new(MockBackend::default());
@@ -171,6 +187,8 @@ let root = ui.create(WidgetKind::Container, None)?;
 ui.set_container_direction(root, ContainerDirection::Vertical)?;
 ui.attach(window, root)?;
 ui.show(window)?;
+# Ok(())
+# }
 ```
 
 The shared native example shows the same tree in a real window:
@@ -185,6 +203,9 @@ cargo run --features windows-backend --example gui_multi_widget
 Create a window and root container, then split content into a vertical and a horizontal section.
 
 ```rust
+# use native_gui::prelude::*;
+# fn main() -> GuiResult<()> {
+# let backend = MockBackend::default();
 use native_gui::prelude::*;
 
 let mut ui = Ui::new(backend);
@@ -202,11 +223,23 @@ ui.set_container_direction(content, ContainerDirection::Vertical)?;
 ui.attach(window, root)?;
 ui.attach(root, top_row)?;
 ui.attach(root, content)?;
+# Ok(())
+# }
 ```
 
 ## Step 3: Add controls
 
 ```rust
+# use native_gui::prelude::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# let top_row = ui.create(WidgetKind::Container, None)?;
+# let content = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# ui.attach(root, top_row)?;
+# ui.attach(root, content)?;
 let title = ui.create(WidgetKind::Label, Some("native-gui tutorial"))?;
 let input = ui.create(WidgetKind::TextArea, Some("type here\nsecond line"))?;
 let enabled = ui.create(WidgetKind::Checkbox, Some("Enable actions"))?;
@@ -219,6 +252,8 @@ ui.attach(top_row, input)?;
 ui.attach(content, enabled)?;
 ui.attach(content, run_button)?;
 ui.attach(content, status)?;
+# Ok(())
+# }
 ```
 
 ### Text input choices
@@ -231,9 +266,21 @@ ui.attach(content, status)?;
 ## Step 4: Add a native menu
 
 ```rust
+# use native_gui::prelude::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# let top_row = ui.create(WidgetKind::Container, None)?;
+# let content = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# ui.attach(root, top_row)?;
+# ui.attach(root, content)?;
 let file_menu = ui.create_menu()?;
 let quit_item = ui.add_menu_item_with_shortcut(file_menu, "Quit", Some("Ctrl+Q"))?;
 ui.attach_menu_to_window(window, file_menu)?;
+# Ok(())
+# }
 ```
 
 Common shortcut formats: `Ctrl+Q`, `Ctrl+Shift+S`, `Alt+F4`, `F5`.
@@ -241,6 +288,16 @@ Common shortcut formats: `Ctrl+Q`, `Ctrl+Shift+S`, `Alt+F4`, `F5`.
 ## Step 5: Add native dialogs
 
 ```rust
+# use native_gui::prelude::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# let top_row = ui.create(WidgetKind::Container, None)?;
+# let content = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# ui.attach(root, top_row)?;
+# ui.attach(root, content)?;
 use native_gui::AlertLevel;
 
 let file_picker = ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))?;
@@ -256,11 +313,25 @@ ui.attach(content, file_picker)?;
 ui.attach(content, info_alert)?;
 ui.attach(content, warning_alert)?;
 ui.attach(content, error_alert)?;
+# Ok(())
+# }
 ```
 
 In your event routing, handle file chooser results by widget id:
 
-```rust
+```rust,no_run
+# use native_gui::prelude::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# let top_row = ui.create(WidgetKind::Container, None)?;
+# let content = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# ui.attach(root, top_row)?;
+# ui.attach(root, content)?;
+# let file_picker = ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))?;
+# let status = ui.create(WidgetKind::Label, Some("Status: idle"))?;
 // `status` is another label created earlier in this tree.
 let mut routes = Routes::new();
 routes.on_event(file_picker, |event| match event {
@@ -276,6 +347,8 @@ ui.run_routed(&routes, |ui, message| {
     println!("{message}");
     Ok(LoopFlow::Continue)
 })?;
+# Ok(())
+# }
 ```
 
 `AlertDialog` uses system-native info/warning/error icons on GTK and Win32.
@@ -290,6 +363,18 @@ ui.run_routed(&routes, |ui, message| {
 ## Step 6: Register callbacks
 
 ```rust
+# use native_gui::prelude::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# let top_row = ui.create(WidgetKind::Container, None)?;
+# let content = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# ui.attach(root, top_row)?;
+# ui.attach(root, content)?;
+# let file_menu = ui.create_menu()?;
+# let quit_item = ui.add_menu_item_with_shortcut(file_menu, "Quit", Some("Ctrl+Q"))?;
 ui.on_window_close(window, || {
     println!("window closed");
 })?;
@@ -301,11 +386,23 @@ ui.on_window_resize(window, |w, h| {
 ui.on_menu_item_selected(quit_item, || {
     println!("quit menu item selected");
 })?;
+# Ok(())
+# }
 ```
 
 ## Step 7: Show the window and run the loop
 
-```rust
+```rust,no_run
+# use native_gui::prelude::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Tutorial app"))?;
+# let root = ui.create(WidgetKind::Container, None)?;
+# let top_row = ui.create(WidgetKind::Container, None)?;
+# let content = ui.create(WidgetKind::Container, None)?;
+# ui.attach(window, root)?;
+# ui.attach(root, top_row)?;
+# ui.attach(root, content)?;
 ui.show(window)?;
 
 ui.run_until_closed_with(|_ui, event| {
@@ -314,6 +411,8 @@ ui.run_until_closed_with(|_ui, event| {
     }
     Ok(LoopFlow::Continue)
 })?;
+# Ok(())
+# }
 ```
 
 `run_until_closed_with` parks the backend until an event arrives (no 16 ms
@@ -385,7 +484,7 @@ with `NATIVE_GUI_GALLERY_FOLDER=<dir>`.
 Designs saved by the WYSIWYG editor use a versioned `.native-gui-design.json` schema.
 Any app can load one through the backend-agnostic editor core:
 
-```rust
+```rust,ignore
 //! The editor core is the reusable `native-gui-builder` workspace library; depend on
 //! it (`native-gui-builder = { path = "../native-gui-builder" }`) and use its `wysiwyg` module.
 use native_gui_builder::wysiwyg::json;
@@ -409,7 +508,7 @@ loudly instead of being opened lossily. To import a design produced by the
 editor, pass its `.native-gui-design.json` path to your application and apply the
 returned `DesignDocument` through the shared preview pipeline:
 
-```rust
+```rust,ignore
 let source = std::fs::read_to_string("design.native-gui-design.json")?;
 let document = native_gui_builder::wysiwyg::json::load(&source)
     .map_err(|errors| errors.into_iter().map(|error| error.to_string()).collect::<Vec<_>>().join("; "))?;

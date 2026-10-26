@@ -1,11 +1,15 @@
-//! `native-gui` provides a cross-platform native GUI library for Rust desktop applications provides a high-energy, cross-platform
-//! GUI abstraction with direct native OS backends (Win32, GTK4, Cocoa).
+//! `native-gui` is a cross-platform GUI library for Rust desktop applications
+//! that drives the operating system's own controls through direct native
+//! backends (Win32 on Windows, GTK4 on Linux, Cocoa on macOS), with a
+//! headless Mock backend for tests.
 //!
-//! # Pure Native Power. Zero Webview Waste.
+//! - **Native controls**: real Win32 `HWND`, GTK4 `GtkWidget`, and AppKit
+//!   `NSView` widgets — no embedded browser engine.
+//! - **One API**: an [`App`] built against [`ui::Ui`] runs unchanged on every
+//!   backend, including the headless Mock used in unit and e2e tests.
 //!
-//! - **Zero Nuclear Waste**: Pure native controls (16 MiB RAM vs 300+ MiB Electron process trees).
-//! - **Instant Ignition**: Cold-starts in under 10 ms with sub-millisecond event dispatch.
-//! - **True Native Voltage**: Direct Win32 `HWND`, GTK4 `GtkWidget`, and macOS `NSView` controls.
+//! Start with the tutorial (`docs/guides/tutorial.md`) and the cookbook
+//! (`docs/guides/cookbook.md`) in the repository.
 //!
 //! # Consumer features
 //!
@@ -17,8 +21,9 @@
 //!
 //! `mock` enables the headless backend and its prelude/extension exports;
 //! `e2e` also enables Mock. `gtk`, `win32`, and `cocoa` select the native backend
-//! on their respective hosts without requiring Mock (the compatibility
-//! `gtk-backend` alias also enables `e2e`). On `wasm32-unknown-unknown`, `web`
+//! on their respective hosts without requiring Mock; the `gtk-backend`,
+//! `windows-backend`, and `cocoa-backend` aliases do the same (add `e2e`
+//! explicitly to drive a native backend from tests). On `wasm32-unknown-unknown`, `web`
 //! (or its `web-backend` alias) selects `native-gui-web`'s DOM backend and is
 //! inert on desktop hosts. `tui` (or `tui-backend`, which also enables the
 //! deterministic e2e adapter) selects the headless cell-grid backend on
@@ -28,6 +33,7 @@
 //! `NativeBackend` and `app::run` are absent; use the backend-generic
 //! [`app::run_with`] with a consumer-supplied implementation.
 
+#![deny(rustdoc::broken_intra_doc_links)]
 pub use native_gui_core::*;
 
 pub mod app;
@@ -103,3 +109,20 @@ pub type NativeBackend = native_gui_mock::MockBackend;
 
 #[cfg(feature = "e2e")]
 pub use native_gui_mock::e2e;
+
+/// Compiles (and runs) the Rust snippets in the user-facing guides as
+/// doctests, so the documentation cannot drift from the API (dogfood report
+/// item 2). Only active under `cargo test --doc`; the guides live outside the
+/// package, so this never affects normal or published builds.
+#[cfg(doctest)]
+mod guide_doctests {
+    #[doc = include_str!("../../../docs/guides/tutorial.md")]
+    struct Tutorial;
+
+    #[doc = include_str!("../../../docs/guides/cookbook.md")]
+    struct Cookbook;
+
+    #[cfg(feature = "e2e")]
+    #[doc = include_str!("../../../docs/guides/e2e-guide.md")]
+    struct E2eGuide;
+}

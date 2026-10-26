@@ -168,7 +168,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 153 items: 151 methods declared here, the inherited
+/// The trait carries 156 items: 154 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -183,17 +183,17 @@ impl Operation {
 /// | Text & input properties | 9 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace |
 /// | Value & selection properties | 8 | checked, value/range/step, tab labels, selected index/indices, link URL |
 /// | Layout, containers & flow | 11 | size/min size/layout size, natural size, position, flow padding, container direction/scroll/gap/padding |
-/// | Collections, grids & trees | 16 | list items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
+/// | Collections, grids & trees | 17 | list items, runtime combo-box items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
 /// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
 /// | Presentation & tool strips | 10 | background, tooltip, alert level, image source/fit, toolbar items/orientation, typed image resources |
 /// | System tray & status icons | 6 | tray icon lifecycle, pixels, tooltip, context menu, visibility |
-/// | Dialogs & window chrome | 10 | confirm dialog, close guard, file-chooser mode, color/font dialog data, window min size/resizable, extended window capabilities/options, popup dismissal |
+/// | Dialogs & window chrome | 11 | confirm dialog, function-style file dialog, close guard, file-chooser mode, color/font dialog data, window min size/resizable, extended window capabilities/options, popup dismissal |
 /// | Clipboard, drops & data directory | 9 | clipboard text/image, paste image, app data directory, file/URL/text drop targets, MIME drag capabilities/source/target options |
 /// | Focus & accessibility | 5 | focus/focusable, accessible name/description, post notification |
 /// | Theming & stock art | 9 | theme apply/override/capabilities, system mode/high contrast, stock-art icon set/query, art capabilities |
 /// | Events, tasks & lane introspection | 10 | event polling/blocking, wake hook, advanced-control hosting, backend name, timer and motion capabilities/start/scoped start/cancel |
 /// | Canvas, GPU & displays | 10 | scenes/surfaces, demo cube, GPU fallback/surface capabilities, display capabilities/enumeration/scale |
-/// | Native handles & text measurement | 3 | Vulkan-canvas native handle and its associated type, inherited `measure_text` |
+/// | Native handles & text measurement | 4 | Vulkan-canvas native handle and its associated type, top-level window handle, inherited `measure_text` |
 /// | Screenshot & E2E adapters | 14 | window/widget capture, native readbacks and simulated input, E2E capability/actions/poll |
 ///
 /// # Maintenance
@@ -204,7 +204,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/native-gui-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 151 fns + 1 assoc type + 1 supertrait fn = 153
+/// It must print `Backend 154 fns + 1 assoc type + 1 supertrait fn = 156
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -490,6 +490,16 @@ pub trait Backend: TextMeasure {
     }
     /// Sets items for a data list widget.
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()>;
+    /// Replaces a `ComboBox`'s options after creation (found while dogfooding).
+    /// Must not emit `SelectionChanged`. The default reports
+    /// `UnsupportedCapability("combo_box_items")`; options given at creation
+    /// (`Ui::create_combo_box`) work on every lane.
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let _ = (widget_id, items);
+        Err(GuiError::UnsupportedCapability(
+            "combo_box_items".to_owned(),
+        ))
+    }
     /// Sets column headers for the columned list contract (WINWIDGET-012).
     ///
     /// The default reports the typed [`GuiError::UnsupportedCapability`]
@@ -1118,6 +1128,37 @@ pub trait Backend: TextMeasure {
     /// `UiEvent::DialogResponse { token, confirmed }`.
     fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()>;
 
+    /// Shows a native file dialog described by `request` (dogfood report
+    /// #5). The answer must arrive later as
+    /// `UiEvent::FileDialogResponse { token, paths }` (empty `paths` when
+    /// cancelled). The default reports
+    /// `UnsupportedCapability("file_dialog")`, so existing backends keep
+    /// compiling; use the `FileChooserDialog` widget there.
+    fn show_file_dialog(
+        &mut self,
+        token: u64,
+        request: &crate::file_dialog::FileDialog,
+    ) -> GuiResult<()> {
+        let _ = (token, request);
+        Err(GuiError::UnsupportedCapability("file_dialog".to_owned()))
+    }
+
+    /// Returns the platform handles of a realized top-level window
+    /// (found while dogfooding).
+    ///
+    /// The default reports `UnsupportedCapability("native_window_handle")`,
+    /// so existing backends keep compiling. Backends return an error rather
+    /// than a placeholder when the window is not realized yet.
+    fn native_window_handle(
+        &self,
+        window_id: WidgetId,
+    ) -> GuiResult<crate::window_handle::NativeWindowHandle> {
+        let _ = window_id;
+        Err(GuiError::UnsupportedCapability(
+            "native_window_handle".to_owned(),
+        ))
+    }
+
     /// Enables or disables close-request interception for a window (PA-101f).
     ///
     /// While guarded, an OS close request (the X button, Alt+F4, the system
@@ -1410,6 +1451,12 @@ pub struct Ui<B: Backend> {
     /// Layout minimums recorded by `set_min_size` (B-819); `seed_branch`
     /// re-applies them on every pass.
     min_sizes: HashMap<WidgetId, (i32, i32)>,
+    /// Declared DataGrid columns (`set_data_grid_columns`, dogfood report
+    /// #6): the header is rendered as native row 0 and data rows are 0-based.
+    data_grid_columns: HashMap<WidgetId, Vec<ColumnSpec>>,
+    /// Data rows last set through `set_data_grid_data_rows`, kept so a later
+    /// column change can re-render header + data.
+    data_grid_data: HashMap<WidgetId, Vec<Vec<String>>>,
     /// Preferred width constraints recorded by `set_preferred_width` (B-817).
     preferred_widths: HashMap<WidgetId, u32>,
     /// Minimum window sizes recorded by `set_window_min_size` (B-820).
@@ -1476,6 +1523,8 @@ impl<B: Backend> Ui<B> {
             layout_roots: HashSet::new(),
             hidden_widgets: HashSet::new(),
             min_sizes: HashMap::new(),
+            data_grid_columns: HashMap::new(),
+            data_grid_data: HashMap::new(),
             preferred_widths: HashMap::new(),
             window_min_sizes: HashMap::new(),
             window_resizable: HashMap::new(),
@@ -1606,7 +1655,13 @@ impl<B: Backend> Ui<B> {
         self.widgets.insert(id, spec);
 
         let mut owned_style = crate::layout::Style::default();
-        if kind == WidgetKind::Container || kind == WidgetKind::Window {
+        // SplitPane panes fill the pane on the cross axis like a Container's
+        // children (dogfooding: a padded Container in a SplitPane kept
+        // its padding-only height instead of stretching).
+        if matches!(
+            kind,
+            WidgetKind::Container | WidgetKind::Window | WidgetKind::SplitPane
+        ) {
             owned_style.align_items = Some(crate::layout::AlignItems::Stretch);
         }
         if self.hidden_widgets.contains(&id) {
@@ -2025,6 +2080,74 @@ impl<B: Backend> Ui<B> {
         self.next_dialog_token = self.next_dialog_token.saturating_add(1);
         self.backend.show_confirm_dialog(token, title, message)?;
         Ok(token)
+    }
+
+    /// Opens a native file dialog without creating a widget (dogfood report
+    /// #5) and returns a token. The answer arrives as
+    /// [`UiEvent::FileDialogResponse`] `{ token, paths }`; `paths` is empty
+    /// when the user cancelled. Lanes without a function-style dialog report
+    /// `GuiError::UnsupportedCapability("file_dialog")` (Win32 and Cocoa
+    /// today); the `FileChooserDialog` widget keeps working everywhere.
+    ///
+    /// ```
+    /// use native_gui_core::file_dialog::FileDialog;
+    /// # fn demo<B: native_gui_core::ui::Backend>(ui: &mut native_gui_core::ui::Ui<B>) -> native_gui_core::error::GuiResult<()> {
+    /// let token = ui.show_file_dialog(
+    ///     FileDialog::save()
+    ///         .title("Save jobs")
+    ///         .filter("JSON", &["*.json"])
+    ///         .suggested_name("jobs.json"),
+    /// )?;
+    /// // later: UiEvent::FileDialogResponse { token, paths } => ...
+    /// # let _ = token; Ok(())
+    /// # }
+    /// ```
+    pub fn show_file_dialog(&mut self, request: crate::file_dialog::FileDialog) -> GuiResult<u64> {
+        request.validate()?;
+        let token = self.next_dialog_token;
+        self.backend.show_file_dialog(token, &request)?;
+        self.next_dialog_token = self.next_dialog_token.saturating_add(1);
+        Ok(token)
+    }
+
+    /// Returns the platform handles of a top-level window, for interop with
+    /// renderers and native APIs (found while dogfooding).
+    ///
+    /// The window must exist and be realized (shown at least once). Backends
+    /// without support (Mock, TUI, Web, and currently Win32/Cocoa unless they
+    /// implement it) return [`GuiError::UnsupportedCapability`]. See also
+    /// [`Ui::window_handle`] behind the `raw-window-handle` feature.
+    pub fn native_window_handle(
+        &self,
+        window_id: WidgetId,
+    ) -> GuiResult<crate::window_handle::NativeWindowHandle> {
+        let spec = self
+            .widgets
+            .get(&window_id)
+            .ok_or(GuiError::WidgetNotFound(window_id.0))?;
+        if spec.kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("native_window_handle"));
+        }
+        self.backend.native_window_handle(window_id)
+    }
+
+    /// Returns a `raw-window-handle` 0.6 view of a top-level window that
+    /// implements `HasWindowHandle` and `HasDisplayHandle`.
+    ///
+    /// The result borrows the `Ui`, so the window cannot be removed while it
+    /// is in use. Requires the `raw-window-handle` feature.
+    ///
+    /// ```ignore
+    /// let handle = ui.window_handle(window)?;
+    /// let surface = wgpu_instance.create_surface(handle)?; // any rwh 0.6 consumer
+    /// ```
+    #[cfg(feature = "raw-window-handle")]
+    pub fn window_handle(
+        &self,
+        window_id: WidgetId,
+    ) -> GuiResult<crate::window_handle::UiWindowHandle<'_>> {
+        self.native_window_handle(window_id)
+            .map(crate::window_handle::UiWindowHandle::new)
     }
 
     /// Enables or disables close-request interception for a window (GH-056).
@@ -3012,6 +3135,84 @@ impl<B: Backend> Ui<B> {
         self.parent_local_layout_rect(widget_id, rect)
     }
 
+    /// Renders the computed layout of `root` and its descendants as an
+    /// indented text tree, one widget per line: id, kind, text, the
+    /// parent-local rect from the last [`Self::compute_layout`], and flags
+    /// for hidden widgets, `flex_grow`, and app minimum sizes. A debugging
+    /// aid for "why is this row zero pixels tall?" (found while dogfooding);
+    /// the format is for humans and may change.
+    ///
+    /// ```
+    /// # use native_gui_core::ui::Ui;
+    /// # use native_gui_core::widgets::WidgetKind;
+    /// # fn demo<B: native_gui_core::ui::Backend>(ui: &mut Ui<B>) -> native_gui_core::error::GuiResult<()> {
+    /// let window = ui.create(WidgetKind::Window, Some("Main"))?;
+    /// ui.compute_layout(window, 640.0, 480.0)?;
+    /// eprintln!("{}", ui.debug_layout(window)?);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn debug_layout(&self, root: WidgetId) -> GuiResult<String> {
+        use std::fmt::Write as _;
+        if !self.widgets.contains_key(&root) {
+            return Err(GuiError::WidgetNotFound(root.0));
+        }
+        let mut out = String::new();
+        let mut stack = vec![(root, 0usize)];
+        while let Some((id, depth)) = stack.pop() {
+            let Some(spec) = self.widgets.get(&id) else {
+                continue;
+            };
+            let _ = write!(
+                out,
+                "{:indent$}#{} {:?}",
+                "",
+                id.0,
+                spec.kind,
+                indent = depth * 2
+            );
+            if let Some(text) = spec.text.as_deref().filter(|text| !text.is_empty()) {
+                let short: String = text.chars().take(32).collect();
+                let ellipsis = if text.chars().count() > 32 { "…" } else { "" };
+                let _ = write!(out, " {short:?}{ellipsis}");
+            }
+            match self.layout_rect(id) {
+                Ok(rect) => {
+                    let _ = write!(
+                        out,
+                        " @({}, {}) {}x{}",
+                        rect.x, rect.y, rect.width, rect.height
+                    );
+                    if !self.is_effectively_hidden(id) && (rect.width <= 0.0 || rect.height <= 0.0)
+                    {
+                        out.push_str(" [ZERO-SIZE]");
+                    }
+                }
+                Err(_) => out.push_str(" @(no layout node)"),
+            }
+            if self.is_effectively_hidden(id) {
+                out.push_str(" [hidden]");
+            }
+            if let Some(&node) = self.layout_nodes.get(&id) {
+                if let Ok(style) = self.layout_tree.style(node) {
+                    if style.flex_grow > 0.0 {
+                        let _ = write!(out, " grow={}", style.flex_grow);
+                    }
+                }
+            }
+            if let Some((w, h)) = self.min_sizes.get(&id) {
+                let _ = write!(out, " min={w}x{h}");
+            }
+            out.push('\n');
+            if let Some(children) = self.children_index.get(&id) {
+                for child in children.iter().rev() {
+                    stack.push((*child, depth + 1));
+                }
+            }
+        }
+        Ok(out)
+    }
+
     fn parent_local_layout_rect(
         &self,
         widget_id: WidgetId,
@@ -3158,6 +3359,92 @@ impl<B: Backend> Ui<B> {
             .ensure_property(WidgetProperty::MetalHandle)?;
 
         self.backend.metal_canvas_handle(widget_id)
+    }
+
+    /// Validates choice items for `ComboBox`/`MultiSelect` (found while dogfooding):
+    /// every item must be non-empty after trimming and must not contain `|`
+    /// (the legacy creation-text separator) or NUL.
+    fn validate_choice_items<S: AsRef<str>>(items: &[S]) -> GuiResult<Vec<String>> {
+        items
+            .iter()
+            .map(|item| {
+                let item = item.as_ref();
+                if item.trim().is_empty() {
+                    return Err(GuiError::Backend(
+                        "choice items must not be empty".to_owned(),
+                    ));
+                }
+                if item.contains('|') || item.contains('\0') {
+                    return Err(GuiError::Backend(format!(
+                        "choice item {item:?} must not contain '|' or NUL"
+                    )));
+                }
+                Ok(item.trim().to_owned())
+            })
+            .collect()
+    }
+
+    /// Creates a `ComboBox` with typed options (found while dogfooding),
+    /// replacing the legacy `create(WidgetKind::ComboBox, Some("A|B|C"))`
+    /// form (still accepted, but deprecated in the docs). Works on every lane.
+    /// The first option is selected.
+    pub fn create_combo_box<S: AsRef<str>>(&mut self, items: &[S]) -> GuiResult<WidgetId> {
+        let items = Self::validate_choice_items(items)?;
+        self.create(WidgetKind::ComboBox, Some(&items.join("|")))
+    }
+
+    /// Replaces the options of a choice widget from a slice (dogfood report
+    /// #7). `ComboBox` goes through `Backend::set_combo_box_items` (Mock and
+    /// GTK today; other lanes report `UnsupportedCapability`), keeping the
+    /// selected index when it is still in range and otherwise selecting the
+    /// first option, silently. `MultiSelect`, `DataList` and `ListView`
+    /// forward to [`Self::set_data_list_items`].
+    pub fn set_items<S: AsRef<str>>(&mut self, widget_id: WidgetId, items: &[S]) -> GuiResult<()> {
+        let kind = self.widget_spec(widget_id)?.kind;
+        if kind != WidgetKind::ComboBox {
+            let items: Vec<String> = if kind == WidgetKind::MultiSelect {
+                Self::validate_choice_items(items)?
+            } else {
+                items.iter().map(|item| item.as_ref().to_owned()).collect()
+            };
+            return self.set_data_list_items(widget_id, &items);
+        }
+        let items = Self::validate_choice_items(items)?;
+        self.backend.set_combo_box_items(widget_id, &items)?;
+        let previous = self
+            .widgets
+            .get(&widget_id)
+            .and_then(|spec| spec.selected_index);
+        let selected = match previous {
+            Some(index) if index < items.len() => Some(index),
+            _ if items.is_empty() => None,
+            _ => Some(0),
+        };
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.text = Some(items.join("|"));
+            spec.selected_index = selected;
+        }
+        Ok(())
+    }
+
+    /// The options of a choice widget: a `ComboBox`/`MultiSelect`'s options
+    /// (parsed from the creation text, or the last [`Self::set_items`]), or a
+    /// `DataList`/`ListView`'s items.
+    pub fn items(&self, widget_id: WidgetId) -> GuiResult<Vec<String>> {
+        let spec = self.widget_spec(widget_id)?;
+        Ok(match spec.kind {
+            WidgetKind::ComboBox | WidgetKind::MultiSelect if spec.data_list_items.is_empty() => {
+                spec.text
+                    .as_deref()
+                    .unwrap_or("")
+                    .split('|')
+                    .map(str::trim)
+                    .filter(|item| !item.is_empty())
+                    .map(ToOwned::to_owned)
+                    .collect()
+            }
+            _ => spec.data_list_items.clone(),
+        })
     }
 
     /// Sets items for a data list widget.
@@ -3544,6 +3831,113 @@ impl<B: Backend> Ui<B> {
         rows: &[Vec<String>],
     ) -> GuiResult<()> {
         self.set_data_grid_rows_shared(widget_id, Arc::new(rows.to_vec()))
+    }
+
+    /// Declares a `DataGrid`'s columns separately from its data (dogfood
+    /// report #6), so the header is no longer data row 0 by convention.
+    ///
+    /// The header row is rendered natively as row 0 (on every lane), data
+    /// rows set with [`Self::set_data_grid_data_rows`] follow it, and
+    /// [`Self::data_grid_data_row`] maps the raw row of a
+    /// `SelectionChanged`/`GridCellClicked`/`Activated` event back to a
+    /// 0-based data index. Column widths are applied best-effort: lanes that
+    /// report `UnsupportedCapability` for `set_data_grid_col_width` keep
+    /// their default widths. Passing an empty slice removes the header.
+    ///
+    /// Non-breaking: grids that never call this keep the raw
+    /// [`Self::set_data_grid_rows`] behaviour.
+    pub fn set_data_grid_columns(
+        &mut self,
+        widget_id: WidgetId,
+        columns: &[ColumnSpec],
+    ) -> GuiResult<()> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataGridRows)?;
+        if columns.is_empty() {
+            self.data_grid_columns.remove(&widget_id);
+        } else {
+            self.data_grid_columns.insert(widget_id, columns.to_vec());
+        }
+        let data = self
+            .data_grid_data
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
+        self.set_data_grid_data_rows(widget_id, &data)?;
+        for (index, column) in columns.iter().enumerate() {
+            if let Some(width) = column.width {
+                match self.set_data_grid_col_width(widget_id, index, width) {
+                    Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Sets a `DataGrid`'s data rows (0-based), rendering the header from
+    /// [`Self::set_data_grid_columns`] above them when columns are declared.
+    pub fn set_data_grid_data_rows(
+        &mut self,
+        widget_id: WidgetId,
+        rows: &[Vec<String>],
+    ) -> GuiResult<()> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataGridRows)?;
+        let mut native = Vec::with_capacity(rows.len() + 1);
+        if let Some(columns) = self.data_grid_columns.get(&widget_id) {
+            native.push(columns.iter().map(|column| column.title.clone()).collect());
+        }
+        native.extend(rows.iter().cloned());
+        self.set_data_grid_rows_shared(widget_id, Arc::new(native))?;
+        self.data_grid_data.insert(widget_id, rows.to_vec());
+        Ok(())
+    }
+
+    /// The declared columns of a `DataGrid` (empty when none).
+    pub fn data_grid_columns(&self, widget_id: WidgetId) -> &[ColumnSpec] {
+        self.data_grid_columns
+            .get(&widget_id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    /// Maps a raw grid row (as reported by `SelectionChanged`,
+    /// `GridCellClicked`, `GridSelectionChanged` or `Activated`) to a 0-based
+    /// data row: `None` for the header row. Without declared columns the raw
+    /// row is returned unchanged.
+    pub fn data_grid_data_row(&self, widget_id: WidgetId, raw_row: usize) -> Option<usize> {
+        if self.data_grid_columns.contains_key(&widget_id) {
+            raw_row.checked_sub(1)
+        } else {
+            Some(raw_row)
+        }
+    }
+
+    /// Highlights one whole data row (0-based; header-aware) or clears the
+    /// highlight with `None` - the one-call form of building a
+    /// `(row, col)` list for [`Self::set_data_grid_selection`].
+    pub fn select_data_grid_row(
+        &mut self,
+        widget_id: WidgetId,
+        data_row: Option<usize>,
+    ) -> GuiResult<()> {
+        let header = usize::from(self.data_grid_columns.contains_key(&widget_id));
+        let columns = self
+            .data_grid_columns
+            .get(&widget_id)
+            .map(Vec::len)
+            .or_else(|| {
+                self.widgets
+                    .get(&widget_id)
+                    .and_then(|spec| spec.data_grid_rows.first().map(Vec::len))
+            })
+            .unwrap_or(0);
+        let selection: Vec<(usize, usize)> = match data_row {
+            Some(row) => (0..columns).map(|col| (row + header, col)).collect(),
+            None => Vec::new(),
+        };
+        self.set_data_grid_selection(widget_id, &selection)
     }
 
     /// Installs an already-shared row matrix on the spec and the backend
@@ -4728,8 +5122,18 @@ impl<B: Backend> Ui<B> {
                     )
                 });
             let is_hidden = self.is_effectively_hidden(id);
-            let wants_width = parent_row && style.size.width == crate::layout::Dimension::Auto;
-            let wants_height = style.size.height == crate::layout::Dimension::Auto;
+            // A SplitPane pane fills its pane on both axes, so its natural
+            // size is never pinned (found while dogfooding).
+            let in_split_pane = self
+                .widgets
+                .get(&id)
+                .and_then(|spec| spec.parent)
+                .and_then(|parent| self.widgets.get(&parent))
+                .is_some_and(|parent| parent.kind == WidgetKind::SplitPane);
+            let wants_width =
+                !in_split_pane && parent_row && style.size.width == crate::layout::Dimension::Auto;
+            let wants_height =
+                !in_split_pane && style.size.height == crate::layout::Dimension::Auto;
             let natural = if !is_hidden && is_leaf && (wants_width || wants_height) {
                 self.backend.natural_size(id)
             } else {
@@ -5228,6 +5632,8 @@ impl<B: Backend> Ui<B> {
         self.min_sizes.remove(&widget_id);
         self.preferred_widths.remove(&widget_id);
         self.window_min_sizes.remove(&widget_id);
+        self.data_grid_columns.remove(&widget_id);
+        self.data_grid_data.remove(&widget_id);
         self.window_resizable.remove(&widget_id);
         self.window_options.remove(&widget_id);
         self.drag_sources.remove(&widget_id);
@@ -6257,6 +6663,7 @@ impl<B: Backend> Ui<B> {
                 }
             }
         }
+        self.mirror_user_value(event);
         if let UiEvent::ToolToggled {
             widget_id,
             tool_id,
@@ -6276,6 +6683,130 @@ impl<B: Backend> Ui<B> {
             }
         }
         self.dispatch_registered_callbacks(event);
+    }
+
+    /// Mirrors values the *user* changed into the shared spec, so the live
+    /// getters ([`Self::text`], [`Self::is_checked`],
+    /// [`Self::selected_index`], [`Self::value`], [`Self::date_value`]) report
+    /// what the native control shows rather than the last programmatic write.
+    fn mirror_user_value(&mut self, event: &UiEvent) {
+        match event {
+            UiEvent::TextChanged { widget_id, text }
+            | UiEvent::TextSubmitted { widget_id, text } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    if matches!(
+                        spec.kind,
+                        WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+                    ) {
+                        spec.text = Some(text.clone());
+                    }
+                }
+            }
+            UiEvent::Toggled { widget_id, checked } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    if spec.ensure_property(WidgetProperty::Checked).is_ok() {
+                        spec.checked = Some(*checked);
+                    }
+                }
+            }
+            UiEvent::SelectionChanged {
+                widget_id, index, ..
+            } => {
+                let mirrored = match self.widgets.get_mut(widget_id) {
+                    Some(spec) if spec.ensure_property(WidgetProperty::SelectedIndex).is_ok() => {
+                        spec.selected_index = *index;
+                        true
+                    }
+                    _ => false,
+                };
+                if mirrored {
+                    if let Some(index) = index {
+                        self.record_keyed_selection(*widget_id, &[*index]);
+                    }
+                }
+            }
+            UiEvent::MultiSelectionChanged { widget_id, indices } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    if spec
+                        .ensure_property(WidgetProperty::SelectedIndices)
+                        .is_ok()
+                    {
+                        spec.selected_indices = indices.clone();
+                    }
+                }
+            }
+            UiEvent::ValueChanged { widget_id, value } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    if spec.ensure_property(WidgetProperty::Value).is_ok() {
+                        spec.value = Some(*value);
+                    }
+                }
+            }
+            UiEvent::DateChanged {
+                widget_id,
+                iso_date,
+            } => {
+                if let Some(spec) = self.widgets.get_mut(widget_id) {
+                    spec.date_value = Some(iso_date.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The live text of a widget: the user's latest edit for text controls
+    /// (mirrored from `TextChanged`/`TextSubmitted` during dispatch), else
+    /// the last value written with [`Self::set_text`] or at creation.
+    ///
+    /// Returns `""` for a widget that never had text.
+    pub fn text(&self, widget_id: WidgetId) -> GuiResult<&str> {
+        let spec = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        Ok(spec.text.as_deref().unwrap_or(""))
+    }
+
+    /// The live checked state of a check-capable widget (`Checkbox`,
+    /// `RadioButton`, …), kept in sync with user `Toggled` events.
+    ///
+    /// Returns `false` when the state was never set or reported.
+    pub fn is_checked(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        let spec = self.widget_spec(widget_id)?;
+        spec.ensure_property(WidgetProperty::Checked)?;
+        Ok(spec.checked.unwrap_or(false))
+    }
+
+    /// The live selected index of a selection widget (`ComboBox`,
+    /// `ListView`, `DataList`, `Tabs`, …), kept in sync with user
+    /// `SelectionChanged` events. `None` means nothing is selected.
+    pub fn selected_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
+        let spec = self.widget_spec(widget_id)?;
+        spec.ensure_property(WidgetProperty::SelectedIndex)?;
+        Ok(spec.selected_index)
+    }
+
+    /// The live selected indices of a multi-selection widget, kept in sync
+    /// with user `MultiSelectionChanged` events.
+    pub fn selected_indices(&self, widget_id: WidgetId) -> GuiResult<&[usize]> {
+        let spec = self.widget_spec(widget_id)?;
+        spec.ensure_property(WidgetProperty::SelectedIndices)?;
+        Ok(&spec.selected_indices)
+    }
+
+    /// The live numeric value of a range widget (`Slider`, `SpinBox`,
+    /// `ProgressBar`), kept in sync with user `ValueChanged` events.
+    pub fn value(&self, widget_id: WidgetId) -> GuiResult<Option<i32>> {
+        let spec = self.widget_spec(widget_id)?;
+        spec.ensure_property(WidgetProperty::Value)?;
+        Ok(spec.value)
+    }
+
+    /// The live ISO date of a date widget, kept in sync with user
+    /// `DateChanged` events.
+    pub fn date_value(&self, widget_id: WidgetId) -> GuiResult<Option<&str>> {
+        let spec = self.widget_spec(widget_id)?;
+        Ok(spec.date_value.as_deref())
     }
 
     /// Registers a callback triggered when the given window closes.
