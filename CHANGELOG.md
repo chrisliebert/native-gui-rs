@@ -6,6 +6,26 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Changed (breaking)
+- `gtk-backend` no longer enables `e2e` (and through it the Mock backend). A crate that uses `native_gui::e2e` or Mock types with only `gtk-backend` must add `e2e` (or `mock`) explicitly. `tui-backend` is unchanged.
+- `Routes::on(id, msg)` now fires only for user actions, as defined by the new `UiEvent::is_action()`. Actions are clicks, activation, Enter, toggles, selection, value and date changes, and tool, link and menu acceptance. It no longer fires for focus, key, pointer or text-edit notifications, so a focused Quit button no longer quits and one click gives one message. Use the new `Routes::on_any` for the old every-event behaviour.
+
+### Added (dogfood improvements)
+- Live-value getters mirrored from user events: `Ui::text`, `is_checked`, `selected_index`, `selected_indices`, `value`, `date_value`.
+- Function-style file dialogs: `Ui::show_file_dialog(FileDialog::open()/open_multiple()/save()/pick_folder())` with title, filters, suggested name and starting folder. The result arrives as `UiEvent::FileDialogResponse`. Supported on GTK and Mock (`MockBackend::inject_file_dialog_result`).
+- `Ui::create_combo_box(&[items])`, `Ui::set_items` and `Ui::items`. Runtime item replacement works on GTK and Mock. The `'|'`-joined label form still works but is deprecated in the docs.
+- DataGrid header API: `Ui::set_data_grid_columns`, `set_data_grid_data_rows`, `data_grid_columns`, `data_grid_data_row` and `select_data_grid_row`.
+- `Ui::debug_layout(root)` prints an indented layout dump. `MockBackend::with_natural_sizes()` gives deterministic natural sizes for headless layout tests.
+- `Ui::native_window_handle(window)`. With the new `raw-window-handle` feature, `Ui::window_handle(window)` implements raw-window-handle 0.6 `HasWindowHandle` and `HasDisplayHandle`. Verified on GTK (X11 under Xvfb). Win32 and Cocoa are implemented but only compile-checked.
+- `app::run` prints a one-line notice when it falls back to the headless Mock backend (silence it with `NATIVE_GUI_QUIET_MOCK=1`). The GTK lane now sets the application name from the window title.
+- The guide snippets (tutorial, cookbook, e2e guide) now compile as doctests, and `scripts/check_doc_drift.py` runs in CI.
+- `docs/design/backend-trait-split.md` is a design for splitting the `Backend` trait without breaking implementors.
+
+### Fixed (dogfood improvements)
+- Layout: an auto-sized container child is now measured from its children, so a horizontal row inside a column no longer collapses to 0 height. `SplitPane` panes stretch to fill the split. Apps no longer need `set_min_size` workarounds for these cases.
+- GTK: a programmatic `set_text` on `TextInput`, `TextArea` or `RichText` no longer emits a `TextChanged` echo.
+- Doc drift in the README, tutorial, cookbook, e2e guide and embedding guide: MSRV, paths, `ImageDiffOptions`, `ThemeChanged` and the e2e quickstart.
+
 ### Added
 - Implemented radio button mutual exclusion, group state synchronization, and container-scoped default grouping in `WebBackend` (`crates/native-gui-web/src/lib.rs`, `B-1319`): added `radio_groups` and `group_members` index tracking, container-scoped default HTML `name="ng-radio-group-<parent_id>"` attributes to prevent cross-container mutual exclusion collisions, and synchronized sibling deselection in `checked_states` and the browser DOM in `set_checked`.
 - Implemented native `ColorDialog` and `FontDialog` widget mappings in `GtkBackend` (`crates/native-gui-gtk/src/lib.rs`, `B-1316`): modal dialog execution using modern GTK4 `gtk::ColorDialog` (`choose_rgba`) and `gtk::FontDialog` (`choose_font`), with `set_color_dialog_data` and `set_font_dialog_data` setters, terminal `UiEvent::ColorSelected` and `UiEvent::FontSelected` event dispatch, and selection caching (`remember_accepted`); enabled Linux targets in `gui_widget_color_dialog.rs` and `gui_widget_font_dialog.rs`.

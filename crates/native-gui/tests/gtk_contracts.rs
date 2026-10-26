@@ -32,7 +32,26 @@ fn gtk_native_contracts() {
     println!("gtk_system_tray_contracts: passed");
     gtk_color_and_font_dialog_contracts();
     println!("gtk_color_and_font_dialog_contracts: passed");
+    gtk_shell_layout_needs_no_min_size();
+    println!("gtk_shell_layout_needs_no_min_size: passed");
     gtk_native_contract_invariants();
+}
+
+#[path = "support/layout_shell.rs"]
+mod layout_shell;
+
+/// Dogfooding: the input-row + split-pane shell lays out on GTK with
+/// real natural sizes and no `set_min_size` workarounds.
+fn gtk_shell_layout_needs_no_min_size() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_shell_layout"));
+    let shell = layout_shell::build_shell(&mut ui).expect("build shell");
+    ui.set_size(shell.window, 900, 533).expect("size");
+    ui.show(shell.window).expect("show");
+    ui.compute_layout(shell.window, 900.0, 533.0)
+        .expect("layout");
+    layout_shell::assert_shell_layout(&ui, &shell);
+    ui.remove(shell.window).expect("remove");
 }
 
 fn gtk_capture_contracts() {

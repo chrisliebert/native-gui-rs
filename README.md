@@ -14,7 +14,7 @@ It provides one shared desktop widget API backed by each platform's native contr
 
 - 🪟 **Windows** — real Win32 controls via `windows-rs`
 - 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
-- 🍎 **macOS** — Cocoa core shipped with live Apple Silicon runtime evidence; 56/61 screenshot examples captured (two Vulkan examples unsupported, three captures pending); `VulkanCanvas` still returns `UnsupportedWidget`; proposed CAP-026 degradation APIs are not implemented; [decision](docs/decisions/cap-026-gpu-surface-contract.md); B-632, B-645, B-650..B-656
+- 🍎 **macOS** — Cocoa core shipped with live Apple Silicon runtime evidence; 56/61 screenshot examples captured (two Vulkan examples unsupported, three captures pending); `VulkanCanvas` reports `UnsupportedCapability("vulkan_surface")` through the implemented CAP-026 capability/degradation contract (B-719); [decision](docs/decisions/cap-026-gpu-surface-contract.md); B-632, B-645, B-650..B-656
 - 🌐 **Web** — WebAssembly / HTML5 DOM backend in development (`native-gui-web`)
 - 🖥️ **TUI** — headless cell-grid terminal backend in development (`native-gui-tui`)
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI without a display server
@@ -116,7 +116,7 @@ dependency graph. No native backend is enabled by default.
 - Retrieve backend-native host handle info with `Ui::vulkan_canvas_handle(widget_id)`.
 - See `apps/native-gui-examples/examples/gui_widget_vulkan_canvas.rs` for embedded Vulkan cube-renderer code.
 - Enable the example renderer code with feature flag `vulkan-demo`.
-- Cocoa currently returns `GuiError::UnsupportedWidget("vulkan_canvas")`. Capability discovery, diagnostic placeholders, and automatic 2D fallback described by [CAP-026](docs/decisions/cap-026-gpu-surface-contract.md) are proposed and not implemented; handle the current error and choose any fallback explicitly.
+- Cocoa has no Vulkan surface: creating a `VulkanCanvas` returns `GuiError::UnsupportedCapability("vulkan_surface")`. Query `Ui::gpu_surface_capabilities()` and choose a `GpuDegradationPolicy` as described by [CAP-026](docs/decisions/cap-026-gpu-surface-contract.md) (implemented in B-719), or use `MetalCanvas` on macOS.
 
 #### ash surface wiring sketch
 
@@ -512,7 +512,7 @@ Start here:
 - `docs/roadmaps/widget-expansion-roadmap.md` for doc-first widget design and parity expectations.
 - `.github/ISSUE_TEMPLATE/feature-epic.yml` and `.github/ISSUE_TEMPLATE/backend-parity.yml` for structured issue intake.
 
-- 🍎 **Refine the macOS (Cocoa) backend** — modern `objc2` AppKit backend is shipped (B-632, B-645); help expand live interaction coverage and implement CAP-026 GPU surface degradation.
+- 🍎 **Refine the macOS (Cocoa) backend** — modern `objc2` AppKit backend is shipped (B-632, B-645); help expand live interaction coverage and Apple-host verification.
 - ➕ **Add a shared widget** — follow the doc-first pattern in `docs/roadmaps/widget-expansion-roadmap.md`; every new widget ships with a GTK + Win32 + Mock implementation, a `gui_*` example, and Mock unit/functional tests.
 - 🧪 **Expand test coverage** — functional tests for the headless `Mock` backend run in CI and are a low-friction, high-impact way to contribute.
 - 📚 **Improve docs & examples** — polish the tutorial, expand the widget reference, and grow the screenshot gallery.
@@ -777,12 +777,12 @@ CI runs a platform/backend matrix on GitHub Actions (see [`.github/workflows/ci.
 
 - Tests run with `cargo nextest`; JUnit XML is published as per-cell check annotations on pull requests.
 - The GTK cell compiles and runs the GTK backend, runs every `gui_*` example headlessly, captures one screenshot per widget, and validates the screenshot manifest.
-- Additional gates: `cargo fmt --check`, `cargo clippy` (per backend feature), doctests, coverage, and an MSRV check (Rust 1.88, the crate's `rust-version`).
+- Additional gates: `cargo fmt --check`, `cargo clippy` (per backend feature), doctests, coverage, and an MSRV check (Rust 1.92, the workspace `rust-version`).
 - Full details and the per-widget screenshot gallery: [`docs/quality/testing-matrix.md`](docs/quality/testing-matrix.md).
 
-## Contributing
+### Local checks before a pull request
 
-Before opening a pull request, run the same checks locally:
+See [Contributing](#contributing) for where to start. Before opening a pull request, run the same checks locally:
 
 ```bash
 cargo nextest run --profile ci

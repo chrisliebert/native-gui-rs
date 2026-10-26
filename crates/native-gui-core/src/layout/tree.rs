@@ -631,6 +631,117 @@ impl LayoutTree {
         self.solve_node_depth(node_id, origin, available_space, measure_fn, 0)
     }
 
+    /// Max-content border-box extent of `node` along one axis (`along_width`
+    /// selects width), computed from its subtree: explicit lengths win, leaves
+    /// use their measured size, and flex containers sum their in-flow
+    /// children along their own main axis (plus gaps) or take the maximum
+    /// across it, then add padding and clamp to `min_size`/`max_size`.
+    /// Grid containers and percentages contribute zero (unchanged behaviour).
+    fn intrinsic_extent<F>(
+        &self,
+        node_id: LayoutNodeId,
+        along_width: bool,
+        measure_fn: &mut F,
+        depth: usize,
+    ) -> GuiResult<f32>
+    where
+        F: FnMut(LayoutNodeId, Size<Option<f32>>, Size<AvailableSpace>) -> Option<Size<f32>>,
+    {
+        use crate::layout::{Dimension, FlexDirection, LengthPercentage, LengthPercentageAuto};
+        if depth >= crate::layout::box_sizing::MAX_LAYOUT_DEPTH {
+            return Ok(0.0);
+        }
+        let node = self.node(node_id)?;
+        let style = &node.style;
+        if style.display == Display::None {
+            return Ok(0.0);
+        }
+        let pick = |size: &Size<Dimension>| if along_width { size.width } else { size.height };
+        let length = |dim: Dimension| match dim {
+            Dimension::Length(px) => Some(px.max(0.0)),
+            _ => None,
+        };
+        let min = length(pick(&style.min_size)).unwrap_or(0.0);
+        let max = length(pick(&style.max_size)).unwrap_or(f32::INFINITY);
+        let clamp = |value: f32| {
+            if min > max {
+                min
+            } else {
+                value.clamp(min, max)
+            }
+        };
+        if let Some(px) = length(pick(&style.size)) {
+            return Ok(clamp(px));
+        }
+        let content = if node.children.is_empty() {
+            let measured = measure_fn(
+                node_id,
+                Size::new(None, None),
+                Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+            );
+            measured.map_or(
+                0.0,
+                |size| if along_width { size.width } else { size.height },
+            )
+        } else if style.display == Display::Grid {
+            0.0
+        } else {
+            let is_row = matches!(
+                style.flex_direction,
+                FlexDirection::Row | FlexDirection::RowReverse
+            );
+            let along_main = is_row == along_width;
+            let lp = |value: LengthPercentageAuto| match value {
+                LengthPercentageAuto::Length(px) => px.max(0.0),
+                _ => 0.0,
+            };
+            let mut total = 0.0f32;
+            let mut largest = 0.0f32;
+            let mut count = 0usize;
+            for &child in &node.children {
+                let child_node = self.node(child)?;
+                if child_node.style.position == Position::Absolute
+                    || child_node.style.display == Display::None
+                {
+                    continue;
+                }
+                let margins = if along_width {
+                    lp(child_node.style.margin.left) + lp(child_node.style.margin.right)
+                } else {
+                    lp(child_node.style.margin.top) + lp(child_node.style.margin.bottom)
+                };
+                let extent =
+                    self.intrinsic_extent(child, along_width, measure_fn, depth + 1)? + margins;
+                total += extent;
+                largest = largest.max(extent);
+                count += 1;
+            }
+            if along_main {
+                let gap = match if along_width {
+                    style.gap.width
+                } else {
+                    style.gap.height
+                } {
+                    LengthPercentage::Length(px) => px.max(0.0),
+                    LengthPercentage::Percent(_) => 0.0,
+                };
+                total + gap * count.saturating_sub(1) as f32
+            } else {
+                largest
+            }
+        };
+        let padding = |value: LengthPercentage| match value {
+            LengthPercentage::Length(px) => px.max(0.0),
+            LengthPercentage::Percent(_) => 0.0,
+        };
+        let pad = if along_width {
+            padding(style.padding.left) + padding(style.padding.right)
+        } else {
+            padding(style.padding.top) + padding(style.padding.bottom)
+        };
+        Ok(clamp(content + pad))
+    }
+
     fn solve_node_depth<F>(
         &mut self,
         node_id: LayoutNodeId,
@@ -727,6 +838,39 @@ impl LayoutTree {
                     (child_node.style.clone(), child_node.children.is_empty())
                 };
                 let mut measured_size = None;
+                // Dogfooding / LAYOUT-CONTENT: an auto-sized *container*
+                // child contributes its content extent along the parent's main
+                // axis (CSS `flex-basis: auto` -> content size), so a row of
+                // controls inside a column is as tall as its tallest control
+                // instead of collapsing to zero. The cross axis keeps its old
+                // zero hypothetical so `align-items: stretch` still fills it.
+                if !child_is_leaf
+                    && style.display != Display::Grid
+                    && child_style.aspect_ratio.is_none()
+                    && child_style.flex_basis.is_auto()
+                {
+                    let parent_is_row = matches!(
+                        style.flex_direction,
+                        crate::layout::FlexDirection::Row
+                            | crate::layout::FlexDirection::RowReverse
+                    );
+                    let main_is_auto = if parent_is_row {
+                        child_style.size.width.is_auto()
+                    } else {
+                        child_style.size.height.is_auto()
+                    };
+                    if main_is_auto {
+                        let extent =
+                            self.intrinsic_extent(child_id, parent_is_row, measure_fn, depth + 1)?;
+                        if extent > 0.0 {
+                            measured_size = Some(if parent_is_row {
+                                Size::new(extent, 0.0)
+                            } else {
+                                Size::new(0.0, extent)
+                            });
+                        }
+                    }
+                }
                 if child_is_leaf
                     && (child_style.size.width.is_auto() || child_style.size.height.is_auto())
                 {

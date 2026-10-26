@@ -135,6 +135,13 @@ pub enum UiEvent {
         token: u64,
         confirmed: bool,
     },
+    /// A function-style file dialog (`Ui::show_file_dialog`) was answered;
+    /// `token` matches the value returned when it was shown. `paths` holds
+    /// the chosen file(s) or folder, and is empty when the user cancelled.
+    FileDialogResponse {
+        token: u64,
+        paths: Vec<std::path::PathBuf>,
+    },
     /// Live colour preview from an open `ColorDialog` (NPC-003).
     ///
     /// Capability-gated: lanes advertise whether the native chooser emits
@@ -486,4 +493,42 @@ pub enum UiEvent {
         year: i32,
         month: u32,
     },
+}
+
+impl UiEvent {
+    /// Whether this event is a deliberate user *action* on its widget.
+    ///
+    /// Actions are the commit-style events an application normally answers
+    /// with a message: a button click, a list/grid row activation, Enter in a
+    /// text field, a checkbox toggle, a selection or value change, a link,
+    /// toolbar tool, calendar date, or picker acceptance, and a finished
+    /// inline grid edit. Incidental traffic — focus changes, raw key and
+    /// pointer strokes, hover, live text edits, live picker previews,
+    /// resizes, drags, and timers — is not an action.
+    ///
+    /// [`Routes::on`](crate::Routes::on) uses this filter so that, for
+    /// example, a button that merely receives keyboard focus does not fire
+    /// its message.
+    pub fn is_action(&self) -> bool {
+        matches!(
+            self,
+            UiEvent::Clicked { .. }
+                | UiEvent::Activated { .. }
+                | UiEvent::TextSubmitted { .. }
+                | UiEvent::Toggled { .. }
+                | UiEvent::SelectionChanged { .. }
+                | UiEvent::MultiSelectionChanged { .. }
+                | UiEvent::SuggestionSelected { .. }
+                | UiEvent::ValueChanged { .. }
+                | UiEvent::DateChanged { .. }
+                | UiEvent::LinkActivated { .. }
+                | UiEvent::ToolActivated { .. }
+                | UiEvent::ToolToggled { .. }
+                | UiEvent::CalendarDateSelected { .. }
+                | UiEvent::ColorSelected { .. }
+                | UiEvent::FontSelected { .. }
+                | UiEvent::GridCellEditingFinished { .. }
+                | UiEvent::MenuItemSelected { .. }
+        )
+    }
 }

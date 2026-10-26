@@ -120,7 +120,7 @@ Register routes at build time. Four registration flavors cover the shapes you me
 ```rust
 let mut routes = Routes::new();
 
-routes.on(save_button, Msg::Save);                       // fixed message, any event
+routes.on(save_button, Msg::Save);                       // fixed message, user actions only
 routes.on_menu(menu_save_as, Msg::Save);                 // menu item → message
 
 routes.on_event(name_input, |event| match event {        // payload-aware
@@ -134,11 +134,16 @@ routes.on_event(window, |event| match event {            // lifecycle as a messa
 });
 ```
 
-Three semantics to internalize, each documented in `crates/native-gui-core/src/routes.rs`:
+Four semantics to internalize, each documented in `crates/native-gui-core/src/routes.rs`:
 
 - **Ignore-by-default.** An event whose widget or menu id has no route — or whose
   mapper returns `None` — translates to `None` and never reaches your handler. You
   cannot "forget" to handle an event; unhandled is the resting state.
+- **`on` answers actions, not traffic.** A fixed route fires for action events
+  (`UiEvent::is_action`: click, activation, Enter, toggle, selection or value
+  change). Focus changes, raw keys, pointer and hover events addressed to the same
+  widget are ignored, so focusing a Quit button never quits and one click is one
+  message. `on_any` keeps the every-event behaviour for the rare case you want it.
 - **Registering the same id twice replaces the earlier route.** The table is a map
   keyed by id, not a callback list. Re-`on` a widget to change its message.
 - **`translate` is pure.** It borrows an event and returns `Option<M>`; no UI is
