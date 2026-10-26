@@ -185,6 +185,12 @@ SIGNATURES: tuple[tuple[str, str, re.Pattern[str], tuple[str, ...] | None], ...]
         None,
     ),
     (
+        "truncated-diff-preview",
+        "substitutes a '[truncated for diff preview]' marker for content",
+        re.compile(r"\[truncated for diff", re.IGNORECASE),
+        None,
+    ),
+    (
         "approved-plan-rewrite",
         "narrates an 'approved plan' rewrite in place of the code itself",
         re.compile(r"implemented per (?:the )?approved plan|with additions for plan", re.IGNORECASE),
@@ -303,6 +309,8 @@ def _self_test() -> list[str]:
         issues.append("clean fixture reported as corruption")
     if not scan_text(damaged):
         issues.append("damaged fixture not detected")
+    if not scan_text("... [truncated for diff preview]\n"):
+        issues.append("truncated-diff-preview fixture not detected")
     if not scan_text(corrupted_code, suffix=".rs"):
         issues.append("code-ellipsis fixture not detected")
     # A narrative ellipsis in a real comment must not be read as corruption.
