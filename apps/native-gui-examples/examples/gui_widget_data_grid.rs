@@ -118,6 +118,9 @@ fn main() {
         .expect("toolbar row should be created");
     ui.set_container_direction(toolbar_row, native_gui::ContainerDirection::Horizontal)
         .expect("toolbar row should be horizontal");
+    // B-1336: Win32 clipped sort tool labels vertically; give the row a floor.
+    ui.set_min_size(toolbar_row, 0, 36)
+        .expect("toolbar row height");
     let toolbar = ui
         .create_with(WidgetKind::Toolbar, |spec| {
             spec.toolbar_items = sort_toolbar_items();
@@ -147,7 +150,7 @@ fn main() {
         .expect("container should grow");
     ui.set_flex_grow(grid, 1.0).expect("grid should grow");
     ui.set_layout_root(window).expect("set layout root");
-    ui.set_size(window, 640, 320).expect("set window size");
+    ui.set_size(window, 860, 420).expect("set window size");
 
     let mut table = TaskTable::sample();
     ui.set_data_grid_rows(grid, &table.rows())
@@ -161,7 +164,7 @@ fn main() {
     // an honest degrade, not a failure - so keep the uniform grid usable and
     // surface the degrade in the status line (B-437 pattern).
     let mut metrics_note: Option<&str> = None;
-    for (col, width) in [(0, 70), (1, 260), (2, 110), (3, 110)] {
+    for (col, width) in [(0, 90), (1, 320), (2, 130), (3, 130)] {
         match ui.set_data_grid_col_width(grid, col, width) {
             Ok(()) => {}
             Err(GuiError::UnsupportedCapability(_)) => {
