@@ -224,7 +224,7 @@ fn main() {
     /// the gallery and inspector panes. The filter combo remains available
     /// in the toolbar while the sidebar is collapsed.
     const COMPACT_WIDTH: i32 = 780;
-    const INSPECTOR_MIN_WIDTH: i32 = 190;
+    const INSPECTOR_MIN_WIDTH: i32 = 260;
     const INITIAL_GALLERY_SPLIT_RATIO: u8 = 72;
     const CELL_COLOR: Color = Color::rgb(0x20, 0x24, 0x2A);
     const SELECTED_COLOR: Color = Color::rgb(0x3D, 0x6E, 0xA5);
@@ -849,7 +849,8 @@ fn main() {
         .expect("create rescan");
     ui.set_icon(rescan_btn, Some(IconRole::Refresh))
         .expect("rescan icon");
-    ui.set_size(rescan_btn, 80, 28).expect("rescan size");
+    ui.set_size(rescan_btn, 96, 28).expect("rescan size");
+    ui.set_min_size(rescan_btn, 96, 28).expect("rescan min");
     let prev_btn = ui
         .create(WidgetKind::Button, Some("<"))
         .expect("create prev page");

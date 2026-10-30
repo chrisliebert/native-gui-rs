@@ -482,16 +482,25 @@ extern "C" fn canvas_is_flipped(_this: &Object, _cmd: Sel) -> BOOL {
 ```
 
 Returning `YES` causes AppKit to invert the graphics context coordinate space for that view,
-aligning `(0, 0)` at the top-left and allowing canvas display lists to replay verbatim without
+aligning `(0, 0)` at the top-left so `CanvasScene` display lists can replay verbatim without
 coordinate modification.
+
+Raster `CanvasSurface` blits and scene-embedded images are a separate path: AppKit's
+`NSImage::drawInRect` still follows the view's flipped CTM, so the Cocoa backend must pass
+`respectFlipped: YES` (see `draw_canvas_surface` / `nsimage_draw_should_respect_flipped`, B-1331).
+Without that flag, top-left RGBA rows appear at the bottom of the view — the bug that made
+`gui_drawing_board` look upside-down on macOS while Linux/Win32/Web stayed upright. Cover-fit
+`Image` tiles use the same contract (`NativeGuiImageView` is flipped and its Cover draw respects
+it; B-1332).
 
 The same flipped view converts `NSEvent.locationInWindow` into local coordinates before it
 stages `PointerDown`, `PointerMove`, and `PointerUp` in the Cocoa bridge queue. Mouse-drag
 callbacks continue a stroke outside the original press point; a tracking area reports movement
 while the pointer hovers over the canvas. The `gui_drawing_board` shell consumes those shared events,
 updates its raster document, then calls `set_canvas_surface` to request a redraw. The Cocoa
-backend tests the selector registration and event payload mapping; live Mac acceptance must
-still confirm that a drag changes captured canvas pixels.
+backend unit-tests the `respectFlipped` contract and the selector registration; live Mac
+acceptance must still confirm that a drag changes captured canvas pixels and that gallery
+captures of Drawing Board / Photo Gallery stay upright after re-capture.
 
 ---
 

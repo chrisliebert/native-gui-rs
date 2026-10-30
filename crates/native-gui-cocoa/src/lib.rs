@@ -281,13 +281,13 @@ use native_gui_core::toolbar::{
 };
 use native_gui_core::tray::{TrayIconId, TrayIconSpec};
 use native_gui_core::ui::{Backend, VulkanCanvasHandle};
+use native_gui_core::widgets::{
+    AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color, ColumnSpec,
+    ContainerDirection, FileChooserMode, ImageFit, LabelAlignment, LabelWrap, TextRun, TreeItem,
+    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+};
 #[cfg(feature = "widgets-canvas")]
 use native_gui_core::widgets::{CanvasPrimitive, CanvasRect};
-use native_gui_core::widgets::{
-    AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode,
-    Color, ColumnSpec, ContainerDirection, FileChooserMode, ImageFit, LabelAlignment,
-    LabelWrap, TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
-};
 use native_gui_core::windowing::{Stacking, WindowCapabilities, WindowOptions};
 
 /// `NSButtonType` values used by checkbox/radio buttons.
@@ -1196,7 +1196,10 @@ unsafe extern "C-unwind" fn handle_split_view_did_resize_subviews(
         let (pos, extent) = if is_vertical == YES {
             (first_frame.size.width as i32, split_frame.size.width as i32)
         } else {
-            (first_frame.size.height as i32, split_frame.size.height as i32)
+            (
+                first_frame.size.height as i32,
+                split_frame.size.height as i32,
+            )
         };
         if extent > 0 {
             let changed = SPLIT_LAST_POSITIONS.with(|pos_map| {
@@ -2027,6 +2030,15 @@ unsafe fn apply_ns_color(color: Color, for_stroke: bool) {
     }
 }
 
+#[cfg(any(feature = "widgets-canvas", feature = "widgets-media"))]
+/// Whether `NSImage` draws into a flipped Cocoa view must pass
+/// `respectFlipped: YES` (B-1331 / B-1332). Factored for unit tests that cannot
+/// host AppKit: top-left RGBA/PNG rows stay at the visual top-left only when
+/// this flag is YES inside an `isFlipped` view.
+fn nsimage_draw_should_respect_flipped() -> BOOL {
+    YES
+}
+
 #[cfg(feature = "widgets-canvas")]
 /// Draws a `CanvasSurface` at the view origin (PA-101a). The bitmap rep is
 /// filled with premultiplied RGB (AppKit requirement); alpha is preserved.
@@ -2079,12 +2091,16 @@ unsafe fn draw_canvas_surface(surface: &native_gui_core::CanvasSurface) {
             NSSize::new(width as f64, height as f64),
         );
         let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
+        // B-1331: NativeGuiCanvasView is flipped; without respectFlipped the
+        // surface bitmap appears upside-down while NSBezierPath scenes stay upright.
         let _: () = msg_send![
             image,
             drawInRect: destination,
             fromRect: zero,
             operation: NS_COMPOSITING_OPERATION_SOURCE_OVER,
-            fraction: 1.0f64
+            fraction: 1.0f64,
+            respectFlipped: nsimage_draw_should_respect_flipped(),
+            hints: nil
         ];
         release_object(image);
         release_object(rep);
@@ -2178,12 +2194,15 @@ unsafe fn draw_canvas_scene(scene: &native_gui_core::CanvasScene, paint_backgrou
                     release_object(path);
                     if image != nil {
                         let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
+                        // Same flipped-view contract as CanvasSurface (B-1331).
                         let _: () = msg_send![
                             image,
                             drawInRect: canvas_rect(*rect),
                             fromRect: zero,
                             operation: NS_COMPOSITING_OPERATION_SOURCE_OVER,
-                            fraction: 1.0f64
+                            fraction: 1.0f64,
+                            respectFlipped: nsimage_draw_should_respect_flipped(),
+                            hints: nil
                         ];
                         release_object(image);
                     }
@@ -2669,6 +2688,12 @@ fn image_view_class() -> &'static Class {
     decl.add_ivar::<u8>("nativeGuiImageCover");
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
+        // B-1332: match NativeGuiCanvasView — top-left image rows stay upright
+        // under Cover/`drawRect:` and under the NSImageView superclass path.
+        decl.add_method(
+            sel!(isFlipped),
+            image_is_flipped as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
+        );
         decl.add_method(
             sel!(acceptsFirstResponder),
             image_accepts_first_responder as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
@@ -2683,6 +2708,11 @@ fn image_view_class() -> &'static Class {
         );
     }
     decl.register()
+}
+
+#[cfg(feature = "widgets-media")]
+unsafe extern "C-unwind" fn image_is_flipped(_this: id, _cmd: Sel) -> BOOL {
+    YES
 }
 
 /// Accepts keyboard focus exactly when `Backend::set_focusable` cleared
@@ -2744,7 +2774,7 @@ unsafe extern "C-unwind" fn image_draw_rect(this: id, _cmd: Sel, dirty: ImageDir
             fromRect: source,
             operation: NS_COMPOSITING_OPERATION_SOURCE_OVER,
             fraction: 1.0f64,
-            respectFlipped: YES,
+            respectFlipped: nsimage_draw_should_respect_flipped(),
             hints: nil
         ];
     }
@@ -11356,10 +11386,9 @@ impl Backend for MacosBackend {
                 ensure_property(kind, WidgetProperty::DataListItems)?;
             }
             WidgetKind::ListView => {
-                let is_columned = with_collection(widget_id, |entry| {
-                    !entry.rows.list_columns().is_empty()
-                })
-                .unwrap_or(false);
+                let is_columned =
+                    with_collection(widget_id, |entry| !entry.rows.list_columns().is_empty())
+                        .unwrap_or(false);
                 if is_columned {
                     ensure_property(kind, WidgetProperty::ListViewRows)?;
                 } else {
@@ -11371,31 +11400,29 @@ impl Backend for MacosBackend {
 
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
 
-        with_collection(widget_id, |entry| {
-            match &mut entry.rows {
-                CollectionRows::Grid { rows, model } => {
-                    *model = None;
-                    native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
-                    let row_count = rows.len();
-                    let col_count = rows.first().map_or(0, |r| r.len());
-                    entry
-                        .selection
-                        .retain(|&(r, c)| r < row_count && c < col_count);
-                    entry.selection_gesture.reset(&entry.selection);
-                }
-                CollectionRows::List {
-                    items,
-                    columns,
-                    rows,
-                } => {
-                    if columns.is_empty() {
-                        native_gui_core::widgets::apply_row_ops_to_items(items, ops);
-                    } else {
-                        native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
-                    }
-                }
-                _ => {}
+        with_collection(widget_id, |entry| match &mut entry.rows {
+            CollectionRows::Grid { rows, model } => {
+                *model = None;
+                native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
+                let row_count = rows.len();
+                let col_count = rows.first().map_or(0, |r| r.len());
+                entry
+                    .selection
+                    .retain(|&(r, c)| r < row_count && c < col_count);
+                entry.selection_gesture.reset(&entry.selection);
             }
+            CollectionRows::List {
+                items,
+                columns,
+                rows,
+            } => {
+                if columns.is_empty() {
+                    native_gui_core::widgets::apply_row_ops_to_items(items, ops);
+                } else {
+                    native_gui_core::widgets::apply_row_ops_to_cells(rows, ops);
+                }
+            }
+            _ => {}
         })
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
 
@@ -11405,7 +11432,10 @@ impl Backend for MacosBackend {
 
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
-            if ops.iter().any(|op| matches!(op, native_gui_core::widgets::RowOp::Reorder { .. })) {
+            if ops
+                .iter()
+                .any(|op| matches!(op, native_gui_core::widgets::RowOp::Reorder { .. }))
+            {
                 let _: () = msg_send![table, reloadData];
             } else {
                 let column_count: u64 = msg_send![table, numberOfColumns];
@@ -11441,7 +11471,11 @@ impl Backend for MacosBackend {
                                 columnIndexes: all_columns
                             ];
                         }
-                        native_gui_core::widgets::RowOp::Move { from_index, to_index, .. } => {
+                        native_gui_core::widgets::RowOp::Move {
+                            from_index,
+                            to_index,
+                            ..
+                        } => {
                             let _: () = msg_send![
                                 table,
                                 moveRowAtIndex: *from_index as i64,
@@ -12222,8 +12256,10 @@ impl Backend for MacosBackend {
                         if drawable != nil {
                             let texture: id = msg_send![drawable, texture];
                             if texture != nil {
-                                let pass_desc: id =
-                                    msg_send![class!(MTLRenderPassDescriptor), renderPassDescriptor];
+                                let pass_desc: id = msg_send![
+                                    class!(MTLRenderPassDescriptor),
+                                    renderPassDescriptor
+                                ];
                                 let color_attachments: id = msg_send![pass_desc, colorAttachments];
                                 let attachment: id =
                                     msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
@@ -12298,7 +12334,8 @@ impl Backend for MacosBackend {
                 (entry.view, entry.kind)
             };
             ensure_property(kind, WidgetProperty::CanvasSurface)?;
-            CANVAS_SURFACES.with(|surfaces| surfaces.borrow_mut().insert(widget_id.0, surface.clone()));
+            CANVAS_SURFACES
+                .with(|surfaces| surfaces.borrow_mut().insert(widget_id.0, surface.clone()));
             // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             unsafe {
                 // Replaying happens in the view's `drawRect:` override.
@@ -13206,10 +13243,7 @@ impl Backend for MacosBackend {
                 let is_canvas = false;
                 is_media
                     || is_canvas
-                    || matches!(
-                        entry.kind,
-                        WidgetKind::TextInput | WidgetKind::TextArea
-                    )
+                    || matches!(entry.kind, WidgetKind::TextInput | WidgetKind::TextArea)
             }
             _ => false,
         };
@@ -13360,6 +13394,14 @@ mod tests {
             scroll_document_size(viewport, &children, false, false),
             (100, 80)
         );
+    }
+
+    #[test]
+    #[cfg(any(feature = "widgets-canvas", feature = "widgets-media"))]
+    fn nsimage_blit_respects_flipped_views() {
+        // Regression lock for B-1331 / B-1332: AppKit blits into isFlipped
+        // views must pass respectFlipped:YES or top-left raster content inverts.
+        assert_eq!(nsimage_draw_should_respect_flipped(), YES);
     }
 
     #[test]
@@ -15981,9 +16023,7 @@ mod tests {
 
         let mut split_spec = WidgetSpec::new(split_id, WidgetKind::SplitPane);
         split_spec.split_ratio = Some(75);
-        backend
-            .create_widget(&split_spec)
-            .expect("create split");
+        backend.create_widget(&split_spec).expect("create split");
         backend
             .create_widget(&WidgetSpec::new(left_id, WidgetKind::Container))
             .expect("create left");
