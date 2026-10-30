@@ -30,11 +30,11 @@
       "width": 1042
     },
     "apps/gui_drawing_board.png": {
-      "height": 829,
-      "mean_gray": 239.9,
-      "phash": "ebcec93007077879",
-      "sha256": "d82cb557003bdb53a9e33cbd4603d8d5d25b0a5fb38bdf9cea474ed2ec5e66bb",
-      "width": 1122
+      "height": 844,
+      "mean_gray": 240.6,
+      "phash": "8f8c9b650705f8f1",
+      "sha256": "a01eefc280ff5d29460a3fa1ce20ef7c0360e1574e4cc3dca061de93c883ab38",
+      "width": 1282
     },
     "apps/gui_example_browser.png": {
       "height": 849,
@@ -218,6 +218,13 @@
       "sha256": "612a87a2b08b667c84b72d164c5a69f79880c26472be8813828b1b00f72e2349",
       "width": 624
     },
+    "widgets/gui_gpu_paint.png": {
+      "height": 679,
+      "mean_gray": 250.1,
+      "phash": "eeeebb6c64901065",
+      "sha256": "4dd6ceacf5ec06e967b06b1bfd2c480c16a1d0e1c31bcbead840fa587b605b43",
+      "width": 962
+    },
     "widgets/gui_keyboard.png": {
       "height": 849,
       "mean_gray": 238.6,
@@ -359,11 +366,11 @@
       "width": 702
     },
     "widgets/gui_widget_data_grid.png": {
-      "height": 369,
-      "mean_gray": 224.6,
-      "phash": "627a7b5c8d25e381",
-      "sha256": "47cd9e9be355fee8bb3ef5dc74acf6f15c5657d4de367fcba1aabd8621efee51",
-      "width": 642
+      "height": 459,
+      "mean_gray": 243.2,
+      "phash": "e3b9f3780f08d431",
+      "sha256": "df43c1794c2e65aebfa23c90f006d01b5b87247d1e89a2d1d7a7c75bb0bdebf0",
+      "width": 862
     },
     "widgets/gui_widget_data_list.png": {
       "height": 329,
@@ -401,11 +408,11 @@
       "width": 422
     },
     "widgets/gui_widget_image.png": {
-      "height": 472,
-      "mean_gray": 249.7,
-      "phash": "07d0f8cecf9c3829",
-      "sha256": "e6f2c7b58c4d7dee67aff63a10016958df904704b4e4329a211d9a72be4f4fa8",
-      "width": 624
+      "height": 299,
+      "mean_gray": 170.9,
+      "phash": "2b36cb4bb42b5495",
+      "sha256": "2b7278671050b8dfa61e5a3c10fc08cf5efd5f351e2b5f7d033acd94191f60d8",
+      "width": 382
     },
     "widgets/gui_widget_label.png": {
       "height": 189,
@@ -527,7 +534,7 @@
       "width": 422
     }
   },
-  "generated": "2026-10-25T04:01:13Z",
+  "generated": "2026-10-30T22:10:01Z",
   "generator": "scripts/visual_regression.py",
   "lane": "windows",
   "schema": "native-gui-visual-baselines/1",
