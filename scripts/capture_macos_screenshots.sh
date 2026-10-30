@@ -695,6 +695,9 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     "${autoclose_var}=${AUTOCLOSE_MS}"
     "NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS=${AUTOCLOSE_MS}"
   )
+  if [[ "${example}" == "gui_gpu_paint" ]]; then
+    autoclose_env+=("NATIVE_GUI_SCREENSHOT_MODE=1")
+  fi
 
   echo "[build] cargo build --features ${FEATURE} --example ${example}"
   if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then

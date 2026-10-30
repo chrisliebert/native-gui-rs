@@ -297,10 +297,8 @@ failures=0
 for example in "${examples[@]}"; do
   output_file="${OUTPUT_DIR}/${example}.png"
   log_file="${LOG_DIR}/${example}.log"
+  # B-1337: trigger-only capture on every lane.
   auto_open_file_chooser="0"
-  if [[ "${example}" == "gui_widget_file_chooser_dialog" ]]; then
-    auto_open_file_chooser="1"
-  fi
 
   echo "[build] cargo build --features ${FEATURE} --example ${example}"
   if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
