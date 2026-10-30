@@ -1,3 +1,31 @@
+//! Interactive GPU canvas demo (Vulkan on Linux/Windows, Metal on macOS).
+//!
+//! Gallery captures set `NATIVE_GUI_SCREENSHOT_MODE` so the cube freezes at one
+//! shared pose across platforms (B-1334).
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+/// B-1334: gallery captures freeze the cube at one shared pose.
+fn screenshot_mode_enabled() -> bool {
+    std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some()
+        || std::env::var_os("NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS").is_some()
+        || std::env::var_os("NATIVE_GUI_GPU_PAINT_AUTOCLOSE_MS").is_some()
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+const SCREENSHOT_CUBE_PHASE: f32 = 0.7;
+
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -302,6 +330,10 @@ mod vulkan_cube {
             self.spin_speed = spin_speed.max(0.0);
         }
 
+        pub fn set_spin_phase(&mut self, spin_phase_seconds: f32) {
+            self.spin_phase_seconds = spin_phase_seconds;
+        }
+
         pub fn draw_frame(&mut self, hwnd: isize) -> GuiResult<()> {
             let _ = hwnd;
             #[cfg(all(target_os = "windows", feature = "windows-backend"))]
@@ -381,7 +413,9 @@ mod vulkan_cube {
             let now = Instant::now();
             let delta = now.duration_since(self.last_frame_at).as_secs_f32();
             self.last_frame_at = now;
-            if self.spinning {
+            if super::screenshot_mode_enabled() {
+                self.spin_phase_seconds = super::SCREENSHOT_CUBE_PHASE;
+            } else if self.spinning {
                 self.spin_phase_seconds += delta * self.spin_speed;
             }
 
@@ -1566,9 +1600,10 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
             let vert_fn: Id = msg_send![library, newFunctionWithName: &*vert_name];
             let frag_fn: Id = msg_send![library, newFunctionWithName: &*frag_name];
 
-            let pipe_desc_class = AnyClass::get(c"MTLRenderPipelineDescriptor").ok_or_else(|| {
-                GuiError::Backend("missing MTLRenderPipelineDescriptor class".to_owned())
-            })?;
+            let pipe_desc_class =
+                AnyClass::get(c"MTLRenderPipelineDescriptor").ok_or_else(|| {
+                    GuiError::Backend("missing MTLRenderPipelineDescriptor class".to_owned())
+                })?;
             let pipe_desc: Id = msg_send![pipe_desc_class, new];
             let _: () = msg_send![pipe_desc, setVertexFunction: vert_fn];
             let _: () = msg_send![pipe_desc, setFragmentFunction: frag_fn];
@@ -1651,6 +1686,10 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
             self.spin_speed = speed.max(0.0);
         }
 
+        pub fn set_spin_phase(&mut self, spin_phase_seconds: f32) {
+            self.spin_phase_seconds = spin_phase_seconds;
+        }
+
         #[allow(dead_code)]
         pub fn wait_idle(&self) -> GuiResult<()> {
             Ok(())
@@ -1660,7 +1699,9 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
             let now = Instant::now();
             let dt = (now - self.last_frame).as_secs_f32();
             self.last_frame = now;
-            if self.spinning {
+            if super::screenshot_mode_enabled() {
+                self.spin_phase_seconds = super::SCREENSHOT_CUBE_PHASE;
+            } else if self.spinning {
                 self.spin_phase_seconds += dt * self.spin_speed;
             }
 
@@ -1685,9 +1726,10 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                     if !self.depth_texture.is_null() {
                         let _: () = msg_send![self.depth_texture, release];
                     }
-                    let tex_desc_class = AnyClass::get(c"MTLTextureDescriptor").ok_or_else(|| {
-                        GuiError::Backend("missing MTLTextureDescriptor class".to_owned())
-                    })?;
+                    let tex_desc_class =
+                        AnyClass::get(c"MTLTextureDescriptor").ok_or_else(|| {
+                            GuiError::Backend("missing MTLTextureDescriptor class".to_owned())
+                        })?;
                     let depth_desc: Id = msg_send![
                         tex_desc_class,
                         texture2DDescriptorWithPixelFormat: 252u64,
@@ -1703,9 +1745,10 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                     self.depth_height = height;
                 }
 
-                let pass_desc_class = AnyClass::get(c"MTLRenderPassDescriptor").ok_or_else(|| {
-                    GuiError::Backend("missing MTLRenderPassDescriptor class".to_owned())
-                })?;
+                let pass_desc_class =
+                    AnyClass::get(c"MTLRenderPassDescriptor").ok_or_else(|| {
+                        GuiError::Backend("missing MTLRenderPassDescriptor class".to_owned())
+                    })?;
                 let pass_desc: Id = msg_send![pass_desc_class, renderPassDescriptor];
                 let color_attachments: Id = msg_send![pass_desc, colorAttachments];
                 let color_att: Id = msg_send![color_attachments, objectAtIndexedSubscript: 0usize];
@@ -1890,6 +1933,10 @@ fn main() {
             }
         };
 
+        if screenshot_mode_enabled() {
+            renderer.set_spin_phase(SCREENSHOT_CUBE_PHASE);
+        }
+
         let mut closed = false;
         let mut frames = 0;
         while !closed {
@@ -1973,6 +2020,10 @@ fn main() {
                 return;
             }
         };
+
+        if screenshot_mode_enabled() {
+            renderer.set_spin_phase(SCREENSHOT_CUBE_PHASE);
+        }
 
         let mut closed = false;
         let mut renderer_failed = false;

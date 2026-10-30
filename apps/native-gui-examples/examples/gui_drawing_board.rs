@@ -374,7 +374,7 @@ fn native_main() {
     let window = ui
         .create(WidgetKind::Window, Some("Drawing Board"))
         .expect("window should be created");
-    ui.set_size(window, 1120, 780).expect("window size");
+    ui.set_size(window, 1280, 780).expect("window size");
     let root = ui
         .create(WidgetKind::Container, None)
         .expect("root container should be created");
@@ -454,17 +454,21 @@ fn native_main() {
     ui.set_min_size(toolbar, 0, 40).expect("toolbar size");
     ui.attach(root, toolbar).expect("attach toolbar");
 
+    // B-1335: pin floors so Win32 proportional shrink cannot clip icon+label
+    // buttons ("Undo"/"Clear") or the Size caption ("Si…").
     let btn_new = ui
         .create(WidgetKind::Button, Some("New"))
         .expect("new button");
-    ui.set_size(btn_new, 60, 30).expect("new size");
+    ui.set_size(btn_new, 72, 30).expect("new size");
+    ui.set_min_size(btn_new, 72, 30).expect("new min");
     ui.set_icon(btn_new, Some(IconRole::New)).expect("new icon");
     ui.attach(toolbar, btn_new).expect("attach new");
 
     let btn_save = ui
         .create(WidgetKind::Button, Some("Save"))
         .expect("save button");
-    ui.set_size(btn_save, 60, 30).expect("save size");
+    ui.set_size(btn_save, 80, 30).expect("save size");
+    ui.set_min_size(btn_save, 80, 30).expect("save min");
     ui.set_icon(btn_save, Some(IconRole::Save))
         .expect("save icon");
     ui.attach(toolbar, btn_save).expect("attach save");
@@ -472,7 +476,8 @@ fn native_main() {
     let btn_undo = ui
         .create(WidgetKind::Button, Some("Undo"))
         .expect("undo button");
-    ui.set_size(btn_undo, 60, 30).expect("undo size");
+    ui.set_size(btn_undo, 88, 30).expect("undo size");
+    ui.set_min_size(btn_undo, 88, 30).expect("undo min");
     ui.set_icon(btn_undo, Some(IconRole::Undo))
         .expect("undo icon");
     ui.attach(toolbar, btn_undo).expect("attach undo");
@@ -480,7 +485,8 @@ fn native_main() {
     let btn_redo = ui
         .create(WidgetKind::Button, Some("Redo"))
         .expect("redo button");
-    ui.set_size(btn_redo, 60, 30).expect("redo size");
+    ui.set_size(btn_redo, 88, 30).expect("redo size");
+    ui.set_min_size(btn_redo, 88, 30).expect("redo min");
     ui.set_icon(btn_redo, Some(IconRole::Redo))
         .expect("redo icon");
     ui.attach(toolbar, btn_redo).expect("attach redo");
@@ -488,7 +494,8 @@ fn native_main() {
     let btn_clear = ui
         .create(WidgetKind::Button, Some("Clear"))
         .expect("clear button");
-    ui.set_size(btn_clear, 60, 30).expect("clear size");
+    ui.set_size(btn_clear, 88, 30).expect("clear size");
+    ui.set_min_size(btn_clear, 88, 30).expect("clear min");
     ui.set_icon(btn_clear, Some(IconRole::Delete))
         .expect("clear icon");
     ui.attach(toolbar, btn_clear).expect("attach clear");
@@ -511,6 +518,7 @@ fn native_main() {
             .create(WidgetKind::Button, Some(tool.icon()))
             .expect("tool button");
         ui.set_size(button, 40, 30).expect("tool button size");
+        ui.set_min_size(button, 40, 30).expect("tool button min");
         ui.set_tooltip(button, &format!("{} tool", tool.label()))
             .ok();
         ui.attach(toolbar, button).expect("attach tool button");
@@ -520,12 +528,14 @@ fn native_main() {
     let size_label = ui
         .create(WidgetKind::Label, Some("Size"))
         .expect("size label");
-    ui.set_size(size_label, 40, 30).expect("size label size");
+    ui.set_size(size_label, 56, 30).expect("size label size");
+    ui.set_min_size(size_label, 56, 30).expect("size label min");
     ui.attach(toolbar, size_label).expect("attach size label");
     let size_spin = ui.create(WidgetKind::SpinBox, None).expect("size spin");
     ui.set_range(size_spin, 1, 32).expect("size range");
     ui.set_value(size_spin, 3).expect("size value");
-    ui.set_size(size_spin, 64, 30).expect("size spin size");
+    ui.set_size(size_spin, 72, 30).expect("size spin size");
+    ui.set_min_size(size_spin, 72, 30).expect("size spin min");
     ui.attach(toolbar, size_spin).expect("attach size spin");
 
     let mut palette_buttons: Vec<(WidgetId, Color)> = Vec::new();
@@ -545,7 +555,8 @@ fn native_main() {
     let open_chooser = ui
         .create(WidgetKind::FileChooserDialog, Some("Open Image"))
         .expect("file chooser");
-    ui.set_size(open_chooser, 130, 30).expect("chooser size");
+    ui.set_size(open_chooser, 140, 30).expect("chooser size");
+    ui.set_min_size(open_chooser, 140, 30).expect("chooser min");
     ui.attach(toolbar, open_chooser).expect("attach chooser");
 
     // Scrollable document area with the canvas.

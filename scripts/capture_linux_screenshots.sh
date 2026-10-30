@@ -583,10 +583,9 @@ for example in "${examples[@]}"; do
   fi
   log_file="${LOG_DIR}/${example}.log"
 
+  # B-1337: capture the trigger-only state on every lane (Win/macOS already do).
+  # Opening the GTK modal under Xvfb made the Linux atlas cell incomparable.
   auto_open_file_chooser="0"
-  if [[ "${example}" == "gui_widget_file_chooser_dialog" ]]; then
-    auto_open_file_chooser="1"
-  fi
 
   echo "[build] cargo build --features ${FEATURE} --example ${example}"
   if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
@@ -653,6 +652,11 @@ for example in "${examples[@]}"; do
     (
       cd "${ROOT_DIR}"
       export NATIVE_GUI_AUTO_OPEN_FILE_CHOOSER="${auto_open_file_chooser}"
+      if [[ "${example}" == "gui_gpu_paint" ]]; then
+        export NATIVE_GUI_SCREENSHOT_MODE=1
+      else
+        unset NATIVE_GUI_SCREENSHOT_MODE || true
+      fi
       exec env "${profile_env[@]}" "${fixture_env[@]}" "${showcase_env[@]}" "${exe}"
     ) >"${log_file}" 2>&1 &
     app_pid=$!
