@@ -1943,6 +1943,38 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 | B-1337 | P2 | GALLERY-045: `gui_widget_file_chooser_dialog` captures are not comparable across platforms — Linux PNG shows the native GTK file-open modal (Recent, empty list, Cancel/Open); Win32 and macOS show only the in-window "Choose a file..." trigger. Appendix G Figure G.53 (p.344). Paths: `docs/screenshots/{linux,windows,macos}/widgets/gui_widget_file_chooser_dialog.png`. | Book screenshot audit 2026-10-29 | done |  | Pick one capture policy (trigger-only vs modal open) and apply it on all desktop lanes via the capture scripts / example autoclose hooks. Re-capture the mismatched cells; verify Figure G.53. | FIXED 2026-10-29: Linux capture scripts no longer set `NATIVE_GUI_AUTO_OPEN_FILE_CHOOSER=1` for `gui_widget_file_chooser_dialog` (trigger-only, matching Win/macOS). Re-captured Linux cell is 360×140 trigger button (was open GTK modal). Gallery/manifest updated. |
 | B-1338 | P2 | BOOK-021: Chapter 21 (Cocoa backend) text on pp.173–174 claims `NativeGuiCanvasView` `isFlipped -> YES` lets canvas content replay without Y inversion, but Figures 14.1 / 30.1 / G.5 show macOS Drawing Board raster content upside-down (B-1331). The prose does not distinguish CanvasScene (upright) from CanvasSurface blits (flipped). | Book screenshot audit 2026-10-29 vs ch.21 PDF text | done |  | After B-1331 is fixed (preferred) or until then: update `book/part-3-backends/ch-21-cocoa-backend.md` §6.2 to state that `set_canvas_surface` must respect the flipped CTM / `respectFlipped`, and that gui_drawing_board currently exhibits the bug. Rebuild the PDF; confirm pp.173–174 no longer contradict the figures. | FIXED 2026-10-29: `book/part-3-backends/ch-21-cocoa-backend.md` §6.2 now distinguishes CanvasScene (isFlipped, no Y rewrite) from CanvasSurface/Image blits (`respectFlipped: YES`, B-1331/B-1332). PDF rebuild left to the owner book pipeline. |
 
+## Concurrent workstream dispatch (2026-10-30, Wave 92) — Windows Host Quiescence Re-Audit & Visual Baseline Bless Drain
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=5). **Host:** Windows (`x86_64-pc-windows-msvc`, 12 cores, 32 GB RAM, live display). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions and working tree:** clean working tree; `check_backlog.py` 0 issues (archive/cell length warnings only); git status clean.
+- **Accepted and Finalized in Wave 92:**
+  - Staged Windows screenshot recaptures and manifest blessed (`d5ad5775`): `docs/screenshots/windows/apps/gui_drawing_board.png` (widened to 1282x844), `docs/screenshots/windows/widgets/gui_gpu_paint.png` (962x679 demo cube), `docs/screenshots/windows/widgets/gui_widget_data_grid.png` (widened to 862x459), and `docs/screenshots/windows/widgets/gui_widget_image.png` (382x299 clean geometric motif).
+  - Windows visual regression baselines blessed in `docs/screenshots/baselines/windows.json` (`fd974b63`): all 76 captures in `windows` lane pass 100% (0 failures); cross-platform regression sweep `python scripts/visual_regression.py --lanes windows,linux,macos,web,tui` passes 409/409 captures across all 5 platforms with 0 failures.
+  - Verified `python scripts/update_screenshot_gallery.py --verify` (all captured screenshots exist and are valid).
+- **Backlog State & Triage (14 open rows):**
+  - Audited full live backlog table: 80 total rows (66 done, 14 open, 0 claimed, max ID `B-1338`).
+  - Active host-dispatchable set on Windows: 0 rows (D = empty).
+  - Ready rows: 0. Scope-waiting rows: 0.
+- **Pending cross-cutting / dependency-blocked rows (2 rows):**
+  - `B-1023`: Cross-cutting widget-family feature slicing (`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-chrome`, `widgets-pickers`) across core and all backends (reverting deferral in lean plan rev 3). Families 1 (`widgets-media`) and 2 (`widgets-canvas`) already landed in `350d420f`; remaining families queued for isolated dedicated multi-backend maintenance batch.
+  - `B-1047`: CAP-009 Phase 2 native drag sessions (child of `B-575`). Blocked on `B-575` mock foundation and cross-platform native OLE/Cocoa/GTK drag bridges.
+- **Gated / non-dispatchable rows on this Windows host (12 rows):**
+  - Dedicated benchmark rig & competitor toolchains (7 rows): `B-776`, `B-777`, `B-778`, `B-781`, `B-784`, `B-785`, `B-1236` (SCOPE-FROZEN per v1.0 PRD non-goals; dedicated multi-framework benchmark hardware per B-752).
+  - Parent / epic trackers (3 rows): `B-573` (CAP-008 window capabilities), `B-575` (CAP-009 drag-and-drop), `B-576` (CAP-010 motion/timer/animation).
+  - Operator-directed specialized flow (1 row): `B-1148` (`/go-live` phase 1 repository split).
+  - Web WASM browser harness (1 row): `B-1282` (element-scoped crop capture harness; requires headless browser/Playwright environment).
+- **Verification & Quiescence Gates:**
+  - `python scripts/check_backlog.py`: 80 rows checked, 0 issues.
+  - `python scripts/check_all.py`: 26/26 hygiene checks passed.
+  - `python scripts/check_book.py --pages`: 57 files, 152,015 words, 506.7 pp, 0 issues.
+  - `python scripts/update_screenshot_gallery.py --verify`: verification passed successfully.
+  - `python scripts/visual_regression.py --lanes windows,linux,macos,web,tui`: 409/409 compared, 0 failures (100% across Windows, Linux, macOS, Web, TUI).
+  - `cargo test -p native-gui-mock`: 26 passed, 0 failed.
+  - `cargo test -p native-gui-win32 --lib`: 110 passed, 0 failed.
+  - `cargo check -p native-gui-cocoa --target aarch64-apple-darwin`: PASS (verified off-Mac).
+  - `git diff --check`: clean.
+- **Outcome:** **Complete Host-Dispatchable Wave Drain Reached (Host Quiescence Confirmed)**. Active dispatchable set is empty (D = empty). Zero unresolved failures or unverified claims. All 14 remaining open items are legitimately gated on dedicated benchmark hardware, parent trackers, operator intervention, or Web WASM browser harness.
+
 ## Concurrent workstream dispatch (2026-10-24, Wave 91) — macOS Cocoa Parity & Window-Scoped Gallery Drain
 
 - **Mode:** rolling drain per dispatch-wave SKILL (concurrency ceiling N=5). **Host:** macOS (`aarch64-apple-darwin`, Apple Silicon, macOS 27.0.1 Sequoia). **Coordinator:** Antigravity (macos-dev dispatch-wave).
