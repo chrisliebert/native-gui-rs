@@ -57,3 +57,4 @@ a3bd5721d docs/backlog.md 2026-10-18 B-896 archive_backlog_done: 42 completed ro
 2afac4ddf docs/backlog.md 2026-10-24 B-896 archive_backlog_done: archived completed rows to docs/archive/backlog-archive.md
 80b930bf6 crates/native-gui-gtk/src/lib.rs 2026-10-24 incident 14: crates/native-gui-gtk/src/lib.rs truncated in commit (12513 lines); restored to 15227 lines from 80b930bf6~1 via recovery
 7a5c26f2b docs/backlog.md 2026-10-24 reviewed dispatch audit: replaced older wave notes in favor of waves 91-93 records
+28ee129d3 docs/backlog.md 2026-10-29 incident 15: docs/backlog.md dispatch history truncated in commit (-2636 lines); restored from d2aa3b91 via recovery
