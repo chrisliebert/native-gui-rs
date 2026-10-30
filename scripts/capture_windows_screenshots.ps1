@@ -725,6 +725,11 @@ foreach ($ex in $TargetExamples) {
         $envRestore['NATIVE_GUI_BATCH_RENAMER_FOLDER'] = $env:NATIVE_GUI_BATCH_RENAMER_FOLDER
         $env:NATIVE_GUI_BATCH_RENAMER_FOLDER = $fixture
     }
+    elseif ($ex -eq 'gui_gpu_paint') {
+        # B-1334: freeze the cube pose for comparable atlas cells.
+        $envRestore['NATIVE_GUI_SCREENSHOT_MODE'] = $env:NATIVE_GUI_SCREENSHOT_MODE
+        $env:NATIVE_GUI_SCREENSHOT_MODE = '1'
+    }
 
     $steps = @('')
     if ($Showcase) {

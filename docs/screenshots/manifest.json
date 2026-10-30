@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-25T04:01:08.742434+00:00",
+  "last_updated": "2026-10-29T23:56:13.426799+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -455,7 +455,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_drawing_board.png",
-          "size_bytes": 26306
+          "size_bytes": 26179
         },
         "web": {
           "status": "captured",
@@ -659,7 +659,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/demos/gui_gpu_paint.png",
-          "size_bytes": 13409
+          "size_bytes": 15315
         },
         "web": {
           "status": "captured",
@@ -999,7 +999,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_photo_gallery.png",
-          "size_bytes": 102772
+          "size_bytes": 103220
         },
         "web": {
           "status": "captured",
@@ -1713,7 +1713,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_data_grid.png",
-          "size_bytes": 31706
+          "size_bytes": 32314
         },
         "web": {
           "status": "captured",
@@ -1815,7 +1815,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_file_chooser_dialog.png",
-          "size_bytes": 16025
+          "size_bytes": 2596
         },
         "web": {
           "status": "captured",
@@ -1917,7 +1917,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_image.png",
-          "size_bytes": 171333
+          "size_bytes": 4074
         },
         "web": {
           "status": "captured",
