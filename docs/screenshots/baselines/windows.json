@@ -80,9 +80,9 @@
     },
     "apps/gui_photo_gallery.png": {
       "height": 804,
-      "mean_gray": 224.7,
-      "phash": "9c9c1c6366e3631d",
-      "sha256": "e1b37c3ed24318495393f1c253aadd6678bb7bdade17e72a94fb76b17a37c38a",
+      "mean_gray": 222.1,
+      "phash": "fb4c4cf376b3000d",
+      "sha256": "69eaeac5949f8d3360f1b8c90adc543e8adf978c3c203e8276536056f4dea743",
       "width": 1102
     },
     "apps/gui_preferences.png": {
@@ -534,7 +534,7 @@
       "width": 422
     }
   },
-  "generated": "2026-10-30T22:10:01Z",
+  "generated": "2026-10-30T22:26:19Z",
   "generator": "scripts/visual_regression.py",
   "lane": "windows",
   "schema": "native-gui-visual-baselines/1",
