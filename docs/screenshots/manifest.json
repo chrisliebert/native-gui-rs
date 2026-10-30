@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-30T21:29:16.790801+00:00",
+  "last_updated": "2026-10-30T22:26:02.995436+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -989,7 +989,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_photo_gallery.png",
-          "size_bytes": 62520
+          "size_bytes": 72559
         },
         "macos": {
           "status": "captured",
@@ -1703,7 +1703,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_data_grid.png",
-          "size_bytes": 27479
+          "size_bytes": 17768
         },
         "macos": {
           "status": "captured",
@@ -1907,7 +1907,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_image.png",
-          "size_bytes": 40817
+          "size_bytes": 11256
         },
         "macos": {
           "status": "captured",
