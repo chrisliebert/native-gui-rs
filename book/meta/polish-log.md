@@ -2,6 +2,19 @@
 
 ## Maintenance updates
 
+### GPU screenshot determinism and Cocoa canvas coordinate normalization (B-1334, B-1331, 2026-10-31 UTC)
+
+Trigger: Monograph synchronization (`/book-update`) following GPU paint frame stabilization (`B-1334`), Cocoa `CanvasSurface` coordinate space parity (`B-1331`), and doctoral review board defense (`docs/defense/phd-defense-examination-2026-10-31.md`):
+- **Cocoa canvas coordinate space normalization (`B-1331`):** In Chapter 14 (`book/part-2-building-applications/ch-14-canvas-and-painting.md`), added platform note explaining AppKit `NSView` lower-left Cartesian coordinate inversion and Native GUI's seam normalization via `NativeGuiCanvasView` overriding `isFlipped -> YES` and drawing raster surfaces with `respectFlipped: YES`, guaranteeing top-left $(0, 0)$ origin across Win32, GTK4, and Cocoa without manual coordinate transforms in application code.
+- **Deterministic GPU canvas frame stabilization (`B-1334`):** In Chapter 14 (`book/part-2-building-applications/ch-14-canvas-and-painting.md`) Section "The GPU boundary" and Chapter 25 (`book/part-4-quality/ch-25-screenshots-visual-qa.md`) Section "Cross-platform capture", documented `NATIVE_GUI_SCREENSHOT_MODE` frame stabilization in `gui_gpu_paint`, which freezes the rotating cube at a canonical orientation ($\theta = 0.7\text{ rad}$) and stops continuous swap-chain frame pumping to eliminate timing jitter and ensure reproducible DCT-based perceptual hash baselines across platforms.
+- **Outline ledger reconciliation (`book/meta/OUTLINE.md`):** Updated Chapter 14 to 7.5 pp and Chapter 25 to 13.8 pp (total monograph: 57 files, 152,195 words ≈ 507.3 pages).
+- **Files touched:**
+  - `book/part-2-building-applications/ch-14-canvas-and-painting.md`
+  - `book/part-4-quality/ch-25-screenshots-visual-qa.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+- **Verification:** `python scripts/check_book.py --pages` (0 issues), `python scripts/check_book_samples.py` (198 samples passed), `python scripts/check_all.py` (26/26 passed), `git diff --check` (clean).
+
 ### Function-style file dialog event catalog synchronization (UiEvent::FileDialogResponse, 2026-10-25 UTC)
 
 Trigger: Monograph synchronization (`/book-update`) following addition of function-style file dialogs (`Ui::show_file_dialog`):

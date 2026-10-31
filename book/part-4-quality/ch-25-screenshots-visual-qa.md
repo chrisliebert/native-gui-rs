@@ -346,10 +346,13 @@ tracked as `B-1039` through `B-1043`.
 
 Each lane has its own capture script because each OS has its own automation reality:
 
-- **Windows**: `scripts/capture_windows_screenshots.ps1` — PowerShell; finds app
-  windows owned by the example process, captures them, and invokes the shared
-  generator. Inspect the resulting title and contents; process ownership alone
-  does not prove that the selected window is the intended subject.
+- **Windows**: `scripts/capture_windows_screenshots.ps1` — PowerShell; resolves
+  native window geometry, waits for settle markers, captures window-scoped
+  frames into `docs/screenshots/windows/`, and evaluates captures against
+  DCT-based perceptual hash baselines (`docs/screenshots/baselines/windows.json`).
+  Animated demos honor `NATIVE_GUI_SCREENSHOT_MODE` to freeze GPU swap chains at a
+  deterministic reference phase (`B-1334`). Captured assets are verified across all
+  five platforms with `scripts/visual_regression.py`.
 - **Linux**: the shell script above (Xvfb + imagemagick).
 - **macOS**: `scripts/capture_macos_screenshots.sh` — belongs to the Cocoa lane's
   evidence (`MATRIX-007`, Chapter 21). It resolves the example's window through

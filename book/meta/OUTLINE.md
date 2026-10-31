@@ -40,7 +40,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 11 | Dialogs, Pickers, and Modals | `part-2-building-applications/ch-11-dialogs-and-modals.md` | 12 | 10.2 | polished* |
 | 12 | Themes, Styling, and Stock Art | `part-2-building-applications/ch-12-themes-styling-artprov.md` | 14 | 16.2 | polished* |
 | 13 | Data Widgets: Lists, Trees, and Grids | `part-2-building-applications/ch-13-data-widgets.md` | 16 | 11.2 | polished* |
-| 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 6.9 | polished* |
+| 14 | Canvas, Surfaces, and Custom Painting | `part-2-building-applications/ch-14-canvas-and-painting.md` | 14 | 7.5 | polished* |
 | 15 | Background Work and Async UI | `part-2-building-applications/ch-15-background-work.md` | 12 | 9.2 | polished* |
 | 16 | Persistence and Settings | `part-2-building-applications/ch-16-persistence-settings.md` | 12 | 7.5 | polished* |
 | 36 | Packaging, Distribution, and Shipping | `part-2-building-applications/ch-36-packaging-and-shipping.md` | 14 | 9.3 | draft |
@@ -65,7 +65,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 19.0 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 13.7 | current |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 13.8 | current |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 10.2 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 6.3 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 10.3 | polished* |
@@ -157,13 +157,13 @@ Part IV and book totals were re-measured after the additions.
 |---|---|---|
 | Front matter | 10 | 8.0 |
 | Part I | 68 | 46.0 |
-| Part II | 138 | 142.2 |
+| Part II | 138 | 142.8 |
 | Part III | 104 | 102.9 |
-| Part IV | 68 | 79.7 |
+| Part IV | 68 | 79.8 |
 | Part V | 74 | 44.7 |
 | Part VI | 26 | 18.8 |
 | Appendices | 35 | 63.8 |
-| **Total** | **523** | **506.4** |
+| **Total** | **523** | **507.3** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates.

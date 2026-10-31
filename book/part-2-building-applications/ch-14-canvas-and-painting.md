@@ -136,6 +136,9 @@ in-progress stroke lives in the scene (Chapter 30), and it is the seam where a f
 typed image-resource system (source rectangles, sampling) is planned — tracked in
 `docs/design/canvas-api-rfc.md` (`B-125` scope).
 
+> **Platform note: Coordinate normalization across backends.**
+> Standard AppKit `NSView` hierarchies place the coordinate origin at the lower-left corner with the vertical axis pointing upward, directly inverted from Win32 GDI/Direct2D and GTK4 Cairo conventions where $(0, 0)$ resides at the top-left. Native GUI normalizes this seam at the native subclass layer: `NativeGuiCanvasView` overrides AppKit's `isFlipped` selector to return `YES`, and passes `respectFlipped: YES` to `drawInRect:` when blitting `CanvasSurface` buffers (`B-1331`). Raw RGBA pixel rows remain upright and match vector overlays identically across Windows, Linux, and macOS without manual coordinate transforms in application code.
+
 The trait defaults keep lanes consistent here too: `set_canvas_surface` defaults to
 `UnsupportedWidget("set_canvas_surface")`, so an app built on surfaces degrades
 loudly on a lane that cannot paint them.
@@ -240,6 +243,9 @@ handle. It is also the fallback the shipped examples themselves rely on: with th
 their own paint paths (GDI on the control's HDC and a cairo draw func on the drawing
 area respectively), and the flag replays on every repaint, so the demo survives
 resizes and window redraws.
+
+> **Operational Invariant: Deterministic Frame Stabilization.**
+> Animated GPU rendering loops introduce frame-to-frame nondeterminism into visual regression suites. The library's GPU demos (`gui_gpu_paint`, `gui_widget_metal_canvas`) honor the `NATIVE_GUI_SCREENSHOT_MODE` environment variable: when set, the rotation timer is disabled, the cube freezes at a canonical orientation ($	heta = 0.7\text{ rad}$), and the initial frame is presented synchronously (`B-1334`). Screenshot captures across Win32, GTK4, and Cocoa thereby produce deterministic, repeatable perceptual hash fingerprints in automated QA pipelines.
 
 ## Choosing your drawing tool
 
