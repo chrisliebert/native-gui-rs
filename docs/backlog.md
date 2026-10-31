@@ -138,6 +138,49 @@ esource_exhaustion passed), and embedded null byte sanitization (embedded_nul pa
 - **Stop reason:** **Host Quiescence & Clean Stop** (dispatchable set empty, only legitimately gated rows remain open, zero new defect findings filed).
 
 
+## Concurrent workstream dispatch (2026-10-31, wave 112) — /dispatch-wave
+
+Operator invoked `/dispatch-wave`.
+
+**Preflight (executed via tools):**
+- Host: macOS (`arm64-apple-darwin`, Darwin 27.0.0, Apple Silicon).
+- `python scripts/check_backlog.py`: 41 rows checked, 0 issues (archive warnings only, pre-existing).
+- Active rows: 41 total (26 done, 15 open, 0 claimed).
+- Active max ID: `B-1340`.
+- Clean working tree: verified on main (`git status` clean).
+- Full backlog scan: audited all 15 open rows across the active backlog:
+  - 1 macOS Cocoa host-dispatchable row (`B-1340` — GALLERY-047 macOS toolbar gutter defect).
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — SCOPE-FROZEN per v1.0 PRD non-goals; dedicated calibration and external high-speed observer required).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576`).
+  - 1 Cross-cutting multi-backend refactor (`B-1023` — widget family feature slicing, held for multi-backend sync across all targets).
+  - 1 Drag dependency (`B-1047` — child of `B-575`, native drag bridges across Win32 OLE and GTK).
+  - 1 Web WASM browser harness (`B-1282` — element-scoped Playwright crop capture harness requiring wasm-bindgen, headless Firefox, and flock).
+  - 1 Operator go-live cutover workflow (`B-1148` — tracked under `/go-live`).
+
+**Lane design & execution:**
+- `L1 macos-capture` — queue `B-1340`. Scope: `scripts/capture_macos_screenshots.sh`, `docs/screenshots/macos/widgets/gui_widget_toolbar.png`, `docs/screenshots/baselines/macos.json`, `docs/screenshots/manifest.json`, `docs/screenshot-gallery.md`.
+  - Built and re-captured `gui_widget_toolbar` on native macOS Cocoa (`bash scripts/capture_macos_screenshots.sh --example gui_widget_toolbar`). Window bounds tightly clamped to 1560×572 px Retina (780×286 pt), matching Win32 (782×259 pt) and GTK4 (725×220 pt) tight layout bounds; the 1,112 px unpainted vertical layout gutter is eliminated.
+  - Cleared pending macOS re-captures for `B-1332` (`gui_photo_gallery` flipped tile thumbnails) and `B-1333` (`gui_widget_image` with clean deterministic geometric PNG asset replacing old desktop capture).
+  - Re-blessed macOS visual baselines via `python scripts/visual_regression.py --lanes macos --update`.
+  - Verified: `python scripts/visual_regression.py --lanes macos` (109/109 pass, 0 failure), `python scripts/update_screenshot_gallery.py --verify` (valid, 0 failures), `cargo test -p native-gui-cocoa` (63/63 pass), `cargo test -p native-gui-core --lib` (442/442 pass).
+  - Marked `B-1340` done.
+
+**Quiescence audit:**
+- Remaining open rows (14):
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — SCOPE-FROZEN per v1.0 PRD non-goals).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576`).
+  - 1 Cross-cutting multi-backend refactor (`B-1023` — held for multi-backend sync).
+  - 1 Drag dependency (`B-1047` — child of `B-575`).
+  - 1 Web WASM browser harness (`B-1282` — missing host prerequisites: wasm-bindgen, headless Firefox, flock).
+  - 1 Operator go-live cutover workflow (`B-1148` — `/go-live`).
+- Zero ready, dispatchable, host-runnable rows remain on this macOS host. Concurrency ceiling N=5 respected. Quiescence confirmed.
+
+**Outcome:** Complete Host-Dispatchable Wave Drain confirmed (Wave 112). 1 row verified done (`B-1340`), 0 open dispatchable rows remaining on macOS host. Quiescence maintained.
+
+**Verification:**
+- `python scripts/check_backlog.py`: 0 issues.
+- `git diff --check`: clean.
+
 ## Concurrent workstream dispatch (2026-10-31, wave 111) — /dispatch-wave
 
 Operator invoked `/dispatch-wave`.
@@ -2162,7 +2205,7 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 | B-1337 | P2 | GALLERY-045: `gui_widget_file_chooser_dialog` captures are not comparable across platforms — Linux PNG shows the native GTK file-open modal (Recent, empty list, Cancel/Open); Win32 and macOS show only the in-window "Choose a file..." trigger. Appendix G Figure G.53 (p.344). Paths: `docs/screenshots/{linux,windows,macos}/widgets/gui_widget_file_chooser_dialog.png`. | Book screenshot audit 2026-10-29 | done |  | Pick one capture policy (trigger-only vs modal open) and apply it on all desktop lanes via the capture scripts / example autoclose hooks. Re-capture the mismatched cells; verify Figure G.53. | FIXED 2026-10-29: Linux capture scripts no longer set `NATIVE_GUI_AUTO_OPEN_FILE_CHOOSER=1` for `gui_widget_file_chooser_dialog` (trigger-only, matching Win/macOS). Re-captured Linux cell is 360×140 trigger button (was open GTK modal). Gallery/manifest updated. |
 | B-1338 | P2 | BOOK-021: Chapter 21 (Cocoa backend) text on pp.173–174 claims `NativeGuiCanvasView` `isFlipped -> YES` lets canvas content replay without Y inversion, but Figures 14.1 / 30.1 / G.5 show macOS Drawing Board raster content upside-down (B-1331). The prose does not distinguish CanvasScene (upright) from CanvasSurface blits (flipped). | Book screenshot audit 2026-10-29 vs ch.21 PDF text | done |  | After B-1331 is fixed (preferred) or until then: update `book/part-3-backends/ch-21-cocoa-backend.md` §6.2 to state that `set_canvas_surface` must respect the flipped CTM / `respectFlipped`, and that gui_drawing_board currently exhibits the bug. Rebuild the PDF; confirm pp.173–174 no longer contradict the figures. | FIXED 2026-10-29: `book/part-3-backends/ch-21-cocoa-backend.md` §6.2 now distinguishes CanvasScene (isFlipped, no Y rewrite) from CanvasSurface/Image blits (`respectFlipped: YES`, B-1331/B-1332). PDF rebuild left to the owner book pipeline. |
 | B-1339 | P2 | GALLERY-046: Tool parity in `scripts/capture_windows_screenshots.ps1` routes `gui_gpu_paint` to widgets instead of demos | gallery review 2026-10-31: `scripts/capture_linux_screenshots.sh` routes `gui_gpu_paint` to `demos/`, but `scripts/capture_windows_screenshots.ps1` lacked `$DemosOutDir` and routed to `widgets/`, causing duplicate assets and baseline drift | done | Antigravity 2026-10-31 UTC | In `scripts/capture_windows_screenshots.ps1`, define `$DemosOutDir`, ensure directory creation, and route `gui_gpu_paint` to `demos/`; remove duplicate `docs/screenshots/windows/widgets/gui_gpu_paint.png`; purge duplicate key from `baselines/windows.json`; silence `dead_code` warnings in `gui_gpu_paint.rs`. | DONE 2026-10-31 UTC (commits 317a8cbd and 068a7307). Added `$DemosOutDir` and directory creation; routed `gui_gpu_paint` to `demos/`; purged orphaned `docs/screenshots/windows/widgets/gui_gpu_paint.png` and cleaned `baselines/windows.json`; silenced `dead_code` warnings on non-Vulkan builds in `gui_gpu_paint.rs`. Verified: `python scripts/visual_regression.py` (408/408 passed, 0 failures), `python scripts/update_screenshot_gallery.py --verify` (valid), `cargo check --examples --features windows-backend` (0 warnings). |
-| B-1340 | P2 | GALLERY-047: macOS Cocoa capture for `gui_widget_toolbar` shows 1,112 px unpainted vertical layout gutter | gallery review 2026-10-31: `docs/screenshots/macos/widgets/gui_widget_toolbar.png` (1600×1396 px Retina / 800×698 pt) shows unpainted layout gutter from rows 280–1340; capture is stale from October 10 before `ui.set_size(window, 780, 220)` was added in commits 1a311eea/475fe443 | open |  | On a native macOS host: re-run `bash scripts/capture_macos_screenshots.sh --example gui_widget_toolbar`; confirm the re-captured window tightly bounds the toolbar, status label, and button row (~800×260 pt / 1600×520 px, matching Win32 782×259 and GTK4 725×220); update `docs/screenshots/baselines/macos.json` and verify visual regression. | HOST-GATED (macOS): Requires macOS host with AppKit display to re-run `capture_macos_screenshots.sh --example gui_widget_toolbar`. Windows/Linux/Web/TUI cells remain clean. |
+| B-1340 | P2 | GALLERY-047: macOS Cocoa capture for `gui_widget_toolbar` shows 1,112 px unpainted vertical layout gutter | gallery review 2026-10-31: `docs/screenshots/macos/widgets/gui_widget_toolbar.png` (1600×1396 px Retina / 800×698 pt) shows unpainted layout gutter from rows 280–1340; capture is stale from October 10 before `ui.set_size(window, 780, 220)` was added in commits 1a311eea/475fe443 | done | Antigravity 2026-10-31 UTC | On a native macOS host: re-run `bash scripts/capture_macos_screenshots.sh --example gui_widget_toolbar`; confirm the re-captured window tightly bounds the toolbar, status label, and button row (~800×260 pt / 1600×520 px, matching Win32 782×259 and GTK4 725×220); update `docs/screenshots/baselines/macos.json` and verify visual regression. | DONE 2026-10-31 UTC. Re-captured `gui_widget_toolbar` on native macOS host; window dimensions now 1560×572 px Retina / 780×286 pt (tightly bounding toolbar, status label, button row; was 1600×1396 px with 1,112 px unpainted vertical gutter). Re-captured `gui_photo_gallery` and `gui_widget_image` to clear pending B-1332/B-1333 recaptures with new geometric PNG asset. Updated `docs/screenshots/baselines/macos.json` (109 fingerprints). Verified: `python scripts/visual_regression.py --lanes macos` (109/109 pass, 0 failure), `python scripts/update_screenshot_gallery.py --verify` (0 failures). |
 
 ## Concurrent workstream dispatch (2026-10-30, Wave 92) — Windows Host Quiescence Re-Audit & Visual Baseline Bless Drain
 
