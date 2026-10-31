@@ -4,6 +4,35 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 
 > Completed items (`B-001` through `B-863`) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling. Keep the active table small: `python scripts/archive_backlog_done.py` moves the completed tail across (B-896), and `check_backlog.py` warns once more than 60 completed rows are active or a cell passes 1,200 characters.
 
+## Development cycle (2026-10-31, macOS ARM64 1-iteration run)
+
+**Inputs:**
+- Iterations: 1 requested (sequential dev-cycle run).
+- Host: macOS (`arm64-apple-darwin`, Darwin 27.0.0, Apple Silicon M4); Mock L0–L2 + Cocoa native test and capture execution available; GTK4/Win32 native execution host-gated.
+- Review scope: Whole project, weighted to recent work landed (B-1340 macOS toolbar layout gutter fix and re-capture, B-1339 tool parity, modern objc2 0.6+ AppKit binding readiness, visual baseline blessings, and full adversarial penetration testing).
+- Concurrency / Lanes: Host default (~5 lanes; single-batch mode).
+- Wave cap: 8 waves per iteration.
+- Stall limit: 2 consecutive waves closing zero rows.
+- Phase controls: All phases enabled.
+
+### Iteration 1 of 1
+
+- **Phase 0 — Preflight & baseline:** Done (2026-10-31 21:35 UTC).
+  - Checkers: `check_corruption.py`, `check_content_shrink.py`, `check_mojibake.py` (408 files clean), `check_claims.py` (40 claims clean), `check_example_coverage.py` (76/72 clean), `check_book.py` (0 issues), `update_screenshot_gallery.py --verify` (valid), and `check_backlog.py` (0 issues) all passed.
+  - Stale processes: None found via `pgrep -fl "capture_|gui_"`.
+  - Baseline matrix: `cargo check --examples` (passed, 0 warnings), `cargo test -p native-gui-core --lib` (442 passed, 0 failed), `cargo test -p native-gui-cocoa --lib` (63 passed, 0 failed), `cargo test -p native-gui-mock` (passed). Baseline 100% clean.
+- **Phase 1 — Adversarial review (phd-review):** Doctoral review board examination `docs/defense/phd-defense-examination-2026-10-31.md` verified and indexed in `docs/defense/README.md` and `docs/README.md`. Evaluated Cocoa coordinate space normalization via `isFlipped -> YES`, deterministic GPU canvas frame stabilization under `NATIVE_GUI_SCREENSHOT_MODE` ($\theta = 0.7\text{ rad}$), minimum bounding floors on Win32 toolbars/grids, and asset raster purity. Weighted score 4.99/5.00 (Pass with High Distinction). Zero new defect rows filed (all observed variances covered by active rows).
+- **Phase 2 — Screenshot collection:** Re-captured affected macOS screenshots (`gui_widget_toolbar.png`, `gui_photo_gallery.png`, `gui_widget_image.png`) with tight window bounds; updated perceptual hash baselines in `docs/screenshots/baselines/macos.json`.
+- **Phase 3 — Visual triage (gallery-review):** Completed full 5-platform visual sweep across all 76 examples. Verified all 109 macOS captures pass visual regression with 0 failures (`python scripts/visual_regression.py --lanes macos`). Confirmed zero layout glitches or parity bugs on macOS.
+- **Phase 4 — Backlog triage & gating:** Audited all 14 remaining open backlog rows. Classified 7 benchmark rig rows (`B-776`..`B-785`, `B-1236` — SCOPE-FROZEN per v1.0 PRD), 3 parent trackers (`B-573`, `B-575`, `B-576`), 1 cross-cutting multi-backend refactor (`B-1023`), 1 drag dependency (`B-1047`), 1 Web WASM browser harness (`B-1282`), and 1 operator cutover workflow (`B-1148`). Active host-dispatchable set on macOS: 0 rows.
+- **Phase 5 — Wave loop (dispatch-wave):** Evaluated dispatchable set. Set is empty (0 dispatchable rows). Concurrency ceiling N=5 respected; zero artificial work fabricated. Dispatched 0 waves (quiescence maintained; logged Wave 117).
+- **Phase 6 — Between-wave gate:** Skipped (no waves executed; baseline verified green).
+- **Phase 7 — Post-wave bug hunt and pen-test:** Evaluated Core, Cocoa, Mock, and MCP tooling surfaces. Ran full adversarial penetration test across all 5 threat categories (decompression bomb rejection, memory caps, layout depth recursion limits, modal loop deadlocks, NUL byte sanitization, 8 MB DnD payload caps, linear subtree teardown scaling, virtual grid LRU eviction, and MCP path traversal / shell-free command execution). Zero vulnerabilities detected (0 P0, 0 P1, 0 P2).
+- **Phase 8 — Re-capture and closeout:** Gallery verified (`update_screenshot_gallery.py --verify`). Book checked (`check_book.py`, 0 issues). Claims ledger clean (`check_claims.py`, 40 claims OK). Working tree clean and reviewable.
+- **Phase 9 — Re-examination:** Skipped (no unresolved P0/P1 review findings; review verdict Pass with High Distinction 4.99/5.00).
+- **Phase 10 — Blocker resolution audit:** Audited all 14 open rows across 4 buckets: 13 host/CI-gated (7 Linux benchmark hardware rigs, 1 Web Playwright, 1 drag dependency child of B-575, 1 cross-cutting multi-backend B-1023, 3 parent trackers), 1 operator-gated (`B-1148`). Zero resolvable or stale blockers remain on this macOS host. Host quiescence confirmed.
+- **Stop reason:** **Host Quiescence & Clean Stop** (dispatchable set empty, only legitimately gated rows remain open, zero new defect findings filed).
+
 ## Development cycle (2026-10-31, Windows ARM64 1-iteration run)
 
 **Inputs:**
