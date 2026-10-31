@@ -10,6 +10,7 @@
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
+#[allow(dead_code)]
 /// B-1334: gallery captures freeze the cube at one shared pose.
 fn screenshot_mode_enabled() -> bool {
     std::env::var_os("NATIVE_GUI_SCREENSHOT_MODE").is_some()
@@ -24,6 +25,7 @@ fn screenshot_mode_enabled() -> bool {
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
+#[allow(dead_code)]
 const SCREENSHOT_CUBE_PHASE: f32 = 0.7;
 
 #[cfg(any(

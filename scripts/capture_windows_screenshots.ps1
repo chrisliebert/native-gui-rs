@@ -519,11 +519,13 @@ if ($Example.Count -gt 0) {
 $BaseOutDir = Join-Path $RootDir $OutputDir
 $WidgetsOutDir = Join-Path $BaseOutDir "widgets"
 $AppsOutDir = Join-Path $BaseOutDir "apps"
+$DemosOutDir = Join-Path $BaseOutDir "demos"
 $ShowcaseOutDir = Join-Path $BaseOutDir "showcase"
 
 New-Item -ItemType Directory -Force -Path $BaseOutDir | Out-Null
 New-Item -ItemType Directory -Force -Path $WidgetsOutDir | Out-Null
 New-Item -ItemType Directory -Force -Path $AppsOutDir | Out-Null
+New-Item -ItemType Directory -Force -Path $DemosOutDir | Out-Null
 if ($Showcase) {
     New-Item -ItemType Directory -Force -Path $ShowcaseOutDir | Out-Null
 }
@@ -611,7 +613,7 @@ foreach ($ex in $TargetExamples) {
         Write-Host "  Executing E2E scenario capture for $ex..."
         # The seeder writes the canonical apps/ or widgets/ asset and nothing
         # at the lane root (B-977); verify exactly what it produced.
-        $e2eSubfolder = if ($ex -in $AppExamples) { $AppsOutDir } else { $WidgetsOutDir }
+        $e2eSubfolder = if ($ex -in $AppExamples) { $AppsOutDir } elseif ($ex -eq 'gui_gpu_paint') { $DemosOutDir } else { $WidgetsOutDir }
         $e2eDest = Join-Path $e2eSubfolder "$ex.png"
         try {
             $e2eProc = Start-Process -FilePath "cargo" -ArgumentList "test --features e2e,windows-backend --test e2e_gallery_scenarios test_seed_windows_gallery_captures -- --nocapture" -Wait -NoNewWindow -PassThru
@@ -770,7 +772,7 @@ foreach ($ex in $TargetExamples) {
             $destPath = Join-Path $ShowcaseOutDir (Join-Path $ex "$stepId.png")
             Write-Host "  Launching $ex (step $stepId)..."
         } else {
-            $subfolder = if ($ex -in $AppExamples) { $AppsOutDir } else { $WidgetsOutDir }
+            $subfolder = if ($ex -in $AppExamples) { $AppsOutDir } elseif ($ex -eq 'gui_gpu_paint') { $DemosOutDir } else { $WidgetsOutDir }
             $destPath = Join-Path $subfolder "$ex.png"
             Write-Host "  Launching $ex..."
         }
