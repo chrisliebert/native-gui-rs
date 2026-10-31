@@ -218,13 +218,6 @@
       "sha256": "612a87a2b08b667c84b72d164c5a69f79880c26472be8813828b1b00f72e2349",
       "width": 624
     },
-    "widgets/gui_gpu_paint.png": {
-      "height": 679,
-      "mean_gray": 250.1,
-      "phash": "eeeebb6c64901065",
-      "sha256": "4dd6ceacf5ec06e967b06b1bfd2c480c16a1d0e1c31bcbead840fa587b605b43",
-      "width": 962
-    },
     "widgets/gui_keyboard.png": {
       "height": 849,
       "mean_gray": 238.6,
