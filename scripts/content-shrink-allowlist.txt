@@ -61,3 +61,4 @@ a3bd5721d docs/backlog.md 2026-10-18 B-896 archive_backlog_done: 42 completed ro
 a14f45d16 docs/backlog.md 2026-10-30 B-896 archive_backlog_done: archived completed rows and historical dispatch notes to docs/archive/backlog-archive.md
 d7d398371 docs/backlog.md 2026-10-31 wave-108 triage: commit accidentally truncated docs/backlog.md (-1473 lines); fully restored to 4672 lines from 93c0b665 with dev-cycle and wave 108 records
 c2f8911e3 docs/backlog.md 2026-10-31 wave-114 triage: commit accidentally truncated docs/backlog.md (-1682 lines); fully restored to 4903 lines from bee4c58a with wave 112-114 records
+4b0b00d55 book/part-3-backends/ch-41-wasm-and-tui.md 2026-10-31 reviewed voice rewrite: 'docs(book): rewrite Ch.41 Wasm and TUI for voice' — deliberate prose tightening (-66/+31 lines)
