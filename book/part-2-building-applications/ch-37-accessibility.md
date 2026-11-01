@@ -8,21 +8,23 @@
 > **The Engineering Reality**  
 > Accessibility is not an optional afterthought; it is fundamental to the native contract. When assistive technologies (screen readers, voice control) inspect an application, they rely on semantic trees rather than raw pixels. Chapter 37 explores Native GUI's accessibility architecture: mapping widgets to Microsoft UI Automation on Windows, NSAccessibility on macOS, and AT-SPI on Linux.
 
-Every desktop application interacts with a diverse population of users, including individuals who navigate using screen readers, braille displays, voice control, or high-contrast screen magnifiers. A graphical library that renders controls must expose semantic information to the operating system's assistive technology (AT) subsystem: what a control is (its role), what it is called (its accessible name), what it is currently doing (its state), and what actions can be performed on it. *Native GUI* provides a unified accessibility model (CAP-001) that bridges the shared widget tree into platform-native accessibility APIs: UI Automation and MSAA on Windows, AT-SPI2 on Linux, and `NSAccessibility` on macOS. This chapter explains how the accessibility contract works, what the library handles automatically, what you must provide as an application author, and where the boundaries of native virtualization lie.
+If the only name your icon-only toolbar button exposes is "button," a screen reader
+user gets a row of identical mysteries. Accessibility here is not a CSS skin — it
+is role, name, state, and actions projected through the same seam as everything
+else (CAP-001), into UI Automation / MSAA on Windows, AT-SPI2 on Linux, and
+`NSAccessibility` on macOS. Native controls buy you a baseline; icon-only tools,
+custom canvas hits, and empty labels are where *you* still have to show up.
 
-**In this chapter:**
-- **The accessibility contract.** Understanding `AccessibilitySpec`, `AccessibleRole`, `AccessibleAction`, and `AccessibilityState`.
-- **Automatic platform semantics.** How native controls inherit system accessibility for free versus where explicit annotations are required.
-- **Developer responsibilities.** Labeling icon-only buttons, providing descriptive hints, maintaining logical tab traversal, and announcing dynamic state changes.
-- **Backend bridge architectures.** Tracing accessibility queries across Windows (UIA/MSAA), Linux (GTK4/AT-SPI2), macOS (`NSAccessibility`), and the Mock test oracle.
-- **The virtualization challenge.** Why high-volume virtualized grids and tree views present a known architectural tension (B-507) for assistive technology.
-- **The accessibility gap matrix.** An explicit accounting of current capabilities and limitations across all supported platforms.
+<!-- ANECDOTE: Chris, add a real VoiceOver/Narrator/Orca pass on an example where an unlabeled tool was silent or wrong -->
 
 ---
 
 ## 1. The Accessibility Architecture: Roles, Names, and States
 
-In web development, accessibility is frequently added via WAI-ARIA attributes on HTML tags. In native desktop development, each operating system exposes its own accessibility COM interfaces, DBus buses, or Objective-C protocols. To bridge these disparate subsystems without burdening application code with platform FFI, *Native GUI* defines a backend-agnostic semantic layer in `crates/native-gui-core/src/access.rs`:
+On the web you often bolt on WAI-ARIA. On the desktop you get three different
+native languages — COM, DBus, Objective-C protocols — and none of them want to
+live in your app code. So the library keeps a backend-agnostic semantic layer in
+`crates/native-gui-core/src/access.rs` and lets each lane translate:
 
 ```mermaid
 flowchart LR
@@ -237,7 +239,9 @@ This live contract test provides compile-time and runtime proof that metadata as
 
 ---
 
-## 5. The Virtualized Control Boundary (B-507)
+## 5. The Virtualized Control Boundary
+
+<!-- backlog: B-507 tracks offscreen virtualized accessibility nodes -->
 
 The most demanding challenge in desktop accessibility involves **virtualized data controls** (`DataGrid`, `ListView`, and `TreeView`).
 
@@ -336,12 +340,21 @@ This ensures that missing accessible labels are caught in automated CI pipelines
 
 ## Summary
 
-- **Accessibility is a core semantic contract.** *Native GUI* maps every `WidgetKind` to an `AccessibleRole` and projects dynamic states (`enabled`, `checked`, `selected`) at query time.
-- **Native controls provide baseline semantics.** Operating systems automatically announce standard buttons, checkboxes, and text inputs that carry visible text.
-- **Icon-only controls require explicit names.** When using art-provider icons without caption text, you must explicitly call `Ui::set_accessible_name` and `Ui::set_accessible_description` — except for `Toolbar` tools, which are not widgets and instead carry `ToolSpec::accessible_label`, resolved by `ToolSpec::accessible_name()`.
-- **Backend bridges reflect OS idioms.** Windows bridges through UIA and `WM_GETOBJECT`, Linux bridges through GTK4 and AT-SPI2 with protocol-level dynamic property and announcement evidence (not verified Orca speech), and macOS bridges through `NSAccessibility` with verified live attribute propagation (`NSAccessibilityLabel`, `NSAccessibilityHelp`, `NSAccessibilityTitle`, `NSAccessibilityRole`).
-- **Virtualized collections face viewport boundaries.** Offscreen rows in large `DataGrid` instances are not instantiated as physical native accessibility nodes, leaving assistive inspection bounded by the visible window until B-507 lands.
-- **Mock tests provide automated accessibility auditing.** Because accessibility metadata lives in the shared model, you can assert that all interactive widgets have accessible names in headless CI tests.
+What I would check before calling a UI "accessible enough":
+
+- Every `WidgetKind` has an `AccessibleRole`, and live state (`enabled`, `checked`,
+  `selected`) is projected at query time — not cached wishfully.
+- Visible text on ordinary controls is free baseline from the OS. Icon-only
+  controls are not free: call `Ui::set_accessible_name` /
+  `set_accessible_description`, except toolbar tools, which use
+  `ToolSpec::accessible_label` via `ToolSpec::accessible_name()`.
+- Trust the bridges for what they are: UIA / `WM_GETOBJECT` on Windows, GTK4 /
+  AT-SPI2 on Linux (protocol evidence, not a promise about Orca speech),
+  `NSAccessibility` on macOS with live attribute checks.
+- Large virtualized grids only expose what is on screen today. Offscreen rows are
+  not native AT nodes yet — design accordingly.
+- Assert names on `MockBackend` in CI. If a control has no accessible name in the
+  shared model, no screen reader will invent one for you.
 
 ---
 

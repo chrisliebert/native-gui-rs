@@ -8,21 +8,22 @@
 > **The Engineering Reality**  
 > Native GUI rejects panicking or silent failure when interacting with host platform APIs. Chapter 39 details the comprehensive `GuiError` taxonomy: fail-closed semantics, strongly typed error variants (`WindowCreationFailed`, `BackendNotAvailable`, `WidgetNotFound`), and ensuring that all OS-level error codes (such as Win32 `GetLastError()` or POSIX errors) are cleanly mapped into idiomatic Rust `Result`s.
 
-In desktop GUI software, errors cannot simply terminate the process with a `panic!` or write a stack trace to standard error. If an application crashes when a user clicks a button or opens a file, unsaved document data is destroyed. At the same time, native desktop development encounters diverse failure modes: an operating system running out of GDI handles, a backend lacking a specific platform feature (such as native stock art or accessibility bridges), a programmer referencing a destroyed widget ID, or an underlying window creation call failing. *Native GUI* provides a structured, exhaustive error model centered around `GuiResult<T>` and the `GuiError` enum. This chapter details the error taxonomy, distinguishes typed capability refusals from runtime failures, and provides actionable handling patterns for production applications.
+A panic on button-click is how you lose someone's unsaved buffer. A silent `Ok(())`
+when Cocoa cannot honor a setter is how you lose *their trust*. This library's answer
+is boring on purpose: `GuiResult<T>`, nine typed `GuiError` variants, and a hard rule
+that capability gaps refuse out loud. The rest of this chapter is how you handle those
+refusals without turning your UI into a nest of match arms — and when to stop trying.
 
-**In this chapter:**
-- **The error architecture.** The role of `GuiError` and `GuiResult<T>` across the shared model and the backend seam.
-- **The complete taxonomy.** An exhaustive breakdown of all nine `GuiError` variants, their payloads, trigger conditions, and recommended handling strategies.
-- **The three failure categories.** Disentangling structural invariant violations, typed capability refusals, and operating system runtime errors.
-- **Graceful capability degradation.** Writing applications that adapt when a backend returns `UnsupportedCapability` instead of treating it as a crash.
-- **Resource exhaustion.** Detecting and recovering from OS resource limits (`ResourceExhausted` and GDI handle bounds).
-- **Production error patterns.** Practical idioms for matching, recovering, and surfacing errors in user interfaces.
+<!-- ANECDOTE: Chris, add a real story about a silent no-op or panic that lost user data or trust -->
 
 ---
 
 ## 1. The Error Architecture: Predictability over Panics
 
-In *Native GUI*, methods on `Ui<B>` and `Backend` avoid panics under normal operation and invalid inputs, returning typed `GuiResult` errors instead. While internal contract violations or unrecoverable state corruption may trigger defensive assertions, the public API guarantees that user and operational failures are returned as values:
+You call `Ui` and `Backend` methods that return `GuiResult` instead of panicking on
+ordinary mistakes. Internal contract violations may still assert — that is for us,
+the library authors — but your invalid inputs and the OS's bad days come back as
+values you can match:
 
 ```rust
 // In crates/native-gui-core/src/error.rs
@@ -36,7 +37,9 @@ let btn = ui.create(WidgetKind::Button, Some("Click Me"))?;
 ui.set_text(btn, "Click Me")?;
 ```
 
-By enforcing `GuiResult` across the public API, the library guarantees that failures are explicit, visible at compile time, and interceptable by application logic before they affect the host operating system.
+`GuiResult` makes failures visible at the call site. The `?` you already write is
+the point: you decide whether to recover, degrade, or tell the user — before the OS
+has a worse day on your behalf.
 
 ---
 
@@ -60,7 +63,7 @@ The `GuiError` enum in `crates/native-gui-core/src/error.rs` contains nine varia
 
 ## 3. The Three Categories of Failures
 
-To handle errors effectively, you must understand the three distinct tiers of failure in *Native GUI*:
+Three tiers matter when you decide what to do next:
 
 ```mermaid
 flowchart TD
@@ -86,9 +89,10 @@ These errors should be caught during development and automated tests (such as he
 
 ### Category 2: Typed Capability Refusals (`UnsupportedCapability`)
 
-A core tenet of *Native GUI* is that **unsupported work refuses by name rather than failing silently**. In many multi-platform toolkits, calling a feature unsupported on the current OS (such as setting an accessible description or attaching a stock icon) silently does nothing.
-
-In *Native GUI*, if a backend does not implement a capability, it explicitly returns `GuiError::UnsupportedCapability(String)`:
+Here is the rule I will not bend: **unsupported work refuses by name rather than
+failing silently**. Other toolkits often swallow a missing OS feature — your icon
+setter returns success and draws nothing. If a *Native GUI* backend cannot honor a
+capability, you get `GuiError::UnsupportedCapability(String)`:
 
 ```rust
 // Attempting to set an icon on a platform where the native provider is unavailable
@@ -103,7 +107,8 @@ match ui.set_icon(btn, Some(IconRole::Save)) {
 }
 ```
 
-This typed refusal allows your application to degrade gracefully—for example, retaining text-only toolbars when native icons are absent.
+That refusal is permission to degrade: keep a text-only toolbar when icons are
+absent, instead of shipping a blank mystery button.
 
 ### Category 3: Runtime Substrate Failures (`Backend`, `ResourceExhausted`)
 
@@ -119,10 +124,11 @@ failure: the shared core rejects user-supplied strings containing an embedded
 NUL byte with `GuiError::Backend` at widget creation, menu mutation,
 `show_confirm_dialog`, tray tooltips, `set_tooltip`, `set_image_source`,
 `set_tab_items`, `set_placeholder_text`, `set_text`, and the accessible-string
-setters (B-1159, B-1160). Because the string setters restore the previous
+setters. Because the string setters restore the previous
 `WidgetSpec` value on any backend failure (Chapter 17), the model never stores
 a truncated string. Chapter 40 gives the input-validation guidance behind this
 rule.
+<!-- backlog: B-1159, B-1160 NUL rejection on string setters -->
 
 ---
 
@@ -232,11 +238,19 @@ fn test_widget_not_found_on_deleted_element() {
 
 ## Summary
 
-- **Errors are typed, explicit, and non-panicking on invalid input.** Public methods return `GuiResult<T>` rather than unwrapping or aborting, reserving assertions strictly for internal engine contract violations and keeping UI state coherent.
-- **`GuiError` separates failure tiers.** Structural and layout invariant errors (`WidgetNotFound`, `InvalidParentChild`, `UnsupportedWidget`, `InvalidNumericInput`, `InvalidLayoutGeometry`) are caught in development. Capability and layout refusals (`UnsupportedCapability`, `UnsupportedLayoutMode`) are handled via graceful degradation or fallback. Runtime substrate failures (`Backend`, `ResourceExhausted`) are captured and surfaced.
-- **Capability refusals prevent silent bugs.** The library returns `UnsupportedCapability` when an OS bridge is missing, allowing applications to substitute text or alternative styles.
-- **Resource exhaustion is detectable.** Calling `err.is_resource_exhaustion()` flags GDI and window handle depletion before an unrecoverable crash occurs.
-- **MockBackend tests all error paths.** You can verify that invalid IDs, illegal parenting, and mismatched properties are rejected cleanly using headless unit tests.
+What I would insist your app actually does:
+
+- Treat `GuiResult` as the public contract. Do not unwrap "just this once" on a
+  path that can lose the user's document.
+- Sort failures by tier before you write recovery: structural bugs you fix in
+  development; `UnsupportedCapability` you degrade around; `Backend` /
+  `ResourceExhausted` you show the user and protect the file.
+- Prefer a typed refusal over a pretty lie. Missing icons become text; missing
+  bridges become disabled features — never empty success.
+- Call `err.is_resource_exhaustion()` when the OS starts saying no, then shed
+  caches and beg the user to save.
+- Prove the sad paths on `MockBackend` in CI. If you only test the happy path,
+  you have not tested error handling.
 
 ---
 

@@ -8,46 +8,23 @@
 > **The Engineering Reality**  
 > Although Native GUI is built for desktop operating systems, its architecture extends far beyond traditional desktop windows. Chapter 41 explores taking the Native GUI contract to WebAssembly via the browser DOM (`native-gui-web`) and terminal emulators via ANSI text surfaces (`native-gui-tui`), demonstrating how the same widget tree and event semantics can flourish across entirely different environments.
 
-A window is not a requirement of the seam (the `Backend` trait). It is a requirement of
-the applications this book has taught so far. The contract asks a backend to create
-widgets, attach them to a hierarchy, apply properties, return normalized `UiEvent`
-records, and answer capability queries; nothing in that list presumes a compositor, a
-native control library, or even pixels. Two targets outside the desktop trio test that
-claim: a browser, where the platform's authentic controls are semantic HTML5 elements,
-and a terminal, where the platform's renderer is a grid of character cells. The first
-has a working backend in this repository. The second is still in development, but it
-now has a working cell-grid backend, a headless capture runner, and a committed
-74-cell capture set.
+Nothing in the `Backend` trait says "open a window." That is easy to forget after a
+hundred pages of Win32 and GTK. The Web and terminal lanes exist to keep us honest:
+same widgets, same events, no compositor required. If a concept only makes sense when
+pixels and AppKit are present, it did not belong on the seam in the first place.
 
-This chapter separates the two. It documents what the Web lane can do today,
-what it refuses, and how that refusal is typed. It then records the terminal lane's
-current state: the crate, the capture contract, the runner that turns a settled cell
-grid into a PNG, and the evidence the committed captures do and do not support.
+The browser lane (`native-gui-web`) is working today — semantic HTML5 controls, a
+cooperative `run_web` loop, typed refusals for what the DOM cannot do. The terminal
+lane (`native-gui-tui`) is still in development, but it already has a cell-grid
+backend, a capture runner, and a full committed capture set. This chapter separates
+what each lane *is* from what a green PNG cell is allowed to claim.
 
-**In this chapter:**
-
-- The browser as a native platform: why semantic HTML5 controls are the authentic
-  controls there.
-- The `native-gui-web` crate, its `WebBackend`, and the 33 `WidgetKind` variants it
-  creates: 30 authentic HTML controls or structures, 3 labeled capability placeholders
-  (`FontDialog`, `VulkanCanvas`, `MetalCanvas`), and the fixed viewport tray stack.
-- The cooperative `run_web` event loop, DOM text measurement, CSS geometry, and the
-  dialogs and 2D canvas the lane supports.
-- Application host services (`HOST-001`): separating domain operations from the
-  rendering `Backend` via `native-gui-host`, `AppHost`, and `run_web_with_host`,
-  enabling both standalone and full-stack (BFF / MCP) deployments.
-- Evidence: contract tests, the wasm32 compile lane, and two complete capture lanes —
-  74 Web frames in a 1280 x 800 browser viewport and 74 TUI frames in a 640 x 384
-  cell-grid viewport — with committed visual-regression baselines.
-- The terminal lane (TUI): in development, with a first-cut cell-grid backend, the
-  `tui_capture` runner, the `native-gui-showcase` shared scene builders, committed
-  74/74 captures, and labeled degradation frames for capabilities a terminal cannot
-  provide.
+<!-- ANECDOTE: Chris, add a real story about the first time a "desktop-only" assumption broke on wasm or in the terminal capture lane -->
 
 ## The browser is a native platform
 
-It is tempting to call any browser backend a webview by another name. The comparison
-fails at the control boundary. A webview hosts a foreign application inside a native
+You might call any browser backend a webview by another name. Resist that. The
+comparison fails at the control boundary. A webview hosts a foreign application inside a native
 window; the application's pixels are rendered by a browser engine that the application
 does not own. The Web lane in this repository does the opposite: it asks the browser for
 the controls the browser already has. A `<button>` inherits the user agent's button
@@ -402,35 +379,23 @@ show the labeled placeholder rather than a fabricated success.
 
 ## Summary
 
-- The seam does not require a window system. The browser and the terminal are both
-  legitimate targets; the browser has a working backend and the terminal has a
-  first-cut, in-development one.
-- `WebBackend` in `crates/native-gui-web` implements `Backend` and `TextMeasure` for
-  `wasm32-unknown-unknown`, creating all 33 `WidgetKind` variants: 30 as semantic
-  HTML5 controls or structures, 3 (`FontDialog`, `VulkanCanvas`, `MetalCanvas`) as
-  labeled capability placeholders, and system tray requests as fixed viewport DOM notes.
-- Browser event delivery is cooperative. `run_web` drains a `VecDeque<UiEvent>` on each
-  `requestAnimationFrame`; `wait_event` cannot block, so `run_until_closed` is not the
-  browser runner.
-- The `AppHost` seam in `native-gui-host` decouples application domain services (local,
-  BFF, or MCP tools) from the rendering `Backend`. `run_web_with_host` applies host
-  responses as `HostCommand`s on a subsequent turn; the same compiled `.wasm` runs
-  standalone or full-stack based on page bootstrap (`HOST-001`).
-- The Web lane applies computed bounds as absolute CSS pixels, measures text through a
-  hidden DOM span on wasm32 with an intrinsic fallback elsewhere, and supports
-  `<dialog>`, file and color inputs, and a 2D `<canvas>`.
-- Web evidence is contract tests, a wasm32 compile gate, and a complete 74/74
-  screenshot lane at 1280 x 800 — 36 widgets, 20 demos, and 18 applications — with a
-  6-bit visual-regression baseline. There is still no `MATRIX` cell. Menus and
-  filesystem persistence are not represented; GPU surfaces are labeled placeholders,
-  not rendered surfaces.
-- The terminal lane is in development with a complete evidence set: `B-1181` is
-  closed, `crates/native-gui-tui` provides a first-cut cell-grid `TuiBackend` with
-  `snapshot_rgba()` and full-catalog rendering, and `tui_capture` plus the capture
-  script produced 74/74 committed 640 x 384 frames through the shared
-  `native-gui-showcase` builders. The TUI baseline uses a zero-bit threshold because
-  the raster is deterministic; GPU, tray, and OS-dialog cells remain labeled
-  degradation frames.
+What I want you to remember when you leave the desktop trio:
+
+- The seam does not owe you a window. Browser and terminal are legitimate targets;
+  only the browser is production-shaped today, while the terminal is a first-cut
+  still growing into its evidence.
+- `WebBackend` creates all 33 `WidgetKind`s: most as real HTML controls, three
+  (`FontDialog`, `VulkanCanvas`, `MetalCanvas`) as labeled placeholders, trays as
+  fixed viewport notes — refusals you can see, not silent holes.
+- Do not call `run_until_closed` in the browser. Use `run_web`: cooperative drains
+  on `requestAnimationFrame` because `wait_event` cannot block.
+- Put domain work behind `AppHost` (`native-gui-host`, `run_web_with_host`) so the
+  same `.wasm` can run standalone or full-stack without rewriting the UI.
+- Treat a captured cell as "mounted and settled," not "desktop parity." Web and TUI
+  galleries are complete; menus, filesystem persistence, and real GPU surfaces are
+  still gaps or labeled degradations — read the honesty notes, not just the PNG.
+
+<!-- backlog evidence refs: HOST-001; Web 74/74 @ 1280x800; TUI B-1181, 74/74 @ 640x384, zero-bit baseline -->
 
 ## Try it
 

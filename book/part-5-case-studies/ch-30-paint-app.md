@@ -8,45 +8,15 @@
 > **The Engineering Reality**  
 > Building a paint application tests every aspect of a GUI toolkit's rendering and input capabilities. Chapter 30 walks through implementing a native raster and vector paint tool: capturing pointer motion at high polling rates, drawing smooth antialiased strokes on a hardware-accelerated canvas, managing undo/redo stacks, and exporting finished canvases to PNG.
 
-A paint program is the classic boundary test for a native-controls library: the
-application chrome is ordinary GUI, but the canvas is anything but ordinary. An
-office tool or settings dialog deals with standard buttons, labels, and text
-boxes whose lifecycle and rendering are managed entirely by the operating system's
-native control hierarchy. A graphic editor, by contrast, sits on a fault line.
-Its toolbars, color palettes, stroke width sliders, menu bars, and status labels
-must feel like authentic desktop widgets, adhering to operating system themes,
-high-DPI font rendering, and accessible focus hierarchies. At the same time, the
-drawing surface must execute custom, low-latency, pixel-level manipulation at 60
-to 120 frames per second without stuttering, memory thrashing, or breaking
-cross-platform consistency.
+`gui_drawing_board` is where the library stops being "native controls with opinions"
+and starts being a small graphics app. The chrome — toolbars, palettes, menus,
+status — must still feel like the host OS. The document is a pure-Rust engine. The
+pixels cross the seam as `CanvasSurface` (committed raster) with `CanvasScene` for
+what must feel instant. Below are five decisions we actually paid for — including
+the ones that hurt — plus the headless twin (`mock_drawing_board`) that proves undo
+invertibility without a display.
 
-This case study dissects the architecture of `gui_drawing_board` and its headless twin
-`mock_drawing_board`. We examine how the application divides responsibilities across
-three tiers—native UI chrome, a pure-Rust engine core, and a backend-agnostic
-drawing bridge—and explore how this division maps onto the library's dual-mode
-drawing primitives: `CanvasScene` and `CanvasSurface`. We also scrutinize five
-fundamental architectural decisions, dissect real-world failures and war stories
-drawn from the project's engineering backlog, reflect on lessons learned, and
-demonstrate how a complex interactive graphic application can be tested
-deterministically without an active display server.
-
-**In this chapter:**
-
-- **The Shape and Component Topology:** How the application separates native shell
-  controls from document state and engine operations.
-- **Two Pixel Paths, One Canvas:** The "surface under, scene over" dual-tier
-  rendering model that reconciles committed bitmaps with low-latency previews.
-- **Five Deep Architectural Decisions:** Concrete engineering tradeoffs across
-  rendering architectures, codec isolation, gesture coalescing, coordinate
-  reconciliation, and polymorphism in hot loops.
-- **What Went Wrong (Historical War Stories):** Real postmortems from the
-  engineering log—Vulkan surface blanking (B-457), tool typos and focus
-  traps (B-625), ungated platform imports (B-001/B-008), and fractional high-DPI
-  clipping artifacts (B-558).
-- **What I Would Do Differently:** Retrospective reflections on unified canvas
-  abstractions, GPU compute integration, and vector selection layers.
-- **Headless Verification and the Twin:** Proving paint operations, undo
-  invertibility, and format codecs headlessly with zero display dependencies.
+<!-- ANECDOTE: Chris, pick one paint-app failure (undo corruption, coordinate mismatch, codec surprise, blank Vulkan fallback) and tell it in 6–8 sentences as a scene -->
 
 ---
 
@@ -361,10 +331,10 @@ $$\text{Patch Size} = (\Delta x_{\max} - \Delta x_{\min} + 1) \times (\Delta y_{
 
 ## 4. What Went Wrong (Historical War Stories)
 
-A library's architecture is shaped not only by its successes, but by the subtle,
-frustrating defects encountered during production development. The `Native GUI`
-backlog documents several critical issues encountered while building and hardening
-the paint application and its drawing backends.
+Architecture is also the scar tissue. These four failures shaped how the paint
+app and its backends behave today. Backlog IDs stay in the headings so you can
+chase the paper trail; the point of each story is the symptom you would have
+seen on screen.
 
 ### War Story 1: Vulkan Canvas Fallback Repaint Invalidation (B-457)
 
@@ -504,26 +474,28 @@ fn main() {
 }
 ```
 
-By decoupling raster math from windowing chrome, CI suites run hundreds of drawing
-assertions across Linux, Windows, and macOS within milliseconds, catching regressions
-long before visual screenshot manifests are reviewed.
+Decouple raster math from windowing chrome and you can run hundreds of drawing
+assertions in CI across Linux, Windows, and macOS in milliseconds — long before
+anyone squints at a screenshot gallery.
 
 ---
 
 ## Summary
 
-- **Separation of Concerns:** The paint application cleanly isolates GUI chrome
-  (widgets) from document representation (pure Rust) and canvas presentation.
-- **Direct Raster Previews:** The pure-Rust engine keeps previews in the working buffer,
-  refreshing via `apply_surface` without vector overlay overhead.
-- **Codec Discipline:** File format decoders belong in application space, protecting
-  the core library from unnecessary dependencies and vulnerability surface area.
-- **Robust Coalescing:** High-frequency input events are aggregated into continuous
-  stroke sessions, bounding undo stack growth and maintaining UI thread responsiveness.
-- **Coordinate Discipline:** 1:1 direct coordinate mapping eliminates floating-point
-  invalidation fringe artifacts on scaled displays.
-- **Headless-First Quality:** Comprehensive headless tests prove document logic,
-  stroke math, and undo invertibility across 22 scenarios without requiring a graphical desktop.
+What I would not compromise on in a paint-shaped app:
+
+- Keep chrome on widgets, the document in pure Rust, and pixels on the seam —
+  `CanvasSurface` under, `CanvasScene` only where latency demands it.
+- Preview in the working buffer and refresh with `apply_surface`; do not invent a
+  second scene graph "just for the rubber-band."
+- Leave codecs in application space. The core library does not need your PNG
+  dependency surface.
+- Coalesce pointer noise into stroke sessions so undo stays meaningful and the
+  UI thread stays awake.
+- Map coordinates 1:1 with the surface. Fractional DPI cleverness is how you get
+  fringe invalidation artifacts.
+- Prove the engine headlessly (`mock_drawing_board`, dozens of scenarios) before
+  you argue about screenshots.
 
 ---
 
