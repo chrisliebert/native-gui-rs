@@ -8,22 +8,17 @@
 > **The Engineering Reality**  
 > When a new control is added to Native GUI—such as a DatePicker, Slider, or ProgressBar—it must be implemented across all backends. Chapter 23 provides a step-by-step masterclass in porting a widget: defining the `WidgetKind` variant and spec, writing the Mock backend implementation, creating the Win32 `HWND` control, building the GTK4 widget, and wiring the macOS Cocoa view.
 
-This is the working chapter. Everything the book has taught about the shared model,
-the contract, and the lanes comes together in one repeatable process: adding a widget
-(or a setter, or an event) to the library correctly. The project formalizes the
-process in the `add-widget` skill, and this chapter walks it as a narrative using a
-real port from the repository's history — the tree-view content port — so you can see
-each step's artifacts, not just its instructions.
+You are about to add a widget the wrong way at least once: shared enum updated, one
+lane painted, Mock forgotten, capability matrix lying by omission. This chapter is
+the corrective — the same `add-widget` path the repo uses — told through the
+tree-view content port so you see the artifacts (Mock, tests, matrix row) rather
+than a vibes-based checklist. If a step has no artifact, it did not happen.
 
-**In this chapter:**
+The walk below is eleven steps from roadmap design to docs sync. You will leave
+able to choose between a full-native port and a capability-guarded addition, and
+able to name which verification rung your PR actually reached.
 
-- Step 0: doc-first design in the roadmap.
-- Steps 1–3: shared model, `Ui` accessor, trait method.
-- Steps 4–7: Mock, GTK4, Win32, and Cocoa implementations.
-- Steps 8–9: examples, coverage wiring, and the canary test.
-- Step 10: docs sync and status accuracy.
-- The verification ladder, and what "done" means.
-- Two port archetypes: full native widget vs capability-guarded addition.
+<!-- ANECDOTE: Chris, add a real story about a port that shipped missing Mock or a matrix row and what caught it -->
 
 ```mermaid
 flowchart TB
@@ -43,9 +38,9 @@ flowchart TB
 
 ## Step 0 — Design first, in the roadmap
 
-No widget lands because someone felt like it. The source of truth for design is
+Do not invent a widget because the enum felt lonely. The source of truth for design is
 `docs/roadmaps/widget-expansion-roadmap.md`: control mapping per lane, metadata fields, event
-expectations, example and test plans. The rule in `AGENTS.md` is explicit — *update
+expectations, example and test plans. The rule in `AGENTS.md` is blunt — *update
 the roadmap before writing code*.
 
 For the tree port, the design section described nested items, a content API
@@ -158,10 +153,9 @@ Calendar shows the same discipline at the setter level. GTK's `GtkCalendar`
 supports single-date selection and a silent programmatic update; range and
 multiple selection, selectable bounds, and a non-locale week start are explicit
 capability gaps, not pretend-success setters. The widget reference
-(`docs/reference/widget-reference.md`) and live testing matrix maintain that platform
-boundary (historically codified and closed in backlog milestone B-722 and verified in
-`tests/gtk_contracts.rs`), documenting exactly which capabilities succeed and
-which refuse.
+(`docs/reference/widget-reference.md`) and live testing matrix document which
+capabilities succeed and which refuse — verified in `tests/gtk_contracts.rs`.
+<!-- backlog: B-722 closed the Calendar capability boundary -->
 
 **Artifact:** `create_widget` arm (if new kind), content/population arm, signal
 wiring, setter apply logic.
@@ -343,19 +337,21 @@ and the documentation language differ.
 
 ## Summary
 
-- The porting process produces eleven artifacts across Steps 0–10: roadmap design,
-  shared model types, `Ui` accessor, trait method, Mock, GTK4, Win32, Cocoa,
-  example pair (native + Mock twin) + coverage wiring, tests (canary iterating
-  `ALL_KINDS`, model guards, functional flow), and docs sync.
-- Guards are repeated in every layer; Mock is not exempt — the oracle must reject.
-- Completeness is guarded twice: compile-time exhaustive `match` expressions across
-  all backends, and runtime iteration over `ALL_KINDS` in the canary test.
-- Every native widget example has a paired `mock_widget_*` twin (35 across the catalog),
-  enforced by `check_example_coverage.py`.
-- First-cut scope cuts are designed in the roadmap and stated in the docs, never an
-  accident.
-- Verification is a ladder; every PR names the rung it reached.
-- Full-native and capability-guarded are the two archetypes; pick one deliberately.
+What I would insist on before merging your port:
+
+- Eleven artifacts, in order — roadmap through docs sync. Skip one and you have a
+  half-port, even if one lane looks pretty.
+- Guards in every layer. Mock must reject the wrong kind; an oracle that accepts
+  everything oracles nothing.
+- Completeness twice: exhaustive `match` on every backend, plus the canary that
+  walks `ALL_KINDS`.
+- A `gui_widget_*` / `mock_widget_*` pair wired into the runners
+  (`check_example_coverage.py` will nag you — listen).
+- First-cut scope written down on purpose, not discovered in review.
+- A named verification rung on the PR. "Compile-verified on CI only" is honest;
+  "verified on Windows" without a run is not.
+- A deliberate choice: full-native or capability-guarded. Do not invent a third
+  flavor that silently no-ops.
 
 ## Try it
 
