@@ -8,6 +8,7 @@ book/book/
 /examples
 .venv
 crates/native-gui-web/web/pkg/native_gui_web_bg.wasm
-book/media/
+# book/media/ is tracked (JPEGs via Git LFS); see book/media/README.md
 book/*.pdf
 book/*-compiled.html
+book/.slim-cache/
