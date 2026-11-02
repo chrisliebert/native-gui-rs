@@ -2,30 +2,25 @@
 
 ![Chapter 24 Illustration](../media/ch24-1792464183773-b68a4197.jpg)
 
-> **The Last Witness**  
+> **The Last Witness** 
 > *Rain lashes violently across a rooftop terrace as jagged lightning fractures the midnight sky over a soot-stained industrial city. A detective grips a waterlogged telegram: "IT ENDS TONIGHT. - STOP - YOU WERE WARNED". At his feet on the wet flagstones lie a briefcase of dossiers, a shattered pocket watch, and a spent brass casing. He finally understands what was meant by "the last witness."*
 >
-> **The Engineering Reality**  
+> **The Engineering Reality** 
 > Software stability is proven only under the relentless storm of automated testing. Chapter 24 details Native GUI's multi-layered Test Matrix: Level 0 unit tests, Level 1 backend contract tests, Level 2 cross-platform integration tests, Level 3 headless visual assertions, and Level 4 end-to-end stress tests—guaranteeing zero regressions across all OS targets.
 
-The test matrix is this project's answer to the oldest question in cross-platform GUI development: *how do you know?*
+You cannot prove a native GUI with "it compiles on my laptop." A button can type-check
+against Win32 and crash on high-DPI move; a table can layout on GTK and drop rows on
+Cocoa; IME can pass every Linux unit test and die on Windows composition. The matrix is
+how you know: named cells (`MATRIX-001`…`MATRIX-007`), graded levels (`L0`…`L4`),
+headless smokes, pixel captures, and hygiene guards that turn parity claims into
+artifacts you can triage without guessing.
 
-In native graphical software, "it compiles on my laptop" is not a proof. A button widget can compile cleanly against Win32 headers while crashing during high-DPI window repositioning; a table view can lay out flawlessly on GTK while dropping rows on Cocoa; a text input can pass every unit test on Linux while dropping dead during Windows IME composition. The native contract requires that every claim of cross-platform parity be backed by reproducible, tiered evidence.
+You will leave able to place a change on the evidence ladder, pick the right host
+commands, read a red cell without folklore, and walk an API mutation from an `L1` Mock
+test through native smoke and visual proof.
 
-The test matrix turns vague assertions into deterministic artifacts. It defines named cells (`MATRIX-001` through `MATRIX-007`), graded verification levels (`L0` through `L4`), headless smoke runners, pixel-level capture harnesses, and automated hygiene guards. This chapter serves as the operational handbook: what each level and matrix cell proves, which commands run them on each host, how they execute within CI, and how to triage failures systematically without guessing.
+<!-- ANECDOTE: Chris, add a real story about a matrix cell that caught a ship-blocker the local happy-path missed -->
 
-**In this chapter:**
-
-- The five test levels (`L0`–`L4`) defined by their semantic verification boundaries.
-- The platform/backend matrix cells (`MATRIX-001`…`MATRIX-007`) and their automation triggers.
-- The canvas paint evidence harnesses and why stored scene trees are never render evidence.
-- A worked change trace: walking an API enhancement through the matrix from `L1` to `L4`.
-- The application twin pattern (`gui_*` and `mock_*`) and coverage verification.
-- Formal runtime invariants: dynamic visibility, multi-root layout isolation, bounded task liveness, and coordinate isomorphism.
-- The CI topology: Nextest profiles, JUnit test reporting, and artifact schemas.
-- Operational troubleshooting: resolving `LNK1104` stale process locks and triaging red cells.
-
----
 
 ## The Evidence Ladder: Test Levels L0 through L4
 
@@ -64,7 +59,7 @@ checkbox state changes; each action uses the normal event-dispatch path.
 The native seam now queries `Capability` per target and operation. GTK button
 activation, committed text insertion, checkbox changes and live readback passed
 the repaired fixture on 2026-10-05 under WSL Ubuntu-24.04, GTK 4.14.5 and Xvfb
-(B-909/B-918/B-911). These are semantic native paths, not hardware input;
+(). These are semantic native paths, not hardware input;
 requesting unsupported fidelity fails without performing input. Win32's
 button mapping is compile-checked here, not runtime-verified.
 
@@ -91,9 +86,9 @@ Linux-only `gtk_e2e_contract` — which `verification_plan` selects for changes 
 Keep the Mock and GTK results separate. Neither proves hardware input,
 screenshots, dialog ownership, visual assertions, or watchdog isolation.
 Driver dispatch and GTK native polling use bounded cooperative slices, but
-a blocking callback or task command still requires the B-762 process watchdog.
-Additional actions and readiness auto-wait are B-822; capture and parity
-remain B-757 through B-767. Do not report full native E2E support from these
+a blocking callback or task command still requires the process watchdog.
+Additional actions and readiness auto-wait are; capture and parity
+remain through. Do not report full native E2E support from these
 initial adapter fixtures.
 
 ### Level Boundaries and Disciplinary Rules
@@ -136,7 +131,7 @@ web_demo` is its `L0` gate, and `scripts/test_web_backend.sh` adds a browser sui
 (`docs/screenshots/manifest.json`, SHA-256 `4e9c07095ef871aad3a12db6f07ccc573ece3c449737949d0e570110c3d0d450`).
 The terminal (TUI) lane (`crates/native-gui-tui`) similarly delivers 74 of 74 committed captures
 via `scripts/capture_tui_screenshots.sh`. Both lanes are verified in CI by the dedicated
-`screenshot-capture` workflow job (`B-1200`), joining the desktop captures (macOS 73/74,
+`screenshot-capture` workflow job, joining the desktop captures (macOS 73/74,
 Windows 73/74, Linux 71/74). Until dedicated execution cells are numbered in the matrix table,
 treat Web and TUI runtime verification as specialized capture and contract lanes. Chapter
 41 documents the Web backend and the terminal architecture.
@@ -153,8 +148,8 @@ accessibility speech output.
 The matrix records three deliberate architectural scope boundaries:
 
 - **X11 vs. Wayland in CI (`MATRIX-003`)**: Headless Wayland compositors (such as headless Weston or Cage) introduce non-deterministic frame pacing and coordinate jitter when running rapid screenshot capture loops. CI explicitly standardizes on X11 backed by `Xvfb` (X Virtual Framebuffer). GTK4 runs against X11 via `GDK_BACKEND=x11`, guaranteeing pixel-perfect reproducibility across headless test runners.
-- **macOS Cocoa Progression (`MATRIX-007`)**: The Cocoa lane has advanced across all levels `L0` through `L4` following bare-metal Apple Silicon verification (`B-645`) and Wave 5/6 AppKit convergence (`B-650`..`B-657`). In CI and local verification, `MATRIX-007` exercises:
-  1. `L0` cross-compilation via `cargo check --target aarch64-apple-darwin` with zero warnings under modern `objc2` (`B-632`);
+- **macOS Cocoa Progression (`MATRIX-007`)**: The Cocoa lane has advanced across all levels `L0` through `L4` following bare-metal Apple Silicon verification and Wave 5/6 AppKit convergence (..). In CI and local verification, `MATRIX-007` exercises:
+  1. `L0` cross-compilation via `cargo check --target aarch64-apple-darwin` with zero warnings under modern `objc2`;
   2. `L1` unit semantics and `L2` functional flows across 339 library tests;
   3. `L3` live AppKit contract testing in `crates/native-gui/tests/cocoa_contracts.rs`, which validates runtime invariants on live `NSView` instances without mocking: transactional refusal taxonomy (`UnsupportedWidget` on buttons, `Backend` error on inverted slider ranges), tree cycle rejection, cascading window destruction, automatic container flow frames (`plan_flow`), link styling and SF Symbols toolbar mapping, separator aspect filling, split pane ratios (`plan_split`), and surface boundary persistence (`NSBezelBorder` and `NSShadow`);
   4. `L4` visual ground truth: 56 of 58 native examples captured as window-scoped Retina PNGs in `docs/screenshots/macos/`, with only Vulkan-dependent examples (`gui_widget_vulkan_canvas`, `gui_gpu_paint`) cleanly returning `UnsupportedWidget` (CAP-026).
@@ -163,7 +158,7 @@ The matrix records three deliberate architectural scope boundaries:
 
 ## Canvas Paint Evidence: The Ground Truth of Pixels
 
-A recurring failure mode in GUI testing is the **stored scene illusion**: an automated test queries `ui.widget(id).canvas_scene()`, verifies that a vector rectangle or text element exists in memory, and declares the test passed.
+A recurring failure mode in GUI testing is the **stored scene illusion**: an automated test queries `ui.widget(id).canvas_scene`, verifies that a vector rectangle or text element exists in memory, and declares the test passed.
 
 In native graphics, this proves nothing about rendering. The underlying rendering engine (Direct2D on Windows, Cairo on GTK4, Core Graphics on Cocoa) may have failed to allocate a render target, clipped coordinates outside the viewport, mismatched premultiplied alpha, or discarded the paint event due to an unhandled `WM_PAINT` or `draw` signal.
 
@@ -193,7 +188,7 @@ sequenceDiagram
 
 *Figure 24.3: Canvas paint evidence lifecycle. The test harness drives the application through state transitions and asserts actual frame buffer pixels at each stage.*
 
-### Win32 Canvas Paint Evidence (`DRAW-001c` / `B-203`)
+### Win32 Canvas Paint Evidence (`DRAW-001c`)
 
 The Win32 runtime test `canvas_paint_evidence_captures_show_replace_invalidate_resize` runs on Windows runners under `windows-backend`:
 
@@ -208,7 +203,7 @@ The Win32 runtime test `canvas_paint_evidence_captures_show_replace_invalidate_r
   - `04-resize.png`: Proves the window background properly fills expanded client regions without stretching or corrupting existing canvas content.
 - **Verification Method**: The test captures the client device context using GDI `BitBlt` into an in-memory DIB section and probes specific `(x, y)` coordinates using `GetPixel`, asserting exact RGB color matches.
 
-### Linux GTK Canvas Surface Evidence (`PA-101c` / `B-303`)
+### Linux GTK Canvas Surface Evidence (`PA-101c`)
 
 On Linux, headless canvas verification executes under Xvfb using `scripts/capture_linux_canvas_surface_evidence.sh`:
 
@@ -228,7 +223,7 @@ On Linux, headless canvas verification executes under Xvfb using `scripts/captur
 
 ## Worked Example: Tracing a Capability Change Through the Matrix
 
-To understand how the matrix governs day-to-day development, let us trace a real enhancement: adding an indeterminate progress mode (`ProgressMode { Determinate, Indeterminate }`, tracking item `B-276`) to `ProgressBar`.
+To understand how the matrix governs day-to-day development, let us trace a real enhancement: adding an indeterminate progress mode (`ProgressMode { Determinate, Indeterminate }`, tracking item) to `ProgressBar`.
 
 ```mermaid
 flowchart TD
@@ -401,7 +396,7 @@ The project formalizes five runtime invariants of the unified retained-declarati
 
 ### Invariant 1: Dynamic Visibility Monotonicity in Layout
 
-Let $G = (V, E)$ be the retained widget tree with layout root $r \in V$. Let $\mathcal{T} : V \to \text{LayoutNode}$ be the bijective embedding into the layout graph. Let $v : V \to \{\text{true}, \text{false}\}$ denote explicit widget visibility (`Ui::show` / `Ui::hide`).
+Let $G = (V, E)$ be the retained widget tree with layout root $r \in V$. Let $\mathcal{T}: V \to \text{LayoutNode}$ be the bijective embedding into the layout graph. Let $v: V \to \{\text{true}, \text{false}\}$ denote explicit widget visibility (`Ui::show` / `Ui::hide`).
 
 **Definition 1 (Effective Visibility):**
 A node $u \in V$ is effectively visible, denoted $\mathcal{V}(u) = \text{true}$, if and only if every ancestor on the path to root $r$ is explicitly visible:
@@ -413,7 +408,7 @@ $$ \operatorname{Area}(\operatorname{Box}(u)) = \operatorname{Width}(u) \times \
 and node $u$ contributes zero displacement to any adjacent sibling $w \in \operatorname{Siblings}(u)$ along the container's primary layout axis:
 $$ \operatorname{Offset}_{\text{axis}}(w) = \sum_{k < w, \, \mathcal{V}(k) = \text{true}} \left(\operatorname{Size}_{\text{axis}}(k) + \operatorname{Gap}\right) $$
 
-*Realization and Verification (B-657):* In `crates/native-gui-core/src/ui.rs`, `Ui::is_effectively_hidden` recursively evaluates the ancestor chain. When $\mathcal{V}(u) = \text{false}$, the layout engine sets `display: Display::None`. By the flexbox specification, nodes with `Display::None` generate no layout box and contribute zero dimension to the parent flex stream. In `Ui::compute_layout`, effective visibility clamps dimensions to $(0, 0)$ and suppresses child frame emission, eliminating ghost spacing and sibling displacement.
+*Realization and Verification:* In `crates/native-gui-core/src/ui.rs`, `Ui::is_effectively_hidden` recursively evaluates the ancestor chain. When $\mathcal{V}(u) = \text{false}$, the layout engine sets `display: Display::None`. By the flexbox specification, nodes with `Display::None` generate no layout box and contribute zero dimension to the parent flex stream. In `Ui::compute_layout`, effective visibility clamps dimensions to $(0, 0)$ and suppresses child frame emission, eliminating ghost spacing and sibling displacement.
 
 ### Invariant 2: Disjoint Multi-Root Layout Isolation
 
@@ -425,7 +420,7 @@ $$ \forall r_1, r_2 \in R \quad (r_1 \ne r_2 \implies V_{r_1} \cap V_{r_2} = \em
 then any resize perturbation $\Delta(w, h)$ applied to $r_1$ leaves the layout of $T(r_2)$ strictly invariant:
 $$ \frac{\partial \operatorname{Layout}(u)}{\partial \operatorname{Size}(r_1)} = 0, \quad \forall u \in V_{r_2} $$
 
-*Realization and Verification (B-648):* Secondary dialogs, floating palettes, and inspector windows register as separate layout roots via `Ui::add_layout_root`. In `Ui::compute_layout(r, w, h)`, layout recomputation is strictly scoped to the perturbed node $\mathcal{T}(r)$ and its descendants. Because disjoint subtrees share no layout edges in the layout graph, secondary window resize operations cannot alter the geometry or trigger unintended re-layouts of the primary application window.
+*Realization and Verification:* Secondary dialogs, floating palettes, and inspector windows register as separate layout roots via `Ui::add_layout_root`. In `Ui::compute_layout(r, w, h)`, layout recomputation is strictly scoped to the perturbed node $\mathcal{T}(r)$ and its descendants. Because disjoint subtrees share no layout edges in the layout graph, secondary window resize operations cannot alter the geometry or trigger unintended re-layouts of the primary application window.
 
 ### Invariant 3: Bounded Mailbox Backpressure and Liveness
 
@@ -437,7 +432,7 @@ $$ \mathbb{P}(\operatorname{Drop}(t)) = 0 $$
 Under the liveness assumption that the UI thread continues to pump events ($\mu_{\text{cons}} > 0$ via `Ui::dispatch_events` or `app::run`), progress is guaranteed with FIFO ordering:
 $$ t_1 \prec_{\text{enqueue}} t_2 \implies t_1 \prec_{\text{dispatch}} t_2 $$
 
-*Realization and Verification (M15 / B-649):* Threaded worker tasks communicate with the UI thread exclusively through `UiProxy`. Tasks submitted through `send_lossless` block producing threads cleanly when the bounded queue saturates, preventing unconstrained memory growth while guaranteeing that every task executes in strict FIFO sequence when the main event loop drains the mailbox.
+*Realization and Verification (M15):* Threaded worker tasks communicate with the UI thread exclusively through `UiProxy`. Tasks submitted through `send_lossless` block producing threads cleanly when the bounded queue saturates, preventing unconstrained memory growth while guaranteeing that every task executes in strict FIFO sequence when the main event loop drains the mailbox.
 
 ### Invariant 4: Platform Coordinate Space Homomorphism
 
@@ -448,7 +443,7 @@ All container views and custom controls created by `Native GUI` on macOS (`Nativ
 $$ \mathbf{x}_{\text{AppKit}} = (x, y), \quad \text{where } (0, 0) \text{ is Top-Left and } y \text{ increases downwards} $$
 This guarantees that container hierarchies remain strictly homomorphic across Win32, GTK4, Cocoa, and Mock backends without per-widget Cartesian coordinate flips or child inversion bugs.
 
-*Realization and Verification (B-650 / B-657):* In `crates/native-gui-cocoa/src/lib.rs`, every registered container and custom view class implements the `isFlipped` selector returning `YES`. This invariant is verified at runtime against real AppKit windows in `crates/native-gui/tests/cocoa_contracts.rs`, proving that computed layout frames and pointer event coordinates match the shared top-left model.
+*Realization and Verification ():* In `crates/native-gui-cocoa/src/lib.rs`, every registered container and custom view class implements the `isFlipped` selector returning `YES`. This invariant is verified at runtime against real AppKit windows in `crates/native-gui/tests/cocoa_contracts.rs`, proving that computed layout frames and pointer event coordinates match the shared top-left model.
 
 ### Invariant 5: Observational Bisimulation of Incremental Row Deltas
 
@@ -463,7 +458,7 @@ $$ \operatorname{apply\_row\_ops}(R, \operatorname{diff\_row\_ops}(R, R')) \equi
 And for any projection $\pi \in \{\text{cells}, \text{items}, \text{keys}\}$:
 $$ \pi(\operatorname{apply\_row\_ops}(R, \Delta)) = \pi(R') $$
 
-*Realization and Verification (B-1278):* In `crates/native-gui-core/tests/row_delta_bisimulation.rs`, a differential and property bisimulation test suite executes 10,000 pseudo-random mutation cycles (using deterministic LCG seeding) exercising random permutations, deletions, insertions, and duplicate key handling across `RowSet`, cell matrices (`Vec<Vec<String>>`), and text item vectors (`Vec<String>`). The tests verify that incremental delta application is strictly bisimilar to full tabular replacement, preserving selection anchors and scroll positions without full model rebuilds.
+*Realization and Verification:* In `crates/native-gui-core/tests/row_delta_bisimulation.rs`, a differential and property bisimulation test suite executes 10,000 pseudo-random mutation cycles (using deterministic LCG seeding) exercising random permutations, deletions, insertions, and duplicate key handling across `RowSet`, cell matrices (`Vec<Vec<String>>`), and text item vectors (`Vec<String>`). The tests verify that incremental delta application is strictly bisimilar to full tabular replacement, preserving selection anchors and scroll positions without full model rebuilds.
 
 ---
 
@@ -556,10 +551,12 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ## Summary
 
+You now have a ladder and a map of cells — use both before you claim parity:
+
 - The **Evidence Ladder** grades claims across five strict levels: `L0` (Compile), `L1` (Unit Semantics), `L2` (Mock Functional Flows), `L3` (Native Backend Smoke), and `L4` (Visual Ground Truth).
 - The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
-- The WebAssembly and terminal lanes sit outside that numbered set: both have full 74/74 screenshot captures (`docs/screenshots/manifest.json`) verified by the CI `screenshot-capture` job (`B-1200`), with Web backed by host/wasm32 contract suites and TUI backed by headless cell-grid rendering.
-- `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73/74 Cocoa screenshot examples captured (98.6%); one Vulkan canvas example is unsupported (with native MetalCanvas shipped under B-1155).
+- The WebAssembly and terminal lanes sit outside that numbered set: both have full 74/74 screenshot captures (`docs/screenshots/manifest.json`) verified by the CI `screenshot-capture` job, with Web backed by host/wasm32 contract suites and TUI backed by headless cell-grid rendering.
+- `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73/74 Cocoa screenshot examples captured (98.6%); one Vulkan canvas example is unsupported (with native MetalCanvas shipped under).
 - **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
 - Five runtime invariants are formalized above: dynamic visibility monotonicity (layout `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, uniform top-left coordinate isomorphism via `isFlipped`, and observational bisimulation of incremental row-delta updates.
@@ -583,6 +580,7 @@ When introducing a new operating system target, containerized runtime, or distin
 
 ---
 
-*Sources:* `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/native-gui-core/tests/row_delta_bisimulation.rs`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
+*Sources:* narrative backlog refs: `B-1155`, `B-1200`, `B-1278`, `B-203`, `B-276`, `B-303`, `B-632`, `B-645`, `B-648`, `B-649`, `B-650`, `B-657`, `B-757`, `B-762`, `B-767`, `B-822`, `B-909`, `B-911`, `B-918`;
+ `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/native-gui-core/tests/row_delta_bisimulation.rs`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

@@ -4,9 +4,9 @@
 
 ---
 
-**First edition — living manuscript**
+**First edition**
 
-Tracks Native GUI `1.0.0` · Last synced 2026-10-15
+Tracks Native GUI `1.0.0` · Manuscript synced 2026-10-15
 
 ---
 

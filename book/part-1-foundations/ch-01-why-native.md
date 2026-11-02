@@ -64,6 +64,9 @@ flowchart TD
 ```
 *Figure 1.1: The Desktop GUI Trilemma: architectural tradeoffs between embedded web engines, custom GPU renderers, and genuine platform controls.*
 
+
+Terms used below — **[lane](../appendices/ap-d-glossary.md#backend--lane)**, **Mock**, **capability**, **HWND**, **NSView**, and the **Backend** trait seam — are defined in the [Glossary](../appendices/ap-d-glossary.md). On first use in later chapters, prefer that appendix when a term is unfamiliar.
+
 ## The webview tax
 
 When you ship a webview application, you ship a browser. Even in Tauri's efficient
