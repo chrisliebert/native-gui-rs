@@ -19,7 +19,10 @@ impl LcgRng {
     }
 
     fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.state = self
+            .state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         self.state
     }
 
@@ -56,7 +59,11 @@ fn rows_to_items(rows: &[RowSet]) -> Vec<String> {
 
 #[test]
 fn test_bisimulation_noop_delta() {
-    let rows = vec![make_row(1, "alpha"), make_row(2, "beta"), make_row(3, "gamma")];
+    let rows = vec![
+        make_row(1, "alpha"),
+        make_row(2, "beta"),
+        make_row(3, "gamma"),
+    ];
     let delta = diff_rows(&rows, &rows).expect("diff_rows should succeed");
     assert!(delta.is_noop());
     assert_eq!(delta.inserted, 0);
@@ -78,7 +85,9 @@ fn test_bisimulation_initial_population_fallback() {
 #[test]
 fn test_bisimulation_single_insert_property() {
     for n in 1..=30 {
-        let initial: Vec<RowSet> = (0..n).map(|i| make_row(i as u64 + 10, &format!("v{i}"))).collect();
+        let initial: Vec<RowSet> = (0..n)
+            .map(|i| make_row(i as u64 + 10, &format!("v{i}")))
+            .collect();
         for pos in 0..=n {
             let mut target = initial.clone();
             let new_row = make_row(999, "inserted");
@@ -88,7 +97,8 @@ fn test_bisimulation_single_insert_property() {
             assert_eq!(delta.inserted, 1);
             assert_eq!(delta.removed, 0);
 
-            let ops = diff_row_ops(&initial, &target, &delta).expect("diff_row_ops should produce Insert");
+            let ops = diff_row_ops(&initial, &target, &delta)
+                .expect("diff_row_ops should produce Insert");
             assert_eq!(ops.len(), 1);
             match &ops[0] {
                 RowOp::Insert { index, row } => {
@@ -101,17 +111,28 @@ fn test_bisimulation_single_insert_property() {
             // Bisimulation assertion 1: RowSet folding
             let mut folded_rows = initial.clone();
             apply_row_ops_to_rows(&mut folded_rows, &ops);
-            assert_eq!(folded_rows, target, "RowSet bisimulation failed on insert at pos {pos} for len {n}");
+            assert_eq!(
+                folded_rows, target,
+                "RowSet bisimulation failed on insert at pos {pos} for len {n}"
+            );
 
             // Bisimulation assertion 2: Cell matrix folding
             let mut folded_cells = rows_to_cells(&initial);
             apply_row_ops_to_cells(&mut folded_cells, &ops);
-            assert_eq!(folded_cells, rows_to_cells(&target), "Cell matrix bisimulation failed on insert at pos {pos}");
+            assert_eq!(
+                folded_cells,
+                rows_to_cells(&target),
+                "Cell matrix bisimulation failed on insert at pos {pos}"
+            );
 
             // Bisimulation assertion 3: Item vector folding
             let mut folded_items = rows_to_items(&initial);
             apply_row_ops_to_items(&mut folded_items, &ops);
-            assert_eq!(folded_items, rows_to_items(&target), "Item vector bisimulation failed on insert at pos {pos}");
+            assert_eq!(
+                folded_items,
+                rows_to_items(&target),
+                "Item vector bisimulation failed on insert at pos {pos}"
+            );
         }
     }
 }
@@ -119,7 +140,9 @@ fn test_bisimulation_single_insert_property() {
 #[test]
 fn test_bisimulation_single_remove_property() {
     for n in 1..=30 {
-        let initial: Vec<RowSet> = (0..n).map(|i| make_row(i as u64 + 10, &format!("v{i}"))).collect();
+        let initial: Vec<RowSet> = (0..n)
+            .map(|i| make_row(i as u64 + 10, &format!("v{i}")))
+            .collect();
         for pos in 0..n {
             let mut target = initial.clone();
             let removed_key = target.remove(pos).key;
@@ -128,7 +151,8 @@ fn test_bisimulation_single_remove_property() {
             assert_eq!(delta.removed, 1);
             assert_eq!(delta.inserted, 0);
 
-            let ops = diff_row_ops(&initial, &target, &delta).expect("diff_row_ops should produce Remove");
+            let ops = diff_row_ops(&initial, &target, &delta)
+                .expect("diff_row_ops should produce Remove");
             assert_eq!(ops.len(), 1);
             match &ops[0] {
                 RowOp::Remove { index, key } => {
@@ -141,7 +165,10 @@ fn test_bisimulation_single_remove_property() {
             // Bisimulation assertions
             let mut folded_rows = initial.clone();
             apply_row_ops_to_rows(&mut folded_rows, &ops);
-            assert_eq!(folded_rows, target, "RowSet bisimulation failed on remove at pos {pos} for len {n}");
+            assert_eq!(
+                folded_rows, target,
+                "RowSet bisimulation failed on remove at pos {pos} for len {n}"
+            );
 
             let mut folded_cells = rows_to_cells(&initial);
             apply_row_ops_to_cells(&mut folded_cells, &ops);
@@ -157,7 +184,9 @@ fn test_bisimulation_single_remove_property() {
 #[test]
 fn test_bisimulation_single_update_property() {
     for n in 1..=30 {
-        let initial: Vec<RowSet> = (0..n).map(|i| make_row(i as u64 + 10, &format!("v{i}"))).collect();
+        let initial: Vec<RowSet> = (0..n)
+            .map(|i| make_row(i as u64 + 10, &format!("v{i}")))
+            .collect();
         for pos in 0..n {
             let mut target = initial.clone();
             target[pos].cells[0] = "mutated_cell".to_string();
@@ -165,7 +194,8 @@ fn test_bisimulation_single_update_property() {
             let delta = diff_rows(&initial, &target).expect("diff_rows should succeed");
             assert_eq!(delta.updated, 1);
 
-            let ops = diff_row_ops(&initial, &target, &delta).expect("diff_row_ops should produce Update");
+            let ops = diff_row_ops(&initial, &target, &delta)
+                .expect("diff_row_ops should produce Update");
             assert_eq!(ops.len(), 1);
             match &ops[0] {
                 RowOp::Update { index, row } => {
@@ -193,7 +223,9 @@ fn test_bisimulation_single_update_property() {
 #[test]
 fn test_bisimulation_single_move_property() {
     for n in 2..=20 {
-        let initial: Vec<RowSet> = (0..n).map(|i| make_row(i as u64 + 10, &format!("v{i}"))).collect();
+        let initial: Vec<RowSet> = (0..n)
+            .map(|i| make_row(i as u64 + 10, &format!("v{i}")))
+            .collect();
         for from in 0..n {
             for to in 0..n {
                 if from == to {
@@ -204,7 +236,8 @@ fn test_bisimulation_single_move_property() {
                 target.insert(to, moved_item);
 
                 let delta = diff_rows(&initial, &target).expect("diff_rows should succeed");
-                let ops = diff_row_ops(&initial, &target, &delta).expect("diff_row_ops should produce Move or Reorder");
+                let ops = diff_row_ops(&initial, &target, &delta)
+                    .expect("diff_row_ops should produce Move or Reorder");
 
                 let mut folded_rows = initial.clone();
                 apply_row_ops_to_rows(&mut folded_rows, &ops);
@@ -229,7 +262,9 @@ fn test_bisimulation_single_move_property() {
 fn test_bisimulation_arbitrary_permutation_reorder() {
     let mut rng = LcgRng::new(0xCAFE_BABE_1234_5678);
     for n in 2..=15 {
-        let initial: Vec<RowSet> = (0..n).map(|i| make_row(i as u64 + 1, &format!("item_{i}"))).collect();
+        let initial: Vec<RowSet> = (0..n)
+            .map(|i| make_row(i as u64 + 1, &format!("item_{i}")))
+            .collect();
         for _ in 0..20 {
             let mut target = initial.clone();
             rng.shuffle(&mut target);
@@ -242,7 +277,10 @@ fn test_bisimulation_arbitrary_permutation_reorder() {
             let ops = diff_row_ops(&initial, &target, &delta).expect("permutation must yield ops");
             let mut folded_rows = initial.clone();
             apply_row_ops_to_rows(&mut folded_rows, &ops);
-            assert_eq!(folded_rows, target, "Reorder bisimulation failed for permutation of len {n}");
+            assert_eq!(
+                folded_rows, target,
+                "Reorder bisimulation failed for permutation of len {n}"
+            );
 
             let mut folded_cells = rows_to_cells(&initial);
             apply_row_ops_to_cells(&mut folded_cells, &ops);

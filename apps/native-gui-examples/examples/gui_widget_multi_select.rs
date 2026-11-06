@@ -43,7 +43,8 @@ fn main() {
         .expect("multi select should be created");
 
     ui.attach(window, container).expect("attach container");
-    ui.attach(container, multi_select).expect("attach multi select");
+    ui.attach(container, multi_select)
+        .expect("attach multi select");
     ui.set_selected_indices(multi_select, &[0, 2])
         .expect("set selected indices");
     ui.set_container_padding(container, 16)
@@ -66,4 +67,3 @@ fn main() {
 fn main() {
     eprintln!("This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend");
 }
-

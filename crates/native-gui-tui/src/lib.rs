@@ -1546,8 +1546,7 @@ mod tests {
     #[cfg(feature = "widgets-canvas")]
     use native_gui_core::{CanvasPrimitive, CanvasScene};
     use native_gui_core::{
-        ColumnSpec, FontDescriptor, MenuId, MenuItemId, Rgba,
-        TextStyle, ThemeMode, ToolId,
+        ColumnSpec, FontDescriptor, MenuId, MenuItemId, Rgba, TextStyle, ThemeMode, ToolId,
     };
     use std::sync::Arc;
 

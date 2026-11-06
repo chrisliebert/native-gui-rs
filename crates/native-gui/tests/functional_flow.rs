@@ -888,7 +888,8 @@ fn functional_split_pane_moved_event_dispatch() {
         Err(GuiError::UnsupportedWidget("SplitPaneMoved"))
     );
     assert_eq!(
-        ui.backend_mut().inject_split_pane_moved(WidgetId(9999), 100, 400),
+        ui.backend_mut()
+            .inject_split_pane_moved(WidgetId(9999), 100, 400),
         Err(GuiError::WidgetNotFound(9999))
     );
 
