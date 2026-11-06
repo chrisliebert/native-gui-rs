@@ -504,7 +504,7 @@ fn run_dialog_flows_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     let mut chooser_handle = ctx
         .driver
         .expect_dialog(&Locator::kind(WidgetKind::FileChooserDialog))?;
-    let test_path = "C:/projects/native-gui-rs/config.json";
+    let test_path = "C:/projects/sample-app/config.json";
     chooser_handle.choose_file(ctx.driver, test_path)?;
     assert_eq!(
         ctx.events().last().cloned(),
