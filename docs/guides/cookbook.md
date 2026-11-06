@@ -77,7 +77,7 @@ The default build has **no** backend feature, so `cargo test` and CI never
 need a display. Ask `app::has_native_backend()` when you want a clear message
 instead of an event loop that waits for a window that cannot appear:
 
-```rust
+```rust,no_run
 # use native_gui::prelude::*;
 # struct MyApp;
 # impl MyApp { fn new() -> Self { MyApp } }
