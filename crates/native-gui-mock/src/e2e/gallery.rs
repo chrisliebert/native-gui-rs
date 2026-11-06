@@ -186,7 +186,7 @@ pub fn capture_scenario_file_chooser() -> GuiResult<CaptureImage> {
     )?;
     ui.set_text(
         chooser,
-        "C:\\Users\\cbert\\Projects\\native-gui-rs\\src\\main.rs",
+        "C:\\Users\\cbert\\Projects\\sample-app\\src\\main.rs",
     )?;
     ui.set_layout_root(window)?;
     ui.attach(window, chooser)?;

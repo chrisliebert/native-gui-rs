@@ -3529,13 +3529,13 @@ mod tests {
             .expect_dialog(&Locator::kind(WidgetKind::FileChooserDialog))
             .expect("expect chooser");
         chooser_handle
-            .choose_file(&mut driver, "C:/projects/native-gui-rs/test.txt")
+            .choose_file(&mut driver, "C:/projects/sample-app/test.txt")
             .expect("choose file");
         assert_eq!(
             *events.borrow(),
             vec![UiEvent::TextChanged {
                 widget_id: chooser,
-                text: "C:/projects/native-gui-rs/test.txt".into()
+                text: "C:/projects/sample-app/test.txt".into()
             }]
         );
         events.borrow_mut().clear();
