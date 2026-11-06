@@ -590,7 +590,10 @@ fn test_root_bounded_cache_invariant_multi_root_and_resizing() {
     assert!(tree.cache_len() <= tree.roots().len());
 
     // Solve all 3 roots
-    let space = Size::new(AvailableSpace::Definite(640.0), AvailableSpace::Definite(480.0));
+    let space = Size::new(
+        AvailableSpace::Definite(640.0),
+        AvailableSpace::Definite(480.0),
+    );
     tree.compute_layout(root1, space).unwrap();
     tree.compute_layout(root2, space).unwrap();
     tree.compute_layout(root3, space).unwrap();
@@ -601,9 +604,16 @@ fn test_root_bounded_cache_invariant_multi_root_and_resizing() {
     // Resize root1 50 times with distinct widths.
     // Under BUG-006 / LAYOUT-012, cache size must never grow unbounded (must remain <= 3).
     for w in 100..150 {
-        let resize_space = Size::new(AvailableSpace::Definite(w as f32 * 10.0), AvailableSpace::Definite(480.0));
+        let resize_space = Size::new(
+            AvailableSpace::Definite(w as f32 * 10.0),
+            AvailableSpace::Definite(480.0),
+        );
         tree.compute_layout(root1, resize_space).unwrap();
-        assert_eq!(tree.cache_len(), 3, "resizing root must evict prior constraint and preserve root-bounded size");
+        assert_eq!(
+            tree.cache_len(),
+            3,
+            "resizing root must evict prior constraint and preserve root-bounded size"
+        );
         assert!(tree.cache_len() <= tree.roots().len());
     }
 
@@ -675,7 +685,10 @@ fn test_root_bounded_cache_non_root_removal_zero_cache_overhead_10k_nodes() {
     assert_eq!(tree.node_count(), 10_000);
 
     // Solve root
-    let space = Size::new(AvailableSpace::Definite(1024.0), AvailableSpace::Definite(768.0));
+    let space = Size::new(
+        AvailableSpace::Definite(1024.0),
+        AvailableSpace::Definite(768.0),
+    );
     tree.compute_layout(root, space).unwrap();
     assert_eq!(tree.cache_len(), 1);
 
@@ -707,7 +720,10 @@ fn test_root_bounded_cache_steady_state_allocation_free() {
         tree.attach_child(root, child).unwrap();
     }
 
-    let space = Size::new(AvailableSpace::Definite(800.0), AvailableSpace::Definite(600.0));
+    let space = Size::new(
+        AvailableSpace::Definite(800.0),
+        AvailableSpace::Definite(600.0),
+    );
 
     // First solve: cold miss
     tree.compute_layout(root, space).unwrap();
@@ -724,4 +740,3 @@ fn test_root_bounded_cache_steady_state_allocation_free() {
         assert!(tree.cache_len() <= tree.roots().len());
     }
 }
-

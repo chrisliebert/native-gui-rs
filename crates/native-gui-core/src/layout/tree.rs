@@ -799,7 +799,11 @@ impl LayoutTree {
 
         let box_dims = {
             let n = self.node(node_id)?;
-            crate::layout::box_sizing::compute_box_sizing(&n.style, available_space, intrinsic_size)?
+            crate::layout::box_sizing::compute_box_sizing(
+                &n.style,
+                available_space,
+                intrinsic_size,
+            )?
         };
 
         let mut resolved_width = box_dims.border_box().width;
@@ -980,8 +984,7 @@ impl LayoutTree {
 
                 // Apply relative position offset if Position::Relative
                 if child_position == Position::Relative {
-                    let inset =
-                        crate::layout::box_sizing::resolve_inset(&child_inset, inner_avail);
+                    let inset = crate::layout::box_sizing::resolve_inset(&child_inset, inner_avail);
                     let new_loc = crate::layout::box_sizing::apply_relative_offset(
                         Point::new(solved_rect.x, solved_rect.y),
                         &inset,
@@ -1068,8 +1071,10 @@ impl LayoutTree {
                     depth + 1,
                 )?;
                 let child_node = self.node(child_id)?;
-                let child_margin =
-                    crate::layout::box_sizing::resolve_margin(&child_node.style.margin, inner_avail);
+                let child_margin = crate::layout::box_sizing::resolve_margin(
+                    &child_node.style.margin,
+                    inner_avail,
+                );
                 let inset =
                     crate::layout::box_sizing::resolve_inset(&child_node.style.inset, inner_avail);
                 let abs_pos = crate::layout::box_sizing::resolve_absolute_position(
