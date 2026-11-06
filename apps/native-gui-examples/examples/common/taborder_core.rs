@@ -148,6 +148,7 @@ impl TabOrderDemo {
         ui.attach(root, delete_button)?;
         ui.set_position(delete_button, 140, 286)?;
         ui.set_size(delete_button, 200, 30)?;
+        ui.set_min_size(delete_button, 200, 30)?;
         ui.set_focusable(delete_button, false)?;
         ui.set_tooltip(
             delete_button,
@@ -158,6 +159,7 @@ impl TabOrderDemo {
         ui.attach(root, save_button)?;
         ui.set_position(save_button, 360, 286)?;
         ui.set_size(save_button, 200, 30)?;
+        ui.set_min_size(save_button, 200, 30)?;
         ui.set_tooltip(save_button, "Fifth focus candidate")?;
 
         let notes_label = ui.create(
@@ -172,12 +174,14 @@ impl TabOrderDemo {
         ui.attach(root, next_button)?;
         ui.set_position(next_button, 140, 358)?;
         ui.set_size(next_button, 180, 32)?;
+        ui.set_min_size(next_button, 180, 32)?;
         ui.set_focusable(next_button, false)?;
 
         let prev_button = ui.create(WidgetKind::Button, Some("Focus previous"))?;
         ui.attach(root, prev_button)?;
         ui.set_position(prev_button, 330, 358)?;
         ui.set_size(prev_button, 180, 32)?;
+        ui.set_min_size(prev_button, 180, 32)?;
         ui.set_focusable(prev_button, false)?;
 
         let status = ui.create(WidgetKind::Label, Some(""))?;
