@@ -135,7 +135,10 @@ fn test_5k_datagrid_incremental_updates_and_seam_contract() {
     let rows_a: Vec<RowSet> = (0..5_000)
         .map(|i| {
             let cells: Vec<String> = (0..8).map(|c| format!("r{i}c{c}")).collect();
-            RowSet::new(i as u64, &cells.iter().map(|s| s.as_str()).collect::<Vec<_>>())
+            RowSet::new(
+                i as u64,
+                &cells.iter().map(|s| s.as_str()).collect::<Vec<_>>(),
+            )
         })
         .collect();
 
@@ -154,9 +157,14 @@ fn test_5k_datagrid_incremental_updates_and_seam_contract() {
     let mut rows_b = rows_a.clone();
     let mut edited_cells: Vec<String> = (0..8).map(|c| format!("r2500c{c}")).collect();
     edited_cells[3] = "r2500c3_edited".to_string();
-    rows_b[2500] = RowSet::new(2500, &edited_cells.iter().map(|s| s.as_str()).collect::<Vec<_>>());
+    rows_b[2500] = RowSet::new(
+        2500,
+        &edited_cells.iter().map(|s| s.as_str()).collect::<Vec<_>>(),
+    );
 
-    let d_update = ui.set_rows_keyed(grid, &rows_b).expect("single cell update");
+    let d_update = ui
+        .set_rows_keyed(grid, &rows_b)
+        .expect("single cell update");
     assert_eq!(d_update.updated, 1);
     assert_eq!(d_update.unchanged, 4_999);
     assert_eq!(ui.backend().row_writes.get(&grid).copied(), Some(2));
@@ -164,7 +172,10 @@ fn test_5k_datagrid_incremental_updates_and_seam_contract() {
     let (w_id, ref ops) = ui.backend().applied_row_ops[0];
     assert_eq!(w_id, grid);
     assert_eq!(ops.len(), 1);
-    assert!(matches!(&ops[0], native_gui::RowOp::Update { index: 2500, .. }));
+    assert!(matches!(
+        &ops[0],
+        native_gui::RowOp::Update { index: 2500, .. }
+    ));
     assert_eq!(
         ui.widget(grid).unwrap().data_grid_rows[2500][3],
         "r2500c3_edited"
@@ -177,7 +188,12 @@ fn test_5k_datagrid_incremental_updates_and_seam_contract() {
 
     // 4. Single row insert at index 1000
     let mut rows_c = rows_b.clone();
-    let new_inserted = RowSet::new(99_999, &["new0", "new1", "new2", "new3", "new4", "new5", "new6", "new7"]);
+    let new_inserted = RowSet::new(
+        99_999,
+        &[
+            "new0", "new1", "new2", "new3", "new4", "new5", "new6", "new7",
+        ],
+    );
     rows_c.insert(1000, new_inserted);
 
     let d_insert = ui.set_rows_keyed(grid, &rows_c).expect("insert row");
@@ -187,7 +203,10 @@ fn test_5k_datagrid_incremental_updates_and_seam_contract() {
     let (w_id, ref ops) = ui.backend().applied_row_ops[1];
     assert_eq!(w_id, grid);
     assert_eq!(ops.len(), 1);
-    assert!(matches!(&ops[0], native_gui::RowOp::Insert { index: 1000, .. }));
+    assert!(matches!(
+        &ops[0],
+        native_gui::RowOp::Insert { index: 1000, .. }
+    ));
     assert_eq!(ui.widget(grid).unwrap().data_grid_rows.len(), 5_001);
     assert_eq!(ui.widget(grid).unwrap().data_grid_rows[1000][0], "new0");
 
@@ -200,7 +219,13 @@ fn test_5k_datagrid_incremental_updates_and_seam_contract() {
     let (w_id, ref ops) = ui.backend().applied_row_ops[2];
     assert_eq!(w_id, grid);
     assert_eq!(ops.len(), 1);
-    assert!(matches!(&ops[0], native_gui::RowOp::Remove { index: 1000, key: RowKey(99_999) }));
+    assert!(matches!(
+        &ops[0],
+        native_gui::RowOp::Remove {
+            index: 1000,
+            key: RowKey(99_999)
+        }
+    ));
     assert_eq!(ui.widget(grid).unwrap().data_grid_rows.len(), 5_000);
     assert_eq!(ui.widget(grid).unwrap().data_grid_rows[1000][0], "r1000c0");
 
@@ -216,6 +241,13 @@ fn test_5k_datagrid_incremental_updates_and_seam_contract() {
     let (w_id, ref ops) = ui.backend().applied_row_ops[3];
     assert_eq!(w_id, grid);
     assert_eq!(ops.len(), 1);
-    assert!(matches!(&ops[0], native_gui::RowOp::Move { from_index: 0, to_index: 50, key: RowKey(0) }));
+    assert!(matches!(
+        &ops[0],
+        native_gui::RowOp::Move {
+            from_index: 0,
+            to_index: 50,
+            key: RowKey(0)
+        }
+    ));
     assert_eq!(ui.widget(grid).unwrap().data_grid_rows[50][0], "r0c0");
 }

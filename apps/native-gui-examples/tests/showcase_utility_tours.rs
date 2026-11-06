@@ -280,7 +280,8 @@ fn photo_gallery_inspector_preview_resizes_with_split_ratio() {
     assert!(inspector_width > 500);
     assert!(target_height > 300);
 
-    ui.set_size(preview, inspector_width, target_height).unwrap();
+    ui.set_size(preview, inspector_width, target_height)
+        .unwrap();
     ui.compute_layout(window, 1100.0, 740.0).unwrap();
 
     let preview_rect = ui.layout_rect(preview).unwrap();

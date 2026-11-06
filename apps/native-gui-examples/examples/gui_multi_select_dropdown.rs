@@ -96,7 +96,10 @@ impl MultiSelectDropdown {
                 }
                 Ok(None)
             }
-            UiEvent::Toggled { widget_id, checked: _ } => {
+            UiEvent::Toggled {
+                widget_id,
+                checked: _,
+            } => {
                 if self.items.iter().any(|(id, _)| id == widget_id) {
                     let selected = self.selected_items(ui);
                     let label = format!("Select options... ({} selected)  ▼", selected.len());
@@ -144,8 +147,7 @@ fn main() {
         .expect("vertical direction");
     ui.set_container_padding(container, 16)
         .expect("container padding");
-    ui.set_container_gap(container, 12)
-        .expect("container gap");
+    ui.set_container_gap(container, 12).expect("container gap");
 
     let title = ui
         .create(WidgetKind::Label, Some("Select Programming Languages:"))
@@ -199,4 +201,3 @@ fn main() {
 fn main() {
     eprintln!("This example requires a native backend");
 }
-

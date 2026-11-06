@@ -2831,7 +2831,10 @@ impl Backend for MockBackend {
                     native_gui_core::widgets::apply_row_ops_to_cells(&mut spec.list_rows, ops);
                 } else {
                     spec.ensure_property(WidgetProperty::DataListItems)?;
-                    native_gui_core::widgets::apply_row_ops_to_items(&mut spec.data_list_items, ops);
+                    native_gui_core::widgets::apply_row_ops_to_items(
+                        &mut spec.data_list_items,
+                        ops,
+                    );
                 }
             }
             _ => return Err(GuiError::UnsupportedWidget("apply_row_delta")),
