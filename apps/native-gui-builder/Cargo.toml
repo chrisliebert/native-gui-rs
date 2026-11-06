@@ -11,10 +11,11 @@ publish = false
 native-gui = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+gtk4 = { workspace = true, optional = true }
 
 [features]
 default = []
-gtk-backend = ["native-gui/gtk-backend"]
+gtk-backend = ["native-gui/gtk-backend", "dep:gtk4"]
 windows-backend = ["native-gui/windows-backend"]
 cocoa-backend = ["native-gui/cocoa-backend"]
 

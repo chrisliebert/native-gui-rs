@@ -1164,6 +1164,7 @@ dependencies = [
 name = "native-gui-builder"
 version = "1.0.0"
 dependencies = [
+ "gtk4",
  "native-gui",
  "serde",
  "serde_json",
