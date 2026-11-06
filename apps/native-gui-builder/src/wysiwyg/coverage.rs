@@ -85,6 +85,7 @@ fn row_index(kind: WidgetKind) -> usize {
         WidgetKind::Toolbar => 30,
         WidgetKind::Calendar => 31,
         WidgetKind::RichText => 32,
+        WidgetKind::MultiSelect => 33,
         _ => usize::MAX,
     }
 }
@@ -388,6 +389,15 @@ pub const COVERAGE: &[KindCoverage] = &[
         preview: true,
         builder: true,
         justification: "Shared model only until native backend implementations (B-796..B-798) land; not placeable from the palette yet.",
+    },
+    KindCoverage {
+        kind: WidgetKind::MultiSelect,
+        palette_group: None,
+        scene: SceneSupport::FrameAndLabel,
+        inspector: &["items", "selected_indices", "geometry"],
+        preview: true,
+        builder: true,
+        justification: "Shared model present; palette placement deferred until the builder inspector projects MultiSelectionChanged end to end.",
     },
 ];
 
