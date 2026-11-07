@@ -1,0 +1,279 @@
+# Screenshots: manual cross-backend capture + visual regression report.
+#
+# HOW TO RUN: Actions -> "Screenshots" -> Run workflow (or
+#   gh workflow run screenshots.yml --ref <branch> -f mode=preview).
+# It never runs on push or pull_request, so it cannot spend runner minutes
+# (macOS especially) unless someone starts it.
+#
+# WHAT IT DOES: each enabled backend runs its existing capture lane with
+# --output-dir target/screenshot-candidates/<lane> (nothing under docs/ is
+# committed): Linux/GTK4 (scripts/capture_linux_screenshots.sh, Xvfb),
+# Windows/Win32 (scripts/capture_windows_screenshots.ps1), macOS/Cocoa
+# (scripts/capture_macos_screenshots.sh, bounded by the B-442/B-1005
+# autoclose hooks), and optionally Web + TUI (the B-1200 headless lanes).
+# The Mock backend draws no pixels, so it has no screenshot lane.
+# The report job then runs scripts/screenshot_report.py, which compares every
+# fresh capture with docs/screenshots/baselines/<lane>.json (same pHash and
+# thresholds as scripts/visual_regression.py) and builds one HTML page:
+# per-backend summary, regressions shown blessed | fresh | diff, and a grid of
+# every example across all backends with cross-platform flags (missing on one
+# backend, blank window, odd aspect ratio).
+#
+# WHERE: the run's Artifacts section -> "screenshot-report" (open index.html);
+# the run summary page shows the counts. mode=update-baselines also uploads
+# "screenshot-baseline-update": fresh PNGs + merged baseline JSONs laid out
+# like docs/screenshots/, with APPLY.md. Blessing stays a reviewed commit
+# (docs/quality/visual-regression.md); this workflow never pushes.
+#
+# BUDGET: one macOS runner at most (job cap 50 min, capture step 35 min),
+# Windows/Linux jobs capped at 60 min, Web+TUI off by default. The
+# `examples` input narrows every lane to a few examples for a cheap check.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview = report only; update-baselines = also stage a baseline update artifact"
+        type: choice
+        options: [preview, update-baselines]
+        default: preview
+      linux_gtk:
+        description: "Linux / GTK4 lane (ubuntu runner)"
+        type: boolean
+        default: true
+      windows_win32:
+        description: "Windows / Win32 lane (windows runner, 2x minutes)"
+        type: boolean
+        default: true
+      macos_cocoa:
+        description: "macOS / Cocoa lane (one macos runner, 10x minutes; capped at 50 min)"
+        type: boolean
+        default: true
+      web_tui:
+        description: "Web (WASM/Firefox) + TUI lanes (slow; nightly CI already runs them)"
+        type: boolean
+        default: false
+      category:
+        description: "Example category for the native lanes"
+        type: choice
+        options: [all, apps, widgets, demos]
+        default: all
+      examples:
+        description: "Optional space-separated example names (e.g. 'gui_calculator gui_widget_button'); empty = whole category"
+        type: string
+        default: ""
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Shared autoclose fallback (B-442 / B-1005): an example that ignores the
+  # capture script's stop still ends its own event loop.
+  NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS: "45000"
+  SHOT_DIR: target/screenshot-candidates
+
+jobs:
+  capture-linux:
+    name: capture linux (gtk)
+    if: inputs.linux_gtk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install GTK and capture dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libgtk-4-dev libx11-dev libxtst-dev xvfb xdotool imagemagick
+      - name: Capture GTK4 lane
+        timeout-minutes: 45
+        env:
+          CATEGORY: ${{ inputs.category }}
+          EXAMPLES: ${{ inputs.examples }}
+        run: |
+          args=(--category "$CATEGORY" --output-dir "$SHOT_DIR/linux")
+          if [[ -n "$EXAMPLES" ]]; then args+=(--example $EXAMPLES); fi
+          set +e
+          bash scripts/capture_linux_screenshots.sh "${args[@]}"
+          echo "$?" > "$SHOT_DIR/linux.status"
+          exit 0
+      - name: Upload Linux captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-linux
+          path: target/screenshot-candidates/
+          retention-days: 7
+          if-no-files-found: warn
+
+  capture-windows:
+    name: capture windows (win32)
+    if: inputs.windows_win32
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Capture Win32 lane
+        timeout-minutes: 45
+        # Windows PowerShell 5.1, like the existing ci.yml Windows lane.
+        shell: powershell
+        env:
+          CATEGORY: ${{ inputs.category }}
+          EXAMPLES: ${{ inputs.examples }}
+        run: |
+          $cat = (Get-Culture).TextInfo.ToTitleCase($env:CATEGORY)
+          $params = @{ Category = $cat; OutputDir = 'target\screenshot-candidates\windows' }
+          if ($env:EXAMPLES.Trim()) { $params.Example = $env:EXAMPLES.Trim() -split '\s+' }
+          New-Item -ItemType Directory -Force -Path target\screenshot-candidates | Out-Null
+          & .\scripts\capture_windows_screenshots.ps1 @params *>&1 | Tee-Object -FilePath target\screenshot-candidates\windows-capture.log
+          $failed = Select-String -Path target\screenshot-candidates\windows-capture.log -Pattern 'Failed: (\d+)' | Select-Object -Last 1
+          $code = if ($failed) { $failed.Matches[0].Groups[1].Value } else { 'unknown' }
+          Set-Content -Path target\screenshot-candidates\windows.status -Value $code
+          exit 0
+      - name: Upload Windows captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-windows
+          path: target/screenshot-candidates/
+          retention-days: 7
+          if-no-files-found: warn
+
+  capture-macos:
+    name: capture macos (cocoa)
+    if: inputs.macos_cocoa
+    # Exactly one macOS runner per run; never part of the pull_request matrix.
+    runs-on: macos-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Capture Cocoa lane
+        # Each example is already bounded by its autoclose hook plus the
+        # script's own TERM; this cap stops a stuck run long before the
+        # 6-hour hosted-runner limit.
+        timeout-minutes: 35
+        env:
+          CATEGORY: ${{ inputs.category }}
+          EXAMPLES: ${{ inputs.examples }}
+        run: |
+          args=(--category "$CATEGORY" --output-dir "$SHOT_DIR/macos" --autoclose-ms 45000)
+          if [[ -n "$EXAMPLES" ]]; then args+=(--example $EXAMPLES); fi
+          set +e
+          bash scripts/capture_macos_screenshots.sh "${args[@]}"
+          echo "$?" > "$SHOT_DIR/macos.status"
+          mkdir -p "$SHOT_DIR/logs-macos"
+          cp docs/screenshots/logs/*.log "$SHOT_DIR/logs-macos/" 2>/dev/null
+          exit 0
+      - name: Upload macOS captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-macos
+          path: target/screenshot-candidates/
+          retention-days: 7
+          if-no-files-found: warn
+
+  capture-web-tui:
+    name: capture web + tui
+    if: inputs.web_tui
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      # Same toolchain as the ci.yml screenshot-capture job (B-1200).
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.129
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: browser-actions/setup-firefox@v1
+        with:
+          firefox-version: latest
+      - name: Capture Web and TUI lanes
+        timeout-minutes: 150
+        env:
+          CATEGORY: ${{ inputs.category }}
+          EXAMPLES: ${{ inputs.examples }}
+        run: |
+          case "$CATEGORY" in apps) cat=application ;; widgets) cat=widget ;; demos) cat=demo ;; *) cat=all ;; esac
+          set +e
+          for lane in web tui; do
+            args=(--category "$cat" --output-dir "$SHOT_DIR/$lane" --no-gallery)
+            if [[ -n "$EXAMPLES" ]]; then args=(--example $EXAMPLES --output-dir "$SHOT_DIR/$lane" --no-gallery); fi
+            bash "scripts/capture_${lane}_screenshots.sh" "${args[@]}"
+            echo "$?" > "$SHOT_DIR/$lane.status"
+          done
+          exit 0
+      - name: Upload Web and TUI captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-web-tui
+          path: target/screenshot-candidates/
+          retention-days: 7
+          if-no-files-found: warn
+
+  report:
+    name: screenshot report
+    needs: [capture-linux, capture-windows, capture-macos, capture-web-tui]
+    # Build the report from whatever lanes produced images, even when a lane
+    # failed or was disabled.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download captures
+        # Tolerate a run where every capture lane was disabled or failed early.
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: screenshots-*
+          path: target/screenshot-candidates
+          merge-multiple: true
+      - name: Install Pillow (thumbnails and diff heatmaps)
+        run: python3 -m pip install --quiet pillow || echo "Pillow unavailable; report links full-size images"
+      - name: Build report
+        env:
+          MODE: ${{ inputs.mode }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REF: ${{ github.ref_name }}@${{ github.sha }}
+        run: |
+          mkdir -p target/screenshot-candidates
+          extra=()
+          if [[ "$MODE" == "update-baselines" ]]; then extra=(--baseline-update-dir target/screenshot-baseline-update); fi
+          python3 scripts/screenshot_report.py \
+            --candidates target/screenshot-candidates \
+            --out target/screenshot-report \
+            --mode "$MODE" --run-url "$RUN_URL" --ref "$REF" "${extra[@]}"
+          cat target/screenshot-report/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-report
+          path: target/screenshot-report/
+          retention-days: 14
+      - name: Upload baseline update
+        if: inputs.mode == 'update-baselines'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-baseline-update
+          path: target/screenshot-baseline-update/
+          retention-days: 14
+          if-no-files-found: warn

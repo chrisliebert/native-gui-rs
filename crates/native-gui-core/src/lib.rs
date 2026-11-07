@@ -158,12 +158,12 @@ pub use ui::{
     VulkanCanvasHandle,
 };
 pub use widgets::{
-    abstractable_widget_types, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
+    abstractable_widget_types, apply_row_ops_to_cells, apply_row_ops_to_items,
+    apply_row_ops_to_rows, diff_row_ops, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
     ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities,
     ImageFit, LabelAlignment, LabelWrap, LabelWrapMode, RichTextImage, RowDelta, RowKey, RowOp,
     RowSet, TextRun, TextStyle, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
-    apply_row_ops_to_cells, apply_row_ops_to_items, apply_row_ops_to_rows, diff_row_ops,
 };
 #[cfg(feature = "window-state")]
 pub use window_state::{clamp_to_displays, RectGeometry, WindowGeometry, WindowShowState};

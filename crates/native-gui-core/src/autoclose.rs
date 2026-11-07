@@ -156,9 +156,15 @@ where
 /// answers the same `NATIVE_GUI_<APP>_AUTOCLOSE_MS` the capture runner exports
 /// without any per-app plumbing.
 pub fn from_env() -> Option<Autoclose> {
-    let exe = std::env::current_exe()
-        .ok()
-        .or_else(|| std::env::args_os().next().map(PathBuf::from));
+    // Miri isolates `current_exe`/`readlink`; fall back to argv[0] there so
+    // App bootstrap unit tests can run under `cargo miri test`.
+    let exe = if cfg!(miri) {
+        std::env::args_os().next().map(PathBuf::from)
+    } else {
+        std::env::current_exe()
+            .ok()
+            .or_else(|| std::env::args_os().next().map(PathBuf::from))
+    };
     let app_name = exe.as_deref().and_then(app_name_from_path);
     resolve(app_name, |key| std::env::var(key).ok())
 }

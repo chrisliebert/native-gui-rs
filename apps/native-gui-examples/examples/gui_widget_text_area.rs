@@ -51,8 +51,7 @@ fn main() {
     ui.attach(container, text_area).expect("attach text area");
     ui.set_container_padding(container, 16)
         .expect("container padding");
-    ui.set_flex_grow(container, 1.0)
-        .expect("container grows");
+    ui.set_flex_grow(container, 1.0).expect("container grows");
     ui.set_layout_root(window).expect("register layout root");
     ui.set_size(window, 520, 300).expect("window size");
     ui.show(window).expect("show window");

@@ -3601,13 +3601,22 @@ impl<B: Backend> Ui<B> {
                                     crate::widgets::apply_row_ops_to_cells(grid_rows, &ops);
                                 }
                                 WidgetKind::DataList => {
-                                    crate::widgets::apply_row_ops_to_items(&mut spec.data_list_items, &ops);
+                                    crate::widgets::apply_row_ops_to_items(
+                                        &mut spec.data_list_items,
+                                        &ops,
+                                    );
                                 }
                                 WidgetKind::ListView => {
                                     if !spec.list_columns.is_empty() {
-                                        crate::widgets::apply_row_ops_to_cells(&mut spec.list_rows, &ops);
+                                        crate::widgets::apply_row_ops_to_cells(
+                                            &mut spec.list_rows,
+                                            &ops,
+                                        );
                                     } else {
-                                        crate::widgets::apply_row_ops_to_items(&mut spec.data_list_items, &ops);
+                                        crate::widgets::apply_row_ops_to_items(
+                                            &mut spec.data_list_items,
+                                            &ops,
+                                        );
                                     }
                                 }
                                 _ => {}
@@ -4745,7 +4754,10 @@ impl<B: Backend> Ui<B> {
         let previous_horiz = spec.container_scroll_horizontal;
         spec.container_scroll_vertical = vertical;
         spec.container_scroll_horizontal = horizontal;
-        if let Err(error) = self.backend.set_container_scroll(widget_id, vertical, horizontal) {
+        if let Err(error) = self
+            .backend
+            .set_container_scroll(widget_id, vertical, horizontal)
+        {
             if let Some(spec) = self.widgets.get_mut(&widget_id) {
                 spec.container_scroll_vertical = previous_vert;
                 spec.container_scroll_horizontal = previous_horiz;
@@ -12532,10 +12544,7 @@ mod tests {
         };
         let mut ui = Ui::new(backend);
         let list = ui.create(WidgetKind::DataList, Some("list")).expect("list");
-        let initial_rows = vec![
-            RowSet::new(1, &["row1"]),
-            RowSet::new(2, &["row2"]),
-        ];
+        let initial_rows = vec![RowSet::new(1, &["row1"]), RowSet::new(2, &["row2"])];
         ui.set_rows_keyed(list, &initial_rows).expect("initial set");
         ui.set_selected_index(list, 0).expect("select first");
         assert_eq!(ui.widget(list).expect("spec").selected_index, Some(0));
@@ -12544,11 +12553,10 @@ mod tests {
         // Refused row write: attempting to update to rows where RowKey(1) is removed.
         // Previously this cleared the selection before failing the row write (BUG-008).
         ui.backend_mut().reject_row_writes = true;
-        let new_rows = vec![
-            RowSet::new(2, &["row2_updated"]),
-            RowSet::new(3, &["row3"]),
-        ];
-        let err = ui.set_rows_keyed(list, &new_rows).expect_err("refused row write");
+        let new_rows = vec![RowSet::new(2, &["row2_updated"]), RowSet::new(3, &["row3"])];
+        let err = ui
+            .set_rows_keyed(list, &new_rows)
+            .expect_err("refused row write");
         assert!(matches!(err, GuiError::Backend(_)));
 
         // Selection, rows, and keyed baseline must all be untouched!
@@ -12854,7 +12862,11 @@ mod tests {
             }
             self.inner.set_data_list_items(widget_id, items)
         }
-        fn apply_row_delta(&mut self, widget_id: WidgetId, ops: &[crate::widgets::RowOp]) -> GuiResult<()> {
+        fn apply_row_delta(
+            &mut self,
+            widget_id: WidgetId,
+            ops: &[crate::widgets::RowOp],
+        ) -> GuiResult<()> {
             if self.reject_row_writes {
                 return Err(GuiError::Backend("row write refused".to_owned()));
             }
@@ -13032,7 +13044,9 @@ mod tests {
         }
         fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
             if self.reject_theme_override {
-                return Err(GuiError::Backend("clear theme override rejected".to_owned()));
+                return Err(GuiError::Backend(
+                    "clear theme override rejected".to_owned(),
+                ));
             }
             self.inner.clear_theme_overrides(widget_id)
         }
@@ -13262,7 +13276,8 @@ mod tests {
         // Build a chain of 100 containers
         for _ in 0..100 {
             let next = ui.create(WidgetKind::Container, None).expect("container");
-            ui.attach(current_parent, next).expect("attach next to parent");
+            ui.attach(current_parent, next)
+                .expect("attach next to parent");
             current_parent = next;
         }
 
@@ -13272,7 +13287,11 @@ mod tests {
         ui.attach(current_parent, leaf).expect("attach leaf");
         let elapsed = start.elapsed();
         // O(1) leaf check should take well under 100 microseconds (typically < 5 us)
-        assert!(elapsed.as_micros() < 500, "Leaf attach took too long: {:?}", elapsed);
+        assert!(
+            elapsed.as_micros() < 500,
+            "Leaf attach took too long: {:?}",
+            elapsed
+        );
 
         // However, attempting to close a cycle (making root a child of current_parent) is rejected
         let cycle_err = ui.attach(current_parent, root);
@@ -13282,9 +13301,11 @@ mod tests {
     #[test]
     fn perf_015_set_text_replaces_without_cloning_and_rolls_back_on_error() {
         let mut ui = Ui::new(MockBackend::default());
-        let label = ui.create_with(WidgetKind::Label, |spec| {
-            spec.text = Some("Initial".to_string());
-        }).expect("label");
+        let label = ui
+            .create_with(WidgetKind::Label, |spec| {
+                spec.text = Some("Initial".to_string());
+            })
+            .expect("label");
 
         // Happy path: text is updated
         ui.set_text(label, "Updated").expect("set_text");
@@ -13312,12 +13333,19 @@ mod tests {
         // Attempting to change theme when backend refuses must not alter ui.theme
         let err = ui.set_theme_mode(ThemeMode::Dark);
         assert!(err.is_err(), "refusing backend must error");
-        assert_eq!(ui.theme_mode(), ThemeMode::Light, "theme must remain Light on error");
+        assert_eq!(
+            ui.theme_mode(),
+            ThemeMode::Light,
+            "theme must remain Light on error"
+        );
 
         // Attempting to set theme override when backend refuses must not alter theme_overrides
         let override_spec = ThemeOverride::Background(crate::Color::rgb(255, 0, 0));
         let err = ui.set_theme_override(button, override_spec);
-        assert!(err.is_err(), "refusing backend must error on theme override");
+        assert!(
+            err.is_err(),
+            "refusing backend must error on theme override"
+        );
         assert!(
             ui.theme_overrides(button).is_empty(),
             "theme overrides must remain empty when backend rejects"
@@ -13362,4 +13390,3 @@ mod tests {
         );
     }
 }
-

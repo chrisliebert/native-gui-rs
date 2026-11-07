@@ -292,7 +292,8 @@ fn gtk_color_and_font_dialog_contracts() {
         .create(WidgetKind::FontDialog, Some("Choose font"))
         .expect("create font dialog");
 
-    ui.attach(window, color_dialog).expect("attach color dialog");
+    ui.attach(window, color_dialog)
+        .expect("attach color dialog");
     ui.attach(window, font_dialog).expect("attach font dialog");
 
     let color_data = native_gui::ColorDialogData::new(native_gui::Rgba::rgb(10, 20, 30));
