@@ -16,17 +16,17 @@
       "width": 422
     },
     "apps/gui_controls_lab.png": {
-      "height": 729,
-      "mean_gray": 248.4,
-      "phash": "d41fe4a4a53c5a4b",
-      "sha256": "dca7da775daba6fea68e191d6763bc2d4770b1a4fb8f8cbdf656b646505ee7ad",
+      "height": 719,
+      "mean_gray": 246.1,
+      "phash": "d90e24e7f3720e0d",
+      "sha256": "62a0a6271459985d6793b6412bb4da20c6aa8be2bd9c26887488ba322f9270ce",
       "width": 962
     },
     "apps/gui_csv_editor.png": {
-      "height": 769,
-      "mean_gray": 225.5,
-      "phash": "5a1216e1cdf9f107",
-      "sha256": "43efadd7afb808adba094c3858023de1790c57f5e1130df20da559ca454335e9",
+      "height": 784,
+      "mean_gray": 236.9,
+      "phash": "3354cfa9fda98051",
+      "sha256": "f7b7f92efcf2def2376a4fb5810026259fed85ac494e9ce00d4c5f6c9407ec6f",
       "width": 1042
     },
     "apps/gui_drawing_board.png": {
@@ -44,10 +44,10 @@
       "width": 1222
     },
     "apps/gui_file_manager.png": {
-      "height": 688,
-      "mean_gray": 60.4,
-      "phash": "06cccc5ccdab3317",
-      "sha256": "521537d44c7c3b9f76b6e635a2e607b3dabf748c7732343b012509e5bac90179",
+      "height": 664,
+      "mean_gray": 244.0,
+      "phash": "df0203b9d3c6f829",
+      "sha256": "677f54ca6bbd2f39412ae8330d6bc1c8535ed07b7ed7a37e74e26351bb9c2b86",
       "width": 962
     },
     "apps/gui_http_inspector.png": {
@@ -128,17 +128,17 @@
       "width": 962
     },
     "demos/gui_gpu_paint.png": {
-      "height": 687,
-      "mean_gray": 243.4,
-      "phash": "ed98b164e590b1ab",
-      "sha256": "683494ec5deef92316557322fee755d5df207eb60e92e55148f1a4ec9160cc6e",
-      "width": 978
+      "height": 679,
+      "mean_gray": 250.0,
+      "phash": "eeeebb6c64901065",
+      "sha256": "16f5dcdce47ecf789b349ab7cf95565e55bcdb3963c822df9f197f57437955db",
+      "width": 962
     },
     "showcase/gui_csv_editor/open-preview.png": {
-      "height": 752,
-      "mean_gray": 237.8,
-      "phash": "060ee79cfbf16a01",
-      "sha256": "02dc4879eb60c92d19fc901aea05d362e9340147db953a5d8800bc3a933ae94b",
+      "height": 784,
+      "mean_gray": 236.8,
+      "phash": "3354d7ad71ab8055",
+      "sha256": "311ec517a0ec2681bd157240660c4a54690a0b6951a7a0dd7745b25d09092b15",
       "width": 1042
     },
     "showcase/gui_sqlite_explorer/overview.png": {
@@ -527,7 +527,7 @@
       "width": 422
     }
   },
-  "generated": "2026-10-30T22:26:19Z",
+  "generated": "2026-11-07T23:16:35Z",
   "generator": "scripts/visual_regression.py",
   "lane": "windows",
   "schema": "native-gui-visual-baselines/1",
