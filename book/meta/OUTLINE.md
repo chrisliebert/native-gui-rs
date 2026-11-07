@@ -99,7 +99,8 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 2.2 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 3.2 | polished* |
-| G | Complete Screenshot Atlas | `appendices/ap-g-screenshot-atlas.md` | 30 | 33.1 | current |
+| G | Complete Screenshot Atlas | `appendices/ap-g-screenshot-atlas.md` |
+| Appendix H | Try it Solutions | `appendices/ap-h-try-it-solutions.md` | 30 | 33.1 | current |
 
 Re-measured 2026-10-24 after the photo-gallery resize update and event-catalog addition (Chapter 31, Appendix B): 57 content files, 151,608 words ≈ **505.4 pages**. The 2026-10-23 measurement after security audit and skills catalog synchronization (Chapters 34 and 40, Appendix F) was 151,437 words ≈ 504.8 pages; before that, the five-lane screenshot atlas update was 151,387 words ≈ 504.6 pages. Before adding the action-state captures, the same-day measurement was 148,016 words ≈493.4 pages. The previous 2026-10-18 measurement was 135,043 words ≈450.1 pages after four comprehensive graphics and book-polish passes. Earlier measurements follow. Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
 platform-specific contributor setup guidance,
@@ -182,3 +183,9 @@ backlog: the expansion program as `B-377`, the sample-verification harness spike
 2. Add it to this table and to `book/SUMMARY.md`.
 3. Add its source mapping in `meta/SOURCES.md`.
 4. Record the revision in `meta/polish-log.md` (maintenance entry).
+
+## 2026-11-01 sale polish appendices
+
+- `appendices/ap-h-try-it-solutions.md` — worked Try it answers (Chris review)
+- `appendices/ap-i-cheat-sheet.md` — printable quick reference
+- `appendices/ap-j-index.md` — generated index (`scripts/generate_book_index.py`)

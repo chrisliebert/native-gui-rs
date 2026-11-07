@@ -2,51 +2,30 @@
 
 ![Chapter 21 Illustration](../media/ch21-1792464142478-39ab186c.jpg)
 
-> **The High Tribunal**  
+> **The High Tribunal** 
 > *Clasping a confidential dossier marked "CASE 21" to her chest, an investigator ascends the cracked marble steps of a neoclassical hall of justice. Above the pillared pediment, phantom jurists raise hands in the sunset clouds, weighing their verdicts on floating scales of justice. At the foot of the stairs, a judge's gavel and a white lily rest in quiet testimony.*
 >
-> **The Engineering Reality**  
+> **The Engineering Reality** 
 > macOS is a platform defined by strict aesthetic conventions, demanding typography, and unwavering human interface guidelines. Chapter 21 examines the Cocoa backend: bridging into AppKit using `objc2`, interfacing with `NSApplication`, `NSWindow`, and `NSView`, respecting the macOS main-thread run loop, and ensuring full compliance with Apple's notarization requirements.
 
-The macOS lane is a first-class native backend in the repository, and this
-chapter treats that as the engineering fact it is. What exists: a working `MacosBackend`
-behind the `cocoa-backend` Cargo feature running on real Mac hardware (73 of the 74
-matrix examples have window-scoped Retina captures after B-976 and B-1155; one Vulkan
-cell is explicitly unsupported while native MetalCanvas is shipped), powered by a modern
-`objc2` runtime (B-632), live AppKit contract tests (`crates/native-gui/tests/cocoa_contracts.rs`), an automatic
-container flow layout (`plan_flow`), and a cross-host verification workflow (`macos-verify`)
-that lets contributors on Windows and Linux cross-compile the lane without owning an Apple device.
-What remains planned: the diagnostic/2D fallback renderers for a refused
-`VulkanCanvas`, and continuous visual regression sweeps. Cocoa reports
-`vulkan_surface` unavailable through CAP-026 and returns
-`UnsupportedCapability("vulkan_surface")` when a `VulkanCanvas` is created, while
-native Metal surfaces do exist: `WidgetKind::MetalCanvas` renders into a
-`CAMetalLayer`, exposed through the `metal_surface` capability and
-`Ui::metal_canvas_handle` (B-1155). See the
-[CAP-026 decision record](../../docs/decisions/cap-026-gpu-surface-contract.md).
+You will treat macOS as optional until notarization blocks your release. The Cocoa lane
+is first-class: `MacosBackend` behind `cocoa-backend`, real AppKit controls on hardware,
+Retina captures for nearly the full matrix (one Vulkan cell stays explicitly unsupported
+while `MetalCanvas` ships), live contract tests in `crates/native-gui/tests/cocoa_contracts.rs`,
+automatic container flow (`plan_flow`), and a `macos-verify` workflow so you can
+cross-compile from Windows or Linux without owning a Mac. Cocoa reports `vulkan_surface`
+unavailable through the GPU surface capability contract and returns
+`UnsupportedCapability("vulkan_surface")` when you create a `VulkanCanvas`; native Metal
+surfaces exist via `WidgetKind::MetalCanvas`, `metal_surface`, and `Ui::metal_canvas_handle`.
+See the [CAP-026 decision record](../../docs/decisions/cap-026-gpu-surface-contract.md).
 
-Read this chapter as an architectural deep dive and an engineering runbook. We examine how a
-Rust GUI library communicates with the Objective-C runtime via modern `objc2`, how AppKit's
-inverted Cartesian coordinate space is tamed via `isFlipped` isomorphism, how delegates and
-action targets bridge into `UiEvent`s without re-entrancy deadlocks, how container flow and
-split-view ratios are computed, and where the exact boundaries of support lie.
+Read this as an architectural deep dive and a runbook. You will see how Rust talks to the
+Objective-C runtime through modern `objc2`, how AppKit's flipped coordinates become
+top-left logical space, how delegates stage `UiEvent`s without re-entrancy deadlocks, how
+`plan_flow` / `plan_split` keep layout honest, and where support ends on purpose.
 
-**In this chapter:**
+<!-- ANECDOTE: Chris, add a real story about a Cocoa-only failure (coordinates, main-thread, or notarization) that Mock could not have caught -->
 
-- Where the lane stands: current matrix status, gates, and evidence tiers.
-- The complete 33-variant `WidgetKind` AppKit mapping table, from standard controls
-  to `RichText` and `MetalCanvas`.
-- Event-bridge architecture: `NativeGuiActionTarget`, delegates, notification observers, and the event pump.
-- A worked event trace: from physical hardware mouse-down to `UiEvent::Clicked`.
-- Memory management and lifetime discipline in an Objective-C runtime world.
-- Coordinate space reconciliation: top-left logical coordinates versus AppKit bottom-left Cartesian space.
-- Modern AppKit convergence: automatic container flow (`plan_flow`), split ratios (`plan_split`), surface boundaries, and compound controls.
-- The modern `objc2` architecture and compile-time memory safety.
-- Capability gaps and honesty callouts: what refuses, what degrades, and why.
-- Cross-host verification from Windows and Linux (`macos-verify`).
-- Contributor runbook: how to implement, test, and evidence a Cocoa widget.
-
----
 
 ## 1. Status and Evidence Discipline
 
@@ -113,15 +92,15 @@ code compiles cleanly against the Apple SDK and exercises verified unit bridges 
 assertions — not that every edge case of macOS rendering has reached visual screenshot sign-off.
 
 **Wave 5 and Wave 6 AppKit Convergence.** In October 2026, two major multi-agent development
-waves resolved long-standing Cocoa visual and structural defects (items `B-650` through `B-657`),
+waves resolved long-standing Cocoa visual and structural defects (),
 advancing the backend to native visual parity:
-- **Automatic container flow (`plan_flow`)**: AppKit containers now stack children vertically or horizontally with default 8 px spacing, cross-axis fill, and dynamic reflow on resize (B-650).
-- **Proportional split panes (`plan_split`)**: `NSSplitView` defaults to side-by-side orientation and computes pane frames around native divider thickness (B-653).
-- **Native surface boundaries**: Empty collection scroll views and text areas configure `NSBezelBorder`, while `Canvas` receives a soft `NSShadow` document boundary against white window backgrounds (B-654).
-- **Toolbar affordances and SF Symbols**: Stock icon roles resolve to macOS system SF Symbols; text-only tools get push-button bezels without empty circular placeholders (B-651, B-655).
-- **Compound SpinBox architecture**: A compound `NSView` wrapper couples an `NSTextField` and an `NSStepper` with bidirectional value synchronization (B-650).
-- **TreeView outline reload**: Indented text automatically converts to hierarchical `TreeItem` nodes, immediately expanded via `reloadData` (B-650).
-- **Shared layout fixes**: Hidden widgets take zero layout volume (`Display::None`), and tab strips maintain an enforced height floor (`MIN_TABS_HEIGHT = 30.0 pt`) preventing collapse (B-657).
+- **Automatic container flow (`plan_flow`)**: AppKit containers now stack children vertically or horizontally with default 8 px spacing, cross-axis fill, and dynamic reflow on resize.
+- **Proportional split panes (`plan_split`)**: `NSSplitView` defaults to side-by-side orientation and computes pane frames around native divider thickness.
+- **Native surface boundaries**: Empty collection scroll views and text areas configure `NSBezelBorder`, while `Canvas` receives a soft `NSShadow` document boundary against white window backgrounds.
+- **Toolbar affordances and SF Symbols**: Stock icon roles resolve to macOS system SF Symbols; text-only tools get push-button bezels without empty circular placeholders ().
+- **Compound SpinBox architecture**: A compound `NSView` wrapper couples an `NSTextField` and an `NSStepper` with bidirectional value synchronization.
+- **TreeView outline reload**: Indented text automatically converts to hierarchical `TreeItem` nodes, immediately expanded via `reloadData`.
+- **Shared layout fixes**: Hidden widgets take zero layout volume (`Display::None`), and tab strips maintain an enforced height floor (`MIN_TABS_HEIGHT = 30.0 pt`) preventing collapse.
 
 Section 7 details the mathematics and runtime architecture of these convergence systems.
 
@@ -201,7 +180,7 @@ The backend registers eleven runtime classes covering delegates, observers, targ
 
 2. **`NativeGuiPickerTarget`**:
    Inherits from `NSObject`. Bridges `NSColorPanel` (`changeColor:`) and `NSFontPanel` (`changeFont:`)
-   callbacks into live `ColorChanged` and `FontChanged` events, followed by final selection events on close (`B-691`).
+   callbacks into live `ColorChanged` and `FontChanged` events, followed by final selection events on close.
 
 3. **`NativeGuiWindowDelegate`**:
    Inherits from `NSObject`. Conforms to `NSWindowDelegate`:
@@ -214,7 +193,7 @@ The backend registers eleven runtime classes covering delegates, observers, targ
    Implements both `NSTableViewDataSource` / `NSTableViewDelegate` and
    `NSOutlineViewDataSource` / `NSOutlineViewDelegate`:
    - `numberOfRowsInTableView:` / `tableView:objectValueForTableColumn:row:`: Serves flat and grid data.
-   - `apply_row_delta` support: Executes incremental row mutations (insertions, deletions, and in-place splices) via localized index sets and `reloadDataForRowIndexes:columnIndexes:` or `insertRowsAtIndexes:withAnimation:`, avoiding $O(N)$ full table reconstruction (`B-1305`).
+   - `apply_row_delta` support: Executes incremental row mutations (insertions, deletions, and in-place splices) via localized index sets and `reloadDataForRowIndexes:columnIndexes:` or `insertRowsAtIndexes:withAnimation:`, avoiding $O(N)$ full table reconstruction.
    - `tableViewSelectionDidChange:`: Translates selection changes into `UiEvent::SelectionChanged`
      or `UiEvent::MultiSelectionChanged`.
    - `tableView:heightOfRow:`: Applies custom per-row height overrides (`set_data_grid_row_height`).
@@ -225,7 +204,7 @@ The backend registers eleven runtime classes covering delegates, observers, targ
 
 5. **`NativeGuiRichTextDelegate`**:
    Inherits from `NSObject`. Conforms to `NSTextViewDelegate`, intercepting text storage edits to emit
-   `TextChanged` and preserve styled formatting runs (`B-798`).
+   `TextChanged` and preserve styled formatting runs.
 
 6. **`NativeGuiToolbarDelegate`**:
    Inherits from `NSObject`. Dispatches toolbar item activations and mode toggles.
@@ -416,7 +395,7 @@ pub struct CollectionEntry {
 ```
 
 Whenever the tree model updates, old identities are released, and a contiguous array of
-retained `NSNumber`s is generated. When the widget is destroyed, `entry.release_identities()`
+retained `NSNumber`s is generated. When the widget is destroyed, `entry.release_identities`
 cleanly decrements the retain counts.
 
 ---
@@ -487,11 +466,11 @@ coordinate modification.
 
 Raster `CanvasSurface` blits and scene-embedded images are a separate path: AppKit's
 `NSImage::drawInRect` still follows the view's flipped CTM, so the Cocoa backend must pass
-`respectFlipped: YES` (see `draw_canvas_surface` / `nsimage_draw_should_respect_flipped`, B-1331).
+`respectFlipped: YES` (see `draw_canvas_surface` / `nsimage_draw_should_respect_flipped`).
 Without that flag, top-left RGBA rows appear at the bottom of the view — the bug that made
 `gui_drawing_board` look upside-down on macOS while Linux/Win32/Web stayed upright. Cover-fit
 `Image` tiles use the same contract (`NativeGuiImageView` is flipped and its Cover draw respects
-it; B-1332).
+it;).
 
 The same flipped view converts `NSEvent.locationInWindow` into local coordinates before it
 stages `PointerDown`, `PointerMove`, and `PointerUp` in the Cocoa bridge queue. Mouse-drag
@@ -570,7 +549,7 @@ fn plan_split(extent: i32, divider: i32, ratio: u8) -> (i32, i32) {
   (defaulting to 50/50).
 - Layout ownership is preserved: the `SplitPane` retains exclusive ownership over child pane frames,
   preventing outer layout passes from collapsing pane boundaries.
-- **Continuous Divider Tracking (`SplitPaneMoved`)**: The split view attaches an internal `NSSplitViewDelegate` implementing `splitViewDidResizeSubviews:`. When the user drags the divider bar, AppKit calls the delegate, which calculates the leading pane's extent along the split axis and posts `UiEvent::SplitPaneMoved { widget_id, position, extent }` to the event queue (`B-1318`). Event dispatch is decoupled from the delegate callback, preventing reentrant layout oscillations while enabling dynamic multi-pane reflow (as demonstrated in `gui_photo_gallery` grid wrapping).
+- **Continuous Divider Tracking (`SplitPaneMoved`)**: The split view attaches an internal `NSSplitViewDelegate` implementing `splitViewDidResizeSubviews:`. When the user drags the divider bar, AppKit calls the delegate, which calculates the leading pane's extent along the split axis and posts `UiEvent::SplitPaneMoved { widget_id, position, extent }` to the event queue. Event dispatch is decoupled from the delegate callback, preventing reentrant layout oscillations while enabling dynamic multi-pane reflow (as demonstrated in `gui_photo_gallery` grid wrapping).
 
 ### 7.3 Surface Boundary Realization: `NSBezelBorder` and `NSShadow`
 
@@ -590,7 +569,7 @@ To restore native affordances:
 
 ### 7.4 Native SF Symbols and Text Toolbar Affordances
 
-macOS toolbars rely on system iconography and native button bezels. In Wave 5 (B-651, B-655):
+macOS toolbars rely on system iconography and native button bezels. In Wave 5 ():
 - The backend maps standard stock art roles (`New`, `Open`, `Save`, `Preferences`, `Delete`) directly
   to macOS SF Symbol identifiers (`square.and.pencil`, `folder`, `square.and.arrow.down`,
   `gearshape`, `trash`) via `[NSImage imageWithSystemSymbolName:accessibilityDescription:]`,
@@ -626,7 +605,7 @@ text instead of an explicit `TreeItem` graph:
   recursive `expandItem:expandChildren:YES`. This guarantees that tree hierarchies are fully
   populated and expanded upon initial window display.
 
-### 7.7 Shared Layout Invariants (B-657)
+### 7.7 Shared Layout Invariants 
 
 In parallel with Cocoa-specific fixes, Wave 6 established two core invariants in the shared layout
 engine (`crates/native-gui-core/src/ui.rs`):
@@ -648,7 +627,7 @@ engine (`crates/native-gui-core/src/ui.rs`):
 
 ## 8. The Modern `objc2` Architecture and Lifetime Safety
 
-In item `B-632`, `MacosBackend` completed its full migration to the modern `objc2` ecosystem,
+Earlier, `MacosBackend` completed its full migration to the modern `objc2` ecosystem,
 eliminating the legacy and unmaintained `cocoa` (v0.26) and `objc` (v0.2) crates:
 
 ```toml
@@ -714,7 +693,7 @@ Ignoring the impossible index (rather than erroring) is the deliberate cross-bac
 contract: GTK's `set_current_page` and Win32's `TCM_SETCURSEL` ignore an index past the
 last page, so all three native lanes behave identically and no lane aborts. Two live
 Cocoa defects of this class — `setEditable:` sent to an `NSTableView`, which does not
-implement it (B-1014/B-1015), and the unguarded `selectTabViewItemAtIndex:` (B-1017) —
+implement it (), and the unguarded `selectTabViewItemAtIndex:` —
 came from exactly this mistake: an unsupported selector or an unchecked index is a
 process abort, not a failed call.
 
@@ -728,7 +707,7 @@ hardware lane where the app owns the main thread.
 The same rule applies to menus. `NSMenu` mutation can notify the main thread
 synchronously; a worker calling `add_submenu` while the main thread waits for
 libtest deadlocks. Run the persistent `dynamic_menu_smoke` example on the main
-thread instead of ignoring a worker test and counting it as passed (B-1030).
+thread instead of ignoring a worker test and counting it as passed.
 
 Native collections need mutation-safe indexing too. AppKit's `tableColumns`
 array changes as you remove columns, so Cocoa removes them from the end. When
@@ -736,33 +715,33 @@ the grid's column count changes, a full row reload replaces the splice:
 rebuilding columns can refresh the native row cache, and applying an insertion
 afterward would count the same rows twice. `grid_column_refresh_smoke` pins
 shrinking, growing, empty-cell rows and exact native row counts; the actual
-SQLite Explorer Sample: Join action also passed (B-1025).
+SQLite Explorer Sample: Join action also passed.
 
 Fixed-height grid rows must not wrap text into a hidden second line. Cocoa
 sets each grid data cell to single-line mode with wrapping disabled and
 `NSLineBreakMode::ByTruncatingTail`; overflowing values show a tail ellipsis
-without changing the model's text (B-1052). The same column-refresh smoke now
+without changing the model's text. The same column-refresh smoke now
 reads these native properties after every rebuild. Main-thread grid
 formatting/editing contracts and the 52-test Cocoa bridge suite still pass;
 the change is restricted to grid cells, not list/tree row rendering.
 
-Icon-only toolbar tools use `ToolSpec::accessible_name()` for the native
+Icon-only toolbar tools use `ToolSpec::accessible_name` for the native
 accessibility label, independently of their empty visible label. The
 `toolbar_accessibility_smoke` example reads the live label on creation and after
 `ToolUpdate`. This is Cocoa name/readback evidence; GTK and Win32 consumption
-remain tracked by B-1034, and a full VoiceOver workflow is not claimed.
+remain tracked by, and a full VoiceOver workflow is not claimed.
 
 An explicit shared layout pass also owns geometry. Cocoa distinguishes
 `Backend::set_layout_size`/`set_layout_position` from application-requested
 sizes and positions: native flow must not overwrite computed frames, including
 a child at `(0, 0)`, or reposition a shared-layout split divider. Imperative
 trees without a shared layout pass keep native flow. `shared_layout_smoke`
-compares every native frame with its shared frame across resize cycles (B-1035).
+compares every native frame with its shared frame across resize cycles.
 
 The generic file-drop setter does not have a Cocoa bridge yet. Enabling it
 returns `UnsupportedCapability("drag_file_drop")`; disabling an inert target
 succeeds. Do not equate that refusal repair with Finder file-delivery support
-(B-575/B-1036), or with the separate RichText drag paths.
+(), or with the separate RichText drag paths.
 
 ---
 
@@ -818,7 +797,7 @@ cargo clippy --target aarch64-apple-darwin --lib --features cocoa-backend -- -D 
   asserting live `NSView` geometry, refusal taxonomy, outline hierarchies, and native affordances.
 - **`L4` Hardware & Screenshot Smoke**: Requires a physical Mac display or virtual window session
   (`scripts/capture_macos_screenshots.sh`). 73 of the 74 examples have verified
-  window-scoped Retina PNGs after B-976 and B-1155; one Vulkan canvas example remains unsupported.
+  window-scoped Retina PNGs after and; one Vulkan canvas example remains unsupported.
 
 Never describe a cross-compiled patch as "tested on macOS." Always state the exact evidence level
 in PR descriptions and backlog claims.
@@ -826,6 +805,8 @@ in PR descriptions and backlog claims.
 ---
 
 ## Summary
+
+You now know what Cocoa ships, what it refuses, and how AppKit events reach your handlers:
 
 - The Cocoa backend (`crates/native-gui-cocoa/src/lib.rs`) implements real AppKit controls behind the
   optional `cocoa-backend` Cargo feature, powered by modern `objc2`.
@@ -864,7 +845,8 @@ in PR descriptions and backlog claims.
 
 ---
 
-*Sources:* `crates/native-gui-cocoa/src/lib.rs`, `apps/native-gui-examples/examples/gui_drawing_board.rs`,
+*Sources:* narrative backlog refs: `B-1014`, `B-1015`, `B-1025`, `B-1030`, `B-1034`, `B-1035`, `B-1036`, `B-1052`, `B-1305`, `B-1318`, `B-1331`, `B-1332`, `B-575`, `B-653`, `B-654`, `B-655`, `B-657`; table/code backlog refs retained: `B-1017`, `B-1155`, `B-150`, `B-152`, `B-178`, `B-632`, `B-645`, `B-650`, `B-651`, `B-691`, `B-716`, `B-719`, `B-798`, `B-976`;
+ `crates/native-gui-cocoa/src/lib.rs`, `apps/native-gui-examples/examples/gui_drawing_board.rs`,
 `apps/native-gui-examples/examples/common/drawing_board_core.rs`, `scripts/check_safety_comments.py`, `docs/platforms/macos.md`,
 `docs/reference/widget-reference.md`, `docs/decisions/cap-026-gpu-surface-contract.md`,
 `crates/native-gui/tests/cocoa_contracts.rs`,

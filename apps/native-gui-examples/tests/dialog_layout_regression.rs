@@ -1808,16 +1808,38 @@ fn test_calculator_app_layout() {
                 ),
         );
 
-    ui.render(&mut app).expect("failed to render declarative UI");
+    ui.render(&mut app)
+        .expect("failed to render declarative UI");
 
     let _ = ui.set_min_size(display_id, 388, 48);
     let _ = ui.set_min_size(status_id, 388, 20);
     let _ = ui.set_min_size(keypad_id, 388, 168);
 
     let rows: &[&[(&str, i32)]] = &[
-        &[("7", 42), ("8", 42), ("9", 42), ("÷", 42), ("Undo", 42), ("Clear", 42)],
-        &[("4", 42), ("5", 42), ("6", 42), ("×", 42), ("(", 42), (")", 42)],
-        &[("1", 42), ("2", 42), ("3", 42), ("−", 42), ("x²", 42), ("√", 42)],
+        &[
+            ("7", 42),
+            ("8", 42),
+            ("9", 42),
+            ("÷", 42),
+            ("Undo", 42),
+            ("Clear", 42),
+        ],
+        &[
+            ("4", 42),
+            ("5", 42),
+            ("6", 42),
+            ("×", 42),
+            ("(", 42),
+            (")", 42),
+        ],
+        &[
+            ("1", 42),
+            ("2", 42),
+            ("3", 42),
+            ("−", 42),
+            ("x²", 42),
+            ("√", 42),
+        ],
         &[("0", 42), (".", 42), ("%", 42), ("+", 42), ("＝", 90)],
     ];
     let gap = theme.spacing.sm as f32;
@@ -1916,8 +1938,19 @@ fn test_event_dispatch_action_row_layout() {
     assert_eq!(btn_rect.height, 32);
     assert_eq!(chk_rect.height, 32);
     assert_eq!(cmb_rect.height, 32);
-    assert!(btn_rect.bottom() <= 340 - 18, "button bottom {} must be <= 322", btn_rect.bottom());
-    assert!(chk_rect.bottom() <= 340 - 18, "checkbox bottom {} must be <= 322", chk_rect.bottom());
-    assert!(cmb_rect.bottom() <= 340 - 18, "combo bottom {} must be <= 322", cmb_rect.bottom());
+    assert!(
+        btn_rect.bottom() <= 340 - 18,
+        "button bottom {} must be <= 322",
+        btn_rect.bottom()
+    );
+    assert!(
+        chk_rect.bottom() <= 340 - 18,
+        "checkbox bottom {} must be <= 322",
+        chk_rect.bottom()
+    );
+    assert!(
+        cmb_rect.bottom() <= 340 - 18,
+        "combo bottom {} must be <= 322",
+        cmb_rect.bottom()
+    );
 }
-

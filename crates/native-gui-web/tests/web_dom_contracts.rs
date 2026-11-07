@@ -467,7 +467,10 @@ fn test_wasm_browser_checkbox_and_radio_dom_structure() {
     check_spec.checked = Some(true);
     assert!(backend.create_widget(&check_spec).is_ok());
 
-    let check_el = backend.element(check_id).cloned().expect("Checkbox must exist");
+    let check_el = backend
+        .element(check_id)
+        .cloned()
+        .expect("Checkbox must exist");
     assert_eq!(check_el.tag_name().to_lowercase(), "label");
     assert!(check_el.class_name().contains("ng-checkbox"));
 
@@ -503,7 +506,10 @@ fn test_wasm_browser_checkbox_and_radio_dom_structure() {
     radio_spec.checked = Some(true);
     assert!(backend.create_widget(&radio_spec).is_ok());
 
-    let radio_el = backend.element(radio_id).cloned().expect("Radio must exist");
+    let radio_el = backend
+        .element(radio_id)
+        .cloned()
+        .expect("Radio must exist");
     assert_eq!(radio_el.tag_name().to_lowercase(), "label");
     assert!(radio_el.class_name().contains("ng-radio-button"));
 

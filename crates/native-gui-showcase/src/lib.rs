@@ -26,10 +26,10 @@
 //! by [`is_supported`] when `widgets-media` is active.
 
 use native_gui_core::{
-    Backend, CalendarDate, CalendarFirstDayOfWeek, Color,
-    ColorDialogData, ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, GuiError,
-    GuiResult, IconRole, Rgba, Theme, ThemeMode, ThemeOverride, ToolDisplay, ToolId, ToolSpec,
-    ToolbarItem, ToolbarOrientation, TreeItem, Ui, WidgetId, WidgetKind,
+    Backend, CalendarDate, CalendarFirstDayOfWeek, Color, ColorDialogData, ContainerDirection,
+    FileChooserMode, FontDescriptor, FontDialogData, GuiError, GuiResult, IconRole, Rgba, Theme,
+    ThemeMode, ThemeOverride, ToolDisplay, ToolId, ToolSpec, ToolbarItem, ToolbarOrientation,
+    TreeItem, Ui, WidgetId, WidgetKind,
 };
 #[cfg(feature = "widgets-canvas")]
 use native_gui_core::{CanvasPrimitive, CanvasRect, CanvasScene};
@@ -3424,7 +3424,11 @@ fn scene_dialog_confirm<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_alert_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     use native_gui_core::AlertLevel;
-    let (window, container) = frame(ui, title_for("gui_widget_alert_dialog").unwrap(), Some((420, 200)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_alert_dialog").unwrap(),
+        Some((420, 200)),
+    )?;
     ui.set_container_gap(container, 10)?;
     let info = ui.create(WidgetKind::AlertDialog, Some("This is an info message"))?;
     let warning = ui.create(WidgetKind::AlertDialog, Some("This is a warning message"))?;
@@ -3468,7 +3472,11 @@ fn scene_background_colors<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_button").unwrap(), Some((360, 140)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_button").unwrap(),
+        Some((360, 140)),
+    )?;
     let button = ui.create(WidgetKind::Button, Some("Press"))?;
     attach(ui, container, button)?;
     Ok(window)
@@ -3497,7 +3505,11 @@ fn scene_calendar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_checkbox<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_checkbox").unwrap(), Some((360, 140)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_checkbox").unwrap(),
+        Some((360, 140)),
+    )?;
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Enable option"))?;
     ui.set_checked(checkbox, true)?;
     attach(ui, container, checkbox)?;
@@ -3521,7 +3533,11 @@ fn scene_color_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_combo_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_combo_box").unwrap(), Some((360, 140)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_combo_box").unwrap(),
+        Some((360, 140)),
+    )?;
     let combo = ui.create(WidgetKind::ComboBox, Some("Option A|Option B|Option C"))?;
     ui.set_selected_index(combo, 0)?;
     attach(ui, container, combo)?;
@@ -3676,7 +3692,11 @@ fn scene_data_list<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_date_picker<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_date_picker").unwrap(), Some((360, 140)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_date_picker").unwrap(),
+        Some((360, 140)),
+    )?;
     let picker = ui.create(WidgetKind::DatePicker, None)?;
     attach(ui, container, picker)?;
     ui.set_min_size(picker, 240, 32)?;
@@ -3757,7 +3777,11 @@ fn scene_label<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_link_label<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_link_label").unwrap(), Some((360, 140)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_link_label").unwrap(),
+        Some((360, 140)),
+    )?;
     let link = ui.create(WidgetKind::LinkLabel, Some("Open project docs"))?;
     ui.set_link_url(link, "https://example.com/docs")?;
     attach(ui, container, link)?;
@@ -3809,14 +3833,22 @@ fn scene_metal_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_progress_bar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_progress_bar").unwrap(), Some((400, 140)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_progress_bar").unwrap(),
+        Some((400, 140)),
+    )?;
     let progress = ui.create(WidgetKind::ProgressBar, Some("80%"))?;
     attach(ui, container, progress)?;
     Ok(window)
 }
 
 fn scene_radio_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_radio_button").unwrap(), Some((360, 140)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_radio_button").unwrap(),
+        Some((360, 140)),
+    )?;
     let radio = ui.create(WidgetKind::RadioButton, Some("Enable mode"))?;
     ui.set_checked(radio, true)?;
     attach(ui, container, radio)?;
@@ -3824,7 +3856,11 @@ fn scene_radio_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_separator<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_separator").unwrap(), Some((400, 160)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_separator").unwrap(),
+        Some((400, 160)),
+    )?;
     let top = ui.create(WidgetKind::Label, Some("Above"))?;
     let separator = ui.create(WidgetKind::Separator, None)?;
     let bottom = ui.create(WidgetKind::Label, Some("Below"))?;
@@ -3835,7 +3871,11 @@ fn scene_separator<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_slider<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_slider").unwrap(), Some((400, 160)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_slider").unwrap(),
+        Some((400, 160)),
+    )?;
     let slider = ui.create(WidgetKind::Slider, Some("Value"))?;
     ui.set_range(slider, 0, 100)?;
     ui.set_step(slider, 5)?;
@@ -3845,7 +3885,11 @@ fn scene_slider<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_spin_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_spin_box").unwrap(), Some((360, 140)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_spin_box").unwrap(),
+        Some((360, 140)),
+    )?;
     let spin = ui.create(WidgetKind::SpinBox, None)?;
     attach(ui, container, spin)?;
     ui.set_range(spin, 1, 10)?;
@@ -4098,7 +4142,11 @@ fn toolbar_items() -> Vec<ToolbarItem> {
 }
 
 fn scene_toolbar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, column) = frame(ui, title_for("gui_widget_toolbar").unwrap(), Some((620, 220)))?;
+    let (window, column) = frame(
+        ui,
+        title_for("gui_widget_toolbar").unwrap(),
+        Some((620, 220)),
+    )?;
     ui.set_container_gap(column, 12)?;
     let toolbar = ui.create_with(WidgetKind::Toolbar, |spec| {
         spec.text = Some("Main".to_owned());
@@ -4149,7 +4197,11 @@ fn scene_tree_view<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_vulkan_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_vulkan_canvas").unwrap(), Some((960, 640)))?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_vulkan_canvas").unwrap(),
+        Some((960, 640)),
+    )?;
     #[cfg(feature = "widgets-canvas")]
     {
         let canvas = ui.create(WidgetKind::VulkanCanvas, None)?;

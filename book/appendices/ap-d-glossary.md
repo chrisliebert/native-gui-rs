@@ -1,93 +1,199 @@
 # Appendix D — Glossary
 
 Terms used across the book, the repository, and the backlog. Where a term has a
-canonical definition in code or docs, the source is named.
+canonical definition in code or docs, the source is named. HTML anchors below match
+links from Chapter 1 and the index.
 
-**App core** — The backend-agnostic module holding an application's state and rules
+**[App core](#app-core)** — The backend-agnostic module holding an application's state and rules
 (`examples/common/<app>_core.rs`), with no `Native GUI` dependency. See the core +
 shell + twin pattern (Chapter 6).
 
-**App shell** — The thin native entry point (`gui_<app>.rs`) that builds widgets and
+<a id="app-core"></a>
+
+**[App shell](#app-shell)** — The thin native entry point (`gui_<app>.rs`) that builds widgets and
 translates events; contains no business rules.
 
-**Backend / lane** — An implementation of the `Backend` trait for a platform
-(Win32, GTK4, Cocoa, Mock). "Lane" is the project's word for the same concept in
-process contexts ("the GTK lane").
+<a id="app-shell"></a>
 
-**Bindings** — `crates/native-gui-core/src/bindings.rs`: change-only widget writers (`text`, `checked`,
+<a id="backend--lane"></a>
+**[Backend / lane](#backend--lane)** — An implementation of the `Backend` trait for a platform
+(Win32, GTK4, Cocoa, Mock, Web, TUI). "Lane" is the project's word for the same concept in
+process contexts ("the GTK lane"). First used in Chapter 1.
+
+**[Backend trait](#backend-trait)** — The `Backend` trait in `crates/native-gui-core/src/ui.rs`: the
+complete list of platform promises. See also **Contract**, **Seam** (Chapter 17).
+
+<a id="backend-trait"></a>
+
+**[Bindings](#bindings)** — `crates/native-gui-core/src/bindings.rs`: change-only widget writers (`text`, `checked`,
 `value`, `enabled`, `rows`) with write/skip counters. One-way (model → widget) by
-design (Chapter 7).
+design (Chapters 7–8).
 
-**Capability** — A feature that may exist on some lanes and not others, named in
+<a id="bindings"></a>
+
+<a id="capability"></a>
+**[Capability](#capability)** — A feature that may exist on some lanes and not others, named in
 typed refusals (`GuiError::UnsupportedCapability("<name>")`) and reported by
 capability queries (`ThemeCapabilities`, `ArtCapabilities`,
-`AdvancedHostCapabilities`) (Chapters 17, 22, 28).
+`AdvancedHostCapabilities`) (Chapters 1, 12, 17, 22).
 
-**Compile-verified** — Evidence tier `L0`: cross-compiled against real platform
-bindings; proves no behavior (Chapter 21's Cocoa framing).
+**[Cocoa](#cocoa)** — The macOS AppKit lane (`crates/native-gui-cocoa`), enabled with
+`cocoa-backend` (Chapter 21).
 
-**Contract** — The `Backend` trait and its documented method-by-method guarantees;
+<a id="cocoa"></a>
+
+**[Compile-verified](#compile-verified)** — Evidence tier `L0`: cross-compiled against real platform
+bindings; proves no runtime behavior by itself (Chapters 21, 24).
+
+<a id="compile-verified"></a>
+
+**[Contract](#contract)** — The `Backend` trait and its documented method-by-method guarantees;
 the book's namesake (Chapter 17).
 
-**Deferred action** — The translate-then-act pattern: event handlers record intents;
+<a id="contract"></a>
+
+**[Core + shell + twin](#core--shell--twin)** — Application split into a backend-agnostic core, a thin
+native shell, and a headless twin for CI (Chapter 6).
+
+<a id="core--shell--twin"></a>
+
+**[Deferred action](#deferred-action)** — The translate-then-act pattern: event handlers record intents;
 side effects apply after the dispatch pass (Chapters 6, 9).
 
-**Doc-first** — The rule that designs land in `docs/roadmaps/widget-expansion-roadmap.md`
-before code (AGENTS.md).
+<a id="deferred-action"></a>
 
-**Evidence tier / test level** — `L0`–`L4`, from compile-check to captured
-screenshot (Appendix C, Chapters 22, 24).
+**[Doc-first](#doc-first)** — The rule that designs land in `docs/roadmaps/widget-expansion-roadmap.md`
+before code (`AGENTS.md`).
 
-**First cut** — A deliberately reduced first implementation with its limits stated
+<a id="doc-first"></a>
+
+**[DPI / scale factor](#dpi--scale-factor)** — Logical-to-physical pixel ratio (PerMonitorV2, Retina,
+Wayland/X11). Layout roots recompute on live scale transitions (Chapter 8).
+
+<a id="dpi--scale-factor"></a>
+
+**[Evidence ladder / test level](#evidence-ladder--test-level)** — `L0`–`L4`, from compile-check to
+captured screenshot (Appendix C, Chapters 22, 24).
+
+<a id="evidence-ladder--test-level"></a>
+
+**[First cut](#first-cut)** — A deliberately reduced first implementation with its limits stated
 (and tracked), e.g. tree views as indented selectable rows (Chapters 13, 29).
 
-**Improvement loop** — Treat example/doc edits as API audits: fix the library or
-file a backlog row (AGENTS.md, Chapter 34).
+<a id="first-cut"></a>
 
-**Lane** — see Backend.
+**[GTK4](#gtk4)** — The Linux native lane (`crates/native-gui-gtk`) via `gtk4-rs` (Chapter 20).
 
-**Layout root** — The window registered with `Ui::set_layout_root` whose layout the
+<a id="gtk4"></a>
+
+<a id="hwnd"></a>
+**[HWND](#hwnd)** — Win32 window or control handle. The Win32 lane builds real `HWND`s for
+each `WidgetKind` (Chapters 1, 19).
+
+**[Improvement loop](#improvement-loop)** — Treat example/doc edits as API audits: fix the library or
+file a backlog row (`AGENTS.md`, Chapter 34).
+
+<a id="improvement-loop"></a>
+
+**[Lane](#backend--lane)** — see Backend / lane.
+
+**[Layout root](#layout-root)** — The window registered with `Ui::set_layout_root` whose layout the
 runner recomputes automatically on resize (Chapter 8).
 
-**Manifest** — `docs/screenshots/widgets/manifest.json`: per-example capture status
-consumed by galleries and verification (Chapter 25).
+<a id="layout-root"></a>
 
-**MATRIX cell** — A named test lane/activity in
+**[Manifest](#manifest)** — `docs/screenshots/widgets/manifest.json` (and related manifests): per-example
+capture status consumed by galleries and verification (Chapter 25).
+
+<a id="manifest"></a>
+
+**[MATRIX cell](#matrix-cell)** — A named test lane/activity in
 `docs/quality/testing-matrix.md` (`MATRIX-001`…`MATRIX-007`) (Chapter 24).
 
-**Mock** — `MockBackend`: the always-compiled headless backend and the **semantic
-oracle** — when lanes disagree, Mock's tests define the contract (Chapter 18).
+<a id="matrix-cell"></a>
 
-**Operation ID** — `OperationId` in the advanced-controls layer: correlates
+<a id="mock"></a>
+**[Mock](#mock)** — `MockBackend`: the always-compiled headless backend and the **semantic
+oracle** — when lanes disagree, Mock's tests define the contract (Chapters 1, 18).
+
+<a id="nsview"></a>
+**[NSView](#nsview)** — AppKit view object. The Cocoa lane maps widgets to real `NSView` /
+control subclasses (Chapters 1, 21).
+
+**[Operation ID](#operation-id)** — `OperationId` in the advanced-controls layer: correlates
 asynchronous completions to requests (Chapter 28); the same idea as dialog tokens
 and task ids.
 
-**Parity** — Consistent behavior across Mock, Win32, GTK4, and Cocoa, demonstrated by
+<a id="operation-id"></a>
+
+**[Parity](#parity)** — Consistent behavior across Mock, Win32, GTK4, and Cocoa, demonstrated by
 tests and examples across all native desktop lanes (Chapter 22).
 
-**Platform note** — A book callout for behavior that differs between
+<a id="parity"></a>
+
+**[Platform note](#platform-note)** — A book callout for behavior that differs between
 backends, with the reason.
 
-**Seam** — The single platform boundary: the `Backend` trait. "The only platform
+<a id="platform-note"></a>
+
+**[Seam](#seam)** — The single platform boundary: the `Backend` trait. "The only platform
 seam" (Chapter 4).
 
-**Spec (WidgetSpec)** — The shared data description of a widget instance; the unit
+<a id="seam"></a>
+
+**[Signal<T>](#signalt)** — Change-gated observable value on the UI thread
+(`crates/native-gui-core/src/state.rs`) (Chapter 8).
+
+<a id="signalt"></a>
+
+**[Spec (WidgetSpec)](#spec-widgetspec)** — The shared data description of a widget instance; the unit
 of exchange across the seam (Chapter 5).
 
-**Task / TaskId / TaskEvent / UiProxy** — The background-work model: workers post
+<a id="spec-widgetspec"></a>
+
+**[Task / TaskId / TaskEvent / UiProxy](#task--taskid--taskevent--uiproxy)** — The background-work model: workers post
 `TaskCommand`s through a bounded `UiProxy`; lifecycle notifications arrive as
 `UiEvent::Task`; ids are per-proxy and stable (Chapter 15).
 
-**Twin** — The headless walkthrough (`mock_<app>.rs`) that exercises an app core
+<a id="task--taskid--taskevent--uiproxy"></a>
+
+**[Theme / ThemeMode](#theme--thememode)** — Resolved token set (colors, spacing, typography) and
+light/dark/system follow mode (Chapter 12).
+
+<a id="theme--thememode"></a>
+
+**[Twin](#twin)** — The headless walkthrough (`mock_<app>.rs`) that exercises an app core
 with PASS/FAIL scenarios and CI-visible exit codes (Chapters 6, 18).
 
-**Wake hook** — `Backend::wake_handle`: a thread-safe nudge that interrupts a
-blocked `wait_event` when a worker posts (`B-149`) (Chapter 15).
+<a id="twin"></a>
 
-**Zero-write idle** — The invariant that an idle render performs no widget writes;
-asserted in tests (`B-016`) (Chapters 8, 27).
+**[Wake hook](#wake-hook)** — `Backend::wake_handle`: a thread-safe nudge that interrupts a
+blocked `wait_event` when a worker posts (Chapter 15).
+
+<a id="wake-hook"></a>
+
+**[Web / WebBackend](#web--webbackend)** — WebAssembly lane producing semantic HTML5 controls
+(`crates/native-gui-web`) (Chapter 41).
+
+<a id="web--webbackend"></a>
+
+**[Win32](#win32)** — The Windows native lane (`crates/native-gui-win32`) via `windows-rs`
+(Chapter 19).
+
+<a id="win32"></a>
+
+**[Zero-write idle](#zero-write-idle)** — The invariant that an idle render performs no widget writes;
+asserted in twins and Bindings counters (Chapters 8, 27).
+
+<a id="zero-write-idle"></a>
+
+**[ArtProv / ArtProvider](#artprov--artprovider)** — Stock icon provider (`crates/native-gui-core/src/artprov.rs`)
+with portable and optional native tiers (Chapter 12).
+
+<a id="artprov--artprovider"></a>
 
 *Sources:* `crates/native-gui/src/lib.rs` exports, `docs/README.md`, `AGENTS.md`, `docs/backlog.md`,
-plus the chapters named inline.
+`book/meta/STYLE.md`, plus the chapters named inline.
 
-**See also:** Appendix E (further reading), Appendix C (the matrices).
+**See also:** Appendix E (further reading), Appendix C (the matrices), Appendix H (Try it solutions),
+Appendix I (cheat sheet), Appendix J (index).

@@ -2,33 +2,26 @@
 
 ![Chapter 12 Illustration](../media/ch12-1792461415900-9734a7e8.jpg)
 
-> **The Broken Accord**  
+> **The Broken Accord** 
 > *Pressed between the pages of an open volume on a study desk, purple petals preserve the memory of an unspoken pact. A carved runestone illustration declares "THE ACCORD IS BROKEN", flanked by dark feathers and an ornate skeleton key. Handwritten margin notes whisper of testimony and memory, signaling that the old aesthetic order has yielded to new forms.*
 >
-> **The Engineering Reality**  
+> **The Engineering Reality** 
 > Desktop themes cannot be treated as arbitrary CSS overlays; they represent a covenant between the application and the host operating system. Chapter 12 details Native GUI's styling engine: respecting OS light/dark modes, high-contrast accessibility themes, platform-native color palettes, and stock iconography providers (`ArtProvider`) that harmonize with the user's desktop environment.
 
-Every native-controls application faces the same styling question: how much do you
-style, and how much do you leave to the platform? Style too little and your app looks
-unfinished next to the OS; style too much and you fight every platform's design
-language simultaneously. The library's answer is a token system — a small, resolved
-set of colors, spacing, and typography — plus per-widget overrides, plus a stock icon
-provider with a portable tier and an optional native tier. This chapter covers all
-three, and states exactly where native support stands today.
+You will over-style a native app once — paint every panel, fight the OS accent, and
+watch high-contrast mode ignore you. Style too little and the window looks unfinished
+next to Finder or Settings. The library's answer is a small **resolved token set**
+(colors, spacing, typography), per-widget overrides you can clear, and a stock icon
+provider with a portable tier plus an optional native tier. Treat theme application as
+enrichment: when a lane returns `UnsupportedCapability`, your structure must still work.
 
-**In this chapter:**
+You will leave able to build light and brand themes, follow or ignore system
+`ThemeChanged` events, render DPI-aware `IconRole` art in both themes, and know what
+localization / BiDi / shaping the library owns versus what DirectWrite, Pango, and
+Core Text still do for you.
 
-- The token model: `Theme`, `ThemeColors`, `ThemeSpacing`, `ThemeTypography`.
-- Light and dark built-ins; `ThemeMode` and follow-the-system detection.
-- Applying themes and overrides: `set_theme`, `set_theme_mode`, `set_theme_override`.
-- Capability reporting: `ThemeCapabilities` and the `ThemeChanged` event.
-- Per-widget styling that exists today: background colors and platform notes.
-- Stock art: 40 roles, DPI and scale variants, portable vs native tiers.
-- The localization model (`crates/native-gui-core/src/i18n.rs`): locales, message catalogs, and fallback chains.
-- Deterministic CLDR plural selection: cardinal and ordinal rules across 6 language families.
-- Bidirectional text (BiDi), RTL directionality, and Unicode directional isolation (`isolate_text`).
-- The text shaping boundary: what `Native GUI` delegates to DirectWrite, Pango, and CoreText.
-- Font fallback chains and glyph coverage without bundled engine bloat.
+<!-- ANECDOTE: Chris, add a real story about a theme or icon that looked right on one OS and wrong under high-contrast or dark mode -->
+
 
 ## The token model
 
@@ -64,7 +57,7 @@ application chrome and small enough to stay coherent:
 | `warning` | `#B46A00` | warning severity |
 | `error` | `#B02A2A` | error severity |
 
-`Theme::dark()` provides the matching dark palette (`#1E1E1E` background, `#252525`
+`Theme::dark` provides the matching dark palette (`#1E1E1E` background, `#252525`
 surface, light text, a brighter accent). Both are `const`-like plain values you can
 construct, compare, and — if your product has a brand palette — clone and modify:
 
@@ -82,7 +75,7 @@ high-contrast token sets: `HighContrastPreset::BlackOnWhite`, `WhiteOnBlack`,
 `HighContrast`/`HighContrastInverse`. Unit tests check every foreground token
 against `background` and `surface` at WCAG 2.1 AAA (at least 7:1). Desktop backends
 observe OS high-contrast state through the `ThemeCapabilities::high_contrast_detection`
-capability: query `ui.system_high_contrast()` to read the platform state (Windows
+capability: query `ui.system_high_contrast` to read the platform state (Windows
 `SPI_GETHIGHCONTRAST`, Linux/GNOME `a11y.interface high-contrast` settings, or macOS
 `NSWorkspace.accessibilityDisplayShouldIncreaseContrast`), or offer high-contrast presets as
 an explicit user setting.
@@ -119,7 +112,7 @@ the platform's own styling when a lane declines.
 > - **Cocoa:** Sets `NSAppearance` (`NSAppearanceNameAqua` / `NSAppearanceNameDarkAqua`) on `NSApp` and top-level `NSWindow`s and updates view backgrounds.
 > - **Mock:** Records active theme and override tokens in memory for headless assertions.
 >
-> All four desktop backends report `ThemeCapabilities::all()`. Third-party or custom backends that decline theme support return typed refusals (`UnsupportedCapability("theme")`) without mutating the caller's model.
+> All four desktop backends report `ThemeCapabilities::all`. Third-party or custom backends that decline theme support return typed refusals (`UnsupportedCapability("theme")`) without mutating the caller's model.
 
 ### Following the system
 
@@ -137,7 +130,7 @@ if caps.system_detection {
 
 - `ThemeCapabilities { system_detection, change_events, high_contrast_detection }` — a report of what
   the lane can do; a backend that cannot observe the OS preference reports
-  `none()`.
+  `none`.
 - `ThemeChanged { mode }` — arrives when the OS preference *transitions* (backends
   de-duplicate, so you get one event per real change). It is **informational**: the
   active `Theme` is unchanged until *you* decide to follow it. That separation is
@@ -225,7 +218,7 @@ its sharpest:
 
 - A lane without a native mapping returns `UnsupportedCapability` — it does **not**
   fabricate art or return a placeholder.
-- `art_capabilities()` reports what the lane really supports, so you can *choose*
+- `art_capabilities` reports what the lane really supports, so you can *choose*
   the tier per app: portable art for identical branding everywhere, native art for
   maximum platform fidelity, or portable-with-native-fallback.
 
@@ -295,13 +288,13 @@ small localization layer (`crates/native-gui-core/src/i18n.rs`, CAP-003) so ever
 invent one:
 
 - **Locale** — `Locale::parse("de_AT")` normalizes to `de-at` (lowercased, `_`→`-`)
-  and exposes `tag()`, `language()`, and `region()`; empty input becomes `und`.
+  and exposes `tag`, `language`, and `region`; empty input becomes `und`.
 - **Catalogs** — `MessageCatalog` stores simple strings and plural forms keyed by
   message key (`insert`, `insert_plural`).
 - **The localizer** — `Localizer::new(default)` plus `add_catalog(locale, catalog)`;
   lookups go through `tr(key)` and `trn(key, count)`. Resolution walks a fixed
   fallback chain — exact tag → language → app default (exact → language) → the key
-  itself — and **missing keys are recorded (`missing_keys()`), never panics**: a
+  itself — and **missing keys are recorded (`missing_keys`), never panics**: a
   localization bug degrades to visible keys, not a crash.
 - **Plurals** — `PluralCategory` with deterministic CLDR-lite selection across
   cardinal and ordinal domains.
@@ -573,7 +566,7 @@ Apple's CoreText maintains internal font cascade lists linked to `.AppleSystemUI
 
 #### Safe font configuration for developers
 
-When configuring custom typography through `FontDescriptor` (or using `FontDialog`, B-097),
+When configuring custom typography through `FontDescriptor` (or using `FontDialog`),
 always specify the preferred typeface family name without attempting to force universal coverage:
 
 <!-- sample: standalone crate=native-gui -->
@@ -672,8 +665,10 @@ fn main() {
 
 ## Summary
 
+You now have a token system that respects the OS without surrendering your brand:
+
 - `Theme` is a resolved token set: eight colors, a spacing scale, a typography
-  scale; `Theme::light()`/`Theme::dark()` are the built-ins, and tokens are plain
+  scale; `Theme::light`/`Theme::dark` are the built-ins, and tokens are plain
   values you can redesign for your brand.
 - Apply with `set_theme`/`set_theme_mode`; overrides are per-widget and clearable;
   lanes that cannot honor them return `UnsupportedCapability`, so treat theming as
@@ -694,7 +689,7 @@ fn main() {
 
 ## Try it
 
-1. Build the same window twice: once with `Theme::light()`, once with a brand
+1. Build the same window twice: once with `Theme::light`, once with a brand
    palette (change `accent` and `background`). If your lane reports theme
    application unsupported, catch the error path and note what the platform does by
    default — that is the degradation behavior you must design for.
@@ -702,10 +697,11 @@ fn main() {
    bytes (the repository's art provider tests do) and confirm the theme changed the
    pixels.
 3. Subscribe your app to `ThemeChanged` and log transitions. On a lane without
-   `change_events`, verify your startup-time `system_theme_mode()` fallback is what
+   `change_events`, verify your startup-time `system_theme_mode` fallback is what
   keeps the app in sync.
 
-*Sources:* `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/i18n.rs`, `crates/native-gui-core/src/ui.rs` (theme/art
+*Sources:* narrative backlog refs: `B-097`;
+ `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/i18n.rs`, `crates/native-gui-core/src/ui.rs` (theme/art
 APIs), `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`,
 `examples/mock_artprov.rs`, `examples/common/csv_editor/shell.rs` (button art), `examples/mock_i18n.rs`, `docs/business/brand-guidelines.md`.
 

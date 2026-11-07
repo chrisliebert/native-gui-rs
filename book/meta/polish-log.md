@@ -1867,3 +1867,8 @@ full-catalog capture epic (`B-1181`…`B-1200`).
   prevent cross-container mutual exclusion collisions, and enforces mutual exclusion across
   `checked_states` and the browser DOM in `set_checked`.
 - Verification: `python scripts/check_book.py` (0 issues), `cargo test -p native-gui-web` (44 lib + 10 integration passed), `bash scripts/test_web_backend.sh`.
+## 2026-11-01 — sale polish PR
+
+- Voice rewrite Ch.08, 12, 17, 21, 24 (stakes openers; agendas removed; narrative backlog IDs → Sources).
+- Appendices H–J (solutions, cheat sheet, index); glossary expansion; media LFS scaffolding; EPUB/slim PDF tooling.
+

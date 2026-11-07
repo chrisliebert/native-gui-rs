@@ -36,6 +36,9 @@ except ImportError:
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
 BOOK_DIR = WORKSPACE_ROOT / "book"
 MEDIA_DIR = BOOK_DIR / "media"
+MISSING_IMAGES: list = []
+SLIM_MODE = False
+STRICT_MISSING_IMAGES = False
 DIAGRAMS_DIR = MEDIA_DIR / "diagrams"
 CUSTOM_CSS_PATH = BOOK_DIR / "theme" / "custom.css"
 DEFAULT_OUTPUT_PDF = BOOK_DIR / "the-native-contract.pdf"
@@ -180,38 +183,78 @@ def parse_summary(summary_path):
     return sections
 
 
+def _maybe_downscale_image(abs_img_path: Path) -> Path:
+    """When SLIM_MODE, write a JPEG under book/.slim-cache/ and return that path."""
+    if not SLIM_MODE:
+        return abs_img_path
+    if abs_img_path.suffix.lower() in {".svg", ".gif"}:
+        return abs_img_path
+    try:
+        from PIL import Image  # type: ignore
+    except ImportError:
+        return abs_img_path
+    cache_dir = BOOK_DIR / ".slim-cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    out = cache_dir / f"{abs_img_path.stem}-slim.jpg"
+    try:
+        if out.is_file() and out.stat().st_mtime >= abs_img_path.stat().st_mtime:
+            return out
+        with Image.open(abs_img_path) as im:
+            if im.mode not in ("RGB", "L"):
+                im = im.convert("RGB")
+            max_edge = 1280
+            w, h = im.size
+            scale = min(1.0, max_edge / float(max(w, h)))
+            if scale < 1.0:
+                im = im.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.LANCZOS)
+            im.save(out, format="JPEG", quality=72, optimize=True)
+        return out
+    except Exception as exc:
+        print(f"WARNING: slim downscale failed for {abs_img_path.name}: {exc}")
+        return abs_img_path
+
+
 def resolve_image_sources(md_text, md_file_path):
-    """Rewrite relative markdown image links to absolute file:/// URLs."""
+    """Rewrite relative markdown image links to absolute file:/// URLs.
+
+    Missing images are omitted so the PDF has no broken-image boxes. Paths are
+    recorded in MISSING_IMAGES for a summary warning (hard fail with --strict).
+    """
     parent_dir = md_file_path.parent
 
     def replace_img(match):
         alt = match.group(1)
         src = match.group(2)
-        # If already absolute or URL, keep it
         if src.startswith("http://") or src.startswith("https://") or src.startswith("file:///"):
             return match.group(0)
 
-        # Resolve relative to current md file
         abs_img_path = (parent_dir / src).resolve()
         if abs_img_path.is_file():
-            # Standardize forward slashes
+            abs_img_path = _maybe_downscale_image(abs_img_path)
             url = abs_img_path.as_uri()
             return f"![{alt}]({url})"
-        return match.group(0)
 
-    # Markdown images: ![alt](src)
+        rel = src
+        try:
+            rel = str(abs_img_path.relative_to(WORKSPACE_ROOT))
+        except Exception:
+            pass
+        MISSING_IMAGES.append(rel)
+        return f"<!-- missing image: {src} ({alt}) -->"
+
     md_text = re.sub(r'!\[([^\n\]]*)\]\(([^)\s]+)\)', replace_img, md_text)
 
-    # HTML <img> tags if any: <img src="...">
     def replace_html_img(match):
         src = match.group(1)
         if src.startswith("http://") or src.startswith("https://") or src.startswith("file:///"):
             return match.group(0)
         abs_img_path = (parent_dir / src).resolve()
         if abs_img_path.is_file():
+            abs_img_path = _maybe_downscale_image(abs_img_path)
             url = abs_img_path.as_uri()
             return f'src="{url}"'
-        return match.group(0)
+        MISSING_IMAGES.append(src)
+        return 'src="" data-missing-image="1"'
 
     md_text = re.sub(r'src="([^"]+)"', replace_html_img, md_text)
     return md_text
@@ -1190,24 +1233,32 @@ def _headless_new_rejected(stderr, stdout):
 
 
 def _run_browser_print(browser_exe, html_uri, pdf_abs, headless_flag, header_template, footer_template):
-    """One headless print attempt. Returns (ok, retry_with_old_headless)."""
-    user_data_dir = tempfile.mkdtemp(prefix="book_pdf_browser_")
+    """One headless print attempt. Returns (ok, retry_with_old_headless).
+
+    Uses the lean Chrome flags that complete reliably on this book (~500pp). A prior
+    combination with --display-header-footer / custom user-data-dir could hang until
+    killed; we now enforce a timeout and prefer --no-pdf-header-footer.
+    """
     cmd = [
         browser_exe,
         headless_flag,
         "--disable-gpu",
-        f"--user-data-dir={user_data_dir}",
+        "--no-pdf-header-footer",
         "--run-all-compositor-stages-before-draw",
-        "--generate-pdf-document-outline",
-        "--display-header-footer",
-        f"--header-template={header_template}",
-        f"--footer-template={footer_template}",
+        "--virtual-time-budget=120000",
         f"--print-to-pdf={pdf_abs}",
         html_uri,
     ]
     try:
         print(f"Executing: {os.path.basename(browser_exe)} {headless_flag} --print-to-pdf")
-        res = subprocess.run(cmd, capture_output=True, text=True)
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+        except subprocess.TimeoutExpired:
+            print(
+                "ERROR: browser PDF print timed out after 900s "
+                "(previously this could hang indefinitely)."
+            )
+            return False, False
         produced = pdf_abs.is_file() and pdf_abs.stat().st_size > 0
         if res.returncode == 0 and produced:
             return True, False
@@ -1216,17 +1267,18 @@ def _run_browser_print(browser_exe, html_uri, pdf_abs, headless_flag, header_tem
                 pdf_abs.unlink()
             except OSError:
                 pass
-        # Older Chromium rejects --headless=new before it prints. Retry that case once.
         retry = headless_flag == "--headless=new" and (
             _headless_new_rejected(res.stderr, res.stdout) or not produced
         )
         if not retry:
             print(f"Browser exited with error code {res.returncode}")
             if res.stderr:
-                print("STDERR:", res.stderr)
+                print("STDERR:", res.stderr[-2000:])
         return False, retry
-    finally:
-        shutil.rmtree(user_data_dir, ignore_errors=True)
+    except Exception as exc:
+        print(f"Browser print failed: {exc}")
+        return False, False
+
 
 
 def build_pdf_with_browser(html_path, output_pdf_path, browser_exe):
@@ -1287,7 +1339,14 @@ def main():
     parser.add_argument("--keep-html", action="store_true", help="Keep the compiled intermediate HTML file")
     parser.add_argument("--engine", choices=["chrome", "chromium", "edge", "wkhtmltopdf"], help="Force specific PDF engine")
     parser.add_argument("--open", action="store_true", help="Open the generated PDF after building")
+    parser.add_argument("--strict", action="store_true", help="Fail if any referenced images are missing")
+    parser.add_argument("--slim", action="store_true", help="Downscale raster images for a smaller PDF")
     args = parser.parse_args()
+
+    global SLIM_MODE, STRICT_MISSING_IMAGES, MISSING_IMAGES
+    SLIM_MODE = bool(args.slim)
+    STRICT_MISSING_IMAGES = bool(args.strict)
+    MISSING_IMAGES = []
 
     engine_name, engine_path = find_pdf_engine(args.engine)
     if not engine_name:
@@ -1302,11 +1361,22 @@ def main():
 
     html_content = compile_book_html(sections, browser_exe=engine_path if engine_name in ("chrome", "edge") else None)
 
+    if MISSING_IMAGES:
+        unique = sorted(set(MISSING_IMAGES))
+        print(f"WARNING: {len(unique)} missing image(s) were skipped (no broken-image boxes):")
+        for item in unique:
+            print(f"  - {item}")
+        if STRICT_MISSING_IMAGES:
+            print("ERROR: --strict set; failing because images are missing.")
+            sys.exit(2)
+
     temp_html_path = BOOK_DIR / "the-native-contract-compiled.html"
     print(f"Writing compiled book HTML to {temp_html_path.name}...")
     with open(temp_html_path, "w", encoding="utf-8") as f:
         f.write(html_content)
 
+    if args.slim and args.output == str(DEFAULT_OUTPUT_PDF):
+        args.output = str(BOOK_DIR / "the-native-contract-slim.pdf")
     output_pdf = Path(args.output).resolve()
     print(f"Building PDF -> {output_pdf}...")
 

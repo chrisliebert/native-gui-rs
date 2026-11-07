@@ -2,27 +2,25 @@
 
 ![Chapter 17 Illustration](../media/ch17-1792464091029-1e92fd38.jpg)
 
-> **What She Left on the Platform**  
+> **What She Left on the Platform** 
 > *As the midnight steam locomotive #17 rolls into the snow-dusted depot under a cracked station clock, a traveler prepares to board the heavy iron engine. In her hand is a satchel packed with essentials, while discarded drafts and crumpled notes scatter across the platform behind her. On the boards, her shadow waves a fond farewell to the familiar terminal.*
 >
-> **The Engineering Reality**  
+> **The Engineering Reality** 
 > Chapter 17 marks the architectural turning point of the book: transitioning from high-level application code down to the iron machinery of the `Backend` trait contract. Application logic stays cleanly on the platform, while the low-level trait implementations bridge into the platform's native windowing subsystem with strict, unsafe-isolated guarantees.
 
-This is the chapter the book is named for. The `Backend` trait in `crates/native-gui-core/src/ui.rs` is the
-complete list of promises a platform makes to every application built on this
-library — and, read in reverse, the complete checklist for anyone implementing a new
-lane. This chapter walks the trait method-group by method-group, states the rules
-that govern its evolution, and shows the two traits you actually implement if you
-are writing a backend from scratch.
+You are reading the chapter the book is named for. The `Backend` trait in
+`crates/native-gui-core/src/ui.rs` is the full list of promises a platform makes to every
+app on this library — and, read in reverse, the checklist you walk when you implement a
+new lane. Miss a default-body flavor and you ship silent no-ops; miss a guard and you
+corrupt widget state across kinds.
 
-**In this chapter:**
+You will walk the method groups (construction, setters, content, lifecycle, menus,
+dialogs, clipboard, focus/theme/a11y, canvases, events, tasks), learn the three default
+implementation flavors, internalize the shared guard rules, and sketch a minimal backend
+that can turn tests green before you touch Win32, GTK, or AppKit.
 
-- Why the contract is a trait, and what "complete" means here.
-- The method groups: construction, setters, content, lifecycle, menus, dialogs,
-  clipboard, focus/theme/a11y, canvases, event delivery, tasks.
-- Default implementations: the three flavors, with examples.
-- The guard rules every method shares.
-- A minimal backend, from empty impl to green tests.
+<!-- ANECDOTE: Chris, add a real story about a backend method that returned Ok() while doing nothing, and how Mock or a contract test caught it -->
+
 
 ## Why a trait, and why this long
 
@@ -66,11 +64,11 @@ The contract stays available when you disable default features. Optional
 modules gate their own APIs; native implementations do not automatically gain
 support because vocabulary exists. CAP-008 window options, CAP-009 MIME drag
 sessions and CAP-010 timers currently have shared validation and Mock behavior,
-with native capability flags false (B-1046/B-1047/B-1049). Typed refusals are part
+with native capability flags false (). Typed refusals are part
 of the seam, not a substitute for implementing the native phases.
 
 The RGBA resource provider adds capability, load and release methods; motion
-adds a capability query (B-1048/B-1050). `Ui` derives Mock motion progress from
+adds a capability query (). `Ui` derives Mock motion progress from
 widget-scoped timer events instead of adding a second event loop. Native
 resource and motion capability flags remain false, with `image_resource_rgba`
 and `ui_motion` refusals. Allocating pixels does not implement drag previews
@@ -160,14 +158,14 @@ receive duplicate positional margins.
 Every method repeats the kind guard `Ui` already applied (defense in depth) and
 returns `GuiError::UnsupportedWidget("<op>")` for kinds that cannot honor it. That
 repeated guard is a lookup in the shared `WidgetProperty` applicability table
-(B-380, Chapter 5) rather than a per-backend `matches!` list, so the model contract
+(Chapter 5) rather than a per-backend `matches!` list, so the model contract
 and the backends cannot drift apart; every desktop lane (Mock, Win32, Cocoa, and
 GTK) derives from the table today. A method that
 *cannot exist* on a lane yet — like a folder picker or an image fit mode — takes a
 **capability-refusing default**, discussed below.
 
 Beyond the per-call guards, the shared core gives the string setters
-**transactional semantics** (B-1159, B-1160): `Ui::set_text`,
+**transactional semantics** (): `Ui::set_text`,
 `Ui::set_placeholder_text`, `Ui::set_tab_items`, `Ui::set_image_source`,
 `Ui::set_tooltip`, `Ui::set_accessible_name`, and `Ui::set_accessible_description`
 capture the previous `WidgetSpec` value and restore it when the backend call
@@ -230,7 +228,7 @@ families (`MenuId`, `MenuItemId`) cross the seam as-is. `add_submenu` receives a
 `slot_id: MenuItemId` specifying the exact menu item slot hosting the submenu,
 ensuring stable ordering, insertion, and relabeling across all backends. The
 context-menu attachment is the same menu machinery pointed at a widget (Chapter 10).
-Item enablement is a capability-refusing default (`B-306`) so a lane cannot pretend
+Item enablement is a capability-refusing default so a lane cannot pretend
 it greyed something out.
 
 ### 5. Dialogs, clipboard, data directories
@@ -266,7 +264,7 @@ fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIc
 ```
 
 This group encodes the chapter's deepest convention: **queries answer directly;
-setters refuse loudly.** `theme_capabilities()` returning `none()` is a truthful
+setters refuse loudly.** `theme_capabilities` returning `none` is a truthful
 answer about the lane; `set_theme` failing with `UnsupportedCapability` is the
 truthful response to a request the lane cannot fulfill. Neither is ever a silent
 success.
@@ -286,9 +284,9 @@ variant per native surface kind plus Mock's token. The `MetalCanvas` handle is
 a struct instead of an enum — `NSView`, `CAMetalLayer`, and `MTLDevice`
 pointers — because the surface is Cocoa-only (Chapter 21).
 
-Display and monitor metrics ride the same group: `display_capabilities()`,
-`displays()`, and `primary_display()` (CAP-005) report monitor work areas and scale
-factors — Win32 with runtime evidence, GTK/Cocoa lanes tracked as `B-383`.
+Display and monitor metrics ride the same group: `display_capabilities`,
+`displays`, and `primary_display` (CAP-005) report monitor work areas and scale
+factors — Win32 with runtime evidence, GTK/Cocoa lanes tracked as.
 
 ### 8. Events and tasks
 
@@ -320,14 +318,14 @@ not a lie.
 > invokes the application update function, updates CSS layout properties, and
 > cooperatively yields control back to the browser turn. A terminal lane faces the
 > other extreme — no operating-system message pump at all — and would drive the same
-> queue from its own input loop; that lane is in development (`B-1183`, Chapter 41).
+> queue from its own input loop; that lane is in development (Chapter 41).
 
 > **Host services are a different seam (`HOST-001`).**
 > A browser deployment can run entirely in the page or against a BFF/MCP service
 > layer. That choice must not become a `Backend` implementation: `Backend` is
 > synchronous and owns DOM handles, while MCP is an asynchronous tool protocol.
-> `native-gui-host` provides an optional `AppHost` seam (`capabilities()` plus
-> `invoke()`) with local, mock, and page-injected implementations;
+> `native-gui-host` provides an optional `AppHost` seam (`capabilities` plus
+> `invoke`) with local, mock, and page-injected implementations;
 > `native-gui-web` exposes the browser bridge behind the opt-in `host` feature, so
 > `run_web` and standalone apps pay nothing for it. Event handlers start host calls
 > and return; results become `HostCommand`s applied by the runner on a later tick,
@@ -341,7 +339,7 @@ The lane's `widget_scale_factor(widget_id)` defaults to `1.0`; if its pointer
 coordinates are physical pixels, the lane reports the applicable scale and `Ui`
 divides by `max(scale, 1.0)` to return logical 96-DPI coordinates. Keep the
 default for logical input. This shared rule does not establish that every native
-lane reports its scale correctly; B-1020 tracks that conformance audit.
+lane reports its scale correctlythe backlog tracks that conformance audit.
 
 ## The three flavors of defaults
 
@@ -473,6 +471,8 @@ second, manually numbered list in the book.
 
 ## Summary
 
+You now hold the contract as a checklist, not a slogan:
+
 - The `Backend` trait is the complete, static list of what a platform can do; the
   shared model is platform-free because nothing escapes through a side door.
 - Seventeen method groups have a mechanically checked inventory on the trait;
@@ -495,7 +495,8 @@ second, manually numbered list in the book.
    variants on a toolkit of your choice. Then compare against the GTK mapping table
    in the `add-widget` skill and count what you forgot.
 
-*Sources:* `crates/native-gui-core/src/ui.rs` (`pub trait Backend`), `crates/native-gui-core/src/error.rs`,
+*Sources:* narrative backlog refs: `B-1020`, `B-1046`, `B-1047`, `B-1048`, `B-1049`, `B-1050`, `B-1159`, `B-1160`, `B-1183`, `B-306`, `B-380`, `B-383`;
+ `crates/native-gui-core/src/ui.rs` (`pub trait Backend`), `crates/native-gui-core/src/error.rs`,
 `crates/native-gui-core/src/windowing.rs`, `crates/native-gui-core/src/drag.rs`, `crates/native-gui-core/src/timer.rs`,
 `crates/native-gui-web/src/lib.rs` (cooperative `run_web` event loop and `WebBackend`),
 `docs/guides/backend-development.md`, `docs/roadmaps/widget-expansion-roadmap.md`.

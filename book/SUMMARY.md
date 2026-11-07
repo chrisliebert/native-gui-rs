@@ -78,3 +78,6 @@
 - [Appendix E: Further Reading and Source Map](appendices/ap-e-further-reading.md)
 - [Appendix F: How This Book Is Maintained](appendices/ap-f-book-maintenance.md)
 - [Appendix G: Complete Screenshot Atlas](appendices/ap-g-screenshot-atlas.md)
+- [Appendix H: Try it Solutions](appendices/ap-h-try-it-solutions.md)
+- [Appendix I: Quick-Reference Cheat Sheet](appendices/ap-i-cheat-sheet.md)
+- [Appendix J: Index](appendices/ap-j-index.md)

@@ -1472,7 +1472,11 @@ pub enum RowOp {
     /// Removes the row at `index`.
     Remove { index: usize, key: RowKey },
     /// Moves a row from `from_index` to `to_index`.
-    Move { from_index: usize, to_index: usize, key: RowKey },
+    Move {
+        from_index: usize,
+        to_index: usize,
+        key: RowKey,
+    },
     /// Reorders all rows according to the specified permutation of original indices.
     Reorder { order: Vec<usize> },
 }
@@ -1616,7 +1620,11 @@ pub fn apply_row_ops_to_rows(rows: &mut Vec<RowSet>, ops: &[RowOp]) {
                     rows.remove(*index);
                 }
             }
-            RowOp::Move { from_index, to_index, .. } => {
+            RowOp::Move {
+                from_index,
+                to_index,
+                ..
+            } => {
                 if *from_index < rows.len() {
                     let r = rows.remove(*from_index);
                     let to = (*to_index).min(rows.len());
@@ -1659,7 +1667,11 @@ pub fn apply_row_ops_to_cells(cells: &mut Vec<Vec<String>>, ops: &[RowOp]) {
                     cells.remove(*index);
                 }
             }
-            RowOp::Move { from_index, to_index, .. } => {
+            RowOp::Move {
+                from_index,
+                to_index,
+                ..
+            } => {
                 if *from_index < cells.len() {
                     let c = cells.remove(*from_index);
                     let to = (*to_index).min(cells.len());
@@ -1702,7 +1714,11 @@ pub fn apply_row_ops_to_items(items: &mut Vec<String>, ops: &[RowOp]) {
                     items.remove(*index);
                 }
             }
-            RowOp::Move { from_index, to_index, .. } => {
+            RowOp::Move {
+                from_index,
+                to_index,
+                ..
+            } => {
                 if *from_index < items.len() {
                     let item = items.remove(*from_index);
                     let to = (*to_index).min(items.len());
@@ -4104,7 +4120,11 @@ mod tests {
         let ops = diff_row_ops(&base, &moved, &delta).expect("single move should yield ops");
         assert_eq!(ops.len(), 1);
         match &ops[0] {
-            RowOp::Move { from_index, to_index, key } => {
+            RowOp::Move {
+                from_index,
+                to_index,
+                key,
+            } => {
                 assert_eq!(*from_index, 0);
                 assert_eq!(*to_index, 2);
                 assert_eq!(key.0, 1);
@@ -4116,13 +4136,22 @@ mod tests {
         assert_eq!(rows, moved);
 
         // Test cell and item mutators
-        let mut cells = vec![vec!["a".to_owned(), "b".to_owned()], vec!["c".to_owned(), "d".to_owned()]];
-        let op = RowOp::Update { index: 0, row: RowSet::new(1, &["new_a", "new_b"]) };
+        let mut cells = vec![
+            vec!["a".to_owned(), "b".to_owned()],
+            vec!["c".to_owned(), "d".to_owned()],
+        ];
+        let op = RowOp::Update {
+            index: 0,
+            row: RowSet::new(1, &["new_a", "new_b"]),
+        };
         apply_row_ops_to_cells(&mut cells, &[op]);
         assert_eq!(cells[0], vec!["new_a", "new_b"]);
 
         let mut items = vec!["item1".to_owned(), "item2".to_owned()];
-        let op_item = RowOp::Insert { index: 1, row: RowSet::new(10, &["inserted"]) };
+        let op_item = RowOp::Insert {
+            index: 1,
+            row: RowSet::new(10, &["inserted"]),
+        };
         apply_row_ops_to_items(&mut items, &[op_item]);
         assert_eq!(items, vec!["item1", "inserted", "item2"]);
     }

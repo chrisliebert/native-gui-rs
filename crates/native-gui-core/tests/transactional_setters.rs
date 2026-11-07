@@ -114,7 +114,8 @@ impl Backend for RefusingBackend {
         shortcut: Option<&str>,
     ) -> GuiResult<()> {
         self.check("create_menu_item")?;
-        self.inner.create_menu_item(menu_id, item_id, text, shortcut)
+        self.inner
+            .create_menu_item(menu_id, item_id, text, shortcut)
     }
 
     fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
@@ -149,7 +150,8 @@ impl Backend for RefusingBackend {
         notification: AccessibleNotification,
     ) -> GuiResult<()> {
         self.check("post_accessible_notification")?;
-        self.inner.post_accessible_notification(widget_id, notification)
+        self.inner
+            .post_accessible_notification(widget_id, notification)
     }
 
     fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
@@ -228,7 +230,8 @@ impl Backend for RefusingBackend {
         max_date: Option<CalendarDate>,
     ) -> GuiResult<()> {
         self.check("set_calendar_bounds")?;
-        self.inner.set_calendar_bounds(widget_id, min_date, max_date)
+        self.inner
+            .set_calendar_bounds(widget_id, min_date, max_date)
     }
 
     fn set_calendar_first_day_of_week(
@@ -237,7 +240,8 @@ impl Backend for RefusingBackend {
         first_day: CalendarFirstDayOfWeek,
     ) -> GuiResult<()> {
         self.check("set_calendar_first_day_of_week")?;
-        self.inner.set_calendar_first_day_of_week(widget_id, first_day)
+        self.inner
+            .set_calendar_first_day_of_week(widget_id, first_day)
     }
 
     fn set_calendar_selection_mode(
@@ -318,7 +322,8 @@ impl Backend for RefusingBackend {
         horizontal: bool,
     ) -> GuiResult<()> {
         self.check("set_container_scroll")?;
-        self.inner.set_container_scroll(widget_id, vertical, horizontal)
+        self.inner
+            .set_container_scroll(widget_id, vertical, horizontal)
     }
 
     fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
@@ -371,7 +376,8 @@ impl Backend for RefusingBackend {
         description: &str,
     ) -> GuiResult<()> {
         self.check("set_accessible_description")?;
-        self.inner.set_accessible_description(widget_id, description)
+        self.inner
+            .set_accessible_description(widget_id, description)
     }
 
     fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
@@ -408,17 +414,16 @@ impl Backend for RefusingBackend {
         self.inner.set_color_dialog_data(widget_id, data)
     }
 
-    fn set_font_dialog_data(&mut self, widget_id: WidgetId, data: &FontDialogData) -> GuiResult<()> {
+    fn set_font_dialog_data(
+        &mut self,
+        widget_id: WidgetId,
+        data: &FontDialogData,
+    ) -> GuiResult<()> {
         self.check("set_font_dialog_data")?;
         self.inner.set_font_dialog_data(widget_id, data)
     }
 
-    fn set_row_drag(
-        &mut self,
-        widget_id: WidgetId,
-        source: bool,
-        target: bool,
-    ) -> GuiResult<()> {
+    fn set_row_drag(&mut self, widget_id: WidgetId, source: bool, target: bool) -> GuiResult<()> {
         self.check("set_row_drag")?;
         self.inner.set_row_drag(widget_id, source, target)
     }
@@ -499,11 +504,7 @@ impl Backend for RefusingBackend {
         self.inner.draw_demo_cube(widget_id)
     }
 
-    fn set_canvas_scene(
-        &mut self,
-        widget_id: WidgetId,
-        scene: &CanvasScene,
-    ) -> GuiResult<()> {
+    fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()> {
         self.check("set_canvas_scene")?;
         self.inner.set_canvas_scene(widget_id, scene)
     }
@@ -550,13 +551,21 @@ impl Backend for RefusingBackend {
 #[test]
 fn test_tx_set_text() {
     let mut ui = Ui::new(RefusingBackend::default());
-    let id = ui.create(WidgetKind::TextInput, Some("initial text")).unwrap();
-    assert_eq!(ui.widget(id).unwrap().text, Some("initial text".to_string()));
+    let id = ui
+        .create(WidgetKind::TextInput, Some("initial text"))
+        .unwrap();
+    assert_eq!(
+        ui.widget(id).unwrap().text,
+        Some("initial text".to_string())
+    );
 
     ui.backend_mut().refuse("set_text");
     let res = ui.set_text(id, "mutated text");
     assert!(res.is_err());
-    assert_eq!(ui.widget(id).unwrap().text, Some("initial text".to_string()));
+    assert_eq!(
+        ui.widget(id).unwrap().text,
+        Some("initial text".to_string())
+    );
 }
 
 #[test]
@@ -581,7 +590,9 @@ fn test_tx_set_placeholder_text() {
 #[test]
 fn test_tx_set_text_selection() {
     let mut ui = Ui::new(RefusingBackend::default());
-    let id = ui.create(WidgetKind::TextInput, Some("0123456789")).unwrap();
+    let id = ui
+        .create(WidgetKind::TextInput, Some("0123456789"))
+        .unwrap();
     ui.set_text_selection(id, 1, 3).unwrap();
     assert_eq!(ui.widget(id).unwrap().text_selection, Some((1, 3)));
 
@@ -1225,7 +1236,8 @@ fn test_tx_set_rows_keyed_apply_row_delta_failure_rolls_back_cleanly() {
         native_gui_core::RowSet::new(1, &["A1", "B1"]),
         native_gui_core::RowSet::new(2, &["A2", "B2"]),
     ];
-    ui.set_rows_keyed(grid, &initial_rows).expect("initial rows set");
+    ui.set_rows_keyed(grid, &initial_rows)
+        .expect("initial rows set");
 
     let updated_rows = vec![
         native_gui_core::RowSet::new(1, &["A1_modified", "B1"]),
