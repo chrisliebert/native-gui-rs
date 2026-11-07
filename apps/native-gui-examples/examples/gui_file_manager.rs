@@ -55,7 +55,7 @@ use std::time::Duration;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
-    IconRole, RowSet, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec, ToolbarItem, TreeItem, Ui,
+    Color, IconRole, RowSet, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec, ToolbarItem, TreeItem, Ui,
     UiEvent, UiProxy, WidgetId, WidgetKind,
 };
 
@@ -697,6 +697,9 @@ fn rebuild_breadcrumbs<B: native_gui::Backend>(
                 .to_owned()
         };
         if let Ok(button) = ui.create(WidgetKind::Button, Some(&label)) {
+            // Give adequate width/allocation and vertical height so breadcrumbs are not clipped (B-1360)
+            let min_width = (label.len() as i32 * 9 + 32).max(64);
+            let _ = ui.set_min_size(button, min_width, 32);
             let _ = ui.attach(crumb_bar, button);
             crumbs.push((button, target.clone()));
         }
@@ -1045,6 +1048,26 @@ fn main() {
     // theme at startup and take their shell spacing from the theme scale, so
     // one composition reads natively on every backend and stays reproducible
     // for captures.
+    // On Windows, the Win32 common controls toolbar renders button captions with
+    // standard system button text (COLOR_BTNTEXT / black). To ensure readable
+    // contrast in dark/themed modes or standard high-contrast text (B-1360,
+    // GALLERY-059):
+    // 1. On Windows, adopt Light mode (or high-contrast if system-enabled)
+    //    so toolbar captions and matching icons render with crisp high contrast.
+    // 2. Explicitly style the toolbar row container with a high-contrast native
+    //    surface background so captions remain legible in any theme mode.
+    #[cfg(target_os = "windows")]
+    {
+        if ui.system_high_contrast() {
+            let _ = ui.set_theme(native_gui::Theme::high_contrast(
+                native_gui::HighContrastPreset::BlackOnWhite,
+            ));
+        } else {
+            ui.set_theme_mode(ThemeMode::Light)
+                .expect("apply light theme for Windows toolbar contrast");
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
     ui.set_theme_mode(ThemeMode::Dark)
         .expect("apply dark theme");
     let spacing = ui.theme().spacing;
@@ -1106,7 +1129,7 @@ fn main() {
                 Container::horizontal()
                     .bind_id(&mut crumb_bar)
                     .gap(spacing.sm as f32, 0.0)
-                    .min_height(28.0),
+                    .min_height(34.0),
             )
             .child(
                 Container::horizontal()
@@ -1189,6 +1212,13 @@ fn main() {
     ui.attach(toolbar_row, path_input).expect("reattach path");
     ui.attach(toolbar_row, filter_input)
         .expect("reattach filter");
+
+    #[cfg(target_os = "windows")]
+    {
+        // Explicitly set the toolbar row background to a high-contrast surface
+        // so toolbar button captions stay readable in any theme mode (B-1360).
+        let _ = ui.set_background_color(toolbar_row, Color::rgb(240, 242, 245));
+    }
 
     ui.hide(search_banner).expect("banner starts hidden");
     ui.hide(progress).expect("progress starts hidden (FS-319)");

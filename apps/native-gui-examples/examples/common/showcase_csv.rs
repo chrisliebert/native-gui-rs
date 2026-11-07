@@ -250,3 +250,56 @@ amount, close date, and owner. Company names contain quoted commas, and three bl
         twins: Vec::new(),
     }
 }
+
+/// Returns the widget IDs for the top import and navigation controls (B-1357).
+#[allow(dead_code)]
+pub fn top_import_nav_controls(app: &CsvEditorApp) -> [native_gui::WidgetId; 4] {
+    let ids = ids(app);
+    [ids.open, ids.confirm_import, ids.previous, ids.next]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use native_gui::app::App;
+    use native_gui::backend::mock::MockBackend;
+    use native_gui::Ui;
+
+    #[test]
+    fn open_preview_step_keeps_top_import_navigation_controls_laid_out_and_visible_b_1357() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        app.build(&mut ui).expect("build workbench");
+
+        // Replay open-preview step
+        let tour = tour();
+        let step = tour.step("open-preview").expect("open-preview step");
+        let inputs = (step.script)(&app);
+        crate::showcase::replay_inputs(&mut app, &mut ui, inputs, |app, ui, event| {
+            app.update(ui, event).map(|_| ())
+        })
+        .expect("replay inputs");
+        ui.compute_layout_if_dirty();
+
+        let [open_id, confirm_id, prev_id, next_id] = top_import_nav_controls(&app);
+
+        // Ensure top import/navigation controls remain properly laid out and visible
+        for (name, id) in [
+            ("open", open_id),
+            ("confirm_import", confirm_id),
+            ("previous", prev_id),
+            ("next", next_id),
+        ] {
+            assert!(
+                ui.is_visible(id),
+                "top control '{name}' must remain visible during open-preview"
+            );
+            let spec = ui.widget(id).unwrap_or_else(|| panic!("widget '{name}' must exist"));
+            let (w, h) = spec.size.unwrap_or_else(|| panic!("widget '{name}' must have size"));
+            assert!(
+                w >= 100 && h >= 24,
+                "top control '{name}' size ({w}, {h}) must remain properly laid out during open-preview"
+            );
+        }
+    }
+}

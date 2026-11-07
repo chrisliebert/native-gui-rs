@@ -86,6 +86,7 @@ impl GridViewport {
 
     /// Materializes only the bounded visible rows and columns into grid strings,
     /// strictly avoiding unbounded memory allocation or native widget creation.
+    /// Cells exceeding the readable column capacity truncate cleanly with an ellipsis (`…`).
     pub fn materialize_rows(&self, records: &[CsvRecord], num_columns: usize) -> Vec<Vec<String>> {
         let width = num_columns.min(self.max_columns);
         let count = records.len().min(self.page_size);
@@ -93,11 +94,35 @@ impl GridViewport {
         for record in records.iter().take(count) {
             let mut row = Vec::with_capacity(width);
             for col in 0..width {
-                row.push(record.cell(col).unwrap_or("").to_owned());
+                let cell_val = record.cell(col).unwrap_or("");
+                row.push(Self::truncate_cell_ellipsis(cell_val, col));
             }
             rows.push(row);
         }
         rows
+    }
+
+    /// Truncates a table cell cleanly with an ellipsis (`…`) if its character length
+    /// exceeds the readable limit for that column.
+    pub fn truncate_cell_ellipsis(val: &str, col: usize) -> String {
+        let max_chars = match col {
+            0 => 12, // deal_id (e.g. D-2401)
+            1 => 26, // company (e.g. Globex Corporation)
+            2 => 20, // contact (e.g. Diego Eriksen)
+            3 => 18, // country (e.g. United States)
+            4 => 16, // stage (e.g. Negotiation)
+            5 => 14, // amount (e.g. 20250.00)
+            6 => 14, // date (e.g. 2026-02-26)
+            7 => 18, // owner (e.g. M. Okafor)
+            _ => 24,
+        };
+        if val.chars().count() > max_chars && max_chars > 3 {
+            let mut s: String = val.chars().take(max_chars - 1).collect();
+            s.push('…');
+            s
+        } else {
+            val.to_owned()
+        }
     }
 }
 
@@ -515,9 +540,11 @@ impl CsvEditorApp {
             return Ok(());
         };
         let has_header = self.viewport.page_start == 0
-            && self.document.as_ref().is_some_and(|document| {
+            && (self.document.as_ref().is_some_and(|document| {
                 document.header_mode() == super::parser::HeaderMode::Present
-            });
+            }) || self.proposal.as_ref().is_some_and(|proposal| {
+                proposal.header == super::parser::HeaderMode::Present
+            }));
         let width = self.document.as_ref().map_or_else(
             || self.visible.iter().map(CsvRecord::width).max().unwrap_or(0),
             |document| document.width_stats().max,
@@ -1021,7 +1048,9 @@ impl<B: Backend> App<B> for CsvEditorApp {
             status: WidgetId(0),
         };
         let mut status = Label::new(self.status_text()).bind_id(&mut ids.status);
-        status.style.size.height = native_gui::layout::Dimension::Length(24.0);
+        status.style.size.height = native_gui::layout::Dimension::Length(28.0);
+        status.style.min_size.height = native_gui::layout::Dimension::Length(28.0);
+        status.style.flex_shrink = 0.0;
         let mut root = Window::new("CSV Workbench")
             .size(1040.0, 720.0)
             .bind_id(&mut ids.window)
@@ -1035,6 +1064,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                             .gap(8.0, 0.0)
                             .flex_wrap(native_gui::layout::FlexWrap::Wrap)
                             .min_height(34.0)
+                            .flex_shrink(0.0)
                             .child(
                                 FileChooserDialog::new("Open CSV…")
                                     .size(150.0, 34.0)
@@ -1042,17 +1072,17 @@ impl<B: Backend> App<B> for CsvEditorApp {
                             )
                             .child(
                                 DeclarativeButton::new("Confirm import")
-                                    .size(150.0, 34.0)
+                                    .size(170.0, 34.0)
                                     .bind_id(&mut ids.confirm_import),
                             )
                             .child(
                                 DeclarativeButton::new("Previous page")
-                                    .size(125.0, 34.0)
+                                    .size(155.0, 34.0)
                                     .bind_id(&mut ids.previous),
                             )
                             .child(
                                 DeclarativeButton::new("Next / index")
-                                    .size(140.0, 34.0)
+                                    .size(155.0, 34.0)
                                     .bind_id(&mut ids.next),
                             ),
                     )
@@ -1061,6 +1091,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                             .gap(8.0, 0.0)
                             .flex_wrap(native_gui::layout::FlexWrap::Wrap)
                             .min_height(32.0)
+                            .flex_shrink(0.0)
                             .child(
                                 TextInput::new("")
                                     .flex_grow(1.0)
@@ -1069,27 +1100,27 @@ impl<B: Backend> App<B> for CsvEditorApp {
                             )
                             .child(
                                 DeclarativeButton::new("Filter")
-                                    .size(75.0, 32.0)
+                                    .size(85.0, 32.0)
                                     .bind_id(&mut ids.filter_button),
                             )
                             .child(
                                 DeclarativeButton::new("Reset view")
-                                    .size(95.0, 32.0)
+                                    .size(120.0, 32.0)
                                     .bind_id(&mut ids.reset_view),
                             )
                             .child(
                                 DeclarativeButton::new("Sort col")
-                                    .size(85.0, 32.0)
+                                    .size(115.0, 32.0)
                                     .bind_id(&mut ids.sort_button),
                             )
                             .child(
                                 DeclarativeButton::new("Validate")
-                                    .size(85.0, 32.0)
+                                    .size(115.0, 32.0)
                                     .bind_id(&mut ids.validate_button),
                             )
                             .child(
                                 FileChooserDialog::new("Export visible…")
-                                    .size(150.0, 32.0)
+                                    .size(165.0, 32.0)
                                     .bind_id(&mut ids.export_button),
                             ),
                     )
@@ -1103,6 +1134,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
                             .gap(8.0, 0.0)
                             .flex_wrap(native_gui::layout::FlexWrap::Wrap)
                             .min_height(32.0)
+                            .flex_shrink(0.0)
                             .child(
                                 TextInput::new("")
                                     .flex_grow(1.0)
@@ -1111,34 +1143,34 @@ impl<B: Backend> App<B> for CsvEditorApp {
                             )
                             .child(
                                 DeclarativeButton::new("Apply cell")
-                                    .size(105.0, 32.0)
+                                    .size(120.0, 32.0)
                                     .bind_id(&mut ids.apply),
                             )
                             .child(
                                 DeclarativeButton::new("Undo")
-                                    .size(70.0, 32.0)
+                                    .size(90.0, 32.0)
                                     .bind_id(&mut ids.undo),
                             )
                             .child(
                                 DeclarativeButton::new("Redo")
-                                    .size(70.0, 32.0)
+                                    .size(90.0, 32.0)
                                     .bind_id(&mut ids.redo),
                             )
                             .child(
                                 DeclarativeButton::new("Copy")
-                                    .size(70.0, 32.0)
+                                    .size(90.0, 32.0)
                                     .bind_id(&mut ids.copy),
                             )
                             .child(
                                 DeclarativeButton::new("Paste")
-                                    .size(70.0, 32.0)
+                                    .size(90.0, 32.0)
                                     .bind_id(&mut ids.paste),
                             ),
                     )
                     .child(status),
             );
         let window = ui.render(&mut root)?;
-        ui.set_min_size(window, 700, 520)?;
+        ui.set_min_size(window, 960, 600)?;
         ui.set_layout_root(window)?;
         ui.compute_layout(window, 1040.0, 720.0)?;
         // A lane without close interception (TUI/Web) degrades to a direct
@@ -1168,13 +1200,27 @@ impl<B: Backend> App<B> for CsvEditorApp {
             }
         }
         ui.set_data_grid_model(ids.grid, Box::new(CsvGridModel::default()))?;
-        self.metrics_note = match ui.set_data_grid_col_width(ids.grid, 0, 260) {
-            Ok(()) => None,
-            Err(GuiError::UnsupportedCapability(_)) => {
-                Some("column widths use backend defaults".to_owned())
+        const STANDARD_COL_WIDTHS: [(usize, i32); 8] = [
+            (0, 90),
+            (1, 180),
+            (2, 135),
+            (3, 125),
+            (4, 115),
+            (5, 100),
+            (6, 105),
+            (7, 120),
+        ];
+        self.metrics_note = None;
+        for (col, w) in STANDARD_COL_WIDTHS {
+            match ui.set_data_grid_col_width(ids.grid, col, w) {
+                Ok(()) => {}
+                Err(GuiError::UnsupportedCapability(_)) => {
+                    self.metrics_note = Some("column widths use backend defaults".to_owned());
+                    break;
+                }
+                Err(error) => return Err(error),
             }
-            Err(error) => return Err(error),
-        };
+        }
         self.ids = Some(ids);
         ui.show(window)?;
         Ok(window)
@@ -1784,5 +1830,72 @@ mod tests {
             4,
             "grid highlight remains 4 cells when viewing records 1..2"
         );
+    }
+
+    #[test]
+    fn cell_truncation_with_clean_ellipsis() {
+        // Cells within limit retain their complete text
+        assert_eq!(
+            GridViewport::truncate_cell_ellipsis("Globex Corporation", 1),
+            "Globex Corporation"
+        );
+        assert_eq!(
+            GridViewport::truncate_cell_ellipsis("D-2401", 0),
+            "D-2401"
+        );
+        // Overly long cells truncate cleanly with an ellipsis
+        let long_company = "A Very Long International Mega Corporation That Overflows";
+        let truncated = GridViewport::truncate_cell_ellipsis(long_company, 1);
+        assert!(
+            truncated.ends_with('…'),
+            "long cell must end with an ellipsis: {truncated}"
+        );
+        assert!(
+            truncated.chars().count() <= 26,
+            "truncated cell must fit within column character limit: {truncated}"
+        );
+    }
+
+    #[test]
+    fn toolbar_controls_and_status_sufficient_geometry_b_1353() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        let window = app.build(&mut ui).unwrap();
+        let ids = app.widget_ids().unwrap();
+
+        // Window size and min_size
+        assert_eq!(ui.widget(window).and_then(|spec| spec.size), Some((1040, 720)));
+        assert_eq!(ui.backend().min_sizes.get(&window).copied(), Some((960, 600)));
+
+        // Status label height
+        let status_spec = ui.widget(ids.status).expect("status widget");
+        assert!(status_spec.size.map_or(false, |(_, h)| h >= 28));
+
+        // Toolbar button sizes preventing Windows clipping
+        let check_min = |id, min_w, min_h, name| {
+            let spec = ui.widget(id).unwrap_or_else(|| panic!("{name} widget missing"));
+            let (w, h) = spec.size.unwrap_or_else(|| panic!("{name} size missing"));
+            assert!(
+                w >= min_w,
+                "{name} width {w} is below minimum {min_w} needed to avoid Windows clipping"
+            );
+            assert!(
+                h >= min_h,
+                "{name} height {h} is below minimum {min_h}"
+            );
+        };
+
+        check_min(ids.confirm_import, 160, 32, "Confirm import");
+        check_min(ids.previous, 150, 32, "Previous page");
+        check_min(ids.next, 150, 32, "Next / index");
+        check_min(ids.reset_view, 115, 30, "Reset view");
+        check_min(ids.sort_button, 110, 30, "Sort col");
+        check_min(ids.validate_button, 110, 30, "Validate");
+        check_min(ids.export_button, 160, 30, "Export visible…");
+        check_min(ids.apply, 115, 30, "Apply cell");
+        check_min(ids.undo, 85, 30, "Undo");
+        check_min(ids.redo, 85, 30, "Redo");
+        check_min(ids.copy, 85, 30, "Copy");
+        check_min(ids.paste, 85, 30, "Paste");
     }
 }
