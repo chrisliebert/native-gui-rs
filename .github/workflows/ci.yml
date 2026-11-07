@@ -34,6 +34,10 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Hosted runners (especially gtk-ubuntu) run out of disk when gtk4
+  # crates emit full debuginfo. Tests do not need symbols.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
   test:
