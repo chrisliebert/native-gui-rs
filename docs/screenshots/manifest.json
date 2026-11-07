@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-10-31T21:01:12.326173+00:00",
+  "last_updated": "2026-11-07T19:42:41.228638+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -450,7 +450,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_drawing_board.png",
-          "size_bytes": 539244
+          "size_bytes": 553267
         },
         "linux": {
           "status": "captured",
@@ -552,7 +552,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_file_manager.png",
-          "size_bytes": 181853
+          "size_bytes": 173070
         },
         "linux": {
           "status": "captured",
@@ -654,7 +654,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/demos/gui_gpu_paint.png",
-          "size_bytes": 102923
+          "size_bytes": 675477
         },
         "linux": {
           "status": "captured",
@@ -1198,7 +1198,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_sqlite_explorer.png",
-          "size_bytes": 468505
+          "size_bytes": 447939
         },
         "linux": {
           "status": "captured",
@@ -1878,7 +1878,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_group_box.png",
-          "size_bytes": 35801
+          "size_bytes": 39578
         },
         "linux": {
           "status": "captured",

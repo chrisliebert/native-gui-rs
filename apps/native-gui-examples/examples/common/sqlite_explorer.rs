@@ -1768,6 +1768,7 @@ impl SqliteExplorerApp {
         let table_list = ui.create(WidgetKind::ListView, None)?;
         ui.attach(left_pane, table_list)?;
         ui.set_data_list_items(table_list, &self.db.table_order)?;
+        let _ = ui.set_selected_index(table_list, 0);
         ui.set_size(table_list, 240, 140)?;
         ui.set_min_size(table_list, 240, 140)?;
 
@@ -2151,6 +2152,7 @@ impl SqliteExplorerApp {
                 self.db = (self.sample_loader)();
                 self.selected_table = self.db.table_order.first().cloned();
                 ui.set_data_list_items(ids.table_list, &self.db.table_order)?;
+                let _ = ui.set_selected_index(ids.table_list, 0);
                 ui.set_text(ids.db_info, &self.db_stats_text())?;
                 self.current_query = match &self.selected_table {
                     Some(t) => format!("SELECT * FROM {t};"),

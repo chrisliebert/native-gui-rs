@@ -7844,13 +7844,27 @@ impl MacosBackend {
                 } else {
                     let _: () = msg_send![view, setFrameSize: size];
                     let origin = match parent {
-                        Some(parent_id) => match self.parent_height(parent_id) {
-                            Some(parent_height) => NSPoint::new(
-                                frame.x as f64,
-                                parent_height - frame.y as f64 - frame.height as f64,
-                            ),
-                            None => NSPoint::new(frame.x as f64, frame.y as f64),
-                        },
+                        Some(parent_id) => {
+                            let parent_kind = self.widgets.get(&parent_id).map(|e| e.kind);
+                            let top_offset = if parent_kind == Some(WidgetKind::GroupBox)
+                                && self.layout_managed.contains(&widget_id)
+                            {
+                                GROUPBOX_TITLE_INSET
+                            } else {
+                                0
+                            };
+                            match self.parent_height(parent_id) {
+                                Some(parent_height) => NSPoint::new(
+                                    frame.x as f64,
+                                    parent_height
+                                        - (frame.y + top_offset) as f64
+                                        - frame.height as f64,
+                                ),
+                                None => {
+                                    NSPoint::new(frame.x as f64, (frame.y + top_offset) as f64)
+                                }
+                            }
+                        }
                         None => NSPoint::new(frame.x as f64, frame.y as f64),
                     };
                     let _: () = msg_send![view, setFrameOrigin: origin];

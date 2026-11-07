@@ -1939,8 +1939,8 @@ fn main() {
             renderer.set_spin_phase(SCREENSHOT_CUBE_PHASE);
         }
 
+        let autoclose = platform_backend::Autoclose::from_env();
         let mut closed = false;
-        let mut frames = 0;
         while !closed {
             let mut resize_to = None;
             ui.dispatch_events(|event| match event {
@@ -1979,10 +1979,9 @@ fn main() {
                     eprintln!("Metal frame render failed ({err})");
                     break;
                 }
-                frames += 1;
                 // In headless capture or automated runners with timeout, tick gracefully
                 std::thread::sleep(std::time::Duration::from_millis(16));
-                if std::env::var("NATIVE_GUI_SCREENSHOT_MODE").is_ok() && frames >= 60 {
+                if autoclose.expired() {
                     break;
                 }
             }
@@ -2027,9 +2026,9 @@ fn main() {
             renderer.set_spin_phase(SCREENSHOT_CUBE_PHASE);
         }
 
+        let autoclose = platform_backend::Autoclose::from_env();
         let mut closed = false;
         let mut renderer_failed = false;
-        let mut frames = 0;
         while !closed {
             let mut resize_to = None;
             ui.dispatch_events(|event| match event {
@@ -2071,9 +2070,8 @@ fn main() {
                     renderer_failed = true;
                     break;
                 }
-                frames += 1;
                 std::thread::sleep(std::time::Duration::from_millis(16));
-                if std::env::var("NATIVE_GUI_SCREENSHOT_MODE").is_ok() && frames >= 60 {
+                if autoclose.expired() {
                     break;
                 }
             }

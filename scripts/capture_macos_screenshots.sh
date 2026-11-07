@@ -153,6 +153,7 @@ fi
 
 mkdir -p "${OUTPUT_DIR}/widgets"
 mkdir -p "${OUTPUT_DIR}/apps"
+mkdir -p "${OUTPUT_DIR}/demos"
 if [[ "${SHOWCASE}" == "1" ]]; then mkdir -p "${OUTPUT_DIR}/showcase"; fi
 mkdir -p "${LOG_DIR}"
 mkdir -p "${CAPTURE_BIN_DIR}"
@@ -653,16 +654,27 @@ failures=0
 
 GALLERY_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/b243-samples"
 GALLERY_APPDATA_DIR="${ROOT_DIR}/target/capture-appdata"
+FILE_MANAGER_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/file-manager-home"
 prepare_gallery_fixture() {
   rm -rf "${GALLERY_FIXTURE_DIR}"
   mkdir -p "${GALLERY_FIXTURE_DIR}" "${GALLERY_APPDATA_DIR}/macos-home/Library/Application Support"
   python3 "${ROOT_DIR}/scripts/make_gallery_samples.py" "${GALLERY_FIXTURE_DIR}"
+}
+prepare_file_manager_fixture() {
+  rm -rf "${FILE_MANAGER_FIXTURE_DIR}"
+  mkdir -p "${FILE_MANAGER_FIXTURE_DIR}/Documents" "${FILE_MANAGER_FIXTURE_DIR}/Projects"
+  printf 'Synthetic screenshot sample. No personal files.\n' >"${FILE_MANAGER_FIXTURE_DIR}/Readme.txt"
+  printf 'Example project notes.\n' >"${FILE_MANAGER_FIXTURE_DIR}/Documents/Notes.txt"
+  printf 'task,status\nExample task,Done\n' >"${FILE_MANAGER_FIXTURE_DIR}/Projects/Tasks.csv"
+  find "${FILE_MANAGER_FIXTURE_DIR}" -exec touch -t 202401010000.00 {} +
 }
 
 for example in "${examples[@]+"${examples[@]}"}"; do
   subfolder="widgets"
   if is_application_example "${example}"; then
     subfolder="apps"
+  elif [[ "${example}" == "gui_gpu_paint" ]]; then
+    subfolder="demos"
   fi
   dest_file="${OUTPUT_DIR}/${subfolder}/${example}.png"
   log_file="${LOG_DIR}/${example}.log"
@@ -677,7 +689,12 @@ for example in "${examples[@]+"${examples[@]}"}"; do
       "HOME=${GALLERY_APPDATA_DIR}/macos-home"
     )
   elif [[ "${example}" == "gui_file_manager" ]]; then
+    prepare_file_manager_fixture
     extra_capture_delay="3"
+    gallery_env=(
+      "NATIVE_GUI_FILE_MANAGER_FOLDER=${FILE_MANAGER_FIXTURE_DIR}"
+      "HOME=${FILE_MANAGER_FIXTURE_DIR}"
+    )
   elif [[ "${example}" == "gui_wysiwyg_editor" ]]; then
     rm -f "${HOME}/Library/Application Support/native-gui/wysiwyg-editor/autosave.native-gui-journal.json"* 2>/dev/null || true
   fi
