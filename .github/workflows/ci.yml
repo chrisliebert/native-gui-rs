@@ -39,6 +39,10 @@ jobs:
   test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    # Hosted runners default to 360 minutes. A hung Cocoa `cargo test`
+    # previously billed the full 6 hours; cap macOS cells so a wedged
+    # run fails instead of exhausting the Actions budget.
+    timeout-minutes: ${{ startsWith(matrix.os, 'macos') && 60 || 360 }}
     strategy:
       fail-fast: false
       matrix:
@@ -197,6 +201,7 @@ jobs:
       # live capture smoke stays gated on the B-442 autoclose hooks (B-444).
       - name: Run Cocoa headless suite (B-463)
         if: matrix.backend == 'cocoa'
+        timeout-minutes: 25
         run: cargo test --features cocoa-backend
 
       # GTK widgets and the backend unit tests require a display. Keep the
