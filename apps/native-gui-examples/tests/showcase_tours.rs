@@ -42,6 +42,7 @@ trait Harness: Sized + 'static {
     fn menu_twin(&self, _item: MenuItemId) -> Option<WidgetId> {
         None
     }
+    fn assert_step(&self, _ui: &MockUi, _step_id: &str) {}
 }
 
 impl Harness for SqliteExplorerApp {
@@ -55,6 +56,115 @@ impl Harness for SqliteExplorerApp {
     }
     fn tour() -> Tour<Self> {
         showcase_sqlite::tour()
+    }
+    fn assert_step(&self, ui: &MockUi, step_id: &str) {
+        let ids = self.widget_ids().expect("sqlite widget ids");
+        let query_text = text_of(ui, ids.query_input);
+        let status_text = text_of(ui, ids.status_label);
+        let page_text = text_of(ui, ids.lbl_page_info);
+        let selected_table_idx = ui.widget(ids.table_list).and_then(|spec| spec.selected_index);
+
+        match step_id {
+            "overview" => {
+                assert_eq!(self.selected_table.as_deref(), Some("users"));
+                assert_eq!(selected_table_idx, Some(0));
+                assert_eq!(query_text, "SELECT * FROM users;");
+                assert_eq!(page_text, "Page 1 of 3 (24 rows)");
+            }
+            "browse-table" => {
+                assert_eq!(self.selected_table.as_deref(), Some("products"));
+                assert_eq!(selected_table_idx, Some(2));
+                assert_eq!(query_text, "SELECT * FROM products;");
+                assert_eq!(page_text, "Page 1 of 2 (16 rows)");
+            }
+            "open-sample" => {
+                assert_eq!(self.selected_table.as_deref(), Some("users"));
+                assert_eq!(selected_table_idx, Some(0), "open-sample must reset table selection to 0");
+                assert_eq!(query_text, "SELECT * FROM users;");
+                assert!(status_text.contains("Opened sample database"));
+            }
+            "refresh" => {
+                assert_eq!(self.selected_table.as_deref(), Some("orders"));
+                assert_eq!(selected_table_idx, Some(3));
+                assert_eq!(query_text, "SELECT * FROM orders;");
+                assert!(status_text.contains("40 rows returned"));
+            }
+            "export-csv" => {
+                assert!(status_text.contains("Exported 16 rows to"));
+            }
+            "schema-details" => {
+                let schema_text = text_of(ui, ids.schema_info);
+                assert!(schema_text.contains("Table: order_items"));
+            }
+            "er-diagram" => {
+                let schema_text = text_of(ui, ids.schema_info);
+                assert!(schema_text.contains("ER DIAGRAM"));
+            }
+            "select-all" => {
+                assert_eq!(self.selected_table.as_deref(), Some("orders"));
+                assert_eq!(query_text, "SELECT * FROM orders;");
+            }
+            "pragma-info" => {
+                assert_eq!(self.selected_table.as_deref(), Some("products"));
+                assert_eq!(selected_table_idx, Some(2));
+                assert_eq!(query_text, "PRAGMA table_info(products);");
+                assert!(status_text.contains("6 rows returned"));
+            }
+            "run-query" => {
+                assert!(status_text.contains("8 rows returned"));
+            }
+            "clear-query" => {
+                assert!(query_text.is_empty(), "clear-query must empty the query input");
+            }
+            "cancel-query" => {
+                assert!(status_text.contains("cancelled"));
+            }
+            "sample-join" => {
+                assert!(status_text.contains("40 rows returned"));
+            }
+            "sample-tricky" => {
+                assert!(status_text.contains("4 rows returned"));
+                assert_eq!(page_text, "Page 1 of 1 (4 rows)");
+            }
+            "next-page" => {
+                assert_eq!(self.selected_table.as_deref(), Some("order_items"));
+                assert_eq!(selected_table_idx, Some(4));
+                assert!(page_text.starts_with("Page 2 of 8"));
+                assert!(!status_text.contains("cancelled"), "next-page must not retain cancelled status");
+            }
+            "last-page" => {
+                assert_eq!(self.selected_table.as_deref(), Some("order_items"));
+                assert_eq!(selected_table_idx, Some(4));
+                assert!(page_text.starts_with("Page 8 of 8"));
+                assert!(!status_text.contains("cancelled"), "last-page must not retain cancelled status");
+            }
+            "previous-page" => {
+                assert_eq!(self.selected_table.as_deref(), Some("order_items"));
+                assert_eq!(selected_table_idx, Some(4));
+                assert!(page_text.starts_with("Page 7 of 8"));
+                assert!(!status_text.contains("cancelled"), "previous-page must not retain cancelled status");
+            }
+            "first-page" => {
+                assert_eq!(self.selected_table.as_deref(), Some("order_items"));
+                assert_eq!(selected_table_idx, Some(4));
+                assert!(page_text.starts_with("Page 1 of 8"));
+            }
+            "page-size" => {
+                assert_eq!(self.selected_table.as_deref(), Some("users"));
+                assert_eq!(selected_table_idx, Some(0));
+                assert_eq!(page_text, "Page 1 of 1 (24 rows)");
+            }
+            "sort-column" => {
+                assert_eq!(self.selected_table.as_deref(), Some("products"));
+                let spec = ui.widget(ids.results_grid).expect("grid exists");
+                let grid_rows = &spec.data_grid_rows;
+                assert!(grid_rows[0][4].contains('▲') || grid_rows[0][4].contains('▼'), "price header must have sort indicator");
+            }
+            "about" => {
+                assert!(status_text.contains("SQLite Explorer —"));
+            }
+            _ => {}
+        }
     }
 }
 
@@ -74,6 +184,67 @@ impl Harness for CsvEditorApp {
         match self.menu_event(item) {
             Some(UiEvent::Clicked { widget_id }) => Some(widget_id),
             _ => None,
+        }
+    }
+    fn assert_step(&self, ui: &MockUi, step_id: &str) {
+        let ids = self.widget_ids().expect("csv widget ids");
+        let status_text = text_of(ui, ids.status);
+        let filter_text = text_of(ui, ids.filter_input);
+        let inspector_text = text_of(ui, ids.inspector);
+
+        match step_id {
+            "open-preview" => {
+                assert!(status_text.contains("Preview: "));
+            }
+            "confirm-import" => {
+                assert!(status_text.contains("Indexed"));
+                assert_eq!(self.page_start(), 0);
+            }
+            "next-page" => {
+                assert!(status_text.contains("Indexed"));
+                assert!(self.page_start() > 0, "next-page must advance beyond page 0");
+            }
+            "previous-page" => {
+                assert!(status_text.contains("Indexed"));
+                assert_eq!(self.page_start(), 0, "previous-page must return to page 0");
+            }
+            "select-cell" => {
+                assert!(status_text.contains("column 2 selected"));
+                assert!(!inspector_text.is_empty(), "select-cell must load value into inspector");
+            }
+            "filter" => {
+                assert_eq!(filter_text, "Germany", "filter input must be 'Germany', not 'uu'");
+                assert!(status_text.contains("Filter 'Germany': 13 matching record(s)"));
+            }
+            "reset-view" => {
+                assert!(filter_text.is_empty(), "reset-view must clear filter field");
+                assert!(status_text.contains("Reset view"));
+            }
+            "sort" => {
+                assert!(status_text.contains("Sorted 120 records by column 5"));
+            }
+            "validate" => {
+                assert!(status_text.contains("4 data check issue(s) on column 6"));
+            }
+            "apply-cell" => {
+                assert!(status_text.contains("Updated record"));
+            }
+            "undo" => {
+                assert!(status_text.contains("Undid 1 cell changes"));
+            }
+            "redo" => {
+                assert!(status_text.contains("Redid 1 cell changes"));
+            }
+            "copy" => {
+                assert!(status_text.contains("Copied"));
+            }
+            "paste" => {
+                assert!(status_text.contains("Pasted 1 cells"));
+            }
+            "export" => {
+                assert!(status_text.contains("Exported 13 visible record(s)"));
+            }
+            _ => {}
         }
     }
 }
@@ -137,6 +308,7 @@ fn check_expectations<A: Harness>() {
                 text
             );
         }
+        run.app.assert_step(&run.ui, step.id);
     }
 }
 

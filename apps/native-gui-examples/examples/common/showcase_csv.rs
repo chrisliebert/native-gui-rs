@@ -104,7 +104,7 @@ amount, close date, and owner. Company names contain quoted commas, and three bl
                 description: "Back to the first page, header row included.",
                 script: |app| {
                     let ids = ids(app);
-                    with(imported(app), [Input::Click(ids.next), Input::Click(ids.next), Input::Click(ids.previous)])
+                    with(imported(app), [Input::Click(ids.next), Input::Click(ids.previous)])
                 },
                 expect: None,
             },
