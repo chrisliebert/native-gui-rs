@@ -24,32 +24,49 @@ Operator invoked /dispatch-wave on Windows x86_64 host.
   - 1 Drag dependency (B-1047 — child of B-575).
   - 1 Operator-gated cutover workflow (B-1148 — repo split under /go-live).
   - 1 Web WASM browser harness row (B-1282 — element-scoped Playwright crop capture harness).
-  - 6 macOS host-gated visual defect rows (B-1341, B-1346, B-1347, B-1348, B-1356, B-1357 Mac next-page).
+  - 5 macOS host-gated visual defect rows (B-1341, B-1346, B-1347, B-1348, B-1356).
   - 3 Linux GTK host-gated rows (B-1350, B-1351, B-1352).
   - 2 Multi-lane comparison / model omission rows (B-1354, B-1355 — queued for follow-on).
   - 10 Windows / host-agnostic dispatchable rows assigned to 5 disjoint lanes below.
 
-**Lane Design & Reserved Scopes:**
+**Lane Execution & Results:**
 - Lane L1 / batch w127-1 (book):
-  - Queue: B-1344 (Appendix G & Ch 25 inventory claims), B-1358 (Ch 25 residual errors), B-1345 (caption honesty), B-1359 (caption honesty remainders), B-1362 (Cocoa mapping table clipping in Ch 21).
-  - Reserved File Scope: ook/**.
-  - Verification: python scripts/check_book.py, python scripts/update_book_screenshot_atlas.py --check.
+  - Completed all 5 assigned items: B-1344 (Appendix G & Ch 25 inventory claims reconciled to 76 examples), B-1358 (Ch 25 residual errors & Text Editor dimensions updated), B-1345 (caption honesty rewritten across Figures 1.2, 1.3, 10.1, 11.2, 13.3, 14.3, 15.2, 15.3, 16.2, 16.3, 21.2, 25.2), B-1359 (GPU Paint and authored card caption honesty in Ch 1 & 14), B-1362 (Cocoa mapping table in Ch 21 restructured to 3 columns preventing print margin clipping).
+  - Scope: ook/**.
+  - Verification: python scripts/check_book.py (0 issues), python scripts/update_book_screenshot_atlas.py --check (current), python scripts/build_book_pdf.py --keep-html (exit code 0).
 - Lane L2 / batch w127-2 (win32-controls-lab):
-  - Queue: B-1349 (Win32 Controls Lab visual layout overlap & settled launch state).
-  - Reserved File Scope: pps/native-gui-examples/examples/gui_controls_lab.rs, pps/native-gui-examples/examples/common/controls_lab_*.rs.
-  - Verification: cargo test -p native-gui-win32, cargo check --example gui_controls_lab --features win32.
+  - Completed B-1349 (GALLERY-052: Win32 Controls Lab visual layout overlap & settled launch state).
+  - Implementation: Removed uncoordinated layout root and flex-grow calls on flat window; fully anchored and sized categories, entries, preview container, and inspector columns across build and relayout; added settled launch gate to suppress initial WM_SIZE events from polluting event log.
+  - Verification: cargo check --example gui_controls_lab --features win32 (PASS), cargo test -p native-gui-win32 (110 passed, 0 failed).
 - Lane L3 / batch w127-3 (csv-workbench):
-  - Queue: B-1353 (CSV Workbench Windows clipping & layout), B-1357 (Windows open-preview top import/nav controls).
-  - Reserved File Scope: pps/native-gui-examples/examples/gui_csv_editor.rs, pps/native-gui-examples/examples/common/csv_editor/**, pps/native-gui-examples/examples/common/showcase_csv.rs.
-  - Verification: cargo check --example gui_csv_editor --features win32, cargo test -p native-gui-examples --test showcase_tours.
+  - Completed B-1353 (CSV Workbench Windows clipping & layout) and B-1357 (Windows open-preview top controls).
+  - Implementation: Sized toolbar buttons with lex_shrink(0.0) to eliminate clipping; standardized grid columns 0..7 to 970px total width; added clean table cell ellipsis truncation in materialize_rows; added unit tests cell_truncation_with_clean_ellipsis and open_preview_step_keeps_top_import_navigation_controls_laid_out_and_visible_b_1357.
+  - Verification: cargo check --example gui_csv_editor --features win32 (PASS), cargo test -p native-gui-examples --test showcase_tours (45 passed, 0 failed).
 - Lane L4 / batch w127-4 (file-manager):
-  - Queue: B-1360 (Win32 File Manager toolbar contrast and breadcrumbs).
-  - Reserved File Scope: pps/native-gui-examples/examples/gui_file_manager.rs, pps/native-gui-examples/examples/common/file_manager_*.rs.
-  - Verification: cargo check --example gui_file_manager --features win32.
+  - Completed B-1360 (Win32 File Manager toolbar contrast and breadcrumbs).
+  - Implementation: Fixed toolbar label contrast by using high-contrast surface container background on Windows (Color::rgb(240, 242, 245)) and Light theme; eliminated breadcrumb clipping by increasing container height and enforcing minimum button bounds.
+  - Verification: cargo check --example gui_file_manager --features win32 (PASS), cargo test --example mock_file_manager (34 passed, 0 failed).
 - Lane L5 / batch w127-5 (gpu-paint):
-  - Queue: B-1361 (Win32 GPU Paint title 'Vulkan MS Paint' -> 'GPU Paint' and spin/speed control parity).
-  - Reserved File Scope: pps/native-gui-examples/examples/gui_gpu_paint.rs.
-  - Verification: cargo check --example gui_gpu_paint --features win32.
+  - Completed B-1361 (Win32 GPU Paint title 'Vulkan MS Paint' -> 'GPU Paint' and spin/speed control parity).
+  - Implementation: Aligned window title to 'GPU Paint' across platforms; confirmed 'Spin cube' checkbox and Speed spinbox are wired to event loops.
+  - Verification: cargo check --example gui_gpu_paint --features win32 (PASS).
+
+**Serialized Screenshot Capture & Visual Regression:**
+- Executed serialized Windows captures for updated examples:
+  - gui_gpu_paint -> docs/screenshots/windows/demos/gui_gpu_paint.png
+  - gui_file_manager -> docs/screenshots/windows/apps/gui_file_manager.png
+  - gui_controls_lab -> docs/screenshots/windows/apps/gui_controls_lab.png
+  - gui_csv_editor -> docs/screenshots/windows/apps/gui_csv_editor.png
+  - gui_csv_editor (step open-preview) -> docs/screenshots/windows/showcase/gui_csv_editor/open-preview.png
+- Gallery verification: python scripts/update_screenshot_gallery.py --verify (passed).
+- Baselines blessed: python scripts/visual_regression.py --lanes windows --update (75 fingerprints).
+- Visual regression verification: python scripts/visual_regression.py --lanes windows (75/75 passed, 0 failures).
+
+**Drain Summary & Quiescence:**
+- Rows closed in Wave 127: 10 rows (B-1344, B-1345, B-1349, B-1353, B-1357, B-1358, B-1359, B-1360, B-1361, B-1362).
+- Remaining open rows: 24 (16 benchmark rigs / parent trackers / operator gate / refactors / web WASM harness; 8 macOS / Linux host-gated visual defect rows).
+- Ready host-dispatchable rows on Windows: **0 rows**.
+- Stop reason: **Host Quiescence & Clean Stop** (dispatchable set empty, all 24 remaining open rows legitimately gated on other hosts, benchmark hardware, or parent trackers).
 
 ## Development cycle (2026-11-07, macOS ARM64 3-iteration run)
 

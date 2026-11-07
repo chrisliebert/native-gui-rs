@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-07T22:45:36.354171+00:00",
+  "last_updated": "2026-11-07T23:17:44.739860+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -275,7 +275,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_controls_lab.png",
-          "size_bytes": 22495
+          "size_bytes": 30104
         },
         "macos": {
           "status": "captured",
@@ -309,7 +309,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_csv_editor.png",
-          "size_bytes": 91220
+          "size_bytes": 66639
         },
         "macos": {
           "status": "captured",
