@@ -62,7 +62,10 @@ impl MultiSelectDropdown {
                 }
                 Ok(None)
             }
-            UiEvent::Toggled { widget_id, checked: _ } => {
+            UiEvent::Toggled {
+                widget_id,
+                checked: _,
+            } => {
                 if self.items.iter().any(|(id, _)| id == widget_id) {
                     let selected = self.selected_items(ui);
                     let label = format!("Select options... ({} selected)  ▼", selected.len());
@@ -123,10 +126,7 @@ fn main() {
     let res = multi_select
         .handle_event(&mut ui, &event)
         .expect("handle event");
-    assert_eq!(
-        res,
-        Some(vec!["Rust".to_string(), "Go".to_string()])
-    );
+    assert_eq!(res, Some(vec!["Rust".to_string(), "Go".to_string()]));
 
     ui.show(window).expect("show window");
     println!(
@@ -135,4 +135,3 @@ fn main() {
         selected.len()
     );
 }
-

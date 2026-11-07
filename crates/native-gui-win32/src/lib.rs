@@ -180,9 +180,9 @@ use native_gui_core::windowing::{
 use native_gui_core::CanvasPrimitive;
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek,
-    CalendarSelectionMode, CanvasScene, CanvasSurface, Color, ColorDialogData,
-    ColumnSpec, ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects,
-    FontWeight, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, PopupDismissReason, Rgba,
+    CalendarSelectionMode, CanvasScene, CanvasSurface, Color, ColorDialogData, ColumnSpec,
+    ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, FontWeight,
+    ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId, PopupDismissReason, Rgba,
     RichTextImage, TextRun, TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy, TrayIconId,
     TrayIconSpec, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
@@ -609,7 +609,11 @@ unsafe fn measure_text(hwnd: HWND, text: &str) -> Option<(i32, i32)> {
                 if measured.as_bool() {
                     any_measured = true;
                     max_width = max_width.max(size.cx);
-                    total_height += if size.cy > 0 { size.cy } else { default_line_height };
+                    total_height += if size.cy > 0 {
+                        size.cy
+                    } else {
+                        default_line_height
+                    };
                 } else {
                     total_height += default_line_height;
                 }
@@ -3466,10 +3470,7 @@ fn backend_owned_window(kind: WidgetKind) -> bool {
     }
     matches!(
         kind,
-        WidgetKind::Window
-            | WidgetKind::Container
-            | WidgetKind::SplitPane
-            | WidgetKind::DataGrid
+        WidgetKind::Window | WidgetKind::Container | WidgetKind::SplitPane | WidgetKind::DataGrid
     )
 }
 
@@ -7282,8 +7283,7 @@ impl Backend for Win32Backend {
                     bottom: height,
                 };
                 let style = WINDOW_STYLE(GetWindowLongPtrW(window.hwnd, GWL_STYLE) as u32);
-                let ex_style =
-                    WINDOW_EX_STYLE(GetWindowLongPtrW(window.hwnd, GWL_EXSTYLE) as u32);
+                let ex_style = WINDOW_EX_STYLE(GetWindowLongPtrW(window.hwnd, GWL_EXSTYLE) as u32);
                 let _ = AdjustWindowRectEx(&mut rect, style, true, ex_style);
                 let needed_w = rect.right - rect.left;
                 let needed_h = rect.bottom - rect.top;
@@ -8004,7 +8004,7 @@ impl Backend for Win32Backend {
 
         let mut sorted_images = images.to_vec();
         // Sort descending by offset so that inserting an image does not perturb earlier offsets.
-        sorted_images.sort_by(|a, b| b.offset.cmp(&a.offset));
+        sorted_images.sort_by_key(|a| std::cmp::Reverse(a.offset));
 
         let mut orig_sel = CHARRANGE { cpMin: 0, cpMax: 0 };
         // SAFETY: EM_EXGETSEL retrieves the current selection range from the live RichEdit control to restore after streaming images.
@@ -8705,7 +8705,10 @@ impl Backend for Win32Backend {
                     mark_list_view_silent(hwnd, || list_view_clear_selection(hwnd));
                 }
             }
-            WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::MultiSelect => {
+            WidgetKind::DataList
+            | WidgetKind::ListView
+            | WidgetKind::TreeView
+            | WidgetKind::MultiSelect => {
                 const LB_SETSEL: u32 = 0x0185;
                 const LB_SETCURSEL: u32 = 0x0186;
                 let hwnd = widget.hwnd;
@@ -9010,14 +9013,13 @@ impl Backend for Win32Backend {
                     native_gui_core::widgets::apply_row_ops_to_cells(&mut rows, ops);
                     // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
                     unsafe {
-                        set_data_grid_rows(hwnd, &rows).map_err(|e| GuiError::Backend(e.to_string()))?;
+                        set_data_grid_rows(hwnd, &rows)
+                            .map_err(|e| GuiError::Backend(e.to_string()))?;
                     }
                     let arc_rows = std::sync::Arc::new(rows.clone());
                     self.set_data_grid_model(
                         widget_id,
-                        Box::new(native_gui_core::widgets::SimpleDataGridModel {
-                            rows,
-                        }),
+                        Box::new(native_gui_core::widgets::SimpleDataGridModel { rows }),
                     )?;
                     self.data_grid_rows.insert(widget_id, arc_rows);
                 }
@@ -11377,10 +11379,10 @@ unsafe fn compose_icon_bitmaps(
         } else {
             read_icon_bitmap_bgra(mask, source_width, source_height).ok()
         };
-        let has_alpha = color_pixels.chunks_exact(4).any(|px| px[3] != 0);
+        let has_alpha = color_pixels.as_chunks::<4>().0.iter().any(|px| px[3] != 0);
 
         let mut rgba = vec![0u8; (source_width * source_height * 4) as usize];
-        for (index, chunk) in color_pixels.chunks_exact(4).enumerate() {
+        for (index, chunk) in color_pixels.as_chunks::<4>().0.iter().enumerate() {
             let (b, g, r, alpha) = (chunk[0], chunk[1], chunk[2], chunk[3]);
             let alpha = if has_alpha {
                 alpha
@@ -12637,7 +12639,7 @@ struct CanvasSurfaceProp {
 impl CanvasSurfaceProp {
     fn new(surface: &CanvasSurface) -> Self {
         let mut dib = Vec::with_capacity(surface.pixels().len());
-        for pixel in surface.pixels().chunks_exact(4) {
+        for pixel in surface.pixels().as_chunks::<4>().0 {
             let alpha = u32::from(pixel[3]);
             let blend =
                 |channel: u8| ((u32::from(channel) * alpha + 255 * (255 - alpha)) / 255) as u8;
@@ -13028,7 +13030,10 @@ impl Win32Backend {
                     }
                     attach_foreground_color(hwnd, theme.colors.text);
                 }
-                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::MultiSelect => {
+                WidgetKind::DataList
+                | WidgetKind::ListView
+                | WidgetKind::TreeView
+                | WidgetKind::MultiSelect => {
                     const LVM_SETBKCOLOR: u32 = 0x1001;
                     const LVM_SETTEXTCOLOR: u32 = 0x1024;
                     const LVM_SETTEXTBKCOLOR: u32 = 0x1026;
@@ -13069,7 +13074,11 @@ impl Win32Backend {
                     set_color_prop(hwnd, w!("NATIVE_GUI_BORDER_COLOR"), theme.colors.border);
                     let is_dark = theme.mode == ThemeMode::Dark;
                     if is_dark {
-                        let _ = SetPropW(hwnd, w!("NATIVE_GUI_DARK_MODE"), Some(HANDLE(1 as *mut _)));
+                        let _ = SetPropW(
+                            hwnd,
+                            w!("NATIVE_GUI_DARK_MODE"),
+                            Some(HANDLE(std::ptr::dangling_mut())),
+                        );
                     } else {
                         let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DARK_MODE"));
                     }
@@ -14503,7 +14512,8 @@ fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
                     _ if other.len() == 1 => other.as_bytes()[0].to_ascii_uppercase() as u16,
                     _ => {
                         let upper = other.to_ascii_uppercase();
-                        if let Some(number) = upper.strip_prefix('F') {
+                        {
+                            let number = upper.strip_prefix('F')?;
                             if let Ok(value) = number.parse::<u16>() {
                                 if (1..=24).contains(&value) {
                                     0x70 + (value - 1)
@@ -14513,8 +14523,6 @@ fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
                             } else {
                                 return None;
                             }
-                        } else {
-                            return None;
                         }
                     }
                 };
@@ -15909,11 +15917,7 @@ unsafe extern "system" fn data_grid_window_proc(
 
             let prop = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
             if !prop.0.is_null() {
-                let _ = windows::Win32::Graphics::Gdi::FillRect(
-                    hdc,
-                    &ps.rcPaint,
-                    HBRUSH(prop.0),
-                );
+                let _ = windows::Win32::Graphics::Gdi::FillRect(hdc, &ps.rcPaint, HBRUSH(prop.0));
             }
 
             let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut DataGridState;
@@ -16796,7 +16800,7 @@ pub(crate) unsafe fn capture_hwnd_rgba(
         }
 
         // The DIB carries BGRA quads without an alpha channel; publish RGBA.
-        for pixel in buffer.chunks_exact_mut(4) {
+        for pixel in buffer.as_chunks_mut::<4>().0 {
             pixel.swap(0, 2);
             pixel[3] = 255;
         }
@@ -17324,7 +17328,9 @@ mod tests {
             .create_widget(&WidgetSpec::new(right_id, WidgetKind::Container))
             .expect("create right");
 
-        backend.add_child(window_id, split_id).expect("attach split");
+        backend
+            .add_child(window_id, split_id)
+            .expect("attach split");
         backend.add_child(split_id, left_id).expect("attach left");
         backend.add_child(split_id, right_id).expect("attach right");
         backend.set_size(split_id, 400, 300).expect("set size");
@@ -20555,7 +20561,7 @@ mod tests {
         use std::cell::{Cell as StdCell, RefCell};
         use std::rc::Rc;
         #[allow(unused_imports)]
-use windows::Win32::Graphics::Gdi::{InvalidateRect, UpdateWindow};
+        use windows::Win32::Graphics::Gdi::{InvalidateRect, UpdateWindow};
 
         /// A windowed model wrapped so the test can observe the band calls a
         /// backend makes through the `dyn DataGridModel` it holds.
@@ -22240,7 +22246,7 @@ use windows::Win32::Graphics::Gdi::{InvalidateRect, UpdateWindow};
     fn gdi_exhaustion_surfaces_as_typed_errors_and_recovers() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
+        use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
 
         /// Releases the flooding brushes even if an assertion unwinds.
         struct GdiFlood(Vec<HBRUSH>);
@@ -24061,7 +24067,7 @@ use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
     fn canvas_surface_paints_pixels_and_scene_overlays() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
+        use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
         let backend = Win32Backend::new("NativeGuiSurfaceSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -24131,7 +24137,7 @@ use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
     fn themed_window_direct_static_borrows_the_window_brush() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::Graphics::Gdi::{GetBkColor, GetPixel, UpdateWindow};
+        use windows::Win32::Graphics::Gdi::{GetBkColor, GetPixel, UpdateWindow};
         const WM_CTLCOLORSTATIC: u32 = 0x0138;
 
         let backend = Win32Backend::new("NativeGuiThemeStaticSmoke").expect("backend");
@@ -24246,7 +24252,7 @@ use windows::Win32::Graphics::Gdi::{GetBkColor, GetPixel, UpdateWindow};
     fn background_color_paints_owner_draw_buttons() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
+        use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
         let backend = Win32Backend::new("NativeGuiButtonPaintSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -24310,7 +24316,7 @@ use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
     fn background_brush_swap_releases_the_previous_handle() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
+        use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
 
         let backend = Win32Backend::new("NativeGuiBrushSwapSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -24368,7 +24374,7 @@ use windows::Win32::Graphics::Gdi::{GetObjectType, OBJ_BRUSH};
     fn demo_cube_survives_a_repaint() {
         let _guard = native_test_guard();
         #[allow(unused_imports)]
-use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
+        use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
 
         let backend = Win32Backend::new("NativeGuiDemoCubeSmoke").expect("backend");
         let mut ui = Ui::new(backend);
@@ -24543,15 +24549,9 @@ use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
         let window = ui
             .create(WidgetKind::Window, Some("B-1286 smoke"))
             .expect("window");
-        let container = ui
-            .create(WidgetKind::Container, None)
-            .expect("container");
-        let list = ui
-            .create(WidgetKind::ListView, None)
-            .expect("list");
-        let grid = ui
-            .create(WidgetKind::DataGrid, None)
-            .expect("grid");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        let list = ui.create(WidgetKind::ListView, None).expect("list");
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
 
         ui.attach(window, container).expect("attach container");
         ui.attach(container, list).expect("attach list");
@@ -24561,17 +24561,25 @@ use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
         ui.set_list_columns(list, &[ColumnSpec::new("Name").with_width(120)])
             .expect("columns");
 
-        let container_hwnd = ui.backend().widgets.get(&container).expect("container").hwnd;
+        let container_hwnd = ui
+            .backend()
+            .widgets
+            .get(&container)
+            .expect("container")
+            .hwnd;
         let list_hwnd = ui.backend().widgets.get(&list).expect("list").hwnd;
         let grid_hwnd = ui.backend().widgets.get(&grid).expect("grid").hwnd;
 
         let dark = native_gui_core::Theme::dark();
-        ui.set_theme_mode(ThemeMode::Dark).expect("apply dark theme");
+        ui.set_theme_mode(ThemeMode::Dark)
+            .expect("apply dark theme");
 
         // SAFETY: HWNDs are live on the UI thread and properties/messages obey Win32 ABI.
         unsafe {
             assert!(
-                !GetPropW(container_hwnd, w!("NATIVE_GUI_BG_BRUSH")).0.is_null(),
+                !GetPropW(container_hwnd, w!("NATIVE_GUI_BG_BRUSH"))
+                    .0
+                    .is_null(),
                 "themed container must carry a background fill brush"
             );
             assert_eq!(
@@ -24583,8 +24591,15 @@ use windows::Win32::Graphics::Gdi::{GetPixel, UpdateWindow};
             // SysListView32 responds to LVM_GETBKCOLOR (0x1000) and LVM_GETTEXTCOLOR (0x1023)
             const LVM_GETBKCOLOR: u32 = 0x1000;
             const LVM_GETTEXTCOLOR: u32 = 0x1023;
-            let bk = SendMessageW(list_hwnd, LVM_GETBKCOLOR, Some(WPARAM(0)), Some(LPARAM(0))).0 as u32;
-            let fg = SendMessageW(list_hwnd, LVM_GETTEXTCOLOR, Some(WPARAM(0)), Some(LPARAM(0))).0 as u32;
+            let bk =
+                SendMessageW(list_hwnd, LVM_GETBKCOLOR, Some(WPARAM(0)), Some(LPARAM(0))).0 as u32;
+            let fg = SendMessageW(
+                list_hwnd,
+                LVM_GETTEXTCOLOR,
+                Some(WPARAM(0)),
+                Some(LPARAM(0)),
+            )
+            .0 as u32;
             assert_eq!(
                 COLORREF(bk),
                 colorref(dark.colors.surface),

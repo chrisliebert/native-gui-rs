@@ -1366,9 +1366,7 @@ impl Backend for WebBackend {
             | WidgetKind::FontDialog
             | WidgetKind::RichText => {}
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::Canvas
-            | WidgetKind::VulkanCanvas
-            | WidgetKind::MetalCanvas => {}
+            WidgetKind::Canvas | WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => {}
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => {}
             _ => {
@@ -2292,8 +2290,9 @@ impl Backend for WebBackend {
             | WidgetKind::FontDialog
             | WidgetKind::RichText => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::VulkanCanvas
-            | WidgetKind::MetalCanvas => widgets_remaining::create_widget(self, &document, spec)?,
+            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => {
+                widgets_remaining::create_widget(self, &document, spec)?
+            }
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => widgets_remaining::create_widget(self, &document, spec)?,
             _ => unreachable!(),
@@ -2331,10 +2330,15 @@ impl Backend for WebBackend {
                             if sibling_id != spec.id {
                                 self.checked_states.insert(sibling_id, false);
                                 if let Some(s_el) = self.elements.get(&sibling_id) {
-                                    if let Ok(input) = s_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                                    if let Ok(input) =
+                                        s_el.clone().dyn_into::<web_sys::HtmlInputElement>()
+                                    {
                                         input.set_checked(false);
-                                    } else if let Ok(Some(input_el)) = s_el.query_selector("input") {
-                                        if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
+                                    } else if let Ok(Some(input_el)) = s_el.query_selector("input")
+                                    {
+                                        if let Ok(input) =
+                                            input_el.dyn_into::<web_sys::HtmlInputElement>()
+                                        {
                                             input.set_checked(false);
                                         }
                                     }
@@ -2565,10 +2569,12 @@ impl Backend for WebBackend {
                     if sibling_id != widget_id {
                         self.checked_states.insert(sibling_id, false);
                         if let Some(s_el) = self.elements.get(&sibling_id) {
-                            if let Ok(input) = s_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                            if let Ok(input) = s_el.clone().dyn_into::<web_sys::HtmlInputElement>()
+                            {
                                 input.set_checked(false);
                             } else if let Ok(Some(input_el)) = s_el.query_selector("input") {
-                                if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
+                                if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>()
+                                {
                                     input.set_checked(false);
                                 }
                             }
@@ -2599,9 +2605,7 @@ impl Backend for WebBackend {
             .widget_kinds
             .get(&widget_id)
             .copied()
-            .or_else(|| {
-                self.elements.get(&widget_id).map(|_| WidgetKind::Checkbox)
-            });
+            .or_else(|| self.elements.get(&widget_id).map(|_| WidgetKind::Checkbox));
         let Some(kind) = kind else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
@@ -4394,9 +4398,7 @@ mod tests {
             );
             assert!(label.contains(reason), "label missing reason: {label}");
         }
-        for (kind, capability, reason) in [
-            (WidgetKind::FontDialog, "FontDialog", "font dialog"),
-        ] {
+        for (kind, capability, reason) in [(WidgetKind::FontDialog, "FontDialog", "font dialog")] {
             let label = crate::widgets_remaining::placeholder_label(kind)
                 .unwrap_or_else(|| panic!("{capability} must have a placeholder label"));
             assert!(

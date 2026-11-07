@@ -4013,7 +4013,12 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
         let _: () = msg_send![item, setPaletteLabel: label];
         release_object(label);
         let accessible_name = make_nsstring(&tool.accessible_name());
-        let _: () = msg_send![item, setAccessibilityLabel: accessible_name];
+        // NSToolbarItem gained setAccessibilityLabel: on newer AppKit; older
+        // runners (and some NSMenuToolbarItem subclasses) do not implement it.
+        let responds_a11y: bool = msg_send![item, respondsToSelector: sel!(setAccessibilityLabel:)];
+        if responds_a11y {
+            let _: () = msg_send![item, setAccessibilityLabel: accessible_name];
+        }
         release_object(accessible_name);
         // An icon-only tool keeps its label as the tooltip source (the shared
         // `ToolDisplay` contract).

@@ -20,15 +20,15 @@ use native_gui_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride}
 use native_gui_core::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use native_gui_core::widgets::RowOp;
 use native_gui_core::VulkanCanvasHandle;
+use native_gui_core::{
+    AccessibleNotification, AlertLevel, Backend, CanvasScene, CanvasSurface, Color,
+    ColorDialogData, ColumnSpec, ContainerDirection, FileChooserMode, FontDescriptor,
+    FontDialogData, FontWeight, GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap,
+    MenuId, MenuItemId, Rgba, TrayIconId, TrayIconSpec, UiEvent, WidgetId, WidgetKind,
+    WidgetProperty, WidgetSpec,
+};
 #[cfg(feature = "widgets-canvas")]
 use native_gui_core::{CanvasPrimitive, CanvasRect};
-use native_gui_core::{
-    AccessibleNotification, AlertLevel, Backend, CanvasScene,
-    CanvasSurface, Color, ColorDialogData, ColumnSpec, ContainerDirection, FileChooserMode,
-    FontDescriptor, FontDialogData, FontWeight, GpuSurfaceCapabilities, ImageFit,
-    LabelAlignment, LabelWrap, MenuId, MenuItemId, Rgba, TrayIconId, TrayIconSpec, UiEvent,
-    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
-};
 
 /// Largest raster edge the cairo X11 image backend accepts (PERF-005b/B-540):
 /// probed on the wave host, `32767` rasterizes and `32768` reports
@@ -4646,11 +4646,13 @@ impl Backend for GtkBackend {
                         _ => paned.height(),
                     };
                     if extent > 0 {
-                        split_events.borrow_mut().push_back(UiEvent::SplitPaneMoved {
-                            widget_id,
-                            position: paned.position(),
-                            extent,
-                        });
+                        split_events
+                            .borrow_mut()
+                            .push_back(UiEvent::SplitPaneMoved {
+                                widget_id,
+                                position: paned.position(),
+                                extent,
+                            });
                     }
                 });
                 // Without an authored size a paned has a 1px natural extent
@@ -5310,10 +5312,9 @@ impl Backend for GtkBackend {
                         .iter()
                         .map(|row| row.index() as usize)
                         .collect();
-                    events.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
-                        widget_id,
-                        indices,
-                    });
+                    events
+                        .borrow_mut()
+                        .push_back(UiEvent::MultiSelectionChanged { widget_id, indices });
                 });
                 NativeWidget::MultiSelect(list)
             }
@@ -5905,10 +5906,12 @@ impl Backend for GtkBackend {
                                 Err(_) => None,
                             };
 
-                            response_events.borrow_mut().push_back(UiEvent::ColorSelected {
-                                widget_id,
-                                color: selected,
-                            });
+                            response_events
+                                .borrow_mut()
+                                .push_back(UiEvent::ColorSelected {
+                                    widget_id,
+                                    color: selected,
+                                });
                         },
                     );
                 });
@@ -5957,9 +5960,7 @@ impl Backend for GtkBackend {
                         .borrow()
                         .get(&widget_id)
                         .cloned()
-                        .unwrap_or_else(|| {
-                            FontDialogData::new(FontDescriptor::new("Sans", 12.0))
-                        });
+                        .unwrap_or_else(|| FontDialogData::new(FontDescriptor::new("Sans", 12.0)));
 
                     let initial_pango = font_descriptor_to_pango(&current_data.initial);
 
@@ -5969,10 +5970,7 @@ impl Backend for GtkBackend {
                         .filter(|s| !s.is_empty())
                         .unwrap_or_else(|| "Choose Font".to_owned());
 
-                    let dialog = gtk::FontDialog::builder()
-                        .title(title)
-                        .modal(true)
-                        .build();
+                    let dialog = gtk::FontDialog::builder().title(title).modal(true).build();
 
                     let response_events = Rc::clone(&events);
                     let response_font_data = Rc::clone(&font_data);
@@ -5997,10 +5995,12 @@ impl Backend for GtkBackend {
                                 Err(_) => None,
                             };
 
-                            response_events.borrow_mut().push_back(UiEvent::FontSelected {
-                                widget_id,
-                                selection: selected,
-                            });
+                            response_events
+                                .borrow_mut()
+                                .push_back(UiEvent::FontSelected {
+                                    widget_id,
+                                    selection: selected,
+                                });
                         },
                     );
                 });
@@ -6250,12 +6250,16 @@ impl Backend for GtkBackend {
         }
         if spec.kind == WidgetKind::ColorDialog {
             if let Some(ref data) = spec.color_dialog_data {
-                self.color_dialog_data.borrow_mut().insert(spec.id, data.clone());
+                self.color_dialog_data
+                    .borrow_mut()
+                    .insert(spec.id, data.clone());
             }
         }
         if spec.kind == WidgetKind::FontDialog {
             if let Some(ref data) = spec.font_dialog_data {
-                self.font_dialog_data.borrow_mut().insert(spec.id, data.clone());
+                self.font_dialog_data
+                    .borrow_mut()
+                    .insert(spec.id, data.clone());
             }
         }
         if spec.kind == WidgetKind::TextInput && !spec.completion_items.is_empty() {
@@ -8118,7 +8122,8 @@ impl Backend for GtkBackend {
             rows: rows.as_ref().clone(),
         }));
         grid.area.queue_draw();
-        self.data_grid_rows.insert(widget_id, std::sync::Arc::clone(&rows));
+        self.data_grid_rows
+            .insert(widget_id, std::sync::Arc::clone(&rows));
         Ok(())
     }
 
@@ -8691,7 +8696,9 @@ impl Backend for GtkBackend {
         if !matches!(widget, NativeWidget::ColorDialog(_)) {
             return Err(GuiError::UnsupportedWidget("set_color_dialog_data"));
         }
-        self.color_dialog_data.borrow_mut().insert(widget_id, data.clone());
+        self.color_dialog_data
+            .borrow_mut()
+            .insert(widget_id, data.clone());
         Ok(())
     }
 
@@ -8707,7 +8714,9 @@ impl Backend for GtkBackend {
         if !matches!(widget, NativeWidget::FontDialog(_)) {
             return Err(GuiError::UnsupportedWidget("set_font_dialog_data"));
         }
-        self.font_dialog_data.borrow_mut().insert(widget_id, data.clone());
+        self.font_dialog_data
+            .borrow_mut()
+            .insert(widget_id, data.clone());
         Ok(())
     }
 
@@ -15241,7 +15250,12 @@ mod tests {
 
         // 5. Reorder [1, 2, 0] -> Avocado, Blueberry, Charlie
         backend
-            .apply_row_delta(id, &[RowOp::Reorder { order: vec![1, 2, 0] }])
+            .apply_row_delta(
+                id,
+                &[RowOp::Reorder {
+                    order: vec![1, 2, 0],
+                }],
+            )
             .expect("reorder");
         assert_eq!(
             row_contents(&list),
@@ -15275,11 +15289,7 @@ mod tests {
         let list = backend.widgets[&id].list_box().cloned().expect("list box");
         assert_eq!(
             row_contents(&list),
-            vec![
-                vec!["1", "Red"],
-                vec!["2", "Green"],
-                vec!["3", "Blue"],
-            ]
+            vec![vec!["1", "Red"], vec!["2", "Green"], vec!["3", "Blue"],]
         );
         assert!(list.row_at_index(0).unwrap().header().is_some());
 
@@ -15337,11 +15347,7 @@ mod tests {
             .expect("remove");
         assert_eq!(
             row_contents(&list),
-            vec![
-                vec!["1", "Crimson"],
-                vec!["2", "Green"],
-                vec!["3", "Blue"],
-            ]
+            vec![vec!["1", "Crimson"], vec!["2", "Green"], vec!["3", "Blue"],]
         );
         assert!(list.row_at_index(0).unwrap().header().is_some());
 
@@ -15358,26 +15364,23 @@ mod tests {
             .expect("move");
         assert_eq!(
             row_contents(&list),
-            vec![
-                vec!["3", "Blue"],
-                vec!["1", "Crimson"],
-                vec!["2", "Green"],
-            ]
+            vec![vec!["3", "Blue"], vec!["1", "Crimson"], vec!["2", "Green"],]
         );
         assert!(list.row_at_index(0).unwrap().header().is_some());
         assert!(list.row_at_index(1).unwrap().header().is_none());
 
         // 5. Reorder [2, 0, 1] -> Green, Blue, Crimson
         backend
-            .apply_row_delta(id, &[RowOp::Reorder { order: vec![2, 0, 1] }])
+            .apply_row_delta(
+                id,
+                &[RowOp::Reorder {
+                    order: vec![2, 0, 1],
+                }],
+            )
             .expect("reorder");
         assert_eq!(
             row_contents(&list),
-            vec![
-                vec!["2", "Green"],
-                vec!["3", "Blue"],
-                vec!["1", "Crimson"],
-            ]
+            vec![vec!["2", "Green"], vec!["3", "Blue"], vec!["1", "Crimson"],]
         );
         assert!(list.row_at_index(0).unwrap().header().is_some());
     }
@@ -15420,13 +15423,23 @@ mod tests {
             Err(GuiError::WidgetNotFound(999))
         ));
 
-        let button_id = create(&mut backend, 101, WidgetKind::Button, Some("Regular Button"));
+        let button_id = create(
+            &mut backend,
+            101,
+            WidgetKind::Button,
+            Some("Regular Button"),
+        );
         assert!(matches!(
             backend.set_color_dialog_data(button_id, &data),
             Err(GuiError::UnsupportedWidget("set_color_dialog_data"))
         ));
 
-        let color_id = create(&mut backend, 102, WidgetKind::ColorDialog, Some("Choose color…"));
+        let color_id = create(
+            &mut backend,
+            102,
+            WidgetKind::ColorDialog,
+            Some("Choose color…"),
+        );
         let widget = backend.widgets.get(&color_id).expect("color dialog exists");
         assert_eq!(widget.kind(), WidgetKind::ColorDialog);
 
@@ -15457,7 +15470,12 @@ mod tests {
             Err(GuiError::UnsupportedWidget("set_font_dialog_data"))
         ));
 
-        let font_id = create(&mut backend, 202, WidgetKind::FontDialog, Some("Choose font…"));
+        let font_id = create(
+            &mut backend,
+            202,
+            WidgetKind::FontDialog,
+            Some("Choose font…"),
+        );
         let widget = backend.widgets.get(&font_id).expect("font dialog exists");
         assert_eq!(widget.kind(), WidgetKind::FontDialog);
 

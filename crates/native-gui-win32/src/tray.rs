@@ -160,7 +160,9 @@ impl TrayIconArt {
         }
         // SAFETY: a successful 32-bpp DIB section points `bits` at exactly `width * height * 4` writable bytes, which is `bytes.len()` because `side` is the square root of the pixel count.
         let pixels = unsafe { std::slice::from_raw_parts_mut(bits.cast::<u8>(), bytes.len()) };
-        for (source, target) in bytes.chunks_exact(4).zip(pixels.chunks_exact_mut(4)) {
+        for (source, target) in
+            std::iter::zip(bytes.as_chunks::<4>().0, pixels.as_chunks_mut::<4>().0)
+        {
             let alpha = source[3] as u32;
             // Premultiplied BGRA out: Win32 alpha-blends 32-bpp icon bitmaps
             // and expects premultiplied channels.
