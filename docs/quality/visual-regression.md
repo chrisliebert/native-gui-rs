@@ -172,6 +172,35 @@ captures and baselines, so it is fast and cannot interfere with the native
 test lanes. Add it to the required status checks in the repository settings
 alongside the other CI jobs.
 
+## Fresh captures on every backend (manual workflow)
+
+`.github/workflows/screenshots.yml` ("Screenshots") re-captures the gallery on
+hosted runners and builds a cross-backend report. It only runs when started by
+hand, never on push or pull request:
+
+```bash
+gh workflow run screenshots.yml --ref <branch> -f mode=preview
+gh workflow run screenshots.yml --ref <branch> -f macos_cocoa=false -f examples="gui_calculator"
+```
+
+Inputs pick the lanes (Linux/GTK4, Windows/Win32, macOS/Cocoa on by default;
+Web + TUI off), the example category, and an optional example list. Each lane
+runs its existing `scripts/capture_*` script with `--output-dir` under
+`target/`, so the run never edits `docs/`. Mock draws no pixels and has no lane.
+
+Download the `screenshot-report` artifact from the run page and open
+`index.html`: a per-backend summary, every regression as blessed | fresh |
+diff, and a grid of each example across all backends with cross-platform
+flags. `scripts/screenshot_report.py` uses this document's algorithm and
+thresholds. It also reports `scale only` when a capture matches its baseline
+at 1x vs 2x (hosted macOS runners are 1x; the committed macOS gallery is
+Retina 2x).
+
+With `mode=update-baselines` the run also uploads `screenshot-baseline-update`:
+fresh PNGs and merged `baselines/<lane>.json` laid out like `docs/screenshots/`,
+plus `APPLY.md`. Applying it is the reviewed commit described in the update
+review flow above; the workflow never pushes.
+
 ## Local usage
 
 ```bash
