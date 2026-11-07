@@ -137,7 +137,7 @@ typed image-resource system (source rectangles, sampling) is planned — tracked
 `docs/design/canvas-api-rfc.md` (`B-125` scope).
 
 > **Platform note: Coordinate normalization across backends.**
-> Standard AppKit `NSView` hierarchies place the coordinate origin at the lower-left corner with the vertical axis pointing upward, directly inverted from Win32 GDI/Direct2D and GTK4 Cairo conventions where $(0, 0)$ resides at the top-left. Native GUI normalizes this seam at the native subclass layer: `NativeGuiCanvasView` overrides AppKit's `isFlipped` selector to return `YES`, and passes `respectFlipped: YES` to `drawInRect:` when blitting `CanvasSurface` buffers (`B-1331`). Raw RGBA pixel rows in the document buffer remain upright and match vector overlays consistently across Windows, Linux, and macOS without manual coordinate transforms in application code.
+> Standard AppKit `NSView` hierarchies place the coordinate origin at the lower-left corner with the vertical axis pointing upward, directly inverted from Win32 GDI/Direct2D and GTK4 Cairo conventions where $(0, 0)$ resides at the top-left. Native GUI normalizes this seam at the native subclass layer: `NativeGuiCanvasView` overrides AppKit's `isFlipped` selector to return `YES`, and passes `respectFlipped: YES` to `drawInRect:` when blitting `CanvasSurface` buffers (`B-1331`). In-memory document-buffer pixel arrays remain upright with top-left origin semantics across backends; this guarantees deterministic document-buffer manipulation in application logic, distinct from host display rendering, window orientation, display scaling, or blit upload differences (such as the legacy inverted Cocoa capture in Figure 14.1, tracked under B-1341).
 
 The trait defaults keep lanes consistent here too: `set_canvas_surface` defaults to
 `UnsupportedWidget("set_canvas_surface")`, so an app built on surfaces degrades
@@ -226,7 +226,7 @@ match ui.vulkan_canvas_handle(canvas)? {
 |:---:|:---:|:---:|
 | [![Vulkan paint surface on Windows Win32](../../docs/screenshots/windows/demos/gui_gpu_paint.png)](../../docs/screenshots/windows/demos/gui_gpu_paint.png)<br><sub>Win32 Vulkan</sub> | [![Vulkan paint surface on macOS Cocoa](../../docs/screenshots/macos/demos/gui_gpu_paint.png)](../../docs/screenshots/macos/demos/gui_gpu_paint.png)<br><sub>Cocoa Metal</sub> | [![Vulkan paint surface on Linux GTK4](../../docs/screenshots/linux/demos/gui_gpu_paint.png)](../../docs/screenshots/linux/demos/gui_gpu_paint.png)<br><sub>GTK4 Vulkan</sub> |
 
-*Figure 14.3: GPU canvas demo comparing Vulkan (Windows, Linux) and Metal (macOS) rendering paths in a frozen screenshot state (gui_gpu_paint).*
+*Figure 14.3: GPU canvas demo comparing Vulkan (Windows, Linux) and Metal (macOS) rendering paths across distinct viewport states (gui_gpu_paint). The committed captures show unmatched per-backend states: Windows presents a white viewport under "Vulkan MS Paint" without animation controls, Linux GTK displays a white viewport with active Spin/Speed controls, and macOS Cocoa renders a large rainbow cube on a dark viewport under Metal; static PNG captures demonstrate backend handle initialization rather than runtime GPU throughput or framerate parity.*
 
 The handle enum is the chapter's other big idea: **platform differences as data.**
 Your surface-creation code matches once and owns one branch per native variant;

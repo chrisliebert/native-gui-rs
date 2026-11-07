@@ -197,13 +197,13 @@ them and you cannot migrate them.
 |:---:|:---:|:---:|
 | [![Preferences settings dialog on Windows Win32](../../docs/screenshots/windows/apps/gui_preferences.png)](../../docs/screenshots/windows/apps/gui_preferences.png)<br><sub>Win32 Native</sub> | [![Preferences settings dialog on macOS Cocoa](../../docs/screenshots/macos/apps/gui_preferences.png)](../../docs/screenshots/macos/apps/gui_preferences.png)<br><sub>Cocoa AppKit</sub> | [![Preferences settings dialog on Linux GTK4](../../docs/screenshots/linux/apps/gui_preferences.png)](../../docs/screenshots/linux/apps/gui_preferences.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 16.2: Tabbed preferences dialog showing initial settings across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 (gui_preferences).*
+*Figure 16.2: Tabbed preferences dialog in initial unvalidated launch state across the desktop triad (Windows Win32, macOS Cocoa, Linux GTK4; Web and TUI omitted) (gui_preferences).*
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
 | [![Multi-page setup wizard on Windows Win32](../../docs/screenshots/windows/apps/gui_wizard.png)](../../docs/screenshots/windows/apps/gui_wizard.png)<br><sub>Win32 Native</sub> | [![Multi-page setup wizard on macOS Cocoa](../../docs/screenshots/macos/apps/gui_wizard.png)](../../docs/screenshots/macos/apps/gui_wizard.png)<br><sub>Cocoa AppKit</sub> | [![Multi-page setup wizard on Linux GTK4](../../docs/screenshots/linux/apps/gui_wizard.png)](../../docs/screenshots/linux/apps/gui_wizard.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 16.3: Multi-page setup wizard displaying initial step configuration across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_wizard).*
+*Figure 16.3: Multi-page setup wizard displaying the initial configuration step across Windows Win32, macOS Cocoa, and Linux GTK4; intermediate navigation gates, transitions, and the final review summary are not visible in this first-step state (gui_wizard).*
 
 ### Calendar planner
 

@@ -1839,7 +1839,7 @@ fn main() {
     platform_backend::configure_gpu_degradation(&mut ui);
 
     let window = ui
-        .create(WidgetKind::Window, Some("GPU Canvas Demo"))
+        .create(WidgetKind::Window, Some("GPU Paint"))
         .expect("window should be created");
     ui.set_size(window, 960, 640)
         .expect("window size should be set");

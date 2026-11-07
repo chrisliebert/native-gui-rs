@@ -107,13 +107,13 @@ two captures had zero differing pixels. After the B-730 gate, the canonical
 Todo Board and File Manager frames were refreshed and the gallery checks passed;
 the larger display is still necessary for complete visual inspection.
 
-The B-727 canonical Linux `gui_text_editor` recapture was made after the GTK
-allocation and layout regressions passed. Visual inspection confirmed that the
-editor now fills the client area below the toolbar, without the former
-600-by-420 top-left rectangle and surrounding gutters. The refreshed 600-by-988
-Linux crop was compared with the 750-by-663 Windows and 1200-by-1024 macOS
-captures; those platform-specific frames are visual references, not a claim of
-pixel parity.
+The historical B-727 canonical Linux `gui_text_editor` recapture followed GTK
+allocation and layout fixes. Visual inspection confirmed that the editor fills
+the client area below the toolbar, eliminating the former top-left collapse and
+surrounding gutters. Current verified canonical dimensions reflect each platform's
+native window frame: Linux GTK at 600 × 480 px, Windows Win32 at 602 × 568 px,
+and macOS Cocoa at 1200 × 1092 px (2× Retina for 600 × 546 pt); those
+platform-specific frames are visual references, not a claim of pixel parity.
 
 The B-733 canonical Linux GTK `gui_widget_data_grid` recapture follows B-670's
 per-cell clipping and ellipsizing fix. At full resolution, long Task values end
@@ -134,10 +134,11 @@ fixes, confirming its 960x600 frame and readable dark list surfaces.
 
 B-732 added `gui_socket_chat` to the Linux demo allowlist and captured a clean
 native frame: the connected echo server, welcome transcript, and controls are
-visible without contamination or clipping. B-696's Linux calendar cell was
-also captured; the Linux lane now has 59 of 61 examples, with the two GTK
-dialogs still pending. The Windows lane's six outstanding captures remain
-outside this Linux pass. The Socket Chat frame is
+visible without contamination or clipping. During that historical Wave 13 pass,
+B-696's Linux calendar cell was also captured, bringing that milestone's Linux
+lane to 59 of 61 examples with two GTK dialogs then pending (the modern catalog
+tracks 75 of 76 Linux examples). The six outstanding Windows captures of that
+cycle similarly remained outside that Linux pass. The Socket Chat frame is
 [the Linux GTK Socket Chat capture](../../docs/screenshots/linux/widgets/gui_socket_chat.png).
 
 The verifying script then enforces the manifest's invariants in both directions:
@@ -254,7 +255,7 @@ Controls Lab, the interactive widget preview with a live event readout:
 |:---:|:---:|:---:|
 | [![Controls Lab on Windows Win32](../../docs/screenshots/windows/apps/gui_controls_lab.png)](../../docs/screenshots/windows/apps/gui_controls_lab.png)<br><sub>Win32 Native</sub> | [![Controls Lab on macOS Cocoa](../../docs/screenshots/macos/apps/gui_controls_lab.png)](../../docs/screenshots/macos/apps/gui_controls_lab.png)<br><sub>Cocoa AppKit</sub> | [![Controls Lab on Linux GTK4](../../docs/screenshots/linux/apps/gui_controls_lab.png)](../../docs/screenshots/linux/apps/gui_controls_lab.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 25.2: The Controls Lab application across the desktop triad (gui_controls_lab); note that the committed Win32 cell exhibits a known layout allocation defect (tracked under B-1349) while Cocoa and GTK display complete browsing panels.*
+*Figure 25.2: The Controls Lab application across the desktop triad (gui_controls_lab); the committed Win32 capture exhibits a visible layout allocation defect with overlapping child controls (tracked under B-1349), whereas Cocoa and GTK display fully allocated navigation panels.*
 
 ## Comparing the five lanes
 
@@ -363,14 +364,16 @@ Each lane has its own capture script because each OS has its own automation real
 - **Web**: `scripts/capture_web_screenshots.sh` builds `native-gui-web` for
   `wasm32-unknown-unknown`, runs `wasm-bindgen`, serves `crates/native-gui-web/web`,
   and captures headless Firefox frames into `docs/screenshots/web/{widgets,demos,apps}`.
-  All 74 of 74 manifest entries are captured at 1280 x 800 (`docs/screenshots/manifest.json`),
+  In the current 76-example catalog, 74 examples are captured at 1280 x 800
+  (`docs/screenshots/manifest.json`), with two multi-select widgets in development,
   verified against a 6-bit perceptual hash baseline and enforced in CI (`B-1200`).
 - **Terminal (TUI)**: `crates/native-gui-tui` provides the headless cell-grid runner
   (`tui_capture.rs`) and `scripts/capture_tui_screenshots.sh`. The contract fixes an
   80 x 24 cell viewport rasterized at 8 x 16 px per cell to a 640 x 384 px PNG, with
   the real example mounted in bare mode and settle markers tracking completion.
-  All 74 of 74 entries are captured in `docs/screenshots/tui/` and verified with a
-  zero-bit threshold baseline under `scripts/update_screenshot_gallery.py --verify`.
+  74 of the 76 catalog entries are captured in `docs/screenshots/tui/` (with multi-select
+  in development) and verified with a zero-bit threshold baseline under
+  `scripts/update_screenshot_gallery.py --verify`.
 
 Pixels need eyes, and the project has a workflow for human review of capture sets —
 the `gallery-review` skill. Its discipline, which you should copy for your own
@@ -444,7 +447,8 @@ let a stale image speak for current code.
 - Capture is scripted per lane; Linux/GTK is the reference pipeline (Xvfb +
   imagemagick + manifest), Windows and macOS have their own scripts into the same
   schema, and Web adds a headless-Firefox script into `docs/screenshots/web/`.
-- The Web (74/76) and TUI (74/76) lanes provide complete screenshot coverage alongside
+- The Web (74/76) and TUI (74/76) lanes provide broad captured coverage (74 of
+  76 catalog entries captured, with multi-select in active development) alongside
   desktop captures (macOS 73/76, Windows 73/76, Linux 75/76); the CI `screenshot-capture`
   job enforces manifest consistency and baseline thresholds (`B-1200`).
 - Appendix G embeds all 407 captured images: the 369 primary example-matrix captures and

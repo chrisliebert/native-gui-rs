@@ -417,7 +417,7 @@ choices could be improved in a future revision:
 3. **GPU-Accelerated Raster Compute Pipeline.**
    The current paint core performs raster operations (such as flood fill and brush
    stamping) entirely on the CPU using software loops over byte slices. While this
-   guarantees 100% headless testability and deterministic document-buffer rendering across platforms, it
+   guarantees 100% headless testability and deterministic in-memory document-buffer pixel operations across platforms (distinct from native upload, orientation, display scaling, or window compositing), it
    limits performance when applying large blur filters or transforming high-resolution
    24-megapixel images. Integrating an optional, backend-agnostic compute layer
    (such as wgpu) would unlock GPU acceleration while keeping the software rasterizer

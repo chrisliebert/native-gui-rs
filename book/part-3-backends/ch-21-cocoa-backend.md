@@ -112,41 +112,41 @@ Section 7 details the mathematics and runtime architecture of these convergence 
 native AppKit view hierarchy in `create_native_view`. Table 21.2 specifies the complete
 exhaustive mapping across all 33 `WidgetKind` variants:
 
-| `WidgetKind` | Native AppKit Control | Key Configuration & Selectors | Operational Notes |
-|---|---|---|---|
-| `Window` | `NSWindow` | `initWithContentRect:styleMask:backing:defer:` (`Titled`, `Closable`, `Miniaturizable`, `Resizable`) | Sets `setReleasedWhenClosed:NO`; wires `NativeGuiWindowDelegate` for close and resize notifications. |
-| `Container` | `NSView`; wrapped by `NSScrollView` when scrolling is enabled | `setDocumentView:`, axis-specific scroller policies | Keeps the container as the document view; its extent follows child frames while the shared top-left frame model is retained. |
-| `Button` | `NSButton` | `setBezelStyle:NSRoundedBezelStyle` | Wires `NativeGuiActionTarget` with `nativeGuiHandleAction:` to emit `UiEvent::Clicked`. |
-| `Checkbox` | `NSButton` | `setButtonType:NSButtonTypeSwitch` (3) | Translates boolean state to `NSControlStateValueOn` (1) / `Off` (0). |
-| `RadioButton` | `NSButton` | `setButtonType:NSButtonTypeRadio` (4) | Uses AppKit radio button cell styling; mutual exclusion managed via application logic. |
-| `Label` | `NSTextField` | `setEditable:NO`, `setDrawsBackground:NO`, `setBezeled:NO`, `setSelectable:NO` | Standard read-only static text display; supports theme font and foreground colors. |
-| `TextInput` | `NSTextField` | `setEditable:YES`, `setBezeled:YES` | Single-line editable field; supports auto-completion via `NativeGuiCompletionDelegate` (INPUT-001c). |
-| `TextArea` | `NSScrollView` + `NSTextView` | `setDocumentView:`, `setHasVerticalScroller:YES` | Multi-line text editor inside scrollable viewport; UTF-16 selection clamping (FS-312). |
-| `Slider` | `NSSlider` | `setMinValue:`, `setMaxValue:`, `setDoubleValue:`, `setAltIncrementValue:` | Horizontal continuous or discrete trackbar control. |
-| `SpinBox` | `NSView` wrapper holding an `NSTextField` and an `NSStepper` | `setMinValue:`, `setMaxValue:`, `setIncrement:`, `setDoubleValue:`, `takeIntegerValueFrom:` | Value field plus stepper arrows (B-650); the two stay in sync both ways. |
-| `ProgressBar` | `NSProgressIndicator` | `setIndeterminate:NO`, `setMinValue:0.0`, `setMaxValue:100.0` | Determinate progress bar; animated via `setDoubleValue:`. |
-| `ComboBox` | `NSComboBox` | `setNumberOfVisibleItems:10`, `addItemWithObjectValue:` | Dropdown combo selector; populates items from `data_list_items`. |
-| `Tabs` | `NSTabView` | `addTabViewItem:`, `selectTabViewItemAtIndex:` | Tabbed notebook; child containers added via `attach_view` become page views. The selected index is bounds-checked against `numberOfTabViewItems` before the send, because an out-of-range index raises an uncatchable `NSRangeException` (B-1017); if you set a page index, attach that page first. |
-| `Image` | `NativeGuiImageView` (`NSImageView`) | `setImageScaling:`, custom `drawRect:` for `Cover`, `addGestureRecognizer:` | Custom subclass with click/double-click gesture recognizers; `Cover` uses a centered source crop. |
-| `DatePicker` | `NSDatePicker` | `setDateValue:`, `NSDateFormatter ("yyyy-MM-dd")` | Calendar/text date input formatted according to ISO 8601 strings. |
-| `LinkLabel` | `NSButton` | `setBordered:NO`, `setAttributedTitle:`, `NSWorkspace.openURL:` | Unbordered button with link color and underline (B-651); clicks open the registered URL in the default application and emit `UiEvent::LinkActivated`. |
-| `Separator` | `NSBox` | `setBoxType:NSBoxSeparator` (2) | Standard horizontal dividing rule. |
-| `GroupBox` | `NSBox` | `setTitle:`, `setBoxType:NSBoxPrimary` | Titled frame border grouping related controls. |
-| `SplitPane` | `NSSplitView` | `initWithFrame:`, `setDividerStyle:` | Movable splitter container; lays out two resizable child panes. |
-| `FileChooserDialog` | `NSButton` → `NSOpenPanel` | `runModal`, `setCanChooseFiles:`, `setCanChooseDirectories:` | Button triggers modal `NSOpenPanel` / `NSSavePanel`; emits `SelectionChanged`. |
-| `AlertDialog` | `NSButton` → `NSAlert` | `setAlertStyle:`, `addButtonWithTitle:`, `runModal` | Button triggers modal alert dialog; styled according to `AlertLevel`. |
-| `Toolbar` | `NSView` + `NSToolbar` | `[window setToolbar:]`, `NSToolbarDelegate` | Window-owned toolbar; view serves as layout anchor, and tool icons use the shared Cocoa stock-art resolver (SF Symbols with named-image fallbacks); text-only tools get a titled bezel (B-651). |
-| `Canvas` | `NativeGuiCanvasView` (`NSView`) | `isFlipped:YES`, `drawRect:`, mouse down/drag/up and tracking-area callbacks | Custom drawing view; renders `CanvasScene` and `CanvasSurface`, and stages logical-coordinate pointer events for canvas tools. |
-| `ListView` | `NSScrollView` + `NSTableView` | Driven by `NativeGuiTableBridge` (`NSTableViewDataSource`) | Single-column list with selection and drag/drop support. |
-| `DataList` | `NSScrollView` + `NSTableView` | Driven by `NativeGuiTableBridge` (`NSTableViewDataSource`) | Multi-column list with `ColumnSpec` headers and arbitrary rows. |
-| `DataGrid` | `NSScrollView` + `NSTableView` | `setGridStyleMask:NS_TABLE_GRID_LINES`, `setHasHorizontalScroller:YES` | Tabular data grid with string matrix or virtual `DataGridModel`. |
-| `TreeView` | `NSScrollView` + `NSOutlineView` | Driven by `NativeGuiTableBridge` (`NSOutlineViewDataSource`) | Hierarchical outline view with expandable tree nodes and node identities; indented `text` builds the tree when no `tree_items` are given, and the outline starts fully expanded (B-650). |
-| `VulkanCanvas` | *None* | *Returns typed error* | Reports no `vulkan_surface` capability and returns `Err(GuiError::UnsupportedCapability("vulkan_surface"))`; the Vulkan-to-Metal fallback bridge (M17) remains planned, while native Metal content uses `WidgetKind::MetalCanvas`. |
-| `MetalCanvas` | `NSView` + `CAMetalLayer` + `MTLDevice` | `metal_canvas_handle`, `draw_demo_cube` | Native Apple Silicon Metal surface (B-1155): `Ui::metal_canvas_handle` returns the `NSView`, `CAMetalLayer`, and `MTLDevice` pointers behind the `metal_surface` capability. |
-| `ColorDialog` | `NSButton` + shared `NSColorPanel` | Button target-action opens the panel; panel `changeColor:` | Push button that opens the shared color panel. Emits live `ColorChanged`, then exactly one `ColorSelected` when the panel closes (`Some` if edited, else `None`) (B-691). |
-| `FontDialog` | `NSButton` + shared `NSFontPanel` | Button target-action opens the panel; `changeFont:` | Push button that opens the shared font panel. Emits live `FontChanged` (size clamped), then exactly one `FontSelected` when the panel closes (B-691). |
-| `Calendar` | `NSDatePicker` (`NSDatePickerStyleClockAndCalendar`) | `NSDatePickerElementFlagYearMonthDay`, `setDateValue:`, `setMinDate:`/`setMaxDate:` | Graphical date-only calendar (no clock/time elements), with one selected date, bounds, and weekday convention. `CalendarDateSelected` fires on selection; `CalendarMonthChanged` fires only when the selection crosses a month. Multi-date selection is a typed refusal (B-716). |
-| `RichText` | `NSScrollView` + `NSTextView` | Attached `NativeGuiRichTextDelegate`, `apply_rich_text_runs` with `NSMutableAttributedString` | The styled-run editor (MD-003a, B-798) maps to an `NSTextView` configured for rich-text editing, with formatted runs of bold, italic, underline, strikethrough, foreground, and background colors. |
+| `WidgetKind` | Native AppKit Control & Key Selectors | Operational Notes |
+|---|---|---|
+| `Window` | `NSWindow`<br>`initWithContentRect:`<br>`styleMask:backing:defer:`<br>(`Titled`, `Closable`, `Miniaturizable`, `Resizable`) | Sets `setReleasedWhenClosed:NO`; wires `NativeGuiWindowDelegate` for close and resize notifications. |
+| `Container` | `NSView`; wrapped by `NSScrollView` when scrolling is enabled<br>`setDocumentView:`, axis-specific scroller policies | Keeps the container as the document view; its extent follows child frames while the shared top-left frame model is retained. |
+| `Button` | `NSButton`<br>`setBezelStyle:`<br>`NSRoundedBezelStyle` | Wires `NativeGuiActionTarget` with `nativeGuiHandleAction:` to emit `UiEvent::Clicked`. |
+| `Checkbox` | `NSButton`<br>`setButtonType:`<br>`NSButtonTypeSwitch` (3) | Translates boolean state to `NSControlStateValueOn` (1) / `Off` (0). |
+| `RadioButton` | `NSButton`<br>`setButtonType:`<br>`NSButtonTypeRadio` (4) | Uses AppKit radio button cell styling; mutual exclusion managed via application logic. |
+| `Label` | `NSTextField`<br>`setEditable:NO`, `setDrawsBackground:NO`,<br>`setBezeled:NO`, `setSelectable:NO` | Standard read-only static text display; supports theme font and foreground colors. |
+| `TextInput` | `NSTextField`<br>`setEditable:YES`, `setBezeled:YES` | Single-line editable field; supports auto-completion via `NativeGuiCompletionDelegate` (INPUT-001c). |
+| `TextArea` | `NSScrollView` + `NSTextView`<br>`setDocumentView:`,<br>`setHasVerticalScroller:YES` | Multi-line text editor inside scrollable viewport; UTF-16 selection clamping (FS-312). |
+| `Slider` | `NSSlider`<br>`setMinValue:`, `setMaxValue:`,<br>`setDoubleValue:`, `setAltIncrementValue:` | Horizontal continuous or discrete trackbar control. |
+| `SpinBox` | `NSView` wrapper holding `NSTextField` + `NSStepper`<br>`setMinValue:`, `setMaxValue:`,<br>`setIncrement:`, `setDoubleValue:` | Value field plus stepper arrows (B-650); the two stay in sync both ways. |
+| `ProgressBar` | `NSProgressIndicator`<br>`setIndeterminate:NO`,<br>`setMinValue:0.0`, `setMaxValue:100.0` | Determinate progress bar; animated via `setDoubleValue:`. |
+| `ComboBox` | `NSComboBox`<br>`setNumberOfVisibleItems:10`,<br>`addItemWithObjectValue:` | Dropdown combo selector; populates items from `data_list_items`. |
+| `Tabs` | `NSTabView`<br>`addTabViewItem:`,<br>`selectTabViewItemAtIndex:` | Tabbed notebook; child containers added via `attach_view` become page views. Selected index is bounds-checked against `numberOfTabViewItems` before dispatch to avoid uncatchable `NSRangeException` (B-1017). |
+| `Image` | `NativeGuiImageView` (`NSImageView`)<br>`setImageScaling:`, custom `drawRect:` for `Cover`, `addGestureRecognizer:` | Custom subclass with click/double-click gesture recognizers; `Cover` uses a centered source crop. |
+| `DatePicker` | `NSDatePicker`<br>`setDateValue:`,<br>`NSDateFormatter ("yyyy-MM-dd")` | Calendar/text date input formatted according to ISO 8601 strings. |
+| `LinkLabel` | `NSButton`<br>`setBordered:NO`, `setAttributedTitle:`,<br>`NSWorkspace.openURL:` | Unbordered button with link color and underline (B-651); clicks open the registered URL in default browser and emit `UiEvent::LinkActivated`. |
+| `Separator` | `NSBox`<br>`setBoxType:NSBoxSeparator` (2) | Standard horizontal dividing rule. |
+| `GroupBox` | `NSBox`<br>`setTitle:`, `setBoxType:NSBoxPrimary` | Titled frame border grouping related controls with native Aqua insets. |
+| `SplitPane` | `NSSplitView`<br>`initWithFrame:`, `setDividerStyle:` | Movable splitter container; lays out two resizable child panes. |
+| `FileChooserDialog` | `NSButton` → `NSOpenPanel`<br>`runModal`, `setCanChooseFiles:`,<br>`setCanChooseDirectories:` | Button triggers modal `NSOpenPanel` / `NSSavePanel`; emits `SelectionChanged`. |
+| `AlertDialog` | `NSButton` → `NSAlert`<br>`setAlertStyle:`,<br>`addButtonWithTitle:`, `runModal` | Button triggers modal alert dialog; styled according to `AlertLevel`. |
+| `Toolbar` | `NSView` + `NSToolbar`<br>`[window setToolbar:]`,<br>`NSToolbarDelegate` | Window-owned toolbar; view serves as layout anchor; tool icons use SF Symbols with named-image fallbacks; text-only tools get a titled bezel (B-651). |
+| `Canvas` | `NativeGuiCanvasView` (`NSView`)<br>`isFlipped:YES`, `drawRect:`,<br>pointer & tracking callbacks | Custom drawing view; renders `CanvasScene` and `CanvasSurface`, and stages logical-coordinate pointer events for canvas tools. |
+| `ListView` | `NSScrollView` + `NSTableView`<br>Driven by `NativeGuiTableBridge`<br>(`NSTableViewDataSource`) | Single-column list with selection and drag/drop support. |
+| `DataList` | `NSScrollView` + `NSTableView`<br>Driven by `NativeGuiTableBridge`<br>(`NSTableViewDataSource`) | Multi-column list with `ColumnSpec` headers and arbitrary rows. |
+| `DataGrid` | `NSScrollView` + `NSTableView`<br>`setGridStyleMask:`<br>`NS_TABLE_GRID_LINES`,<br>`setHasHorizontalScroller:YES` | Tabular data grid with string matrix or virtual `DataGridModel`. |
+| `TreeView` | `NSScrollView` + `NSOutlineView`<br>Driven by `NativeGuiTableBridge`<br>(`NSOutlineViewDataSource`) | Hierarchical outline view with expandable tree nodes; indented `text` builds tree when no `tree_items` given; starts fully expanded (B-650). |
+| `VulkanCanvas` | *None*<br>*Returns typed error* | Reports no `vulkan_surface` capability and returns `Err(GuiError::`<br>`UnsupportedCapability(`<br>`"vulkan_surface"))`; Vulkan-to-Metal bridge (M17) planned; native Metal uses `WidgetKind::MetalCanvas`. |
+| `MetalCanvas` | `NSView` + `CAMetalLayer` + `MTLDevice`<br>`metal_canvas_handle`, `draw_demo_cube` | Native Apple Silicon Metal surface (B-1155): `Ui::metal_canvas_handle` returns `NSView`, `CAMetalLayer`, and `MTLDevice` pointers. |
+| `ColorDialog` | `NSButton` + shared `NSColorPanel`<br>Target-action opens panel;<br>`changeColor:` | Push button that opens shared color panel. Emits live `ColorChanged`, then one `ColorSelected` on panel close (B-691). |
+| `FontDialog` | `NSButton` + shared `NSFontPanel`<br>Target-action opens panel;<br>`changeFont:` | Push button that opens shared font panel. Emits live `FontChanged`, then one `FontSelected` on panel close (B-691). |
+| `Calendar` | `NSDatePicker`<br>(`NSDatePickerStyle`<br>`ClockAndCalendar`)<br>`NSDatePickerElementFlag`<br>`YearMonthDay`, `setDateValue:`,<br>`setMinDate:` / `setMaxDate:` | Graphical date-only calendar (no clock/time elements); emits `CalendarDateSelected` on selection, `CalendarMonthChanged` on month crossing; multi-date selection is a typed refusal (B-716). |
+| `RichText` | `NSScrollView` + `NSTextView`<br>`NativeGuiRichTextDelegate`,<br>`apply_rich_text_runs` with<br>`NSMutableAttributedString` | Styled-run editor (MD-003a, B-798) configured for rich-text editing with bold, italic, underline, strikethrough, foreground, and background colors. |
 
 Every one of the 33 `WidgetKind` variants is accounted for — with full native AppKit mappings across controls, dialogs, collections, and GPU surfaces. Unknown future kinds degrade safely to a plain `NSView`.
 
@@ -154,7 +154,7 @@ Every one of the 33 `WidgetKind` variants is accounted for — with full native 
 |:---:|
 | [![Cocoa GroupBox framing child controls on macOS](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)<br><sub>Cocoa NSBox Frame</sub> |
 
-*Figure 21.2: An NSBox titled frame grouping child controls on macOS, providing title positioning and Aqua inset padding (gui_widget_group_box).*
+*Figure 21.2: An NSBox titled frame grouping child controls on macOS (gui_widget_group_box), showing native title header positioning and Aqua container bounds.*
 
 ---
 

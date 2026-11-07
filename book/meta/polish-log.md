@@ -2,6 +2,22 @@
 
 ## Maintenance updates
 
+### Wave 127 Book inventory, caption honesty, and table layout (2026-11-07 UTC)
+
+- **[B-1344, B-1358, B-1345, B-1359, B-1362]:** Book inventory claims reconciled with 76-example catalog; caption honesty rewritten across Figures 1.2, 1.3, 10.1, 11.2, 13.3, 14.3, 15.2, 15.3, 16.2, 16.3, 21.2, 25.2; raster determinism qualified as document-buffer math; Cocoa Table 21.2 print layout restructured to 3 columns.
+- **Files touched:**
+  - ook/part-1-foundations/ch-01-why-native.md
+  - ook/part-2-building-applications/ch-10-menus-and-shortcuts.md
+  - ook/part-2-building-applications/ch-11-dialogs-and-modals.md
+  - ook/part-2-building-applications/ch-13-data-widgets.md
+  - ook/part-2-building-applications/ch-14-canvas-and-painting.md
+  - ook/part-2-building-applications/ch-15-background-work.md
+  - ook/part-2-building-applications/ch-16-persistence-settings.md
+  - ook/part-3-backends/ch-21-cocoa-backend.md
+  - ook/part-4-quality/ch-25-screenshots-visual-qa.md
+  - ook/part-5-case-studies/ch-30-paint-app.md
+  - ook/meta/polish-log.md
+
 ### Narrative chapter illustrations for Chapters 39, 40, and 41 (2026-11-07 UTC)
 
 Trigger: User request to replace placeholder images in `book/media/` for Chapters 39, 40, and 41 with full-fidelity narrative illustrations matching the other 38 chapters:

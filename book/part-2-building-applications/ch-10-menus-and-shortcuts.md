@@ -30,7 +30,7 @@ keyboard handlers will and will not observe.
 |:---:|:---:|:---:|
 | [![Native menu bar and shortcuts on Windows Win32](../../docs/screenshots/windows/widgets/gui_menu_example.png)](../../docs/screenshots/windows/widgets/gui_menu_example.png)<br><sub>Win32 Native</sub> | [![Native menu bar and shortcuts on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_menu_example.png)](../../docs/screenshots/macos/widgets/gui_menu_example.png)<br><sub>Cocoa AppKit</sub> | [![Native menu bar and shortcuts on Linux GTK4](../../docs/screenshots/linux/widgets/gui_menu_example.png)](../../docs/screenshots/linux/widgets/gui_menu_example.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 10.1: Native menu bar and window launch state across the desktop triad (gui_menu_example); GTK and Windows display in-window menu headers, while Cocoa routes menus to the system global menu bar.*
+*Figure 10.1: Native menu bar launch state across the desktop triad (gui_menu_example); GTK and Windows display closed in-window menu headers (submenus and accelerators remain unexpanded), while Cocoa's window crop omits the system global menu bar.*
 
 Menus are not widgets, and the library models them accordingly: three values cross
 the seam, defined in `crates/native-gui-core/src/menus.rs`:

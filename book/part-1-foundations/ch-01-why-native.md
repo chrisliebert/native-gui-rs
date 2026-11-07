@@ -112,9 +112,9 @@ sub-200 ms resolution.** Every number here regenerates with
 `scripts/benchmarks/run_comparison.ps1`, and the raw protocol lives in
 `docs/benchmarks/comparison.md`.
 
-[![Clean native window with genuine OS controls](../../docs/screenshots/blog/native-window.png)](../../docs/screenshots/blog/native-window.png)
+[![Authored reference graphic with native window chrome and Win32 inset](../../docs/screenshots/blog/native-window.png)](../../docs/screenshots/blog/native-window.png)
 
-*Figure 1.2: An authored reference graphic illustrating genuine platform window chrome and native controls (blog/native-window).*
+*Figure 1.2: An authored reference graphic illustrating genuine platform window chrome and native controls with a Win32-styled window inset (blog/native-window); this is an authored promotional illustration rather than an automated live platform capture.*
 
 ### 2. The IPC bottleneck
 
@@ -190,9 +190,9 @@ automatically; the platform's accessibility tree contains your controls; the
 platform's IME, clipboard, and file dialogs are one call away; and when the platform
 redesigns its look, your application inherits it for free.
 
-[![Suite of native applications built with Native GUI](../../docs/screenshots/blog/desktop-composition.png)](../../docs/screenshots/blog/desktop-composition.png)
+[![Authored desktop composition featuring widget demonstrations](../../docs/screenshots/blog/desktop-composition.png)](../../docs/screenshots/blog/desktop-composition.png)
 
-*Figure 1.3: Authored desktop suite composition illustrating applications built with native OS controls across different workload categories (blog/desktop-composition).*
+*Figure 1.3: An authored desktop composition featuring widget demonstrations (including SplitPane and Tabs demos with Win32-style framing) rather than an automated multi-platform application capture suite (blog/desktop-composition).*
 
 The cost is equally structural, and this book does not hide it: **three toolkits
 behave differently.** Not every control exists everywhere, per-control behavior
