@@ -45,7 +45,7 @@ sequenceDiagram
 |:---:|:---:|:---:|
 | [![Background task progress on Windows Win32](../../docs/screenshots/windows/widgets/gui_background_tasks.png)](../../docs/screenshots/windows/widgets/gui_background_tasks.png)<br><sub>Win32 Native</sub> | [![Background task progress on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_background_tasks.png)](../../docs/screenshots/macos/widgets/gui_background_tasks.png)<br><sub>Cocoa AppKit</sub> | [![Background task progress on Linux GTK4](../../docs/screenshots/linux/widgets/gui_background_tasks.png)](../../docs/screenshots/linux/widgets/gui_background_tasks.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 15.2: The background-task demonstration reporting progress through the UI across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_background_tasks).* 
+*Figure 15.2: Background task demonstration interface in initial launch state across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_background_tasks).*
 
 Background threads never touch `Ui`, never borrow widgets, never hold a `Signal`.
 They hold a cloneable, `Send` handle — `UiProxy` — and post `TaskCommand` values
@@ -230,7 +230,7 @@ the child — remote work needs a boundary the flag can interrupt, not just a fl
 |:---:|:---:|:---:|
 | [![Process monitor on Windows Win32](../../docs/screenshots/windows/widgets/gui_process_monitor.png)](../../docs/screenshots/windows/widgets/gui_process_monitor.png)<br><sub>Win32 Native</sub> | [![Process monitor on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_process_monitor.png)](../../docs/screenshots/macos/widgets/gui_process_monitor.png)<br><sub>Cocoa AppKit</sub> | [![Process monitor on Linux GTK4](../../docs/screenshots/linux/widgets/gui_process_monitor.png)](../../docs/screenshots/linux/widgets/gui_process_monitor.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 15.3: Child process execution and output log streamed safely through UiProxy across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_process_monitor).*
+*Figure 15.3: Process monitor comparison (gui_process_monitor); Windows and Cocoa captures reflect completed process execution output, while GTK reflects the initial idle state.*
 
 ### Define and edit queued commands
 

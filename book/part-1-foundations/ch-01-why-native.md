@@ -114,7 +114,7 @@ sub-200 ms resolution.** Every number here regenerates with
 
 [![Clean native window with genuine OS controls](../../docs/screenshots/blog/native-window.png)](../../docs/screenshots/blog/native-window.png)
 
-*Figure 1.2: A native application rendered with genuine platform window chrome and native controls (blog/native-window).*
+*Figure 1.2: An authored reference graphic illustrating genuine platform window chrome and native controls (blog/native-window).*
 
 ### 2. The IPC bottleneck
 
@@ -192,7 +192,7 @@ redesigns its look, your application inherits it for free.
 
 [![Suite of native applications built with Native GUI](../../docs/screenshots/blog/desktop-composition.png)](../../docs/screenshots/blog/desktop-composition.png)
 
-*Figure 1.3: Desktop application suite composed entirely of genuine native OS controls across different workload categories (blog/desktop-composition).*
+*Figure 1.3: Authored desktop suite composition illustrating applications built with native OS controls across different workload categories (blog/desktop-composition).*
 
 The cost is equally structural, and this book does not hide it: **three toolkits
 behave differently.** Not every control exists everywhere, per-control behavior

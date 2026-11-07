@@ -154,7 +154,7 @@ Every one of the 33 `WidgetKind` variants is accounted for — with full native 
 |:---:|
 | [![Cocoa GroupBox framing child controls on macOS](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)<br><sub>Cocoa NSBox Frame</sub> |
 
-*Figure 21.2: An NSBox titled frame grouping child controls on macOS, retaining native title positioning and standard Aqua inset styling (gui_widget_group_box).*
+*Figure 21.2: An NSBox titled frame grouping child controls on macOS, providing title positioning and Aqua inset padding (gui_widget_group_box).*
 
 ---
 

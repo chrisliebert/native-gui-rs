@@ -97,7 +97,7 @@ the moment you need an *answer*, you want the confirm flow below.
 |:---:|:---:|:---:|
 | [![Native message dialog on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png)<br><sub>Win32 Native</sub> | [![Native message dialog on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_alert_dialog.png)<br><sub>Cocoa AppKit</sub> | [![Native message dialog on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 11.2: Native alert dialog presenting an information prompt across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_alert_dialog).*
+*Figure 11.2: Alert dialog trigger button example across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_alert_dialog).*
 
 > **Honesty.** Because `AlertDialog` has no response channel, anything requiring a
 > Yes/No or OK/Cancel decision uses `show_confirm_dialog` (with its

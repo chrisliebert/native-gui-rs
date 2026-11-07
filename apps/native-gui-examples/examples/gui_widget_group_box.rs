@@ -50,6 +50,8 @@ fn main() {
     ui.attach(container, group_box).expect("attach group box");
     ui.set_container_direction(group_box, ContainerDirection::Vertical)
         .expect("set group box direction");
+    ui.set_container_padding(group_box, 16)
+        .expect("group box padding");
     ui.attach(group_box, checkbox).expect("attach checkbox");
     ui.set_min_size(group_box, 320, 120)
         .expect("group box minimum size");

@@ -2,7 +2,7 @@
 
 This atlas is generated from the primary and action-state screenshot catalogs: [`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json) and [`docs/screenshots/showcase.json`](../../docs/screenshots/showcase.json). Each comparison row uses the same example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; cells without an image are labeled Pending Capture or Unsupported.
 
-**Example-matrix snapshot:** 2026-10-24 · 74 examples · 365 captured screenshots (Windows 73/74, macOS 73/74, Linux 71/74, Web 74/74, TUI 74/74).
+**Example-matrix snapshot:** 2026-11-07 · 76 examples · 369 captured screenshots (Windows 73/76, macOS 73/76, Linux 75/76, Web 74/76, TUI 74/76).
 
 **Action showcases:** 36 states across 2 applications · 38 captured PNGs (Windows 2, macOS 36, Linux 0, Web 0, TUI 0).
 
@@ -252,13 +252,21 @@ The screenshot verification scripts check catalog references and image files. Th
 
 *Figure G.30: Native Menus & Shortcuts (`gui_menu_example`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
+**Multi Select Dropdown** (`gui_multi_select_dropdown`)
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | *In-Development* | [![Multi Select Dropdown screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_multi_select_dropdown.png)](../../docs/screenshots/linux/widgets/gui_multi_select_dropdown.png)<br><sub>GTK4 Adwaita</sub> | *In-Development* | *In-Development* |
+
+*Figure G.31: Multi Select Dropdown (`gui_multi_select_dropdown`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
 **Multi-State Tabs** (`gui_multi_state_tabs`)
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
 | [![Multi-State Tabs screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_multi_state_tabs.png)](../../docs/screenshots/windows/widgets/gui_multi_state_tabs.png)<br><sub>Win32 Native</sub> | [![Multi-State Tabs screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_multi_state_tabs.png)](../../docs/screenshots/macos/widgets/gui_multi_state_tabs.png)<br><sub>Cocoa AppKit</sub> | [![Multi-State Tabs screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_multi_state_tabs.png)](../../docs/screenshots/linux/widgets/gui_multi_state_tabs.png)<br><sub>GTK4 Adwaita</sub> | [![Multi-State Tabs screenshot on Web · WASM](../../docs/screenshots/web/demos/gui_multi_state_tabs.png)](../../docs/screenshots/web/demos/gui_multi_state_tabs.png)<br><sub>HTML5 DOM</sub> | [![Multi-State Tabs screenshot on TUI · Cell Grid](../../docs/screenshots/tui/demos/gui_multi_state_tabs.png)](../../docs/screenshots/tui/demos/gui_multi_state_tabs.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.31: Multi-State Tabs (`gui_multi_state_tabs`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.32: Multi-State Tabs (`gui_multi_state_tabs`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Multi-Widget Baseline** (`gui_multi_widget`)
 
@@ -266,7 +274,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Multi-Widget Baseline screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_multi_widget.png)](../../docs/screenshots/windows/widgets/gui_multi_widget.png)<br><sub>Win32 Native</sub> | [![Multi-Widget Baseline screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_multi_widget.png)](../../docs/screenshots/macos/widgets/gui_multi_widget.png)<br><sub>Cocoa AppKit</sub> | [![Multi-Widget Baseline screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_multi_widget.png)](../../docs/screenshots/linux/widgets/gui_multi_widget.png)<br><sub>GTK4 Adwaita</sub> | [![Multi-Widget Baseline screenshot on Web · WASM](../../docs/screenshots/web/demos/gui_multi_widget.png)](../../docs/screenshots/web/demos/gui_multi_widget.png)<br><sub>HTML5 DOM</sub> | [![Multi-Widget Baseline screenshot on TUI · Cell Grid](../../docs/screenshots/tui/demos/gui_multi_widget.png)](../../docs/screenshots/tui/demos/gui_multi_widget.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.32: Multi-Widget Baseline (`gui_multi_widget`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.33: Multi-Widget Baseline (`gui_multi_widget`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Process Monitor** (`gui_process_monitor`)
 
@@ -274,7 +282,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Process Monitor screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_process_monitor.png)](../../docs/screenshots/windows/widgets/gui_process_monitor.png)<br><sub>Win32 Native</sub> | [![Process Monitor screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_process_monitor.png)](../../docs/screenshots/macos/widgets/gui_process_monitor.png)<br><sub>Cocoa AppKit</sub> | [![Process Monitor screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_process_monitor.png)](../../docs/screenshots/linux/widgets/gui_process_monitor.png)<br><sub>GTK4 Adwaita</sub> | [![Process Monitor screenshot on Web · WASM](../../docs/screenshots/web/demos/gui_process_monitor.png)](../../docs/screenshots/web/demos/gui_process_monitor.png)<br><sub>HTML5 DOM</sub> | [![Process Monitor screenshot on TUI · Cell Grid](../../docs/screenshots/tui/demos/gui_process_monitor.png)](../../docs/screenshots/tui/demos/gui_process_monitor.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.33: Process Monitor (`gui_process_monitor`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.34: Process Monitor (`gui_process_monitor`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Socket Chat** (`gui_socket_chat`)
 
@@ -282,7 +290,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Socket Chat screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_socket_chat.png)](../../docs/screenshots/windows/widgets/gui_socket_chat.png)<br><sub>Win32 Native</sub> | [![Socket Chat screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_socket_chat.png)](../../docs/screenshots/macos/widgets/gui_socket_chat.png)<br><sub>Cocoa AppKit</sub> | [![Socket Chat screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_socket_chat.png)](../../docs/screenshots/linux/widgets/gui_socket_chat.png)<br><sub>GTK4 Adwaita</sub> | [![Socket Chat screenshot on Web · WASM](../../docs/screenshots/web/demos/gui_socket_chat.png)](../../docs/screenshots/web/demos/gui_socket_chat.png)<br><sub>HTML5 DOM</sub> | [![Socket Chat screenshot on TUI · Cell Grid](../../docs/screenshots/tui/demos/gui_socket_chat.png)](../../docs/screenshots/tui/demos/gui_socket_chat.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.34: Socket Chat (`gui_socket_chat`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.35: Socket Chat (`gui_socket_chat`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Spin Control Pattern** (`gui_spin_control`)
 
@@ -290,7 +298,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Spin Control Pattern screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_spin_control.png)](../../docs/screenshots/windows/widgets/gui_spin_control.png)<br><sub>Win32 Native</sub> | [![Spin Control Pattern screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_spin_control.png)](../../docs/screenshots/macos/widgets/gui_spin_control.png)<br><sub>Cocoa AppKit</sub> | [![Spin Control Pattern screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_spin_control.png)](../../docs/screenshots/linux/widgets/gui_spin_control.png)<br><sub>GTK4 Adwaita</sub> | [![Spin Control Pattern screenshot on Web · WASM](../../docs/screenshots/web/demos/gui_spin_control.png)](../../docs/screenshots/web/demos/gui_spin_control.png)<br><sub>HTML5 DOM</sub> | [![Spin Control Pattern screenshot on TUI · Cell Grid](../../docs/screenshots/tui/demos/gui_spin_control.png)](../../docs/screenshots/tui/demos/gui_spin_control.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.35: Spin Control Pattern (`gui_spin_control`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.36: Spin Control Pattern (`gui_spin_control`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Spreadsheet** (`gui_spreadsheet`)
 
@@ -298,7 +306,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Spreadsheet screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_spreadsheet.png)](../../docs/screenshots/windows/widgets/gui_spreadsheet.png)<br><sub>Win32 Native</sub> | [![Spreadsheet screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_spreadsheet.png)](../../docs/screenshots/macos/widgets/gui_spreadsheet.png)<br><sub>Cocoa AppKit</sub> | [![Spreadsheet screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_spreadsheet.png)](../../docs/screenshots/linux/widgets/gui_spreadsheet.png)<br><sub>GTK4 Adwaita</sub> | [![Spreadsheet screenshot on Web · WASM](../../docs/screenshots/web/demos/gui_spreadsheet.png)](../../docs/screenshots/web/demos/gui_spreadsheet.png)<br><sub>HTML5 DOM</sub> | [![Spreadsheet screenshot on TUI · Cell Grid](../../docs/screenshots/tui/demos/gui_spreadsheet.png)](../../docs/screenshots/tui/demos/gui_spreadsheet.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.36: Spreadsheet (`gui_spreadsheet`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.37: Spreadsheet (`gui_spreadsheet`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Tab Order** (`gui_taborder`)
 
@@ -306,7 +314,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Tab Order screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_taborder.png)](../../docs/screenshots/windows/widgets/gui_taborder.png)<br><sub>Win32 Native</sub> | [![Tab Order screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_taborder.png)](../../docs/screenshots/macos/widgets/gui_taborder.png)<br><sub>Cocoa AppKit</sub> | [![Tab Order screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_taborder.png)](../../docs/screenshots/linux/widgets/gui_taborder.png)<br><sub>GTK4 Adwaita</sub> | [![Tab Order screenshot on Web · WASM](../../docs/screenshots/web/demos/gui_taborder.png)](../../docs/screenshots/web/demos/gui_taborder.png)<br><sub>HTML5 DOM</sub> | [![Tab Order screenshot on TUI · Cell Grid](../../docs/screenshots/tui/demos/gui_taborder.png)](../../docs/screenshots/tui/demos/gui_taborder.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.37: Tab Order (`gui_taborder`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.38: Tab Order (`gui_taborder`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Tray Icon** (`gui_tray_icon`)
 
@@ -314,7 +322,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Tray Icon screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_tray_icon.png)](../../docs/screenshots/windows/widgets/gui_tray_icon.png)<br><sub>Win32 Native</sub> | [![Tray Icon screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_tray_icon.png)](../../docs/screenshots/macos/widgets/gui_tray_icon.png)<br><sub>Cocoa AppKit</sub> | [![Tray Icon screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_tray_icon.png)](../../docs/screenshots/linux/widgets/gui_tray_icon.png)<br><sub>GTK4 Adwaita</sub> | [![Tray Icon screenshot on Web · WASM](../../docs/screenshots/web/demos/gui_tray_icon.png)](../../docs/screenshots/web/demos/gui_tray_icon.png)<br><sub>HTML5 DOM</sub> | [![Tray Icon screenshot on TUI · Cell Grid](../../docs/screenshots/tui/demos/gui_tray_icon.png)](../../docs/screenshots/tui/demos/gui_tray_icon.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.38: Tray Icon (`gui_tray_icon`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.39: Tray Icon (`gui_tray_icon`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 ## Widgets
 
@@ -324,7 +332,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![ConfirmationDialog screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_dialog_confirm.png)](../../docs/screenshots/windows/widgets/gui_dialog_confirm.png)<br><sub>Win32 Native</sub> | [![ConfirmationDialog screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_dialog_confirm.png)](../../docs/screenshots/macos/widgets/gui_dialog_confirm.png)<br><sub>Cocoa AppKit</sub> | [![ConfirmationDialog screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_dialog_confirm.png)](../../docs/screenshots/linux/widgets/gui_dialog_confirm.png)<br><sub>GTK4 Adwaita</sub> | [![ConfirmationDialog screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_dialog_confirm.png)](../../docs/screenshots/web/widgets/gui_dialog_confirm.png)<br><sub>HTML5 DOM</sub> | [![ConfirmationDialog screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_dialog_confirm.png)](../../docs/screenshots/tui/widgets/gui_dialog_confirm.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.39: ConfirmationDialog (`gui_dialog_confirm`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.40: ConfirmationDialog (`gui_dialog_confirm`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **AlertDialog** (`gui_widget_alert_dialog`)
 
@@ -332,7 +340,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![AlertDialog screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png)<br><sub>Win32 Native</sub> | [![AlertDialog screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_alert_dialog.png)<br><sub>Cocoa AppKit</sub> | [![AlertDialog screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png)<br><sub>GTK4 Adwaita</sub> | [![AlertDialog screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/web/widgets/gui_widget_alert_dialog.png)<br><sub>HTML5 DOM</sub> | [![AlertDialog screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/tui/widgets/gui_widget_alert_dialog.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.40: AlertDialog (`gui_widget_alert_dialog`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.41: AlertDialog (`gui_widget_alert_dialog`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Background Colors** (`gui_widget_background_colors`)
 
@@ -340,7 +348,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Background Colors screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)](../../docs/screenshots/windows/widgets/gui_widget_background_colors.png)<br><sub>Win32 Native</sub> | [![Background Colors screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_background_colors.png)](../../docs/screenshots/macos/widgets/gui_widget_background_colors.png)<br><sub>Cocoa AppKit</sub> | [![Background Colors screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)](../../docs/screenshots/linux/widgets/gui_widget_background_colors.png)<br><sub>GTK4 Adwaita</sub> | [![Background Colors screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_background_colors.png)](../../docs/screenshots/web/widgets/gui_widget_background_colors.png)<br><sub>HTML5 DOM</sub> | [![Background Colors screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_background_colors.png)](../../docs/screenshots/tui/widgets/gui_widget_background_colors.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.41: Background Colors (`gui_widget_background_colors`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.42: Background Colors (`gui_widget_background_colors`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Button** (`gui_widget_button`)
 
@@ -348,7 +356,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Button screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_button.png)](../../docs/screenshots/windows/widgets/gui_widget_button.png)<br><sub>Win32 Native</sub> | [![Button screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_button.png)](../../docs/screenshots/macos/widgets/gui_widget_button.png)<br><sub>Cocoa AppKit</sub> | [![Button screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_button.png)](../../docs/screenshots/linux/widgets/gui_widget_button.png)<br><sub>GTK4 Adwaita</sub> | [![Button screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_button.png)](../../docs/screenshots/web/widgets/gui_widget_button.png)<br><sub>HTML5 DOM</sub> | [![Button screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_button.png)](../../docs/screenshots/tui/widgets/gui_widget_button.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.42: Button (`gui_widget_button`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.43: Button (`gui_widget_button`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Calendar** (`gui_widget_calendar`)
 
@@ -356,7 +364,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Calendar screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_calendar.png)](../../docs/screenshots/windows/widgets/gui_widget_calendar.png)<br><sub>Win32 Native</sub> | [![Calendar screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_calendar.png)](../../docs/screenshots/macos/widgets/gui_widget_calendar.png)<br><sub>Cocoa AppKit</sub> | [![Calendar screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_calendar.png)](../../docs/screenshots/linux/widgets/gui_widget_calendar.png)<br><sub>GTK4 Adwaita</sub> | [![Calendar screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_calendar.png)](../../docs/screenshots/web/widgets/gui_widget_calendar.png)<br><sub>HTML5 DOM</sub> | [![Calendar screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_calendar.png)](../../docs/screenshots/tui/widgets/gui_widget_calendar.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.43: Calendar (`gui_widget_calendar`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.44: Calendar (`gui_widget_calendar`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Checkbox** (`gui_widget_checkbox`)
 
@@ -364,15 +372,15 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Checkbox screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_checkbox.png)](../../docs/screenshots/windows/widgets/gui_widget_checkbox.png)<br><sub>Win32 Native</sub> | [![Checkbox screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_checkbox.png)](../../docs/screenshots/macos/widgets/gui_widget_checkbox.png)<br><sub>Cocoa AppKit</sub> | [![Checkbox screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_checkbox.png)](../../docs/screenshots/linux/widgets/gui_widget_checkbox.png)<br><sub>GTK4 Adwaita</sub> | [![Checkbox screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_checkbox.png)](../../docs/screenshots/web/widgets/gui_widget_checkbox.png)<br><sub>HTML5 DOM</sub> | [![Checkbox screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_checkbox.png)](../../docs/screenshots/tui/widgets/gui_widget_checkbox.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.44: Checkbox (`gui_widget_checkbox`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.45: Checkbox (`gui_widget_checkbox`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **ColorPickerDialog** (`gui_widget_color_dialog`)
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| [![ColorPickerDialog screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_color_dialog.png)<br><sub>Win32 Native</sub> | [![ColorPickerDialog screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_color_dialog.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | [![ColorPickerDialog screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/web/widgets/gui_widget_color_dialog.png)<br><sub>HTML5 DOM</sub> | [![ColorPickerDialog screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/tui/widgets/gui_widget_color_dialog.png)<br><sub>Terminal Grid</sub> |
+| [![ColorPickerDialog screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_color_dialog.png)<br><sub>Win32 Native</sub> | [![ColorPickerDialog screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_color_dialog.png)<br><sub>Cocoa AppKit</sub> | [![ColorPickerDialog screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/linux/widgets/gui_widget_color_dialog.png)<br><sub>GTK4 Adwaita</sub> | [![ColorPickerDialog screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/web/widgets/gui_widget_color_dialog.png)<br><sub>HTML5 DOM</sub> | [![ColorPickerDialog screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/tui/widgets/gui_widget_color_dialog.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.45: ColorPickerDialog (`gui_widget_color_dialog`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.46: ColorPickerDialog (`gui_widget_color_dialog`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **ComboBox** (`gui_widget_combo_box`)
 
@@ -380,7 +388,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![ComboBox screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png)](../../docs/screenshots/windows/widgets/gui_widget_combo_box.png)<br><sub>Win32 Native</sub> | [![ComboBox screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_combo_box.png)](../../docs/screenshots/macos/widgets/gui_widget_combo_box.png)<br><sub>Cocoa AppKit</sub> | [![ComboBox screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)](../../docs/screenshots/linux/widgets/gui_widget_combo_box.png)<br><sub>GTK4 Adwaita</sub> | [![ComboBox screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_combo_box.png)](../../docs/screenshots/web/widgets/gui_widget_combo_box.png)<br><sub>HTML5 DOM</sub> | [![ComboBox screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_combo_box.png)](../../docs/screenshots/tui/widgets/gui_widget_combo_box.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.46: ComboBox (`gui_widget_combo_box`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.47: ComboBox (`gui_widget_combo_box`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Container** (`gui_widget_container`)
 
@@ -388,7 +396,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Container screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_container.png)](../../docs/screenshots/windows/widgets/gui_widget_container.png)<br><sub>Win32 Native</sub> | [![Container screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_container.png)](../../docs/screenshots/macos/widgets/gui_widget_container.png)<br><sub>Cocoa AppKit</sub> | [![Container screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_container.png)](../../docs/screenshots/linux/widgets/gui_widget_container.png)<br><sub>GTK4 Adwaita</sub> | [![Container screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_container.png)](../../docs/screenshots/web/widgets/gui_widget_container.png)<br><sub>HTML5 DOM</sub> | [![Container screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_container.png)](../../docs/screenshots/tui/widgets/gui_widget_container.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.47: Container (`gui_widget_container`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.48: Container (`gui_widget_container`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Container Directions** (`gui_widget_container_directions`)
 
@@ -396,7 +404,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Container Directions screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_container_directions.png)](../../docs/screenshots/windows/widgets/gui_widget_container_directions.png)<br><sub>Win32 Native</sub> | [![Container Directions screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_container_directions.png)](../../docs/screenshots/macos/widgets/gui_widget_container_directions.png)<br><sub>Cocoa AppKit</sub> | [![Container Directions screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_container_directions.png)](../../docs/screenshots/linux/widgets/gui_widget_container_directions.png)<br><sub>GTK4 Adwaita</sub> | [![Container Directions screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_container_directions.png)](../../docs/screenshots/web/widgets/gui_widget_container_directions.png)<br><sub>HTML5 DOM</sub> | [![Container Directions screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_container_directions.png)](../../docs/screenshots/tui/widgets/gui_widget_container_directions.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.48: Container Directions (`gui_widget_container_directions`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.49: Container Directions (`gui_widget_container_directions`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Scrollable Container** (`gui_widget_container_scroll`)
 
@@ -404,7 +412,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Scrollable Container screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/windows/widgets/gui_widget_container_scroll.png)<br><sub>Win32 Native</sub> | [![Scrollable Container screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/macos/widgets/gui_widget_container_scroll.png)<br><sub>Cocoa AppKit</sub> | [![Scrollable Container screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/linux/widgets/gui_widget_container_scroll.png)<br><sub>GTK4 Adwaita</sub> | [![Scrollable Container screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/web/widgets/gui_widget_container_scroll.png)<br><sub>HTML5 DOM</sub> | [![Scrollable Container screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_container_scroll.png)](../../docs/screenshots/tui/widgets/gui_widget_container_scroll.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.49: Scrollable Container (`gui_widget_container_scroll`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.50: Scrollable Container (`gui_widget_container_scroll`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **DataGrid** (`gui_widget_data_grid`)
 
@@ -412,7 +420,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![DataGrid screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)<br><sub>Win32 Native</sub> | [![DataGrid screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png)](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png)<br><sub>Cocoa AppKit</sub> | [![DataGrid screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)<br><sub>GTK4 Adwaita</sub> | [![DataGrid screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_data_grid.png)](../../docs/screenshots/web/widgets/gui_widget_data_grid.png)<br><sub>HTML5 DOM</sub> | [![DataGrid screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_data_grid.png)](../../docs/screenshots/tui/widgets/gui_widget_data_grid.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.50: DataGrid (`gui_widget_data_grid`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.51: DataGrid (`gui_widget_data_grid`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **DataList** (`gui_widget_data_list`)
 
@@ -420,7 +428,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![DataList screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_data_list.png)](../../docs/screenshots/windows/widgets/gui_widget_data_list.png)<br><sub>Win32 Native</sub> | [![DataList screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_data_list.png)](../../docs/screenshots/macos/widgets/gui_widget_data_list.png)<br><sub>Cocoa AppKit</sub> | [![DataList screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_data_list.png)](../../docs/screenshots/linux/widgets/gui_widget_data_list.png)<br><sub>GTK4 Adwaita</sub> | [![DataList screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_data_list.png)](../../docs/screenshots/web/widgets/gui_widget_data_list.png)<br><sub>HTML5 DOM</sub> | [![DataList screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_data_list.png)](../../docs/screenshots/tui/widgets/gui_widget_data_list.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.51: DataList (`gui_widget_data_list`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.52: DataList (`gui_widget_data_list`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **DatePicker** (`gui_widget_date_picker`)
 
@@ -428,7 +436,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![DatePicker screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_date_picker.png)](../../docs/screenshots/windows/widgets/gui_widget_date_picker.png)<br><sub>Win32 Native</sub> | [![DatePicker screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_date_picker.png)](../../docs/screenshots/macos/widgets/gui_widget_date_picker.png)<br><sub>Cocoa AppKit</sub> | [![DatePicker screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_date_picker.png)](../../docs/screenshots/linux/widgets/gui_widget_date_picker.png)<br><sub>GTK4 Adwaita</sub> | [![DatePicker screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_date_picker.png)](../../docs/screenshots/web/widgets/gui_widget_date_picker.png)<br><sub>HTML5 DOM</sub> | [![DatePicker screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_date_picker.png)](../../docs/screenshots/tui/widgets/gui_widget_date_picker.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.52: DatePicker (`gui_widget_date_picker`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.53: DatePicker (`gui_widget_date_picker`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **FileChooserDialog** (`gui_widget_file_chooser_dialog`)
 
@@ -436,15 +444,15 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![FileChooserDialog screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png)<br><sub>Win32 Native</sub> | [![FileChooserDialog screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_file_chooser_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_file_chooser_dialog.png)<br><sub>Cocoa AppKit</sub> | [![FileChooserDialog screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_file_chooser_dialog.png)](../../docs/screenshots/linux/widgets/gui_widget_file_chooser_dialog.png)<br><sub>GTK4 Adwaita</sub> | [![FileChooserDialog screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_file_chooser_dialog.png)](../../docs/screenshots/web/widgets/gui_widget_file_chooser_dialog.png)<br><sub>HTML5 DOM</sub> | [![FileChooserDialog screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_file_chooser_dialog.png)](../../docs/screenshots/tui/widgets/gui_widget_file_chooser_dialog.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.53: FileChooserDialog (`gui_widget_file_chooser_dialog`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.54: FileChooserDialog (`gui_widget_file_chooser_dialog`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **FontPickerDialog** (`gui_widget_font_dialog`)
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| [![FontPickerDialog screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_font_dialog.png)<br><sub>Win32 Native</sub> | [![FontPickerDialog screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_font_dialog.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | [![FontPickerDialog screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/web/widgets/gui_widget_font_dialog.png)<br><sub>HTML5 DOM</sub> | [![FontPickerDialog screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/tui/widgets/gui_widget_font_dialog.png)<br><sub>Terminal Grid</sub> |
+| [![FontPickerDialog screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_font_dialog.png)<br><sub>Win32 Native</sub> | [![FontPickerDialog screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_font_dialog.png)<br><sub>Cocoa AppKit</sub> | [![FontPickerDialog screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/linux/widgets/gui_widget_font_dialog.png)<br><sub>GTK4 Adwaita</sub> | [![FontPickerDialog screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/web/widgets/gui_widget_font_dialog.png)<br><sub>HTML5 DOM</sub> | [![FontPickerDialog screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/tui/widgets/gui_widget_font_dialog.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.54: FontPickerDialog (`gui_widget_font_dialog`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.55: FontPickerDialog (`gui_widget_font_dialog`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **GroupBox** (`gui_widget_group_box`)
 
@@ -452,7 +460,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![GroupBox screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_group_box.png)](../../docs/screenshots/windows/widgets/gui_widget_group_box.png)<br><sub>Win32 Native</sub> | [![GroupBox screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)<br><sub>Cocoa AppKit</sub> | [![GroupBox screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_group_box.png)](../../docs/screenshots/linux/widgets/gui_widget_group_box.png)<br><sub>GTK4 Adwaita</sub> | [![GroupBox screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_group_box.png)](../../docs/screenshots/web/widgets/gui_widget_group_box.png)<br><sub>HTML5 DOM</sub> | [![GroupBox screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_group_box.png)](../../docs/screenshots/tui/widgets/gui_widget_group_box.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.55: GroupBox (`gui_widget_group_box`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.56: GroupBox (`gui_widget_group_box`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Image** (`gui_widget_image`)
 
@@ -460,7 +468,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Image screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_image.png)](../../docs/screenshots/windows/widgets/gui_widget_image.png)<br><sub>Win32 Native</sub> | [![Image screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_image.png)](../../docs/screenshots/macos/widgets/gui_widget_image.png)<br><sub>Cocoa AppKit</sub> | [![Image screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_image.png)](../../docs/screenshots/linux/widgets/gui_widget_image.png)<br><sub>GTK4 Adwaita</sub> | [![Image screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_image.png)](../../docs/screenshots/web/widgets/gui_widget_image.png)<br><sub>HTML5 DOM</sub> | [![Image screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_image.png)](../../docs/screenshots/tui/widgets/gui_widget_image.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.56: Image (`gui_widget_image`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.57: Image (`gui_widget_image`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Label** (`gui_widget_label`)
 
@@ -468,7 +476,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Label screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_label.png)](../../docs/screenshots/windows/widgets/gui_widget_label.png)<br><sub>Win32 Native</sub> | [![Label screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_label.png)](../../docs/screenshots/macos/widgets/gui_widget_label.png)<br><sub>Cocoa AppKit</sub> | [![Label screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_label.png)](../../docs/screenshots/linux/widgets/gui_widget_label.png)<br><sub>GTK4 Adwaita</sub> | [![Label screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_label.png)](../../docs/screenshots/web/widgets/gui_widget_label.png)<br><sub>HTML5 DOM</sub> | [![Label screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_label.png)](../../docs/screenshots/tui/widgets/gui_widget_label.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.57: Label (`gui_widget_label`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.58: Label (`gui_widget_label`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **LinkLabel** (`gui_widget_link_label`)
 
@@ -476,7 +484,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![LinkLabel screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_link_label.png)](../../docs/screenshots/windows/widgets/gui_widget_link_label.png)<br><sub>Win32 Native</sub> | [![LinkLabel screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_link_label.png)](../../docs/screenshots/macos/widgets/gui_widget_link_label.png)<br><sub>Cocoa AppKit</sub> | [![LinkLabel screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_link_label.png)](../../docs/screenshots/linux/widgets/gui_widget_link_label.png)<br><sub>GTK4 Adwaita</sub> | [![LinkLabel screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_link_label.png)](../../docs/screenshots/web/widgets/gui_widget_link_label.png)<br><sub>HTML5 DOM</sub> | [![LinkLabel screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_link_label.png)](../../docs/screenshots/tui/widgets/gui_widget_link_label.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.58: LinkLabel (`gui_widget_link_label`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.59: LinkLabel (`gui_widget_link_label`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **ListView** (`gui_widget_list_view`)
 
@@ -484,7 +492,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![ListView screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_list_view.png)](../../docs/screenshots/windows/widgets/gui_widget_list_view.png)<br><sub>Win32 Native</sub> | [![ListView screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_list_view.png)](../../docs/screenshots/macos/widgets/gui_widget_list_view.png)<br><sub>Cocoa AppKit</sub> | [![ListView screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_list_view.png)](../../docs/screenshots/linux/widgets/gui_widget_list_view.png)<br><sub>GTK4 Adwaita</sub> | [![ListView screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_list_view.png)](../../docs/screenshots/web/widgets/gui_widget_list_view.png)<br><sub>HTML5 DOM</sub> | [![ListView screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_list_view.png)](../../docs/screenshots/tui/widgets/gui_widget_list_view.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.59: ListView (`gui_widget_list_view`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.60: ListView (`gui_widget_list_view`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **MetalCanvas** (`gui_widget_metal_canvas`)
 
@@ -492,7 +500,15 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | *Unsupported* | [![MetalCanvas screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/macos/widgets/gui_widget_metal_canvas.png)<br><sub>Cocoa AppKit</sub> | *Unsupported* | [![MetalCanvas screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/web/widgets/gui_widget_metal_canvas.png)<br><sub>HTML5 DOM</sub> | [![MetalCanvas screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/tui/widgets/gui_widget_metal_canvas.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.60: MetalCanvas (`gui_widget_metal_canvas`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.61: MetalCanvas (`gui_widget_metal_canvas`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+
+**Multi Select** (`gui_widget_multi_select`)
+
+| Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
+|:---:|:---:|:---:|:---:|:---:|
+| *Pending capture* | *In-Development* | [![Multi Select screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_multi_select.png)](../../docs/screenshots/linux/widgets/gui_widget_multi_select.png)<br><sub>GTK4 Adwaita</sub> | *In-Development* | *In-Development* |
+
+*Figure G.62: Multi Select (`gui_widget_multi_select`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **ProgressBar** (`gui_widget_progress_bar`)
 
@@ -500,7 +516,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![ProgressBar screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/windows/widgets/gui_widget_progress_bar.png)<br><sub>Win32 Native</sub> | [![ProgressBar screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/macos/widgets/gui_widget_progress_bar.png)<br><sub>Cocoa AppKit</sub> | [![ProgressBar screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/linux/widgets/gui_widget_progress_bar.png)<br><sub>GTK4 Adwaita</sub> | [![ProgressBar screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/web/widgets/gui_widget_progress_bar.png)<br><sub>HTML5 DOM</sub> | [![ProgressBar screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/tui/widgets/gui_widget_progress_bar.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.61: ProgressBar (`gui_widget_progress_bar`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.63: ProgressBar (`gui_widget_progress_bar`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **RadioButton** (`gui_widget_radio_button`)
 
@@ -508,7 +524,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![RadioButton screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_radio_button.png)](../../docs/screenshots/windows/widgets/gui_widget_radio_button.png)<br><sub>Win32 Native</sub> | [![RadioButton screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_radio_button.png)](../../docs/screenshots/macos/widgets/gui_widget_radio_button.png)<br><sub>Cocoa AppKit</sub> | [![RadioButton screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_radio_button.png)](../../docs/screenshots/linux/widgets/gui_widget_radio_button.png)<br><sub>GTK4 Adwaita</sub> | [![RadioButton screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_radio_button.png)](../../docs/screenshots/web/widgets/gui_widget_radio_button.png)<br><sub>HTML5 DOM</sub> | [![RadioButton screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_radio_button.png)](../../docs/screenshots/tui/widgets/gui_widget_radio_button.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.62: RadioButton (`gui_widget_radio_button`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.64: RadioButton (`gui_widget_radio_button`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Separator** (`gui_widget_separator`)
 
@@ -516,7 +532,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Separator screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_separator.png)](../../docs/screenshots/windows/widgets/gui_widget_separator.png)<br><sub>Win32 Native</sub> | [![Separator screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_separator.png)](../../docs/screenshots/macos/widgets/gui_widget_separator.png)<br><sub>Cocoa AppKit</sub> | [![Separator screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_separator.png)](../../docs/screenshots/linux/widgets/gui_widget_separator.png)<br><sub>GTK4 Adwaita</sub> | [![Separator screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_separator.png)](../../docs/screenshots/web/widgets/gui_widget_separator.png)<br><sub>HTML5 DOM</sub> | [![Separator screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_separator.png)](../../docs/screenshots/tui/widgets/gui_widget_separator.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.63: Separator (`gui_widget_separator`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.65: Separator (`gui_widget_separator`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Slider** (`gui_widget_slider`)
 
@@ -524,7 +540,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Slider screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_slider.png)](../../docs/screenshots/windows/widgets/gui_widget_slider.png)<br><sub>Win32 Native</sub> | [![Slider screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_slider.png)](../../docs/screenshots/macos/widgets/gui_widget_slider.png)<br><sub>Cocoa AppKit</sub> | [![Slider screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_slider.png)](../../docs/screenshots/linux/widgets/gui_widget_slider.png)<br><sub>GTK4 Adwaita</sub> | [![Slider screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_slider.png)](../../docs/screenshots/web/widgets/gui_widget_slider.png)<br><sub>HTML5 DOM</sub> | [![Slider screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_slider.png)](../../docs/screenshots/tui/widgets/gui_widget_slider.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.64: Slider (`gui_widget_slider`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.66: Slider (`gui_widget_slider`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **SpinBox** (`gui_widget_spin_box`)
 
@@ -532,7 +548,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![SpinBox screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_spin_box.png)](../../docs/screenshots/windows/widgets/gui_widget_spin_box.png)<br><sub>Win32 Native</sub> | [![SpinBox screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_spin_box.png)](../../docs/screenshots/macos/widgets/gui_widget_spin_box.png)<br><sub>Cocoa AppKit</sub> | [![SpinBox screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_spin_box.png)](../../docs/screenshots/linux/widgets/gui_widget_spin_box.png)<br><sub>GTK4 Adwaita</sub> | [![SpinBox screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_spin_box.png)](../../docs/screenshots/web/widgets/gui_widget_spin_box.png)<br><sub>HTML5 DOM</sub> | [![SpinBox screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_spin_box.png)](../../docs/screenshots/tui/widgets/gui_widget_spin_box.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.65: SpinBox (`gui_widget_spin_box`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.67: SpinBox (`gui_widget_spin_box`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **SplitPane** (`gui_widget_split_pane`)
 
@@ -540,7 +556,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![SplitPane screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png)](../../docs/screenshots/windows/widgets/gui_widget_split_pane.png)<br><sub>Win32 Native</sub> | [![SplitPane screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_split_pane.png)](../../docs/screenshots/macos/widgets/gui_widget_split_pane.png)<br><sub>Cocoa AppKit</sub> | [![SplitPane screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_split_pane.png)](../../docs/screenshots/linux/widgets/gui_widget_split_pane.png)<br><sub>GTK4 Adwaita</sub> | [![SplitPane screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_split_pane.png)](../../docs/screenshots/web/widgets/gui_widget_split_pane.png)<br><sub>HTML5 DOM</sub> | [![SplitPane screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_split_pane.png)](../../docs/screenshots/tui/widgets/gui_widget_split_pane.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.66: SplitPane (`gui_widget_split_pane`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.68: SplitPane (`gui_widget_split_pane`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Tabs** (`gui_widget_tabs`)
 
@@ -548,7 +564,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Tabs screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_tabs.png)](../../docs/screenshots/windows/widgets/gui_widget_tabs.png)<br><sub>Win32 Native</sub> | [![Tabs screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_tabs.png)](../../docs/screenshots/macos/widgets/gui_widget_tabs.png)<br><sub>Cocoa AppKit</sub> | [![Tabs screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_tabs.png)](../../docs/screenshots/linux/widgets/gui_widget_tabs.png)<br><sub>GTK4 Adwaita</sub> | [![Tabs screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_tabs.png)](../../docs/screenshots/web/widgets/gui_widget_tabs.png)<br><sub>HTML5 DOM</sub> | [![Tabs screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_tabs.png)](../../docs/screenshots/tui/widgets/gui_widget_tabs.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.67: Tabs (`gui_widget_tabs`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.69: Tabs (`gui_widget_tabs`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **TextArea** (`gui_widget_text_area`)
 
@@ -556,7 +572,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![TextArea screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_text_area.png)](../../docs/screenshots/windows/widgets/gui_widget_text_area.png)<br><sub>Win32 Native</sub> | [![TextArea screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_text_area.png)](../../docs/screenshots/macos/widgets/gui_widget_text_area.png)<br><sub>Cocoa AppKit</sub> | [![TextArea screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_text_area.png)](../../docs/screenshots/linux/widgets/gui_widget_text_area.png)<br><sub>GTK4 Adwaita</sub> | [![TextArea screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_text_area.png)](../../docs/screenshots/web/widgets/gui_widget_text_area.png)<br><sub>HTML5 DOM</sub> | [![TextArea screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_text_area.png)](../../docs/screenshots/tui/widgets/gui_widget_text_area.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.68: TextArea (`gui_widget_text_area`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.70: TextArea (`gui_widget_text_area`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **TextInput** (`gui_widget_text_input`)
 
@@ -564,7 +580,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![TextInput screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)<br><sub>Win32 Native</sub> | [![TextInput screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)<br><sub>Cocoa AppKit</sub> | [![TextInput screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)<br><sub>GTK4 Adwaita</sub> | [![TextInput screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_text_input.png)](../../docs/screenshots/web/widgets/gui_widget_text_input.png)<br><sub>HTML5 DOM</sub> | [![TextInput screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_text_input.png)](../../docs/screenshots/tui/widgets/gui_widget_text_input.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.69: TextInput (`gui_widget_text_input`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.71: TextInput (`gui_widget_text_input`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Theme** (`gui_widget_theme`)
 
@@ -572,7 +588,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Theme screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_theme.png)](../../docs/screenshots/windows/widgets/gui_widget_theme.png)<br><sub>Win32 Native</sub> | [![Theme screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_theme.png)](../../docs/screenshots/macos/widgets/gui_widget_theme.png)<br><sub>Cocoa AppKit</sub> | [![Theme screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_theme.png)](../../docs/screenshots/linux/widgets/gui_widget_theme.png)<br><sub>GTK4 Adwaita</sub> | [![Theme screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_theme.png)](../../docs/screenshots/web/widgets/gui_widget_theme.png)<br><sub>HTML5 DOM</sub> | [![Theme screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_theme.png)](../../docs/screenshots/tui/widgets/gui_widget_theme.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.70: Theme (`gui_widget_theme`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.72: Theme (`gui_widget_theme`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Toolbar** (`gui_widget_toolbar`)
 
@@ -580,7 +596,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Toolbar screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)](../../docs/screenshots/windows/widgets/gui_widget_toolbar.png)<br><sub>Win32 Native</sub> | [![Toolbar screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)](../../docs/screenshots/macos/widgets/gui_widget_toolbar.png)<br><sub>Cocoa AppKit</sub> | [![Toolbar screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)](../../docs/screenshots/linux/widgets/gui_widget_toolbar.png)<br><sub>GTK4 Adwaita</sub> | [![Toolbar screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_toolbar.png)](../../docs/screenshots/web/widgets/gui_widget_toolbar.png)<br><sub>HTML5 DOM</sub> | [![Toolbar screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_toolbar.png)](../../docs/screenshots/tui/widgets/gui_widget_toolbar.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.71: Toolbar (`gui_widget_toolbar`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.73: Toolbar (`gui_widget_toolbar`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **TreeView** (`gui_widget_tree_view`)
 
@@ -588,7 +604,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![TreeView screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png)](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png)<br><sub>Win32 Native</sub> | [![TreeView screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_tree_view.png)](../../docs/screenshots/macos/widgets/gui_widget_tree_view.png)<br><sub>Cocoa AppKit</sub> | [![TreeView screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_tree_view.png)](../../docs/screenshots/linux/widgets/gui_widget_tree_view.png)<br><sub>GTK4 Adwaita</sub> | [![TreeView screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_tree_view.png)](../../docs/screenshots/web/widgets/gui_widget_tree_view.png)<br><sub>HTML5 DOM</sub> | [![TreeView screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_tree_view.png)](../../docs/screenshots/tui/widgets/gui_widget_tree_view.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.72: TreeView (`gui_widget_tree_view`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.74: TreeView (`gui_widget_tree_view`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **VulkanCanvas** (`gui_widget_vulkan_canvas`)
 
@@ -596,7 +612,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![VulkanCanvas screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png)<br><sub>Win32 Native</sub> | *Unsupported* | [![VulkanCanvas screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png)<br><sub>GTK4 Adwaita</sub> | [![VulkanCanvas screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/web/widgets/gui_widget_vulkan_canvas.png)<br><sub>HTML5 DOM</sub> | [![VulkanCanvas screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/tui/widgets/gui_widget_vulkan_canvas.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.73: VulkanCanvas (`gui_widget_vulkan_canvas`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.75: VulkanCanvas (`gui_widget_vulkan_canvas`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Window** (`gui_widget_window`)
 
@@ -604,7 +620,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Window screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_window.png)](../../docs/screenshots/windows/widgets/gui_widget_window.png)<br><sub>Win32 Native</sub> | [![Window screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_window.png)](../../docs/screenshots/macos/widgets/gui_widget_window.png)<br><sub>Cocoa AppKit</sub> | [![Window screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_window.png)](../../docs/screenshots/linux/widgets/gui_widget_window.png)<br><sub>GTK4 Adwaita</sub> | [![Window screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_window.png)](../../docs/screenshots/web/widgets/gui_widget_window.png)<br><sub>HTML5 DOM</sub> | [![Window screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_window.png)](../../docs/screenshots/tui/widgets/gui_widget_window.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.74: Window (`gui_widget_window`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.76: Window (`gui_widget_window`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 ## Action showcase states
 
@@ -620,7 +636,7 @@ Trigger: Launch.
 |:---:|:---:|:---:|:---:|:---:|
 | [![SQLite Explorer — Database overview action screenshot on Windows · Win32](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/overview.png)](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/overview.png)<br><sub>Win32 Native</sub> | [![SQLite Explorer — Database overview action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/overview.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/overview.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.75: SQLite Explorer, Database overview (`gui_sqlite_explorer/overview`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.77: SQLite Explorer, Database overview (`gui_sqlite_explorer/overview`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Browse a table** (`browse-table`) — Picking a table shows its schema and runs SELECT * on it.
 
@@ -630,7 +646,7 @@ Trigger: Tables list › products.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Browse a table action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/browse-table.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/browse-table.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.76: SQLite Explorer, Browse a table (`gui_sqlite_explorer/browse-table`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.78: SQLite Explorer, Browse a table (`gui_sqlite_explorer/browse-table`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Open sample database** (`open-sample`) — Reloads the bundled sample database and returns to the first table.
 
@@ -640,7 +656,7 @@ Trigger: File › Open Sample Database.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Open sample database action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/open-sample.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/open-sample.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.77: SQLite Explorer, Open sample database (`gui_sqlite_explorer/open-sample`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.79: SQLite Explorer, Open sample database (`gui_sqlite_explorer/open-sample`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Refresh data** (`refresh`) — Re-reads the schema and re-runs the current query from the first page.
 
@@ -650,7 +666,7 @@ Trigger: File › Refresh Data (Ctrl+R).
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Refresh data action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/refresh.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/refresh.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.78: SQLite Explorer, Refresh data (`gui_sqlite_explorer/refresh`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.80: SQLite Explorer, Refresh data (`gui_sqlite_explorer/refresh`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Export results as CSV** (`export-csv`) — Writes every matched row, in display order, to a CSV file and reports the path.
 
@@ -660,7 +676,7 @@ Trigger: File › Export Results as CSV… (Ctrl+E).
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Export results as CSV action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/export-csv.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/export-csv.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.79: SQLite Explorer, Export results as CSV (`gui_sqlite_explorer/export-csv`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.81: SQLite Explorer, Export results as CSV (`gui_sqlite_explorer/export-csv`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Schema details** (`schema-details`) — Column names, types, keys, and foreign keys for the selected table.
 
@@ -670,7 +686,7 @@ Trigger: View › Schema Details.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Schema details action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/schema-details.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/schema-details.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.80: SQLite Explorer, Schema details (`gui_sqlite_explorer/schema-details`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.82: SQLite Explorer, Schema details (`gui_sqlite_explorer/schema-details`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **ER diagram** (`er-diagram`) — The entity-relationship diagram of the whole database, with primary keys and foreign-key links.
 
@@ -680,7 +696,7 @@ Trigger: View › ER Diagram.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — ER diagram action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.81: SQLite Explorer, ER diagram (`gui_sqlite_explorer/er-diagram`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.83: SQLite Explorer, ER diagram (`gui_sqlite_explorer/er-diagram`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **SELECT * on the selected table** (`select-all`) — Replaces the query with SELECT * for the selected table and runs it.
 
@@ -690,7 +706,7 @@ Trigger: View › SELECT *.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — SELECT * on the selected table action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/select-all.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/select-all.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.82: SQLite Explorer, SELECT * on the selected table (`gui_sqlite_explorer/select-all`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.84: SQLite Explorer, SELECT * on the selected table (`gui_sqlite_explorer/select-all`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **PRAGMA table_info** (`pragma-info`) — SQLite's column metadata for the selected table, as a result set.
 
@@ -700,7 +716,7 @@ Trigger: View › PRAGMA info.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — PRAGMA table_info action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/pragma-info.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/pragma-info.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.83: SQLite Explorer, PRAGMA table_info (`gui_sqlite_explorer/pragma-info`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.85: SQLite Explorer, PRAGMA table_info (`gui_sqlite_explorer/pragma-info`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Run a custom query** (`run-query`) — A filtered, ordered SELECT typed into the editor and executed read-only.
 
@@ -710,7 +726,7 @@ Trigger: Query › Run Query (F5).
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Run a custom query action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/run-query.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/run-query.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.84: SQLite Explorer, Run a custom query (`gui_sqlite_explorer/run-query`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.86: SQLite Explorer, Run a custom query (`gui_sqlite_explorer/run-query`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Clear the query editor** (`clear-query`) — Empties the query editor and keeps the previous results on screen.
 
@@ -720,7 +736,7 @@ Trigger: Query › Clear (Ctrl+L).
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Clear the query editor action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/clear-query.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/clear-query.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.85: SQLite Explorer, Clear the query editor (`gui_sqlite_explorer/clear-query`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.87: SQLite Explorer, Clear the query editor (`gui_sqlite_explorer/clear-query`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Cancel a query** (`cancel-query`) — Signals the running query to stop; the status bar confirms the cancellation.
 
@@ -730,7 +746,7 @@ Trigger: Query › Cancel (Esc).
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Cancel a query action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/cancel-query.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/cancel-query.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.86: SQLite Explorer, Cancel a query (`gui_sqlite_explorer/cancel-query`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.88: SQLite Explorer, Cancel a query (`gui_sqlite_explorer/cancel-query`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Sample join** (`sample-join`) — Orders joined to the customers who placed them.
 
@@ -740,7 +756,7 @@ Trigger: Query › Sample: Join.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Sample join action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sample-join.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sample-join.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.87: SQLite Explorer, Sample join (`gui_sqlite_explorer/sample-join`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.89: SQLite Explorer, Sample join (`gui_sqlite_explorer/sample-join`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Tricky identifiers** (`sample-tricky`) — Bracketed, quoted, and back-ticked identifiers with Unicode data, quoted correctly.
 
@@ -750,7 +766,7 @@ Trigger: Query › Sample: Tricky IDs.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Tricky identifiers action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sample-tricky.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sample-tricky.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.88: SQLite Explorer, Tricky identifiers (`gui_sqlite_explorer/sample-tricky`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.90: SQLite Explorer, Tricky identifiers (`gui_sqlite_explorer/sample-tricky`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Next page** (`next-page`) — Page two of the 79 order line items.
 
@@ -760,7 +776,7 @@ Trigger: Navigate › Next Page.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Next page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/next-page.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/next-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.89: SQLite Explorer, Next page (`gui_sqlite_explorer/next-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.91: SQLite Explorer, Next page (`gui_sqlite_explorer/next-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Last page** (`last-page`) — Jumps to the final, partially filled page.
 
@@ -770,7 +786,7 @@ Trigger: Navigate › Last Page.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Last page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/last-page.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/last-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.90: SQLite Explorer, Last page (`gui_sqlite_explorer/last-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.92: SQLite Explorer, Last page (`gui_sqlite_explorer/last-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Previous page** (`previous-page`) — Steps back one page from the end.
 
@@ -780,7 +796,7 @@ Trigger: Navigate › Previous Page.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Previous page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/previous-page.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/previous-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.91: SQLite Explorer, Previous page (`gui_sqlite_explorer/previous-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.93: SQLite Explorer, Previous page (`gui_sqlite_explorer/previous-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **First page** (`first-page`) — Returns to the first page from deep in the result set.
 
@@ -790,7 +806,7 @@ Trigger: Navigate › First Page.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — First page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/first-page.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/first-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.92: SQLite Explorer, First page (`gui_sqlite_explorer/first-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.94: SQLite Explorer, First page (`gui_sqlite_explorer/first-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Cycle page size** (`page-size`) — Switches from 10 to 25 rows per page.
 
@@ -800,7 +816,7 @@ Trigger: Navigate › Cycle Page Size.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Cycle page size action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/page-size.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/page-size.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.93: SQLite Explorer, Cycle page size (`gui_sqlite_explorer/page-size`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.95: SQLite Explorer, Cycle page size (`gui_sqlite_explorer/page-size`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Sort by a column** (`sort-column`) — Clicking the price header sorts the catalogue by price.
 
@@ -810,7 +826,7 @@ Trigger: Click a results column header.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — Sort by a column action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sort-column.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/sort-column.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.94: SQLite Explorer, Sort by a column (`gui_sqlite_explorer/sort-column`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.96: SQLite Explorer, Sort by a column (`gui_sqlite_explorer/sort-column`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **About** (`about`) — Product and database summary in the status bar.
 
@@ -820,7 +836,7 @@ Trigger: Help › About SQLite Explorer.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![SQLite Explorer — About action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/about.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/about.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.95: SQLite Explorer, About (`gui_sqlite_explorer/about`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.97: SQLite Explorer, About (`gui_sqlite_explorer/about`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 ### CSV Workbench (`gui_csv_editor`)
 
@@ -832,7 +848,7 @@ Trigger: Open CSV….
 |:---:|:---:|:---:|:---:|:---:|
 | [![CSV Workbench — Open a CSV and preview the import action screenshot on Windows · Win32](../../docs/screenshots/windows/showcase/gui_csv_editor/open-preview.png)](../../docs/screenshots/windows/showcase/gui_csv_editor/open-preview.png)<br><sub>Win32 Native</sub> | [![CSV Workbench — Open a CSV and preview the import action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/open-preview.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/open-preview.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.96: CSV Workbench, Open a CSV and preview the import (`gui_csv_editor/open-preview`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.98: CSV Workbench, Open a CSV and preview the import (`gui_csv_editor/open-preview`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Confirm the import** (`confirm-import`) — The confirmed document, indexed and shown one page at a time in the grid.
 
@@ -842,7 +858,7 @@ Trigger: Confirm import.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Confirm the import action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/confirm-import.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/confirm-import.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.97: CSV Workbench, Confirm the import (`gui_csv_editor/confirm-import`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.99: CSV Workbench, Confirm the import (`gui_csv_editor/confirm-import`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Next page** (`next-page`) — Page two of the indexed records; indexing continues on demand as you page.
 
@@ -852,7 +868,7 @@ Trigger: Next / index.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Next page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/next-page.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/next-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.98: CSV Workbench, Next page (`gui_csv_editor/next-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.100: CSV Workbench, Next page (`gui_csv_editor/next-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Previous page** (`previous-page`) — Back to the first page, header row included.
 
@@ -862,7 +878,7 @@ Trigger: Previous page.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Previous page action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/previous-page.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/previous-page.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.99: CSV Workbench, Previous page (`gui_csv_editor/previous-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.101: CSV Workbench, Previous page (`gui_csv_editor/previous-page`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Inspect a cell** (`select-cell`) — Selecting a cell loads its value into the inspector below the grid.
 
@@ -872,7 +888,7 @@ Trigger: Click a grid cell.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Inspect a cell action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/select-cell.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/select-cell.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.100: CSV Workbench, Inspect a cell (`gui_csv_editor/select-cell`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.102: CSV Workbench, Inspect a cell (`gui_csv_editor/select-cell`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Filter records** (`filter`) — Every record that mentions Germany in any column.
 
@@ -882,7 +898,7 @@ Trigger: Filter.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Filter records action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/filter.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/filter.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.101: CSV Workbench, Filter records (`gui_csv_editor/filter`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.103: CSV Workbench, Filter records (`gui_csv_editor/filter`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Reset the view** (`reset-view`) — Clears the filter and sort and returns to all document records.
 
@@ -892,7 +908,7 @@ Trigger: Reset view.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Reset the view action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/reset-view.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/reset-view.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.102: CSV Workbench, Reset the view (`gui_csv_editor/reset-view`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.104: CSV Workbench, Reset the view (`gui_csv_editor/reset-view`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Sort by the selected column** (`sort`) — Deals sorted by stage, the column of the selected cell.
 
@@ -902,7 +918,7 @@ Trigger: Sort col.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Sort by the selected column action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/sort.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/sort.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.103: CSV Workbench, Sort by the selected column (`gui_csv_editor/sort`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.105: CSV Workbench, Sort by the selected column (`gui_csv_editor/sort`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Validate a column** (`validate`) — Validate counts blanks once and applies the type the column fits (number here), flagging the 3 blank amounts and the TBD one.
 
@@ -912,7 +928,7 @@ Trigger: Validate.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Validate a column action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/validate.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/validate.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.104: CSV Workbench, Validate a column (`gui_csv_editor/validate`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.106: CSV Workbench, Validate a column (`gui_csv_editor/validate`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Edit a cell** (`apply-cell`) — A deal moved to Closed Won through the inspector, committed as an undoable transaction.
 
@@ -922,7 +938,7 @@ Trigger: Apply cell.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Edit a cell action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/apply-cell.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/apply-cell.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.105: CSV Workbench, Edit a cell (`gui_csv_editor/apply-cell`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.107: CSV Workbench, Edit a cell (`gui_csv_editor/apply-cell`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Undo an edit** (`undo`) — The previous edit rolled back.
 
@@ -932,7 +948,7 @@ Trigger: Undo.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Undo an edit action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/undo.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/undo.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.106: CSV Workbench, Undo an edit (`gui_csv_editor/undo`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.108: CSV Workbench, Undo an edit (`gui_csv_editor/undo`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Redo an edit** (`redo`) — The undone edit re-applied.
 
@@ -942,7 +958,7 @@ Trigger: Redo.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Redo an edit action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/redo.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/redo.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.107: CSV Workbench, Redo an edit (`gui_csv_editor/redo`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.109: CSV Workbench, Redo an edit (`gui_csv_editor/redo`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Copy cells** (`copy`) — The selected cell copied to the clipboard as quoted TSV.
 
@@ -952,7 +968,7 @@ Trigger: Copy.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Copy cells action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/copy.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/copy.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.108: CSV Workbench, Copy cells (`gui_csv_editor/copy`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.110: CSV Workbench, Copy cells (`gui_csv_editor/copy`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Paste cells** (`paste`) — A copied company name pasted into another deal as one edit transaction.
 
@@ -962,7 +978,7 @@ Trigger: Paste.
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Paste cells action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/paste.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/paste.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.109: CSV Workbench, Paste cells (`gui_csv_editor/paste`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.111: CSV Workbench, Paste cells (`gui_csv_editor/paste`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 **Export the visible records** (`export`) — The filtered German deals written to a new CSV file.
 
@@ -972,7 +988,7 @@ Trigger: Export visible….
 |:---:|:---:|:---:|:---:|:---:|
 | *Pending capture* | [![CSV Workbench — Export the visible records action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_csv_editor/export.png)](../../docs/screenshots/macos/showcase/gui_csv_editor/export.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.110: CSV Workbench, Export the visible records (`gui_csv_editor/export`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.112: CSV Workbench, Export the visible records (`gui_csv_editor/export`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
 *Sources:* `scripts/update_book_screenshot_atlas.py`, `docs/screenshots/manifest.json`, `docs/screenshots/showcase.json`, `docs/screenshots/{windows,macos,linux,web,tui}/`.
 

@@ -22,8 +22,8 @@ closes the loop.
 - The capture pipeline: script → PNGs → manifest.
 - The manifest contract and the verifying script.
 - The gallery document, examples index, and complete book atlas, and how they are generated.
-- Cross-platform capture: Windows (73/74), Linux (71/74), macOS (73/74), WebAssembly (74/74),
-  and terminal (TUI, 74/74) lanes.
+- Cross-platform capture: Windows (73/76), Linux (75/76), macOS (73/76), WebAssembly (74/76),
+  and terminal (TUI, 74/76) lanes.
 - The human review loop (the `gallery-review` workflow).
 - Accuracy in visual claims: pending states, captures vs ideals.
 
@@ -149,10 +149,11 @@ The verifying script then enforces the manifest's invariants in both directions:
 - every gallery reference in the docs resolves to a manifest entry, and every
   manifest entry is referenced by the gallery.
 
-The legacy GTK manifest has two narrow exceptions. `gui_widget_color_dialog`
-and `gui_widget_font_dialog` may be `pending` with no image because GTK does not
-support those dialogs; their text-only pending rows do not need image links.
-`gui_widget_window` may use a bare, uniform capture smaller than 200 bytes only
+The legacy GTK manifest previously recorded two narrow exceptions: `gui_widget_color_dialog`
+and `gui_widget_font_dialog` were pending because GTK lacked those dialogs. Following B-1316,
+GTK native ColorDialog and FontDialog mappings are implemented, and the catalog now includes
+their launcher button trigger captures (distinguishing launcher trigger captures from open-modal
+dialog proof). `gui_widget_window` may use a bare, uniform capture smaller than 200 bytes only
 when its PNG dimensions are exactly 640x480. Every other cell keeps the normal
 captured-image and gallery-reference checks.
 
@@ -216,7 +217,7 @@ One generated gallery plus focused companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
-| `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (73/74), macOS (73/74), Linux (71/74), Web (74/74), and TUI (74/74) |
+| `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (73/76), macOS (73/76), Linux (75/76), Web (74/76), and TUI (74/76) |
 | [Appendix G](../appendices/ap-g-screenshot-atlas.md) | Book readers | Every captured screenshot embedded in five-platform comparison rows; unavailable cells retain their pending or unsupported status |
 | `docs/screenshots/showcase.json` | Maintainers | Catalog of action states with available Windows and macOS screenshots, plus pending cells for lanes without a capture |
 | `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
@@ -253,7 +254,7 @@ Controls Lab, the interactive widget preview with a live event readout:
 |:---:|:---:|:---:|
 | [![Controls Lab on Windows Win32](../../docs/screenshots/windows/apps/gui_controls_lab.png)](../../docs/screenshots/windows/apps/gui_controls_lab.png)<br><sub>Win32 Native</sub> | [![Controls Lab on macOS Cocoa](../../docs/screenshots/macos/apps/gui_controls_lab.png)](../../docs/screenshots/macos/apps/gui_controls_lab.png)<br><sub>Cocoa AppKit</sub> | [![Controls Lab on Linux GTK4](../../docs/screenshots/linux/apps/gui_controls_lab.png)](../../docs/screenshots/linux/apps/gui_controls_lab.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 25.2: The Controls Lab application across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 — the interactive widget preview with a live event readout entering the gallery system (gui_controls_lab).*
+*Figure 25.2: The Controls Lab application across the desktop triad (gui_controls_lab); note that the committed Win32 cell exhibits a known layout allocation defect (tracked under B-1349) while Cocoa and GTK display complete browsing panels.*
 
 ## Comparing the five lanes
 
@@ -272,15 +273,13 @@ contract through a different substrate, so pixel equality is not the goal.
 Control shape, font, window chrome, and theme color are expected platform
 differences when the same content remains readable and occupies its intended
 bounds. Missing controls, overlapping siblings, clipped text, or a large blank
-area beside a collapsed layout are glitches. The stored Linux GTK4
-`gui_widget_tabs` image is a known stale-frame example: its 640 × 480 capture
-shows the tab content compressed into a narrow strip, and the GTK recapture is
-tracked by B-1291. It is not evidence that the current GTK tab layout should be
-small. The stored Windows `gui_spin_control` image shows the ComboBox and
-Preview TextArea overlapping, while its Linux and Cocoa peers display the full
-content. That is a layout glitch rather than a native styling difference; a
-fresh Windows capture is still needed to decide whether the committed image is
-stale or current (B-1304).
+area beside a collapsed layout are glitches. In earlier review cycles, the stored Linux GTK4
+`gui_widget_tabs` image was a known stale-frame example: its 640 × 480 capture showed the tab
+content compressed into a narrow strip until B-1291 recaptured the healthy 520 × 300 layout
+with readable "Tab one content". Similarly, the historic Windows `gui_spin_control` image showed
+the ComboBox and Preview TextArea overlapping, while its Linux and Cocoa peers displayed the full
+content; that glitch was repaired in B-1304. Storing dated before/after notes preserves triage
+history without mistaking past transient captures for current platform behavior.
 
 When you compare captures, first confirm that each cell represents the same
 example state and is marked `captured` in the manifest. Then inspect the native
@@ -324,7 +323,7 @@ stale. `update_screenshot_gallery.py` renders it into `docs/showcase/`: one page
 per app, each action with its per-platform capture or an explicit *pending*
 marker. `--verify` rejects stale pages, captures for steps that do not exist,
 and corrupt PNGs. Appendix G includes every captured action-state PNG from this
-catalog alongside the primary 74-example matrix.
+catalog alongside the primary 76-example matrix.
 
 Writing the tours also found real defects. CSV Workbench refused a paste made
 right after import ("paste cannot add rows or columns"), because paste was the
@@ -445,10 +444,10 @@ let a stale image speak for current code.
 - Capture is scripted per lane; Linux/GTK is the reference pipeline (Xvfb +
   imagemagick + manifest), Windows and macOS have their own scripts into the same
   schema, and Web adds a headless-Firefox script into `docs/screenshots/web/`.
-- The Web (74/74) and TUI (74/74) lanes provide complete screenshot coverage alongside
-  desktop captures (macOS 73/74, Windows 73/74, Linux 71/74); the CI `screenshot-capture`
+- The Web (74/76) and TUI (74/76) lanes provide complete screenshot coverage alongside
+  desktop captures (macOS 73/76, Windows 73/76, Linux 75/76); the CI `screenshot-capture`
   job enforces manifest consistency and baseline thresholds (`B-1200`).
-- Appendix G embeds all 403 captured images: the 365 primary example-matrix captures and
+- Appendix G embeds all 407 captured images: the 369 primary example-matrix captures and
   38 action-state captures. It preserves pending and unsupported cells; its generator
   checks each referenced PNG and can run in `--check` mode for catalog drift.
 - The manifest is the claim list; `verify_screenshot_manifest.sh` enforces example ⇄

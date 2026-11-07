@@ -668,6 +668,9 @@ impl CsvEditorApp {
         self.active_projection = None;
         self.sort_column = None;
         self.viewport.reset();
+        if let Some(ids) = self.ids {
+            let _ = ui.set_text(ids.filter_input, "");
+        }
         self.status = "Reset view to all document records".to_owned();
         self.refresh_page()?;
         self.refresh_widgets(ui).map_err(|e| e.to_string())

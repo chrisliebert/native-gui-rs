@@ -117,7 +117,7 @@ ui.set_tree_items(tree_view, &[tree])?;
 |:---:|:---:|:---:|
 | [![TreeView on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png)](../../docs/screenshots/windows/widgets/gui_widget_tree_view.png)<br><sub>Win32 Native</sub> | [![TreeView on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_tree_view.png)](../../docs/screenshots/macos/widgets/gui_widget_tree_view.png)<br><sub>Cocoa AppKit</sub> | [![TreeView on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_tree_view.png)](../../docs/screenshots/linux/widgets/gui_widget_tree_view.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 13.3: Hierarchical TreeView outline with expandable nodes across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_tree_view).*
+*Figure 13.3: TreeView outline across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_tree_view); Cocoa displays disclosure chevrons while Windows and GTK display indented hierarchy.*
 
 > **Honesty.** The first cut renders trees as *selectable indented rows* — the
 > library flattens `TreeItem`s with `indented_rows()` (two spaces per depth) and
