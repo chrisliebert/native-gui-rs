@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-07T19:42:41.228638+00:00",
+  "last_updated": "2026-11-07T22:45:36.354171+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -547,7 +547,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_file_manager.png",
-          "size_bytes": 30329
+          "size_bytes": 27293
         },
         "macos": {
           "status": "captured",
@@ -649,7 +649,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/demos/gui_gpu_paint.png",
-          "size_bytes": 8481
+          "size_bytes": 9883
         },
         "macos": {
           "status": "captured",
