@@ -2,6 +2,19 @@
 
 ## Maintenance updates
 
+### Narrative chapter illustrations for Chapters 39, 40, and 41 (2026-11-07 UTC)
+
+Trigger: User request to replace placeholder images in `book/media/` for Chapters 39, 40, and 41 with full-fidelity narrative illustrations matching the other 38 chapters:
+- **Chapter 39 ("The Broken Seal", `book/media/ch39-1792464395628-479ee707.jpg`):** Replaced 33 KB placeholder banner with full 1376x768 300 DPI cinematic digital oil painting depicting the hooded seeker touching the cracked violet arcane floor medallion in the vaulted crypt, with the magistrate in powdered wig watching from the shadowed alcove, overturned chalice with spilled wine, iron key, and scattered judgment manuscripts under the celestial rose window.
+- **Chapter 40 ("The Fortress of Secrets", `book/media/ch40-1792464426731-0fa0f3a4.jpg`):** Replaced 33 KB placeholder banner with full 1376x768 300 DPI cinematic digital oil painting of the intelligence operative in the attic garret clutching the classified dossier to her chest while writing in her cipher journal, beside the yarn-pinned European tactical map, banker's green desk lamp, ticking brass pocket watch, and open dormer window overlooking evening city rooftops.
+- **Chapter 41 ("The Roots of the World Tree", `book/media/ch41-1792464477455-2d6ed7ce.jpg`):** Replaced 33 KB placeholder banner with full 1376x768 300 DPI cinematic digital oil painting of cloaked scholars and delegates gathered around the circular oak council table examining an illuminated codex of the cosmic World Tree, with the glowing emerald Yggdrasil visible through the gothic arched stone window under a crescent moon.
+- **Files touched:**
+  - `book/media/ch39-1792464395628-479ee707.jpg`
+  - `book/media/ch40-1792464426731-0fa0f3a4.jpg`
+  - `book/media/ch41-1792464477455-2d6ed7ce.jpg`
+  - `book/meta/polish-log.md`
+- **Verification:** `python scripts/check_book.py --pages` (0 issues), `python scripts/check_all.py` (26/26 passed), visual inspection via multimodal tool.
+
 ### GPU screenshot determinism and Cocoa canvas coordinate normalization (B-1334, B-1331, 2026-10-31 UTC)
 
 Trigger: Monograph synchronization (`/book-update`) following GPU paint frame stabilization (`B-1334`), Cocoa `CanvasSurface` coordinate space parity (`B-1331`), and doctoral review board defense (`docs/defense/phd-defense-examination-2026-10-31.md`):
