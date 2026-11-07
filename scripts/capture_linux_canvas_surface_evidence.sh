@@ -145,12 +145,17 @@ awk -v pre="${PRE_RED}" 'BEGIN { if (pre > 0.001) exit 1 }' || {
   exit 1
 }
 # The self-demo leaves the Line tool active, and a zero-length line stroke
-# paints nothing, so switch to Pencil (the first toolbar button) first: a
-# single click then paints a dab at the pressed pixel.
-# The Pencil button spans x=0..49, y=25..55 (center at 25, 40).
-xdotool mousemove --window "${WINDOW}" 25 40
+# paints nothing, so switch to Pencil first: a single click then paints a dab
+# at the pressed pixel. Use the Tools > Pencil accelerator (Ctrl+1) rather
+# than a hard-coded toolbar coordinate: the toolbar now leads with
+# New/Save/Undo/Redo/Clear, so the old (25,40) click hit "New" and wiped the
+# canvas instead of selecting Pencil.
+xdotool windowactivate --sync "${WINDOW}" >/dev/null 2>&1 \
+  || xdotool windowfocus --sync "${WINDOW}" >/dev/null 2>&1 || true
 sleep 0.3
-xdotool click 1
+# No --window: XSendEvent-synthesised keys are ignored by GTK; send via XTEST
+# to the focused window instead.
+xdotool key --clearmodifiers ctrl+1
 sleep 0.5
 # Warp first, let GDK process the motion, then press: a combined
 # `mousemove ... click` can deliver the press before the surface has routed
