@@ -73,6 +73,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
   # Shared autoclose fallback (B-442 / B-1005): an example that ignores the
   # capture script's stop still ends its own event loop.
   NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS: "45000"
