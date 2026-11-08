@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-08T01:33:11.935006+00:00",
+  "last_updated": "2026-11-08T02:16:00.345103+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -241,7 +241,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_calendar_planner.png",
-          "size_bytes": 13562
+          "size_bytes": 9278
         },
         "macos": {
           "status": "captured",
@@ -717,7 +717,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_job_runner.png",
-          "size_bytes": 51875
+          "size_bytes": 42869
         },
         "macos": {
           "status": "captured",
