@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-08T03:52:51.918608+00:00",
+  "last_updated": "2026-11-08T04:16:23.763284+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -40,7 +40,7 @@
   ],
   "summary": {
     "windows": {
-      "captured": 73,
+      "captured": 75,
       "total": 76
     },
     "macos": {
@@ -885,9 +885,9 @@
       "widget_doc": "reference/widget-reference.md",
       "platforms": {
         "windows": {
-          "status": "pending",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_multi_select_dropdown.png",
+          "size_bytes": 9499
         },
         "macos": {
           "status": "in-development",
@@ -2075,9 +2075,9 @@
       "widget_doc": "reference/widget-reference.md",
       "platforms": {
         "windows": {
-          "status": "pending",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_multi_select.png",
+          "size_bytes": 4408
         },
         "macos": {
           "status": "in-development",
