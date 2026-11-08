@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-08T03:46:47.033088+00:00",
+  "last_updated": "2026-11-08T03:52:51.918608+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -392,7 +392,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_dialog_confirm.png",
-          "size_bytes": 18339
+          "size_bytes": 5995
         },
         "tui": {
           "status": "captured",
@@ -1378,7 +1378,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_alert_dialog.png",
-          "size_bytes": 20617
+          "size_bytes": 6529
         },
         "tui": {
           "status": "captured",
@@ -1412,7 +1412,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_background_colors.png",
-          "size_bytes": 11772
+          "size_bytes": 5817
         },
         "tui": {
           "status": "captured",
@@ -1446,7 +1446,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_button.png",
-          "size_bytes": 7318
+          "size_bytes": 1333
         },
         "tui": {
           "status": "captured",
@@ -1480,7 +1480,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_calendar.png",
-          "size_bytes": 19796
+          "size_bytes": 8940
         },
         "tui": {
           "status": "captured",
@@ -1514,7 +1514,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_checkbox.png",
-          "size_bytes": 6443
+          "size_bytes": 1629
         },
         "tui": {
           "status": "captured",
@@ -1548,7 +1548,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_color_dialog.png",
-          "size_bytes": 10122
+          "size_bytes": 2437
         },
         "tui": {
           "status": "captured",
@@ -1582,7 +1582,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_combo_box.png",
-          "size_bytes": 6186
+          "size_bytes": 1797
         },
         "tui": {
           "status": "captured",
@@ -1616,7 +1616,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_container.png",
-          "size_bytes": 8087
+          "size_bytes": 2016
         },
         "tui": {
           "status": "captured",
@@ -1650,7 +1650,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_container_directions.png",
-          "size_bytes": 13323
+          "size_bytes": 3878
         },
         "tui": {
           "status": "captured",
@@ -1684,7 +1684,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_container_scroll.png",
-          "size_bytes": 21636
+          "size_bytes": 8761
         },
         "tui": {
           "status": "captured",
@@ -1718,7 +1718,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_data_grid.png",
-          "size_bytes": 31649
+          "size_bytes": 12684
         },
         "tui": {
           "status": "captured",
@@ -1752,7 +1752,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_data_list.png",
-          "size_bytes": 9860
+          "size_bytes": 2421
         },
         "tui": {
           "status": "captured",
@@ -1786,7 +1786,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_date_picker.png",
-          "size_bytes": 8115
+          "size_bytes": 1308
         },
         "tui": {
           "status": "captured",
@@ -1820,7 +1820,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_file_chooser_dialog.png",
-          "size_bytes": 9219
+          "size_bytes": 2025
         },
         "tui": {
           "status": "captured",
@@ -1854,7 +1854,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_font_dialog.png",
-          "size_bytes": 26657
+          "size_bytes": 10023
         },
         "tui": {
           "status": "captured",
@@ -1888,7 +1888,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_group_box.png",
-          "size_bytes": 7213
+          "size_bytes": 2786
         },
         "tui": {
           "status": "captured",
@@ -1922,7 +1922,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_image.png",
-          "size_bytes": 22097
+          "size_bytes": 13649
         },
         "tui": {
           "status": "captured",
@@ -1956,7 +1956,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_label.png",
-          "size_bytes": 8284
+          "size_bytes": 1475
         },
         "tui": {
           "status": "captured",
@@ -1990,7 +1990,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_link_label.png",
-          "size_bytes": 8837
+          "size_bytes": 1719
         },
         "tui": {
           "status": "captured",
@@ -2024,7 +2024,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_list_view.png",
-          "size_bytes": 9886
+          "size_bytes": 2630
         },
         "tui": {
           "status": "captured",
@@ -2058,7 +2058,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_metal_canvas.png",
-          "size_bytes": 17804
+          "size_bytes": 8337
         },
         "tui": {
           "status": "in-development",
@@ -2126,7 +2126,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_progress_bar.png",
-          "size_bytes": 6090
+          "size_bytes": 778
         },
         "tui": {
           "status": "captured",
@@ -2160,7 +2160,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_radio_button.png",
-          "size_bytes": 6471
+          "size_bytes": 1741
         },
         "tui": {
           "status": "captured",
@@ -2194,7 +2194,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_separator.png",
-          "size_bytes": 8693
+          "size_bytes": 1804
         },
         "tui": {
           "status": "captured",
@@ -2228,7 +2228,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_slider.png",
-          "size_bytes": 7437
+          "size_bytes": 1105
         },
         "tui": {
           "status": "captured",
@@ -2262,7 +2262,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_spin_box.png",
-          "size_bytes": 6721
+          "size_bytes": 702
         },
         "tui": {
           "status": "captured",
@@ -2296,7 +2296,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_split_pane.png",
-          "size_bytes": 9703
+          "size_bytes": 2671
         },
         "tui": {
           "status": "captured",
@@ -2330,7 +2330,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_tabs.png",
-          "size_bytes": 9867
+          "size_bytes": 2957
         },
         "tui": {
           "status": "captured",
@@ -2364,7 +2364,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_text_area.png",
-          "size_bytes": 9438
+          "size_bytes": 2303
         },
         "tui": {
           "status": "captured",
@@ -2398,7 +2398,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_text_input.png",
-          "size_bytes": 54086
+          "size_bytes": 21827
         },
         "tui": {
           "status": "in-development",
@@ -2432,7 +2432,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_theme.png",
-          "size_bytes": 30730
+          "size_bytes": 15128
         },
         "tui": {
           "status": "captured",
@@ -2466,7 +2466,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_toolbar.png",
-          "size_bytes": 24236
+          "size_bytes": 9574
         },
         "tui": {
           "status": "captured",
@@ -2500,7 +2500,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_tree_view.png",
-          "size_bytes": 8817
+          "size_bytes": 2168
         },
         "tui": {
           "status": "captured",
@@ -2534,7 +2534,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_vulkan_canvas.png",
-          "size_bytes": 20078
+          "size_bytes": 10518
         },
         "tui": {
           "status": "in-development",
@@ -2568,7 +2568,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_window.png",
-          "size_bytes": 13689
+          "size_bytes": 3560
         },
         "tui": {
           "status": "captured",
