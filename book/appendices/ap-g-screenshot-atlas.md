@@ -2,7 +2,7 @@
 
 This atlas is generated from the primary and action-state screenshot catalogs: [`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json) and [`docs/screenshots/showcase.json`](../../docs/screenshots/showcase.json). Each comparison row uses the same example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; cells without an image are labeled Pending Capture or Unsupported.
 
-**Example-matrix snapshot:** 2026-11-07 · 76 examples · 369 captured screenshots (Windows 73/76, macOS 73/76, Linux 75/76, Web 74/76, TUI 74/76).
+**Example-matrix snapshot:** 2026-11-08 · 76 examples · 367 captured screenshots (Windows 73/76, macOS 73/76, Linux 75/76, Web 74/76, TUI 72/76).
 
 **Action showcases:** 36 states across 2 applications · 38 captured PNGs (Windows 2, macOS 36, Linux 0, Web 0, TUI 0).
 
@@ -498,7 +498,7 @@ The screenshot verification scripts check catalog references and image files. Th
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| *Unsupported* | [![MetalCanvas screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/macos/widgets/gui_widget_metal_canvas.png)<br><sub>Cocoa AppKit</sub> | *Unsupported* | [![MetalCanvas screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/web/widgets/gui_widget_metal_canvas.png)<br><sub>HTML5 DOM</sub> | [![MetalCanvas screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/tui/widgets/gui_widget_metal_canvas.png)<br><sub>Terminal Grid</sub> |
+| *Unsupported* | [![MetalCanvas screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/macos/widgets/gui_widget_metal_canvas.png)<br><sub>Cocoa AppKit</sub> | *Unsupported* | [![MetalCanvas screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/web/widgets/gui_widget_metal_canvas.png)<br><sub>HTML5 DOM</sub> | *In-Development* |
 
 *Figure G.61: MetalCanvas (`gui_widget_metal_canvas`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
@@ -506,7 +506,7 @@ The screenshot verification scripts check catalog references and image files. Th
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| *Pending capture* | *In-Development* | [![Multi Select screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_multi_select.png)](../../docs/screenshots/linux/widgets/gui_widget_multi_select.png)<br><sub>GTK4 Adwaita</sub> | *In-Development* | *In-Development* |
+| *Pending capture* | *In-Development* | [![Multi Select screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_multi_select.png)](../../docs/screenshots/linux/widgets/gui_widget_multi_select.png)<br><sub>GTK4 Adwaita</sub> | *In-Development* | [![Multi Select screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_multi_select.png)](../../docs/screenshots/tui/widgets/gui_widget_multi_select.png)<br><sub>Terminal Grid</sub> |
 
 *Figure G.62: Multi Select (`gui_widget_multi_select`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
@@ -578,7 +578,7 @@ The screenshot verification scripts check catalog references and image files. Th
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| [![TextInput screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)<br><sub>Win32 Native</sub> | [![TextInput screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)<br><sub>Cocoa AppKit</sub> | [![TextInput screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)<br><sub>GTK4 Adwaita</sub> | [![TextInput screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_text_input.png)](../../docs/screenshots/web/widgets/gui_widget_text_input.png)<br><sub>HTML5 DOM</sub> | [![TextInput screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_text_input.png)](../../docs/screenshots/tui/widgets/gui_widget_text_input.png)<br><sub>Terminal Grid</sub> |
+| [![TextInput screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)<br><sub>Win32 Native</sub> | [![TextInput screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)<br><sub>Cocoa AppKit</sub> | [![TextInput screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)<br><sub>GTK4 Adwaita</sub> | [![TextInput screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_text_input.png)](../../docs/screenshots/web/widgets/gui_widget_text_input.png)<br><sub>HTML5 DOM</sub> | *In-Development* |
 
 *Figure G.71: TextInput (`gui_widget_text_input`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
@@ -610,7 +610,7 @@ The screenshot verification scripts check catalog references and image files. Th
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| [![VulkanCanvas screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png)<br><sub>Win32 Native</sub> | *Unsupported* | [![VulkanCanvas screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png)<br><sub>GTK4 Adwaita</sub> | [![VulkanCanvas screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/web/widgets/gui_widget_vulkan_canvas.png)<br><sub>HTML5 DOM</sub> | [![VulkanCanvas screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/tui/widgets/gui_widget_vulkan_canvas.png)<br><sub>Terminal Grid</sub> |
+| [![VulkanCanvas screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png)<br><sub>Win32 Native</sub> | *Unsupported* | [![VulkanCanvas screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png)<br><sub>GTK4 Adwaita</sub> | [![VulkanCanvas screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/web/widgets/gui_widget_vulkan_canvas.png)<br><sub>HTML5 DOM</sub> | *In-Development* |
 
 *Figure G.75: VulkanCanvas (`gui_widget_vulkan_canvas`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
