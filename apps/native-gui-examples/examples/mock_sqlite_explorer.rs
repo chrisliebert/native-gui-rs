@@ -617,6 +617,19 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         .and_then(|spec| spec.text.clone())
         .unwrap_or_default();
     assert!(schema_text.contains("DATABASE SCHEMA ER DIAGRAM"));
+    let status_diagram = ui
+        .widget(ids.status_label)
+        .and_then(|spec| spec.text.clone())
+        .unwrap_or_default();
+    assert!(status_diagram.contains("Viewing whole-database ER diagram in schema pane"));
+    assert_eq!(
+        ui.widget(ids.btn_mode_diagram).and_then(|w| w.text.clone()),
+        Some("● ER Diagram".to_string())
+    );
+    assert_eq!(
+        ui.widget(ids.btn_mode_details).and_then(|w| w.text.clone()),
+        Some("Schema Details".to_string())
+    );
 
     // 3. Switch back to details view
     app.handle_event(
@@ -631,6 +644,19 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         .and_then(|spec| spec.text.clone())
         .unwrap_or_default();
     assert!(details_text.contains("Table: products"));
+    let status_details = ui
+        .widget(ids.status_label)
+        .and_then(|spec| spec.text.clone())
+        .unwrap_or_default();
+    assert!(status_details.contains("Viewing schema details for table 'products' in schema pane"));
+    assert_eq!(
+        ui.widget(ids.btn_mode_details).and_then(|w| w.text.clone()),
+        Some("● Schema Details".to_string())
+    );
+    assert_eq!(
+        ui.widget(ids.btn_mode_diagram).and_then(|w| w.text.clone()),
+        Some("ER Diagram".to_string())
+    );
 
     // 4. Sample Join query button
     app.handle_event(

@@ -48,7 +48,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Drawing Board screenshot on Windows · Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)](../../docs/screenshots/windows/apps/gui_drawing_board.png)<br><sub>Win32 Native</sub> | [![Drawing Board screenshot on macOS · Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)](../../docs/screenshots/macos/apps/gui_drawing_board.png)<br><sub>Cocoa AppKit</sub> | [![Drawing Board screenshot on Linux · GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)](../../docs/screenshots/linux/apps/gui_drawing_board.png)<br><sub>GTK4 Adwaita</sub> | [![Drawing Board screenshot on Web · WASM](../../docs/screenshots/web/apps/gui_drawing_board.png)](../../docs/screenshots/web/apps/gui_drawing_board.png)<br><sub>HTML5 DOM</sub> | [![Drawing Board screenshot on TUI · Cell Grid](../../docs/screenshots/tui/apps/gui_drawing_board.png)](../../docs/screenshots/tui/apps/gui_drawing_board.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.5: Drawing Board (`gui_drawing_board`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.5: Drawing Board (`gui_drawing_board`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. Desktop lanes display upright seed artwork (yellow circle, blue rectangle, green line) over an upright raster surface; Web renders basic starter shapes and TUI displays an empty scene placeholder.*
 
 **Example Browser** (`gui_example_browser`)
 
@@ -96,7 +96,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Markdown Editor screenshot on Windows · Win32](../../docs/screenshots/windows/apps/gui_markdown_editor.png)](../../docs/screenshots/windows/apps/gui_markdown_editor.png)<br><sub>Win32 Native</sub> | [![Markdown Editor screenshot on macOS · Cocoa](../../docs/screenshots/macos/apps/gui_markdown_editor.png)](../../docs/screenshots/macos/apps/gui_markdown_editor.png)<br><sub>Cocoa AppKit</sub> | [![Markdown Editor screenshot on Linux · GTK4](../../docs/screenshots/linux/apps/gui_markdown_editor.png)](../../docs/screenshots/linux/apps/gui_markdown_editor.png)<br><sub>GTK4 Adwaita</sub> | [![Markdown Editor screenshot on Web · WASM](../../docs/screenshots/web/apps/gui_markdown_editor.png)](../../docs/screenshots/web/apps/gui_markdown_editor.png)<br><sub>HTML5 DOM</sub> | [![Markdown Editor screenshot on TUI · Cell Grid](../../docs/screenshots/tui/apps/gui_markdown_editor.png)](../../docs/screenshots/tui/apps/gui_markdown_editor.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.11: Markdown Editor (`gui_markdown_editor`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.11: Markdown Editor (`gui_markdown_editor`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. Demonstrates split-pane source and preview rendering across platforms; document text and pane proportions reflect platform-specific default fixtures.*
 
 **Photo Gallery** (`gui_photo_gallery`)
 
@@ -104,7 +104,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Photo Gallery screenshot on Windows · Win32](../../docs/screenshots/windows/apps/gui_photo_gallery.png)](../../docs/screenshots/windows/apps/gui_photo_gallery.png)<br><sub>Win32 Native</sub> | [![Photo Gallery screenshot on macOS · Cocoa](../../docs/screenshots/macos/apps/gui_photo_gallery.png)](../../docs/screenshots/macos/apps/gui_photo_gallery.png)<br><sub>Cocoa AppKit</sub> | [![Photo Gallery screenshot on Linux · GTK4](../../docs/screenshots/linux/apps/gui_photo_gallery.png)](../../docs/screenshots/linux/apps/gui_photo_gallery.png)<br><sub>GTK4 Adwaita</sub> | [![Photo Gallery screenshot on Web · WASM](../../docs/screenshots/web/apps/gui_photo_gallery.png)](../../docs/screenshots/web/apps/gui_photo_gallery.png)<br><sub>HTML5 DOM</sub> | [![Photo Gallery screenshot on TUI · Cell Grid](../../docs/screenshots/tui/apps/gui_photo_gallery.png)](../../docs/screenshots/tui/apps/gui_photo_gallery.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.12: Photo Gallery (`gui_photo_gallery`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.12: Photo Gallery (`gui_photo_gallery`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. macOS Cocoa displays twelve cover-cropped tiles on Page 1/1 with upright sample lettering, Linux GTK4 displays twelve separated tiles, Windows Win32 displays six tiles on Page 1/2, Web WASM renders geometric scenic images, and TUI renders cell grid placeholders.*
 
 **Preferences** (`gui_preferences`)
 
@@ -128,7 +128,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Text Editor screenshot on Windows · Win32](../../docs/screenshots/windows/apps/gui_text_editor.png)](../../docs/screenshots/windows/apps/gui_text_editor.png)<br><sub>Win32 Native</sub> | [![Text Editor screenshot on macOS · Cocoa](../../docs/screenshots/macos/apps/gui_text_editor.png)](../../docs/screenshots/macos/apps/gui_text_editor.png)<br><sub>Cocoa AppKit</sub> | [![Text Editor screenshot on Linux · GTK4](../../docs/screenshots/linux/apps/gui_text_editor.png)](../../docs/screenshots/linux/apps/gui_text_editor.png)<br><sub>GTK4 Adwaita</sub> | [![Text Editor screenshot on Web · WASM](../../docs/screenshots/web/apps/gui_text_editor.png)](../../docs/screenshots/web/apps/gui_text_editor.png)<br><sub>HTML5 DOM</sub> | [![Text Editor screenshot on TUI · Cell Grid](../../docs/screenshots/tui/apps/gui_text_editor.png)](../../docs/screenshots/tui/apps/gui_text_editor.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.15: Text Editor (`gui_text_editor`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.15: Text Editor (`gui_text_editor`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. Captures reflect platform-specific window sizes and document fixtures: Windows Win32 (602 × 568 px, 834-line README), macOS Cocoa (1200 × 1092 px TextPad), Linux GTK4 (600 × 480 px client fill), Web WASM (16-line starter document), and TUI (80 × 24 grid).*
 
 **TODO Board** (`gui_todo_board`)
 
@@ -364,7 +364,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![Calendar screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_calendar.png)](../../docs/screenshots/windows/widgets/gui_widget_calendar.png)<br><sub>Win32 Native</sub> | [![Calendar screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_calendar.png)](../../docs/screenshots/macos/widgets/gui_widget_calendar.png)<br><sub>Cocoa AppKit</sub> | [![Calendar screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_calendar.png)](../../docs/screenshots/linux/widgets/gui_widget_calendar.png)<br><sub>GTK4 Adwaita</sub> | [![Calendar screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_calendar.png)](../../docs/screenshots/web/widgets/gui_widget_calendar.png)<br><sub>HTML5 DOM</sub> | [![Calendar screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_calendar.png)](../../docs/screenshots/tui/widgets/gui_widget_calendar.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.44: Calendar (`gui_widget_calendar`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.44: Calendar (`gui_widget_calendar`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. Windows Win32 captures September 2026, while macOS Cocoa and Linux GTK4 capture October 2026; Web WASM and TUI provide lightweight calendar selection surfaces.*
 
 **Checkbox** (`gui_widget_checkbox`)
 
@@ -460,7 +460,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![GroupBox screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_group_box.png)](../../docs/screenshots/windows/widgets/gui_widget_group_box.png)<br><sub>Win32 Native</sub> | [![GroupBox screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)](../../docs/screenshots/macos/widgets/gui_widget_group_box.png)<br><sub>Cocoa AppKit</sub> | [![GroupBox screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_group_box.png)](../../docs/screenshots/linux/widgets/gui_widget_group_box.png)<br><sub>GTK4 Adwaita</sub> | [![GroupBox screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_group_box.png)](../../docs/screenshots/web/widgets/gui_widget_group_box.png)<br><sub>HTML5 DOM</sub> | [![GroupBox screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_group_box.png)](../../docs/screenshots/tui/widgets/gui_widget_group_box.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.56: GroupBox (`gui_widget_group_box`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.56: GroupBox (`gui_widget_group_box`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. Windows Win32 and Linux GTK4 present framed containers with inset child checkboxes; macOS Cocoa utilizes an NSBox titled frame with Aqua bounds; Web and TUI provide lightweight container fallbacks.*
 
 **Image** (`gui_widget_image`)
 
@@ -516,7 +516,7 @@ The screenshot verification scripts check catalog references and image files. Th
 |:---:|:---:|:---:|:---:|:---:|
 | [![ProgressBar screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/windows/widgets/gui_widget_progress_bar.png)<br><sub>Win32 Native</sub> | [![ProgressBar screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/macos/widgets/gui_widget_progress_bar.png)<br><sub>Cocoa AppKit</sub> | [![ProgressBar screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/linux/widgets/gui_widget_progress_bar.png)<br><sub>GTK4 Adwaita</sub> | [![ProgressBar screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/web/widgets/gui_widget_progress_bar.png)<br><sub>HTML5 DOM</sub> | [![ProgressBar screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/tui/widgets/gui_widget_progress_bar.png)<br><sub>Terminal Grid</sub> |
 
-*Figure G.63: ProgressBar (`gui_widget_progress_bar`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.63: ProgressBar (`gui_widget_progress_bar`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. Windows Win32 and macOS Cocoa show empty progress bars at launch, Linux GTK4 and Web WASM demonstrate an ~80% fill state, and TUI displays 0% progress on the cell grid.*
 
 **RadioButton** (`gui_widget_radio_button`)
 

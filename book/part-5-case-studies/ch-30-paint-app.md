@@ -26,7 +26,7 @@ invertibility without a display.
 |:---:|:---:|:---:|
 | [![Paint case study on Windows Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)](../../docs/screenshots/windows/apps/gui_drawing_board.png)<br><sub>Win32 Native</sub> | [![Paint case study on macOS Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)](../../docs/screenshots/macos/apps/gui_drawing_board.png)<br><sub>Cocoa AppKit</sub> | [![Paint case study on Linux GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)](../../docs/screenshots/linux/apps/gui_drawing_board.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 30.1: The Paint application running across Windows Win32, macOS Cocoa, and Linux GTK4, demonstrating native toolbar controls, palette swatches, and high-DPI canvas integration (`gui_drawing_board`).*
+*Figure 30.1: The Paint application running across Windows Win32, macOS Cocoa, and Linux GTK4, demonstrating native toolbar controls, palette swatches, and upright raster buffer blits with high-DPI canvas integration (`gui_drawing_board`).*
 
 The paint application is split into four decoupled components across the repository:
 
@@ -417,7 +417,7 @@ choices could be improved in a future revision:
 3. **GPU-Accelerated Raster Compute Pipeline.**
    The current paint core performs raster operations (such as flood fill and brush
    stamping) entirely on the CPU using software loops over byte slices. While this
-   guarantees 100% headless testability and deterministic in-memory document-buffer pixel operations across platforms (distinct from native upload, orientation, display scaling, or window compositing), it
+   guarantees 100% headless testability and deterministic in-memory document-buffer pixel operations across platforms (with upright raster buffer blitting confirmed across all desktop lanes), it
    limits performance when applying large blur filters or transforming high-resolution
    24-megapixel images. Integrating an optional, backend-agnostic compute layer
    (such as wgpu) would unlock GPU acceleration while keeping the software rasterizer

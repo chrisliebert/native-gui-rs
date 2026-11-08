@@ -30,7 +30,7 @@ beside ordinary controls.
 |:---:|:---:|:---:|
 | [![Drawing Board on Windows Win32](../../docs/screenshots/windows/apps/gui_drawing_board.png)](../../docs/screenshots/windows/apps/gui_drawing_board.png)<br><sub>Win32 Native</sub> | [![Drawing Board on macOS Cocoa](../../docs/screenshots/macos/apps/gui_drawing_board.png)](../../docs/screenshots/macos/apps/gui_drawing_board.png)<br><sub>Cocoa AppKit</sub> | [![Drawing Board on Linux GTK4](../../docs/screenshots/linux/apps/gui_drawing_board.png)](../../docs/screenshots/linux/apps/gui_drawing_board.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 14.1: The Drawing Board example combines native platform controls with a Canvas drawing surface across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_drawing_board).* 
+*Figure 14.1: The Drawing Board example combines native platform controls with a Canvas drawing surface across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_drawing_board), rendering upright seed artwork across all three desktop backends.*
 
 A canvas scene is a **logical drawing surface** described as data:
 
@@ -137,7 +137,7 @@ typed image-resource system (source rectangles, sampling) is planned — tracked
 `docs/design/canvas-api-rfc.md` (`B-125` scope).
 
 > **Platform note: Coordinate normalization across backends.**
-> Standard AppKit `NSView` hierarchies place the coordinate origin at the lower-left corner with the vertical axis pointing upward, directly inverted from Win32 GDI/Direct2D and GTK4 Cairo conventions where $(0, 0)$ resides at the top-left. Native GUI normalizes this seam at the native subclass layer: `NativeGuiCanvasView` overrides AppKit's `isFlipped` selector to return `YES`, and passes `respectFlipped: YES` to `drawInRect:` when blitting `CanvasSurface` buffers (`B-1331`). In-memory document-buffer pixel arrays remain upright with top-left origin semantics across backends; this guarantees deterministic document-buffer manipulation in application logic, distinct from host display rendering, window orientation, display scaling, or blit upload differences (such as the legacy inverted Cocoa capture in Figure 14.1, tracked under B-1341).
+> Standard AppKit `NSView` hierarchies place the coordinate origin at the lower-left corner with the vertical axis pointing upward, directly inverted from Win32 GDI/Direct2D and GTK4 Cairo conventions where $(0, 0)$ resides at the top-left. Native GUI normalizes this seam at the native subclass layer: `NativeGuiCanvasView` overrides AppKit's `isFlipped` selector to return `YES`, and passes `respectFlipped: YES` to `drawInRect:` when blitting `CanvasSurface` buffers (`B-1331`). In-memory document-buffer pixel arrays remain upright with top-left origin semantics across backends; this guarantees deterministic document-buffer manipulation in application logic, ensuring that raster buffer blits render upright across desktop backends as pictured in Figure 14.1.
 
 The trait defaults keep lanes consistent here too: `set_canvas_surface` defaults to
 `UnsupportedWidget("set_canvas_surface")`, so an app built on surfaces degrades

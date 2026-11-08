@@ -354,6 +354,10 @@ impl CsvEditorApp {
         self.viewport.page_start
     }
 
+    pub fn visible_records(&self) -> &[CsvRecord] {
+        &self.visible
+    }
+
     pub fn selection(&self) -> Option<GridSelection> {
         self.selection
     }
@@ -498,28 +502,46 @@ impl CsvEditorApp {
         let page_len = usize::try_from(end.saturating_sub(start)).unwrap_or(0);
         let mut visible = Vec::new();
         visible
-            .try_reserve_exact(page_len)
+            .try_reserve_exact(page_len.max(1))
             .map_err(|_| "Could not reserve the visible grid page".to_owned())?;
 
-        for view_idx in start..end {
-            let id = if has_header && view_idx == 0 {
-                RecordId::new(0)
-            } else if let Some(ref mut proj) = self.active_projection {
-                let data_idx = if has_header {
-                    view_idx.saturating_sub(1)
-                } else {
-                    view_idx
-                };
-                proj.get(data_idx, &cancellation)
-                    .map_err(|error| error.to_string())?
-            } else {
-                RecordId::new(view_idx)
-            };
+        if has_header {
             visible.push(
                 document
-                    .record(id, &cancellation)
+                    .record(RecordId::new(0), &cancellation)
                     .map_err(|error| error.to_string())?,
             );
+            let data_start = if start == 0 { 1 } else { start };
+            let max_data = (self.viewport.page_size as u64).saturating_sub(1);
+            let data_end = end.min(data_start.saturating_add(max_data));
+            for view_idx in data_start..data_end {
+                let id = if let Some(ref mut proj) = self.active_projection {
+                    let data_idx = view_idx.saturating_sub(1);
+                    proj.get(data_idx, &cancellation)
+                        .map_err(|error| error.to_string())?
+                } else {
+                    RecordId::new(view_idx)
+                };
+                visible.push(
+                    document
+                        .record(id, &cancellation)
+                        .map_err(|error| error.to_string())?,
+                );
+            }
+        } else {
+            for view_idx in start..end {
+                let id = if let Some(ref mut proj) = self.active_projection {
+                    proj.get(view_idx, &cancellation)
+                        .map_err(|error| error.to_string())?
+                } else {
+                    RecordId::new(view_idx)
+                };
+                visible.push(
+                    document
+                        .record(id, &cancellation)
+                        .map_err(|error| error.to_string())?,
+                );
+            }
         }
         self.visible = visible;
         if self.selection.is_none() {
@@ -539,12 +561,11 @@ impl CsvEditorApp {
         let Some(ids) = self.ids else {
             return Ok(());
         };
-        let has_header = self.viewport.page_start == 0
-            && (self.document.as_ref().is_some_and(|document| {
-                document.header_mode() == super::parser::HeaderMode::Present
-            }) || self.proposal.as_ref().is_some_and(|proposal| {
-                proposal.header == super::parser::HeaderMode::Present
-            }));
+        let has_header = self.document.as_ref().is_some_and(|document| {
+            document.header_mode() == super::parser::HeaderMode::Present
+        }) || self.proposal.as_ref().is_some_and(|proposal| {
+            proposal.header == super::parser::HeaderMode::Present
+        });
         let width = self.document.as_ref().map_or_else(
             || self.visible.iter().map(CsvRecord::width).max().unwrap_or(0),
             |document| document.width_stats().max,
@@ -584,7 +605,7 @@ impl CsvEditorApp {
             format!("Indexed {} records · ready", progress.indexed_records)
         } else {
             format!(
-                "Indexed {} records · {} source bytes · totals provisional",
+                "Indexed {} records · {} source bytes",
                 progress.indexed_records, progress.scanned_bytes
             )
         };
@@ -1869,7 +1890,7 @@ mod tests {
 
         // Status label height
         let status_spec = ui.widget(ids.status).expect("status widget");
-        assert!(status_spec.size.map_or(false, |(_, h)| h >= 28));
+        assert!(status_spec.size.is_some_and(|(_, h)| h >= 28));
 
         // Toolbar button sizes preventing Windows clipping
         let check_min = |id, min_w, min_h, name| {
@@ -1897,5 +1918,47 @@ mod tests {
         check_min(ids.redo, 85, 30, "Redo");
         check_min(ids.copy, 85, 30, "Copy");
         check_min(ids.paste, 85, 30, "Paste");
+    }
+
+    #[test]
+    fn paging_retains_column_headers_and_status_without_provisional_b_1366() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        app.build(&mut ui).unwrap();
+        let ids = app.widget_ids().unwrap();
+        let path = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/examples/assets/showcase/sales_pipeline.csv"
+        ));
+        app.open_source(path).unwrap();
+        app.confirm_import().unwrap();
+        app.advance_index().unwrap();
+        app.refresh_widgets(&mut ui).unwrap();
+
+        // Status must accurately report indexed records without provisional totals
+        assert!(!app.status_text().contains("provisional"));
+        assert!(app.status_text().contains("Indexed 16 records"));
+
+        // Page 1: row 0 is column header, row 1 is D-2401
+        assert_eq!(app.visible[0].cell(0), Some("deal_id"));
+        assert_eq!(app.visible[1].cell(0), Some("D-2401"));
+
+        // Navigate to next page
+        app.navigate_page(true).unwrap();
+        app.refresh_widgets(&mut ui).unwrap();
+
+        // Status on page 2: must accurately report 32 indexed records without provisional
+        assert!(!app.status_text().contains("provisional"));
+        assert!(app.status_text().contains("Indexed 32 records"));
+
+        // Page 2: row 0 MUST retain header deal_id, row 1 MUST be D-2416
+        assert_eq!(app.visible[0].cell(0), Some("deal_id"));
+        assert_eq!(app.visible[0].cell(1), Some("company"));
+        assert_eq!(app.visible[1].cell(0), Some("D-2416"));
+        assert_eq!(app.visible[1].cell(1), Some("Cyberdyne Systems"));
+
+        let grid_widget = ui.widget(ids.grid).unwrap();
+        assert_eq!(grid_widget.data_grid_rows[0][0], "deal_id");
+        assert_eq!(grid_widget.data_grid_rows[1][0], "D-2416");
     }
 }

@@ -91,14 +91,31 @@ impl Harness for SqliteExplorerApp {
             }
             "export-csv" => {
                 assert!(status_text.contains("Exported 16 rows to"));
+                assert!(!status_text.contains("returned in"), "export-csv must not retain query timing status");
             }
             "schema-details" => {
                 let schema_text = text_of(ui, ids.schema_info);
                 assert!(schema_text.contains("Table: order_items"));
+                assert!(status_text.contains("Viewing schema details for table 'order_items' in schema pane"));
+                assert_eq!(text_of(ui, ids.btn_mode_details), "● Schema Details");
+                assert_eq!(text_of(ui, ids.btn_mode_diagram), "ER Diagram");
             }
             "er-diagram" => {
                 let schema_text = text_of(ui, ids.schema_info);
                 assert!(schema_text.contains("ER DIAGRAM"));
+                assert!(schema_text.contains("users [PK: id]"));
+                assert!(schema_text.contains("categories [PK: id]"));
+                assert!(schema_text.contains("products [PK: id]"));
+                assert!(schema_text.contains("orders [PK: id]"));
+                assert!(schema_text.contains("order_items [PK: id]"));
+                assert!(schema_text.contains("[tricky identifiers & logs] [PK: id]"));
+                assert!(schema_text.contains("(FK: category_id)"));
+                assert!(schema_text.contains("(FK: user_id)"));
+                assert!(schema_text.contains("(FK: order_id)"));
+                assert!(schema_text.contains("(FK: product_id)"));
+                assert!(status_text.contains("Viewing whole-database ER diagram in schema pane"));
+                assert_eq!(text_of(ui, ids.btn_mode_details), "Schema Details");
+                assert_eq!(text_of(ui, ids.btn_mode_diagram), "● ER Diagram");
             }
             "select-all" => {
                 assert_eq!(self.selected_table.as_deref(), Some("orders"));
@@ -111,6 +128,7 @@ impl Harness for SqliteExplorerApp {
                 assert!(status_text.contains("6 rows returned"));
             }
             "run-query" => {
+                assert_eq!(query_text, showcase_sqlite::CUSTOM_QUERY);
                 assert!(status_text.contains("8 rows returned"));
             }
             "clear-query" => {
@@ -118,11 +136,14 @@ impl Harness for SqliteExplorerApp {
             }
             "cancel-query" => {
                 assert!(status_text.contains("cancelled"));
+                assert!(!status_text.contains("returned in"), "cancel-query must not retain query timing status");
             }
             "sample-join" => {
+                assert!(query_text.contains("orders.user_id = users.id"));
                 assert!(status_text.contains("40 rows returned"));
             }
             "sample-tricky" => {
+                assert!(query_text.contains("[tricky identifiers & logs]"));
                 assert!(status_text.contains("4 rows returned"));
                 assert_eq!(page_text, "Page 1 of 1 (4 rows)");
             }
@@ -162,6 +183,7 @@ impl Harness for SqliteExplorerApp {
             }
             "about" => {
                 assert!(status_text.contains("SQLite Explorer —"));
+                assert!(!status_text.contains("returned in"), "about must not retain query timing status");
             }
             _ => {}
         }

@@ -110,10 +110,15 @@ the larger display is still necessary for complete visual inspection.
 The historical B-727 canonical Linux `gui_text_editor` recapture followed GTK
 allocation and layout fixes. Visual inspection confirmed that the editor fills
 the client area below the toolbar, eliminating the former top-left collapse and
-surrounding gutters. Current verified canonical dimensions reflect each platform's
-native window frame: Linux GTK at 600 × 480 px, Windows Win32 at 602 × 568 px,
-and macOS Cocoa at 1200 × 1092 px (2× Retina for 600 × 546 pt); those
-platform-specific frames are visual references, not a claim of pixel parity.
+surrounding gutters. Earlier documentation drafts cited provisional crop dimensions
+(600 × 988 px, 750 × 663 px, and 1200 × 1024 px) from intermediate test captures;
+current verified canonical captures record actual native window frames and documents:
+Linux GTK at 600 × 480 px (clean client fill below toolbar), Windows Win32 at
+602 × 568 px (loading the repository README with 834 lines / 53,478 bytes),
+macOS Cocoa at 1200 × 1092 px (2× Retina for 600 × 546 pt titled TextPad),
+and Web at 1280 × 800 px (displaying a 16-line 885-byte starter document);
+those platform-specific frames and documents are visual references, not a claim
+of identical document fixtures or pixel parity.
 
 The B-733 canonical Linux GTK `gui_widget_data_grid` recapture follows B-670's
 per-cell clipping and ellipsizing fix. At full resolution, long Task values end
@@ -284,9 +289,18 @@ history without mistaking past transient captures for current platform behavior.
 
 When you compare captures, first confirm that each cell represents the same
 example state and is marked `captured` in the manifest. Then inspect the native
-window edges and control bounds before comparing colors or typography. The
-manifest and Appendix G describe stored evidence; neither claims that every
-image is fresh or visually correct.
+window edges and control bounds before comparing colors or typography. Do not
+overclaim cross-platform document identity where platform-specific fixtures or
+lane-level degradations apply:
+- **Text Editor (`gui_text_editor`)**: Document text and metrics reflect platform fixtures—Windows Win32 opens the 834-line README (53,478 bytes), macOS Cocoa presents TextPad with sample text, Linux GTK4 fills its client area, and Web WASM loads a 16-line 885-byte starter document.
+- **Photo Gallery (`gui_photo_gallery`)**: Tile counts and pagination vary across substrates—macOS Cocoa displays twelve colorful cover-cropped tiles on Page 1/1 with upright sample lettering, Linux GTK4 renders twelve separated wider tiles, Windows Win32 displays six muted blue/gray tiles on Page 1/2, Web WASM renders geometric scenic images, and TUI renders cell grid placeholders.
+- **Drawing Board (`gui_drawing_board`)**: Desktop lanes (Win32, Cocoa, GTK4) render the full upright seed art (yellow circle, blue rectangle, green line) over an upright raster buffer; Web WASM provides basic starter shapes, and TUI displays an explicit `(NO SCENE)` placeholder.
+- **Calendar (`gui_widget_calendar`)**: Calendar month fixtures differ across lanes—Windows Win32 captures September 2026, while macOS Cocoa and Linux GTK4 capture October 2026.
+- **ProgressBar (`gui_widget_progress_bar`)**: Captured progress values reflect different fixture stages—Windows Win32 and macOS Cocoa show empty (0%) progress bars in default launch state, Linux GTK4 and Web WASM capture an ~80% active progress fill, and TUI displays 0% grid progress.
+- **Markdown Editor (`gui_markdown_editor`)**: Document text, split-pane proportions, and preview styling vary between desktop split-views and responsive web/terminal views.
+
+The manifest and Appendix G describe stored evidence; neither claims that every
+image is fresh, visually correct, or derived from an identical document fixture.
 
 ## Action showcases: one capture per action
 

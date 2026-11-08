@@ -654,7 +654,7 @@ failures=0
 
 GALLERY_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/b243-samples"
 GALLERY_APPDATA_DIR="${ROOT_DIR}/target/capture-appdata"
-FILE_MANAGER_FIXTURE_DIR="${ROOT_DIR}/target/capture-samples/file-manager-home"
+FILE_MANAGER_FIXTURE_DIR="${FILE_MANAGER_FIXTURE_DIR:-/tmp/native-gui-fm-fixture}"
 prepare_gallery_fixture() {
   rm -rf "${GALLERY_FIXTURE_DIR}"
   mkdir -p "${GALLERY_FIXTURE_DIR}" "${GALLERY_APPDATA_DIR}/macos-home/Library/Application Support"

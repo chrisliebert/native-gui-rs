@@ -242,6 +242,11 @@ impl Database {
         self.tables.values().map(|t| t.rows.len()).sum()
     }
 
+    /// Total count of foreign-key relationships defined across all tables.
+    pub fn total_foreign_keys(&self) -> usize {
+        self.tables.values().map(|t| t.foreign_keys.len()).sum()
+    }
+
     /// Verifies that the backing file on disk (if any) remains completely untouched.
     #[allow(dead_code)]
     pub fn verify_file_unchanged(&self) -> bool {
@@ -315,35 +320,54 @@ impl Database {
         out
     }
 
-    /// Generates an ASCII ER diagram of the database schema.
+    /// Generates an ASCII ER diagram of the database schema (B-1372).
     pub fn generate_schema_diagram(&self) -> String {
         let mut out = String::new();
         out.push_str("=== DATABASE SCHEMA ER DIAGRAM ===\n\n");
 
+        let box_width = 42;
         for name in &self.table_order {
             if let Some(table) = self.tables.get(&name.to_lowercase()) {
-                let box_width = 44;
-                out.push_str(&format!(
-                    "┌{:─^width$}┐\n",
-                    format!(" {} ", table.name),
-                    width = box_width
-                ));
-                for col in &table.columns {
-                    let pk_marker = if col.is_pk { "* " } else { "  " };
-                    let not_null = if col.not_null { " NOT NULL" } else { "" };
-                    let line = format!(
-                        "│ {}{:<16} {:<10}{:>10} │",
-                        pk_marker, col.name, col.data_type, not_null
-                    );
-                    out.push_str(&line);
-                    out.push('\n');
+                let pk_col = table
+                    .columns
+                    .iter()
+                    .find(|c| c.is_pk)
+                    .map(|c| c.name.as_str())
+                    .unwrap_or("none");
+                let header = format!(" {} [PK: {}] ", table.name, pk_col);
+                out.push_str(&format!("┌{:─^width$}┐\n", header, width = box_width));
+
+                let col_names: Vec<&str> = table
+                    .columns
+                    .iter()
+                    .filter(|c| !c.is_pk)
+                    .map(|c| c.name.as_str())
+                    .collect();
+
+                let mut col_line = String::new();
+                for (i, cname) in col_names.iter().enumerate() {
+                    let sep = if i + 1 < col_names.len() { ", " } else { "" };
+                    let item = format!("{cname}{sep}");
+                    if !col_line.is_empty()
+                        && col_line.chars().count() + item.chars().count() > box_width - 4
+                    {
+                        let pad = (box_width - 2).saturating_sub(col_line.chars().count());
+                        out.push_str(&format!("│ {col_line}{:width$}│\n", "", width = pad));
+                        col_line.clear();
+                    }
+                    col_line.push_str(&item);
                 }
+                if !col_line.is_empty() {
+                    let pad = (box_width - 2).saturating_sub(col_line.chars().count());
+                    out.push_str(&format!("│ {col_line}{:width$}│\n", "", width = pad));
+                }
+
                 out.push_str(&format!("└{:─^width$}┘\n", "", width = box_width));
 
                 if !table.foreign_keys.is_empty() {
                     for fk in &table.foreign_keys {
-                        out.push_str(&format!("      │ (FK: {})\n", fk.from_col));
-                        out.push_str(&format!("      └───> {}({})\n", fk.to_table, fk.to_col));
+                        out.push_str(&format!("  │ (FK: {})\n", fk.from_col));
+                        out.push_str(&format!("  └───> {}({})\n", fk.to_table, fk.to_col));
                     }
                 }
                 out.push('\n');
@@ -1759,8 +1783,8 @@ impl SqliteExplorerApp {
         ui.set_container_direction(left_pane, ContainerDirection::Vertical)?;
         ui.set_container_gap(left_pane, 6)?;
         ui.attach(split_pane, left_pane)?;
-        ui.set_min_size(left_pane, 250, 0)?;
-        ui.set_flex_grow(left_pane, 0.28)?;
+        ui.set_min_size(left_pane, 340, 0)?;
+        ui.set_flex_grow(left_pane, 0.36)?;
 
         let schema_title = ui.create(WidgetKind::Label, Some("Tables in Database:"))?;
         ui.attach(left_pane, schema_title)?;
@@ -1769,8 +1793,8 @@ impl SqliteExplorerApp {
         ui.attach(left_pane, table_list)?;
         ui.set_data_list_items(table_list, &self.db.table_order)?;
         let _ = ui.set_selected_index(table_list, 0);
-        ui.set_size(table_list, 240, 140)?;
-        ui.set_min_size(table_list, 240, 140)?;
+        ui.set_size(table_list, 330, 115)?;
+        ui.set_min_size(table_list, 330, 115)?;
 
         let mode_buttons_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(mode_buttons_row, ContainerDirection::Horizontal)?;
@@ -1780,12 +1804,12 @@ impl SqliteExplorerApp {
 
         let btn_mode_details = ui.create(WidgetKind::Button, Some("Schema Details"))?;
         ui.attach(mode_buttons_row, btn_mode_details)?;
-        ui.set_size(btn_mode_details, 115, 28)?;
+        ui.set_size(btn_mode_details, 140, 28)?;
         ui.set_icon(btn_mode_details, Some(IconRole::File))?;
 
         let btn_mode_diagram = ui.create(WidgetKind::Button, Some("ER Diagram"))?;
         ui.attach(mode_buttons_row, btn_mode_diagram)?;
-        ui.set_size(btn_mode_diagram, 115, 28)?;
+        ui.set_size(btn_mode_diagram, 140, 28)?;
         ui.set_icon(btn_mode_diagram, Some(IconRole::InsertTable))?;
 
         let initial_schema_text = match &self.selected_table {
@@ -1795,7 +1819,7 @@ impl SqliteExplorerApp {
         let schema_info = ui.create(WidgetKind::TextArea, Some(&initial_schema_text))?;
         ui.attach(left_pane, schema_info)?;
         ui.set_monospace(schema_info, true)?;
-        ui.set_min_size(schema_info, 240, 260)?;
+        ui.set_min_size(schema_info, 330, 320)?;
         ui.set_flex_grow(schema_info, 1.0)?;
 
         let left_quick_row = ui.create(WidgetKind::Container, None)?;
@@ -1806,12 +1830,12 @@ impl SqliteExplorerApp {
 
         let btn_quick_select = ui.create(WidgetKind::Button, Some("SELECT *"))?;
         ui.attach(left_quick_row, btn_quick_select)?;
-        ui.set_size(btn_quick_select, 115, 28)?;
+        ui.set_size(btn_quick_select, 140, 28)?;
         ui.set_icon(btn_quick_select, Some(IconRole::Search))?;
 
         let btn_quick_pragma = ui.create(WidgetKind::Button, Some("PRAGMA info"))?;
         ui.attach(left_quick_row, btn_quick_pragma)?;
-        ui.set_size(btn_quick_pragma, 115, 28)?;
+        ui.set_size(btn_quick_pragma, 140, 28)?;
         ui.set_icon(btn_quick_pragma, Some(IconRole::Information))?;
 
         // --- Right Pane: Query Editor & Tabular Results ---
@@ -1819,8 +1843,8 @@ impl SqliteExplorerApp {
         ui.set_container_direction(right_pane, ContainerDirection::Vertical)?;
         ui.set_container_gap(right_pane, 6)?;
         ui.attach(split_pane, right_pane)?;
-        ui.set_min_size(right_pane, 640, 0)?;
-        ui.set_flex_grow(right_pane, 0.72)?;
+        ui.set_min_size(right_pane, 580, 0)?;
+        ui.set_flex_grow(right_pane, 0.64)?;
 
         let query_lbl = ui.create(WidgetKind::Label, Some("SQL Query (Read-Only):"))?;
         ui.attach(right_pane, query_lbl)?;
@@ -2029,12 +2053,15 @@ impl SqliteExplorerApp {
                 let table_name = selected
                     .or_else(|| index.and_then(|idx| self.db.table_order.get(idx).cloned()));
                 if let Some(t) = table_name {
-                    self.selected_table = Some(t.clone());
-                    self.update_schema_view(ui)?;
-                    self.current_query = format!("SELECT * FROM {t};");
-                    ui.set_text(ids.query_input, &self.current_query)?;
-                    self.pagination.first_page();
-                    self.run_query_internal(ui)?;
+                    // Only reload and reset query if the selected table actually changed (B-1356).
+                    if self.selected_table.as_deref() != Some(t.as_str()) {
+                        self.selected_table = Some(t.clone());
+                        self.update_schema_view(ui)?;
+                        self.current_query = format!("SELECT * FROM {t};");
+                        ui.set_text(ids.query_input, &self.current_query)?;
+                        self.pagination.first_page();
+                        self.run_query_internal(ui)?;
+                    }
                 }
             }
 
@@ -2187,10 +2214,21 @@ impl SqliteExplorerApp {
             ExplorerAction::SchemaDetails => {
                 self.schema_mode = SchemaViewMode::Details;
                 self.update_schema_view(ui)?;
+                self.status_message = match &self.selected_table {
+                    Some(t) => format!("Viewing schema details for table '{t}' in schema pane"),
+                    None => "Viewing schema details in schema pane".to_string(),
+                };
+                ui.set_text(ids.status_label, &self.status_message)?;
             }
             ExplorerAction::ErDiagram => {
                 self.schema_mode = SchemaViewMode::Diagram;
                 self.update_schema_view(ui)?;
+                let rels = self.db.total_foreign_keys();
+                self.status_message = format!(
+                    "Viewing whole-database ER diagram in schema pane ({} tables, {rels} relations)",
+                    self.db.table_order.len()
+                );
+                ui.set_text(ids.status_label, &self.status_message)?;
             }
             ExplorerAction::SelectAll => {
                 if let Some(t) = &self.selected_table {
@@ -2342,11 +2380,19 @@ impl SqliteExplorerApp {
             return Ok(());
         };
         let text = match self.schema_mode {
-            SchemaViewMode::Details => match &self.selected_table {
-                Some(t) => self.db.table_schema_summary(t),
-                None => "No table selected".to_string(),
-            },
-            SchemaViewMode::Diagram => self.db.generate_schema_diagram(),
+            SchemaViewMode::Details => {
+                let _ = ui.set_text(ids.btn_mode_details, "● Schema Details");
+                let _ = ui.set_text(ids.btn_mode_diagram, "ER Diagram");
+                match &self.selected_table {
+                    Some(t) => self.db.table_schema_summary(t),
+                    None => "No table selected".to_string(),
+                }
+            }
+            SchemaViewMode::Diagram => {
+                let _ = ui.set_text(ids.btn_mode_details, "Schema Details");
+                let _ = ui.set_text(ids.btn_mode_diagram, "● ER Diagram");
+                self.db.generate_schema_diagram()
+            }
         };
         ui.set_text(ids.schema_info, &text)?;
         Ok(())
