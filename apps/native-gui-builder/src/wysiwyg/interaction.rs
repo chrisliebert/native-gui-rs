@@ -241,40 +241,57 @@ pub fn node_layout(doc: &DesignDocument, id: NodeId) -> Option<Rect> {
     }
 }
 
-/// Hit-test: the topmost node (highest `z`, then tree depth) whose rectangle
-/// contains the point; nodes are resolved from the document.
+/// Hierarchical paint key: z is sibling-relative, descendants follow their
+/// ancestor, and a later sibling paints above the earlier sibling's subtree.
+/// Node ids provide a deterministic tie-break for equal sibling z values.
+pub fn stacking_key(doc: &DesignDocument, id: NodeId) -> Vec<(u32, NodeId)> {
+    let mut path = Vec::new();
+    let mut cursor = Some(id);
+    while let Some(current) = cursor {
+        if path.len() >= doc.nodes.len() {
+            break;
+        } // tolerate invalid cycles
+        let Some(node) = doc.find_node(current) else {
+            break;
+        };
+        path.push((node.z, node.id));
+        cursor = node.parent;
+    }
+    path.reverse();
+    path
+}
+
+/// Hit-test in the same hierarchical order as canvas and native preview.
 pub fn hit_test(doc: &DesignDocument, pos: (i32, i32)) -> Option<NodeId> {
-    let mut candidates: Vec<(u32, usize, NodeId)> = doc
-        .nodes
+    doc.nodes
         .iter()
-        .filter_map(|node| {
-            let rect = match &node.layout {
-                LayoutProps::Absolute {
-                    x,
-                    y,
-                    width,
-                    height,
-                } => Rect {
-                    x: *x,
-                    y: *y,
-                    width: *width,
-                    height: *height,
-                },
-                LayoutProps::Flow { .. } => return None,
-            };
-            if pos.0 >= rect.x
-                && pos.0 < rect.x + rect.width
-                && pos.1 >= rect.y
-                && pos.1 < rect.y + rect.height
-            {
-                Some((node.z, depth_of(doc, node.id), node.id))
-            } else {
-                None
-            }
+        .filter(|node| {
+            node_layout(doc, node.id).is_some_and(|rect| {
+                pos.0 >= rect.x
+                    && pos.0 < rect.x + rect.width
+                    && pos.1 >= rect.y
+                    && pos.1 < rect.y + rect.height
+            })
         })
-        .collect();
-    candidates.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
-    candidates.first().map(|(_, _, id)| *id)
+        .max_by_key(|node| stacking_key(doc, node.id))
+        .map(|node| node.id)
+}
+
+/// Normalize symbolic backend keys and Cocoa charactersIgnoringModifiers.
+pub fn normalize_key(key: &str) -> String {
+    match key {
+        "\u{f702}" => "arrowleft",
+        "\u{f703}" => "arrowright",
+        "\u{f700}" => "arrowup",
+        "\u{f701}" => "arrowdown",
+        "\u{7f}" | "\u{8}" => "backspace",
+        "\u{f728}" => "delete",
+        "\u{1b}" => "escape",
+        "\t" | "\u{19}" => "tab",
+        "\u{f705}" => "f2",
+        _ => return key.to_ascii_lowercase(),
+    }
+    .to_owned()
 }
 
 /// Depth of a node in the parent chain.
@@ -960,5 +977,27 @@ mod tests {
         assert!(guides
             .iter()
             .any(|g| g.axis == GuideAxis::Vertical && g.pos == 75));
+    }
+}
+
+#[cfg(test)]
+mod cocoa_keys {
+    use super::*;
+    #[test]
+    fn normalizes_cocoa_and_symbolic_command_keys() {
+        for (cocoa, symbolic) in [
+            ("\u{f702}", "ArrowLeft"),
+            ("\u{f703}", "ArrowRight"),
+            ("\u{f700}", "ArrowUp"),
+            ("\u{f701}", "ArrowDown"),
+            ("\u{7f}", "Backspace"),
+            ("\u{f728}", "Delete"),
+            ("\u{1b}", "Escape"),
+            ("\t", "Tab"),
+            ("\u{f705}", "F2"),
+        ] {
+            assert_eq!(normalize_key(cocoa), normalize_key(symbolic));
+        }
+        assert_eq!(normalize_key("C"), "c");
     }
 }

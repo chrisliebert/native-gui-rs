@@ -79,12 +79,7 @@ pub fn topo_order(doc: &DesignDocument) -> Vec<NodeId> {
 /// honors Arrange stacking even on backends without a native z-order setter.
 fn stacking_order(doc: &DesignDocument) -> Vec<NodeId> {
     let mut ids = topo_order(doc);
-    ids.sort_by_key(|id| {
-        (
-            super::interaction::depth_of(doc, *id),
-            doc.find_node(*id).map_or(0, |n| n.z),
-        )
-    });
+    ids.sort_by_key(|id| super::interaction::stacking_key(doc, *id));
     ids
 }
 

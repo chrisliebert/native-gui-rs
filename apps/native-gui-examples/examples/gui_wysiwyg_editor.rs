@@ -1159,7 +1159,7 @@ fn main() {
                     shift_pressed = shift || key == "Shift" || key == "Shift_L" || key == "Shift_R";
                     // Inspector/native text editing always owns its keystrokes.
                     if [canvas, window, tree_list, palette].contains(&widget_id) && !alt {
-                        let key = key.to_ascii_lowercase();
+                        let key = native_gui_builder::wysiwyg::interaction::normalize_key(&key);
                         let power = match key.as_str() {
                             "x" if ctrl => Some(Power::Cut),
                             "c" if ctrl => Some(Power::Copy),
