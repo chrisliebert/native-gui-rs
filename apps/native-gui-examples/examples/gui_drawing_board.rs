@@ -22,6 +22,8 @@
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
+// Shared TUI helper has explicit cross-platform early returns.
+#[allow(clippy::needless_return)]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
 
@@ -116,6 +118,7 @@ struct MenuItems {
 struct SaveAsPrompt {
     window: WidgetId,
     input: WidgetId,
+    message: WidgetId,
     save: WidgetId,
     cancel: WidgetId,
     /// Hidden native save chooser; the typed prompt is the fallback when a
@@ -162,6 +165,7 @@ fn build_save_as_prompt<B: Backend>(
     Ok(SaveAsPrompt {
         window,
         input,
+        message,
         save,
         cancel,
         chooser,
@@ -316,9 +320,42 @@ fn apply_surface<B: Backend>(
     canvas: WidgetId,
     doc: &PaintDocument,
 ) -> Result<(), String> {
-    let surface =
-        CanvasSurface::from_rgba(doc.width(), doc.height(), doc.image().pixels().to_vec())
-            .map_err(|error| error.to_string())?;
+    let _ = ui.set_min_size(canvas, doc.width() as i32, doc.height() as i32);
+    let surface = CanvasSurface::from_rgba(doc.width(), doc.height(), {
+        let mut image = doc.composited_image();
+        let bounds = doc
+            .text_edit_bounds()
+            .or_else(|| doc.selected_text().map(|t| t.bounds()))
+            .or_else(|| doc.selection().rect());
+        if let Some(r) = bounds {
+            for x in r.x..r.right() {
+                image.set_pixel(x, r.y, [0, 100, 255, 255]);
+                image.set_pixel(x, r.bottom() - 1, [0, 100, 255, 255]);
+            }
+            for y in r.y..r.bottom() {
+                image.set_pixel(r.x, y, [0, 100, 255, 255]);
+                image.set_pixel(r.right() - 1, y, [0, 100, 255, 255]);
+            }
+        }
+        // Display-only checkerboard: never encoded into the document/export.
+        let mut pixels = image.pixels().to_vec();
+        for (index, pixel) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let x = index as u32 % doc.width();
+            let y = index as u32 / doc.width();
+            let bg = if (x / 8 + y / 8).is_multiple_of(2) {
+                220u32
+            } else {
+                175u32
+            };
+            let alpha = pixel[3] as u32;
+            for channel in &mut pixel[..3] {
+                *channel = ((*channel as u32 * alpha + bg * (255 - alpha)) / 255) as u8;
+            }
+            pixel[3] = 255;
+        }
+        pixels
+    })
+    .map_err(|error| error.to_string())?;
     ui.set_canvas_surface(canvas, &surface)
         .map_err(|error| error.to_string())
 }
@@ -426,6 +463,27 @@ fn native_main() {
         tool_menu_items.push((item, tool));
     }
 
+    let image_menu = ui.add_submenu(menu_bar, "Image").expect("image menu");
+    let crop_item = ui
+        .add_menu_item(image_menu, "Crop to selection")
+        .expect("crop");
+    let resize_item = ui.add_menu_item(image_menu, "Resize…").expect("resize");
+    let cw_item = ui
+        .add_menu_item(image_menu, "Rotate 90° clockwise")
+        .expect("rotate");
+    let ccw_item = ui
+        .add_menu_item(image_menu, "Rotate 90° counterclockwise")
+        .expect("rotate");
+    let half_item = ui.add_menu_item(image_menu, "Rotate 180°").expect("rotate");
+    let font_item = ui.add_menu_item(tools_menu, "Font…").expect("font");
+    let transparent_item = ui
+        .add_menu_item(file_menu, "New transparent canvas")
+        .expect("transparent");
+    let clear_alpha_item = ui
+        .add_menu_item(image_menu, "Clear to transparent")
+        .expect("clear alpha");
+    let import_item = ui.add_menu_item(file_menu, "Import…").expect("import");
+    let export_item = ui.add_menu_item(file_menu, "Export…").expect("export");
     let help_menu = ui.add_submenu(menu_bar, "Help").expect("help menu");
     let item_about = ui
         .add_menu_item(help_menu, "About Drawing Board")
@@ -537,6 +595,19 @@ fn native_main() {
     ui.set_size(size_spin, 72, 30).expect("size spin size");
     ui.set_min_size(size_spin, 72, 30).expect("size spin min");
     ui.attach(toolbar, size_spin).expect("attach size spin");
+    let opacity_label = ui
+        .create(WidgetKind::Label, Some("Alpha:"))
+        .expect("alpha label");
+    let opacity_spin = ui.create(WidgetKind::SpinBox, None).expect("alpha spin");
+    let _ = ui.set_range(opacity_spin, 0, 255);
+    let _ = ui.set_value(opacity_spin, 255);
+    let _ = ui.set_min_size(opacity_spin, 72, 30);
+    let _ = ui.set_accessible_name(
+        opacity_spin,
+        "Primary color alpha (0 transparent, 255 opaque)",
+    );
+    let _ = ui.attach(toolbar, opacity_label);
+    let _ = ui.attach(toolbar, opacity_spin);
 
     let mut palette_buttons: Vec<(WidgetId, Color)> = Vec::new();
     for (name, rgb) in paint_shell_core::PALETTE {
@@ -587,6 +658,24 @@ fn native_main() {
     // Save As prompt (GH-056): created once, shown by Ctrl+Shift+S / the
     // File menu, or by Ctrl+S while the document is untitled.
     let prompt = build_save_as_prompt(&mut ui, toolbar).expect("save as prompt");
+    // Portable typed fallback for dimensions and image paths; native pickers where supported.
+    let extra_prompt = build_save_as_prompt(&mut ui, toolbar).expect("image operation prompt");
+    let _ = ui.set_text(extra_prompt.save, "Apply");
+    let import_chooser = ui
+        .create(WidgetKind::FileChooserDialog, Some("Import image"))
+        .expect("import chooser");
+    let _ = ui.set_file_chooser_mode(import_chooser, FileChooserMode::OpenFile);
+    let _ = ui.attach(toolbar, import_chooser);
+    let _ = ui.hide(import_chooser);
+    let font_dialog = ui.create(WidgetKind::FontDialog, Some("Text font")).ok();
+    if let Some(id) = font_dialog {
+        let _ = ui.attach(window, id);
+        let _ = ui.hide(id);
+    }
+    let mut extra_mode = 0u8;
+    let mut extra_input = String::new();
+    let mut text_drag: Option<(i32, i32)> = None;
+
     let mut save_as_input = String::new();
 
     ui.set_layout_root(window).expect("layout root");
@@ -676,6 +765,193 @@ fn native_main() {
     while running {
         while let Ok(Some(event)) = ui.poll_event() {
             match event {
+                UiEvent::ValueChanged { widget_id, value } if widget_id == opacity_spin => {
+                    let mut color = doc.primary();
+                    color[3] = value.clamp(0, 255) as u8;
+                    doc.set_primary(color);
+                }
+                UiEvent::MenuItemSelected { item_id, .. }
+                    if item_id == transparent_item || item_id == clear_alpha_item =>
+                {
+                    if item_id == transparent_item {
+                        if let Ok(fresh) = PaintDocument::new_transparent(800, 600) {
+                            doc = fresh;
+                        }
+                    } else {
+                        let _ = doc.clear_transparent();
+                    }
+                    let _ = apply_surface(&mut ui, canvas, &doc);
+                    sync_chrome(&mut ui, &doc);
+                }
+                UiEvent::FontSelected {
+                    widget_id,
+                    selection: Some((font, _)),
+                } if Some(widget_id) == font_dialog => {
+                    doc.apply_font(&font);
+                    let _ = apply_surface(&mut ui, canvas, &doc);
+                }
+                UiEvent::TextChanged { widget_id, text } if widget_id == extra_prompt.input => {
+                    extra_input = text;
+                }
+                UiEvent::TextSubmitted { widget_id, text } if widget_id == extra_prompt.input => {
+                    match paint_shell_core::image_command(&mut doc, extra_mode, &text) {
+                        Ok(()) => {
+                            let _ = ui.hide(extra_prompt.window);
+                            let _ = apply_surface(&mut ui, canvas, &doc);
+                            sync_chrome(&mut ui, &doc);
+                        }
+                        Err(e) => {
+                            let _ = ui.set_text(status, &e.to_string());
+                        }
+                    }
+                }
+                UiEvent::Clicked { widget_id } if widget_id == extra_prompt.save => {
+                    match paint_shell_core::image_command(&mut doc, extra_mode, &extra_input) {
+                        Ok(()) => {
+                            let _ = ui.hide(extra_prompt.window);
+                            let _ = apply_surface(&mut ui, canvas, &doc);
+                            sync_chrome(&mut ui, &doc);
+                        }
+                        Err(e) => {
+                            let _ = ui.set_text(status, &e.to_string());
+                        }
+                    }
+                }
+                UiEvent::Clicked { widget_id } if widget_id == extra_prompt.cancel => {
+                    let _ = ui.hide(extra_prompt.window);
+                }
+                UiEvent::SelectionChanged {
+                    widget_id,
+                    selected,
+                    ..
+                } if widget_id == import_chooser || widget_id == extra_prompt.chooser => {
+                    if let Some(path) = selected {
+                        let mode = if widget_id == import_chooser { 1 } else { 2 };
+                        match paint_shell_core::image_command(&mut doc, mode, &path) {
+                            Ok(()) => {
+                                let _ = apply_surface(&mut ui, canvas, &doc);
+                                sync_chrome(&mut ui, &doc);
+                            }
+                            Err(e) => {
+                                let _ = ui.set_text(status, &e.to_string());
+                            }
+                        }
+                    } else {
+                        let _ = ui.set_text(status, "Image operation cancelled");
+                    }
+                }
+                UiEvent::MenuItemSelected { item_id, .. }
+                    if [
+                        crop_item,
+                        resize_item,
+                        cw_item,
+                        ccw_item,
+                        half_item,
+                        font_item,
+                        import_item,
+                        export_item,
+                    ]
+                    .contains(&item_id) =>
+                {
+                    if item_id == font_item {
+                        if let Some(dialog) = font_dialog {
+                            let typo = doc.current_text_typography();
+                            let descriptor = native_gui::FontDescriptor::new(
+                                &typo.font_family,
+                                typo.font_size as f32,
+                            )
+                            .with_weight(if typo.bold {
+                                native_gui::FontWeight::Bold
+                            } else {
+                                native_gui::FontWeight::Regular
+                            })
+                            .with_italic(typo.italic);
+                            let result = ui
+                                .set_font_dialog_data(
+                                    dialog,
+                                    native_gui::FontDialogData::new(descriptor),
+                                )
+                                .and_then(|()| ui.activate(dialog));
+                            if let Err(e) = result {
+                                let _ = ui.set_text(
+                                    status,
+                                    &format!("Font chooser unavailable: {e}; typography unchanged"),
+                                );
+                            }
+                        } else {
+                            let _ = ui
+                                .set_text(status, "Font chooser unsupported; typography unchanged");
+                        }
+                    } else if item_id == resize_item
+                        || item_id == import_item
+                        || item_id == export_item
+                    {
+                        extra_mode = if item_id == resize_item {
+                            0
+                        } else if item_id == import_item {
+                            1
+                        } else {
+                            2
+                        };
+                        let native = if extra_mode == 1 {
+                            ui.activate(import_chooser).is_ok()
+                        } else if extra_mode == 2 {
+                            ui.activate(extra_prompt.chooser).is_ok()
+                        } else {
+                            false
+                        };
+                        if !native {
+                            extra_input = if extra_mode == 0 {
+                                format!("{}x{}", doc.width(), doc.height())
+                            } else {
+                                String::new()
+                            };
+                            let _ = ui.set_text(
+                                extra_prompt.window,
+                                if extra_mode == 0 {
+                                    "Resize: width x height (1–8192)"
+                                } else if extra_mode == 1 {
+                                    "Import: image path"
+                                } else {
+                                    "Export: PNG/JPEG/GIF/BMP/WebP path (flattened copy)"
+                                },
+                            );
+                            let _ = ui.set_text(
+                                extra_prompt.message,
+                                if extra_mode == 0 {
+                                    "Width x height (1–8192 each):"
+                                } else if extra_mode == 1 {
+                                    "Source image path:"
+                                } else {
+                                    "Export path (.png, .jpg, .gif, .bmp, .webp):"
+                                },
+                            );
+                            let _ = ui.set_text(extra_prompt.input, &extra_input);
+                            let _ = ui.show(extra_prompt.window);
+                        }
+                    } else {
+                        let result = if item_id == crop_item {
+                            doc.crop().map(|_| ())
+                        } else {
+                            doc.rotate(if item_id == cw_item {
+                                1
+                            } else if item_id == half_item {
+                                2
+                            } else {
+                                3
+                            })
+                        };
+                        match result {
+                            Ok(()) => {
+                                let _ = apply_surface(&mut ui, canvas, &doc);
+                                sync_chrome(&mut ui, &doc);
+                            }
+                            Err(e) => {
+                                let _ = ui.set_text(status, &e.to_string());
+                            }
+                        }
+                    }
+                }
                 UiEvent::Clicked { widget_id } => {
                     if widget_id == prompt.save {
                         confirm_save_as(&mut ui, &prompt, status, window, &mut doc, &save_as_input);
@@ -762,11 +1038,13 @@ fn native_main() {
                         continue;
                     }
                     if let Some((_, tool)) = tool_buttons.iter().find(|(id, _)| *id == widget_id) {
+                        let _ = doc.commit_text_insertion();
                         doc.set_tool(*tool);
+                        let _ = apply_surface(&mut ui, canvas, &doc);
                     } else if let Some((_, color)) =
                         palette_buttons.iter().find(|(id, _)| *id == widget_id)
                     {
-                        doc.set_primary([color.r, color.g, color.b, 255]);
+                        doc.set_primary([color.r, color.g, color.b, doc.primary()[3]]);
                     }
                     sync_chrome(&mut ui, &doc);
                 }
@@ -801,6 +1079,15 @@ fn native_main() {
                 } if widget_id == canvas && button == 1 => {
                     let (image_x, image_y) = (x.max(0.0) as i32, y.max(0.0) as i32);
                     last_pointer = (image_x, image_y);
+                    if matches!(doc.tool(), PaintTool::Text | PaintTool::Select) {
+                        let _ = doc.commit_text_insertion();
+                        if doc.select_text_at(image_x, image_y) {
+                            doc.begin_text_drag();
+                            text_drag = Some((image_x, image_y));
+                            let _ = apply_surface(&mut ui, canvas, &doc);
+                            continue;
+                        }
+                    }
                     let outcome = doc.begin_stroke(image_x, image_y);
                     if paint_shell_core::refresh_after_pointer_down(outcome) {
                         if let Err(error) = apply_surface(&mut ui, canvas, &doc) {
@@ -810,6 +1097,12 @@ fn native_main() {
                 }
                 UiEvent::PointerMove { widget_id, x, y } if widget_id == canvas => {
                     let (image_x, image_y) = (x.max(0.0) as i32, y.max(0.0) as i32);
+                    if let Some((px, py)) = text_drag {
+                        doc.preview_text_drag(image_x - px, image_y - py);
+                        text_drag = Some((image_x, image_y));
+                        let _ = apply_surface(&mut ui, canvas, &doc);
+                        continue;
+                    }
                     if image_x != last_pointer.0 || image_y != last_pointer.1 {
                         last_pointer = (image_x, image_y);
                         if doc.stroke_active() {
@@ -826,7 +1119,16 @@ fn native_main() {
                         );
                     }
                 }
-                UiEvent::PointerUp { widget_id, .. } if widget_id == canvas => {
+                UiEvent::PointerUp {
+                    widget_id, x, y, ..
+                } if widget_id == canvas => {
+                    if let Some((sx, sy)) = text_drag.take() {
+                        doc.preview_text_drag(x as i32 - sx, y as i32 - sy);
+                        doc.finish_text_drag();
+                        let _ = apply_surface(&mut ui, canvas, &doc);
+                        sync_chrome(&mut ui, &doc);
+                        continue;
+                    }
                     if doc.stroke_active() {
                         doc.end_stroke();
                         if let Err(error) = apply_surface(&mut ui, canvas, &doc) {
@@ -835,6 +1137,14 @@ fn native_main() {
                         sync_chrome(&mut ui, &doc);
                     }
                 }
+                UiEvent::Char { widget_id, text }
+                    if widget_id == canvas && doc.text_insertion().is_active() =>
+                {
+                    let committed: String = text.chars().filter(|c| !c.is_control()).collect();
+                    doc.insert_text_str(&committed);
+                    let _ = apply_surface(&mut ui, canvas, &doc);
+                    sync_chrome(&mut ui, &doc);
+                }
                 UiEvent::KeyDown {
                     widget_id,
                     key,
@@ -842,6 +1152,61 @@ fn native_main() {
                     shift,
                     alt: _,
                 } if widget_id == canvas => {
+                    // Printable input comes from Char (layout/IME commit), never KeyDown.
+                    // Cocoa reports control characters; GTK/Win32 use symbolic names.
+                    let text_key = key.to_ascii_lowercase();
+                    let selected_command = matches!(
+                        text_key.as_str(),
+                        "enter"
+                            | "return"
+                            | "\r"
+                            | "\n"
+                            | "delete"
+                            | "backspace"
+                            | "\u{7f}"
+                            | "\u{f728}"
+                    );
+                    if !ctrl
+                        && (doc.text_insertion().is_active()
+                            || (doc.selected_text().is_some() && selected_command))
+                    {
+                        if doc.text_insertion().is_active() {
+                            match text_key.as_str() {
+                                "enter" | "return" | "\r" | "\n" => {
+                                    let _ = doc.commit_text_insertion();
+                                }
+                                "escape" | "esc" | "\u{1b}" => {
+                                    doc.cancel_text_insertion();
+                                }
+                                "backspace" | "\u{7f}" => {
+                                    doc.delete_text_backspace();
+                                }
+                                "delete" | "\u{f728}" => {
+                                    doc.delete_text_delete();
+                                }
+                                "arrowleft" | "left" | "\u{f702}" => {
+                                    doc.move_text_cursor(-1);
+                                }
+                                "arrowright" | "right" | "\u{f703}" => {
+                                    doc.move_text_cursor(1);
+                                }
+                                _ => {}
+                            }
+                        } else {
+                            match text_key.as_str() {
+                                "enter" | "return" | "\r" | "\n" => {
+                                    doc.edit_selected_text();
+                                }
+                                "delete" | "backspace" | "\u{7f}" | "\u{f728}" => {
+                                    doc.delete_selected_text();
+                                }
+                                _ => {}
+                            }
+                        }
+                        let _ = apply_surface(&mut ui, canvas, &doc);
+                        sync_chrome(&mut ui, &doc);
+                        continue;
+                    }
                     if let Some(save) = paint_shell_core::save_key_action(&key, ctrl, shift) {
                         // GH-056: the raw key path mirrors the menu accelerators
                         // so a canvas-focused window behaves identically.
