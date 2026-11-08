@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use native_gui_core::{LabelAlignment, WidgetSpec};
+use native_gui_core::{LabelAlignment, WidgetKind, WidgetSpec};
 
 use crate::render::{fit, px_to_cols, Painter, Rect, MUTED_FG};
 
@@ -73,7 +73,17 @@ pub(crate) fn draw_data_list(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
     if rect.is_empty() {
         return;
     }
-    let rows: Vec<String> = spec.data_list_items.clone();
+    let mut rows: Vec<String> = spec.data_list_items.clone();
+    if rows.is_empty() {
+        if let Some(ref text) = spec.text {
+            rows = text
+                .split('|')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect();
+        }
+    }
     let selected = selected_rows(spec);
     draw_rows(painter, spec, rect, &rows, &selected);
 }
@@ -211,7 +221,17 @@ fn draw_rows(
         } else {
             style
         };
-        let marker = if is_selected { ">" } else { " " };
+        let marker = if is_selected {
+            if spec.kind == WidgetKind::MultiSelect {
+                "[*]"
+            } else {
+                ">"
+            }
+        } else if spec.kind == WidgetKind::MultiSelect {
+            "[ ]"
+        } else {
+            " "
+        };
         painter.put_line(
             rect,
             index,

@@ -421,16 +421,27 @@ impl<'c, 'a> Painter<'c, 'a> {
                     rows.max(1).saturating_add(2),
                 )
             }
-            WidgetKind::DataList => {
-                let width = spec
-                    .data_list_items
+            WidgetKind::DataList | WidgetKind::MultiSelect => {
+                let mut rows: Vec<String> = spec.data_list_items.clone();
+                if rows.is_empty() {
+                    if let Some(ref text) = spec.text {
+                        rows = text
+                            .split('|')
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(str::to_owned)
+                            .collect();
+                    }
+                }
+                let width = rows
                     .iter()
                     .map(|row| row.chars().count())
                     .max()
                     .unwrap_or(0);
+                let extra_pad = if spec.kind == WidgetKind::MultiSelect { 5 } else { 2 };
                 (
-                    width.max(8).saturating_add(2),
-                    spec.data_list_items.len().max(1),
+                    width.max(8).saturating_add(extra_pad),
+                    rows.len().max(1),
                 )
             }
             WidgetKind::TreeView => {

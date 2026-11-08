@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-08T03:23:06.389758+00:00",
+  "last_updated": "2026-11-08T03:33:24.195085+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -275,7 +275,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_controls_lab.png",
-          "size_bytes": 30104
+          "size_bytes": 30397
         },
         "macos": {
           "status": "captured",

@@ -82,8 +82,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("search input should be created");
     ui.attach(window, search).expect("attach search");
     ui.set_position(search, 20, 20).expect("position search");
-    ui.set_size(search, 920, 28).expect("size search");
-    ui.set_min_size(search, 860, 28).expect("min size search");
+    ui.set_size(search, 680, 28).expect("size search");
+    ui.set_min_size(search, 620, 28).expect("min size search");
     ui.set_tooltip(
         search,
         "Type to filter the catalog (name, category, or description)",
@@ -266,8 +266,9 @@ fn relayout<B: Backend>(ui: &mut Ui<B>, ids: Ids, width: i32, height: i32) {
     let log_y = preview_y + preview_height + 25;
     let inspector_x = 20 + content_width - inspector_width;
 
+    let search_width = (content_width - inspector_width - 20).max(400);
     let _ = ui.set_position(ids.search, 20, 20);
-    let _ = ui.set_size(ids.search, content_width, 28);
+    let _ = ui.set_size(ids.search, search_width, 28);
 
     let _ = ui.set_position(ids.categories, 20, 60);
     let _ = ui.set_size(ids.categories, left_width, list_height);
