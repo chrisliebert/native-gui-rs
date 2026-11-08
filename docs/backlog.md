@@ -3138,6 +3138,34 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 | B-1372 | P1 | SHOWCASE-012: Include readable ER diagram screenshots along with SQLite main UI. Appendix G Figure G.14 shows five-lane `docs/screenshots/{windows,macos,linux,web,tui}/apps/gui_sqlite_explorer.png`. ER evidence is only Mac `docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png` (Figure G.83; View › ER Diagram): a narrow left-pane users/categories fragment, not the readable whole six-table schema with PK/FK links promised by `docs/screenshots/showcase.json` and the atlas caption. Other ER lanes are pending. The fragment does not satisfy the inclusion request. | Book platform-screenshot review round 3, 2026-11-07 against origin/main 9028a09f; visual inspection of committed PNGs vs Appendix G and Chapter 25 after Windows/TUI recaptures. | open |  | On a Mac host, make View › ER Diagram produce a readable whole-schema diagram and recapture er-diagram.png; add captures on other supported lanes. Include ER screenshots alongside the main SQLite UI in catalog/Appendix G, Chapter 25 and any chapter figure presenting SQLite Explorer, not only as a failed action sliver. | Chris requested 2026-11-07 that ER diagram screenshots be included along with the SQLite main UI. Leave B-1356 unchanged/open for action identities (pragma, pagination, export path, clear/run/join/tricky/cancel/about and previous-page==schema-details); this is the inclusion/publication requirement, not a duplicate action-identity row. |
 | B-1373 | P1 | GALLERY-064 (split from B-1367): Mac File Manager path field clips fixture path. Mac `docs/screenshots/macos/apps/gui_file_manager.png` still clips `/Users/chris/Documents/native-gui-rs/target/capture-samples/file-` despite synthetic Documents/Projects/Readme.txt entries (SHA-256 prefix f558cf981234dfbc): host-path presentation, not secret exposure. | Book platform-screenshot review round 3, 2026-11-07 against origin/main 9028a09f; split from B-1367. | open |  | On a Mac host, recapture Mac against the bundled synthetic fixture with a fully visible or short fixture path; visually validate the shipping PNG before blessing it. | Host-gated: requires macOS AppKit display host. Windows cell repaired in B-1360; TUI cell repaired in B-1367. Linux cell is readable. |
 
+## Concurrent workstream dispatch (2026-11-07, Wave 138) — Multi-Platform Defect Resolution & Host Quiescence Closeout
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=5). **Host:** Windows 11 ARM64 (`aarch64-pc-windows-msvc`, live display, Node v24.21.0, Playwright/Chromium CDP, and WSL2 Ubuntu 24.04 with GTK 4.14.5). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions and working tree:** clean working tree; `check_backlog.py` 0 issues; git status clean.
+- **Accepted and Finalized in Wave 138:**
+  - `B-1350`: Linux GTK Preferences tab container collapse fixed with `set_flex_grow` and `set_min_size` floors; recaptured via WSL2 (`640x540`).
+  - `B-1351`: Linux GTK Job Runner cell verified and recaptured via WSL2 (`1040x680`) with form inputs, toolbar, and 6-job list visible.
+  - `B-1352`: Linux GTK Calculator window height increased to 380px; recaptured via WSL2 (`420x380`) with zero/decimal/percent/plus/equals keys fully visible.
+  - `B-1368`: Book Chapter 25 atlas and catalog counts reconciled (TUI 72/76, atlas 405 total captured images, 367 primary captures).
+  - `B-1369`: Book Chapter 14 Figure 14.3 caption rewritten to detail aligned GPU Paint titles and Spin/Speed controls; narrowed Figure 25.2 in Chapter 25.
+  - `B-1370`: Win32 Controls Lab inspector search input width constrained to 680px; recaptured `docs/screenshots/windows/apps/gui_controls_lab.png` with fully visible `Preview text:` label.
+  - `B-1371`: TUI MultiSelect pipe-separated text parsing fallback and `[*]` selection markers implemented and tested (`native-gui-tui` 31/31 pass); recaptured `docs/screenshots/tui/widgets/gui_widget_multi_select.png`.
+  - `B-1365`: Web ComboBox options and GroupBox child label recaptured via WebAssembly bundle and headless browser CDP; blessed in `docs/screenshots/baselines/web.json`.
+  - `B-1367`: TUI File Manager synthetic `/home/demo` fixture and populated file entries captured via `tui_capture` and blessed in `docs/screenshots/baselines/tui.json`.
+  - `B-1373`: Split from `B-1367` for macOS File Manager fixture path clipping (gated on macOS AppKit host).
+- **Backlog State & Triage (22 open rows remaining across live backlog):**
+  - Live data table: 57 rows checked, 0 issue(s), 26 archive warnings.
+  - Active host-dispatchable set on Windows/WSL2: 0 rows.
+  - Ready rows: 0. Scope-waiting rows: 0.
+- **Gated / non-dispatchable rows on this host (22 rows):**
+  - Dedicated benchmark hardware rig & competitor toolchains (6 rows): `B-777`, `B-778`, `B-781`, `B-784`, `B-785`, `B-1236` (gated on isolated multi-framework hardware rig).
+  - Parent / epic trackers (3 rows): `B-573` (CAP-008 window capabilities), `B-575` (CAP-009 drag-and-drop), `B-576` (CAP-010 motion/timer/animation).
+  - Cross-cutting refactors / dependency-blocked (2 rows): `B-1023` (widget-family feature slicing), `B-1047` (CAP-009 Phase 2 native drag sessions).
+  - Operator-directed cutover workflow (1 row): `B-1148` (`/go-live` phase 1 repository split).
+  - macOS Cocoa host-gated visual defects (8 rows): `B-1341` (Drawing Board seed art), `B-1346` (GroupBox Settings), `B-1347` (File Manager host state), `B-1348` (GPU Paint Metal), `B-1356` (SQLite Explorer actions), `B-1366` (CSV next-page headings), `B-1372` (SQLite Explorer ER diagram), `B-1373` (File Manager fixture path).
+  - Multi-platform comparison & viewport contract (2 rows): `B-1354` (multi-lane flagship comparison fixture alignment across macOS/Windows/Linux/Web/TUI), `B-1282` (Web WASM element crop harness; normative contract revision of `tui-and-wasm-screenshot-contract.md` §4 and Chapter 41).
+- **Quiescence confirmed:** all host-dispatchable work for this Windows + WSL2 environment is complete and verified.
+
 ## Concurrent workstream dispatch (2026-10-30, Wave 92) — Windows Host Quiescence Re-Audit & Visual Baseline Bless Drain
 
 - **Mode:** rolling drain per `dispatch-wave` SKILL (concurrency ceiling N=5). **Host:** Windows (`x86_64-pc-windows-msvc`, 12 cores, 32 GB RAM, live display). **Coordinator:** Antigravity (`/dispatch-wave`).
