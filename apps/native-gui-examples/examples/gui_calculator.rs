@@ -173,12 +173,12 @@ fn main() {
     let mut keypad_id = WidgetId(0);
 
     let mut app = Window::new("Calculator")
-        .size(420.0, 284.0)
+        .size(420.0, 380.0)
         .bind_id(&mut window_id)
         .bg_color(chrome)
         .child(
             Container::vertical()
-                .size(388.0, 252.0)
+                .size(388.0, 348.0)
                 .percent_size(1.0, 1.0)
                 .padding(spacing.lg as f32)
                 .gap(spacing.md as f32, spacing.md as f32)
@@ -321,8 +321,8 @@ fn main() {
     })
     .expect("register close callback");
 
-    ui.set_size(window_id, 420, 284).unwrap();
-    ui.compute_layout(window_id, 420.0, 284.0).unwrap();
+    ui.set_size(window_id, 420, 380).unwrap();
+    ui.compute_layout(window_id, 420.0, 380.0).unwrap();
     ui.show(window_id).expect("show window");
     // Library-managed resize: `dispatch_events` recomputes the layout whenever
     // the window is resized. No manual resize plumbing.
@@ -333,7 +333,7 @@ fn main() {
     let mut copy_requested = false;
     let mut paste_requested = false;
     let mut scientific_mode = true;
-    let mut window_size: (i32, i32) = (420, 284);
+    let mut window_size: (i32, i32) = (420, 380);
 
     // B-442: a capture/smoke runner can bound this run with
     // NATIVE_GUI_CALCULATOR_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
