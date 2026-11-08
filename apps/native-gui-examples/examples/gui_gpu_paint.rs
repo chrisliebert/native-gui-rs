@@ -1186,7 +1186,7 @@ mod vulkan_cube {
             let clear_values = [
                 vk::ClearValue {
                     color: vk::ClearColorValue {
-                        float32: [0.08, 0.10, 0.14, 1.0],
+                        float32: [1.0, 1.0, 1.0, 1.0],
                     },
                 },
                 vk::ClearValue {
@@ -1412,45 +1412,124 @@ mod metal_cube {
         color: [f32; 3],
     }
 
-    // 8 vertices with rainbow colors matching the Vulkan demo
-    const BASE_CUBE_VERTICES: [CubeVertex; 8] = [
-        CubeVertex {
-            pos: [-1.0, -1.0, -1.0],
-            color: [1.0, 0.0, 0.0],
-        },
-        CubeVertex {
-            pos: [1.0, -1.0, -1.0],
-            color: [0.0, 1.0, 0.0],
-        },
-        CubeVertex {
-            pos: [1.0, 1.0, -1.0],
-            color: [0.0, 0.0, 1.0],
-        },
-        CubeVertex {
-            pos: [-1.0, 1.0, -1.0],
-            color: [1.0, 1.0, 0.0],
-        },
+    // 6 faces * 4 vertices = 24 vertices with per-face flat colors matching paint_demo_cube (GTK/Win32)
+    const BASE_CUBE_VERTICES: [CubeVertex; 24] = [
+        // Front face (+Z): Red (235, 72, 87)
         CubeVertex {
             pos: [-1.0, -1.0, 1.0],
-            color: [1.0, 0.0, 1.0],
+            color: [0.92, 0.28, 0.34],
         },
         CubeVertex {
             pos: [1.0, -1.0, 1.0],
-            color: [0.0, 1.0, 1.0],
+            color: [0.92, 0.28, 0.34],
         },
         CubeVertex {
             pos: [1.0, 1.0, 1.0],
-            color: [1.0, 0.5, 0.0],
+            color: [0.92, 0.28, 0.34],
         },
         CubeVertex {
             pos: [-1.0, 1.0, 1.0],
-            color: [0.5, 0.0, 1.0],
+            color: [0.92, 0.28, 0.34],
+        },
+
+        // Back face (-Z): Light Blue (64, 184, 245)
+        CubeVertex {
+            pos: [1.0, -1.0, -1.0],
+            color: [0.25, 0.72, 0.96],
+        },
+        CubeVertex {
+            pos: [-1.0, -1.0, -1.0],
+            color: [0.25, 0.72, 0.96],
+        },
+        CubeVertex {
+            pos: [-1.0, 1.0, -1.0],
+            color: [0.25, 0.72, 0.96],
+        },
+        CubeVertex {
+            pos: [1.0, 1.0, -1.0],
+            color: [0.25, 0.72, 0.96],
+        },
+
+        // Left face (-X): Green (77, 217, 133)
+        CubeVertex {
+            pos: [-1.0, -1.0, -1.0],
+            color: [0.30, 0.85, 0.52],
+        },
+        CubeVertex {
+            pos: [-1.0, -1.0, 1.0],
+            color: [0.30, 0.85, 0.52],
+        },
+        CubeVertex {
+            pos: [-1.0, 1.0, 1.0],
+            color: [0.30, 0.85, 0.52],
+        },
+        CubeVertex {
+            pos: [-1.0, 1.0, -1.0],
+            color: [0.30, 0.85, 0.52],
+        },
+
+        // Right face (+X): Yellow (250, 181, 64)
+        CubeVertex {
+            pos: [1.0, -1.0, 1.0],
+            color: [0.98, 0.71, 0.25],
+        },
+        CubeVertex {
+            pos: [1.0, -1.0, -1.0],
+            color: [0.98, 0.71, 0.25],
+        },
+        CubeVertex {
+            pos: [1.0, 1.0, -1.0],
+            color: [0.98, 0.71, 0.25],
+        },
+        CubeVertex {
+            pos: [1.0, 1.0, 1.0],
+            color: [0.98, 0.71, 0.25],
+        },
+
+        // Top face (+Y): Purple (184, 112, 245)
+        CubeVertex {
+            pos: [-1.0, 1.0, 1.0],
+            color: [0.72, 0.44, 0.96],
+        },
+        CubeVertex {
+            pos: [1.0, 1.0, 1.0],
+            color: [0.72, 0.44, 0.96],
+        },
+        CubeVertex {
+            pos: [1.0, 1.0, -1.0],
+            color: [0.72, 0.44, 0.96],
+        },
+        CubeVertex {
+            pos: [-1.0, 1.0, -1.0],
+            color: [0.72, 0.44, 0.96],
+        },
+
+        // Bottom face (-Y): Orange (250, 138, 77)
+        CubeVertex {
+            pos: [-1.0, -1.0, -1.0],
+            color: [0.98, 0.54, 0.30],
+        },
+        CubeVertex {
+            pos: [1.0, -1.0, -1.0],
+            color: [0.98, 0.54, 0.30],
+        },
+        CubeVertex {
+            pos: [1.0, -1.0, 1.0],
+            color: [0.98, 0.54, 0.30],
+        },
+        CubeVertex {
+            pos: [-1.0, -1.0, 1.0],
+            color: [0.98, 0.54, 0.30],
         },
     ];
 
     const BASE_CUBE_INDICES: [u16; 36] = [
-        0, 3, 2, 2, 1, 0, 4, 5, 6, 6, 7, 4, 0, 4, 7, 7, 3, 0, 1, 2, 6, 6, 5, 1, 3, 7, 6, 6, 2, 3,
-        0, 1, 5, 5, 4, 0,
+        0, 1, 2, 2, 3, 0,       // Front
+        4, 5, 6, 6, 7, 4,       // Back
+        8, 9, 10, 10, 11, 8,    // Left
+        12, 13, 14, 14, 15, 12, // Right
+        16, 17, 18, 18, 19, 16, // Top
+        20, 21, 22, 22, 23, 20, // Bottom
     ];
 
     #[repr(C)]
@@ -1513,8 +1592,11 @@ vertex VertexOut vertex_main(const device VertexIn* vertices [[buffer(0)]],
 
     float cy = cos(t * 0.9);
     float sy = sin(t * 0.9);
-    float cx = cos(t * 0.6);
-    float sx = sin(t * 0.6);
+    // B-1348: Pitch inverted so the Front (Red), Left (Green), and Bottom (Orange)
+    // faces align with the GTK/Win32 standard comparison fixture.
+    float pitch = -t * 0.6;
+    float cx = cos(pitch);
+    float sx = sin(pitch);
 
     float3x3 rot_y = float3x3(
         float3(cy, 0.0, sy),
@@ -1531,7 +1613,10 @@ vertex VertexOut vertex_main(const device VertexIn* vertices [[buffer(0)]],
     float3 in_pos = float3(vertices[vid].position);
     float3 in_col = float3(vertices[vid].color);
 
-    float3 world = rot_y * (rot_x * in_pos);
+    // B-1348: Scale cube by 0.23 so projected screen size (~125x125 px) matches
+    // the Linux GTK and Windows Win32 paint_demo_cube comparison cells.
+    float scale = 0.23;
+    float3 world = rot_y * (rot_x * (in_pos * scale));
     float3 view = world + float3(0.0, 0.0, -4.0);
 
     float fov = 45.0 * 3.14159265358979323846 / 180.0;
@@ -1757,10 +1842,11 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 let _: () = msg_send![color_att, setTexture: texture];
                 let _: () = msg_send![color_att, setLoadAction: 2u64]; // MTLLoadActionClear
                 let _: () = msg_send![color_att, setStoreAction: 1u64]; // MTLStoreActionStore
+                // B-1348: white clear color matching GTK/Win32/Web canvas presentation
                 let clear_color = MTLClearColor {
-                    red: 0.08,
-                    green: 0.10,
-                    blue: 0.14,
+                    red: 1.0,
+                    green: 1.0,
+                    blue: 1.0,
                     alpha: 1.0,
                 };
                 let _: () = msg_send![color_att, setClearColor: clear_color];
@@ -1783,7 +1869,7 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 let encoder: Id = msg_send![cmd_buf, renderCommandEncoderWithDescriptor: pass_desc];
                 let _: () = msg_send![encoder, setRenderPipelineState: self.pipeline_state];
                 let _: () = msg_send![encoder, setDepthStencilState: self.depth_state];
-                let _: () = msg_send![encoder, setCullMode: 2u64]; // MTLCullModeBack
+                let _: () = msg_send![encoder, setCullMode: 0u64]; // MTLCullModeNone
                 let _: () = msg_send![encoder, setFrontFacingWinding: 0u64]; // MTLWindingClockwise
                 let _: () = msg_send![
                     encoder,
@@ -1898,7 +1984,8 @@ fn main() {
     ui.set_min_size(canvas, 900, 500)
         .expect("canvas minimum size should be set");
     ui.set_flex_grow(canvas, 1.0).expect("canvas should grow");
-    ui.set_background_color(canvas, Color::rgb(0x1E, 0x22, 0x2B))
+    // B-1348: canvas background matches the standard white viewport comparison fixture across platforms
+    ui.set_background_color(canvas, Color::rgb(255, 255, 255))
         .expect("canvas background should be set");
 
     ui.attach(window, container).expect("attach container");
@@ -1936,6 +2023,10 @@ fn main() {
         };
 
         if screenshot_mode_enabled() {
+            let _ = ui.set_checked(spin_checkbox, true);
+            let _ = ui.set_value(spin_speed, 1);
+            renderer.set_spinning(true);
+            renderer.set_spin_speed(1.0);
             renderer.set_spin_phase(SCREENSHOT_CUBE_PHASE);
         }
 
@@ -2023,6 +2114,10 @@ fn main() {
         };
 
         if screenshot_mode_enabled() {
+            let _ = ui.set_checked(spin_checkbox, true);
+            let _ = ui.set_value(spin_speed, 1);
+            renderer.set_spinning(true);
+            renderer.set_spin_speed(1.0);
             renderer.set_spin_phase(SCREENSHOT_CUBE_PHASE);
         }
 

@@ -302,4 +302,87 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn next_page_retains_column_headers_and_accurate_footer_b_1366() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        app.build(&mut ui).expect("build workbench");
+
+        let tour = tour();
+        // Replay through confirm-import
+        let confirm_step = tour.step("confirm-import").expect("confirm-import step");
+        let inputs = (confirm_step.script)(&app);
+        crate::showcase::replay_inputs(&mut app, &mut ui, inputs, |app, ui, event| {
+            app.update(ui, event).map(|_| ())
+        })
+        .expect("replay confirm-import inputs");
+        ui.compute_layout_if_dirty();
+
+        let ids = ids(&app);
+        let confirm_status = ui.widget(ids.status).and_then(|s| s.text.clone()).unwrap_or_default();
+        assert!(
+            confirm_status.contains("Indexed"),
+            "confirm-import must report indexed records in footer: {confirm_status}"
+        );
+        assert!(
+            !confirm_status.contains("provisional"),
+            "confirm-import footer must not report provisional totals: {confirm_status}"
+        );
+
+        // Grid on confirm-import (page 1) must have header in row 0 and D-2401 in row 1
+        let grid_widget = ui.widget(ids.grid).expect("grid widget");
+        assert_eq!(
+            grid_widget.data_grid_rows.first().and_then(|r| r.first()).map(String::as_str),
+            Some("deal_id"),
+            "page 1 row 0 must be column header deal_id"
+        );
+        assert_eq!(
+            grid_widget.data_grid_rows.get(1).and_then(|r| r.first()).map(String::as_str),
+            Some("D-2401"),
+            "page 1 row 1 must be first data record D-2401"
+        );
+
+        // Replay next-page step
+        let next_step = tour.step("next-page").expect("next-page step");
+        let next_inputs = (next_step.script)(&app);
+        crate::showcase::replay_inputs(&mut app, &mut ui, next_inputs, |app, ui, event| {
+            app.update(ui, event).map(|_| ())
+        })
+        .expect("replay next-page inputs");
+        ui.compute_layout_if_dirty();
+
+        let next_status = ui.widget(ids.status).and_then(|s| s.text.clone()).unwrap_or_default();
+        assert!(
+            next_status.contains("Indexed 32 records"),
+            "next-page must accurately report 32 indexed records: {next_status}"
+        );
+        assert!(
+            !next_status.contains("provisional"),
+            "next-page footer must not report provisional totals after indexing: {next_status}"
+        );
+
+        // Grid on next-page (page 2+) MUST retain column header in row 0 and D-2416 in row 1
+        let grid_widget = ui.widget(ids.grid).expect("grid widget");
+        assert_eq!(
+            grid_widget.data_grid_rows.first().and_then(|r| r.first()).map(String::as_str),
+            Some("deal_id"),
+            "next-page row 0 must retain column header deal_id (B-1366)"
+        );
+        assert_eq!(
+            grid_widget.data_grid_rows.first().and_then(|r| r.get(1)).map(String::as_str),
+            Some("company"),
+            "next-page row 0 column 1 must retain company header (B-1366)"
+        );
+        assert_eq!(
+            grid_widget.data_grid_rows.get(1).and_then(|r| r.first()).map(String::as_str),
+            Some("D-2416"),
+            "next-page row 1 must be record D-2416 below column headers (B-1366)"
+        );
+        assert_eq!(
+            grid_widget.data_grid_rows.get(1).and_then(|r| r.get(1)).map(String::as_str),
+            Some("Cyberdyne Systems"),
+            "next-page row 1 column 1 must be Cyberdyne Systems below column headers (B-1366)"
+        );
+    }
 }

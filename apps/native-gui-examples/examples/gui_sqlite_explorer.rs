@@ -96,6 +96,7 @@ fn main() -> GuiResult<()> {
     let mut app = SqliteExplorerApp::with_sample(showcase_sqlite::create_showcase_database);
     let window = app.build(&mut ui)?;
 
+    let is_showcase_step = step.is_some();
     if let Some(id) = step {
         let step = tour.step(&id).ok_or_else(|| {
             native_gui::GuiError::Backend(format!(
@@ -112,6 +113,10 @@ fn main() -> GuiResult<()> {
     ui.compute_layout(window, 1024.0, 700.0)?;
     ui.show(window)?;
 
+    // Drain initial synthetic events from window construction/presentation so they do
+    // not linger in the queue.
+    while let Ok(Some(_)) = ui.poll_event() {}
+
     // B-442: a capture/smoke runner can bound this run with
     // NATIVE_GUI_SQLITE_EXPLORER_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
@@ -126,7 +131,12 @@ fn main() -> GuiResult<()> {
         match event {
             UiEvent::WindowClosed { widget_id } if widget_id == window => break,
             event => {
-                let _ = app.handle_event(&mut ui, event);
+                // B-1356: In showcase replay step mode, initial synthetic/stale event loop noise
+                // from Cocoa (such as SelectionChanged or TextChanged) must not overwrite
+                // the replayed tour state.
+                if !is_showcase_step {
+                    let _ = app.handle_event(&mut ui, event);
+                }
             }
         }
     }

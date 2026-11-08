@@ -55,7 +55,7 @@ use std::time::Duration;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
-    Color, IconRole, RowSet, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec, ToolbarItem, TreeItem, Ui,
+    IconRole, RowSet, TaskEvent, TaskToken, ThemeMode, ToolId, ToolSpec, ToolbarItem, TreeItem, Ui,
     UiEvent, UiProxy, WidgetId, WidgetKind,
 };
 
@@ -548,7 +548,25 @@ fn refresh_places<B: native_gui::Backend>(
     bookmarks: &file_manager_bookmarks::Bookmarks,
     home: &Path,
 ) {
-    let rows = file_manager_ops::place_rows(home, &bookmarks.paths);
+    let mut rows = file_manager_ops::place_rows(home, &bookmarks.paths);
+    if std::env::var_os("NATIVE_GUI_FILE_MANAGER_FOLDER").is_some() {
+        // Under synthetic capture fixture, ensure quick places never leak real host user directories (B-1347).
+        rows.retain(|place| {
+            place.path.starts_with(home)
+                || place.name == "Home"
+                || place.name == "Root"
+                || place.path == Path::new("/")
+        });
+        for sub in &["Documents", "Projects"] {
+            let sub_path = home.join(sub);
+            if sub_path.is_dir() && !rows.iter().any(|r| r.path == sub_path) {
+                rows.push(file_manager_ops::Place {
+                    name: sub.to_string(),
+                    path: sub_path,
+                });
+            }
+        }
+    }
     paths.clear();
     paths.extend(rows.iter().map(|row| row.path.clone()));
     let row_sets: Vec<RowSet> = rows
@@ -1117,11 +1135,13 @@ fn main() {
                     .child(
                         Node::new(WidgetKind::TextInput)
                             .bind_id(&mut path_input)
+                            .min_width(280.0)
                             .flex_grow(0.8),
                     )
                     .child(
                         Node::new(WidgetKind::TextInput)
                             .bind_id(&mut filter_input)
+                            .min_width(80.0)
                             .flex_grow(0.2),
                     ),
             )
@@ -1217,7 +1237,7 @@ fn main() {
     {
         // Explicitly set the toolbar row background to a high-contrast surface
         // so toolbar button captions stay readable in any theme mode (B-1360).
-        let _ = ui.set_background_color(toolbar_row, Color::rgb(240, 242, 245));
+        let _ = ui.set_background_color(toolbar_row, native_gui::Color::rgb(240, 242, 245));
     }
 
     ui.hide(search_banner).expect("banner starts hidden");
@@ -1356,15 +1376,18 @@ fn main() {
     let mut tabs = vec![file_manager_core::TabState::new(FileManagerModel::new(
         Box::new(RealFs::new()),
     ))];
-    // Capture-tooling hook (GALLERY-016, B-366): `NATIVE_GUI_FILE_MANAGER_FOLDER`
+    // Capture-tooling hook (GALLERY-016, B-366, B-1347): `NATIVE_GUI_FILE_MANAGER_FOLDER`
     // makes the first tab start in a synthetic fixture tree instead of the
     // machine's real home directory, so documented re-captures never commit
     // personal filesystem state and stay reproducible across machines.
-    if let Some(dir) = std::env::var_os("NATIVE_GUI_FILE_MANAGER_FOLDER")
-        .map(PathBuf::from)
-        .filter(|path| path.is_dir())
-    {
-        let _ = tabs[0].navigate_to(dir);
+    if let Some(dir_str) = std::env::var_os("NATIVE_GUI_FILE_MANAGER_FOLDER") {
+        let dir = PathBuf::from(dir_str);
+        if !dir.is_dir() {
+            let _ = std::fs::create_dir_all(&dir);
+        }
+        if dir.is_dir() {
+            let _ = tabs[0].navigate_to(dir);
+        }
     }
     let mut active_tab = 0usize;
     let home_dir = tabs[0].model.current_dir().to_path_buf();
@@ -1379,6 +1402,9 @@ fn main() {
         })
         .unwrap_or_else(|_| PathBuf::from("bookmarks.json"));
     let mut bookmarks = file_manager_bookmarks::Bookmarks::load(&bookmarks_file);
+    if std::env::var_os("NATIVE_GUI_FILE_MANAGER_FOLDER").is_some() {
+        bookmarks.paths.retain(|p| p.starts_with(&home_dir));
+    }
 
     let mut places_paths: Vec<PathBuf> = Vec::new();
     refresh_places(&mut ui, places, &mut places_paths, &bookmarks, &home_dir);
@@ -1812,9 +1838,9 @@ fn main() {
                     }
                 }
                 Action::NewTab => {
-                    tabs.push(file_manager_core::TabState::new(FileManagerModel::new(
-                        Box::new(RealFs::new()),
-                    )));
+                    let mut fresh = FileManagerModel::new(Box::new(RealFs::new()));
+                    let _ = fresh.navigate_to(home_dir.clone());
+                    tabs.push(file_manager_core::TabState::new(fresh));
                     active_tab = tabs.len() - 1;
                     search_cursor = None;
                     tab_bar_dirty = true;
