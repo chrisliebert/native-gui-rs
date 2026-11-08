@@ -537,6 +537,74 @@ fn main() {
         &mut failed,
     );
 
+    // 23. Native colour picker (ColorDialog): seeded with the primary
+    // colour, an accepted colour becomes the opaque primary, and cancel
+    // keeps the current one. The 16 quick swatches stay alongside it.
+    {
+        use native_gui::backend::mock::MockBackend;
+        use native_gui::{ColorDialogData, LoopFlow, Rgba, Ui, UiEvent, WidgetKind};
+
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui
+            .create(WidgetKind::Window, Some("Drawing Board"))
+            .expect("window");
+        let picker = ui
+            .create(
+                WidgetKind::ColorDialog,
+                Some(paint_shell_core::MORE_COLORS_LABEL),
+            )
+            .expect("color picker");
+        ui.attach(window, picker).expect("attach picker");
+        let mut doc = PaintDocument::new(8, 8).expect("picker doc");
+        doc.set_primary(red());
+        let primary = doc.primary();
+        ui.set_color_dialog_data(
+            picker,
+            ColorDialogData::new(Rgba::rgb(primary[0], primary[1], primary[2])),
+        )
+        .expect("seed picker");
+        let seeded = ui
+            .widget(picker)
+            .and_then(|spec| spec.color_dialog_data.as_ref())
+            .map(|data| data.initial)
+            == Some(Rgba::rgb(200, 40, 40));
+
+        let pick = |ui: &mut Ui<MockBackend>, doc: &mut PaintDocument, result| {
+            ui.backend_mut().inject_color_dialog_result(picker, result);
+            ui.activate(picker).expect("open picker");
+            ui.dispatch_events_with(|_, event| {
+                if let UiEvent::ColorSelected { widget_id, color } = event {
+                    if widget_id == picker {
+                        let choice = color.map(|color| [color.r, color.g, color.b]);
+                        paint_shell_core::apply_color_choice(doc, choice);
+                    }
+                }
+                Ok(LoopFlow::Continue)
+            })
+            .expect("dispatch picker events");
+        };
+        pick(&mut ui, &mut doc, Some(Rgba::rgb(12, 200, 99)));
+        let accepted = doc.primary() == [12, 200, 99, 255];
+        pick(&mut ui, &mut doc, None);
+        let cancel_kept = doc.primary() == [12, 200, 99, 255];
+        let mut direct = PaintDocument::new(4, 4).expect("direct doc");
+        direct.set_primary(blue());
+        let direct_ok = !paint_shell_core::apply_color_choice(&mut direct, None)
+            && direct.primary() == blue()
+            && paint_shell_core::apply_color_choice(&mut direct, Some([1, 2, 3]))
+            && direct.primary() == [1, 2, 3, 255];
+        check(
+            "native color picker is seeded with the primary, sets it on accept, and cancel keeps it",
+            seeded
+                && accepted
+                && cancel_kept
+                && direct_ok
+                && paint_shell_core::PALETTE.len() == 16,
+            &mut passed,
+            &mut failed,
+        );
+    }
+
     for path in [
         &fixture,
         &edited,
