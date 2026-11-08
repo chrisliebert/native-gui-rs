@@ -36,6 +36,24 @@ pub const PALETTE: &[(&str, [u8; 3])] = &[
     ("Light green", [180, 230, 180]),
 ];
 
+/// Label of the native colour-picker button beside the quick swatches.
+pub const MORE_COLORS_LABEL: &str = "More colors…";
+
+/// Applies a native colour-dialog result (`UiEvent::ColorSelected`) to the
+/// primary colour. `Some(rgb)` sets an opaque primary — the canvas is RGBA,
+/// but brush transparency is not a picker setting — and `None` (the user
+/// cancelled) leaves the current colour unchanged. Returns whether the
+/// primary was set.
+pub fn apply_color_choice(doc: &mut PaintDocument, choice: Option<[u8; 3]>) -> bool {
+    match choice {
+        Some([r, g, b]) => {
+            doc.set_primary([r, g, b, 255]);
+            true
+        }
+        None => false,
+    }
+}
+
 /// JPEG quality used when a save target has a `.jpg`/`.jpeg` extension.
 pub const JPEG_QUALITY: u8 = 90;
 
