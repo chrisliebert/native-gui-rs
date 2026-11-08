@@ -1754,6 +1754,21 @@ impl PaintDocument {
     /// Composites for display and image export; editable source is never flattened in-session.
     pub fn composited_image(&self) -> Rgba8Image {
         let mut image = self.image.clone();
+        if let SelectionState::Floating {
+            current_rect,
+            pixels,
+            ..
+        } = &self.selection
+        {
+            // Match commit's replacement blit (not source-over, which changes alpha).
+            image.blit_pixels(
+                pixels,
+                current_rect.width,
+                current_rect.height,
+                current_rect.x,
+                current_rect.y,
+            );
+        }
         for (i, t) in self.texts.iter().enumerate() {
             if self.editing_text == Some(i) {
                 continue;
@@ -4401,5 +4416,65 @@ mod tests {
         // end_stroke returns damage rect
         let dirty = doc.end_stroke();
         assert!(dirty.is_some());
+    }
+}
+
+#[cfg(test)]
+mod floating_composite_regression {
+    use super::*;
+    #[test]
+    fn composite_matches_commit_without_mutation() {
+        let mut doc = PaintDocument::new_transparent(4, 4).unwrap();
+        doc.selection = SelectionState::Floating {
+            original_rect: SelectionRect {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
+            },
+            current_rect: SelectionRect {
+                x: 2,
+                y: 1,
+                width: 1,
+                height: 1,
+            },
+            pixels: vec![12, 34, 56, 78],
+        };
+        let composite = doc.composited_image();
+        assert_eq!(composite.pixel(2, 1), Some([12, 34, 56, 78]));
+        assert_eq!(doc.image.pixel(2, 1), Some([0, 0, 0, 0]));
+        assert!(matches!(doc.selection, SelectionState::Floating { .. }));
+        doc.commit_floating_selection().unwrap();
+        assert_eq!(doc.image.pixels, composite.pixels);
+    }
+    #[test]
+    fn lifted_moved_selection_is_exported_without_committing() {
+        let mut doc = PaintDocument::new(4, 4).unwrap();
+        doc.image.blit_pixels(&[12, 34, 56, 78], 1, 1, 0, 0);
+        doc.set_selection(SelectionState::Selected {
+            rect: SelectionRect {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
+            },
+        });
+        doc.lift_selection().unwrap();
+        doc.move_floating_selection(2, 1);
+        let pixels = doc.image.pixels.clone();
+        let history = doc.undo_depth();
+        let dirty = doc.dirty();
+        let path_before = doc.path().map(Path::to_path_buf);
+        let path = std::env::temp_dir().join(format!("floating-export-{}.png", std::process::id()));
+        doc.export(&path).unwrap();
+        let exported = PaintDocument::open(&path).unwrap();
+        assert_eq!(exported.image.pixel(2, 1), Some([12, 34, 56, 78]));
+        assert_eq!(exported.image.pixel(0, 0), Some(WHITE));
+        assert_eq!(doc.image.pixels, pixels);
+        assert_eq!(doc.undo_depth(), history);
+        assert_eq!(doc.dirty(), dirty);
+        assert_eq!(doc.path().map(Path::to_path_buf), path_before);
+        assert!(doc.selection.is_floating());
+        std::fs::remove_file(path).unwrap();
     }
 }
