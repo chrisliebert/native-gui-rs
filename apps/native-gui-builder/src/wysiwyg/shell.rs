@@ -300,11 +300,7 @@ impl EditorShell {
                 self.marquee = Some((pos, pos));
             }
         }
-        self.anchors = self
-            .selected
-            .iter()
-            .filter_map(|id| node_layout(&self.doc, *id).map(|r| (*id, r)))
-            .collect();
+        self.anchors = self.moving_rects();
         self.notice = Some(ShellNotice::Selected(self.primary()));
         None
     }
@@ -575,7 +571,7 @@ impl EditorShell {
             .iter()
             .filter(|node| node.parent.is_some())
             .collect();
-        nodes.sort_by_key(|node| (node.z, super::interaction::depth_of(&self.doc, node.id)));
+        nodes.sort_by_key(|node| super::interaction::stacking_key(&self.doc, node.id));
         for node in nodes {
             let LayoutProps::Absolute {
                 x,
@@ -871,8 +867,13 @@ impl EditorShell {
     /// Arrows nudge; Shift uses the grid; Ctrl+arrows resize the bottom/right.
     pub fn nudge(&mut self, delta: (i32, i32), grid: bool, resize: bool) -> bool {
         let step = if grid { DEFAULT_GRID_PX } else { 1 };
-        self.apply_group(
+        let rects = if resize {
             self.selection_rects()
+        } else {
+            self.moving_rects()
+        };
+        self.apply_group(
+            rects
                 .into_iter()
                 .filter_map(|(id, from)| {
                     if resize {
@@ -893,6 +894,22 @@ impl EditorShell {
                 })
                 .collect(),
         )
+    }
+
+    /// Translate the union of selected subtrees once, in document order.
+    /// Coordinates are canvas-space even for children of native containers.
+    fn moving_rects(&self) -> Vec<(NodeId, Rect)> {
+        let ids: std::collections::HashSet<_> = self
+            .selection_roots()
+            .into_iter()
+            .flat_map(|id| self.doc.subtree_ids(id))
+            .collect();
+        self.doc
+            .nodes
+            .iter()
+            .filter(|node| ids.contains(&node.id))
+            .filter_map(|node| node_layout(&self.doc, node.id).map(|r| (node.id, r)))
+            .collect()
     }
 
     fn selection_roots(&self) -> Vec<NodeId> {
@@ -1051,7 +1068,7 @@ impl EditorShell {
                     && !self.selected.contains(&n.id)
                     && node_layout(&self.doc, n.id).is_some_and(|r| marquee_contains(r, pos))
             })
-            .max_by_key(|n| (super::interaction::depth_of(&self.doc, n.id), n.z))?;
+            .max_by_key(|n| super::interaction::stacking_key(&self.doc, n.id))?;
         // Refuse a descendant, rather than accidentally falling through to a
         // valid ancestor and reparenting out of the current container.
         (!self
@@ -1975,5 +1992,82 @@ mod tests {
             shell.take_preview_batch().rebuild,
             "stacking uses a full preview rebuild"
         );
+    }
+    #[test]
+    fn reparented_child_is_above_parent_but_below_later_sibling() {
+        use super::super::interaction::{hit_test, stacking_key};
+        let (mut shell, child) = shell_with_button();
+        let root = shell.doc.window_node().unwrap().id;
+        let parent = add_rect(
+            &mut shell,
+            WidgetKind::Container,
+            root,
+            Rect {
+                x: 16,
+                y: 16,
+                width: 240,
+                height: 200,
+            },
+        );
+        shell.doc.find_node_mut(parent).unwrap().z = 1;
+        shell.select(Some(child));
+        assert!(shell.reparent_selection(parent));
+        assert_eq!(shell.doc.find_node(child).unwrap().z, 0);
+        assert_eq!(hit_test(&shell.doc, (50, 45)), Some(child));
+        assert!(stacking_key(&shell.doc, child) > stacking_key(&shell.doc, parent));
+        let sibling = add_rect(
+            &mut shell,
+            WidgetKind::Label,
+            root,
+            Rect {
+                x: 32,
+                y: 32,
+                width: 96,
+                height: 32,
+            },
+        );
+        shell.doc.find_node_mut(sibling).unwrap().z = 2;
+        assert_eq!(hit_test(&shell.doc, (50, 45)), Some(sibling));
+        // A large child z must not jump above its parent's next sibling.
+        shell.doc.find_node_mut(child).unwrap().z = 99;
+        assert_eq!(hit_test(&shell.doc, (50, 45)), Some(sibling));
+    }
+
+    #[test]
+    fn container_nudge_and_drag_translate_subtree_once_and_undo_atomically() {
+        let (mut shell, child) = shell_with_button();
+        let root = shell.doc.window_node().unwrap().id;
+        let parent = add_rect(
+            &mut shell,
+            WidgetKind::Container,
+            root,
+            Rect {
+                x: 16,
+                y: 16,
+                width: 240,
+                height: 200,
+            },
+        );
+        shell.doc.find_node_mut(child).unwrap().parent = Some(parent);
+        shell.selected = vec![parent, child];
+        assert!(shell.nudge((1, 0), false, false));
+        assert_eq!(node_layout(&shell.doc, parent).unwrap().x, 17);
+        assert_eq!(node_layout(&shell.doc, child).unwrap().x, 33);
+        assert!(shell.undo());
+        assert_eq!(node_layout(&shell.doc, parent).unwrap().x, 16);
+        assert_eq!(node_layout(&shell.doc, child).unwrap().x, 32);
+        shell.select(Some(parent));
+        shell.pointer_down((200, 160));
+        shell.pointer_move((216, 168));
+        shell.pointer_move((224, 176));
+        shell.pointer_up((224, 176));
+        assert_eq!(node_layout(&shell.doc, parent).unwrap().x, 40);
+        assert_eq!(node_layout(&shell.doc, child).unwrap().x, 56);
+        assert_eq!(node_layout(&shell.doc, child).unwrap().y, 48);
+        assert!(shell.undo());
+        assert_eq!(node_layout(&shell.doc, parent).unwrap().x, 16);
+        assert_eq!(node_layout(&shell.doc, child).unwrap().x, 32);
+        assert!(shell.redo());
+        assert_eq!(node_layout(&shell.doc, child).unwrap().x, 56);
     }
 }
