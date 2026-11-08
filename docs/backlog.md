@@ -4,6 +4,49 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 
 > Completed items (`B-001` through `B-863`) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling. Keep the active table small: `python scripts/archive_backlog_done.py` moves the completed tail across (B-896), and `check_backlog.py` warns once more than 60 completed rows are active or a cell passes 1,200 characters.
 
+## Concurrent workstream dispatch (2026-11-07, wave 133) — /dispatch-wave
+
+Operator invoked `/dispatch-wave` on Linux WSL2 (`aarch64-unknown-linux-gnu`, Ubuntu 22.04.5 LTS, GTK 4.6.9, cargo 1.98.1).
+
+**Preflight (executed via tools):**
+- Host: Linux YogaCL 6.6.87.2-microsoft-standard-WSL2 (`aarch64-unknown-linux-gnu`, Ubuntu 22.04.5 LTS, GTK 4.6.9, cargo 1.98.1).
+- Working tree: clean (`git status` reports nothing to commit).
+- Hygiene preflight: `python3 scripts/check_all.py` (26/26 hygiene checks passed).
+- Backlog state: `python3 scripts/check_backlog.py` (48 rows checked, 0 issues, single table intact).
+- Active rows: 48 total (25 done, 23 open, 0 claimed).
+- Concurrency limit: N=5 ceiling respected; zero artificial work fabricated per skill invariants.
+
+**Audit of Open Workstream Backlog Rows:**
+- Audited all 23 open rows across the active backlog:
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — SCOPE-FROZEN per v1.0 PRD non-goals; dedicated calibration rig/external observer required).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576` — container epics for window, DnD, and timer capabilities).
+  - 1 Cross-cutting multi-backend refactor (`B-1023` — widget family feature slicing across all targets, frozen until desktop parity).
+  - 1 Drag dependency (`B-1047` — child of `B-575`).
+  - 1 Operator-gated cutover workflow (`B-1148` — tracked under `/go-live`).
+  - 1 Web WASM browser harness row (`B-1282` — Playwright crop capture harness; Node.js/Playwright runtime unavailable on host).
+  - 5 macOS Cocoa host-gated visual defect rows (`B-1341`, `B-1346`, `B-1347`, `B-1348`, `B-1356` — requires native macOS display host).
+  - 3 Linux GTK host-gated rows (`B-1350`, `B-1351`, `B-1352` — requires Linux host with GTK $\ge 4.14$; active host provides GTK 4.6.9).
+  - 1 Multi-host comparison row (`B-1354` — multi-lane cross-platform capture row requiring macOS, Win32, and GTK display runs).
+
+**Wave 133 Execution & Rolling Refill:**
+- Host-dispatchable candidate set: $D = \emptyset$.
+- Zero open rows are dispatchable on the active Linux WSL2 host without violating hardware, OS, or version gating invariants.
+- In accordance with Step 4 / Rule 6 of `dispatch-wave`, zero lanes were fabricated.
+
+**Wave 133 Closeout & Host Quiescence:**
+- Active rows: 48 total (25 done, 23 open, 0 claimed).
+- Open backlog audit: 23 open rows remaining:
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — frozen).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576`).
+  - 1 Cross-cutting multi-backend refactor (`B-1023`).
+  - 1 Drag dependency (`B-1047`).
+  - 1 Operator-gated cutover workflow (`B-1148`).
+  - 1 Web WASM browser harness row (`B-1282`).
+  - 5 macOS Cocoa host-gated rows (`B-1341`, `B-1346`, `B-1347`, `B-1348`, `B-1356`).
+  - 3 Linux GTK host-gated rows (`B-1350`, `B-1351`, `B-1352`).
+  - 1 Multi-host comparison row (`B-1354`).
+- Complete Host-Dispatchable Drain & Quiescence maintained ($D = \emptyset$).
+
 ## Concurrent workstream dispatch (2026-11-07, wave 132) — /dispatch-wave
 
 Operator invoked `/dispatch-wave` on Linux WSL2 (`aarch64-unknown-linux-gnu`, Ubuntu 22.04.5 LTS, GTK 4.6.9, cargo 1.98.1).
