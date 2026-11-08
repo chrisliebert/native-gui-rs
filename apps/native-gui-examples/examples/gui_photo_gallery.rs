@@ -1479,7 +1479,7 @@ fn main() {
                     actions.push(Action::SplitPaneMoved(position, extent));
                 }
                 UiEvent::FilesDropped { paths, .. } => {
-                    actions.push(Action::Dropped(paths.iter().map(PathBuf::from).collect()));
+                    actions.push(Action::Dropped(dnd::files_dropped_to_paths(&paths)));
                 }
                 UiEvent::UrlsDropped { urls, .. } => {
                     let paths = dnd::file_urls_to_paths(&urls);
@@ -1554,9 +1554,10 @@ fn main() {
                     let plan = dnd::plan_drop(&drop, state.root.as_deref(), None);
                     let mut report = None;
                     let (command, select) = match &plan {
-                        DropPlan::Open { folder, select, .. } => {
-                            (Some(ShellCommand::OpenFolder(folder.clone())), select.clone())
-                        }
+                        DropPlan::Open { folder, select, .. } => (
+                            Some(ShellCommand::OpenFolder(folder.clone())),
+                            select.clone(),
+                        ),
                         DropPlan::CopyInto { dest, images } => {
                             let copied = dnd::copy_images_into(dest, images);
                             let select = copied.copied.clone();
