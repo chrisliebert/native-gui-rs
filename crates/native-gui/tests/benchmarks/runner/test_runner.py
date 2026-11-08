@@ -125,7 +125,7 @@ def marker_script(*, include_complete: bool = True) -> str:
     return (
         "import json,time\n"
         "request=json.loads(input())\n"
-        "now=lambda:time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)\n"
+        "now=lambda:time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW) if hasattr(time, 'CLOCK_MONOTONIC_RAW') else time.perf_counter_ns()\n"
         f"events={events!r}\n"
         "for name,extra in events:\n"
         " event={'event':name,'timestamp_ns':now(),'clock_domain':'CLOCK_MONOTONIC_RAW',**extra}\n"

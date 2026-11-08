@@ -1828,9 +1828,14 @@ def run_manifest(manifest: dict[str, Any], output: Path,
             reasons.append("owned task timed out")
         else:
             raw["process"]["exit_code"] = process.returncode
-            if process.returncode not in (0, None) and not (
-                task_complete_seen and process.returncode == -signal.SIGTERM
-            ):
+            is_valid_termination = (
+                process.returncode in (0, None) or
+                (task_complete_seen and (
+                    process.returncode == -signal.SIGTERM or
+                    (sys.platform == "win32" and process.returncode in (1, 15))
+                ))
+            )
+            if not is_valid_termination:
                 reasons.append(f"owned task exited with status {process.returncode}")
         if timed_out:
             raw["process"]["timed_out"] = True
@@ -1966,8 +1971,11 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         reasons.append("one or more required input/ready/ack/presentation/completion markers are missing")
     if raw["process"]["cleanup_verified"] is not True:
         reasons.append("owned-process cleanup was not verified")
+    valid_exit_codes = (0, None, -signal.SIGTERM)
+    if sys.platform == "win32" and task_complete_seen:
+        valid_exit_codes = (0, 1, 15, None, -signal.SIGTERM)
     if timed_out or early_exit or (
-        raw["process"]["exit_code"] not in (0, None, -signal.SIGTERM)
+        raw["process"]["exit_code"] not in valid_exit_codes
     ) or (
         raw["process"]["exit_code"] == -signal.SIGTERM and not task_complete_seen
     ):
