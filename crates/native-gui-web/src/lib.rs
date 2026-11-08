@@ -1866,7 +1866,18 @@ impl Backend for WebBackend {
                 let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
-                for item in &spec.data_list_items {
+                let items: Vec<String> = if !spec.data_list_items.is_empty() {
+                    spec.data_list_items.clone()
+                } else if let Some(text) = &spec.text {
+                    text.split('|')
+                        .map(str::trim)
+                        .filter(|item| !item.is_empty())
+                        .map(ToOwned::to_owned)
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                for item in &items {
                     let opt = document.create_element("option").map_err(|e| {
                         GuiError::Backend(format!("create_element option failed: {:?}", e))
                     })?;
@@ -1874,8 +1885,7 @@ impl Backend for WebBackend {
                     opt.set_text_content(Some(item));
                     let _ = html_el.append_child(&opt);
                 }
-                self.list_items
-                    .insert(spec.id, spec.data_list_items.clone());
+                self.list_items.insert(spec.id, items);
                 if let Ok(select) = html_el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
                     if let Some(idx) = spec.selected_index {
                         select.set_selected_index(idx as i32);
