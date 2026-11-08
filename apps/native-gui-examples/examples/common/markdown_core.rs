@@ -17,10 +17,12 @@
 
 #![allow(dead_code)]
 
+use std::cell::RefCell;
 use std::fs;
 use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
@@ -99,13 +101,29 @@ struct Frame {
 /// Parses `text` into ordered spans: content roles outermost-first, then
 /// syntax roles, so applying them in order layers markers on top.
 pub fn analyze(text: &str) -> Vec<Span> {
+    Rc::unwrap_or_clone(parse_analysis(text).spans)
+}
+
+#[derive(Debug, Clone, Default)]
+struct Analysis {
+    spans: Rc<Vec<Span>>,
+    depths: Vec<usize>,
+    paragraphs: Vec<Range<usize>>,
+    parsed_bytes: usize,
+}
+
+fn parse_analysis(text: &str) -> Analysis {
     let mut content: Vec<(usize, Span)> = Vec::new();
     let mut syntax: Vec<Span> = Vec::new();
     let mut stack: Vec<Frame> = Vec::new();
+    let mut paragraphs = Vec::new();
 
     for (event, range) in Parser::new_ext(text, parser_options()).into_offset_iter() {
         match event {
             Event::Start(tag) => {
+                if stack.is_empty() && matches!(tag, Tag::Paragraph) {
+                    paragraphs.push(range.clone());
+                }
                 let (role, gap_role) = tag_roles(&tag);
                 stack.push(Frame {
                     role,
@@ -212,11 +230,16 @@ pub fn analyze(text: &str) -> Vec<Span> {
 
     content.sort_by_key(|(depth, span)| (*depth, span.range.start));
     syntax.sort_by_key(|span| span.range.start);
-    content
+    let (depths, spans) = content
         .into_iter()
-        .map(|(_, span)| span)
-        .chain(syntax)
-        .collect()
+        .chain(syntax.into_iter().map(|span| (usize::MAX, span)))
+        .unzip();
+    Analysis {
+        spans: Rc::new(spans),
+        depths,
+        paragraphs,
+        parsed_bytes: text.len(),
+    }
 }
 
 fn leading_bullet_end(frame: &Frame) -> usize {
@@ -474,10 +497,19 @@ fn escape_link_text(text: &str) -> String {
 // Document
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Snapshot {
-    text: String,
-    selection: Range<usize>,
+/// Undo retains only changed bytes, not a copy of the document per step.
+#[derive(Debug, Clone)]
+struct Patch {
+    start: usize,
+    deleted: String,
+    inserted: String,
+}
+
+#[derive(Debug, Clone)]
+struct EditGroup {
+    patches: Vec<Patch>,
+    before: Range<usize>,
+    after: Range<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -503,9 +535,14 @@ pub struct Document {
     text: String,
     selection: Range<usize>,
     path: Option<PathBuf>,
-    saved_text: String,
-    undo: Vec<Snapshot>,
-    redo: Vec<Snapshot>,
+    saved_fingerprint: (usize, u64),
+    fingerprint: u64,
+    words: usize,
+    chars: usize,
+    newlines: Vec<usize>,
+    analysis: RefCell<Option<Analysis>>,
+    undo: Vec<EditGroup>,
+    redo: Vec<EditGroup>,
     last_op: LastOp,
 }
 
@@ -522,11 +559,17 @@ impl Document {
 
     /// A clean, untitled document holding `text`.
     pub fn from_text(text: &str) -> Self {
+        let fingerprint = fingerprint(text);
         Self {
             text: text.to_owned(),
             selection: 0..0,
             path: None,
-            saved_text: text.to_owned(),
+            saved_fingerprint: (text.len(), fingerprint),
+            fingerprint,
+            words: count_words(text),
+            chars: text.chars().count(),
+            newlines: text.match_indices('\n').map(|(i, _)| i).collect(),
+            analysis: RefCell::new(None),
             undo: Vec::new(),
             redo: Vec::new(),
             last_op: LastOp::None,
@@ -553,7 +596,7 @@ impl Document {
     pub fn save_as(&mut self, path: &Path) -> io::Result<()> {
         fs::write(path, self.text.as_bytes())?;
         self.path = Some(path.to_path_buf());
-        self.saved_text.clone_from(&self.text);
+        self.saved_fingerprint = (self.text.len(), self.fingerprint);
         self.last_op = LastOp::None;
         Ok(())
     }
@@ -571,7 +614,7 @@ impl Document {
     }
 
     pub fn is_dirty(&self) -> bool {
-        self.text != self.saved_text
+        (self.text.len(), self.fingerprint) != self.saved_fingerprint
     }
 
     pub fn can_undo(&self) -> bool {
@@ -592,9 +635,14 @@ impl Document {
         format!("{dirty}{name} — {APP_NAME}")
     }
 
-    /// Semantic spans for the current text.
-    pub fn spans(&self) -> Vec<Span> {
-        analyze(&self.text)
+    /// Shared immutable semantic spans, parsed at most once per revision.
+    /// A caller may retain an old snapshot without copying all its runs.
+    pub fn spans(&self) -> Rc<Vec<Span>> {
+        let mut cache = self.analysis.borrow_mut();
+        if cache.is_none() {
+            *cache = Some(parse_analysis(&self.text));
+        }
+        Rc::clone(&cache.as_ref().unwrap().spans)
     }
 
     /// Formatting at the caret.
@@ -607,17 +655,17 @@ impl Document {
     pub fn stats(&self) -> Stats {
         let caret = self.selection.end;
         let before = &self.text[..caret];
-        let line = before.matches('\n').count() + 1;
-        let line_start = before.rfind('\n').map_or(0, |i| i + 1);
+        let line = self.newlines.partition_point(|&i| i < caret) + 1;
+        let line_start = if line == 1 {
+            0
+        } else {
+            self.newlines[line - 2] + 1
+        };
         let column = before[line_start..].chars().count() + 1;
-        let words = self
-            .text
-            .split_whitespace()
-            .filter(|w| w.chars().any(char::is_alphanumeric))
-            .count();
+
         Stats {
-            words,
-            chars: self.text.chars().count(),
+            words: self.words,
+            chars: self.chars,
             line,
             column,
         }
@@ -640,22 +688,17 @@ impl Document {
         let continues = self.last_op == LastOp::Typing
             && (prefix == self.selection.end
                 || prefix + 1 >= self.selection.end && prefix <= self.selection.end);
-        if !continues {
-            self.push_undo();
-        }
-        self.text = new_text.to_owned();
-        self.selection = self.clamp(new_selection);
-        self.redo.clear();
+        let suffix = common_suffix(&self.text[prefix..], &new_text[prefix..]);
+        let range = prefix..self.text.len() - suffix;
+        let inserted = &new_text[prefix..new_text.len() - suffix];
+        self.record_edit(range, inserted, new_selection, continues);
         self.last_op = LastOp::Typing;
     }
 
     /// Replaces `range` with `with`, selecting `new_selection` (absolute, post-edit).
     pub fn replace(&mut self, range: Range<usize>, with: &str, new_selection: Range<usize>) {
-        self.push_undo();
         let range = self.clamp(range);
-        self.text.replace_range(range, with);
-        self.selection = self.clamp(new_selection);
-        self.redo.clear();
+        self.record_edit(range, with, new_selection, false);
         self.last_op = LastOp::None;
     }
 
@@ -667,20 +710,34 @@ impl Document {
     }
 
     pub fn undo(&mut self) -> bool {
-        let Some(prev) = self.undo.pop() else {
+        let Some(group) = self.undo.pop() else {
             return false;
         };
-        self.redo.push(self.snapshot());
-        self.restore(prev);
+        for patch in group.patches.iter().rev() {
+            self.edit_text(
+                patch.start..patch.start + patch.inserted.len(),
+                &patch.deleted,
+            );
+        }
+        self.selection = group.before.clone();
+        self.redo.push(group);
+        self.last_op = LastOp::None;
         true
     }
 
     pub fn redo(&mut self) -> bool {
-        let Some(next) = self.redo.pop() else {
+        let Some(group) = self.redo.pop() else {
             return false;
         };
-        self.undo.push(self.snapshot());
-        self.restore(next);
+        for patch in &group.patches {
+            self.edit_text(
+                patch.start..patch.start + patch.deleted.len(),
+                &patch.inserted,
+            );
+        }
+        self.selection = group.after.clone();
+        self.undo.push(group);
+        self.last_op = LastOp::None;
         true
     }
 
@@ -952,23 +1009,94 @@ impl Document {
 
     // -- helpers ------------------------------------------------------------
 
-    fn snapshot(&self) -> Snapshot {
-        Snapshot {
-            text: self.text.clone(),
-            selection: self.selection(),
+    fn record_edit(
+        &mut self,
+        range: Range<usize>,
+        with: &str,
+        new_selection: Range<usize>,
+        continues: bool,
+    ) {
+        let before = self.selection();
+        let patch = Patch {
+            start: range.start,
+            deleted: self.text[range.clone()].to_owned(),
+            inserted: with.to_owned(),
+        };
+        self.edit_text(range, with);
+        self.selection = self.clamp(new_selection);
+        if continues && !self.undo.is_empty() {
+            let group = self.undo.last_mut().unwrap();
+            group.patches.push(patch);
+            group.after = self.selection.clone();
+        } else {
+            self.undo.push(EditGroup {
+                patches: vec![patch],
+                before,
+                after: self.selection(),
+            });
+            if self.undo.len() > UNDO_LIMIT {
+                self.undo.remove(0);
+            }
         }
+        self.redo.clear();
     }
 
-    fn restore(&mut self, snap: Snapshot) {
-        self.text = snap.text;
-        self.selection = self.clamp(snap.selection);
-        self.last_op = LastOp::None;
-    }
+    /// The one mutation path, shared by typing, commands, undo and redo.
+    fn edit_text(&mut self, range: Range<usize>, with: &str) {
+        let delta = with.len() as isize - range.len() as isize;
+        // Include adjacent whitespace-delimited tokens: insertion/deletion can
+        // join or split words, including punctuation-only and Unicode tokens.
+        let word_start = self.text[..range.start]
+            .char_indices()
+            .rev()
+            .find(|(_, c)| c.is_whitespace())
+            .map_or(0, |(i, c)| i + c.len_utf8());
+        let word_end = self.text[range.end..]
+            .char_indices()
+            .find(|(_, c)| c.is_whitespace())
+            .map_or(self.text.len(), |(i, _)| range.end + i);
+        self.words -= count_words(&self.text[word_start..word_end]);
+        self.chars = self.chars - self.text[range.clone()].chars().count() + with.chars().count();
 
-    fn push_undo(&mut self) {
-        self.undo.push(self.snapshot());
-        if self.undo.len() > UNDO_LIMIT {
-            self.undo.remove(0);
+        // Polynomial fingerprint supports removal/insertion without hashing the
+        // unchanged suffix. Same-length edits do not even need the prefix hash.
+        let prefix = if delta == 0 {
+            0
+        } else {
+            fingerprint(&self.text[..range.start])
+        };
+        let change = prefix
+            .wrapping_mul(power(with.len()).wrapping_sub(power(range.len())))
+            .wrapping_add(fingerprint(with))
+            .wrapping_sub(fingerprint(&self.text[range.clone()]));
+        self.fingerprint = self
+            .fingerprint
+            .wrapping_add(change.wrapping_mul(power(self.text.len() - range.end)));
+
+        let incremental = self
+            .analysis
+            .get_mut()
+            .as_ref()
+            .and_then(|a| a.incremental_region(&self.text, &range, with));
+        let old_lines = self.newlines.partition_point(|&i| i < range.start)
+            ..self.newlines.partition_point(|&i| i < range.end);
+        for i in &mut self.newlines[old_lines.end..] {
+            *i = i.wrapping_add_signed(delta);
+        }
+        self.newlines.splice(
+            old_lines,
+            with.match_indices('\n').map(|(i, _)| range.start + i),
+        );
+        self.text.replace_range(range.clone(), with);
+        self.words += count_words(&self.text[word_start..word_end.wrapping_add_signed(delta)]);
+        if let Some(region) = incremental {
+            self.analysis
+                .get_mut()
+                .as_mut()
+                .unwrap()
+                .splice_region(&self.text, region, delta);
+        } else {
+            *self.analysis.get_mut() = None;
         }
     }
 
@@ -1057,6 +1185,137 @@ impl Document {
     }
 }
 
+fn count_words(text: &str) -> usize {
+    text.split_whitespace()
+        .filter(|w| w.chars().any(char::is_alphanumeric))
+        .count()
+}
+
+fn fingerprint(text: &str) -> u64 {
+    text.bytes()
+        .fold(0u64, |h, b| h.wrapping_mul(257).wrapping_add(b as u64 + 1))
+}
+
+fn power(mut n: usize) -> u64 {
+    let (mut result, mut base) = (1u64, 257u64);
+    while n > 0 {
+        if n & 1 != 0 {
+            result = result.wrapping_mul(base);
+        }
+        base = base.wrapping_mul(base);
+        n >>= 1;
+    }
+    result
+}
+
+fn common_suffix(a: &str, b: &str) -> usize {
+    let mut n = a
+        .bytes()
+        .rev()
+        .zip(b.bytes().rev())
+        .take_while(|(x, y)| x == y)
+        .count();
+    while !a.is_char_boundary(a.len() - n) || !b.is_char_boundary(b.len() - n) {
+        n -= 1;
+    }
+    n
+}
+
+impl Analysis {
+    /// Deliberately conservative fast path: only inline edits strictly
+    /// inside an existing top-level paragraph. Block syntax, newlines, link
+    /// definitions/references, fences, lists and containers fall back to a full
+    /// parse. Blank lines bounding a paragraph remain untouched, so inline
+    /// parsing cannot change the interpretation of any subsequent block.
+    fn incremental_region(
+        &self,
+        text: &str,
+        edit: &Range<usize>,
+        with: &str,
+    ) -> Option<Range<usize>> {
+        let plain = |s: &str| !s.contains(['\n', '\r', '[', ']', '<', '>']);
+        if !plain(with) || !plain(&text[edit.clone()]) {
+            return None;
+        }
+        let i = self.paragraphs.partition_point(|p| p.start < edit.start);
+        let region = self.paragraphs.get(i.checked_sub(1)?)?;
+        if edit.end >= region.end {
+            return None;
+        }
+        let block = &text[region.clone()];
+        if block.contains(['[', ']', '<', '>']) {
+            return None;
+        }
+        // Do not allow a changed line prefix to become a block opener, a lazy
+        // container continuation, a reference definition, or setext underline.
+        if !block
+            .lines()
+            .all(|line| line.chars().next().is_some_and(char::is_alphanumeric))
+        {
+            return None;
+        }
+        let line_start = line_range_at(text, edit.start).start;
+        if edit.start <= line_start {
+            return None;
+        }
+        Some(region.clone())
+    }
+
+    fn splice_region(&mut self, text: &str, region: Range<usize>, delta: isize) {
+        let new_end = region.end.wrapping_add_signed(delta);
+        let local = parse_analysis(&text[region.start..new_end]);
+        let mut entries = Vec::with_capacity(self.spans.len() + local.spans.len());
+        for (mut span, depth) in Rc::make_mut(&mut self.spans)
+            .drain(..)
+            .zip(self.depths.drain(..))
+        {
+            if span.range.end <= region.start {
+                entries.push((depth, span));
+            } else if span.range.start >= region.end {
+                span.range.start = span.range.start.wrapping_add_signed(delta);
+                span.range.end = span.range.end.wrapping_add_signed(delta);
+                entries.push((depth, span));
+            }
+        }
+        let retained = entries.len();
+        for (mut span, depth) in Rc::unwrap_or_clone(local.spans)
+            .into_iter()
+            .zip(local.depths)
+        {
+            span.range.start += region.start;
+            span.range.end += region.start;
+            entries.push((depth, span));
+        }
+        // Both old and replacement runs already have the parser's layering
+        // order. Merge in linear time rather than sorting the entire scene.
+        let local_entries = entries.split_off(retained);
+        let mut old = entries.into_iter().peekable();
+        let mut new = local_entries.into_iter().peekable();
+        let mut merged = Vec::with_capacity(old.len() + new.len());
+        while let (Some(a), Some(b)) = (old.peek(), new.peek()) {
+            if (a.0, a.1.range.start) <= (b.0, b.1.range.start) {
+                merged.push(old.next().unwrap());
+            } else {
+                merged.push(new.next().unwrap());
+            }
+        }
+        merged.extend(old);
+        merged.extend(new);
+        let (depths, spans) = merged.into_iter().unzip();
+        self.depths = depths;
+        self.spans = Rc::new(spans);
+        for p in &mut self.paragraphs {
+            if p.start == region.start {
+                p.end = new_end;
+            } else if p.start >= region.end {
+                p.start = p.start.wrapping_add_signed(delta);
+                p.end = p.end.wrapping_add_signed(delta);
+            }
+        }
+        self.parsed_bytes = new_end - region.start;
+    }
+}
+
 fn common_prefix(a: &str, b: &str) -> usize {
     let mut n = a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
     while !a.is_char_boundary(n) {
@@ -1095,6 +1354,196 @@ mod tests {
             .filter(|s| &s.role == role)
             .map(|s| text[s.range.clone()].to_owned())
             .collect()
+    }
+
+    fn assert_cached_document(doc: &Document) {
+        assert_eq!(doc.spans().as_ref(), &analyze(doc.text()));
+        assert_eq!(doc.words, count_words(doc.text()));
+        assert_eq!(doc.chars, doc.text().chars().count());
+        assert_eq!(doc.fingerprint, fingerprint(doc.text()));
+        assert_eq!(
+            doc.newlines,
+            doc.text()
+                .match_indices('\n')
+                .map(|(i, _)| i)
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn unchanged_analysis_is_shared_including_caret_and_stats_refreshes() {
+        let mut doc = Document::from_text("# Heading\n\nSome **bold** text\n");
+        let first = doc.spans();
+        doc.set_selection(22..22);
+        let _ = doc.format_at_caret();
+        let _ = doc.stats();
+        assert!(Rc::ptr_eq(&first, &doc.spans()));
+        assert_eq!(first.as_ref(), &analyze(doc.text()));
+    }
+
+    #[test]
+    fn large_paragraph_edit_parses_only_the_dirty_block_and_undo_uses_patches() {
+        // 100k lines, >1 MB; headings, paragraphs, lists and fenced code.
+        let section = "# Section\n\nOrdinary **bold** paragraph with café text.\nSecond paragraph line.\n\n- one\n- two\n\n```rust\nlet x = 1;\n```\n\n";
+        let original = section.repeat(9_100);
+        assert!(original.len() > 1_000_000);
+        assert!(original.lines().count() >= 100_000);
+        let mut doc = Document::from_text(&original);
+        let _ = doc.spans();
+        let at = section.len() * 4_167 + section.find("paragraph").unwrap() + 3;
+        doc.set_selection(at..at);
+        let mut changed = original.clone();
+        changed.insert(at, 'é');
+        doc.apply_widget_edit(&changed, at + 2..at + 2);
+        assert_eq!(doc.text(), changed);
+        assert_eq!(doc.selection(), at + 2..at + 2);
+        assert!(doc.analysis.borrow().as_ref().unwrap().parsed_bytes < 200);
+        assert_cached_document(&doc);
+        changed.insert(at + 2, 'x');
+        doc.apply_widget_edit(&changed, at + 3..at + 3);
+        assert_eq!(doc.undo.len(), 1, "typing coalesces");
+        assert_eq!(
+            doc.undo[0]
+                .patches
+                .iter()
+                .map(|p| p.deleted.len() + p.inserted.len())
+                .sum::<usize>(),
+            3
+        );
+        doc.set_selection(at..at + 3);
+        doc.toggle_inline(InlineFormat::Bold);
+        let formatted = doc.text().to_owned();
+        assert_cached_document(&doc);
+        assert!(doc.undo());
+        assert_eq!(doc.text(), changed);
+        assert!(doc.undo());
+        assert_eq!(doc.text(), original);
+        assert!(!doc.is_dirty());
+        assert!(doc.redo());
+        assert!(doc.redo());
+        assert_eq!(doc.text(), formatted);
+        assert_cached_document(&doc);
+    }
+
+    #[test]
+    fn inline_syntax_edits_splice_with_identical_layering() {
+        let original = "# Earlier\n\nAlpha ***bold italic*** and `code` café.\nSecond plain line.\n\n# Later\n\nOther *text*.\n";
+        for (needle, replacement) in [
+            ("bold", "~~new~~"),
+            ("code", "x`y"),
+            ("café", "☕!"),
+            ("plain", "**strong**"),
+        ] {
+            let mut doc = Document::from_text(original);
+            let _ = doc.spans();
+            let at = original.find(needle).unwrap();
+            doc.replace(at..at + needle.len(), replacement, at..at);
+            assert!(doc.analysis.borrow().as_ref().unwrap().parsed_bytes < original.len());
+            assert_cached_document(&doc);
+        }
+    }
+
+    #[test]
+    fn ambiguous_blocks_and_reference_definitions_fall_back_correctly() {
+        for original in [
+            "# Head\n\nA [ref] link.\n\n[ref]: /one\n",
+            "# Head\n\n```rust\ncode\n```\n\nAfter **bold**.\n",
+            "# Head\n\n- first\n\n  continuation\n\n- second\n",
+            "# Head\n\n<div>\nhello\n\n</div>\n",
+            "# Head\n\nParagraph\n=========\n",
+        ] {
+            let mut doc = Document::from_text(original);
+            let _ = doc.spans();
+            let at = original.len() / 2;
+            doc.replace(at..at, "\n```\n", at..at);
+            assert!(doc.analysis.borrow().is_none());
+            assert_cached_document(&doc);
+            assert!(doc.undo());
+            assert_cached_document(&doc);
+        }
+    }
+
+    #[test]
+    fn diff_edits_keep_capacity_and_preserve_unicode_selection() {
+        let mut doc = Document::from_text("Alpha café omega\r\n\r\nNext paragraph.");
+        doc.text.reserve(256);
+        let ptr = doc.text.as_ptr();
+        let capacity = doc.text.capacity();
+        doc.apply_widget_edit("Alpha 日本 omega\r\n\r\nNext paragraph.", 12..12);
+        assert_eq!(doc.selection(), 12..12);
+        assert_eq!(
+            doc.text.as_ptr(),
+            ptr,
+            "replace_range reuses available storage"
+        );
+        assert_eq!(doc.text.capacity(), capacity);
+        assert_cached_document(&doc);
+        assert!(doc.undo());
+        assert_eq!(doc.text(), "Alpha café omega\r\n\r\nNext paragraph.");
+        assert!(!doc.is_dirty());
+    }
+
+    #[test]
+    fn history_cap_and_retyped_saved_content_keep_dirty_state_correct() {
+        let mut doc = Document::from_text("Saved café\r\n");
+        doc.replace(0..5, "Other", 0..0);
+        assert!(doc.is_dirty());
+        doc.replace(0..5, "Saved", 0..0);
+        assert!(
+            !doc.is_dirty(),
+            "matching saved bytes is clean without undo"
+        );
+        for _ in 0..UNDO_LIMIT + 20 {
+            doc.insert("x");
+        }
+        assert_eq!(doc.undo.len(), UNDO_LIMIT);
+        assert!(doc.undo());
+        doc.insert("y");
+        assert!(!doc.can_redo(), "editing after undo discards redo");
+        assert_cached_document(&doc);
+    }
+
+    #[test]
+    fn varied_edits_match_full_analysis_stats_and_fingerprint() {
+        let mut doc = Document::from_text(
+            "# Title\r\n\r\nAlpha **beta** gamma.\r\nNext plain line.\r\n\r\n- item\r\n",
+        );
+        let replacements = ["x", " ", "é", "日本", "", "\n", "**", "[r]: /url\n", "☕"];
+        for step in 0..180 {
+            let _ = doc.spans();
+            let boundaries: Vec<_> = doc
+                .text()
+                .char_indices()
+                .map(|(i, _)| i)
+                .chain(std::iter::once(doc.text().len()))
+                .collect();
+            let index = (step * 13 + 7) % boundaries.len();
+            let start = boundaries[index];
+            let end = boundaries[(index + step % 3).min(boundaries.len() - 1)];
+            let with = replacements[step % replacements.len()];
+            doc.replace(start..end, with, start + with.len()..start + with.len());
+            assert_cached_document(&doc);
+            if step % 7 == 0 {
+                doc.undo();
+                assert_cached_document(&doc);
+                doc.redo();
+                assert_cached_document(&doc);
+            }
+        }
+    }
+
+    #[test]
+    fn hundred_kb_restyle_complexity_budget_is_block_local() {
+        // Deterministic complexity check instead of a noisy CI wall-clock cap.
+        let original = "# Heading\n\nOrdinary paragraph with **bold** text.\n\n".repeat(2_000);
+        assert!(original.len() >= 100_000);
+        let mut doc = Document::from_text(&original);
+        let _ = doc.spans();
+        let at = original.len() / 2 + "# Heading\n\nOrdinary par".len();
+        doc.replace(at..at, "x", at + 1..at + 1);
+        let _ = doc.spans();
+        assert!(doc.analysis.borrow().as_ref().unwrap().parsed_bytes < 100);
+        assert_cached_document(&doc);
     }
 
     #[test]
