@@ -63,3 +63,6 @@ d7d398371 docs/backlog.md 2026-10-31 wave-108 triage: commit accidentally trunca
 c2f8911e3 docs/backlog.md 2026-10-31 wave-114 triage: commit accidentally truncated docs/backlog.md (-1682 lines); fully restored to 4903 lines from bee4c58a with wave 112-114 records
 4b0b00d55 book/part-3-backends/ch-41-wasm-and-tui.md 2026-10-31 reviewed voice rewrite: 'docs(book): rewrite Ch.41 Wasm and TUI for voice' — deliberate prose tightening (-66/+31 lines)
 4450361cc docs/backlog.md 2026-11-07 incident 16: docs/backlog.md truncated in commit (-2321 lines); restored to 5582 lines and committed in 423e428bb via recover_worktree.py
+107b16c5d docs/backlog.md 2026-11-08 incident 17: docs/backlog.md truncated in commit (-2475 lines); restored from 569f51be1 via recover_worktree.py
+107b16c5d docs/backlog.md 2026-11-08 incident 17: docs/backlog.md truncated in commit (-2475 lines); restored from 569f51be1 via recover_worktree.py
+
