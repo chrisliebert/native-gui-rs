@@ -67,6 +67,28 @@ pub fn file_urls_to_paths(urls: &[String]) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Accept both native paths and legacy URI-escaped FilesDropped entries.
+/// Prefer an existing native filename, including literal percent escapes.
+pub fn files_dropped_to_paths(entries: &[String]) -> Vec<PathBuf> {
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let raw = PathBuf::from(entry);
+            if raw.exists() {
+                return Some(raw);
+            }
+            if entry.starts_with("file://") {
+                return file_urls_to_paths(std::slice::from_ref(entry)).pop();
+            }
+            if entry.contains("://") {
+                return None;
+            }
+            let decoded = PathBuf::from(percent_decode(entry));
+            Some(if decoded.exists() { decoded } else { raw })
+        })
+        .collect()
+}
+
 fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -292,5 +314,32 @@ mod tests {
     fn common_parent_walks_up() {
         let p = common_parent(&["/a/b/x.jpg".into(), "/a/c/y.jpg".into()]);
         assert_eq!(p, Some(PathBuf::from("/a")));
+    }
+}
+
+#[cfg(test)]
+mod path_regression {
+    use super::*;
+    #[test]
+    fn legacy_gtk_paths_and_literal_percent_names() {
+        let root = std::env::temp_dir().join(format!("gallery-dnd-paths-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let spaced = root.join("a b.jpg");
+        fs::write(&spaced, b"test").unwrap();
+        let encoded = root.join("a%20b.jpg");
+        assert_eq!(
+            files_dropped_to_paths(&[encoded.display().to_string()]),
+            vec![spaced.clone()]
+        );
+        assert_eq!(
+            files_dropped_to_paths(&[format!("file://{}", encoded.display())]),
+            vec![spaced]
+        );
+        fs::write(&encoded, b"literal").unwrap();
+        assert_eq!(
+            files_dropped_to_paths(&[encoded.display().to_string()]),
+            vec![encoded]
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 }
