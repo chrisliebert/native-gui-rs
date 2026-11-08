@@ -40,14 +40,14 @@ pub const PALETTE: &[(&str, [u8; 3])] = &[
 pub const MORE_COLORS_LABEL: &str = "More colors…";
 
 /// Applies a native colour-dialog result (`UiEvent::ColorSelected`) to the
-/// primary colour. `Some(rgb)` sets an opaque primary — the canvas is RGBA,
-/// but brush transparency is not a picker setting — and `None` (the user
-/// cancelled) leaves the current colour unchanged. Returns whether the
+/// primary colour. `Some(rgb)` replaces RGB while preserving the current
+/// primary alpha. `None` (the user cancelled) leaves the colour unchanged.
+/// Returns whether the
 /// primary was set.
 pub fn apply_color_choice(doc: &mut PaintDocument, choice: Option<[u8; 3]>) -> bool {
     match choice {
         Some([r, g, b]) => {
-            doc.set_primary([r, g, b, 255]);
+            doc.set_primary([r, g, b, doc.primary()[3]]);
             true
         }
         None => false,
@@ -807,5 +807,19 @@ mod tests {
         assert!(failed.status_message().starts_with("Save failed: "));
         assert_eq!(doc.path(), Some(path.as_path()));
         let _ = std::fs::remove_file(&path);
+    }
+}
+
+#[cfg(test)]
+mod alpha_regression {
+    use super::*;
+    #[test]
+    fn rgb_choice_preserves_alpha_and_cancel_is_noop() {
+        let mut doc = PaintDocument::new(8, 8).unwrap();
+        doc.set_primary([1, 2, 3, 42]);
+        assert!(apply_color_choice(&mut doc, Some([4, 5, 6])));
+        assert_eq!(doc.primary(), [4, 5, 6, 42]);
+        assert!(!apply_color_choice(&mut doc, None));
+        assert_eq!(doc.primary(), [4, 5, 6, 42]);
     }
 }
