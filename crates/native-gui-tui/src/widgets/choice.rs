@@ -120,10 +120,14 @@ pub(crate) fn draw_tabs(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: 
     if rect.height <= 1 {
         return;
     }
-    let body = Rect::new(rect.row + 1, rect.col, rect.width, rect.height - 1);
     let muted = CellStyle::new(MUTED_FG, style.bg);
-    painter.draw_box(body, muted, None);
-    let inner = body.inset(1);
+    let inner = if rect.height < 4 {
+        Rect::new(rect.row + 1, rect.col, rect.width, rect.height - 1)
+    } else {
+        let body = Rect::new(rect.row + 1, rect.col, rect.width, rect.height - 1);
+        painter.draw_box(body, muted, None);
+        body.inset(1)
+    };
     let children = painter.children_of(spec.id);
     if children.is_empty() {
         let label = if spec.tab_items.is_empty() {
@@ -133,18 +137,12 @@ pub(crate) fn draw_tabs(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: 
         };
         painter.put_line(inner, 0, label, muted, LabelAlignment::Left);
     } else {
-        // Tab body displays the active tab page's child widget (or first child if out of range).
-        let active_child_id = children.get(selected).copied().or_else(|| children.first().copied());
+        // Tab body displays the active tab page's child widget (or empty tab if out of range).
+        let active_child_id = children.get(selected).copied();
         if let Some(child_id) = active_child_id {
-            if !painter.ctx.hidden.contains(&child_id) {
-                if let Some(child) = painter.ctx.widgets.get(&child_id) {
-                    if child.kind == native_gui_core::WidgetKind::Container {
-                        painter.draw_children(child, inner);
-                    } else {
-                        crate::widgets::draw(painter, child, inner);
-                    }
-                }
-            }
+            painter.draw_child(child_id, inner);
+        } else {
+            painter.put_line(inner, 0, "(empty tab)", muted, LabelAlignment::Left);
         }
     }
 }
