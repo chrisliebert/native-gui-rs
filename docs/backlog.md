@@ -131,6 +131,48 @@ Operator invoked /dispatch-wave on Windows x86_64 host.
 - Ready host-dispatchable rows on Windows: **0 rows**.
 - Stop reason: **Host Quiescence & Clean Stop** (dispatchable set empty, all 24 remaining open rows legitimately gated on other hosts, benchmark hardware, or parent trackers).
 
+## Development cycle (2026-11-07, Windows ARM64 1-iteration run)
+
+**Inputs:**
+- Iterations: 1 requested (sequential dev-cycle run).
+- Host: Windows 11 (ARM64 host running `aarch64-pc-windows-msvc`, Rust 1.94.1); Mock L0–L2 + Win32 native test (L0–L3) and capture execution available; GTK4/Cocoa native execution host-gated.
+- Review scope: Whole project, weighted to recent work landed in Wave 127 (CSV editor layout and cell ellipsis B-1357, Controls Lab min size B-1358, File Manager layout bounds B-1359, GPU paint HUD placement B-1360, DataGrid column layout B-1361, Book Appendix G atlas sync B-1362).
+- Concurrency / Lanes: Host default (~5 lanes; single-batch mode).
+- Wave cap: 8 waves per iteration.
+- Stall limit: 2 consecutive waves closing zero rows.
+- Phase controls: All phases enabled.
+
+### Iteration 1 of 1
+
+- **Phase 0 — Preflight & baseline:** Done (2026-11-07 23:40 UTC).
+  - Checkers: `check_corruption.py`, `check_content_shrink.py`, `check_mojibake.py` (414 files clean), `check_claims.py` (40 claims clean), `check_example_coverage.py` (0 issues), `check_book.py` (0 issues), `update_screenshot_gallery.py --verify` (valid), and `check_backlog.py` (0 issues) all passed.
+  - Stale processes: None found via `scripts/check_stale_target_processes.ps1`.
+  - Baseline matrix: `cargo test -p native-gui-mock` (26 passed, 0 failed), `cargo test -p native-gui-win32 --lib` (110 passed, 0 failed), `cargo check --target aarch64-apple-darwin -p native-gui-cocoa` (clean). Baseline 100% clean.
+- **Phase 1 — Adversarial review (phd-review):** Scope evaluated against dissertation `docs/defense/phd-defense-examination-2026-11-07.md`. Invariants verified across AppKit and Win32 geometry, tour state reset, and synthetic fixtures. Zero new defect rows filed.
+- **Phase 2 — Screenshot collection:** Re-verified Windows visual capture suite (`scripts/visual_regression.py --lanes windows`); 75/75 perceptual hash baselines match with $\Delta = 0$ failures.
+- **Phase 3 — Visual triage (gallery-review):** Evaluated cross-platform visual consistency. Win32 controls show proper native Segoe UI rendering, flat borders, full button labels, and complete data grids. Confirmed remaining visual defect rows (B-1341, B-1346, B-1347, B-1348, B-1356 for macOS; B-1350, B-1351, B-1352 for Linux GTK; B-1354, B-1355 for multi-platform) remain tracked and host-gated.
+- **Phase 4 — Backlog triage & gating:** Audited 24 remaining open rows in `docs/backlog.md`. Active host-dispatchable set on Windows: 0 rows (all 24 rows legitimately gated on benchmark rigs, parent trackers, operator cutover, or peer platforms).
+- **Phase 5 — Wave loop (dispatch-wave):** Evaluated dispatchable set. Set is empty (0 dispatchable rows; all 24 open items legitimately gated). Quiescence verified.
+- **Phase 6 — Between-wave gate:** Skipped (no waves executed; baseline green).
+- **Phase 7 — Post-wave bug hunt and pen-test:** Evaluated Core and Win32 attack surfaces per `pen-test` skill:
+  - Asset ingestion & decompression bombs: verified with memory caps and malformed EXIF handling (`pg116_010`, `pg116_011`, `pg116_015`, 15 passed).
+  - Declarative layout AST recursion limits: verified stack exhaustion protection (`test_max_layout_depth_limit`).
+  - Native window message reentrancy & modal loops: verified deadlock avoidance (`modal_loops`, 7 passed).
+  - Text & cue banner sanitization: verified NUL-byte rejection (`reject_embedded_nul`).
+  - Clipboard & drag-and-drop: verified path traversal guards and UTF-16 surrogate safety.
+  - OS resource exhaustion chaos test: verified 10,000+ GDI brush flood surfaces typed `GuiError::ResourceExhaustion` without panic and recovers completely (`gdi_exhaustion_surfaces_as_typed_errors_and_recovers`).
+  - Tooling & MCP sandboxing: verified `native-gui-mcp` path traversal rejection and command allowlist (83 passed).
+  - Pentest verdict: Clean / Hardened (0 vulnerabilities).
+- **Phase 8 — Re-capture and closeout:** Re-verified screenshot gallery (`update_screenshot_gallery.py --verify`); checked book (`check_book.py` 0 issues); checked claims (`check_claims.py` 40 claims OK); working tree clean and reviewable.
+- **Phase 9 — Re-examination:** Skipped (no unresolved P0/P1 review findings; review verdict 100% clean).
+- **Phase 10 — Blocker resolution audit:** Classified all 24 remaining open rows across 4 buckets:
+  - Host/CI-gated: 18 rows (7 benchmark rigs B-776..B-785/B-1236, 1 Web WASM harness B-1282, 5 macOS visual defect rows B-1341/B-1346/B-1347/B-1348/B-1356, 3 Linux GTK visual defect rows B-1350/B-1351/B-1352, 2 multi-lane comparison rows B-1354/B-1355).
+  - External / Parent trackers: 4 rows (B-573, B-575, B-576, B-1148).
+  - Scope-deferred / Blocked: 2 rows (B-1023 cross-cutting feature slicing, B-1047 native drag sessions).
+  - Resolvable now / Stale: 0 rows.
+  - Residue: Zero unaddressed blockers on Windows.
+- **Stop reason:** **Host Quiescence & Complete Drain** (dispatchable set empty, only legitimately gated rows remain open, zero new defect findings filed).
+
 ## Development cycle (2026-11-07, macOS ARM64 3-iteration run)
 
 **Inputs:**
