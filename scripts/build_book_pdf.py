@@ -648,10 +648,41 @@ def compile_book_html(sections, browser_exe=None):
             cover_uri = cand.resolve().as_uri()
             break
 
+    designed_cover = (MEDIA_DIR / "cover-the-native-contract.jpg").is_file()
+    first_page_extra_css = "margin: 0;" if designed_cover else ""
+    cover_fullbleed_css = """
+.book-cover-page-fullbleed {
+    padding: 0;
+    margin: 0;
+    width: 8.5in;
+    height: 11in;
+    overflow: hidden;
+}
+.cover-image-fullbleed {
+    width: 8.5in;
+    height: 11in;
+    max-width: none;
+    max-height: none;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 0;
+    box-shadow: none;
+    margin: 0;
+    display: block;
+}
+""" if designed_cover else ""
+
     body_html_parts = []
 
     # 1. Front Cover Page (always generated)
-    cover_img_html = f'<img class="cover-image" src="{cover_uri}" alt="The Native Contract Cover">' if cover_uri else """
+    if designed_cover and cover_uri:
+        body_html_parts.append(f"""
+    <div class="book-cover-page book-cover-page-fullbleed">
+        <img class="cover-image cover-image-fullbleed" src="{cover_uri}" alt="The Native Contract Cover">
+    </div>
+    """)
+    else:
+        cover_img_html = f'<img class="cover-image" src="{cover_uri}" alt="The Native Contract Cover">' if cover_uri else """
         <div class="cover-emblem">
             <svg width="180" height="180" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <rect x="15" y="15" width="90" height="90" rx="16" stroke="#0969da" stroke-width="4" fill="#f0f6fc"/>
@@ -661,7 +692,7 @@ def compile_book_html(sections, browser_exe=None):
         </div>
     """
 
-    body_html_parts.append(f"""
+        body_html_parts.append(f"""
     <div class="book-cover-page">
         {cover_img_html}
         <div class="cover-text">
@@ -770,6 +801,7 @@ def compile_book_html(sections, browser_exe=None):
 }}
 
 @page :first {{
+    {first_page_extra_css}
     @top-left {{
         content: "";
     }}
@@ -881,6 +913,7 @@ p {{
     text-transform: uppercase;
     letter-spacing: 0.06em;
 }}
+{cover_fullbleed_css}
 
 .toc-page {{
     break-before: page;
