@@ -12,7 +12,7 @@
     "files.watcherExclude": {
         "**/target/**": true
     },
-    "diffEditor.maxComputationTime": 1000,
+    "diffEditor.maxComputationTime": 0,
     "chat.editing.alwaysSaveWithGeneratedChanges": true,
     "files.autoSave": "off",
     "files.autoSaveDelay": 500,
