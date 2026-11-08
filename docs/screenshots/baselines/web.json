@@ -318,9 +318,9 @@
     },
     "widgets/gui_widget_combo_box.png": {
       "height": 800,
-      "mean_gray": 254.1,
-      "phash": "aaaaaaaaaaaaaa2b",
-      "sha256": "34824ba3c3295f5abfb6618fd5ea2c0768364694163892b40d79a84d057aebbc",
+      "mean_gray": 254.9,
+      "phash": "f0f0f0f0f0f070f1",
+      "sha256": "a60bd6adc438b17666c7b4c61e7491e08c1b8abe2d7b32a897f94cea02c353b5",
       "width": 1280
     },
     "widgets/gui_widget_container.png": {
@@ -381,9 +381,9 @@
     },
     "widgets/gui_widget_group_box.png": {
       "height": 800,
-      "mean_gray": 254.6,
-      "phash": "e8e8e8e0e0e0e0ff",
-      "sha256": "cf8a74a91a4c177d2e7a9ba758972dc58e599d3ce8af6dfee4872e55a2d1ddf7",
+      "mean_gray": 254.9,
+      "phash": "f9f9f1e1c0c080f9",
+      "sha256": "d45f249355993ab5f899acc1138bfecaef20dfc6b9c4a3b2a13bfa5fc2a060e5",
       "width": 1280
     },
     "widgets/gui_widget_image.png": {
@@ -520,7 +520,7 @@
       "width": 1280
     }
   },
-  "generated": "2026-10-18T01:59:31Z",
+  "generated": "2026-11-08T03:43:16Z",
   "generator": "scripts/visual_regression.py",
   "lane": "web",
   "schema": "native-gui-visual-baselines/1",
