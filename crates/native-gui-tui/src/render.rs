@@ -434,11 +434,16 @@ impl<'c, 'a> Painter<'c, 'a> {
                 )
             }
             WidgetKind::TreeView => {
-                let rows: Vec<String> = spec
+                let mut rows: Vec<String> = spec
                     .tree_items
                     .iter()
                     .flat_map(|item| item.indented_rows())
                     .collect();
+                if rows.is_empty() {
+                    if let Some(ref text) = spec.text {
+                        rows.extend(text.lines().filter(|l| !l.is_empty()).map(str::to_owned));
+                    }
+                }
                 let width = rows
                     .iter()
                     .map(|row| row.chars().count())
