@@ -57,15 +57,21 @@ pub(crate) fn draw_combo_box(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
         return;
     }
     let style = painter.style_for(spec);
+    let items: Vec<&str> = if !spec.data_list_items.is_empty() {
+        spec.data_list_items.iter().map(String::as_str).collect()
+    } else if let Some(ref text) = spec.text {
+        text.split('|').collect()
+    } else {
+        Vec::new()
+    };
     let selected = spec
         .selected_index
-        .and_then(|index| spec.data_list_items.get(index))
-        .cloned()
-        .or_else(|| spec.text.clone())
-        .unwrap_or_else(|| "(select)".to_owned());
+        .and_then(|index| items.get(index).copied())
+        .or_else(|| items.first().copied())
+        .unwrap_or("(select)");
     let mut line = format!("[ {selected} v ]");
-    if !spec.data_list_items.is_empty() {
-        line.push_str(&format!(" ({} items)", spec.data_list_items.len()));
+    if items.len() > 1 {
+        line.push_str(&format!(" ({} items)", items.len()));
     }
     painter.put_line(
         rect,
@@ -118,7 +124,8 @@ pub(crate) fn draw_tabs(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: 
     let muted = CellStyle::new(MUTED_FG, style.bg);
     painter.draw_box(body, muted, None);
     let inner = body.inset(1);
-    if painter.children_of(spec.id).is_empty() {
+    let children = painter.children_of(spec.id);
+    if children.is_empty() {
         let label = if spec.tab_items.is_empty() {
             "(tab content)"
         } else {
@@ -126,11 +133,23 @@ pub(crate) fn draw_tabs(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: 
         };
         painter.put_line(inner, 0, label, muted, LabelAlignment::Left);
     } else {
-        painter.draw_children(spec, inner);
+        // Tab body displays the active tab page's child widget (or first child if out of range).
+        let active_child_id = children.get(selected).copied().or_else(|| children.first().copied());
+        if let Some(child_id) = active_child_id {
+            if !painter.ctx.hidden.contains(&child_id) {
+                if let Some(child) = painter.ctx.widgets.get(&child_id) {
+                    if child.kind == native_gui_core::WidgetKind::Container {
+                        painter.draw_children(child, inner);
+                    } else {
+                        crate::widgets::draw(painter, child, inner);
+                    }
+                }
+            }
+        }
     }
 }
 
 /// Vertical center row for a one-line control.
 fn middle_row(rect: Rect) -> usize {
-    rect.row + rect.height.saturating_sub(1) / 2
+    rect.height.saturating_sub(1) / 2
 }
