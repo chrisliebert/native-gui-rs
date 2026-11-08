@@ -108,9 +108,17 @@ fn main() -> GuiResult<()> {
         })?;
     }
 
-    ui.set_size(window, 1024, 700)?;
+    ui.set_size(
+        window,
+        sqlite_explorer::WINDOW_WIDTH,
+        sqlite_explorer::WINDOW_HEIGHT,
+    )?;
     ui.set_layout_root(window)?;
-    ui.compute_layout(window, 1024.0, 700.0)?;
+    ui.compute_layout(
+        window,
+        sqlite_explorer::WINDOW_WIDTH as f32,
+        sqlite_explorer::WINDOW_HEIGHT as f32,
+    )?;
     ui.show(window)?;
 
     // Drain initial synthetic events from window construction/presentation so they do

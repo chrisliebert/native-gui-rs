@@ -3,7 +3,8 @@
 //! Provides:
 //! - Pure-Rust read-only SQLite schema inspection and query engine
 //! - Schema details: tables, columns, types, nullability, PKs, and foreign keys
-//! - Schema diagram preview (ASCII ER diagram and Mermaid format)
+//! - Whole-database ER diagram drawn on a `Canvas` (table cards and FK
+//!   connectors), plus Mermaid text export
 //! - SQL query execution with strict read-only enforcement (mutations refused)
 //! - Bounded query results with cancellation token support
 //! - Paginated tabular result grid with sortable columns
@@ -12,8 +13,8 @@
 
 use native_gui::toolbar::{ToolDisplay, ToolId, ToolSpec, ToolbarItem};
 use native_gui::{
-    Backend, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection, GuiResult,
+    IconRole, MenuId, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use std::collections::HashMap;
 use std::fs;
@@ -320,60 +321,206 @@ impl Database {
         out
     }
 
-    /// Generates an ASCII ER diagram of the database schema (B-1372).
-    pub fn generate_schema_diagram(&self) -> String {
-        let mut out = String::new();
-        out.push_str("=== DATABASE SCHEMA ER DIAGRAM ===\n\n");
+    /// Draws the whole-database entity-relationship diagram as a canvas scene.
+    ///
+    /// Every table in `table_order` becomes a card (coloured header, one line
+    /// per column with PK/FK badges and the column type) and every foreign key
+    /// becomes an orthogonal connector routed through the gutters between
+    /// cards, ending in an arrowhead at the referenced key. The layout is
+    /// computed from the schema, not from the sample's table names: cards sit
+    /// in a grid whose column count follows the table count, and the scene's
+    /// logical size is the laid-out bounds, so backends never clip it.
+    /// `selected_table` gets a stronger outline.
+    pub fn generate_schema_diagram_scene(&self, selected_table: Option<&str>) -> CanvasScene {
+        let layout = ErDiagramLayout::compute(self);
+        let mut scene = CanvasScene::new(layout.width as f32, layout.height as f32);
+        let prims = &mut scene.primitives;
 
-        let box_width = 42;
-        for name in &self.table_order {
-            if let Some(table) = self.tables.get(&name.to_lowercase()) {
-                let pk_col = table
-                    .columns
-                    .iter()
-                    .find(|c| c.is_pk)
-                    .map(|c| c.name.as_str())
-                    .unwrap_or("none");
-                let header = format!(" {} [PK: {}] ", table.name, pk_col);
-                out.push_str(&format!("┌{:─^width$}┐\n", header, width = box_width));
+        // Backdrop and title.
+        prims.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 0,
+                y: 0,
+                width: layout.width,
+                height: layout.height,
+            },
+            fill: Some(ER_BACKGROUND),
+            stroke: Some(ER_BACKGROUND_STROKE),
+            stroke_width: 1,
+        });
+        let fk_total = self.total_foreign_keys();
+        prims.push(CanvasPrimitive::Text {
+            pos: (ER_GUTTER, 22),
+            text: "ER Diagram".to_string(),
+            color: ER_TITLE,
+            size: 16,
+        });
+        prims.push(CanvasPrimitive::Text {
+            pos: (ER_GUTTER, 38),
+            text: format!(
+                "{} · {} tables · {} relationships",
+                self.name,
+                layout.cards.len(),
+                fk_total
+            ),
+            color: ER_SUBTITLE,
+            size: 10,
+        });
 
-                let col_names: Vec<&str> = table
-                    .columns
-                    .iter()
-                    .filter(|c| !c.is_pk)
-                    .map(|c| c.name.as_str())
-                    .collect();
-
-                let mut col_line = String::new();
-                for (i, cname) in col_names.iter().enumerate() {
-                    let sep = if i + 1 < col_names.len() { ", " } else { "" };
-                    let item = format!("{cname}{sep}");
-                    if !col_line.is_empty()
-                        && col_line.chars().count() + item.chars().count() > box_width - 4
-                    {
-                        let pad = (box_width - 2).saturating_sub(col_line.chars().count());
-                        out.push_str(&format!("│ {col_line}{:width$}│\n", "", width = pad));
-                        col_line.clear();
-                    }
-                    col_line.push_str(&item);
-                }
-                if !col_line.is_empty() {
-                    let pad = (box_width - 2).saturating_sub(col_line.chars().count());
-                    out.push_str(&format!("│ {col_line}{:width$}│\n", "", width = pad));
-                }
-
-                out.push_str(&format!("└{:─^width$}┘\n", "", width = box_width));
-
-                if !table.foreign_keys.is_empty() {
-                    for fk in &table.foreign_keys {
-                        out.push_str(&format!("  │ (FK: {})\n", fk.from_col));
-                        out.push_str(&format!("  └───> {}({})\n", fk.to_table, fk.to_col));
-                    }
-                }
-                out.push('\n');
+        // Connectors first so cards paint over any line end that touches them.
+        for (lane, edge) in layout.edges.iter().enumerate() {
+            let points = layout.route(edge, lane);
+            for pair in points.windows(2) {
+                prims.push(CanvasPrimitive::Line {
+                    from: pair[0],
+                    to: pair[1],
+                    color: ER_CONNECTOR,
+                    width: 2,
+                });
             }
         }
-        out
+
+        let selected = selected_table.map(str::to_lowercase);
+        for (index, card) in layout.cards.iter().enumerate() {
+            let Some(table) = self.tables.get(&card.key) else {
+                continue;
+            };
+            let is_selected = selected.as_deref() == Some(card.key.as_str());
+            let accent = ER_HEADER_PALETTE[index % ER_HEADER_PALETTE.len()];
+            let card_rect = CanvasRect {
+                x: card.x,
+                y: card.y,
+                width: card.width,
+                height: card.height,
+            };
+            // Soft drop shadow, body, header bar, then the outline.
+            prims.push(CanvasPrimitive::Rect {
+                rect: CanvasRect {
+                    x: card.x + 3,
+                    y: card.y + 3,
+                    ..card_rect
+                },
+                fill: Some(ER_SHADOW),
+                stroke: None,
+                stroke_width: 0,
+            });
+            prims.push(CanvasPrimitive::Rect {
+                rect: card_rect,
+                fill: Some(ER_CARD_BODY),
+                stroke: None,
+                stroke_width: 0,
+            });
+            prims.push(CanvasPrimitive::Rect {
+                rect: CanvasRect {
+                    height: ER_HEADER_HEIGHT,
+                    ..card_rect
+                },
+                fill: Some(accent),
+                stroke: None,
+                stroke_width: 0,
+            });
+            prims.push(CanvasPrimitive::Rect {
+                rect: card_rect,
+                fill: None,
+                stroke: Some(if is_selected {
+                    ER_SELECTED_STROKE
+                } else {
+                    ER_CARD_STROKE
+                }),
+                stroke_width: if is_selected { 3 } else { 1 },
+            });
+            prims.push(CanvasPrimitive::Text {
+                pos: (card.x + ER_CARD_PAD, card.y + ER_TEXT_INSET_HEADER),
+                text: table.name.clone(),
+                color: ER_HEADER_TEXT,
+                size: ER_HEADER_FONT,
+            });
+
+            for (row, col) in table.columns.iter().enumerate() {
+                let row_top = card.y + ER_HEADER_HEIGHT + row as i32 * ER_ROW_HEIGHT;
+                if row % 2 == 1 {
+                    prims.push(CanvasPrimitive::Rect {
+                        rect: CanvasRect {
+                            x: card.x + 1,
+                            y: row_top,
+                            width: card.width - 2,
+                            height: ER_ROW_HEIGHT,
+                        },
+                        fill: Some(ER_ROW_STRIPE),
+                        stroke: None,
+                        stroke_width: 0,
+                    });
+                }
+                let is_fk = table
+                    .foreign_keys
+                    .iter()
+                    .any(|fk| fk.from_col.eq_ignore_ascii_case(&col.name));
+                let text_y = row_top + ER_TEXT_INSET_ROW;
+                let (badge, badge_color) = if col.is_pk {
+                    (Some("PK"), ER_PK)
+                } else if is_fk {
+                    (Some("FK"), ER_FK)
+                } else {
+                    (None, ER_COLUMN_TEXT)
+                };
+                if let Some(badge) = badge {
+                    prims.push(CanvasPrimitive::Text {
+                        pos: (card.x + ER_CARD_PAD, text_y),
+                        text: badge.to_string(),
+                        color: badge_color,
+                        size: ER_BADGE_FONT,
+                    });
+                }
+                prims.push(CanvasPrimitive::Text {
+                    pos: (card.x + ER_CARD_PAD + ER_BADGE_WIDTH, text_y),
+                    text: col.name.clone(),
+                    color: if badge.is_some() {
+                        badge_color
+                    } else {
+                        ER_COLUMN_TEXT
+                    },
+                    size: ER_COLUMN_FONT,
+                });
+                let type_width = er_text_width(&col.data_type, ER_TYPE_FONT);
+                prims.push(CanvasPrimitive::Text {
+                    pos: (card.x + card.width - ER_CARD_PAD - type_width, text_y),
+                    text: col.data_type.clone(),
+                    color: ER_TYPE_TEXT,
+                    size: ER_TYPE_FONT,
+                });
+            }
+        }
+
+        // Arrowheads last so they sit on top of the referenced card's edge.
+        for (lane, edge) in layout.edges.iter().enumerate() {
+            let points = layout.route(edge, lane);
+            let (Some(&tip), Some(&before)) = (points.last(), points.get(points.len() - 2)) else {
+                continue;
+            };
+            let dir = if before.0 <= tip.0 { -1 } else { 1 };
+            for dy in [-5, 5] {
+                prims.push(CanvasPrimitive::Line {
+                    from: (tip.0 + dir * 8, tip.1 + dy),
+                    to: tip,
+                    color: ER_CONNECTOR,
+                    width: 2,
+                });
+            }
+            // Crow's-foot "many" mark on the child (FK) end.
+            let start = points[0];
+            let next = points[1];
+            let out = if next.0 >= start.0 { 1 } else { -1 };
+            for dy in [-5, 5] {
+                prims.push(CanvasPrimitive::Line {
+                    from: (start.0 + out * 8, start.1),
+                    to: (start.0, start.1 + dy),
+                    color: ER_CONNECTOR,
+                    width: 1,
+                });
+            }
+        }
+
+        scene
     }
 
     /// Generates Mermaid ER diagram text.
@@ -408,6 +555,293 @@ impl Database {
             }
         }
         out
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Canvas ER diagram layout (B-1372 follow-up: whole schema, no ASCII stack).
+// ---------------------------------------------------------------------------
+
+/// Outer margin; also the routing gutter for same-column connectors.
+const ER_GUTTER: i32 = 28;
+/// Gap between card columns, where most connectors run side by side.
+const ER_COL_GAP: i32 = 48;
+/// Gap between card rows (routing gutter for connectors that change row).
+const ER_ROW_GAP: i32 = 30;
+const ER_TITLE_HEIGHT: i32 = 46;
+const ER_HEADER_HEIGHT: i32 = 24;
+const ER_ROW_HEIGHT: i32 = 20;
+const ER_CARD_PAD: i32 = 8;
+const ER_BADGE_WIDTH: i32 = 20;
+const ER_MIN_CARD_WIDTH: i32 = 140;
+const ER_HEADER_FONT: u8 = 11;
+const ER_COLUMN_FONT: u8 = 10;
+const ER_TYPE_FONT: u8 = 9;
+const ER_BADGE_FONT: u8 = 8;
+/// Text offsets inside a header / row band. Lanes disagree on whether a text
+/// position is the baseline (GTK, Web) or the top-left (Win32, Cocoa); these
+/// offsets keep the glyphs inside the band under either convention.
+const ER_TEXT_INSET_HEADER: i32 = 9;
+const ER_TEXT_INSET_ROW: i32 = 8;
+/// Spacing between parallel connectors that share a gutter.
+const ER_LANE_STEP: i32 = 6;
+
+const ER_BACKGROUND: Color = Color::rgb(0xF1, 0xF4, 0xF8);
+const ER_BACKGROUND_STROKE: Color = Color::rgb(0xD5, 0xDC, 0xE5);
+const ER_TITLE: Color = Color::rgb(0x1F, 0x2A, 0x37);
+const ER_SUBTITLE: Color = Color::rgb(0x5B, 0x67, 0x78);
+const ER_SHADOW: Color = Color::rgb(0xD9, 0xDF, 0xE7);
+const ER_CARD_BODY: Color = Color::rgb(0xFF, 0xFF, 0xFF);
+const ER_ROW_STRIPE: Color = Color::rgb(0xF6, 0xF8, 0xFB);
+const ER_CARD_STROKE: Color = Color::rgb(0xB8, 0xC2, 0xCF);
+const ER_SELECTED_STROKE: Color = Color::rgb(0xE0, 0x8A, 0x1E);
+const ER_HEADER_TEXT: Color = Color::rgb(0xFF, 0xFF, 0xFF);
+const ER_COLUMN_TEXT: Color = Color::rgb(0x2B, 0x33, 0x40);
+const ER_TYPE_TEXT: Color = Color::rgb(0x8A, 0x94, 0xA3);
+const ER_PK: Color = Color::rgb(0xB7, 0x79, 0x1F);
+const ER_FK: Color = Color::rgb(0x2E, 0x6F, 0xB5);
+const ER_CONNECTOR: Color = Color::rgb(0x5C, 0x7C, 0xA3);
+/// Muted header colours, cycled so neighbouring tables stay distinguishable.
+const ER_HEADER_PALETTE: [Color; 6] = [
+    Color::rgb(0x3E, 0x6A, 0x9E),
+    Color::rgb(0x3C, 0x8C, 0x7C),
+    Color::rgb(0x8A, 0x5C, 0x9E),
+    Color::rgb(0xB0, 0x6A, 0x3B),
+    Color::rgb(0x5A, 0x7D, 0x3A),
+    Color::rgb(0x9E, 0x4B, 0x5E),
+];
+
+/// Approximate rendered width of `text` at a font size (no text metrics are
+/// available while building a scene, so this errs on the wide side).
+fn er_text_width(text: &str, size: u8) -> i32 {
+    let per_char = f32::from(size) * 0.62;
+    (text.chars().count() as f32 * per_char).ceil() as i32
+}
+
+/// One table card placed on the diagram grid.
+#[derive(Debug, Clone)]
+struct ErCard {
+    /// Lower-cased table key into `Database::tables`.
+    key: String,
+    row: usize,
+    col: usize,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+}
+
+/// One foreign-key edge between two placed cards.
+#[derive(Debug, Clone, Copy)]
+struct ErEdge {
+    child: usize,
+    child_row: usize,
+    parent: usize,
+    parent_row: usize,
+}
+
+/// Computed grid layout for [`Database::generate_schema_diagram_scene`].
+#[derive(Debug, Clone)]
+struct ErDiagramLayout {
+    cards: Vec<ErCard>,
+    edges: Vec<ErEdge>,
+    col_x: Vec<i32>,
+    col_width: Vec<i32>,
+    row_y: Vec<i32>,
+    row_height: Vec<i32>,
+    width: i32,
+    height: i32,
+}
+
+impl ErDiagramLayout {
+    /// Grid columns for a schema of `tables` tables: one column for tiny
+    /// schemas, two for typical ones (the sample's six tables fit as 2×3 in
+    /// the widened schema pane), three once it gets large.
+    fn columns_for(tables: usize) -> usize {
+        match tables {
+            0..=2 => tables.max(1),
+            3..=8 => 2,
+            _ => 3,
+        }
+    }
+
+    fn compute(db: &Database) -> Self {
+        let keys: Vec<String> = db
+            .table_order
+            .iter()
+            .map(|name| name.to_lowercase())
+            .filter(|key| db.tables.contains_key(key))
+            .collect();
+        let cols = Self::columns_for(keys.len());
+        let rows = keys.len().div_ceil(cols).max(1);
+
+        let mut cards: Vec<ErCard> = keys
+            .iter()
+            .enumerate()
+            .map(|(index, key)| {
+                let table = &db.tables[key];
+                let header = er_text_width(&table.name, ER_HEADER_FONT) + 2 * ER_CARD_PAD;
+                let body = table
+                    .columns
+                    .iter()
+                    .map(|c| {
+                        ER_CARD_PAD
+                            + ER_BADGE_WIDTH
+                            + er_text_width(&c.name, ER_COLUMN_FONT)
+                            + 14
+                            + er_text_width(&c.data_type, ER_TYPE_FONT)
+                            + ER_CARD_PAD
+                    })
+                    .max()
+                    .unwrap_or(0);
+                ErCard {
+                    key: key.clone(),
+                    row: index / cols,
+                    col: index % cols,
+                    x: 0,
+                    y: 0,
+                    width: header.max(body).max(ER_MIN_CARD_WIDTH),
+                    height: ER_HEADER_HEIGHT
+                        + table.columns.len().max(1) as i32 * ER_ROW_HEIGHT
+                        + 4,
+                }
+            })
+            .collect();
+
+        let mut col_width = vec![0; cols];
+        let mut row_height = vec![0; rows];
+        for card in &cards {
+            col_width[card.col] = col_width[card.col].max(card.width);
+            row_height[card.row] = row_height[card.row].max(card.height);
+        }
+        let mut col_x = Vec::with_capacity(cols);
+        let mut x = ER_GUTTER;
+        for w in &col_width {
+            col_x.push(x);
+            x += w + ER_COL_GAP;
+        }
+        let width = x - ER_COL_GAP + ER_GUTTER;
+        let mut row_y = Vec::with_capacity(rows);
+        let mut y = ER_TITLE_HEIGHT + ER_ROW_GAP;
+        for h in &row_height {
+            row_y.push(y);
+            y += h + ER_ROW_GAP;
+        }
+        let height = y;
+        for card in &mut cards {
+            card.x = col_x[card.col];
+            card.y = row_y[card.row];
+            // Cards in a column share its width so connectors line up.
+            card.width = col_width[card.col];
+        }
+
+        let index_of: HashMap<&str, usize> = cards
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (c.key.as_str(), i))
+            .collect();
+        let mut edges = Vec::new();
+        for (child, card) in cards.iter().enumerate() {
+            let table = &db.tables[&card.key];
+            for fk in &table.foreign_keys {
+                let parent_key = fk.to_table.to_lowercase();
+                let Some(&parent) = index_of.get(parent_key.as_str()) else {
+                    continue;
+                };
+                let child_row = table.find_col_index(&fk.from_col).unwrap_or(0);
+                let parent_row = db.tables[&parent_key]
+                    .find_col_index(&fk.to_col)
+                    .unwrap_or(0);
+                edges.push(ErEdge {
+                    child,
+                    child_row,
+                    parent,
+                    parent_row,
+                });
+            }
+        }
+
+        Self {
+            cards,
+            edges,
+            col_x,
+            col_width,
+            row_y,
+            row_height,
+            width,
+            height,
+        }
+    }
+
+    /// Centre x of the vertical gutter left of grid column `g`
+    /// (`g == cols` is the right margin).
+    fn gutter_x(&self, g: usize) -> i32 {
+        if g == 0 {
+            ER_GUTTER / 2
+        } else if g == self.col_x.len() {
+            self.col_x[g - 1] + self.col_width[g - 1] + ER_GUTTER / 2
+        } else {
+            self.col_x[g - 1] + self.col_width[g - 1] + ER_COL_GAP / 2
+        }
+    }
+
+    /// Centre y of the horizontal gutter above grid row `r`
+    /// (`r == rows` is the bottom margin).
+    fn gutter_y(&self, r: usize) -> i32 {
+        if r == 0 {
+            self.row_y[0] - ER_ROW_GAP / 2
+        } else {
+            self.row_y[r - 1] + self.row_height[r - 1] + ER_ROW_GAP / 2
+        }
+    }
+
+    fn row_center(card: &ErCard, row: usize) -> i32 {
+        card.y + ER_HEADER_HEIGHT + row as i32 * ER_ROW_HEIGHT + ER_ROW_HEIGHT / 2
+    }
+
+    /// Orthogonal polyline for an edge, from the child's FK row to the
+    /// parent's key row. Segments run only through gutters, so they never
+    /// cross a card; `lane` offsets parallel connectors within a gutter.
+    fn route(&self, edge: &ErEdge, lane: usize) -> Vec<(i32, i32)> {
+        let child = &self.cards[edge.child];
+        let parent = &self.cards[edge.parent];
+        let offset = (lane % 5) as i32 * ER_LANE_STEP - 2 * ER_LANE_STEP;
+        // Margin gutters are narrower than the column gap; halve the spread.
+        let margin_offset = offset / 2;
+        let fk_y = Self::row_center(child, edge.child_row);
+        let pk_y = Self::row_center(parent, edge.parent_row);
+
+        // Which side each card is left from, and the gutter next to it.
+        let (exit_x, child_gutter, enter_x, parent_gutter) = if parent.col > child.col {
+            (child.x + child.width, child.col + 1, parent.x, parent.col)
+        } else if parent.col < child.col {
+            (child.x, child.col, parent.x + parent.width, parent.col + 1)
+        } else {
+            (child.x, child.col, parent.x, parent.col)
+        };
+        let lane_x = |g: usize| {
+            let narrow = g == 0 || g == self.col_x.len();
+            self.gutter_x(g) + if narrow { margin_offset } else { offset }
+        };
+        let gx1 = lane_x(child_gutter);
+        if child_gutter == parent_gutter {
+            return vec![(exit_x, fk_y), (gx1, fk_y), (gx1, pk_y), (enter_x, pk_y)];
+        }
+        let row_gutter = if parent.row > child.row {
+            child.row + 1
+        } else {
+            child.row
+        };
+        let gy = self.gutter_y(row_gutter) + margin_offset;
+        let gx2 = lane_x(parent_gutter);
+        vec![
+            (exit_x, fk_y),
+            (gx1, fk_y),
+            (gx1, gy),
+            (gx2, gy),
+            (gx2, pk_y),
+            (enter_x, pk_y),
+        ]
     }
 }
 
@@ -1441,6 +1875,20 @@ impl PaginationState {
     }
 }
 
+/// Default window size. Slightly larger than the original 1024×700 so the
+/// widened ER-diagram pane fits the whole sample schema next to the query
+/// grid.
+pub const WINDOW_WIDTH: i32 = 1100;
+pub const WINDOW_HEIGHT: i32 = 760;
+/// Schema pane sizing in Details mode (restored when leaving the diagram).
+const LEFT_PANE_MIN_WIDTH: i32 = 340;
+const LEFT_PANE_FLEX: f32 = 0.36;
+/// Schema pane sizing while the ER diagram is shown.
+const LEFT_PANE_DIAGRAM_FLEX: f32 = 0.5;
+const LEFT_PANE_DIAGRAM_MAX_WIDTH: i32 = 500;
+/// Room for a scrollbar beside the canvas.
+const ER_SCROLL_ALLOWANCE: i32 = 18;
+
 /// Explorer UI layout widgets.
 #[derive(Debug, Clone, Copy)]
 pub struct ExplorerWidgetIds {
@@ -1451,7 +1899,15 @@ pub struct ExplorerWidgetIds {
     /// Database name/table/row summary in the top header.
     pub db_info: WidgetId,
     pub table_list: WidgetId,
+    /// "Tables in Database:" caption above the table list.
+    pub schema_title: WidgetId,
     pub schema_info: WidgetId,
+    /// Left schema pane; widened while the ER diagram is shown.
+    pub left_pane: WidgetId,
+    /// Scrollable host for the ER diagram canvas (hidden in Details mode).
+    pub er_scroll: WidgetId,
+    /// Canvas that draws the whole-database ER diagram.
+    pub er_canvas: WidgetId,
     pub btn_mode_details: WidgetId,
     pub btn_mode_diagram: WidgetId,
     pub btn_quick_select: WidgetId,
@@ -1739,7 +2195,7 @@ impl SqliteExplorerApp {
     /// Builds the UI layout using `Ui<B>`.
     pub fn build<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let window = ui.create(WidgetKind::Window, Some("SQLite Explorer (Read-Only)"))?;
-        ui.set_size(window, 1024, 700)?;
+        ui.set_size(window, WINDOW_WIDTH, WINDOW_HEIGHT)?;
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -1783,8 +2239,8 @@ impl SqliteExplorerApp {
         ui.set_container_direction(left_pane, ContainerDirection::Vertical)?;
         ui.set_container_gap(left_pane, 6)?;
         ui.attach(split_pane, left_pane)?;
-        ui.set_min_size(left_pane, 340, 0)?;
-        ui.set_flex_grow(left_pane, 0.36)?;
+        ui.set_min_size(left_pane, LEFT_PANE_MIN_WIDTH, 0)?;
+        ui.set_flex_grow(left_pane, LEFT_PANE_FLEX)?;
 
         let schema_title = ui.create(WidgetKind::Label, Some("Tables in Database:"))?;
         ui.attach(left_pane, schema_title)?;
@@ -1821,6 +2277,20 @@ impl SqliteExplorerApp {
         ui.set_monospace(schema_info, true)?;
         ui.set_min_size(schema_info, 330, 320)?;
         ui.set_flex_grow(schema_info, 1.0)?;
+
+        // ER diagram: a canvas in the same slot, inside a scroll container so
+        // a schema larger than the pane can still be panned. Hidden until
+        // the user picks ER Diagram.
+        let er_scroll = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(er_scroll, ContainerDirection::Vertical)?;
+        ui.set_container_scroll(er_scroll, true, true)?;
+        ui.set_background_color(er_scroll, ER_BACKGROUND)?;
+        ui.set_flex_grow(er_scroll, 1.0)?;
+        ui.attach(left_pane, er_scroll)?;
+        let er_canvas = ui.create(WidgetKind::Canvas, None)?;
+        ui.attach(er_scroll, er_canvas)?;
+        let _ = ui.set_accessible_name(er_canvas, "Entity-relationship diagram");
+        ui.set_visible(er_scroll, false)?;
 
         let left_quick_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(left_quick_row, ContainerDirection::Horizontal)?;
@@ -1936,7 +2406,11 @@ impl SqliteExplorerApp {
             split_pane,
             db_info,
             table_list,
+            schema_title,
             schema_info,
+            left_pane,
+            er_scroll,
+            er_canvas,
             btn_mode_details,
             btn_mode_diagram,
             btn_quick_select,
@@ -2379,22 +2853,47 @@ impl SqliteExplorerApp {
         let Some(ids) = self.ids else {
             return Ok(());
         };
-        let text = match self.schema_mode {
+        match self.schema_mode {
             SchemaViewMode::Details => {
                 let _ = ui.set_text(ids.btn_mode_details, "● Schema Details");
                 let _ = ui.set_text(ids.btn_mode_diagram, "ER Diagram");
-                match &self.selected_table {
+                let text = match &self.selected_table {
                     Some(t) => self.db.table_schema_summary(t),
                     None => "No table selected".to_string(),
-                }
+                };
+                ui.set_text(ids.schema_info, &text)?;
+                ui.set_visible(ids.er_scroll, false)?;
+                ui.set_visible(ids.schema_title, true)?;
+                ui.set_visible(ids.table_list, true)?;
+                ui.set_visible(ids.schema_info, true)?;
+                ui.set_min_size(ids.left_pane, LEFT_PANE_MIN_WIDTH, 0)?;
+                ui.set_flex_grow(ids.left_pane, LEFT_PANE_FLEX)?;
             }
             SchemaViewMode::Diagram => {
                 let _ = ui.set_text(ids.btn_mode_details, "Schema Details");
                 let _ = ui.set_text(ids.btn_mode_diagram, "● ER Diagram");
-                self.db.generate_schema_diagram()
+                let scene = self
+                    .db
+                    .generate_schema_diagram_scene(self.selected_table.as_deref());
+                let scene_w = scene.logical_width.ceil() as i32;
+                let scene_h = scene.logical_height.ceil() as i32;
+                // The canvas is exactly the scene's size so no lane clips it;
+                // the scroll host pans when the schema outgrows the pane.
+                ui.set_min_size(ids.er_canvas, scene_w, scene_h)?;
+                ui.set_size(ids.er_canvas, scene_w, scene_h)?;
+                ui.set_canvas_scene(ids.er_canvas, &scene)?;
+                // The diagram shows every table, so the table list steps
+                // aside and the pane widens to fit the card grid (B-1372).
+                ui.set_visible(ids.schema_info, false)?;
+                ui.set_visible(ids.schema_title, false)?;
+                ui.set_visible(ids.table_list, false)?;
+                ui.set_visible(ids.er_scroll, true)?;
+                let wide = (scene_w + ER_SCROLL_ALLOWANCE)
+                    .clamp(LEFT_PANE_MIN_WIDTH, LEFT_PANE_DIAGRAM_MAX_WIDTH);
+                ui.set_min_size(ids.left_pane, wide, 0)?;
+                ui.set_flex_grow(ids.left_pane, LEFT_PANE_DIAGRAM_FLEX)?;
             }
-        };
-        ui.set_text(ids.schema_info, &text)?;
+        }
         Ok(())
     }
 
@@ -2726,6 +3225,241 @@ mod tests {
             .unwrap_or_default()
     }
 
+    /// Schema-only copy of the six-table showcase database (categories plus
+    /// a products → categories FK), so the layout is checked at the size the
+    /// screenshots use without depending on `showcase_sqlite`.
+    fn six_table_fixture() -> Database {
+        let base = create_sample_database();
+        let mut db = Database::new("Six-table fixture");
+        for name in &base.table_order {
+            let mut table = base.get_table(name).unwrap().clone();
+            if table.name == "products" {
+                table
+                    .columns
+                    .insert(3, ColumnDef::new("category_id", "INTEGER"));
+                table = table.with_foreign_key("category_id", "categories", "id");
+                table.rows.clear();
+            }
+            db.add_table(table);
+            if name == "users" {
+                db.add_table(TableSchema::new(
+                    "categories",
+                    vec![
+                        ColumnDef::new("id", "INTEGER").pk(),
+                        ColumnDef::new("name", "TEXT").not_null(),
+                        ColumnDef::new("description", "TEXT"),
+                    ],
+                ));
+            }
+        }
+        db
+    }
+
+    fn er_scene(ui: &Ui<MockBackend>, ids: ExplorerWidgetIds) -> Option<CanvasScene> {
+        ui.widget(ids.er_canvas)
+            .and_then(|spec| spec.canvas_scene.clone())
+    }
+
+    fn scene_texts(scene: &CanvasScene) -> Vec<String> {
+        scene
+            .primitives
+            .iter()
+            .filter_map(|p| match p {
+                CanvasPrimitive::Text { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn scene_lines(scene: &CanvasScene) -> Vec<((i32, i32), (i32, i32))> {
+        scene
+            .primitives
+            .iter()
+            .filter_map(|p| match p {
+                CanvasPrimitive::Line { from, to, .. } => Some((*from, *to)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn card_rects(scene: &CanvasScene) -> Vec<CanvasRect> {
+        // Card outlines are the stroked, unfilled rects.
+        scene
+            .primitives
+            .iter()
+            .filter_map(|p| match p {
+                CanvasPrimitive::Rect {
+                    rect,
+                    fill: None,
+                    stroke: Some(_),
+                    ..
+                } => Some(*rect),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn er_scene_draws_every_table_and_relationship() {
+        for db in [create_sample_database(), six_table_fixture()] {
+            let scene = db.generate_schema_diagram_scene(None);
+            assert!(scene.validate().is_ok());
+            let texts = scene_texts(&scene);
+            for table in &db.table_order {
+                assert!(texts.contains(table), "scene names table {table}");
+                for col in &db.get_table(table).unwrap().columns {
+                    assert!(
+                        texts.contains(&col.name),
+                        "scene lists {table}.{}",
+                        col.name
+                    );
+                }
+            }
+            assert!(texts
+                .iter()
+                .all(|t| !t.contains("DATABASE SCHEMA ER DIAGRAM")
+                    && !t.chars().any(|c| ('\u{2500}'..='\u{257F}').contains(&c))));
+            // Every FK is a polyline of 3 or 5 segments plus a 2-line arrowhead
+            // and a 2-line crow's foot, so at least 7 lines per relationship.
+            let fks = db.total_foreign_keys();
+            assert!(fks > 0);
+            assert!(scene_lines(&scene).len() >= fks * 7);
+            assert_eq!(card_rects(&scene).len(), db.table_order.len());
+        }
+    }
+
+    #[test]
+    fn er_scene_fits_its_logical_bounds_without_overlap() {
+        let db = six_table_fixture();
+        let scene = db.generate_schema_diagram_scene(Some("orders"));
+        let (w, h) = (scene.logical_width as i32, scene.logical_height as i32);
+        assert!(w > 0 && h > 0);
+        let cards = card_rects(&scene);
+        assert_eq!(cards.len(), 6, "six-table showcase schema");
+        for r in &cards {
+            assert!(r.x > 0 && r.y > 0 && r.x + r.width < w && r.y + r.height < h);
+        }
+        for (i, a) in cards.iter().enumerate() {
+            for b in &cards[i + 1..] {
+                let disjoint = a.x + a.width <= b.x
+                    || b.x + b.width <= a.x
+                    || a.y + a.height <= b.y
+                    || b.y + b.height <= a.y;
+                assert!(disjoint, "cards overlap: {a:?} {b:?}");
+            }
+        }
+        for (from, to) in scene_lines(&scene) {
+            for (x, y) in [from, to] {
+                assert!(
+                    (0..=w).contains(&x) && (0..=h).contains(&y),
+                    "line inside scene"
+                );
+            }
+        }
+        // Connector segments never pass through a card's interior.
+        for (from, to) in scene_lines(&scene) {
+            for r in &cards {
+                let inside_x = |x: i32| x > r.x + 1 && x < r.x + r.width - 1;
+                let inside_y = |y: i32| y > r.y + 1 && y < r.y + r.height - 1;
+                if from.0 == to.0 {
+                    let (lo, hi) = (from.1.min(to.1), from.1.max(to.1));
+                    assert!(!(inside_x(from.0) && lo < r.y + r.height - 1 && hi > r.y + 1));
+                } else if from.1 == to.1 {
+                    let (lo, hi) = (from.0.min(to.0), from.0.max(to.0));
+                    assert!(!(inside_y(from.1) && lo < r.x + r.width - 1 && hi > r.x + 1));
+                }
+            }
+        }
+        // The selected table is outlined more strongly than the rest.
+        let widths: Vec<u8> = scene
+            .primitives
+            .iter()
+            .filter_map(|p| match p {
+                CanvasPrimitive::Rect {
+                    fill: None,
+                    stroke: Some(_),
+                    stroke_width,
+                    ..
+                } => Some(*stroke_width),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(widths.iter().filter(|w| **w > 1).count(), 1);
+    }
+
+    #[test]
+    fn er_diagram_mode_swaps_text_for_canvas_and_back() {
+        let (mut ui, mut app, ids, _menu) = build_on_mock();
+        assert!(ui.is_visible(ids.schema_info));
+        assert!(!ui.is_visible(ids.er_canvas));
+        assert_eq!(ui.min_size(ids.left_pane).unwrap(), (340, 0));
+
+        app.handle_event(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.btn_mode_diagram,
+            },
+        )
+        .unwrap();
+        assert!(!ui.is_visible(ids.schema_info));
+        assert!(ui.is_visible(ids.er_canvas));
+        let scene = er_scene(&ui, ids).expect("scene set");
+        assert_eq!(
+            ui.min_size(ids.er_canvas).unwrap(),
+            (scene.logical_width as i32, scene.logical_height as i32)
+        );
+        assert!(ui.min_size(ids.left_pane).unwrap().0 > 340, "pane widens");
+        assert_eq!(
+            ui.widget(ids.er_canvas)
+                .and_then(|w| w.accessibility.name.clone())
+                .as_deref(),
+            Some("Entity-relationship diagram")
+        );
+        let status = label_text(&ui, ids.status_label);
+        assert!(status.contains("(5 tables, 3 relations)"), "{status}");
+
+        app.handle_event(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.btn_mode_details,
+            },
+        )
+        .unwrap();
+        assert!(ui.is_visible(ids.schema_info));
+        assert!(ui.is_visible(ids.table_list));
+        assert!(!ui.is_visible(ids.er_canvas));
+        assert_eq!(ui.min_size(ids.left_pane).unwrap(), (340, 0));
+        assert!(label_text(&ui, ids.schema_info).contains("Table: users"));
+    }
+
+    #[test]
+    fn er_diagram_fits_the_widened_pane_in_the_default_window() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = SqliteExplorerApp::with_sample(six_table_fixture);
+        let window = app.build(&mut ui).expect("build");
+        let ids = app.widget_ids().unwrap();
+        app.handle_event(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.btn_mode_diagram,
+            },
+        )
+        .unwrap();
+        ui.set_layout_root(window).unwrap();
+        ui.compute_layout(window, WINDOW_WIDTH as f32, WINDOW_HEIGHT as f32)
+            .unwrap();
+        let host = ui.layout_rect(ids.er_scroll).unwrap();
+        let scene = er_scene(&ui, ids).unwrap();
+        eprintln!(
+            "er host {host:?} scene {}x{}",
+            scene.logical_width, scene.logical_height
+        );
+        assert!(host.width >= scene.logical_width, "{host:?}");
+        assert!(host.height >= scene.logical_height, "{host:?}");
+        let grid = ui.layout_rect(ids.results_grid).unwrap();
+        assert!(grid.width >= 560.0, "query grid keeps its room: {grid:?}");
+    }
+
     fn item_text(ui: &Ui<MockBackend>, item: MenuItemId) -> String {
         ui.backend()
             .menu_item_text
@@ -2834,8 +3568,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(app.schema_mode, SchemaViewMode::Diagram);
-        let via_menu = label_text(&ui, ids.schema_info);
-        assert!(via_menu.contains("DATABASE SCHEMA ER DIAGRAM"));
+        let via_menu = er_scene(&ui, ids).expect("menu draws the ER canvas");
+        assert!(scene_texts(&via_menu).contains(&"ER Diagram".to_string()));
 
         app.handle_event(
             &mut ui,
@@ -2852,9 +3586,9 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            label_text(&ui, ids.schema_info),
-            via_menu,
-            "menu and toolbar render the same schema view"
+            er_scene(&ui, ids),
+            Some(via_menu),
+            "menu and toolbar render the same ER canvas scene"
         );
 
         // Query → Sample: Join loads the same query as the toolbar button.
