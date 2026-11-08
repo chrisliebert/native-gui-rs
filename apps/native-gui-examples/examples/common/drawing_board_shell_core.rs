@@ -680,3 +680,96 @@ pub fn image_command(
         _ => doc.export(std::path::Path::new(input.trim())),
     }
 }
+
+/// Starts a fresh document only after the shell has obtained discard consent.
+/// A rejected/cancelled action must leave pixels, text and undo history alone.
+pub fn new_transparent_canvas(
+    doc: &mut PaintDocument,
+    discard: bool,
+) -> Result<bool, crate::paint_core::PaintError> {
+    if close_intent(doc) == CloseIntent::Confirm && !discard {
+        return Ok(false);
+    }
+    *doc = PaintDocument::new_transparent(800, 600)?;
+    Ok(true)
+}
+
+/// Cocoa emits Char after KeyDown even for function/command keys.
+#[derive(Default)]
+pub struct TextCharFilter {
+    command: bool,
+}
+impl TextCharFilter {
+    pub fn key_down(&mut self, ctrl: bool) {
+        self.command = ctrl;
+    }
+    pub fn committed(&mut self, text: &str) -> String {
+        if std::mem::take(&mut self.command) {
+            return String::new();
+        }
+        text.chars()
+            .filter(|c| !c.is_control() && !('\u{f700}'..='\u{f8ff}').contains(c))
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod input_and_new_regressions {
+    use super::*;
+    use native_gui::{UiEvent, WidgetId};
+    #[test]
+    fn cocoa_keydown_then_char_does_not_insert_commands() {
+        let canvas = WidgetId(42);
+        let mut filter = TextCharFilter::default();
+        for (key, ctrl) in [
+            ("\u{f702}", false),
+            ("\u{f703}", false),
+            ("\u{f728}", false),
+            ("\r", false),
+            ("\u{7f}", false),
+            ("\t", false),
+            ("z", true),
+        ] {
+            let events = [
+                UiEvent::KeyDown {
+                    widget_id: canvas,
+                    key: key.into(),
+                    ctrl,
+                    shift: false,
+                    alt: false,
+                },
+                UiEvent::Char {
+                    widget_id: canvas,
+                    text: key.into(),
+                },
+            ];
+            for event in events {
+                match event {
+                    UiEvent::KeyDown { ctrl, .. } => filter.key_down(ctrl),
+                    UiEvent::Char { text, .. } => assert!(filter.committed(&text).is_empty()),
+                    _ => unreachable!(),
+                }
+            }
+        }
+        // A command which produced no Char must not eat the next typed letter.
+        filter.key_down(true);
+        filter.key_down(false);
+        assert_eq!(filter.committed("Hello é"), "Hello é");
+    }
+    #[test]
+    fn new_transparent_requires_discard_consent_when_dirty() {
+        let mut doc = PaintDocument::new(8, 8).unwrap();
+        doc.begin_stroke(1, 1);
+        doc.end_stroke();
+        assert_eq!(close_intent(&doc), CloseIntent::Confirm);
+        assert!(!new_transparent_canvas(&mut doc, false).unwrap());
+        assert_eq!(doc.image().width(), 8);
+        assert!(doc.undo().is_some()); // cancel preserved history
+        doc.redo();
+        assert!(new_transparent_canvas(&mut doc, true).unwrap());
+        assert_eq!(doc.image().width(), 800);
+        assert_eq!(doc.image().pixel(0, 0), Some([0, 0, 0, 0]));
+        assert!(doc.undo().is_none());
+        assert!(new_transparent_canvas(&mut doc, false).unwrap());
+    }
+}
