@@ -18,8 +18,8 @@ sys.path.insert(0, str(ROOT / "scripts/benchmarks/runner"))
 import runner  # noqa: E402
 
 linux_process_test = unittest.skipUnless(
-    sys.platform.startswith("linux") and Path("/proc/self/stat").is_file(),
-    "requires the runner's validated Linux /proc process instrumentation",
+    (sys.platform.startswith("linux") and Path("/proc/self/stat").is_file()) or sys.platform == "win32",
+    "requires the runner's validated Linux /proc or Windows Job Object process instrumentation",
 )
 
 
@@ -162,11 +162,11 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(over_limits["status"], "invalid")
         self.assertEqual(len(over_limits["reasons"]), 3)
 
-    @unittest.skipIf(sys.platform.startswith("linux"), "non-Linux refusal contract")
-    def test_non_linux_launch_is_explicitly_unsupported(self) -> None:
+    def test_unsupported_platform_launch_is_explicitly_unsupported(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "unsupported.json"
-            with mock.patch.object(runner.subprocess, "Popen") as launch:
+            with mock.patch.object(runner.subprocess, "Popen") as launch, \
+                    mock.patch.object(runner.sys, "platform", "darwin"):
                 raw = runner.run_manifest(
                     manifest([sys.executable, "-c", "pass"]), output, synthetic=True,
                 )
@@ -240,7 +240,8 @@ class RunnerTests(unittest.TestCase):
         try:
             identity = runner.read_proc_identity(process.pid)
             self.assertIsNotNone(identity)
-            with mock.patch.object(runner.os, "killpg", side_effect=PermissionError("denied")), \
+            killpg_kwargs = {"create": True} if not hasattr(runner.os, "killpg") else {}
+            with mock.patch.object(runner.os, "killpg", side_effect=PermissionError("denied"), **killpg_kwargs), \
                     mock.patch.object(runner.os, "kill", side_effect=PermissionError("denied")):
                 ok, errors = runner.terminate_owned(
                     process, identity.start_ticks, {process.pid: identity.start_ticks},
@@ -250,10 +251,31 @@ class RunnerTests(unittest.TestCase):
             self.assertTrue(errors)
         finally:
             try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
+                if hasattr(os, "killpg"):
+                    os.killpg(process.pid, signal.SIGKILL)
+                else:
+                    process.kill()
+            except (ProcessLookupError, OSError):
                 pass
             process.wait(timeout=2)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows Job Object attribution test")
+    def test_win32_job_object_attribution_lifecycle(self) -> None:
+        import ctypes
+        h_job = runner.create_job_object()
+        self.assertIsNotNone(h_job)
+        try:
+            proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.5)"])
+            assigned = runner.assign_process_to_job(h_job, int(proc._handle))
+            self.assertTrue(assigned)
+            sample = runner.sample_job_object(h_job, proc.pid)
+            self.assertIn(proc.pid, sample["pids"])
+            self.assertGreaterEqual(sample["memory_peak_bytes"], 0)
+            self.assertGreaterEqual(sample["cpu_usage_usec"], 0)
+            proc.wait(timeout=2)
+        finally:
+            runner.terminate_job_object(h_job, 0)
+            ctypes.windll.kernel32.CloseHandle(h_job)
 
     def test_incomplete_tauri_process_and_service_attribution_is_rejected(self) -> None:
         evidence = {

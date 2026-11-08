@@ -4,6 +4,41 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 
 > Completed items (`B-001` through `B-863`) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling. Keep the active table small: `python scripts/archive_backlog_done.py` moves the completed tail across (B-896), and `check_backlog.py` warns once more than 60 completed rows are active or a cell passes 1,200 characters.
 
+## Concurrent workstream dispatch (2026-11-07, wave 136) — /dispatch-wave
+
+Operator invoked `/dispatch-wave` on native Windows (`aarch64-pc-windows-msvc`, rustc 1.94.1, cargo-nextest 0.9.144) following unfreezing of the benchmark hardware rig workstream.
+
+**Preflight (executed via tools):**
+- Host: Windows (`aarch64-pc-windows-msvc`, rustc 1.94.1, cargo-nextest 0.9.144).
+- Working tree: clean (`git status` reports nothing to commit).
+- Test Matrix: MATRIX-004 Mock L0-L2 PASS (748 tests), MATRIX-005 Win32 L0-L3 PASS (752 tests + 44 widget examples runtime smoke), MATRIX-007 Cocoa L0 cross-compilation check PASS.
+- Task Core Tests: 17/17 PASS (`cargo test --manifest-path scripts/benchmarks/task-core/Cargo.toml`).
+- Contract Tests: 14/14 PASS (`python tests/benchmarks/test_w2l_contract.py`).
+- Backlog state: `python scripts/check_backlog.py` (48 rows checked, 0 issues, single table intact).
+- Active rows: 48 total (25 done, 23 open, 0 claimed).
+- Concurrency limit: N=5 ceiling respected.
+
+**Audit of Open Workstream Backlog Rows:**
+- Audited all 23 open rows across the active backlog:
+  - 1 Host-dispatchable benchmark row on Windows: `B-776` (BENCH-007: Win32 task-measurement lane and runner instrumentation). Claimed by Lane L1.
+  - 6 Gated/dependent benchmark rows: `B-777`, `B-778`, `B-781`, `B-784`, `B-785` (gated on B-776 baseline execution); `B-1236` (gated on physical high-speed camera / photodiode observer).
+  - 3 Parent / epic trackers: `B-573`, `B-575`, `B-576` (container epics for window, DnD, and timer capabilities).
+  - 1 Cross-cutting multi-backend refactor: `B-1023` (widget family feature slicing across all targets, frozen until desktop parity).
+  - 1 Drag dependency: `B-1047` (child of `B-575`).
+  - 1 Operator-gated cutover workflow: `B-1148` (tracked under `/go-live`).
+  - 1 Web WASM browser harness row: `B-1282` (Playwright crop capture harness; Node.js/Playwright runtime unavailable on host).
+  - 5 macOS Cocoa host-gated visual defect rows: `B-1341`, `B-1346`, `B-1347`, `B-1348`, `B-1356` (requires native macOS display host).
+  - 3 Linux GTK host-gated rows: `B-1350`, `B-1351` [Linux part], `B-1352` (requires Linux host with GTK $\ge 4.14$).
+  - 1 Multi-host comparison row: `B-1354` (multi-lane cross-platform capture row requiring macOS, Win32, and GTK display runs).
+
+**Lane Design & Reserved Scopes:**
+- **Lane L1 (win32-benchmarks)**:
+  - Batch ID: `w136-1`
+  - Owner: `Antigravity (dispatch L1 batch w136-1 win32-benchmarks)`
+  - Queue: `B-776`
+  - Reserved File Scope: `scripts/benchmarks/runner/runner.py`, `crates/native-gui/tests/benchmarks/runner/test_runner.py`
+  - Plan: Port runner/instrumentation to Windows display host; enable `sys.platform == 'win32'`; implement Windows Job Object resource provider (`win32-job-object`) for process tree accounting and peak memory; support high-resolution raw monotonic clock via `time.perf_counter_ns`; update unit tests in `test_runner.py` to run on Windows; verify 30/30 unit tests and synthetic runner execution.
+
 ## Concurrent workstream dispatch (2026-11-07, wave 135) — /dispatch-wave
 
 Operator invoked `/dispatch-wave` on native Windows (`aarch64-pc-windows-msvc`, rustc 1.94.1, cargo-nextest 0.9.144).
@@ -3019,7 +3054,7 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 
 | ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |
 |----|----------|------|--------|--------|------------|------|----------------|
-| B-776 | P2 | BENCH-007 (epic B-769): Win32 and Cocoa task-measurement lanes | User competitive task benchmark epic 2026-10-03; docs/prds/competitive-task-benchmarks/epic.md | open |  | After BENCH-006: port runner/instrumentation to dedicated Windows and macOS native display hosts, rerun five-framework core tasks with matched per-host configs and two sessions; keep OS memory semantics/presentation support distinct; validate startup/resource ownership and publish capability gaps. | Native Windows/Mac hosts required; cross-compilation cannot satisfy runtime acceptance. No cross-OS ranking from heterogeneous hardware. Prerequisite B-775. B-779 amendment: each desktop lane must include Tauri W1-W3 plus native-gui/Tauri W5/W6; record actual WebView2/WKWebView/WebKitGTK engine versions, frontend assets and service attribution. Missing runtime measurements remain explicit host gates. SCOPE-UNFROZEN: Unfrozen per operator instruction (2026-11-07). Ready for dispatch subject to host and prerequisite gates. |
+| B-776 | P2 | BENCH-007 (epic B-769): Win32 and Cocoa task-measurement lanes | User competitive task benchmark epic 2026-10-03; docs/prds/competitive-task-benchmarks/epic.md | claimed | Antigravity (dispatch L1 batch w136-1 win32-benchmarks) | Claimed 2026-11-07 by Lane L1 (w136-1 win32-benchmarks). Port runner/instrumentation to dedicated Windows display host: enable sys.platform == 'win32' in scripts/benchmarks/runner/runner.py; implement Windows Job Object resource provider (create_job_object, assign_process_to_job, sample_job_object with PeakJobMemoryUsed / TotalUserTime / TotalKernelTime, JobObjectBasicProcessIdList for process inventory); support high-resolution raw monotonic timing via time.perf_counter_ns; update test_runner.py to enable Windows process and adapter execution; verify with 30/30 runner unit tests, task-core tests, and synthetic manifest runs. | Native Windows/Mac hosts required; cross-compilation cannot satisfy runtime acceptance. No cross-OS ranking from heterogeneous hardware. Prerequisite B-775. B-779 amendment: each desktop lane must include Tauri W1-W3 plus native-gui/Tauri W5/W6; record actual WebView2/WKWebView/WebKitGTK engine versions, frontend assets and service attribution. Missing runtime measurements remain explicit host gates. SCOPE-UNFROZEN: Unfrozen per operator instruction (2026-11-07). Ready for dispatch subject to host and prerequisite gates. |
 | B-777 | P2 | BENCH-008 (epic B-769): evidence-gated competitive report and regression maintenance | User competitive task benchmark epic 2026-10-03; docs/prds/competitive-task-benchmarks/epic.md | open |  | After BENCH-006 for Linux-scoped report and BENCH-007 for full desktop closeout: publish generated task/KPI reports with wins/losses/ties and raw reproduction bundle, independent adapter/methodology review, claim ledger/book/README links and pinned scheduled manual performance lanes; CI validates schemas/oracles not shared-runner rankings. | Public claims require reproducible scoped measured deltas and repeat-session gates. Preserve legacy bare-window evidence; disclose licensing/prerequisites and withdraw stale or non-reproducing claims. Prerequisite B-775 for Linux-scoped publication; B-776 for full desktop closeout. B-779 amendment: required Tauri task/delivery/lifecycle comparisons, not startup-only publication; IPC stage timings diagnostic, CPU not battery life and RSS growth not a proven leak; webview engine update triggers revalidation. B-782 large-grid marketing requires B-785 proof-bundle closeout; base report may land first with no 1m-grid claim. Publish only scoped measured improvements and preserve losses/failures. SCOPE-UNFROZEN: Unfrozen per operator instruction (2026-11-07). Ready for dispatch subject to host and prerequisite gates. |
 | B-778 | P2 | BENCH-009 (epic B-769): optional canvas task comparison extension | User competitive task benchmark epic 2026-10-03; docs/prds/competitive-task-benchmarks/epic.md | open |  | After B-775: implement frozen W4 primitive/pan/zoom/hit-test adapters for all five libraries; match scene oracles, declared cadence and actual visible checkpoints; calibrate frame observations and publish separate raw/report matrices using B-774 analysis. | Optional extension; never blocks B-775 core pilot, B-776 desktop core lanes or B-777 core publication. Renderer/GPU cells remain explicit unavailable when unobservable; native library gaps require separate remediation. B-779 amendment: optional W4 adapter coverage is six competitors including Tauri canvas, under identical scene/presentation oracles. SCOPE-UNFROZEN: Unfrozen per operator instruction (2026-11-07). Ready for dispatch subject to host and prerequisite gates. |
 | B-781 | P1 | BENCH-011 (epic B-769): native-gui-versus-Tauri data-delivery, sustained responsiveness and lifecycle tests | User Tauri follow-up 2026-10-03; docs/prds/competitive-task-benchmarks/epic.md | open |  | After B-770/B-771/B-772/BENCH-010: frozen W5 worker-to-visible payload sweep and W6 repeated view lifecycle; task-visible response under W3 load, 30-second focused/unfocused/minimized idle CPU/wakeups, memory plateau/growth after cycles, owned process cleanup. Calibrate observations and pass exact hashes/sequence oracles; analyze via B-774. | Required Native GUI/Tauri pilot evidence beyond startup; add BENCH-010 and this package as B-775 prerequisites. IPC stage timings diagnostic only, no comparison to Native GUI zero-cost IPC. Unsupported presentation/attribution remains explicit; no claims about battery life from CPU or leaks from one RSS sample. BENCH-010 resolves to B-780. Explicit prerequisites B-770/B-771/B-772/B-780; analysis via B-774. This and B-780 are required B-775 gates. SCOPE-UNFROZEN: Unfrozen per operator instruction (2026-11-07). Ready for dispatch subject to host and prerequisite gates. |
