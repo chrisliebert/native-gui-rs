@@ -877,6 +877,11 @@ impl Backend for TuiBackend {
         Ok(())
     }
 
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        self.spec_mut(widget_id)?.data_list_items = items.to_vec();
+        Ok(())
+    }
+
     fn set_data_grid_rows(
         &mut self,
         widget_id: WidgetId,
@@ -2313,8 +2318,8 @@ mod tests {
     }
 
     #[test]
-    fn test_gallery_058_diagnostics() {
-        // 1. ComboBox
+    fn gallery_058_tui_shared_model_content_rendered() {
+        // 1. ComboBox displays selected option name
         let mut ui = Ui::new(TuiBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
         let container = ui.create(WidgetKind::Container, None).unwrap();
@@ -2329,10 +2334,10 @@ mod tests {
             let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
             e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
         }
-        let grid = ui.backend_mut().render();
-        println!("--- COMBO BOX ---\n{}", grid.text());
+        let text = ui.backend_mut().render().text();
+        assert!(text.contains("[ Option A v ] (3 items)"), "ComboBox text must show Option A: {text}");
 
-        // 2. TreeView
+        // 2. TreeView displays text fallback hierarchy
         let mut ui = Ui::new(TuiBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
         let container = ui.create(WidgetKind::Container, None).unwrap();
@@ -2346,10 +2351,12 @@ mod tests {
             let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
             e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
         }
-        let grid = ui.backend_mut().render();
-        println!("--- TREE VIEW ---\n{}", grid.text());
+        let text = ui.backend_mut().render().text();
+        assert!(text.contains("Root"), "TreeView must contain Root: {text}");
+        assert!(text.contains("Child A"), "TreeView must contain Child A: {text}");
+        assert!(text.contains("Child B"), "TreeView must contain Child B: {text}");
 
-        // 3. Tabs
+        // 3. Tabs displays active page content
         let mut ui = Ui::new(TuiBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Tabs Window")).unwrap();
         let container = ui.create(WidgetKind::Container, None).unwrap();
@@ -2372,10 +2379,11 @@ mod tests {
             let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
             e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
         }
-        let grid = ui.backend_mut().render();
-        println!("--- TABS ---\n{}", grid.text());
+        let text = ui.backend_mut().render().text();
+        assert!(text.contains("Tab one content"), "Tabs must contain active tab one content: {text}");
+        assert!(!text.contains("Tab two content"), "Tabs must NOT contain inactive tab two content: {text}");
 
-        // 4. GroupBox
+        // 4. GroupBox displays child checkbox with label
         let mut ui = Ui::new(TuiBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
         let container = ui.create(WidgetKind::Container, None).unwrap();
@@ -2391,7 +2399,8 @@ mod tests {
             let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
             e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
         }
-        let grid = ui.backend_mut().render();
-        println!("--- GROUP BOX ---\n{}", grid.text());
+        let text = ui.backend_mut().render().text();
+        assert!(text.contains("Settings"), "GroupBox must contain Settings: {text}");
+        assert!(text.contains("[ ] Enable feature"), "GroupBox must contain checkbox label: {text}");
     }
 }
