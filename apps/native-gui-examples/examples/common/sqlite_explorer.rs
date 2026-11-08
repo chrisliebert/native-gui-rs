@@ -328,8 +328,8 @@ impl Database {
     /// becomes an orthogonal connector routed through the gutters between
     /// cards, ending in an arrowhead at the referenced key. The layout is
     /// computed from the schema, not from the sample's table names: cards sit
-    /// in a grid whose column count follows the table count, and the scene's
-    /// logical size is the laid-out bounds, so backends never clip it.
+    /// in topological FK levels with a column count based on the table count.
+    /// The scene's logical size follows the laid-out bounds, avoiding clipping.
     /// `selected_table` gets a stronger outline.
     pub fn generate_schema_diagram_scene(&self, selected_table: Option<&str>) -> CanvasScene {
         let layout = ErDiagramLayout::compute(self);
@@ -368,8 +368,7 @@ impl Database {
         });
 
         // Connectors first so cards paint over any line end that touches them.
-        for (lane, edge) in layout.edges.iter().enumerate() {
-            let points = layout.route(edge, lane);
+        for points in &layout.routes {
             for pair in points.windows(2) {
                 prims.push(CanvasPrimitive::Line {
                     from: pair[0],
@@ -492,8 +491,7 @@ impl Database {
         }
 
         // Arrowheads last so they sit on top of the referenced card's edge.
-        for (lane, edge) in layout.edges.iter().enumerate() {
-            let points = layout.route(edge, lane);
+        for points in &layout.routes {
             let (Some(&tip), Some(&before)) = (points.last(), points.get(points.len() - 2)) else {
                 continue;
             };
@@ -645,6 +643,7 @@ struct ErEdge {
 struct ErDiagramLayout {
     cards: Vec<ErCard>,
     edges: Vec<ErEdge>,
+    routes: Vec<Vec<(i32, i32)>>,
     col_x: Vec<i32>,
     col_width: Vec<i32>,
     row_y: Vec<i32>,
@@ -673,7 +672,92 @@ impl ErDiagramLayout {
             .filter(|key| db.tables.contains_key(key))
             .collect();
         let cols = Self::columns_for(keys.len());
-        let rows = keys.len().div_ceil(cols).max(1);
+        // Stable topological levels: only already placed parents influence a
+        // level. A cycle is broken at its first remaining node, without losing
+        // any of its edges. Isolates are packed after the connected graph.
+        let parents: Vec<Vec<usize>> = keys
+            .iter()
+            .map(|key| {
+                db.tables[key]
+                    .foreign_keys
+                    .iter()
+                    .filter_map(|fk| {
+                        keys.iter()
+                            .position(|key| key.eq_ignore_ascii_case(&fk.to_table))
+                    })
+                    .collect()
+            })
+            .collect();
+        let connected: Vec<bool> = (0..keys.len())
+            .map(|i| !parents[i].is_empty() || parents.iter().any(|p| p.contains(&i)))
+            .collect();
+        let mut cells = vec![None; keys.len()];
+        let mut remaining: Vec<usize> = (0..keys.len()).filter(|&i| connected[i]).collect();
+        let mut grid_row: usize = 0;
+        while !remaining.is_empty() {
+            let mut level: Vec<usize> = remaining
+                .iter()
+                .copied()
+                .filter(|&i| parents[i].iter().all(|&p| cells[p].is_some()))
+                .collect();
+            if level.is_empty() {
+                level.push(remaining[0]);
+            }
+            let barycenter = |i: usize| {
+                let columns: Vec<usize> = parents[i]
+                    .iter()
+                    .filter_map(|&p| cells[p].map(|(_, col)| col))
+                    .collect();
+                if columns.is_empty() {
+                    i as f64
+                } else {
+                    columns.iter().sum::<usize>() as f64 / columns.len() as f64
+                }
+            };
+            let centers: Vec<f64> = (0..keys.len()).map(barycenter).collect();
+            level.sort_by(|&a, &b| centers[a].total_cmp(&centers[b]).then(a.cmp(&b)));
+            for chunk in level.chunks(cols) {
+                let mut free: Vec<usize> = (0..cols).collect();
+                for &i in chunk {
+                    let preferred = centers[i];
+                    let slot = *free
+                        .iter()
+                        .min_by(|&&a, &&b| {
+                            (a as f64 - preferred)
+                                .abs()
+                                .total_cmp(&(b as f64 - preferred).abs())
+                                .then(a.cmp(&b))
+                        })
+                        .unwrap();
+                    cells[i] = Some((grid_row, slot));
+                    free.retain(|&col| col != slot);
+                }
+                grid_row += 1;
+            }
+            remaining.retain(|i| !level.contains(i));
+        }
+        let mut next_cell = 0;
+        for i in 0..keys.len() {
+            if !connected[i] {
+                // Do not put isolates ahead of a graph level; fill holes in its
+                // last row first, then append rows as needed.
+                next_cell = next_cell.max(grid_row.saturating_sub(1) * cols);
+                while cells
+                    .iter()
+                    .flatten()
+                    .any(|&(r, c)| r * cols + c == next_cell)
+                {
+                    next_cell += 1;
+                }
+                cells[i] = Some((next_cell / cols, next_cell % cols));
+            }
+        }
+        let rows = cells
+            .iter()
+            .flatten()
+            .map(|&(r, _)| r + 1)
+            .max()
+            .unwrap_or(1);
 
         let mut cards: Vec<ErCard> = keys
             .iter()
@@ -696,8 +780,8 @@ impl ErDiagramLayout {
                     .unwrap_or(0);
                 ErCard {
                     key: key.clone(),
-                    row: index / cols,
-                    col: index % cols,
+                    row: cells[index].unwrap().0,
+                    col: cells[index].unwrap().1,
                     x: 0,
                     y: 0,
                     width: header.max(body).max(ER_MIN_CARD_WIDTH),
@@ -761,16 +845,19 @@ impl ErDiagramLayout {
             }
         }
 
-        Self {
+        let mut layout = Self {
             cards,
             edges,
+            routes: Vec::new(),
             col_x,
             col_width,
             row_y,
             row_height,
             width,
             height,
-        }
+        };
+        layout.routes = layout.route_edges();
+        layout
     }
 
     /// Centre x of the vertical gutter left of grid column `g`
@@ -799,49 +886,165 @@ impl ErDiagramLayout {
         card.y + ER_HEADER_HEIGHT + row as i32 * ER_ROW_HEIGHT + ER_ROW_HEIGHT / 2
     }
 
-    /// Orthogonal polyline for an edge, from the child's FK row to the
-    /// parent's key row. Segments run only through gutters, so they never
-    /// cross a card; `lane` offsets parallel connectors within a gutter.
-    fn route(&self, edge: &ErEdge, lane: usize) -> Vec<(i32, i32)> {
-        let child = &self.cards[edge.child];
-        let parent = &self.cards[edge.parent];
-        let offset = (lane % 5) as i32 * ER_LANE_STEP - 2 * ER_LANE_STEP;
-        // Margin gutters are narrower than the column gap; halve the spread.
-        let margin_offset = offset / 2;
-        let fk_y = Self::row_center(child, edge.child_row);
-        let pk_y = Self::row_center(parent, edge.parent_row);
-
-        // Which side each card is left from, and the gutter next to it.
-        let (exit_x, child_gutter, enter_x, parent_gutter) = if parent.col > child.col {
-            (child.x + child.width, child.col + 1, parent.x, parent.col)
-        } else if parent.col < child.col {
-            (child.x, child.col, parent.x + parent.width, parent.col + 1)
-        } else {
-            (child.x, child.col, parent.x, parent.col)
-        };
-        let lane_x = |g: usize| {
-            let narrow = g == 0 || g == self.col_x.len();
-            self.gutter_x(g) + if narrow { margin_offset } else { offset }
-        };
-        let gx1 = lane_x(child_gutter);
-        if child_gutter == parent_gutter {
-            return vec![(exit_x, fk_y), (gx1, fk_y), (gx1, pk_y), (enter_x, pk_y)];
+    /// Routes are computed together, deepest children first. Each relationship
+    /// owns its complete path: neither shared trunks nor crossings are treated
+    /// as a valid shortcut. Try both ports and row gutters, not just lane offsets
+    /// in a single gutter (alternating ports cannot be untangled that way).
+    fn route_edges(&self) -> Vec<Vec<(i32, i32)>> {
+        let mut order: Vec<usize> = (0..self.edges.len()).collect();
+        order.sort_by_key(|&i| {
+            let e = &self.edges[i];
+            (
+                std::cmp::Reverse(self.cards[e.child].row),
+                self.cards[e.child].col != self.cards[e.parent].col,
+                i,
+            )
+        });
+        let mut routes: Vec<Vec<(i32, i32)>> = vec![Vec::new(); self.edges.len()];
+        for i in order {
+            let edge = &self.edges[i];
+            let child = &self.cards[edge.child];
+            let parent = &self.cards[edge.parent];
+            let mut best = None;
+            for child_right in [false, true] {
+                for parent_right in [false, true] {
+                    let cg = child.col + usize::from(child_right);
+                    let pg = parent.col + usize::from(parent_right);
+                    let start = (
+                        child.x + if child_right { child.width } else { 0 },
+                        self.port_y(i, false),
+                    );
+                    let end = (
+                        parent.x + if parent_right { parent.width } else { 0 },
+                        self.port_y(i, true),
+                    );
+                    for co in [0, -1, 1, -2, 2] {
+                        for po in [0, -1, 1, -2, 2] {
+                            let lane = |g, offset| self.gutter_x(g) + offset * ER_LANE_STEP / 2;
+                            let cx = lane(cg, co);
+                            let px = lane(pg, po);
+                            // None is a straight vertical lane; other candidates
+                            // change sides in an empty horizontal row gutter.
+                            for row in std::iter::once(None).chain(
+                                (0..=self.row_y.len())
+                                    .flat_map(|r| [0, -1, 1].map(|offset| Some((r, offset)))),
+                            ) {
+                                let mut path = vec![start, (cx, start.1)];
+                                if let Some((row, offset)) = row {
+                                    let y = self.gutter_y(row) + offset * ER_LANE_STEP;
+                                    path.extend([(cx, y), (px, y), (px, end.1)]);
+                                } else if cx == px {
+                                    path.push((px, end.1));
+                                } else {
+                                    continue;
+                                }
+                                path.push(end);
+                                path.dedup();
+                                // Reject a folded-back or self-intersecting
+                                // candidate (including a zero-length self FK).
+                                if path.windows(3).any(|p| {
+                                    (p[1].0 - p[0].0) * (p[2].0 - p[1].0)
+                                        + (p[1].1 - p[0].1) * (p[2].1 - p[1].1)
+                                        < 0
+                                }) || path.windows(2).enumerate().any(|(j, a)| {
+                                    path.windows(2)
+                                        .skip(j + 2)
+                                        .any(|b| Self::segments_conflict(a[0], a[1], b[0], b[1]))
+                                }) {
+                                    continue;
+                                }
+                                if path.windows(2).any(|s| {
+                                    self.cards
+                                        .iter()
+                                        .any(|card| Self::crosses_card(s[0], s[1], card))
+                                }) {
+                                    continue;
+                                }
+                                let conflicts = routes
+                                    .iter()
+                                    .flat_map(|p| p.windows(2))
+                                    .map(|a| {
+                                        path.windows(2)
+                                            .filter(|b| {
+                                                Self::segments_conflict(a[0], a[1], b[0], b[1])
+                                            })
+                                            .count()
+                                    })
+                                    .sum::<usize>();
+                                let length: i32 = path
+                                    .windows(2)
+                                    .map(|p| (p[0].0 - p[1].0).abs() + (p[0].1 - p[1].1).abs())
+                                    .sum();
+                                // Prefer the outside for same-column edges. If
+                                // two ports interleave, allow one short detour
+                                // around the card rather than an X in the margin.
+                                let preferred_right = child.col + 1 == self.col_x.len();
+                                let side_cost = if child.col == parent.col {
+                                    i32::from(child_right != preferred_right) * 20
+                                        + i32::from(parent_right != preferred_right) * 1000
+                                } else {
+                                    0
+                                };
+                                let score = (conflicts, length + side_cost + path.len() as i32 * 4);
+                                if best.as_ref().is_none_or(|(old, _)| score < *old) {
+                                    best = Some((score, path));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // Non-planar schemas cannot have a crossing-free embedding. Retain
+            // every FK, choosing the least-conflicting card-safe path instead.
+            routes[i] = best.expect("outer gutters provide a card-safe route").1;
         }
-        let row_gutter = if parent.row > child.row {
-            child.row + 1
+        routes
+    }
+
+    fn crosses_card(a: (i32, i32), b: (i32, i32), c: &ErCard) -> bool {
+        if a.0 == b.0 {
+            a.0 > c.x && a.0 < c.x + c.width && a.1.min(b.1) < c.y + c.height && a.1.max(b.1) > c.y
         } else {
-            child.row
+            a.1 > c.y && a.1 < c.y + c.height && a.0.min(b.0) < c.x + c.width && a.0.max(b.0) > c.x
+        }
+    }
+
+    /// Includes touching and collinear overlap, not only proper X crossings.
+    fn segments_conflict(a: (i32, i32), b: (i32, i32), c: (i32, i32), d: (i32, i32)) -> bool {
+        let overlaps =
+            |a: i32, b: i32, c: i32, d: i32| a.min(b) <= c.max(d) && c.min(d) <= a.max(b);
+        if a.0 == b.0 && c.0 == d.0 {
+            a.0 == c.0 && overlaps(a.1, b.1, c.1, d.1)
+        } else if a.1 == b.1 && c.1 == d.1 {
+            a.1 == c.1 && overlaps(a.0, b.0, c.0, d.0)
+        } else if a.0 == b.0 {
+            overlaps(a.1, b.1, c.1, c.1) && overlaps(c.0, d.0, a.0, a.0)
+        } else {
+            Self::segments_conflict(c, d, a, b)
+        }
+    }
+
+    /// Separate ports within a key's row when several FKs reference it, rather
+    /// than letting their final horizontal segments merge into a shared trunk.
+    fn port_y(&self, index: usize, parent: bool) -> i32 {
+        let endpoint = |e: &ErEdge| {
+            if parent {
+                (e.parent, e.parent_row)
+            } else {
+                (e.child, e.child_row)
+            }
         };
-        let gy = self.gutter_y(row_gutter) + margin_offset;
-        let gx2 = lane_x(parent_gutter);
-        vec![
-            (exit_x, fk_y),
-            (gx1, fk_y),
-            (gx1, gy),
-            (gx2, gy),
-            (gx2, pk_y),
-            (enter_x, pk_y),
-        ]
+        let (card, row) = endpoint(&self.edges[index]);
+        let peers: Vec<usize> = (0..self.edges.len())
+            .filter(|&i| endpoint(&self.edges[i]) == (card, row))
+            .collect();
+        let rank = peers.iter().position(|&i| i == index).unwrap() as i32;
+        let offset = if peers.len() > 1 {
+            -4 + rank * 8 / (peers.len() - 1) as i32
+        } else {
+            0
+        };
+        Self::row_center(&self.cards[card], row) + offset
     }
 }
 
@@ -3300,6 +3503,162 @@ mod tests {
     }
 
     #[test]
+    fn er_relationships_are_independent_and_uncrossed() {
+        for db in [create_sample_database(), six_table_fixture()] {
+            let layout = ErDiagramLayout::compute(&db);
+            for (i, path) in layout.routes.iter().enumerate() {
+                assert!(
+                    path.len() >= 4,
+                    "each FK has an independent orthogonal route"
+                );
+                for segment in path.windows(2) {
+                    assert!(segment[0].0 == segment[1].0 || segment[0].1 == segment[1].1);
+                    assert!(layout
+                        .cards
+                        .iter()
+                        .all(|c| !ErDiagramLayout::crosses_card(segment[0], segment[1], c)));
+                    for other in &layout.routes[i + 1..] {
+                        for b in other.windows(2) {
+                            assert!(
+                                !ErDiagramLayout::segments_conflict(
+                                    segment[0], segment[1], b[0], b[1]
+                                ),
+                                "relationships touch, cross or share a trunk: {path:?} / {other:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn er_levels_follow_foreign_keys_not_input_order() {
+        let db = six_table_fixture();
+        let layout = ErDiagramLayout::compute(&db);
+        for (name, row, col) in [
+            ("users", 0, 0),
+            ("categories", 0, 1),
+            ("orders", 1, 0),
+            ("products", 1, 1),
+            ("order_items", 2, 0),
+            ("[tricky identifiers & logs]", 2, 1),
+        ] {
+            let card = layout.cards.iter().find(|c| c.key == name).unwrap();
+            assert_eq!((card.row, card.col), (row, col), "{name}");
+        }
+        // Renaming every node leaves the graph placement unchanged.
+        let mut renamed = Database::new("renamed");
+        for (i, key) in db.table_order.iter().enumerate() {
+            let mut table = db.get_table(key).unwrap().clone();
+            table.name = format!("node_{i}");
+            for fk in &mut table.foreign_keys {
+                let parent = db
+                    .table_order
+                    .iter()
+                    .position(|name| name.eq_ignore_ascii_case(&fk.to_table))
+                    .unwrap();
+                fk.to_table = format!("node_{parent}");
+            }
+            renamed.add_table(table);
+        }
+        let other = ErDiagramLayout::compute(&renamed);
+        assert_eq!(
+            layout
+                .cards
+                .iter()
+                .map(|c| (c.row, c.col))
+                .collect::<Vec<_>>(),
+            other
+                .cards
+                .iter()
+                .map(|c| (c.row, c.col))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn er_layout_handles_tiny_wide_cyclic_and_disconnected_schemas() {
+        for count in [0, 1, 2, 9, 12] {
+            for cyclic in [false, true] {
+                let mut db = Database::new("arbitrary");
+                for i in 0..count {
+                    let mut table = TableSchema::new(
+                        format!("t{i}"),
+                        vec![
+                            ColumnDef::new("id", "INTEGER").pk(),
+                            ColumnDef::new("parent", "INTEGER"),
+                        ],
+                    );
+                    if cyclic {
+                        table = table.with_foreign_key(
+                            "parent",
+                            &format!("t{}", (i + 1) % count),
+                            "id",
+                        );
+                    }
+                    db.add_table(table);
+                }
+                let layout = ErDiagramLayout::compute(&db);
+                assert_eq!(layout.cards.len(), count);
+                assert_eq!(layout.routes.len(), db.total_foreign_keys());
+                for path in &layout.routes {
+                    assert!(!path.is_empty());
+                    for segment in path.windows(2) {
+                        assert!(layout
+                            .cards
+                            .iter()
+                            .all(|c| !ErDiagramLayout::crosses_card(segment[0], segment[1], c)));
+                    }
+                }
+                assert!(db.generate_schema_diagram_scene(None).validate().is_ok());
+            }
+        }
+    }
+
+    #[test]
+    fn er_multiple_references_have_distinct_ports_and_self_edges_are_loops() {
+        let mut db = Database::new("ports");
+        db.add_table(TableSchema::new(
+            "root",
+            vec![ColumnDef::new("id", "INTEGER").pk()],
+        ));
+        db.add_table(
+            TableSchema::new(
+                "child",
+                vec![
+                    ColumnDef::new("id", "INTEGER").pk(),
+                    ColumnDef::new("first", "INTEGER"),
+                    ColumnDef::new("second", "INTEGER"),
+                ],
+            )
+            .with_foreign_key("first", "root", "id")
+            .with_foreign_key("second", "root", "id"),
+        );
+        let layout = ErDiagramLayout::compute(&db);
+        assert_ne!(layout.routes[0].last(), layout.routes[1].last());
+        for a in layout.routes[0].windows(2) {
+            for b in layout.routes[1].windows(2) {
+                assert!(!ErDiagramLayout::segments_conflict(a[0], a[1], b[0], b[1]));
+            }
+        }
+        let mut self_db = Database::new("self");
+        self_db.add_table(
+            TableSchema::new("node", vec![ColumnDef::new("id", "INTEGER").pk()])
+                .with_foreign_key("id", "node", "id"),
+        );
+        let layout = ErDiagramLayout::compute(&self_db);
+        let path = &layout.routes[0];
+        assert!(
+            path.len() >= 6,
+            "a same-row self FK must go around the card, not double back"
+        );
+        for a in path.windows(2) {
+            assert!(!ErDiagramLayout::crosses_card(a[0], a[1], &layout.cards[0]));
+        }
+    }
+
+    #[test]
     fn er_scene_draws_every_table_and_relationship() {
         for db in [create_sample_database(), six_table_fixture()] {
             let scene = db.generate_schema_diagram_scene(None);
@@ -3385,6 +3744,23 @@ mod tests {
             })
             .collect();
         assert_eq!(widths.iter().filter(|w| **w > 1).count(), 1);
+        let layout = ErDiagramLayout::compute(&db);
+        let selected = layout.cards.iter().find(|c| c.key == "orders").unwrap();
+        assert!(scene.primitives.iter().any(|p| matches!(p,
+            CanvasPrimitive::Rect { rect, fill: None, stroke_width: 3, .. }
+                if rect.x == selected.x && rect.y == selected.y)));
+        assert!(db
+            .generate_schema_diagram_scene(None)
+            .primitives
+            .iter()
+            .all(|p| !matches!(
+                p,
+                CanvasPrimitive::Rect {
+                    fill: None,
+                    stroke_width: 3,
+                    ..
+                }
+            )));
     }
 
     #[test]
