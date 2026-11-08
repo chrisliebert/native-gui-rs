@@ -58,6 +58,27 @@ fn main() {
     let mut passed = 0;
     let mut failed = 0;
 
+    let mut chars = paint_shell_core::TextCharFilter::default();
+    chars.key_down(false);
+    check(
+        "Cocoa function keys are not text",
+        chars.committed("\u{f702}").is_empty(),
+        &mut passed,
+        &mut failed,
+    );
+    let mut protected = PaintDocument::new(8, 8).unwrap();
+    protected.begin_stroke(1, 1);
+    protected.end_stroke();
+    check(
+        "new transparent canvas requires consent",
+        !paint_shell_core::new_transparent_canvas(&mut protected, false).unwrap()
+            && protected.dirty()
+            && paint_shell_core::new_transparent_canvas(&mut protected, true).unwrap()
+            && !protected.can_undo(),
+        &mut passed,
+        &mut failed,
+    );
+
     transform_walkthrough();
     live_text_walkthrough();
     alpha_io_walkthrough();

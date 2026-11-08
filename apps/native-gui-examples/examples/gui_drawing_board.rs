@@ -754,6 +754,8 @@ fn native_main() {
         ));
     }
     let mut pending_close_token: Option<u64> = None;
+    let mut pending_new_token: Option<u64> = None;
+    let mut text_chars = paint_shell_core::TextCharFilter::default();
 
     ui.show(window).expect("show should succeed");
 
@@ -774,8 +776,22 @@ fn native_main() {
                     if item_id == transparent_item || item_id == clear_alpha_item =>
                 {
                     if item_id == transparent_item {
-                        if let Ok(fresh) = PaintDocument::new_transparent(800, 600) {
-                            doc = fresh;
+                        if pending_new_token.is_some() || pending_close_token.is_some() {
+                            continue;
+                        }
+                        if paint_shell_core::close_intent(&doc) == CloseIntent::Confirm {
+                            match ui.show_confirm_dialog(
+                                "Unsaved changes",
+                                "Create a transparent canvas and discard the unsaved changes?",
+                            ) {
+                                Ok(token) => pending_new_token = Some(token),
+                                Err(error) => {
+                                    let _ = ui
+                                        .set_text(status, &format!("New canvas blocked: {error}"));
+                                }
+                            }
+                        } else {
+                            let _ = paint_shell_core::new_transparent_canvas(&mut doc, false);
                         }
                     } else {
                         let _ = doc.clear_transparent();
@@ -1140,7 +1156,7 @@ fn native_main() {
                 UiEvent::Char { widget_id, text }
                     if widget_id == canvas && doc.text_insertion().is_active() =>
                 {
-                    let committed: String = text.chars().filter(|c| !c.is_control()).collect();
+                    let committed = text_chars.committed(&text);
                     doc.insert_text_str(&committed);
                     let _ = apply_surface(&mut ui, canvas, &doc);
                     sync_chrome(&mut ui, &doc);
@@ -1152,6 +1168,7 @@ fn native_main() {
                     shift,
                     alt: _,
                 } if widget_id == canvas => {
+                    text_chars.key_down(ctrl);
                     // Printable input comes from Char (layout/IME commit), never KeyDown.
                     // Cocoa reports control characters; GTK/Win32 use symbolic names.
                     let text_key = key.to_ascii_lowercase();
@@ -1294,8 +1311,20 @@ fn native_main() {
                         let _ = ui.set_text(status, "Open cancelled");
                     }
                 },
+                UiEvent::DialogResponse { token, confirmed }
+                    if pending_new_token == Some(token) =>
+                {
+                    pending_new_token = None;
+                    if confirmed && paint_shell_core::new_transparent_canvas(&mut doc, true).is_ok()
+                    {
+                        let _ = apply_surface(&mut ui, canvas, &doc);
+                        sync_chrome(&mut ui, &doc);
+                    }
+                }
                 UiEvent::CloseRequested { widget_id } if widget_id == window => {
-                    request_close(&mut ui, window, status, &doc, &mut pending_close_token);
+                    if pending_new_token.is_none() {
+                        request_close(&mut ui, window, status, &doc, &mut pending_close_token);
+                    }
                 }
                 UiEvent::DialogResponse { token, confirmed }
                     if pending_close_token == Some(token) =>
@@ -1308,7 +1337,9 @@ fn native_main() {
                     }
                 }
                 UiEvent::MenuItemSelected { item_id, .. } if item_id == item_exit => {
-                    request_close(&mut ui, window, status, &doc, &mut pending_close_token);
+                    if pending_new_token.is_none() {
+                        request_close(&mut ui, window, status, &doc, &mut pending_close_token);
+                    }
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
                     handle_menu(
