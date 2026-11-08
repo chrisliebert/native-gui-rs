@@ -313,21 +313,9 @@ fn job_runner_tour_covers_every_action() {
 
 #[test]
 fn job_runner_defines_and_edits_jobs() {
-    let mut ui = Ui::new(MockBackend::with_natural_sizes());
+    let mut ui = Ui::new(MockBackend::default());
     let mut app = JobRunnerApp::fresh(&mut ui).expect("fresh build");
     let ids = app.ids.expect("job runner UI IDs");
-    ui.compute_layout(ids.window, 1040.0, 680.0).expect("layout");
-    println!("window: {:?}", ui.layout_rect(ids.window));
-    println!("title_label: {:?}", ui.layout_rect(ids.title_label));
-    println!("run_btn: {:?}", ui.layout_rect(ids.run_btn));
-    println!("job_name_input: {:?}", ui.layout_rect(ids.job_name_input));
-    println!("job_command_input: {:?}", ui.layout_rect(ids.job_command_input));
-    println!("job_args_input: {:?}", ui.layout_rect(ids.job_args_input));
-    println!("new_job_btn: {:?}", ui.layout_rect(ids.new_job_btn));
-    println!("add_job_btn: {:?}", ui.layout_rect(ids.add_job_btn));
-    println!("jobs_list: {:?}", ui.layout_rect(ids.jobs_list));
-    println!("log_text_area: {:?}", ui.layout_rect(ids.log_text_area));
-    println!("status_label: {:?}", ui.layout_rect(ids.status_label));
 
     app.handle_event(
         &mut ui,
