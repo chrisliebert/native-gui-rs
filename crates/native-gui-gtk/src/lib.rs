@@ -592,6 +592,22 @@ fn new_row_content(
     cell_box.upcast()
 }
 
+/// Removes cell widgets from column size groups when a row or header is destroyed.
+fn remove_row_from_groups(content: &gtk::Widget, groups: &[gtk::SizeGroup]) {
+    if let Some(cell_box) = content.downcast_ref::<gtk::Box>() {
+        let mut child = cell_box.first_child();
+        let mut index = 0usize;
+        while let Some(candidate) = child {
+            let next = candidate.next_sibling();
+            if let Some(group) = groups.get(index) {
+                group.remove_widget(&candidate);
+            }
+            index += 1;
+            child = next;
+        }
+    }
+}
+
 /// The cell texts one row content currently renders (B-563): a single cell
 /// for the shipped label rows, one per label for columned cell boxes.
 fn row_content_cells(content: &gtk::Widget) -> Vec<String> {
@@ -686,48 +702,31 @@ fn column_header_strip(columns: &[ColumnSpec], groups: &[gtk::SizeGroup]) -> gtk
     strip
 }
 
-/// Installs the list's header function (B-563): GTK only displays row
-/// headers for a list box that has one, and it re-runs the function when
-/// rows move, so the strip stays on the first row. `update_list_headers`
-/// then re-establishes the authoritative state after every row write.
+/// Installs the list's header function (B-563): GTK displays row headers
+/// above the first row, keeping column headers aligned with row cells via
+/// column SizeGroups without leaking widgets on reorder or row moves.
 fn install_list_header_func(
     list: &gtk::ListBox,
     columns: Vec<ColumnSpec>,
     groups: Vec<gtk::SizeGroup>,
 ) {
-    list.set_header_func(move |row, _before| {
-        if row.index() == 0 && !columns.is_empty() {
-            row.set_header(Some(&column_header_strip(&columns, &groups)));
-        } else {
+    let cols = columns;
+    let grps = groups;
+    list.set_header_func(move |row, before| {
+        if before.is_none() && !cols.is_empty() {
+            if row.header().is_none() {
+                row.set_header(Some(&column_header_strip(&cols, &grps)));
+            }
+        } else if let Some(old_header) = row.header() {
+            remove_row_from_groups(&old_header, &grps);
             row.set_header(None::<&gtk::Widget>);
         }
     });
 }
 
-/// Rebuilds the column header above the first row (B-563). Headers are
-/// managed explicitly after every row write so splicing rows cannot leave
-/// one behind on the wrong row.
-fn update_list_headers(list: &gtk::ListBox, columns: &[ColumnSpec], groups: &[gtk::SizeGroup]) {
-    let header = if columns.is_empty() {
-        None
-    } else {
-        Some(column_header_strip(columns, groups))
-    };
-
-    let mut row = list.first_child();
-    let mut index = 0usize;
-    while let Some(child) = row {
-        row = child.next_sibling();
-        let Some(list_row) = child.downcast_ref::<gtk::ListBoxRow>() else {
-            continue;
-        };
-        if index == 0 {
-            list_row.set_header(header.as_ref());
-        } else if list_row.header().is_some() {
-            list_row.set_header(None::<&gtk::Widget>);
-        }
-        index += 1;
-    }
+/// Rebuilds or invalidates column headers (B-563) after row mutations.
+fn update_list_headers(list: &gtk::ListBox, _columns: &[ColumnSpec], _groups: &[gtk::SizeGroup]) {
+    list.invalidate_headers();
 }
 
 fn set_data_list_widget_items(
@@ -784,6 +783,7 @@ fn splice_list_rows(
         let Some(current) = row else { break };
         if let Some(content) = current.child() {
             if !update_row_cells_in_place(&content, &rows[prefix + offset]) {
+                remove_row_from_groups(&content, groups);
                 let replacement = new_row_content(&rows[prefix + offset], columns, groups, drop);
                 current.set_child(Some(&replacement));
             }
@@ -806,6 +806,13 @@ fn splice_list_rows(
         // following rows down, so the same index serves every removal.
         for _ in 0..(old_middle - new_middle) {
             if let Some(surplus) = list.row_at_index((prefix + reused) as i32) {
+                if let Some(header) = surplus.header() {
+                    remove_row_from_groups(&header, groups);
+                }
+                if let Some(content) = surplus.child() {
+                    remove_row_from_groups(&content, groups);
+                }
+                surplus.set_header(None::<&gtk::Widget>);
                 list.remove(&surplus);
             }
         }
@@ -846,6 +853,7 @@ fn apply_row_ops_to_list_box(
                             row.cells.as_slice()
                         };
                         if !update_row_cells_in_place(&content, cells) {
+                            remove_row_from_groups(&content, groups);
                             let replacement = new_row_content(cells, columns, groups, drop);
                             list_row.set_child(Some(&replacement));
                         }
@@ -854,6 +862,12 @@ fn apply_row_ops_to_list_box(
             }
             RowOp::Remove { index, .. } => {
                 if let Some(list_row) = list.row_at_index(*index as i32) {
+                    if let Some(header) = list_row.header() {
+                        remove_row_from_groups(&header, groups);
+                    }
+                    if let Some(content) = list_row.child() {
+                        remove_row_from_groups(&content, groups);
+                    }
                     list.remove(&list_row);
                 }
             }
