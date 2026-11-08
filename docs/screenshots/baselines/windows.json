@@ -58,10 +58,10 @@
       "width": 882
     },
     "apps/gui_job_runner.png": {
-      "height": 768,
-      "mean_gray": 242.7,
-      "phash": "7bb8ac300b99f4a5",
-      "sha256": "314f52482259916b5c62a375480bd0a2af0bc7383a9334bb36ea89e3ed0644cf",
+      "height": 744,
+      "mean_gray": 246.5,
+      "phash": "b6d65b5849c734a1",
+      "sha256": "64ed3d5ba8e30b0c294ea001644d259c04e8ea8740720ced2359353df1e9e298",
       "width": 1042
     },
     "apps/gui_log_viewer.png": {
@@ -170,10 +170,10 @@
       "width": 662
     },
     "widgets/gui_calendar_planner.png": {
-      "height": 548,
-      "mean_gray": 246.4,
-      "phash": "045877fe7bf83021",
-      "sha256": "5bd799e01d472ef896b8a31508a62b089d975c54f8b12b6f96c691eba61eda89",
+      "height": 524,
+      "mean_gray": 248.8,
+      "phash": "465e7ffb9be08001",
+      "sha256": "a8468d8e0ec5c65f446a0d96dbf8312c1db74bf8c33a0500fd41fb25ceffe219",
       "width": 642
     },
     "widgets/gui_declarative_demo.png": {
@@ -527,7 +527,7 @@
       "width": 422
     }
   },
-  "generated": "2026-11-07T23:16:35Z",
+  "generated": "2026-11-08T02:18:38Z",
   "generator": "scripts/visual_regression.py",
   "lane": "windows",
   "schema": "native-gui-visual-baselines/1",
