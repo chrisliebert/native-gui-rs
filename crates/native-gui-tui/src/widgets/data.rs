@@ -87,6 +87,15 @@ pub(crate) fn draw_tree_view(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
     for item in &spec.tree_items {
         rows.extend(item.indented_rows());
     }
+    if rows.is_empty() {
+        if let Some(ref text) = spec.text {
+            for line in text.lines() {
+                if !line.is_empty() {
+                    rows.push(line.to_owned());
+                }
+            }
+        }
+    }
     let selected = selected_rows(spec);
     draw_rows(painter, spec, rect, &rows, &selected);
 }
