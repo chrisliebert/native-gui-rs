@@ -2311,4 +2311,87 @@ mod tests {
             Err(GuiError::WidgetNotFound(99))
         );
     }
+
+    #[test]
+    fn test_gallery_058_diagnostics() {
+        // 1. ComboBox
+        let mut ui = Ui::new(TuiBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        let combo = ui.create(WidgetKind::ComboBox, Some("Option A|Option B|Option C")).unwrap();
+        ui.attach(window, container).unwrap();
+        ui.attach(container, combo).unwrap();
+        ui.set_selected_index(combo, 0).unwrap();
+        ui.set_layout_root(window).unwrap();
+        ui.show(window).unwrap();
+        #[cfg(feature = "e2e")]
+        {
+            let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
+            e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
+        }
+        let grid = ui.backend_mut().render();
+        println!("--- COMBO BOX ---\n{}", grid.text());
+
+        // 2. TreeView
+        let mut ui = Ui::new(TuiBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        let tree = ui.create(WidgetKind::TreeView, Some("Root\n  Child A\n  Child B")).unwrap();
+        ui.attach(window, container).unwrap();
+        ui.attach(container, tree).unwrap();
+        ui.set_layout_root(window).unwrap();
+        ui.show(window).unwrap();
+        #[cfg(feature = "e2e")]
+        {
+            let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
+            e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
+        }
+        let grid = ui.backend_mut().render();
+        println!("--- TREE VIEW ---\n{}", grid.text());
+
+        // 3. Tabs
+        let mut ui = Ui::new(TuiBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Tabs Window")).unwrap();
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        let tabs = ui.create(WidgetKind::Tabs, None).unwrap();
+        let tab_one = ui.create(WidgetKind::Label, Some("Tab one content")).unwrap();
+        let tab_two = ui.create(WidgetKind::Label, Some("Tab two content")).unwrap();
+        ui.attach(window, container).unwrap();
+        ui.attach(container, tabs).unwrap();
+        ui.attach(tabs, tab_one).unwrap();
+        ui.attach(tabs, tab_two).unwrap();
+        ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()]).unwrap();
+        ui.set_selected_index(tabs, 0).unwrap();
+        ui.set_min_size(tabs, 480, 240).unwrap();
+        ui.set_flex_grow(tabs, 1.0).unwrap();
+        ui.set_layout_root(window).unwrap();
+        ui.set_size(window, 520, 300).unwrap();
+        ui.show(window).unwrap();
+        #[cfg(feature = "e2e")]
+        {
+            let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
+            e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
+        }
+        let grid = ui.backend_mut().render();
+        println!("--- TABS ---\n{}", grid.text());
+
+        // 4. GroupBox
+        let mut ui = Ui::new(TuiBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        let group_box = ui.create(WidgetKind::GroupBox, Some("Settings")).unwrap();
+        let checkbox = ui.create(WidgetKind::Checkbox, Some("Enable feature")).unwrap();
+        ui.attach(window, container).unwrap();
+        ui.attach(container, group_box).unwrap();
+        ui.attach(group_box, checkbox).unwrap();
+        ui.set_layout_root(window).unwrap();
+        ui.show(window).unwrap();
+        #[cfg(feature = "e2e")]
+        {
+            let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
+            e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
+        }
+        let grid = ui.backend_mut().render();
+        println!("--- GROUP BOX ---\n{}", grid.text());
+    }
 }
