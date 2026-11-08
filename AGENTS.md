@@ -79,4 +79,8 @@
 - Preserve public APIs unless the user asks to break them.
 - Prefer typed APIs where the stack supports them.
 
+## MCP server configuration (.vscode/mcp.json)
+- Keep `.vscode/mcp.json` strictly host-portable: use bare executable names (`cargo`, `rust-analyzer-mcp`) without host paths (`C:/`, `/home/`, `/Users/`) or `.exe` extensions.
+- Verify or install MCP prerequisites on any PC with `python scripts/setup_mcp.py` (`--install` to install missing components).
+
 See `.xgrok/BEST_PRACTICES.md` and `.xgrok/SECURITY.md`.

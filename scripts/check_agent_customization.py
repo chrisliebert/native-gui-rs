@@ -40,6 +40,7 @@ from pathlib import Path
 AGENTS_DIR = Path(".github") / "agents"
 INSTRUCTIONS_DIR = Path(".github") / "instructions"
 AGENTS_MD = Path("AGENTS.md")
+MCP_JSON = Path(".vscode") / "mcp.json"
 
 # Built-in tool aliases (agent-customization reference) plus the editor tool
 # ids this workspace already uses.
@@ -203,6 +204,60 @@ def instruction_issues(path: Path) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def mcp_issues(path: Path) -> tuple[list[str], list[str]]:
+    """Validate that .vscode/mcp.json is portable across all platforms and hosts."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    label = path.as_posix()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return [f"{label}: malformed JSON: {exc}"], warnings
+
+    servers = data.get("servers")
+    if not isinstance(servers, dict) or not servers:
+        return [f"{label}: missing or empty 'servers' dictionary"], warnings
+
+    for name, cfg in servers.items():
+        if not isinstance(cfg, dict):
+            errors.append(f"{label}: server {name!r} configuration is not an object")
+            continue
+        cmd = cfg.get("command")
+        if not isinstance(cmd, str) or not cmd.strip():
+            errors.append(f"{label}: server {name!r} missing valid string 'command'")
+            continue
+
+        # Reject host-specific Windows drive letters (e.g. C:/...)
+        if len(cmd) > 1 and cmd[1] == ":" and cmd[0].isalpha():
+            errors.append(
+                f"{label}: server {name!r} has hardcoded Windows drive path {cmd!r} "
+                "(use portable bare executable name resolved through PATH)"
+            )
+
+        # Reject hardcoded user home directories (/home/..., /Users/..., \\Users\\...)
+        if cmd.startswith(("/home/", "/Users/")) or "\\Users\\" in cmd or "/Users/" in cmd:
+            errors.append(
+                f"{label}: server {name!r} has hardcoded user home directory {cmd!r} "
+                "(use portable bare executable name resolved through PATH)"
+            )
+
+        # Reject hardcoded .exe extension in command for cross-platform portability
+        if cmd.lower().endswith(".exe"):
+            errors.append(
+                f"{label}: server {name!r} has hardcoded '.exe' extension {cmd!r} "
+                "(use bare executable name without .exe)"
+            )
+
+        # Reject unexpanded ${userHome}
+        if "${userHome}" in cmd:
+            errors.append(
+                f"{label}: server {name!r} uses ${{userHome}} in command {cmd!r} "
+                "(unsupported by editor process spawner on Windows)"
+            )
+
+    return errors, warnings
+
+
 def collect_issues(root: Path) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -233,6 +288,13 @@ def collect_issues(root: Path) -> tuple[list[str], list[str]]:
         file_errors, file_warnings = instruction_issues(path)
         errors.extend(file_errors)
         warnings.extend(file_warnings)
+
+    mcp_file = root / MCP_JSON
+    if mcp_file.is_file():
+        file_errors, file_warnings = mcp_issues(mcp_file)
+        errors.extend(file_errors)
+        warnings.extend(file_warnings)
+
     return errors, warnings
 
 
@@ -262,15 +324,21 @@ def self_test() -> int:
             print(f"self-test failed: clean fixture reported {errors} {warnings}", file=sys.stderr)
             return 1
 
-        # Blank description, malformed tools, absolute link, duplicate name.
+        # Blank description, malformed tools, absolute link, duplicate name, non-portable MCP.
         (agents / "bad.agent.md").write_text(BAD_AGENT, encoding="utf-8")
         (agents / "dup.agent.md").write_text(GOOD_AGENT, encoding="utf-8")
         (root / AGENTS_MD).write_text(
             "# Agents\n\n- [x](file:///Users/someone/repo/README.md)\n", encoding="utf-8"
         )
+        vscode_dir = root / ".vscode"
+        vscode_dir.mkdir(parents=True, exist_ok=True)
+        (vscode_dir / "mcp.json").write_text(
+            json.dumps({"servers": {"test": {"command": "C:/Users/cbert/.cargo/bin/test.exe"}}}),
+            encoding="utf-8",
+        )
         errors, warnings = collect_issues(root)
         joined = " | ".join(errors)
-        for expected in ("description", "malformed 'tools'", "file:///", "duplicate agent name"):
+        for expected in ("description", "malformed 'tools'", "file:///", "duplicate agent name", "hardcoded Windows drive path"):
             if expected not in joined:
                 print(f"self-test failed: {expected!r} not detected in {errors}", file=sys.stderr)
                 return 1
