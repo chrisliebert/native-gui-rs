@@ -1936,7 +1936,17 @@ impl Backend for WebBackend {
                 let style = html_el.style();
                 let _ = style.set_property("box-sizing", "border-box");
                 let _ = style.set_property("overflow-y", "auto");
-                for item in &spec.data_list_items {
+                let items: Vec<String> = if !spec.data_list_items.is_empty() {
+                    spec.data_list_items.clone()
+                } else if let Some(ref text) = spec.text {
+                    text.split('|')
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                for item in &items {
                     let opt = document.create_element("option").map_err(|e| {
                         GuiError::Backend(format!("create_element option failed: {:?}", e))
                     })?;
@@ -1944,8 +1954,7 @@ impl Backend for WebBackend {
                     opt.set_text_content(Some(item));
                     let _ = html_el.append_child(&opt);
                 }
-                self.list_items
-                    .insert(spec.id, spec.data_list_items.clone());
+                self.list_items.insert(spec.id, items);
                 if let Ok(select) = html_el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
                     if let Some(idx) = spec.selected_index {
                         select.set_selected_index(idx as i32);
@@ -3145,6 +3154,27 @@ impl Backend for WebBackend {
                 return Err(GuiError::UnsupportedWidget("set_data_list_items"));
             }
         }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = _el {
+            if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+                select.set_inner_html("");
+                if let Ok(document) = Self::document() {
+                    for item in items {
+                        if let Ok(opt) = document.create_element("option") {
+                            let _ = opt.set_attribute("value", item);
+                            opt.set_text_content(Some(item));
+                            let _ = select.append_child(&opt);
+                        }
+                    }
+                }
+            }
+        }
+        self.list_items.insert(widget_id, items.to_vec());
+        Ok(())
+    }
+
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let _el = self.element_or_test_guard(widget_id)?;
         #[cfg(target_arch = "wasm32")]
         if let Some(el) = _el {
             if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
