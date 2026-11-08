@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-08T03:17:14.094140+00:00",
+  "last_updated": "2026-11-08T03:17:56.078268+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1033,7 +1033,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_preferences.png",
-          "size_bytes": 17184
+          "size_bytes": 17537
         },
         "web": {
           "status": "captured",
