@@ -2,7 +2,7 @@
 
 This atlas is generated from the primary and action-state screenshot catalogs: [`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json) and [`docs/screenshots/showcase.json`](../../docs/screenshots/showcase.json). Each comparison row uses the same example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; cells without an image are labeled Pending Capture or Unsupported.
 
-**Example-matrix snapshot:** 2026-11-08 · 76 examples · 367 captured screenshots (Windows 73/76, macOS 73/76, Linux 75/76, Web 74/76, TUI 72/76).
+**Example-matrix snapshot:** 2026-11-08 · 76 examples · 369 captured screenshots (Windows 75/76, macOS 73/76, Linux 75/76, Web 74/76, TUI 72/76).
 
 **Action showcases:** 36 states across 2 applications · 38 captured PNGs (Windows 2, macOS 36, Linux 0, Web 0, TUI 0).
 
@@ -256,7 +256,7 @@ The screenshot verification scripts check catalog references and image files. Th
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| *Pending capture* | *In-Development* | [![Multi Select Dropdown screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_multi_select_dropdown.png)](../../docs/screenshots/linux/widgets/gui_multi_select_dropdown.png)<br><sub>GTK4 Adwaita</sub> | *In-Development* | *In-Development* |
+| [![Multi Select Dropdown screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_multi_select_dropdown.png)](../../docs/screenshots/windows/widgets/gui_multi_select_dropdown.png)<br><sub>Win32 Native</sub> | *In-Development* | [![Multi Select Dropdown screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_multi_select_dropdown.png)](../../docs/screenshots/linux/widgets/gui_multi_select_dropdown.png)<br><sub>GTK4 Adwaita</sub> | *In-Development* | *In-Development* |
 
 *Figure G.31: Multi Select Dropdown (`gui_multi_select_dropdown`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
@@ -506,7 +506,7 @@ The screenshot verification scripts check catalog references and image files. Th
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| *Pending capture* | *In-Development* | [![Multi Select screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_multi_select.png)](../../docs/screenshots/linux/widgets/gui_widget_multi_select.png)<br><sub>GTK4 Adwaita</sub> | *In-Development* | [![Multi Select screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_multi_select.png)](../../docs/screenshots/tui/widgets/gui_widget_multi_select.png)<br><sub>Terminal Grid</sub> |
+| [![Multi Select screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_multi_select.png)](../../docs/screenshots/windows/widgets/gui_widget_multi_select.png)<br><sub>Win32 Native</sub> | *In-Development* | [![Multi Select screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_multi_select.png)](../../docs/screenshots/linux/widgets/gui_widget_multi_select.png)<br><sub>GTK4 Adwaita</sub> | *In-Development* | [![Multi Select screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_multi_select.png)](../../docs/screenshots/tui/widgets/gui_widget_multi_select.png)<br><sub>Terminal Grid</sub> |
 
 *Figure G.62: Multi Select (`gui_widget_multi_select`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 

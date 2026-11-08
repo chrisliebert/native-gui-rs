@@ -448,6 +448,7 @@ $WidgetExamples = @(
     'gui_widget_color_dialog',
     'gui_widget_font_dialog',
     'gui_dialog_confirm',
+    'gui_widget_multi_select',
     'gui_widget_background_colors',
     'gui_widget_theme',
     'gui_widget_vulkan_canvas'
@@ -493,7 +494,8 @@ $DemoExamples = @(
     'gui_socket_chat',
     'gui_spreadsheet',
     'gui_form_validation',
-    'gui_multi_state_tabs'
+    'gui_multi_state_tabs',
+    'gui_multi_select_dropdown'
 )
 
 $RootDir = Split-Path -Parent $PSScriptRoot
