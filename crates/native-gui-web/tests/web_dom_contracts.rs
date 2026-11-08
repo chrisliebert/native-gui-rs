@@ -1420,6 +1420,41 @@ fn test_wasm_data_grid_completion_and_theme_setters_render() {
     backend.remove(label).expect("remove label");
 }
 
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen_test]
+fn test_wasm_browser_combo_box_and_group_box_content() {
+    let mut backend = WebBackend::new();
+
+    // ComboBox created with pipe-separated text parses options
+    let combo = WidgetId(980);
+    let mut spec = WidgetSpec::new(combo, WidgetKind::ComboBox);
+    spec.text = Some("Alpha|Beta|Gamma".to_owned());
+    assert!(backend.create_widget(&spec).is_ok());
+    let el = backend.element(combo).cloned().expect("combo element");
+    assert_eq!(el.tag_name().to_lowercase(), "select");
+    let options = el.query_selector_all("option").expect("options");
+    assert_eq!(options.length(), 3);
+    assert_eq!(
+        backend.list_items(combo),
+        Some(&["Alpha".to_string(), "Beta".to_string(), "Gamma".to_string()][..])
+    );
+
+    // GroupBox renders legend element with title text
+    let group = WidgetId(981);
+    let mut group_spec = WidgetSpec::new(group, WidgetKind::GroupBox);
+    group_spec.text = Some("Settings Group".to_owned());
+    assert!(backend.create_widget(&group_spec).is_ok());
+    let group_el = backend.element(group).cloned().expect("group element");
+    let legend = group_el
+        .query_selector("legend")
+        .expect("query legend")
+        .expect("legend element exists");
+    assert_eq!(legend.text_content().unwrap(), "Settings Group");
+
+    backend.remove(combo).expect("remove combo");
+    backend.remove(group).expect("remove group");
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn test_host_checkbox_and_radio_button_contracts() {
@@ -1576,4 +1611,37 @@ fn test_host_radio_button_container_scoping_and_removal() {
     assert!(backend.remove(ra2).is_ok());
     assert_eq!(backend.radio_group(ra2), None);
     assert_eq!(backend.radio_group_members("ng-radio-group-840"), None);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn test_host_combo_box_and_group_box_contracts() {
+    let mut backend = WebBackend::new();
+
+    let combo = WidgetId(850);
+    backend.register_test_widget(combo, WidgetKind::ComboBox);
+
+    // Dynamic set_combo_box_items updates list
+    assert!(backend
+        .set_combo_box_items(combo, &["X".to_string(), "Y".to_string()])
+        .is_ok());
+    assert_eq!(
+        backend.list_items(combo),
+        Some(&["X".to_string(), "Y".to_string()][..])
+    );
+
+    // GroupBox maintains container config and label
+    let group = WidgetId(851);
+    backend.register_test_widget(group, WidgetKind::GroupBox);
+    assert!(backend.set_text(group, "Settings").is_ok());
+    assert_eq!(backend.widget_text(group), Some("Settings"));
+
+    let check = WidgetId(852);
+    backend.register_test_widget(check, WidgetKind::Checkbox);
+    assert!(backend.set_text(check, "Enable feature").is_ok());
+    assert_eq!(backend.widget_text(check), Some("Enable feature"));
+
+    assert!(backend.remove(combo).is_ok());
+    assert!(backend.remove(group).is_ok());
+    assert!(backend.remove(check).is_ok());
 }

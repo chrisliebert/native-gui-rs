@@ -2329,11 +2329,7 @@ mod tests {
         ui.set_selected_index(combo, 0).unwrap();
         ui.set_layout_root(window).unwrap();
         ui.show(window).unwrap();
-        #[cfg(feature = "e2e")]
-        {
-            let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
-            e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
-        }
+        ui.compute_layout_if_dirty();
         let text = ui.backend_mut().render().text();
         assert!(text.contains("[ Option A v ] (3 items)"), "ComboBox text must show Option A: {text}");
 
@@ -2346,11 +2342,7 @@ mod tests {
         ui.attach(container, tree).unwrap();
         ui.set_layout_root(window).unwrap();
         ui.show(window).unwrap();
-        #[cfg(feature = "e2e")]
-        {
-            let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
-            e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
-        }
+        ui.compute_layout_if_dirty();
         let text = ui.backend_mut().render().text();
         assert!(text.contains("Root"), "TreeView must contain Root: {text}");
         assert!(text.contains("Child A"), "TreeView must contain Child A: {text}");
@@ -2374,11 +2366,7 @@ mod tests {
         ui.set_layout_root(window).unwrap();
         ui.set_size(window, 520, 300).unwrap();
         ui.show(window).unwrap();
-        #[cfg(feature = "e2e")]
-        {
-            let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
-            e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
-        }
+        ui.compute_layout_if_dirty();
         let text = ui.backend_mut().render().text();
         assert!(text.contains("Tab one content"), "Tabs must contain active tab one content: {text}");
         assert!(!text.contains("Tab two content"), "Tabs must NOT contain inactive tab two content: {text}");
@@ -2394,11 +2382,7 @@ mod tests {
         ui.attach(group_box, checkbox).unwrap();
         ui.set_layout_root(window).unwrap();
         ui.show(window).unwrap();
-        #[cfg(feature = "e2e")]
-        {
-            let mut handler = |_ui: &mut Ui<TuiBackend>, _event: native_gui_core::UiEvent| Ok(native_gui_core::LoopFlow::Continue);
-            e2e::settle(&mut ui, &mut handler, e2e::SettleBudget::default()).unwrap();
-        }
+        ui.compute_layout_if_dirty();
         let text = ui.backend_mut().render().text();
         assert!(text.contains("Settings"), "GroupBox must contain Settings: {text}");
         assert!(text.contains("[ ] Enable feature"), "GroupBox must contain checkbox label: {text}");
