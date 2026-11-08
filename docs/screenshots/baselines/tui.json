@@ -45,9 +45,9 @@
     },
     "apps/gui_file_manager.png": {
       "height": 384,
-      "mean_gray": 26.0,
-      "phash": "39e9a3f119e1c307",
-      "sha256": "70b82530e681c53fb91342334caaa17b2166ab8f2b9ea3d35fe06aeea7ecde79",
+      "mean_gray": 26.3,
+      "phash": "23e1ed8d99670713",
+      "sha256": "9e4d141a5ae2f93161aa09e71ab7c122edf7cc2e3c7ad7922b7644e02f2b17cc",
       "width": 640
     },
     "apps/gui_http_inspector.png": {
@@ -416,9 +416,9 @@
     },
     "widgets/gui_widget_multi_select.png": {
       "height": 384,
-      "mean_gray": 19.4,
-      "phash": "3333333333333333",
-      "sha256": "2f9517f4051301eb243c1fe0815e0cd436dcdeb645c831874b5bf28807c45c0e",
+      "mean_gray": 20.9,
+      "phash": "a3e1a32313171f1f",
+      "sha256": "3138085224dab5c6e1a0b9ac0be715b8e8a830ed338b4b2ef320dea2b0cf6588",
       "width": 640
     },
     "widgets/gui_widget_progress_bar.png": {
@@ -506,7 +506,7 @@
       "width": 640
     }
   },
-  "generated": "2026-11-08T01:36:55Z",
+  "generated": "2026-11-08T03:46:50Z",
   "generator": "scripts/visual_regression.py",
   "lane": "tui",
   "schema": "native-gui-visual-baselines/1",
