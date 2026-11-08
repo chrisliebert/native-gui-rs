@@ -170,5 +170,49 @@ class CollectionTests(unittest.TestCase):
             self.assertTrue(any("duplicate agent name" in error for error in errors), errors)
 
 
+class McpTests(unittest.TestCase):
+    def test_portable_mcp_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write(
+                Path(tmp),
+                ".vscode/mcp.json",
+                '{"servers": {"native-gui": {"command": "cargo", "args": ["run", "-p", "native-gui-mcp"]}, "rustAnalyzer": {"command": "rust-analyzer-mcp"}}}',
+            )
+            errors, warnings = check_agent_customization.mcp_issues(path)
+            self.assertEqual(errors, [])
+            self.assertEqual(warnings, [])
+
+    def test_windows_drive_path_is_an_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write(
+                Path(tmp),
+                ".vscode/mcp.json",
+                '{"servers": {"test": {"command": "C:/Users/cbert/.cargo/bin/test.exe"}}}',
+            )
+            errors, _ = check_agent_customization.mcp_issues(path)
+            self.assertTrue(any("hardcoded Windows drive path" in err for err in errors), errors)
+            self.assertTrue(any("hardcoded '.exe'" in err for err in errors), errors)
+
+    def test_home_path_is_an_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write(
+                Path(tmp),
+                ".vscode/mcp.json",
+                '{"servers": {"test": {"command": "/home/chris/.cargo/bin/test"}}}',
+            )
+            errors, _ = check_agent_customization.mcp_issues(path)
+            self.assertTrue(any("hardcoded user home directory" in err for err in errors), errors)
+
+    def test_user_home_variable_is_an_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write(
+                Path(tmp),
+                ".vscode/mcp.json",
+                '{"servers": {"test": {"command": "${userHome}/.cargo/bin/test"}}}',
+            )
+            errors, _ = check_agent_customization.mcp_issues(path)
+            self.assertTrue(any("${userHome}" in err for err in errors), errors)
+
+
 if __name__ == "__main__":
     unittest.main()
