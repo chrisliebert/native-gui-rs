@@ -303,6 +303,37 @@ fn perform_save_as<B: Backend>(
     }
 }
 
+/// Opens `path` as the document through the shared load path (File > Open
+/// and image drops): on success the canvas is resized and repainted; a
+/// decode failure keeps the current document and reports in the status bar.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn open_document<B: Backend>(
+    ui: &mut Ui<B>,
+    canvas: WidgetId,
+    status: WidgetId,
+    doc: &mut PaintDocument,
+    path: &Path,
+) -> bool {
+    match PaintDocument::open(path) {
+        Ok(loaded) => {
+            *doc = loaded;
+            let _ = ui.set_min_size(canvas, doc.width() as i32, doc.height() as i32);
+            let _ = apply_surface(ui, canvas, doc);
+            true
+        }
+        Err(error) => {
+            let _ = ui.set_text(status, &format!("Open failed: {error}"));
+            false
+        }
+    }
+}
+
 /// Publishes the document's pixels as the canvas surface.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -691,6 +722,20 @@ fn native_main() {
         ));
     }
     let mut pending_close_token: Option<u64> = None;
+    // A dropped image waiting on the unsaved-changes confirmation.
+    let mut pending_drop_open: Option<(u64, std::path::PathBuf)> = None;
+
+    // Drop an image file (Explorer/Finder/Nautilus) onto the window or the
+    // canvas to open it. Lanes without shell file drops refuse with a typed
+    // error; the app keeps working through File > Open.
+    for target in [window, canvas] {
+        if let Err(error) = ui.set_file_drop_target(target, true) {
+            platform_backend::report_degraded(format!(
+                "[gui_paint] image drops unavailable ({error}); use File > Open"
+            ));
+            break;
+        }
+    }
 
     ui.show(window).expect("show should succeed");
 
@@ -940,21 +985,9 @@ fn native_main() {
                     ..
                 } if widget_id == open_chooser => match selected {
                     Some(path) => {
-                        match PaintDocument::open(Path::new(&path)) {
-                            Ok(loaded) => {
-                                doc = loaded;
-                                let _ = ui.set_min_size(
-                                    canvas,
-                                    doc.width() as i32,
-                                    doc.height() as i32,
-                                );
-                                let _ = apply_surface(&mut ui, canvas, &doc);
-                            }
-                            Err(error) => {
-                                let _ = ui.set_text(status, &format!("Open failed: {error}"));
-                            }
+                        if open_document(&mut ui, canvas, status, &mut doc, Path::new(&path)) {
+                            sync_chrome(&mut ui, &doc);
                         }
-                        sync_chrome(&mut ui, &doc);
                     }
                     // Chooser cancel must be visible and leave the document
                     // untouched (B-249 status feedback).
@@ -964,6 +997,46 @@ fn native_main() {
                 },
                 UiEvent::CloseRequested { widget_id } if widget_id == window => {
                     request_close(&mut ui, window, status, &doc, &mut pending_close_token);
+                }
+                UiEvent::FilesDropped { paths, .. } => {
+                    if handle_drop(
+                        &mut ui,
+                        canvas,
+                        status,
+                        &mut doc,
+                        &paths,
+                        pending_close_token.is_some(),
+                        &mut pending_drop_open,
+                    ) {
+                        sync_chrome(&mut ui, &doc);
+                    }
+                }
+                UiEvent::UrlsDropped { urls, .. } => {
+                    // Only file URLs can open; web links get the notice.
+                    if handle_drop(
+                        &mut ui,
+                        canvas,
+                        status,
+                        &mut doc,
+                        &urls,
+                        pending_close_token.is_some(),
+                        &mut pending_drop_open,
+                    ) {
+                        sync_chrome(&mut ui, &doc);
+                    }
+                }
+                UiEvent::DialogResponse { token, confirmed }
+                    if pending_drop_open.as_ref().map(|(pending, _)| *pending) == Some(token) =>
+                {
+                    if let Some((_, path)) = pending_drop_open.take() {
+                        if confirmed {
+                            if open_document(&mut ui, canvas, status, &mut doc, &path) {
+                                sync_chrome(&mut ui, &doc);
+                            }
+                        } else {
+                            let _ = ui.set_text(status, "Open cancelled; unsaved changes kept");
+                        }
+                    }
                 }
                 UiEvent::DialogResponse { token, confirmed }
                     if pending_close_token == Some(token) =>
@@ -1145,6 +1218,64 @@ fn seed_representative_artwork(doc: &mut PaintDocument) {
     doc.set_brush_size(3);
     doc.set_primary([0, 0, 0, 255]);
     doc.set_shape_filled(false);
+}
+
+/// Handles an image drop: unsupported drops get a status notice, a clean
+/// document opens the first supported image directly, and a dirty one asks
+/// first through the same unsaved-changes confirmation as closing (the
+/// open waits in `pending` for the `DialogResponse`). Returns whether a
+/// document was opened, so the caller refreshes the chrome only then and
+/// status notices stay visible.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[allow(clippy::too_many_arguments)]
+fn handle_drop<B: Backend>(
+    ui: &mut Ui<B>,
+    canvas: WidgetId,
+    status: WidgetId,
+    doc: &mut PaintDocument,
+    entries: &[String],
+    close_pending: bool,
+    pending: &mut Option<(u64, std::path::PathBuf)>,
+) -> bool {
+    let path = match paint_shell_core::drop_open_choice(entries) {
+        paint_shell_core::DropOpen::Unsupported(message) => {
+            let _ = ui.set_text(status, &message);
+            return false;
+        }
+        paint_shell_core::DropOpen::Open(path) => path,
+    };
+    if close_pending || pending.is_some() {
+        let _ = ui.set_text(
+            status,
+            "Answer the open prompt before dropping another image",
+        );
+        return false;
+    }
+    match paint_shell_core::close_intent(doc) {
+        CloseIntent::Close => open_document(ui, canvas, status, doc, &path),
+        CloseIntent::Confirm => {
+            match ui.show_confirm_dialog(
+                "Unsaved changes",
+                &paint_shell_core::discard_for_open_message(&path),
+            ) {
+                Ok(token) => {
+                    *pending = Some((token, path));
+                    let _ = ui.set_text(status, "Unsaved changes: confirm to open the image");
+                }
+                Err(error) => {
+                    // Never discard silently: without a prompt the drop is refused.
+                    let _ = ui.set_text(status, &format!("Open blocked: {error}"));
+                }
+            }
+            false
+        }
+    }
 }
 
 /// Closes the window, consulting the close guard (PA-105): clean
