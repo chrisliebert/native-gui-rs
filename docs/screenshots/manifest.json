@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-08T03:33:24.195085+00:00",
+  "last_updated": "2026-11-08T03:43:11.227317+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1582,7 +1582,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_combo_box.png",
-          "size_bytes": 6446
+          "size_bytes": 6186
         },
         "tui": {
           "status": "captured",
@@ -1888,7 +1888,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_group_box.png",
-          "size_bytes": 8196
+          "size_bytes": 7213
         },
         "tui": {
           "status": "captured",

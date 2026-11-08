@@ -1,0 +1,106 @@
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { spawn } from "node:child_process";
+
+const CHROME_PATH = "C:\\Users\\cbert\\AppData\\Local\\ms-playwright\\chromium-1254\\chrome-win64\\chrome.exe";
+const STAGE_DIR = path.resolve("target/web-stage");
+const DEBUG_PORT = 9225;
+
+const mimeTypes = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".mjs": "text/javascript",
+  ".wasm": "application/wasm",
+  ".css": "text/css",
+};
+
+const server = http.createServer((req, res) => {
+  const urlPath = req.url.split("?")[0];
+  const filePath = path.join(STAGE_DIR, urlPath === "/" ? "index.html" : urlPath);
+  if (!fs.existsSync(filePath)) {
+    res.writeHead(404);
+    res.end("Not found");
+    return;
+  }
+  const ext = path.extname(filePath);
+  const mime = mimeTypes[ext] || "application/octet-stream";
+  res.writeHead(200, { "Content-Type": mime });
+  fs.createReadStream(filePath).pipe(res);
+});
+
+server.listen(0, "127.0.0.1", async () => {
+  const PORT = server.address().port;
+  console.log(`Server listening on http://127.0.0.1:${PORT}`);
+  const chrome = spawn(CHROME_PATH, [
+    "--headless=new",
+    `--remote-debugging-port=${DEBUG_PORT}`,
+    "--disable-gpu",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "about:blank",
+  ]);
+
+  await new Promise((r) => setTimeout(r, 1500));
+
+  async function capture(example) {
+    const pageUrl = `http://127.0.0.1:${PORT}/index.html?mode=bare&example=${example}`;
+    const newTabRes = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/new?${encodeURIComponent(pageUrl)}`, { method: "PUT" });
+    const tabData = await newTabRes.json();
+    const ws = new WebSocket(tabData.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.onopen = resolve;
+      ws.onerror = reject;
+    });
+
+    let msgId = 1;
+    function send(method, params = {}) {
+      return new Promise((resolve, reject) => {
+        const id = msgId++;
+        const handler = (evt) => {
+          const res = JSON.parse(evt.data);
+          if (res.id === id) {
+            ws.removeEventListener("message", handler);
+            if (res.error) reject(res.error);
+            else resolve(res.result);
+          }
+        };
+        ws.addEventListener("message", handler);
+        ws.send(JSON.stringify({ id, method, params }));
+      });
+    }
+
+    await send("Emulation.setDeviceMetricsOverride", {
+      width: 1280,
+      height: 800,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+
+    for (let i = 0; i < 50; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      const evalRes = await send("Runtime.evaluate", {
+        expression: "JSON.stringify({ ready: window.__NATIVE_GUI_CAPTURE_READY__, html: document.getElementById('app-root').innerHTML })",
+      });
+      const data = JSON.parse(evalRes.result.value);
+      if (data.ready) {
+        console.log(`=== ${example} ===`);
+        console.log("HTML:", data.html);
+        const shot = await send("Page.captureScreenshot", { format: "png" });
+        const buf = Buffer.from(shot.data, "base64");
+        fs.writeFileSync(`target/${example}.png`, buf);
+        console.log(`Captured ${example}.png (${buf.length} bytes)`);
+        break;
+      }
+    }
+    ws.close();
+  }
+
+  try {
+    await capture("gui_widget_combo_box");
+    await capture("gui_widget_group_box");
+  } finally {
+    chrome.kill();
+    server.close();
+  }
+});
