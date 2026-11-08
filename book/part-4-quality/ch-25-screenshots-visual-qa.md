@@ -23,7 +23,7 @@ closes the loop.
 - The manifest contract and the verifying script.
 - The gallery document, examples index, and complete book atlas, and how they are generated.
 - Cross-platform capture: Windows (73/76), Linux (75/76), macOS (73/76), WebAssembly (74/76),
-  and terminal (TUI, 74/76) lanes.
+  and terminal (TUI, 72/76) lanes.
 - The human review loop (the `gallery-review` workflow).
 - Accuracy in visual claims: pending states, captures vs ideals.
 
@@ -218,7 +218,7 @@ One generated gallery plus focused companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
-| `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (73/76), macOS (73/76), Linux (75/76), Web (74/76), and TUI (74/76) |
+| `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (73/76), macOS (73/76), Linux (75/76), Web (74/76), and TUI (72/76) |
 | [Appendix G](../appendices/ap-g-screenshot-atlas.md) | Book readers | Every captured screenshot embedded in five-platform comparison rows; unavailable cells retain their pending or unsupported status |
 | `docs/screenshots/showcase.json` | Maintainers | Catalog of action states with available Windows and macOS screenshots, plus pending cells for lanes without a capture |
 | `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
@@ -255,7 +255,7 @@ Controls Lab, the interactive widget preview with a live event readout:
 |:---:|:---:|:---:|
 | [![Controls Lab on Windows Win32](../../docs/screenshots/windows/apps/gui_controls_lab.png)](../../docs/screenshots/windows/apps/gui_controls_lab.png)<br><sub>Win32 Native</sub> | [![Controls Lab on macOS Cocoa](../../docs/screenshots/macos/apps/gui_controls_lab.png)](../../docs/screenshots/macos/apps/gui_controls_lab.png)<br><sub>Cocoa AppKit</sub> | [![Controls Lab on Linux GTK4](../../docs/screenshots/linux/apps/gui_controls_lab.png)](../../docs/screenshots/linux/apps/gui_controls_lab.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 25.2: The Controls Lab application across the desktop triad (gui_controls_lab); the committed Win32 capture exhibits a visible layout allocation defect with overlapping child controls (tracked under B-1349), whereas Cocoa and GTK display fully allocated navigation panels.*
+*Figure 25.2: The Controls Lab application across the desktop triad (gui_controls_lab); the Win32 capture demonstrates clean partition between category list, widget catalog, preview area, and inspector controls, with inspector label alignment tracked for visual fidelity.*
 
 ## Comparing the five lanes
 
@@ -447,11 +447,11 @@ let a stale image speak for current code.
 - Capture is scripted per lane; Linux/GTK is the reference pipeline (Xvfb +
   imagemagick + manifest), Windows and macOS have their own scripts into the same
   schema, and Web adds a headless-Firefox script into `docs/screenshots/web/`.
-- The Web (74/76) and TUI (74/76) lanes provide broad captured coverage (74 of
-  76 catalog entries captured, with multi-select in active development) alongside
+- The Web (74/76) and TUI (72/76) lanes provide broad captured coverage (Web 74/76 and TUI 72/76 of
+  76 catalog entries captured, with in-development placeholder cells withdrawn) alongside
   desktop captures (macOS 73/76, Windows 73/76, Linux 75/76); the CI `screenshot-capture`
   job enforces manifest consistency and baseline thresholds (`B-1200`).
-- Appendix G embeds all 407 captured images: the 369 primary example-matrix captures and
+- Appendix G embeds all 405 captured images: the 367 primary example-matrix captures and
   38 action-state captures. It preserves pending and unsupported cells; its generator
   checks each referenced PNG and can run in `--check` mode for catalog drift.
 - The manifest is the claim list; `verify_screenshot_manifest.sh` enforces example ⇄

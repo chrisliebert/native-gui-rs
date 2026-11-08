@@ -2386,5 +2386,23 @@ mod tests {
         let text = ui.backend_mut().render().text();
         assert!(text.contains("Settings"), "GroupBox must contain Settings: {text}");
         assert!(text.contains("[ ] Enable feature"), "GroupBox must contain checkbox label: {text}");
+
+        // 5. MultiSelect displays options with [*] and [ ] selection markers (B-1371)
+        let mut ui = Ui::new(TuiBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("MultiSelect Window")).unwrap();
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        let multi = ui.create(WidgetKind::MultiSelect, Some("Option A|Option B|Option C|Option D")).unwrap();
+        ui.attach(window, container).unwrap();
+        ui.attach(container, multi).unwrap();
+        ui.set_selected_indices(multi, &[0, 2]).unwrap();
+        ui.set_layout_root(window).unwrap();
+        ui.show(window).unwrap();
+        ui.compute_layout_if_dirty();
+        let text = ui.backend_mut().render().text();
+        assert!(text.contains("[*] Option A"), "MultiSelect must have [*] Option A: {text}");
+        assert!(text.contains("[ ] Option B"), "MultiSelect must have [ ] Option B: {text}");
+        assert!(text.contains("[*] Option C"), "MultiSelect must have [*] Option C: {text}");
+        assert!(text.contains("[ ] Option D"), "MultiSelect must have [ ] Option D: {text}");
+        assert!(!text.contains("(empty list)"), "MultiSelect must not display (empty list): {text}");
     }
 }
