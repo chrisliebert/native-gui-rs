@@ -18,8 +18,8 @@
     "apps/gui_controls_lab.png": {
       "height": 719,
       "mean_gray": 246.1,
-      "phash": "d90e24e7f3720e0d",
-      "sha256": "62a0a6271459985d6793b6412bb4da20c6aa8be2bd9c26887488ba322f9270ce",
+      "phash": "d90e24e7f3d10e0d",
+      "sha256": "efe3a28fd0449ad4f3f72b693d5ae61116f9a5e3f490448466402e7057ed8fa3",
       "width": 962
     },
     "apps/gui_csv_editor.png": {
@@ -232,6 +232,13 @@
       "sha256": "93bd305c42ab42666c17a4328c7fe9762742baaa970a07de6930257d960d1733",
       "width": 542
     },
+    "widgets/gui_multi_select_dropdown.png": {
+      "height": 359,
+      "mean_gray": 240.9,
+      "phash": "9716d2f0f20f0ee1",
+      "sha256": "8a96867d6d54979a65d7284e117fd3d4c7ddccfa26acc8eb2b41b743233ef944",
+      "width": 402
+    },
     "widgets/gui_multi_state_tabs.png": {
       "height": 472,
       "mean_gray": 241.8,
@@ -428,6 +435,13 @@
       "sha256": "8ac04138fb8c273704d7a82b934ec9fb375e34e64df9ec8abf5b4f36bb67d4e3",
       "width": 482
     },
+    "widgets/gui_widget_multi_select.png": {
+      "height": 239,
+      "mean_gray": 233.7,
+      "phash": "e144ecb21313eced",
+      "sha256": "97788cd66272623e45efc8e693e971046ab90e6a027da08455bcc02f9bed0e12",
+      "width": 362
+    },
     "widgets/gui_widget_progress_bar.png": {
       "height": 189,
       "mean_gray": 246.4,
@@ -527,7 +541,7 @@
       "width": 422
     }
   },
-  "generated": "2026-11-08T02:18:38Z",
+  "generated": "2026-11-08T04:17:01Z",
   "generator": "scripts/visual_regression.py",
   "lane": "windows",
   "schema": "native-gui-visual-baselines/1",
