@@ -105,6 +105,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     ui.set_container_padding(root, 20).expect("root padding");
     ui.set_container_gap(root, 10).expect("root gap");
     ui.attach(window, root).expect("attach root");
+    ui.set_flex_grow(root, 1.0).expect("root grow");
 
     let tabs = ui
         .create(WidgetKind::Tabs, None)
@@ -123,6 +124,9 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("general padding");
     ui.set_container_gap(general, 10).expect("general gap");
     ui.attach(tabs, general).expect("attach general page");
+    ui.set_flex_grow(general, 1.0).expect("general grow");
+    ui.set_min_size(general, 580, 260)
+        .expect("general min size");
 
     let restore = ui
         .create(WidgetKind::Checkbox, Some("Restore last session"))
@@ -168,6 +172,9 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("editor padding");
     ui.set_container_gap(editor, 10).expect("editor gap");
     ui.attach(tabs, editor).expect("attach editor page");
+    ui.set_flex_grow(editor, 1.0).expect("editor grow");
+    ui.set_min_size(editor, 580, 260)
+        .expect("editor min size");
 
     let font_label = ui
         .create(WidgetKind::Label, Some("Font size (pt)"))
@@ -217,6 +224,9 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
         .expect("advanced padding");
     ui.set_container_gap(advanced, 10).expect("advanced gap");
     ui.attach(tabs, advanced).expect("attach advanced page");
+    ui.set_flex_grow(advanced, 1.0).expect("advanced grow");
+    ui.set_min_size(advanced, 580, 260)
+        .expect("advanced min size");
 
     // Page labels follow the attached pages in attach order (B-349).
     ui.set_tab_items(
