@@ -62,8 +62,8 @@ use std::path::Path;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
-    Backend, CanvasSurface, Color, ContainerDirection, FileChooserMode, GuiResult, IconRole,
-    MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, CanvasSurface, Color, ColorDialogData, ContainerDirection, FileChooserMode, GuiResult,
+    IconRole, MenuItemId, Rgba, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 #[cfg(any(
@@ -551,6 +551,22 @@ fn native_main() {
         ui.attach(palette_row, swatch).expect("attach swatch");
         palette_buttons.push((swatch, color));
     }
+    // Any other colour comes from the system colour panel (GtkColorDialog,
+    // NSColorPanel, ChooseColor): a ColorDialog button after the swatches,
+    // seeded with the current primary colour.
+    let color_picker = ui
+        .create(
+            WidgetKind::ColorDialog,
+            Some(paint_shell_core::MORE_COLORS_LABEL),
+        )
+        .expect("color picker");
+    ui.set_size(color_picker, 128, 30)
+        .expect("color picker size");
+    ui.set_min_size(color_picker, 128, 30)
+        .expect("color picker min");
+    let _ = ui.set_tooltip(color_picker, "Choose any primary color");
+    ui.attach(palette_row, color_picker)
+        .expect("attach color picker");
 
     let open_chooser = ui
         .create(WidgetKind::FileChooserDialog, Some("Open Image"))
@@ -591,7 +607,17 @@ fn native_main() {
 
     ui.set_layout_root(window).expect("layout root");
 
+    // Primary colour the picker was last seeded with, so it re-seeds only
+    // when a swatch, the eyedropper, or the picker itself changes it.
+    let seeded_primary: std::cell::Cell<Option<[u8; 4]>> = std::cell::Cell::new(None);
     let sync_chrome = |ui: &mut Ui<platform_backend::NativeBackend>, doc: &PaintDocument| {
+        let primary = doc.primary();
+        if seeded_primary.get() != Some(primary) {
+            let seed = ColorDialogData::new(Rgba::rgb(primary[0], primary[1], primary[2]));
+            if ui.set_color_dialog_data(color_picker, seed).is_ok() {
+                seeded_primary.set(Some(primary));
+            }
+        }
         let (title, status_text) = paint_shell_core::chrome_texts(doc);
         let _ = ui.set_text(window, &title);
         let _ = ui.set_text(status, &status_text);
@@ -769,6 +795,13 @@ fn native_main() {
                         doc.set_primary([color.r, color.g, color.b, 255]);
                     }
                     sync_chrome(&mut ui, &doc);
+                }
+                UiEvent::ColorSelected { widget_id, color } if widget_id == color_picker => {
+                    // Cancel (`None`) keeps the current primary colour.
+                    let choice = color.map(|color| [color.r, color.g, color.b]);
+                    if paint_shell_core::apply_color_choice(&mut doc, choice) {
+                        sync_chrome(&mut ui, &doc);
+                    }
                 }
                 UiEvent::SelectionChanged {
                     widget_id,
