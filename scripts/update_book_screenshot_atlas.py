@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path, PurePosixPath
@@ -95,7 +96,27 @@ def showcase_cell_markup(
     return image_markup(alt, raw_path.as_posix(), technology)
 
 
-def render(manifest: dict, showcase_manifest: dict) -> str:
+def extract_existing_captions(output_path: Path) -> dict[str, str]:
+    if not output_path.is_file():
+        return {}
+    captions: dict[str, str] = {}
+    pattern = re.compile(
+        r"^\*Figure G\.\d+:\s+.*?\(.*?`([a-z0-9_]+)`.*?\)\s+across\s+[^\*]+?\.\s*(.*?)\*$",
+        re.MULTILINE,
+    )
+    for m in pattern.finditer(output_path.read_text(encoding="utf-8")):
+        key = m.group(1).strip()
+        body = m.group(2).strip()
+        if body:
+            captions[key] = body
+    return captions
+
+
+def render(
+    manifest: dict,
+    showcase_manifest: dict,
+    existing_captions: dict[str, str] | None = None,
+) -> str:
     entries = manifest.get("entries")
     if not isinstance(entries, list):
         raise ValueError("manifest has no entries list")
@@ -211,9 +232,15 @@ def render(manifest: dict, showcase_manifest: dict) -> str:
             lines.append("| " + " | ".join(cells) + " |")
             lanes = ", ".join(p[1].replace(" · ", " ") for p in PLATFORMS)
             lines.append("")
-            lines.append(
-                f"*Figure G.{figure}: {entry['title']} (`{entry['id']}`) across {lanes}.*"
-            )
+            extra_note = (existing_captions or {}).get(entry["id"])
+            if extra_note:
+                lines.append(
+                    f"*Figure G.{figure}: {entry['title']} (`{entry['id']}`) across {lanes}. {extra_note}*"
+                )
+            else:
+                lines.append(
+                    f"*Figure G.{figure}: {entry['title']} (`{entry['id']}`) across {lanes}.*"
+                )
             lines.append("")
 
     lines.extend(
@@ -282,7 +309,12 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        expected = render(load_json(MANIFEST_PATH), load_json(SHOWCASE_PATH))
+        existing_captions = extract_existing_captions(OUTPUT_PATH)
+        expected = render(
+            load_json(MANIFEST_PATH),
+            load_json(SHOWCASE_PATH),
+            existing_captions,
+        )
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
