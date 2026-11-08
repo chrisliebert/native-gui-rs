@@ -61,6 +61,36 @@ Single shared backlog for all active and open development work in `Native GUI`. 
     - **Residue:** Zero unaddressed blockers on this host.
 - **Stop reason:** **Host Quiescence & Complete Drain** (dispatchable set empty, only legitimately gated rows remain open, zero new defect findings filed).
 
+## Concurrent workstream dispatch (2026-11-08, Wave 140) — Win32 Screenshot Harness & MultiSelect Coverage Closeout
+
+Operator invoked /dispatch-wave on native Windows ARM64 (arch64-pc-windows-msvc, rustc 1.94.1, Node v24.21.0, Chrome 158.0.8127.18).
+
+**Preflight (executed via tools):**
+- Host: Windows 11 ARM64 (arch64-pc-windows-msvc).
+- Working tree: clean and reviewable (git diff --check PASS).
+- Test Matrix: MATRIX-004 Mock L0–L2 PASS (521 unit & integration tests), MATRIX-005 Win32 check PASS (0 warnings), MATRIX-007 Cocoa cross-target check PASS (arch64-apple-darwin, 0 warnings).
+- Visual Regression: 223 captures PASS across Windows (77/77), Web (74/74), and TUI (72/72).
+- Gallery & Atlas: python scripts/update_screenshot_gallery.py --verify valid, python scripts/update_book_screenshot_atlas.py --check current.
+- Backlog state: python scripts/check_backlog.py (58 rows checked, 0 issues, single contiguous data table intact).
+- Active rows: 58 total (36 done, 22 open, 0 claimed).
+- Concurrency limit: N=5 ceiling respected.
+
+**Lanes & Rolling Batches:**
+- **Lane L1 (win32-captures)**:
+  - Batch ID: w140-1
+  - Owner: Antigravity (dispatch L1 batch w140-1 win32-captures) 2026-11-08 04:15 UTC
+  - Queue: B-1374 -> **ACCEPTED & DONE**.
+  - Reserved File Scope: scripts/capture_windows_screenshots.ps1, docs/screenshots/windows/**, docs/screenshots/baselines/windows.json, docs/screenshots/manifest.json, docs/screenshot-gallery.md, ook/appendices/ap-g-screenshot-atlas.md, ook/part-4-quality/ch-25-screenshots-visual-qa.md.
+  - Actions: Added 'gui_widget_multi_select' to $WidgetExamples and 'gui_multi_select_dropdown' to $DemoExamples in scripts/capture_windows_screenshots.ps1. Captured native Win32 window screenshot assets into docs/screenshots/windows/widgets/gui_widget_multi_select.png and docs/screenshots/windows/widgets/gui_multi_select_dropdown.png. Re-blessed docs/screenshots/baselines/windows.json (77 fingerprints). Regenerated cross-platform manifest, gallery, and Appendix G screenshot atlas. Reconciled Chapter 25 present-tense inventory counts (Windows raised to 75/76, 98.7%; 407 total atlas images).
+  - Verification: python scripts/update_screenshot_gallery.py --verify PASS, python scripts/visual_regression.py --lanes windows PASS (77/77 compared, 0 failures), python scripts/check_book.py PASS (0 issues), python scripts/update_book_screenshot_atlas.py --check PASS (current), python scripts/check_backlog.py PASS (0 issues).
+
+**Backlog State & Quiescence Audit (21 open rows remaining across live backlog):**
+- Total active rows: 58 (37 done, 21 open, 0 claimed).
+- Active host-dispatchable candidate set:  = \emptyset$ (0 rows).
+- Ready rows: 0. Scope-waiting rows: 0.
+- All remaining 21 open rows are legitimately gated: 6 physical benchmark hardware rig rows (B-777, B-778, B-781, B-784, B-785, B-1236), 3 parent trackers (B-573, B-575, B-576), 2 cross-cutting refactors (B-1023, B-1047), 1 operator cutover workflow (B-1148), 8 macOS Cocoa host-gated visual defect rows (B-1341, B-1346, B-1347, B-1348, B-1356, B-1366, B-1372, B-1373), and 1 multi-platform comparison row (B-1354).
+- **Quiescence confirmed:** Complete host-dispatchable wave drain reached on this Windows ARM64 host.
+
 ## Concurrent workstream dispatch (2026-11-08, Wave 139) — /dispatch-wave
 
 Operator invoked `/dispatch-wave` on native Windows ARM64 (`aarch64-pc-windows-msvc`, rustc 1.94.1, Node v24.21.0, Chrome 158.0.8127.18).
@@ -567,6 +597,36 @@ Operator invoked /dispatch-wave on Windows x86_64 host.
   - Resolvable now / Stale: 0 rows.
   - Residue: Zero unaddressed blockers on Windows.
 - **Stop reason:** **Host Quiescence & Complete Drain** (dispatchable set empty, only legitimately gated rows remain open, zero new defect findings filed).
+
+## Concurrent workstream dispatch (2026-11-08, Wave 140) — Win32 Screenshot Harness & MultiSelect Coverage Closeout
+
+Operator invoked /dispatch-wave on native Windows ARM64 (arch64-pc-windows-msvc, rustc 1.94.1, Node v24.21.0, Chrome 158.0.8127.18).
+
+**Preflight (executed via tools):**
+- Host: Windows 11 ARM64 (arch64-pc-windows-msvc).
+- Working tree: clean and reviewable (git diff --check PASS).
+- Test Matrix: MATRIX-004 Mock L0–L2 PASS (521 unit & integration tests), MATRIX-005 Win32 check PASS (0 warnings), MATRIX-007 Cocoa cross-target check PASS (arch64-apple-darwin, 0 warnings).
+- Visual Regression: 223 captures PASS across Windows (77/77), Web (74/74), and TUI (72/72).
+- Gallery & Atlas: python scripts/update_screenshot_gallery.py --verify valid, python scripts/update_book_screenshot_atlas.py --check current.
+- Backlog state: python scripts/check_backlog.py (58 rows checked, 0 issues, single contiguous data table intact).
+- Active rows: 58 total (36 done, 22 open, 0 claimed).
+- Concurrency limit: N=5 ceiling respected.
+
+**Lanes & Rolling Batches:**
+- **Lane L1 (win32-captures)**:
+  - Batch ID: w140-1
+  - Owner: Antigravity (dispatch L1 batch w140-1 win32-captures) 2026-11-08 04:15 UTC
+  - Queue: B-1374 -> **ACCEPTED & DONE**.
+  - Reserved File Scope: scripts/capture_windows_screenshots.ps1, docs/screenshots/windows/**, docs/screenshots/baselines/windows.json, docs/screenshots/manifest.json, docs/screenshot-gallery.md, ook/appendices/ap-g-screenshot-atlas.md, ook/part-4-quality/ch-25-screenshots-visual-qa.md.
+  - Actions: Added 'gui_widget_multi_select' to $WidgetExamples and 'gui_multi_select_dropdown' to $DemoExamples in scripts/capture_windows_screenshots.ps1. Captured native Win32 window screenshot assets into docs/screenshots/windows/widgets/gui_widget_multi_select.png and docs/screenshots/windows/widgets/gui_multi_select_dropdown.png. Re-blessed docs/screenshots/baselines/windows.json (77 fingerprints). Regenerated cross-platform manifest, gallery, and Appendix G screenshot atlas. Reconciled Chapter 25 present-tense inventory counts (Windows raised to 75/76, 98.7%; 407 total atlas images).
+  - Verification: python scripts/update_screenshot_gallery.py --verify PASS, python scripts/visual_regression.py --lanes windows PASS (77/77 compared, 0 failures), python scripts/check_book.py PASS (0 issues), python scripts/update_book_screenshot_atlas.py --check PASS (current), python scripts/check_backlog.py PASS (0 issues).
+
+**Backlog State & Quiescence Audit (21 open rows remaining across live backlog):**
+- Total active rows: 58 (37 done, 21 open, 0 claimed).
+- Active host-dispatchable candidate set:  = \emptyset$ (0 rows).
+- Ready rows: 0. Scope-waiting rows: 0.
+- All remaining 21 open rows are legitimately gated: 6 physical benchmark hardware rig rows (B-777, B-778, B-781, B-784, B-785, B-1236), 3 parent trackers (B-573, B-575, B-576), 2 cross-cutting refactors (B-1023, B-1047), 1 operator cutover workflow (B-1148), 8 macOS Cocoa host-gated visual defect rows (B-1341, B-1346, B-1347, B-1348, B-1356, B-1366, B-1372, B-1373), and 1 multi-platform comparison row (B-1354).
+- **Quiescence confirmed:** Complete host-dispatchable wave drain reached on this Windows ARM64 host.
 
 ## Concurrent workstream dispatch (2026-11-08, Wave 139) — /dispatch-wave
 
