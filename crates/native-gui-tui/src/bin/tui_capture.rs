@@ -216,6 +216,7 @@ fn capture_shared_scene(example_id: &str, output: &Path, output_arg: &Path) -> R
 
     // Two deterministic passes: the first materializes geometry-sensitive
     // content, the second produces the settled frame the contract captures.
+    ui.compute_layout_if_dirty();
     let backend = ui.backend_mut();
     backend.render();
     backend.render();
