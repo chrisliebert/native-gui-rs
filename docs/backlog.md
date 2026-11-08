@@ -68,6 +68,35 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 - **Gated Residue Audit:** All remaining 21 open rows across the active backlog are legitimately gated on dedicated external physical benchmark rigs (`B-777`, `B-778`, `B-781`, `B-784`, `B-785`, `B-1236`), parent trackers (`B-573`, `B-575`, `B-576`), dependency-blocked refactors (`B-1023`, `B-1047`), operator cutover workflows (`B-1148`), or macOS Cocoa display hosts (`B-1341`, `B-1346`, `B-1347`, `B-1348`, `B-1354`, `B-1356`, `B-1366`, `B-1372`, `B-1373`).
 - **Run Conclusion:** Multi-iteration run stops cleanly at quiescence. Zero artificial iterations or spinning loops executed.
 
+## Concurrent workstream dispatch (2026-11-08, Wave 142) — /dispatch-wave
+
+Operator invoked `/dispatch-wave` on native Windows ARM64 (`aarch64-pc-windows-msvc`, rustc 1.94.1, Node v24.21.0, Chrome 158.0.8127.18).
+
+**Preflight (executed via tools):**
+- Host: Windows 11 ARM64 (`aarch64-pc-windows-msvc`).
+- Working tree: clean and reviewable (`git status` reports nothing to commit, `git diff --check` PASS).
+- Test Matrix: MATRIX-004 Mock L0–L2 PASS (`cargo test --lib` 10 tests pass), MATRIX-005 Win32 check PASS (`cargo check --features win32 --lib`, 0 warnings), MATRIX-007 Cocoa cross-target check PASS (`cargo check --target aarch64-apple-darwin --lib`, 0 warnings).
+- Target process audit: `scripts/check_stale_target_processes.ps1` PASS (0 stale processes).
+- Visual Regression & Atlas: `python scripts/update_screenshot_gallery.py --verify` valid, `python scripts/update_book_screenshot_atlas.py --check` current.
+- Hygiene Matrix: `python scripts/check_all.py` PASS (26/26 hygiene checks passed).
+- Backlog state: `python scripts/check_backlog.py` (58 rows checked, 0 issues, single contiguous data table intact).
+- Active rows: 58 total (37 done, 21 open, 0 claimed).
+- Concurrency limit: N=5 ceiling respected.
+
+**Audit of Open Backlog Rows & Dispatchable Set Analysis:**
+- Audited all 21 open rows across the active backlog:
+  - 6 Benchmark hardware rig & calibrated observer rows: `B-777`, `B-778`, `B-781`, `B-784`, `B-785`, `B-1236` (require dedicated physical benchmark hardware rig with high-speed camera / photodiode observer; not executable in virtual/software runner).
+  - 3 Parent & epic trackers: `B-573` (CAP-008 extended windows; Phase 3 GTK is host-gated on Linux GTK 4.14+), `B-575` (CAP-009 drag & drop; native bridge in child B-1047), `B-576` (CAP-010 motion/timers; Phase 4 GTK is host-gated on Linux).
+  - 2 Cross-cutting refactors / dependency-blocked: `B-1023` (widget-family feature slicing across all targets, frozen until desktop parity per B-823 lean plan rev 3), `B-1047` (CAP-009 Phase 2 native drag sessions, child of B-575).
+  - 1 Operator cutover workflow: `B-1148` (go-live phase 1 repository split / quarantine under `/go-live`).
+  - 8 macOS Cocoa host-gated visual defect rows: `B-1341` (Drawing Board inverted seed art), `B-1346` (GroupBox title overlap), `B-1347` (File Manager host path leakage), `B-1348` (GPU paint desktop cells comparison), `B-1356` (SQLite Explorer action identity), `B-1366` (CSV shipping remainder), `B-1372` (SQLite Explorer ER diagram), `B-1373` (Mac File Manager fixture path clipping) — all require native macOS AppKit display host (`capture_macos_screenshots.sh`).
+  - 1 Multi-platform comparison row: `B-1354` (multi-lane flagship comparison alignment across macOS, Linux, Windows, Web, TUI; blocked on Cocoa AppKit captures).
+- **Active host-dispatchable candidate set:** $D = \emptyset$ (0 rows).
+- Ready rows: 0. Scope-waiting rows: 0.
+- In accordance with Rule 3 of `dispatch-wave` ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial lanes were launched.
+- **Quiescence confirmed:** Complete host-dispatchable wave drain reached on this Windows ARM64 host. All 21 remaining open rows are accounted for and legitimately gated.
+- **Stop reason:** **Host Quiescence & Complete Drain** (dispatchable set empty, only legitimately gated rows remain open).
+
 ## Concurrent workstream dispatch (2026-11-08, Wave 141) — /dispatch-wave
 
 Operator invoked `/dispatch-wave` on native Windows ARM64 (`aarch64-pc-windows-msvc`, rustc 1.94.1, Node v24.21.0, Chrome 158.0.8127.18).
