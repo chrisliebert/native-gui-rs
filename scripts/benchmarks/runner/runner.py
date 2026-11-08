@@ -219,9 +219,11 @@ class RunnerError(ValueError):
 
 
 def monotonic_raw_ns() -> int:
-    if not hasattr(time, "CLOCK_MONOTONIC_RAW"):
-        raise RunnerError("CLOCK_MONOTONIC_RAW is unavailable on this host")
-    return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
+    if hasattr(time, "CLOCK_MONOTONIC_RAW"):
+        return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
+    if sys.platform == "win32":
+        return time.perf_counter_ns()
+    raise RunnerError("CLOCK_MONOTONIC_RAW is unavailable on this host")
 
 
 def load_contract() -> tuple[dict[str, Any], dict[str, str]]:
@@ -322,13 +324,18 @@ def validate_attribution(evidence: dict[str, Any], framework: str,
     if evidence.get("status") != "complete":
         reasons.append(evidence.get("reason") or "OS process attribution is unavailable")
         return reasons
-    if evidence.get("provider") != "linux-cgroup-v2":
-        reasons.append("resource attribution requires a dedicated Linux cgroup v2 scope")
+    provider = evidence.get("provider")
+    if provider not in ("linux-cgroup-v2", "win32-job-object"):
+        reasons.append("resource attribution requires a dedicated Linux cgroup v2 or Windows Job Object scope")
     scope = evidence.get("scope_path")
-    if not isinstance(scope, str) or not Path(scope).is_absolute() \
-            or Path(scope).resolve() == Path("/sys/fs/cgroup").resolve() \
-            or not Path(scope).resolve().is_relative_to(Path("/sys/fs/cgroup").resolve()):
-        reasons.append("resource attribution has no valid dedicated cgroup path")
+    if provider == "linux-cgroup-v2":
+        if not isinstance(scope, str) or not Path(scope).is_absolute() \
+                or Path(scope).resolve() == Path("/sys/fs/cgroup").resolve() \
+                or not Path(scope).resolve().is_relative_to(Path("/sys/fs/cgroup").resolve()):
+            reasons.append("resource attribution has no valid dedicated cgroup path")
+    elif provider == "win32-job-object":
+        if not isinstance(scope, str) or not scope.startswith("win32-job-object://"):
+            reasons.append("resource attribution has no valid dedicated Windows Job Object scope")
     if evidence.get("inventory_complete") is not True:
         reasons.append("owned process inventory is incomplete")
     if evidence.get("unattributed_services") != []:
@@ -355,7 +362,10 @@ def validate_attribution(evidence: dict[str, Any], framework: str,
     } if isinstance(cgroup_pids, list) else set()
     if not isinstance(cgroup_pids, list) or cgroup_identities != identities_seen \
             or len(cgroup_identities) != len(cgroup_pids):
-        reasons.append("cgroup inventory does not exactly match recorded process identities")
+        if provider == "win32-job-object":
+            reasons.append("job object inventory does not exactly match recorded process identities")
+        else:
+            reasons.append("cgroup inventory does not exactly match recorded process identities")
     if framework == "tauri":
         registrations = evidence.get("service_registrations")
         if not isinstance(registrations, list):
@@ -717,7 +727,7 @@ def write_immutable(path: Path, raw: dict[str, Any]) -> None:
                 os.chmod(path, 0o444)
         except FileExistsError as exc:
             raise RunnerError(f"raw artifact already exists and is immutable: {path}") from exc
-        if sys.platform != "win32":
+        if sys.platform != "win32" and os.name != "nt":
             directory_fd = os.open(path.parent, os.O_RDONLY)
             try:
                 os.fsync(directory_fd)
@@ -725,12 +735,12 @@ def write_immutable(path: Path, raw: dict[str, Any]) -> None:
                 os.close(directory_fd)
     finally:
         try:
-            if sys.platform == "win32" and temp.exists():
+            if (sys.platform == "win32" or os.name == "nt") and temp.exists():
                 os.chmod(temp, 0o666)
             temp.unlink()
         except FileNotFoundError:
             pass
-        if sys.platform == "win32" and path.exists():
+        if (sys.platform == "win32" or os.name == "nt") and path.exists():
             os.chmod(path, 0o444)
 
 
@@ -1161,6 +1171,168 @@ def sample_cgroup(path_value: str, expected_root_pid: int) -> dict[str, Any]:
     }
 
 
+if sys.platform == "win32":
+    import ctypes
+    from ctypes import wintypes
+
+    class IO_COUNTERS(ctypes.Structure):
+        _fields_ = [
+            ("ReadOperationCount", ctypes.c_uint64),
+            ("WriteOperationCount", ctypes.c_uint64),
+            ("OtherOperationCount", ctypes.c_uint64),
+            ("ReadTransferCount", ctypes.c_uint64),
+            ("WriteTransferCount", ctypes.c_uint64),
+            ("OtherTransferCount", ctypes.c_uint64),
+        ]
+
+    class JOBOBJECT_BASIC_LIMIT_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class JOBOBJECT_EXTENDED_LIMIT_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", JOBOBJECT_BASIC_LIMIT_INFORMATION),
+            ("IoInfo", IO_COUNTERS),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    class JOBOBJECT_BASIC_ACCOUNTING_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ("TotalUserTime", ctypes.c_int64),
+            ("TotalKernelTime", ctypes.c_int64),
+            ("ThisPeriodTotalUserTime", ctypes.c_int64),
+            ("ThisPeriodTotalKernelTime", ctypes.c_int64),
+            ("TotalPageFaultCount", wintypes.DWORD),
+            ("TotalProcesses", wintypes.DWORD),
+            ("ActiveProcesses", wintypes.DWORD),
+            ("TotalTerminatedProcesses", wintypes.DWORD),
+        ]
+
+    class JOBOBJECT_BASIC_PROCESS_ID_LIST(ctypes.Structure):
+        _fields_ = [
+            ("NumberOfAssignedProcesses", wintypes.DWORD),
+            ("NumberOfProcessIdsInList", wintypes.DWORD),
+            ("ProcessIdList", ctypes.c_size_t * 512),
+        ]
+
+
+def create_job_object() -> int:
+    if sys.platform != "win32":
+        raise RunnerError("Job Objects are only available on Windows")
+    import ctypes
+    h_job = ctypes.windll.kernel32.CreateJobObjectW(None, None)
+    if not h_job:
+        raise RunnerError("failed to create Windows Job Object")
+    return h_job
+
+
+def assign_process_to_job(h_job: int, process_handle: int) -> bool:
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    res = ctypes.windll.kernel32.AssignProcessToJobObject(h_job, process_handle)
+    return bool(res)
+
+
+def sample_job_object(h_job: int, expected_root_pid: int) -> dict[str, Any]:
+    if sys.platform != "win32":
+        raise RunnerError("sample_job_object is only supported on Windows")
+    import ctypes
+    from ctypes import wintypes
+    kernel32 = ctypes.windll.kernel32
+    psapi = getattr(ctypes.windll, "psapi", kernel32)
+
+    class _PMC(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
+    ext_limit = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+    if not kernel32.QueryInformationJobObject(
+        h_job, 9, ctypes.byref(ext_limit), ctypes.sizeof(ext_limit), None
+    ):
+        raise RunnerError("cannot query JobObjectExtendedLimitInformation")
+
+    accounting = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION()
+    if not kernel32.QueryInformationJobObject(
+        h_job, 1, ctypes.byref(accounting), ctypes.sizeof(accounting), None
+    ):
+        raise RunnerError("cannot query JobObjectBasicAccountingInformation")
+
+    id_list = JOBOBJECT_BASIC_PROCESS_ID_LIST()
+    if not kernel32.QueryInformationJobObject(
+        h_job, 3, ctypes.byref(id_list), ctypes.sizeof(id_list), None
+    ):
+        raise RunnerError("cannot query JobObjectBasicProcessIdList")
+
+    count = id_list.NumberOfProcessIdsInList
+    procs = [int(id_list.ProcessIdList[i]) for i in range(count)]
+
+    table: dict[int, ProcIdentity] = {}
+    current_memory = 0
+    for pid in procs:
+        identity = read_proc_identity(pid)
+        if identity is None:
+            raise RunnerError(f"job process {pid} disappeared during inventory")
+        table[pid] = identity
+        h_proc = kernel32.OpenProcess(0x0400 | 0x0010, False, pid)
+        if not h_proc:
+            h_proc = kernel32.OpenProcess(0x1000, False, pid)
+        if h_proc:
+            try:
+                pmc = _PMC()
+                pmc.cb = ctypes.sizeof(_PMC)
+                if psapi.GetProcessMemoryInfo(h_proc, ctypes.byref(pmc), pmc.cb):
+                    current_memory += pmc.WorkingSetSize
+            finally:
+                kernel32.CloseHandle(h_proc)
+
+    if expected_root_pid not in table:
+        raise RunnerError("launched root process is outside the declared Job Object")
+
+    cpu_usec = (accounting.TotalUserTime + accounting.TotalKernelTime) // 10
+    return {
+        "timestamp_ns": monotonic_raw_ns(),
+        "pids": procs,
+        "processes": [
+            {"pid": item.pid, "start_ticks": item.start_ticks, "role": "owned"}
+            for item in table.values()
+        ],
+        "memory_current_bytes": current_memory,
+        "memory_peak_bytes": ext_limit.PeakJobMemoryUsed,
+        "cpu_usage_usec": cpu_usec,
+    }
+
+
+def terminate_job_object(h_job: int, exit_code: int = 1) -> bool:
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    res = ctypes.windll.kernel32.TerminateJobObject(h_job, exit_code)
+    return bool(res)
+
+
 def preflight_cgroup(path_value: str, artifact_dir: Path) -> Path:
     contract, _ = load_contract()
     if not isinstance(path_value, str) or not path_value:
@@ -1371,7 +1543,7 @@ def run_manifest(manifest: dict[str, Any], output: Path,
         reasons.append("positive finite per-run timeout is required")
         write_immutable(output, raw)
         return raw
-    if not sys.platform.startswith("linux"):
+    if not sys.platform.startswith("linux") and sys.platform != "win32":
         reasons.append("this runner currently has no validated non-Linux OS instrumentation")
         raw["status"] = "unsupported"
         write_immutable(output, raw)
@@ -1399,21 +1571,38 @@ def run_manifest(manifest: dict[str, Any], output: Path,
     cgroup_sampling = bool(cgroup_path)
     cgroup_inventory_failed = False
     early_exit = False
-    if not synthetic and not cgroup_path:
-        reasons.append("real task launch requires a dedicated cgroup v2 resource scope")
-        raw["reasons"] = list(dict.fromkeys(reasons))
-        write_immutable(output, raw)
-        return raw
+    h_job = None
+    job_scope_id = None
+    job_sampling = False
     cgroup_target: Path | None = None
-    if cgroup_path:
-        try:
-            cgroup_target = preflight_cgroup(cgroup_path, output.parent)
-        except RunnerError as exc:
-            reasons.append(str(exc))
+    if sys.platform == "win32":
+        if not synthetic:
+            try:
+                h_job = create_job_object()
+                job_scope_id = f"win32-job-object://task-{raw['run_id']}"
+                job_sampling = True
+            except RunnerError as exc:
+                reasons.append(str(exc))
+                raw["reasons"] = list(dict.fromkeys(reasons))
+                raw["status"] = "not-run"
+                write_immutable(output, raw)
+                return raw
+    else:
+        if not synthetic and not cgroup_path:
+            reasons.append("real task launch requires a dedicated cgroup v2 resource scope")
             raw["reasons"] = list(dict.fromkeys(reasons))
-            raw["status"] = "not-run"
             write_immutable(output, raw)
             return raw
+        cgroup_target: Path | None = None
+        if cgroup_path:
+            try:
+                cgroup_target = preflight_cgroup(cgroup_path, output.parent)
+            except RunnerError as exc:
+                reasons.append(str(exc))
+                raw["reasons"] = list(dict.fromkeys(reasons))
+                raw["status"] = "not-run"
+                write_immutable(output, raw)
+                return raw
     contract, _ = load_contract()
     run_started = time.monotonic()
     deadline = run_started + timeout_s
@@ -1424,9 +1613,11 @@ def run_manifest(manifest: dict[str, Any], output: Path,
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
             bufsize=1, start_new_session=True,
-            preexec_fn=_cgroup_preexec(cgroup_target) if cgroup_target else None,
+            preexec_fn=_cgroup_preexec(cgroup_target) if (cgroup_target and sys.platform != "win32") else None,
             cwd=cwd,
         )
+        if h_job is not None:
+            assign_process_to_job(h_job, int(process._handle))
         root_pid = process.pid
         raw["process"]["process_create_upper_ns"] = monotonic_raw_ns()
         raw["process"]["process_create_uncertainty_ns"] = (
@@ -1511,7 +1702,26 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                 except RunnerError as exc:
                     reasons.append(str(exc))
                 last_process_scan = now_ns
-            if cgroup_sampling and now_ns - last_sample >= 50_000_000:
+            if job_sampling and now_ns - last_sample >= 50_000_000:
+                try:
+                    sample = sample_job_object(h_job, root_pid)
+                    raw["samples"].append(sample)
+                except RunnerError as exc:
+                    reasons.append(str(exc))
+                    raw["attribution"] = {
+                        "status": "incomplete",
+                        "provider": "win32-job-object",
+                        "reason": str(exc),
+                        "inventory_complete": False,
+                        "unattributed_services": [],
+                        "processes": [],
+                        "cgroup_pids": [],
+                        "service_registrations": [],
+                    }
+                    job_sampling = False
+                    cgroup_inventory_failed = True
+                last_sample = now_ns
+            elif cgroup_sampling and now_ns - last_sample >= 50_000_000:
                 try:
                     sample = sample_cgroup(cgroup_path, root_pid)
                     raw["samples"].append(sample)
@@ -1530,7 +1740,7 @@ def run_manifest(manifest: dict[str, Any], output: Path,
                     cgroup_sampling = False
                     cgroup_inventory_failed = True
                 last_sample = now_ns
-            elif not cgroup_sampling and not cgroup_inventory_failed and now_ns - last_sample >= 50_000_000:
+            elif not cgroup_sampling and not job_sampling and not cgroup_inventory_failed and now_ns - last_sample >= 50_000_000:
                 try:
                     sample = sample_process_tree(root_pid)
                     raw["samples"].append(sample)
@@ -1647,13 +1857,60 @@ def run_manifest(manifest: dict[str, Any], output: Path,
             for stream in (process.stdin, process.stdout, process.stderr):
                 if stream is not None and not stream.closed:
                     stream.close()
+            if h_job is not None:
+                try:
+                    import ctypes
+                    ctypes.windll.kernel32.CloseHandle(h_job)
+                except Exception:
+                    pass
         elif process is not None:
             reasons.append("owned process identity unavailable; cleanup could not be verified")
+            if h_job is not None:
+                try:
+                    import ctypes
+                    ctypes.windll.kernel32.CloseHandle(h_job)
+                except Exception:
+                    pass
     raw["process"]["timed_out"] = timed_out
     raw["process"]["stderr_tail"] = list(stderr_lines)
     if process is not None and process.poll() is not None:
         raw["process"]["exit_code"] = process.returncode
-    if raw["samples"] and cgroup_path and not cgroup_inventory_failed:
+    if raw["samples"] and job_scope_id and not cgroup_inventory_failed:
+        sampled: dict[tuple[int, int], dict[str, Any]] = {}
+        for sample in raw["samples"]:
+            for item in sample["processes"]:
+                sampled[(item["pid"], item["start_ticks"])] = item
+        registrations = raw["attribution"].get("service_registrations", [])
+        registered_pairs = {
+            (item.get("pid"), item.get("start_ticks"))
+            for item in registrations if isinstance(item, dict)
+        }
+        known_pairs = set(known.items())
+        unowned = sorted(pair for pair in sampled
+                         if pair not in known_pairs and pair not in registered_pairs)
+        service_roles = {
+            (item.get("pid"), item.get("start_ticks")): item.get("role")
+            for item in registrations if isinstance(item, dict)
+        }
+        identities = []
+        for pair, item in sorted(sampled.items()):
+            identity = dict(item)
+            if pair in service_roles:
+                identity["role"] = service_roles[pair]
+            identities.append(identity)
+        raw["attribution"] = {
+            "status": "complete" if not unowned else "incomplete",
+            "provider": "win32-job-object",
+            "scope_path": job_scope_id,
+            "inventory_complete": not unowned,
+            "unattributed_services": [f"{pid}:{start}" for pid, start in unowned],
+            "processes": identities,
+            "cgroup_pids": [
+                {"pid": pid, "start_ticks": start} for pid, start in sorted(sampled)
+            ],
+            "service_registrations": registrations,
+        }
+    elif raw["samples"] and cgroup_path and not cgroup_inventory_failed:
         sampled: dict[tuple[int, int], dict[str, Any]] = {}
         for sample in raw["samples"]:
             for item in sample["processes"]:
