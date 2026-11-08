@@ -75,10 +75,23 @@ pub fn topo_order(doc: &DesignDocument) -> Vec<NodeId> {
     ordered
 }
 
+/// Parents before children; siblings attach in z order so a full preview
+/// honors Arrange stacking even on backends without a native z-order setter.
+fn stacking_order(doc: &DesignDocument) -> Vec<NodeId> {
+    let mut ids = topo_order(doc);
+    ids.sort_by_key(|id| {
+        (
+            super::interaction::depth_of(doc, *id),
+            doc.find_node(*id).map_or(0, |n| n.z),
+        )
+    });
+    ids
+}
+
 /// Builds the ordered operation list (design doc §4.7).
 pub fn preview_ops(doc: &DesignDocument) -> Vec<PreviewOp> {
     let mut ops = Vec::new();
-    for node_id in topo_order(doc) {
+    for node_id in stacking_order(doc) {
         let Some(node) = doc.find_node(node_id) else {
             continue;
         };
@@ -112,7 +125,7 @@ pub fn apply_preview<B: Backend>(
 ) -> GuiResult<HashMap<NodeId, WidgetId>> {
     let mut ids: HashMap<NodeId, WidgetId> = HashMap::new();
 
-    for node_id in topo_order(doc) {
+    for node_id in stacking_order(doc) {
         let Some(node) = doc.find_node(node_id) else {
             continue;
         };
@@ -127,7 +140,10 @@ pub fn apply_preview<B: Backend>(
         }
     }
 
-    for node in &doc.nodes {
+    for node_id in stacking_order(doc) {
+        let Some(node) = doc.find_node(node_id) else {
+            continue;
+        };
         let Some(widget) = ids.get(&node.id).copied() else {
             continue;
         };
@@ -147,6 +163,17 @@ pub fn apply_preview<B: Backend>(
     Ok(ids)
 }
 
+/// Design rectangles are canvas-space; native widget positions are relative
+/// to their parent's content host. Reparenting must not add the new parent's
+/// origin to an already-absolute design position.
+fn parent_local_position(doc: &DesignDocument, node: &DesignNode, pos: (i32, i32)) -> (i32, i32) {
+    let origin = node
+        .parent
+        .and_then(|id| super::interaction::absolute_position(doc, id))
+        .unwrap_or((0, 0));
+    (pos.0 - origin.0, pos.1 - origin.1)
+}
+
 /// Measures flow nodes, then restores document-owned absolute rectangles:
 /// `Ui::set_position` alone does not opt a node out of the flow layout pass.
 fn apply_preview_layout<B: Backend>(
@@ -159,7 +186,10 @@ fn apply_preview_layout<B: Backend>(
             ui.compute_layout(widget, doc.window.width as f32, doc.window.height as f32)?;
         }
     }
-    for node in &doc.nodes {
+    for node_id in stacking_order(doc) {
+        let Some(node) = doc.find_node(node_id) else {
+            continue;
+        };
         if node.kind == WidgetKind::Window {
             continue;
         }
@@ -171,6 +201,7 @@ fn apply_preview_layout<B: Backend>(
         } = node.layout
         {
             if let Some(widget) = ids.get(&node.id).copied() {
+                let (x, y) = parent_local_position(doc, node, (x, y));
                 if ui
                     .widget(widget)
                     .is_some_and(|spec| spec.position != Some((x, y)))
@@ -382,13 +413,26 @@ pub fn patch_ops(commands: &[EditorCommand]) -> Vec<PatchOp> {
     let mut create_ids: HashSet<NodeId> = HashSet::new();
     let mut remove_roots: Vec<NodeId> = Vec::new();
     let mut removed_ids: HashSet<NodeId> = HashSet::new();
+    let mut removed_parents = HashMap::new();
     let mut sets: Vec<PatchOp> = Vec::new();
     let mut set_keys: HashSet<(NodeId, u8)> = HashSet::new();
     let mut reparents: Vec<NodeId> = Vec::new();
     let mut reparent_seen: HashSet<NodeId> = HashSet::new();
 
-    for command in commands {
+    fn flatten<'a>(commands: &'a [EditorCommand], out: &mut Vec<&'a EditorCommand>) {
+        for command in commands {
+            if let EditorCommand::EditGroup(children) = command {
+                flatten(children, out);
+            } else {
+                out.push(command);
+            }
+        }
+    }
+    let mut flat = Vec::new();
+    flatten(commands, &mut flat);
+    for command in flat {
         match command {
+            EditorCommand::EditGroup(_) => unreachable!("flattened above"),
             EditorCommand::AddNode { nodes, .. } => {
                 for node in nodes {
                     if create_ids.insert(node.id) {
@@ -397,10 +441,11 @@ pub fn patch_ops(commands: &[EditorCommand]) -> Vec<PatchOp> {
                 }
             }
             EditorCommand::RemoveNode { nodes, .. } => {
-                if let Some(root) = nodes.first() {
-                    remove_roots.push(root.id);
+                for node in nodes {
+                    remove_roots.push(node.id);
+                    removed_parents.insert(node.id, node.parent);
+                    removed_ids.insert(node.id);
                 }
-                removed_ids.extend(nodes.iter().map(|node| node.id));
             }
             EditorCommand::MoveNode { id, .. } => {
                 push_set(
@@ -410,6 +455,11 @@ pub fn patch_ops(commands: &[EditorCommand]) -> Vec<PatchOp> {
                 );
             }
             EditorCommand::ResizeNode { id, .. } => {
+                push_set(
+                    &mut sets,
+                    &mut set_keys,
+                    PatchOp::SetPosition { node_id: *id },
+                );
                 push_set(&mut sets, &mut set_keys, PatchOp::SetSize { node_id: *id });
             }
             EditorCommand::SetProp { id, field, .. } => {
@@ -427,8 +477,8 @@ pub fn patch_ops(commands: &[EditorCommand]) -> Vec<PatchOp> {
                     reparents.push(*id);
                 }
             }
-            // `z` is not projected: the full build stacks widgets in document
-            // order too, so a reorder changes nothing in the preview.
+            // There is no native z setter. The shell requests a full preview
+            // rebuild for ReorderZ, using stacking_order above.
             EditorCommand::ReorderZ { .. } => {}
             EditorCommand::SetLayout {
                 id,
@@ -453,7 +503,14 @@ pub fn patch_ops(commands: &[EditorCommand]) -> Vec<PatchOp> {
 
     let mut ops = Vec::new();
     for id in &remove_roots {
-        if create_ids.contains(id) || cancelled.contains(id) {
+        if create_ids.contains(id)
+            || cancelled.contains(id)
+            || removed_parents
+                .get(id)
+                .copied()
+                .flatten()
+                .is_some_and(|p| removed_ids.contains(&p) && !cancelled.contains(&p))
+        {
             continue;
         }
         ops.push(PatchOp::Remove { node_id: *id });
@@ -632,10 +689,8 @@ pub fn apply_patch<B: Backend>(
                     continue;
                 };
                 ui.remove(widget)?;
-                // The subtree left the document with its command, so prune
-                // every projection entry the document no longer holds (the
-                // cascade already destroyed those widgets).
-                ids.retain(|id, _| doc.find_node(*id).is_some());
+                // Do not prune unrelated removed roots until every native
+                // removal ran; otherwise the next root's widget leaks.
             }
             _ => {
                 let node_id = op_node_id(op);
@@ -649,6 +704,7 @@ pub fn apply_patch<B: Backend>(
             }
         }
     }
+    ids.retain(|id, _| doc.find_node(*id).is_some());
     if !ops.is_empty() {
         apply_preview_layout(ui, doc, ids)?;
     }
@@ -764,6 +820,7 @@ fn apply_prop_op<B: Backend>(
         }
         PatchOp::SetPosition { .. } => {
             if let LayoutProps::Absolute { x, y, .. } = node.layout {
+                let (x, y) = parent_local_position(doc, node, (x, y));
                 ui.set_position(widget, x, y)?;
             }
         }
