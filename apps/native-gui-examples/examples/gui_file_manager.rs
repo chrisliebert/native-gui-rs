@@ -2699,12 +2699,16 @@ fn main() {
                 // paste clears it once, for every tab and pane.
                 clipboard = None;
             }
+            // Failed/cancelled transfers can have partial effects too. Do this
+            // after success-only clipboard clearing: overwrite retry still needs it.
+            refresh |= op.kind != OpKind::Search;
             if let Some(entries) = search_done {
                 if let Some(target) = tabs.get_mut(op.tab) {
                     target.begin_search(op.needle.as_deref().unwrap_or_default(), entries);
                 }
             }
             if refresh {
+                dir_dirty = true;
                 // The pane the transfer targeted is re-read; the other pane
                 // is too, because a drag or cut from it moved its entries.
                 let refresh_right = op.right_pane || right_model.is_some();
