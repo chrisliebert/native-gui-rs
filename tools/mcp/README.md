@@ -89,7 +89,9 @@ unexpanded and fail on Windows with `os error 123` ("The filename, directory
 name, or volume label syntax is incorrect"). A bare executable name is
 resolved through `PATH` - the same mechanism that resolves `cargo` for the
 workspace server - so both entries work when Cargo's bin directory is on the
-editor's `PATH`, which `cargo install` sets up by default.
+editor's `PATH`, which `cargo install` sets up by default. Run
+`python scripts/setup_mcp.py` (or `python scripts/setup_mcp.py --install`) on
+any platform to verify or install missing language server components.
 
 If Cargo's bin directory is not on the editor's `PATH` (custom `CARGO_HOME`, or
 an editor launched with a minimal environment), replace the command with the

@@ -2,11 +2,12 @@
   "servers": {
     "rustAnalyzer": {
       "type": "stdio",
-      "command": "C:/Users/cbert/.cargo/bin/rust-analyzer-mcp.exe"
+      "command": "rust-analyzer-mcp"
     },
     "native-gui": {
       "type": "stdio",
-      "command": "C:/Users/cbert/.cargo/bin/native-gui-mcp.exe"
+      "command": "cargo",
+      "args": ["run", "--quiet", "-p", "native-gui-mcp"]
     }
   }
 }
