@@ -642,3 +642,41 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 }
+
+/// Shared handlers for the native image menu and portable typed fallback.
+/// mode: 0 resize (WIDTHxHEIGHT), 1 import, 2 export.
+pub fn image_command(
+    doc: &mut PaintDocument,
+    mode: u8,
+    input: &str,
+) -> Result<(), crate::paint_core::PaintError> {
+    use crate::paint_core::{PaintError, Rgba8Image};
+    match mode {
+        0 => {
+            let (w, h) = input
+                .trim()
+                .split_once('x')
+                .ok_or(PaintError::InvalidDimensions {
+                    width: 0,
+                    height: 0,
+                })?;
+            let width = w
+                .trim()
+                .parse()
+                .map_err(|_| PaintError::InvalidDimensions {
+                    width: 0,
+                    height: 0,
+                })?;
+            let height = h
+                .trim()
+                .parse()
+                .map_err(|_| PaintError::InvalidDimensions {
+                    width: 0,
+                    height: 0,
+                })?;
+            doc.resize(width, height)
+        }
+        1 => doc.import_image(&Rgba8Image::open(std::path::Path::new(input.trim()))?),
+        _ => doc.export(std::path::Path::new(input.trim())),
+    }
+}
