@@ -3153,17 +3153,18 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
   - `B-1365`: Web ComboBox options and GroupBox child label recaptured via WebAssembly bundle and headless browser CDP; blessed in `docs/screenshots/baselines/web.json`.
   - `B-1367`: TUI File Manager synthetic `/home/demo` fixture and populated file entries captured via `tui_capture` and blessed in `docs/screenshots/baselines/tui.json`.
   - `B-1373`: Split from `B-1367` for macOS File Manager fixture path clipping (gated on macOS AppKit host).
-- **Backlog State & Triage (22 open rows remaining across live backlog):**
+  - `B-1282`: Captured all 36 Web widget screenshots with element-scoped bounding box crops (`#app-root .ng-window`) via headless browser CDP, matching native window client bounds on Linux and Windows; regenerated manifest/gallery and blessed `docs/screenshots/baselines/web.json`.
+- **Backlog State & Triage (21 open rows remaining across live backlog):**
   - Live data table: 57 rows checked, 0 issue(s), 26 archive warnings.
   - Active host-dispatchable set on Windows/WSL2: 0 rows.
   - Ready rows: 0. Scope-waiting rows: 0.
-- **Gated / non-dispatchable rows on this host (22 rows):**
+- **Gated / non-dispatchable rows on this host (21 rows):**
   - Dedicated benchmark hardware rig & competitor toolchains (6 rows): `B-777`, `B-778`, `B-781`, `B-784`, `B-785`, `B-1236` (gated on isolated multi-framework hardware rig).
   - Parent / epic trackers (3 rows): `B-573` (CAP-008 window capabilities), `B-575` (CAP-009 drag-and-drop), `B-576` (CAP-010 motion/timer/animation).
   - Cross-cutting refactors / dependency-blocked (2 rows): `B-1023` (widget-family feature slicing), `B-1047` (CAP-009 Phase 2 native drag sessions).
   - Operator-directed cutover workflow (1 row): `B-1148` (`/go-live` phase 1 repository split).
   - macOS Cocoa host-gated visual defects (8 rows): `B-1341` (Drawing Board seed art), `B-1346` (GroupBox Settings), `B-1347` (File Manager host state), `B-1348` (GPU Paint Metal), `B-1356` (SQLite Explorer actions), `B-1366` (CSV next-page headings), `B-1372` (SQLite Explorer ER diagram), `B-1373` (File Manager fixture path).
-  - Multi-platform comparison & viewport contract (2 rows): `B-1354` (multi-lane flagship comparison fixture alignment across macOS/Windows/Linux/Web/TUI), `B-1282` (Web WASM element crop harness; normative contract revision of `tui-and-wasm-screenshot-contract.md` §4 and Chapter 41).
+  - Multi-platform comparison (1 row): `B-1354` (multi-lane flagship comparison fixture alignment across macOS/Windows/Linux/Web/TUI; requires macOS AppKit display host to re-align Cocoa flagship cells).
 - **Quiescence confirmed:** all host-dispatchable work for this Windows + WSL2 environment is complete and verified.
 
 ## Concurrent workstream dispatch (2026-10-30, Wave 92) — Windows Host Quiescence Re-Audit & Visual Baseline Bless Drain
