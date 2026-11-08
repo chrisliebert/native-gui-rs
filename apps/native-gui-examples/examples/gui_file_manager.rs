@@ -762,6 +762,9 @@ struct RunningOp {
 enum OpKind {
     Paste,
     Move,
+    /// Copy of external OS-dropped files (`FilesDropped`); unlike `Paste`
+    /// it never consults or clears the window clipboard.
+    Copy,
     Search,
 }
 
@@ -777,6 +780,7 @@ impl OpKind {
         match self {
             OpKind::Paste => "Paste",
             OpKind::Move => "Move",
+            OpKind::Copy => "Copy",
             OpKind::Search => "Search",
         }
     }
@@ -988,8 +992,9 @@ fn start_op<B: native_gui::Backend>(
     let _ = ui.show(cancel_button);
 }
 
-/// Resolves the drop's source rows against the model and starts the async
-/// move worker (FS-313, B-487). Shared by the tree and places drop targets.
+/// Starts an async drag-and-drop transfer (FS-313, B-487): `Move` for
+/// in-app row drags, `Copy` for external OS file drops. Sources and target
+/// are already resolved and validated with `file_manager_ops::check_drop`.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -998,45 +1003,46 @@ fn start_op<B: native_gui::Backend>(
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[allow(clippy::too_many_arguments)]
-fn move_selection_async<B: native_gui::Backend>(
+fn start_transfer_async<B: native_gui::Backend>(
     ui: &mut Ui<B>,
     proxy: &UiProxy,
     running: &mut Option<RunningOp>,
-    model: &mut file_manager_core::FileManagerModel,
-    source_indices: &[usize],
+    kind: OpKind,
+    sources: Vec<PathBuf>,
     target: PathBuf,
     progress_widget: WidgetId,
     cancel_button: WidgetId,
     tab: usize,
     right_pane: bool,
-) {
+) -> String {
     if running.is_some() {
-        model.last_action = "Another operation is running".to_owned();
-        return;
-    }
-    let visible = model.visible_entries();
-    let sources: Vec<PathBuf> = source_indices
-        .iter()
-        .filter_map(|&row| visible.get(row))
-        .map(|(_, entry)| entry.path.clone())
-        .collect();
-    if sources.is_empty() {
-        model.last_action = "Nothing to move".to_owned();
-        return;
+        return "Another operation is running".to_owned();
     }
     let count = sources.len();
     let token = proxy.start_task();
-    let worker = spawn_move_worker(
-        proxy.clone(),
-        token.clone(),
-        progress_widget,
-        target,
-        sources,
-    );
+    let worker = if kind == OpKind::Copy {
+        spawn_paste_worker(
+            proxy.clone(),
+            token.clone(),
+            progress_widget,
+            target,
+            file_manager_core::ClipboardMode::Copy,
+            sources,
+            false,
+        )
+    } else {
+        spawn_move_worker(
+            proxy.clone(),
+            token.clone(),
+            progress_widget,
+            target,
+            sources,
+        )
+    };
     start_op(
         ui,
         running,
-        OpKind::Move,
+        kind,
         false,
         token,
         worker,
@@ -1046,7 +1052,11 @@ fn move_selection_async<B: native_gui::Backend>(
         None,
         right_pane,
     );
-    model.last_action = format!("Moving {count} item(s)…");
+    if kind == OpKind::Copy {
+        format!("Copying {count} item(s)…")
+    } else {
+        format!("Moving {count} item(s)…")
+    }
 }
 
 #[cfg(any(
@@ -1344,15 +1354,27 @@ fn main() {
     ui.attach_context_menu(tree, ctx)
         .expect("attach ctx to tree");
 
-    // --- Row drag-and-drop: drag grid rows onto folder rows to move -----
-    ui.set_row_drag(grid, true, false)
-        .expect("grid drag source");
-    ui.set_row_drag(grid2, true, false)
-        .expect("grid2 drag source");
-    ui.set_row_drag(tree, false, true)
-        .expect("tree drop target");
+    // --- Row drag-and-drop: drag rows onto folder rows to move ----------
+    // Both grids and the folder tree are drag sources and drop targets, so
+    // rows move between panes, into folder rows, and into tree/places
+    // folders; places only accept drops.
+    ui.set_row_drag(grid, true, true)
+        .expect("grid drag source/target");
+    ui.set_row_drag(grid2, true, true)
+        .expect("grid2 drag source/target");
+    ui.set_row_drag(tree, true, true)
+        .expect("tree drag source/target");
     ui.set_row_drag(places, false, true)
         .expect("places drop target");
+    // External OS file drops (Explorer/Finder/Nautilus) copy into the pane
+    // they land on, or the active pane for drops elsewhere in the window
+    // (including over the tree and places, which have no row hit for shell
+    // drops). GTK, Win32, and Cocoa deliver `FilesDropped`; the TUI and web
+    // lanes accept the flag as a no-op because they never see shell drags.
+    for target in [window, grid, grid2] {
+        ui.set_file_drop_target(target, true)
+            .expect("enable OS file drops");
+    }
 
     ui.set_container_direction(split, native_gui::ContainerDirection::Horizontal)
         .expect("split horizontal");
@@ -1492,8 +1514,11 @@ fn main() {
         DuplicateTab,
         CloseTab,
         CloseTabAt(usize),
-        DropToTree(usize, Vec<usize>),
-        DropToPlaces(usize, Vec<usize>),
+        /// Rows dropped on `DropOn` at a row index, from the drag source
+        /// widget recorded at `DragStarted` (when the backend reports it).
+        DropRows(DropOn, usize, Option<WidgetId>, Vec<usize>),
+        /// External OS files dropped on a pane or elsewhere in the window.
+        DropFiles(DropOn, Vec<String>),
         ToggleDualPane,
         BookmarkAdd,
         BookmarkRemove,
@@ -1504,6 +1529,15 @@ fn main() {
         TaskProgress(f64),
         TaskFinished,
         TaskFailed(String),
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum DropOn {
+        Tree,
+        Places,
+        Left,
+        Right,
+        Window,
     }
 
     let should_exit = Rc::new(Cell::new(false));
@@ -1529,6 +1563,12 @@ fn main() {
     // Row highlighted in the right pane (FS-317); activation (double-click or
     // Enter) acts on it, mirroring the left pane.
     let mut right_cursor: Option<usize> = None;
+    // Widget the current row drag started on (`DragStarted`), so a drop
+    // resolves its source rows in the right pane, grid, or tree.
+    let mut drag_source: Option<WidgetId> = None;
+    // Path text this window last put on the OS clipboard, so a later paste
+    // does not re-read our own text as an external file list.
+    let mut published_clipboard_text: Option<String> = None;
 
     enum Pending {
         None,
@@ -1779,21 +1819,46 @@ fn main() {
                         actions.push(Action::PropertiesRequest);
                     }
                 }
-                UiEvent::DragStarted { .. } => {
-                    // The drag payload carries the source indices to the drop
-                    // target (Dropped.source_indices); nothing to do here.
+                UiEvent::DragStarted { widget_id, .. } => {
+                    // The payload carries the source indices to the drop
+                    // target; remember which widget they index into.
+                    drag_source = Some(widget_id);
                 }
                 UiEvent::Dropped {
                     widget_id,
                     target_index,
                     source_indices,
                 } => {
-                    if widget_id == tree {
-                        actions.push(Action::DropToTree(target_index, source_indices));
+                    let on = if widget_id == tree {
+                        Some(DropOn::Tree)
                     } else if widget_id == places {
                         // The index dropped on selects the place (FS-317).
-                        actions.push(Action::DropToPlaces(target_index, source_indices));
+                        Some(DropOn::Places)
+                    } else if widget_id == grid {
+                        Some(DropOn::Left)
+                    } else if widget_id == grid2 {
+                        Some(DropOn::Right)
+                    } else {
+                        None
+                    };
+                    if let Some(on) = on {
+                        actions.push(Action::DropRows(
+                            on,
+                            target_index,
+                            drag_source.take(),
+                            source_indices,
+                        ));
                     }
+                }
+                UiEvent::FilesDropped { widget_id, paths } => {
+                    let on = if widget_id == grid {
+                        DropOn::Left
+                    } else if widget_id == grid2 {
+                        DropOn::Right
+                    } else {
+                        DropOn::Window
+                    };
+                    actions.push(Action::DropFiles(on, paths));
                 }
                 UiEvent::WindowResized {
                     widget_id,
@@ -2057,6 +2122,12 @@ fn main() {
                         tab.model.last_action = "Nothing selected to copy".to_owned();
                     } else {
                         let count = sources.len();
+                        // Also publish the absolute paths as text so they
+                        // paste into other apps; the file clipboard stays
+                        // the window-level source of truth.
+                        let text = file_manager_ops::clipboard_paths_text(&sources);
+                        let _ = native_gui::Backend::set_clipboard_text(ui.backend_mut(), &text);
+                        published_clipboard_text = Some(text);
                         clipboard = Some(file_manager_core::Clipboard {
                             mode: file_manager_core::ClipboardMode::Copy,
                             sources,
@@ -2071,6 +2142,12 @@ fn main() {
                         tab.model.last_action = "Nothing selected to cut".to_owned();
                     } else {
                         let count = sources.len();
+                        // Also publish the absolute paths as text so they
+                        // paste into other apps; the file clipboard stays
+                        // the window-level source of truth.
+                        let text = file_manager_ops::clipboard_paths_text(&sources);
+                        let _ = native_gui::Backend::set_clipboard_text(ui.backend_mut(), &text);
+                        published_clipboard_text = Some(text);
                         clipboard = Some(file_manager_core::Clipboard {
                             mode: file_manager_core::ClipboardMode::Cut,
                             sources,
@@ -2079,6 +2156,26 @@ fn main() {
                     }
                 }
                 Action::Paste => {
+                    if clipboard.is_none() && running.is_none() {
+                        // No in-window Copy/Cut: accept absolute paths (or
+                        // file:// URIs) another app put on the OS clipboard
+                        // as text, pasted as a copy. Our own published text
+                        // is skipped so a finished paste is not repeated.
+                        let text = native_gui::Backend::clipboard_text(ui.backend_mut())
+                            .ok()
+                            .flatten()
+                            .filter(|text| published_clipboard_text.as_deref() != Some(text));
+                        if let Some(text) = text {
+                            let sources =
+                                file_manager_ops::paths_from_clipboard_text(&text, &RealFs::new());
+                            if !sources.is_empty() {
+                                clipboard = Some(file_manager_core::Clipboard {
+                                    mode: file_manager_core::ClipboardMode::Copy,
+                                    sources,
+                                });
+                            }
+                        }
+                    }
                     if running.is_some() {
                         tab.model.last_action = "Another operation is running".to_owned();
                     } else if let Some(active) = clipboard.as_mut() {
@@ -2305,78 +2402,126 @@ fn main() {
                     };
                     let _ = show_message(&mut ui, &dialog, "Properties", &message);
                 }
-                Action::DropToTree(index, source_indices) => {
-                    if let Some(target) = tree_paths.get(index).cloned() {
-                        // The drag belongs to the pane the user started it in
-                        // (FS-317): resolve sources there and refresh it after.
-                        if right_active {
-                            if let Some(right) = right_model.as_mut() {
-                                move_selection_async(
-                                    &mut ui,
-                                    &proxy,
-                                    &mut running,
-                                    right,
-                                    &source_indices,
-                                    target,
-                                    progress,
-                                    cancel_btn,
-                                    active_tab,
-                                    true,
-                                );
-                            }
-                        } else {
-                            move_selection_async(
-                                &mut ui,
-                                &proxy,
-                                &mut running,
-                                &mut tab.model,
-                                &source_indices,
-                                target,
-                                progress,
-                                cancel_btn,
-                                active_tab,
-                                false,
-                            );
-                        }
-                    }
-                }
-                Action::DropToPlaces(target_index, source_indices) => {
-                    // The row actually dropped on (FS-317), not always Home.
-                    if let Some(target) =
-                        file_manager_ops::place_drop_target(&places_paths, target_index)
-                    {
-                        if right_active {
-                            if let Some(right) = right_model.as_mut() {
-                                move_selection_async(
-                                    &mut ui,
-                                    &proxy,
-                                    &mut running,
-                                    right,
-                                    &source_indices,
-                                    target,
-                                    progress,
-                                    cancel_btn,
-                                    active_tab,
-                                    true,
-                                );
-                            }
-                        } else {
-                            move_selection_async(
-                                &mut ui,
-                                &proxy,
-                                &mut running,
-                                &mut tab.model,
-                                &source_indices,
-                                target,
-                                progress,
-                                cancel_btn,
-                                active_tab,
-                                false,
-                            );
-                        }
+                Action::DropRows(on, target_index, source_widget, source_indices) => {
+                    // Sources come from the widget the drag started on; a
+                    // backend that does not report DragStarted falls back
+                    // to the active pane (FS-317).
+                    let source_widget =
+                        source_widget.unwrap_or(if right_active { grid2 } else { grid });
+                    let source_is_right = source_widget == grid2;
+                    let sources: Vec<PathBuf> = if source_widget == tree {
+                        source_indices
+                            .iter()
+                            .filter_map(|&row| tree_paths.get(row).cloned())
+                            .collect()
+                    } else if source_is_right {
+                        right_model
+                            .as_ref()
+                            .map(|right| {
+                                file_manager_ops::model_row_sources(right, &source_indices)
+                            })
+                            .unwrap_or_default()
+                    } else if tab.is_searching() {
+                        source_indices
+                            .iter()
+                            .filter_map(|&row| {
+                                tab.search()
+                                    .and_then(|search| search.entry_at(row))
+                                    .map(|entry| entry.path.clone())
+                            })
+                            .collect()
                     } else {
-                        tab.model.last_action = "Drop target is not a folder".to_owned();
-                    }
+                        file_manager_ops::model_row_sources(&tab.model, &source_indices)
+                    };
+                    let dest: Option<PathBuf> = match on {
+                        DropOn::Tree => tree_paths.get(target_index).cloned(),
+                        DropOn::Places => {
+                            file_manager_ops::place_drop_target(&places_paths, target_index)
+                        }
+                        DropOn::Left if tab.is_searching() => {
+                            Some(file_manager_ops::grid_drop_target(
+                                tab.search()
+                                    .and_then(|search| search.entry_at(target_index)),
+                                tab.model.current_dir(),
+                            ))
+                        }
+                        DropOn::Left => Some(file_manager_ops::model_drop_target(
+                            &tab.model,
+                            target_index,
+                        )),
+                        DropOn::Right => right_model
+                            .as_ref()
+                            .map(|right| file_manager_ops::model_drop_target(right, target_index)),
+                        DropOn::Window => None,
+                    };
+                    tab.model.last_action = match dest {
+                        None => "Drop target is not a folder".to_owned(),
+                        // Home and its ancestors anchor the tree and places;
+                        // dragging them somewhere else is never intended.
+                        Some(_) if sources.iter().any(|source| home_dir.starts_with(source)) => {
+                            "Cannot move the home folder or its parents".to_owned()
+                        }
+                        Some(dest) => match file_manager_ops::check_drop(&sources, &dest) {
+                            file_manager_ops::DropCheck::Refused(reason) => reason,
+                            file_manager_ops::DropCheck::AlreadyThere => {
+                                format!("Already in {}", dest.display())
+                            }
+                            file_manager_ops::DropCheck::Transfer(sources) => start_transfer_async(
+                                &mut ui,
+                                &proxy,
+                                &mut running,
+                                OpKind::Move,
+                                sources,
+                                dest,
+                                progress,
+                                cancel_btn,
+                                active_tab,
+                                source_is_right || on == DropOn::Right,
+                            ),
+                        },
+                    };
+                }
+                Action::DropFiles(on, paths) => {
+                    // External drops copy, so the source app keeps its files.
+                    let dest = match on {
+                        DropOn::Right => right_model
+                            .as_ref()
+                            .map(|right| right.current_dir().to_path_buf()),
+                        DropOn::Left => Some(tab.model.current_dir().to_path_buf()),
+                        _ => paste_target(&tab.model, right_active, right_model.as_ref()),
+                    };
+                    let sources = file_manager_ops::external_drop_sources(&paths, &RealFs::new());
+                    tab.model.last_action = match dest {
+                        None => "Drop target unavailable".to_owned(),
+                        Some(_) if sources.is_empty() => {
+                            "Dropped item(s) are not local files that exist".to_owned()
+                        }
+                        Some(dest) => match file_manager_ops::check_drop(&sources, &dest) {
+                            file_manager_ops::DropCheck::Refused(reason) => reason,
+                            file_manager_ops::DropCheck::AlreadyThere => {
+                                format!("Already in {}", dest.display())
+                            }
+                            file_manager_ops::DropCheck::Transfer(sources) => {
+                                let right_pane = match on {
+                                    DropOn::Right => true,
+                                    DropOn::Left => false,
+                                    _ => right_active,
+                                };
+                                start_transfer_async(
+                                    &mut ui,
+                                    &proxy,
+                                    &mut running,
+                                    OpKind::Copy,
+                                    sources,
+                                    dest,
+                                    progress,
+                                    cancel_btn,
+                                    active_tab,
+                                    right_pane,
+                                )
+                            }
+                        },
+                    };
                 }
                 Action::CancelTask => {
                     if let Some(op) = running.as_ref() {
@@ -2560,13 +2705,16 @@ fn main() {
                 }
             }
             if refresh {
-                if op.right_pane {
-                    // The transfer happened in the right pane's folder.
+                // The pane the transfer targeted is re-read; the other pane
+                // is too, because a drag or cut from it moved its entries.
+                let refresh_right = op.right_pane || right_model.is_some();
+                if refresh_right {
                     if let Some(right) = right_model.as_mut() {
                         let _ = right.refresh();
                     }
                     right_dirty = true;
-                } else if let Some(target) = tabs.get_mut(op.tab) {
+                }
+                if let Some(target) = tabs.get_mut(op.tab) {
                     // Leaving the results view and re-reading the folder go
                     // together: the snapshot is stale after a transfer.
                     let _ = target.refresh();
