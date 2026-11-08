@@ -30,7 +30,24 @@ Operator invoked /dispatch-wave on Linux WSL2 (Ubuntu 22.04 LTS aarch64) host.
   - 1 Host-dispatchable row: `B-1355` (GALLERY-058: TUI & Web shared-model control omission and layout fixes).
 
 **Lane Partition & Scope Reservations:**
-- `L1 tui-web` — queue `B-1355`. Scope: `crates/native-gui-tui/src/widgets/choice.rs`, `crates/native-gui-tui/src/widgets/data.rs`, `crates/native-gui-tui/src/bin/tui_capture.rs`, `crates/native-gui-web/src/lib.rs`, `crates/native-gui-web/web/index.html`, `docs/screenshots/tui/widgets/gui_widget_combo_box.png`, `docs/screenshots/tui/widgets/gui_widget_tree_view.png`, `docs/screenshots/tui/widgets/gui_widget_tabs.png`, `docs/screenshots/tui/widgets/gui_widget_group_box.png`. DO NOT TOUCH: any other crate, example source, book chapters, or unrelated screenshot dirs.
+- `L1 tui-web` — executed `B-1355` (partitioned into `B-1363` and `B-1364`). Scope: `crates/native-gui-tui/src/widgets/choice.rs`, `crates/native-gui-tui/src/widgets/data.rs`, `crates/native-gui-tui/src/bin/tui_capture.rs`, `crates/native-gui-web/src/lib.rs`, `crates/native-gui-web/web/index.html`, `docs/screenshots/tui/widgets/gui_widget_combo_box.png`, `docs/screenshots/tui/widgets/gui_widget_tree_view.png`, `docs/screenshots/tui/widgets/gui_widget_tabs.png`, `docs/screenshots/tui/widgets/gui_widget_group_box.png`.
+  - `B-1363` (TUI): Fixed `middle_row` relative offset bug in `choice.rs` preventing nested controls (CheckBox, RadioButton, ComboBox) from rendering; added ComboBox pipe-separated fallback from `spec.text`; updated `draw_tabs` to render active tab content; updated `draw_tree_view` and `natural_size` to render hierarchical lines fallback from `spec.text`; implemented `Backend::set_combo_box_items` in `TuiBackend`; regenerated 4 screenshots and blessed visual regression baselines (74/74 passed).
+  - `B-1364` (Web): Populated `<option>` tags in ComboBox/MultiSelect from `spec.text` fallback; implemented `Backend::set_combo_box_items` in `WebBackend`; added semantic CSS for `.ng-group-box`, `.ng-group-box-legend`, `.ng-combo-box`, and bare-mode text color; passed wasm32 compilation, host contracts, and Node test suite (6/6 passed).
+  - `B-1355` (Parent tracker): marked DONE upon completion and verification of `B-1363` and `B-1364`.
+
+**Wave 131 Closeout & Host Quiescence:**
+- Active rows: 65 total (42 done, 23 open, 0 claimed).
+- Open backlog audit: 23 open rows remaining:
+  - 7 Benchmark hardware rig rows (`B-776`..`B-785`, `B-1236` — frozen).
+  - 3 Parent / epic trackers (`B-573`, `B-575`, `B-576`).
+  - 1 Cross-cutting multi-backend refactor (`B-1023`).
+  - 1 Drag dependency (`B-1047`).
+  - 1 Operator-gated cutover workflow (`B-1148`).
+  - 1 Web WASM browser harness row (`B-1282`).
+  - 5 macOS Cocoa host-gated rows (`B-1341`, `B-1346`, `B-1347`, `B-1348`, `B-1356`).
+  - 3 Linux GTK host-gated rows (`B-1350`, `B-1351`, `B-1352`).
+  - 1 Multi-host comparison row (`B-1354`).
+- Zero host-dispatchable open items remain on this host. Current host is in full quiescence.
 
 ## Concurrent workstream dispatch (2026-11-07, wave 130) — /dispatch-wave
 
