@@ -71,6 +71,13 @@ pub struct Document {
     history: Vec<String>,
     /// Index of the current committed snapshot.
     cursor: usize,
+    disk_stamp: Option<(u64, Option<std::time::SystemTime>)>,
+}
+
+fn disk_stamp(path: &Path) -> Option<(u64, Option<std::time::SystemTime>)> {
+    fs::metadata(path)
+        .ok()
+        .map(|m| (m.len(), m.modified().ok()))
 }
 
 impl Document {
@@ -81,6 +88,7 @@ impl Document {
             saved_text: String::new(),
             history: vec![String::new()],
             cursor: 0,
+            disk_stamp: None,
         }
     }
 
@@ -101,6 +109,52 @@ impl Document {
     /// again, and redoing away from it makes it dirty.
     pub fn is_dirty(&self) -> bool {
         self.text != self.saved_text
+    }
+
+    /// Character offset of a one-based line (TextArea selections use characters).
+    pub fn line_offset(&self, line: usize) -> Option<usize> {
+        if line == 0 {
+            return None;
+        }
+        if line == 1 {
+            return Some(0);
+        }
+        let mut seen = 1;
+        for (i, c) in self.text.chars().enumerate() {
+            if c == '\n' {
+                seen += 1;
+                if seen == line {
+                    return Some(i + 1);
+                }
+            }
+        }
+        None
+    }
+
+    /// Observe metadata once per polling interval. A declined reload is not
+    /// prompted again until another disk change. Missing files never erase text.
+    pub fn take_disk_change(&mut self) -> bool {
+        let Some(path) = &self.path else {
+            return false;
+        };
+        let stamp = disk_stamp(path);
+        if stamp.is_some() && stamp != self.disk_stamp {
+            self.disk_stamp = stamp;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn reload(&mut self, discard_dirty: bool) -> Result<bool, String> {
+        if self.is_dirty() && !discard_dirty {
+            return Ok(false);
+        }
+        let Some(path) = self.path.clone() else {
+            return Ok(false);
+        };
+        self.open(&path)?;
+        Ok(true)
     }
 
     /// Updates the live text.
@@ -178,6 +232,7 @@ impl Document {
     pub fn open(&mut self, path: &Path) -> Result<(), String> {
         let content = fs::read_to_string(path).map_err(|err| err.to_string())?;
         self.path = Some(path.to_path_buf());
+        self.disk_stamp = disk_stamp(path);
         self.text = content.clone();
         self.saved_text = content.clone();
         self.history = vec![content];
@@ -194,6 +249,7 @@ impl Document {
             return Ok(None);
         };
         write_atomic(&path, &self.text).map_err(|err| err.to_string())?;
+        self.disk_stamp = disk_stamp(&path);
         self.mark_saved();
         Ok(Some(path))
     }
@@ -202,6 +258,7 @@ impl Document {
     pub fn save_as(&mut self, path: &Path) -> Result<PathBuf, String> {
         write_atomic(path, &self.text).map_err(|err| err.to_string())?;
         self.path = Some(path.to_path_buf());
+        self.disk_stamp = disk_stamp(&path);
         self.mark_saved();
         Ok(path.to_path_buf())
     }
@@ -843,5 +900,40 @@ mod tests {
         assert!(RecentFiles::load(&file).is_empty());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod reload_tests {
+    use super::*;
+    #[test]
+    fn go_to_line_uses_character_offsets() {
+        let mut doc = Document::new();
+        doc.set_text("é\r\nsecond\n".into());
+        assert_eq!(doc.line_offset(0), None);
+        assert_eq!(doc.line_offset(2), Some(3));
+        assert_eq!(doc.line_offset(3), Some(10));
+        assert_eq!(doc.line_offset(4), None);
+    }
+    #[test]
+    fn reload_preserves_dirty_text_until_confirmed_and_missing_file_never_erases() {
+        let path = std::env::temp_dir().join(format!("suite-text-reload-{}.txt", std::process::id()));
+        fs::write(&path, "first").unwrap();
+        let mut doc = Document::new(); doc.open(&path).unwrap();
+        fs::write(&path, "second longer").unwrap();
+        assert!(doc.take_disk_change());
+        assert!(!doc.take_disk_change());
+        assert!(doc.reload(false).unwrap());
+        assert_eq!(doc.text(), "second longer");
+        doc.set_text("local edit".into());
+        fs::write(&path, "third").unwrap();
+        assert!(doc.take_disk_change());
+        assert!(!doc.reload(false).unwrap());
+        assert_eq!(doc.text(), "local edit");
+        assert!(doc.reload(true).unwrap());
+        assert_eq!(doc.text(), "third");
+        fs::remove_file(&path).unwrap();
+        assert!(doc.reload(true).is_err());
+        assert_eq!(doc.text(), "third");
     }
 }

@@ -782,6 +782,7 @@ pub struct JobRunner {
     sender: Sender<JobMessage>,
     receiver: Receiver<JobMessage>,
     workers: HashMap<JobId, WorkerHandle>,
+    last_started: Option<JobId>,
     simulated_scripts: HashMap<JobId, (Vec<ScriptStep>, i32)>,
     use_simulated: bool,
 }
@@ -798,6 +799,7 @@ impl JobRunner {
             sender,
             receiver,
             workers: HashMap::new(),
+            last_started: None,
             simulated_scripts: HashMap::new(),
             use_simulated: false,
         }
@@ -906,6 +908,18 @@ impl JobRunner {
         self.schedule_pending(proxy);
     }
 
+    pub fn rerun_last(&mut self, proxy: Option<UiProxy>) -> Result<(), &'static str> {
+        if self.active_count() > 0 || self.pending_count() > 0 {
+            return Err("Finish or clear queued jobs before rerunning");
+        }
+        let id = self.last_started.ok_or("No job has been started yet")?;
+        self.find_job_mut(id)
+            .ok_or("Last job no longer exists")?
+            .reset();
+        self.start_all(proxy);
+        Ok(())
+    }
+
     /// Cancels all running jobs and sets pending jobs to Cancelled.
     pub fn stop_all(&mut self) {
         for worker in self.workers.values() {
@@ -984,6 +998,7 @@ impl JobRunner {
                 )
             };
 
+            self.last_started = Some(id);
             self.workers.insert(
                 id,
                 WorkerHandle {
@@ -1310,6 +1325,9 @@ pub struct JobRunnerWidgetIds {
     pub title_label: WidgetId,
     pub stats_label: WidgetId,
     pub run_btn: WidgetId,
+    pub copy_log_btn: WidgetId,
+    pub save_log_btn: WidgetId,
+    pub rerun_btn: WidgetId,
     pub stop_btn: WidgetId,
     pub clear_btn: WidgetId,
     pub dec_concurrency_btn: WidgetId,
@@ -1361,6 +1379,17 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     let stats_label = ui.create(WidgetKind::Label, Some(&runner.summary_text()))?;
     ui.attach(header_row, stats_label)?;
     ui.set_flex_grow(stats_label, 1.0)?;
+
+    let log_actions = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(log_actions, ContainerDirection::Horizontal)?;
+    ui.attach(root, log_actions)?;
+    let copy_log_btn = ui.create(WidgetKind::Button, Some("Copy selected log"))?;
+    ui.attach(log_actions, copy_log_btn)?;
+    let save_log_btn = ui.create(WidgetKind::FileChooserDialog, Some("Save selected log"))?;
+    ui.set_file_chooser_mode(save_log_btn, native_gui::FileChooserMode::SaveFile)?;
+    ui.attach(log_actions, save_log_btn)?;
+    let rerun_btn = ui.create(WidgetKind::Button, Some("Rerun last job"))?;
+    ui.attach(log_actions, rerun_btn)?;
 
     // Toolbar row
     let toolbar_row = ui.create(WidgetKind::Container, None)?;
@@ -1536,6 +1565,9 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
         title_label,
         stats_label,
         run_btn,
+        copy_log_btn,
+        save_log_btn,
+        rerun_btn,
         stop_btn,
         clear_btn,
         dec_concurrency_btn,

@@ -1,4 +1,4 @@
-//! Read-only B-714 foundation. No mutation is permitted until B-739 lands.
+//! Preview and guarded, journaled batch application.
 //!
 //! Rules operate on the entire filename: literal replacement, prefix,
 //! optional appended number, then suffix. Numbering follows selection order.
@@ -23,7 +23,7 @@ use std::time::SystemTime;
 
 pub const MAX_ENTRIES: usize = 4096;
 pub const APPLY_GATE: &str =
-    "Not applied: B-739 guarded no-replace/identity prerequisite is missing. No files changed.";
+    "Create a conflict-free preview, then confirm Apply. No files changed yet.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error(pub String);
@@ -235,6 +235,7 @@ pub struct Operation {
 pub struct Preview {
     pub snapshot: Snapshot,
     pub operations: Vec<Operation>,
+    identities: Option<(FileIdentity, HashMap<String, FileIdentity>)>,
 }
 
 impl Preview {
@@ -271,9 +272,31 @@ impl Preview {
         Ok(())
     }
 
-    /// Fail closed even for a conflict-free or unchanged preview.
+    /// Preflight only; mutation must always use execute_guarded after confirmation.
     pub fn request_apply(&self) -> Result<(), Error> {
-        Err(Error(APPLY_GATE.into()))
+        if self.has_conflicts() {
+            return Err(Error("Resolve preview conflicts first".into()));
+        }
+        self.recheck_advisory()?;
+        let (directory, identities) = self
+            .identities
+            .as_ref()
+            .ok_or_else(|| Error("Stable identity unavailable; refusing Apply".into()))?;
+        if FileIdentity::from_path_no_follow(&self.snapshot.directory)
+            .map_err(|e| Error(e.to_string()))?
+            != *directory
+        {
+            return Err(Error("Directory identity changed; rescan".into()));
+        }
+        for (name, expected) in identities {
+            if FileIdentity::from_path_no_follow(&self.snapshot.directory.join(name))
+                .map_err(|e| Error(e.to_string()))?
+                != *expected
+            {
+                return Err(Error(format!("Source identity changed: {name}; rescan")));
+            }
+        }
+        Ok(())
     }
 
     /// Executes the verified conflict-free preview using the guarded rename engine.
@@ -288,10 +311,13 @@ impl Preview {
                 "Cannot execute plan with unresolved conflicts".into(),
             ));
         }
-        self.recheck_advisory()
+        self.request_apply()
             .map_err(|e| GuardedRenameError::Io(e.0))?;
 
         let anchored = AnchoredDirectory::open(&self.snapshot.directory)?;
+        if anchored.identity() != self.identities.as_ref().unwrap().0 {
+            return Err(GuardedRenameError::DirectoryIdentityMismatch);
+        }
         let engine = GuardedRenameEngine::new(&anchored);
 
         let mappings: Vec<(String, String)> = self
@@ -301,7 +327,11 @@ impl Preview {
             .map(|op| (op.source.clone(), op.destination.clone()))
             .collect();
 
-        engine.execute_batch(&mappings, is_cancelled)
+        engine.execute_batch_expected(
+            &mappings,
+            &self.identities.as_ref().unwrap().1,
+            is_cancelled,
+        )
     }
 }
 
@@ -394,8 +424,21 @@ pub fn preview_targets(snapshot: Snapshot, targets: &[(String, String)]) -> Resu
             conflicts,
         });
     }
+    let identities = (|| -> Result<_, GuardedRenameError> {
+        let directory = FileIdentity::from_path_no_follow(&snapshot.directory)?;
+        let mut files = HashMap::new();
+        for op in &operations {
+            files.insert(
+                op.source.clone(),
+                FileIdentity::from_path_no_follow(&snapshot.directory.join(&op.source))?,
+            );
+        }
+        Ok((directory, files))
+    })()
+    .ok();
     Ok(Preview {
         snapshot,
         operations,
+        identities,
     })
 }

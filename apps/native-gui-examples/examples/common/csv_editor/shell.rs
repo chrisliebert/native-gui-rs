@@ -561,11 +561,13 @@ impl CsvEditorApp {
         let Some(ids) = self.ids else {
             return Ok(());
         };
-        let has_header = self.document.as_ref().is_some_and(|document| {
-            document.header_mode() == super::parser::HeaderMode::Present
-        }) || self.proposal.as_ref().is_some_and(|proposal| {
-            proposal.header == super::parser::HeaderMode::Present
-        });
+        let has_header =
+            self.document.as_ref().is_some_and(|document| {
+                document.header_mode() == super::parser::HeaderMode::Present
+            }) || self
+                .proposal
+                .as_ref()
+                .is_some_and(|proposal| proposal.header == super::parser::HeaderMode::Present);
         let width = self.document.as_ref().map_or_else(
             || self.visible.iter().map(CsvRecord::width).max().unwrap_or(0),
             |document| document.width_stats().max,
@@ -1203,6 +1205,10 @@ impl<B: Backend> App<B> for CsvEditorApp {
             Err(error) => return Err(error),
         }
 
+        match ui.set_file_drop_target(ids.window, true) {
+            Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+            Err(e) => return Err(e),
+        }
         ui.set_file_chooser_mode(ids.open, FileChooserMode::OpenFile)?;
         ui.set_file_chooser_mode(ids.export_button, FileChooserMode::SaveFile)?;
         self.build_menu(ui, ids)?;
@@ -1262,6 +1268,29 @@ impl<B: Backend> App<B> for CsvEditorApp {
                 }
             }
             command
+        } else {
+            event
+        };
+        let event = if let UiEvent::FilesDropped { widget_id, paths } = event {
+            if widget_id != ids.window || paths.len() != 1 {
+                return Ok(AppFlow::Continue);
+            }
+            if self
+                .document
+                .as_ref()
+                .is_some_and(CsvEditorDocument::is_dirty)
+            {
+                self.set_status(
+                    ui,
+                    "Save or discard your edits before dropping another file",
+                )?;
+                return Ok(AppFlow::Continue);
+            }
+            UiEvent::SelectionChanged {
+                widget_id: ids.open,
+                selected: Some(paths[0].clone()),
+                index: None,
+            }
         } else {
             event
         };
@@ -1860,10 +1889,7 @@ mod tests {
             GridViewport::truncate_cell_ellipsis("Globex Corporation", 1),
             "Globex Corporation"
         );
-        assert_eq!(
-            GridViewport::truncate_cell_ellipsis("D-2401", 0),
-            "D-2401"
-        );
+        assert_eq!(GridViewport::truncate_cell_ellipsis("D-2401", 0), "D-2401");
         // Overly long cells truncate cleanly with an ellipsis
         let long_company = "A Very Long International Mega Corporation That Overflows";
         let truncated = GridViewport::truncate_cell_ellipsis(long_company, 1);
@@ -1885,8 +1911,14 @@ mod tests {
         let ids = app.widget_ids().unwrap();
 
         // Window size and min_size
-        assert_eq!(ui.widget(window).and_then(|spec| spec.size), Some((1040, 720)));
-        assert_eq!(ui.backend().min_sizes.get(&window).copied(), Some((960, 600)));
+        assert_eq!(
+            ui.widget(window).and_then(|spec| spec.size),
+            Some((1040, 720))
+        );
+        assert_eq!(
+            ui.backend().min_sizes.get(&window).copied(),
+            Some((960, 600))
+        );
 
         // Status label height
         let status_spec = ui.widget(ids.status).expect("status widget");
@@ -1894,16 +1926,15 @@ mod tests {
 
         // Toolbar button sizes preventing Windows clipping
         let check_min = |id, min_w, min_h, name| {
-            let spec = ui.widget(id).unwrap_or_else(|| panic!("{name} widget missing"));
+            let spec = ui
+                .widget(id)
+                .unwrap_or_else(|| panic!("{name} widget missing"));
             let (w, h) = spec.size.unwrap_or_else(|| panic!("{name} size missing"));
             assert!(
                 w >= min_w,
                 "{name} width {w} is below minimum {min_w} needed to avoid Windows clipping"
             );
-            assert!(
-                h >= min_h,
-                "{name} height {h} is below minimum {min_h}"
-            );
+            assert!(h >= min_h, "{name} height {h} is below minimum {min_h}");
         };
 
         check_min(ids.confirm_import, 160, 32, "Confirm import");

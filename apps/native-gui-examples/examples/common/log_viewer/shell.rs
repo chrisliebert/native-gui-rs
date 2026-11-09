@@ -26,6 +26,7 @@ pub struct Controls {
     pub rows: WidgetId,
     pub detail: WidgetId,
     pub copy_btn: WidgetId,
+    pub reveal_btn: WidgetId,
     pub status: WidgetId,
 }
 
@@ -281,6 +282,11 @@ impl<B: Backend> App<B> for LogViewerApp {
 
         let file_chooser = child(ui, toolbar, WidgetKind::FileChooserDialog, "Open Log File")?;
         ui.set_file_chooser_mode(file_chooser, FileChooserMode::OpenFile)?;
+        match ui.set_file_drop_target(window, true) {
+            Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+            Err(e) => return Err(e),
+        }
+        let reveal_btn = child(ui, toolbar, WidgetKind::Button, "Reveal log file")?;
         ui.set_size(file_chooser, 180, 32)?;
         ui.set_icon(file_chooser, Some(IconRole::Open))?;
         ui.set_tooltip(file_chooser, "Choose a log file to follow")?;
@@ -357,6 +363,7 @@ impl<B: Backend> App<B> for LogViewerApp {
             rows,
             detail,
             copy_btn,
+            reveal_btn,
             status,
         };
         self.controls = Some(controls);
@@ -377,6 +384,24 @@ impl<B: Backend> App<B> for LogViewerApp {
         self.poll_incoming(ui)?;
 
         match event {
+            UiEvent::FilesDropped { widget_id, paths } if widget_id == c.window => {
+                if paths.len() == 1 && std::path::Path::new(&paths[0]).is_file() {
+                    self.open_file(ui, PathBuf::from(&paths[0]))?;
+                } else {
+                    ui.set_text(c.status, "Drop one existing log file")?;
+                }
+                Ok(AppFlow::Continue)
+            }
+            UiEvent::Clicked { widget_id } if widget_id == c.reveal_btn => {
+                if let Some(path) = &self.path {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if let Err(e) = open::that(path.parent().unwrap_or(path)) {
+                        ui.set_text(c.status, &e.to_string())?;
+                    }
+                }
+                Ok(AppFlow::Continue)
+            }
+
             UiEvent::CloseRequested { .. } => Ok(AppFlow::Exit),
             UiEvent::SelectionChanged {
                 widget_id,

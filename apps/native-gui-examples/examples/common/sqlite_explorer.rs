@@ -216,6 +216,107 @@ impl Database {
         }
     }
 
+    /// Import a bounded read-only snapshot using the optional sqlite3 command-line
+    /// tool. This keeps the example free of an embedded database engine. Query
+    /// execution continues to use this demo's existing SELECT subset.
+    pub fn open_read_only(path: &Path) -> Result<Self, String> {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = path;
+            Err("SQLite file import is desktop-only".into())
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let path = fs::canonicalize(path).map_err(|e| e.to_string())?;
+            let meta = fs::metadata(&path).map_err(|e| e.to_string())?;
+            if !meta.is_file() || meta.len() > 64 * 1024 * 1024 {
+                return Err("SQLite snapshot requires a file no larger than 64 MiB".into());
+            }
+            let before = fs::read(&path).map_err(|e| e.to_string())?;
+            if !before.starts_with(b"SQLite format 3\0") {
+                return Err("Not a SQLite 3 database".into());
+            }
+            let query = |sql: &str| -> Result<Vec<serde_json::Value>, String> {
+                let output = std::process::Command::new("sqlite3")
+                    .arg("-readonly")
+                    .arg("-batch")
+                    .arg("-json")
+                    .arg(&path)
+                    .arg(sql)
+                    .output()
+                    .map_err(|e| {
+                        format!("SQLite import requires the optional sqlite3 CLI on PATH: {e}")
+                    })?;
+                if !output.status.success() {
+                    return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+                }
+                if output.stdout.is_empty() {
+                    return Ok(Vec::new());
+                }
+                serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())
+            };
+            let quote = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
+            let mut db = Self::new(path.file_name().unwrap_or_default().to_string_lossy());
+            for row in query("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name LIMIT 101")? {
+                if db.tables.len() >= 100 { return Err("SQLite snapshot is limited to 100 tables".into()); }
+                let name = row["name"].as_str().ok_or("Missing table name")?;
+                let mut columns = Vec::new();
+                for c in query(&format!("PRAGMA table_info({})", quote(name)))? {
+                    columns.push(ColumnDef {
+                        name: c["name"].as_str().ok_or("Missing column name")?.into(),
+                        data_type: c["type"].as_str().unwrap_or("").into(),
+                        not_null: c["notnull"].as_i64().unwrap_or(0) != 0,
+                        is_pk: c["pk"].as_i64().unwrap_or(0) != 0,
+                        default_value: c["dflt_value"].as_str().map(str::to_owned),
+                    });
+                }
+                if columns.is_empty() || columns.len() > 128 { return Err("Unsupported column count (1–128 required)".into()); }
+                let expressions = columns.iter().map(|c| {
+                    let q = quote(&c.name);
+                    format!("json_array(typeof({q}), CASE WHEN typeof({q})='blob' THEN hex({q}) ELSE {q} END)")
+                }).collect::<Vec<_>>().join(",");
+                let rows = query(&format!("SELECT json_array({expressions}) AS cells FROM {} LIMIT 10001", quote(name)))?;
+                if rows.len() > 10000 { return Err("SQLite snapshot is limited to 10,000 rows per table".into()); }
+                let mut table = TableSchema::new(name, columns);
+                for row in rows {
+                    let cells: Vec<Vec<serde_json::Value>> = serde_json::from_str(row["cells"].as_str().ok_or("Missing cells")?).map_err(|e| e.to_string())?;
+                    let mut values = Vec::new();
+                    for cell in cells {
+                        let pair = cell.as_slice();
+                        let [kind, value] = pair else { return Err("Invalid SQLite cell".into()); };
+                        values.push(match kind.as_str() {
+                            Some("null") => SqlValue::Null,
+                            Some("integer") => SqlValue::Integer(value.as_i64().ok_or("Invalid integer")?),
+                            Some("real") => SqlValue::Real(value.as_f64().ok_or("Invalid real")?),
+                            Some("text") => SqlValue::Text(value.as_str().ok_or("Invalid text")?.into()),
+                            Some("blob") => {
+                                let hex = value.as_str().ok_or("Invalid blob")?;
+                                let bytes = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i+2], 16).map_err(|e| e.to_string())).collect::<Result<Vec<_>, _>>()?;
+                                SqlValue::Blob(bytes)
+                            }
+                            _ => return Err("Unsupported SQLite type".into()),
+                        });
+                    }
+                    table.add_row(values);
+                }
+                for fk in query(&format!("PRAGMA foreign_key_list({})", quote(name)))? {
+                    table.foreign_keys.push(ForeignKeyDef {
+                        from_col: fk["from"].as_str().unwrap_or("").into(),
+                        to_table: fk["table"].as_str().unwrap_or("").into(),
+                        to_col: fk["to"].as_str().unwrap_or("").into(),
+                    });
+                }
+                db.add_table(table);
+            }
+            if fs::read(&path).map_err(|e| e.to_string())? != before {
+                return Err("Database changed while reading; try again".into());
+            }
+            db.file_path = Some(path);
+            db.file_bytes = Some(before);
+            Ok(db)
+        }
+    }
+
     pub fn add_table(&mut self, table: TableSchema) {
         let name = table.name.clone();
         if !self.table_order.contains(&name) {
@@ -1604,6 +1705,9 @@ pub struct SqliteExplorerApp {
     pub status_message: String,
     /// Dataset reloaded by File › Open Sample Database.
     pub sample_loader: fn() -> Database,
+    recent_paths: Vec<PathBuf>,
+    recent_list: Option<WidgetId>,
+    recent_store: Option<PathBuf>,
 }
 
 impl SqliteExplorerApp {
@@ -1613,6 +1717,9 @@ impl SqliteExplorerApp {
         let first_table = db.table_order.first().cloned();
         Self {
             sample_loader: create_sample_database,
+            recent_paths: Vec::new(),
+            recent_list: None,
+            recent_store: None,
             db,
             selected_table: first_table,
             current_query: "SELECT * FROM users;".to_string(),
@@ -1635,6 +1742,9 @@ impl SqliteExplorerApp {
         };
         Self {
             sample_loader: create_sample_database,
+            recent_paths: Vec::new(),
+            recent_list: None,
+            recent_store: None,
             db,
             selected_table: first_table,
             current_query: query,
@@ -1741,6 +1851,20 @@ impl SqliteExplorerApp {
         let window = ui.create(WidgetKind::Window, Some("SQLite Explorer (Read-Only)"))?;
         ui.set_size(window, 1024, 700)?;
 
+        match ui.set_file_drop_target(window, true) {
+            Ok(()) | Err(native_gui::GuiError::UnsupportedCapability(_)) => {}
+            Err(e) => return Err(e),
+        }
+        self.recent_store = Some(
+            ui.app_data_dir()?
+                .join("native-gui/sqlite-explorer/recent.json"),
+        );
+        if let Some(path) = &self.recent_store {
+            if let Ok(text) = fs::read_to_string(path) {
+                self.recent_paths = serde_json::from_str::<Vec<PathBuf>>(&text).unwrap_or_default();
+                self.recent_paths.truncate(10);
+            }
+        }
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
         ui.attach(window, root)?;
@@ -1957,6 +2081,19 @@ impl SqliteExplorerApp {
             status_label,
             toolbar,
         };
+        let recent_list = ui.create(WidgetKind::DataList, None)?;
+        ui.set_accessible_name(recent_list, "Recent databases (activate to open)")?;
+        ui.set_min_size(recent_list, 160, 64)?;
+        ui.attach(root, recent_list)?;
+        ui.set_data_list_items(
+            recent_list,
+            &self
+                .recent_paths
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect::<Vec<_>>(),
+        )?;
+        self.recent_list = Some(recent_list);
         self.ids = Some(ids);
 
         // Run initial query to populate results
@@ -2044,6 +2181,22 @@ impl SqliteExplorerApp {
         };
 
         match event {
+            UiEvent::FilesDropped { widget_id, paths } if widget_id == ids.window => {
+                if paths.len() == 1 {
+                    self.open_path(ui, Path::new(&paths[0]))?;
+                } else {
+                    ui.set_text(ids.status_label, "Drop one .db or .sqlite database")?;
+                }
+            }
+            UiEvent::Activated {
+                widget_id,
+                index: Some(index),
+            } if Some(widget_id) == self.recent_list => {
+                if let Some(path) = self.recent_paths.get(index).cloned() {
+                    self.open_path(ui, &path)?;
+                }
+            }
+
             // Table selection in list view
             UiEvent::SelectionChanged {
                 widget_id,
@@ -2166,6 +2319,76 @@ impl SqliteExplorerApp {
         } else {
             return None;
         })
+    }
+
+    fn open_path<B: Backend>(&mut self, ui: &mut Ui<B>, path: &Path) -> GuiResult<()> {
+        let Some(ids) = self.ids else {
+            return Ok(());
+        };
+        let extension = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if !matches!(extension.as_str(), "db" | "sqlite" | "sqlite3") {
+            ui.set_text(ids.status_label, "Drop a .db, .sqlite or .sqlite3 file")?;
+            return Ok(());
+        }
+        match Database::open_read_only(path) {
+            Err(e) => ui.set_text(
+                ids.status_label,
+                &format!("Open failed; current database retained: {e}"),
+            )?,
+            Ok(db) => {
+                let path = db.file_path.clone().unwrap();
+                self.db = db;
+                self.selected_table = self.db.table_order.first().cloned();
+                self.current_query = self
+                    .selected_table
+                    .as_ref()
+                    .map(|t| format!("SELECT * FROM \"{}\";", t.replace('"', "\"\"")))
+                    .unwrap_or_default();
+                self.pagination = PaginationState::default();
+                ui.set_data_list_items(ids.table_list, &self.db.table_order)?;
+                ui.set_text(ids.db_info, &self.db_stats_text())?;
+                ui.set_text(ids.query_input, &self.current_query)?;
+                self.update_schema_view(ui)?;
+                self.run_query_internal(ui)?;
+                self.recent_paths.retain(|p| p != &path);
+                self.recent_paths.insert(0, path);
+                self.recent_paths.truncate(10);
+                if let Some(list) = self.recent_list {
+                    ui.set_data_list_items(
+                        list,
+                        &self
+                            .recent_paths
+                            .iter()
+                            .map(|p| p.display().to_string())
+                            .collect::<Vec<_>>(),
+                    )?;
+                }
+                self.status_message =
+                    "Opened read-only snapshot (demo SELECT subset; optional sqlite3 CLI)".into();
+                if let Some(path) = &self.recent_store {
+                    let result = (|| -> Result<(), String> {
+                        fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+                        let temp = path.with_extension("json.tmp");
+                        fs::write(
+                            &temp,
+                            serde_json::to_vec(&self.recent_paths).map_err(|e| e.to_string())?,
+                        )
+                        .and_then(|()| fs::rename(temp, path))
+                        .map_err(|e| e.to_string())
+                    })();
+                    if let Err(e) = result {
+                        self.status_message
+                            .push_str(&format!("; recents not saved: {e}"));
+                    }
+                }
+                ui.set_text(ids.status_label, &self.status_message)?;
+            }
+        }
+        Ok(())
     }
 
     /// Executes one explorer command, whether it came from a button or a menu.

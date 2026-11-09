@@ -46,6 +46,9 @@ struct Ids {
     date: WidgetId,
     title: WidgetId,
     notes: WidgetId,
+    time: WidgetId,
+    import_ics: WidgetId,
+    export_ics: WidgetId,
     rows: WidgetId,
     add: WidgetId,
     delete: WidgetId,
@@ -92,6 +95,16 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.attach(root, notes)?;
     ui.set_position(notes, 20, 60)?;
     ui.set_min_size(notes, 580, 28)?;
+    let time = ui.create(WidgetKind::TextInput, Some(""))?;
+    ui.set_accessible_name(time, "Time HH:MM (empty for all day)")?;
+    ui.attach(root, time)?;
+    ui.set_min_size(time, 160, 28)?;
+    let import_ics = ui.create(WidgetKind::FileChooserDialog, Some("Import ICS"))?;
+    ui.set_file_chooser_mode(import_ics, native_gui::FileChooserMode::OpenFile)?;
+    ui.attach(root, import_ics)?;
+    let export_ics = ui.create(WidgetKind::FileChooserDialog, Some("Export ICS"))?;
+    ui.set_file_chooser_mode(export_ics, native_gui::FileChooserMode::SaveFile)?;
+    ui.attach(root, export_ics)?;
     let rows = ui.create(WidgetKind::DataList, None)?;
     ui.attach(root, rows)?;
     ui.set_position(rows, 20, 105)?;
@@ -146,6 +159,9 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
         date,
         title,
         notes,
+        time,
+        import_ics,
+        export_ics,
         rows,
         add,
         delete,
@@ -204,6 +220,29 @@ impl<B: Backend> App<B> for PlannerApp {
         let ids = self.ids.expect("build first");
         let mut handled = true;
         match event {
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if widget_id == ids.import_ics => match std::fs::read_to_string(path) {
+                Ok(text) => {
+                    if let Err(e) = self.planner.import_ics(&text) {
+                        self.planner.message = e.to_string();
+                    }
+                }
+                Err(e) => self.planner.message = e.to_string(),
+            },
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if widget_id == ids.export_ics => {
+                self.planner.message = match std::fs::write(path, self.planner.export_ics()) {
+                    Ok(()) => "Exported ICS".into(),
+                    Err(e) => e.to_string(),
+                };
+            }
+
             UiEvent::DateChanged {
                 widget_id,
                 iso_date,
@@ -219,6 +258,10 @@ impl<B: Backend> App<B> for PlannerApp {
             } if widget_id == ids.rows => {
                 if let Err(error) = self.planner.select_visible(index) {
                     self.planner.message = error.to_string();
+                } else if let Some(a) = self.planner.visible().get(index) {
+                    ui.set_text(ids.title, &a.title)?;
+                    ui.set_text(ids.notes, &a.notes)?;
+                    ui.set_text(ids.time, &a.time)?;
                 }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.add => {
@@ -230,11 +273,11 @@ impl<B: Backend> App<B> for PlannerApp {
                     .widget(ids.notes)
                     .and_then(|spec| spec.text.clone())
                     .unwrap_or_default();
-                let outcome = self
-                    .planner
-                    .selected_id()
-                    .map(|id| self.planner.edit(id, &title, &notes))
-                    .unwrap_or_else(|| self.planner.add(&title, &notes).map(|_| ()));
+                let time = ui
+                    .widget(ids.time)
+                    .and_then(|s| s.text.clone())
+                    .unwrap_or_default();
+                let outcome = self.planner.upsert_timed(&title, &notes, &time);
                 if let Err(error) = outcome {
                     self.planner.message = error.to_string();
                 } else {
@@ -269,11 +312,11 @@ impl<B: Backend> App<B> for PlannerApp {
                         .widget(ids.notes)
                         .and_then(|spec| spec.text.clone())
                         .unwrap_or_default();
-                    let outcome = self
-                        .planner
-                        .selected_id()
-                        .map(|id| self.planner.edit(id, &title, &notes))
-                        .unwrap_or_else(|| self.planner.add(&title, &notes).map(|_| ()));
+                    let time = ui
+                        .widget(ids.time)
+                        .and_then(|s| s.text.clone())
+                        .unwrap_or_default();
+                    let outcome = self.planner.upsert_timed(&title, &notes, &time);
                     if let Err(error) = outcome {
                         self.planner.message = error.to_string();
                     } else {

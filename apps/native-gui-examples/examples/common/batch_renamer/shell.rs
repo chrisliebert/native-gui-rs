@@ -1,5 +1,4 @@
-//! Shared native/Mock preview shell. Apply remains disabled, including when
-//! synthetic click events bypass the disabled button.
+//! Shared native/Mock shell: conflict-free preview, explicit confirmation, guarded Apply.
 //! Opt-in capture startup uses an explicitly supplied directory only, with
 //! a `preview-` prefix; it never creates fixtures or changes their contents.
 
@@ -41,6 +40,8 @@ pub struct RenamerApp {
     startup_folder: Option<PathBuf>,
     preview_inputs: Vec<(WidgetId, String)>,
     sample_data: bool,
+    confirm_apply: bool,
+    confirmation_token: Option<u64>,
 }
 
 fn widget_text<B: Backend>(ui: &Ui<B>, id: WidgetId) -> GuiResult<String> {
@@ -150,7 +151,7 @@ impl RenamerApp {
                 ui.set_text(
                     ids.status,
                     &format!(
-                    "{} | {excluded} non-file/unsupported names excluded. Apply blocked by B-739.",
+                    "{} | {excluded} non-file/unsupported names excluded. Preview again before Apply.",
                     directory.display(),
                 ),
                 )?;
@@ -162,13 +163,15 @@ impl RenamerApp {
     }
 
     fn invalidate<B: Backend>(&mut self, ui: &mut Ui<B>, ids: Controls) -> GuiResult<()> {
+        self.confirm_apply = false;
+        self.confirmation_token = None;
         self.plan = None;
         self.preview_inputs.clear();
         ui.set_data_list_items(ids.rows, &[])?;
         ui.set_enabled(ids.apply, false)?;
         ui.set_text(
             ids.status,
-            "Preview is stale. Click Preview. Apply is blocked by B-739.",
+            "Preview is stale. Click Preview. Preview again before Apply.",
         )
     }
 
@@ -374,6 +377,13 @@ impl<B: Backend> App<B> for RenamerApp {
         let ids = self
             .controls
             .ok_or_else(|| GuiError::Backend("Build renamer before events".into()))?;
+        let event = if let UiEvent::DialogResponse { token, confirmed } = event {
+            if self.confirmation_token != Some(token) { return Ok(AppFlow::Continue); }
+            self.confirmation_token = None;
+            if !confirmed { ui.set_text(ids.status, "Apply cancelled; no files changed")?; return Ok(AppFlow::Continue); }
+            self.confirm_apply = true;
+            UiEvent::Clicked { widget_id: ids.apply }
+        } else { event };
         match event {
             UiEvent::WindowClosed { widget_id } if widget_id == ids.window => {
                 return Ok(AppFlow::Exit)
@@ -416,6 +426,7 @@ impl<B: Backend> App<B> for RenamerApp {
                 }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.preview => {
+                self.confirm_apply = false;
                 self.invalidate(ui, ids)?;
                 match self.make_preview(ui, ids) {
                     Ok(plan) => {
@@ -431,14 +442,11 @@ impl<B: Backend> App<B> for RenamerApp {
                             ui.set_accessible_description(ids.apply, "Apply guarded rename batch")?;
                             ui.set_text(
                                 ids.status,
-                                "Preview verified: ready to apply guarded rename batch.",
+                                "Conflict-free preview. Apply will confirm and recheck file identities.",
                             )?;
                         } else {
                             ui.set_enabled(ids.apply, false)?;
-                            ui.set_text(
-                                ids.status,
-                                "Preview has no detected conflicts, NOT verified safe to apply. B-739 blocks mutation.",
-                            )?;
+                            ui.set_text(ids.status, "Read-only preview mode; Apply disabled.")?;
                         }
                         self.plan = Some(plan);
                         self.preview_inputs = [
@@ -458,21 +466,42 @@ impl<B: Backend> App<B> for RenamerApp {
                 }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.clear => {
+                self.confirm_apply = false;
                 self.invalidate(ui, ids)?;
                 ui.set_text(ids.status, "Preview discarded; no files changed")?;
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.recheck => {
                 match self.plan.as_ref().map(Preview::recheck_advisory) {
-                    Some(Ok(())) => ui.set_text(ids.status, "No observable metadata changes. Identity NOT verified; Apply still blocked by B-739.")?,
+                    Some(Ok(())) => ui.set_text(
+                        ids.status,
+                        "Inventory unchanged; Apply will verify identity again.",
+                    )?,
                     Some(Err(error)) => {
                         self.invalidate(ui, ids)?;
                         ui.set_text(ids.status, &error.to_string())?;
                     }
-                    None => ui.set_text(ids.status, "Create a preview before rechecking metadata")?,
+                    None => {
+                        ui.set_text(ids.status, "Create a preview before rechecking metadata")?
+                    }
                 }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.apply => {
                 if self.mutation_allowed {
+                    if !self.confirm_apply {
+                        if let Some(plan) = &self.plan {
+                            match plan.request_apply() {
+                                Ok(()) => {
+                                    if self.confirmation_token.is_none() {
+                                        self.confirmation_token = Some(ui.show_confirm_dialog("Apply batch rename?", "Rename the files in this preview? Existing destinations will never be overwritten.")?);
+                                    }
+                                    ui.set_text(ids.status, "Waiting for confirmation; Clear cancels the preview")?;
+                                }
+                                Err(error) => ui.set_text(ids.status, &error.to_string())?,
+                            }
+                        }
+                        return Ok(AppFlow::Continue);
+                    }
+                    self.confirm_apply = false;
                     if let Some(plan) = &self.plan {
                         if plan.has_conflicts() {
                             ui.set_text(
@@ -515,7 +544,7 @@ impl<B: Backend> App<B> for RenamerApp {
                                 Err(err) => {
                                     ui.set_text(
                                         ids.status,
-                                        &format!("Apply failed: {err}; rolled back safely"),
+                                        &format!("Apply failed: {err}. Inspect journal if recovery is required."),
                                     )?;
                                 }
                             }
@@ -524,10 +553,7 @@ impl<B: Backend> App<B> for RenamerApp {
                         ui.set_text(ids.status, "Create a preview before applying")?;
                     }
                 } else {
-                    let error = match self.plan.as_ref() {
-                        Some(plan) => plan.request_apply().expect_err("B-739 blocks all mutation"),
-                        None => Error(APPLY_GATE.into()),
-                    };
+                    let error = Error("Read-only preview mode; no files changed".into());
                     ui.set_text(ids.status, &error.to_string())?;
                 }
             }

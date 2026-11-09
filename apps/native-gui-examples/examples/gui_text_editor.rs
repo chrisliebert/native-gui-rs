@@ -639,6 +639,28 @@ fn main() {
     // Find & Replace and Open Recent live in their own create-once windows.
     let find_prompt = build_find_prompt(&mut ui).expect("build find prompt");
     let recent_prompt = build_recent_prompt(&mut ui).expect("build recent prompt");
+    let goto_window = ui
+        .create(native_gui::WidgetKind::Window, Some("Go to line"))
+        .expect("go to line window");
+    let goto_root = ui.create(native_gui::WidgetKind::Container, None).unwrap();
+    ui.attach(goto_window, goto_root).unwrap();
+    let goto_input = ui
+        .create(native_gui::WidgetKind::TextInput, Some("1"))
+        .unwrap();
+    ui.set_accessible_name(goto_input, "One-based line number")
+        .unwrap();
+    ui.attach(goto_root, goto_input).unwrap();
+    let goto_button = ui
+        .create(native_gui::WidgetKind::Button, Some("Go"))
+        .unwrap();
+    ui.attach(goto_root, goto_button).unwrap();
+    ui.set_size(goto_window, 300, 120).unwrap();
+    ui.set_layout_root(goto_window).unwrap();
+    let mi_goto = ui
+        .add_menu_item_with_shortcut(edit_menu, "Go to line…", Some("Ctrl+G"))
+        .unwrap();
+    let mut disk_poll = std::time::Instant::now();
+    let mut reload_confirmation: Option<(u64, std::path::PathBuf)> = None;
     let recent_store = recent_store_path(&ui);
     let mut recent = match &recent_store {
         Some(path) => text_editor_core::RecentFiles::load(path),
@@ -668,6 +690,9 @@ fn main() {
             autoclose.report();
             break;
         }
+        let mut goto_request = false;
+        let mut goto_execute = false;
+        let mut reload_answer = None;
         let mut load_file = None;
         let mut save_as_path = None;
         let mut save_file = false;
@@ -691,6 +716,12 @@ fn main() {
 
         ui.dispatch_events(|event| {
             match event {
+                UiEvent::DialogResponse { token, confirmed } => {
+                    reload_answer = Some((token, confirmed))
+                }
+                UiEvent::KeyDown {
+                    key, ctrl: true, ..
+                } if key.eq_ignore_ascii_case("g") => goto_request = true,
                 UiEvent::WindowResized { .. } => {
                     // Handled by the library: the registered layout root is
                     // recomputed automatically on resize.
@@ -728,7 +759,9 @@ fn main() {
                     }
                 }
                 UiEvent::Clicked { widget_id } => {
-                    if widget_id == find_prompt.find_next {
+                    if widget_id == goto_button {
+                        goto_execute = true;
+                    } else if widget_id == find_prompt.find_next {
                         find_next_request = true;
                     } else if widget_id == find_prompt.replace_next {
                         replace_next_request = true;
@@ -747,7 +780,9 @@ fn main() {
                     }
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
-                    if item_id == mi_new {
+                    if item_id == mi_goto {
+                        goto_request = true;
+                    } else if item_id == mi_new {
                         new_document = true;
                     } else if item_id == mi_open {
                         // Reuses the toolbar's file-chooser flow.
@@ -789,6 +824,71 @@ fn main() {
         // until then the status line explains the refusal.
         let dirty = doc.borrow().is_dirty();
 
+        if goto_request {
+            let _ = ui.show(goto_window);
+        }
+        if goto_execute {
+            let line = ui
+                .widget(goto_input)
+                .and_then(|w| w.text.as_ref())
+                .and_then(|s| s.parse::<usize>().ok());
+            if let Some(offset) = line.and_then(|n| doc.borrow().line_offset(n)) {
+                match ui.set_text_selection(text_area, offset, offset) {
+                    Ok(()) => {
+                        let _ = ui.hide(goto_window);
+                    }
+                    Err(e) => {
+                        let _ = ui.set_text(status_label, &format!("Cannot move caret: {e}"));
+                    }
+                }
+            } else {
+                let _ = ui.set_text(status_label, "Line number outside document");
+            }
+        }
+        if let Some((token, confirmed)) = reload_answer {
+            if let Some((pending, path)) = reload_confirmation.take() {
+                if token == pending && confirmed && doc.borrow().path() == Some(path.as_path()) {
+                    let outcome = doc.borrow_mut().reload(true);
+                    match outcome {
+                        Ok(true) => {
+                            let _ = ui.set_text(text_area, doc.borrow().text());
+                        }
+                        Err(e) => {
+                            let _ = ui.set_text(status_label, &format!("Reload failed: {e}"));
+                        }
+                        _ => {}
+                    }
+                } else if token != pending {
+                    reload_confirmation = Some((pending, path));
+                }
+            }
+        }
+        if disk_poll.elapsed() >= std::time::Duration::from_secs(1) && reload_confirmation.is_none()
+        {
+            disk_poll = std::time::Instant::now();
+            let changed = doc.borrow_mut().take_disk_change();
+            if changed {
+                if doc.borrow().is_dirty() {
+                    if let Ok(token) = ui.show_confirm_dialog(
+                        "File changed on disk",
+                        "Discard local edits and reload the changed file?",
+                    ) {
+                        reload_confirmation = doc.borrow().path().map(|p| (token, p.to_owned()));
+                    }
+                } else {
+                    let outcome = doc.borrow_mut().reload(false);
+                    match outcome {
+                        Ok(true) => {
+                            let _ = ui.set_text(text_area, doc.borrow().text());
+                        }
+                        Err(e) => {
+                            let _ = ui.set_text(status_label, &format!("Reload failed: {e}"));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
         if new_document {
             if dirty {
                 let _ = ui.set_text(status_label, "Unsaved changes — save or Save As before New");

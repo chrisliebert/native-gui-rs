@@ -671,14 +671,26 @@ impl<'a> GuardedRenameEngine<'a> {
         mappings: &[(String, String)],
         is_cancelled: impl Fn() -> bool,
     ) -> Result<Vec<(String, String)>, GuardedRenameError> {
+        self.execute_batch_expected(mappings, &std::collections::HashMap::new(), is_cancelled)
+    }
+
+    pub fn execute_batch_expected(
+        &self,
+        mappings: &[(String, String)],
+        expected: &std::collections::HashMap<String, FileIdentity>,
+        is_cancelled: impl Fn() -> bool,
+    ) -> Result<Vec<(String, String)>, GuardedRenameError> {
         if mappings.is_empty() {
             return Ok(Vec::new());
+        }
+        if self.journal_path.exists() {
+            return Err(GuardedRenameError::JournalError(
+                "Existing journal requires recovery before a new batch".into(),
+            ));
         }
 
         // 1. Initial validation and identity capture.
         let mut journal_items = Vec::with_capacity(mappings.len());
-        let all_sources: std::collections::HashSet<&str> =
-            mappings.iter().map(|(s, _)| s.as_str()).collect();
 
         for (i, (src, dst)) in mappings.iter().enumerate() {
             validate_name(src).map_err(|e| GuardedRenameError::InvalidFileName(e.0))?;
@@ -686,10 +698,13 @@ impl<'a> GuardedRenameEngine<'a> {
 
             let src_path = self.directory.path().join(src);
             let identity = FileIdentity::from_path_no_follow(&src_path)?;
+            if expected.get(src).is_some_and(|id| *id != identity) {
+                return Err(GuardedRenameError::SourceReplaced(src.clone()));
+            }
 
-            // If the destination is an existing source in the batch, or case-conflict on same name,
-            // staging is required.
-            let needs_stage = src != dst && all_sources.contains(dst.as_str());
+            // Stage every changed source, so rollback can vacate *all*
+            // committed destinations before restoring original names (including cycles).
+            let needs_stage = src != dst;
             let stage_name = if needs_stage {
                 Some(self.directory.generate_stage_name(i)?)
             } else {
@@ -708,13 +723,13 @@ impl<'a> GuardedRenameEngine<'a> {
         let mut journal = RenameJournal::new(journal_items);
         journal.flush_to(&self.journal_path, self.directory)?;
 
+        let result = (|| {
         // 2. Stage phase: move items requiring staging into temporary names.
         journal.phase = JournalPhase::Staging;
         journal.flush_to(&self.journal_path, self.directory)?;
 
         for i in 0..journal.items.len() {
             if is_cancelled() {
-                self.rollback(&mut journal)?;
                 return Err(GuardedRenameError::Cancelled);
             }
 
@@ -732,9 +747,7 @@ impl<'a> GuardedRenameEngine<'a> {
                         journal.flush_to(&self.journal_path, self.directory)?;
                     }
                     Err(err) => {
-                        journal.items[i].status = ItemStatus::Failed;
-                        self.rollback(&mut journal)?;
-                        return Err(err);
+                                return Err(err);
                     }
                 }
             }
@@ -746,7 +759,6 @@ impl<'a> GuardedRenameEngine<'a> {
 
         for i in 0..journal.items.len() {
             if is_cancelled() {
-                self.rollback(&mut journal)?;
                 return Err(GuardedRenameError::Cancelled);
             }
 
@@ -773,8 +785,7 @@ impl<'a> GuardedRenameEngine<'a> {
                 }
                 Err(err) => {
                     journal.items[i].status = ItemStatus::Failed;
-                    self.rollback(&mut journal)?;
-                    return Err(err);
+                        return Err(err);
                 }
             }
         }
@@ -785,56 +796,44 @@ impl<'a> GuardedRenameEngine<'a> {
 
         let completed: Vec<(String, String)> = mappings.to_vec();
         Ok(completed)
+        })();
+        if let Err(error) = result {
+            self.rollback(&mut journal).map_err(|recovery| GuardedRenameError::RecoveryFailed(format!("{error}; {recovery}")))?;
+            return Err(error);
+        }
+        result
     }
 
     /// Roll back any staged or committed operations to their original names.
     fn rollback(&self, journal: &mut RenameJournal) -> Result<(), GuardedRenameError> {
         journal.phase = JournalPhase::RollingBack;
         let _ = journal.flush_to(&self.journal_path, self.directory);
-
-        let mut errors = Vec::new();
-
-        // Roll back in reverse order.
-        for item in journal.items.iter_mut().rev() {
-            let current_name = match item.status {
-                ItemStatus::Committed => Some(&item.destination_name),
-                ItemStatus::Staged => item.stage_name.as_ref(),
-                ItemStatus::Planned | ItemStatus::Failed | ItemStatus::RolledBack => None,
-            };
-
-            if let Some(current) = current_name {
-                if current != &item.original_name {
-                    match self.directory.guarded_rename_step(
-                        current,
-                        &item.original_name,
-                        item.identity,
-                    ) {
-                        Ok(id) => {
-                            item.identity = Some(id);
-                            item.status = ItemStatus::RolledBack;
-                        }
-                        Err(e) => {
-                            errors.push(format!(
-                                "Failed to rollback {} -> {}: {e}",
-                                current, item.original_name
-                            ));
-                        }
-                    }
-                } else {
-                    item.status = ItemStatus::RolledBack;
-                }
+        // Phase one: vacate every committed destination back into its unique
+        // stage slot. Direct destination -> original rollback breaks swaps.
+        for i in 0..journal.items.len() {
+            if journal.items[i].status != ItemStatus::Committed { continue; }
+            if journal.items[i].destination_name == journal.items[i].original_name {
+                journal.items[i].status = ItemStatus::RolledBack; continue;
+            }
+            if journal.items[i].stage_name.is_none() {
+                journal.items[i].stage_name = Some(self.directory.generate_stage_name(i)?);
+                journal.flush_to(&self.journal_path, self.directory)?;
+            }
+            let item = &mut journal.items[i];
+            self.directory.guarded_rename_step(&item.destination_name, item.stage_name.as_ref().unwrap(), item.identity)?;
+            item.status = ItemStatus::Staged;
+            let _ = journal.flush_to(&self.journal_path, self.directory);
+        }
+        // Phase two: every owned original slot is now vacant.
+        for item in &mut journal.items {
+            if item.status == ItemStatus::Staged {
+                self.directory.guarded_rename_step(item.stage_name.as_ref().unwrap(), &item.original_name, item.identity)?;
+                item.status = ItemStatus::RolledBack;
             }
         }
-
         journal.phase = JournalPhase::RollbackCompleted;
         let _ = journal.flush_to(&self.journal_path, self.directory);
-
-        if errors.is_empty() {
-            let _ = RenameJournal::remove_journal(&self.journal_path, self.directory);
-            Ok(())
-        } else {
-            Err(GuardedRenameError::RecoveryFailed(errors.join("; ")))
-        }
+        RenameJournal::remove_journal(&self.journal_path, self.directory)
     }
 
     /// Recovers or completes an interrupted batch rename using the journal on disk.
@@ -850,58 +849,27 @@ impl<'a> GuardedRenameEngine<'a> {
         let mut journal = RenameJournal::load_from(&self.journal_path)?;
         let mut restored = 0;
         let mut committed = 0;
-        let mut errors = Vec::new();
-
-        // If the journal was already in Commit phase and not failing, we roll back to be safe.
-        for item in journal.items.iter_mut().rev() {
-            let src_original = self.directory.path().join(&item.original_name);
-            let src_dest = self.directory.path().join(&item.destination_name);
-            let src_stage = item
-                .stage_name
-                .as_ref()
-                .map(|s| self.directory.path().join(s));
-
-            // Check where the file currently resides.
-            if let Some(stage) = &src_stage {
-                if stage.exists() {
-                    let stage_name = item.stage_name.as_ref().unwrap();
-                    match self.directory.guarded_rename_step(
-                        stage_name,
-                        &item.original_name,
-                        item.identity,
-                    ) {
-                        Ok(_) => restored += 1,
-                        Err(e) => errors.push(format!("Restore stage {stage_name}: {e}")),
-                    }
-                    continue;
-                }
-            }
-
-            if src_dest.exists() && item.destination_name != item.original_name {
-                match self.directory.guarded_rename_step(
-                    &item.destination_name,
-                    &item.original_name,
-                    item.identity,
-                ) {
-                    Ok(_) => restored += 1,
-                    Err(e) => errors.push(format!(
-                        "Restore destination {}: {e}",
-                        item.destination_name
-                    )),
-                }
-            } else if src_original.exists() {
-                committed += 1;
+        // A crash may happen between a move and its status flush. Locate each
+        // object by stable identity, never by pathname existence alone.
+        for item in &mut journal.items {
+            let expected = item.identity.ok_or_else(|| GuardedRenameError::RecoveryFailed("Journal lacks identity".into()))?;
+            let matches = |name: &str| FileIdentity::from_path_no_follow(&self.directory.path().join(name)).ok() == Some(expected);
+            if item.stage_name.as_deref().is_some_and(matches) {
+                item.status = ItemStatus::Staged; restored += 1;
+            } else if item.destination_name != item.original_name && matches(&item.destination_name) {
+                item.status = ItemStatus::Committed; restored += 1;
+            } else if matches(&item.original_name) {
+                item.status = ItemStatus::Planned; committed += 1;
+            } else {
+                return Err(GuardedRenameError::RecoveryFailed(format!("Cannot locate original identity for {}", item.original_name)));
             }
         }
-
-        if errors.is_empty() {
-            RenameJournal::remove_journal(&self.journal_path, self.directory)?;
-        }
+        self.rollback(&mut journal)?;
 
         Ok(RecoveryReport {
             restored_count: restored,
             committed_count: committed,
-            unhandled_errors: errors,
+            unhandled_errors: Vec::new(),
         })
     }
 }
