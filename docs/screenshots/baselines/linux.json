@@ -73,10 +73,10 @@
     },
     "apps/gui_markdown_editor.png": {
       "height": 640,
-      "mean_gray": 244.4,
-      "phash": "673936e3120e8cf9",
-      "sha256": "f7016723c83cd9d5fcdcffefa519fe06feda495aaddd57864435d49579d33218",
-      "width": 982
+      "mean_gray": 243.4,
+      "phash": "673a34e2190eccf9",
+      "sha256": "096229b314a68958a9dc295823019bfb472a3a664925ff35aad88e6b16a75844",
+      "width": 979
     },
     "apps/gui_photo_gallery.png": {
       "height": 740,
@@ -93,11 +93,11 @@
       "width": 640
     },
     "apps/gui_sqlite_explorer.png": {
-      "height": 700,
-      "mean_gray": 242.8,
-      "phash": "d9c21fb8d26d6c03",
-      "sha256": "e803c72137b62e15c9b3ca659193c4618418d9e42412f38efbc7cb39a5dd175f",
-      "width": 1024
+      "height": 760,
+      "mean_gray": 240.5,
+      "phash": "c51773b2b34d4c83",
+      "sha256": "e61ba0ec40ffa43eedf1361fcb8dcbd5aa7ba01f7d441ed7c375f4819dfae15c",
+      "width": 1100
     },
     "apps/gui_text_editor.png": {
       "height": 480,
@@ -136,9 +136,9 @@
     },
     "widgets/gui_access.png": {
       "height": 600,
-      "mean_gray": 236.7,
-      "phash": "08a4e753a45479fd",
-      "sha256": "06fb99f424aedfd73e047124fc00a183f89324c6dc8480602e1401fd7b9b8e5e",
+      "mean_gray": 236.4,
+      "phash": "038cdc79a32259fd",
+      "sha256": "16e5c57d85242ccb87e2072edcf85394f3090ac3b3ff4baea0f7df6bc416229a",
       "width": 900
     },
     "widgets/gui_artprov.png": {
@@ -219,10 +219,10 @@
       "width": 540
     },
     "widgets/gui_multi_select_dropdown.png": {
-      "height": 342,
-      "mean_gray": 241.7,
-      "phash": "8303b3f8970c6cf9",
-      "sha256": "16bbdaac19270b99813d5c7a5ad7095fb290829522a4460b69bbefb96df3a145",
+      "height": 320,
+      "mean_gray": 242.8,
+      "phash": "37d8d8c963cc8c8d",
+      "sha256": "6701e6ea4295a828f7c2137bacc1f6d4db2ec72d8a4bb6e31a6ce1b81d373853",
       "width": 400
     },
     "widgets/gui_multi_state_tabs.png": {
@@ -534,7 +534,7 @@
       "width": 420
     }
   },
-  "generated": "2026-11-09T02:15:29Z",
+  "generated": "2026-11-09T07:24:20Z",
   "generator": "scripts/visual_regression.py",
   "lane": "linux",
   "schema": "native-gui-visual-baselines/1",
