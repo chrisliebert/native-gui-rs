@@ -162,6 +162,13 @@ fn main() {
                     trigger_hide = true;
                 } else if widget_id == quit_button {
                     running = false;
+                } else if Some(widget_id) == tray_id_opt.map(|id| WidgetId(id.0)) {
+                    trigger_restore = true;
+                }
+            }
+            UiEvent::Activated { widget_id, .. } => {
+                if Some(widget_id) == tray_id_opt.map(|id| WidgetId(id.0)) {
+                    trigger_restore = true;
                 }
             }
             UiEvent::MenuItemSelected { item_id, .. } => {
@@ -207,10 +214,20 @@ fn main() {
 
         if trigger_hide {
             ui.hide(window).ok();
+            ui.set_text(
+                status_label,
+                "Status: Window hidden to tray. Click or right-click tray icon to restore.",
+            )
+            .ok();
         }
 
         if trigger_restore {
             ui.show(window).ok();
+            ui.set_text(
+                status_label,
+                "Status: Window restored from tray. Right-click tray for context menu.",
+            )
+            .ok();
         }
 
         std::thread::sleep(Duration::from_millis(16));

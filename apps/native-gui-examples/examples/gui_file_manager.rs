@@ -1124,37 +1124,40 @@ fn main() {
 
     use native_gui::declarative::{Container, DeclarativeUi, Node, Window};
 
-    let mut ui_node = Window::new("File Manager").bind_id(&mut window).child(
-        Container::vertical()
-            .bind_id(&mut column)
-            .flex_grow(1.0)
-            .padding(spacing.lg as f32)
-            .gap(spacing.md as f32, spacing.md as f32)
-            .child(
-                Container::horizontal()
-                    .bind_id(&mut tab_bar)
-                    .gap(spacing.sm as f32, 0.0)
-                    .min_height(32.0),
-            )
-            .child(
-                Container::horizontal()
-                    .bind_id(&mut toolbar_row)
-                    .gap(spacing.sm as f32, 0.0)
-                    .min_height(32.0)
-                    // Note: Toolbar is attached imperatively below
-                    .child(
-                        Node::new(WidgetKind::TextInput)
-                            .bind_id(&mut path_input)
-                            .min_width(280.0)
-                            .flex_grow(0.8),
-                    )
-                    .child(
-                        Node::new(WidgetKind::TextInput)
-                            .bind_id(&mut filter_input)
-                            .min_width(80.0)
-                            .flex_grow(0.2),
-                    ),
-            )
+    let mut ui_node = Window::new("File Manager")
+        .bind_id(&mut window)
+        .child(
+            Container::vertical()
+                .bind_id(&mut column)
+                .percent_size(1.0, 1.0)
+                .flex_grow(1.0)
+                .padding(spacing.lg as f32)
+                .gap(spacing.md as f32, spacing.md as f32)
+                .child(
+                    Container::horizontal()
+                        .bind_id(&mut tab_bar)
+                        .gap(spacing.sm as f32, 0.0)
+                        .min_height(32.0),
+                )
+                .child(
+                    Container::horizontal()
+                        .bind_id(&mut toolbar_row)
+                        .gap(spacing.sm as f32, 0.0)
+                        .min_height(32.0)
+                        // Note: Toolbar is attached imperatively below
+                        .child(
+                            Node::new(WidgetKind::TextInput)
+                                .bind_id(&mut path_input)
+                                .min_width(140.0)
+                                .flex_grow(0.7),
+                        )
+                        .child(
+                            Node::new(WidgetKind::TextInput)
+                                .bind_id(&mut filter_input)
+                                .min_width(60.0)
+                                .flex_grow(0.3),
+                        ),
+                )
             .child(
                 Container::horizontal()
                     .bind_id(&mut crumb_bar)
@@ -1242,6 +1245,8 @@ fn main() {
     ui.attach(toolbar_row, path_input).expect("reattach path");
     ui.attach(toolbar_row, filter_input)
         .expect("reattach filter");
+    let _ = ui.set_placeholder_text(path_input, "Path...");
+    let _ = ui.set_placeholder_text(filter_input, "Filter...");
 
     #[cfg(target_os = "windows")]
     {
@@ -1503,6 +1508,7 @@ fn main() {
         Paste,
         DialogOk,
         DialogCancel,
+        WindowResized,
         DialogResized(i32, i32),
         SetDialogInput(String),
         FindRequest,
@@ -1868,6 +1874,7 @@ fn main() {
                     if width > 0 && height > 0 {
                         window_width = width as f32;
                         window_height = height as f32;
+                        actions.push(Action::WindowResized);
                     }
                 }
                 UiEvent::WindowResized {
@@ -1966,6 +1973,9 @@ fn main() {
                 | Action::DuplicateTab
                 | Action::CloseTab
                 | Action::CloseTabAt(_) => {}
+                Action::WindowResized => {
+                    let _ = ui.compute_layout(window, window_width, window_height);
+                }
                 Action::DialogResized(width, height) => {
                     resize_dialog(&mut ui, &dialog, width, height)
                         .expect("dialog layout should recompute after resize");
@@ -2563,6 +2573,7 @@ fn main() {
                         let _ = ui.hide(grid2);
                         tab.model.last_action = "Dual pane off".to_owned();
                     }
+                    let _ = ui.compute_layout(window, window_width, window_height);
                 }
                 Action::BookmarkAdd => {
                     let path = tab.model.current_dir().to_path_buf();
@@ -2811,6 +2822,7 @@ fn main() {
                 }
             }
             banner_text_shown = banner_wanted;
+            let _ = ui.compute_layout(window, window_width, window_height);
         }
         if !tabs[active_tab].is_searching() {
             search_cursor = None;

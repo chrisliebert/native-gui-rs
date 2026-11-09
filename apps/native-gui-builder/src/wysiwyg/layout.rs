@@ -22,12 +22,12 @@ pub const TOOLBAR_HEIGHT: i32 = 36;
 pub const TABS_HEIGHT: i32 = 30;
 pub const STATUS_HEIGHT: i32 = 24;
 pub const ROOT_GAP: i32 = 6;
-pub const CENTER_GAP: i32 = 6;
+pub const CENTER_GAP: i32 = 3;
 pub const SPLIT_GAP: i32 = 8;
 pub const SPLIT_RATIO: u8 = 30;
-pub const INSPECTOR_HEIGHT: i32 = 88;
-pub const INPUT_HEIGHT: i32 = 36;
-pub const ACTION_HEIGHT: i32 = 36;
+pub const INSPECTOR_HEIGHT: i32 = 32;
+pub const INPUT_HEIGHT: i32 = 28;
+pub const ACTION_HEIGHT: i32 = 28;
 pub const MIN_CANVAS_VIEWPORT_HEIGHT: i32 = 64;
 
 #[derive(Debug, Clone, Copy)]

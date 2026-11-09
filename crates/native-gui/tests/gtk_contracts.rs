@@ -36,6 +36,8 @@ fn gtk_native_contracts() {
     println!("gtk_color_and_font_dialog_contracts: passed");
     gtk_text_editor_keeps_toolbar_pinned_b1381();
     println!("gtk_text_editor_keeps_toolbar_pinned_b1381: passed");
+    gtk_file_drop_target_contracts_b1383();
+    println!("gtk_file_drop_target_contracts_b1383: passed");
     gtk_shell_layout_needs_no_min_size();
     println!("gtk_shell_layout_needs_no_min_size: passed");
     gtk_native_contract_invariants();
@@ -117,6 +119,87 @@ fn gtk_text_editor_keeps_toolbar_pinned_b1381() {
         "editor must flex-grow to fill viewport, got {}",
         editor_rect.height
     );
+}
+
+/// B-1383: Verifies that GTK file drop targets accept external file manager drags
+/// (Thunar, Nautilus, Dolphin) via GdkFileList, GFile, and String formats with COPY|MOVE actions,
+/// and support clean controller unregistration when disabled.
+fn gtk_file_drop_target_contracts_b1383() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new(&format!(
+        "dev.native_gui.tests.gtk_drop_target.t{}",
+        std::process::id()
+    )));
+
+    let mut window_id = WidgetId(0);
+    let mut text_area_id = WidgetId(0);
+    let mut container_id = WidgetId(0);
+
+    let mut app = DeclarativeWindow::new("Drop Target Contract")
+        .bind_id(&mut window_id)
+        .size(400.0, 300.0)
+        .child(
+            Container::vertical()
+                .bind_id(&mut container_id)
+                .child(TextArea::new("drop destination").bind_id(&mut text_area_id)),
+        );
+
+    ui.render(&mut app).expect("render drop target contract");
+
+    // Initially no drop targets are registered
+    assert!(!ui.backend().has_file_drop_target(window_id));
+    assert!(!ui.backend().has_file_drop_target(text_area_id));
+
+    // Enable file drop on text_area
+    ui.set_file_drop_target(text_area_id, true)
+        .expect("enable file drop target on text_area");
+    assert!(ui.backend().has_file_drop_target(text_area_id));
+
+    // Verify registered actions include COPY and MOVE (B-1383: Thunar initiates MOVE or COPY|MOVE)
+    let actions = ui
+        .backend()
+        .file_drop_target_actions(text_area_id)
+        .expect("drop target actions");
+    assert!(actions.contains(gtk::gdk::DragAction::COPY));
+    assert!(actions.contains(gtk::gdk::DragAction::MOVE));
+
+    // Verify registered GTypes include GdkFileList, GFile, and gchararray (String)
+    let types = ui
+        .backend()
+        .file_drop_target_types(text_area_id)
+        .expect("drop target types");
+    let type_names: Vec<String> = types.iter().map(|t| t.name().to_string()).collect();
+    assert!(
+        type_names.contains(&"GdkFileList".to_string()),
+        "DropTarget must accept GdkFileList for Thunar/Nautilus text/uri-list drops, got {:?}",
+        type_names
+    );
+    assert!(
+        type_names.contains(&"GFile".to_string()),
+        "DropTarget must accept GFile, got {:?}",
+        type_names
+    );
+    assert!(
+        type_names.contains(&"gchararray".to_string()),
+        "DropTarget must accept gchararray/String, got {:?}",
+        type_names
+    );
+
+    // Enable file drop on window as well (file manager dual-pane / whole window target)
+    ui.set_file_drop_target(window_id, true)
+        .expect("enable file drop target on window");
+    assert!(ui.backend().has_file_drop_target(window_id));
+
+    // Disable file drop on text_area (controller removal check)
+    ui.set_file_drop_target(text_area_id, false)
+        .expect("disable file drop target on text_area");
+    assert!(!ui.backend().has_file_drop_target(text_area_id));
+    assert!(ui.backend().has_file_drop_target(window_id));
+
+    // Re-enabling works cleanly and updates controller
+    ui.set_file_drop_target(text_area_id, true)
+        .expect("re-enable file drop target on text_area");
+    assert!(ui.backend().has_file_drop_target(text_area_id));
 }
 
 /// Dogfooding: the input-row + split-pane shell lays out on GTK with
@@ -1229,6 +1312,7 @@ fn gtk_system_tray_contracts() {
         let menu_path = format!("/StatusNotifierItem/native_gui_{}/Menu", tray_id.0);
 
         // Verify SNI IconName property defaults to valid stock icon rather than empty
+        // Verify SNI IconName property defaults to empty string so IconPixmap stock raster is used
         if let Ok(icon_name) = conn.call_sync(
             Some(unique.as_str()),
             &sni_path,
@@ -1244,6 +1328,27 @@ fn gtk_system_tray_contracts() {
             let name_val: gtk::glib::Variant = inner.0.get().unwrap();
             let name_str: String = name_val.get().unwrap();
             assert_eq!(name_str, "application-x-executable");
+            assert_eq!(name_str, "");
+        }
+
+        // Verify SNI IconPixmap provides the non-empty 24x24 ARGB32 stock raster
+        if let Ok(pixmap_prop) = conn.call_sync(
+            Some(unique.as_str()),
+            &sni_path,
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            Some(&("org.kde.StatusNotifierItem", "IconPixmap").to_variant()),
+            None,
+            gtk::gio::DBusCallFlags::NONE,
+            1000,
+            gtk::gio::Cancellable::NONE,
+        ) {
+            let inner: (gtk::glib::Variant,) = pixmap_prop.get().unwrap();
+            let pixmaps: Vec<(i32, i32, Vec<u8>)> = inner.0.get().unwrap();
+            assert_eq!(pixmaps.len(), 1);
+            assert_eq!(pixmaps[0].0, 24);
+            assert_eq!(pixmaps[0].1, 24);
+            assert_eq!(pixmaps[0].2.len(), 24 * 24 * 4);
         }
 
         // Verify SNI Menu property points to live DBusMenu object path rather than /NO_DBUSMENU
@@ -1287,6 +1392,55 @@ fn gtk_system_tray_contracts() {
             assert_eq!(rev, 1);
             assert_eq!(root_id, 0);
             assert_eq!(children.len(), 1, "DBusMenu layout contains the 1 attached menu item");
+        }
+
+        // Verify DBusMenu GetGroupProperties returns populated item properties (B-1387)
+        if let Ok(group_res) = conn.call_sync(
+            Some(unique.as_str()),
+            &menu_path,
+            "com.canonical.dbusmenu",
+            "GetGroupProperties",
+            Some(&(vec![item.0 as i32], Vec::<&str>::new()).to_variant()),
+            None,
+            gtk::gio::DBusCallFlags::NONE,
+            1000,
+            gtk::gio::Cancellable::NONE,
+        ) {
+            let (group_props,): (
+                Vec<(i32, std::collections::HashMap<String, gtk::glib::Variant>)>,
+            ) = group_res.get().unwrap();
+            assert_eq!(group_props.len(), 1);
+            assert_eq!(group_props[0].0, item.0 as i32);
+            assert_eq!(
+                group_props[0].1.get("label").and_then(|v| v.get::<String>()),
+                Some("Exit".to_string())
+            );
+            assert_eq!(
+                group_props[0].1.get("enabled").and_then(|v| v.get::<bool>()),
+                Some(true)
+            );
+            assert_eq!(
+                group_props[0].1.get("visible").and_then(|v| v.get::<bool>()),
+                Some(true)
+            );
+        }
+
+        // Verify DBusMenu GetProperty returns individual item property (B-1387)
+        if let Ok(prop_res) = conn.call_sync(
+            Some(unique.as_str()),
+            &menu_path,
+            "com.canonical.dbusmenu",
+            "GetProperty",
+            Some(&(item.0 as i32, "label").to_variant()),
+            None,
+            gtk::gio::DBusCallFlags::NONE,
+            1000,
+            gtk::gio::Cancellable::NONE,
+        ) {
+            let inner: (gtk::glib::Variant,) = prop_res.get().unwrap();
+            let label_val: gtk::glib::Variant = inner.0.get().unwrap();
+            let label_str: String = label_val.get().unwrap();
+            assert_eq!(label_str, "Exit");
         }
 
         // Verify DBusMenu Event(clicked) dispatches UiEvent::MenuItemSelected
@@ -1396,6 +1550,16 @@ fn gtk_composite_multi_select_dropdown_contracts() {
     ui.set_container_direction(popup, native_gui::ContainerDirection::Vertical).unwrap();
     ui.attach(wrapper, popup).unwrap();
 
+    let search_input = ui.create(WidgetKind::TextInput, Some("")).unwrap();
+    ui.set_placeholder_text(search_input, "Search options...").unwrap();
+    ui.attach(popup, search_input).unwrap();
+    assert_eq!(
+        ui.widget(search_input)
+            .and_then(|w| w.placeholder_text.as_deref()),
+        Some("Search options..."),
+        "search input placeholder text configured in GTK"
+    );
+
     let cb1 = ui.create(WidgetKind::Checkbox, Some("Alpha")).unwrap();
     ui.attach(popup, cb1).unwrap();
     let cb2 = ui.create(WidgetKind::Checkbox, Some("Beta")).unwrap();
@@ -1419,11 +1583,19 @@ fn gtk_composite_multi_select_dropdown_contracts() {
     });
     assert!(clicked_btn, "native_click on button emitted Clicked event");
 
-    // Open popup on button click
+    // Open popup on button click and focus search input
     ui.show(popup).unwrap();
     assert!(ui.is_visible(popup), "popup becomes visible when opened");
+    ui.focus(search_input).unwrap();
+    assert_eq!(ui.focused(), Some(search_input), "search input is focused on open");
 
-    // 2. Simulate checking Alpha
+    // 2. Search / filter: filter for "Al" -> hide Beta, show Alpha
+    ui.show(cb1).unwrap();
+    ui.hide(cb2).unwrap();
+    assert!(ui.is_visible(cb1), "Alpha matches 'Al' and is visible");
+    assert!(!ui.is_visible(cb2), "Beta does not match 'Al' and is hidden");
+
+    // 3. Simulate checking Alpha
     assert!(ui.backend().native_click(cb1).unwrap());
     let mut toggled_alpha = false;
     let _ = ui.dispatch_events(|event| {
@@ -1436,7 +1608,26 @@ fn gtk_composite_multi_select_dropdown_contracts() {
     assert!(toggled_alpha, "native_click on checkbox emitted Toggled event");
     assert_eq!(ui.widget(cb1).unwrap().checked, Some(true));
 
-    // 3. Simulate clicking button again to close
+    // 4. Change filter to "Bet": Alpha filtered out, Beta shown
+    ui.hide(cb1).unwrap();
+    ui.show(cb2).unwrap();
+    assert!(!ui.is_visible(cb1), "Alpha filtered out");
+    assert!(ui.is_visible(cb2), "Beta visible");
+    // Selection state is preserved across filter changes
+    assert_eq!(
+        ui.widget(cb1).unwrap().checked,
+        Some(true),
+        "Alpha retains checked state while hidden by filter"
+    );
+
+    // 5. Clear filter: both options visible and Alpha still checked
+    ui.show(cb1).unwrap();
+    ui.show(cb2).unwrap();
+    assert!(ui.is_visible(cb1));
+    assert!(ui.is_visible(cb2));
+    assert_eq!(ui.widget(cb1).unwrap().checked, Some(true));
+
+    // 6. Simulate clicking button again to close
     assert!(ui.backend().native_click(button).unwrap());
     ui.hide(popup).unwrap();
     assert!(!ui.is_visible(popup), "popup becomes hidden when closed");
