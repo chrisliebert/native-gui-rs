@@ -496,12 +496,12 @@ mod tests {
             "empty document"
         );
         assert!(!workspace.active_shell().history.can_undo());
-        assert_eq!(workspace.active_shell().selected, None);
+        assert_eq!(workspace.active_shell().primary(), None);
 
         // Switching back restores the first document's selection, history,
         // and dirty state (per-document state, PLAN-005).
         assert!(workspace.activate(0));
-        assert_eq!(workspace.active_shell().selected, Some(placed_id));
+        assert_eq!(workspace.active_shell().primary(), Some(placed_id));
         assert!(workspace.active_shell().history.can_undo());
         assert!(workspace.tab_dirty(0));
         assert_eq!(workspace.active_shell().doc.nodes.len(), 2);
