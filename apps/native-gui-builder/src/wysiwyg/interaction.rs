@@ -169,7 +169,12 @@ impl Interaction {
         self.last = Some(pos);
 
         if !self.dragging {
-            if Self::distance(previous, pos) < self.threshold_px {
+            let origin = match self.state {
+                InteractionState::Moving { start, .. }
+                | InteractionState::Resizing { start, .. } => start,
+                _ => previous,
+            };
+            if Self::distance(origin, pos) < self.threshold_px {
                 return None;
             }
             self.dragging = true;
@@ -236,40 +241,57 @@ pub fn node_layout(doc: &DesignDocument, id: NodeId) -> Option<Rect> {
     }
 }
 
-/// Hit-test: the topmost node (highest `z`, then tree depth) whose rectangle
-/// contains the point; nodes are resolved from the document.
+/// Hierarchical paint key: z is sibling-relative, descendants follow their
+/// ancestor, and a later sibling paints above the earlier sibling's subtree.
+/// Node ids provide a deterministic tie-break for equal sibling z values.
+pub fn stacking_key(doc: &DesignDocument, id: NodeId) -> Vec<(u32, NodeId)> {
+    let mut path = Vec::new();
+    let mut cursor = Some(id);
+    while let Some(current) = cursor {
+        if path.len() >= doc.nodes.len() {
+            break;
+        } // tolerate invalid cycles
+        let Some(node) = doc.find_node(current) else {
+            break;
+        };
+        path.push((node.z, node.id));
+        cursor = node.parent;
+    }
+    path.reverse();
+    path
+}
+
+/// Hit-test in the same hierarchical order as canvas and native preview.
 pub fn hit_test(doc: &DesignDocument, pos: (i32, i32)) -> Option<NodeId> {
-    let mut candidates: Vec<(u32, usize, NodeId)> = doc
-        .nodes
+    doc.nodes
         .iter()
-        .filter_map(|node| {
-            let rect = match &node.layout {
-                LayoutProps::Absolute {
-                    x,
-                    y,
-                    width,
-                    height,
-                } => Rect {
-                    x: *x,
-                    y: *y,
-                    width: *width,
-                    height: *height,
-                },
-                LayoutProps::Flow { .. } => return None,
-            };
-            if pos.0 >= rect.x
-                && pos.0 < rect.x + rect.width
-                && pos.1 >= rect.y
-                && pos.1 < rect.y + rect.height
-            {
-                Some((node.z, depth_of(doc, node.id), node.id))
-            } else {
-                None
-            }
+        .filter(|node| {
+            node_layout(doc, node.id).is_some_and(|rect| {
+                pos.0 >= rect.x
+                    && pos.0 < rect.x + rect.width
+                    && pos.1 >= rect.y
+                    && pos.1 < rect.y + rect.height
+            })
         })
-        .collect();
-    candidates.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
-    candidates.first().map(|(_, _, id)| *id)
+        .max_by_key(|node| stacking_key(doc, node.id))
+        .map(|node| node.id)
+}
+
+/// Normalize symbolic backend keys and Cocoa charactersIgnoringModifiers.
+pub fn normalize_key(key: &str) -> String {
+    match key {
+        "\u{f702}" => "arrowleft",
+        "\u{f703}" => "arrowright",
+        "\u{f700}" => "arrowup",
+        "\u{f701}" => "arrowdown",
+        "\u{7f}" | "\u{8}" => "backspace",
+        "\u{f728}" => "delete",
+        "\u{1b}" => "escape",
+        "\t" | "\u{19}" => "tab",
+        "\u{f705}" => "f2",
+        _ => return key.to_ascii_lowercase(),
+    }
+    .to_owned()
 }
 
 /// Depth of a node in the parent chain.
@@ -435,6 +457,38 @@ pub fn snap_guides_for_selection(
         }
     }
 
+    // Include sibling/container edges and centers close to the active selection.
+    // Keep grid guides, but do not quantize object edges away from their actual position.
+    let rects: Vec<_> = selection
+        .iter()
+        .filter_map(|id| node_layout(doc, *id))
+        .collect();
+    for node in &doc.nodes {
+        if selection.contains(&node.id) {
+            continue;
+        }
+        let Some(r) = node_layout(doc, node.id) else {
+            continue;
+        };
+        for x in [r.x, r.x + r.width / 2, r.x + r.width] {
+            if rects.iter().any(|s| {
+                [s.x, s.x + s.width / 2, s.x + s.width]
+                    .iter()
+                    .any(|v| (v - x).abs() <= grid.max(1))
+            }) {
+                push(&mut guides, &mut seen, GuideAxis::Vertical, x);
+            }
+        }
+        for y in [r.y, r.y + r.height / 2, r.y + r.height] {
+            if rects.iter().any(|s| {
+                [s.y, s.y + s.height / 2, s.y + s.height]
+                    .iter()
+                    .any(|v| (v - y).abs() <= grid.max(1))
+            }) {
+                push(&mut guides, &mut seen, GuideAxis::Horizontal, y);
+            }
+        }
+    }
     for id in selection {
         let Some(rect) = node_layout(doc, *id) else {
             continue;
@@ -457,12 +511,6 @@ pub fn snap_guides_for_selection(
 
     guides.sort_by_key(|guide| (guide.axis as u8, guide.pos));
     guides
-        .into_iter()
-        .map(|mut guide| {
-            guide.pos = snap_to_grid(guide.pos, grid);
-            guide
-        })
-        .collect()
 }
 
 /// Aligns a selection to the shared anchor edge or center.
@@ -522,34 +570,38 @@ pub fn align_selection(rects: &[Rect], alignment: Alignment) -> Vec<Rect> {
     result
 }
 
-/// Distributes selected items evenly across the selection span using the widest
-/// shape as the step size. This stays pure and deterministic for the editor's
-/// interaction model and timing-critical mock tests.
+/// Equalizes gaps in spatial order, retaining the two outer anchors. The
+/// result preserves input order so callers can zip it with stable node IDs.
 pub fn distribute_selection(rects: &[Rect], axis: Axis) -> Vec<Rect> {
     let mut result = rects.to_vec();
-    if result.len() < 2 {
+    if rects.len() < 3 {
         return result;
     }
-
-    match axis {
-        Axis::Horizontal => {
-            let step = rects.iter().map(|rect| rect.width).max().unwrap_or(0);
-            let mut current = rects[0].x;
-            for rect in &mut result {
-                rect.x = current;
-                current += step;
-            }
+    let position = |r: &Rect| match axis {
+        Axis::Horizontal => r.x,
+        Axis::Vertical => r.y,
+    };
+    let extent = |r: &Rect| match axis {
+        Axis::Horizontal => r.width,
+        Axis::Vertical => r.height,
+    };
+    let mut order: Vec<_> = (0..rects.len()).collect();
+    order.sort_by_key(|i| position(&rects[*i]));
+    let first = rects[order[0]];
+    let last = rects[*order.last().unwrap()];
+    let total: i64 = rects.iter().map(|r| i64::from(extent(r))).sum();
+    let gap = (i64::from(position(&last)) + i64::from(extent(&last))
+        - i64::from(position(&first))
+        - total) as f64
+        / (rects.len() - 1) as f64;
+    let mut cursor = f64::from(position(&first));
+    for i in order {
+        match axis {
+            Axis::Horizontal => result[i].x = cursor.round() as i32,
+            Axis::Vertical => result[i].y = cursor.round() as i32,
         }
-        Axis::Vertical => {
-            let step = rects.iter().map(|rect| rect.height).max().unwrap_or(0);
-            let mut current = rects[0].y;
-            for rect in &mut result {
-                rect.y = current;
-                current += step;
-            }
-        }
+        cursor += f64::from(extent(&rects[i])) + gap;
     }
-
     result
 }
 
@@ -850,7 +902,7 @@ mod tests {
 
         let distributed = distribute_selection(&rects, Axis::Horizontal);
         assert_eq!(distributed[0].x, 0);
-        assert_eq!(distributed[1].x, 80);
+        assert_eq!(distributed[1].x, 40, "two anchors are unchanged");
     }
 
     #[test]
@@ -874,5 +926,78 @@ mod tests {
         };
         assert!(marquee_contains(marquee, (20, 20)));
         assert!(!marquee_contains(marquee, (100, 50)));
+    }
+    #[test]
+    fn distribution_preserves_spatial_endpoints_and_selection_order() {
+        let rects = [
+            Rect {
+                x: 100,
+                y: 0,
+                width: 30,
+                height: 10,
+            },
+            Rect {
+                x: 0,
+                y: 0,
+                width: 20,
+                height: 10,
+            },
+            Rect {
+                x: 40,
+                y: 0,
+                width: 10,
+                height: 10,
+            },
+        ];
+        let result = distribute_selection(&rects, Axis::Horizontal);
+        assert_eq!((result[0].x, result[1].x, result[2].x), (100, 0, 55));
+    }
+    #[test]
+    fn sibling_guides_keep_exact_edges_instead_of_quantizing_them() {
+        let mut doc = DesignDocument::new("Guides");
+        let root = doc.window_node().unwrap().id;
+        let a = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Button, Some(root)));
+        let b = doc.add_node(DesignNode::new(NodeId(0), WidgetKind::Button, Some(root)));
+        doc.find_node_mut(a).unwrap().layout = LayoutProps::Absolute {
+            x: 32,
+            y: 32,
+            width: 80,
+            height: 24,
+        };
+        doc.find_node_mut(b).unwrap().layout = LayoutProps::Absolute {
+            x: 35,
+            y: 96,
+            width: 80,
+            height: 24,
+        };
+        let guides = snap_guides_for_selection(&doc, &[a], DEFAULT_GRID_PX);
+        assert!(guides
+            .iter()
+            .any(|g| g.axis == GuideAxis::Vertical && g.pos == 35));
+        assert!(guides
+            .iter()
+            .any(|g| g.axis == GuideAxis::Vertical && g.pos == 75));
+    }
+}
+
+#[cfg(test)]
+mod cocoa_keys {
+    use super::*;
+    #[test]
+    fn normalizes_cocoa_and_symbolic_command_keys() {
+        for (cocoa, symbolic) in [
+            ("\u{f702}", "ArrowLeft"),
+            ("\u{f703}", "ArrowRight"),
+            ("\u{f700}", "ArrowUp"),
+            ("\u{f701}", "ArrowDown"),
+            ("\u{7f}", "Backspace"),
+            ("\u{f728}", "Delete"),
+            ("\u{1b}", "Escape"),
+            ("\t", "Tab"),
+            ("\u{f705}", "F2"),
+        ] {
+            assert_eq!(normalize_key(cocoa), normalize_key(symbolic));
+        }
+        assert_eq!(normalize_key("C"), "c");
     }
 }

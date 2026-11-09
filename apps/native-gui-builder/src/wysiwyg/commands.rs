@@ -63,6 +63,8 @@ pub enum PropValue {
 /// One reversible editing operation.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EditorCommand {
+    /// Atomic multi-node edit; inverse runs children in reverse order.
+    EditGroup(Vec<EditorCommand>),
     /// Inserts the contiguous node snapshot at `index` (document order).
     AddNode {
         nodes: Vec<DesignNode>,
@@ -116,6 +118,11 @@ impl EditorCommand {
     /// Applies the command to the document.
     pub fn apply(&self, doc: &mut DesignDocument) {
         match self {
+            EditorCommand::EditGroup(commands) => {
+                for command in commands {
+                    command.apply(doc);
+                }
+            }
             EditorCommand::AddNode { nodes, index } => {
                 let at = (*index).min(doc.nodes.len());
                 for (offset, node) in nodes.iter().enumerate() {
@@ -124,10 +131,10 @@ impl EditorCommand {
                 }
             }
             EditorCommand::RemoveNode { nodes, .. } => {
-                let Some(root) = nodes.first() else {
-                    return;
-                };
-                let ids = doc.subtree_ids(root.id);
+                let ids: Vec<_> = nodes
+                    .iter()
+                    .flat_map(|node| doc.subtree_ids(node.id))
+                    .collect();
                 doc.nodes.retain(|candidate| !ids.contains(&candidate.id));
             }
             EditorCommand::MoveNode { id, to, .. } => {
@@ -140,9 +147,15 @@ impl EditorCommand {
             }
             EditorCommand::ResizeNode { id, to, .. } => {
                 if let Some(node) = doc.find_node_mut(*id) {
-                    if let super::document::LayoutProps::Absolute { width, height, .. } =
-                        &mut node.layout
+                    if let super::document::LayoutProps::Absolute {
+                        x,
+                        y,
+                        width,
+                        height,
+                    } = &mut node.layout
                     {
+                        *x = to.x;
+                        *y = to.y;
                         *width = to.width;
                         *height = to.height;
                     }
@@ -180,6 +193,9 @@ impl EditorCommand {
     /// Returns the exact inverse command.
     pub fn invert(&self) -> EditorCommand {
         match self {
+            EditorCommand::EditGroup(commands) => {
+                EditorCommand::EditGroup(commands.iter().rev().map(EditorCommand::invert).collect())
+            }
             EditorCommand::AddNode { nodes, index } => EditorCommand::RemoveNode {
                 nodes: nodes.clone(),
                 index: *index,
