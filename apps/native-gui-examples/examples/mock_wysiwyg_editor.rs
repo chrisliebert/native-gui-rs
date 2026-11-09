@@ -985,6 +985,166 @@ fn main() {
     );
     let _ = std::fs::remove_dir_all(&locale_home);
 
+    // 30. The actual native Preferences/controller path, on Mock: Cancel
+    // discards, OK persists opt-in, Send streams and edits through history,
+    // and disabling hides the panel and refuses further turns.
+    use native_gui_builder::wysiwyg::ai_chat::{ChatSettings, ScriptedTransport};
+    use native_gui_builder::wysiwyg::ai_chat_ui::AssistantUi;
+    use std::{
+        sync::Arc,
+        time::{Duration, Instant},
+    };
+    let ai_home =
+        std::env::temp_dir().join(format!("wysiwyg-ai-walkthrough-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&ai_home);
+    let ai_path = ChatSettings::store_path(&ai_home);
+    let mut ai_ui = native_gui::Ui::new(native_gui::backend::mock::MockBackend::default());
+    let ai_window = ai_ui.create(WidgetKind::Window, Some("Editor")).unwrap();
+    let ai_menu = ai_ui.create_menu().unwrap();
+    let ai_edit = ai_ui.add_submenu(ai_menu, "Edit").unwrap();
+    let ai_preferences = AssistantUi::add_preferences_menu(&mut ai_ui, ai_edit).unwrap();
+    ai_ui.attach_menu_to_window(ai_window, ai_menu).unwrap();
+    let transport = Arc::new(ScriptedTransport::new(vec![
+        Ok(ScriptedTransport::tool_reply(
+            "add",
+            "add_widget",
+            &serde_json::json!({"kind":"Button", "text":"AI button"}),
+        )),
+        Ok(ScriptedTransport::text_reply(&["Added ", "a button."])),
+    ]));
+    let mut assistant =
+        AssistantUi::with_transport(&mut ai_ui, ai_window, ai_path.clone(), transport.clone())
+            .unwrap();
+    let mut ai_shell = EditorShell::new("AI walkthrough");
+    assert!(!ai_ui.is_visible(assistant.panel));
+    ai_ui.backend_mut().push_event(UiEvent::MenuItemSelected {
+        menu_id: ai_edit,
+        item_id: ai_preferences,
+    });
+    let mut events = Vec::new();
+    ai_ui.dispatch_events(|event| events.push(event)).unwrap();
+    assert!(events.iter().any(|event| matches!(event, UiEvent::MenuItemSelected { item_id, .. } if *item_id == ai_preferences)));
+    assistant.open_preferences(&mut ai_ui).unwrap();
+    let prefs = assistant.preferences.as_ref().unwrap();
+    let (enable, cancel) = (prefs.enable, prefs.cancel);
+    assistant
+        .handle_event(
+            &mut ai_ui,
+            &UiEvent::Toggled {
+                widget_id: enable,
+                checked: true,
+            },
+            &ai_shell,
+        )
+        .unwrap();
+    assistant
+        .handle_event(
+            &mut ai_ui,
+            &UiEvent::Clicked { widget_id: cancel },
+            &ai_shell,
+        )
+        .unwrap();
+    assert!(!ai_path.exists());
+    assistant.open_preferences(&mut ai_ui).unwrap();
+    let prefs = assistant.preferences.as_ref().unwrap();
+    let (enable, provider, model, base, ok) = (
+        prefs.enable,
+        prefs.provider,
+        prefs.model,
+        prefs.base_url,
+        prefs.ok,
+    );
+    for event in [
+        UiEvent::Toggled {
+            widget_id: enable,
+            checked: true,
+        },
+        UiEvent::SelectionChanged {
+            widget_id: provider,
+            selected: Some("Custom".into()),
+            index: Some(2),
+        },
+        UiEvent::TextChanged {
+            widget_id: base,
+            text: "http://127.0.0.1:9999/v1".into(),
+        },
+        UiEvent::TextChanged {
+            widget_id: model,
+            text: "walkthrough-model".into(),
+        },
+        UiEvent::Clicked { widget_id: ok },
+    ] {
+        assistant
+            .handle_event(&mut ai_ui, &event, &ai_shell)
+            .unwrap();
+    }
+    assert!(ChatSettings::load(&ai_path).enabled);
+    assert!(ai_ui.is_visible(assistant.panel));
+    assert!(
+        transport.requests.lock().unwrap().is_empty(),
+        "saving never starts a request"
+    );
+    let prompt = assistant.prompt;
+    assistant
+        .handle_event(
+            &mut ai_ui,
+            &UiEvent::TextSubmitted {
+                widget_id: prompt,
+                text: "Add a button".into(),
+            },
+            &ai_shell,
+        )
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while assistant.session.busy() {
+        ai_ui.dispatch_events(|_| {}).unwrap(); // drain proxy wake commands
+        assistant.pump(&mut ai_ui, &mut ai_shell).unwrap();
+        assert!(Instant::now() < deadline, "assistant did not complete");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(ai_shell.doc.nodes.len(), 2);
+    assert!(assistant
+        .session
+        .transcript_rows()
+        .iter()
+        .any(|row| row.contains("Added a button.")));
+    assert!(ai_shell.is_dirty());
+    assert!(ai_shell.undo());
+    assert_eq!(ai_shell.doc.nodes.len(), 1);
+    assert!(ai_shell.redo());
+    assert_eq!(ai_shell.doc.nodes.len(), 2);
+    assistant.open_preferences(&mut ai_ui).unwrap();
+    let prefs = assistant.preferences.as_ref().unwrap();
+    let (enable, ok) = (prefs.enable, prefs.ok);
+    assistant
+        .handle_event(
+            &mut ai_ui,
+            &UiEvent::Toggled {
+                widget_id: enable,
+                checked: false,
+            },
+            &ai_shell,
+        )
+        .unwrap();
+    assistant
+        .handle_event(&mut ai_ui, &UiEvent::Clicked { widget_id: ok }, &ai_shell)
+        .unwrap();
+    assert!(!ai_ui.is_visible(assistant.panel));
+    assert!(!ChatSettings::load(&ai_path).enabled);
+    let count = transport.requests.lock().unwrap().len();
+    assistant
+        .handle_event(
+            &mut ai_ui,
+            &UiEvent::TextSubmitted {
+                widget_id: prompt,
+                text: "Do not send".into(),
+            },
+            &ai_shell,
+        )
+        .unwrap();
+    assert_eq!(transport.requests.lock().unwrap().len(), count);
+    std::fs::remove_dir_all(ai_home).unwrap();
+
     // 30. Shift multi-selection and marquee use the shipped reducer.
     {
         use native_gui_builder::wysiwyg::commands::{PropField, PropValue};
@@ -1155,7 +1315,7 @@ fn main() {
     }
 
     println!(
-        "mock_wysiwyg_editor PASS — 40 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
+        "mock_wysiwyg_editor PASS — 41 scenarios, {} node(s) remaining, {} preview ops, {} bytes of JSON",
         doc.nodes.len(),
         ops.len(),
         json.len()
@@ -1165,7 +1325,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn walkthrough_exercises_all_forty_scenarios() {
+    fn walkthrough_exercises_all_forty_one_scenarios() {
         super::main();
     }
 }
