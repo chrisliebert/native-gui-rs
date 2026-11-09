@@ -58,6 +58,37 @@ fn main() {
     let mut passed = 0;
     let mut failed = 0;
 
+    let mut chars = paint_shell_core::TextCharFilter::default();
+    chars.key_down(false);
+    check(
+        "Cocoa function keys are not text",
+        chars.committed("\u{f702}").is_empty(),
+        &mut passed,
+        &mut failed,
+    );
+    let mut protected = PaintDocument::new(8, 8).unwrap();
+    protected.begin_stroke(1, 1);
+    protected.end_stroke();
+    check(
+        "new transparent canvas requires consent",
+        !paint_shell_core::new_transparent_canvas(&mut protected, false).unwrap()
+            && protected.dirty()
+            && paint_shell_core::new_transparent_canvas(&mut protected, true).unwrap()
+            && !protected.can_undo(),
+        &mut passed,
+        &mut failed,
+    );
+
+    transform_walkthrough();
+    live_text_walkthrough();
+    alpha_io_walkthrough();
+    check(
+        "crop/resize/rotate, live text and font accept/cancel, alpha import/export",
+        true,
+        &mut passed,
+        &mut failed,
+    );
+
     // 1. A new document is a clean white canvas.
     let doc = PaintDocument::new(64, 48).expect("new document");
     check(
@@ -735,5 +766,262 @@ fn main() {
             passed + failed
         );
         std::process::exit(1);
+    }
+}
+
+// Extended walkthroughs intentionally run both as the mock executable and unit tests.
+fn transform_walkthrough() {
+    use paint_core::SelectionRect;
+    let mut doc = PaintDocument::new(3, 2).unwrap();
+    let source = Rgba8Image::from_pixels(
+        3,
+        2,
+        vec![
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 10, 10, 10, 255, 20, 20, 20, 255, 30,
+            30, 30, 255,
+        ],
+    )
+    .unwrap();
+    doc.import_image(&source).unwrap();
+    let original = doc.image().clone();
+    doc.rotate(1).unwrap();
+    assert_eq!((doc.width(), doc.height()), (2, 3));
+    assert_eq!(doc.pixel(1, 0), Some([255, 0, 0, 255]));
+    doc.undo().unwrap();
+    assert_eq!(doc.image(), &original);
+    doc.rotate(2).unwrap();
+    assert_eq!(doc.pixel(2, 1), Some([255, 0, 0, 255]));
+    doc.undo().unwrap();
+    doc.rotate(3).unwrap();
+    assert_eq!(doc.pixel(0, 2), Some([255, 0, 0, 255]));
+    doc.undo().unwrap();
+    paint_shell_core::image_command(&mut doc, 0, "6x4").unwrap();
+    assert_eq!((doc.width(), doc.height()), (6, 4));
+    doc.undo().unwrap();
+    assert_eq!(doc.image(), &original);
+    assert!(doc.resize(0, 20).is_err());
+    assert!(doc.resize(8193, 20).is_err());
+    doc.select_rect(SelectionRect::new(0, 0, 2, 2));
+    doc.rotate(1).unwrap();
+    assert_eq!(doc.pixel(1, 0), Some([255, 0, 0, 255]));
+    doc.undo().unwrap();
+    doc.select_rect(SelectionRect::new(1, 0, 2, 2));
+    doc.crop().unwrap();
+    assert_eq!((doc.width(), doc.height()), (2, 2));
+    doc.undo().unwrap();
+    assert_eq!(doc.image(), &original);
+    doc.deselect();
+    assert!(doc.crop().is_err());
+}
+
+fn live_text_walkthrough() {
+    use native_gui::backend::mock::MockBackend;
+    use native_gui::{
+        FontDescriptor, FontDialogData, FontEffects, FontWeight, Ui, UiEvent, WidgetKind,
+    };
+    use paint_core::TextTypography;
+    let mut doc = PaintDocument::new(160, 100).unwrap();
+    doc.begin_text_insertion(10, 10, TextTypography::default().with_color(red()))
+        .unwrap();
+    doc.insert_text_str("Hello");
+    doc.commit_text_insertion().unwrap();
+    assert_eq!(doc.text_objects().len(), 1);
+    assert!(doc
+        .image()
+        .pixels()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|p| *p == WHITE)); // never baked
+    assert!(doc.select_text_at(11, 11));
+    let history = doc.undo_depth();
+    doc.begin_text_drag();
+    doc.preview_text_drag(3, 4);
+    doc.preview_text_drag(7, 6);
+    doc.finish_text_drag();
+    assert_eq!(doc.selected_text().unwrap().origin, (20, 20));
+    assert_eq!(doc.undo_depth(), history + 1);
+    doc.undo().unwrap();
+    assert_eq!(doc.text_objects()[0].origin, (10, 10));
+    doc.redo().unwrap();
+    assert!(doc.select_text_at(21, 21));
+    assert!(doc.edit_selected_text());
+    for _ in 0..5 {
+        doc.delete_text_backspace();
+    }
+    doc.insert_text_str("Edited");
+    doc.commit_text_insertion().unwrap();
+    assert_eq!(doc.text_objects()[0].text, "Edited");
+    doc.undo().unwrap();
+    assert_eq!(doc.text_objects()[0].text, "Hello");
+    doc.redo().unwrap();
+    assert!(doc.select_text_at(21, 21));
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui
+        .create(WidgetKind::Window, Some("Drawing Board"))
+        .unwrap();
+    let dialog = ui.create(WidgetKind::FontDialog, Some("Font…")).unwrap();
+    ui.attach(window, dialog).unwrap();
+    ui.set_font_dialog_data(
+        dialog,
+        FontDialogData::new(FontDescriptor::new("Monospace", 16.0)),
+    )
+    .unwrap();
+    let chosen = FontDescriptor::new("Chosen family", 24.0)
+        .with_weight(FontWeight::Bold)
+        .with_italic(true);
+    ui.backend_mut()
+        .inject_font_dialog_result(dialog, Some((chosen, FontEffects::default())));
+    ui.activate(dialog).unwrap();
+    ui.dispatch_events(|event| {
+        if let UiEvent::FontSelected {
+            selection: Some((font, _)),
+            ..
+        } = event
+        {
+            doc.apply_font(&font);
+        }
+    })
+    .unwrap();
+    let typo = doc.text_objects()[0].typography.clone();
+    assert_eq!(typo.font_family, "Chosen family");
+    assert_eq!(typo.font_size, 24);
+    assert!(typo.bold && typo.italic);
+    ui.backend_mut().inject_font_dialog_result(dialog, None);
+    ui.activate(dialog).unwrap();
+    ui.dispatch_events(|event| {
+        if let UiEvent::FontSelected {
+            selection: Some((font, _)),
+            ..
+        } = event
+        {
+            doc.apply_font(&font);
+        }
+    })
+    .unwrap();
+    assert_eq!(doc.text_objects()[0].typography, typo);
+    doc.undo().unwrap();
+    assert_eq!(doc.text_objects()[0].typography.font_size, 16);
+    assert!(doc.select_text_at(21, 21));
+    assert!(doc.delete_selected_text());
+    assert!(doc.text_objects().is_empty());
+    doc.undo().unwrap();
+    assert_eq!(doc.text_objects()[0].text, "Edited");
+    doc.set_tool(PaintTool::FloodFill);
+    doc.set_primary(blue());
+    doc.begin_stroke(0, 0);
+    assert_eq!(doc.image().pixel(0, 0), Some(blue()));
+    assert_eq!(doc.text_objects()[0].text, "Edited");
+    assert!(doc
+        .composited_image()
+        .pixels()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|p| *p == red()));
+    assert!(doc.select_text_at(21, 21));
+    doc.move_selected_text(2, 3);
+    doc.resize(320, 200).unwrap();
+    assert_eq!(doc.text_objects()[0].origin, (44, 46));
+    doc.undo().unwrap();
+    assert_eq!(doc.text_objects()[0].origin, (22, 23));
+    let before_rotation = doc.composited_image();
+    doc.deselect();
+    doc.rotate(1).unwrap();
+    let raw = image::RgbaImage::from_raw(
+        before_rotation.width(),
+        before_rotation.height(),
+        before_rotation.pixels().to_vec(),
+    )
+    .unwrap();
+    assert_eq!(
+        doc.composited_image().pixels(),
+        image::imageops::rotate90(&raw).as_raw()
+    );
+    assert_eq!(doc.text_objects()[0].quarter_turns, 1);
+    doc.undo().unwrap();
+    assert_eq!(doc.composited_image(), before_rotation);
+    assert!(doc.select_text_at(23, 24));
+    doc.edit_selected_text();
+    doc.insert_text_str("!");
+    doc.cancel_text_insertion();
+    assert_eq!(doc.text_objects()[0].text, "Edited");
+}
+
+fn alpha_io_walkthrough() {
+    use paint_core::{TextTypography, TRANSPARENT};
+    let mut doc = PaintDocument::new_transparent(32, 24).unwrap();
+    doc.set_tool(PaintTool::FloodFill);
+    doc.set_primary([100, 50, 200, 128]);
+    doc.begin_stroke(0, 0);
+    assert_eq!(doc.pixel(0, 0), Some([100, 50, 200, 128]));
+    doc.set_primary(TRANSPARENT);
+    doc.begin_stroke(0, 0);
+    assert_eq!(doc.pixel(0, 0), Some(TRANSPARENT));
+    doc.undo().unwrap();
+    doc.set_tool(PaintTool::Eraser);
+    doc.begin_stroke(3, 3);
+    doc.end_stroke();
+    assert_eq!(doc.pixel(3, 3), Some(TRANSPARENT));
+    let saved = temp_path("alpha.png");
+    let output = temp_path("export.png");
+    let jpeg = temp_path("export.jpg");
+    doc.save_png(&saved).unwrap();
+    assert_eq!(
+        PaintDocument::open(&saved).unwrap().pixel(0, 0),
+        Some([100, 50, 200, 128])
+    );
+    let before = doc.image().clone();
+    let stamp = Rgba8Image::new_filled(2, 2, [200, 0, 0, 128]).unwrap();
+    doc.import_image(&stamp).unwrap();
+    assert_ne!(doc.image(), &before);
+    doc.undo().unwrap();
+    assert_eq!(doc.image(), &before);
+    doc.redo().unwrap();
+    assert_eq!(doc.path(), Some(saved.as_path()));
+    doc.begin_text_insertion(4, 4, TextTypography::default().with_color(red()))
+        .unwrap();
+    doc.insert_text_str("A");
+    doc.commit_text_insertion().unwrap();
+    let path = doc.path().map(|p| p.to_path_buf());
+    let dirty = doc.dirty();
+    paint_shell_core::image_command(&mut doc, 2, output.to_str().unwrap()).unwrap();
+    assert_eq!(doc.path(), path.as_deref());
+    assert_eq!(doc.dirty(), dirty);
+    let reopened = PaintDocument::open(&output).unwrap();
+    assert_eq!(reopened.image(), &doc.composited_image());
+    assert!(reopened.text_objects().is_empty());
+    doc.clear_transparent().unwrap();
+    assert_eq!(doc.pixel(10, 10), Some(TRANSPARENT));
+    assert!(doc.text_objects().is_empty());
+    doc.export(&jpeg).unwrap();
+    let jpg = PaintDocument::open(&jpeg).unwrap();
+    assert!(jpg.pixel(10, 10).unwrap()[..3].iter().all(|v| *v >= 250));
+    doc.undo().unwrap();
+    assert_eq!(doc.text_objects().len(), 1);
+    let mut empty = PaintDocument::new_transparent(32, 24).unwrap();
+    empty.resize(64, 48).unwrap();
+    assert_eq!(empty.image().pixel(6, 6), Some(TRANSPARENT));
+    let mut transparent = Rgba8Image::new_filled(1, 1, TRANSPARENT).unwrap();
+    transparent.blend_pixels(&[255, 0, 0, 128], 1, 1, 0, 0);
+    assert_eq!(transparent.pixel(0, 0), Some([255, 0, 0, 128]));
+    for p in [saved, output, jpeg] {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
+#[cfg(test)]
+mod extended_tests {
+    #[test]
+    fn image_transform_walkthrough() {
+        super::transform_walkthrough();
+    }
+    #[test]
+    fn editable_text_and_font_accept_cancel() {
+        super::live_text_walkthrough();
+    }
+    #[test]
+    fn transparency_and_image_io() {
+        super::alpha_io_walkthrough();
     }
 }
