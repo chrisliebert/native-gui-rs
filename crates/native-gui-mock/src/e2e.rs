@@ -489,6 +489,13 @@ pub enum CaptureTarget {
     Element(Locator),
     /// The overall application viewport / active window canvas.
     Viewport,
+    /// A backend-owned prompt that has no widget of its own, addressed by the
+    /// token `Ui::show_confirm_dialog` or `Ui::show_file_dialog` returned.
+    ///
+    /// Mock renders the pending request (title, message or file-dialog
+    /// summary, and its buttons). Native backends do not expose these system
+    /// prompts to capture and return [`GuiError::UnsupportedCapability`].
+    Prompt(u64),
 }
 
 /// In-memory RGBA8 raster image produced by an E2E screenshot capture.
@@ -1243,6 +1250,11 @@ impl<B: E2eBackend, H> Driver<B, H> {
                         })?;
                     self.ui.backend().capture_window_rgba(window_id, true)?
                 }
+                CaptureTarget::Prompt(_) => {
+                    return Err(GuiError::UnsupportedCapability(format!(
+                        "e2e.screenshot.prompt: {bname} system prompts cannot be captured"
+                    )));
+                }
             };
             return Ok(CaptureImage::new(w, h, data));
         }
@@ -1252,6 +1264,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
 
     fn mock_screenshot(&mut self, target: CaptureTarget) -> GuiResult<CaptureImage> {
         match target {
+            CaptureTarget::Prompt(token) => self.mock_prompt_screenshot(token),
             CaptureTarget::Element(locator) => {
                 let element = self.expect_one(&locator)?;
                 let spec = self
@@ -1390,6 +1403,76 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 Ok(CaptureImage::new(vp_w, vp_h, buffer))
             }
         }
+    }
+
+    /// Renders a pending Mock confirm or file-dialog request as a dialog card.
+    fn mock_prompt_screenshot(&self, token: u64) -> GuiResult<CaptureImage> {
+        let any_backend: &dyn std::any::Any = self.ui.backend();
+        let mock = any_backend
+            .downcast_ref::<MockBackend>()
+            .ok_or_else(|| GuiError::UnsupportedCapability("e2e.screenshot.prompt".to_owned()))?;
+        let (title, lines, buttons): (String, Vec<String>, [&str; 2]) =
+            if let Some((_, title, message)) = mock
+                .confirm_requests
+                .iter()
+                .find(|(pending, _, _)| *pending == token)
+            {
+                (
+                    title.clone(),
+                    message.lines().map(str::to_owned).collect(),
+                    ["Cancel", "OK"],
+                )
+            } else if let Some((_, request)) = mock
+                .file_dialog_requests
+                .iter()
+                .find(|(pending, _)| *pending == token)
+            {
+                let mut lines = vec![format!("{:?}", request.mode)];
+                if let Some(folder) = &request.folder {
+                    lines.push(folder.display().to_string());
+                }
+                if let Some(name) = &request.suggested_name {
+                    lines.push(name.clone());
+                }
+                for filter in &request.filters {
+                    lines.push(format!("{} ({})", filter.name, filter.patterns.join(", ")));
+                }
+                (
+                    request.title.clone().unwrap_or_else(|| "File".to_owned()),
+                    lines,
+                    ["Cancel", "Open"],
+                )
+            } else {
+                return Err(GuiError::Backend(format!(
+                    "e2e.screenshot: no pending prompt with token {token}"
+                )));
+            };
+
+        let (w, h) = (420u32, 240u32);
+        let mut buffer = vec![0u8; (w * h * 4) as usize];
+        let mut canvas = RasterCanvas::new(&mut buffer, w, h);
+        canvas.draw_rect(0, 0, w, h, [250, 250, 252, 255]);
+        canvas.draw_rect(0, 0, w, 28, [225, 227, 232, 255]);
+        canvas.draw_border(0, 0, w, 28, [200, 202, 208, 255]);
+        canvas.draw_text_indicator(12, 4, w - 24, 20, &title, [50, 50, 50, 255]);
+        for (idx, line) in lines.iter().take(6).enumerate() {
+            canvas.draw_text_indicator(
+                16,
+                40 + idx as i32 * 22,
+                w - 32,
+                20,
+                line,
+                [70, 70, 70, 255],
+            );
+        }
+        for (idx, label) in buttons.iter().enumerate() {
+            let x = w as i32 - 232 + idx as i32 * 112;
+            canvas.draw_rect(x, h as i32 - 48, 100, 32, [232, 234, 238, 255]);
+            canvas.draw_border(x, h as i32 - 48, 100, 32, [160, 164, 172, 255]);
+            canvas.draw_text_indicator(x, h as i32 - 48, 100, 32, label, [40, 40, 40, 255]);
+        }
+        canvas.draw_border(0, 0, w, h, [160, 164, 172, 255]);
+        Ok(CaptureImage::new(w, h, buffer))
     }
 
     fn mock_widget_dimensions(spec: &WidgetSpec) -> (u32, u32) {
@@ -1651,7 +1734,12 @@ impl<B: E2eBackend, H> Driver<B, H> {
         Ok(())
     }
 
-    fn pump(&mut self) -> GuiResult<usize>
+    /// Delivers queued backend events to the handler without performing an
+    /// action, returning how many were dispatched.
+    ///
+    /// Scenarios that feed recorded events into an app model call this after
+    /// the app queues follow-up events of its own (for example `Ui::activate`).
+    pub fn pump(&mut self) -> GuiResult<usize>
     where
         H: for<'a> FnMut(&'a mut Ui<B>, UiEvent) -> GuiResult<LoopFlow>,
     {
@@ -1865,6 +1953,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
                                     .unwrap_or((0, 0)),
                                 CaptureTarget::Element(_) => (0, 0),
                                 CaptureTarget::Viewport => spec.position.unwrap_or((0, 0)),
+                                CaptureTarget::Prompt(_) => continue,
                             };
                             let rx = pos.0.max(0) as u32;
                             let ry = pos.1.max(0) as u32;
