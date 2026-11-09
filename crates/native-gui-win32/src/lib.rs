@@ -7817,8 +7817,7 @@ impl Backend for Win32Backend {
             return Err(GuiError::UnsupportedWidget("text_selection"));
         }
         let mut range = CHARRANGE { cpMin: 0, cpMax: 0 };
-        // SAFETY: The RichEdit HWND is live; EM_EXGETSEL writes this stack
-        // CHARRANGE synchronously. The copied text outlives the conversion.
+        // SAFETY: The RichEdit HWND is live; EM_EXGETSEL writes this stack CHARRANGE synchronously; copied text outlives the conversion.
         let text = unsafe {
             let _ = SendMessageW(
                 widget.hwnd,
@@ -10718,10 +10717,7 @@ impl Backend for Win32Backend {
     fn paste_image_from_clipboard(
         &mut self,
     ) -> GuiResult<Option<native_gui_core::widgets::ClipboardImage>> {
-        // SAFETY: Clipboard handles remain clipboard-owned while it is open.
-        // CF_BITMAP is also synthesised by Windows for CF_DIB screenshots.
-        // GetObjectW writes a stack BITMAP, and pixel data is copied before
-        // CloseClipboard. Never DeleteObject on the clipboard's bitmap.
+        // SAFETY: Clipboard handles remain clipboard-owned while open; GetObjectW writes stack BITMAP and pixel data is copied before CloseClipboard.
         unsafe {
             OpenClipboard(self.last_window_hwnd)
                 .map_err(|e| windows_error_from("OpenClipboard", &e))?;
@@ -21120,9 +21116,7 @@ mod tests {
             },
             ..Default::default()
         };
-        // SAFETY: CreateDIBSection owns eight writable bytes for the two
-        // synthetic pixels. Successful SetClipboardData transfers bitmap
-        // ownership to Windows; it is never freed by this test after that.
+        // SAFETY: CreateDIBSection owns 8 writable bytes for two synthetic pixels; successful SetClipboardData transfers bitmap ownership to Windows.
         unsafe {
             let mut bits = null_mut();
             let bitmap = CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
