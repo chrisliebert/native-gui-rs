@@ -47,8 +47,12 @@ pub const MAX_COMPLETED: usize = 20;
 /// Suffix for the in-flight partial file (removed on cancel/failure).
 pub const PART_SUFFIX: &str = ".part";
 /// Hint shown beside the download URL field in the native example.
+#[cfg(feature = "tls")]
 pub const DOWNLOAD_HINT: &str =
-    "Demo files: /payload-1.bin, /payload-2.bin, /notes.txt. Any http:// URL works (no TLS).";
+    "Demo files: /payload-1.bin, /payload-2.bin, /notes.txt. http:// and https:// URLs supported.";
+#[cfg(not(feature = "tls"))]
+pub const DOWNLOAD_HINT: &str =
+    "Demo files: /payload-1.bin, /payload-2.bin, /notes.txt. Any http:// URL works (compile with --features tls for https://).";
 
 // ---------------------------------------------------------------------------
 // Transport contract

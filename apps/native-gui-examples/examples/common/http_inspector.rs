@@ -560,6 +560,20 @@ impl HttpTransport {
             return Err(TransportError::TooManyRedirects);
         }
 
+        if request.url.trim().starts_with("https://") {
+            #[cfg(not(feature = "tls"))]
+            {
+                let _ = cancel_token;
+                return Err(TransportError::Protocol(
+                    "HTTPS/TLS is not enabled in this build. Run with `--features tls` to enable TLS support for REST client and download manager.".to_string(),
+                ));
+            }
+            #[cfg(feature = "tls")]
+            {
+                return Self::execute_ureq_https(request, cancel_token);
+            }
+        }
+
         let parsed = parse_http_url(&request.url)?;
         if parsed.host == "api.acme.cloud" {
             let mut timeline = RequestTimeline::new();
@@ -1013,6 +1027,173 @@ impl HttpTransport {
             size_bytes,
             truncated,
             latency_ms: total_duration,
+            timeline,
+        })
+    }
+
+    #[cfg(feature = "tls")]
+    fn execute_ureq_https(
+        request: &HttpRequest,
+        cancel_token: &CancelToken,
+    ) -> Result<HttpResponse, TransportError> {
+        if cancel_token.is_cancelled() {
+            return Err(TransportError::Cancelled);
+        }
+
+        let start_time = Instant::now();
+        let mut timeline = RequestTimeline::new();
+        timeline.record(TimelinePhase::Queued, 0, 0, "Request queued");
+
+        let timeout = Duration::from_millis(request.timeout_ms.max(100));
+        let agent = ureq::AgentBuilder::new()
+            .timeout_connect(timeout)
+            .timeout_read(timeout)
+            .redirects(request.max_redirects as u32)
+            .build();
+
+        let connect_start = Instant::now();
+        let mut req = match request.method {
+            HttpMethod::Get => agent.get(&request.url),
+            HttpMethod::Post => agent.post(&request.url),
+            HttpMethod::Put => agent.put(&request.url),
+            HttpMethod::Delete => agent.delete(&request.url),
+            HttpMethod::Patch => agent.request("PATCH", &request.url),
+            HttpMethod::Head => agent.head(&request.url),
+            HttpMethod::Options => agent.request("OPTIONS", &request.url),
+        };
+
+        for h in &request.headers {
+            if h.enabled {
+                req = req.set(&h.name, &h.value);
+            }
+        }
+
+        if cancel_token.is_cancelled() {
+            return Err(TransportError::Cancelled);
+        }
+
+        let send_start = Instant::now();
+        let connect_ms = connect_start.elapsed().as_millis() as u64;
+        timeline.dns_connect_ms = connect_ms;
+        timeline.record(
+            TimelinePhase::Connecting,
+            start_time.elapsed().as_millis() as u64,
+            connect_ms,
+            "TLS connection established",
+        );
+
+        let call_res: Result<ureq::Response, ureq::Error> = if request.body.is_empty() {
+            req.call()
+        } else {
+            req.send_string(&request.body)
+        };
+
+        let send_duration = send_start.elapsed().as_millis() as u64;
+        timeline.send_ms = send_duration;
+        timeline.record(
+            TimelinePhase::Sending,
+            start_time.elapsed().as_millis() as u64,
+            send_duration,
+            format!("Sent request ({} bytes)", request.body.len()),
+        );
+
+        let (status_code, status_text, response) = match call_res {
+            Ok(resp) => (resp.status(), resp.status_text().to_string(), resp),
+            Err(ureq::Error::Status(code, resp)) => (code, resp.status_text().to_string(), resp),
+            Err(ureq::Error::Transport(transport_err)) => {
+                if cancel_token.is_cancelled() {
+                    return Err(TransportError::Cancelled);
+                }
+                return Err(TransportError::ConnectionFailed(transport_err.to_string()));
+            }
+        };
+
+        let ttfb_ms = timeline.send_ms;
+        timeline.ttfb_ms = ttfb_ms;
+        timeline.record(
+            TimelinePhase::WaitingTtfb,
+            start_time.elapsed().as_millis() as u64,
+            ttfb_ms,
+            format!("Received HTTP status {status_code} {status_text}"),
+        );
+
+        if cancel_token.is_cancelled() {
+            return Err(TransportError::Cancelled);
+        }
+
+        let mut headers = Vec::new();
+        for name in response.headers_names() {
+            if let Some(val) = response.header(&name) {
+                headers.push(HeaderPair::new(&name, val));
+            }
+        }
+
+        let recv_start = Instant::now();
+        let mut reader = response.into_reader();
+        let mut body_bytes = Vec::new();
+        let max_body = 5 * 1024 * 1024; // 5 MB
+        let mut chunk = [0u8; 8192];
+        let mut truncated = false;
+        loop {
+            if cancel_token.is_cancelled() {
+                return Err(TransportError::Cancelled);
+            }
+            match reader.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => {
+                    if body_bytes.len() + n > max_body {
+                        let take = max_body - body_bytes.len();
+                        body_bytes.extend_from_slice(&chunk[..take]);
+                        truncated = true;
+                        break;
+                    }
+                    body_bytes.extend_from_slice(&chunk[..n]);
+                }
+                Err(ref e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => {
+                    if cancel_token.is_cancelled() {
+                        return Err(TransportError::Cancelled);
+                    }
+                    return Err(TransportError::IoError(format!("Read error: {e}")));
+                }
+            }
+        }
+
+        let recv_duration = recv_start.elapsed().as_millis() as u64;
+        timeline.download_ms = recv_duration;
+        timeline.total_duration_ms = start_time.elapsed().as_millis() as u64;
+        timeline.record(
+            TimelinePhase::Receiving,
+            start_time.elapsed().as_millis() as u64,
+            recv_duration,
+            format!("Received {} bytes body", body_bytes.len()),
+        );
+        timeline.record(
+            TimelinePhase::Completed,
+            timeline.total_duration_ms,
+            0,
+            "Request complete",
+        );
+
+        let body_text = String::from_utf8_lossy(&body_bytes).to_string();
+        let (is_json, pretty_json) = if let Ok(val) = serde_json::from_str::<serde_json::Value>(&body_text) {
+            (true, serde_json::to_string_pretty(&val).ok())
+        } else {
+            (false, None)
+        };
+        let size = body_bytes.len();
+
+        Ok(HttpResponse {
+            status_code,
+            status_text,
+            headers,
+            body_bytes,
+            body_text,
+            is_json,
+            pretty_json,
+            size_bytes: size,
+            truncated,
+            latency_ms: timeline.total_duration_ms,
             timeline,
         })
     }
