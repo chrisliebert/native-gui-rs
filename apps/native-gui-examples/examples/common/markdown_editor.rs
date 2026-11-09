@@ -243,6 +243,17 @@ pub fn spans_to_text_runs(spans: &[Span], mode: ThemeMode) -> Vec<TextRun> {
         ThemeMode::Light => Theme::light().colors,
         ThemeMode::Dark => Theme::dark().colors,
     };
+    let table_ranges: Vec<std::ops::Range<usize>> = spans
+        .iter()
+        .filter_map(|s| {
+            if matches!(s.role, Role::Table) {
+                Some(s.range.clone())
+            } else {
+                None
+            }
+        })
+        .collect();
+
     spans
         .iter()
         .map(|span| {
@@ -285,13 +296,28 @@ pub fn spans_to_text_runs(spans: &[Span], mode: ThemeMode) -> Vec<TextRun> {
                 Role::Table => TextStyle::new().monospace(true),
                 Role::TableHead => TextStyle::new().bold(true).monospace(true),
                 Role::Html => TextStyle::new().monospace(true).fg_color(colors.text_muted),
-                Role::Marker | Role::ListMarker | Role::TaskMarker { .. } => TextStyle::new()
-                    .dimmed(true)
-                    .scale(0.85)
-                    .fg_color(match mode {
-                        ThemeMode::Light => Color::rgb(180, 186, 194),
-                        ThemeMode::Dark => Color::rgb(90, 96, 105),
-                    }),
+                Role::Marker | Role::ListMarker | Role::TaskMarker { .. } => {
+                    let is_in_table = table_ranges
+                        .iter()
+                        .any(|r| r.start <= span.range.start && span.range.end <= r.end);
+                    if is_in_table {
+                        TextStyle::new()
+                            .monospace(true)
+                            .dimmed(true)
+                            .fg_color(match mode {
+                                ThemeMode::Light => Color::rgb(110, 120, 130),
+                                ThemeMode::Dark => Color::rgb(140, 150, 160),
+                            })
+                    } else {
+                        TextStyle::new()
+                            .dimmed(true)
+                            .scale(0.85)
+                            .fg_color(match mode {
+                                ThemeMode::Light => Color::rgb(130, 138, 148),
+                                ThemeMode::Dark => Color::rgb(110, 118, 128),
+                            })
+                    }
+                }
             };
             TextRun::new(span.range.clone(), style)
         })
@@ -764,20 +790,17 @@ impl MarkPad {
             ToolbarItem::Separator,
             ToolbarItem::Tool(
                 ToolSpec::new(TOOL_H1, "H1")
-                    .with_icon(IconRole::FormatHeading)
-                    .with_display(ToolDisplay::IconOnly)
+                    .with_display(ToolDisplay::TextOnly)
                     .with_tooltip("Heading 1 (Ctrl+1)"),
             ),
             ToolbarItem::Tool(
                 ToolSpec::new(TOOL_H2, "H2")
-                    .with_icon(IconRole::FormatHeading)
-                    .with_display(ToolDisplay::IconOnly)
+                    .with_display(ToolDisplay::TextOnly)
                     .with_tooltip("Heading 2 (Ctrl+2)"),
             ),
             ToolbarItem::Tool(
                 ToolSpec::new(TOOL_H3, "H3")
-                    .with_icon(IconRole::FormatHeading)
-                    .with_display(ToolDisplay::IconOnly)
+                    .with_display(ToolDisplay::TextOnly)
                     .with_tooltip("Heading 3 (Ctrl+3)"),
             ),
             ToolbarItem::Separator,
@@ -2457,5 +2480,30 @@ impl<B: Backend> App<B> for MarkPad {
 
     fn finish(&mut self) {
         // Persistence upon app termination if any
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn table_marker_runs_are_monospace_and_full_scale() {
+        let text = "| A | B |\n|---|---|\n| 1 | 2 |\n";
+        let doc = Document::from_text(text);
+        let runs = spans_to_text_runs(&doc.spans(), ThemeMode::Light);
+        assert!(!runs.is_empty());
+        let pipe_runs: Vec<&TextRun> = runs
+            .iter()
+            .filter(|r| {
+                let slice = &text[r.range.clone()];
+                slice.contains('|') || slice.contains("---")
+            })
+            .collect();
+        assert!(!pipe_runs.is_empty());
+        for run in pipe_runs {
+            assert!(run.style.monospace, "table markers must be monospace");
+            assert_eq!(run.style.scale, None, "table markers must not be scaled down");
+        }
     }
 }

@@ -55,7 +55,8 @@ fn main() {
     let mut ui = Ui::new(backend);
     let mut demo = access_core::AccessDemo::build(&mut ui).expect("build access demo");
 
-    let _ = ui.set_size(demo.widgets.readout_list, 860, 180);
+    let _ = ui.set_size(demo.widgets.favorites, 320, 78);
+    let _ = ui.set_size(demo.widgets.readout_list, 860, 160);
     demo.render(&mut ui).expect("initial render");
     ui.show(demo.widgets.window).expect("show window");
 
@@ -79,9 +80,12 @@ fn main() {
             UiEvent::WindowClosed { .. } => break,
             UiEvent::WindowResized { width, height, .. } if width > 0 && height > 0 => {
                 let content_width = (width - 40).max(360);
-                let readout_height = (height - 400).max(160);
+                let status_y = height - 32;
+                let readout_height = (status_y - 372 - 8).max(100);
                 let _ = ui.set_size(demo.widgets.readout_list, content_width, readout_height);
+                let _ = ui.set_position(demo.widgets.status, 20, status_y);
                 let _ = ui.set_size(demo.widgets.status, content_width, 24);
+                let _ = ui.set_size(demo.widgets.root, width, height);
             }
             event => {
                 if let Err(err) = demo.on_event(&mut ui, &event) {

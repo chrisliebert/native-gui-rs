@@ -87,13 +87,33 @@ fn test_inspector_ui_creation_and_events() -> GuiResult<()> {
     Ok(())
 }
 
+fn test_tls_optional_feature_handling() {
+    let req = HttpRequest::new(HttpMethod::Get, "https://api.github.com/zen");
+    let cancel = CancelToken::new();
+    let res = HttpTransport::execute_request(&req, &cancel);
+    #[cfg(not(feature = "tls"))]
+    {
+        match res {
+            Err(TransportError::Protocol(msg)) => {
+                assert!(msg.contains("HTTPS/TLS is not enabled in this build"));
+            }
+            other => panic!("expected Protocol error without tls feature, got {other:?}"),
+        }
+    }
+    #[cfg(feature = "tls")]
+    {
+        let _ = res;
+    }
+}
+
 fn main() -> GuiResult<()> {
     test_http_method_basics();
     test_headers_and_formatting();
     test_json_pretty_formatting();
     test_request_collection_roundtrip();
     test_inspector_ui_creation_and_events()?;
-    println!("mock_http_inspector PASS — 5/5 test scenarios verified");
+    test_tls_optional_feature_handling();
+    println!("mock_http_inspector PASS — 6/6 test scenarios verified");
     Ok(())
 }
 

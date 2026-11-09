@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-09T04:27:45.826910+00:00",
+  "last_updated": "2026-11-09T06:28:51.554436+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -81,7 +81,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_access.png",
-          "size_bytes": 84232
+          "size_bytes": 94960
         },
         "web": {
           "status": "captured",
@@ -829,7 +829,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_markdown_editor.png",
-          "size_bytes": 107610
+          "size_bytes": 113518
         },
         "web": {
           "status": "captured",
@@ -1203,7 +1203,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_sqlite_explorer.png",
-          "size_bytes": 115415
+          "size_bytes": 132047
         },
         "web": {
           "status": "captured",
