@@ -284,8 +284,8 @@ fn main() {
         let _ = ui.set_enabled(button, false);
         button
     });
-    let _ = ui.set_size(inspector_toggle, 210, 36);
-    let _ = ui.set_size(color_control, 220, 36);
+    let _ = ui.set_size(inspector_toggle, 210, 28);
+    let _ = ui.set_size(color_control, 220, 28);
     let _ = ui.attach(inspector_actions, inspector_toggle);
     let _ = ui.attach(inspector_actions, color_control);
     let _ = ui.set_focusable(canvas, true);
@@ -718,16 +718,7 @@ fn main() {
                 y,
                 width,
                 height,
-            } => strings::render(
-                localizer,
-                keys::INSPECTOR_GEOMETRY,
-                &[
-                    ("x", &x.to_string()),
-                    ("y", &y.to_string()),
-                    ("width", &width.to_string()),
-                    ("height", &height.to_string()),
-                ],
-            ),
+            } => format!("x={x}, y={y} · {width}×{height} px"),
             LayoutProps::Flow { .. } => localizer.tr(keys::INSPECTOR_FLOW),
         };
         let text = node
@@ -737,24 +728,12 @@ fn main() {
             .map(|text| format!(" \"{text}\""))
             .unwrap_or_default();
         let parent = match node.parent {
-            Some(parent) => strings::render(
-                localizer,
-                keys::INSPECTOR_PARENT,
-                &[("parent", &parent.0.to_string())],
-            ),
+            Some(parent) => format!("Parent: #{}", parent.0),
             None => localizer.tr(keys::INSPECTOR_ROOT),
         };
-        let heading = strings::render(
-            localizer,
-            keys::INSPECTOR_NODE,
-            &[("id", &node.id.0.to_string())],
-        );
-        let kind = strings::render(
-            localizer,
-            keys::INSPECTOR_KIND,
-            &[("kind", &format!("{:?}", node.kind))],
-        );
-        format!("{heading}\n{kind}\n{parent}\n{geometry}{text}")
+        let heading = format!("Node #{}", node.id.0);
+        let kind = format!("{:?}", node.kind);
+        format!("{heading} ({kind}) · {parent}\n{geometry}{text}")
     }
 
     fn notice_text(localizer: &mut Localizer, notice: &ShellNotice) -> String {
@@ -983,14 +962,27 @@ fn main() {
         workspace.active_shell().primary(),
     );
     let _ = ui.set_text(inspector, &initial_inspector_body);
-    if let Some(selected_id) = workspace.active_shell().primary() {
-        if let Some(node) = workspace.active_shell().doc.find_node(selected_id) {
+    let startup_shell = workspace.active_shell();
+    for (control, field) in [
+        (inspector_input, PropField::Text),
+        (inspector_apply, PropField::Text),
+        (inspector_toggle, PropField::Checked),
+        (color_control, PropField::BackgroundColor),
+    ] {
+        let common = startup_shell.common_field(field);
+        let _ = ui.set_visible(control, common);
+        let _ = ui.set_enabled(
+            control,
+            common && (control != color_control || color_picker.is_some()),
+        );
+    }
+    if let Some(selected_id) = startup_shell.primary() {
+        if let Some(node) = startup_shell.doc.find_node(selected_id) {
             if let Some(text) = &node.props.text {
                 let _ = ui.set_text(inspector_input, text);
             }
         }
-        if let Some(row_index) = workspace
-            .active_shell()
+        if let Some(row_index) = startup_shell
             .doc
             .nodes
             .iter()

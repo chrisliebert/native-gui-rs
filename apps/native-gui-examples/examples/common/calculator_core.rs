@@ -117,6 +117,7 @@ impl Calculator {
         }
     }
 
+    #[allow(dead_code)]
     pub fn history(&self) -> &[String] {
         &self.history
     }

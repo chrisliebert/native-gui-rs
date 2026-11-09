@@ -1659,7 +1659,7 @@ fn theme_css(theme: &Theme) -> String {
     let spacing = theme.spacing;
     format!(
         concat!(
-            "window {{ background-color: {background}; color: {text}; font-size: {body}pt; padding: {xs}px; }}\n",
+            "window, window.background {{ background-color: {background}; color: {text}; font-size: {body}pt; padding: {xs}px; }}\n",
             "entry, spinbutton, textview, columnview {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
             "list {{ background-color: {surface}; color: {text}; border-color: {border}; padding: {sm}px; }}\n",
             "list > row:selected, list > row:selected:hover {{ background-color: {selection}; }}\n",
@@ -1669,6 +1669,15 @@ fn theme_css(theme: &Theme) -> String {
             "button:disabled, button:disabled label {{ color: {muted}; }}\n",
             "label {{ color: {text}; }}\n",
             "separator {{ background-color: {border}; }}\n",
+            "paned > separator {{ background-color: {border}; min-width: 4px; min-height: 4px; }}\n",
+            "paned > separator:hover {{ background-color: {accent}; }}\n",
+            "scrolledwindow, viewport {{ background-color: transparent; color: {text}; }}\n",
+            "scrolledwindow.frame {{ background-color: {surface}; border: 1px solid {border}; }}\n",
+            "scrollbar {{ background-color: transparent; }}\n",
+            "scrollbar trough {{ background-color: transparent; }}\n",
+            "scrollbar slider {{ min-width: 6px; min-height: 6px; background-color: {border}; border-radius: 3px; }}\n",
+            "scrollbar slider:hover {{ background-color: {muted}; }}\n",
+            "scrollbar slider:active {{ background-color: {accent}; }}\n",
             ".frame, scrolledwindow.frame {{ border: 1px solid {border}; }}\n",
             ".boxed-list {{ background-color: {surface}; border: 1px solid {border}; border-radius: 6px; }}\n",
             ".navigation-sidebar {{ background-color: {surface}; color: {text}; }}\n",
@@ -2710,6 +2719,8 @@ pub struct GtkBackend {
     /// B-811: list-level drop target per drop-enabled row widget, so drops
     /// below the last row or onto an empty list still land.
     row_list_drop_targets: HashMap<WidgetId, gtk::DropTarget>,
+    /// External shell file drop targets per widget (B-1383).
+    file_drop_targets: HashMap<WidgetId, gtk::DropTarget>,
     /// DataGrid row data cache for incremental delta operations (B-1277).
     data_grid_rows: HashMap<WidgetId, std::sync::Arc<Vec<Vec<String>>>>,
     /// DataList items cache for incremental delta operations (B-1277).
@@ -2877,6 +2888,7 @@ impl GtkBackend {
             row_drag_sources: HashMap::new(),
             row_drop_targets: HashSet::new(),
             row_list_drop_targets: HashMap::new(),
+            file_drop_targets: HashMap::new(),
             data_grid_rows: HashMap::new(),
             data_list_items: HashMap::new(),
             list_view_rows: HashMap::new(),
@@ -3018,6 +3030,28 @@ impl GtkBackend {
             + self.fit_providers.len()
             + self.theme_override_providers.len()
             + usize::from(self.theme_provider.is_some())
+    }
+
+    /// Returns true if a file drop target is registered for the widget (B-1383 verification).
+    #[doc(hidden)]
+    pub fn has_file_drop_target(&self, widget_id: WidgetId) -> bool {
+        self.file_drop_targets.contains_key(&widget_id)
+    }
+
+    /// Returns the registered GTypes for the widget's file drop target (B-1383 verification).
+    #[doc(hidden)]
+    pub fn file_drop_target_types(&self, widget_id: WidgetId) -> Option<Vec<gtk::glib::Type>> {
+        self.file_drop_targets
+            .get(&widget_id)
+            .map(|target| target.types().to_vec())
+    }
+
+    /// Returns the registered DragAction for the widget's file drop target (B-1383 verification).
+    #[doc(hidden)]
+    pub fn file_drop_target_actions(&self, widget_id: WidgetId) -> Option<gtk::gdk::DragAction> {
+        self.file_drop_targets
+            .get(&widget_id)
+            .map(|target| target.actions())
     }
 
     /// Runs `update` with the programmatic-echo suppression armed (B-572).
@@ -3674,6 +3708,10 @@ impl GtkBackend {
                                         widget_id: WidgetId(tray_id.0),
                                         index: None,
                                     });
+                                } else if method == "ContextMenu" {
+                                    method_events.borrow_mut().push_back(UiEvent::Clicked {
+                                        widget_id: WidgetId(tray_id.0),
+                                    });
                                 }
                                 invocation.return_value(None);
                             },
@@ -3732,10 +3770,10 @@ impl GtkBackend {
                                         }
                                     }
                                     "IconName" => {
-                                        if b.icon_bytes.is_some() {
-                                            "".to_variant()
+                                        if let Ok(name) = std::env::var("NATIVE_GUI_TRAY_ICON_NAME") {
+                                            name.to_variant()
                                         } else {
-                                            "application-x-executable".to_variant()
+                                            "".to_variant()
                                         }
                                     }
                                     _ => gtk::glib::Variant::from(""),
@@ -3809,6 +3847,25 @@ impl GtkBackend {
                                         invocation.return_value(None);
                                     }
                                     "EventGroup" => {
+                                        if let Some((events,)) =
+                                            params.get::<(Vec<(i32, String, gtk::glib::Variant, u32)>,)>()
+                                        {
+                                            for (id, event_id, _data, _ts) in events {
+                                                if event_id == "clicked" {
+                                                    let item_id = MenuItemId(id as u64);
+                                                    let bound_menu = dbusmenu_state
+                                                        .borrow()
+                                                        .menu
+                                                        .unwrap_or(MenuId(0));
+                                                    dbusmenu_events.borrow_mut().push_back(
+                                                        UiEvent::MenuItemSelected {
+                                                            menu_id: bound_menu,
+                                                            item_id,
+                                                        },
+                                                    );
+                                                }
+                                            }
+                                        }
                                         let errors: Vec<i32> = Vec::new();
                                         invocation.return_value(Some(&(errors,).to_variant()));
                                     }
@@ -3821,14 +3878,44 @@ impl GtkBackend {
                                         invocation.return_value(Some(&(updates, errors).to_variant()));
                                     }
                                     "GetGroupProperties" => {
-                                        let empty: Vec<(
+                                        let mut group_props: Vec<(
                                             i32,
                                             std::collections::HashMap<String, gtk::glib::Variant>,
                                         )> = Vec::new();
-                                        invocation.return_value(Some(&(empty,).to_variant()));
+                                        if let Some((ids, property_names)) =
+                                            params.get::<(Vec<i32>, Vec<String>)>()
+                                        {
+                                            let menus = dbusmenu_menus.borrow();
+                                            for id in ids {
+                                                if let Some(mut props) =
+                                                    get_dbusmenu_item_props(&menus, id)
+                                                {
+                                                    if !property_names.is_empty() {
+                                                        props.retain(|k, _| {
+                                                            property_names.contains(k)
+                                                        });
+                                                    }
+                                                    group_props.push((id, props));
+                                                }
+                                            }
+                                        }
+                                        invocation.return_value(Some(&(group_props,).to_variant()));
                                     }
                                     "GetProperty" => {
-                                        invocation.return_value(Some(&("".to_variant(),).to_variant()));
+                                        let mut result = "".to_variant();
+                                        if let Some((id, name)) =
+                                            params.get::<(i32, String)>()
+                                        {
+                                            let menus = dbusmenu_menus.borrow();
+                                            if let Some(props) =
+                                                get_dbusmenu_item_props(&menus, id)
+                                            {
+                                                if let Some(val) = props.get(&name) {
+                                                    result = val.clone();
+                                                }
+                                            }
+                                        }
+                                        invocation.return_value(Some(&(result,).to_variant()));
                                     }
                                     _ => {
                                         invocation.return_value(None);
@@ -4152,6 +4239,43 @@ fn build_dbusmenu_children(
         }
     }
     children_variants
+}
+
+fn get_dbusmenu_item_props(
+    menus: &HashMap<MenuId, NativeMenu>,
+    id: i32,
+) -> Option<std::collections::HashMap<String, gtk::glib::Variant>> {
+    if id == 0 {
+        let mut props = std::collections::HashMap::new();
+        props.insert(
+            "children-display".to_string(),
+            gtk::glib::Variant::from("submenu"),
+        );
+        return Some(props);
+    }
+    let target_item_id = MenuItemId(id as u64);
+    let target_menu_id = MenuId(id as u64);
+    for menu in menus.values() {
+        if let Some(entry) = menu.entries.get(&target_item_id) {
+            let mut props = std::collections::HashMap::new();
+            props.insert("label".to_string(), gtk::glib::Variant::from(entry.text.as_str()));
+            props.insert("enabled".to_string(), gtk::glib::Variant::from(entry.enabled));
+            props.insert("visible".to_string(), gtk::glib::Variant::from(true));
+            return Some(props);
+        }
+        if let Some(label) = menu.submenus.get(&target_menu_id) {
+            let mut props = std::collections::HashMap::new();
+            props.insert("label".to_string(), gtk::glib::Variant::from(label.as_str()));
+            props.insert(
+                "children-display".to_string(),
+                gtk::glib::Variant::from("submenu"),
+            );
+            props.insert("enabled".to_string(), gtk::glib::Variant::from(true));
+            props.insert("visible".to_string(), gtk::glib::Variant::from(true));
+            return Some(props);
+        }
+    }
+    None
 }
 
 fn build_dbusmenu_layout(
@@ -4546,7 +4670,7 @@ fn apply_gtk_label_wrap(label: &gtk::Label, wrap: LabelWrap) {
         LabelWrap::None => {
             label.set_wrap(false);
             label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            label.set_ellipsize(gtk::pango::EllipsizeMode::None);
         }
         LabelWrap::Word => {
             label.set_wrap(true);
@@ -5842,7 +5966,7 @@ impl Backend for GtkBackend {
                 list.add_css_class("boxed-list");
                 list.add_css_class("frame");
                 let scroller = gtk::ScrolledWindow::new();
-                scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+                scroller.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
                 scroller.set_has_frame(true);
                 scroller.add_css_class("frame");
                 scroller.set_overlay_scrolling(false);
@@ -8033,15 +8157,66 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        // Remove previous controller if re-registered or disabled (B-1383)
+        if let Some(previous) = self.file_drop_targets.remove(&widget_id) {
+            widget.widget().remove_controller(&previous);
+        }
         if enabled {
             let events = Rc::clone(&self.events);
             let maybe_text_view = match widget {
                 NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => Some(tv.view.clone()),
                 _ => None,
             };
-            let drop_target =
-                gtk::DropTarget::new(gtk::glib::Type::STRING, gtk::gdk::DragAction::COPY);
+            // B-1383: Linux desktop file managers (Thunar, Nautilus, Dolphin) drag
+            // files as `text/uri-list` which GTK deserializes to `GdkFileList` or `GFile`.
+            // Registering only `String` caused GTK to reject drops outright because GTK4
+            // provides no built-in `text/uri-list -> gchararray` converter.
+            // Also enable both COPY and MOVE actions because file managers default to MOVE
+            // or advertise COPY | MOVE.
+            let drop_target = gtk::DropTarget::new(
+                gtk::gdk::FileList::static_type(),
+                gtk::gdk::DragAction::COPY | gtk::gdk::DragAction::MOVE,
+            );
+            drop_target.set_types(&[
+                gtk::gdk::FileList::static_type(),
+                gtk::gio::File::static_type(),
+                gtk::glib::Type::STRING,
+            ]);
             drop_target.connect_drop(move |_target, value, _x, _y| {
+                if let Ok(file_list) = value.get::<gtk::gdk::FileList>() {
+                    let paths: Vec<String> = file_list
+                        .files()
+                        .into_iter()
+                        .filter_map(|file| {
+                            file.path()
+                                .map(|p| p.to_string_lossy().into_owned())
+                                .or_else(|| drop_paths::file_drop_path(&file.uri()))
+                        })
+                        .collect();
+                    if !paths.is_empty() {
+                        events
+                            .borrow_mut()
+                            .push_back(UiEvent::FilesDropped { widget_id, paths });
+                        return true;
+                    }
+                }
+
+                if let Ok(file) = value.get::<gtk::gio::File>() {
+                    let path = file
+                        .path()
+                        .map(|p| p.to_string_lossy().into_owned())
+                        .or_else(|| drop_paths::file_drop_path(&file.uri()));
+                    if let Some(path) = path {
+                        events
+                            .borrow_mut()
+                            .push_back(UiEvent::FilesDropped {
+                                widget_id,
+                                paths: vec![path],
+                            });
+                        return true;
+                    }
+                }
+
                 if let Ok(text) = value.get::<String>() {
                     let offset = if let Some(ref tv) = maybe_text_view {
                         tv.iter_at_position(_x as i32, _y as i32)
@@ -8100,7 +8275,8 @@ impl Backend for GtkBackend {
                 }
                 false
             });
-            widget.widget().add_controller(drop_target);
+            widget.widget().add_controller(drop_target.clone());
+            self.file_drop_targets.insert(widget_id, drop_target);
         }
         Ok(())
     }
@@ -8184,6 +8360,9 @@ impl Backend for GtkBackend {
                     ))
                 })?;
             apply_gtk_label_wrap(label, wrap);
+            if matches!(wrap, LabelWrap::None) {
+                label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            }
         }
         if let NativeWidget::Button(button) = widget {
             if let Some(parent) = button.parent() {
@@ -8207,15 +8386,17 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        if width == 0 && height == 0 {
+        if width <= 0 && height <= 0 {
             self.min_sizes.remove(&widget_id);
             widget.widget().set_size_request(-1, -1);
         } else {
             self.min_sizes
                 .insert(widget_id, (width.max(0), height.max(0)));
+            let req_w = if width <= 0 { -1 } else { width };
+            let req_h = if height <= 0 { -1 } else { height };
             widget
                 .widget()
-                .set_size_request(width.max(0), height.max(0));
+                .set_size_request(req_w, req_h);
         }
         Ok(())
     }
@@ -10048,6 +10229,7 @@ impl Backend for GtkBackend {
         // the widget too.
         self.button_labels.remove(&widget_id);
         self.button_icons.remove(&widget_id);
+        self.file_drop_targets.remove(&widget_id);
         // B-962: unregister all display CSS providers for this widget.
         self.remove_widget_css_providers(widget_id);
         // B-964: destroy X11 child window for Vulkan canvas if allocated.

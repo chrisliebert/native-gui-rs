@@ -199,7 +199,7 @@ impl std::fmt::Display for ChatError {
             ChatError::HttpOnly(url) => write!(
                 f,
                 "{url} uses TLS; the built-in chat only speaks plain http:// to a local endpoint \
-                 (Ollama http://127.0.0.1:11434/v1 or vLLM http://127.0.0.1:8000/v1)"
+                 (Ollama http://127.0.0.1:11434/v1 or vLLM http://127.0.0.1:8000/v1) unless compiled with `--features tls`"
             ),
             ChatError::InvalidUrl(message) => write!(f, "invalid base URL: {message}"),
             ChatError::Http(message) => write!(f, "request failed: {message}"),
@@ -210,15 +210,28 @@ impl std::fmt::Display for ChatError {
     }
 }
 
-/// Joins an `http://` base URL and a relative path with exactly one slash.
-/// `https://` is refused (no TLS stack is linked).
+/// Joins an `http://` (or `https://` when `tls` is enabled) base URL and a relative path with exactly one slash.
 pub fn join_url(base: &str, path: &str) -> Result<String, ChatError> {
     let base = base.trim();
     let lower = base.to_ascii_lowercase();
+    #[cfg(not(feature = "tls"))]
     if lower.starts_with("https://") {
         return Err(ChatError::HttpOnly(base.to_owned()));
     }
-    let Some(rest) = lower.strip_prefix("http://") else {
+    #[cfg(feature = "tls")]
+    let rest = if let Some(rest) = lower.strip_prefix("http://") {
+        rest
+    } else if let Some(rest) = lower.strip_prefix("https://") {
+        rest
+    } else {
+        return Err(ChatError::InvalidUrl(format!(
+            "{base:?} must start with http:// or https://"
+        )));
+    };
+    #[cfg(not(feature = "tls"))]
+    let rest = if let Some(rest) = lower.strip_prefix("http://") {
+        rest
+    } else {
         return Err(ChatError::InvalidUrl(format!(
             "{base:?} must start with http://"
         )));
@@ -1466,9 +1479,19 @@ mod tests {
             join_url("http://localhost:8000/v1/", "/chat/completions").unwrap(),
             "http://localhost:8000/v1/chat/completions"
         );
-        let err = join_url("https://api.example.com/v1", "chat/completions").unwrap_err();
-        assert!(matches!(err, ChatError::HttpOnly(_)));
-        assert!(err.to_string().contains("http://"));
+        #[cfg(not(feature = "tls"))]
+        {
+            let err = join_url("https://api.example.com/v1", "chat/completions").unwrap_err();
+            assert!(matches!(err, ChatError::HttpOnly(_)));
+            assert!(err.to_string().contains("http://"));
+        }
+        #[cfg(feature = "tls")]
+        {
+            assert_eq!(
+                join_url("https://api.example.com/v1", "chat/completions").unwrap(),
+                "https://api.example.com/v1/chat/completions"
+            );
+        }
         assert!(matches!(
             join_url("ftp://x", "a"),
             Err(ChatError::InvalidUrl(_))
@@ -1698,10 +1721,17 @@ mod tests {
         settings.enabled = true;
         settings.base_url = "https://example.com/v1".to_owned();
         let mut session = ChatSession::new(settings, Arc::new(ScriptedTransport::default()), None);
-        assert!(matches!(
-            session.send("hi", &shell),
-            Err(ChatError::HttpOnly(_))
-        ));
-        assert!(session.status.text().contains("http://"));
+        #[cfg(not(feature = "tls"))]
+        {
+            assert!(matches!(
+                session.send("hi", &shell),
+                Err(ChatError::HttpOnly(_))
+            ));
+            assert!(session.status.text().contains("http://"));
+        }
+        #[cfg(feature = "tls")]
+        {
+            assert!(session.send("hi", &shell).is_ok());
+        }
     }
 }

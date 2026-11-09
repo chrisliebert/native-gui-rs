@@ -95,6 +95,12 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
     ),
     ("example_coverage", "check_example_coverage.py", (), "Example twin coverage"),
     ("book_samples", "check_book_samples.py", ("--compile",), "Book Rust code sample compilation"),
+    (
+        "visual_glitches_self_test",
+        "audit_visual_glitches.py",
+        ("--self-test",),
+        "Visual glitch heuristic fixtures",
+    ),
 )
 
 PER_CHECK_TIMEOUT_SECS = 600

@@ -1328,4 +1328,31 @@ mod tests {
     fn walkthrough_exercises_all_forty_one_scenarios() {
         super::main();
     }
+
+    #[test]
+    fn chat_settings_endpoint_validates_tls_support() {
+        use native_gui_builder::wysiwyg::ai_chat::{join_url, ChatSettings};
+        let mut settings = ChatSettings::default();
+        settings.base_url = "https://remote.example.com/v1".to_owned();
+        #[cfg(feature = "tls")]
+        {
+            assert_eq!(
+                settings.endpoint().unwrap(),
+                "https://remote.example.com/v1/chat/completions"
+            );
+            assert_eq!(
+                join_url("https://remote.example.com/v1/", "/status").unwrap(),
+                "https://remote.example.com/v1/status"
+            );
+        }
+        #[cfg(not(feature = "tls"))]
+        {
+            use native_gui_builder::wysiwyg::ai_chat::ChatError;
+            assert!(matches!(settings.endpoint(), Err(ChatError::HttpOnly(_))));
+            assert!(matches!(
+                join_url("https://remote.example.com/v1", "chat"),
+                Err(ChatError::HttpOnly(_))
+            ));
+        }
+    }
 }

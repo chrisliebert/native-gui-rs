@@ -65,7 +65,7 @@ js-sys = { version = "0.3", optional = true }
 [features]
 default = ["serde"]
 serde = ["native-gui/serde"]
-tls = ["ureq/tls"]
+tls = ["ureq/tls", "native-gui-builder/tls"]
 e2e = ["native-gui/e2e"]
 gtk = ["native-gui/gtk", "dep:gtk4"]
 gtk-backend = ["native-gui/gtk-backend", "dep:gtk4", "e2e"]
@@ -126,6 +126,10 @@ required-features = ["e2e"]
 
 [[test]]
 name = "suite_browser_e2e"
+required-features = ["e2e"]
+
+[[test]]
+name = "suite_e2e_support"
 required-features = ["e2e"]
 
 [lints.rust]

@@ -45,9 +45,9 @@
     },
     "apps/gui_file_manager.png": {
       "height": 600,
-      "mean_gray": 38.3,
-      "phash": "007e77dc8e0e233b",
-      "sha256": "7ba416377ea7b509623fd6ffb576738f51bdc43633b595e7441fb164d1eaf349",
+      "mean_gray": 38.6,
+      "phash": "8046737ece8c03bf",
+      "sha256": "b2dc62a763eeab9fc763775ec22fb3c48c17bf725daad560e0e6bc16c2f97de1",
       "width": 960
     },
     "apps/gui_http_inspector.png": {
@@ -122,9 +122,9 @@
     },
     "apps/gui_wysiwyg_editor.png": {
       "height": 600,
-      "mean_gray": 238.8,
-      "phash": "78318ff170e38e0d",
-      "sha256": "4ac520957a1134a511a4d9663a8c48dc35911161198a3d0b89d7caf440c949d9",
+      "mean_gray": 237.9,
+      "phash": "71308ff170fb460d",
+      "sha256": "61c4c5479963faaf45afff4950b6a8e35a43cff55e15cba86de0d1bf4d452677",
       "width": 960
     },
     "demos/gui_gpu_paint.png": {
@@ -269,9 +269,9 @@
     },
     "widgets/gui_taborder.png": {
       "height": 580,
-      "mean_gray": 249.0,
-      "phash": "a34ecc8c23a37c3d",
-      "sha256": "d5699fe98b7c75b3d463df0f85d9e649b0c2a729fad246feca55b299aeb35def",
+      "mean_gray": 248.1,
+      "phash": "834ccc2e23a37c7d",
+      "sha256": "627ca16de50ae77a05253cbab835353c8d136786ba1c8a380c6017a1bc2bf213",
       "width": 780
     },
     "widgets/gui_tray_icon.png": {
@@ -534,7 +534,7 @@
       "width": 420
     }
   },
-  "generated": "2026-11-09T08:04:16Z",
+  "generated": "2026-11-09T16:50:30Z",
   "generator": "scripts/visual_regression.py",
   "lane": "linux",
   "schema": "native-gui-visual-baselines/1",
