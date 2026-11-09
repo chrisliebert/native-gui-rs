@@ -2051,8 +2051,33 @@ pub fn html_document(title: &str, markdown: &str, base: Option<&Path>, print: bo
     escape_html(title, &mut page);
     page.push_str("</title>\n");
     if let Some(dir) = base {
-        let url =
-            format!("file://{}/", dir.to_string_lossy().replace('\\', "/")).replace(' ', "%20");
+        let absolute = if dir.is_absolute() {
+            dir.to_path_buf()
+        } else {
+            std::env::current_dir().unwrap_or_default().join(dir)
+        };
+        let path = absolute.to_string_lossy().into_owned();
+        #[cfg(windows)]
+        let path = path.replace('\\', "/");
+        let mut url = if path.starts_with("//") {
+            // A Windows UNC share already supplies the authority separator.
+            String::from("file:")
+        } else if path.starts_with('/') {
+            String::from("file://")
+        } else {
+            String::from("file:///")
+        };
+        for byte in path.bytes() {
+            if byte.is_ascii_alphanumeric() || b"-._~/:".contains(&byte) {
+                url.push(char::from(byte));
+            } else {
+                use std::fmt::Write;
+                let _ = write!(url, "%{byte:02X}");
+            }
+        }
+        if !url.ends_with('/') {
+            url.push('/');
+        }
         page.push_str("<base href=\"");
         escape_html(&url, &mut page);
         page.push_str("\">\n");
@@ -2689,6 +2714,21 @@ mod tests {
         assert_eq!(doc.selection_html(), "<p>a <strong>b</strong> c</p>\n");
         doc.set_selection(2..7);
         assert_eq!(doc.selection_html(), "<p><strong>b</strong></p>\n");
+    }
+
+    #[test]
+    fn html_base_url_encodes_reserved_and_unicode_path_characters() {
+        let page = html_document(
+            "test",
+            "![img](photo.png)",
+            Some(Path::new("notes #1%/é")),
+            true,
+        );
+        assert!(page.contains("notes%20%231%25/%C3%A9/"), "{page}");
+        assert!(
+            !page.contains("file://notes"),
+            "relative document directories become absolute"
+        );
     }
 
     #[test]
