@@ -364,6 +364,24 @@ impl EditorShell {
         true
     }
 
+    /// Applies an assistant edit atomically through the same undo, preview,
+    /// dirty-state and autosave paths as direct manipulation. Invalid model
+    /// output cannot leave a half-applied document behind.
+    pub fn apply_command(&mut self, command: EditorCommand) -> Result<(), String> {
+        let mut candidate = self.doc.clone();
+        command.apply(&mut candidate);
+        if let Some(max_id) = candidate.nodes.iter().map(|node| node.id.0).max() {
+            candidate.next_node_id = candidate.next_node_id.max(max_id.saturating_add(1));
+        }
+        super::json::save(&candidate).map_err(format_errors)?;
+        self.doc = candidate;
+        self.record_preview(&command);
+        self.history.push(command, false);
+        self.sync_selection();
+        self.commit();
+        Ok(())
+    }
+
     /// Saves the design as versioned JSON (the File > Save path). A
     /// successful save clears the autosave journal: the file is now the
     /// committed state.
@@ -544,7 +562,7 @@ impl EditorShell {
 }
 
 /// Reads one property field from a node, mirroring `PropField` exactly.
-fn current_value(node: &DesignNode, field: PropField) -> Option<PropValue> {
+pub(super) fn current_value(node: &DesignNode, field: PropField) -> Option<PropValue> {
     let props = &node.props;
     match field {
         PropField::Text => props.text.clone().map(PropValue::Text),
