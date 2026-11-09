@@ -6974,6 +6974,8 @@ impl Backend for GtkBackend {
                 let start_iter = buffer.iter_at_offset(start as i32);
                 let end_iter = buffer.iter_at_offset(end as i32);
                 buffer.select_range(&start_iter, &end_iter);
+                // Keep a programmatic jump (find, go to line) on screen.
+                value.scroll_to_mark(&buffer.get_insert(), 0.1, false, 0.0, 0.0);
             }
             _ => return Err(GuiError::UnsupportedWidget("set_text_selection")),
         }
