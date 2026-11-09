@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use native_gui::{Backend, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
 
-use crate::file_manager_core::{human_size, Entry};
+use crate::file_manager_core::{human_size, Entry, FileManagerModel, Fs};
 
 /// A quick-access location shown in the places sidebar.
 pub struct Place {
@@ -115,6 +115,166 @@ pub fn place_drop_target(paths: &[PathBuf], target_index: usize) -> Option<PathB
         .get(target_index)
         .cloned()
         .filter(|path| path.is_dir())
+}
+
+/// Resolves a row drop on a file grid: the folder row under the pointer, or
+/// the grid's own folder when the drop lands on a file row, a placeholder,
+/// or the empty area below the last row. This is what makes dual-pane
+/// left-to-right and right-to-left drags land in the other pane's folder.
+pub fn grid_drop_target(entry: Option<&Entry>, current_dir: &Path) -> PathBuf {
+    entry
+        .filter(|entry| entry.is_dir)
+        .map(|entry| entry.path.clone())
+        .unwrap_or_else(|| current_dir.to_path_buf())
+}
+
+/// [`grid_drop_target`] against a browsing model's visible rows.
+pub fn model_drop_target(model: &FileManagerModel, target_index: usize) -> PathBuf {
+    let visible = model.visible_entries();
+    grid_drop_target(
+        visible.get(target_index).map(|(_, entry)| *entry),
+        model.current_dir(),
+    )
+}
+
+/// Paths of the dragged rows of a browsing model (visible row positions).
+pub fn model_row_sources(model: &FileManagerModel, source_indices: &[usize]) -> Vec<PathBuf> {
+    let visible = model.visible_entries();
+    source_indices
+        .iter()
+        .filter_map(|&row| visible.get(row))
+        .map(|(_, entry)| entry.path.clone())
+        .collect()
+}
+
+/// Outcome of validating a drag-and-drop transfer before any worker starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DropCheck {
+    /// Transfer these sources into the destination.
+    Transfer(Vec<PathBuf>),
+    /// Every source already lives in the destination: nothing to do.
+    AlreadyThere,
+    /// The drop is refused with a user-visible reason.
+    Refused(String),
+}
+
+/// Validates dropping `sources` into `dest`: refuses a folder dropped into
+/// itself or one of its descendants (the same guard `move_into` and
+/// `paste_into` apply), and skips sources already in `dest`.
+pub fn check_drop(sources: &[PathBuf], dest: &Path) -> DropCheck {
+    if sources.is_empty() {
+        return DropCheck::Refused("Nothing to drop".to_owned());
+    }
+    if let Some(source) = sources.iter().find(|source| dest.starts_with(source)) {
+        let name = source
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| source.display().to_string());
+        return DropCheck::Refused(format!("Cannot drop {name} into itself"));
+    }
+    let moving: Vec<PathBuf> = sources
+        .iter()
+        .filter(|source| source.parent() != Some(dest))
+        .cloned()
+        .collect();
+    if moving.is_empty() {
+        DropCheck::AlreadyThere
+    } else {
+        DropCheck::Transfer(moving)
+    }
+}
+
+/// Decodes `%XX` escapes (as in `file://` URIs); invalid escapes are kept.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
+            if let Some(value) = hex.and_then(|hex| u8::from_str_radix(hex, 16).ok()) {
+                out.push(value);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Turns one dropped or pasted line into a path: plain absolute paths and
+/// `file://` URIs (percent-decoded; `file:///C:/x` maps to `C:/x`). Returns
+/// `None` for anything else (relative paths, other URI schemes, prose).
+pub fn path_from_shell_text(line: &str) -> Option<PathBuf> {
+    let line = line.trim();
+    if line.is_empty() {
+        return None;
+    }
+    let raw = match line.strip_prefix("file://") {
+        Some(rest) => {
+            // `file://localhost/path` and `file:///path` both name `/path`.
+            let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+            let decoded = percent_decode(rest);
+            let bytes = decoded.as_bytes();
+            if bytes.len() >= 3 && bytes[0] == b'/' && bytes[2] == b':' {
+                decoded[1..].to_owned()
+            } else {
+                decoded
+            }
+        }
+        None => line.to_owned(),
+    };
+    let bytes = raw.as_bytes();
+    // Accept both separators' absolute forms on every host: `/x` and
+    // `C:\x` / `C:/x`, so parsing does not depend on the build platform.
+    let drive_absolute = bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes[2] == b'/' || bytes[2] == b'\\');
+    let path = PathBuf::from(&raw);
+    (path.is_absolute() || raw.starts_with('/') || drive_absolute).then_some(path)
+}
+
+/// Sources of an external OS file drop (`UiEvent::FilesDropped`): the
+/// dropped paths that still exist, de-duplicated in drop order.
+pub fn external_drop_sources(paths: &[String], fs: &dyn Fs) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    for path in paths.iter().filter_map(|path| path_from_shell_text(path)) {
+        if fs.exists(&path) && !out.contains(&path) {
+            out.push(path);
+        }
+    }
+    out
+}
+
+/// Text published to the OS clipboard after Copy/Cut: absolute paths, one
+/// per line, so they can be pasted into a terminal, editor, or chat.
+pub fn clipboard_paths_text(sources: &[PathBuf]) -> String {
+    sources
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Paste sources read from clipboard text: every non-empty line must be an
+/// absolute path (or `file://` URI) that exists; otherwise the text is not
+/// a file list and nothing is returned.
+pub fn paths_from_clipboard_text(text: &str, fs: &dyn Fs) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    for line in text.lines().filter(|line| !line.trim().is_empty()) {
+        match path_from_shell_text(line) {
+            Some(path) if fs.exists(&path) => {
+                if !out.contains(&path) {
+                    out.push(path);
+                }
+            }
+            _ => return Vec::new(),
+        }
+    }
+    out
 }
 
 /// Formats one listing row: a fixed-width kind/size column plus the name.
@@ -554,6 +714,37 @@ mod tests {
         place_drop_target, resize_dialog, show_confirm, show_delete_confirm, show_dialog,
         show_message, show_prompt,
     };
+
+    /// Shell drop/paste text: absolute paths and `file://` URIs (decoded,
+    /// Windows drive form included) become paths; anything else is ignored.
+    #[test]
+    fn shell_text_parses_paths_and_file_uris() {
+        use super::path_from_shell_text;
+        use std::path::PathBuf;
+        assert_eq!(
+            path_from_shell_text("/tmp/a b.txt"),
+            Some(PathBuf::from("/tmp/a b.txt"))
+        );
+        assert_eq!(
+            path_from_shell_text("file:///tmp/a%20b.txt"),
+            Some(PathBuf::from("/tmp/a b.txt"))
+        );
+        assert_eq!(
+            path_from_shell_text("file://localhost/tmp/x"),
+            Some(PathBuf::from("/tmp/x"))
+        );
+        assert_eq!(
+            path_from_shell_text("file:///C:/Users/me/x.txt"),
+            Some(PathBuf::from("C:/Users/me/x.txt"))
+        );
+        assert_eq!(path_from_shell_text("relative/x"), None);
+        assert_eq!(path_from_shell_text("https://example.com"), None);
+        assert_eq!(path_from_shell_text("   "), None);
+        assert_eq!(
+            path_from_shell_text("file:///bad%zzescape"),
+            Some(PathBuf::from("/bad%zzescape"))
+        );
+    }
 
     /// FS-319: one shared dialog serves three presentations - prompt (input
     /// focused), confirm (no input, OK focused), message (OK only) - each
