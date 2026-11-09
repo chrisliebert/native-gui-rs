@@ -239,6 +239,7 @@ extern "C" {
     static NSLinkAttributeName: id;
     static NSFontAttributeName: id;
     static NSParagraphStyleAttributeName: id;
+    static NSPasteboardURLReadingFileURLsOnlyKey: id;
 }
 
 #[link(name = "AppKit", kind = "framework")]
@@ -926,6 +927,190 @@ thread_local! {
     /// bridge reads it when the button is activated.
     static FILE_CHOOSER_MODES: RefCell<HashMap<u64, FileChooserMode>> =
         RefCell::new(HashMap::new());
+}
+
+thread_local! {
+    /// External file-drop targets (`set_file_drop_target`, Finder drops):
+    /// the widget's native view pointers (document and outer views) mapped
+    /// to its widget id. The window delegate hit-tests a drop and walks the
+    /// superview chain to the innermost registered widget.
+    static FILE_DROP_VIEWS: RefCell<HashMap<usize, u64>> = RefCell::new(HashMap::new());
+    /// Window widgets registered as file-drop targets themselves; they catch
+    /// drops that land outside every registered child view.
+    static FILE_DROP_WINDOWS: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
+}
+
+/// AppKit's `NSDragOperationCopy` (`NS_DRAG_OPERATION_NONE` is shared with
+/// the row-drag bridge).
+const NS_DRAG_OPERATION_COPY: u64 = 1;
+
+/// Legacy filenames pasteboard type, read when file URLs are unavailable.
+const NS_FILENAMES_PBOARD_TYPE: &str = "NSFilenamesPboardType";
+/// `NSPasteboardTypeFileURL` (macOS 10.13+).
+const NS_PASTEBOARD_TYPE_FILE_URL: &str = "public.file-url";
+
+/// Resolves which registered widget receives a file drop: the first view in
+/// `chain` (hit view first, then its superviews) registered as a file-drop
+/// target, else the window itself when it is registered.
+fn resolve_file_drop_target(chain: &[usize], window_id: u64) -> Option<u64> {
+    let from_views = FILE_DROP_VIEWS.with(|views| {
+        let views = views.borrow();
+        chain.iter().find_map(|view| views.get(view).copied())
+    });
+    from_views.or_else(|| {
+        FILE_DROP_WINDOWS
+            .with(|windows| windows.borrow().contains(&window_id))
+            .then_some(window_id)
+    })
+}
+
+/// Whether any widget currently accepts external file drops.
+fn file_drop_targets_registered() -> bool {
+    FILE_DROP_VIEWS.with(|views| !views.borrow().is_empty())
+        || FILE_DROP_WINDOWS.with(|windows| !windows.borrow().is_empty())
+}
+
+/// Forgets every file-drop registration of `widget_id` (disable or remove).
+fn forget_file_drop_target(widget_id: u64) {
+    FILE_DROP_VIEWS.with(|views| views.borrow_mut().retain(|_, id| *id != widget_id));
+    FILE_DROP_WINDOWS.with(|windows| windows.borrow_mut().remove(&widget_id));
+}
+
+/// Filesystem paths on a dragging pasteboard: file URLs (decoded by
+/// `-[NSURL path]`), falling back to the legacy filenames property list.
+unsafe fn dragging_file_paths(info: id) -> Vec<String> {
+    // SAFETY: AppKit passes a live NSDraggingInfo on the main thread; the pasteboard, arrays, and NSURL/NSString objects it returns are autoreleased and only borrowed for this synchronous read.
+    unsafe {
+        let mut paths = Vec::new();
+        if info == nil {
+            return paths;
+        }
+        let pasteboard: id = msg_send![info, draggingPasteboard];
+        if pasteboard == nil {
+            return paths;
+        }
+        let url_class: id = msg_send![class!(NSURL), class];
+        let classes: id = msg_send![class!(NSArray), arrayWithObject: url_class];
+        let yes: id = msg_send![class!(NSNumber), numberWithBool: YES];
+        let options: id = msg_send![
+            class!(NSDictionary),
+            dictionaryWithObject: yes,
+            forKey: NSPasteboardURLReadingFileURLsOnlyKey,
+        ];
+        let urls: id = msg_send![pasteboard, readObjectsForClasses: classes, options: options];
+        if urls != nil {
+            let count: usize = msg_send![urls, count];
+            for index in 0..count {
+                let url: id = msg_send![urls, objectAtIndex: index];
+                if url == nil {
+                    continue;
+                }
+                let is_file: BOOL = msg_send![url, isFileURL];
+                if is_file != YES {
+                    continue;
+                }
+                let path: id = msg_send![url, path];
+                let path = nsstring_to_string(path);
+                if !path.is_empty() {
+                    paths.push(path);
+                }
+            }
+        }
+        if paths.is_empty() {
+            let legacy = make_nsstring(NS_FILENAMES_PBOARD_TYPE);
+            let names: id = msg_send![pasteboard, propertyListForType: legacy];
+            release_object(legacy);
+            if names != nil {
+                let is_array: BOOL = msg_send![names, isKindOfClass: class!(NSArray)];
+                if is_array == YES {
+                    let count: usize = msg_send![names, count];
+                    for index in 0..count {
+                        let name: id = msg_send![names, objectAtIndex: index];
+                        let path = nsstring_to_string(name);
+                        if !path.is_empty() {
+                            paths.push(path);
+                        }
+                    }
+                }
+            }
+        }
+        paths
+    }
+}
+
+/// The registered widget under a drag in the delegate's window, if any.
+unsafe fn dragging_file_drop_target(this: id, info: id) -> Option<u64> {
+    // SAFETY: AppKit invokes the window delegate on the main thread with a live NSDraggingInfo; the window, its views, and their superview chain stay alive for this synchronous hit test.
+    unsafe {
+        let window_id: u64 = *this.get_ivar("nativeGuiWidgetId");
+        let mut chain = Vec::new();
+        if info != nil {
+            let window: id = msg_send![info, draggingDestinationWindow];
+            if window != nil {
+                let content: id = msg_send![window, contentView];
+                if content != nil {
+                    let location: NSPoint = msg_send![info, draggingLocation];
+                    let superview: id = msg_send![content, superview];
+                    let point: NSPoint = if superview != nil {
+                        msg_send![superview, convertPoint: location, fromView: nil]
+                    } else {
+                        location
+                    };
+                    let mut view: id = msg_send![content, hitTest: point];
+                    while view != nil {
+                        chain.push(view as usize);
+                        view = msg_send![view, superview];
+                    }
+                }
+            }
+        }
+        resolve_file_drop_target(&chain, window_id)
+    }
+}
+
+/// `draggingEntered:` / `draggingUpdated:` on the window delegate: offer a
+/// copy when the drag carries files over a registered target.
+unsafe extern "C-unwind" fn handle_window_dragging_updated(this: id, _cmd: Sel, info: id) -> u64 {
+    // SAFETY: AppKit invokes this NSDraggingDestination method on the main thread with a live delegate and NSDraggingInfo.
+    unsafe {
+        if dragging_file_drop_target(this, info).is_some() && !dragging_file_paths(info).is_empty()
+        {
+            NS_DRAG_OPERATION_COPY
+        } else {
+            NS_DRAG_OPERATION_NONE
+        }
+    }
+}
+
+/// `prepareForDragOperation:`: accept only drops that still resolve.
+unsafe extern "C-unwind" fn handle_window_prepare_for_drag(this: id, _cmd: Sel, info: id) -> BOOL {
+    // SAFETY: AppKit invokes this NSDraggingDestination method on the main thread with a live delegate and NSDraggingInfo.
+    unsafe {
+        if dragging_file_drop_target(this, info).is_some() {
+            YES
+        } else {
+            NO
+        }
+    }
+}
+
+/// `performDragOperation:`: reports `UiEvent::FilesDropped` for the target.
+unsafe extern "C-unwind" fn handle_window_perform_drag(this: id, _cmd: Sel, info: id) -> BOOL {
+    // SAFETY: AppKit invokes this NSDraggingDestination method on the main thread with a live delegate and NSDraggingInfo.
+    unsafe {
+        let Some(widget_id) = dragging_file_drop_target(this, info) else {
+            return NO;
+        };
+        let paths = dragging_file_paths(info);
+        if paths.is_empty() {
+            return NO;
+        }
+        push_bridged_event(UiEvent::FilesDropped {
+            widget_id: WidgetId(widget_id),
+            paths,
+        });
+        YES
+    }
 }
 
 fn push_bridged_event(event: UiEvent) {
@@ -1636,6 +1821,24 @@ fn window_delegate_class() -> &'static Class {
         decl.add_method(
             sel!(windowDidResize:),
             handle_window_did_resize as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        // NSWindow forwards NSDraggingDestination messages to its delegate
+        // once the window is registered for dragged types (file drops).
+        decl.add_method(
+            sel!(draggingEntered:),
+            handle_window_dragging_updated as unsafe extern "C-unwind" fn(id, Sel, id) -> u64,
+        );
+        decl.add_method(
+            sel!(draggingUpdated:),
+            handle_window_dragging_updated as unsafe extern "C-unwind" fn(id, Sel, id) -> u64,
+        );
+        decl.add_method(
+            sel!(prepareForDragOperation:),
+            handle_window_prepare_for_drag as unsafe extern "C-unwind" fn(id, Sel, id) -> BOOL,
+        );
+        decl.add_method(
+            sel!(performDragOperation:),
+            handle_window_perform_drag as unsafe extern "C-unwind" fn(id, Sel, id) -> BOOL,
         );
     }
     decl.register()
@@ -7353,6 +7556,34 @@ impl MacosBackend {
             .ok_or(GuiError::WidgetNotFound(widget_id.0))
     }
 
+    /// Registers every window for file-URL drags while any file-drop target
+    /// exists, and unregisters them once the last target is disabled. The
+    /// window delegate then routes each drop to the registered widget under
+    /// the pointer (or rejects it).
+    fn sync_file_drop_windows(&self) {
+        let register = file_drop_targets_registered();
+        for widget in self
+            .widgets
+            .values()
+            .filter(|widget| widget.kind == WidgetKind::Window && widget.view != nil)
+        {
+            // SAFETY: `widget.view` is the live NSWindow retained by this entry on the main thread; the NSString/NSArray arguments are created and released around the synchronous call.
+            unsafe {
+                if register {
+                    let file_url = make_nsstring(NS_PASTEBOARD_TYPE_FILE_URL);
+                    let filenames = make_nsstring(NS_FILENAMES_PBOARD_TYPE);
+                    let types: id = msg_send![class!(NSArray), arrayWithObject: file_url];
+                    let types: id = msg_send![types, arrayByAddingObject: filenames];
+                    release_object(file_url);
+                    release_object(filenames);
+                    let _: () = msg_send![widget.view, registerForDraggedTypes: types];
+                } else {
+                    let _: () = msg_send![widget.view, unregisterDraggedTypes];
+                }
+            }
+        }
+    }
+
     fn kind_of(&self, widget_id: WidgetId) -> GuiResult<WidgetKind> {
         Ok(self.native(widget_id)?.kind)
     }
@@ -11189,10 +11420,27 @@ impl Backend for MacosBackend {
     }
 
     fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
-        self.native(widget_id)?;
+        let widget = self.native(widget_id)?;
+        forget_file_drop_target(widget_id.0);
         if enabled {
-            return Err(GuiError::UnsupportedCapability("drag_file_drop".into()));
+            if widget.kind == WidgetKind::Window {
+                FILE_DROP_WINDOWS.with(|windows| windows.borrow_mut().insert(widget_id.0));
+            } else {
+                let views = [
+                    Some(widget.view),
+                    widget.scroll_view,
+                    widget.wrapper,
+                    Some(widget.outer_view()),
+                ];
+                FILE_DROP_VIEWS.with(|map| {
+                    let mut map = map.borrow_mut();
+                    for view in views.into_iter().flatten().filter(|view| *view != nil) {
+                        map.insert(view as usize, widget_id.0);
+                    }
+                });
+            }
         }
+        self.sync_file_drop_windows();
         Ok(())
     }
 
@@ -12546,6 +12794,10 @@ impl Backend for MacosBackend {
         self.split_ratios.remove(&widget_id);
         self.layout_managed.remove(&widget_id);
         LINK_URLS.with(|urls| urls.borrow_mut().remove(&widget_id.0));
+        if file_drop_targets_registered() {
+            forget_file_drop_target(widget_id.0);
+            self.sync_file_drop_windows();
+        }
         #[cfg(feature = "widgets-canvas")]
         CANVAS_SCENES.with(|scenes| scenes.borrow_mut().remove(&widget_id.0));
         #[cfg(feature = "widgets-canvas")]
@@ -14880,6 +15132,27 @@ mod tests {
         assert_eq!(utf16_units_for_chars("abc", 99), 3);
     }
 
+    /// Finder drops resolve to the innermost registered view in the hit
+    /// chain, then to a registered window, else nothing.
+    #[test]
+    fn file_drop_targets_resolve_innermost_registered_view() {
+        FILE_DROP_VIEWS.with(|views| {
+            let mut views = views.borrow_mut();
+            views.insert(0x1000, 5);
+            views.insert(0x2000, 6);
+        });
+        assert_eq!(resolve_file_drop_target(&[0x1000, 0x2000], 9), Some(5));
+        assert_eq!(resolve_file_drop_target(&[0x3000, 0x2000], 9), Some(6));
+        assert_eq!(resolve_file_drop_target(&[0x3000], 9), None);
+        FILE_DROP_WINDOWS.with(|windows| windows.borrow_mut().insert(9));
+        assert_eq!(resolve_file_drop_target(&[0x3000], 9), Some(9));
+        assert_eq!(resolve_file_drop_target(&[], 8), None);
+        forget_file_drop_target(5);
+        forget_file_drop_target(6);
+        forget_file_drop_target(9);
+        assert!(!file_drop_targets_registered());
+    }
+
     /// Guarded close requests stay open; unguarded close and resize
     /// notifications preserve their existing event translations.
     #[test]
@@ -14913,6 +15186,14 @@ mod tests {
 
             // The nil-notification guard must return without an event.
             let _: () = msg_send![delegate, windowDidResize: nil];
+            assert!(drain_bridged_events().is_empty());
+
+            // File drops (Finder): without a resolvable target or files the
+            // delegate refuses the drag and reports nothing.
+            let operation: u64 = msg_send![delegate, draggingEntered: nil];
+            assert_eq!(operation, NS_DRAG_OPERATION_NONE);
+            let performed: BOOL = msg_send![delegate, performDragOperation: nil];
+            assert_eq!(performed, NO);
             assert!(drain_bridged_events().is_empty());
             release_object(delegate);
         }
@@ -15239,11 +15520,13 @@ mod tests {
             ))
         );
 
-        assert_eq!(
-            backend.set_file_drop_target(WidgetId(1), true),
-            Err(GuiError::UnsupportedCapability("drag_file_drop".into()))
-        );
+        // Finder file drops are supported: enabling registers the widget's
+        // views for drop routing, disabling forgets them again.
+        assert!(backend.set_file_drop_target(WidgetId(1), true).is_ok());
+        let view = backend.widgets.get(&WidgetId(1)).unwrap().view as usize;
+        assert_eq!(resolve_file_drop_target(&[0xdead, view], 77), Some(1));
         assert!(backend.set_file_drop_target(WidgetId(1), false).is_ok());
+        assert_eq!(resolve_file_drop_target(&[view], 77), None);
         assert!(matches!(
             backend.set_file_drop_target(WidgetId(9_999), true),
             Err(GuiError::WidgetNotFound(_))

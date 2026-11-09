@@ -46,7 +46,7 @@ mod tests {
             "Newly initialized shell must not be dirty"
         );
         assert!(
-            shell.selected.is_none(),
+            shell.selected.is_empty(),
             "Newly initialized shell has no selection"
         );
         assert_eq!(shell.doc.nodes.len(), 1, "Root document has one node");
