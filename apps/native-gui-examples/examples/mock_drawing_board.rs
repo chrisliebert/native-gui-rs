@@ -537,7 +537,185 @@ fn main() {
         &mut failed,
     );
 
+    // 23. Native colour picker (ColorDialog): seeded with the primary
+    // colour, an accepted colour becomes the opaque primary, and cancel
+    // keeps the current one. The 16 quick swatches stay alongside it.
+    {
+        use native_gui::backend::mock::MockBackend;
+        use native_gui::{ColorDialogData, LoopFlow, Rgba, Ui, UiEvent, WidgetKind};
+
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui
+            .create(WidgetKind::Window, Some("Drawing Board"))
+            .expect("window");
+        let picker = ui
+            .create(
+                WidgetKind::ColorDialog,
+                Some(paint_shell_core::MORE_COLORS_LABEL),
+            )
+            .expect("color picker");
+        ui.attach(window, picker).expect("attach picker");
+        let mut doc = PaintDocument::new(8, 8).expect("picker doc");
+        doc.set_primary(red());
+        let primary = doc.primary();
+        ui.set_color_dialog_data(
+            picker,
+            ColorDialogData::new(Rgba::rgb(primary[0], primary[1], primary[2])),
+        )
+        .expect("seed picker");
+        let seeded = ui
+            .widget(picker)
+            .and_then(|spec| spec.color_dialog_data.as_ref())
+            .map(|data| data.initial)
+            == Some(Rgba::rgb(200, 40, 40));
+
+        let pick = |ui: &mut Ui<MockBackend>, doc: &mut PaintDocument, result| {
+            ui.backend_mut().inject_color_dialog_result(picker, result);
+            ui.activate(picker).expect("open picker");
+            ui.dispatch_events_with(|_, event| {
+                if let UiEvent::ColorSelected { widget_id, color } = event {
+                    if widget_id == picker {
+                        let choice = color.map(|color| [color.r, color.g, color.b]);
+                        paint_shell_core::apply_color_choice(doc, choice);
+                    }
+                }
+                Ok(LoopFlow::Continue)
+            })
+            .expect("dispatch picker events");
+        };
+        pick(&mut ui, &mut doc, Some(Rgba::rgb(12, 200, 99)));
+        let accepted = doc.primary() == [12, 200, 99, 255];
+        pick(&mut ui, &mut doc, None);
+        let cancel_kept = doc.primary() == [12, 200, 99, 255];
+        let mut direct = PaintDocument::new(4, 4).expect("direct doc");
+        direct.set_primary(blue());
+        let direct_ok = !paint_shell_core::apply_color_choice(&mut direct, None)
+            && direct.primary() == blue()
+            && paint_shell_core::apply_color_choice(&mut direct, Some([1, 2, 3]))
+            && direct.primary() == [1, 2, 3, 255];
+        check(
+            "native color picker is seeded with the primary, sets it on accept, and cancel keeps it",
+            seeded
+                && accepted
+                && cancel_kept
+                && direct_ok
+                && paint_shell_core::PALETTE.len() == 16,
+            &mut passed,
+            &mut failed,
+        );
+    }
+
+    // 24. Drop an image file to open it: the first supported image in a
+    // FilesDropped/UrlsDropped payload opens through the normal load path,
+    // unsupported drops only report, and a dirty document asks first.
+    let drop_png = temp_path("dropped image.png");
+    let drop_txt = temp_path("notes.txt");
+    {
+        use native_gui::backend::mock::MockBackend;
+        use native_gui::{LoopFlow, Ui, UiEvent, WidgetKind};
+
+        Rgba8Image::new_filled(21, 13, [10, 120, 230, 255])
+            .expect("drop image")
+            .save_png(&drop_png)
+            .expect("write drop image");
+        std::fs::write(&drop_txt, b"not an image").expect("write drop text");
+
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui
+            .create(WidgetKind::Window, Some("Drawing Board"))
+            .expect("window");
+        let canvas = ui.create(WidgetKind::Canvas, None).expect("canvas");
+        ui.attach(window, canvas).expect("attach canvas");
+        let targets_ok = ui.set_file_drop_target(window, true).is_ok()
+            && ui.set_file_drop_target(canvas, true).is_ok();
+
+        let mut doc = PaintDocument::new(8, 8).expect("drop doc");
+        let mut notice = String::new();
+        let drop = |ui: &mut Ui<MockBackend>,
+                    doc: &mut PaintDocument,
+                    notice: &mut String,
+                    event: UiEvent| {
+            ui.backend_mut().push_event(event);
+            ui.dispatch_events_with(|_, event| {
+                let entries = match event {
+                    UiEvent::FilesDropped { paths, .. } => paths,
+                    UiEvent::UrlsDropped { urls, .. } => urls,
+                    _ => return Ok(LoopFlow::Continue),
+                };
+                match paint_shell_core::drop_open_choice(&entries) {
+                    paint_shell_core::DropOpen::Open(path) => match PaintDocument::open(&path) {
+                        Ok(loaded) => *doc = loaded,
+                        Err(error) => *notice = format!("Open failed: {error}"),
+                    },
+                    paint_shell_core::DropOpen::Unsupported(message) => *notice = message,
+                }
+                Ok(LoopFlow::Continue)
+            })
+            .expect("dispatch drop");
+        };
+
+        // An unsupported file only reports; the document is untouched.
+        drop(
+            &mut ui,
+            &mut doc,
+            &mut notice,
+            UiEvent::FilesDropped {
+                widget_id: canvas,
+                paths: vec![drop_txt.display().to_string()],
+            },
+        );
+        let unsupported_ok =
+            doc.width() == 8 && notice.starts_with("Cannot open ") && notice.contains("notes.txt");
+
+        // Text first, image second: the first supported image opens.
+        drop(
+            &mut ui,
+            &mut doc,
+            &mut notice,
+            UiEvent::FilesDropped {
+                widget_id: window,
+                paths: vec![
+                    drop_txt.display().to_string(),
+                    drop_png.display().to_string(),
+                ],
+            },
+        );
+        let opened_ok = doc.width() == 21 && doc.height() == 13 && !doc.dirty();
+
+        // A percent-encoded file URL (UrlsDropped) opens the same file; a web
+        // link does not.
+        let url = format!(
+            "file://{}",
+            drop_png.display().to_string().replace(' ', "%20")
+        );
+        let url_ok = paint_shell_core::drop_open_choice(&[url])
+            == paint_shell_core::DropOpen::Open(drop_png.clone())
+            && matches!(
+                paint_shell_core::drop_open_choice(&["https://example.com/a.png".to_owned()]),
+                paint_shell_core::DropOpen::Unsupported(_)
+            );
+
+        // A dirty document takes the unsaved-changes prompt instead of being
+        // replaced silently.
+        doc.set_primary(red());
+        doc.begin_stroke(1, 1);
+        doc.stroke_to(5, 5);
+        let _ = doc.end_stroke();
+        let guard_ok = doc.dirty()
+            && paint_shell_core::close_intent(&doc) == paint_shell_core::CloseIntent::Confirm
+            && paint_shell_core::discard_for_open_message(&drop_png).contains("dropped image.png");
+
+        check(
+            "dropping an image opens it; unsupported drops only report; dirty documents ask first",
+            targets_ok && unsupported_ok && opened_ok && url_ok && guard_ok,
+            &mut passed,
+            &mut failed,
+        );
+    }
+
     for path in [
+        &drop_png,
+        &drop_txt,
         &fixture,
         &edited,
         &jpeg_path,
