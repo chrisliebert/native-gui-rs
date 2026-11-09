@@ -9,7 +9,7 @@ fn test_editor_shell_lifecycle_and_placement() {
     let mut shell = EditorShell::new("Test App");
 
     assert!(!shell.is_dirty(), "Fresh shell must not be dirty");
-    assert!(shell.selected.is_none(), "No selection initially");
+    assert!(shell.primary().is_none(), "No selection initially");
     assert_eq!(
         shell.doc.nodes.len(),
         1,
@@ -37,9 +37,9 @@ fn test_editor_shell_lifecycle_and_placement() {
         "Document now contains window and placed button"
     );
     assert!(shell.is_dirty(), "Document is dirty after edit");
-    assert!(shell.selected.is_some(), "Newly placed node is selected");
+    assert!(shell.primary().is_some(), "Newly placed node is selected");
 
-    let button_id = shell.selected.unwrap();
+    let button_id = shell.primary().unwrap();
     let button_node = shell
         .doc
         .find_node(button_id)
@@ -127,7 +127,7 @@ fn test_mock_preview_projection_and_patching() {
     );
 
     // Modify a property and refresh preview session
-    let label_id = shell.selected.expect("Placed label is selected");
+    let label_id = shell.primary().expect("Placed label is selected");
     shell.set_text(label_id, Some("Updated Text".to_owned()));
 
     let batch = shell.take_preview_batch();

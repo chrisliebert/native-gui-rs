@@ -1158,6 +1158,28 @@ impl ShellState {
         true
     }
 
+    /// Selects the first of `paths` that is visible and pages to it (used
+    /// after a drag-and-drop open or copy). Returns whether one was found.
+    pub fn select_paths(&mut self, ratings: &dyn RatingLookup, paths: &[PathBuf]) -> bool {
+        let visible = self.model.visible(ratings);
+        for path in paths {
+            let id = PhotoId::from_path(path);
+            if let Some(position) = visible
+                .iter()
+                .position(|&index| self.model.photos[index].id == id)
+            {
+                self.model.selection = Some(id);
+                self.model.page = layout::clamp_page(
+                    position / self.tiles_per_page,
+                    visible.len(),
+                    self.tiles_per_page,
+                );
+                return true;
+            }
+        }
+        false
+    }
+
     /// `Esc` on the grid: clears the search first, then the selection.
     pub fn clear_search_or_selection(&mut self) -> bool {
         if !self.model.search.is_empty() {
