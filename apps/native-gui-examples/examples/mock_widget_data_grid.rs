@@ -41,10 +41,17 @@ fn main() {
         .expect("owner column width");
     ui.set_data_grid_col_width(grid, 3, 110)
         .expect("status column width");
+    ui.set_data_grid_col_width(grid, 4, 110)
+        .expect("priority column width");
     assert_eq!(
         ui.backend().data_grid_col_widths.get(&(grid, 1)),
         Some(&260),
         "the task column width is recorded"
+    );
+    assert_eq!(
+        ui.backend().data_grid_col_widths.get(&(grid, 4)),
+        Some(&110),
+        "the priority column width is recorded"
     );
     ui.backend_mut().push_event(UiEvent::SelectionChanged {
         widget_id: grid,
@@ -60,6 +67,16 @@ fn main() {
     }) = ui.poll_event().unwrap()
     {
         table.select(index.saturating_sub(1));
+        let col_count = table.rows().first().map(|r| r.len()).unwrap_or(5);
+        assert_eq!(col_count, 5, "TaskTable has 5 columns: ID, Task, Owner, Status, Priority");
+        let selection: Vec<(usize, usize)> = (0..col_count).map(|c| (index, c)).collect();
+        ui.set_data_grid_selection(grid, &selection)
+            .expect("set row selection across all columns");
+        assert_eq!(
+            ui.backend().data_grid_selections.get(&grid),
+            Some(&selection),
+            "all 5 columns in the selected row are selected"
+        );
     }
     if let Some(UiEvent::Activated {
         index: Some(index), ..
