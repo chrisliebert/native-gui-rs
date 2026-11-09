@@ -84,6 +84,15 @@ impl DownloadManagerApp {
         }
     }
 
+    fn completed_target(&self, reveal: bool) -> Option<PathBuf> {
+        let path = self.selected_file.as_ref().filter(|p| p.is_file())?;
+        Some(if reveal {
+            path.parent().unwrap_or(path).to_path_buf()
+        } else {
+            path.clone()
+        })
+    }
+
     /// Starts one run for `url` and flips the buttons into the busy state.
     fn start_run<B: Backend>(&mut self, ui: &mut Ui<B>, url: &str) -> GuiResult<()> {
         let Some(ids) = self.ids else {
@@ -235,26 +244,21 @@ impl<B: Backend> App<B> for DownloadManagerApp {
                 }
             }
             UiEvent::SelectionChanged {
-                widget_id,
-                index: Some(index),
-                ..
+                widget_id, index, ..
             } if widget_id == ids.completed => {
-                self.selected_file = CompletedLog::load(&self.log_path)
-                    .entries()
-                    .get(index)
-                    .filter(|e| {
-                        std::path::Path::new(&e.file_name).components().count() == 1
-                            && !e.file_name.starts_with('.')
-                    })
-                    .map(|e| self.dest_dir.join(&e.file_name));
+                self.selected_file = index.and_then(|index| {
+                    CompletedLog::load(&self.log_path)
+                        .entries()
+                        .get(index)
+                        .filter(|e| {
+                            std::path::Path::new(&e.file_name).components().count() == 1
+                                && !e.file_name.starts_with('.')
+                        })
+                        .map(|e| self.dest_dir.join(&e.file_name))
+                });
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.open || widget_id == ids.reveal => {
-                if let Some(path) = self.selected_file.as_ref().filter(|p| p.is_file()) {
-                    let target = if widget_id == ids.reveal {
-                        path.parent().unwrap_or(path)
-                    } else {
-                        path.as_path()
-                    };
+                if let Some(target) = self.completed_target(widget_id == ids.reveal) {
                     #[cfg(not(target_arch = "wasm32"))]
                     if let Err(e) = open::that(target) {
                         ui.set_text(ids.status, &format!("Open failed: {e}"))?;
@@ -294,6 +298,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
                 if let Some(run) = self.running.take() {
                     let _ = run.join();
                 }
+                self.selected_file = None; // completion prepends history rows; require a fresh selection
                 ui.set_enabled(ids.start, true)?;
                 ui.set_enabled(ids.cancel, false)?;
                 ui.set_enabled(ids.retry, self.last_url.is_some())?;
@@ -338,4 +343,109 @@ fn main() -> GuiResult<()> {
 fn main() -> GuiResult<()> {
     eprintln!("Requires --features gtk-backend, windows-backend, cocoa-backend or tui-backend");
     Ok(())
+}
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+    fn wait(app: &mut DownloadManagerApp, ui: &mut Ui<MockBackend>) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
+        while app.running.is_some() {
+            let mut events = Vec::new();
+            ui.dispatch_events(|e| events.push(e)).unwrap();
+            for event in events {
+                app.update(ui, event).unwrap();
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "local download timed out"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+    #[test]
+    fn paste_retry_failure_and_completed_open_reveal_targets() {
+        let root = std::env::temp_dir().join(format!("suite-download-{}", std::process::id()));
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = DownloadManagerApp::new();
+        app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+        app.dest_dir = root.join("downloads");
+        app.log_path = root.join("completed.json");
+        let url = app.server.as_ref().unwrap().url("/missing.bin");
+        ui.backend_mut()
+            .set_clipboard_text(&format!("  {url}\n"))
+            .unwrap();
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.paste,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            ui.widget(ids.url_input).unwrap().text.as_deref(),
+            Some(url.as_str())
+        );
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.start,
+            },
+        )
+        .unwrap();
+        wait(&mut app, &mut ui);
+        assert!(ui
+            .widget(ids.status)
+            .unwrap()
+            .text
+            .as_ref()
+            .unwrap()
+            .contains("Failed"));
+        assert_eq!(ui.widget(ids.retry).unwrap().enabled, Some(true));
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.retry,
+            },
+        )
+        .unwrap();
+        wait(&mut app, &mut ui);
+        assert_eq!(app.last_url.as_deref(), Some(url.as_str()));
+        let url = app.server.as_ref().unwrap().url("/payload-1.bin");
+        ui.set_text(ids.url_input, &url).unwrap();
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.start,
+            },
+        )
+        .unwrap();
+        wait(&mut app, &mut ui);
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.completed,
+                index: Some(0),
+                selected: None,
+            },
+        )
+        .unwrap();
+        let target = app.completed_target(false).unwrap();
+        assert!(target.is_file());
+        assert_eq!(app.completed_target(true), Some(app.dest_dir.clone()));
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.completed,
+                index: None,
+                selected: None,
+            },
+        )
+        .unwrap();
+        assert!(app.completed_target(false).is_none());
+        App::<MockBackend>::finish(&mut app);
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

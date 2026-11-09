@@ -724,81 +724,82 @@ impl<'a> GuardedRenameEngine<'a> {
         journal.flush_to(&self.journal_path, self.directory)?;
 
         let result = (|| {
-        // 2. Stage phase: move items requiring staging into temporary names.
-        journal.phase = JournalPhase::Staging;
-        journal.flush_to(&self.journal_path, self.directory)?;
+            // 2. Stage phase: move items requiring staging into temporary names.
+            journal.phase = JournalPhase::Staging;
+            journal.flush_to(&self.journal_path, self.directory)?;
 
-        for i in 0..journal.items.len() {
-            if is_cancelled() {
-                return Err(GuardedRenameError::Cancelled);
+            for i in 0..journal.items.len() {
+                if is_cancelled() {
+                    return Err(GuardedRenameError::Cancelled);
+                }
+
+                let stage = journal.items[i].stage_name.clone();
+                if let Some(stage_name) = stage {
+                    let orig_name = journal.items[i].original_name.clone();
+                    let identity = journal.items[i].identity;
+                    match self
+                        .directory
+                        .guarded_rename_step(&orig_name, &stage_name, identity)
+                    {
+                        Ok(new_id) => {
+                            journal.items[i].identity = Some(new_id);
+                            journal.items[i].status = ItemStatus::Staged;
+                            journal.flush_to(&self.journal_path, self.directory)?;
+                        }
+                        Err(err) => {
+                            return Err(err);
+                        }
+                    }
+                }
             }
 
-            let stage = journal.items[i].stage_name.clone();
-            if let Some(stage_name) = stage {
-                let orig_name = journal.items[i].original_name.clone();
+            // 3. Commit phase: move items from current location (stage or original) to final destination.
+            journal.phase = JournalPhase::Commit;
+            journal.flush_to(&self.journal_path, self.directory)?;
+
+            for i in 0..journal.items.len() {
+                if is_cancelled() {
+                    return Err(GuardedRenameError::Cancelled);
+                }
+
+                let current_name = journal.items[i]
+                    .stage_name
+                    .clone()
+                    .unwrap_or_else(|| journal.items[i].original_name.clone());
+                let dest_name = journal.items[i].destination_name.clone();
                 let identity = journal.items[i].identity;
+
+                if current_name == dest_name {
+                    journal.items[i].status = ItemStatus::Committed;
+                    continue;
+                }
+
                 match self
                     .directory
-                    .guarded_rename_step(&orig_name, &stage_name, identity)
+                    .guarded_rename_step(&current_name, &dest_name, identity)
                 {
                     Ok(new_id) => {
                         journal.items[i].identity = Some(new_id);
-                        journal.items[i].status = ItemStatus::Staged;
+                        journal.items[i].status = ItemStatus::Committed;
                         journal.flush_to(&self.journal_path, self.directory)?;
                     }
                     Err(err) => {
-                                return Err(err);
+                        return Err(err);
                     }
                 }
             }
-        }
 
-        // 3. Commit phase: move items from current location (stage or original) to final destination.
-        journal.phase = JournalPhase::Commit;
-        journal.flush_to(&self.journal_path, self.directory)?;
+            // 4. Completed: clean up journal.
+            journal.phase = JournalPhase::Completed;
+            RenameJournal::remove_journal(&self.journal_path, self.directory)?;
 
-        for i in 0..journal.items.len() {
-            if is_cancelled() {
-                return Err(GuardedRenameError::Cancelled);
-            }
-
-            let current_name = journal.items[i]
-                .stage_name
-                .clone()
-                .unwrap_or_else(|| journal.items[i].original_name.clone());
-            let dest_name = journal.items[i].destination_name.clone();
-            let identity = journal.items[i].identity;
-
-            if current_name == dest_name {
-                journal.items[i].status = ItemStatus::Committed;
-                continue;
-            }
-
-            match self
-                .directory
-                .guarded_rename_step(&current_name, &dest_name, identity)
-            {
-                Ok(new_id) => {
-                    journal.items[i].identity = Some(new_id);
-                    journal.items[i].status = ItemStatus::Committed;
-                    journal.flush_to(&self.journal_path, self.directory)?;
-                }
-                Err(err) => {
-                    journal.items[i].status = ItemStatus::Failed;
-                        return Err(err);
-                }
-            }
-        }
-
-        // 4. Completed: clean up journal.
-        journal.phase = JournalPhase::Completed;
-        RenameJournal::remove_journal(&self.journal_path, self.directory)?;
-
-        let completed: Vec<(String, String)> = mappings.to_vec();
-        Ok(completed)
+            let completed: Vec<(String, String)> = mappings.to_vec();
+            Ok(completed)
         })();
         if let Err(error) = result {
-            self.rollback(&mut journal).map_err(|recovery| GuardedRenameError::RecoveryFailed(format!("{error}; {recovery}")))?;
+            self.rollback(&mut journal).map_err(|recovery| {
+                GuardedRenameError::RecoveryFailed(format!("{error}; {recovery}"))
+            })?;
             return Err(error);
         }
         result
@@ -811,23 +812,34 @@ impl<'a> GuardedRenameEngine<'a> {
         // Phase one: vacate every committed destination back into its unique
         // stage slot. Direct destination -> original rollback breaks swaps.
         for i in 0..journal.items.len() {
-            if journal.items[i].status != ItemStatus::Committed { continue; }
+            if journal.items[i].status != ItemStatus::Committed {
+                continue;
+            }
             if journal.items[i].destination_name == journal.items[i].original_name {
-                journal.items[i].status = ItemStatus::RolledBack; continue;
+                journal.items[i].status = ItemStatus::RolledBack;
+                continue;
             }
             if journal.items[i].stage_name.is_none() {
                 journal.items[i].stage_name = Some(self.directory.generate_stage_name(i)?);
                 journal.flush_to(&self.journal_path, self.directory)?;
             }
             let item = &mut journal.items[i];
-            self.directory.guarded_rename_step(&item.destination_name, item.stage_name.as_ref().unwrap(), item.identity)?;
+            self.directory.guarded_rename_step(
+                &item.destination_name,
+                item.stage_name.as_ref().unwrap(),
+                item.identity,
+            )?;
             item.status = ItemStatus::Staged;
             let _ = journal.flush_to(&self.journal_path, self.directory);
         }
         // Phase two: every owned original slot is now vacant.
         for item in &mut journal.items {
             if item.status == ItemStatus::Staged {
-                self.directory.guarded_rename_step(item.stage_name.as_ref().unwrap(), &item.original_name, item.identity)?;
+                self.directory.guarded_rename_step(
+                    item.stage_name.as_ref().unwrap(),
+                    &item.original_name,
+                    item.identity,
+                )?;
                 item.status = ItemStatus::RolledBack;
             }
         }
@@ -852,16 +864,28 @@ impl<'a> GuardedRenameEngine<'a> {
         // A crash may happen between a move and its status flush. Locate each
         // object by stable identity, never by pathname existence alone.
         for item in &mut journal.items {
-            let expected = item.identity.ok_or_else(|| GuardedRenameError::RecoveryFailed("Journal lacks identity".into()))?;
-            let matches = |name: &str| FileIdentity::from_path_no_follow(&self.directory.path().join(name)).ok() == Some(expected);
+            let expected = item.identity.ok_or_else(|| {
+                GuardedRenameError::RecoveryFailed("Journal lacks identity".into())
+            })?;
+            let matches = |name: &str| {
+                FileIdentity::from_path_no_follow(&self.directory.path().join(name)).ok()
+                    == Some(expected)
+            };
             if item.stage_name.as_deref().is_some_and(matches) {
-                item.status = ItemStatus::Staged; restored += 1;
-            } else if item.destination_name != item.original_name && matches(&item.destination_name) {
-                item.status = ItemStatus::Committed; restored += 1;
+                item.status = ItemStatus::Staged;
+                restored += 1;
+            } else if item.destination_name != item.original_name && matches(&item.destination_name)
+            {
+                item.status = ItemStatus::Committed;
+                restored += 1;
             } else if matches(&item.original_name) {
-                item.status = ItemStatus::Planned; committed += 1;
+                item.status = ItemStatus::Planned;
+                committed += 1;
             } else {
-                return Err(GuardedRenameError::RecoveryFailed(format!("Cannot locate original identity for {}", item.original_name)));
+                return Err(GuardedRenameError::RecoveryFailed(format!(
+                    "Cannot locate original identity for {}",
+                    item.original_name
+                )));
             }
         }
         self.rollback(&mut journal)?;
