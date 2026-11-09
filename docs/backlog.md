@@ -4,6 +4,40 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 
 > Completed items (`B-001` through `B-863`) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling. Keep the active table small: `python scripts/archive_backlog_done.py` moves the completed tail across (B-896), and `check_backlog.py` warns once more than 60 completed rows are active or a cell passes 1,200 characters.
 
+## Concurrent workstream dispatch (2026-11-08, Wave 148) — /dispatch-wave
+
+Operator invoked `/dispatch-wave` on native Linux ARM64 (`aarch64-unknown-linux-gnu`, kernel 7.0.0-38-generic, Ubuntu 24.04, Qualcomm Oryon 12 cores, cargo/rustc 1.93.0, GTK 4.22.4).
+
+**Preflight (executed via tools):**
+- Host: Linux ARM64 (`aarch64-unknown-linux-gnu`, 12 cores).
+- Working tree: reviewable and clean of whitespace defects (`git diff --check` PASS).
+- Test Matrix:
+  - Mock L0–L2 PASS: `cargo test -p native-gui-core -p native-gui-mock` PASS (442 unit tests, 42 core integration tests, 2 mock tests, 12 animated image tests, 7 modal loop tests, 4 windowed datagrid tests, 14 doc-tests; 100% passed / 523 tests).
+  - GTK check PASS: `cargo check -p native-gui-gtk` PASS (0 errors, 0 warnings).
+  - GTK native test PASS: `cargo test -p native-gui --features gtk,e2e` PASS (142/142 tests passed).
+  - Headless smoke runner PASS: `scripts/run_widget_examples_headless.sh` PASS (80/80 native widget examples passed).
+  - Benchmark task core PASS: `cargo test --manifest-path scripts/benchmarks/task-core/Cargo.toml` PASS (28 tests passed).
+  - Benchmark contracts PASS: `cargo test --test benchmark_contracts` PASS (18 tests passed).
+  - Benchmark test suite PASS: `python3 -m unittest discover -s tests/benchmarks/` PASS (38 tests passed).
+  - Public benchmark page integrity: `python3 scripts/benchmarks/publish/generate_public_page.py --check` PASS (2 bundles, 24 claims, 0 flagged).
+  - Visual Regression & Atlas: `python3 scripts/visual_regression.py --lanes linux,web,tui` PASS (222 compared, 222 passed, 0 failures), `python3 scripts/update_screenshot_gallery.py --verify` valid, `python3 scripts/update_book_screenshot_atlas.py --check` current.
+  - Baseline Checkers: `python3 scripts/check_corruption.py` PASS, `python3 scripts/check_claims.py` PASS (40/40 claims clean), `python3 scripts/check_book.py --pages` PASS (0 issues, 159,152 words ≈ 530.5 pp).
+  - Backlog state: `python3 scripts/check_backlog.py` (58 rows checked, 0 issues, single contiguous data table intact).
+  - Active rows: 58 total (50 done, 8 open, 0 claimed). Highest B- ID: B-1374.
+  - Concurrency limit: N=5 ceiling respected.
+
+**Audit of Open Backlog Rows & Dispatchable Set Analysis:**
+- Audited all 8 remaining open rows across the active backlog:
+  - 2 Benchmark hardware rig & calibrated observer rows: `B-777` (BENCH-008 competitive report publication; requires physical multi-framework campaign completion across Linux, Windows, and macOS display rigs), `B-1236` (BENCH-019 calibrated input-to-photon observer; requires dedicated Linux display host plus a physical camera/photodiode observer rig with <=1 ms error and <=1% overhead calibration, cannot be executed or fabricated on headless or virtual runners).
+  - 3 Parent & epic trackers: `B-573` (CAP-008 extended windows; Phase 1 Mock, Phase 2 Win32, and Phase 4 Cocoa verified; Phase 3 GTK is host-gated on Linux GTK 4.14+ popup surface protocol evidence under display server), `B-575` (CAP-009 drag & drop; Phase 1 Mock foundation verified; native bridges tracked in child B-1047), `B-576` (CAP-010 motion/timers; Phase 1 Mock, Phase 2 motion, Phase 3 Win32, Phase 5 Cocoa, and Phase 6 animated images verified; Phase 4 GTK native timer lane requires GSource event loop integration under active GLib runtime).
+  - 2 Cross-cutting refactors / dependency-blocked: `B-1023` (widget-family feature slicing across all targets, frozen until desktop parity per B-823 lean plan rev 3), `B-1047` (CAP-009 Phase 2 native drag sessions, child of B-575; pending native OLE/Gdk/Cocoa drag session bridges).
+  - 1 Operator cutover workflow: `B-1148` (go-live phase 1 repository split / quarantine under `/go-live`).
+- **Active host-dispatchable candidate set:** $D = \emptyset$ (0 rows).
+- Ready rows: 0. Scope-waiting rows: 0.
+- In accordance with Rule 3 of `dispatch-wave` ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial lanes were launched.
+- **Quiescence re-confirmed:** Complete host-dispatchable wave drain sustained on this Linux ARM64 host. All 8 remaining open rows are accounted for and legitimately gated.
+- **Stop reason:** **Host Quiescence & Complete Drain** (dispatchable set empty, only legitimately gated rows remain open).
+
 ## Concurrent workstream dispatch (2026-11-08, Wave 147) — /dispatch-wave
 
 Operator invoked `/dispatch-wave` on native Linux ARM64 (`aarch64-unknown-linux-gnu`, kernel 7.0.0-38-generic, Ubuntu 24.04, Qualcomm Oryon 12 cores, cargo/rustc 1.93.0, GTK 4.22.4).
