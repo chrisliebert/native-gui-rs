@@ -415,7 +415,7 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
                 script: |_| vec![],
                 expect: Some(Expect {
                     widget: |app| Some(app.controls().status),
-                    contains: "B-739 blocks mutation",
+                    contains: "Read-only preview mode",
                 }),
             },
             Step {
@@ -431,7 +431,7 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
                 },
                 expect: Some(Expect {
                     widget: |app| Some(app.controls().status),
-                    contains: "B-739 blocks mutation",
+                    contains: "Read-only preview mode",
                 }),
             },
             Step {
@@ -448,7 +448,7 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
                 },
                 expect: Some(Expect {
                     widget: |app| Some(app.controls().status),
-                    contains: "B-739 blocks mutation",
+                    contains: "Read-only preview mode",
                 }),
             },
             Step {
@@ -465,7 +465,7 @@ pub fn batch_renamer_tour() -> Tour<ShowcaseBatchRenamerApp> {
                 },
                 expect: Some(Expect {
                     widget: |app| Some(app.controls().status),
-                    contains: "B-739 blocks mutation",
+                    contains: "Read-only preview mode",
                 }),
             },
             Step {

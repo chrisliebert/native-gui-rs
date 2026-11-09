@@ -2514,10 +2514,12 @@ impl SqliteExplorerApp {
             Ok(()) | Err(native_gui::GuiError::UnsupportedCapability(_)) => {}
             Err(e) => return Err(e),
         }
-        self.recent_store = Some(
-            ui.app_data_dir()?
-                .join("native-gui/sqlite-explorer/recent.json"),
-        );
+        if self.recent_store.is_none() {
+            self.recent_store = Some(
+                ui.app_data_dir()?
+                    .join("native-gui/sqlite-explorer/recent.json"),
+            );
+        }
         if let Some(path) = &self.recent_store {
             if let Ok(text) = fs::read_to_string(path) {
                 self.recent_paths = serde_json::from_str::<Vec<PathBuf>>(&text).unwrap_or_default();
@@ -2758,11 +2760,11 @@ impl SqliteExplorerApp {
             status_label,
             toolbar,
         };
-        let recent_list = ui.create(WidgetKind::DataList, None)?;
-        ui.set_accessible_name(recent_list, "Recent databases (activate to open)")?;
-        ui.set_min_size(recent_list, 160, 64)?;
+        let recent_list = ui.create(WidgetKind::ComboBox, Some("Recent databases"))?;
+        ui.set_accessible_name(recent_list, "Recent databases (select to open)")?;
+        ui.set_min_size(recent_list, 160, 28)?;
         ui.attach(root, recent_list)?;
-        ui.set_data_list_items(
+        ui.set_items(
             recent_list,
             &self
                 .recent_paths
@@ -2868,6 +2870,11 @@ impl SqliteExplorerApp {
             UiEvent::Activated {
                 widget_id,
                 index: Some(index),
+            }
+            | UiEvent::SelectionChanged {
+                widget_id,
+                index: Some(index),
+                ..
             } if Some(widget_id) == self.recent_list => {
                 if let Some(path) = self.recent_paths.get(index).cloned() {
                     self.open_path(ui, &path)?;
@@ -3031,11 +3038,9 @@ impl SqliteExplorerApp {
                 ui.set_text(ids.query_input, &self.current_query)?;
                 self.update_schema_view(ui)?;
                 self.run_query_internal(ui)?;
-                self.recent_paths.retain(|p| p != &path);
-                self.recent_paths.insert(0, path);
-                self.recent_paths.truncate(10);
+                self.remember_database(path);
                 if let Some(list) = self.recent_list {
-                    ui.set_data_list_items(
+                    ui.set_items(
                         list,
                         &self
                             .recent_paths
@@ -3046,26 +3051,34 @@ impl SqliteExplorerApp {
                 }
                 self.status_message =
                     "Opened read-only snapshot (demo SELECT subset; optional sqlite3 CLI)".into();
-                if let Some(path) = &self.recent_store {
-                    let result = (|| -> Result<(), String> {
-                        fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-                        let temp = path.with_extension("json.tmp");
-                        fs::write(
-                            &temp,
-                            serde_json::to_vec(&self.recent_paths).map_err(|e| e.to_string())?,
-                        )
-                        .and_then(|()| fs::rename(temp, path))
-                        .map_err(|e| e.to_string())
-                    })();
-                    if let Err(e) = result {
-                        self.status_message
-                            .push_str(&format!("; recents not saved: {e}"));
-                    }
+                if let Err(e) = self.save_recents() {
+                    self.status_message
+                        .push_str(&format!("; recents not saved: {e}"));
                 }
                 ui.set_text(ids.status_label, &self.status_message)?;
             }
         }
         Ok(())
+    }
+
+    fn remember_database(&mut self, path: PathBuf) {
+        self.recent_paths.retain(|p| p != &path);
+        self.recent_paths.insert(0, path);
+        self.recent_paths.truncate(10);
+    }
+
+    fn save_recents(&self) -> Result<(), String> {
+        let Some(path) = &self.recent_store else {
+            return Ok(());
+        };
+        fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        let temp = path.with_extension("json.tmp");
+        fs::write(
+            &temp,
+            serde_json::to_vec(&self.recent_paths).map_err(|e| e.to_string())?,
+        )
+        .and_then(|()| fs::rename(temp, path))
+        .map_err(|e| e.to_string())
     }
 
     /// Executes one explorer command, whether it came from a button or a menu.
@@ -4407,5 +4420,117 @@ mod tests {
 
         let _ = fs::remove_file(&path);
         let _ = fs::remove_file(&path2);
+    }
+}
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+    #[test]
+    fn invalid_database_drop_keeps_current_er_canvas_and_result() {
+        let dir = std::env::temp_dir().join(format!("suite-sqlite-invalid-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let bad = dir.join("broken.db");
+        fs::write(&bad, "not a database").unwrap();
+        let mut app = SqliteExplorerApp::new();
+        app.recent_store = Some(dir.join("recent.json"));
+        let mut ui = Ui::new(MockBackend::default());
+        app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+        let rows = app.query_result.rows.clone();
+        let name = app.db.name.clone();
+        app.schema_mode = SchemaViewMode::Diagram;
+        app.update_schema_view(&mut ui).unwrap();
+        app.handle_event(
+            &mut ui,
+            UiEvent::FilesDropped {
+                widget_id: ids.window,
+                paths: vec![bad.to_string_lossy().into()],
+            },
+        )
+        .unwrap();
+        assert_eq!(app.db.name, name);
+        assert_eq!(app.query_result.rows, rows);
+        assert_eq!(ui.widget(ids.er_canvas).unwrap().kind, WidgetKind::Canvas);
+        assert!(ui
+            .widget(ids.status_label)
+            .unwrap()
+            .text
+            .as_ref()
+            .unwrap()
+            .contains("current database retained"));
+        assert!(app.recent_paths.is_empty());
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn recent_databases_are_bounded_deduplicated_persisted_and_activated() {
+        let dir = std::env::temp_dir().join(format!("suite-sqlite-recent-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let store = dir.join("recent.json");
+        let mut app = SqliteExplorerApp::new();
+        app.recent_store = Some(store.clone());
+        for i in 0..12 {
+            app.remember_database(dir.join(format!("{i}.db")));
+        }
+        app.remember_database(dir.join("5.db"));
+        assert_eq!(app.recent_paths.len(), 10);
+        assert_eq!(app.recent_paths[0], dir.join("5.db"));
+        app.save_recents().unwrap();
+        let mut reloaded = SqliteExplorerApp::new();
+        reloaded.recent_store = Some(store);
+        let mut ui = Ui::new(MockBackend::default());
+        reloaded.build(&mut ui).unwrap();
+        assert_eq!(reloaded.recent_paths, app.recent_paths);
+        reloaded
+            .handle_event(
+                &mut ui,
+                UiEvent::Activated {
+                    widget_id: reloaded.recent_list.unwrap(),
+                    index: Some(0),
+                },
+            )
+            .unwrap();
+        assert!(ui
+            .widget(reloaded.ids.unwrap().status_label)
+            .unwrap()
+            .text
+            .as_ref()
+            .unwrap()
+            .contains("Open failed"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    #[ignore = "requires the optional sqlite3 executable on PATH"]
+    fn real_sqlite_drop_preserves_bytes_foreign_keys_and_csv_export() {
+        let dir = std::env::temp_dir().join(format!("suite-sqlite-real-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("fixture é.db");
+        let output = std::process::Command::new("sqlite3").arg(&path).arg(
+            "CREATE TABLE parent(id INTEGER PRIMARY KEY, name TEXT); CREATE TABLE child(id INTEGER, parent_id INTEGER REFERENCES parent(id)); INSERT INTO parent VALUES (1, 'a,b'); INSERT INTO child VALUES (2,1);"
+        ).output().unwrap();
+        assert!(output.status.success());
+        let before = fs::read(&path).unwrap();
+        let mut app = SqliteExplorerApp::new();
+        app.recent_store = Some(dir.join("recent.json"));
+        let mut ui = Ui::new(MockBackend::default());
+        app.build(&mut ui).unwrap();
+        app.handle_event(
+            &mut ui,
+            UiEvent::FilesDropped {
+                widget_id: app.ids.unwrap().window,
+                paths: vec![path.to_string_lossy().into()],
+            },
+        )
+        .unwrap();
+        assert_eq!(app.db.total_foreign_keys(), 1);
+        assert_eq!(app.db.total_row_count(), 2);
+        assert_eq!(app.recent_paths, vec![fs::canonicalize(&path).unwrap()]);
+        assert_eq!(fs::read(&path).unwrap(), before);
+        let (csv, rows) = app.export_results_csv().unwrap();
+        assert_eq!(rows, 1);
+        assert!(!fs::read(&csv).unwrap().is_empty());
+        fs::remove_file(csv).unwrap();
+        fs::remove_dir_all(dir).unwrap();
     }
 }

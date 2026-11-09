@@ -449,7 +449,13 @@ fn test_mock_shell_apply_with_mutation_allowed() -> GuiResult<()> {
         "first click only confirms"
     );
     let token = ui.backend().confirm_requests.last().unwrap().0;
-    app.update(&mut ui, UiEvent::DialogResponse { token, confirmed: true })?;
+    app.update(
+        &mut ui,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: true,
+        },
+    )?;
     // Files should be renamed to preview-file_a.txt and preview-file_b.txt.
     assert_eq!(
         fs::read(fix.path().join("preview-file_a.txt")).unwrap(),
@@ -529,11 +535,21 @@ mod polish_tests {
     use super::*;
     #[test]
     fn conflicts_and_stale_inventory_refused_before_apply() {
-        let mut fix = TempFixture::new(); fix.create_file("a.txt", b"A"); fix.create_file("b.txt", b"B");
-        let plan = preview_targets(scan(fix.path()).unwrap(), &[("a.txt".into(), "b.txt".into())]).unwrap();
+        let mut fix = TempFixture::new();
+        fix.create_file("a.txt", b"A");
+        fix.create_file("b.txt", b"B");
+        let plan = preview_targets(
+            scan(fix.path()).unwrap(),
+            &[("a.txt".into(), "b.txt".into())],
+        )
+        .unwrap();
         assert!(plan.request_apply().is_err());
         assert!(plan.execute_guarded(|| false).is_err());
-        let plan = preview_targets(scan(fix.path()).unwrap(), &[("a.txt".into(), "c.txt".into())]).unwrap();
+        let plan = preview_targets(
+            scan(fix.path()).unwrap(),
+            &[("a.txt".into(), "c.txt".into())],
+        )
+        .unwrap();
         assert!(plan.request_apply().is_ok());
         fix.create_file("new.txt", b"new");
         assert!(plan.request_apply().is_err());
@@ -543,8 +559,13 @@ mod polish_tests {
     }
     #[test]
     fn replaced_identity_refused_even_when_length_matches() {
-        let mut fix = TempFixture::new(); fix.create_file("a.txt", b"A");
-        let plan = preview_targets(scan(fix.path()).unwrap(), &[("a.txt".into(), "c.txt".into())]).unwrap();
+        let mut fix = TempFixture::new();
+        fix.create_file("a.txt", b"A");
+        let plan = preview_targets(
+            scan(fix.path()).unwrap(),
+            &[("a.txt".into(), "c.txt".into())],
+        )
+        .unwrap();
         fs::rename(fix.path().join("a.txt"), fix.path().join("hold.txt")).unwrap();
         fix.create_file("a.txt", b"B");
         assert!(plan.execute_guarded(|| false).is_err());
@@ -555,12 +576,55 @@ mod polish_tests {
 #[cfg(test)]
 #[test]
 fn cancellation_after_partial_swap_restores_both_identities() {
-    let mut fix = TempFixture::new(); fix.create_file("a.txt", b"A"); fix.create_file("b.txt", b"B");
-    let plan = preview_targets(scan(fix.path()).unwrap(), &[("a.txt".into(), "b.txt".into()), ("b.txt".into(), "a.txt".into())]).unwrap();
+    let mut fix = TempFixture::new();
+    fix.create_file("a.txt", b"A");
+    fix.create_file("b.txt", b"B");
+    let plan = preview_targets(
+        scan(fix.path()).unwrap(),
+        &[
+            ("a.txt".into(), "b.txt".into()),
+            ("b.txt".into(), "a.txt".into()),
+        ],
+    )
+    .unwrap();
     let calls = std::cell::Cell::new(0);
-    let result = plan.execute_guarded(|| { calls.set(calls.get() + 1); calls.get() == 4 });
+    let result = plan.execute_guarded(|| {
+        calls.set(calls.get() + 1);
+        calls.get() == 4
+    });
     assert!(matches!(result, Err(GuardedRenameError::Cancelled)));
     assert_eq!(fs::read(fix.path().join("a.txt")).unwrap(), b"A");
     assert_eq!(fs::read(fix.path().join("b.txt")).unwrap(), b"B");
     assert!(!fix.path().join(".native-gui-rename-journal.json").exists());
+}
+
+#[cfg(test)]
+#[test]
+fn commit_collision_restores_every_staged_source_and_preserves_occupant() {
+    let mut fix = TempFixture::new();
+    fix.create_file("a.txt", b"A");
+    fix.create_file("b.txt", b"B");
+    let anchored = AnchoredDirectory::open(fix.path()).unwrap();
+    let engine = GuardedRenameEngine::new(&anchored);
+    // Inject a destination after staging, just before the second commit.
+    let calls = std::cell::Cell::new(0);
+    let result = engine.execute_batch(
+        &[
+            ("a.txt".into(), "x.txt".into()),
+            ("b.txt".into(), "y.txt".into()),
+        ],
+        || {
+            calls.set(calls.get() + 1);
+            if calls.get() == 4 {
+                fs::write(fix.path().join("y.txt"), b"external").unwrap();
+            }
+            false
+        },
+    );
+    assert!(result.is_err());
+    assert_eq!(fs::read(fix.path().join("a.txt")).unwrap(), b"A");
+    assert_eq!(fs::read(fix.path().join("b.txt")).unwrap(), b"B");
+    assert_eq!(fs::read(fix.path().join("y.txt")).unwrap(), b"external");
+    assert!(!fix.path().join("x.txt").exists());
+    assert!(!engine.journal_path.exists());
 }

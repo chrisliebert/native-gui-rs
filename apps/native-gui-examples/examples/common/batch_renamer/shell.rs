@@ -27,6 +27,7 @@ pub struct Controls {
     pub recheck: WidgetId,
     pub clear: WidgetId,
     pub apply: WidgetId,
+    pub recover: WidgetId,
     pub rows: WidgetId,
     pub status: WidgetId,
 }
@@ -42,6 +43,7 @@ pub struct RenamerApp {
     sample_data: bool,
     confirm_apply: bool,
     confirmation_token: Option<u64>,
+    recovery_token: Option<u64>,
 }
 
 fn widget_text<B: Backend>(ui: &Ui<B>, id: WidgetId) -> GuiResult<String> {
@@ -165,6 +167,7 @@ impl RenamerApp {
     fn invalidate<B: Backend>(&mut self, ui: &mut Ui<B>, ids: Controls) -> GuiResult<()> {
         self.confirm_apply = false;
         self.confirmation_token = None;
+        self.recovery_token = None;
         self.plan = None;
         self.preview_inputs.clear();
         ui.set_data_list_items(ids.rows, &[])?;
@@ -335,6 +338,16 @@ impl<B: Backend> App<B> for RenamerApp {
         ui.set_icon(recheck, Some(IconRole::Refresh))?;
         let clear = child(ui, actions, WidgetKind::Button, "Discard preview")?;
         ui.set_icon(clear, Some(IconRole::Delete))?;
+        let recover = child(
+            ui,
+            actions,
+            WidgetKind::Button,
+            "Roll back interrupted batch",
+        )?;
+        ui.set_tooltip(
+            recover,
+            "Restore original names from the chosen folder's rename journal",
+        )?;
         let apply = child(ui, actions, WidgetKind::Button, "Apply (guarded)")?;
         ui.set_icon(apply, Some(IconRole::Play))?;
         ui.set_enabled(apply, false)?;
@@ -361,6 +374,7 @@ impl<B: Backend> App<B> for RenamerApp {
             recheck,
             clear,
             apply,
+            recover,
             rows,
             status,
         });
@@ -378,12 +392,47 @@ impl<B: Backend> App<B> for RenamerApp {
             .controls
             .ok_or_else(|| GuiError::Backend("Build renamer before events".into()))?;
         let event = if let UiEvent::DialogResponse { token, confirmed } = event {
-            if self.confirmation_token != Some(token) { return Ok(AppFlow::Continue); }
+            if self.recovery_token == Some(token) {
+                self.recovery_token = None;
+                if confirmed && self.mutation_allowed {
+                    if let Some(directory) = self.directory.clone() {
+                        let result =
+                            super::AnchoredDirectory::open(&directory).and_then(|anchored| {
+                                super::GuardedRenameEngine::new(&anchored).recover_from_journal()
+                            });
+                        self.invalidate(ui, ids)?;
+                        let message = match result {
+                            Ok(report) => {
+                                self.load_directory(ui, ids, &directory)?;
+                                format!(
+                                    "Rollback complete: {} file(s) restored; preview again",
+                                    report.restored_count
+                                )
+                            }
+                            Err(e) => format!("Rollback failed (journal retained): {e}"),
+                        };
+                        ui.set_text(ids.status, &message)?;
+                    }
+                } else {
+                    ui.set_text(ids.status, "Rollback cancelled; no files changed")?;
+                }
+                return Ok(AppFlow::Continue);
+            }
+            if self.confirmation_token != Some(token) {
+                return Ok(AppFlow::Continue);
+            }
             self.confirmation_token = None;
-            if !confirmed { ui.set_text(ids.status, "Apply cancelled; no files changed")?; return Ok(AppFlow::Continue); }
+            if !confirmed {
+                ui.set_text(ids.status, "Apply cancelled; no files changed")?;
+                return Ok(AppFlow::Continue);
+            }
             self.confirm_apply = true;
-            UiEvent::Clicked { widget_id: ids.apply }
-        } else { event };
+            UiEvent::Clicked {
+                widget_id: ids.apply,
+            }
+        } else {
+            event
+        };
         match event {
             UiEvent::WindowClosed { widget_id } if widget_id == ids.window => {
                 return Ok(AppFlow::Exit)
@@ -485,6 +534,21 @@ impl<B: Backend> App<B> for RenamerApp {
                     }
                 }
             }
+            UiEvent::Clicked { widget_id } if widget_id == ids.recover => {
+                if self.mutation_allowed && self.directory.is_some() {
+                    if self.recovery_token.is_none() {
+                        self.recovery_token = Some(ui.show_confirm_dialog(
+                            "Roll back interrupted batch?",
+                            "Restore original names from this folder's journal? Existing files will not be overwritten.",
+                        )?);
+                    }
+                } else {
+                    ui.set_text(
+                        ids.status,
+                        "Choose a folder in writable mode before rollback",
+                    )?;
+                }
+            }
             UiEvent::Clicked { widget_id } if widget_id == ids.apply => {
                 if self.mutation_allowed {
                     if !self.confirm_apply {
@@ -494,7 +558,10 @@ impl<B: Backend> App<B> for RenamerApp {
                                     if self.confirmation_token.is_none() {
                                         self.confirmation_token = Some(ui.show_confirm_dialog("Apply batch rename?", "Rename the files in this preview? Existing destinations will never be overwritten.")?);
                                     }
-                                    ui.set_text(ids.status, "Waiting for confirmation; Clear cancels the preview")?;
+                                    ui.set_text(
+                                        ids.status,
+                                        "Waiting for confirmation; Clear cancels the preview",
+                                    )?;
                                 }
                                 Err(error) => ui.set_text(ids.status, &error.to_string())?,
                             }
@@ -525,6 +592,8 @@ impl<B: Backend> App<B> for RenamerApp {
                                         &format!("Applied {count} rename(s) successfully with guarded verification."),
                                     )?;
                                     ui.set_enabled(ids.apply, false)?;
+                                    self.plan = None;
+                                    self.preview_inputs.clear();
                                     if let Some(dir) = &self.directory {
                                         if let Ok(snapshot) = scan(dir) {
                                             let selectable = snapshot

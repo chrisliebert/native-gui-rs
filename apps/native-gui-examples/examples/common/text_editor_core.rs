@@ -917,9 +917,11 @@ mod reload_tests {
     }
     #[test]
     fn reload_preserves_dirty_text_until_confirmed_and_missing_file_never_erases() {
-        let path = std::env::temp_dir().join(format!("suite-text-reload-{}.txt", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("suite-text-reload-{}.txt", std::process::id()));
         fs::write(&path, "first").unwrap();
-        let mut doc = Document::new(); doc.open(&path).unwrap();
+        let mut doc = Document::new();
+        doc.open(&path).unwrap();
         fs::write(&path, "second longer").unwrap();
         assert!(doc.take_disk_change());
         assert!(!doc.take_disk_change());

@@ -684,3 +684,48 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+    #[test]
+    fn csv_picker_events_roundtrip_and_keep_unsaved_cells() {
+        let dir = std::env::temp_dir().join(format!("suite-sheet-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sheet.csv");
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = SpreadsheetApp::new();
+        app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+        let save = || UiEvent::SelectionChanged {
+            widget_id: ids.save,
+            selected: Some(path.to_string_lossy().into()),
+            index: None,
+        };
+        let open = || UiEvent::SelectionChanged {
+            widget_id: ids.open,
+            selected: Some(path.to_string_lossy().into()),
+            index: None,
+        };
+        app.update(&mut ui, save()).unwrap();
+        let original = std::fs::read(&path).unwrap();
+        let _ = app.sheet.apply_edit(1, COL_QTY, "7");
+        let edited = app.sheet.items().to_vec();
+        app.update(&mut ui, open()).unwrap();
+        assert_eq!(app.sheet.items(), edited);
+        assert!(app
+            .metrics_note
+            .as_deref()
+            .unwrap()
+            .contains("edits retained"));
+        app.update(&mut ui, save()).unwrap();
+        assert_ne!(std::fs::read(&path).unwrap(), original);
+        app.update(&mut ui, open()).unwrap();
+        assert_eq!(app.sheet.items(), edited);
+        std::fs::write(&path, "wrong,headers\na,b\n").unwrap();
+        app.update(&mut ui, open()).unwrap();
+        assert_eq!(app.sheet.items(), edited);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
