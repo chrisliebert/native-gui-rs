@@ -46,6 +46,9 @@ const POLL_INTERVAL: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy)]
 struct Ids {
+    window: WidgetId,
+    folder_label: WidgetId,
+    reveal: WidgetId,
     log: WidgetId,
     status: WidgetId,
     pause: WidgetId,
@@ -58,6 +61,7 @@ struct FolderWatcherApp {
     paused: Arc<AtomicBool>,
     pump: Option<PumpHandle>,
     ids: Option<Ids>,
+    sample_allowed: bool,
 }
 
 impl FolderWatcherApp {
@@ -68,6 +72,7 @@ impl FolderWatcherApp {
             paused: Arc::new(AtomicBool::new(false)),
             pump: None,
             ids: None,
+            sample_allowed: true,
         }
     }
 }
@@ -76,6 +81,10 @@ impl<B: Backend> App<B> for FolderWatcherApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let window = ui.create(WidgetKind::Window, Some("Folder Watcher"))?;
         ui.set_size(window, 720, 460)?;
+        match ui.set_file_drop_target(window, true) {
+            Ok(()) | Err(native_gui::GuiError::UnsupportedCapability(_)) => {}
+            Err(e) => return Err(e),
+        }
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -110,6 +119,8 @@ impl<B: Backend> App<B> for FolderWatcherApp {
         ui.set_size(sample, 150, 30)?;
         ui.set_icon(sample, Some(IconRole::File))?;
 
+        let reveal = ui.create(WidgetKind::Button, Some("Reveal folder"))?;
+        ui.attach(button_row, reveal)?;
         let status = ui.create(WidgetKind::Label, Some("Starting watcher..."))?;
         ui.attach(root, status)?;
 
@@ -126,6 +137,9 @@ impl<B: Backend> App<B> for FolderWatcherApp {
             self.paused.clone(),
         ));
         self.ids = Some(Ids {
+            window,
+            folder_label,
+            reveal,
             log,
             status,
             pause,
@@ -141,6 +155,37 @@ impl<B: Backend> App<B> for FolderWatcherApp {
             return Ok(AppFlow::Continue);
         };
         match event {
+            UiEvent::FilesDropped { widget_id, paths } if widget_id == ids.window => {
+                if paths.len() != 1 || !std::path::Path::new(&paths[0]).is_dir() {
+                    ui.set_text(ids.status, "Drop one existing folder")?;
+                } else {
+                    if let Some(pump) = self.pump.take() {
+                        pump.stop();
+                    }
+                    self.folder = PathBuf::from(&paths[0]);
+                    self.sample_allowed = false;
+                    ui.set_enabled(ids.sample, false)?; // never seed or write into a dropped folder
+                    ui.set_text(
+                        ids.folder_label,
+                        &format!("Watching: {}", self.folder.display()),
+                    )?;
+                    ui.set_text(ids.log, "")?;
+                    self.pump = Some(spawn_pump(
+                        Box::new(SnapshotSource::new(self.folder.clone(), POLL_INTERVAL)),
+                        ui.task_proxy(),
+                        ids.log,
+                        ids.status,
+                        self.paused.clone(),
+                    ));
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.reveal => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Err(e) = open::that(&self.folder) {
+                    ui.set_text(ids.status, &e.to_string())?;
+                }
+            }
+
             UiEvent::Clicked { widget_id } if widget_id == ids.pause => {
                 let paused = !self.paused.load(Ordering::SeqCst);
                 self.paused.store(paused, Ordering::SeqCst);
@@ -157,7 +202,7 @@ impl<B: Backend> App<B> for FolderWatcherApp {
             UiEvent::Clicked { widget_id } if widget_id == ids.clear => {
                 ui.set_text(ids.log, "")?;
             }
-            UiEvent::Clicked { widget_id } if widget_id == ids.sample => {
+            UiEvent::Clicked { widget_id } if widget_id == ids.sample && self.sample_allowed => {
                 if let Err(error) = write_sample_file(&self.folder) {
                     let message = format!("Could not write sample: {error}");
                     ui.set_text(ids.status, &message)?;
@@ -200,4 +245,52 @@ fn main() -> GuiResult<()> {
 fn main() -> GuiResult<()> {
     eprintln!("Requires --features gtk-backend, windows-backend, cocoa-backend or tui-backend");
     Ok(())
+}
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+    #[test]
+    fn folder_drop_switches_watch_without_writing_into_the_folder() {
+        let root = std::env::temp_dir().join(format!("suite-watcher-{}", std::process::id()));
+        let demo = root.join("demo");
+        let target = root.join("user folder é");
+        std::fs::create_dir_all(&target).unwrap();
+        let mut app = FolderWatcherApp::new();
+        app.folder = demo;
+        let mut ui = Ui::new(MockBackend::default());
+        app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+        app.update(
+            &mut ui,
+            UiEvent::FilesDropped {
+                widget_id: ids.window,
+                paths: vec![target.to_string_lossy().into()],
+            },
+        )
+        .unwrap();
+        assert_eq!(app.folder, target); // also the path Reveal passes to the file browser
+        assert_eq!(ui.widget(ids.sample).unwrap().enabled, Some(false));
+        assert!(!app.sample_allowed);
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.sample,
+            },
+        )
+        .unwrap(); // stale queued click
+        assert_eq!(std::fs::read_dir(&target).unwrap().count(), 0);
+        app.update(
+            &mut ui,
+            UiEvent::FilesDropped {
+                widget_id: ids.window,
+                paths: vec![root.join("missing").to_string_lossy().into()],
+            },
+        )
+        .unwrap();
+        assert_eq!(app.folder, target);
+        App::<MockBackend>::finish(&mut app);
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

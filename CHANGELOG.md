@@ -11,6 +11,8 @@ The format is based on Keep a Changelog.
 - `Routes::on(id, msg)` now fires only for user actions, as defined by the new `UiEvent::is_action()`. Actions are clicks, activation, Enter, toggles, selection, value and date changes, and tool, link and menu acceptance. It no longer fires for focus, key, pointer or text-edit notifications, so a focused Quit button no longer quits and one click gives one message. Use the new `Routes::on_any` for the old every-event behaviour.
 
 ### Added (dogfood improvements)
+
+- Finished example-suite polish: confirmed/journaled batch renames and interrupted-batch rollback; calculator tape/memory; timed appointments and simple ICS; transfer actions; persistent HTTP collections; CSV/database/file/folder drops; editor reload/go-to-line; spreadsheet CSV; and job log/rerun actions. See `docs/example-suite-polish.md` for limits and validation.
 - Live-value getters mirrored from user events: `Ui::text`, `is_checked`, `selected_index`, `selected_indices`, `value`, `date_value`.
 - Function-style file dialogs: `Ui::show_file_dialog(FileDialog::open()/open_multiple()/save()/pick_folder())` with title, filters, suggested name and starting folder. The result arrives as `UiEvent::FileDialogResponse`. Supported on GTK and Mock (`MockBackend::inject_file_dialog_result`).
 - `Ui::create_combo_box(&[items])`, `Ui::set_items` and `Ui::items`. Runtime item replacement works on GTK and Mock. The `'|'`-joined label form still works but is deprecated in the docs.

@@ -1345,6 +1345,8 @@ pub struct InspectorIds {
     pub load_req_btn: WidgetId,
     pub del_req_btn: WidgetId,
     pub export_col_btn: WidgetId,
+    pub duplicate_btn: WidgetId,
+    pub copy_response_btn: WidgetId,
 
     // Response section
     pub status_label: WidgetId,
@@ -1375,6 +1377,8 @@ pub struct InspectorApp {
     pub ids: Option<InspectorIds>,
     pub in_flight: Option<InFlightHandle>,
     pub last_error: Option<String>,
+    collections_path: Option<std::path::PathBuf>,
+    persist_enabled: bool,
 }
 
 impl InspectorApp {
@@ -1399,7 +1403,23 @@ impl InspectorApp {
             ids: None,
             in_flight: None,
             last_error: None,
+            collections_path: None,
+            persist_enabled: true,
         }
+    }
+
+    /// Fixture/showcase mode must not read or overwrite a user's saved requests.
+    pub fn without_persistence(mut self) -> Self {
+        self.persist_enabled = false;
+        self.collections_path = None;
+        self
+    }
+
+    /// Override the collection file for an isolated embedding or test.
+    pub fn with_collections_path(mut self, path: std::path::PathBuf) -> Self {
+        self.collections_path = Some(path);
+        self.persist_enabled = true;
+        self
     }
 
     /// Creates an inspector instance pre-loaded with an in-process fixture server.
@@ -1464,11 +1484,30 @@ impl InspectorApp {
             ids: None,
             in_flight: None,
             last_error: None,
+            collections_path: None,
+            persist_enabled: true,
         }
     }
 
     /// Constructs the complete inspector widget tree on `ui`.
     pub fn build<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        if self.persist_enabled {
+            let path = self.collections_path.clone().unwrap_or(
+                ui.app_data_dir()?
+                    .join("native-gui/http-inspector/collections.json"),
+            );
+            match std::fs::read_to_string(&path) {
+                Ok(text) => {
+                    self.collections = serde_json::from_str(&text).map_err(|e| {
+                        GuiError::Backend(format!("Collections file invalid (left untouched): {e}"))
+                    })?;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(GuiError::Backend(e.to_string())),
+            }
+            self.collections_path = Some(path);
+        }
+
         let window = ui.create(WidgetKind::Window, Some("HTTP Inspector"))?;
         ui.set_size(window, 880, 680)?;
 
@@ -1607,6 +1646,10 @@ impl InspectorApp {
         ui.set_icon(export_col_btn, Some(IconRole::Save))?;
         ui.attach(col_btn_row, export_col_btn)?;
 
+        let duplicate_btn = ui.create(WidgetKind::Button, Some("Duplicate request"))?;
+        ui.attach(col_btn_row, duplicate_btn)?;
+        let copy_response_btn = ui.create(WidgetKind::Button, Some("Copy response body"))?;
+        ui.attach(col_btn_row, copy_response_btn)?;
         let collection_list = ui.create(WidgetKind::DataList, None)?;
         ui.set_min_size(collection_list, 840, 140)?;
         ui.set_flex_grow(collection_list, 1.0)?;
@@ -1705,6 +1748,8 @@ impl InspectorApp {
             load_req_btn,
             del_req_btn,
             export_col_btn,
+            duplicate_btn,
+            copy_response_btn,
             status_label,
             latency_label,
             size_label,
@@ -1726,6 +1771,39 @@ impl InspectorApp {
         };
 
         match event {
+            UiEvent::Clicked { widget_id } if *widget_id == ids.duplicate_btn => {
+                let index = ui
+                    .widget(ids.collection_list)
+                    .and_then(|w| w.selected_index);
+                if let Some(request) = self
+                    .collections
+                    .first()
+                    .and_then(|c| index.and_then(|i| c.requests.get(i)))
+                    .map(|r| r.request.clone())
+                {
+                    let col = &mut self.collections[0];
+                    let mut copy = request;
+                    copy.id = generate_id();
+                    copy.name.push_str(" (copy)");
+                    col.add_request(copy);
+                    ui.set_data_list_items(
+                        ids.collection_list,
+                        &col.requests
+                            .iter()
+                            .map(|r| r.name.clone())
+                            .collect::<Vec<_>>(),
+                    )?;
+                    self.persist_collections()?;
+                    ui.set_text(ids.status_label, "Request duplicated")?;
+                }
+            }
+            UiEvent::Clicked { widget_id } if *widget_id == ids.copy_response_btn => {
+                if let Some(response) = &self.last_response {
+                    ui.backend_mut().set_clipboard_text(&response.body_text)?;
+                    ui.set_text(ids.status_label, "Response body copied")?;
+                }
+            }
+
             UiEvent::Clicked { widget_id } if *widget_id == ids.send_btn => {
                 self.send_request(ui)?;
             }
@@ -2060,6 +2138,7 @@ impl InspectorApp {
         }
 
         self.collections[0].add_request(self.current_request.clone());
+        self.persist_collections()?;
         let names: Vec<String> = self.collections[0]
             .requests
             .iter()
@@ -2128,7 +2207,35 @@ impl InspectorApp {
                 ui.set_text(ids.status_label, "Status: Request removed")?;
             }
         }
+        self.persist_collections()?;
         Ok(())
+    }
+
+    fn persist_collections(&self) -> GuiResult<()> {
+        if !self.persist_enabled {
+            return Ok(());
+        }
+        let Some(path) = &self.collections_path else {
+            return Ok(());
+        };
+        let body = serde_json::to_vec_pretty(&self.collections)
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+        std::fs::create_dir_all(path.parent().unwrap())
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+        static SAVE_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let sequence = SAVE_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = path.with_extension(format!("json.{}.{sequence}.tmp", std::process::id()));
+        (|| -> std::io::Result<()> {
+            use std::io::Write;
+            let mut file = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp)?;
+            file.write_all(&body)?;
+            file.sync_all()?;
+            std::fs::rename(&tmp, path)
+        })()
+        .map_err(|e| GuiError::Backend(format!("Could not persist collections: {e}")))
     }
 
     /// Exports all collections as a pretty formatted JSON string.
@@ -2173,5 +2280,72 @@ fn now_ms() -> u64 {
 }
 
 fn generate_id() -> String {
-    format!("req-{}-{}", now_ms(), std::process::id())
+    static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let sequence = NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("req-{}-{}-{sequence}", now_ms(), std::process::id())
+}
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+    #[test]
+    fn duplicate_copy_and_collection_persistence_roundtrip() {
+        let dir = std::env::temp_dir().join(format!("suite-http-{}", generate_id()));
+        let path = dir.join("collections.json");
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = InspectorApp::new().with_collections_path(path.clone());
+        app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+        ui.set_selected_index(ids.collection_list, 0).unwrap();
+        let original = app.collections[0].requests[0].request.clone();
+        app.handle_event(
+            &mut ui,
+            &UiEvent::Clicked {
+                widget_id: ids.duplicate_btn,
+            },
+        )
+        .unwrap();
+        assert_eq!(app.collections[0].requests.len(), 3);
+        let copy = &app.collections[0].requests[2];
+        assert_ne!(copy.id, original.id);
+        assert_eq!(copy.request.url, original.url);
+        assert!(copy.name.ends_with(" (copy)"));
+        let mut response = HttpResponse {
+            status_code: 200,
+            status_text: "OK".into(),
+            headers: Vec::new(),
+            body_text: String::new(),
+            body_bytes: Vec::new(),
+            is_json: false,
+            pretty_json: None,
+            size_bytes: 0,
+            truncated: false,
+            latency_ms: 0,
+            timeline: RequestTimeline::new(),
+        };
+        response.body_text = "raw body, é\n".into();
+        app.last_response = Some(response);
+        app.handle_event(
+            &mut ui,
+            &UiEvent::Clicked {
+                widget_id: ids.copy_response_btn,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            ui.backend_mut().clipboard_text().unwrap().as_deref(),
+            Some("raw body, é\n")
+        );
+        let mut reloaded = InspectorApp::new().with_collections_path(path.clone());
+        reloaded
+            .build(&mut Ui::new(MockBackend::default()))
+            .unwrap();
+        assert_eq!(reloaded.collections, app.collections);
+        std::fs::write(&path, "not json").unwrap();
+        let mut bad = InspectorApp::new().with_collections_path(path.clone());
+        assert!(bad.build(&mut Ui::new(MockBackend::default())).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "not json");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

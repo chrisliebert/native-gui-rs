@@ -281,6 +281,9 @@ manager and API gateway with Info, Warn, and Error severities and detailed stack
         exclusions: vec![Exclusion {
             label: "Open Log File",
             reason: "Modal file-picker dialog; sample logs are bundled and preloaded in showcase mode",
+        }, Exclusion {
+            label: "Reveal log file",
+            reason: "Launches the desktop file browser; drop/reveal path selection is covered by Mock tests",
         }],
         twins: Vec::new(),
     }
@@ -416,7 +419,7 @@ pub fn create_showcase_http_response() -> HttpResponse {
 }
 
 pub fn create_showcase_http_inspector() -> InspectorApp {
-    let mut app = InspectorApp::new();
+    let mut app = InspectorApp::new().without_persistence();
     let col = create_showcase_request_collection();
     if let Some(first) = col.requests.first() {
         app.current_request = first.request.clone();
@@ -588,6 +591,22 @@ saved collections, and 200 OK JSON responses with timeline latency metrics.",
                     ]
                 },
                 expect: None,
+            },
+            Step {
+                id: "duplicate-request",
+                title: "Duplicate a saved request",
+                trigger: "Collections › Duplicate request",
+                description: "Makes an independent copy of the selected saved request.",
+                script: |app| vec![Input::Select(hi_ids(app).collection_list, 0, None), Input::Click(hi_ids(app).duplicate_btn)],
+                expect: Some(Expect { widget: |app| hi_ids(app).status_label.into(), contains: "duplicated" }),
+            },
+            Step {
+                id: "copy-response",
+                title: "Copy response body",
+                trigger: "Copy response body",
+                description: "Copies the raw response payload to the clipboard.",
+                script: |app| vec![Input::Click(hi_ids(app).copy_response_btn)],
+                expect: Some(Expect { widget: |app| hi_ids(app).status_label.into(), contains: "Response body copied" }),
             },
             Step {
                 id: "delete-request",
@@ -831,6 +850,31 @@ impl JobRunnerApp {
         }
 
         match event {
+            UiEvent::Clicked { widget_id } if *widget_id == ids.copy_log_btn => {
+                if let Some(job) = self.runner.selected_job() {
+                    ui.backend_mut().set_clipboard_text(&job.full_log_text())?;
+                }
+            }
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if *widget_id == ids.save_log_btn => {
+                if let Some(job) = self.runner.selected_job() {
+                    let message = match std::fs::write(path, job.full_log_text()) {
+                        Ok(()) => "Saved selected log".into(),
+                        Err(e) => format!("Save log failed: {e}"),
+                    };
+                    ui.set_text(ids.status_label, &message)?;
+                }
+            }
+            UiEvent::Clicked { widget_id } if *widget_id == ids.rerun_btn => {
+                match self.runner.rerun_last(self.proxy.clone()) {
+                    Ok(()) => refresh_job_runner_ui(ui, &ids, &self.runner)?,
+                    Err(e) => ui.set_text(ids.status_label, e)?,
+                }
+            }
+
             UiEvent::Clicked { widget_id } if *widget_id == ids.run_btn => {
                 self.runner.start_all(self.proxy.clone());
                 refresh_job_runner_ui(ui, &ids, &self.runner)?;
@@ -1065,6 +1109,22 @@ doc build (pending), and backlog check (succeeded).",
                 }),
             },
             Step {
+                id: "copy-job-log",
+                title: "Copy the selected job log",
+                trigger: "Copy selected log",
+                description: "Copies stdout and stderr for the selected job.",
+                script: |app| vec![Input::Click(jr_ids(app).copy_log_btn)],
+                expect: None,
+            },
+            Step {
+                id: "rerun-job-guard",
+                title: "Guard rerun while busy",
+                trigger: "Rerun last job",
+                description: "Refuses a rerun until active and queued jobs have finished.",
+                script: |app| vec![Input::Click(jr_ids(app).rerun_btn)],
+                expect: Some(Expect { widget: |app| jr_ids(app).status_label.into(), contains: "Finish or clear queued jobs" }),
+            },
+            Step {
                 id: "clear-jobs",
                 title: "Clear all job states",
                 trigger: "Toolbar › Clear / Reset",
@@ -1096,6 +1156,10 @@ doc build (pending), and backlog check (succeeded).",
             },
         ],
         exclusions: vec![
+            Exclusion {
+                label: "Save selected log",
+                reason: "Native save picker; writing the chosen path is covered by Mock tests.",
+            },
             Exclusion {
                 label: "Exit",
                 reason: "Exits the application; not a documented screenshot state.",
@@ -1272,6 +1336,8 @@ and grand total.",
             },
         ],
         exclusions: vec![
+            Exclusion { label: "Open CSV", reason: "Native open picker; CSV open/save events are covered by Mock tests." },
+            Exclusion { label: "Save CSV", reason: "Native save picker; CSV round trips are covered by Mock tests." },
             Exclusion {
                 label: "Exit",
                 reason: "Exits the application; not a documented screenshot state.",

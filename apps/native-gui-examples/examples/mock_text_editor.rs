@@ -51,6 +51,9 @@ fn main() {
 
     // 1. New document starts clean.
     let mut doc = Document::new();
+    assert_eq!(doc.line_offset(1), Some(0));
+    assert!(!doc.take_disk_change());
+    assert!(!doc.reload(false).unwrap());
     check(
         "new document is empty and clean",
         doc.text().is_empty() && !doc.is_dirty(),

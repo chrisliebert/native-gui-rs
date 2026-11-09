@@ -62,7 +62,7 @@ use native_gui::Color;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-use native_gui::{Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId};
+use native_gui::{Backend, Theme, ThemeMode, ThemeOverride, Ui, UiEvent, WidgetId};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -173,7 +173,7 @@ fn main() {
     let mut keypad_id = WidgetId(0);
 
     let mut app = Window::new("Calculator")
-        .size(420.0, 380.0)
+        .size(420.0, 520.0)
         .bind_id(&mut window_id)
         .bg_color(chrome)
         .child(
@@ -220,7 +220,7 @@ fn main() {
 
     let _ = ui.set_min_size(display_id, 388, 48);
     let _ = ui.set_min_size(status_id, 388, 20);
-    let _ = ui.set_min_size(keypad_id, 388, 168);
+    let _ = ui.set_min_size(keypad_id, 388, 288);
 
     // Heading typography from the theme scale (portable `FontSize`
     // override; per-widget padding stays out - typed Win32/Cocoa refusal).
@@ -287,6 +287,25 @@ fn main() {
         &theme,
     );
 
+    add_button_row(
+        &mut ui,
+        keypad_id,
+        &[
+            ("M+", "M+", 42),
+            ("M−", "M-", 42),
+            ("MR", "MR", 42),
+            ("MC", "MC", 42),
+        ],
+        &mut button_map,
+        &theme,
+    );
+    let tape_id = ui
+        .create(native_gui::WidgetKind::TextArea, Some(""))
+        .expect("tape");
+    ui.attach(keypad_id, tape_id).expect("attach tape");
+    let _ = ui.set_accessible_name(tape_id, "Calculation history tape");
+    let _ = ui.set_min_size(tape_id, 388, 80);
+
     // Scientific keys are hidden in Standard mode (View menu, B-036).
     let scientific_ids: Vec<WidgetId> = button_map
         .iter()
@@ -321,8 +340,8 @@ fn main() {
     })
     .expect("register close callback");
 
-    ui.set_size(window_id, 420, 380).unwrap();
-    ui.compute_layout(window_id, 420.0, 380.0).unwrap();
+    ui.set_size(window_id, 420, 520).unwrap();
+    ui.compute_layout(window_id, 420.0, 520.0).unwrap();
     ui.show(window_id).expect("show window");
     // Library-managed resize: `dispatch_events` recomputes the layout whenever
     // the window is resized. No manual resize plumbing.
@@ -333,7 +352,7 @@ fn main() {
     let mut copy_requested = false;
     let mut paste_requested = false;
     let mut scientific_mode = true;
-    let mut window_size: (i32, i32) = (420, 380);
+    let mut window_size: (i32, i32) = (420, 520);
 
     // B-442: a capture/smoke runner can bound this run with
     // NATIVE_GUI_CALCULATOR_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
@@ -401,11 +420,17 @@ fn main() {
         }
 
         if copy_requested {
-            pending_status = Some(if ui.copy_to_clipboard(display_id).is_ok() {
-                "Copied".to_owned()
-            } else {
-                "Copy failed".to_owned()
-            });
+            pending_status = Some(
+                if ui
+                    .backend_mut()
+                    .set_clipboard_text(&calculator_state.borrow().display())
+                    .is_ok()
+                {
+                    "Copied".to_owned()
+                } else {
+                    "Copy failed".to_owned()
+                },
+            );
         }
 
         if paste_requested {
@@ -431,6 +456,9 @@ fn main() {
             let _ = ui.set_text(status_id, &status);
         }
 
+        copy_requested = false;
+        paste_requested = false;
+        let _ = ui.set_text(tape_id, &calculator_state.borrow().history().join("\n"));
         if let Some(text) = pending_display.borrow_mut().take() {
             let _ = ui.set_text(display_id, &text);
         }

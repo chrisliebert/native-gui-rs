@@ -21,6 +21,8 @@ pub struct SpreadsheetMenuIds {
 
 #[derive(Clone, Copy)]
 struct Ids {
+    open: WidgetId,
+    save: WidgetId,
     grid: WidgetId,
     status: WidgetId,
     selection_status: WidgetId,
@@ -36,6 +38,7 @@ pub struct SpreadsheetApp {
     /// degradation is visible instead of looking like a bug.
     metrics_note: Option<String>,
     cell_selection: bool,
+    saved_items: Vec<spreadsheet_core::LineItem>,
 }
 
 impl SpreadsheetApp {
@@ -45,6 +48,7 @@ impl SpreadsheetApp {
             ids: None,
             metrics_note: None,
             cell_selection: true,
+            saved_items: Sheet::sample().items().to_vec(),
         }
     }
 
@@ -87,6 +91,12 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         ui.set_container_gap(toolbar, 12)?;
         ui.attach(root, toolbar)?;
 
+        let open = ui.create(WidgetKind::FileChooserDialog, Some("Open CSV"))?;
+        ui.set_file_chooser_mode(open, native_gui::FileChooserMode::OpenFile)?;
+        ui.attach(toolbar, open)?;
+        let save = ui.create(WidgetKind::FileChooserDialog, Some("Save CSV"))?;
+        ui.set_file_chooser_mode(save, native_gui::FileChooserMode::SaveFile)?;
+        ui.attach(toolbar, save)?;
         let copy = ui.create(WidgetKind::Button, Some("Copy cells"))?;
         ui.attach(toolbar, copy)?;
         ui.set_size(copy, 120, 30)?;
@@ -171,6 +181,8 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         };
 
         self.ids = Some(Ids {
+            open,
+            save,
             grid,
             status,
             selection_status,
@@ -185,6 +197,51 @@ impl<B: Backend> App<B> for SpreadsheetApp {
             return Ok(AppFlow::Continue);
         };
         let handled = match event {
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if widget_id == ids.open => {
+                if self.sheet.items() != self.saved_items {
+                    self.metrics_note =
+                        Some("Save CSV before opening another sheet; edits retained".into());
+                } else {
+                    match std::fs::read(path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|b| Sheet::from_csv(&b))
+                    {
+                        Ok(sheet) => {
+                            self.sheet = sheet;
+                            self.saved_items = self.sheet.items().to_vec();
+                            ui.set_data_grid_model(ids.grid, Box::new(self.sheet.clone()))?;
+                        }
+                        Err(e) => self.metrics_note = Some(e),
+                    }
+                }
+                true
+            }
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if widget_id == ids.save => {
+                let result = self.sheet.to_csv().and_then(|b| {
+                    let path = std::path::Path::new(&path);
+                    let tmp = path.with_extension("csv.tmp");
+                    std::fs::write(&tmp, b)
+                        .and_then(|()| std::fs::rename(tmp, path))
+                        .map_err(|e| e.to_string())
+                });
+                match result {
+                    Ok(()) => {
+                        self.saved_items = self.sheet.items().to_vec();
+                        self.metrics_note = Some("Saved CSV".into());
+                    }
+                    Err(e) => self.metrics_note = Some(e),
+                }
+                true
+            }
+
             UiEvent::SelectionChanged {
                 widget_id, index, ..
             } if widget_id == ids.grid && !self.cell_selection => {
@@ -625,5 +682,50 @@ mod tests {
             ui.backend_mut().clipboard_text().unwrap().as_deref(),
             Some("Standing desk\t5\r\nMonitor arm\t4")
         );
+    }
+}
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+    #[test]
+    fn csv_picker_events_roundtrip_and_keep_unsaved_cells() {
+        let dir = std::env::temp_dir().join(format!("suite-sheet-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sheet.csv");
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = SpreadsheetApp::new();
+        app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+        let save = || UiEvent::SelectionChanged {
+            widget_id: ids.save,
+            selected: Some(path.to_string_lossy().into()),
+            index: None,
+        };
+        let open = || UiEvent::SelectionChanged {
+            widget_id: ids.open,
+            selected: Some(path.to_string_lossy().into()),
+            index: None,
+        };
+        app.update(&mut ui, save()).unwrap();
+        let original = std::fs::read(&path).unwrap();
+        let _ = app.sheet.apply_edit(1, COL_QTY, "7");
+        let edited = app.sheet.items().to_vec();
+        app.update(&mut ui, open()).unwrap();
+        assert_eq!(app.sheet.items(), edited);
+        assert!(app
+            .metrics_note
+            .as_deref()
+            .unwrap()
+            .contains("edits retained"));
+        app.update(&mut ui, save()).unwrap();
+        assert_ne!(std::fs::read(&path).unwrap(), original);
+        app.update(&mut ui, open()).unwrap();
+        assert_eq!(app.sheet.items(), edited);
+        std::fs::write(&path, "wrong,headers\na,b\n").unwrap();
+        app.update(&mut ui, open()).unwrap();
+        assert_eq!(app.sheet.items(), edited);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

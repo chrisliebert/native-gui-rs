@@ -467,6 +467,40 @@ fn showcase_data_sample_fixtures_are_rich() {
     );
 }
 
+#[test]
+fn job_runner_copy_and_save_log_preserve_selected_output() {
+    use native_gui::Backend;
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = create_showcase_job_runner(None);
+    app.build(&mut ui).unwrap();
+    let ids = app.ids.unwrap();
+    let expected = app.runner.selected_job().unwrap().full_log_text();
+    app.handle_event(
+        &mut ui,
+        &UiEvent::Clicked {
+            widget_id: ids.copy_log_btn,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        ui.backend_mut().clipboard_text().unwrap().as_deref(),
+        Some(expected.as_str())
+    );
+    let path = std::env::temp_dir().join(format!("suite-job-log-{}.txt", std::process::id()));
+    app.handle_event(
+        &mut ui,
+        &UiEvent::SelectionChanged {
+            widget_id: ids.save_log_btn,
+            index: None,
+            selected: Some(path.to_string_lossy().into()),
+        },
+    )
+    .unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
+    std::fs::remove_file(path).unwrap();
+    app.stop();
+}
+
 // ----------------------------------------------------------------------------
 // Tests: Process Monitor kill / kill tree on a scripted multi-process job
 // ----------------------------------------------------------------------------

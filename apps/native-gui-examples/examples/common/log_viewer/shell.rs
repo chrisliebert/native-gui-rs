@@ -30,6 +30,7 @@ pub struct Controls {
     pub rows: WidgetId,
     pub detail: WidgetId,
     pub copy_btn: WidgetId,
+    pub reveal_btn: WidgetId,
     pub status: WidgetId,
 }
 
@@ -112,6 +113,13 @@ impl LogViewerApp {
         self.row_widgets
             .iter()
             .find_map(|rw| (rw.id == entry_id && rw.visible).then_some(rw.button))
+    }
+
+    /// Folder handed to the desktop file browser by Reveal (never the log contents).
+    pub fn reveal_path(&self) -> Option<PathBuf> {
+        self.path
+            .as_ref()
+            .map(|p| p.parent().unwrap_or(p).to_path_buf())
     }
 
     pub fn open_file<B: Backend>(&mut self, ui: &mut Ui<B>, path: PathBuf) -> GuiResult<()> {
@@ -313,6 +321,11 @@ impl<B: Backend> App<B> for LogViewerApp {
 
         let file_chooser = child(ui, toolbar, WidgetKind::FileChooserDialog, "Open Log File")?;
         ui.set_file_chooser_mode(file_chooser, FileChooserMode::OpenFile)?;
+        match ui.set_file_drop_target(window, true) {
+            Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+            Err(e) => return Err(e),
+        }
+        let reveal_btn = child(ui, toolbar, WidgetKind::Button, "Reveal log file")?;
         ui.set_size(file_chooser, 180, 32)?;
         ui.set_icon(file_chooser, Some(IconRole::Open))?;
         ui.set_tooltip(file_chooser, "Choose a log file to follow")?;
@@ -404,6 +417,7 @@ impl<B: Backend> App<B> for LogViewerApp {
             rows,
             detail,
             copy_btn,
+            reveal_btn,
             status,
         };
         self.controls = Some(controls);
@@ -424,6 +438,26 @@ impl<B: Backend> App<B> for LogViewerApp {
         self.poll_incoming(ui)?;
 
         match event {
+            UiEvent::FilesDropped { widget_id, paths } if widget_id == c.window => {
+                if paths.len() == 1 && std::path::Path::new(&paths[0]).is_file() {
+                    self.open_file(ui, PathBuf::from(&paths[0]))?;
+                } else {
+                    ui.set_text(c.status, "Drop one existing log file")?;
+                }
+                Ok(AppFlow::Continue)
+            }
+            UiEvent::Clicked { widget_id } if widget_id == c.reveal_btn => {
+                if let Some(path) = self.reveal_path() {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if let Err(e) = open::that(path) {
+                        ui.set_text(c.status, &e.to_string())?;
+                    }
+                } else {
+                    ui.set_text(c.status, "Open a log file before revealing it")?;
+                }
+                Ok(AppFlow::Continue)
+            }
+
             UiEvent::CloseRequested { .. } => Ok(AppFlow::Exit),
             UiEvent::SelectionChanged {
                 widget_id,
@@ -528,5 +562,60 @@ impl<B: Backend> App<B> for LogViewerApp {
             }
             _ => Ok(AppFlow::Continue),
         }
+    }
+}
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+    #[test]
+    fn file_drop_opens_log_and_reveal_tracks_its_parent() {
+        let root = std::env::temp_dir().join(format!("suite-log-drop-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("log é.txt");
+        std::fs::write(&path, "INFO started\n").unwrap();
+        let mut app = LogViewerApp::default();
+        let mut ui = Ui::new(MockBackend::default());
+        app.build(&mut ui).unwrap();
+        let c = app.controls.unwrap();
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: c.reveal_btn,
+            },
+        )
+        .unwrap();
+        assert!(ui
+            .widget(c.status)
+            .unwrap()
+            .text
+            .as_ref()
+            .unwrap()
+            .contains("Open a log"));
+        app.update(
+            &mut ui,
+            UiEvent::FilesDropped {
+                widget_id: c.window,
+                paths: vec![path.to_string_lossy().into()],
+            },
+        )
+        .unwrap();
+        assert_eq!(app.path.as_ref(), Some(&path));
+        assert_eq!(app.reveal_path(), Some(root.clone()));
+        app.update(
+            &mut ui,
+            UiEvent::FilesDropped {
+                widget_id: c.window,
+                paths: vec![root.to_string_lossy().into()],
+            },
+        )
+        .unwrap();
+        assert_eq!(app.path.as_ref(), Some(&path));
+        if let Some(worker) = app.worker.take() {
+            worker.cancel();
+        }
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(root).unwrap();
     }
 }
