@@ -55,6 +55,8 @@ pub fn format_value(value: f64) -> String {
 pub struct Calculator {
     expression: String,
     result: Option<f64>,
+    memory: f64,
+    history: Vec<String>,
 }
 
 impl Calculator {
@@ -82,6 +84,19 @@ impl Calculator {
     /// `%`, `(`, `)`).
     pub fn press(&mut self, token: &str) {
         match token {
+            "MC" => self.memory = 0.0,
+            "MR" => {
+                self.expression.clear();
+                self.result = Some(self.memory);
+            }
+            "M+" | "M-" | "M−" => {
+                if let Some(value) = self.evaluate_current().filter(|v| v.is_finite()) {
+                    let next = self.memory + if token == "M+" { value } else { -value };
+                    if next.is_finite() {
+                        self.memory = next;
+                    }
+                }
+            }
             "C" => self.clear(),
             "UNDO" => self.undo(),
             "=" | "＝" => self.evaluate_to_result(),
@@ -102,7 +117,11 @@ impl Calculator {
         }
     }
 
-    /// Clears the expression and the last result.
+    pub fn history(&self) -> &[String] {
+        &self.history
+    }
+
+    /// Clears the expression and the last result (not memory or the tape).
     pub fn clear(&mut self) {
         self.expression.clear();
         self.result = None;
@@ -148,6 +167,11 @@ impl Calculator {
         }
         match self.evaluate() {
             Ok(value) => {
+                self.history
+                    .push(format!("{} = {}", self.expression, format_value(value)));
+                if self.history.len() > 200 {
+                    self.history.remove(0);
+                }
                 self.expression.clear();
                 self.result = Some(value);
             }
@@ -483,5 +507,30 @@ mod tests {
             press_all(&mut Calculator::new(), &["2", "+", "3", "="]),
             "5"
         );
+    }
+}
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    #[test]
+    fn tape_and_memory() {
+        let mut c = Calculator::new();
+        c.press("2+3");
+        c.press("=");
+        assert_eq!(c.history(), &["2+3 = 5"]);
+        c.press("M+");
+        c.press("C");
+        c.press("2");
+        c.press("M-");
+        c.press("MR");
+        assert_eq!(c.display(), "3");
+        c.press("MC");
+        c.press("MR");
+        assert_eq!(c.display(), "0");
+        c.press("1/0");
+        c.press("M+");
+        c.press("MR");
+        assert_eq!(c.display(), "0");
     }
 }

@@ -198,7 +198,7 @@ fn portable_names_reject_reserved_invalid_and_unsupported_unicode() {
 }
 
 #[test]
-fn swaps_cycles_and_case_only_are_previewed_but_never_applied() {
+fn swaps_cycles_and_case_only_pass_preflight_without_mutation() {
     let mut fixture = Fixture::new();
     for name in ["a", "b", "c"] {
         fixture.file(name, name.as_bytes());
@@ -211,7 +211,7 @@ fn swaps_cycles_and_case_only_are_previewed_but_never_applied() {
     ] {
         let plan = preview_targets(scan(&fixture.root).unwrap(), &map).unwrap();
         assert!(!plan.has_conflicts(), "{:?}", plan.operations);
-        assert_eq!(plan.request_apply().unwrap_err().to_string(), APPLY_GATE);
+        plan.request_apply().unwrap();
         for name in ["a", "b", "c"] {
             assert_eq!(fs::read(fixture.root.join(name)).unwrap(), name.as_bytes());
         }
@@ -404,6 +404,7 @@ fn equal_metadata_replacement_is_not_identity_evidence_and_still_cannot_apply() 
     )
     .unwrap();
     let modified = plan.snapshot.entries[0].modified;
+    let original_handle = fs::File::open(&path).unwrap(); // prevent immediate inode reuse
     fs::remove_file(&path).unwrap();
     let mut replacement = OpenOptions::new()
         .create_new(true)
@@ -417,7 +418,12 @@ fn equal_metadata_replacement_is_not_identity_evidence_and_still_cannot_apply() 
     drop(replacement);
     // Same length and mtime are insufficient proof of the original object.
     plan.recheck_advisory().unwrap();
-    assert_eq!(plan.request_apply().unwrap_err().to_string(), APPLY_GATE);
+    assert!(plan
+        .request_apply()
+        .unwrap_err()
+        .to_string()
+        .contains("identity changed"));
+    drop(original_handle);
     assert_eq!(fs::read(path).unwrap(), b"replaced");
 }
 
@@ -526,7 +532,10 @@ fn mock_shell_folder_rules_preview_staleness_and_blocked_apply() {
     );
     assert_eq!(ui.widget(ids.rows).unwrap().data_list_items.len(), 2);
     app.update(&mut ui, clicked(ids.apply)).unwrap();
-    assert_eq!(ui_text(&ui, ids.status), APPLY_GATE);
+    assert_eq!(
+        ui_text(&ui, ids.status),
+        "Read-only preview mode; no files changed"
+    );
     assert_eq!(ui.widget(ids.apply).unwrap().enabled, Some(false));
     app.update(
         &mut ui,
@@ -582,7 +591,7 @@ fn mock_shell_errors_clear_old_preview_and_picker_cancel_preserves_directory() {
     app.update(&mut ui, clicked(ids.preview)).unwrap();
     assert!(app.plan.is_some());
     app.update(&mut ui, clicked(ids.recheck)).unwrap();
-    assert!(ui_text(&ui, ids.status).contains("Identity NOT verified"));
+    assert!(ui_text(&ui, ids.status).contains("Apply will verify identity again"));
     fixture.file("external", b"external");
     app.update(&mut ui, clicked(ids.recheck)).unwrap();
     assert!(app.plan.is_none());
@@ -663,7 +672,10 @@ fn startup_fixture_projects_sorted_bounded_preview_and_never_mutates() {
     }
     assert!(app.plan.is_some());
     app.update(&mut ui, clicked(ids.apply)).unwrap();
-    assert_eq!(ui_text(&ui, ids.status), APPLY_GATE);
+    assert_eq!(
+        ui_text(&ui, ids.status),
+        "Read-only preview mode; no files changed"
+    );
     assert_eq!(ui.widget(ids.apply).unwrap().enabled, Some(false));
     assert_eq!(fs::read(fixture.root.join("a.txt")).unwrap(), b"alpha");
     assert_eq!(fs::read(fixture.root.join("b.txt")).unwrap(), b"beta");
@@ -698,4 +710,103 @@ fn invalid_startup_fixture_surfaces_errors_without_a_plan_or_scan_fallback() {
     app.build(&mut ui).unwrap();
     assert!(app.plan.is_none());
     assert!(ui_text(&ui, app.controls.unwrap().status).contains("Select at least one"));
+}
+
+#[test]
+fn mock_apply_requires_confirmation_and_clear_invalidates_old_response() {
+    let mut fixture = Fixture::new();
+    fixture.file("a.txt", b"alpha");
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::with_startup_folder(Some(&fixture.root)).with_mutation(true);
+    app.build(&mut ui).unwrap();
+    let ids = app.controls.unwrap();
+    app.update(&mut ui, clicked(ids.apply)).unwrap();
+    let token = ui.backend().confirm_requests.last().unwrap().0;
+    assert!(fixture.root.join("a.txt").exists());
+    app.update(
+        &mut ui,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: false,
+        },
+    )
+    .unwrap();
+    assert!(fixture.root.join("a.txt").exists());
+    app.update(&mut ui, clicked(ids.apply)).unwrap();
+    let token = ui.backend().confirm_requests.last().unwrap().0;
+    app.update(&mut ui, clicked(ids.clear)).unwrap();
+    app.update(
+        &mut ui,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: true,
+        },
+    )
+    .unwrap();
+    assert!(fixture.root.join("a.txt").exists());
+    app.update(&mut ui, clicked(ids.preview)).unwrap();
+    app.update(&mut ui, clicked(ids.apply)).unwrap();
+    let token = ui.backend().confirm_requests.last().unwrap().0;
+    app.update(
+        &mut ui,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read(fixture.root.join("preview-a.txt")).unwrap(),
+        b"alpha"
+    );
+    assert!(!fixture.root.join("a.txt").exists());
+    assert!(app.plan.is_none());
+    fs::rename(
+        fixture.root.join("preview-a.txt"),
+        fixture.root.join("a.txt"),
+    )
+    .unwrap();
+}
+
+#[test]
+fn interrupted_journal_rollback_is_explicit_and_restores_original_identity() {
+    use batch_renamer::{
+        AnchoredDirectory, FileIdentity, GuardedRenameEngine, ItemStatus, JournalItem,
+        RenameJournal,
+    };
+    let mut fixture = Fixture::new();
+    fixture.file("a.txt", b"alpha");
+    let anchored = AnchoredDirectory::open(&fixture.root).unwrap();
+    let identity = FileIdentity::from_path_no_follow(&fixture.root.join("a.txt")).unwrap();
+    let stage = anchored.generate_stage_name(0).unwrap();
+    let engine = GuardedRenameEngine::new(&anchored);
+    let journal = RenameJournal::new(vec![JournalItem {
+        original_name: "a.txt".into(),
+        destination_name: "b.txt".into(),
+        stage_name: Some(stage.clone()),
+        identity: Some(identity),
+        status: ItemStatus::Planned,
+    }]);
+    journal.flush_to(&engine.journal_path, &anchored).unwrap();
+    anchored
+        .guarded_rename_step("a.txt", &stage, Some(identity))
+        .unwrap(); // crash before status flush
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::with_startup_folder(Some(&fixture.root)).with_mutation(true);
+    app.build(&mut ui).unwrap();
+    let ids = app.controls.unwrap();
+    app.update(&mut ui, clicked(ids.recover)).unwrap();
+    assert!(!fixture.root.join("a.txt").exists());
+    let token = ui.backend().confirm_requests.last().unwrap().0;
+    app.update(
+        &mut ui,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(fs::read(fixture.root.join("a.txt")).unwrap(), b"alpha");
+    assert!(!fixture.root.join(stage).exists());
+    assert!(!engine.journal_path.exists());
 }

@@ -46,6 +46,9 @@ struct Ids {
     date: WidgetId,
     title: WidgetId,
     notes: WidgetId,
+    time: WidgetId,
+    import_ics: WidgetId,
+    export_ics: WidgetId,
     rows: WidgetId,
     add: WidgetId,
     delete: WidgetId,
@@ -72,7 +75,7 @@ impl PlannerApp {
 
 fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids> {
     let window = ui.create(WidgetKind::Window, Some("Calendar Planner"))?;
-    ui.set_size(window, 640, 460)?;
+    ui.set_size(window, 640, 520)?;
 
     let root = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -92,30 +95,46 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.attach(root, notes)?;
     ui.set_position(notes, 20, 60)?;
     ui.set_min_size(notes, 580, 28)?;
+    let time = ui.create(WidgetKind::TextInput, Some(""))?;
+    ui.set_accessible_name(time, "Time HH:MM (empty for all day)")?;
+    ui.attach(root, time)?;
+    ui.set_min_size(time, 160, 28)?;
+    ui.set_position(time, 20, 100)?;
+    ui.set_tooltip(time, "Time HH:MM, e.g. 14:30; blank means all day")?;
+    let import_ics = ui.create(WidgetKind::FileChooserDialog, Some("Import ICS"))?;
+    ui.set_file_chooser_mode(import_ics, native_gui::FileChooserMode::OpenFile)?;
+    ui.attach(root, import_ics)?;
+    ui.set_position(import_ics, 200, 100)?;
+    ui.set_min_size(import_ics, 160, 28)?;
+    let export_ics = ui.create(WidgetKind::FileChooserDialog, Some("Export ICS"))?;
+    ui.set_file_chooser_mode(export_ics, native_gui::FileChooserMode::SaveFile)?;
+    ui.attach(root, export_ics)?;
+    ui.set_position(export_ics, 380, 100)?;
+    ui.set_min_size(export_ics, 160, 28)?;
     let rows = ui.create(WidgetKind::DataList, None)?;
     ui.attach(root, rows)?;
-    ui.set_position(rows, 20, 105)?;
+    ui.set_position(rows, 20, 140)?;
     ui.set_min_size(rows, 580, 220)?;
     ui.set_flex_grow(rows, 1.0)?;
     let add = ui.create(WidgetKind::Button, Some("Add or update"))?;
     ui.attach(root, add)?;
-    ui.set_position(add, 20, 345)?;
+    ui.set_position(add, 20, 385)?;
     ui.set_min_size(add, 140, 32)?;
     ui.set_icon(add, Some(IconRole::New))?;
     let delete = ui.create(WidgetKind::Button, Some("Delete selected"))?;
     ui.attach(root, delete)?;
-    ui.set_position(delete, 170, 345)?;
+    ui.set_position(delete, 170, 385)?;
     ui.set_min_size(delete, 140, 32)?;
     // ARTPROV-UI-005 (B-586): native art beside the verb labels.
     ui.set_icon(delete, Some(IconRole::Delete))?;
     let save = ui.create(WidgetKind::Button, Some("Save"))?;
     ui.attach(root, save)?;
-    ui.set_position(save, 320, 345)?;
+    ui.set_position(save, 320, 385)?;
     ui.set_min_size(save, 100, 32)?;
     ui.set_icon(save, Some(IconRole::Save))?;
     let status = ui.create(WidgetKind::Label, Some(""))?;
     ui.attach(root, status)?;
-    ui.set_position(status, 20, 395)?;
+    ui.set_position(status, 20, 435)?;
     ui.set_min_size(status, 580, 32)?;
     ui.set_layout_root(window)?;
 
@@ -131,7 +150,7 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.attach_menu_to_window(window, menu_bar)?;
     // B-878 / B-1303: re-apply size after attaching menu so the client area
     // is not reduced by the menu bar height on Win32.
-    ui.set_size(window, 640, 460)?;
+    ui.set_size(window, 640, 520)?;
 
     let menu = PlannerMenuIds {
         mi_save,
@@ -146,6 +165,9 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
         date,
         title,
         notes,
+        time,
+        import_ics,
+        export_ics,
         rows,
         add,
         delete,
@@ -191,7 +213,7 @@ impl<B: Backend> App<B> for PlannerApp {
             self.planner.message = format!("Could not load planner: {error}");
         }
         let ids = build(ui, &self.planner)?;
-        relayout(ui, ids, 640, 460);
+        relayout(ui, ids, 640, 520);
         refresh(ui, ids, &self.planner);
         self.ids = Some(ids);
         Ok(ids.window)
@@ -204,6 +226,29 @@ impl<B: Backend> App<B> for PlannerApp {
         let ids = self.ids.expect("build first");
         let mut handled = true;
         match event {
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if widget_id == ids.import_ics => match std::fs::read_to_string(path) {
+                Ok(text) => {
+                    if let Err(e) = self.planner.import_ics(&text) {
+                        self.planner.message = e.to_string();
+                    }
+                }
+                Err(e) => self.planner.message = e.to_string(),
+            },
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if widget_id == ids.export_ics => {
+                self.planner.message = match std::fs::write(path, self.planner.export_ics()) {
+                    Ok(()) => "Exported ICS".into(),
+                    Err(e) => e.to_string(),
+                };
+            }
+
             UiEvent::DateChanged {
                 widget_id,
                 iso_date,
@@ -219,6 +264,10 @@ impl<B: Backend> App<B> for PlannerApp {
             } if widget_id == ids.rows => {
                 if let Err(error) = self.planner.select_visible(index) {
                     self.planner.message = error.to_string();
+                } else if let Some(a) = self.planner.visible().get(index) {
+                    ui.set_text(ids.title, &a.title)?;
+                    ui.set_text(ids.notes, &a.notes)?;
+                    ui.set_text(ids.time, &a.time)?;
                 }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.add => {
@@ -230,11 +279,11 @@ impl<B: Backend> App<B> for PlannerApp {
                     .widget(ids.notes)
                     .and_then(|spec| spec.text.clone())
                     .unwrap_or_default();
-                let outcome = self
-                    .planner
-                    .selected_id()
-                    .map(|id| self.planner.edit(id, &title, &notes))
-                    .unwrap_or_else(|| self.planner.add(&title, &notes).map(|_| ()));
+                let time = ui
+                    .widget(ids.time)
+                    .and_then(|s| s.text.clone())
+                    .unwrap_or_default();
+                let outcome = self.planner.upsert_timed(&title, &notes, &time);
                 if let Err(error) = outcome {
                     self.planner.message = error.to_string();
                 } else {
@@ -269,11 +318,11 @@ impl<B: Backend> App<B> for PlannerApp {
                         .widget(ids.notes)
                         .and_then(|spec| spec.text.clone())
                         .unwrap_or_default();
-                    let outcome = self
-                        .planner
-                        .selected_id()
-                        .map(|id| self.planner.edit(id, &title, &notes))
-                        .unwrap_or_else(|| self.planner.add(&title, &notes).map(|_| ()));
+                    let time = ui
+                        .widget(ids.time)
+                        .and_then(|s| s.text.clone())
+                        .unwrap_or_default();
+                    let outcome = self.planner.upsert_timed(&title, &notes, &time);
                     if let Err(error) = outcome {
                         self.planner.message = error.to_string();
                     } else {
@@ -411,5 +460,50 @@ mod tests {
             )
             .unwrap();
         assert_eq!(flow, AppFlow::Exit);
+    }
+}
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+    #[test]
+    fn timed_appointment_and_ics_picker_events() {
+        let root = std::env::temp_dir().join(format!("suite-planner-ui-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("export.ics");
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = PlannerApp::new();
+        let ids = build(&mut ui, &app.planner).unwrap();
+        app.ids = Some(ids);
+        app.path = root.join("appointments.tsv");
+        ui.set_text(ids.title, "Review").unwrap();
+        ui.set_text(ids.notes, "Notes").unwrap();
+        ui.set_text(ids.time, "09:45").unwrap();
+        app.update(&mut ui, UiEvent::Clicked { widget_id: ids.add })
+            .unwrap();
+        assert_eq!(app.planner.appointments()[0].time, "09:45");
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.export_ics,
+                selected: Some(path.to_string_lossy().into()),
+                index: None,
+            },
+        )
+        .unwrap();
+        assert!(std::fs::read_to_string(&path).unwrap().contains("T094500"));
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.import_ics,
+                selected: Some(path.to_string_lossy().into()),
+                index: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(app.planner.appointments().len(), 2);
+        assert_eq!(app.planner.appointments()[1].time, "09:45");
+        std::fs::remove_dir_all(root).unwrap();
     }
 }
