@@ -168,7 +168,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 156 items: 154 methods declared here, the inherited
+/// The trait carries 158 items: 156 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -180,7 +180,7 @@ impl Operation {
 /// |---|---|---|
 /// | Lifecycle & hierarchy | 8 | create, attach child, reparent, show/hide, remove, enable, activate |
 /// | Menus & menu items | 10 | menu structure, attachment, item enablement/labels, dynamic insert/remove |
-/// | Text & input properties | 9 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace |
+/// | Text & input properties | 11 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace, live selection readback, native spell checking |
 /// | Value & selection properties | 8 | checked, value/range/step, tab labels, selected index/indices, link URL |
 /// | Layout, containers & flow | 11 | size/min size/layout size, natural size, position, flow padding, container direction/scroll/gap/padding |
 /// | Collections, grids & trees | 17 | list items, runtime combo-box items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
@@ -204,7 +204,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/native-gui-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 154 fns + 1 assoc type + 1 supertrait fn = 156
+/// It must print `Backend 156 fns + 1 assoc type + 1 supertrait fn = 158
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -320,6 +320,13 @@ pub trait Backend: TextMeasure {
         let _ = (widget_id, wrap);
         Err(GuiError::UnsupportedCapability("label_wrap".to_owned()))
     }
+    /// Reads the native text selection as ordered Unicode character offsets.
+    /// Unlike WidgetSpec's last programmatic selection, this reflects mouse
+    /// selection and caret navigation in the live text control.
+    fn text_selection(&self, _widget_id: WidgetId) -> GuiResult<(usize, usize)> {
+        Err(GuiError::UnsupportedCapability("text_selection".to_owned()))
+    }
+
     /// Selects a character range (start inclusive, end exclusive) in a text
     /// control (FS-312).
     ///
@@ -1322,6 +1329,13 @@ pub trait Backend: TextMeasure {
         _images: &[RichTextImage],
     ) -> GuiResult<()> {
         Ok(())
+    }
+
+    /// Turns the text control's built-in spell checking on or off
+    /// (MD-PERF follow-up). Only flags the native control already provides
+    /// are flipped; lanes without one report the typed unsupported error.
+    fn set_spell_check(&mut self, _widget_id: WidgetId, _enabled: bool) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("spell_check".to_owned()))
     }
 
     /// Sets monospace font rendering for text-bearing widgets (B-1054).
@@ -2556,12 +2570,22 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
+    /// Reads the live text selection, in Unicode characters (not bytes/UTF-16).
+    pub fn text_selection(&self, widget_id: WidgetId) -> GuiResult<(usize, usize)> {
+        let spec = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        spec.ensure_property(WidgetProperty::TextSelection)?;
+        self.backend.text_selection(widget_id)
+    }
+
     /// Selects a character range in a text control (FS-312).
     ///
     /// Offsets are character positions (Unicode scalar values): `start`
     /// inclusive, `end` exclusive, so `(0, 0)` places a caret at the start.
     /// The range is mirrored in the widget spec and forwarded to the
-    /// backend's native selection mapping (`TextInput` and `TextArea`).
+    /// backend's native selection mapping (`TextInput`, `TextArea`, `RichText`).
     pub fn set_text_selection(
         &mut self,
         widget_id: WidgetId,
@@ -2636,6 +2660,21 @@ impl<B: Backend> Ui<B> {
             spec.monospace = monospace;
         }
         Ok(())
+    }
+
+    /// Enables or disables the native control's built-in spell checking on a
+    /// `TextArea` or `RichText` (NSTextView continuous checking, RichEdit
+    /// `IMF_SPELLCHECKING`). No dictionary engine is bundled: lanes whose
+    /// control has no built-in checker (GTK4 `GtkTextView`, TUI, Web) return
+    /// [`GuiError::UnsupportedCapability`].
+    pub fn set_spell_check(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::TextArea | WidgetKind::RichText) {
+            return Err(GuiError::UnsupportedWidget("set_spell_check"));
+        }
+        self.backend.set_spell_check(widget_id, enabled)
     }
 
     /// Sets styled text runs on a `RichText` widget (MD-003a, B-795).
@@ -9849,6 +9888,31 @@ mod tests {
             .expect("input");
         let area = ui.create(WidgetKind::TextArea, None).expect("area");
         let button = ui.create(WidgetKind::Button, Some("OK")).expect("button");
+        let rich = ui
+            .create(WidgetKind::RichText, Some("🦀 alpha"))
+            .expect("rich");
+        ui.set_text_selection(rich, 2, 7)
+            .expect("RichText supports selection jumps");
+        assert_eq!(ui.widget(rich).unwrap().text_selection, Some((2, 7)));
+        assert!(matches!(
+            ui.text_selection(rich),
+            Err(GuiError::UnsupportedCapability(_))
+        ));
+        assert!(matches!(
+            ui.text_selection(button),
+            Err(GuiError::UnsupportedWidget(_))
+        ));
+        assert_eq!(
+            ui.text_selection(WidgetId(u64::MAX)),
+            Err(GuiError::WidgetNotFound(u64::MAX))
+        );
+        ui.set_spell_check(rich, true)
+            .expect("native checking flag forwarded");
+        assert_eq!(ui.backend().spell_check.get(&rich), Some(&true));
+        assert!(matches!(
+            ui.set_spell_check(button, true),
+            Err(GuiError::UnsupportedWidget(_))
+        ));
 
         ui.set_text_selection(input, 0, 6)
             .expect("selection applies to text inputs");

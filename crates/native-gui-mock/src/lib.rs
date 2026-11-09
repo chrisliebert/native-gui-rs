@@ -365,6 +365,11 @@ pub struct MockBackend {
     pub theme: Option<native_gui_core::Theme>,
     /// Per-widget theme overrides recorded by `set_theme_override`.
     pub theme_overrides: HashMap<WidgetId, Vec<native_gui_core::ThemeOverride>>,
+    /// Native spell-check flags recorded by `set_spell_check`.
+    pub spell_check: HashMap<WidgetId, bool>,
+    /// Inject a live mouse/caret selection in character offsets. When absent,
+    /// text_selection reports unsupported, leaving model-only tests unchanged.
+    pub user_text_selections: HashMap<WidgetId, (usize, usize)>,
     /// Monospace font rendering flag recorded by `set_monospace` (B-1054).
     pub monospace: HashMap<WidgetId, bool>,
     /// Colour-dialog outcomes injected by `inject_color_dialog_result`
@@ -400,6 +405,8 @@ pub struct MockBackend {
     pub menus: HashMap<MenuId, Vec<MenuItemId>>,
     pub menu_shortcuts: HashMap<MenuItemId, String>,
     pub clipboard: Option<String>,
+    /// Image returned by `paste_image_from_clipboard` (MD-004 tests).
+    pub clipboard_image: Option<native_gui_core::widgets::ClipboardImage>,
     pub context_menus: HashMap<WidgetId, MenuId>,
     /// Active system tray icons registered with this backend (B-957).
     pub tray_icons: HashMap<TrayIconId, MockTrayIconState>,
@@ -2514,6 +2521,16 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn text_selection(&self, widget_id: WidgetId) -> GuiResult<(usize, usize)> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.user_text_selections
+            .get(&widget_id)
+            .copied()
+            .ok_or_else(|| GuiError::UnsupportedCapability("text_selection".to_owned()))
+    }
+
     fn set_text_selection(
         &mut self,
         widget_id: WidgetId,
@@ -2561,6 +2578,14 @@ impl Backend for MockBackend {
         spec.ensure_property(WidgetProperty::Monospace)?;
         spec.monospace = monospace;
         self.monospace.insert(widget_id, monospace);
+        Ok(())
+    }
+
+    fn set_spell_check(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.spell_check.insert(widget_id, enabled);
         Ok(())
     }
 
@@ -3512,6 +3537,12 @@ impl Backend for MockBackend {
     fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
         self.clipboard = Some(text.to_owned());
         Ok(())
+    }
+
+    fn paste_image_from_clipboard(
+        &mut self,
+    ) -> GuiResult<Option<native_gui_core::widgets::ClipboardImage>> {
+        Ok(self.clipboard_image.clone())
     }
 
     fn clipboard_text(&mut self) -> GuiResult<Option<String>> {

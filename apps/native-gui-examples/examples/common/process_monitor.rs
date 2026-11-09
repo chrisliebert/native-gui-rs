@@ -19,8 +19,9 @@ use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Deadline for worker lifecycle completions (B-506/B-530 lossless contract).
 pub const WORKER_TIMEOUT: Duration = Duration::from_secs(5);
@@ -112,10 +113,21 @@ pub enum RunEnd {
     /// The process exited with this code; `None` means no code was reported
     /// (terminated by a signal on Unix-like platforms).
     Exited(Option<i32>),
-    /// Cancellation was requested and the source was stopped.
-    Cancelled,
+    /// Cancellation was requested; the launched job's whole tree was killed
+    /// and `signaled` processes received a termination request.
+    Cancelled {
+        /// Processes signaled by the cancel's tree kill.
+        signaled: usize,
+    },
+    /// The root child ended because of an explicit Kill / Kill tree action.
+    Killed(KillReport),
     /// The process could not be spawned at all.
     SpawnFailed(String),
+}
+
+impl RunEnd {
+    /// Cancelled with nothing signaled (scripted runs without a tree).
+    pub const CANCELLED: RunEnd = RunEnd::Cancelled { signaled: 0 };
 }
 
 /// A command line the native example can run.
@@ -184,18 +196,1093 @@ pub fn sample_command() -> CommandSpec {
     }
 }
 
+// ============================================================================
+// Process tree of the launched job
+// ============================================================================
+
+/// Pause between the SIGTERM of a Kill tree and the SIGKILL follow-up for
+/// anything that is still alive (Unix only; Windows termination is final).
+pub const KILL_GRACE: Duration = Duration::from_millis(300);
+
+/// How often the worker refreshes the job's process tree while it runs.
+pub const TREE_REFRESH: Duration = Duration::from_millis(500);
+
+/// One process from an OS (or scripted) process-table snapshot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcNode {
+    /// Process id.
+    pub pid: u32,
+    /// Parent process id (0 when unknown).
+    pub ppid: u32,
+    /// Short executable name.
+    pub name: String,
+}
+
+impl ProcNode {
+    /// Creates a node.
+    pub fn new(pid: u32, ppid: u32, name: &str) -> Self {
+        Self {
+            pid,
+            ppid,
+            name: name.to_owned(),
+        }
+    }
+}
+
+/// One displayed row of the job tree: a node plus its indentation depth.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TreeRow {
+    /// Depth below the job root (root = 0).
+    pub depth: usize,
+    /// Process id.
+    pub pid: u32,
+    /// Parent process id.
+    pub ppid: u32,
+    /// Executable name.
+    pub name: String,
+}
+
+impl TreeRow {
+    /// `"  1234  sleep  (ppid 1233)"`, indented two spaces per level.
+    pub fn render(&self) -> String {
+        format!(
+            "{}{}  {}  (ppid {})",
+            "  ".repeat(self.depth),
+            self.pid,
+            self.name,
+            self.ppid
+        )
+    }
+}
+
+/// Builds the pre-order tree rooted at `root` from a flat snapshot. Children
+/// are sorted by PID; a missing root yields an empty tree. Cycles (possible
+/// in a racy snapshot with reused PIDs) are cut by a visited set.
+pub fn build_tree(table: &[ProcNode], root: u32) -> Vec<TreeRow> {
+    let mut rows = Vec::new();
+    let Some(root_node) = table.iter().find(|node| node.pid == root) else {
+        return rows;
+    };
+    let mut visited = std::collections::HashSet::new();
+    let mut stack = vec![(0usize, root_node)];
+    while let Some((depth, node)) = stack.pop() {
+        if !visited.insert(node.pid) {
+            continue;
+        }
+        rows.push(TreeRow {
+            depth,
+            pid: node.pid,
+            ppid: node.ppid,
+            name: node.name.clone(),
+        });
+        let mut children: Vec<&ProcNode> = table
+            .iter()
+            .filter(|child| child.ppid == node.pid && child.pid != node.pid)
+            .collect();
+        children.sort_by_key(|child| std::cmp::Reverse(child.pid));
+        stack.extend(children.into_iter().map(|child| (depth + 1, child)));
+    }
+    rows
+}
+
+/// Keeps a contained job navigable after a parent exits. Reparented members
+/// remain under the launched root; an exited root is a display-only anchor.
+fn anchor_job_members(mut members: Vec<ProcNode>, root: u32) -> Vec<ProcNode> {
+    if members.is_empty() {
+        return members;
+    }
+    let pids: std::collections::HashSet<u32> = members.iter().map(|node| node.pid).collect();
+    for node in &mut members {
+        if node.pid != root && !pids.contains(&node.ppid) {
+            node.ppid = root;
+        }
+    }
+    if !pids.contains(&root) {
+        members.push(ProcNode::new(root, 0, "exited job root"));
+    }
+    members
+}
+
+/// PIDs of `pid` and all its descendants, children before parents (the
+/// order a subtree kill signals them so parents cannot respawn children).
+pub fn subtree_pids(table: &[ProcNode], pid: u32) -> Vec<u32> {
+    build_tree(table, pid)
+        .into_iter()
+        .rev()
+        .map(|row| row.pid)
+        .collect()
+}
+
+/// Result of asking the OS to terminate one process (or the whole job).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SignalOutcome {
+    /// The termination request was delivered.
+    Signaled,
+    /// The OS refused: access denied / not permitted.
+    Denied,
+    /// The process no longer exists.
+    Gone,
+    /// Any other failure.
+    Failed(String),
+}
+
+/// Why a kill was refused before anything was signaled.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KillRefusal {
+    /// PID 0, PID 1, or this monitor itself.
+    Protected(u32),
+    /// The PID is not part of the launched job's tree.
+    NotInJob(u32),
+}
+
+impl KillRefusal {
+    /// Status-line text for the refusal.
+    pub fn message(&self) -> String {
+        match self {
+            KillRefusal::Protected(pid) => format!("refused: PID {pid} is protected"),
+            KillRefusal::NotInJob(pid) => {
+                format!("refused: PID {pid} is not part of the launched job")
+            }
+        }
+    }
+}
+
+/// What one Kill / Kill tree did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KillReport {
+    /// Selected PID.
+    pub target: u32,
+    /// Selected process name.
+    pub name: String,
+    /// `true` for Kill tree (target plus descendants).
+    pub tree: bool,
+    /// How the processes were terminated (`SIGKILL`, `job object`, …).
+    pub method: &'static str,
+    /// Processes that received the termination request.
+    pub signaled: usize,
+    /// Processes the OS refused to terminate (permission).
+    pub denied: usize,
+    /// Processes that were already gone.
+    pub gone: usize,
+    /// Other errors, verbatim.
+    pub errors: Vec<String>,
+}
+
+impl KillReport {
+    fn new(target: u32, name: &str, tree: bool, method: &'static str) -> Self {
+        Self {
+            target,
+            name: name.to_owned(),
+            tree,
+            method,
+            signaled: 0,
+            denied: 0,
+            gone: 0,
+            errors: Vec::new(),
+        }
+    }
+
+    fn tally(&mut self, outcome: SignalOutcome) {
+        match outcome {
+            SignalOutcome::Signaled => self.signaled += 1,
+            SignalOutcome::Denied => self.denied += 1,
+            SignalOutcome::Gone => self.gone += 1,
+            SignalOutcome::Failed(error) => self.errors.push(error),
+        }
+    }
+
+    /// Status-line summary, e.g.
+    /// `killed tree of PID 42 (sh) via SIGTERM→SIGKILL — 3 process(es) signaled`.
+    pub fn summary(&self) -> String {
+        let what = if self.tree {
+            format!("tree of PID {} ({})", self.target, self.name)
+        } else {
+            format!("PID {} ({})", self.target, self.name)
+        };
+        let mut text = if self.signaled == 0 && self.denied > 0 {
+            format!("access denied killing {what}")
+        } else if self.signaled == 0 && self.errors.is_empty() {
+            format!("{what} had already exited")
+        } else if self.signaled == 0 {
+            format!("failed to kill {what}")
+        } else {
+            format!(
+                "killed {what} via {} — {} process(es) signaled",
+                self.method, self.signaled
+            )
+        };
+        if self.denied > 0 && self.signaled > 0 {
+            text.push_str(&format!(", {} access denied", self.denied));
+        }
+        if let Some(error) = self.errors.first() {
+            text.push_str(&format!(", error: {error}"));
+        }
+        text
+    }
+}
+
+/// OS (or scripted) process table plus the termination primitives a job
+/// needs. Implementations: Unix (`/proc` or `ps` + `kill(2)` on the process
+/// group), Windows (Toolhelp32 + `TerminateProcess` / job object), and the
+/// deterministic [`ScriptedTable`].
+pub trait ProcessTable: Send + Sync {
+    /// A flat snapshot of every visible process.
+    fn snapshot(&self) -> Vec<ProcNode>;
+    /// Stable process incarnation used by the delayed escalation. Native
+    /// Unix tables use the process start time, not its mutable executable name.
+    fn identity(&self, pid: u32) -> Option<String> {
+        self.snapshot()
+            .into_iter()
+            .find(|node| node.pid == pid)
+            .map(|node| format!("{}:{}", node.ppid, node.name))
+    }
+    /// Terminates one PID; `graceful` asks for SIGTERM instead of SIGKILL
+    /// where the platform distinguishes them.
+    fn terminate(&self, pid: u32, graceful: bool) -> SignalOutcome;
+    /// Terminates the whole launched job at once (Unix process group or
+    /// Windows job object); `None` when no such handle exists.
+    fn terminate_job(&self, graceful: bool) -> Option<SignalOutcome>;
+    /// `true` when Kill tree sends a graceful signal first and escalates
+    /// after [`KILL_GRACE`].
+    fn escalates(&self) -> bool;
+    /// Human name of the mechanism (`SIGKILL`, `SIGTERM→SIGKILL`, …).
+    fn method(&self, tree: bool) -> &'static str;
+}
+
+/// Job-scoped kill controller shared by the worker and the UI thread.
+///
+/// Every kill is validated against the tree rooted at the launched child, so
+/// the monitor never touches unrelated system processes, PID 0/1, or itself.
+pub struct JobControl {
+    root: u32,
+    table: Box<dyn ProcessTable>,
+    rows: Mutex<Vec<TreeRow>>,
+    root_kill: Mutex<Option<KillReport>>,
+    cancel_signaled: Mutex<Option<usize>>,
+    actions: Mutex<()>,
+}
+
+impl std::fmt::Debug for JobControl {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JobControl")
+            .field("root", &self.root)
+            .finish_non_exhaustive()
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poison| poison.into_inner())
+}
+
+impl JobControl {
+    /// Wraps `table` for the job rooted at `root`.
+    pub fn new(root: u32, table: Box<dyn ProcessTable>) -> Arc<Self> {
+        Arc::new(Self {
+            root,
+            table,
+            rows: Mutex::new(Vec::new()),
+            root_kill: Mutex::new(None),
+            cancel_signaled: Mutex::new(None),
+            actions: Mutex::new(()),
+        })
+    }
+
+    /// PID of the launched child (the job root).
+    pub fn root_pid(&self) -> u32 {
+        self.root
+    }
+
+    /// Re-reads the process table and caches the job tree.
+    pub fn refresh(&self) -> Vec<TreeRow> {
+        let rows = build_tree(&self.table.snapshot(), self.root);
+        *lock(&self.rows) = rows.clone();
+        rows
+    }
+
+    /// The tree from the last [`Self::refresh`].
+    pub fn rows(&self) -> Vec<TreeRow> {
+        lock(&self.rows).clone()
+    }
+
+    /// Row `index` of the last refresh (the list widget's selection).
+    pub fn row_at(&self, index: usize) -> Option<TreeRow> {
+        lock(&self.rows).get(index).cloned()
+    }
+
+    /// Clears the cached tree (the job ended).
+    pub fn clear_rows(&self) {
+        lock(&self.rows).clear();
+    }
+
+    /// The Kill / Kill tree that took the job root down, if any.
+    pub fn root_kill(&self) -> Option<KillReport> {
+        let _action = lock(&self.actions);
+        lock(&self.root_kill).clone()
+    }
+
+    /// Validates `pid` against the job tree; returns a fresh snapshot and
+    /// the target's row.
+    fn check_target(&self, pid: u32) -> Result<(Vec<ProcNode>, TreeRow), KillRefusal> {
+        if pid == 0 || pid == 1 || pid == std::process::id() {
+            return Err(KillRefusal::Protected(pid));
+        }
+        let table = self.table.snapshot();
+        let row = build_tree(&table, self.root)
+            .into_iter()
+            .find(|row| row.pid == pid)
+            .ok_or(KillRefusal::NotInJob(pid))?;
+        Ok((table, row))
+    }
+
+    fn record(&self, report: &KillReport) {
+        if report.target == self.root && report.signaled > 0 {
+            *lock(&self.root_kill) = Some(report.clone());
+        }
+    }
+
+    /// Kills exactly `pid` (immediately: SIGKILL / `TerminateProcess`).
+    pub fn kill(&self, pid: u32) -> Result<KillReport, KillRefusal> {
+        let _action = lock(&self.actions);
+        let (_, row) = self.check_target(pid)?;
+        let mut report = KillReport::new(pid, &row.name, false, self.table.method(false));
+        report.tally(self.table.terminate(pid, false));
+        self.record(&report);
+        Ok(report)
+    }
+
+    /// Kills `pid` and every descendant. For the job root this also signals
+    /// the whole process group / job object, which catches descendants that
+    /// were reparented away from the visible tree.
+    pub fn kill_tree(self: &Arc<Self>, pid: u32) -> Result<KillReport, KillRefusal> {
+        let _action = lock(&self.actions);
+        let (table, row) = self.check_target(pid)?;
+        Ok(self.signal_tree(&table, pid, &row.name))
+    }
+
+    fn signal_tree(self: &Arc<Self>, table: &[ProcNode], pid: u32, name: &str) -> KillReport {
+        let graceful = self.table.escalates();
+        let mut report = KillReport::new(pid, name, true, self.table.method(true));
+        let members: Vec<(u32, Option<String>)> = build_tree(table, pid)
+            .into_iter()
+            .rev()
+            .filter_map(|row| {
+                let identity = self.table.identity(row.pid);
+                // The exited-root anchor is not an actual process and must
+                // not inflate the number of signaled members.
+                if row.pid == self.root && row.name == "exited job root" && identity.is_none() {
+                    None
+                } else {
+                    Some((row.pid, identity))
+                }
+            })
+            .collect();
+        let job = if pid == self.root {
+            self.table.terminate_job(graceful)
+        } else {
+            None
+        };
+        for (member, _) in &members {
+            report.tally(self.table.terminate(*member, graceful));
+        }
+        if let Some(SignalOutcome::Failed(error)) = &job {
+            report.errors.push(error.clone());
+        }
+        if job == Some(SignalOutcome::Signaled) {
+            // The group/job signal reached every member atomically, even ones
+            // the per-PID pass then found already gone.
+            report.signaled = report.signaled.max(members.len() - report.denied);
+            report.gone = 0;
+        }
+        self.record(&report);
+        if graceful {
+            let control = Arc::clone(self);
+            let whole_job = pid == self.root;
+            thread::spawn(move || {
+                thread::sleep(KILL_GRACE);
+                if whole_job {
+                    let _ = control.table.terminate_job(false);
+                }
+                for (member, identity) in members {
+                    // A PID and executable name can both be recycled. Only
+                    // escalate an unchanged process incarnation; the native
+                    // termination primitive also rechecks job containment.
+                    if identity.is_some() && control.table.identity(member) == identity {
+                        let _ = control.table.terminate(member, false);
+                    }
+                }
+            });
+        }
+        report
+    }
+
+    /// Cancel path: kills the whole job tree once and memoizes how many
+    /// processes were signaled, so the UI and the worker can both call it.
+    pub fn cancel_job(self: &Arc<Self>) -> usize {
+        let mut cancelled = lock(&self.cancel_signaled);
+        if let Some(count) = *cancelled {
+            return count;
+        }
+        let _action = lock(&self.actions);
+        let table = self.table.snapshot();
+        let count = if table.iter().any(|node| node.pid == self.root) {
+            let report = self.signal_tree(&table, self.root, "");
+            // A cancel is not a Kill: keep it out of `root_kill`.
+            *lock(&self.root_kill) = None;
+            report.signaled
+        } else {
+            // The root already exited; still sweep its process group / job.
+            match self.table.terminate_job(false) {
+                Some(SignalOutcome::Signaled) => 1,
+                _ => 0,
+            }
+        };
+        *cancelled = Some(count);
+        count
+    }
+
+    /// `true` once [`Self::cancel_job`] ran.
+    pub fn is_cancelled(&self) -> bool {
+        lock(&self.cancel_signaled).is_some()
+    }
+}
+
+/// Deterministic process table for tests and the headless walkthrough: kills
+/// remove nodes, `deny` marks PIDs whose termination fails with access denied.
+pub struct ScriptedTable {
+    root: u32,
+    nodes: Mutex<Vec<ProcNode>>,
+    deny: Vec<u32>,
+}
+
+impl ScriptedTable {
+    /// A table holding `nodes`; the first node is the job root.
+    pub fn new(nodes: Vec<ProcNode>, deny: Vec<u32>) -> Self {
+        Self {
+            root: nodes.first().map_or(0, |node| node.pid),
+            nodes: Mutex::new(nodes),
+            deny,
+        }
+    }
+}
+
+impl ProcessTable for ScriptedTable {
+    fn snapshot(&self) -> Vec<ProcNode> {
+        lock(&self.nodes).clone()
+    }
+
+    fn terminate(&self, pid: u32, _graceful: bool) -> SignalOutcome {
+        if self.deny.contains(&pid) {
+            return SignalOutcome::Denied;
+        }
+        let mut nodes = lock(&self.nodes);
+        let before = nodes.len();
+        nodes.retain(|node| node.pid != pid);
+        if nodes.len() < before {
+            SignalOutcome::Signaled
+        } else {
+            SignalOutcome::Gone
+        }
+    }
+
+    fn terminate_job(&self, _graceful: bool) -> Option<SignalOutcome> {
+        let mut nodes = lock(&self.nodes);
+        let job = subtree_pids(&nodes, self.root);
+        let deny = &self.deny;
+        let before = nodes.len();
+        nodes.retain(|node| !job.contains(&node.pid) || deny.contains(&node.pid));
+        Some(if nodes.len() < before {
+            SignalOutcome::Signaled
+        } else if job.iter().any(|pid| deny.contains(pid)) {
+            SignalOutcome::Denied
+        } else {
+            SignalOutcome::Gone
+        })
+    }
+
+    fn escalates(&self) -> bool {
+        false
+    }
+
+    fn method(&self, _tree: bool) -> &'static str {
+        "scripted kill"
+    }
+}
+
+/// The scripted multi-process job the walkthroughs kill: a shell running a
+/// build with two compiler children plus a log tail.
+pub fn scripted_job_tree() -> Vec<ProcNode> {
+    vec![
+        ProcNode::new(4100, 4000, "sh"),
+        ProcNode::new(4101, 4100, "cargo"),
+        ProcNode::new(4102, 4101, "rustc"),
+        ProcNode::new(4103, 4101, "rustc"),
+        ProcNode::new(4104, 4100, "tail"),
+    ]
+}
+
+#[cfg(unix)]
+mod unix_sys {
+    use super::{ProcNode, ProcessTable, SignalOutcome};
+
+    extern "C" {
+        // libc `kill(2)`; std already links libc on every Unix target.
+        fn kill(pid: i32, sig: i32) -> i32;
+        fn getpgid(pid: i32) -> i32;
+    }
+
+    const SIGKILL: i32 = 9;
+    const SIGTERM: i32 = 15;
+    const EPERM: i32 = 1;
+    const ESRCH: i32 = 3;
+
+    fn send(pid: i32, sig: i32) -> SignalOutcome {
+        // SAFETY: `kill` takes plain integers and has no memory-safety
+        // preconditions; callers never pass 0 or -1 (which would target our
+        // own group or every process): `pid` is a validated job PID (> 1) or
+        // the negated PGID of the job (< -1).
+        let rc = unsafe { kill(pid, sig) };
+        if rc == 0 {
+            return SignalOutcome::Signaled;
+        }
+        let error = std::io::Error::last_os_error();
+        match error.raw_os_error() {
+            Some(EPERM) => SignalOutcome::Denied,
+            Some(ESRCH) => SignalOutcome::Gone,
+            _ => SignalOutcome::Failed(error.to_string()),
+        }
+    }
+
+    /// Unix table: the child leads its own process group (`process_group(0)`
+    /// at spawn), so `pgid == root pid`.
+    pub struct UnixTable {
+        pub pgid: i32,
+    }
+
+    impl ProcessTable for UnixTable {
+        fn snapshot(&self) -> Vec<ProcNode> {
+            let members = snapshot()
+                .into_iter()
+                .filter(|node| {
+                    // SAFETY: getpgid accepts a positive PID. The child was
+                    // created as leader of this private process group.
+                    i32::try_from(node.pid)
+                        .ok()
+                        .is_some_and(|pid| pid > 1 && unsafe { getpgid(pid) } == self.pgid)
+                })
+                .collect();
+            super::anchor_job_members(members, self.pgid as u32)
+        }
+
+        fn identity(&self, pid: u32) -> Option<String> {
+            #[cfg(target_os = "linux")]
+            {
+                let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+                // The suffix starts at field 3 (state); starttime is field 22.
+                stat.get(stat.rfind(')')? + 1..)?
+                    .split_whitespace()
+                    .nth(19)
+                    .map(str::to_owned)
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                let output = std::process::Command::new("ps")
+                    .args(["-p", &pid.to_string(), "-o", "lstart="])
+                    .output()
+                    .ok()?;
+                let started = String::from_utf8(output.stdout).ok()?.trim().to_owned();
+                (!started.is_empty()).then_some(started)
+            }
+        }
+
+        fn terminate(&self, pid: u32, graceful: bool) -> SignalOutcome {
+            match i32::try_from(pid) {
+                Ok(pid) if pid > 1 => {
+                    // Revalidate containment immediately before signaling. A stale
+                    // tree row must never authorize a PID outside this job.
+                    // SAFETY: getpgid accepts a plain positive PID.
+                    let group = unsafe { getpgid(pid) };
+                    if group == -1 {
+                        return SignalOutcome::Gone;
+                    }
+                    if group != self.pgid {
+                        return SignalOutcome::Failed(format!(
+                            "PID {pid} left the launched process group"
+                        ));
+                    }
+                    send(pid, if graceful { SIGTERM } else { SIGKILL })
+                }
+                _ => SignalOutcome::Failed(format!("refusing to signal PID {pid}")),
+            }
+        }
+
+        fn terminate_job(&self, graceful: bool) -> Option<SignalOutcome> {
+            if self.pgid <= 1 {
+                return None;
+            }
+            Some(send(-self.pgid, if graceful { SIGTERM } else { SIGKILL }))
+        }
+
+        fn escalates(&self) -> bool {
+            true
+        }
+
+        fn method(&self, tree: bool) -> &'static str {
+            if tree {
+                "SIGTERM→SIGKILL"
+            } else {
+                "SIGKILL"
+            }
+        }
+    }
+
+    /// Parses one `/proc/<pid>/stat` line: `pid (comm) state ppid …`. The
+    /// command may itself contain spaces or parentheses, so split at the
+    /// last `)`.
+    pub fn parse_stat(line: &str) -> Option<ProcNode> {
+        let open = line.find('(')?;
+        let close = line.rfind(')')?;
+        let pid = line[..open].trim().parse().ok()?;
+        let name = line.get(open + 1..close)?.to_owned();
+        let mut rest = line.get(close + 1..)?.split_whitespace();
+        let _state = rest.next()?;
+        let ppid = rest.next()?.parse().ok()?;
+        Some(ProcNode { pid, ppid, name })
+    }
+
+    /// Parses `ps -A -o pid=,ppid=,comm=` output.
+    pub fn parse_ps(text: &str) -> Vec<ProcNode> {
+        text.lines()
+            .filter_map(|line| {
+                let mut parts = line.split_whitespace();
+                let pid = parts.next()?.parse().ok()?;
+                let ppid = parts.next()?.parse().ok()?;
+                let comm = parts.collect::<Vec<_>>().join(" ");
+                let name = comm.rsplit('/').next().unwrap_or(&comm).to_owned();
+                Some(ProcNode { pid, ppid, name })
+            })
+            .collect()
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn snapshot() -> Vec<ProcNode> {
+        let Ok(entries) = std::fs::read_dir("/proc") else {
+            return Vec::new();
+        };
+        entries
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .bytes()
+                    .all(|b| b.is_ascii_digit())
+            })
+            .filter_map(|entry| std::fs::read_to_string(entry.path().join("stat")).ok())
+            .filter(|line| {
+                !line
+                    .rsplit(')')
+                    .next()
+                    .unwrap_or("")
+                    .trim_start()
+                    .starts_with('Z')
+            })
+            .filter_map(|line| parse_stat(&line))
+            .collect()
+    }
+
+    /// macOS / BSD: no `/proc`, so ask the base-system `ps` (no new crates,
+    /// no private libproc bindings).
+    #[cfg(not(target_os = "linux"))]
+    pub fn snapshot() -> Vec<ProcNode> {
+        std::process::Command::new("ps")
+            .args(["-A", "-o", "pid=,ppid=,stat=,comm="])
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .output()
+            .map(|output| {
+                String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .filter_map(|line| {
+                        let mut fields = line.split_whitespace();
+                        let pid = fields.next()?.parse().ok()?;
+                        let ppid = fields.next()?.parse().ok()?;
+                        if fields.next()?.starts_with('Z') {
+                            return None;
+                        }
+                        let comm = fields.collect::<Vec<_>>().join(" ");
+                        let name = comm.rsplit('/').next().unwrap_or(&comm).to_owned();
+                        Some(ProcNode { pid, ppid, name })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+}
+
+#[cfg(windows)]
+mod win_sys {
+    use super::{ProcNode, ProcessTable, SignalOutcome};
+    use std::ffi::c_void;
+
+    type Handle = *mut c_void;
+
+    const TH32CS_SNAPPROCESS: u32 = 0x2;
+    const TH32CS_SNAPTHREAD: u32 = 0x4;
+    const PROCESS_TERMINATE: u32 = 0x0001;
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+    const THREAD_SUSPEND_RESUME: u32 = 0x0002;
+    const ERROR_ACCESS_DENIED: i32 = 5;
+    const ERROR_INVALID_PARAMETER: i32 = 87;
+    /// `CreateProcess` flag: start the primary thread suspended.
+    pub const CREATE_SUSPENDED: u32 = 0x0000_0004;
+
+    fn invalid(handle: Handle) -> bool {
+        handle.is_null() || handle as isize == -1
+    }
+
+    #[repr(C)]
+    struct ProcessEntry32W {
+        dw_size: u32,
+        cnt_usage: u32,
+        th32_process_id: u32,
+        th32_default_heap_id: usize,
+        th32_module_id: u32,
+        cnt_threads: u32,
+        th32_parent_process_id: u32,
+        pc_pri_class_base: i32,
+        dw_flags: u32,
+        sz_exe_file: [u16; 260],
+    }
+
+    #[repr(C)]
+    struct ThreadEntry32 {
+        dw_size: u32,
+        cnt_usage: u32,
+        th32_thread_id: u32,
+        th32_owner_process_id: u32,
+        tp_base_pri: i32,
+        tp_delta_pri: i32,
+        dw_flags: u32,
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateJobObjectW(attributes: *const c_void, name: *const u16) -> Handle;
+        fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
+        fn TerminateJobObject(job: Handle, exit_code: u32) -> i32;
+        fn IsProcessInJob(process: Handle, job: Handle, result: *mut i32) -> i32;
+        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
+        fn TerminateProcess(process: Handle, exit_code: u32) -> i32;
+        fn CloseHandle(handle: Handle) -> i32;
+        fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> Handle;
+        fn Process32FirstW(snapshot: Handle, entry: *mut ProcessEntry32W) -> i32;
+        fn Process32NextW(snapshot: Handle, entry: *mut ProcessEntry32W) -> i32;
+        fn Thread32First(snapshot: Handle, entry: *mut ThreadEntry32) -> i32;
+        fn Thread32Next(snapshot: Handle, entry: *mut ThreadEntry32) -> i32;
+        fn OpenThread(access: u32, inherit: i32, tid: u32) -> Handle;
+        fn ResumeThread(thread: Handle) -> u32;
+    }
+
+    /// Owned job-object handle.
+    pub struct Job(Handle);
+
+    // SAFETY: a job-object HANDLE is a kernel handle usable from any thread;
+    // the wrapper only passes it to thread-safe Win32 calls and closes it once
+    // in Drop.
+    unsafe impl Send for Job {}
+    // SAFETY: see `Send`; no interior state besides the immutable handle.
+    unsafe impl Sync for Job {}
+
+    impl Drop for Job {
+        fn drop(&mut self) {
+            // SAFETY: `self.0` is a valid handle owned by this wrapper and
+            // closed exactly once here. KILL_ON_JOB_CLOSE is not set, so
+            // closing does not terminate anything.
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
+    }
+
+    /// Creates a job and assigns the (suspended) child to it.
+    pub fn assign_new_job(process: Handle) -> Option<Job> {
+        // SAFETY: null attributes and name are documented as valid
+        // (default security, anonymous job).
+        let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+        if invalid(job) {
+            return None;
+        }
+        let job = Job(job);
+        // SAFETY: both handles are valid: `job` was just created and
+        // `process` is the live `std::process::Child` handle.
+        let ok = unsafe { AssignProcessToJobObject(job.0, process) };
+        (ok != 0).then_some(job)
+    }
+
+    /// Resumes every thread of `pid` (the child was created suspended).
+    pub fn resume_process(pid: u32) -> std::io::Result<()> {
+        // SAFETY: plain flags; the returned handle is checked and closed.
+        let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) };
+        if invalid(snapshot) {
+            return Err(std::io::Error::last_os_error());
+        }
+        let mut resumed = 0;
+        // SAFETY: ThreadEntry32 is plain-old-data; all-zero is a valid value.
+        let mut entry: ThreadEntry32 = unsafe { std::mem::zeroed() };
+        entry.dw_size = std::mem::size_of::<ThreadEntry32>() as u32;
+        // SAFETY: `snapshot` is valid and `entry` is a correctly sized,
+        // writable THREADENTRY32 with `dwSize` set.
+        let mut more = unsafe { Thread32First(snapshot, &mut entry) } != 0;
+        while more {
+            if entry.th32_owner_process_id == pid {
+                // SAFETY: plain arguments; the handle is checked and closed.
+                let thread = unsafe { OpenThread(THREAD_SUSPEND_RESUME, 0, entry.th32_thread_id) };
+                if !invalid(thread) {
+                    // SAFETY: `thread` is a valid handle with
+                    // THREAD_SUSPEND_RESUME access; closed right after.
+                    let previous = unsafe { ResumeThread(thread) };
+                    unsafe {
+                        CloseHandle(thread);
+                    }
+                    if previous != u32::MAX {
+                        resumed += 1;
+                    }
+                }
+            }
+            // SAFETY: same snapshot/entry invariants as Thread32First.
+            more = unsafe { Thread32Next(snapshot, &mut entry) } != 0;
+        }
+        // SAFETY: `snapshot` is valid and closed once.
+        unsafe {
+            CloseHandle(snapshot);
+        }
+        if resumed == 0 {
+            Err(std::io::Error::other(
+                "no thread of the child could be resumed",
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Toolhelp32 process snapshot.
+    pub fn snapshot() -> Vec<ProcNode> {
+        let mut nodes = Vec::new();
+        // SAFETY: plain flags; the returned handle is checked and closed.
+        let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+        if invalid(snapshot) {
+            return nodes;
+        }
+        // SAFETY: ProcessEntry32W is plain-old-data; all-zero is valid.
+        let mut entry: ProcessEntry32W = unsafe { std::mem::zeroed() };
+        entry.dw_size = std::mem::size_of::<ProcessEntry32W>() as u32;
+        // SAFETY: `snapshot` is valid and `entry` is a correctly sized,
+        // writable PROCESSENTRY32W with `dwSize` set.
+        let mut more = unsafe { Process32FirstW(snapshot, &mut entry) } != 0;
+        while more {
+            let len = entry
+                .sz_exe_file
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(entry.sz_exe_file.len());
+            nodes.push(ProcNode {
+                pid: entry.th32_process_id,
+                ppid: entry.th32_parent_process_id,
+                name: String::from_utf16_lossy(&entry.sz_exe_file[..len]),
+            });
+            // SAFETY: same snapshot/entry invariants as Process32FirstW.
+            more = unsafe { Process32NextW(snapshot, &mut entry) } != 0;
+        }
+        // SAFETY: `snapshot` is valid and closed once.
+        unsafe {
+            CloseHandle(snapshot);
+        }
+        nodes
+    }
+
+    /// Windows table: Toolhelp32 tree + `TerminateProcess`, with the job
+    /// object as the whole-tree fast path.
+    pub struct WinTable {
+        pub root: u32,
+        pub job: Option<Job>,
+    }
+
+    impl ProcessTable for WinTable {
+        fn snapshot(&self) -> Vec<ProcNode> {
+            let Some(job) = &self.job else {
+                return Vec::new();
+            };
+            let members = snapshot()
+                .into_iter()
+                .filter(|node| {
+                    // Query a handle, not a parent-PID heuristic: members remain
+                    // in this job object even when their original parent exits.
+                    let process =
+                        unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, node.pid) };
+                    if invalid(process) {
+                        return false;
+                    }
+                    let mut in_job = 0;
+                    let ok = unsafe { IsProcessInJob(process, job.0, &mut in_job) };
+                    unsafe {
+                        CloseHandle(process);
+                    }
+                    ok != 0 && in_job != 0
+                })
+                .collect();
+            super::anchor_job_members(members, self.root)
+        }
+
+        fn terminate(&self, pid: u32, _graceful: bool) -> SignalOutcome {
+            // SAFETY: plain arguments; the handle is checked and closed.
+            let process = unsafe {
+                OpenProcess(
+                    PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION,
+                    0,
+                    pid,
+                )
+            };
+            if invalid(process) {
+                let error = std::io::Error::last_os_error();
+                return match error.raw_os_error() {
+                    Some(ERROR_ACCESS_DENIED) => SignalOutcome::Denied,
+                    Some(ERROR_INVALID_PARAMETER) => SignalOutcome::Gone,
+                    _ => SignalOutcome::Failed(error.to_string()),
+                };
+            }
+            if let Some(job) = &self.job {
+                let mut in_job = 0i32;
+                // SAFETY: both handles are valid; `in_job` is a writable BOOL.
+                let ok = unsafe { IsProcessInJob(process, job.0, &mut in_job) };
+                if ok == 0 || in_job == 0 {
+                    // A Toolhelp parent PID can be stale (recycled PIDs):
+                    // never terminate something outside our job.
+                    // SAFETY: valid handle, closed once.
+                    unsafe {
+                        CloseHandle(process);
+                    }
+                    return SignalOutcome::Failed(format!(
+                        "PID {pid} is not in the job object (recycled PID?)"
+                    ));
+                }
+            }
+            // SAFETY: `process` is valid with PROCESS_TERMINATE access.
+            let ok = unsafe { TerminateProcess(process, 1) };
+            let outcome = if ok != 0 {
+                SignalOutcome::Signaled
+            } else {
+                let error = std::io::Error::last_os_error();
+                match error.raw_os_error() {
+                    Some(ERROR_ACCESS_DENIED) => SignalOutcome::Denied,
+                    _ => SignalOutcome::Failed(error.to_string()),
+                }
+            };
+            // SAFETY: valid handle, closed once.
+            unsafe {
+                CloseHandle(process);
+            }
+            outcome
+        }
+
+        fn terminate_job(&self, _graceful: bool) -> Option<SignalOutcome> {
+            let job = self.job.as_ref()?;
+            // SAFETY: `job.0` is a valid job handle owned by `Job`.
+            let ok = unsafe { TerminateJobObject(job.0, 1) };
+            Some(if ok != 0 {
+                SignalOutcome::Signaled
+            } else {
+                SignalOutcome::Failed(std::io::Error::last_os_error().to_string())
+            })
+        }
+
+        fn escalates(&self) -> bool {
+            false
+        }
+
+        fn method(&self, tree: bool) -> &'static str {
+            if tree && self.job.is_some() {
+                "job object + TerminateProcess"
+            } else {
+                "TerminateProcess"
+            }
+        }
+    }
+}
+
+/// Spawns `spec` so its whole tree can be killed later: a new process group
+/// on Unix, a job object (assigned while suspended) on Windows.
+fn spawn_job_child(spec: &CommandSpec) -> std::io::Result<(Child, Box<dyn ProcessTable>)> {
+    let mut command = Command::new(&spec.program);
+    command
+        .args(&spec.args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+        let child = command.spawn()?;
+        let pgid = i32::try_from(child.id()).unwrap_or(0);
+        Ok((child, Box::new(unix_sys::UnixTable { pgid })))
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(win_sys::CREATE_SUSPENDED);
+        let mut child = command.spawn()?;
+        let Some(job) = win_sys::assign_new_job(child.as_raw_handle()) else {
+            // Fail closed: never run an uncontained child when assignment
+            // fails (for example under a restrictive parent job).
+            let error = std::io::Error::last_os_error();
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(error);
+        };
+        if let Err(error) = win_sys::resume_process(child.id()) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(error);
+        }
+        let root = child.id();
+        Ok((
+            child,
+            Box::new(win_sys::WinTable {
+                root,
+                job: Some(job),
+            }),
+        ))
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let child = command.spawn()?;
+        Ok((child, Box::new(ScriptedTable::new(Vec::new(), Vec::new()))))
+    }
+}
+
+// ============================================================================
+// Process sources
+// ============================================================================
+
 /// A running process (real child or scripted double) that yields output lines.
 pub trait ProcessSource: Send {
     /// Waits up to `timeout` for the next line, end, or quiet period.
     fn next_line(&mut self, timeout: Duration) -> NextLine;
 
-    /// Stops the source (kills a real child and reaps it). Safe to call once
-    /// after cancellation; later polls report [`NextLine::Ended`].
+    /// Stops the source: kills the launched job's whole tree and reaps the
+    /// child. Safe to call once after cancellation; later polls report
+    /// [`NextLine::Ended`].
     fn stop(&mut self);
 
     /// The final exit code; call after [`NextLine::Ended`]. `None` means the
     /// platform reported no code.
     fn exit_code(&mut self) -> Option<i32>;
+
+    /// The job's kill controller, when the source has a process tree.
+    fn control(&self) -> Option<Arc<JobControl>> {
+        None
+    }
 }
 
 /// Reads a pipe on its own thread, forwarding whole lines to the worker.
@@ -216,8 +1303,13 @@ fn pump<R: Read + Send + 'static>(reader: R, stream: StreamKind, sender: Sender<
 /// a chatty stream can never deadlock the other one.
 struct RealProcess {
     child: Child,
+    control: Arc<JobControl>,
     lines: Receiver<OutputLine>,
     readers: Vec<JoinHandle<()>>,
+    /// Set once the root child exited while descendants may still hold the
+    /// pipes open (e.g. only the shell was killed).
+    root_exited: bool,
+    disconnected: bool,
     ended: bool,
 }
 
@@ -226,17 +1318,35 @@ impl ProcessSource for RealProcess {
         if self.ended {
             return NextLine::Ended;
         }
-        match self.lines.recv_timeout(timeout) {
+        if matches!(self.child.try_wait(), Ok(Some(_))) {
+            self.root_exited = true;
+        }
+        let received = if self.disconnected {
+            // recv_timeout returns immediately after disconnection.
+            thread::sleep(timeout);
+            Err(RecvTimeoutError::Disconnected)
+        } else {
+            self.lines.recv_timeout(timeout)
+        };
+        match received {
             Ok(line) => NextLine::Line(line),
-            Err(RecvTimeoutError::Timeout) => NextLine::Timeout,
-            Err(RecvTimeoutError::Disconnected) => {
-                self.ended = true;
-                NextLine::Ended
+            Err(error) => {
+                self.disconnected |= error == RecvTimeoutError::Disconnected;
+                // A shell can exit before its children (or close its pipes
+                // while still running). Keep the launched job controllable
+                // until every contained member has exited.
+                if self.root_exited && self.control.refresh().is_empty() {
+                    self.ended = true;
+                    NextLine::Ended
+                } else {
+                    NextLine::Timeout
+                }
             }
         }
     }
 
     fn stop(&mut self) {
+        self.control.cancel_job();
         let _ = self.child.kill();
         let _ = self.child.wait();
         self.ended = true;
@@ -245,21 +1355,28 @@ impl ProcessSource for RealProcess {
     fn exit_code(&mut self) -> Option<i32> {
         self.ended = true;
         let status = self.child.wait().ok();
-        for reader in self.readers.drain(..) {
-            let _ = reader.join();
+        if self.disconnected {
+            for reader in self.readers.drain(..) {
+                let _ = reader.join();
+            }
+        } else {
+            // A surviving descendant still owns the pipe; detach the readers
+            // instead of blocking on them.
+            self.readers.clear();
         }
         status.and_then(|status| status.code())
     }
+
+    fn control(&self) -> Option<Arc<JobControl>> {
+        Some(Arc::clone(&self.control))
+    }
 }
 
-/// Spawns a real child for `spec` with piped, non-blocking-free stdout/stderr.
+/// Spawns a real child for `spec` with piped stdout/stderr, in its own
+/// process group (Unix) or job object (Windows).
 pub fn spawn_process(spec: &CommandSpec) -> std::io::Result<Box<dyn ProcessSource>> {
-    let mut child = Command::new(&spec.program)
-        .args(&spec.args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
+    let (mut child, table) = spawn_job_child(spec)?;
+    let control = JobControl::new(child.id(), table);
     let (sender, lines) = mpsc::channel();
     let mut readers = Vec::new();
     if let Some(stdout) = child.stdout.take() {
@@ -277,8 +1394,11 @@ pub fn spawn_process(spec: &CommandSpec) -> std::io::Result<Box<dyn ProcessSourc
     drop(sender);
     Ok(Box::new(RealProcess {
         child,
+        control,
         lines,
         readers,
+        root_exited: false,
+        disconnected: false,
         ended: false,
     }))
 }
@@ -286,10 +1406,15 @@ pub fn spawn_process(spec: &CommandSpec) -> std::io::Result<Box<dyn ProcessSourc
 /// Deterministic double: replays scripted lines without any child process.
 ///
 /// A script that ends without [`ScriptedStep::Exit`] reports exit code 0.
+/// With a scripted tree ([`ProcessPlan::ScriptedTree`]) the run also ends
+/// (no exit code) as soon as the root node is killed.
 pub struct ScriptedProcess {
     steps: VecDeque<ScriptedStep>,
     ended: bool,
     code: Option<i32>,
+    killed: bool,
+    waiting_until: Option<Instant>,
+    control: Option<Arc<JobControl>>,
 }
 
 impl ScriptedProcess {
@@ -299,14 +1424,53 @@ impl ScriptedProcess {
             steps: steps.into(),
             ended: false,
             code: None,
+            killed: false,
+            waiting_until: None,
+            control: None,
         }
+    }
+
+    /// Creates a double with a fake process tree (first node = job root).
+    pub fn with_tree(steps: Vec<ScriptedStep>, tree: Vec<ProcNode>, deny: Vec<u32>) -> Self {
+        let root = tree.first().map_or(0, |node| node.pid);
+        let mut process = Self::new(steps);
+        process.control = Some(JobControl::new(
+            root,
+            Box::new(ScriptedTable::new(tree, deny)),
+        ));
+        process
+    }
+
+    fn root_dead(&self) -> bool {
+        self.control.as_ref().is_some_and(|control| {
+            !control
+                .table
+                .snapshot()
+                .iter()
+                .any(|node| node.pid == control.root)
+        })
     }
 }
 
 impl ProcessSource for ScriptedProcess {
-    fn next_line(&mut self, _timeout: Duration) -> NextLine {
+    fn next_line(&mut self, timeout: Duration) -> NextLine {
         if self.ended {
             return NextLine::Ended;
+        }
+        if self.root_dead() {
+            self.killed = true;
+            self.ended = true;
+            return NextLine::Ended;
+        }
+        if let Some(until) = self.waiting_until {
+            let now = Instant::now();
+            if now < until {
+                thread::sleep((until - now).min(timeout));
+                if Instant::now() < until {
+                    return NextLine::Timeout;
+                }
+            }
+            self.waiting_until = None;
         }
         while let Some(step) = self.steps.pop_front() {
             match step {
@@ -315,7 +1479,10 @@ impl ProcessSource for ScriptedProcess {
                 }
                 ScriptedStep::Wait(delay) => {
                     if !delay.is_zero() {
-                        thread::sleep(delay);
+                        // Interruptible wait: poll in `timeout` slices so a
+                        // cancel or kill is observed promptly.
+                        self.waiting_until = Some(Instant::now() + delay);
+                        return self.next_line(timeout);
                     }
                 }
                 ScriptedStep::Exit(code) => {
@@ -330,12 +1497,23 @@ impl ProcessSource for ScriptedProcess {
     }
 
     fn stop(&mut self) {
+        if let Some(control) = &self.control {
+            control.cancel_job();
+        }
         self.ended = true;
     }
 
     fn exit_code(&mut self) -> Option<i32> {
         self.ended = true;
-        Some(self.code.unwrap_or(0))
+        if self.killed {
+            None
+        } else {
+            Some(self.code.unwrap_or(0))
+        }
+    }
+
+    fn control(&self) -> Option<Arc<JobControl>> {
+        self.control.clone()
     }
 }
 
@@ -346,13 +1524,26 @@ pub enum ProcessPlan {
     Real(CommandSpec),
     /// A deterministic scripted run (headless walkthroughs and tests).
     Scripted(Vec<ScriptedStep>),
+    /// A scripted run with a fake multi-process tree that can be killed.
+    ScriptedTree {
+        /// Output steps.
+        steps: Vec<ScriptedStep>,
+        /// Fake process table; the first node is the job root.
+        tree: Vec<ProcNode>,
+        /// PIDs whose termination fails with access denied.
+        deny: Vec<u32>,
+    },
 }
 
 impl ProcessPlan {
-    fn spawn(&self) -> std::io::Result<Box<dyn ProcessSource>> {
+    /// Spawns the plan's source.
+    pub fn spawn(&self) -> std::io::Result<Box<dyn ProcessSource>> {
         match self {
             ProcessPlan::Real(spec) => spawn_process(spec),
             ProcessPlan::Scripted(steps) => Ok(Box::new(ScriptedProcess::new(steps.clone()))),
+            ProcessPlan::ScriptedTree { steps, tree, deny } => Ok(Box::new(
+                ScriptedProcess::with_tree(steps.clone(), tree.clone(), deny.clone()),
+            )),
         }
     }
 }
@@ -364,6 +1555,8 @@ pub struct ProcessTargets {
     pub status: WidgetId,
     /// Log widget: the capped tail of the captured output.
     pub log: WidgetId,
+    /// Optional list widget showing the live job tree.
+    pub tree: Option<WidgetId>,
 }
 
 /// Status line shown while the process runs.
@@ -377,26 +1570,45 @@ pub fn final_line(end: &RunEnd, lines: usize) -> String {
         RunEnd::Exited(Some(0)) => format!("exited 0 — {lines} line(s)"),
         RunEnd::Exited(Some(code)) => format!("exited {code} (failed) — {lines} line(s)"),
         RunEnd::Exited(None) => format!("terminated by signal — {lines} line(s)"),
-        RunEnd::Cancelled => format!("cancelled — {lines} line(s)"),
+        RunEnd::Cancelled { signaled: 0 } => format!("cancelled — {lines} line(s)"),
+        RunEnd::Cancelled { signaled } => {
+            format!("cancelled — {lines} line(s), {signaled} process(es) signaled")
+        }
+        RunEnd::Killed(report) => format!("{} — {lines} line(s)", report.summary()),
         RunEnd::SpawnFailed(message) => format!("spawn failed: {message}"),
+    }
+}
+
+fn post_tree(proxy: &UiProxy, targets: ProcessTargets, rows: &[TreeRow]) {
+    if let Some(tree) = targets.tree {
+        let _ = proxy.set_data_list_items(tree, rows.iter().map(TreeRow::render));
     }
 }
 
 /// Runs `plan` to completion on the calling thread, posting capped log text
 /// and the status line through `proxy`; returns how it ended.
 ///
-/// Cancellation is cooperative: the token is checked every [`CANCEL_POLL`]
-/// while output is quiet; on cancel the source is stopped and the outcome is
-/// [`RunEnd::Cancelled`]. Intermediate posts are dropped when the queue is
-/// full, and the run stops quietly once the UI is gone
-/// ([`TaskSendError::Closed`]).
+/// Cancellation kills the launched job's whole tree (process group / job
+/// object) as soon as the token is observed, every [`CANCEL_POLL`] at the
+/// latest; the outcome is [`RunEnd::Cancelled`]. Intermediate posts are
+/// dropped when the queue is full, and the run stops quietly once the UI is
+/// gone ([`TaskSendError::Closed`]).
 pub fn run_process(
     proxy: &UiProxy,
     token: &TaskToken,
     targets: ProcessTargets,
     plan: &ProcessPlan,
 ) -> RunEnd {
-    let mut source = match plan.spawn() {
+    run_source(proxy, token, targets, plan.spawn())
+}
+
+fn run_source(
+    proxy: &UiProxy,
+    token: &TaskToken,
+    targets: ProcessTargets,
+    spawned: std::io::Result<Box<dyn ProcessSource>>,
+) -> RunEnd {
+    let mut source = match spawned {
         Ok(source) => source,
         Err(error) => {
             let end = RunEnd::SpawnFailed(error.to_string());
@@ -414,16 +1626,24 @@ pub fn run_process(
             return end;
         }
     };
+    let control = source.control();
 
     let mut display: Vec<String> = Vec::new();
     let mut total = 0usize;
     let mut cancelled = false;
+    let mut last_refresh: Option<Instant> = None;
 
     loop {
         if token.is_cancelled() {
             cancelled = true;
             source.stop();
             break;
+        }
+        if let Some(control) = &control {
+            if last_refresh.is_none_or(|at| at.elapsed() >= TREE_REFRESH) {
+                last_refresh = Some(Instant::now());
+                post_tree(proxy, targets, &control.refresh());
+            }
         }
         match source.next_line(CANCEL_POLL) {
             NextLine::Line(line) => {
@@ -433,9 +1653,9 @@ pub fn run_process(
                     display.remove(0);
                 }
                 if proxy.set_text(targets.log, display.join("\n")) == Err(TaskSendError::Closed) {
-                    // The Ui is gone: stop quietly without further posts.
+                    // The Ui is gone: kill the job tree and stop quietly.
                     source.stop();
-                    return RunEnd::Cancelled;
+                    return RunEnd::CANCELLED;
                 }
                 let _ = proxy.set_text(targets.status, running_line(total));
             }
@@ -452,11 +1672,20 @@ pub fn run_process(
         }
     }
 
+    let code = source.exit_code();
     let end = if cancelled {
-        RunEnd::Cancelled
+        RunEnd::Cancelled {
+            signaled: control.as_ref().map_or(0, |control| control.cancel_job()),
+        }
+    } else if let Some(report) = control.as_ref().and_then(|control| control.root_kill()) {
+        RunEnd::Killed(report)
     } else {
-        RunEnd::Exited(source.exit_code())
+        RunEnd::Exited(code)
     };
+    if let Some(control) = &control {
+        control.clear_rows();
+        post_tree(proxy, targets, &[]);
+    }
     let _ = proxy.send_lossless(
         TaskCommand::SetText {
             widget_id: targets.status,
@@ -470,14 +1699,35 @@ pub fn run_process(
     end
 }
 
-/// Spawns the run on a worker thread; the join handle yields the outcome.
+/// Spawns the child on the calling thread (so its kill controller is
+/// available immediately) and runs it on a worker thread; the join handle
+/// yields the outcome.
 pub fn spawn_run(
     proxy: UiProxy,
     token: TaskToken,
     targets: ProcessTargets,
     plan: ProcessPlan,
 ) -> JoinHandle<RunEnd> {
-    thread::spawn(move || run_process(&proxy, &token, targets, &plan))
+    start_run(proxy, token, targets, plan).handle
+}
+
+/// Like [`spawn_run`], returning the full [`RunningProcess`] bookkeeping
+/// including the job's kill controller.
+pub fn start_run(
+    proxy: UiProxy,
+    token: TaskToken,
+    targets: ProcessTargets,
+    plan: ProcessPlan,
+) -> RunningProcess {
+    let spawned = plan.spawn();
+    let control = spawned.as_ref().ok().and_then(|source| source.control());
+    let worker_token = token.clone();
+    let handle = thread::spawn(move || run_source(&proxy, &worker_token, targets, spawned));
+    RunningProcess {
+        token,
+        handle,
+        control,
+    }
 }
 
 /// UI-side bookkeeping for one running process.
@@ -487,12 +1737,18 @@ pub struct RunningProcess {
     pub token: TaskToken,
     /// Worker handle, joined when the task reports finished/failed.
     pub handle: JoinHandle<RunEnd>,
+    /// Kill controller for the launched job, when it has a process tree.
+    pub control: Option<Arc<JobControl>>,
 }
 
 impl RunningProcess {
-    /// Asks the worker to stop at the next poll boundary.
+    /// Cancels the run: kills the job's whole tree right away (so no
+    /// descendant is orphaned) and tells the worker to wrap up.
     pub fn request_cancel(&self) {
         self.token.cancel();
+        if let Some(control) = &self.control {
+            control.cancel_job();
+        }
     }
 
     /// Returns `true` once cancellation was requested.
@@ -502,7 +1758,7 @@ impl RunningProcess {
 
     /// Waits for the worker thread and returns its outcome.
     pub fn join(self) -> RunEnd {
-        self.handle.join().unwrap_or(RunEnd::Cancelled)
+        self.handle.join().unwrap_or(RunEnd::CANCELLED)
     }
 }
 
@@ -532,7 +1788,11 @@ mod tests {
             Fixture {
                 ui,
                 proxy,
-                targets: ProcessTargets { status, log },
+                targets: ProcessTargets {
+                    status,
+                    log,
+                    tree: None,
+                },
             }
         }
 
@@ -585,7 +1845,7 @@ mod tests {
             final_line(&RunEnd::Exited(None), 4),
             "terminated by signal — 4 line(s)"
         );
-        assert_eq!(final_line(&RunEnd::Cancelled, 4), "cancelled — 4 line(s)");
+        assert_eq!(final_line(&RunEnd::CANCELLED, 4), "cancelled — 4 line(s)");
         let failed = RunEnd::SpawnFailed("boom".to_owned());
         assert_eq!(final_line(&failed, 4), "spawn failed: boom");
         assert_eq!(running_line(0), "running — 0 line(s)");
@@ -709,6 +1969,7 @@ mod tests {
         let running = RunningProcess {
             token: token.clone(),
             handle: spawn_run(fixture.proxy.clone(), token.clone(), fixture.targets, plan),
+            control: None,
         };
 
         // Wait until the first line lands through the drain.
@@ -721,7 +1982,7 @@ mod tests {
 
         running.request_cancel();
         assert!(running.is_cancelled());
-        assert_eq!(running.join(), RunEnd::Cancelled);
+        assert_eq!(running.join(), RunEnd::CANCELLED);
 
         fixture.ui.drain_task_commands();
         let status = fixture.status_text().expect("status text");
@@ -780,10 +2041,375 @@ mod tests {
         let started = Instant::now();
         drop(fixture.ui);
         let outcome = handle.join().expect("worker should not panic");
-        assert_eq!(outcome, RunEnd::Cancelled);
+        assert_eq!(outcome, RunEnd::CANCELLED);
         assert!(
             started.elapsed() < Duration::from_secs(5),
             "worker should stop promptly after teardown"
+        );
+    }
+
+    fn job() -> Vec<ProcNode> {
+        scripted_job_tree()
+    }
+
+    fn scripted_control(deny: Vec<u32>) -> Arc<JobControl> {
+        let mut table = job();
+        // Unrelated system processes in the same snapshot.
+        table.push(ProcNode::new(1, 0, "init"));
+        table.push(ProcNode::new(4000, 1, "launcher"));
+        table.push(ProcNode::new(777, 1, "unrelated"));
+        JobControl::new(4100, Box::new(ScriptedTable::new(table, deny)))
+    }
+
+    #[test]
+    fn tree_building_orders_and_indents_the_job() {
+        let mut table = job();
+        table.push(ProcNode::new(777, 1, "unrelated"));
+        let rows = build_tree(&table, 4100);
+        let rendered: Vec<String> = rows.iter().map(TreeRow::render).collect();
+        assert_eq!(
+            rendered,
+            vec![
+                "4100  sh  (ppid 4000)",
+                "  4101  cargo  (ppid 4100)",
+                "    4102  rustc  (ppid 4101)",
+                "    4103  rustc  (ppid 4101)",
+                "  4104  tail  (ppid 4100)",
+            ]
+        );
+        assert!(build_tree(&table, 9999).is_empty(), "missing root, no tree");
+        // A cycle (recycled PIDs) terminates.
+        let cyclic = vec![ProcNode::new(10, 11, "a"), ProcNode::new(11, 10, "b")];
+        assert_eq!(build_tree(&cyclic, 10).len(), 2);
+    }
+
+    #[test]
+    fn subtree_lists_children_before_parents() {
+        assert_eq!(subtree_pids(&job(), 4101), vec![4103, 4102, 4101]);
+        assert_eq!(subtree_pids(&job(), 4104), vec![4104]);
+        let all = subtree_pids(&job(), 4100);
+        assert_eq!(all.len(), 5);
+        assert_eq!(all.last(), Some(&4100));
+    }
+
+    #[test]
+    fn kills_outside_the_job_or_protected_pids_are_refused() {
+        let control = scripted_control(vec![]);
+        assert_eq!(control.kill(777), Err(KillRefusal::NotInJob(777)));
+        assert_eq!(control.kill_tree(4000), Err(KillRefusal::NotInJob(4000)));
+        assert_eq!(control.kill(1), Err(KillRefusal::Protected(1)));
+        assert_eq!(control.kill(0), Err(KillRefusal::Protected(0)));
+        assert_eq!(
+            control.kill(std::process::id()),
+            Err(KillRefusal::Protected(std::process::id()))
+        );
+        assert!(KillRefusal::NotInJob(777).message().contains("not part of"));
+        // Nothing was touched.
+        assert_eq!(control.refresh().len(), 5);
+    }
+
+    #[test]
+    fn mock_kill_removes_one_node_and_kill_tree_removes_descendants() {
+        let control = scripted_control(vec![]);
+        let report = control.kill(4102).expect("in job");
+        assert_eq!((report.signaled, report.tree), (1, false));
+        assert_eq!(
+            report.summary(),
+            "killed PID 4102 (rustc) via scripted kill — 1 process(es) signaled"
+        );
+        let pids: Vec<u32> = control.refresh().iter().map(|r| r.pid).collect();
+        assert_eq!(pids, vec![4100, 4101, 4103, 4104]);
+        assert!(control.root_kill().is_none(), "root still alive");
+
+        let report = control.kill_tree(4101).expect("in job");
+        assert_eq!((report.signaled, report.tree), (2, true));
+        let pids: Vec<u32> = control.refresh().iter().map(|r| r.pid).collect();
+        assert_eq!(pids, vec![4100, 4104]);
+
+        let report = control.kill_tree(4100).expect("root");
+        assert_eq!(report.signaled, 2);
+        assert!(control.refresh().is_empty());
+        assert_eq!(control.root_kill(), Some(report));
+        // Unrelated processes survive.
+        assert_eq!(control.kill(777), Err(KillRefusal::NotInJob(777)));
+    }
+
+    #[test]
+    fn access_denied_is_reported() {
+        let control = scripted_control(vec![4103]);
+        let report = control.kill(4103).expect("in job");
+        assert_eq!((report.signaled, report.denied), (0, 1));
+        assert_eq!(report.summary(), "access denied killing PID 4103 (rustc)");
+        let report = control.kill_tree(4101).expect("in job");
+        assert_eq!((report.signaled, report.denied), (2, 1));
+        assert!(report
+            .summary()
+            .ends_with("2 process(es) signaled, 1 access denied"));
+    }
+
+    #[test]
+    fn killing_the_scripted_root_ends_the_run_as_killed() {
+        let mut fixture = Fixture::new();
+        let tree = fixture
+            .ui
+            .create(WidgetKind::DataList, None)
+            .expect("tree list");
+        fixture.targets.tree = Some(tree);
+        let token = fixture.proxy.start_task();
+        let plan = ProcessPlan::ScriptedTree {
+            steps: vec![out("building"), ScriptedStep::Wait(Duration::from_secs(30))],
+            tree: job(),
+            deny: vec![],
+        };
+        let running = start_run(fixture.proxy.clone(), token, fixture.targets, plan);
+        let control = running.control.clone().expect("scripted tree has control");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while control.rows().len() != 5 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        control.kill(4103).expect("child kill");
+        let report = control.kill_tree(4100).expect("tree kill");
+        assert_eq!(report.signaled, 4);
+        let started = Instant::now();
+        match running.join() {
+            RunEnd::Killed(end) => assert_eq!(end, report),
+            other => panic!("expected Killed, got {other:?}"),
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "kill is immediate"
+        );
+        fixture.ui.drain_task_commands();
+        let status = fixture.status_text().expect("status");
+        assert_eq!(
+            status,
+            "killed tree of PID 4100 (sh) via scripted kill — 4 process(es) signaled — 1 line(s)"
+        );
+    }
+
+    #[test]
+    fn cancel_kills_the_scripted_tree() {
+        let mut fixture = Fixture::new();
+        let token = fixture.proxy.start_task();
+        let plan = ProcessPlan::ScriptedTree {
+            steps: vec![ScriptedStep::Wait(Duration::from_secs(30))],
+            tree: job(),
+            deny: vec![],
+        };
+        let running = start_run(fixture.proxy.clone(), token, fixture.targets, plan);
+        let control = running.control.clone().expect("control");
+        running.request_cancel();
+        assert_eq!(running.join(), RunEnd::Cancelled { signaled: 5 });
+        assert!(control.refresh().is_empty(), "no orphans left");
+        fixture.ui.drain_task_commands();
+        assert_eq!(
+            fixture.status_text().as_deref(),
+            Some("cancelled — 0 line(s), 5 process(es) signaled")
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn proc_stat_parsing_handles_odd_names() {
+        let node = unix_sys::parse_stat("123 (a (b) c) S 45 123 123 0 -1").expect("parse");
+        assert_eq!(node, ProcNode::new(123, 45, "a (b) c"));
+        let nodes = unix_sys::parse_ps("  1     0 /sbin/launchd\n 52     1 /usr/bin/my app\n");
+        assert_eq!(nodes[1], ProcNode::new(52, 1, "my app"));
+    }
+
+    #[cfg(unix)]
+    fn wait_for(mut condition: impl FnMut() -> bool) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if condition() {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        false
+    }
+
+    /// Real processes: `sh -c` with two `sleep` grandchildren. Cancel must
+    /// reap the whole tree, not just the shell.
+    #[cfg(unix)]
+    #[test]
+    fn real_cancel_leaves_no_orphans() {
+        let fixture = Fixture::new();
+        let token = fixture.proxy.start_task();
+        let plan = ProcessPlan::Real(shell_command("sleep 30 & sleep 30 & echo up; wait"));
+        let running = start_run(fixture.proxy.clone(), token, fixture.targets, plan);
+        let control = running.control.clone().expect("real job control");
+        assert!(wait_for(|| control.refresh().len() >= 3), "tree populated");
+        let pids: Vec<u32> = control.rows().iter().map(|r| r.pid).collect();
+        running.request_cancel();
+        match running.join() {
+            RunEnd::Cancelled { signaled } => assert!(signaled >= 3, "signaled {signaled}"),
+            other => panic!("expected Cancelled, got {other:?}"),
+        }
+        // Zombies awaiting their (re)parent's reap count as dead.
+        let alive = |pid: &u32| {
+            std::fs::read_to_string(format!("/proc/{pid}/stat"))
+                .ok()
+                .and_then(|stat| {
+                    stat.rsplit(')')
+                        .next()
+                        .map(|r| !r.trim_start().starts_with('Z'))
+                })
+                .unwrap_or(false)
+        };
+        assert!(
+            wait_for(|| !pids.iter().any(alive)),
+            "descendants survived cancel: {pids:?}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn real_kill_child_then_kill_tree() {
+        let mut fixture = Fixture::new();
+        let token = fixture.proxy.start_task();
+        let plan = ProcessPlan::Real(shell_command("sleep 30 & sleep 31 & wait"));
+        let running = start_run(fixture.proxy.clone(), token, fixture.targets, plan);
+        let control = running.control.clone().expect("control");
+        assert!(wait_for(|| control.refresh().len() == 3), "tree populated");
+        let child = control.rows()[1].clone();
+        assert_eq!(child.name, "sleep");
+        let report = control.kill(child.pid).expect("descendant kill");
+        assert_eq!((report.signaled, report.method), (1, "SIGKILL"));
+        assert!(
+            wait_for(|| control.refresh().len() == 2),
+            "one sleep killed"
+        );
+        let report = control.kill_tree(control.root_pid()).expect("tree kill");
+        assert_eq!(report.signaled, 2);
+        match running.join() {
+            RunEnd::Killed(end) => assert!(end.tree),
+            other => panic!("expected Killed, got {other:?}"),
+        }
+        fixture.ui.drain_task_commands();
+        let status = fixture.status_text().expect("status");
+        assert!(
+            status.starts_with("killed tree of PID"),
+            "status {status:?}"
+        );
+    }
+    #[cfg(unix)]
+    #[test]
+    fn closed_output_pipes_do_not_hide_a_running_child() {
+        let mut source = spawn_process(&shell_command("exec 1>&- 2>&-; sleep 30"))
+            .expect("spawn contained test child");
+        let results: Vec<_> = (0..3)
+            .map(|_| source.next_line(Duration::from_millis(50)))
+            .collect();
+        // Always clean up our own job before asserting (including failures).
+        source.stop();
+        assert!(
+            results.iter().all(|result| *result == NextLine::Timeout),
+            "closed pipes must not report completion: {results:?}"
+        );
+    }
+
+    #[test]
+    fn escalation_only_signals_unchanged_process_incarnations() {
+        struct Table {
+            generation: Arc<Mutex<String>>,
+            signals: Arc<Mutex<Vec<(u32, bool)>>>,
+        }
+        impl ProcessTable for Table {
+            fn snapshot(&self) -> Vec<ProcNode> {
+                scripted_job_tree()
+            }
+            fn identity(&self, _pid: u32) -> Option<String> {
+                Some(lock(&self.generation).clone())
+            }
+            fn terminate(&self, pid: u32, graceful: bool) -> SignalOutcome {
+                lock(&self.signals).push((pid, graceful));
+                SignalOutcome::Signaled
+            }
+            fn terminate_job(&self, _graceful: bool) -> Option<SignalOutcome> {
+                None
+            }
+            fn escalates(&self) -> bool {
+                true
+            }
+            fn method(&self, _tree: bool) -> &'static str {
+                "test escalation"
+            }
+        }
+        let generation = Arc::new(Mutex::new("original start time".into()));
+        let signals = Arc::new(Mutex::new(Vec::new()));
+        let control = JobControl::new(
+            4100,
+            Box::new(Table {
+                generation: generation.clone(),
+                signals: signals.clone(),
+            }),
+        );
+        control.kill_tree(4101).expect("subtree");
+        *lock(&generation) = "different start time".into();
+        thread::sleep(KILL_GRACE + Duration::from_millis(100));
+        {
+            let signals = lock(&signals);
+            assert_eq!(signals.len(), 3);
+            assert!(signals.iter().all(|(_, graceful)| *graceful));
+        }
+        // This time identities stay unchanged: every subtree member receives
+        // the hard follow-up after the grace period.
+        control.kill_tree(4101).expect("same-incarnation subtree");
+        thread::sleep(KILL_GRACE + Duration::from_millis(100));
+        let signals = lock(&signals);
+        assert_eq!(signals.len(), 9);
+        assert!(signals[3..6].iter().all(|(_, graceful)| *graceful));
+        assert!(signals[6..].iter().all(|(_, graceful)| !*graceful));
+    }
+    #[test]
+    fn reparented_job_members_keep_an_exited_root_anchor() {
+        let members = vec![
+            ProcNode::new(4102, 1, "rustc"),
+            ProcNode::new(4103, 4102, "helper"),
+        ];
+        let anchored = anchor_job_members(members, 4100);
+        let rows = build_tree(&anchored, 4100);
+        assert_eq!(
+            rows.iter()
+                .map(|row| (row.pid, row.depth))
+                .collect::<Vec<_>>(),
+            vec![(4100, 0), (4102, 1), (4103, 2)]
+        );
+        assert_eq!(rows[0].name, "exited job root");
+        assert!(anchor_job_members(Vec::new(), 4100).is_empty());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn single_root_kill_keeps_descendants_visible_and_cancellable() {
+        let mut source = spawn_process(&shell_command("sleep 30 & echo ready; wait")).unwrap();
+        let control = source.control().unwrap();
+        let populated = wait_for(|| control.refresh().len() == 2);
+        if !populated {
+            source.stop();
+            panic!("contained child did not start");
+        }
+        let child = control
+            .rows()
+            .into_iter()
+            .find(|row| row.pid != control.root_pid())
+            .unwrap();
+        let result = control.kill(control.root_pid());
+        // Poll/reap the dead root without ending the surviving job.
+        let mut ended = false;
+        for _ in 0..3 {
+            ended |= source.next_line(Duration::from_millis(50)) == NextLine::Ended;
+        }
+        let rows = control.refresh();
+        source.stop();
+        assert!(result.is_ok());
+        assert!(!ended, "descendants keep the job monitor alive");
+        assert!(rows.iter().any(|row| row.pid == child.pid));
+        assert_eq!(rows[0].name, "exited job root");
+        assert!(
+            wait_for(|| control.refresh().is_empty()),
+            "cancel removes orphaned members"
         );
     }
 }

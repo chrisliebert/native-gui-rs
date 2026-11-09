@@ -14,8 +14,8 @@ use native_gui::backend::mock::MockBackend;
 use native_gui::{TaskEvent, Ui, UiEvent, WidgetKind};
 use process_monitor::{
     demo_command, demo_command_line, err, final_line, out, run_process, sample_command,
-    shell_command, spawn_run, CommandSpec, ProcessPlan, ProcessTargets, RunEnd, RunningProcess,
-    ScriptedStep, CANCEL_POLL, LOG_LINES,
+    scripted_job_tree, shell_command, spawn_run, start_run, CommandSpec, KillRefusal, ProcessPlan,
+    ProcessTargets, RunEnd, RunningProcess, ScriptedStep, CANCEL_POLL, LOG_LINES,
 };
 use std::time::{Duration, Instant};
 
@@ -56,7 +56,11 @@ impl Fixture {
         Fixture {
             ui,
             proxy,
-            targets: ProcessTargets { status, log },
+            targets: ProcessTargets {
+                status,
+                log,
+                tree: None,
+            },
         }
     }
 
@@ -106,7 +110,7 @@ fn main() {
     harness.check(
         final_line(&RunEnd::Exited(Some(0)), 2) == "exited 0 — 2 line(s)"
             && final_line(&RunEnd::Exited(Some(9)), 2) == "exited 9 (failed) — 2 line(s)"
-            && final_line(&RunEnd::Cancelled, 0) == "cancelled — 0 line(s)"
+            && final_line(&RunEnd::CANCELLED, 0) == "cancelled — 0 line(s)"
             && final_line(&RunEnd::Exited(None), 1) == "terminated by signal — 1 line(s)"
             && final_line(&RunEnd::SpawnFailed("boom".to_owned()), 0) == "spawn failed: boom",
         "final_line covers clean, failed, signal, cancelled, and spawn-failure outcomes",
@@ -231,7 +235,7 @@ fn main() {
     );
     fixture.ui.drain_task_commands();
     harness.check(
-        end == RunEnd::Cancelled && fixture.log_text().is_none(),
+        end == RunEnd::CANCELLED && fixture.log_text().is_none(),
         "a pre-cancelled run stops before consuming any line",
     );
     harness.check(
@@ -251,6 +255,7 @@ fn main() {
     let running = RunningProcess {
         token: token.clone(),
         handle: spawn_run(fixture.proxy.clone(), token.clone(), fixture.targets, plan),
+        control: None,
     };
     let deadline = Instant::now() + Duration::from_secs(5);
     while fixture.log_text().is_none() && Instant::now() < deadline {
@@ -267,7 +272,7 @@ fn main() {
         "RunningProcess cancels cooperatively",
     );
     harness.check(
-        running.join() == RunEnd::Cancelled,
+        running.join() == RunEnd::CANCELLED,
         "the worker reports Cancelled after the stop",
     );
     fixture.ui.drain_task_commands();
@@ -301,10 +306,11 @@ fn main() {
                 ScriptedStep::Exit(0),
             ]),
         ),
+        control: None,
     };
     running.request_cancel();
     harness.check(
-        running.join() == RunEnd::Cancelled,
+        running.join() == RunEnd::CANCELLED,
         "cancellation interrupts the quiet-output wait path",
     );
     fixture.ui.drain_task_commands();
@@ -337,22 +343,19 @@ fn main() {
     drop(fixture.ui);
     let outcome = handle.join().expect("worker should not panic");
     harness.check(
-        outcome == RunEnd::Cancelled && started.elapsed() < Duration::from_secs(5),
+        outcome == RunEnd::CANCELLED && started.elapsed() < Duration::from_secs(5),
         "teardown stops the worker promptly and quietly",
     );
 
     // 10. The cancelling side sees prompt stop for a real child too.
     let mut fixture = Fixture::new();
     let token = fixture.proxy.start_task();
-    let running = RunningProcess {
-        token: token.clone(),
-        handle: spawn_run(
-            fixture.proxy.clone(),
-            token.clone(),
-            fixture.targets,
-            ProcessPlan::Real(demo_command()),
-        ),
-    };
+    let running = start_run(
+        fixture.proxy.clone(),
+        token.clone(),
+        fixture.targets,
+        ProcessPlan::Real(demo_command()),
+    );
     // Give the child a moment to spawn, then cancel it mid-run.
     let deadline = Instant::now() + Duration::from_secs(5);
     while fixture.status_text().as_deref() != Some("running — 1 line(s)")
@@ -364,8 +367,8 @@ fn main() {
     running.request_cancel();
     let outcome = running.join();
     harness.check(
-        outcome == RunEnd::Cancelled,
-        "a real child is killed and reported as cancelled",
+        matches!(outcome, RunEnd::Cancelled { signaled } if signaled >= 1),
+        "a real child's job tree is killed and reported as cancelled",
     );
     fixture.ui.drain_task_commands();
     let status = fixture.status_text().expect("status text");
@@ -380,6 +383,76 @@ fn main() {
     harness.check(
         CANCEL_POLL <= Duration::from_millis(100),
         "the cancellation poll interval stays responsive",
+    );
+
+    // 11. Scripted multi-process tree: kill one child, then kill the tree.
+    let mut fixture = Fixture::new();
+    let tree_list = fixture
+        .ui
+        .create(WidgetKind::DataList, None)
+        .expect("tree list should be created");
+    fixture.targets.tree = Some(tree_list);
+    let token = fixture.proxy.start_task();
+    let running = start_run(
+        fixture.proxy.clone(),
+        token.clone(),
+        fixture.targets,
+        ProcessPlan::ScriptedTree {
+            steps: vec![out("building"), ScriptedStep::Wait(Duration::from_secs(30))],
+            tree: scripted_job_tree(),
+            deny: vec![],
+        },
+    );
+    let control = running
+        .control
+        .clone()
+        .expect("scripted tree exposes control");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while fixture
+        .ui
+        .widget(tree_list)
+        .map_or(0, |spec| spec.data_list_items.len())
+        != 5
+        && Instant::now() < deadline
+    {
+        let _ = fixture.ui.drain_task_commands();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let rows = fixture
+        .ui
+        .widget(tree_list)
+        .map(|spec| spec.data_list_items.clone())
+        .unwrap_or_default();
+    harness.check(
+        rows.len() == 5 && rows[0] == "4100  sh  (ppid 4000)" && rows[2].starts_with("    4102"),
+        "the live job tree is posted with indentation",
+    );
+    harness.check(
+        control.kill(777) == Err(KillRefusal::NotInJob(777)) && control.kill(1).is_err(),
+        "kills outside the launched job (or of PID 1) are refused",
+    );
+    let killed = control.kill(4104).expect("tail is in the job");
+    let remaining: Vec<u32> = control.refresh().iter().map(|row| row.pid).collect();
+    harness.check(
+        killed.signaled == 1 && remaining == vec![4100, 4101, 4102, 4103],
+        "Kill removes exactly the selected child",
+    );
+    let tree_kill = control.kill_tree(4100).expect("root is in the job");
+    harness.check(
+        tree_kill.signaled == 4 && control.refresh().is_empty(),
+        "Kill tree removes the root and every descendant",
+    );
+    let end = running.join();
+    fixture.ui.drain_task_commands();
+    harness.check(
+        matches!(&end, RunEnd::Killed(report) if report.tree)
+            && fixture.status_text().as_deref()
+                == Some("killed tree of PID 4100 (sh) via scripted kill — 4 process(es) signaled — 1 line(s)"),
+        "the run ends as a tree kill with the signaled count on the status line",
+    );
+    harness.check(
+        fixture.drain_events() == vec![UiEvent::Task(TaskEvent::Finished { task: token.id() })],
+        "a killed run emits one completion event",
     );
 
     println!();

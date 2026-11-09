@@ -1,19 +1,25 @@
-//! E2E test harness, backend selection, scenario runner, and failure artifacts.
+//! E2E test harness, backend selection, scenario runner, and artifacts.
 //!
 //! Runs registered scenarios on Mock. Native backends use `Driver` directly.
-//! On failure, captures and saves
-//! screenshots, the UI widget tree hierarchy, chronological event logs, and error
-//! reports into `target/native-gui-e2e/[scenario_name]/`.
+//! Artifacts live in `target/native-gui-e2e/[scenario_name]/`:
+//!
+//! - `screenshots/<name>.png`: named captures a scenario took with
+//!   [`ScenarioContext::capture`] at any step, for example a dialog that only
+//!   appears after a click. They are kept whether the scenario passes or fails.
+//! - `screenshot.png`: the viewport at the end of the run, written on failure
+//!   and whenever the scenario took named captures.
+//! - `widget_tree.txt`: the widget hierarchy, under the same rule.
+//! - `events.log` and `error.txt`: written on failure or timeout.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use crate::e2e::{CaptureTarget, Driver};
+use crate::e2e::{CaptureTarget, DialogHandle, Driver, Locator};
 use crate::MockBackend;
-use native_gui_core::error::GuiResult;
+use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::events::UiEvent;
 use native_gui_core::ui::{Backend, LoopFlow, Ui};
 use native_gui_core::widgets::{WidgetId, WidgetKind, WidgetSpec};
@@ -102,8 +108,49 @@ pub struct ScenarioResult {
     pub duration: Duration,
     /// Steps logged during execution.
     pub steps: Vec<String>,
-    /// Path to failure artifacts directory, if saved.
+    /// Path to the artifacts directory, if anything was saved (failure,
+    /// timeout, or a passing run that took named captures).
     pub artifacts_dir: Option<PathBuf>,
+    /// Named captures the scenario saved under `screenshots/`, in order.
+    pub captures: Vec<NamedCapture>,
+}
+
+/// One named screenshot saved by [`ScenarioContext::capture`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedCapture {
+    /// Capture name; the file is `screenshots/<name>.png`.
+    pub name: String,
+    /// Full path of the saved PNG.
+    pub path: PathBuf,
+    /// Image width in pixels.
+    pub width: u32,
+    /// Image height in pixels.
+    pub height: u32,
+}
+
+/// Subdirectory of a scenario's artifact directory that holds named captures.
+pub const NAMED_CAPTURES_DIR: &str = "screenshots";
+
+/// Checks a capture name: 1 to 96 ASCII letters, digits, `_` or `-`.
+///
+/// The name becomes a file stem inside the scenario's `screenshots/`
+/// directory, so separators, `..`, and other path syntax are refused.
+pub fn validate_capture_name(name: &str) -> GuiResult<()> {
+    if name.is_empty() || name.len() > 96 {
+        return Err(GuiError::Backend(format!(
+            "e2e.capture: capture name must be 1 to 96 characters, got {name:?}"
+        )));
+    }
+    if let Some(bad) = name
+        .chars()
+        .find(|c| !(c.is_ascii_alphanumeric() || *c == '_' || *c == '-'))
+    {
+        return Err(GuiError::Backend(format!(
+            "e2e.capture: capture name {name:?} contains disallowed character {bad:?}; \
+             use ASCII letters, digits, '_' or '-'"
+        )));
+    }
+    Ok(())
 }
 
 impl ScenarioResult {
@@ -259,6 +306,17 @@ impl HarnessReport {
                     escape_json(&artifacts.display().to_string())
                 ));
             }
+            if !res.captures.is_empty() {
+                let names: Vec<String> = res
+                    .captures
+                    .iter()
+                    .map(|c| format!("\"{}\"", escape_json(&c.name)))
+                    .collect();
+                json.push_str(&format!(
+                    "      \"named_screenshots\": [{}],\n",
+                    names.join(", ")
+                ));
+            }
             json.push_str(&format!("      \"steps_count\": {}\n", res.steps.len()));
             json.push_str(&format!("    }}{comma}\n"));
         }
@@ -335,6 +393,8 @@ pub struct ScenarioContext<'a> {
     pub recorded_events: Rc<RefCell<Vec<UiEvent>>>,
     /// User-described steps executed in the scenario.
     pub steps: Vec<String>,
+    artifacts_dir: PathBuf,
+    captures: Vec<NamedCapture>,
 }
 
 impl<'a> ScenarioContext<'a> {
@@ -346,6 +406,82 @@ impl<'a> ScenarioContext<'a> {
     /// Returns a copy of all recorded events delivered so far.
     pub fn events(&self) -> Vec<UiEvent> {
         self.recorded_events.borrow().clone()
+    }
+
+    /// Directory this scenario writes its artifacts to.
+    pub fn artifacts_dir(&self) -> &Path {
+        &self.artifacts_dir
+    }
+
+    /// Named captures saved so far, in the order they were taken.
+    pub fn captures(&self) -> &[NamedCapture] {
+        &self.captures
+    }
+
+    /// Takes a named screenshot of `target` now and saves it as
+    /// `screenshots/<name>.png` in the scenario's artifact directory.
+    ///
+    /// Use it at any step, typically right after the click that opens a
+    /// dialog, a secondary window, a picker, or another view that is not the
+    /// main window at rest. The file is kept whether the scenario passes or
+    /// fails. Taking the same name again replaces the earlier image.
+    ///
+    /// `name` must pass [`validate_capture_name`]. A target the backend
+    /// cannot capture returns its error; nothing is written in its place.
+    pub fn capture(&mut self, name: &str, target: CaptureTarget) -> GuiResult<NamedCapture> {
+        validate_capture_name(name)?;
+        let image = self.driver.screenshot(target)?;
+        let dir = self.artifacts_dir.join(NAMED_CAPTURES_DIR);
+        std::fs::create_dir_all(&dir).map_err(|err| {
+            GuiError::Backend(format!(
+                "e2e.capture: cannot create {}: {err}",
+                dir.display()
+            ))
+        })?;
+        let path = dir.join(format!("{name}.png"));
+        image.save_png(&path)?;
+        let capture = NamedCapture {
+            name: name.to_owned(),
+            path,
+            width: image.width(),
+            height: image.height(),
+        };
+        self.captures.retain(|existing| existing.name != name);
+        self.captures.push(capture.clone());
+        self.steps.push(format!("capture: {name}"));
+        Ok(capture)
+    }
+
+    /// Captures the whole viewport (every visible window and dialog).
+    pub fn capture_viewport(&mut self, name: &str) -> GuiResult<NamedCapture> {
+        self.capture(name, CaptureTarget::Viewport)
+    }
+
+    /// Captures one top-level window or dialog widget.
+    pub fn capture_window(&mut self, name: &str, window: WidgetId) -> GuiResult<NamedCapture> {
+        self.capture(name, CaptureTarget::Window(window))
+    }
+
+    /// Captures a dialog found with [`Driver::find_dialog`] or
+    /// [`Driver::dialogs`]. Confirm prompts, which have no widget, are
+    /// captured through [`CaptureTarget::Prompt`].
+    pub fn capture_dialog(&mut self, name: &str, dialog: &DialogHandle) -> GuiResult<NamedCapture> {
+        match dialog.token() {
+            Some(token) if self.driver.ui().widget(dialog.id()).is_none() => {
+                self.capture(name, CaptureTarget::Prompt(token))
+            }
+            _ => self.capture(name, CaptureTarget::Window(dialog.id())),
+        }
+    }
+
+    /// Captures a pending confirm or file-dialog prompt by its token.
+    pub fn capture_prompt(&mut self, name: &str, token: u64) -> GuiResult<NamedCapture> {
+        self.capture(name, CaptureTarget::Prompt(token))
+    }
+
+    /// Captures the single element `locator` resolves to.
+    pub fn capture_element(&mut self, name: &str, locator: Locator) -> GuiResult<NamedCapture> {
+        self.capture(name, CaptureTarget::Element(locator))
     }
 }
 
@@ -470,8 +606,12 @@ impl ScenarioRegistry {
                 duration: start.elapsed(),
                 steps: Vec::new(),
                 artifacts_dir: None,
+                captures: Vec::new(),
             };
         }
+
+        let artifacts_dir = self.config.artifacts_root.join(&scenario.name);
+        clear_stale_artifacts(&artifacts_dir);
 
         let ui = Ui::new(MockBackend::default());
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -492,6 +632,8 @@ impl ScenarioRegistry {
             driver: &mut driver,
             recorded_events: Rc::clone(&events),
             steps: Vec::new(),
+            artifacts_dir,
+            captures: Vec::new(),
         };
 
         let result = (scenario.run_fn)(&mut ctx);
@@ -511,17 +653,26 @@ impl ScenarioRegistry {
                 duration,
                 steps: ctx.steps,
                 artifacts_dir: Some(artifacts_dir),
+                captures: ctx.captures,
             };
         }
 
         match result {
-            Ok(()) => ScenarioResult {
-                name: scenario.name.clone(),
-                status: ScenarioStatus::Passed,
-                duration,
-                steps: ctx.steps,
-                artifacts_dir: None,
-            },
+            Ok(()) => {
+                let artifacts_dir = if ctx.captures.is_empty() {
+                    None
+                } else {
+                    Some(self.save_capture_context(&scenario.name, ctx.driver))
+                };
+                ScenarioResult {
+                    name: scenario.name.clone(),
+                    status: ScenarioStatus::Passed,
+                    duration,
+                    steps: ctx.steps,
+                    artifacts_dir,
+                    captures: ctx.captures,
+                }
+            }
             Err(err) => {
                 let err_msg = err.to_string();
                 let artifacts_dir = self.save_artifacts(
@@ -537,9 +688,26 @@ impl ScenarioRegistry {
                     duration,
                     steps: ctx.steps,
                     artifacts_dir: Some(artifacts_dir),
+                    captures: ctx.captures,
                 }
             }
         }
+    }
+
+    /// Writes the end-of-run viewport and widget tree next to the named
+    /// captures of a passing scenario.
+    fn save_capture_context(
+        &self,
+        name: &str,
+        driver: &mut Driver<MockBackend, MockLoopHandler>,
+    ) -> PathBuf {
+        let dir = self.config.artifacts_root.join(name);
+        let _ = std::fs::create_dir_all(&dir);
+        if let Ok(img) = driver.screenshot(CaptureTarget::Viewport) {
+            let _ = img.save_png(dir.join("screenshot.png"));
+        }
+        let _ = std::fs::write(dir.join("widget_tree.txt"), dump_widget_tree(driver.ui()));
+        dir
     }
 
     fn save_artifacts(
@@ -553,7 +721,8 @@ impl ScenarioRegistry {
         let dir = self.config.artifacts_root.join(name);
         let _ = std::fs::create_dir_all(&dir);
 
-        // 1. Screenshot of viewport or active window
+        // 1. Screenshot of viewport or active window. Named captures taken
+        //    earlier in the run are already under `screenshots/`.
         if let Ok(img) = driver.screenshot(CaptureTarget::Viewport) {
             let _ = img.save_png(dir.join("screenshot.png"));
         }
@@ -577,6 +746,20 @@ impl ScenarioRegistry {
         let _ = std::fs::write(dir.join("error.txt"), err_dump);
 
         dir
+    }
+}
+
+/// Removes the files a previous run of the same scenario left behind, so a
+/// passing rerun does not keep a stale `error.txt` or capture.
+fn clear_stale_artifacts(dir: &Path) {
+    let _ = std::fs::remove_dir_all(dir.join(NAMED_CAPTURES_DIR));
+    for file in [
+        "screenshot.png",
+        "widget_tree.txt",
+        "events.log",
+        "error.txt",
+    ] {
+        let _ = std::fs::remove_file(dir.join(file));
     }
 }
 
@@ -653,5 +836,232 @@ fn format_widget_node<B: Backend>(
 
     for child in &children {
         format_widget_node(ui, child, depth + 1, out, visited);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::e2e::CaptureImage;
+    use native_gui_core::{ColorDialogData, Rgba};
+
+    fn temp_root(tag: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "native-gui-harness-captures-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        root
+    }
+
+    fn registry(root: &Path) -> ScenarioRegistry {
+        ScenarioRegistry::new().with_config(HarnessConfig {
+            backend: BackendType::Mock,
+            default_timeout: Duration::from_secs(30),
+            step_timeout: Duration::from_secs(2),
+            artifacts_root: root.to_path_buf(),
+        })
+    }
+
+    fn open_main_window(ctx: &mut ScenarioContext) -> GuiResult<WidgetId> {
+        let window = ctx
+            .driver
+            .ui_mut()
+            .create(WidgetKind::Window, Some("Main"))?;
+        let button = ctx
+            .driver
+            .ui_mut()
+            .create(WidgetKind::Button, Some("Pick color"))?;
+        ctx.driver.ui_mut().attach(window, button)?;
+        ctx.driver.ui_mut().show(window)?;
+        ctx.driver.ui_mut().show(button)?;
+        Ok(window)
+    }
+
+    #[test]
+    fn named_capture_is_written_on_success() {
+        let root = temp_root("success");
+        let mut registry = registry(&root);
+        registry.register_fn("capture_success", |ctx| {
+            let window = open_main_window(ctx)?;
+            ctx.capture_window("main_window", window)?;
+            ctx.capture_viewport("viewport")?;
+            Ok(())
+        });
+        let report = registry.run_all();
+        let result = &report.results[0];
+        assert!(result.is_pass(), "{:?}", result.status);
+        let dir = root.join("capture_success");
+        assert_eq!(result.artifacts_dir.as_deref(), Some(dir.as_path()));
+        let names: Vec<&str> = result.captures.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["main_window", "viewport"]);
+        for capture in &result.captures {
+            assert_eq!(
+                capture.path,
+                dir.join(NAMED_CAPTURES_DIR)
+                    .join(format!("{}.png", capture.name))
+            );
+            let image = CaptureImage::load_png(&capture.path).expect("named capture decodes");
+            assert_eq!(
+                (image.width(), image.height()),
+                (capture.width, capture.height)
+            );
+        }
+        assert!(result.steps.iter().any(|s| s == "capture: main_window"));
+        assert!(dir.join("screenshot.png").is_file());
+        assert!(dir.join("widget_tree.txt").is_file());
+        assert!(!dir.join("error.txt").exists());
+        assert!(report
+            .to_json()
+            .contains("\"named_screenshots\": [\"main_window\", \"viewport\"]"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn passing_scenario_without_captures_writes_nothing() {
+        let root = temp_root("quiet");
+        let mut registry = registry(&root);
+        registry.register_fn("no_captures", |ctx| open_main_window(ctx).map(|_| ()));
+        let report = registry.run_all();
+        assert!(report.results[0].is_pass());
+        assert!(report.results[0].artifacts_dir.is_none());
+        assert!(!root.join("no_captures").exists());
+    }
+
+    #[test]
+    fn capture_names_with_path_syntax_are_refused() {
+        let root = temp_root("names");
+        let mut registry = registry(&root);
+        registry.register_fn("capture_names", |ctx| {
+            open_main_window(ctx)?;
+            for bad in [
+                "",
+                "../escape",
+                "a/b",
+                "a\\b",
+                "..",
+                ".hidden",
+                "shot.png",
+                "x y",
+            ] {
+                let err = ctx
+                    .capture_viewport(bad)
+                    .expect_err("invalid capture name must be refused");
+                assert!(err.to_string().contains("e2e.capture"), "{err}");
+            }
+            assert!(validate_capture_name(&"x".repeat(97)).is_err());
+            assert!(validate_capture_name("save_dialog-2").is_ok());
+            assert!(ctx.captures().is_empty());
+            Ok(())
+        });
+        let report = registry.run_all();
+        assert!(
+            report.results[0].is_pass(),
+            "{:?}",
+            report.results[0].status
+        );
+        assert!(!root.join("escape.png").exists());
+        assert!(!root.join("capture_names").join("escape.png").exists());
+        assert!(!root.join("capture_names").join(NAMED_CAPTURES_DIR).exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn dialog_capture_is_distinct_from_the_viewport() {
+        let root = temp_root("dialog");
+        let mut registry = registry(&root);
+        registry.register_fn("capture_dialog", |ctx| {
+            open_main_window(ctx)?;
+            let picker = ctx
+                .driver
+                .ui_mut()
+                .create(WidgetKind::ColorDialog, Some("Highlight color"))?;
+            ctx.driver.ui_mut().set_color_dialog_data(
+                picker,
+                ColorDialogData::new(Rgba::new(10, 120, 200, 255)),
+            )?;
+            ctx.step("click Pick color, then the color dialog appears");
+            ctx.driver.ui_mut().show(picker)?;
+            let dialog = ctx
+                .driver
+                .expect_dialog(&Locator::kind(WidgetKind::ColorDialog))?;
+            ctx.capture_dialog("color_dialog", &dialog)?;
+            ctx.capture_viewport("viewport")?;
+
+            let token = ctx
+                .driver
+                .ui_mut()
+                .show_confirm_dialog("Discard changes?", "Unsaved edits will be lost.")?;
+            let prompt = ctx
+                .driver
+                .dialogs()?
+                .into_iter()
+                .find(|d| d.token() == Some(token))
+                .expect("pending confirm prompt is listed");
+            ctx.capture_dialog("discard_prompt", &prompt)?;
+            assert!(ctx.capture_prompt("missing_prompt", token + 100).is_err());
+            Ok(())
+        });
+        let report = registry.run_all();
+        let result = &report.results[0];
+        assert!(result.is_pass(), "{:?}", result.status);
+        let load = |name: &str| {
+            CaptureImage::load_png(
+                root.join("capture_dialog")
+                    .join(NAMED_CAPTURES_DIR)
+                    .join(format!("{name}.png")),
+            )
+            .expect("capture decodes")
+        };
+        let dialog = load("color_dialog");
+        let viewport = load("viewport");
+        let prompt = load("discard_prompt");
+        assert_eq!((dialog.width(), dialog.height()), (420, 240));
+        assert!(viewport.width() >= 800 && viewport.height() >= 600);
+        assert_ne!(dialog, viewport);
+        assert_eq!((prompt.width(), prompt.height()), (420, 240));
+        assert_ne!(prompt, dialog);
+        assert!(!root
+            .join("capture_dialog")
+            .join(NAMED_CAPTURES_DIR)
+            .join("missing_prompt.png")
+            .exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn failure_keeps_earlier_named_captures() {
+        let root = temp_root("failure");
+        let mut registry = registry(&root);
+        registry.register_fn("capture_then_fail", |ctx| {
+            open_main_window(ctx)?;
+            ctx.capture_viewport("before_failure")?;
+            Err(GuiError::Backend("expected failure".to_owned()))
+        });
+        let report = registry.run_all();
+        let result = &report.results[0];
+        assert!(result.is_failure());
+        let dir = root.join("capture_then_fail");
+        assert_eq!(result.captures.len(), 1);
+        assert!(dir
+            .join(NAMED_CAPTURES_DIR)
+            .join("before_failure.png")
+            .is_file());
+        assert!(dir.join("screenshot.png").is_file());
+        assert!(dir.join("error.txt").is_file());
+        let error = std::fs::read_to_string(dir.join("error.txt")).unwrap();
+        assert!(error.contains("capture: before_failure"), "{error}");
+
+        // A passing rerun of the same scenario clears the stale failure bundle.
+        let mut rerun = registry_for_rerun(&root);
+        rerun.register_fn("capture_then_fail", |ctx| open_main_window(ctx).map(|_| ()));
+        assert!(rerun.run_all().results[0].is_pass());
+        assert!(!dir.join("error.txt").exists());
+        assert!(!dir.join(NAMED_CAPTURES_DIR).exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn registry_for_rerun(root: &Path) -> ScenarioRegistry {
+        registry(root)
     }
 }
