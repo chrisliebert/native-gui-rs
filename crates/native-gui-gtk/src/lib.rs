@@ -2170,44 +2170,88 @@ mod data_grid_render_tests {
     use super::*;
 
     fn rendered_data_grid_cells(include_long_first_cell: bool) -> Vec<u8> {
+        let _ = gtk::init();
+        let area = gtk::DrawingArea::new();
+        let layout = area.create_pango_layout(None);
         let mut surface =
             gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, 240, 24).unwrap();
         let ctx = gtk::cairo::Context::new(&surface).unwrap();
         ctx.set_source_rgb(1.0, 1.0, 1.0);
         ctx.paint().unwrap();
         ctx.set_source_rgb(0.0, 0.0, 0.0);
-        ctx.select_font_face(
-            "Sans",
-            gtk::cairo::FontSlant::Normal,
-            gtk::cairo::FontWeight::Normal,
-        );
-        ctx.set_font_size(14.0);
 
         if include_long_first_cell {
             draw_data_grid_cell_text(
                 &ctx,
+                &layout,
                 "Ship native menu implementation",
                 0.0,
                 0.0,
                 f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
                 24.0,
                 native_gui_core::widgets::TextAlignment::Left,
+                false,
+                false,
+                None,
             );
         }
         draw_data_grid_cell_text(
             &ctx,
+            &layout,
             "Mina",
             f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
             0.0,
             f64::from(GTK_DATA_GRID_FALLBACK_COLUMN_WIDTH),
             24.0,
             native_gui_core::widgets::TextAlignment::Left,
+            false,
+            false,
+            None,
         );
 
         drop(ctx);
         surface.flush();
         let pixels = surface.data().unwrap().to_vec();
         pixels
+    }
+
+    #[test]
+    fn cjk_cell_text_renders_without_tofu_glyphs() {
+        let _ = gtk::init();
+        let area = gtk::DrawingArea::new();
+        let layout = area.create_pango_layout(None);
+        let mut surface =
+            gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, 120, 24).unwrap();
+        let ctx = gtk::cairo::Context::new(&surface).unwrap();
+        ctx.set_source_rgb(1.0, 1.0, 1.0);
+        ctx.paint().unwrap();
+        ctx.set_source_rgb(0.0, 0.0, 0.0);
+
+        draw_data_grid_cell_text(
+            &ctx,
+            &layout,
+            "田中 太郎",
+            0.0,
+            0.0,
+            120.0,
+            24.0,
+            native_gui_core::widgets::TextAlignment::Left,
+            false,
+            false,
+            None,
+        );
+
+        drop(ctx);
+        surface.flush();
+        let pixels = surface.data().unwrap().to_vec();
+        let painted_pixels = pixels
+            .chunks_exact(4)
+            .filter(|chunk| chunk[0] < 250 || chunk[1] < 250 || chunk[2] < 250)
+            .count();
+        assert!(
+            painted_pixels > 0,
+            "CJK text '田中 太郎' must paint visible glyphs via Pango font fallback"
+        );
     }
 
     #[test]
@@ -2245,6 +2289,22 @@ mod data_grid_render_tests {
     }
 }
 
+extern "C" {
+    fn pango_cairo_show_layout(
+        cr: *mut gtk::cairo::ffi::cairo_t,
+        layout: *mut gtk::pango::ffi::PangoLayout,
+    );
+}
+
+fn pango_show_layout(ctx: &gtk::cairo::Context, layout: &gtk::pango::Layout) {
+    use gtk::glib::translate::ToGlibPtr;
+    // SAFETY: ctx and layout are live references whose underlying C pointers are valid.
+    unsafe {
+        pango_cairo_show_layout(ctx.to_raw_none(), layout.to_glib_none().0);
+    }
+}
+
+#[cfg(test)]
 fn ellipsize_data_grid_text(ctx: &gtk::cairo::Context, text: &str, max_width: f64) -> String {
     let text_width = |value: &str| {
         ctx.text_extents(value)
@@ -2273,12 +2333,16 @@ fn ellipsize_data_grid_text(ctx: &gtk::cairo::Context, text: &str, max_width: f6
 
 fn draw_data_grid_cell_text(
     ctx: &gtk::cairo::Context,
+    layout: &gtk::pango::Layout,
     text: &str,
     x: f64,
     y: f64,
     col_width: f64,
     row_height: f64,
     alignment: native_gui_core::widgets::TextAlignment,
+    font_bold: bool,
+    font_italic: bool,
+    font_size: Option<u8>,
 ) {
     if ctx.save().is_err() {
         return;
@@ -2287,18 +2351,47 @@ fn draw_data_grid_cell_text(
     ctx.rectangle(x, y, col_width, row_height);
     ctx.clip();
 
-    let text = ellipsize_data_grid_text(ctx, text, (col_width - 8.0).max(0.0));
-    let text_width = ctx
-        .text_extents(&text)
-        .map(|extents| extents.x_advance())
-        .unwrap_or(0.0);
-    let text_x = match alignment {
-        native_gui_core::widgets::TextAlignment::Left => x + 4.0,
-        native_gui_core::widgets::TextAlignment::Center => x + (col_width - text_width) / 2.0,
-        native_gui_core::widgets::TextAlignment::Right => x + col_width - text_width - 4.0,
-    };
-    ctx.move_to(text_x, y + 18.0);
-    let _ = ctx.show_text(&text);
+    let mut desc = gtk::pango::FontDescription::new();
+    desc.set_family("Sans");
+    let size = f64::from(font_size.unwrap_or(14));
+    desc.set_size((size * f64::from(gtk::pango::SCALE)) as i32);
+    if font_bold {
+        desc.set_weight(gtk::pango::Weight::Bold);
+    } else {
+        desc.set_weight(gtk::pango::Weight::Normal);
+    }
+    if font_italic {
+        desc.set_style(gtk::pango::Style::Italic);
+    } else {
+        desc.set_style(gtk::pango::Style::Normal);
+    }
+    layout.set_font_description(Some(&desc));
+
+    layout.set_text(text);
+    let inner_width = (col_width - 8.0).max(0.0);
+    layout.set_width((inner_width * f64::from(gtk::pango::SCALE)) as i32);
+    layout.set_ellipsize(gtk::pango::EllipsizeMode::End);
+
+    match alignment {
+        native_gui_core::widgets::TextAlignment::Left => {
+            layout.set_alignment(gtk::pango::Alignment::Left);
+        }
+        native_gui_core::widgets::TextAlignment::Center => {
+            layout.set_alignment(gtk::pango::Alignment::Center);
+        }
+        native_gui_core::widgets::TextAlignment::Right => {
+            layout.set_alignment(gtk::pango::Alignment::Right);
+        }
+    }
+
+    let (_, logical) = layout.pixel_extents();
+    let text_height = f64::from(logical.height());
+    let text_y = y + ((row_height - text_height) / 2.0).max(0.0);
+    let text_x = x + 4.0;
+
+    ctx.move_to(text_x, text_y);
+    pango_show_layout(ctx, layout);
+
     let _ = ctx.restore();
 }
 
@@ -5437,12 +5530,13 @@ impl Backend for GtkBackend {
                 let draw_f_rows = Rc::clone(&frozen_rows);
                 let draw_f_cols = Rc::clone(&frozen_cols);
                 let draw_selection = Rc::clone(&selection);
-                area.set_draw_func(move |_area, ctx, _width, _height| {
+                area.set_draw_func(move |area, ctx, _width, _height| {
                     ctx.set_source_rgb(1.0, 1.0, 1.0);
                     let _ = ctx.paint();
                     let model_opt = draw_model.borrow();
                     let sel = draw_selection.borrow();
                     if let Some(model) = model_opt.as_ref() {
+                        let layout = area.create_pango_layout(None);
                         let total_rows = model.row_count();
                         let total_cols = model.col_count();
                         let row_height = 24.0;
@@ -5467,8 +5561,6 @@ impl Backend for GtkBackend {
                                 .saturating_sub(f_cols)
                                 .min(total_cols);
                         let c_end = ((clip_x2 / col_width).ceil() as usize).min(total_cols);
-
-                        ctx.set_font_size(14.0);
 
                         let draw_cell =
                             |r: usize, c: usize, is_frozen_r: bool, is_frozen_c: bool| {
@@ -5531,26 +5623,9 @@ impl Backend for GtkBackend {
                                     ctx.set_source_rgb(0.0, 0.0, 0.0);
                                 }
 
-                                let font_slant = if attr.font_italic {
-                                    gtk::cairo::FontSlant::Italic
-                                } else {
-                                    gtk::cairo::FontSlant::Normal
-                                };
-                                let font_weight = if attr.font_bold {
-                                    gtk::cairo::FontWeight::Bold
-                                } else {
-                                    gtk::cairo::FontWeight::Normal
-                                };
-                                ctx.select_font_face("Sans", font_slant, font_weight);
-
-                                if let Some(size) = attr.font_size {
-                                    ctx.set_font_size(size as f64);
-                                } else {
-                                    ctx.set_font_size(14.0);
-                                }
-
                                 draw_data_grid_cell_text(
                                     ctx,
+                                    &layout,
                                     &text,
                                     x,
                                     y,
@@ -5558,6 +5633,9 @@ impl Backend for GtkBackend {
                                     row_height,
                                     attr.alignment
                                         .unwrap_or(native_gui_core::widgets::TextAlignment::Left),
+                                    attr.font_bold,
+                                    attr.font_italic,
+                                    attr.font_size,
                                 );
                             };
 
