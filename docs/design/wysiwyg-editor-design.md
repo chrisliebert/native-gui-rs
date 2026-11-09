@@ -97,6 +97,23 @@ Run preview builds a real `Ui<B>` with the editor's own backend type (GTK on Lin
 
 Files use the `.native-gui-design.json` extension with the versioned schema in section 4.6. Open validates the schema and reports field-level errors in a dialog. Export emits the same JSON; importing into app code is demonstrated with a code snippet in the tutorial. Committed edits are additionally protected by the autosave journal (§4.11): if the editor is killed without saving, the next launch offers to recover them, and New/Open/Exit ask before discarding unsaved work.
 
+The editor's **Edit → Preferences…** window contains the opt-in local AI assistant
+settings: enable/disable, Ollama/vLLM/Custom provider, editable `http://` base URL,
+model, and optional API key. OK validates and saves to
+`<app-data>/native-gui/wysiwyg-editor/ai-chat.json`; Cancel discards changes. The
+assistant is disabled by default (including older settings without an enable
+flag). Enabling shows a transcript, prompt, Send, Stop, and Configure controls;
+saving settings never sends a request. Disabling cancels the active turn and
+hides the panel. Keys are stored locally as plain text (owner-only permissions
+on Unix), not in the design file.
+
+The assistant streams from a local OpenAI-compatible chat-completions endpoint
+and can inspect or edit only the open in-memory design. Edits pass through the
+normal undo/redo, preview, and autosave paths. Stop or changing documents cancels
+the current turn. This is independent of MCP: no MCP configuration or server is
+changed. HTTPS/TLS and HTTP redirects are not supported; start a local Ollama or
+vLLM server and choose a model it has installed before sending a prompt.
+
 ## 4. Architecture
 
 ### 4.1 Package layout

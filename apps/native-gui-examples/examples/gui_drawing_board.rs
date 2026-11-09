@@ -22,6 +22,8 @@
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
+// Shared TUI helper has explicit cross-platform early returns.
+#[allow(clippy::needless_return)]
 #[path = "common/platform_backend.rs"]
 mod platform_backend;
 
@@ -62,8 +64,8 @@ use std::path::Path;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
-    Backend, CanvasSurface, Color, ContainerDirection, FileChooserMode, GuiResult, IconRole,
-    MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, CanvasSurface, Color, ColorDialogData, ContainerDirection, FileChooserMode, GuiResult,
+    IconRole, MenuItemId, Rgba, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 #[cfg(any(
@@ -116,6 +118,7 @@ struct MenuItems {
 struct SaveAsPrompt {
     window: WidgetId,
     input: WidgetId,
+    message: WidgetId,
     save: WidgetId,
     cancel: WidgetId,
     /// Hidden native save chooser; the typed prompt is the fallback when a
@@ -162,6 +165,7 @@ fn build_save_as_prompt<B: Backend>(
     Ok(SaveAsPrompt {
         window,
         input,
+        message,
         save,
         cancel,
         chooser,
@@ -303,6 +307,37 @@ fn perform_save_as<B: Backend>(
     }
 }
 
+/// Opens `path` as the document through the shared load path (File > Open
+/// and image drops): on success the canvas is resized and repainted; a
+/// decode failure keeps the current document and reports in the status bar.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn open_document<B: Backend>(
+    ui: &mut Ui<B>,
+    canvas: WidgetId,
+    status: WidgetId,
+    doc: &mut PaintDocument,
+    path: &Path,
+) -> bool {
+    match PaintDocument::open(path) {
+        Ok(loaded) => {
+            *doc = loaded;
+            let _ = ui.set_min_size(canvas, doc.width() as i32, doc.height() as i32);
+            let _ = apply_surface(ui, canvas, doc);
+            true
+        }
+        Err(error) => {
+            let _ = ui.set_text(status, &format!("Open failed: {error}"));
+            false
+        }
+    }
+}
+
 /// Publishes the document's pixels as the canvas surface.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -316,9 +351,42 @@ fn apply_surface<B: Backend>(
     canvas: WidgetId,
     doc: &PaintDocument,
 ) -> Result<(), String> {
-    let surface =
-        CanvasSurface::from_rgba(doc.width(), doc.height(), doc.image().pixels().to_vec())
-            .map_err(|error| error.to_string())?;
+    let _ = ui.set_min_size(canvas, doc.width() as i32, doc.height() as i32);
+    let surface = CanvasSurface::from_rgba(doc.width(), doc.height(), {
+        let mut image = doc.composited_image();
+        let bounds = doc
+            .text_edit_bounds()
+            .or_else(|| doc.selected_text().map(|t| t.bounds()))
+            .or_else(|| doc.selection().rect());
+        if let Some(r) = bounds {
+            for x in r.x..r.right() {
+                image.set_pixel(x, r.y, [0, 100, 255, 255]);
+                image.set_pixel(x, r.bottom() - 1, [0, 100, 255, 255]);
+            }
+            for y in r.y..r.bottom() {
+                image.set_pixel(r.x, y, [0, 100, 255, 255]);
+                image.set_pixel(r.right() - 1, y, [0, 100, 255, 255]);
+            }
+        }
+        // Display-only checkerboard: never encoded into the document/export.
+        let mut pixels = image.pixels().to_vec();
+        for (index, pixel) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let x = index as u32 % doc.width();
+            let y = index as u32 / doc.width();
+            let bg = if (x / 8 + y / 8).is_multiple_of(2) {
+                220u32
+            } else {
+                175u32
+            };
+            let alpha = pixel[3] as u32;
+            for channel in &mut pixel[..3] {
+                *channel = ((*channel as u32 * alpha + bg * (255 - alpha)) / 255) as u8;
+            }
+            pixel[3] = 255;
+        }
+        pixels
+    })
+    .map_err(|error| error.to_string())?;
     ui.set_canvas_surface(canvas, &surface)
         .map_err(|error| error.to_string())
 }
@@ -426,6 +494,27 @@ fn native_main() {
         tool_menu_items.push((item, tool));
     }
 
+    let image_menu = ui.add_submenu(menu_bar, "Image").expect("image menu");
+    let crop_item = ui
+        .add_menu_item(image_menu, "Crop to selection")
+        .expect("crop");
+    let resize_item = ui.add_menu_item(image_menu, "Resize…").expect("resize");
+    let cw_item = ui
+        .add_menu_item(image_menu, "Rotate 90° clockwise")
+        .expect("rotate");
+    let ccw_item = ui
+        .add_menu_item(image_menu, "Rotate 90° counterclockwise")
+        .expect("rotate");
+    let half_item = ui.add_menu_item(image_menu, "Rotate 180°").expect("rotate");
+    let font_item = ui.add_menu_item(tools_menu, "Font…").expect("font");
+    let transparent_item = ui
+        .add_menu_item(file_menu, "New transparent canvas")
+        .expect("transparent");
+    let clear_alpha_item = ui
+        .add_menu_item(image_menu, "Clear to transparent")
+        .expect("clear alpha");
+    let import_item = ui.add_menu_item(file_menu, "Import…").expect("import");
+    let export_item = ui.add_menu_item(file_menu, "Export…").expect("export");
     let help_menu = ui.add_submenu(menu_bar, "Help").expect("help menu");
     let item_about = ui
         .add_menu_item(help_menu, "About Drawing Board")
@@ -537,6 +626,19 @@ fn native_main() {
     ui.set_size(size_spin, 72, 30).expect("size spin size");
     ui.set_min_size(size_spin, 72, 30).expect("size spin min");
     ui.attach(toolbar, size_spin).expect("attach size spin");
+    let opacity_label = ui
+        .create(WidgetKind::Label, Some("Alpha:"))
+        .expect("alpha label");
+    let opacity_spin = ui.create(WidgetKind::SpinBox, None).expect("alpha spin");
+    let _ = ui.set_range(opacity_spin, 0, 255);
+    let _ = ui.set_value(opacity_spin, 255);
+    let _ = ui.set_min_size(opacity_spin, 72, 30);
+    let _ = ui.set_accessible_name(
+        opacity_spin,
+        "Primary color alpha (0 transparent, 255 opaque)",
+    );
+    let _ = ui.attach(toolbar, opacity_label);
+    let _ = ui.attach(toolbar, opacity_spin);
 
     let mut palette_buttons: Vec<(WidgetId, Color)> = Vec::new();
     for (name, rgb) in paint_shell_core::PALETTE {
@@ -551,6 +653,22 @@ fn native_main() {
         ui.attach(palette_row, swatch).expect("attach swatch");
         palette_buttons.push((swatch, color));
     }
+    // Any other colour comes from the system colour panel (GtkColorDialog,
+    // NSColorPanel, ChooseColor): a ColorDialog button after the swatches,
+    // seeded with the current primary colour.
+    let color_picker = ui
+        .create(
+            WidgetKind::ColorDialog,
+            Some(paint_shell_core::MORE_COLORS_LABEL),
+        )
+        .expect("color picker");
+    ui.set_size(color_picker, 128, 30)
+        .expect("color picker size");
+    ui.set_min_size(color_picker, 128, 30)
+        .expect("color picker min");
+    let _ = ui.set_tooltip(color_picker, "Choose any primary color");
+    ui.attach(palette_row, color_picker)
+        .expect("attach color picker");
 
     let open_chooser = ui
         .create(WidgetKind::FileChooserDialog, Some("Open Image"))
@@ -587,11 +705,39 @@ fn native_main() {
     // Save As prompt (GH-056): created once, shown by Ctrl+Shift+S / the
     // File menu, or by Ctrl+S while the document is untitled.
     let prompt = build_save_as_prompt(&mut ui, toolbar).expect("save as prompt");
+    // Portable typed fallback for dimensions and image paths; native pickers where supported.
+    let extra_prompt = build_save_as_prompt(&mut ui, toolbar).expect("image operation prompt");
+    let _ = ui.set_text(extra_prompt.save, "Apply");
+    let import_chooser = ui
+        .create(WidgetKind::FileChooserDialog, Some("Import image"))
+        .expect("import chooser");
+    let _ = ui.set_file_chooser_mode(import_chooser, FileChooserMode::OpenFile);
+    let _ = ui.attach(toolbar, import_chooser);
+    let _ = ui.hide(import_chooser);
+    let font_dialog = ui.create(WidgetKind::FontDialog, Some("Text font")).ok();
+    if let Some(id) = font_dialog {
+        let _ = ui.attach(window, id);
+        let _ = ui.hide(id);
+    }
+    let mut extra_mode = 0u8;
+    let mut extra_input = String::new();
+    let mut text_drag: Option<(i32, i32)> = None;
+
     let mut save_as_input = String::new();
 
     ui.set_layout_root(window).expect("layout root");
 
+    // Primary colour the picker was last seeded with, so it re-seeds only
+    // when a swatch, the eyedropper, or the picker itself changes it.
+    let seeded_primary: std::cell::Cell<Option<[u8; 4]>> = std::cell::Cell::new(None);
     let sync_chrome = |ui: &mut Ui<platform_backend::NativeBackend>, doc: &PaintDocument| {
+        let primary = doc.primary();
+        if seeded_primary.get() != Some(primary) {
+            let seed = ColorDialogData::new(Rgba::rgb(primary[0], primary[1], primary[2]));
+            if ui.set_color_dialog_data(color_picker, seed).is_ok() {
+                seeded_primary.set(Some(primary));
+            }
+        }
         let (title, status_text) = paint_shell_core::chrome_texts(doc);
         let _ = ui.set_text(window, &title);
         let _ = ui.set_text(status, &status_text);
@@ -665,6 +811,22 @@ fn native_main() {
         ));
     }
     let mut pending_close_token: Option<u64> = None;
+    let mut pending_new_token: Option<u64> = None;
+    let mut text_chars = paint_shell_core::TextCharFilter::default();
+    // A dropped image waiting on the unsaved-changes confirmation.
+    let mut pending_drop_open: Option<(u64, std::path::PathBuf)> = None;
+
+    // Drop an image file (Explorer/Finder/Nautilus) onto the window or the
+    // canvas to open it. Lanes without shell file drops refuse with a typed
+    // error; the app keeps working through File > Open.
+    for target in [window, canvas] {
+        if let Err(error) = ui.set_file_drop_target(target, true) {
+            platform_backend::report_degraded(format!(
+                "[gui_paint] image drops unavailable ({error}); use File > Open"
+            ));
+            break;
+        }
+    }
 
     ui.show(window).expect("show should succeed");
 
@@ -676,6 +838,207 @@ fn native_main() {
     while running {
         while let Ok(Some(event)) = ui.poll_event() {
             match event {
+                UiEvent::ValueChanged { widget_id, value } if widget_id == opacity_spin => {
+                    let mut color = doc.primary();
+                    color[3] = value.clamp(0, 255) as u8;
+                    doc.set_primary(color);
+                }
+                UiEvent::MenuItemSelected { item_id, .. }
+                    if item_id == transparent_item || item_id == clear_alpha_item =>
+                {
+                    if item_id == transparent_item {
+                        if pending_new_token.is_some() || pending_close_token.is_some() {
+                            continue;
+                        }
+                        if paint_shell_core::close_intent(&doc) == CloseIntent::Confirm {
+                            match ui.show_confirm_dialog(
+                                "Unsaved changes",
+                                "Create a transparent canvas and discard the unsaved changes?",
+                            ) {
+                                Ok(token) => pending_new_token = Some(token),
+                                Err(error) => {
+                                    let _ = ui
+                                        .set_text(status, &format!("New canvas blocked: {error}"));
+                                }
+                            }
+                        } else {
+                            let _ = paint_shell_core::new_transparent_canvas(&mut doc, false);
+                        }
+                    } else {
+                        let _ = doc.clear_transparent();
+                    }
+                    let _ = apply_surface(&mut ui, canvas, &doc);
+                    sync_chrome(&mut ui, &doc);
+                }
+                UiEvent::FontSelected {
+                    widget_id,
+                    selection: Some((font, _)),
+                } if Some(widget_id) == font_dialog => {
+                    doc.apply_font(&font);
+                    let _ = apply_surface(&mut ui, canvas, &doc);
+                }
+                UiEvent::TextChanged { widget_id, text } if widget_id == extra_prompt.input => {
+                    extra_input = text;
+                }
+                UiEvent::TextSubmitted { widget_id, text } if widget_id == extra_prompt.input => {
+                    match paint_shell_core::image_command(&mut doc, extra_mode, &text) {
+                        Ok(()) => {
+                            let _ = ui.hide(extra_prompt.window);
+                            let _ = apply_surface(&mut ui, canvas, &doc);
+                            sync_chrome(&mut ui, &doc);
+                        }
+                        Err(e) => {
+                            let _ = ui.set_text(status, &e.to_string());
+                        }
+                    }
+                }
+                UiEvent::Clicked { widget_id } if widget_id == extra_prompt.save => {
+                    match paint_shell_core::image_command(&mut doc, extra_mode, &extra_input) {
+                        Ok(()) => {
+                            let _ = ui.hide(extra_prompt.window);
+                            let _ = apply_surface(&mut ui, canvas, &doc);
+                            sync_chrome(&mut ui, &doc);
+                        }
+                        Err(e) => {
+                            let _ = ui.set_text(status, &e.to_string());
+                        }
+                    }
+                }
+                UiEvent::Clicked { widget_id } if widget_id == extra_prompt.cancel => {
+                    let _ = ui.hide(extra_prompt.window);
+                }
+                UiEvent::SelectionChanged {
+                    widget_id,
+                    selected,
+                    ..
+                } if widget_id == import_chooser || widget_id == extra_prompt.chooser => {
+                    if let Some(path) = selected {
+                        let mode = if widget_id == import_chooser { 1 } else { 2 };
+                        match paint_shell_core::image_command(&mut doc, mode, &path) {
+                            Ok(()) => {
+                                let _ = apply_surface(&mut ui, canvas, &doc);
+                                sync_chrome(&mut ui, &doc);
+                            }
+                            Err(e) => {
+                                let _ = ui.set_text(status, &e.to_string());
+                            }
+                        }
+                    } else {
+                        let _ = ui.set_text(status, "Image operation cancelled");
+                    }
+                }
+                UiEvent::MenuItemSelected { item_id, .. }
+                    if [
+                        crop_item,
+                        resize_item,
+                        cw_item,
+                        ccw_item,
+                        half_item,
+                        font_item,
+                        import_item,
+                        export_item,
+                    ]
+                    .contains(&item_id) =>
+                {
+                    if item_id == font_item {
+                        if let Some(dialog) = font_dialog {
+                            let typo = doc.current_text_typography();
+                            let descriptor = native_gui::FontDescriptor::new(
+                                &typo.font_family,
+                                typo.font_size as f32,
+                            )
+                            .with_weight(if typo.bold {
+                                native_gui::FontWeight::Bold
+                            } else {
+                                native_gui::FontWeight::Regular
+                            })
+                            .with_italic(typo.italic);
+                            let result = ui
+                                .set_font_dialog_data(
+                                    dialog,
+                                    native_gui::FontDialogData::new(descriptor),
+                                )
+                                .and_then(|()| ui.activate(dialog));
+                            if let Err(e) = result {
+                                let _ = ui.set_text(
+                                    status,
+                                    &format!("Font chooser unavailable: {e}; typography unchanged"),
+                                );
+                            }
+                        } else {
+                            let _ = ui
+                                .set_text(status, "Font chooser unsupported; typography unchanged");
+                        }
+                    } else if item_id == resize_item
+                        || item_id == import_item
+                        || item_id == export_item
+                    {
+                        extra_mode = if item_id == resize_item {
+                            0
+                        } else if item_id == import_item {
+                            1
+                        } else {
+                            2
+                        };
+                        let native = if extra_mode == 1 {
+                            ui.activate(import_chooser).is_ok()
+                        } else if extra_mode == 2 {
+                            ui.activate(extra_prompt.chooser).is_ok()
+                        } else {
+                            false
+                        };
+                        if !native {
+                            extra_input = if extra_mode == 0 {
+                                format!("{}x{}", doc.width(), doc.height())
+                            } else {
+                                String::new()
+                            };
+                            let _ = ui.set_text(
+                                extra_prompt.window,
+                                if extra_mode == 0 {
+                                    "Resize: width x height (1–8192)"
+                                } else if extra_mode == 1 {
+                                    "Import: image path"
+                                } else {
+                                    "Export: PNG/JPEG/GIF/BMP/WebP path (flattened copy)"
+                                },
+                            );
+                            let _ = ui.set_text(
+                                extra_prompt.message,
+                                if extra_mode == 0 {
+                                    "Width x height (1–8192 each):"
+                                } else if extra_mode == 1 {
+                                    "Source image path:"
+                                } else {
+                                    "Export path (.png, .jpg, .gif, .bmp, .webp):"
+                                },
+                            );
+                            let _ = ui.set_text(extra_prompt.input, &extra_input);
+                            let _ = ui.show(extra_prompt.window);
+                        }
+                    } else {
+                        let result = if item_id == crop_item {
+                            doc.crop().map(|_| ())
+                        } else {
+                            doc.rotate(if item_id == cw_item {
+                                1
+                            } else if item_id == half_item {
+                                2
+                            } else {
+                                3
+                            })
+                        };
+                        match result {
+                            Ok(()) => {
+                                let _ = apply_surface(&mut ui, canvas, &doc);
+                                sync_chrome(&mut ui, &doc);
+                            }
+                            Err(e) => {
+                                let _ = ui.set_text(status, &e.to_string());
+                            }
+                        }
+                    }
+                }
                 UiEvent::Clicked { widget_id } => {
                     if widget_id == prompt.save {
                         confirm_save_as(&mut ui, &prompt, status, window, &mut doc, &save_as_input);
@@ -762,13 +1125,22 @@ fn native_main() {
                         continue;
                     }
                     if let Some((_, tool)) = tool_buttons.iter().find(|(id, _)| *id == widget_id) {
+                        let _ = doc.commit_text_insertion();
                         doc.set_tool(*tool);
+                        let _ = apply_surface(&mut ui, canvas, &doc);
                     } else if let Some((_, color)) =
                         palette_buttons.iter().find(|(id, _)| *id == widget_id)
                     {
-                        doc.set_primary([color.r, color.g, color.b, 255]);
+                        doc.set_primary([color.r, color.g, color.b, doc.primary()[3]]);
                     }
                     sync_chrome(&mut ui, &doc);
+                }
+                UiEvent::ColorSelected { widget_id, color } if widget_id == color_picker => {
+                    // Cancel (`None`) keeps the current primary colour.
+                    let choice = color.map(|color| [color.r, color.g, color.b]);
+                    if paint_shell_core::apply_color_choice(&mut doc, choice) {
+                        sync_chrome(&mut ui, &doc);
+                    }
                 }
                 UiEvent::SelectionChanged {
                     widget_id,
@@ -801,6 +1173,15 @@ fn native_main() {
                 } if widget_id == canvas && button == 1 => {
                     let (image_x, image_y) = (x.max(0.0) as i32, y.max(0.0) as i32);
                     last_pointer = (image_x, image_y);
+                    if matches!(doc.tool(), PaintTool::Text | PaintTool::Select) {
+                        let _ = doc.commit_text_insertion();
+                        if doc.select_text_at(image_x, image_y) {
+                            doc.begin_text_drag();
+                            text_drag = Some((image_x, image_y));
+                            let _ = apply_surface(&mut ui, canvas, &doc);
+                            continue;
+                        }
+                    }
                     let outcome = doc.begin_stroke(image_x, image_y);
                     if paint_shell_core::refresh_after_pointer_down(outcome) {
                         if let Err(error) = apply_surface(&mut ui, canvas, &doc) {
@@ -810,6 +1191,12 @@ fn native_main() {
                 }
                 UiEvent::PointerMove { widget_id, x, y } if widget_id == canvas => {
                     let (image_x, image_y) = (x.max(0.0) as i32, y.max(0.0) as i32);
+                    if let Some((px, py)) = text_drag {
+                        doc.preview_text_drag(image_x - px, image_y - py);
+                        text_drag = Some((image_x, image_y));
+                        let _ = apply_surface(&mut ui, canvas, &doc);
+                        continue;
+                    }
                     if image_x != last_pointer.0 || image_y != last_pointer.1 {
                         last_pointer = (image_x, image_y);
                         if doc.stroke_active() {
@@ -826,7 +1213,16 @@ fn native_main() {
                         );
                     }
                 }
-                UiEvent::PointerUp { widget_id, .. } if widget_id == canvas => {
+                UiEvent::PointerUp {
+                    widget_id, x, y, ..
+                } if widget_id == canvas => {
+                    if let Some((sx, sy)) = text_drag.take() {
+                        doc.preview_text_drag(x as i32 - sx, y as i32 - sy);
+                        doc.finish_text_drag();
+                        let _ = apply_surface(&mut ui, canvas, &doc);
+                        sync_chrome(&mut ui, &doc);
+                        continue;
+                    }
                     if doc.stroke_active() {
                         doc.end_stroke();
                         if let Err(error) = apply_surface(&mut ui, canvas, &doc) {
@@ -835,6 +1231,14 @@ fn native_main() {
                         sync_chrome(&mut ui, &doc);
                     }
                 }
+                UiEvent::Char { widget_id, text }
+                    if widget_id == canvas && doc.text_insertion().is_active() =>
+                {
+                    let committed = text_chars.committed(&text);
+                    doc.insert_text_str(&committed);
+                    let _ = apply_surface(&mut ui, canvas, &doc);
+                    sync_chrome(&mut ui, &doc);
+                }
                 UiEvent::KeyDown {
                     widget_id,
                     key,
@@ -842,6 +1246,62 @@ fn native_main() {
                     shift,
                     alt: _,
                 } if widget_id == canvas => {
+                    text_chars.key_down(ctrl);
+                    // Printable input comes from Char (layout/IME commit), never KeyDown.
+                    // Cocoa reports control characters; GTK/Win32 use symbolic names.
+                    let text_key = key.to_ascii_lowercase();
+                    let selected_command = matches!(
+                        text_key.as_str(),
+                        "enter"
+                            | "return"
+                            | "\r"
+                            | "\n"
+                            | "delete"
+                            | "backspace"
+                            | "\u{7f}"
+                            | "\u{f728}"
+                    );
+                    if !ctrl
+                        && (doc.text_insertion().is_active()
+                            || (doc.selected_text().is_some() && selected_command))
+                    {
+                        if doc.text_insertion().is_active() {
+                            match text_key.as_str() {
+                                "enter" | "return" | "\r" | "\n" => {
+                                    let _ = doc.commit_text_insertion();
+                                }
+                                "escape" | "esc" | "\u{1b}" => {
+                                    doc.cancel_text_insertion();
+                                }
+                                "backspace" | "\u{7f}" => {
+                                    doc.delete_text_backspace();
+                                }
+                                "delete" | "\u{f728}" => {
+                                    doc.delete_text_delete();
+                                }
+                                "arrowleft" | "left" | "\u{f702}" => {
+                                    doc.move_text_cursor(-1);
+                                }
+                                "arrowright" | "right" | "\u{f703}" => {
+                                    doc.move_text_cursor(1);
+                                }
+                                _ => {}
+                            }
+                        } else {
+                            match text_key.as_str() {
+                                "enter" | "return" | "\r" | "\n" => {
+                                    doc.edit_selected_text();
+                                }
+                                "delete" | "backspace" | "\u{7f}" | "\u{f728}" => {
+                                    doc.delete_selected_text();
+                                }
+                                _ => {}
+                            }
+                        }
+                        let _ = apply_surface(&mut ui, canvas, &doc);
+                        sync_chrome(&mut ui, &doc);
+                        continue;
+                    }
                     if let Some(save) = paint_shell_core::save_key_action(&key, ctrl, shift) {
                         // GH-056: the raw key path mirrors the menu accelerators
                         // so a canvas-focused window behaves identically.
@@ -907,21 +1367,9 @@ fn native_main() {
                     ..
                 } if widget_id == open_chooser => match selected {
                     Some(path) => {
-                        match PaintDocument::open(Path::new(&path)) {
-                            Ok(loaded) => {
-                                doc = loaded;
-                                let _ = ui.set_min_size(
-                                    canvas,
-                                    doc.width() as i32,
-                                    doc.height() as i32,
-                                );
-                                let _ = apply_surface(&mut ui, canvas, &doc);
-                            }
-                            Err(error) => {
-                                let _ = ui.set_text(status, &format!("Open failed: {error}"));
-                            }
+                        if open_document(&mut ui, canvas, status, &mut doc, Path::new(&path)) {
+                            sync_chrome(&mut ui, &doc);
                         }
-                        sync_chrome(&mut ui, &doc);
                     }
                     // Chooser cancel must be visible and leave the document
                     // untouched (B-249 status feedback).
@@ -929,8 +1377,60 @@ fn native_main() {
                         let _ = ui.set_text(status, "Open cancelled");
                     }
                 },
+                UiEvent::DialogResponse { token, confirmed }
+                    if pending_new_token == Some(token) =>
+                {
+                    pending_new_token = None;
+                    if confirmed && paint_shell_core::new_transparent_canvas(&mut doc, true).is_ok()
+                    {
+                        let _ = apply_surface(&mut ui, canvas, &doc);
+                        sync_chrome(&mut ui, &doc);
+                    }
+                }
                 UiEvent::CloseRequested { widget_id } if widget_id == window => {
-                    request_close(&mut ui, window, status, &doc, &mut pending_close_token);
+                    if pending_new_token.is_none() {
+                        request_close(&mut ui, window, status, &doc, &mut pending_close_token);
+                    }
+                }
+                UiEvent::FilesDropped { paths, .. } => {
+                    if handle_drop(
+                        &mut ui,
+                        canvas,
+                        status,
+                        &mut doc,
+                        &paths,
+                        pending_close_token.is_some(),
+                        &mut pending_drop_open,
+                    ) {
+                        sync_chrome(&mut ui, &doc);
+                    }
+                }
+                UiEvent::UrlsDropped { urls, .. } => {
+                    // Only file URLs can open; web links get the notice.
+                    if handle_drop(
+                        &mut ui,
+                        canvas,
+                        status,
+                        &mut doc,
+                        &urls,
+                        pending_close_token.is_some(),
+                        &mut pending_drop_open,
+                    ) {
+                        sync_chrome(&mut ui, &doc);
+                    }
+                }
+                UiEvent::DialogResponse { token, confirmed }
+                    if pending_drop_open.as_ref().map(|(pending, _)| *pending) == Some(token) =>
+                {
+                    if let Some((_, path)) = pending_drop_open.take() {
+                        if confirmed {
+                            if open_document(&mut ui, canvas, status, &mut doc, &path) {
+                                sync_chrome(&mut ui, &doc);
+                            }
+                        } else {
+                            let _ = ui.set_text(status, "Open cancelled; unsaved changes kept");
+                        }
+                    }
                 }
                 UiEvent::DialogResponse { token, confirmed }
                     if pending_close_token == Some(token) =>
@@ -943,7 +1443,9 @@ fn native_main() {
                     }
                 }
                 UiEvent::MenuItemSelected { item_id, .. } if item_id == item_exit => {
-                    request_close(&mut ui, window, status, &doc, &mut pending_close_token);
+                    if pending_new_token.is_none() {
+                        request_close(&mut ui, window, status, &doc, &mut pending_close_token);
+                    }
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
                     handle_menu(
@@ -1112,6 +1614,64 @@ fn seed_representative_artwork(doc: &mut PaintDocument) {
     doc.set_brush_size(3);
     doc.set_primary([0, 0, 0, 255]);
     doc.set_shape_filled(false);
+}
+
+/// Handles an image drop: unsupported drops get a status notice, a clean
+/// document opens the first supported image directly, and a dirty one asks
+/// first through the same unsaved-changes confirmation as closing (the
+/// open waits in `pending` for the `DialogResponse`). Returns whether a
+/// document was opened, so the caller refreshes the chrome only then and
+/// status notices stay visible.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+#[allow(clippy::too_many_arguments)]
+fn handle_drop<B: Backend>(
+    ui: &mut Ui<B>,
+    canvas: WidgetId,
+    status: WidgetId,
+    doc: &mut PaintDocument,
+    entries: &[String],
+    close_pending: bool,
+    pending: &mut Option<(u64, std::path::PathBuf)>,
+) -> bool {
+    let path = match paint_shell_core::drop_open_choice(entries) {
+        paint_shell_core::DropOpen::Unsupported(message) => {
+            let _ = ui.set_text(status, &message);
+            return false;
+        }
+        paint_shell_core::DropOpen::Open(path) => path,
+    };
+    if close_pending || pending.is_some() {
+        let _ = ui.set_text(
+            status,
+            "Answer the open prompt before dropping another image",
+        );
+        return false;
+    }
+    match paint_shell_core::close_intent(doc) {
+        CloseIntent::Close => open_document(ui, canvas, status, doc, &path),
+        CloseIntent::Confirm => {
+            match ui.show_confirm_dialog(
+                "Unsaved changes",
+                &paint_shell_core::discard_for_open_message(&path),
+            ) {
+                Ok(token) => {
+                    *pending = Some((token, path));
+                    let _ = ui.set_text(status, "Unsaved changes: confirm to open the image");
+                }
+                Err(error) => {
+                    // Never discard silently: without a prompt the drop is refused.
+                    let _ = ui.set_text(status, &format!("Open blocked: {error}"));
+                }
+            }
+            false
+        }
+    }
 }
 
 /// Closes the window, consulting the close guard (PA-105): clean
