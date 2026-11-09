@@ -549,6 +549,108 @@ fn main() {
         left && enter && digit && favorite && normalized && moved && home && cleared,
     ));
 
+    // --- Drag and drop (incoming OS drops) -----------------------------
+    {
+        use native_gui::{UiEvent, WidgetKind};
+        use photo_gallery::dnd::{self, DropPlan};
+        use std::path::PathBuf;
+
+        let fake_dir = |p: &Path| p.extension().is_none();
+        let paths: Vec<PathBuf> = vec![
+            "/drop/folder".into(),
+            "/drop/a.JPG".into(),
+            "/drop/notes.txt".into(),
+            "/drop/second".into(),
+        ];
+        let mixed = dnd::classify_drop(&paths, fake_dir);
+        let images_only = dnd::classify_drop(
+            &["/x/a.png".into(), "/x/sub/b.webp".into()],
+            fake_dir,
+        );
+        let unsupported = dnd::classify_drop(&["/x/a.doc".into()], fake_dir);
+        let classified = mixed.folders
+            == vec![PathBuf::from("/drop/folder"), PathBuf::from("/drop/second")]
+            && mixed.images == vec![PathBuf::from("/drop/a.JPG")]
+            && mixed.unsupported == vec![PathBuf::from("/drop/notes.txt")]
+            && images_only.images.len() == 2
+            && images_only.folders.is_empty()
+            && unsupported.unsupported.len() == 1
+            && dnd::plan_drop(&unsupported, None, None) == DropPlan::Nothing
+            && dnd::drop_notice(&unsupported, &DropPlan::Nothing, None)
+                .is_some_and(|n| n.contains("unsupported"));
+        results.push(("dropped paths classify as folders, images, unsupported", classified));
+
+        let folder_wins = dnd::plan_drop(&mixed, Some(Path::new("/lib")), None)
+            == DropPlan::Open {
+                folder: "/drop/folder".into(),
+                select: vec![],
+                extra_folders: 1,
+            };
+        let open_parent = dnd::plan_drop(&images_only, None, None)
+            == DropPlan::Open {
+                folder: "/x".into(),
+                select: images_only.images.clone(),
+                extra_folders: 0,
+            };
+        let copy_plan = matches!(
+            dnd::plan_drop(&images_only, Some(Path::new("/lib")), None),
+            DropPlan::CopyInto { ref dest, ref images } if dest == Path::new("/lib") && images.len() == 2
+        );
+        results.push((
+            "a dropped folder opens; images open their parent or copy into the open root",
+            folder_wins && open_parent && copy_plan,
+        ));
+
+        // Real files: copy into the open folder never overwrites.
+        let base = std::env::temp_dir().join(format!("pg_dnd_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let lib = base.join("lib");
+        let outside = base.join("outside");
+        let ok_dirs = std::fs::create_dir_all(&lib).is_ok() && std::fs::create_dir_all(&outside).is_ok();
+        let _ = std::fs::write(lib.join("cat.png"), b"original");
+        let _ = std::fs::write(outside.join("cat.png"), b"dropped");
+        let _ = std::fs::write(outside.join("dog.jpg"), b"dog");
+        let report = dnd::copy_images_into(
+            &lib,
+            &[outside.join("cat.png"), outside.join("dog.jpg")],
+        );
+        let no_overwrite = ok_dirs
+            && std::fs::read(lib.join("cat.png")).ok().as_deref() == Some(&b"original"[..])
+            && std::fs::read(lib.join("cat (2).png")).ok().as_deref() == Some(&b"dropped"[..])
+            && std::fs::read(lib.join("dog.jpg")).ok().as_deref() == Some(&b"dog"[..])
+            && outside.join("cat.png").exists()
+            && report.renamed == 1
+            && report.copied.len() == 2
+            && report.failed.is_empty();
+
+        // Mock window drop of a directory opens it through the shell.
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Drop")).expect("window");
+        let target_ok = ui.set_file_drop_target(window, true).is_ok();
+        ui.backend_mut().push_event(UiEvent::FilesDropped {
+            widget_id: window,
+            paths: vec![lib.to_string_lossy().into_owned()],
+        });
+        let mut dropped = Vec::new();
+        let _ = ui.dispatch_events(|event| {
+            if let UiEvent::FilesDropped { paths, .. } = event {
+                dropped.extend(paths.into_iter().map(PathBuf::from));
+            }
+        });
+        let drop = dnd::classify_drop(&dropped, Path::is_dir);
+        let mut drop_state = ShellState::new(6);
+        let opened = match dnd::plan_drop(&drop, drop_state.root.as_deref(), None) {
+            DropPlan::Open { folder, .. } => {
+                drop_state.apply(&photo_gallery::state::NoRatings, ShellCommand::OpenFolder(folder)).scan
+                    == Some(lib.clone())
+            }
+            _ => false,
+        };
+        let _ = std::fs::remove_dir_all(&base);
+        results.push(("copy into the open folder renames instead of overwriting", no_overwrite));
+        results.push(("a directory dropped on the mock window opens it", target_ok && opened));
+    }
+
     let passed = results.iter().filter(|(_, ok)| *ok).count();
     let failed = results.len() - passed;
     for (name, ok) in &results {

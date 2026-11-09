@@ -7,14 +7,14 @@
 //! - Strict read-only mutation refusal (INSERT, UPDATE, DELETE, DROP, ALTER) with verified unchanged database bytes
 //! - Tabular result grid with responsive pagination and column sorting
 //! - Bounded query execution with result caps and cancellation token interruption
-//! - Schema diagram preview (ASCII ER diagram and Mermaid format)
+//! - Whole-database ER diagram drawn on a canvas, plus Mermaid text
 //! - Headless UI walkthrough exercising `SqliteExplorerApp` with `MockBackend`
 
 #[path = "common/sqlite_explorer.rs"]
 mod sqlite_explorer;
 
 use native_gui::backend::mock::MockBackend;
-use native_gui::{GuiResult, IconRole, Ui, UiEvent};
+use native_gui::{CanvasPrimitive, GuiResult, IconRole, Ui, UiEvent};
 use sqlite_explorer::{
     create_sample_database, create_sqlite3_fixture_file, execute_query, PaginationState,
     SchemaViewMode, SqlError, SqlValue, SqliteExplorerApp,
@@ -417,13 +417,31 @@ fn test_bounded_execution_and_cancellation() {
 fn test_schema_diagram_generation() {
     let db = create_sample_database();
 
-    // ASCII ER diagram
-    let ascii_diagram = db.generate_schema_diagram();
-    assert!(ascii_diagram.contains("DATABASE SCHEMA ER DIAGRAM"));
-    assert!(ascii_diagram.contains("users"));
-    assert!(ascii_diagram.contains("orders"));
-    assert!(ascii_diagram.contains("order_items"));
-    assert!(ascii_diagram.contains("(FK: user_id)"));
+    // Canvas ER diagram: every table as a card title, every FK as a line.
+    let scene = db.generate_schema_diagram_scene(Some("orders"));
+    assert!(scene.validate().is_ok());
+    let texts: Vec<&str> = scene
+        .primitives
+        .iter()
+        .filter_map(|p| match p {
+            CanvasPrimitive::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    for table in db.table_names() {
+        assert!(texts.contains(&table.as_str()), "card for {table}");
+    }
+    assert!(texts.contains(&"user_id"));
+    assert!(texts.contains(&"ER Diagram"));
+    assert!(texts
+        .iter()
+        .all(|t| !t.contains("DATABASE SCHEMA ER DIAGRAM") && !t.contains('┌')));
+    let lines = scene
+        .primitives
+        .iter()
+        .filter(|p| matches!(p, CanvasPrimitive::Line { .. }))
+        .count();
+    assert!(lines >= db.total_foreign_keys());
 
     // Mermaid ER diagram
     let mermaid = db.generate_mermaid_diagram();
@@ -509,7 +527,11 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
 
     // Compute layout
     ui.set_layout_root(window)?;
-    ui.compute_layout(window, 1024.0, 700.0)?;
+    ui.compute_layout(
+        window,
+        sqlite_explorer::WINDOW_WIDTH as f32,
+        sqlite_explorer::WINDOW_HEIGHT as f32,
+    )?;
 
     // Initial state: users table selected, initial query ran
     let grid_rows = ui
@@ -612,11 +634,17 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         },
     )?;
     assert_eq!(app.schema_mode, SchemaViewMode::Diagram);
-    let schema_text = ui
-        .widget(ids.schema_info)
-        .and_then(|spec| spec.text.clone())
-        .unwrap_or_default();
-    assert!(schema_text.contains("DATABASE SCHEMA ER DIAGRAM"));
+    // The diagram is drawn on the canvas; the text pane steps aside.
+    assert!(!ui.is_visible(ids.schema_info));
+    assert!(ui.is_visible(ids.er_canvas));
+    let scene = ui
+        .widget(ids.er_canvas)
+        .and_then(|spec| spec.canvas_scene.clone())
+        .expect("ER canvas has a scene");
+    assert!(scene
+        .primitives
+        .iter()
+        .any(|p| matches!(p, CanvasPrimitive::Text { text, .. } if text == "order_items")));
     let status_diagram = ui
         .widget(ids.status_label)
         .and_then(|spec| spec.text.clone())
@@ -639,6 +667,8 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         },
     )?;
     assert_eq!(app.schema_mode, SchemaViewMode::Details);
+    assert!(ui.is_visible(ids.schema_info));
+    assert!(!ui.is_visible(ids.er_canvas));
     let details_text = ui
         .widget(ids.schema_info)
         .and_then(|spec| spec.text.clone())
@@ -775,7 +805,7 @@ fn main() -> GuiResult<()> {
     println!("  [OK] Bounded query execution with result caps and cancellation");
 
     test_schema_diagram_generation();
-    println!("  [OK] Schema diagram preview generation (ASCII and Mermaid)");
+    println!("  [OK] Schema diagram generation (canvas scene and Mermaid)");
 
     test_mock_ui_walkthrough()?;
     println!("  [OK] Headless UI walkthrough on MockBackend");
