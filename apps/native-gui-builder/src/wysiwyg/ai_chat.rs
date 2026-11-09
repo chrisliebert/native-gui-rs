@@ -762,7 +762,7 @@ impl ChatSession {
         });
         self.messages.push(ChatMessage::User(format!(
             "{prompt}\n\nCurrent design tree:\n{}",
-            tree_summary(&shell.doc, shell.selected)
+            tree_summary(&shell.doc, &shell.selected)
         )));
         self.rounds = 0;
         self.applied_this_prompt = 0;
@@ -895,7 +895,7 @@ impl ChatSession {
                             content: format!(
                                 "{}\n\nUpdated design tree:\n{}",
                                 outcome.summary,
-                                tree_summary(&shell.doc, shell.selected)
+                                tree_summary(&shell.doc, &shell.selected)
                             ),
                         });
                     }
@@ -972,7 +972,7 @@ impl ToolOutcome {
 }
 
 /// Compact tree summary: one indented line per node.
-pub fn tree_summary(doc: &DesignDocument, selected: Option<NodeId>) -> String {
+pub fn tree_summary(doc: &DesignDocument, selected: &[NodeId]) -> String {
     fn walk(doc: &DesignDocument, parent: Option<NodeId>, depth: usize, out: &mut String) {
         let mut children: Vec<&DesignNode> =
             doc.nodes.iter().filter(|n| n.parent == parent).collect();
@@ -998,9 +998,17 @@ pub fn tree_summary(doc: &DesignDocument, selected: Option<NodeId>) -> String {
     }
     let mut out = String::new();
     walk(doc, None, 0, &mut out);
-    match selected {
-        Some(id) => out.push_str(&format!("selected: #{}", id.0)),
-        None => out.push_str("selected: none"),
+    out.push_str("selected: ");
+    if selected.is_empty() {
+        out.push_str("none");
+    } else {
+        out.push_str(
+            &selected
+                .iter()
+                .map(|id| format!("#{}", id.0))
+                .collect::<Vec<_>>()
+                .join(", "),
+        );
     }
     out
 }
@@ -1273,7 +1281,7 @@ pub fn execute_tool(shell: &mut EditorShell, name: &str, arguments: &str) -> Too
     match tool_command(&shell.doc, name, &args) {
         Err(message) => ToolOutcome::error(message),
         Ok(None) => ToolOutcome {
-            summary: tree_summary(&shell.doc, shell.selected),
+            summary: tree_summary(&shell.doc, &shell.selected),
             applied: 0,
         },
         Ok(Some(command)) => {
@@ -1321,6 +1329,13 @@ mod tests {
             std::thread::sleep(Duration::from_millis(2));
         }
         panic!("timed out; status {:?}", session.status);
+    }
+
+    #[test]
+    fn tree_summary_includes_every_selected_node() {
+        let shell = EditorShell::new("Selection context");
+        assert!(tree_summary(&shell.doc, &[]).ends_with("selected: none"));
+        assert!(tree_summary(&shell.doc, &[NodeId(10), NodeId(20)]).ends_with("selected: #10, #20"));
     }
 
     #[test]
