@@ -302,6 +302,17 @@ lane-level degradations apply:
 The manifest and Appendix G describe stored evidence; neither claims that every
 image is fresh, visually correct, or derived from an identical document fixture.
 
+### Automated visual glitch heuristics
+
+Human inspection across five platform lanes and over 400 screenshots is inherently fallible. In Wave 150 (`B-1388`), the test harness introduced programmatic visual defect heuristics via `scripts/audit_visual_glitches.py`, integrated directly into `scripts/check_all.py` as workspace hygiene check 27.
+
+The linter scans screenshot directories with Pillow and NumPy, applying three non-semantic perceptual rules:
+1. **Dark-theme contrast inversion (`DARK_THEME_WHITE_TROUGH`)**: In dark-themed windows (median luminance $\le 45$), scans for bright vertical or horizontal strips (luminance $> 240$, width $\ge 12\,\text{px}$) indicating unstyled Win32 `COLOR_SCROLLBAR` troughs, transparent GTK scrollbar allocations falling back to white window backing, or unstyled separator gutters.
+2. **Degenerate window bounds (`DEGENERATE_WINDOW_BOUNDS`)**: Catches windows smaller than $200 \times 90\,\text{px}$ or abnormal aspect ratios (such as $1280 \times 82\,\text{px}$) caused by missing container dimension contracts or failure to register a layout root.
+3. **Dead-zone layout gutters (`DEAD_ZONE_LAYOUT_GUTTER`)**: Detects flexbox container collapse where non-empty content occupies the top 40% of the viewport (standard deviation $> 20$), but the bottom 55%+ is completely unpainted background (standard deviation $= 0$).
+
+A 5/5 synthetic fixture suite (`python3 scripts/audit_visual_glitches.py --self-test`) verifies the heuristic thresholds before running against platform capture directories, ensuring CI and developer runs reliably separate native platform styling from layout failures.
+
 ## Action showcases: one capture per action
 
 A launch screenshot answers "what does this app look like when it opens?" and

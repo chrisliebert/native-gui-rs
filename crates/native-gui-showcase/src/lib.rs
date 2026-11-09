@@ -3484,6 +3484,7 @@ fn scene_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_calendar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_calendar").unwrap())?;
+    ui.set_size(window, 400, 320)?;
     let calendar = ui.create_with(WidgetKind::Calendar, |spec| {
         spec.calendar_selected_dates = vec![CalendarDate::new(2026, 10, 3)];
     })?;
@@ -3562,7 +3563,9 @@ fn scene_container<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_container_directions<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_container_directions").unwrap())?;
+    ui.set_size(window, 620, 360)?;
     let root = container(ui, ContainerDirection::Horizontal)?;
+    ui.set_container_padding(root, 16)?;
     let vertical = container(ui, ContainerDirection::Vertical)?;
     let horizontal = container(ui, ContainerDirection::Horizontal)?;
     let v_title = ui.create(WidgetKind::Label, Some("Vertical"))?;
@@ -4058,6 +4061,7 @@ fn scene_text_input<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_theme<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_theme").unwrap())?;
+    ui.set_size(window, 480, 480)?;
     let root = container(ui, ContainerDirection::Vertical)?;
     ui.set_container_padding(root, 20)?;
     ui.set_container_gap(root, 8)?;
@@ -4327,5 +4331,20 @@ mod tests {
             .filter(|spec| spec.kind == WidgetKind::Button)
             .count();
         assert_eq!(buttons, 23, "4 + 6 + 6 + 5 + 2 keypad buttons");
+    }
+
+    #[test]
+    fn container_directions_scene_has_contract_size_and_padding() {
+        let (ui, scene) = build("gui_widget_container_directions");
+        assert_eq!(scene.title, "Container directions example");
+        let window_spec = ui.backend().created.get(&scene.window).expect("window spec");
+        assert_eq!(window_spec.size, Some((620, 360)), "window must have contract size 620x360");
+        let root_container = ui
+            .backend()
+            .created
+            .values()
+            .find(|spec| spec.kind == WidgetKind::Container && spec.container_padding == Some(16))
+            .expect("root container with padding 16");
+        assert_eq!(root_container.container_direction, Some(ContainerDirection::Horizontal));
     }
 }

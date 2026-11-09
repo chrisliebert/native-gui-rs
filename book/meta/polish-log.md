@@ -2,6 +2,26 @@
 
 ## Maintenance updates
 
+### Visual QA Heuristics, GTK File Drops & System Tray Synchronization (2026-11-09 UTC)
+
+Trigger: Monograph synchronization (`/book-update`) for automated visual glitch heuristics (`B-1388`), GTK desktop file manager drag-and-drop targets (`B-1383`), StatusNotifierItem system tray integration (`B-1387`), and book sample count reconciliation:
+- **Chapter 25 Screenshots and Visual QA (`book/part-4-quality/ch-25-screenshots-visual-qa.md`):**
+  - Added new section `### Automated visual glitch heuristics` documenting the programmatic defect linter `scripts/audit_visual_glitches.py` (check 27 in `scripts/check_all.py`), describing the 3 non-semantic perceptual rules: dark-theme white trough contrast inversion (`DARK_THEME_WHITE_TROUGH`), degenerate squashed window bounds (`DEGENERATE_WINDOW_BOUNDS`), and unpainted dead-zone layout gutters (`DEAD_ZONE_LAYOUT_GUTTER`), validated by a 5/5 synthetic fixture suite (`--self-test`).
+- **Chapter 20 GTK4 Backend (`book/part-3-backends/ch-20-gtk-backend.md`):**
+  - Updated signal and controller mapping table to document `gtk::DropTarget` file drop registration (`B-1383`) accepting `GdkFileList`, `gio::File`, and string URI lists with `DragAction::COPY | DragAction::MOVE` for drag events from external Linux file managers (Nautilus, Thunar, Dolphin).
+  - Documented `StatusNotifierItem` (`org.kde.StatusNotifierItem`) and `com.canonical.dbusmenu` session D-Bus registration (`B-1387`) for GTK system tray icons, with stock 24×24 ARGB pixmap fallback and click window-reopen event dispatch.
+- **Appendix F Book Maintenance (`book/appendices/ap-f-book-maintenance.md`):**
+  - Updated sample count audit to 34 standalone crate-backed samples and 165 fragments (199 total) verified by `scripts/check_book_samples.py`.
+- **Outline ledger reconciliation (`book/meta/OUTLINE.md`):**
+  - Re-measured page and word counts: Chapter 20 (3,952 words, 13.2 pp), Chapter 25 (4,689 words, 15.6 pp), Part III (100.4 pp), Part IV (82.6 pp), and total manuscript (61 files, 159,476 words, 531.6 pp).
+- **Files touched:**
+  - `book/part-4-quality/ch-25-screenshots-visual-qa.md`
+  - `book/part-3-backends/ch-20-gtk-backend.md`
+  - `book/appendices/ap-f-book-maintenance.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+- **Verification:** `python scripts/check_book.py --pages` (0 issues, 159,476 words ≈ 531.6 pages), `python scripts/check_book_samples.py` (199 samples: 34 standalone, 165 fragments), `python scripts/check_all.py` (27/27 checks passed), `git diff --check` (clean).
+
 ### Benchmark Visualizations Integration (2026-11-09 UTC)
 
 Trigger: Monograph synchronization (`/book-update`) to visualize empirical benchmark results data and integrate high-resolution vector charts into *The Native Contract*:

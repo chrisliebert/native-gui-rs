@@ -382,13 +382,25 @@ integration surface in one table (verified against `linux_gtk.rs`):
 | `close-request` | ApplicationWindow | `WindowClosed` (unguarded) or `CloseRequested` (guarded; default close stopped) |
 | `notify::default-width` / `notify::default-height` | ApplicationWindow | `WindowResized` |
 | gesture controllers (`GestureClick`, focus controllers) | DrawingArea (Canvas), grid views | `PointerDown/Move/Up`, `KeyDown/KeyUp`, focus transitions |
-| drop/drag controllers | row widgets with `set_row_drag` | `DragStarted` / `Dropped` |
+| drop/drag controllers | row widgets with `set_row_drag`, file drops with `set_file_drop_target` | `DragStarted` / `Dropped`, `FileDropped` (paths parsed from `GdkFileList`, `gio::File`, or URI lists) |
+| StatusNotifierItem (D-Bus) | `org.kde.StatusNotifierItem` + `com.canonical.dbusmenu` | `Clicked`, `Activated`, `MenuItemSelected` |
 
 LinkButton connects GTK's `activate-link` signal and returns `glib::Propagation::Stop`,
 ensuring that the application receives `LinkActivated` while preventing uninspected,
 arbitrary URI launches by the host desktop shell (`B-961`). Canvas teardown under X11
 invokes `destroy_x11_child_window()` with an explicit `XDestroyWindow` call to guarantee
 that embedded native X11 window resources are freed synchronously on removal (`B-964`).
+
+For file drops (`B-1383`), the GTK lane registers a `gtk::DropTarget` accepting
+`GdkFileList`, `gio::File`, and `String` with `gdk::DragAction::COPY | gdk::DragAction::MOVE`.
+This ensures drops from external Linux file managers (Nautilus, Thunar, Dolphin) and
+browser downloads correctly resolve absolute file paths and parse `file://` URIs into
+`UiEvent::FileDropped` events.
+
+System tray icons (`B-1387`) export an `org.kde.StatusNotifierItem` over the session D-Bus
+with an associated `com.canonical.dbusmenu` service, falling back to a crisp 24×24 ARGB stock
+pixmap when `IconName` is unset. Clicking the tray icon emits `UiEvent::Clicked` / `Activated`,
+allowing minimized or hidden windows to be restored cleanly.
 
 The row-drag controllers handle a GTK detail that is easy to miss. A
 `GtkListBox` selects a row on button *release*, and a drag cancels that

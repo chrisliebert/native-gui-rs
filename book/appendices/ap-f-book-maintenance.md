@@ -52,7 +52,7 @@ harness rather than the book.
 
 The first audit found 108 fragments and zero standalone samples. Later passes
 added explicit standalone markers (`<!-- sample: standalone crate=native-gui -->`),
-bringing the verified standalone count to 34 crate-backed samples (alongside 162
+bringing the verified standalone count to 34 crate-backed samples (alongside 165
 fragments), and wiring `check_book_samples.py` directly into `check_all.py` as an
 automated workspace hygiene gate. The fixture test
 `python scripts/check_book_samples_test.py` continues to protect the marker rules.
