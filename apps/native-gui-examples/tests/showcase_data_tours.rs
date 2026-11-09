@@ -466,3 +466,200 @@ fn showcase_data_sample_fixtures_are_rich() {
         "Process monitor prefill must not be empty"
     );
 }
+
+// ----------------------------------------------------------------------------
+// Tests: Process Monitor kill / kill tree on a scripted multi-process job
+// ----------------------------------------------------------------------------
+
+fn pm_pump(
+    ui: &mut MockUi,
+    app: &mut ProcessMonitorApp,
+    until: impl Fn(&MockUi, &ProcessMonitorApp) -> bool,
+) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !until(ui, app) && std::time::Instant::now() < deadline {
+        let _ = ui.drain_task_commands();
+        while let Ok(Some(event)) = ui.poll_event() {
+            app.handle_event(ui, &event).expect("dispatch");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+fn pm_rows(ui: &MockUi, app: &ProcessMonitorApp) -> Vec<String> {
+    ui.widget(app.tree_list.expect("tree list"))
+        .map(|spec| spec.data_list_items.clone())
+        .unwrap_or_default()
+}
+
+fn pm_confirm(ui: &mut MockUi, app: &mut ProcessMonitorApp, confirmed: bool) {
+    let token = app
+        .pending_kill
+        .as_ref()
+        .expect("a confirm dialog is pending")
+        .token;
+    app.handle_event(ui, &UiEvent::DialogResponse { token, confirmed })
+        .expect("dialog response");
+}
+
+#[test]
+fn process_monitor_kills_a_child_then_the_tree_with_confirmation() {
+    use showcase_data_apps::process_monitor::{out, scripted_job_tree, ProcessPlan, ScriptedStep};
+
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = ProcessMonitorApp::fresh(&mut ui).expect("fresh");
+    app.plan_override = Some(ProcessPlan::ScriptedTree {
+        steps: vec![
+            out("building"),
+            ScriptedStep::Wait(std::time::Duration::from_secs(30)),
+        ],
+        tree: scripted_job_tree(),
+        deny: vec![],
+    });
+    let status = app.status.expect("status");
+    app.handle_event(
+        &mut ui,
+        &UiEvent::Clicked {
+            widget_id: app.start_button.expect("start"),
+        },
+    )
+    .expect("start");
+    pm_pump(&mut ui, &mut app, |ui, app| pm_rows(ui, app).len() == 5);
+    assert_eq!(pm_rows(&ui, &app)[4], "  4104  tail  (ppid 4100)");
+
+    // Select `tail` (row 4) and Kill it — declined first, then confirmed.
+    let tree_list = app.tree_list.expect("tree list");
+    app.handle_event(
+        &mut ui,
+        &UiEvent::SelectionChanged {
+            widget_id: tree_list,
+            selected: None,
+            index: Some(4),
+        },
+    )
+    .expect("select");
+    assert_eq!(app.selected_pid, Some(4104));
+    let kill = app.kill_button.expect("kill");
+    app.handle_event(&mut ui, &UiEvent::Clicked { widget_id: kill })
+        .expect("kill");
+    let (_, title, message) = ui
+        .backend()
+        .confirm_requests
+        .last()
+        .cloned()
+        .expect("confirm shown");
+    assert_eq!(title, "Kill process");
+    let token = app.pending_kill.as_ref().unwrap().token;
+    app.handle_event(
+        &mut ui,
+        &UiEvent::DialogResponse {
+            token: token.wrapping_add(1),
+            confirmed: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        app.pending_kill.as_ref().unwrap().token,
+        token,
+        "unrelated confirmation is ignored"
+    );
+    let requests = ui.backend().confirm_requests.len();
+    app.handle_event(&mut ui, &UiEvent::Clicked { widget_id: kill })
+        .unwrap();
+    assert_eq!(
+        ui.backend().confirm_requests.len(),
+        requests,
+        "do not replace a pending confirmation"
+    );
+    assert!(
+        message.contains("PID 4104 (tail)"),
+        "dialog names the process: {message}"
+    );
+    pm_confirm(&mut ui, &mut app, false);
+    assert_eq!(text_of(&ui, status), "kill cancelled");
+    assert_eq!(pm_rows(&ui, &app).len(), 5, "declined kill touches nothing");
+
+    app.handle_event(&mut ui, &UiEvent::Clicked { widget_id: kill })
+        .expect("kill");
+    pm_confirm(&mut ui, &mut app, true);
+    assert_eq!(
+        text_of(&ui, status),
+        "killed PID 4104 (tail) via scripted kill — 1 process(es) signaled"
+    );
+    assert_eq!(pm_rows(&ui, &app).len(), 4);
+
+    // Kill tree with nothing selected targets the job root.
+    app.handle_event(
+        &mut ui,
+        &UiEvent::Clicked {
+            widget_id: app.kill_tree_button.expect("kill tree"),
+        },
+    )
+    .expect("kill tree");
+    let (_, title, message) = ui
+        .backend()
+        .confirm_requests
+        .last()
+        .cloned()
+        .expect("confirm shown");
+    assert_eq!(title, "Kill process tree");
+    assert!(
+        message.contains("PID 4100 (sh) and its 3 descendant"),
+        "{message}"
+    );
+    pm_confirm(&mut ui, &mut app, true);
+    pm_pump(&mut ui, &mut app, |_, app| app.running.is_none());
+    assert!(app.running.is_none(), "the killed run finished");
+    assert!(pm_rows(&ui, &app).is_empty(), "no processes remain");
+    assert_eq!(
+        text_of(&ui, status),
+        "killed tree of PID 4100 (sh) via scripted kill — 4 process(es) signaled — 1 line(s)"
+    );
+}
+
+#[test]
+fn process_monitor_selection_uses_displayed_rows_and_never_falls_back_to_root() {
+    use showcase_data_apps::process_monitor::{scripted_job_tree, ProcessPlan, ScriptedStep};
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = ProcessMonitorApp::fresh(&mut ui).expect("fresh");
+    app.plan_override = Some(ProcessPlan::ScriptedTree {
+        steps: vec![ScriptedStep::Wait(std::time::Duration::from_secs(30))],
+        tree: scripted_job_tree(),
+        deny: vec![],
+    });
+    let start = app.start_button.unwrap();
+    app.handle_event(&mut ui, &UiEvent::Clicked { widget_id: start })
+        .unwrap();
+    pm_pump(&mut ui, &mut app, |ui, app| pm_rows(ui, app).len() == 5);
+    let control = app.running.as_ref().unwrap().control.clone().unwrap();
+    // The worker cache advances before the UI consumes its queued refresh.
+    control.kill(4102).unwrap();
+    control.refresh();
+    app.handle_event(
+        &mut ui,
+        &UiEvent::SelectionChanged {
+            widget_id: app.tree_list.unwrap(),
+            selected: None,
+            index: Some(3),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        app.selected_pid,
+        Some(4103),
+        "displayed row 3, not newer cached row 3"
+    );
+    control.kill(4103).unwrap();
+    control.refresh();
+    let kill = app.kill_button.unwrap();
+    let requests = ui.backend().confirm_requests.len();
+    app.handle_event(&mut ui, &UiEvent::Clicked { widget_id: kill })
+        .unwrap();
+    assert_eq!(
+        ui.backend().confirm_requests.len(),
+        requests,
+        "an expired selection must not silently retarget the root"
+    );
+    assert!(control.refresh().iter().any(|row| row.pid == 4100));
+    app.cleanup();
+}
