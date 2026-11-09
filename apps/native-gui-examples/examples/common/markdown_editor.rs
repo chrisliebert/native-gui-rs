@@ -12,30 +12,39 @@
 //! - Close guard to intercept unsaved changes before exiting.
 //! - Drag & drop handling for images, markdown documents, links, and text.
 //! - Theme switching (light / dark / follow-system).
+//! - Word-processor commands: Find / Replace / Go to Line bars, a heading
+//!   outline, list continuation and nesting, table row/column helpers,
+//!   HTML export / copy / print-through-browser, pasted screenshots, zoom,
+//!   native spell checking where the control has it, autosave, caret
+//!   restore, and reload when the file changes on disk.
 
 #![allow(dead_code)]
 
 #[path = "markdown_core.rs"]
 pub mod markdown_core;
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
 use native_gui::app::{App, AppFlow};
 use native_gui::artprov::IconRole;
+use native_gui::file_dialog::FileDialog;
 use native_gui::theme::{Theme, ThemeMode};
 use native_gui::toolbar::{ToolDisplay, ToolId, ToolSpec, ToolbarItem};
 use native_gui::widgets::{Color, ContainerDirection, TextRun, TextStyle};
 use native_gui::{
-    Backend, FileChooserMode, GuiError, GuiResult, MenuId, MenuItemId, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, FileChooserMode, GuiError, GuiResult, MenuId, MenuItemId, TimerId, TimerSpec, Ui,
+    UiEvent, WidgetId, WidgetKind,
 };
 
 use markdown_core::{
-    is_markdown_file, Document, DropPayload, InlineFormat, LinePrefix, Role, Span, Stats,
+    html_document, is_markdown_file, pasted_image_path, Document, DropPayload, InlineFormat,
+    LinePrefix, OutlineEntry, Role, Span, Stats,
 };
 
 // ---------------------------------------------------------------------------
@@ -158,6 +167,73 @@ impl RecentFiles {
 }
 
 // ---------------------------------------------------------------------------
+// Caret session (restore the caret when a file is reopened)
+// ---------------------------------------------------------------------------
+
+/// Most files remembered by [`CaretSession`].
+pub const MAX_CARET_ENTRIES: usize = 100;
+
+/// Last caret byte offset per file path, persisted as versioned JSON.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaretSession {
+    version: u32,
+    /// Path → (caret byte offset, recency stamp).
+    carets: BTreeMap<String, (usize, u64)>,
+}
+
+impl CaretSession {
+    pub fn default_path(data_dir: &Path) -> PathBuf {
+        data_dir
+            .join("native-gui")
+            .join("markdown_editor")
+            .join("carets.json")
+    }
+
+    pub fn load(file: &Path) -> Self {
+        fs::read_to_string(file)
+            .ok()
+            .and_then(|json| serde_json::from_str::<Self>(&json).ok())
+            .filter(|session| session.version == 1)
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, file: &Path) -> io::Result<()> {
+        if let Some(parent) = file.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut copy = self.clone();
+        copy.version = 1;
+        fs::write(
+            file,
+            serde_json::to_string_pretty(&copy).map_err(io::Error::other)?,
+        )
+    }
+
+    pub fn caret(&self, path: &Path) -> Option<usize> {
+        self.carets
+            .get(&path.display().to_string())
+            .map(|(c, _)| *c)
+    }
+
+    pub fn record(&mut self, path: &Path, caret: usize) {
+        let stamp = self.carets.values().map(|(_, s)| *s).max().unwrap_or(0) + 1;
+        self.carets
+            .insert(path.display().to_string(), (caret, stamp));
+        while self.carets.len() > MAX_CARET_ENTRIES {
+            let oldest = self
+                .carets
+                .iter()
+                .min_by_key(|(_, (_, s))| *s)
+                .map(|(k, _)| k.clone());
+            match oldest {
+                Some(key) => self.carets.remove(&key),
+                None => break,
+            };
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Spans to TextRuns conversion
 // ---------------------------------------------------------------------------
 
@@ -222,6 +298,72 @@ pub fn spans_to_text_runs(spans: &[Span], mode: ThemeMode) -> Vec<TextRun> {
         .collect()
 }
 
+/// Smallest and largest editor zoom factors.
+pub const ZOOM_RANGE: (f32, f32) = (0.5, 3.0);
+
+/// Scales `runs` by `zoom`: a document-wide base run carries the zoom and
+/// every explicit run scale (headings, dimmed markers) is multiplied by it.
+pub fn apply_zoom(runs: &mut Vec<TextRun>, zoom: f32, text_len: usize) {
+    if (zoom - 1.0).abs() < f32::EPSILON {
+        return;
+    }
+    for run in runs.iter_mut() {
+        if let Some(scale) = run.style.scale {
+            run.style.scale = Some(scale * zoom);
+        }
+    }
+    runs.insert(0, TextRun::new(0..text_len, TextStyle::new().scale(zoom)));
+}
+
+/// `N words · N chars · N min read`, plus the selected word count.
+pub fn status_words_text(stats: &Stats) -> String {
+    let mut text = format!(
+        "{} words · {} chars · {} min read",
+        stats.words, stats.chars, stats.reading_minutes
+    );
+    if stats.selected_words > 0 {
+        text.push_str(&format!(" · {} selected", stats.selected_words));
+    }
+    text
+}
+
+fn autosave_label(on: bool) -> &'static str {
+    if on {
+        "Autosave: On"
+    } else {
+        "Autosave: Off"
+    }
+}
+
+/// How often the editor checks the file on disk and considers autosaving.
+pub const WATCH_INTERVAL: Duration = Duration::from_secs(2);
+/// Quiet watch ticks (no edits) before a dirty, saved-before file autosaves.
+pub const AUTOSAVE_IDLE_TICKS: u32 = 2;
+
+/// Modification time and length of the file on disk, to notice outside edits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiskStamp {
+    pub modified: Option<SystemTime>,
+    pub len: u64,
+}
+
+impl DiskStamp {
+    pub fn of(path: &Path) -> Option<Self> {
+        let meta = fs::metadata(path).ok()?;
+        Some(Self {
+            modified: meta.modified().ok(),
+            len: meta.len(),
+        })
+    }
+}
+
+/// Opens a file with the OS default handler (the print path's browser).
+pub type ExternalOpener = fn(&Path) -> io::Result<()>;
+
+fn open_with_os(path: &Path) -> io::Result<()> {
+    open::that_detached(path)
+}
+
 // ---------------------------------------------------------------------------
 // MarkPad Widget and Menu identifiers
 // ---------------------------------------------------------------------------
@@ -238,6 +380,20 @@ pub struct MarkPadWidgets {
     pub status_pos: WidgetId,
     pub status_dirty: WidgetId,
     pub status_msg: WidgetId,
+    pub find_bar: WidgetId,
+    pub find_input: WidgetId,
+    pub replace_input: WidgetId,
+    pub match_case: WidgetId,
+    pub find_prev: WidgetId,
+    pub find_next: WidgetId,
+    pub replace_one: WidgetId,
+    pub replace_all: WidgetId,
+    pub find_close: WidgetId,
+    pub goto_bar: WidgetId,
+    pub goto_input: WidgetId,
+    pub goto_button: WidgetId,
+    pub goto_close: WidgetId,
+    pub outline: WidgetId,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -255,6 +411,9 @@ pub struct MarkPadMenuItems {
     pub item_open: MenuItemId,
     pub item_save: MenuItemId,
     pub item_save_as: MenuItemId,
+    pub item_export_html: MenuItemId,
+    pub item_print: MenuItemId,
+    pub item_autosave: MenuItemId,
     pub item_exit: MenuItemId,
 
     // Edit
@@ -263,7 +422,14 @@ pub struct MarkPadMenuItems {
     pub item_cut: MenuItemId,
     pub item_copy: MenuItemId,
     pub item_paste: MenuItemId,
+    pub item_paste_image: MenuItemId,
+    pub item_copy_html: MenuItemId,
     pub item_select_all: MenuItemId,
+    pub item_find: MenuItemId,
+    pub item_find_next: MenuItemId,
+    pub item_find_prev: MenuItemId,
+    pub item_replace: MenuItemId,
+    pub item_goto: MenuItemId,
 
     // Format
     pub item_bold: MenuItemId,
@@ -273,17 +439,30 @@ pub struct MarkPadMenuItems {
     pub item_h1: MenuItemId,
     pub item_h2: MenuItemId,
     pub item_h3: MenuItemId,
+    pub item_indent: MenuItemId,
+    pub item_outdent: MenuItemId,
 
     // Insert
     pub item_link: MenuItemId,
     pub item_image: MenuItemId,
     pub item_table: MenuItemId,
     pub item_rule: MenuItemId,
+    pub item_row_above: MenuItemId,
+    pub item_row_below: MenuItemId,
+    pub item_row_delete: MenuItemId,
+    pub item_col_left: MenuItemId,
+    pub item_col_right: MenuItemId,
+    pub item_col_delete: MenuItemId,
 
     // View
     pub item_theme_toggle: MenuItemId,
     pub item_theme_system: MenuItemId,
     pub item_word_wrap: MenuItemId,
+    pub item_outline: MenuItemId,
+    pub item_zoom_in: MenuItemId,
+    pub item_zoom_out: MenuItemId,
+    pub item_zoom_reset: MenuItemId,
+    pub item_spell_check: MenuItemId,
 
     // Help
     pub item_about: MenuItemId,
@@ -306,6 +485,31 @@ pub struct MarkPad {
     pub widgets: Option<MarkPadWidgets>,
     pub menu_items: Option<MarkPadMenuItems>,
     pub status_message: Option<String>,
+    /// Editor zoom factor (session-level, 1.0 = 100 %).
+    pub zoom: f32,
+    pub spell_check: bool,
+    pub outline_visible: bool,
+    /// Headings shown in the outline.
+    pub outline_entries: Vec<OutlineEntry>,
+    /// Structure revision the outline was filled from.
+    outline_revision: Option<u64>,
+    pub find_visible: bool,
+    pub goto_visible: bool,
+    pub find_text: String,
+    pub replace_text: String,
+    pub find_match_case: bool,
+    pub autosave: bool,
+    pub watch_timer: Option<TimerId>,
+    idle_ticks: u32,
+    pub disk_stamp: Option<DiskStamp>,
+    pub pending_reload_token: Option<u64>,
+    pub pending_export_token: Option<u64>,
+    pub caret_session: CaretSession,
+    caret_session_file: Option<PathBuf>,
+    /// Launches exported pages for printing; tests swap in a recorder.
+    pub external_opener: ExternalOpener,
+    /// A Shift+Tab key press waiting for the tab it may insert.
+    shift_tab_pending: bool,
 }
 
 pub type MarkdownEditor = MarkPad;
@@ -358,7 +562,22 @@ impl MarkPad {
     }
 
     pub fn from_text(text: &str) -> Self {
-        let doc = Document::from_text(text);
+        Self::with_document(Document::from_text(text), None)
+    }
+
+    pub fn from_file(path: &Path) -> io::Result<Self> {
+        let doc = Document::open(path)?;
+        let words = doc.stats().words;
+        let filename = path
+            .file_name()
+            .and_then(|f| f.to_str())
+            .unwrap_or("document");
+        let mut app = Self::with_document(doc, Some(format!("{filename} — {words} words")));
+        app.disk_stamp = DiskStamp::of(path);
+        Ok(app)
+    }
+
+    fn with_document(doc: Document, status_message: Option<String>) -> Self {
         let runs = spans_to_text_runs(&doc.spans(), ThemeMode::Light);
         Self {
             doc,
@@ -371,31 +590,28 @@ impl MarkPad {
             pending_close_token: None,
             widgets: None,
             menu_items: None,
-            status_message: None,
+            status_message,
+            zoom: 1.0,
+            spell_check: true,
+            outline_visible: false,
+            outline_entries: Vec::new(),
+            outline_revision: None,
+            find_visible: false,
+            goto_visible: false,
+            find_text: String::new(),
+            replace_text: String::new(),
+            find_match_case: false,
+            autosave: true,
+            watch_timer: None,
+            idle_ticks: 0,
+            disk_stamp: None,
+            pending_reload_token: None,
+            pending_export_token: None,
+            caret_session: CaretSession::default(),
+            caret_session_file: None,
+            external_opener: open_with_os,
+            shift_tab_pending: false,
         }
-    }
-
-    pub fn from_file(path: &Path) -> io::Result<Self> {
-        let doc = Document::open(path)?;
-        let runs = spans_to_text_runs(&doc.spans(), ThemeMode::Light);
-        let words = doc.stats().words;
-        let filename = path
-            .file_name()
-            .and_then(|f| f.to_str())
-            .unwrap_or("document");
-        Ok(Self {
-            doc,
-            active_runs: runs,
-            recent_files: RecentFiles::default(),
-            theme_mode: ThemeMode::Light,
-            follow_system_theme: true,
-            word_wrap: true,
-            close_guarded: true,
-            pending_close_token: None,
-            widgets: None,
-            menu_items: None,
-            status_message: Some(format!("{filename} — {words} words")),
-        })
     }
 
     pub fn text(&self) -> &str {
@@ -627,14 +843,17 @@ impl MarkPad {
     /// Recomputes styling runs based on current document text and theme mode.
     pub fn restyle(&mut self) {
         self.active_runs = spans_to_text_runs(&self.doc.spans(), self.theme_mode);
+        apply_zoom(&mut self.active_runs, self.zoom, self.doc.text().len());
     }
 
     /// Re-renders text and styling runs into the RichText editor widget.
     pub fn sync_editor_and_runs<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        self.idle_ticks = 0;
         self.restyle();
         if let Some(widgets) = &self.widgets {
             ui.set_text(widgets.editor, self.doc.text())?;
             ui.set_rich_text_runs(widgets.editor, &self.active_runs)?;
+            self.push_selection(ui);
             self.sync_chrome(ui)?;
         }
         Ok(())
@@ -648,10 +867,7 @@ impl MarkPad {
 
             // Status bar
             let stats = self.doc.stats();
-            ui.set_text(
-                widgets.status_words,
-                &format!("{} words · {} chars", stats.words, stats.chars),
-            )?;
+            ui.set_text(widgets.status_words, &status_words_text(&stats))?;
             ui.set_text(
                 widgets.status_pos,
                 &format!("Ln {}, Col {}", stats.line, stats.column),
@@ -675,11 +891,15 @@ impl MarkPad {
             let _ = ui.set_tool_state(widgets.toolbar, TOOL_STRIKE, fmt.strikethrough);
             let _ = ui.set_tool_state(widgets.toolbar, TOOL_CODE, fmt.code);
         }
+        self.refresh_outline(ui)?;
         Ok(())
     }
 
     pub fn new_document<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        self.remember_caret(ui);
         self.doc = Document::new();
+        self.disk_stamp = None;
+        self.outline_revision = None;
         self.status_message = Some("New document".to_owned());
         self.sync_editor_and_runs(ui)
     }
@@ -687,7 +907,13 @@ impl MarkPad {
     pub fn open_file<B: Backend>(&mut self, ui: &mut Ui<B>, path: &Path) -> GuiResult<()> {
         match Document::open(path) {
             Ok(doc) => {
+                self.remember_caret(ui);
                 self.doc = doc;
+                self.disk_stamp = DiskStamp::of(path);
+                self.outline_revision = None;
+                if let Some(caret) = self.session(ui).caret(path) {
+                    self.doc.set_selection(caret..caret);
+                }
                 self.recent_files.record(path);
                 if let Ok(data_dir) = ui.app_data_dir() {
                     let _ = self
@@ -722,6 +948,7 @@ impl MarkPad {
                     }
                     self.status_message = Some(format!("Saved {}", path.display()));
                 }
+                self.after_save(ui);
                 self.sync_chrome(ui)
             }
             Err(e) => {
@@ -742,6 +969,7 @@ impl MarkPad {
                         .save(&RecentFiles::default_path(&data_dir));
                 }
                 self.status_message = Some(format!("Saved as {}", path.display()));
+                self.after_save(ui);
                 self.sync_chrome(ui)
             }
             Err(e) => {
@@ -877,6 +1105,589 @@ impl MarkPad {
             }
         ));
     }
+
+    // -- word-processor commands ----------------------------------------------
+
+    /// Pushes the model selection to the native editor (character offsets).
+    pub fn push_selection<B: Backend>(&self, ui: &mut Ui<B>) {
+        if let Some(widgets) = &self.widgets {
+            let sel = self.doc.selection();
+            let start = self.doc.char_offset(sel.start);
+            let end = start + self.doc.text()[sel].chars().count();
+            let _ = ui.set_text_selection(widgets.editor, start, end);
+        }
+    }
+
+    /// Syncs one native edit: list continuation on Enter, nesting on Tab,
+    /// otherwise the incremental restyle path without rewriting the text.
+    pub fn handle_editor_text<B: Backend>(&mut self, ui: &mut Ui<B>, text: &str) -> GuiResult<()> {
+        self.idle_ticks = 0;
+        let outdent = std::mem::take(&mut self.shift_tab_pending);
+        let rewrote = match self.doc.apply_widget_typing(text) {
+            Some(edit) if edit.deleted_len == 0 => {
+                let inserted = &self.doc.text()[edit.start..edit.start + edit.inserted_len];
+                match inserted {
+                    "\n" | "\r\n" => self.doc.continue_list(edit.start),
+                    "\t" => self.doc.tab_in_list(edit.start, outdent),
+                    _ => false,
+                }
+            }
+            _ => false,
+        };
+        if rewrote {
+            return self.sync_editor_and_runs(ui);
+        }
+        self.restyle();
+        if let Some(widgets) = &self.widgets {
+            ui.set_rich_text_runs(widgets.editor, &self.active_runs)?;
+        }
+        self.sync_chrome(ui)
+    }
+
+    fn session<B: Backend>(&mut self, ui: &Ui<B>) -> &mut CaretSession {
+        if self.caret_session_file.is_none() {
+            if let Ok(dir) = ui.app_data_dir() {
+                let file = CaretSession::default_path(&dir);
+                self.caret_session = CaretSession::load(&file);
+                self.caret_session_file = Some(file);
+            }
+        }
+        &mut self.caret_session
+    }
+
+    /// Records the caret of the current file for the next time it opens.
+    pub fn remember_caret<B: Backend>(&mut self, ui: &Ui<B>) {
+        let Some(path) = self.doc.path().map(Path::to_path_buf) else {
+            return;
+        };
+        let caret = self.doc.selection().end;
+        self.session(ui).record(&path, caret);
+        if let Some(file) = &self.caret_session_file {
+            let _ = self.caret_session.save(file);
+        }
+    }
+
+    fn after_save<B: Backend>(&mut self, ui: &Ui<B>) {
+        self.disk_stamp = self.doc.path().and_then(DiskStamp::of);
+        self.idle_ticks = 0;
+        self.remember_caret(ui);
+    }
+
+    fn set_status(&mut self, message: impl Into<String>) {
+        self.status_message = Some(message.into());
+    }
+
+    /// Refills the outline when it is visible and block structure changed.
+    fn refresh_outline<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        let Some(widgets) = self.widgets else {
+            return Ok(());
+        };
+        if !self.outline_visible {
+            return Ok(());
+        }
+        let revision = self.doc.structure_revision();
+        if self.outline_revision == Some(revision) {
+            return Ok(());
+        }
+        self.outline_revision = Some(revision);
+        let entries = self.doc.outline();
+        if entries != self.outline_entries || entries.is_empty() {
+            let items: Vec<String> = if entries.is_empty() {
+                vec!["(no headings)".to_owned()]
+            } else {
+                entries
+                    .iter()
+                    .map(|e| format!("{}{}", "    ".repeat(e.level as usize - 1), e.title))
+                    .collect()
+            };
+            self.outline_entries = entries;
+            ui.set_items(widgets.outline, &items)?;
+        }
+        Ok(())
+    }
+
+    pub fn toggle_outline<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        self.outline_visible = !self.outline_visible;
+        self.outline_revision = None;
+        if let Some(widgets) = &self.widgets {
+            ui.set_visible(widgets.outline, self.outline_visible)?;
+        }
+        let shown = if self.outline_visible {
+            "shown"
+        } else {
+            "hidden"
+        };
+        self.set_status(format!("Outline {shown}"));
+        self.sync_chrome(ui)
+    }
+
+    /// Moves the caret to outline row `index`.
+    pub fn jump_to_outline<B: Backend>(&mut self, ui: &mut Ui<B>, index: usize) -> GuiResult<()> {
+        if let Some(at) = self.doc.jump_to_heading(index) {
+            self.push_selection(ui);
+            if let Some(widgets) = &self.widgets {
+                let _ = ui.focus(widgets.editor);
+            }
+            let line = self.doc.text()[..at.start].matches('\n').count() + 1;
+            let title = self
+                .outline_entries
+                .get(index)
+                .map_or_else(String::new, |e| e.title.clone());
+            self.set_status(format!("Jumped to “{title}” (line {line})"));
+        }
+        self.sync_chrome(ui)
+    }
+
+    pub fn show_find<B: Backend>(&mut self, ui: &mut Ui<B>, replace: bool) -> GuiResult<()> {
+        let Some(widgets) = self.widgets else {
+            return Ok(());
+        };
+        let sel = self.doc.selection();
+        let selected = &self.doc.text()[sel.clone()];
+        if !sel.is_empty() && sel.len() <= 200 && !selected.contains('\n') {
+            self.find_text = selected.to_owned();
+            ui.set_text(widgets.find_input, &self.find_text)?;
+        }
+        self.find_visible = true;
+        ui.set_visible(widgets.find_bar, true)?;
+        let _ = ui.focus(if replace && !self.find_text.is_empty() {
+            widgets.replace_input
+        } else {
+            widgets.find_input
+        });
+        self.set_status(if replace { "Replace" } else { "Find" });
+        self.sync_chrome(ui)
+    }
+
+    pub fn hide_find<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        if let Some(widgets) = self.widgets {
+            self.find_visible = false;
+            ui.set_visible(widgets.find_bar, false)?;
+            let _ = ui.focus(widgets.editor);
+        }
+        Ok(())
+    }
+
+    /// Find next / previous for the find bar's text.
+    pub fn find_step<B: Backend>(&mut self, ui: &mut Ui<B>, forward: bool) -> GuiResult<()> {
+        if self.find_text.is_empty() {
+            return self.show_find(ui, false);
+        }
+        let needle = self.find_text.clone();
+        match self.doc.find(&needle, forward, self.find_match_case) {
+            Some(range) => {
+                self.push_selection(ui);
+                let count = self.doc.match_count(&needle, self.find_match_case);
+                let line = self.doc.stats().line;
+                let plural = if count == 1 { "" } else { "es" };
+                self.set_status(format!("{count} match{plural} · line {line}"));
+                let _ = range;
+            }
+            None => self.set_status(format!("No matches for “{needle}”")),
+        }
+        self.sync_chrome(ui)
+    }
+
+    pub fn replace_one<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        if self.find_text.is_empty() {
+            return self.show_find(ui, true);
+        }
+        let (needle, with) = (self.find_text.clone(), self.replace_text.clone());
+        let replaced = self.doc.replace_next(&needle, &with, self.find_match_case);
+        self.set_status(if replaced {
+            "Replaced 1 match".to_owned()
+        } else if self.doc.selection().is_empty() {
+            format!("No matches for “{needle}”")
+        } else {
+            "Found the next match — Replace again to change it".to_owned()
+        });
+        self.sync_editor_and_runs(ui)
+    }
+
+    pub fn replace_all<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        if self.find_text.is_empty() {
+            return self.show_find(ui, true);
+        }
+        let (needle, with) = (self.find_text.clone(), self.replace_text.clone());
+        let count = self.doc.replace_all(&needle, &with, self.find_match_case);
+        let plural = if count == 1 { "" } else { "es" };
+        self.set_status(format!("Replaced {count} match{plural}"));
+        if count == 0 {
+            return self.sync_chrome(ui);
+        }
+        self.sync_editor_and_runs(ui)
+    }
+
+    pub fn show_goto<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        if let Some(widgets) = self.widgets {
+            self.goto_visible = true;
+            ui.set_visible(widgets.goto_bar, true)?;
+            let _ = ui.focus(widgets.goto_input);
+        }
+        let lines = self.doc.line_count();
+        self.set_status(format!("Go to line (1–{lines})"));
+        self.sync_chrome(ui)
+    }
+
+    pub fn hide_goto<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        if let Some(widgets) = self.widgets {
+            self.goto_visible = false;
+            ui.set_visible(widgets.goto_bar, false)?;
+            let _ = ui.focus(widgets.editor);
+        }
+        Ok(())
+    }
+
+    /// Moves the caret to the line typed in the Go to Line bar.
+    pub fn go_to_line<B: Backend>(&mut self, ui: &mut Ui<B>, input: &str) -> GuiResult<()> {
+        let Ok(line) = input.trim().parse::<usize>() else {
+            self.set_status(format!("“{}” is not a line number", input.trim()));
+            return self.sync_chrome(ui);
+        };
+        self.doc.go_to_line(line);
+        self.push_selection(ui);
+        let line = self.doc.stats().line;
+        self.set_status(format!("Line {line}"));
+        self.hide_goto(ui)?;
+        self.sync_chrome(ui)
+    }
+
+    pub fn indent_list<B: Backend>(&mut self, ui: &mut Ui<B>, outdent: bool) -> GuiResult<()> {
+        if self.doc.indent_list_items(outdent) {
+            self.set_status(if outdent {
+                "Outdented list item"
+            } else {
+                "Indented list item"
+            });
+            self.sync_editor_and_runs(ui)
+        } else {
+            self.set_status("Indent and outdent apply to list items");
+            self.sync_chrome(ui)
+        }
+    }
+
+    /// Runs a table helper; `what` names it in the status bar.
+    pub fn table_command<B: Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        what: &str,
+        command: fn(&mut Document) -> bool,
+    ) -> GuiResult<()> {
+        if !self.doc.caret_in_table() {
+            self.set_status("Place the caret in a table first");
+            return self.sync_chrome(ui);
+        }
+        if command(&mut self.doc) {
+            self.set_status(what.to_owned());
+            self.sync_editor_and_runs(ui)
+        } else {
+            self.set_status(format!("Can't {} here", what.to_lowercase()));
+            self.sync_chrome(ui)
+        }
+    }
+
+    pub fn set_zoom<B: Backend>(&mut self, ui: &mut Ui<B>, zoom: f32) -> GuiResult<()> {
+        self.zoom = (zoom * 10.0)
+            .round()
+            .clamp(ZOOM_RANGE.0 * 10.0, ZOOM_RANGE.1 * 10.0)
+            / 10.0;
+        self.restyle();
+        if let Some(widgets) = &self.widgets {
+            ui.set_rich_text_runs(widgets.editor, &self.active_runs)?;
+        }
+        self.set_status(format!("Zoom {:.0}%", self.zoom * 100.0));
+        self.sync_chrome(ui)
+    }
+
+    pub fn toggle_spell_check<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        let Some(widgets) = self.widgets else {
+            return Ok(());
+        };
+        let wanted = !self.spell_check;
+        match ui.set_spell_check(widgets.editor, wanted) {
+            Ok(()) => {
+                self.spell_check = wanted;
+                self.set_status(if wanted {
+                    "Spell check on"
+                } else {
+                    "Spell check off"
+                });
+            }
+            Err(GuiError::UnsupportedCapability(_)) => {
+                self.set_status("This platform's text control has no built-in spell checker");
+            }
+            Err(error) => return Err(error),
+        }
+        self.sync_chrome(ui)
+    }
+
+    pub fn toggle_autosave<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        self.autosave = !self.autosave;
+        if let Some(menus) = self.menu_items {
+            let _ = ui.set_menu_item_text(menus.item_autosave, autosave_label(self.autosave));
+        }
+        self.set_status(if self.autosave {
+            "Autosave on (saved files only)"
+        } else {
+            "Autosave off"
+        });
+        self.sync_chrome(ui)
+    }
+
+    fn document_title(&self) -> String {
+        self.doc.path().and_then(Path::file_stem).map_or_else(
+            || "Untitled".to_owned(),
+            |s| s.to_string_lossy().into_owned(),
+        )
+    }
+
+    fn document_dir(&self) -> Option<PathBuf> {
+        self.doc
+            .path()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+    }
+
+    /// The page File › Export HTML… writes.
+    pub fn export_html_page(&self) -> String {
+        html_document(
+            &self.document_title(),
+            self.doc.text(),
+            self.document_dir().as_deref(),
+            false,
+        )
+    }
+
+    /// Writes the exported page to `path`.
+    pub fn write_html_export<B: Backend>(&mut self, ui: &mut Ui<B>, path: &Path) -> GuiResult<()> {
+        let message = match fs::write(path, self.export_html_page()) {
+            Ok(()) => format!("Exported HTML to {}", path.display()),
+            Err(e) => format!("Export failed: {e}"),
+        };
+        self.set_status(message);
+        self.sync_chrome(ui)
+    }
+
+    /// Asks where to export (native save dialog when the lane has one,
+    /// otherwise beside the document / in the app data folder).
+    pub fn export_html<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        let name = format!("{}.html", self.document_title());
+        let request = FileDialog::save()
+            .title("Export HTML")
+            .filter("HTML", &["*.html", "*.htm"])
+            .suggested_name(name.clone());
+        match ui.show_file_dialog(request) {
+            Ok(token) => {
+                self.pending_export_token = Some(token);
+                Ok(())
+            }
+            Err(GuiError::UnsupportedCapability(_)) => {
+                let dir = match self.document_dir() {
+                    Some(dir) => dir,
+                    None => ui
+                        .app_data_dir()?
+                        .join("native-gui")
+                        .join("markdown_editor"),
+                };
+                let _ = fs::create_dir_all(&dir);
+                self.write_html_export(ui, &dir.join(name))
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Print: renders a temporary HTML page that opens the browser's print
+    /// dialog (Print or Save as PDF) — no print engine is bundled.
+    pub fn print<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let file = std::env::temp_dir().join(format!(
+            "markdown-editor-print-{}-{nonce}.html",
+            std::process::id()
+        ));
+        let dir = self.document_dir();
+        let page = html_document(
+            &self.document_title(),
+            self.doc.text(),
+            dir.as_deref(),
+            true,
+        );
+        let write_page = || -> io::Result<()> {
+            use std::io::Write;
+            let mut options = fs::OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            options.open(&file)?.write_all(page.as_bytes())
+        };
+        let message = match write_page().and_then(|()| (self.external_opener)(&file)) {
+            Ok(()) => "Opened the print view in your browser — use Print or Save as PDF".to_owned(),
+            Err(e) => format!("Print failed: {e}"),
+        };
+        self.set_status(message);
+        self.sync_chrome(ui)
+    }
+
+    pub fn copy_as_html<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        let html = self.doc.selection_html();
+        let scope = if self.doc.selection().is_empty() {
+            "document"
+        } else {
+            "selection"
+        };
+        let message = match ui.backend_mut().set_clipboard_text(&html) {
+            Ok(()) => format!("Copied the {scope} as HTML"),
+            Err(e) => format!("Copy as HTML failed: {e}"),
+        };
+        self.set_status(message);
+        self.sync_chrome(ui)
+    }
+
+    /// Saves a clipboard image as a PNG beside the document (or in the app
+    /// data folder while untitled) and links it. False when there is none.
+    pub fn paste_image<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<bool> {
+        let image = match ui.paste_image_from_clipboard() {
+            Ok(Some(image)) if !image.png_bytes.is_empty() => image,
+            _ => return Ok(false),
+        };
+        let (dir, stem) = match self.document_dir() {
+            Some(dir) => (dir, self.document_title()),
+            None => (
+                ui.app_data_dir()?
+                    .join("native-gui")
+                    .join("markdown_editor")
+                    .join("pasted"),
+                "untitled".to_owned(),
+            ),
+        };
+        let path = pasted_image_path(&dir, &stem);
+        let write_image = || -> io::Result<()> {
+            use std::io::Write;
+            fs::create_dir_all(&dir)?;
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)?
+                .write_all(&image.png_bytes)
+        };
+        if let Err(e) = write_image() {
+            self.set_status(format!("Couldn't save the pasted image: {e}"));
+            self.sync_chrome(ui)?;
+            return Ok(true);
+        }
+        let alt = path
+            .file_stem()
+            .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+        let rel = self.doc.relative_path(&path);
+        self.doc.insert_image(&alt, &rel);
+        self.set_status(format!(
+            "Pasted {}×{} image as {}",
+            image.width,
+            image.height,
+            path.display()
+        ));
+        self.sync_editor_and_runs(ui)?;
+        Ok(true)
+    }
+
+    /// Edit › Paste: clipboard text first, then a clipboard image.
+    pub fn paste<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        if let Ok(Some(clip)) = ui.backend_mut().clipboard_text() {
+            if !clip.is_empty() {
+                self.doc.insert(&clip);
+                return self.sync_editor_and_runs(ui);
+            }
+        }
+        if !self.paste_image(ui)? {
+            self.set_status("Nothing to paste");
+            self.sync_chrome(ui)?;
+        }
+        Ok(())
+    }
+
+    /// Re-reads the file from disk, keeping the caret where it was.
+    pub fn reload_from_disk<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        let Some(path) = self.doc.path().map(Path::to_path_buf) else {
+            return Ok(());
+        };
+        match Document::open(&path) {
+            Ok(doc) => {
+                let caret = self.doc.selection().end;
+                self.doc = doc;
+                self.doc.set_selection(caret..caret);
+                self.disk_stamp = DiskStamp::of(&path);
+                self.outline_revision = None;
+                self.set_status(format!("Reloaded {} — it changed on disk", path.display()));
+                self.sync_editor_and_runs(ui)
+            }
+            Err(e) => {
+                self.set_status(format!("Reload failed: {e}"));
+                self.sync_chrome(ui)
+            }
+        }
+    }
+
+    /// Refresh the model from the native caret/selection before commands and
+    /// on quiet watch ticks. Never fetch/copy the native document per keystroke.
+    pub fn read_native_selection<B: Backend>(&mut self, ui: &Ui<B>) -> bool {
+        let Some(widgets) = self.widgets else {
+            return false;
+        };
+        let Ok((start, end)) = ui.text_selection(widgets.editor) else {
+            return false;
+        };
+        let selection = self.doc.byte_offset(start)..self.doc.byte_offset(end);
+        if self.doc.selection() == selection {
+            return false;
+        }
+        self.doc.set_selection(selection);
+        true
+    }
+
+    /// Periodic watch: reload outside changes (asking first when there are
+    /// unsaved edits), then autosave a dirty, previously saved file once
+    /// typing has paused.
+    pub fn on_watch_tick<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        if self.read_native_selection(ui) {
+            self.sync_chrome(ui)?;
+        }
+        let Some(path) = self.doc.path().map(Path::to_path_buf) else {
+            return Ok(());
+        };
+        if self.pending_reload_token.is_some() {
+            return Ok(());
+        }
+        let on_disk = DiskStamp::of(&path);
+        if on_disk.is_some() && on_disk != self.disk_stamp {
+            if self.doc.is_dirty() {
+                let token = ui.show_confirm_dialog(
+                    "File Changed on Disk",
+                    "This file was changed outside the editor. Reload it and discard your unsaved edits?",
+                )?;
+                self.pending_reload_token = Some(token);
+                return Ok(());
+            }
+            return self.reload_from_disk(ui);
+        }
+        self.idle_ticks = self.idle_ticks.saturating_add(1);
+        if self.autosave && self.doc.is_dirty() && self.idle_ticks >= AUTOSAVE_IDLE_TICKS {
+            let message = match self.doc.save() {
+                Ok(()) => {
+                    self.after_save(ui);
+                    format!("Autosaved {}", path.display())
+                }
+                Err(e) => format!("Autosave failed: {e}"),
+            };
+            self.set_status(message);
+            self.sync_chrome(ui)?;
+        }
+        Ok(())
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -888,6 +1699,12 @@ impl<B: Backend> App<B> for MarkPad {
         // Load recent files from data_dir if available
         if let Ok(data_dir) = ui.app_data_dir() {
             self.recent_files = RecentFiles::load(&RecentFiles::default_path(&data_dir));
+        }
+
+        if let Some(path) = self.doc.path().map(Path::to_path_buf) {
+            if let Some(caret) = self.session(ui).caret(&path) {
+                self.doc.set_selection(caret..caret);
+            }
         }
 
         // Check system theme if follow-system is set
@@ -917,13 +1734,76 @@ impl<B: Backend> App<B> for MarkPad {
         ui.attach(root, open_file_chooser)?;
         ui.hide(open_file_chooser)?;
 
+        // Find / Replace bar (Edit › Find, Ctrl+F), hidden until asked for.
+        let find_bar = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(find_bar, ContainerDirection::Horizontal)?;
+        ui.set_container_padding(find_bar, 4)?;
+        ui.set_container_gap(find_bar, 6)?;
+        ui.attach(root, find_bar)?;
+        let find_input = ui.create(WidgetKind::TextInput, Some(""))?;
+        let _ = ui.set_placeholder_text(find_input, "Find");
+        ui.set_flex_grow(find_input, 1.0)?;
+        let replace_input = ui.create(WidgetKind::TextInput, Some(""))?;
+        let _ = ui.set_placeholder_text(replace_input, "Replace with");
+        ui.set_flex_grow(replace_input, 1.0)?;
+        let match_case = ui.create(WidgetKind::Checkbox, Some("Match case"))?;
+        let find_prev = ui.create(WidgetKind::Button, Some("Previous"))?;
+        let find_next = ui.create(WidgetKind::Button, Some("Next"))?;
+        let replace_one = ui.create(WidgetKind::Button, Some("Replace"))?;
+        let replace_all = ui.create(WidgetKind::Button, Some("Replace All"))?;
+        let find_close = ui.create(WidgetKind::Button, Some("Close"))?;
+        for child in [
+            find_input,
+            replace_input,
+            match_case,
+            find_prev,
+            find_next,
+            replace_one,
+            replace_all,
+            find_close,
+        ] {
+            ui.attach(find_bar, child)?;
+        }
+        ui.set_visible(find_bar, false)?;
+
+        // Go to Line bar (Edit › Go to Line, Ctrl+G).
+        let goto_bar = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(goto_bar, ContainerDirection::Horizontal)?;
+        ui.set_container_padding(goto_bar, 4)?;
+        ui.set_container_gap(goto_bar, 6)?;
+        ui.attach(root, goto_bar)?;
+        let goto_label = ui.create(WidgetKind::Label, Some("Go to line:"))?;
+        let goto_input = ui.create(WidgetKind::TextInput, Some(""))?;
+        let _ = ui.set_placeholder_text(goto_input, "Line number");
+        let goto_button = ui.create(WidgetKind::Button, Some("Go"))?;
+        let goto_close = ui.create(WidgetKind::Button, Some("Close"))?;
+        for child in [goto_label, goto_input, goto_button, goto_close] {
+            ui.attach(goto_bar, child)?;
+        }
+        ui.set_visible(goto_bar, false)?;
+
+        // Body: heading outline (View › Outline) beside the editor.
+        let body = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(body, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(body, 4)?;
+        ui.set_flex_grow(body, 1.0)?;
+        ui.attach(root, body)?;
+        let outline = ui.create(WidgetKind::ListView, None)?;
+        ui.set_min_size(outline, 220, 200)?;
+        ui.attach(body, outline)?;
+        ui.set_visible(outline, self.outline_visible)?;
+
         let editor = ui.create_with(WidgetKind::RichText, |spec| {
             spec.text = Some(self.doc.text().to_owned());
             spec.rich_text_runs = self.active_runs.clone();
         })?;
         ui.set_flex_grow(editor, 1.0)?;
         ui.set_min_size(editor, 200, 200)?;
-        ui.attach(root, editor)?;
+        ui.attach(body, editor)?;
+        // Built-in checking only; lanes without one keep the flag off.
+        if ui.set_spell_check(editor, self.spell_check).is_err() {
+            self.spell_check = false;
+        }
 
         let status_bar = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(status_bar, ContainerDirection::Horizontal)?;
@@ -933,10 +1813,7 @@ impl<B: Backend> App<B> for MarkPad {
         ui.attach(root, status_bar)?;
 
         let stats = self.doc.stats();
-        let status_words = ui.create(
-            WidgetKind::Label,
-            Some(&format!("{} words · {} chars", stats.words, stats.chars)),
-        )?;
+        let status_words = ui.create(WidgetKind::Label, Some(&status_words_text(&stats)))?;
         let status_pos = ui.create(
             WidgetKind::Label,
             Some(&format!("Ln {}, Col {}", stats.line, stats.column)),
@@ -962,6 +1839,11 @@ impl<B: Backend> App<B> for MarkPad {
         let item_save = ui.add_menu_item_with_shortcut(file_menu, "Save", Some("Ctrl+S"))?;
         let item_save_as =
             ui.add_menu_item_with_shortcut(file_menu, "Save As...", Some("Ctrl+Shift+S"))?;
+        let item_export_html =
+            ui.add_menu_item_with_shortcut(file_menu, "Export HTML...", Some("Ctrl+E"))?;
+        let item_print = ui.add_menu_item_with_shortcut(file_menu, "Print...", Some("Ctrl+P"))?;
+        let item_autosave =
+            ui.add_menu_item_with_shortcut(file_menu, autosave_label(self.autosave), None)?;
         let item_exit = ui.add_menu_item_with_shortcut(file_menu, "Exit", Some("Ctrl+Q"))?;
 
         let edit_menu = ui.add_submenu(menu_bar, "Edit")?;
@@ -970,8 +1852,20 @@ impl<B: Backend> App<B> for MarkPad {
         let item_cut = ui.add_menu_item_with_shortcut(edit_menu, "Cut", Some("Ctrl+X"))?;
         let item_copy = ui.add_menu_item_with_shortcut(edit_menu, "Copy", Some("Ctrl+C"))?;
         let item_paste = ui.add_menu_item_with_shortcut(edit_menu, "Paste", Some("Ctrl+V"))?;
+        let item_paste_image =
+            ui.add_menu_item_with_shortcut(edit_menu, "Paste Image", Some("Ctrl+Shift+V"))?;
+        let item_copy_html =
+            ui.add_menu_item_with_shortcut(edit_menu, "Copy as HTML", Some("Ctrl+Shift+C"))?;
         let item_select_all =
             ui.add_menu_item_with_shortcut(edit_menu, "Select All", Some("Ctrl+A"))?;
+        let item_find = ui.add_menu_item_with_shortcut(edit_menu, "Find...", Some("Ctrl+F"))?;
+        let item_find_next = ui.add_menu_item_with_shortcut(edit_menu, "Find Next", Some("F3"))?;
+        let item_find_prev =
+            ui.add_menu_item_with_shortcut(edit_menu, "Find Previous", Some("Shift+F3"))?;
+        let item_replace =
+            ui.add_menu_item_with_shortcut(edit_menu, "Replace...", Some("Ctrl+H"))?;
+        let item_goto =
+            ui.add_menu_item_with_shortcut(edit_menu, "Go to Line...", Some("Ctrl+G"))?;
 
         let format_menu = ui.add_submenu(menu_bar, "Format")?;
         let item_bold = ui.add_menu_item_with_shortcut(format_menu, "Bold", Some("Ctrl+B"))?;
@@ -983,6 +1877,10 @@ impl<B: Backend> App<B> for MarkPad {
         let item_h1 = ui.add_menu_item_with_shortcut(format_menu, "Heading 1", Some("Ctrl+1"))?;
         let item_h2 = ui.add_menu_item_with_shortcut(format_menu, "Heading 2", Some("Ctrl+2"))?;
         let item_h3 = ui.add_menu_item_with_shortcut(format_menu, "Heading 3", Some("Ctrl+3"))?;
+        let item_indent =
+            ui.add_menu_item_with_shortcut(format_menu, "Indent List Item", Some("Ctrl+]"))?;
+        let item_outdent =
+            ui.add_menu_item_with_shortcut(format_menu, "Outdent List Item", Some("Ctrl+["))?;
 
         let insert_menu = ui.add_submenu(menu_bar, "Insert")?;
         let item_link = ui.add_menu_item_with_shortcut(insert_menu, "Link...", Some("Ctrl+K"))?;
@@ -992,6 +1890,12 @@ impl<B: Backend> App<B> for MarkPad {
             ui.add_menu_item_with_shortcut(insert_menu, "Table (3x3)", Some("Ctrl+Shift+T"))?;
         let item_rule =
             ui.add_menu_item_with_shortcut(insert_menu, "Horizontal Rule", Some("Ctrl+Shift+R"))?;
+        let item_row_above = ui.add_menu_item(insert_menu, "Table: Row Above")?;
+        let item_row_below = ui.add_menu_item(insert_menu, "Table: Row Below")?;
+        let item_row_delete = ui.add_menu_item(insert_menu, "Table: Delete Row")?;
+        let item_col_left = ui.add_menu_item(insert_menu, "Table: Column Left")?;
+        let item_col_right = ui.add_menu_item(insert_menu, "Table: Column Right")?;
+        let item_col_delete = ui.add_menu_item(insert_menu, "Table: Delete Column")?;
 
         let view_menu = ui.add_submenu(menu_bar, "View")?;
         let item_theme_toggle =
@@ -1000,6 +1904,14 @@ impl<B: Backend> App<B> for MarkPad {
             ui.add_menu_item_with_shortcut(view_menu, "Follow System Theme", None)?;
         let item_word_wrap =
             ui.add_menu_item_with_shortcut(view_menu, "Word Wrap", Some("Ctrl+W"))?;
+        let item_outline =
+            ui.add_menu_item_with_shortcut(view_menu, "Outline", Some("Ctrl+Shift+L"))?;
+        let item_zoom_in = ui.add_menu_item_with_shortcut(view_menu, "Zoom In", Some("Ctrl+="))?;
+        let item_zoom_out =
+            ui.add_menu_item_with_shortcut(view_menu, "Zoom Out", Some("Ctrl+-"))?;
+        let item_zoom_reset =
+            ui.add_menu_item_with_shortcut(view_menu, "Actual Size", Some("Ctrl+0"))?;
+        let item_spell_check = ui.add_menu_item(view_menu, "Spell Check")?;
 
         let help_menu = ui.add_submenu(menu_bar, "Help")?;
         let item_about =
@@ -1020,6 +1932,23 @@ impl<B: Backend> App<B> for MarkPad {
         }
         ui.set_layout_root(window)?;
 
+        // Disk watch + autosave; lanes without timers simply skip both.
+        self.watch_timer = ui
+            .start_timer(TimerSpec {
+                first_delay: WATCH_INTERVAL,
+                interval: Some(WATCH_INTERVAL),
+                coalesce: true,
+            })
+            .ok();
+        if let Some(path) = self.doc.path().map(Path::to_path_buf) {
+            if self.disk_stamp.is_none() {
+                self.disk_stamp = DiskStamp::of(&path);
+            }
+            if let Some(caret) = self.session(ui).caret(&path) {
+                self.doc.set_selection(caret..caret);
+            }
+        }
+
         self.widgets = Some(MarkPadWidgets {
             window,
             container: root,
@@ -1031,7 +1960,22 @@ impl<B: Backend> App<B> for MarkPad {
             status_pos,
             status_dirty,
             status_msg,
+            find_bar,
+            find_input,
+            replace_input,
+            match_case,
+            find_prev,
+            find_next,
+            replace_one,
+            replace_all,
+            find_close,
+            goto_bar,
+            goto_input,
+            goto_button,
+            goto_close,
+            outline,
         });
+        self.push_selection(ui);
 
         self.menu_items = Some(MarkPadMenuItems {
             menu_bar,
@@ -1045,13 +1989,23 @@ impl<B: Backend> App<B> for MarkPad {
             item_open,
             item_save,
             item_save_as,
+            item_export_html,
+            item_print,
+            item_autosave,
             item_exit,
             item_undo,
             item_redo,
             item_cut,
             item_copy,
             item_paste,
+            item_paste_image,
+            item_copy_html,
             item_select_all,
+            item_find,
+            item_find_next,
+            item_find_prev,
+            item_replace,
+            item_goto,
             item_bold,
             item_italic,
             item_strikethrough,
@@ -1059,13 +2013,26 @@ impl<B: Backend> App<B> for MarkPad {
             item_h1,
             item_h2,
             item_h3,
+            item_indent,
+            item_outdent,
             item_link,
             item_image,
             item_table,
             item_rule,
+            item_row_above,
+            item_row_below,
+            item_row_delete,
+            item_col_left,
+            item_col_right,
+            item_col_delete,
             item_theme_toggle,
             item_theme_system,
             item_word_wrap,
+            item_outline,
+            item_zoom_in,
+            item_zoom_out,
+            item_zoom_reset,
+            item_spell_check,
             item_about,
         });
 
@@ -1077,14 +2044,108 @@ impl<B: Backend> App<B> for MarkPad {
             return Ok(AppFlow::Continue);
         };
 
+        if matches!(
+            &event,
+            UiEvent::MenuItemSelected { .. }
+                | UiEvent::ToolActivated { .. }
+                | UiEvent::ToolToggled { .. }
+                | UiEvent::Clicked { .. }
+                | UiEvent::CloseRequested { .. }
+                | UiEvent::KeyDown { ctrl: true, .. }
+        ) {
+            self.read_native_selection(ui);
+        }
+
         match event {
             // Typing in editor
             UiEvent::TextChanged { widget_id, text } if widget_id == widgets.editor => {
-                let sel = self.doc.selection();
-                self.doc.apply_widget_edit(&text, sel);
-                self.restyle();
-                ui.set_rich_text_runs(widgets.editor, &self.active_runs)?;
-                self.sync_chrome(ui)?;
+                self.handle_editor_text(ui, &text)?;
+            }
+            UiEvent::TextChanged { widget_id, text } if widget_id == widgets.find_input => {
+                self.find_text = text;
+            }
+            UiEvent::TextChanged { widget_id, text } if widget_id == widgets.replace_input => {
+                self.replace_text = text;
+            }
+            UiEvent::TextSubmitted { widget_id, text } if widget_id == widgets.find_input => {
+                self.find_text = text;
+                self.find_step(ui, true)?;
+            }
+            UiEvent::TextSubmitted { widget_id, text } if widget_id == widgets.replace_input => {
+                self.replace_text = text;
+                self.replace_one(ui)?;
+            }
+            UiEvent::TextSubmitted { widget_id, text } if widget_id == widgets.goto_input => {
+                self.go_to_line(ui, &text)?;
+            }
+            UiEvent::Toggled { widget_id, checked } if widget_id == widgets.match_case => {
+                self.find_match_case = checked;
+            }
+            UiEvent::Clicked { widget_id } if widget_id == widgets.find_next => {
+                self.find_step(ui, true)?;
+            }
+            UiEvent::Clicked { widget_id } if widget_id == widgets.find_prev => {
+                self.find_step(ui, false)?;
+            }
+            UiEvent::Clicked { widget_id } if widget_id == widgets.replace_one => {
+                self.replace_one(ui)?;
+            }
+            UiEvent::Clicked { widget_id } if widget_id == widgets.replace_all => {
+                self.replace_all(ui)?;
+            }
+            UiEvent::Clicked { widget_id } if widget_id == widgets.find_close => {
+                self.hide_find(ui)?;
+            }
+            UiEvent::Clicked { widget_id } if widget_id == widgets.goto_button => {
+                let text = ui
+                    .text(widgets.goto_input)
+                    .map(|t| t.to_owned())
+                    .unwrap_or_default();
+                self.go_to_line(ui, &text)?;
+            }
+            UiEvent::Clicked { widget_id } if widget_id == widgets.goto_close => {
+                self.hide_goto(ui)?;
+            }
+            UiEvent::SelectionChanged {
+                widget_id,
+                index: Some(index),
+                ..
+            }
+            | UiEvent::Activated {
+                widget_id,
+                index: Some(index),
+            } if widget_id == widgets.outline => {
+                self.jump_to_outline(ui, index)?;
+            }
+            UiEvent::TimerFired { timer, .. } if Some(timer) == self.watch_timer => {
+                self.on_watch_tick(ui)?;
+            }
+            UiEvent::DialogResponse { token, confirmed }
+                if self.pending_reload_token == Some(token) =>
+            {
+                self.pending_reload_token = None;
+                if confirmed {
+                    self.reload_from_disk(ui)?;
+                } else {
+                    // Declining a destructive reload is not permission to
+                    // overwrite the outside edit on the next autosave tick.
+                    self.disk_stamp = self.doc.path().and_then(DiskStamp::of);
+                    if self.autosave {
+                        self.toggle_autosave(ui)?;
+                    }
+                    self.status_message = Some(
+                        "Kept your edits; autosave is off. Save explicitly to overwrite the disk copy".to_owned(),
+                    );
+                    self.sync_chrome(ui)?;
+                }
+            }
+            UiEvent::FileDialogResponse { token, paths }
+                if self.pending_export_token == Some(token) =>
+            {
+                self.pending_export_token = None;
+                if let Some(path) = paths.first() {
+                    self.write_html_export(ui, path)?;
+                }
             }
 
             // Toolbar activations
@@ -1128,6 +2189,61 @@ impl<B: Backend> App<B> for MarkPad {
                     } else if item_id == menus.item_save_as {
                         let default_path = PathBuf::from("Untitled.md");
                         self.save_as(ui, &default_path)?;
+                    } else if item_id == menus.item_export_html {
+                        self.export_html(ui)?;
+                    } else if item_id == menus.item_print {
+                        self.print(ui)?;
+                    } else if item_id == menus.item_autosave {
+                        self.toggle_autosave(ui)?;
+                    } else if item_id == menus.item_paste_image {
+                        if !self.paste_image(ui)? {
+                            self.status_message = Some("The clipboard has no image".to_owned());
+                            self.sync_chrome(ui)?;
+                        }
+                    } else if item_id == menus.item_copy_html {
+                        self.copy_as_html(ui)?;
+                    } else if item_id == menus.item_find {
+                        self.show_find(ui, false)?;
+                    } else if item_id == menus.item_find_next {
+                        self.find_step(ui, true)?;
+                    } else if item_id == menus.item_find_prev {
+                        self.find_step(ui, false)?;
+                    } else if item_id == menus.item_replace {
+                        self.show_find(ui, true)?;
+                    } else if item_id == menus.item_goto {
+                        self.show_goto(ui)?;
+                    } else if item_id == menus.item_indent {
+                        self.indent_list(ui, false)?;
+                    } else if item_id == menus.item_outdent {
+                        self.indent_list(ui, true)?;
+                    } else if item_id == menus.item_row_above {
+                        self.table_command(ui, "Inserted row above", |d| {
+                            d.table_insert_row(false)
+                        })?;
+                    } else if item_id == menus.item_row_below {
+                        self.table_command(ui, "Inserted row below", |d| d.table_insert_row(true))?;
+                    } else if item_id == menus.item_row_delete {
+                        self.table_command(ui, "Deleted row", Document::table_delete_row)?;
+                    } else if item_id == menus.item_col_left {
+                        self.table_command(ui, "Inserted column left", |d| {
+                            d.table_insert_column(false)
+                        })?;
+                    } else if item_id == menus.item_col_right {
+                        self.table_command(ui, "Inserted column right", |d| {
+                            d.table_insert_column(true)
+                        })?;
+                    } else if item_id == menus.item_col_delete {
+                        self.table_command(ui, "Deleted column", Document::table_delete_column)?;
+                    } else if item_id == menus.item_outline {
+                        self.toggle_outline(ui)?;
+                    } else if item_id == menus.item_zoom_in {
+                        self.set_zoom(ui, self.zoom + 0.1)?;
+                    } else if item_id == menus.item_zoom_out {
+                        self.set_zoom(ui, self.zoom - 0.1)?;
+                    } else if item_id == menus.item_zoom_reset {
+                        self.set_zoom(ui, 1.0)?;
+                    } else if item_id == menus.item_spell_check {
+                        self.toggle_spell_check(ui)?;
                     } else if item_id == menus.item_exit {
                         if self.doc.is_dirty() {
                             let token = ui.show_confirm_dialog(
@@ -1136,6 +2252,7 @@ impl<B: Backend> App<B> for MarkPad {
                             )?;
                             self.pending_close_token = Some(token);
                         } else {
+                            self.remember_caret(ui);
                             let _ = ui.set_close_guard(widgets.window, false);
                             self.close_guarded = false;
                             ui.remove(widgets.window)?;
@@ -1160,10 +2277,7 @@ impl<B: Backend> App<B> for MarkPad {
                             let _ = ui.backend_mut().set_clipboard_text(&text);
                         }
                     } else if item_id == menus.item_paste {
-                        if let Ok(Some(clip)) = ui.backend_mut().clipboard_text() {
-                            self.doc.insert(&clip);
-                            self.sync_editor_and_runs(ui)?;
-                        }
+                        self.paste(ui)?;
                     } else if item_id == menus.item_select_all {
                         let len = self.doc.text().len();
                         self.doc.set_selection(0..len);
@@ -1252,6 +2366,7 @@ impl<B: Backend> App<B> for MarkPad {
                     )?;
                     self.pending_close_token = Some(token);
                 } else {
+                    self.remember_caret(ui);
                     let _ = ui.set_close_guard(widgets.window, false);
                     self.close_guarded = false;
                     ui.remove(widgets.window)?;
@@ -1265,6 +2380,7 @@ impl<B: Backend> App<B> for MarkPad {
             {
                 self.pending_close_token = None;
                 if confirmed {
+                    self.remember_caret(ui);
                     let _ = ui.set_close_guard(widgets.window, false);
                     self.close_guarded = false;
                     ui.remove(widgets.window)?;
@@ -1274,6 +2390,32 @@ impl<B: Backend> App<B> for MarkPad {
 
             UiEvent::WindowClosed { widget_id } if widget_id == widgets.window => {
                 return Ok(AppFlow::Exit);
+            }
+
+            // A Shift+Tab whose tab the control inserts outdents instead.
+            UiEvent::KeyDown {
+                widget_id,
+                ref key,
+                ctrl: false,
+                shift,
+                ..
+            } if widget_id == widgets.editor
+                && (key.eq_ignore_ascii_case("tab")
+                    || key.eq_ignore_ascii_case("ISO_Left_Tab")
+                    || key == "\t"
+                    || key == "U+0009") =>
+            {
+                self.shift_tab_pending = shift || key.eq_ignore_ascii_case("ISO_Left_Tab");
+            }
+            UiEvent::KeyDown {
+                widget_id, ref key, ..
+            } if key.eq_ignore_ascii_case("escape")
+                && (widget_id == widgets.find_input
+                    || widget_id == widgets.replace_input
+                    || widget_id == widgets.goto_input) =>
+            {
+                self.hide_find(ui)?;
+                self.hide_goto(ui)?;
             }
 
             // Keyboard shortcut fallbacks
@@ -1298,6 +2440,12 @@ impl<B: Backend> App<B> for MarkPad {
                     self.insert_link(ui, "https://")?;
                 } else if key.eq_ignore_ascii_case("t") {
                     self.toggle_theme(ui)?;
+                } else if key.eq_ignore_ascii_case("f") {
+                    self.show_find(ui, false)?;
+                } else if key.eq_ignore_ascii_case("h") {
+                    self.show_find(ui, true)?;
+                } else if key.eq_ignore_ascii_case("g") {
+                    self.show_goto(ui)?;
                 }
             }
 
