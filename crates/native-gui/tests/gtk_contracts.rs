@@ -1121,10 +1121,109 @@ fn gtk_system_tray_contracts() {
     );
 
     let menu = ui.create_menu().expect("create tray menu");
-    let _item = ui.add_menu_item(menu, "Exit").expect("add menu item");
+    let item = ui.add_menu_item(menu, "Exit").expect("add menu item");
     ui.set_tray_icon_menu(tray_id, Some(menu))
         .expect("attach menu");
     assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(Some(menu)));
+
+    // CAP-006 / B-1378: verify DBusMenu and stock tray icon on D-Bus session bus.
+    if let Ok(conn) =
+        gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE)
+    {
+        use gtk::glib::prelude::*;
+        let unique = conn
+            .unique_name()
+            .map(|s| s.to_string())
+            .unwrap_or_default();
+        let sni_path = format!("/StatusNotifierItem/native_gui_{}", tray_id.0);
+        let menu_path = format!("/StatusNotifierItem/native_gui_{}/Menu", tray_id.0);
+
+        // Verify SNI IconName property defaults to valid stock icon rather than empty
+        if let Ok(icon_name) = conn.call_sync(
+            Some(unique.as_str()),
+            &sni_path,
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            Some(&("org.kde.StatusNotifierItem", "IconName").to_variant()),
+            None,
+            gtk::gio::DBusCallFlags::NONE,
+            1000,
+            gtk::gio::Cancellable::NONE,
+        ) {
+            let inner: (gtk::glib::Variant,) = icon_name.get().unwrap();
+            let name_val: gtk::glib::Variant = inner.0.get().unwrap();
+            let name_str: String = name_val.get().unwrap();
+            assert_eq!(name_str, "application-x-executable");
+        }
+
+        // Verify SNI Menu property points to live DBusMenu object path rather than /NO_DBUSMENU
+        if let Ok(menu_prop) = conn.call_sync(
+            Some(unique.as_str()),
+            &sni_path,
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            Some(&("org.kde.StatusNotifierItem", "Menu").to_variant()),
+            None,
+            gtk::gio::DBusCallFlags::NONE,
+            1000,
+            gtk::gio::Cancellable::NONE,
+        ) {
+            let inner: (gtk::glib::Variant,) = menu_prop.get().unwrap();
+            let path_val: gtk::glib::Variant = inner.0.get().unwrap();
+            let path_obj: gtk::glib::variant::ObjectPath = path_val.get().unwrap();
+            assert_eq!(path_obj.as_str(), menu_path.as_str());
+        }
+
+        // Verify DBusMenu GetLayout returns valid non-empty tree with our menu item
+        if let Ok(layout_res) = conn.call_sync(
+            Some(unique.as_str()),
+            &menu_path,
+            "com.canonical.dbusmenu",
+            "GetLayout",
+            Some(&(0i32, 1i32, Vec::<&str>::new()).to_variant()),
+            None,
+            gtk::gio::DBusCallFlags::NONE,
+            1000,
+            gtk::gio::Cancellable::NONE,
+        ) {
+            let (rev, (root_id, _props, children)): (
+                u32,
+                (
+                    i32,
+                    std::collections::HashMap<String, gtk::glib::Variant>,
+                    Vec<gtk::glib::Variant>,
+                ),
+            ) = layout_res.get().unwrap();
+            assert_eq!(rev, 1);
+            assert_eq!(root_id, 0);
+            assert_eq!(children.len(), 1, "DBusMenu layout contains the 1 attached menu item");
+        }
+
+        // Verify DBusMenu Event(clicked) dispatches UiEvent::MenuItemSelected
+        let _ = conn.call_sync(
+            Some(unique.as_str()),
+            &menu_path,
+            "com.canonical.dbusmenu",
+            "Event",
+            Some(&(item.0 as i32, "clicked", "".to_variant(), 0u32).to_variant()),
+            None,
+            gtk::gio::DBusCallFlags::NONE,
+            1000,
+            gtk::gio::Cancellable::NONE,
+        );
+        let mut got_item = None;
+        let _ = ui.dispatch_events(|event| {
+            if let native_gui::UiEvent::MenuItemSelected { item_id, .. } = event {
+                got_item = Some(item_id);
+            }
+        });
+        assert_eq!(
+            got_item,
+            Some(item),
+            "DBusMenu click event dispatches UiEvent::MenuItemSelected"
+        );
+    }
+
     ui.set_tray_icon_menu(tray_id, None).expect("detach menu");
     assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(None));
 

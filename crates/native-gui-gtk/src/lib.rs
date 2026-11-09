@@ -2485,10 +2485,21 @@ enum NativeMenuSlot {
     Submenu(MenuId),
 }
 
+#[derive(Clone, Debug)]
+struct NativeMenuItemData {
+    item_id: MenuItemId,
+    text: String,
+    #[allow(dead_code)]
+    shortcut: Option<String>,
+    enabled: bool,
+}
+
 struct NativeMenu {
     items: gtk::gio::Menu,
     /// Slot order mirrors the model's item order (B-542).
     slots: Vec<NativeMenuSlot>,
+    entries: HashMap<MenuItemId, NativeMenuItemData>,
+    submenus: HashMap<MenuId, String>,
 }
 
 /// The `app.<name>` action name for one menu row (MENU-002b/B-542).
@@ -2538,6 +2549,7 @@ pub struct NativeTrayState {
 struct NativeTrayIcon {
     state: Rc<RefCell<NativeTrayState>>,
     reg_id: Option<gtk::gio::RegistrationId>,
+    menu_reg_id: Option<gtk::gio::RegistrationId>,
     dbus_conn: Option<gtk::gio::DBusConnection>,
 }
 
@@ -2665,7 +2677,7 @@ pub struct GtkBackend {
     /// window creation requires.
     app_registration: Option<String>,
     widgets: HashMap<WidgetId, NativeWidget>,
-    menus: HashMap<MenuId, NativeMenu>,
+    menus: Rc<RefCell<HashMap<MenuId, NativeMenu>>>,
     /// MENU-002b (B-542): owning menu per registered row.
     menu_item_homes: HashMap<MenuItemId, MenuId>,
     /// MENU-002b (B-542): parent link per submenu, so `remove_submenu` can
@@ -2837,7 +2849,7 @@ impl GtkBackend {
             app,
             app_registration,
             widgets: HashMap::new(),
-            menus: HashMap::new(),
+            menus: Rc::new(RefCell::new(HashMap::new())),
             menu_item_homes: HashMap::new(),
             menu_parents: HashMap::new(),
             context_menus: HashMap::new(),
@@ -3044,7 +3056,7 @@ impl GtkBackend {
     /// Drops one menu (and everything nested under it) from the bookkeeping
     /// along with its rows' actions (MENU-002b/B-542).
     fn drop_menu_subtree(&mut self, menu_id: MenuId) {
-        let Some(menu) = self.menus.remove(&menu_id) else {
+        let Some(menu) = self.menus.borrow_mut().remove(&menu_id) else {
             return;
         };
         for slot in menu.slots {
@@ -3610,6 +3622,7 @@ impl GtkBackend {
         }));
 
         let mut reg_id = None;
+        let mut menu_reg_id = None;
         let mut dbus_conn = None;
 
         if let Ok(conn) =
@@ -3636,6 +3649,11 @@ impl GtkBackend {
                                     method_events.borrow_mut().push_back(UiEvent::Clicked {
                                         widget_id: WidgetId(tray_id.0),
                                     });
+                                } else if method == "SecondaryActivate" {
+                                    method_events.borrow_mut().push_back(UiEvent::Activated {
+                                        widget_id: WidgetId(tray_id.0),
+                                        index: None,
+                                    });
                                 }
                                 invocation.return_value(None);
                             },
@@ -3661,10 +3679,22 @@ impl GtkBackend {
                                     }),
                                     "WindowId" => 0i32.to_variant(),
                                     "ItemIsMenu" => false.to_variant(),
-                                    "Menu" => gtk::glib::Variant::from(
-                                        gtk::glib::variant::ObjectPath::try_from("/NO_DBUSMENU")
-                                            .unwrap(),
-                                    ),
+                                    "Menu" => {
+                                        if b.menu.is_some() {
+                                            gtk::glib::Variant::from(
+                                                gtk::glib::variant::ObjectPath::try_from(format!(
+                                                    "/StatusNotifierItem/native_gui_{}/Menu",
+                                                    b.id.0
+                                                ))
+                                                .unwrap(),
+                                            )
+                                        } else {
+                                            gtk::glib::Variant::from(
+                                                gtk::glib::variant::ObjectPath::try_from("/NO_DBUSMENU")
+                                                    .unwrap(),
+                                            )
+                                        }
+                                    }
                                     "ToolTip" => {
                                         let empty_pixmap: Vec<(i32, i32, Vec<u8>)> = Vec::new();
                                         let tuple = ("", empty_pixmap, b.tooltip.as_str(), "");
@@ -3675,13 +3705,19 @@ impl GtkBackend {
                                             if let Ok(pixmap) = tray_bytes_to_pixmap(bytes) {
                                                 vec![pixmap].to_variant()
                                             } else {
-                                                Vec::<(i32, i32, Vec<u8>)>::new().to_variant()
+                                                default_stock_tray_pixmap().to_variant()
                                             }
                                         } else {
-                                            Vec::<(i32, i32, Vec<u8>)>::new().to_variant()
+                                            default_stock_tray_pixmap().to_variant()
                                         }
                                     }
-                                    "IconName" => "".to_variant(),
+                                    "IconName" => {
+                                        if b.icon_bytes.is_some() {
+                                            "".to_variant()
+                                        } else {
+                                            "application-x-executable".to_variant()
+                                        }
+                                    }
                                     _ => gtk::glib::Variant::from(""),
                                 }
                             },
@@ -3701,7 +3737,100 @@ impl GtkBackend {
                             gtk::gio::Cancellable::NONE,
                         );
                         reg_id = Some(rid);
-                        dbus_conn = Some(conn);
+                        dbus_conn = Some(conn.clone());
+                    }
+                }
+            }
+
+            // Register com.canonical.dbusmenu object on the session bus
+            let menu_object_path = format!("/StatusNotifierItem/native_gui_{}/Menu", spec.id.0);
+            if let Ok(dbusmenu_node_info) = gtk::gio::DBusNodeInfo::for_xml(DBUSMENU_INTERFACE_XML) {
+                if let Some(dbusmenu_iface) = dbusmenu_node_info.interfaces().first() {
+                    let dbusmenu_state = Rc::clone(&state);
+                    let dbusmenu_events = Rc::clone(&self.events);
+                    let dbusmenu_menus = Rc::clone(&self.menus);
+
+                    let registered_menu = conn
+                        .register_object(&menu_object_path, dbusmenu_iface)
+                        .method_call(
+                            move |_conn,
+                                  _sender,
+                                  _path,
+                                  _interface,
+                                  method,
+                                  params,
+                                  invocation| {
+                                match method {
+                                    "GetLayout" => {
+                                        let bound_menu = dbusmenu_state.borrow().menu;
+                                        let menus = dbusmenu_menus.borrow();
+                                        let layout = build_dbusmenu_layout(&menus, bound_menu);
+                                        let tuple = (1u32, layout);
+                                        invocation.return_value(Some(&tuple.to_variant()));
+                                    }
+                                    "Event" => {
+                                        if let Some((id, event_id, _data, _ts)) =
+                                            params.get::<(i32, String, gtk::glib::Variant, u32)>()
+                                        {
+                                            if event_id == "clicked" {
+                                                let item_id = MenuItemId(id as u64);
+                                                let bound_menu = dbusmenu_state
+                                                    .borrow()
+                                                    .menu
+                                                    .unwrap_or(MenuId(0));
+                                                dbusmenu_events.borrow_mut().push_back(
+                                                    UiEvent::MenuItemSelected {
+                                                        menu_id: bound_menu,
+                                                        item_id,
+                                                    },
+                                                );
+                                            }
+                                        }
+                                        invocation.return_value(None);
+                                    }
+                                    "EventGroup" => {
+                                        let errors: Vec<i32> = Vec::new();
+                                        invocation.return_value(Some(&(errors,).to_variant()));
+                                    }
+                                    "AboutToShow" => {
+                                        invocation.return_value(Some(&(false,).to_variant()));
+                                    }
+                                    "AboutToShowGroup" => {
+                                        let updates: Vec<i32> = Vec::new();
+                                        let errors: Vec<i32> = Vec::new();
+                                        invocation.return_value(Some(&(updates, errors).to_variant()));
+                                    }
+                                    "GetGroupProperties" => {
+                                        let empty: Vec<(
+                                            i32,
+                                            std::collections::HashMap<String, gtk::glib::Variant>,
+                                        )> = Vec::new();
+                                        invocation.return_value(Some(&(empty,).to_variant()));
+                                    }
+                                    "GetProperty" => {
+                                        invocation.return_value(Some(&("".to_variant(),).to_variant()));
+                                    }
+                                    _ => {
+                                        invocation.return_value(None);
+                                    }
+                                }
+                            },
+                        )
+                        .property(
+                            move |_conn, _sender, _path, _interface, property| -> gtk::glib::Variant {
+                                match property {
+                                    "Version" => 3u32.to_variant(),
+                                    "TextDirection" => "ltr".to_variant(),
+                                    "Status" => "normal".to_variant(),
+                                    "IconThemePath" => Vec::<String>::new().to_variant(),
+                                    _ => "".to_variant(),
+                                }
+                            },
+                        )
+                        .build();
+
+                    if let Ok(mrid) = registered_menu {
+                        menu_reg_id = Some(mrid);
                     }
                 }
             }
@@ -3712,6 +3841,7 @@ impl GtkBackend {
             NativeTrayIcon {
                 state,
                 reg_id,
+                menu_reg_id,
                 dbus_conn,
             },
         );
@@ -3723,8 +3853,13 @@ impl GtkBackend {
         let Some(icon) = self.tray_icons.remove(&id) else {
             return Ok(());
         };
-        if let (Some(conn), Some(reg_id)) = (icon.dbus_conn, icon.reg_id) {
-            let _ = conn.unregister_object(reg_id);
+        if let Some(conn) = &icon.dbus_conn {
+            if let Some(reg_id) = icon.reg_id {
+                let _ = conn.unregister_object(reg_id);
+            }
+            if let Some(menu_reg_id) = icon.menu_reg_id {
+                let _ = conn.unregister_object(menu_reg_id);
+            }
         }
         Ok(())
     }
@@ -3756,8 +3891,34 @@ impl GtkBackend {
         if let Some(conn) = &icon.dbus_conn {
             let path = format!("/StatusNotifierItem/native_gui_{}", id.0);
             let _ = conn.emit_signal(None, &path, "org.kde.StatusNotifierItem", "NewMenu", None);
+            let menu_path = format!("/StatusNotifierItem/native_gui_{}/Menu", id.0);
+            let _ = conn.emit_signal(
+                None,
+                &menu_path,
+                "com.canonical.dbusmenu",
+                "LayoutUpdated",
+                Some(&(1u32, 0i32).to_variant()),
+            );
         }
         Ok(())
+    }
+
+    fn notify_tray_menu_updated(&self, menu_id: MenuId) {
+        for icon in self.tray_icons.values() {
+            if icon.state.borrow().menu == Some(menu_id) {
+                if let Some(conn) = &icon.dbus_conn {
+                    let id = icon.state.borrow().id;
+                    let menu_path = format!("/StatusNotifierItem/native_gui_{}/Menu", id.0);
+                    let _ = conn.emit_signal(
+                        None,
+                        &menu_path,
+                        "com.canonical.dbusmenu",
+                        "LayoutUpdated",
+                        Some(&(1u32, 0i32).to_variant()),
+                    );
+                }
+            }
+        }
     }
 
     fn set_tray_icon_visible_impl(&mut self, id: TrayIconId, visible: bool) -> GuiResult<()> {
@@ -3839,6 +4000,157 @@ const SNI_INTERFACE_XML: &str = r#"<node>
     <signal name="NewMenu"/>
   </interface>
 </node>"#;
+
+const DBUSMENU_INTERFACE_XML: &str = r#"<node>
+  <interface name="com.canonical.dbusmenu">
+    <property name="Version" type="u" access="read"/>
+    <property name="TextDirection" type="s" access="read"/>
+    <property name="Status" type="s" access="read"/>
+    <property name="IconThemePath" type="as" access="read"/>
+    <method name="GetLayout">
+      <arg type="i" name="parentId" direction="in"/>
+      <arg type="i" name="recursionDepth" direction="in"/>
+      <arg type="as" name="propertyNames" direction="in"/>
+      <arg type="u" name="revision" direction="out"/>
+      <arg type="(ia{sv}av)" name="layout" direction="out"/>
+    </method>
+    <method name="GetGroupProperties">
+      <arg type="ai" name="ids" direction="in"/>
+      <arg type="as" name="propertyNames" direction="in"/>
+      <arg type="a(ia{sv})" name="properties" direction="out"/>
+    </method>
+    <method name="GetProperty">
+      <arg type="i" name="id" direction="in"/>
+      <arg type="s" name="name" direction="in"/>
+      <arg type="v" name="value" direction="out"/>
+    </method>
+    <method name="Event">
+      <arg type="i" name="id" direction="in"/>
+      <arg type="s" name="eventId" direction="in"/>
+      <arg type="v" name="data" direction="in"/>
+      <arg type="u" name="timestamp" direction="in"/>
+    </method>
+    <method name="EventGroup">
+      <arg type="a(isvu)" name="events" direction="in"/>
+      <arg type="ai" name="idErrors" direction="out"/>
+    </method>
+    <method name="AboutToShow">
+      <arg type="i" name="id" direction="in"/>
+      <arg type="b" name="needUpdate" direction="out"/>
+    </method>
+    <method name="AboutToShowGroup">
+      <arg type="ai" name="ids" direction="in"/>
+      <arg type="ai" name="updatesNeeded" direction="out"/>
+      <arg type="ai" name="idErrors" direction="out"/>
+    </method>
+    <signal name="ItemsPropertiesUpdated">
+      <arg type="a(ia{sv})" name="updatedProps"/>
+      <arg type="a(ias)" name="removedProps"/>
+    </signal>
+    <signal name="LayoutUpdated">
+      <arg type="u" name="revision"/>
+      <arg type="i" name="parent"/>
+    </signal>
+    <signal name="ItemActivationRequested">
+      <arg type="i" name="id"/>
+      <arg type="u" name="timestamp"/>
+    </signal>
+  </interface>
+</node>"#;
+
+fn default_stock_tray_pixmap() -> Vec<(i32, i32, Vec<u8>)> {
+    const SIDE: usize = 24;
+    let mut argb = Vec::with_capacity(SIDE * SIDE * 4);
+    for y in 0..SIDE {
+        for x in 0..SIDE {
+            let in_bounds = (2..=21).contains(&x) && (2..=21).contains(&y);
+            let corner = (x == 2 || x == 21) && (y == 2 || y == 21);
+            if !in_bounds || corner {
+                argb.extend_from_slice(&[0, 0, 0, 0]);
+            } else if y <= 6 {
+                if y == 4 && x == 5 {
+                    argb.extend_from_slice(&[255, 239, 68, 68]);
+                } else if y == 4 && x == 8 {
+                    argb.extend_from_slice(&[255, 245, 158, 11]);
+                } else if y == 4 && x == 11 {
+                    argb.extend_from_slice(&[255, 16, 185, 129]);
+                } else {
+                    argb.extend_from_slice(&[255, 30, 41, 59]);
+                }
+            } else if x == 2 || x == 21 || y == 21 {
+                argb.extend_from_slice(&[255, 51, 65, 85]);
+            } else if (y == 11 || y == 12) && (6..=17).contains(&x) {
+                argb.extend_from_slice(&[255, 59, 130, 246]);
+            } else if (y == 15 || y == 16) && (6..=14).contains(&x) {
+                argb.extend_from_slice(&[255, 96, 165, 250]);
+            } else {
+                argb.extend_from_slice(&[255, 248, 250, 252]);
+            }
+        }
+    }
+    vec![(SIDE as i32, SIDE as i32, argb)]
+}
+
+fn build_dbusmenu_children(
+    menus: &HashMap<MenuId, NativeMenu>,
+    menu_id: MenuId,
+) -> Vec<gtk::glib::Variant> {
+    let mut children_variants = Vec::new();
+    if let Some(menu) = menus.get(&menu_id) {
+        for slot in &menu.slots {
+            match slot {
+                NativeMenuSlot::Item(item_id) => {
+                    if let Some(entry) = menu.entries.get(item_id) {
+                        let mut props: std::collections::HashMap<&str, gtk::glib::Variant> =
+                            std::collections::HashMap::new();
+                        props.insert("label", gtk::glib::Variant::from(entry.text.as_str()));
+                        props.insert("enabled", gtk::glib::Variant::from(entry.enabled));
+                        props.insert("visible", gtk::glib::Variant::from(true));
+                        let empty_children: Vec<gtk::glib::Variant> = Vec::new();
+                        let item_tuple = (
+                            entry.item_id.0 as i32,
+                            props,
+                            empty_children,
+                        );
+                        children_variants.push(item_tuple.to_variant());
+                    }
+                }
+                NativeMenuSlot::Submenu(sub_id) => {
+                    let label = menu.submenus.get(sub_id).map(String::as_str).unwrap_or("");
+                    let mut props: std::collections::HashMap<&str, gtk::glib::Variant> =
+                        std::collections::HashMap::new();
+                    props.insert("label", gtk::glib::Variant::from(label));
+                    props.insert("children-display", gtk::glib::Variant::from("submenu"));
+                    props.insert("enabled", gtk::glib::Variant::from(true));
+                    props.insert("visible", gtk::glib::Variant::from(true));
+
+                    let sub_children = build_dbusmenu_children(menus, *sub_id);
+                    let sub_tuple = (sub_id.0 as i32, props, sub_children);
+                    children_variants.push(sub_tuple.to_variant());
+                }
+            }
+        }
+    }
+    children_variants
+}
+
+fn build_dbusmenu_layout(
+    menus: &HashMap<MenuId, NativeMenu>,
+    menu_id: Option<MenuId>,
+) -> (
+    i32,
+    std::collections::HashMap<&'static str, gtk::glib::Variant>,
+    Vec<gtk::glib::Variant>,
+) {
+    let children_variants = match menu_id {
+        Some(id) => build_dbusmenu_children(menus, id),
+        None => Vec::new(),
+    };
+    let mut root_props: std::collections::HashMap<&'static str, gtk::glib::Variant> =
+        std::collections::HashMap::new();
+    root_props.insert("children-display", gtk::glib::Variant::from("submenu"));
+    (0i32, root_props, children_variants)
+}
 
 fn is_sni_host_available() -> bool {
     if std::env::var("NATIVE_GUI_DISABLE_SYSTEM_TRAY").is_ok() {
@@ -6439,11 +6751,13 @@ impl Backend for GtkBackend {
         // manager, menu example) rendering no entries at all.
         // B-542: `slots` records the model order for the dynamic operations.
         let items = gtk::gio::Menu::new();
-        self.menus.insert(
+        self.menus.borrow_mut().insert(
             menu_id,
             NativeMenu {
                 items,
                 slots: Vec::new(),
+                entries: HashMap::new(),
+                submenus: HashMap::new(),
             },
         );
         Ok(())
@@ -6456,7 +6770,8 @@ impl Backend for GtkBackend {
         _slot_id: MenuItemId,
         text: &str,
     ) -> GuiResult<()> {
-        let Some(parent) = self.menus.get_mut(&parent_id) else {
+        let mut menus = self.menus.borrow_mut();
+        let Some(parent) = menus.get_mut(&parent_id) else {
             return Err(GuiError::Backend(format!(
                 "Parent menu not found: {}",
                 parent_id.0
@@ -6473,14 +6788,19 @@ impl Backend for GtkBackend {
         // B-542: the parent slot records where the submenu sits, so
         // `remove_submenu` can detach it again.
         parent.slots.push(NativeMenuSlot::Submenu(submenu_id));
-        self.menus.insert(
+        parent.submenus.insert(submenu_id, text.to_owned());
+        menus.insert(
             submenu_id,
             NativeMenu {
                 items,
                 slots: Vec::new(),
+                entries: HashMap::new(),
+                submenus: HashMap::new(),
             },
         );
         self.menu_parents.insert(submenu_id, parent_id);
+        drop(menus);
+        self.notify_tray_menu_updated(parent_id);
         Ok(())
     }
 
@@ -6494,7 +6814,8 @@ impl Backend for GtkBackend {
         // Validate the shortcut before touching the model (MENU-002b/B-542):
         // a rejected accelerator leaves no dangling row.
         let accel = menu_accelerator(shortcut)?;
-        let Some(menu) = self.menus.get_mut(&menu_id) else {
+        let mut menus = self.menus.borrow_mut();
+        let Some(menu) = menus.get_mut(&menu_id) else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
 
@@ -6507,9 +6828,20 @@ impl Backend for GtkBackend {
         );
         menu.items.append(Some(&label), Some(&detailed));
         menu.slots.push(NativeMenuSlot::Item(item_id));
+        menu.entries.insert(
+            item_id,
+            NativeMenuItemData {
+                item_id,
+                text: text.to_owned(),
+                shortcut: shortcut.map(str::to_owned),
+                enabled: true,
+            },
+        );
 
         self.menu_item_homes.insert(item_id, menu_id);
+        drop(menus);
         self.register_menu_action(menu_id, item_id, accel.as_deref());
+        self.notify_tray_menu_updated(menu_id);
         Ok(())
     }
 
@@ -6520,7 +6852,8 @@ impl Backend for GtkBackend {
                 item_id.0
             )));
         };
-        let Some(menu) = self.menus.get(&menu_id) else {
+        let mut menus = self.menus.borrow_mut();
+        let Some(menu) = menus.get_mut(&menu_id) else {
             return Err(GuiError::Backend(format!(
                 "Menu item not found: {}",
                 item_id.0
@@ -6547,6 +6880,11 @@ impl Backend for GtkBackend {
         menu.items.remove(position as i32);
         menu.items
             .insert(position as i32, Some(&label), Some(&detailed));
+        if let Some(entry) = menu.entries.get_mut(&item_id) {
+            entry.text = text.to_owned();
+        }
+        drop(menus);
+        self.notify_tray_menu_updated(menu_id);
         Ok(())
     }
 
@@ -6561,7 +6899,8 @@ impl Backend for GtkBackend {
         // Validate before mutating (MENU-002b/B-542); an index past the end
         // appends, matching the shared rule.
         let accel = menu_accelerator(shortcut)?;
-        let Some(menu) = self.menus.get_mut(&menu_id) else {
+        let mut menus = self.menus.borrow_mut();
+        let Some(menu) = menus.get_mut(&menu_id) else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
         let position = index.min(menu.slots.len());
@@ -6573,9 +6912,20 @@ impl Backend for GtkBackend {
         menu.items
             .insert(position as i32, Some(&label), Some(&detailed));
         menu.slots.insert(position, NativeMenuSlot::Item(item_id));
+        menu.entries.insert(
+            item_id,
+            NativeMenuItemData {
+                item_id,
+                text: text.to_owned(),
+                shortcut: shortcut.map(str::to_owned),
+                enabled: true,
+            },
+        );
 
         self.menu_item_homes.insert(item_id, menu_id);
+        drop(menus);
         self.register_menu_action(menu_id, item_id, accel.as_deref());
+        self.notify_tray_menu_updated(menu_id);
         Ok(())
     }
 
@@ -6586,7 +6936,7 @@ impl Backend for GtkBackend {
                 item_id.0
             )));
         };
-        if let Some(menu) = self.menus.get_mut(&menu_id) {
+        if let Some(menu) = self.menus.borrow_mut().get_mut(&menu_id) {
             if let Some(position) = menu
                 .slots
                 .iter()
@@ -6595,8 +6945,10 @@ impl Backend for GtkBackend {
                 menu.items.remove(position as i32);
                 menu.slots.remove(position);
             }
+            menu.entries.remove(&item_id);
         }
         self.drop_menu_item_action(menu_id, item_id);
+        self.notify_tray_menu_updated(menu_id);
         Ok(())
     }
 
@@ -6607,7 +6959,7 @@ impl Backend for GtkBackend {
                 submenu_id.0
             )));
         };
-        if let Some(parent) = self.menus.get_mut(&parent_id) {
+        if let Some(parent) = self.menus.borrow_mut().get_mut(&parent_id) {
             if let Some(position) = parent
                 .slots
                 .iter()
@@ -6616,10 +6968,12 @@ impl Backend for GtkBackend {
                 parent.items.remove(position as i32);
                 parent.slots.remove(position);
             }
+            parent.submenus.remove(&submenu_id);
         }
         // Detach the whole subtree: its rows, their actions, and any nested
         // submenus leave with it (mirrors the shared `remove_submenu` rule).
         self.drop_menu_subtree(submenu_id);
+        self.notify_tray_menu_updated(parent_id);
         Ok(())
     }
 
@@ -6637,6 +6991,12 @@ impl Backend for GtkBackend {
         if let Some(action) = self.app.lookup_action(&name) {
             if let Ok(action) = action.downcast::<gtk::gio::SimpleAction>() {
                 action.set_enabled(enabled);
+                if let Some(menu) = self.menus.borrow_mut().get_mut(&menu_id) {
+                    if let Some(entry) = menu.entries.get_mut(&item_id) {
+                        entry.enabled = enabled;
+                    }
+                }
+                self.notify_tray_menu_updated(menu_id);
                 return Ok(());
             }
         }
@@ -6650,7 +7010,8 @@ impl Backend for GtkBackend {
         let Some(NativeWidget::Window(window)) = self.widgets.get(&window_id) else {
             return Err(GuiError::WidgetNotFound(window_id.0));
         };
-        let Some(menu) = self.menus.get(&menu_id) else {
+        let menus = self.menus.borrow();
+        let Some(menu) = menus.get(&menu_id) else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
 
@@ -6664,6 +7025,7 @@ impl Backend for GtkBackend {
         // shared model also keeps later changes (dynamic menu items) live.
         let window = window.clone();
         let menu_bar = gtk::PopoverMenuBar::from_model(Some(&menu.items));
+        drop(menus);
         let host = self.ensure_window_host(window_id, &window);
         host.prepend(&menu_bar);
         Ok(())
@@ -6673,7 +7035,8 @@ impl Backend for GtkBackend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
-        let Some(menu) = self.menus.get(&menu_id) else {
+        let menus = self.menus.borrow();
+        let Some(menu) = menus.get(&menu_id) else {
             return Err(GuiError::Backend(format!("Menu not found: {}", menu_id.0)));
         };
 
@@ -6681,6 +7044,7 @@ impl Backend for GtkBackend {
         // already carry `app.<action>` entries, so selecting one emits the
         // same `UiEvent::MenuItemSelected` as the menu bar.
         let model = menu.items.clone();
+        drop(menus);
         let native = widget.widget().clone();
         let native_ref = native.clone();
 
@@ -13154,15 +13518,18 @@ mod tests {
             .unwrap();
 
         let labels = |backend: &GtkBackend| -> Vec<String> {
-            let menu = backend.menus.get(&menu).expect("the menu exists");
-            (0..menu.items.n_items())
+            let menus = backend.menus.borrow();
+            let menu = menus.get(&menu).expect("the menu exists");
+            let result = (0..menu.items.n_items())
                 .map(|index| {
                     menu.items
                         .item_attribute_value(index, gtk::gio::MENU_ATTRIBUTE_LABEL, None)
                         .and_then(|value| value.get::<String>())
                         .expect("every row keeps its label")
                 })
-                .collect()
+                .collect();
+            drop(menus);
+            result
         };
         assert_eq!(labels(&backend), vec!["New".to_owned(), "Open".to_owned()]);
 
@@ -13235,7 +13602,7 @@ mod tests {
         assert!(backend.app.lookup_action("menu_11_96").is_some());
         backend.remove_submenu(recent).unwrap();
         assert!(
-            !backend.menus.contains_key(&recent),
+            !backend.menus.borrow().contains_key(&recent),
             "the detached submenu leaves the menu map"
         );
         assert!(
