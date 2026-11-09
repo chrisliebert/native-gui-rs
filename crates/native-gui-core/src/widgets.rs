@@ -463,7 +463,9 @@ impl WidgetProperty {
             }
             WidgetProperty::DateValue => &[WidgetKind::DatePicker],
             WidgetProperty::LinkUrl => &[WidgetKind::LinkLabel],
-            WidgetProperty::TextSelection => &[WidgetKind::TextInput, WidgetKind::TextArea],
+            WidgetProperty::TextSelection => {
+                &[WidgetKind::TextInput, WidgetKind::TextArea, WidgetKind::RichText]
+            }
             WidgetProperty::TextCompletion => &[WidgetKind::TextInput],
             WidgetProperty::ContainerDirection | WidgetProperty::ContainerScroll => &[
                 WidgetKind::Container,

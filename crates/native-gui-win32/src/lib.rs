@@ -7823,6 +7823,29 @@ impl Backend for Win32Backend {
         // shared contract counts characters, so convert before applying:
         // a plain pass-through would be off by one per surrogate pair
         // (FS-312).
+        if widget.kind == WidgetKind::RichText {
+            const EM_SCROLLCARET: u32 = 0x00B7;
+            // RichEdit positions count paragraph breaks as one unit, matching
+            // the newline-normalised text used for style runs (MD-003a).
+            // SAFETY: The RichEdit HWND is live on the UI thread.
+            let clean = from_multiline_text(&unsafe { window_text(widget.hwnd) });
+            let byte_at = |chars: usize| clean.char_indices().nth(chars).map_or(clean.len(), |(i, _)| i);
+            let range = CHARRANGE {
+                cpMin: utf16_units_for_byte_offset(&clean, byte_at(start)) as i32,
+                cpMax: utf16_units_for_byte_offset(&clean, byte_at(end)) as i32,
+            };
+            // SAFETY: EM_EXSETSEL reads the live CHARRANGE during the synchronous call; EM_SCROLLCARET takes no pointers.
+            unsafe {
+                let _ = SendMessageW(
+                    widget.hwnd,
+                    EM_EXSETSEL,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(&range as *const _ as isize)),
+                );
+                let _ = SendMessageW(widget.hwnd, EM_SCROLLCARET, Some(WPARAM(0)), Some(LPARAM(0)));
+            }
+            return Ok(());
+        }
         let text =
         // SAFETY: The edit HWND is live on the UI thread; text and UTF-16 buffers remain valid through synchronous control calls and selection offsets are clamped to current text length.
         unsafe { window_text(widget.hwnd) };
@@ -7837,6 +7860,27 @@ impl Backend for Win32Backend {
                 Some(WPARAM(start_units)),
                 Some(LPARAM(end_units as isize)),
             );
+        }
+        Ok(())
+    }
+
+    fn set_spell_check(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        const EM_SETLANGOPTIONS: u32 = 0x0478;
+        const EM_GETLANGOPTIONS: u32 = 0x0479;
+        const IMF_SPELLCHECKING: isize = 0x0800;
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        // Plain EDIT controls (TextArea) have no checker; RichEdit 8
+        // (msftedit, Windows 8+) provides one through IMF_SPELLCHECKING.
+        if widget.kind != WidgetKind::RichText {
+            return Err(GuiError::UnsupportedCapability("spell_check".to_owned()));
+        }
+        // SAFETY: The RichEdit HWND is live on the UI thread; both messages take integer arguments only.
+        unsafe {
+            let current = SendMessageW(widget.hwnd, EM_GETLANGOPTIONS, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            let next = if enabled { current | IMF_SPELLCHECKING } else { current & !IMF_SPELLCHECKING };
+            let _ = SendMessageW(widget.hwnd, EM_SETLANGOPTIONS, Some(WPARAM(0)), Some(LPARAM(next)));
         }
         Ok(())
     }
@@ -14509,6 +14553,13 @@ fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
                     "tab" => 0x09,
                     "space" => 0x20,
                     "del" | "delete" => 0x2E,
+                    // US-layout punctuation keys are OEM virtual keys, not
+                    // their ASCII codes (`-` is 0x2D = VK_INSERT otherwise).
+                    "=" | "equal" | "equals" | "plus" => 0xBB,
+                    "-" | "minus" => 0xBD,
+                    "[" => 0xDB,
+                    "]" => 0xDD,
+                    "`" | "grave" => 0xC0,
                     _ if other.len() == 1 => other.as_bytes()[0].to_ascii_uppercase() as u16,
                     _ => {
                         let upper = other.to_ascii_uppercase();

@@ -366,6 +366,8 @@ pub struct MockBackend {
     /// Per-widget theme overrides recorded by `set_theme_override`.
     pub theme_overrides: HashMap<WidgetId, Vec<native_gui_core::ThemeOverride>>,
     /// Monospace font rendering flag recorded by `set_monospace` (B-1054).
+    /// Native spell-check flags recorded by `set_spell_check`.
+    pub spell_check: HashMap<WidgetId, bool>,
     pub monospace: HashMap<WidgetId, bool>,
     /// Colour-dialog outcomes injected by `inject_color_dialog_result`
     /// (NPC-003); an absent entry means "cancelled" so activation stays
@@ -400,6 +402,8 @@ pub struct MockBackend {
     pub menus: HashMap<MenuId, Vec<MenuItemId>>,
     pub menu_shortcuts: HashMap<MenuItemId, String>,
     pub clipboard: Option<String>,
+    /// Image returned by `paste_image_from_clipboard` (MD-004 tests).
+    pub clipboard_image: Option<native_gui_core::widgets::ClipboardImage>,
     pub context_menus: HashMap<WidgetId, MenuId>,
     /// Active system tray icons registered with this backend (B-957).
     pub tray_icons: HashMap<TrayIconId, MockTrayIconState>,
@@ -2564,6 +2568,14 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_spell_check(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.spell_check.insert(widget_id, enabled);
+        Ok(())
+    }
+
     fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -3512,6 +3524,12 @@ impl Backend for MockBackend {
     fn set_clipboard_text(&mut self, text: &str) -> GuiResult<()> {
         self.clipboard = Some(text.to_owned());
         Ok(())
+    }
+
+    fn paste_image_from_clipboard(
+        &mut self,
+    ) -> GuiResult<Option<native_gui_core::widgets::ClipboardImage>> {
+        Ok(self.clipboard_image.clone())
     }
 
     fn clipboard_text(&mut self) -> GuiResult<Option<String>> {

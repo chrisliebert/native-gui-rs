@@ -9331,7 +9331,7 @@ impl MacosBackend {
                     release_object(ns_text);
                     Ok(())
                 }
-                WidgetKind::TextArea => {
+                WidgetKind::TextArea | WidgetKind::RichText => {
                     let text_view: id = msg_send![view, documentView];
                     if text_view == nil {
                         return Err(GuiError::Backend(
@@ -10925,6 +10925,23 @@ impl Backend for MacosBackend {
 
     fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
         self.set_monospace(widget_id, monospace)
+    }
+
+    fn set_spell_check(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let entry = self.native(widget_id)?;
+        if !matches!(entry.kind, WidgetKind::TextArea | WidgetKind::RichText) {
+            return Err(GuiError::UnsupportedWidget("set_spell_check"));
+        }
+        let view = entry.view;
+        // SAFETY: AppKit stays on the main thread; the scroll view and its
+        // NSTextView document view are live, and the BOOL selector ABI matches.
+        unsafe {
+            let doc_view: id = msg_send![view, documentView];
+            let text_view = if doc_view != nil { doc_view } else { view };
+            let flag = if enabled { YES } else { NO };
+            let _: () = msg_send![text_view, setContinuousSpellCheckingEnabled: flag];
+        }
+        Ok(())
     }
 
     fn set_label_alignment(
