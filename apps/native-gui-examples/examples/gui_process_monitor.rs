@@ -4,8 +4,12 @@
 //!
 //! Edit the command line (the demo prints a few lines over about two
 //! seconds), press Start, and watch the capped log tail plus the
-//! running/exited/cancelled status. Cancel kills the child cooperatively at
-//! the next poll boundary.
+//! running/exited/cancelled status. The job's live process tree (the child
+//! and its descendants) refreshes while it runs: select a process and press
+//! Kill (that PID only) or Kill tree (it and every descendant), each behind a
+//! native confirm dialog. Cancel kills the whole job tree, so `sh -c` /
+//! `cmd /C` grandchildren are never orphaned (Unix process group, Windows job
+//! object).
 //!
 //! The shared model lives in `examples/common/process_monitor.rs`; the
 //! headless counterpart is `examples/mock_process_monitor.rs`.
