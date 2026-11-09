@@ -34,6 +34,8 @@ fn gtk_native_contracts() {
     println!("gtk_composite_multi_select_dropdown_contracts: passed");
     gtk_color_and_font_dialog_contracts();
     println!("gtk_color_and_font_dialog_contracts: passed");
+    gtk_text_editor_keeps_toolbar_pinned_b1381();
+    println!("gtk_text_editor_keeps_toolbar_pinned_b1381: passed");
     gtk_shell_layout_needs_no_min_size();
     println!("gtk_shell_layout_needs_no_min_size: passed");
     gtk_native_contract_invariants();
@@ -41,6 +43,81 @@ fn gtk_native_contracts() {
 
 #[path = "support/layout_shell.rs"]
 mod layout_shell;
+
+/// B-1381: TextArea in a vertical container with a toolbar and status bar encapsulates
+/// its own scrolling inside a `GtkScrolledWindow`, keeping the toolbar pinned at the top.
+fn gtk_text_editor_keeps_toolbar_pinned_b1381() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new(&format!(
+        "dev.native_gui.tests.gtk_text_editor.t{}",
+        std::process::id()
+    )));
+
+    let mut window_id = WidgetId(0);
+    let mut content_id = WidgetId(0);
+    let mut toolbar_id = WidgetId(0);
+    let mut text_area_id = WidgetId(0);
+    let mut status_id = WidgetId(0);
+
+    let long_text = (0..200)
+        .map(|i| format!("Line {i}: The quick brown fox jumps over the lazy dog."))
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    let mut app = DeclarativeWindow::new("Text Editor Contract")
+        .bind_id(&mut window_id)
+        .size(600.0, 400.0)
+        .child(
+            Container::vertical()
+                .bind_id(&mut content_id)
+                .percent_size(1.0, 1.0)
+                .child(
+                    Container::horizontal()
+                        .bind_id(&mut toolbar_id)
+                        .min_height(36.0)
+                        .child(Button::new("New").size(60.0, 32.0))
+                        .child(Button::new("Open").size(60.0, 32.0)),
+                )
+                .child(
+                    TextArea::new(&long_text)
+                        .bind_id(&mut text_area_id)
+                        .flex_grow(1.0),
+                )
+                .child(
+                    Label::new("Ready")
+                        .bind_id(&mut status_id)
+                        .size(600.0, 24.0),
+                ),
+        );
+
+    ui.render(&mut app).expect("render text editor contract");
+    ui.set_size(window_id, 600, 400).expect("set window size");
+    ui.compute_layout(window_id, 600.0, 400.0).expect("compute layout");
+    ui.set_layout_root(window_id).expect("register layout root");
+    ui.show(window_id).expect("show window");
+
+    for _ in 0..10 {
+        ui.dispatch_events(|_| {}).expect("pump events");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    let toolbar_rect = ui.layout_rect(toolbar_id).expect("toolbar rect");
+    assert_eq!(toolbar_rect.y, 0.0, "toolbar must stay pinned at the top (y=0)");
+
+    let content_rect = ui.layout_rect(content_id).expect("content rect");
+    assert!(
+        content_rect.height <= 400.0,
+        "content container height must be bounded by window, got {}",
+        content_rect.height
+    );
+
+    let editor_rect = ui.layout_rect(text_area_id).expect("editor rect");
+    assert!(
+        editor_rect.height > 200.0 && editor_rect.height <= 360.0,
+        "editor must flex-grow to fill viewport, got {}",
+        editor_rect.height
+    );
+}
 
 /// Dogfooding: the input-row + split-pane shell lays out on GTK with
 /// real natural sizes and no `set_min_size` workarounds.
