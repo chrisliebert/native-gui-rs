@@ -367,7 +367,7 @@ reference real users and line items use catalogue prices, so joins and sorts ret
                 trigger: "View › ER Diagram",
                 description: "The entity-relationship diagram of the whole database, with primary keys and foreign-key links.",
                 script: |app| vec![Input::Menu(menu(app).view, menu(app).item_er_diagram)],
-                expect: Some(Expect { widget: schema, contains: "ER DIAGRAM" }),
+                expect: Some(Expect { widget: status, contains: "whole-database ER diagram" }),
             },
             Step {
                 id: "select-all",
