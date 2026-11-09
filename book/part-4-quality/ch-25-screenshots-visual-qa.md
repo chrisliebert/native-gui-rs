@@ -23,7 +23,7 @@ closes the loop.
 - The manifest contract and the verifying script.
 - The gallery document, examples index, and complete book atlas, and how they are generated.
 - Cross-platform capture: Windows (75/76), Linux (75/76), macOS (73/76), WebAssembly (74/76),
-  and terminal (TUI, 72/76) lanes.
+  and terminal (TUI, 73/76) lanes.
 - The human review loop (the `gallery-review` workflow).
 - Accuracy in visual claims: pending states, captures vs ideals.
 
@@ -223,7 +223,7 @@ One generated gallery plus focused companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
-| `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (75/76), macOS (73/76), Linux (75/76), Web (74/76), and TUI (72/76) |
+| `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (75/76), macOS (73/76), Linux (75/76), Web (74/76), and TUI (73/76) |
 | [Appendix G](../appendices/ap-g-screenshot-atlas.md) | Book readers | Every captured screenshot embedded in five-platform comparison rows; unavailable cells retain their pending or unsupported status |
 | `docs/screenshots/showcase.json` | Maintainers | Catalog of action states with available Windows and macOS screenshots, plus pending cells for lanes without a capture |
 | `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
@@ -472,11 +472,11 @@ let a stale image speak for current code.
 - Capture is scripted per lane; Linux/GTK is the reference pipeline (Xvfb +
   imagemagick + manifest), Windows and macOS have their own scripts into the same
   schema, and Web adds a headless-Firefox script into `docs/screenshots/web/`.
-- The Web (74/76) and TUI (72/76) lanes provide broad captured coverage (Web 74/76 and TUI 72/76 of
+- The Web (74/76) and TUI (73/76) lanes provide broad captured coverage (Web 74/76 and TUI 73/76 of
   76 catalog entries captured, with in-development placeholder cells withdrawn) alongside
   desktop captures (macOS 73/76, Windows 75/76, Linux 75/76); the CI `screenshot-capture`
   job enforces manifest consistency and baseline thresholds (`B-1200`).
-- Appendix G embeds all 407 captured images: the 369 primary example-matrix captures and
+- Appendix G embeds all 408 captured images: the 370 primary example-matrix captures and
   38 action-state captures. It preserves pending and unsupported cells; its generator
   checks each referenced PNG and can run in `--check` mode for catalog drift.
 - The manifest is the claim list; `verify_screenshot_manifest.sh` enforces example ⇄
