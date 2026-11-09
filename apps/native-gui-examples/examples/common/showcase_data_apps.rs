@@ -1468,13 +1468,13 @@ out | build finished successfully";
         let control = self.running.as_ref()?.control.as_ref()?;
         let rows = control.rows();
         let pid = self.selected_pid.unwrap_or_else(|| control.root_pid());
-        rows.iter()
-            .find(|row| row.pid == pid)
-            .or_else(|| rows.first())
-            .cloned()
+        rows.iter().find(|row| row.pid == pid).cloned()
     }
 
     fn request_kill<B: Backend>(&mut self, ui: &mut Ui<B>, tree: bool) -> GuiResult<()> {
+        if self.pending_kill.is_some() {
+            return Ok(());
+        }
         let Some(status) = self.status else {
             return Ok(());
         };
@@ -1607,6 +1607,7 @@ out | build finished successfully";
                             ProcessPlan::Real(shell_command(&self.command_line))
                         });
                         self.selected_pid = None;
+                        self.pending_kill = None;
                         self.running = Some(process_monitor::start_run(
                             proxy.clone(),
                             token,
@@ -1634,12 +1635,17 @@ out | build finished successfully";
             UiEvent::SelectionChanged {
                 widget_id, index, ..
             } if Some(*widget_id) == self.tree_list => {
+                // Resolve the row actually displayed by the UI, not the
+                // worker's newer snapshot (its queued refresh may not yet
+                // have been drained).
                 self.selected_pid = index.and_then(|index| {
-                    self.running
-                        .as_ref()
-                        .and_then(|running| running.control.as_ref())
-                        .and_then(|control| control.row_at(index))
-                        .map(|row| row.pid)
+                    ui.widget(*widget_id)?
+                        .data_list_items
+                        .get(index)?
+                        .split_whitespace()
+                        .next()?
+                        .parse()
+                        .ok()
                 });
             }
             UiEvent::DialogResponse { token, confirmed } => {
