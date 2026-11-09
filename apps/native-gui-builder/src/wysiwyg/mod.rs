@@ -19,3 +19,8 @@ pub mod shell;
 pub mod strings;
 pub mod templates;
 pub mod workspace;
+
+/// In-app local assistant (independent of MCP).
+pub mod ai_chat;
+/// Shared native Preferences and assistant panel.
+pub mod ai_chat_ui;
