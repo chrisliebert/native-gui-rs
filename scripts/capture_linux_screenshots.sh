@@ -253,7 +253,7 @@ else
     done
   fi
   if [[ "${CATEGORY}" == "all" || "${CATEGORY}" == "demos" ]]; then
-    for demo in gui_multi_widget gui_spin_control gui_declarative_demo gui_event_dispatch gui_menu_example gui_gpu_paint gui_background_tasks gui_taborder gui_keyboard gui_access gui_artprov gui_socket_chat gui_form_validation gui_multi_state_tabs gui_tray_icon; do
+    for demo in gui_multi_widget gui_spin_control gui_declarative_demo gui_event_dispatch gui_menu_example gui_gpu_paint gui_background_tasks gui_taborder gui_keyboard gui_access gui_artprov gui_socket_chat gui_form_validation gui_multi_state_tabs gui_tray_icon gui_multi_select_dropdown; do
       if [[ -f "${EXAMPLES_DIR}/${demo}.rs" ]]; then
         examples+=("${demo}")
       fi

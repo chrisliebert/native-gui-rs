@@ -143,11 +143,15 @@ impl AssistantUi {
         ui.set_container_direction(column, ContainerDirection::Vertical)?;
         ui.set_container_gap(column, 6)?;
         ui.set_container_padding(column, 12)?;
+        #[cfg(feature = "tls")]
+        let assistant_label = "AI assistant (HTTP or HTTPS)";
+        #[cfg(not(feature = "tls"))]
+        let assistant_label = "AI assistant (local HTTP only)";
         control(
             ui,
             column,
             WidgetKind::Label,
-            "AI assistant (local HTTP only)",
+            assistant_label,
             24,
         )?;
         let enable = control(ui, column, WidgetKind::Checkbox, "Enable AI assistant", 28)?;
@@ -155,7 +159,11 @@ impl AssistantUi {
         control(ui, column, WidgetKind::Label, "Provider", 20)?;
         let provider = control(ui, column, WidgetKind::ComboBox, "Ollama|vLLM|Custom", 28)?;
         ui.set_selected_index(provider, draft.provider.index())?;
-        control(ui, column, WidgetKind::Label, "Base URL (http://)", 20)?;
+        #[cfg(feature = "tls")]
+        let base_url_label = "Base URL (http:// or https://)";
+        #[cfg(not(feature = "tls"))]
+        let base_url_label = "Base URL (http://)";
+        control(ui, column, WidgetKind::Label, base_url_label, 20)?;
         let base_url = control(ui, column, WidgetKind::TextInput, &draft.base_url, 28)?;
         control(ui, column, WidgetKind::Label, "Model name", 20)?;
         let model = control(ui, column, WidgetKind::TextInput, &draft.model, 28)?;
@@ -468,23 +476,46 @@ mod tests {
                 selected: Some("Custom".into()),
             },
         );
-        event(
-            &mut ui,
-            &mut a,
-            &shell,
-            UiEvent::TextChanged {
-                widget_id: base,
-                text: "https://localhost/v1".into(),
-            },
-        );
-        assert!(!event(
-            &mut ui,
-            &mut a,
-            &shell,
-            UiEvent::Clicked { widget_id: ok }
-        ));
-        assert!(ui.text(status).unwrap().contains("http://"));
-        assert!(!path.exists());
+        #[cfg(not(feature = "tls"))]
+        {
+            event(
+                &mut ui,
+                &mut a,
+                &shell,
+                UiEvent::TextChanged {
+                    widget_id: base,
+                    text: "https://localhost/v1".into(),
+                },
+            );
+            assert!(!event(
+                &mut ui,
+                &mut a,
+                &shell,
+                UiEvent::Clicked { widget_id: ok }
+            ));
+            assert!(ui.text(status).unwrap().contains("http://"));
+            assert!(!path.exists());
+        }
+        #[cfg(feature = "tls")]
+        {
+            event(
+                &mut ui,
+                &mut a,
+                &shell,
+                UiEvent::TextChanged {
+                    widget_id: base,
+                    text: "ftp://localhost/v1".into(),
+                },
+            );
+            assert!(!event(
+                &mut ui,
+                &mut a,
+                &shell,
+                UiEvent::Clicked { widget_id: ok }
+            ));
+            assert!(ui.text(status).unwrap().contains("http:// or https://"));
+            assert!(!path.exists());
+        }
         event(
             &mut ui,
             &mut a,

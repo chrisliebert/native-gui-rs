@@ -26,6 +26,19 @@ fn main() {
 
     assert_eq!(multi_select.items.len(), 6);
     assert_eq!(multi_select.selected_items(&ui).len(), 0);
+    assert_eq!(multi_select.query, "");
+
+    // Verify search input was created with placeholder
+    assert!(
+        ui.widget(multi_select.search_input).is_some(),
+        "search input widget exists"
+    );
+    assert_eq!(
+        ui.widget(multi_select.search_input)
+            .and_then(|w| w.placeholder_text.as_deref()),
+        Some("Search options..."),
+        "search input placeholder is configured"
+    );
 
     // Initial state: dropdown starts collapsed, popup is hidden
     assert!(!multi_select.is_open, "dropdown starts closed");
@@ -40,11 +53,42 @@ fn main() {
         .expect("handle click open");
     assert!(multi_select.is_open, "dropdown is open after click");
     assert!(ui.is_visible(multi_select.popup), "popup container is visible when open");
+    assert_eq!(
+        ui.focused(),
+        Some(multi_select.search_input),
+        "search input is focused on open"
+    );
     let btn_text = ui
         .widget(multi_select.button)
         .and_then(|w| w.text.as_deref())
         .unwrap_or_default();
     assert!(btn_text.contains('▲'), "button arrow flips to up when open: {btn_text}");
+    assert_eq!(multi_select.visible_items(&ui).len(), 6);
+
+    // Filter by "yt" -> only "Python" visible
+    let text_yt = UiEvent::TextChanged {
+        widget_id: multi_select.search_input,
+        text: "yt".to_string(),
+    };
+    multi_select
+        .handle_event(&mut ui, &text_yt)
+        .expect("handle filter yt");
+    assert_eq!(multi_select.query, "yt");
+    assert_eq!(
+        multi_select.visible_items(&ui),
+        vec!["Python".to_string()]
+    );
+
+    // Clear filter via TextChanged "" -> all 6 visible
+    let text_empty = UiEvent::TextChanged {
+        widget_id: multi_select.search_input,
+        text: "".to_string(),
+    };
+    multi_select
+        .handle_event(&mut ui, &text_empty)
+        .expect("handle filter clear");
+    assert_eq!(multi_select.query, "");
+    assert_eq!(multi_select.visible_items(&ui).len(), 6);
 
     // Simulate checking Rust and Go
     let rust_id = multi_select.items[0].0;
@@ -59,6 +103,18 @@ fn main() {
         .expect("handle toggle rust");
     assert_eq!(res, Some(vec!["Rust".to_string()]));
 
+    // Filter by "o" -> matches Python, Go. Rust is filtered out.
+    multi_select
+        .filter(&mut ui, "o")
+        .expect("filter by o");
+    assert_eq!(
+        multi_select.visible_items(&ui),
+        vec!["Python".to_string(), "Go".to_string()]
+    );
+    // Even though Rust is filtered out, selected_items still includes Rust
+    assert_eq!(multi_select.selected_items(&ui), vec!["Rust".to_string()]);
+
+    // Check Go while filtered
     let toggle_go = UiEvent::Toggled {
         widget_id: go_id,
         checked: true,
@@ -76,6 +132,17 @@ fn main() {
         .unwrap_or_default();
     assert!(btn_text.contains("2 selected"), "button reflects selection count: {btn_text}");
     assert!(btn_text.contains('▲'), "button retains up arrow while open: {btn_text}");
+
+    // Clear filter programmatically
+    multi_select.clear_filter(&mut ui).expect("clear filter");
+    assert_eq!(multi_select.visible_items(&ui).len(), 6);
+    assert_eq!(multi_select.query, "");
+    assert_eq!(
+        ui.widget(multi_select.search_input)
+            .and_then(|w| w.text.as_deref()),
+        Some("")
+    );
+    assert_eq!(multi_select.selected_items(&ui), vec!["Rust".to_string(), "Go".to_string()]);
 
     // Click button to close dropdown
     let click_close = UiEvent::Clicked {
@@ -95,7 +162,7 @@ fn main() {
 
     ui.show(window).expect("show window");
     println!(
-        "Mock MultiSelectDropdown OK: created {} widgets, {} selected, open/close toggle verified",
+        "Mock MultiSelectDropdown OK: created {} widgets, {} selected, open/close toggle and search filter verified",
         ui.widget_count(),
         selected.len()
     );

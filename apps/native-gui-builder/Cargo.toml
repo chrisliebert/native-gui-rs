@@ -19,6 +19,7 @@ default = []
 gtk-backend = ["native-gui/gtk-backend", "dep:gtk4"]
 windows-backend = ["native-gui/windows-backend"]
 cocoa-backend = ["native-gui/cocoa-backend"]
+tls = ["ureq/tls"]
 
 [lib]
 name = "native_gui_builder"

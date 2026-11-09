@@ -81,7 +81,7 @@ impl TabOrderDemo {
         )?;
         ui.attach(root, heading)?;
         ui.set_position(heading, 20, 16)?;
-        ui.set_min_size(heading, 0, 20)?;
+        ui.set_min_size(heading, 740, 20)?;
 
         let name_label = ui.create(WidgetKind::Label, Some("Full name"))?;
         ui.attach(root, name_label)?;
@@ -168,7 +168,7 @@ impl TabOrderDemo {
         )?;
         ui.attach(root, notes_label)?;
         ui.set_position(notes_label, 140, 326)?;
-        ui.set_min_size(notes_label, 0, 20)?;
+        ui.set_min_size(notes_label, 600, 20)?;
 
         let next_button = ui.create(WidgetKind::Button, Some("Focus next (Tab)"))?;
         ui.attach(root, next_button)?;
@@ -187,22 +187,22 @@ impl TabOrderDemo {
         let status = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(root, status)?;
         ui.set_position(status, 20, 404)?;
-        ui.set_min_size(status, 0, 20)?;
+        ui.set_min_size(status, 740, 20)?;
 
         let order_label = ui.create(WidgetKind::Label, Some(""))?;
         ui.attach(root, order_label)?;
         ui.set_position(order_label, 20, 428)?;
-        ui.set_min_size(order_label, 0, 20)?;
+        ui.set_min_size(order_label, 740, 20)?;
 
         let log_heading = ui.create(WidgetKind::Label, Some("Focus event log"))?;
         ui.attach(root, log_heading)?;
         ui.set_position(log_heading, 20, 458)?;
-        ui.set_min_size(log_heading, 0, 20)?;
+        ui.set_min_size(log_heading, 740, 20)?;
 
         let log_list = ui.create(WidgetKind::DataList, None)?;
         ui.attach(root, log_list)?;
         ui.set_position(log_list, 20, 482)?;
-        ui.set_min_size(log_list, 0, 76)?;
+        ui.set_min_size(log_list, 740, 76)?;
         // Pinned for the same reason as the plan list: without an explicit
         // box the list takes its natural height and runs past the window's
         // bottom edge instead of stopping at the authored row (B-877). 740 is
