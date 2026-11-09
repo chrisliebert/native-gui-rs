@@ -285,6 +285,24 @@ pub fn build_tree(table: &[ProcNode], root: u32) -> Vec<TreeRow> {
     rows
 }
 
+/// Keeps a contained job navigable after a parent exits. Reparented members
+/// remain under the launched root; an exited root is a display-only anchor.
+fn anchor_job_members(mut members: Vec<ProcNode>, root: u32) -> Vec<ProcNode> {
+    if members.is_empty() {
+        return members;
+    }
+    let pids: std::collections::HashSet<u32> = members.iter().map(|node| node.pid).collect();
+    for node in &mut members {
+        if node.pid != root && !pids.contains(&node.ppid) {
+            node.ppid = root;
+        }
+    }
+    if !pids.contains(&root) {
+        members.push(ProcNode::new(root, 0, "exited job root"));
+    }
+    members
+}
+
 /// PIDs of `pid` and all its descendants, children before parents (the
 /// order a subtree kill signals them so parents cannot respawn children).
 pub fn subtree_pids(table: &[ProcNode], pid: u32) -> Vec<u32> {
@@ -385,6 +403,8 @@ impl KillReport {
             format!("access denied killing {what}")
         } else if self.signaled == 0 && self.errors.is_empty() {
             format!("{what} had already exited")
+        } else if self.signaled == 0 {
+            format!("failed to kill {what}")
         } else {
             format!(
                 "killed {what} via {} — {} process(es) signaled",
@@ -408,6 +428,14 @@ impl KillReport {
 pub trait ProcessTable: Send + Sync {
     /// A flat snapshot of every visible process.
     fn snapshot(&self) -> Vec<ProcNode>;
+    /// Stable process incarnation used by the delayed escalation. Native
+    /// Unix tables use the process start time, not its mutable executable name.
+    fn identity(&self, pid: u32) -> Option<String> {
+        self.snapshot()
+            .into_iter()
+            .find(|node| node.pid == pid)
+            .map(|node| format!("{}:{}", node.ppid, node.name))
+    }
     /// Terminates one PID; `graceful` asks for SIGTERM instead of SIGKILL
     /// where the platform distinguishes them.
     fn terminate(&self, pid: u32, graceful: bool) -> SignalOutcome;
@@ -431,6 +459,7 @@ pub struct JobControl {
     rows: Mutex<Vec<TreeRow>>,
     root_kill: Mutex<Option<KillReport>>,
     cancel_signaled: Mutex<Option<usize>>,
+    actions: Mutex<()>,
 }
 
 impl std::fmt::Debug for JobControl {
@@ -454,6 +483,7 @@ impl JobControl {
             rows: Mutex::new(Vec::new()),
             root_kill: Mutex::new(None),
             cancel_signaled: Mutex::new(None),
+            actions: Mutex::new(()),
         })
     }
 
@@ -486,6 +516,7 @@ impl JobControl {
 
     /// The Kill / Kill tree that took the job root down, if any.
     pub fn root_kill(&self) -> Option<KillReport> {
+        let _action = lock(&self.actions);
         lock(&self.root_kill).clone()
     }
 
@@ -511,6 +542,7 @@ impl JobControl {
 
     /// Kills exactly `pid` (immediately: SIGKILL / `TerminateProcess`).
     pub fn kill(&self, pid: u32) -> Result<KillReport, KillRefusal> {
+        let _action = lock(&self.actions);
         let (_, row) = self.check_target(pid)?;
         let mut report = KillReport::new(pid, &row.name, false, self.table.method(false));
         report.tally(self.table.terminate(pid, false));
@@ -522,6 +554,7 @@ impl JobControl {
     /// the whole process group / job object, which catches descendants that
     /// were reparented away from the visible tree.
     pub fn kill_tree(self: &Arc<Self>, pid: u32) -> Result<KillReport, KillRefusal> {
+        let _action = lock(&self.actions);
         let (table, row) = self.check_target(pid)?;
         Ok(self.signal_tree(&table, pid, &row.name))
     }
@@ -529,10 +562,19 @@ impl JobControl {
     fn signal_tree(self: &Arc<Self>, table: &[ProcNode], pid: u32, name: &str) -> KillReport {
         let graceful = self.table.escalates();
         let mut report = KillReport::new(pid, name, true, self.table.method(true));
-        let members: Vec<(u32, String)> = build_tree(table, pid)
+        let members: Vec<(u32, Option<String>)> = build_tree(table, pid)
             .into_iter()
             .rev()
-            .map(|row| (row.pid, row.name))
+            .filter_map(|row| {
+                let identity = self.table.identity(row.pid);
+                // The exited-root anchor is not an actual process and must
+                // not inflate the number of signaled members.
+                if row.pid == self.root && row.name == "exited job root" && identity.is_none() {
+                    None
+                } else {
+                    Some((row.pid, identity))
+                }
+            })
             .collect();
         let job = if pid == self.root {
             self.table.terminate_job(graceful)
@@ -541,6 +583,9 @@ impl JobControl {
         };
         for (member, _) in &members {
             report.tally(self.table.terminate(*member, graceful));
+        }
+        if let Some(SignalOutcome::Failed(error)) = &job {
+            report.errors.push(error.clone());
         }
         if job == Some(SignalOutcome::Signaled) {
             // The group/job signal reached every member atomically, even ones
@@ -557,14 +602,11 @@ impl JobControl {
                 if whole_job {
                     let _ = control.table.terminate_job(false);
                 }
-                let now = control.table.snapshot();
-                for (member, name) in members {
-                    // Only re-signal the same process (PID + name), never a
-                    // recycled PID.
-                    if now
-                        .iter()
-                        .any(|node| node.pid == member && node.name == name)
-                    {
+                for (member, identity) in members {
+                    // A PID and executable name can both be recycled. Only
+                    // escalate an unchanged process incarnation; the native
+                    // termination primitive also rechecks job containment.
+                    if identity.is_some() && control.table.identity(member) == identity {
                         let _ = control.table.terminate(member, false);
                     }
                 }
@@ -580,6 +622,7 @@ impl JobControl {
         if let Some(count) = *cancelled {
             return count;
         }
+        let _action = lock(&self.actions);
         let table = self.table.snapshot();
         let count = if table.iter().any(|node| node.pid == self.root) {
             let report = self.signal_tree(&table, self.root, "");
@@ -645,8 +688,15 @@ impl ProcessTable for ScriptedTable {
         let mut nodes = lock(&self.nodes);
         let job = subtree_pids(&nodes, self.root);
         let deny = &self.deny;
+        let before = nodes.len();
         nodes.retain(|node| !job.contains(&node.pid) || deny.contains(&node.pid));
-        Some(SignalOutcome::Signaled)
+        Some(if nodes.len() < before {
+            SignalOutcome::Signaled
+        } else if job.iter().any(|pid| deny.contains(pid)) {
+            SignalOutcome::Denied
+        } else {
+            SignalOutcome::Gone
+        })
     }
 
     fn escalates(&self) -> bool {
@@ -677,6 +727,7 @@ mod unix_sys {
     extern "C" {
         // libc `kill(2)`; std already links libc on every Unix target.
         fn kill(pid: i32, sig: i32) -> i32;
+        fn getpgid(pid: i32) -> i32;
     }
 
     const SIGKILL: i32 = 9;
@@ -709,12 +760,57 @@ mod unix_sys {
 
     impl ProcessTable for UnixTable {
         fn snapshot(&self) -> Vec<ProcNode> {
-            snapshot()
+            let members = snapshot()
+                .into_iter()
+                .filter(|node| {
+                    // SAFETY: getpgid accepts a positive PID. The child was
+                    // created as leader of this private process group.
+                    i32::try_from(node.pid)
+                        .ok()
+                        .is_some_and(|pid| pid > 1 && unsafe { getpgid(pid) } == self.pgid)
+                })
+                .collect();
+            super::anchor_job_members(members, self.pgid as u32)
+        }
+
+        fn identity(&self, pid: u32) -> Option<String> {
+            #[cfg(target_os = "linux")]
+            {
+                let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+                // The suffix starts at field 3 (state); starttime is field 22.
+                stat.get(stat.rfind(')')? + 1..)?
+                    .split_whitespace()
+                    .nth(19)
+                    .map(str::to_owned)
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                let output = std::process::Command::new("ps")
+                    .args(["-p", &pid.to_string(), "-o", "lstart="])
+                    .output()
+                    .ok()?;
+                let started = String::from_utf8(output.stdout).ok()?.trim().to_owned();
+                (!started.is_empty()).then_some(started)
+            }
         }
 
         fn terminate(&self, pid: u32, graceful: bool) -> SignalOutcome {
             match i32::try_from(pid) {
-                Ok(pid) if pid > 1 => send(pid, if graceful { SIGTERM } else { SIGKILL }),
+                Ok(pid) if pid > 1 => {
+                    // Revalidate containment immediately before signaling. A stale
+                    // tree row must never authorize a PID outside this job.
+                    // SAFETY: getpgid accepts a plain positive PID.
+                    let group = unsafe { getpgid(pid) };
+                    if group == -1 {
+                        return SignalOutcome::Gone;
+                    }
+                    if group != self.pgid {
+                        return SignalOutcome::Failed(format!(
+                            "PID {pid} left the launched process group"
+                        ));
+                    }
+                    send(pid, if graceful { SIGTERM } else { SIGKILL })
+                }
                 _ => SignalOutcome::Failed(format!("refusing to signal PID {pid}")),
             }
         }
@@ -782,6 +878,14 @@ mod unix_sys {
                     .all(|b| b.is_ascii_digit())
             })
             .filter_map(|entry| std::fs::read_to_string(entry.path().join("stat")).ok())
+            .filter(|line| {
+                !line
+                    .rsplit(')')
+                    .next()
+                    .unwrap_or("")
+                    .trim_start()
+                    .starts_with('Z')
+            })
             .filter_map(|line| parse_stat(&line))
             .collect()
     }
@@ -791,11 +895,26 @@ mod unix_sys {
     #[cfg(not(target_os = "linux"))]
     pub fn snapshot() -> Vec<ProcNode> {
         std::process::Command::new("ps")
-            .args(["-A", "-o", "pid=,ppid=,comm="])
+            .args(["-A", "-o", "pid=,ppid=,stat=,comm="])
             .stdin(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .output()
-            .map(|output| parse_ps(&String::from_utf8_lossy(&output.stdout)))
+            .map(|output| {
+                String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .filter_map(|line| {
+                        let mut fields = line.split_whitespace();
+                        let pid = fields.next()?.parse().ok()?;
+                        let ppid = fields.next()?.parse().ok()?;
+                        if fields.next()?.starts_with('Z') {
+                            return None;
+                        }
+                        let comm = fields.collect::<Vec<_>>().join(" ");
+                        let name = comm.rsplit('/').next().unwrap_or(&comm).to_owned();
+                        Some(ProcNode { pid, ppid, name })
+                    })
+                    .collect()
+            })
             .unwrap_or_default()
     }
 }
@@ -921,11 +1040,13 @@ mod win_sys {
                 if !invalid(thread) {
                     // SAFETY: `thread` is a valid handle with
                     // THREAD_SUSPEND_RESUME access; closed right after.
+                    let previous = unsafe { ResumeThread(thread) };
                     unsafe {
-                        ResumeThread(thread);
                         CloseHandle(thread);
                     }
-                    resumed += 1;
+                    if previous != u32::MAX {
+                        resumed += 1;
+                    }
                 }
             }
             // SAFETY: same snapshot/entry invariants as Thread32First.
@@ -982,12 +1103,34 @@ mod win_sys {
     /// Windows table: Toolhelp32 tree + `TerminateProcess`, with the job
     /// object as the whole-tree fast path.
     pub struct WinTable {
+        pub root: u32,
         pub job: Option<Job>,
     }
 
     impl ProcessTable for WinTable {
         fn snapshot(&self) -> Vec<ProcNode> {
-            snapshot()
+            let Some(job) = &self.job else {
+                return Vec::new();
+            };
+            let members = snapshot()
+                .into_iter()
+                .filter(|node| {
+                    // Query a handle, not a parent-PID heuristic: members remain
+                    // in this job object even when their original parent exits.
+                    let process =
+                        unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, node.pid) };
+                    if invalid(process) {
+                        return false;
+                    }
+                    let mut in_job = 0;
+                    let ok = unsafe { IsProcessInJob(process, job.0, &mut in_job) };
+                    unsafe {
+                        CloseHandle(process);
+                    }
+                    ok != 0 && in_job != 0
+                })
+                .collect();
+            super::anchor_job_members(members, self.root)
         }
 
         fn terminate(&self, pid: u32, _graceful: bool) -> SignalOutcome {
@@ -1011,7 +1154,7 @@ mod win_sys {
                 let mut in_job = 0i32;
                 // SAFETY: both handles are valid; `in_job` is a writable BOOL.
                 let ok = unsafe { IsProcessInJob(process, job.0, &mut in_job) };
-                if ok != 0 && in_job == 0 {
+                if ok == 0 || in_job == 0 {
                     // A Toolhelp parent PID can be stale (recycled PIDs):
                     // never terminate something outside our job.
                     // SAFETY: valid handle, closed once.
@@ -1089,13 +1232,27 @@ fn spawn_job_child(spec: &CommandSpec) -> std::io::Result<(Child, Box<dyn Proces
         use std::os::windows::process::CommandExt;
         command.creation_flags(win_sys::CREATE_SUSPENDED);
         let mut child = command.spawn()?;
-        let job = win_sys::assign_new_job(child.as_raw_handle());
+        let Some(job) = win_sys::assign_new_job(child.as_raw_handle()) else {
+            // Fail closed: never run an uncontained child when assignment
+            // fails (for example under a restrictive parent job).
+            let error = std::io::Error::last_os_error();
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(error);
+        };
         if let Err(error) = win_sys::resume_process(child.id()) {
             let _ = child.kill();
             let _ = child.wait();
             return Err(error);
         }
-        Ok((child, Box::new(win_sys::WinTable { job })))
+        let root = child.id();
+        Ok((
+            child,
+            Box::new(win_sys::WinTable {
+                root,
+                job: Some(job),
+            }),
+        ))
     }
     #[cfg(not(any(unix, windows)))]
     {
@@ -1161,29 +1318,29 @@ impl ProcessSource for RealProcess {
         if self.ended {
             return NextLine::Ended;
         }
-        // After the root exits, drain what is already buffered, then end even
-        // if an orphaned grandchild keeps the pipe open.
-        let wait = if self.root_exited {
-            CANCEL_POLL.min(timeout)
+        if matches!(self.child.try_wait(), Ok(Some(_))) {
+            self.root_exited = true;
+        }
+        let received = if self.disconnected {
+            // recv_timeout returns immediately after disconnection.
+            thread::sleep(timeout);
+            Err(RecvTimeoutError::Disconnected)
         } else {
-            timeout
+            self.lines.recv_timeout(timeout)
         };
-        match self.lines.recv_timeout(wait) {
+        match received {
             Ok(line) => NextLine::Line(line),
-            Err(RecvTimeoutError::Timeout) => {
-                if self.root_exited {
+            Err(error) => {
+                self.disconnected |= error == RecvTimeoutError::Disconnected;
+                // A shell can exit before its children (or close its pipes
+                // while still running). Keep the launched job controllable
+                // until every contained member has exited.
+                if self.root_exited && self.control.refresh().is_empty() {
                     self.ended = true;
-                    return NextLine::Ended;
+                    NextLine::Ended
+                } else {
+                    NextLine::Timeout
                 }
-                if let Ok(Some(_)) = self.child.try_wait() {
-                    self.root_exited = true;
-                }
-                NextLine::Timeout
-            }
-            Err(RecvTimeoutError::Disconnected) => {
-                self.disconnected = true;
-                self.ended = true;
-                NextLine::Ended
             }
         }
     }
@@ -2134,6 +2291,125 @@ mod tests {
         assert!(
             status.starts_with("killed tree of PID"),
             "status {status:?}"
+        );
+    }
+    #[cfg(unix)]
+    #[test]
+    fn closed_output_pipes_do_not_hide_a_running_child() {
+        let mut source = spawn_process(&shell_command("exec 1>&- 2>&-; sleep 30"))
+            .expect("spawn contained test child");
+        let results: Vec<_> = (0..3)
+            .map(|_| source.next_line(Duration::from_millis(50)))
+            .collect();
+        // Always clean up our own job before asserting (including failures).
+        source.stop();
+        assert!(
+            results.iter().all(|result| *result == NextLine::Timeout),
+            "closed pipes must not report completion: {results:?}"
+        );
+    }
+
+    #[test]
+    fn escalation_only_signals_unchanged_process_incarnations() {
+        struct Table {
+            generation: Arc<Mutex<String>>,
+            signals: Arc<Mutex<Vec<(u32, bool)>>>,
+        }
+        impl ProcessTable for Table {
+            fn snapshot(&self) -> Vec<ProcNode> {
+                scripted_job_tree()
+            }
+            fn identity(&self, _pid: u32) -> Option<String> {
+                Some(lock(&self.generation).clone())
+            }
+            fn terminate(&self, pid: u32, graceful: bool) -> SignalOutcome {
+                lock(&self.signals).push((pid, graceful));
+                SignalOutcome::Signaled
+            }
+            fn terminate_job(&self, _graceful: bool) -> Option<SignalOutcome> {
+                None
+            }
+            fn escalates(&self) -> bool {
+                true
+            }
+            fn method(&self, _tree: bool) -> &'static str {
+                "test escalation"
+            }
+        }
+        let generation = Arc::new(Mutex::new("original start time".into()));
+        let signals = Arc::new(Mutex::new(Vec::new()));
+        let control = JobControl::new(
+            4100,
+            Box::new(Table {
+                generation: generation.clone(),
+                signals: signals.clone(),
+            }),
+        );
+        control.kill_tree(4101).expect("subtree");
+        *lock(&generation) = "different start time".into();
+        thread::sleep(KILL_GRACE + Duration::from_millis(100));
+        {
+            let signals = lock(&signals);
+            assert_eq!(signals.len(), 3);
+            assert!(signals.iter().all(|(_, graceful)| *graceful));
+        }
+        // This time identities stay unchanged: every subtree member receives
+        // the hard follow-up after the grace period.
+        control.kill_tree(4101).expect("same-incarnation subtree");
+        thread::sleep(KILL_GRACE + Duration::from_millis(100));
+        let signals = lock(&signals);
+        assert_eq!(signals.len(), 9);
+        assert!(signals[3..6].iter().all(|(_, graceful)| *graceful));
+        assert!(signals[6..].iter().all(|(_, graceful)| !*graceful));
+    }
+    #[test]
+    fn reparented_job_members_keep_an_exited_root_anchor() {
+        let members = vec![
+            ProcNode::new(4102, 1, "rustc"),
+            ProcNode::new(4103, 4102, "helper"),
+        ];
+        let anchored = anchor_job_members(members, 4100);
+        let rows = build_tree(&anchored, 4100);
+        assert_eq!(
+            rows.iter()
+                .map(|row| (row.pid, row.depth))
+                .collect::<Vec<_>>(),
+            vec![(4100, 0), (4102, 1), (4103, 2)]
+        );
+        assert_eq!(rows[0].name, "exited job root");
+        assert!(anchor_job_members(Vec::new(), 4100).is_empty());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn single_root_kill_keeps_descendants_visible_and_cancellable() {
+        let mut source = spawn_process(&shell_command("sleep 30 & echo ready; wait")).unwrap();
+        let control = source.control().unwrap();
+        let populated = wait_for(|| control.refresh().len() == 2);
+        if !populated {
+            source.stop();
+            panic!("contained child did not start");
+        }
+        let child = control
+            .rows()
+            .into_iter()
+            .find(|row| row.pid != control.root_pid())
+            .unwrap();
+        let result = control.kill(control.root_pid());
+        // Poll/reap the dead root without ending the surviving job.
+        let mut ended = false;
+        for _ in 0..3 {
+            ended |= source.next_line(Duration::from_millis(50)) == NextLine::Ended;
+        }
+        let rows = control.refresh();
+        source.stop();
+        assert!(result.is_ok());
+        assert!(!ended, "descendants keep the job monitor alive");
+        assert!(rows.iter().any(|row| row.pid == child.pid));
+        assert_eq!(rows[0].name, "exited job root");
+        assert!(
+            wait_for(|| control.refresh().is_empty()),
+            "cancel removes orphaned members"
         );
     }
 }
