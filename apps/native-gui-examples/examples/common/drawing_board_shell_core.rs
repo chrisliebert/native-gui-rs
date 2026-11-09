@@ -36,6 +36,142 @@ pub const PALETTE: &[(&str, [u8; 3])] = &[
     ("Light green", [180, 230, 180]),
 ];
 
+/// Label of the native colour-picker button beside the quick swatches.
+pub const MORE_COLORS_LABEL: &str = "More colors…";
+
+/// Applies a native colour-dialog result (`UiEvent::ColorSelected`) to the
+/// primary colour. `Some(rgb)` replaces RGB while preserving the current
+/// primary alpha. `None` (the user cancelled) leaves the colour unchanged.
+/// Returns whether the
+/// primary was set.
+pub fn apply_color_choice(doc: &mut PaintDocument, choice: Option<[u8; 3]>) -> bool {
+    match choice {
+        Some([r, g, b]) => {
+            doc.set_primary([r, g, b, doc.primary()[3]]);
+            true
+        }
+        None => false,
+    }
+}
+
+/// Image extensions the decoder is built with (the `image` crate features in
+/// this package's manifest); a dropped file must carry one to be opened.
+pub const OPENABLE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "bmp", "webp"];
+
+/// What a file drop onto the Drawing Board asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DropOpen {
+    /// Open this image (the first supported one in the drop).
+    Open(PathBuf),
+    /// Nothing in the drop is an image this build can open; the message is
+    /// shown in the status bar.
+    Unsupported(String),
+}
+
+/// Decodes `%XX` escapes (file URLs); malformed escapes are kept as typed.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' && index + 2 < bytes.len() {
+            let value = std::str::from_utf8(&bytes[index + 1..index + 3])
+                .ok()
+                .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+            if let Some(value) = value {
+                out.push(value);
+                index += 3;
+                continue;
+            }
+        }
+        out.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// One dropped entry as a local path: plain paths as-is, `file://` URLs
+/// decoded (`file:///C:/x` → `C:/x`). Other URL schemes are not files.
+/// A plain path that does not exist but contains `%` escapes is decoded
+/// too, because some lanes strip `file://` without unescaping.
+pub fn dropped_path(entry: &str) -> Option<PathBuf> {
+    let entry = entry.trim();
+    if entry.is_empty() {
+        return None;
+    }
+    if let Some(rest) = entry.strip_prefix("file://") {
+        let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+        let decoded = percent_decode(rest);
+        let bytes = decoded.as_bytes();
+        let local = if bytes.len() >= 3 && bytes[0] == b'/' && bytes[2] == b':' {
+            decoded[1..].to_owned()
+        } else {
+            decoded
+        };
+        return Some(PathBuf::from(local));
+    }
+    if entry.contains("://") {
+        return None;
+    }
+    let raw = PathBuf::from(entry);
+    if !raw.exists() && entry.contains('%') {
+        let decoded = PathBuf::from(percent_decode(entry));
+        if decoded.exists() {
+            return Some(decoded);
+        }
+    }
+    Some(raw)
+}
+
+/// Whether `path` has an extension this build can decode.
+pub fn is_openable_image(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            OPENABLE_EXTENSIONS
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        })
+}
+
+/// Picks what a drop opens (`UiEvent::FilesDropped` paths or
+/// `UiEvent::UrlsDropped` file URLs): the first entry with a supported
+/// image extension. Decode failures surface later through the normal open
+/// path ("Open failed: …").
+pub fn drop_open_choice(entries: &[String]) -> DropOpen {
+    let paths: Vec<PathBuf> = entries
+        .iter()
+        .filter_map(|entry| dropped_path(entry))
+        .collect();
+    if let Some(path) = paths.iter().find(|path| is_openable_image(path)) {
+        return DropOpen::Open(path.clone());
+    }
+    let message = match paths.first() {
+        Some(path) => format!(
+            "Cannot open {}: not a supported image (PNG, JPEG, GIF, BMP, WebP)",
+            display_name(path)
+        ),
+        None => "Drop ignored: no local files".to_owned(),
+    };
+    DropOpen::Unsupported(message)
+}
+
+/// Confirmation text shown before a drop replaces a document with unsaved
+/// changes (same guard as closing, GH-056).
+pub fn discard_for_open_message(path: &Path) -> String {
+    format!(
+        "Open {} and discard the unsaved changes?",
+        display_name(path)
+    )
+}
+
+fn display_name(path: &Path) -> String {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .map(str::to_owned)
+        .unwrap_or_else(|| path.display().to_string())
+}
+
 /// JPEG quality used when a save target has a `.jpg`/`.jpeg` extension.
 pub const JPEG_QUALITY: u8 = 90;
 
@@ -353,6 +489,37 @@ mod tests {
             "native_gui_drawing_board_shell_{}_{name}",
             std::process::id()
         ))
+    }
+
+    /// Drop payloads: file URLs decode (Windows drive form included), web
+    /// URLs are not files, and extensions match case-insensitively.
+    #[test]
+    fn drop_choice_picks_first_openable_image() {
+        assert_eq!(
+            dropped_path("file:///C:/Pics/a%20b.PNG"),
+            Some(PathBuf::from("C:/Pics/a b.PNG"))
+        );
+        assert_eq!(
+            dropped_path("file://localhost/tmp/x.png"),
+            Some(PathBuf::from("/tmp/x.png"))
+        );
+        assert_eq!(dropped_path("https://example.com/x.png"), None);
+        assert_eq!(dropped_path("  "), None);
+        assert!(is_openable_image(Path::new("/x/Photo.JPEG")));
+        assert!(!is_openable_image(Path::new("/x/notes.txt")));
+        assert!(!is_openable_image(Path::new("/x/noext")));
+        assert_eq!(
+            drop_open_choice(&["/a/readme.md".to_owned(), "/a/pic.webp".to_owned()]),
+            DropOpen::Open(PathBuf::from("/a/pic.webp"))
+        );
+        assert_eq!(
+            drop_open_choice(&[]),
+            DropOpen::Unsupported("Drop ignored: no local files".to_owned())
+        );
+        assert!(matches!(
+            drop_open_choice(&["/a/readme.md".to_owned()]),
+            DropOpen::Unsupported(message) if message.contains("readme.md")
+        ));
     }
 
     #[test]
@@ -771,5 +938,19 @@ mod input_and_new_regressions {
         assert_eq!(doc.image().pixel(0, 0), Some([0, 0, 0, 0]));
         assert!(doc.undo().is_none());
         assert!(new_transparent_canvas(&mut doc, false).unwrap());
+    }
+}
+
+#[cfg(test)]
+mod alpha_regression {
+    use super::*;
+    #[test]
+    fn rgb_choice_preserves_alpha_and_cancel_is_noop() {
+        let mut doc = PaintDocument::new(8, 8).unwrap();
+        doc.set_primary([1, 2, 3, 42]);
+        assert!(apply_color_choice(&mut doc, Some([4, 5, 6])));
+        assert_eq!(doc.primary(), [4, 5, 6, 42]);
+        assert!(!apply_color_choice(&mut doc, None));
+        assert_eq!(doc.primary(), [4, 5, 6, 42]);
     }
 }

@@ -1,5 +1,7 @@
 #![cfg(target_os = "linux")]
 
+mod drop_paths;
+
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -7511,13 +7513,7 @@ impl Backend for GtkBackend {
                     if all_files {
                         let paths: Vec<String> = lines
                             .iter()
-                            .map(|line| {
-                                if let Some(stripped) = line.strip_prefix("file://") {
-                                    stripped.to_string()
-                                } else {
-                                    line.to_string()
-                                }
-                            })
+                            .filter_map(|line| drop_paths::file_drop_path(line))
                             .collect();
                         events
                             .borrow_mut()
