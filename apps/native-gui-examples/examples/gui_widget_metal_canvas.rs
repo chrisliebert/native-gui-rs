@@ -505,6 +505,8 @@ fn main() {
     ui.set_flex_grow(canvas, 1.0).expect("canvas should grow");
 
     ui.attach(window, container).expect("attach container");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
     ui.attach(container, title).expect("attach label");
     ui.attach(container, controls).expect("attach controls");
     ui.attach(controls, spin_checkbox).expect("attach checkbox");
@@ -634,6 +636,8 @@ fn main() {
     ui.set_flex_grow(canvas, 1.0).expect("canvas should grow");
 
     ui.attach(window, container).expect("attach container");
+    ui.set_flex_grow(container, 1.0)
+        .expect("container should grow");
     ui.attach(container, canvas).expect("attach canvas");
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
