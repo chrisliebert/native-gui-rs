@@ -21,7 +21,8 @@ mod platform_backend;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-use native_gui::{ContainerDirection, Ui, UiEvent, WidgetId, WidgetKind};
+#[path = "common/multi_select_dropdown_core.rs"]
+mod multi_select_dropdown_core;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -30,12 +31,7 @@ use native_gui::{ContainerDirection, Ui, UiEvent, WidgetId, WidgetKind};
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-pub struct MultiSelectDropdown {
-    pub button: WidgetId,
-    pub popup: WidgetId,
-    pub items: Vec<(WidgetId, String)>,
-    pub is_open: bool,
-}
+use multi_select_dropdown_core::MultiSelectDropdown;
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -44,86 +40,7 @@ pub struct MultiSelectDropdown {
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-impl MultiSelectDropdown {
-    pub fn new<B: native_gui::Backend>(
-        ui: &mut Ui<B>,
-        parent: WidgetId,
-        options: &[&str],
-    ) -> Result<Self, native_gui::GuiError> {
-        let wrapper = ui.create(WidgetKind::Container, None)?;
-        ui.set_container_direction(wrapper, ContainerDirection::Vertical)?;
-        ui.attach(parent, wrapper)?;
-
-        let button = ui.create(
-            WidgetKind::Button,
-            Some("Select options... (0 selected)  ▼"),
-        )?;
-        ui.attach(wrapper, button)?;
-
-        let popup = ui.create(WidgetKind::Container, None)?;
-        ui.set_container_direction(popup, ContainerDirection::Vertical)?;
-        ui.set_container_padding(popup, 6)?;
-        ui.set_container_gap(popup, 4)?;
-        ui.attach(wrapper, popup)?;
-
-        let mut items = Vec::new();
-        for opt in options {
-            let cb = ui.create(WidgetKind::Checkbox, Some(opt))?;
-            ui.attach(popup, cb)?;
-            items.push((cb, opt.to_string()));
-        }
-
-        Ok(Self {
-            button,
-            popup,
-            items,
-            is_open: true,
-        })
-    }
-
-    pub fn handle_event<B: native_gui::Backend>(
-        &mut self,
-        ui: &mut Ui<B>,
-        event: &UiEvent,
-    ) -> Result<Option<Vec<String>>, native_gui::GuiError> {
-        match event {
-            UiEvent::Clicked { widget_id } if *widget_id == self.button => {
-                self.is_open = !self.is_open;
-                if self.is_open {
-                    ui.show(self.popup)?;
-                } else {
-                    ui.hide(self.popup)?;
-                }
-                Ok(None)
-            }
-            UiEvent::Toggled {
-                widget_id,
-                checked: _,
-            } => {
-                if self.items.iter().any(|(id, _)| id == widget_id) {
-                    let selected = self.selected_items(ui);
-                    let label = format!("Select options... ({} selected)  ▼", selected.len());
-                    ui.set_text(self.button, &label)?;
-                    return Ok(Some(selected));
-                }
-                Ok(None)
-            }
-            _ => Ok(None),
-        }
-    }
-
-    pub fn selected_items<B: native_gui::Backend>(&self, ui: &Ui<B>) -> Vec<String> {
-        let mut selected = Vec::new();
-        for (id, text) in &self.items {
-            if let Some(spec) = ui.widget(*id) {
-                if spec.checked.unwrap_or(false) {
-                    selected.push(text.clone());
-                }
-            }
-        }
-        selected
-    }
-}
+use native_gui::{ContainerDirection, GuiResult, LoopFlow, Ui, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -155,7 +72,7 @@ fn main() {
     ui.attach(container, title).expect("attach title");
 
     let options = &["Rust", "TypeScript", "Python", "Go", "C++", "Zig"];
-    let multi_select =
+    let mut multi_select =
         MultiSelectDropdown::new(&mut ui, container, options).expect("multi select dropdown");
 
     let status_label = ui
@@ -182,13 +99,30 @@ fn main() {
         &format!("Current selection: {}", initial.join(", ")),
     )
     .expect("set initial status");
+    let arrow = if multi_select.is_open { "▲" } else { "▼" };
     ui.set_text(
         multi_select.button,
-        &format!("Select options... ({} selected)  ▼", initial.len()),
+        &format!("Select options... ({} selected)  {}", initial.len(), arrow),
     )
     .expect("set initial button text");
 
-    platform_backend::run_event_loop(ui).expect("event loop should run");
+    let autoclose = platform_backend::Autoclose::from_env();
+    platform_backend::run_until_closed_with(
+        &mut ui,
+        &autoclose,
+        |ui, event| -> GuiResult<LoopFlow> {
+            if let Some(selected) = multi_select.handle_event(ui, &event)? {
+                let text = if selected.is_empty() {
+                    "Current selection: None".to_string()
+                } else {
+                    format!("Current selection: {}", selected.join(", "))
+                };
+                ui.set_text(status_label, &text)?;
+            }
+            Ok(LoopFlow::Continue)
+        },
+    )
+    .expect("event loop should run");
 }
 
 #[cfg(not(any(
