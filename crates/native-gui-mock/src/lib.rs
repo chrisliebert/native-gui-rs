@@ -365,9 +365,12 @@ pub struct MockBackend {
     pub theme: Option<native_gui_core::Theme>,
     /// Per-widget theme overrides recorded by `set_theme_override`.
     pub theme_overrides: HashMap<WidgetId, Vec<native_gui_core::ThemeOverride>>,
-    /// Monospace font rendering flag recorded by `set_monospace` (B-1054).
     /// Native spell-check flags recorded by `set_spell_check`.
     pub spell_check: HashMap<WidgetId, bool>,
+    /// Inject a live mouse/caret selection in character offsets. When absent,
+    /// text_selection reports unsupported, leaving model-only tests unchanged.
+    pub user_text_selections: HashMap<WidgetId, (usize, usize)>,
+    /// Monospace font rendering flag recorded by `set_monospace` (B-1054).
     pub monospace: HashMap<WidgetId, bool>,
     /// Colour-dialog outcomes injected by `inject_color_dialog_result`
     /// (NPC-003); an absent entry means "cancelled" so activation stays
@@ -2516,6 +2519,16 @@ impl Backend for MockBackend {
         spec.ensure_property(WidgetProperty::LabelWrap)?;
         spec.label_wrap = wrap;
         Ok(())
+    }
+
+    fn text_selection(&self, widget_id: WidgetId) -> GuiResult<(usize, usize)> {
+        if !self.created.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        self.user_text_selections
+            .get(&widget_id)
+            .copied()
+            .ok_or_else(|| GuiError::UnsupportedCapability("text_selection".to_owned()))
     }
 
     fn set_text_selection(

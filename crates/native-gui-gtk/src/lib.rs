@@ -5204,6 +5204,36 @@ impl Backend for GtkBackend {
                 if let Some(text) = &spec.text {
                     text_view.buffer().set_text(text);
                 }
+                // Backtab is focus traversal by default. Rich text editors
+                // need the same editable tab insertion as Tab, with Shift
+                // reported before TextChanged so list outdent can consume it.
+                let tabs = gtk::EventControllerKey::new();
+                tabs.set_propagation_phase(gtk::PropagationPhase::Capture);
+                let tab_events = Rc::clone(&events);
+                let tab_buffer = text_view.buffer();
+                let tab_widget = spec.id;
+                tabs.connect_key_pressed(move |_, key, _, state| {
+                    if (key == gtk::gdk::Key::ISO_Left_Tab || key == gtk::gdk::Key::Tab)
+                        && state.contains(gtk::gdk::ModifierType::SHIFT_MASK)
+                        && !state.intersects(
+                            gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::ALT_MASK,
+                        )
+                    {
+                        tab_events.borrow_mut().push_back(UiEvent::KeyDown {
+                            widget_id: tab_widget,
+                            key: "Tab".to_owned(),
+                            ctrl: false,
+                            shift: true,
+                            alt: false,
+                        });
+                        tab_buffer.delete_selection(true, true);
+                        tab_buffer.insert_at_cursor("\t");
+                        gtk::glib::Propagation::Stop
+                    } else {
+                        gtk::glib::Propagation::Proceed
+                    }
+                });
+                text_view.add_controller(tabs);
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 let pending_text: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
@@ -6953,6 +6983,36 @@ impl Backend for GtkBackend {
         apply_gtk_label_wrap(label, wrap);
         self.label_wrap_modes.insert(widget_id, wrap);
         Ok(())
+    }
+
+    fn text_selection(&self, widget_id: WidgetId) -> GuiResult<(usize, usize)> {
+        let widget = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        match widget {
+            NativeWidget::TextInput(value) => {
+                let (start, end) = value
+                    .selection_bounds()
+                    .unwrap_or_else(|| (value.position(), value.position()));
+                Ok((
+                    start.min(end).max(0) as usize,
+                    start.max(end).max(0) as usize,
+                ))
+            }
+            NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
+                let buffer = value.buffer();
+                let (start, end) = buffer.selection_bounds().map_or_else(
+                    || {
+                        let at = buffer.cursor_position();
+                        (at, at)
+                    },
+                    |(start, end)| (start.offset(), end.offset()),
+                );
+                Ok((start.max(0) as usize, end.max(0) as usize))
+            }
+            _ => Err(GuiError::UnsupportedWidget("text_selection")),
+        }
     }
 
     fn set_text_selection(
@@ -9706,6 +9766,64 @@ impl Backend for GtkBackend {
             display.clipboard().set_text(text);
         }
         Ok(())
+    }
+
+    fn paste_image_from_clipboard(
+        &mut self,
+    ) -> GuiResult<Option<native_gui_core::widgets::ClipboardImage>> {
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Ok(None);
+        };
+        let clipboard = display.clipboard();
+        let result = Rc::new(RefCell::new(None));
+        let slot = Rc::clone(&result);
+        let context = gtk::glib::MainContext::new();
+        let cancellable = gtk::gio::Cancellable::new();
+        context
+            .with_thread_default(|| {
+                clipboard.read_texture_async(Some(&cancellable), move |res| {
+                    *slot.borrow_mut() = Some(res);
+                });
+            })
+            .map_err(|e| GuiError::Backend(format!("Clipboard context: {e}")))?;
+        // Like clipboard_text, use an isolated context rather than reentering
+        // arbitrary UI callbacks while the Backend is exclusively borrowed.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
+        while result.borrow().is_none() && std::time::Instant::now() < deadline {
+            context.iteration(false);
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let Some(Ok(Some(texture))) = result.borrow_mut().take() else {
+            cancellable.cancel();
+            return Ok(None);
+        };
+        let (width, height) = (texture.width(), texture.height());
+        if width <= 0 || height <= 0 || i64::from(width) * i64::from(height) > 64 * 1024 * 1024 {
+            return Err(GuiError::Backend(
+                "Clipboard texture dimensions invalid or too large".to_owned(),
+            ));
+        }
+        let mut rgba = vec![0; width as usize * height as usize * 4];
+        texture.download(&mut rgba, width as usize * 4);
+        // GDK_MEMORY_DEFAULT is premultiplied BGRA on little-endian hosts,
+        // ARGB on big-endian hosts. The public contract is straight RGBA.
+        for pixel in rgba.as_chunks_mut::<4>().0 {
+            #[cfg(target_endian = "little")]
+            pixel.swap(0, 2);
+            #[cfg(target_endian = "big")]
+            pixel.rotate_left(1);
+            let alpha = u32::from(pixel[3]);
+            if alpha > 0 && alpha < 255 {
+                for channel in &mut pixel[..3] {
+                    *channel = (u32::from(*channel) * 255 / alpha).min(255) as u8;
+                }
+            }
+        }
+        Ok(Some(native_gui_core::widgets::ClipboardImage::new(
+            width as u32,
+            height as u32,
+            rgba,
+        )))
     }
 
     fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
@@ -14836,6 +14954,36 @@ mod tests {
         backend.set_text(id, "Updated text").expect("set text");
         let (start, end) = view.buffer().bounds();
         assert_eq!(view.buffer().text(&start, &end, true), "Updated text");
+    }
+
+    #[test]
+    fn image_clipboard_texture_and_live_selection_round_trip() {
+        let mut backend = backend();
+        let id = create(&mut backend, 99124, WidgetKind::RichText, Some("🦀 alpha"));
+        backend.set_text_selection(id, 2, 7).expect("select");
+        assert_eq!(backend.text_selection(id).unwrap(), (2, 7));
+        let pixels = vec![255, 0, 0, 255, 0, 255, 0, 255];
+        let texture = gtk::gdk::MemoryTexture::new(
+            2,
+            1,
+            gtk::gdk::MemoryFormat::R8g8b8a8,
+            &gtk::glib::Bytes::from_owned(pixels.clone()),
+            8,
+        );
+        gtk::gdk::Display::default()
+            .expect("display")
+            .clipboard()
+            .set_texture(&texture);
+        let actual = backend
+            .paste_image_from_clipboard()
+            .expect("read clipboard")
+            .expect("texture");
+        assert_eq!((actual.width, actual.height), (2, 1));
+        assert_eq!(actual.rgba, pixels);
+        assert!(matches!(
+            backend.set_spell_check(id, true),
+            Err(GuiError::UnsupportedCapability(_))
+        ));
     }
 
     /// B-982: punctuation tokens map to GDK key names and Ctrl++ parses as plus key.

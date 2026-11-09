@@ -848,6 +848,7 @@ impl MarkPad {
 
     /// Re-renders text and styling runs into the RichText editor widget.
     pub fn sync_editor_and_runs<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        self.idle_ticks = 0;
         self.restyle();
         if let Some(widgets) = &self.widgets {
             ui.set_text(widgets.editor, self.doc.text())?;
@@ -1449,7 +1450,12 @@ impl MarkPad {
 
     /// The page File › Export HTML… writes.
     pub fn export_html_page(&self) -> String {
-        html_document(&self.document_title(), self.doc.text(), None, false)
+        html_document(
+            &self.document_title(),
+            self.doc.text(),
+            self.document_dir().as_deref(),
+            false,
+        )
     }
 
     /// Writes the exported page to `path`.
@@ -1493,8 +1499,14 @@ impl MarkPad {
     /// Print: renders a temporary HTML page that opens the browser's print
     /// dialog (Print or Save as PDF) — no print engine is bundled.
     pub fn print<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
-        let file =
-            std::env::temp_dir().join(format!("markdown-editor-print-{}.html", std::process::id()));
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let file = std::env::temp_dir().join(format!(
+            "markdown-editor-print-{}-{nonce}.html",
+            std::process::id()
+        ));
         let dir = self.document_dir();
         let page = html_document(
             &self.document_title(),
@@ -1502,7 +1514,18 @@ impl MarkPad {
             dir.as_deref(),
             true,
         );
-        let message = match fs::write(&file, page).and_then(|()| (self.external_opener)(&file)) {
+        let write_page = || -> io::Result<()> {
+            use std::io::Write;
+            let mut options = fs::OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            options.open(&file)?.write_all(page.as_bytes())
+        };
+        let message = match write_page().and_then(|()| (self.external_opener)(&file)) {
             Ok(()) => "Opened the print view in your browser — use Print or Save as PDF".to_owned(),
             Err(e) => format!("Print failed: {e}"),
         };
@@ -1543,7 +1566,16 @@ impl MarkPad {
             ),
         };
         let path = pasted_image_path(&dir, &stem);
-        if let Err(e) = fs::create_dir_all(&dir).and_then(|()| fs::write(&path, &image.png_bytes)) {
+        let write_image = || -> io::Result<()> {
+            use std::io::Write;
+            fs::create_dir_all(&dir)?;
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)?
+                .write_all(&image.png_bytes)
+        };
+        if let Err(e) = write_image() {
             self.set_status(format!("Couldn't save the pasted image: {e}"));
             self.sync_chrome(ui)?;
             return Ok(true);
@@ -1600,10 +1632,30 @@ impl MarkPad {
         }
     }
 
+    /// Refresh the model from the native caret/selection before commands and
+    /// on quiet watch ticks. Never fetch/copy the native document per keystroke.
+    pub fn read_native_selection<B: Backend>(&mut self, ui: &Ui<B>) -> bool {
+        let Some(widgets) = self.widgets else {
+            return false;
+        };
+        let Ok((start, end)) = ui.text_selection(widgets.editor) else {
+            return false;
+        };
+        let selection = self.doc.byte_offset(start)..self.doc.byte_offset(end);
+        if self.doc.selection() == selection {
+            return false;
+        }
+        self.doc.set_selection(selection);
+        true
+    }
+
     /// Periodic watch: reload outside changes (asking first when there are
     /// unsaved edits), then autosave a dirty, previously saved file once
     /// typing has paused.
     pub fn on_watch_tick<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        if self.read_native_selection(ui) {
+            self.sync_chrome(ui)?;
+        }
         let Some(path) = self.doc.path().map(Path::to_path_buf) else {
             return Ok(());
         };
@@ -1647,6 +1699,12 @@ impl<B: Backend> App<B> for MarkPad {
         // Load recent files from data_dir if available
         if let Ok(data_dir) = ui.app_data_dir() {
             self.recent_files = RecentFiles::load(&RecentFiles::default_path(&data_dir));
+        }
+
+        if let Some(path) = self.doc.path().map(Path::to_path_buf) {
+            if let Some(caret) = self.session(ui).caret(&path) {
+                self.doc.set_selection(caret..caret);
+            }
         }
 
         // Check system theme if follow-system is set
@@ -1986,6 +2044,18 @@ impl<B: Backend> App<B> for MarkPad {
             return Ok(AppFlow::Continue);
         };
 
+        if matches!(
+            &event,
+            UiEvent::MenuItemSelected { .. }
+                | UiEvent::ToolActivated { .. }
+                | UiEvent::ToolToggled { .. }
+                | UiEvent::Clicked { .. }
+                | UiEvent::CloseRequested { .. }
+                | UiEvent::KeyDown { ctrl: true, .. }
+        ) {
+            self.read_native_selection(ui);
+        }
+
         match event {
             // Typing in editor
             UiEvent::TextChanged { widget_id, text } if widget_id == widgets.editor => {
@@ -2057,10 +2127,15 @@ impl<B: Backend> App<B> for MarkPad {
                 if confirmed {
                     self.reload_from_disk(ui)?;
                 } else {
-                    // Keep the edits; the next save overwrites the outside change.
+                    // Declining a destructive reload is not permission to
+                    // overwrite the outside edit on the next autosave tick.
                     self.disk_stamp = self.doc.path().and_then(DiskStamp::of);
-                    self.status_message =
-                        Some("Kept your edits; the disk copy is older".to_owned());
+                    if self.autosave {
+                        self.toggle_autosave(ui)?;
+                    }
+                    self.status_message = Some(
+                        "Kept your edits; autosave is off. Save explicitly to overwrite the disk copy".to_owned(),
+                    );
                     self.sync_chrome(ui)?;
                 }
             }
@@ -2324,8 +2399,13 @@ impl<B: Backend> App<B> for MarkPad {
                 ctrl: false,
                 shift,
                 ..
-            } if widget_id == widgets.editor && key.eq_ignore_ascii_case("tab") => {
-                self.shift_tab_pending = shift;
+            } if widget_id == widgets.editor
+                && (key.eq_ignore_ascii_case("tab")
+                    || key.eq_ignore_ascii_case("ISO_Left_Tab")
+                    || key == "\t"
+                    || key == "U+0009") =>
+            {
+                self.shift_tab_pending = shift || key.eq_ignore_ascii_case("ISO_Left_Tab");
             }
             UiEvent::KeyDown {
                 widget_id, ref key, ..
