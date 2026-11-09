@@ -633,7 +633,11 @@ fn markpad_table_helpers_zoom_and_spell_check() {
         "intro\n\n| A | B |\n|---|---|\n| 1 | 2 |\n|  |  |\n"
     );
     menu(&mut ui, &mut app, |m| m.item_col_right);
-    assert!(app.text().contains("| A | Column 3 | B |"), "{}", app.text());
+    assert!(
+        app.text().contains("| A | Column 3 | B |"),
+        "{}",
+        app.text()
+    );
     menu(&mut ui, &mut app, |m| m.item_col_delete);
     menu(&mut ui, &mut app, |m| m.item_row_delete);
     assert_eq!(ui.text(w.editor).unwrap(), app.text());
@@ -835,6 +839,14 @@ fn markpad_autosave_reload_on_disk_change_and_caret_restore() {
     );
     assert_eq!(app.text(), mine);
     assert!(app.is_dirty());
+    assert!(
+        !app.autosave,
+        "declining reload must not silently overwrite disk later"
+    );
+    for _ in 0..4 {
+        tick(&mut ui, &mut app);
+    }
+    assert_eq!(fs::read_to_string(&path).unwrap(), "outside edit\n");
     fs::write(&path, "outside again\n").unwrap();
     tick(&mut ui, &mut app);
     let (token, _, _) = ui.backend().confirm_requests.last().cloned().unwrap();
@@ -862,5 +874,58 @@ fn markpad_autosave_reload_on_disk_change_and_caret_restore() {
     );
     assert_eq!(app.doc.selection(), 7..7);
     assert_eq!(editor_selection(&ui, &app), Some((7, 7)));
+    let mut reopened = MarkPad::from_file(&path).expect("open at startup");
+    let mut reopened_ui = Ui::new(MockBackend::default());
+    App::<MockBackend>::build(&mut reopened, &mut reopened_ui).expect("restore at startup");
+    assert_eq!(reopened.doc.selection(), 7..7);
+    assert_eq!(editor_selection(&reopened_ui, &reopened), Some((7, 7)));
     fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+#[test]
+fn markpad_native_selection_drives_commands_and_selected_word_status() {
+    let (mut ui, mut app) = markpad_ui("🦀 alpha beta gamma");
+    let w = app.widgets.unwrap();
+    // Emulate a mouse selection: native positions count Unicode scalars,
+    // whereas Markdown edits and undo ranges are UTF-8 bytes.
+    ui.backend_mut()
+        .user_text_selections
+        .insert(w.editor, (2, 12));
+    app.on_watch_tick(&mut ui).unwrap();
+    assert_eq!(&app.text()[app.doc.selection()], "alpha beta");
+    assert_eq!(app.stats().selected_words, 2);
+    assert!(ui.text(w.status_words).unwrap().contains("2 selected"));
+    menu(&mut ui, &mut app, |m| m.item_bold);
+    assert_eq!(app.text(), "🦀 **alpha beta** gamma");
+    ui.backend_mut().user_text_selections.clear();
+    menu(&mut ui, &mut app, |m| m.item_undo);
+    assert_eq!(app.text(), "🦀 alpha beta gamma");
+}
+
+#[test]
+fn markpad_backtab_aliases_outdent_without_leaving_a_literal_tab() {
+    for key in ["Tab", "ISO_Left_Tab", "U+0009", "\t"] {
+        let (mut ui, mut app) = markpad_ui("- one\n  - two");
+        let w = app.widgets.unwrap();
+        send(
+            &mut ui,
+            &mut app,
+            UiEvent::KeyDown {
+                widget_id: w.editor,
+                key: key.to_owned(),
+                ctrl: false,
+                shift: true,
+                alt: false,
+            },
+        );
+        send(
+            &mut ui,
+            &mut app,
+            UiEvent::TextChanged {
+                widget_id: w.editor,
+                text: "- one\n  - two\t".to_owned(),
+            },
+        );
+        assert_eq!(app.text(), "- one\n- two", "{key}");
+    }
 }

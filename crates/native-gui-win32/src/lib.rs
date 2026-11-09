@@ -7808,6 +7808,38 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn text_selection(&self, widget_id: WidgetId) -> GuiResult<(usize, usize)> {
+        let widget = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        if widget.kind != WidgetKind::RichText {
+            return Err(GuiError::UnsupportedWidget("text_selection"));
+        }
+        let mut range = CHARRANGE { cpMin: 0, cpMax: 0 };
+        // SAFETY: The RichEdit HWND is live; EM_EXGETSEL writes this stack
+        // CHARRANGE synchronously. The copied text outlives the conversion.
+        let text = unsafe {
+            let _ = SendMessageW(
+                widget.hwnd,
+                EM_EXGETSEL,
+                Some(WPARAM(0)),
+                Some(LPARAM(&mut range as *mut _ as isize)),
+            );
+            from_multiline_text(&window_text(widget.hwnd))
+        };
+        let chars_at = |offset: i32| {
+            let mut units = 0;
+            text.chars()
+                .take_while(|ch| {
+                    units += ch.len_utf16();
+                    units <= offset.max(0) as usize
+                })
+                .count()
+        };
+        Ok((chars_at(range.cpMin), chars_at(range.cpMax)))
+    }
+
     fn set_text_selection(
         &mut self,
         widget_id: WidgetId,
@@ -7829,7 +7861,12 @@ impl Backend for Win32Backend {
             // the newline-normalised text used for style runs (MD-003a).
             // SAFETY: The RichEdit HWND is live on the UI thread.
             let clean = from_multiline_text(&unsafe { window_text(widget.hwnd) });
-            let byte_at = |chars: usize| clean.char_indices().nth(chars).map_or(clean.len(), |(i, _)| i);
+            let byte_at = |chars: usize| {
+                clean
+                    .char_indices()
+                    .nth(chars)
+                    .map_or(clean.len(), |(i, _)| i)
+            };
             let range = CHARRANGE {
                 cpMin: utf16_units_for_byte_offset(&clean, byte_at(start)) as i32,
                 cpMax: utf16_units_for_byte_offset(&clean, byte_at(end)) as i32,
@@ -7842,7 +7879,12 @@ impl Backend for Win32Backend {
                     Some(WPARAM(0)),
                     Some(LPARAM(&range as *const _ as isize)),
                 );
-                let _ = SendMessageW(widget.hwnd, EM_SCROLLCARET, Some(WPARAM(0)), Some(LPARAM(0)));
+                let _ = SendMessageW(
+                    widget.hwnd,
+                    EM_SCROLLCARET,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(0)),
+                );
             }
             return Ok(());
         }
@@ -7878,9 +7920,24 @@ impl Backend for Win32Backend {
         }
         // SAFETY: The RichEdit HWND is live on the UI thread; both messages take integer arguments only.
         unsafe {
-            let current = SendMessageW(widget.hwnd, EM_GETLANGOPTIONS, Some(WPARAM(0)), Some(LPARAM(0))).0;
-            let next = if enabled { current | IMF_SPELLCHECKING } else { current & !IMF_SPELLCHECKING };
-            let _ = SendMessageW(widget.hwnd, EM_SETLANGOPTIONS, Some(WPARAM(0)), Some(LPARAM(next)));
+            let current = SendMessageW(
+                widget.hwnd,
+                EM_GETLANGOPTIONS,
+                Some(WPARAM(0)),
+                Some(LPARAM(0)),
+            )
+            .0;
+            let next = if enabled {
+                current | IMF_SPELLCHECKING
+            } else {
+                current & !IMF_SPELLCHECKING
+            };
+            let _ = SendMessageW(
+                widget.hwnd,
+                EM_SETLANGOPTIONS,
+                Some(WPARAM(0)),
+                Some(LPARAM(next)),
+            );
         }
         Ok(())
     }
@@ -10652,6 +10709,57 @@ impl Backend for Win32Backend {
                 SetClipboardData(CF_UNICODETEXT_FORMAT, Some(HANDLE(global.0)))
                     .map_err(|e| windows_error_from("SetClipboardData", &e))?;
                 Ok(())
+            })();
+            let _ = CloseClipboard();
+            result
+        }
+    }
+
+    fn paste_image_from_clipboard(
+        &mut self,
+    ) -> GuiResult<Option<native_gui_core::widgets::ClipboardImage>> {
+        // SAFETY: Clipboard handles remain clipboard-owned while it is open.
+        // CF_BITMAP is also synthesised by Windows for CF_DIB screenshots.
+        // GetObjectW writes a stack BITMAP, and pixel data is copied before
+        // CloseClipboard. Never DeleteObject on the clipboard's bitmap.
+        unsafe {
+            OpenClipboard(self.last_window_hwnd)
+                .map_err(|e| windows_error_from("OpenClipboard", &e))?;
+            let result = (|| {
+                let Ok(handle) = GetClipboardData(2) else {
+                    return Ok(None);
+                };
+                let bitmap = HBITMAP(handle.0);
+                let mut info = BITMAP::default();
+                if GetObjectW(
+                    HGDIOBJ(bitmap.0),
+                    size_of::<BITMAP>() as i32,
+                    Some(&mut info as *mut _ as *mut core::ffi::c_void),
+                ) == 0
+                {
+                    return Err(GuiError::Backend(
+                        "Clipboard bitmap dimensions unavailable".to_owned(),
+                    ));
+                }
+                let (width, height) = (info.bmWidth, info.bmHeight);
+                if width <= 0
+                    || height <= 0
+                    || i64::from(width) * i64::from(height) > 64 * 1024 * 1024
+                {
+                    return Err(GuiError::Backend(
+                        "Clipboard bitmap dimensions invalid or too large".to_owned(),
+                    ));
+                }
+                let mut rgba = read_icon_bitmap_bgra(bitmap, width as u32, height as u32)?;
+                for pixel in rgba.as_chunks_mut::<4>().0 {
+                    pixel.swap(0, 2);
+                    pixel[3] = 255; // CF_BITMAP has no meaningful alpha channel.
+                }
+                Ok(Some(native_gui_core::widgets::ClipboardImage::new(
+                    width as u32,
+                    height as u32,
+                    rgba,
+                )))
             })();
             let _ = CloseClipboard();
             result
@@ -20981,6 +21089,57 @@ mod tests {
             .expect_err("disabled widgets cannot take focus");
         assert!(matches!(err, GuiError::Backend(_)), "got {err:?}");
 
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn clipboard_bitmap_and_rich_text_selection_round_trip() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("MarkdownClipboardTest").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("clipboard test"))
+            .expect("window");
+        let editor = ui
+            .create(WidgetKind::RichText, Some("🦀 alpha"))
+            .expect("rich text");
+        ui.attach(window, editor).expect("attach");
+        ui.set_text_selection(editor, 2, 7).expect("select");
+        assert_eq!(ui.text_selection(editor).unwrap(), (2, 7));
+        ui.set_spell_check(editor, true)
+            .expect("RichEdit spell flag");
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: 2,
+                biHeight: -1,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        // SAFETY: CreateDIBSection owns eight writable bytes for the two
+        // synthetic pixels. Successful SetClipboardData transfers bitmap
+        // ownership to Windows; it is never freed by this test after that.
+        unsafe {
+            let mut bits = null_mut();
+            let bitmap = CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
+            assert!(!bits.is_null());
+            let pixels = [0u8, 0, 255, 0, 0, 255, 0, 0];
+            std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits as *mut u8, 8);
+            OpenClipboard(ui.backend().last_window_hwnd).unwrap();
+            EmptyClipboard().unwrap();
+            SetClipboardData(2, Some(HANDLE(bitmap.0))).unwrap();
+            CloseClipboard().unwrap();
+        }
+        let image = ui
+            .paste_image_from_clipboard()
+            .expect("read clipboard")
+            .expect("bitmap");
+        assert_eq!((image.width, image.height), (2, 1));
+        assert_eq!(image.rgba, vec![255, 0, 0, 255, 0, 255, 0, 255]);
         ui.remove(window).ok();
     }
 

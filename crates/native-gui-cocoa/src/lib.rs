@@ -3769,11 +3769,46 @@ fn rich_text_delegate_class() -> &'static Class {
             handle_rich_text_did_change as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
+            sel!(textView:doCommandBySelector:),
+            handle_rich_text_command as unsafe extern "C-unwind" fn(id, Sel, id, Sel) -> BOOL,
+        );
+        decl.add_method(
             sel!(textViewDidChangeSelection:),
             handle_rich_text_selection_did_change as unsafe extern "C-unwind" fn(id, Sel, id),
         );
     }
     decl.register()
+}
+
+/// NSTextView normally uses Backtab for focus navigation. In an editable
+/// rich text control, report it and insert a tab just like Tab, allowing the
+/// Markdown app to transform that insertion into a list outdent.
+unsafe extern "C-unwind" fn handle_rich_text_command(
+    this: id,
+    _cmd: Sel,
+    view: id,
+    command: Sel,
+) -> BOOL {
+    if command != sel!(insertBacktab:) {
+        return NO;
+    }
+    // SAFETY: AppKit invokes this delegate on its UI thread with a live
+    // NSTextView; insertText:replacementRange: has the NSTextInputClient ABI.
+    unsafe {
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
+        push_bridged_event(UiEvent::KeyDown {
+            widget_id: WidgetId(widget_id),
+            key: "Tab".to_owned(),
+            ctrl: false,
+            shift: true,
+            alt: false,
+        });
+        let tab = make_nsstring("\t");
+        let range: NSRange = msg_send![view, selectedRange];
+        let _: () = msg_send![view, insertText: tab, replacementRange: range];
+        release_object(tab);
+    }
+    YES
 }
 
 /// Creates a rich text delegate instance bound to `widget_id`.
@@ -8091,9 +8126,7 @@ impl MacosBackend {
                                         - (frame.y + top_offset) as f64
                                         - frame.height as f64,
                                 ),
-                                None => {
-                                    NSPoint::new(frame.x as f64, (frame.y + top_offset) as f64)
-                                }
+                                None => NSPoint::new(frame.x as f64, (frame.y + top_offset) as f64),
                             }
                         }
                         None => NSPoint::new(frame.x as f64, frame.y as f64),
@@ -8959,6 +8992,7 @@ unsafe fn nsimage_to_rgba(image: id, requested: u32) -> GuiResult<(u32, u32, Vec
 
         if width <= 0
             || height <= 0
+            || width.saturating_mul(height) > 64 * 1024 * 1024
             || data.is_null()
             || samples < 3
             || bits_per_sample != 8
@@ -9006,6 +9040,9 @@ unsafe fn nsimage_to_rgba(image: id, requested: u32) -> GuiResult<(u32, u32, Vec
             }
         }
 
+        if requested == 0 {
+            return Ok((width as u32, height as u32, rgba));
+        }
         native_gui_core::artprov::resample_rgba_centered(
             &rgba,
             width as u32,
@@ -11022,6 +11059,28 @@ impl Backend for MacosBackend {
             }
         }
         Ok(())
+    }
+
+    fn text_selection(&self, widget_id: WidgetId) -> GuiResult<(usize, usize)> {
+        let entry = self.native(widget_id)?;
+        if !matches!(entry.kind, WidgetKind::TextArea | WidgetKind::RichText) {
+            return Err(GuiError::UnsupportedWidget("text_selection"));
+        }
+        // SAFETY: The live NSTextView and its NSString are used only on the
+        // AppKit thread. selectedRange and substringToIndex: use UTF-16.
+        unsafe {
+            let view: id = msg_send![entry.view, documentView];
+            let range: NSRange = msg_send![view, selectedRange];
+            let string: id = msg_send![view, string];
+            let length: usize = msg_send![string, length];
+            let start = range.location.min(length);
+            let end = range.location.saturating_add(range.length).min(length);
+            let prefix: id = msg_send![string, substringToIndex: start];
+            let selected: id =
+                msg_send![string, substringWithRange: NSRange::new(start, end - start)];
+            let start = nsstring_to_string(prefix).chars().count();
+            Ok((start, start + nsstring_to_string(selected).chars().count()))
+        }
     }
 
     fn set_text_selection(
@@ -13171,6 +13230,31 @@ impl Backend for MacosBackend {
             release_object(type_name);
         }
         Ok(())
+    }
+
+    fn paste_image_from_clipboard(
+        &mut self,
+    ) -> GuiResult<Option<native_gui_core::widgets::ClipboardImage>> {
+        // SAFETY: NSPasteboard/NSImage are used on AppKit's main thread; the
+        // owned image is released after its pixels have been copied. The
+        // native decoder accepts both TIFF (macOS screenshots) and PNG.
+        unsafe {
+            let pasteboard: id = msg_send![class!(NSPasteboard), generalPasteboard];
+            if pasteboard == nil {
+                return Ok(None);
+            }
+            let image: id = msg_send![class!(NSImage), alloc];
+            let image: id = msg_send![image, initWithPasteboard: pasteboard];
+            if image == nil {
+                return Ok(None);
+            }
+            let pixels = nsimage_to_rgba(image, 0);
+            release_object(image);
+            let (width, height, rgba) = pixels?;
+            Ok(Some(native_gui_core::widgets::ClipboardImage::new(
+                width, height, rgba,
+            )))
+        }
     }
 
     fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
@@ -15329,6 +15413,45 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn clipboard_image_keeps_native_dimensions_and_selection_uses_characters() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend");
+        let expected = native_gui_core::widgets::ClipboardImage::new(
+            2,
+            1,
+            vec![255, 0, 0, 255, 0, 255, 0, 255],
+        );
+        // SAFETY: This test runs AppKit under the same guard as the other
+        // native tests. NSData copies the source bytes; NSPasteboard owns the
+        // published data and the image reader copies it before returning.
+        unsafe {
+            let pasteboard: id = msg_send![class!(NSPasteboard), generalPasteboard];
+            let _: isize = msg_send![pasteboard, clearContents];
+            let kind = make_nsstring("public.png");
+            let data: id = msg_send![class!(NSData), dataWithBytes: expected.png_bytes.as_ptr(), length: expected.png_bytes.len()];
+            let ok: BOOL = msg_send![pasteboard, setData: data, forType: kind];
+            release_object(kind);
+            assert_eq!(ok, YES);
+        }
+        let actual = backend
+            .paste_image_from_clipboard()
+            .expect("read image")
+            .expect("image");
+        assert_eq!((actual.width, actual.height), (2, 1));
+        assert_eq!(actual.rgba, expected.rgba);
+        let mut spec = WidgetSpec::new(WidgetId(99124), WidgetKind::RichText);
+        spec.text = Some("🦀 alpha".to_owned());
+        backend.create_widget(&spec).expect("rich text");
+        backend
+            .set_text_selection(spec.id, 2, 7)
+            .expect("set selection");
+        assert_eq!(backend.text_selection(spec.id).unwrap(), (2, 7));
+        backend
+            .set_spell_check(spec.id, true)
+            .expect("native spell check");
     }
 
     #[test]
