@@ -51,6 +51,9 @@ struct Ids {
     start: WidgetId,
     cancel: WidgetId,
     retry: WidgetId,
+    paste: WidgetId,
+    open: WidgetId,
+    reveal: WidgetId,
     progress: WidgetId,
     status: WidgetId,
     completed: WidgetId,
@@ -63,6 +66,7 @@ struct DownloadManagerApp {
     ids: Option<Ids>,
     running: Option<RunHandle>,
     last_url: Option<String>,
+    selected_file: Option<PathBuf>,
 }
 
 impl DownloadManagerApp {
@@ -76,6 +80,7 @@ impl DownloadManagerApp {
             ids: None,
             running: None,
             last_url: None,
+            selected_file: None,
         }
     }
 
@@ -171,6 +176,12 @@ impl<B: Backend> App<B> for DownloadManagerApp {
         // ARTPROV-UI-005 (B-586, B-1149): action icons across download, cancel, and retry.
         ui.set_icon(retry, Some(IconRole::Refresh))?;
 
+        let paste = ui.create(WidgetKind::Button, Some("Paste URL"))?;
+        ui.attach(button_row, paste)?;
+        let open = ui.create(WidgetKind::Button, Some("Open completed"))?;
+        ui.attach(button_row, open)?;
+        let reveal = ui.create(WidgetKind::Button, Some("Reveal completed"))?;
+        ui.attach(button_row, reveal)?;
         let history_label = ui.create(
             WidgetKind::Label,
             Some("Completed downloads (persisted under the app data directory):"),
@@ -201,6 +212,9 @@ impl<B: Backend> App<B> for DownloadManagerApp {
             start,
             cancel,
             retry,
+            paste,
+            open,
+            reveal,
             progress,
             status,
             completed,
@@ -213,6 +227,42 @@ impl<B: Backend> App<B> for DownloadManagerApp {
             return Ok(AppFlow::Continue);
         };
         match event {
+            UiEvent::Clicked { widget_id } if widget_id == ids.paste => {
+                match ui.backend_mut().clipboard_text() {
+                    Ok(Some(text)) => ui.set_text(ids.url_input, text.trim())?,
+                    Ok(None) => ui.set_text(ids.status, "Clipboard is empty")?,
+                    Err(e) => ui.set_text(ids.status, &format!("Paste failed: {e}"))?,
+                }
+            }
+            UiEvent::SelectionChanged {
+                widget_id,
+                index: Some(index),
+                ..
+            } if widget_id == ids.completed => {
+                self.selected_file = CompletedLog::load(&self.log_path)
+                    .entries()
+                    .get(index)
+                    .filter(|e| {
+                        std::path::Path::new(&e.file_name).components().count() == 1
+                            && !e.file_name.starts_with('.')
+                    })
+                    .map(|e| self.dest_dir.join(&e.file_name));
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.open || widget_id == ids.reveal => {
+                if let Some(path) = self.selected_file.as_ref().filter(|p| p.is_file()) {
+                    let target = if widget_id == ids.reveal {
+                        path.parent().unwrap_or(path)
+                    } else {
+                        path.as_path()
+                    };
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if let Err(e) = open::that(target) {
+                        ui.set_text(ids.status, &format!("Open failed: {e}"))?;
+                    }
+                } else {
+                    ui.set_text(ids.status, "Select an existing completed download first")?;
+                }
+            }
             UiEvent::Clicked { widget_id } if widget_id == ids.start => {
                 let url = ui
                     .widget(ids.url_input)

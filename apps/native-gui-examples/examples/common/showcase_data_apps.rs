@@ -831,6 +831,31 @@ impl JobRunnerApp {
         }
 
         match event {
+            UiEvent::Clicked { widget_id } if *widget_id == ids.copy_log_btn => {
+                if let Some(job) = self.runner.selected_job() {
+                    ui.backend_mut().set_clipboard_text(&job.full_log_text())?;
+                }
+            }
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if *widget_id == ids.save_log_btn => {
+                if let Some(job) = self.runner.selected_job() {
+                    let message = match std::fs::write(path, job.full_log_text()) {
+                        Ok(()) => "Saved selected log".into(),
+                        Err(e) => format!("Save log failed: {e}"),
+                    };
+                    ui.set_text(ids.status_label, &message)?;
+                }
+            }
+            UiEvent::Clicked { widget_id } if *widget_id == ids.rerun_btn => {
+                match self.runner.rerun_last(self.proxy.clone()) {
+                    Ok(()) => refresh_job_runner_ui(ui, &ids, &self.runner)?,
+                    Err(e) => ui.set_text(ids.status_label, e)?,
+                }
+            }
+
             UiEvent::Clicked { widget_id } if *widget_id == ids.run_btn => {
                 self.runner.start_all(self.proxy.clone());
                 refresh_job_runner_ui(ui, &ids, &self.runner)?;
@@ -1290,7 +1315,7 @@ and grand total.",
 // ============================================================================
 
 use process_monitor::{
-    demo_command_line, running_line, CommandSpec, ProcessPlan, ProcessTargets, RunningProcess,
+    demo_command_line, running_line, ProcessPlan, ProcessTargets, RunningProcess,
 };
 
 /// Application container for the Process Monitor demo.
@@ -1303,6 +1328,10 @@ pub struct ProcessMonitorApp {
     pub status: Option<WidgetId>,
     pub log_widget: Option<WidgetId>,
     pub running: Option<RunningProcess>,
+    pub copy_output: Option<WidgetId>,
+    pub save_output: Option<WidgetId>,
+    pub rerun_button: Option<WidgetId>,
+    pub last_plan: Option<ProcessPlan>,
     pub proxy: Option<UiProxy>,
 }
 
@@ -1317,6 +1346,10 @@ impl ProcessMonitorApp {
             status: None,
             log_widget: None,
             running: None,
+            copy_output: None,
+            save_output: None,
+            rerun_button: None,
+            last_plan: None,
             proxy: None,
         }
     }
@@ -1373,6 +1406,16 @@ impl ProcessMonitorApp {
         ui.set_icon(cancel_button, Some(IconRole::Stop))?;
         ui.set_enabled(cancel_button, false)?;
 
+        let copy_output = ui.create(WidgetKind::Button, Some("Copy output"))?;
+        ui.attach(controls_row, copy_output)?;
+        let save_output = ui.create(WidgetKind::FileChooserDialog, Some("Save output"))?;
+        ui.set_file_chooser_mode(save_output, native_gui::FileChooserMode::SaveFile)?;
+        ui.attach(controls_row, save_output)?;
+        let rerun_button = ui.create(WidgetKind::Button, Some("Rerun last"))?;
+        ui.attach(controls_row, rerun_button)?;
+        self.copy_output = Some(copy_output);
+        self.save_output = Some(save_output);
+        self.rerun_button = Some(rerun_button);
         let status = ui.create(WidgetKind::Label, Some("exited 0 — 6 line(s)"))?;
         ui.attach(controls_row, status)?;
         ui.set_min_size(status, 0, 24)?;
@@ -1427,6 +1470,49 @@ out | build finished successfully";
         };
 
         match event {
+            UiEvent::Clicked { widget_id } if Some(*widget_id) == self.copy_output => {
+                let text = ui
+                    .widget(log_widget)
+                    .and_then(|w| w.text.clone())
+                    .unwrap_or_default();
+                ui.backend_mut().set_clipboard_text(&text)?;
+            }
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if Some(*widget_id) == self.save_output => {
+                let text = ui
+                    .widget(log_widget)
+                    .and_then(|w| w.text.clone())
+                    .unwrap_or_default();
+                let message = match std::fs::write(path, text) {
+                    Ok(()) => "Output saved".into(),
+                    Err(e) => format!("Save output failed: {e}"),
+                };
+                ui.set_text(status, &message)?;
+            }
+            UiEvent::Clicked { widget_id } if Some(*widget_id) == self.rerun_button => {
+                if self.running.is_none() {
+                    if let (Some(plan), Some(proxy)) = (self.last_plan.clone(), self.proxy.as_ref())
+                    {
+                        let token = proxy.start_task();
+                        let targets = ProcessTargets {
+                            status,
+                            log: log_widget,
+                        };
+                        ui.set_text(log_widget, "")?;
+                        ui.set_enabled(start_button, false)?;
+                        ui.set_enabled(cancel_button, true)?;
+                        let handle =
+                            process_monitor::spawn_run(proxy.clone(), token.clone(), targets, plan);
+                        self.running = Some(RunningProcess { token, handle });
+                    } else {
+                        ui.set_text(status, "Start a command before rerunning")?;
+                    }
+                }
+            }
+
             UiEvent::TextChanged { widget_id, text } if *widget_id == command_input => {
                 self.command_line = text.clone();
             }
@@ -1442,7 +1528,9 @@ out | build finished successfully";
                             log: log_widget,
                         };
                         let plan =
-                            ProcessPlan::Real(CommandSpec::new("echo", &["process", "started"]));
+                            ProcessPlan::Real(process_monitor::shell_command(&self.command_line));
+                        self.last_plan = Some(plan.clone());
+                        ui.set_text(log_widget, "")?;
                         let handle =
                             process_monitor::spawn_run(proxy.clone(), token.clone(), targets, plan);
                         self.running = Some(RunningProcess { token, handle });

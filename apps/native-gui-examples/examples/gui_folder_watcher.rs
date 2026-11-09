@@ -46,6 +46,9 @@ const POLL_INTERVAL: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy)]
 struct Ids {
+    window: WidgetId,
+    folder_label: WidgetId,
+    reveal: WidgetId,
     log: WidgetId,
     status: WidgetId,
     pause: WidgetId,
@@ -76,6 +79,10 @@ impl<B: Backend> App<B> for FolderWatcherApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let window = ui.create(WidgetKind::Window, Some("Folder Watcher"))?;
         ui.set_size(window, 720, 460)?;
+        match ui.set_file_drop_target(window, true) {
+            Ok(()) | Err(native_gui::GuiError::UnsupportedCapability(_)) => {}
+            Err(e) => return Err(e),
+        }
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -110,6 +117,8 @@ impl<B: Backend> App<B> for FolderWatcherApp {
         ui.set_size(sample, 150, 30)?;
         ui.set_icon(sample, Some(IconRole::File))?;
 
+        let reveal = ui.create(WidgetKind::Button, Some("Reveal folder"))?;
+        ui.attach(button_row, reveal)?;
         let status = ui.create(WidgetKind::Label, Some("Starting watcher..."))?;
         ui.attach(root, status)?;
 
@@ -126,6 +135,9 @@ impl<B: Backend> App<B> for FolderWatcherApp {
             self.paused.clone(),
         ));
         self.ids = Some(Ids {
+            window,
+            folder_label,
+            reveal,
             log,
             status,
             pause,
@@ -141,6 +153,36 @@ impl<B: Backend> App<B> for FolderWatcherApp {
             return Ok(AppFlow::Continue);
         };
         match event {
+            UiEvent::FilesDropped { widget_id, paths } if widget_id == ids.window => {
+                if paths.len() != 1 || !std::path::Path::new(&paths[0]).is_dir() {
+                    ui.set_text(ids.status, "Drop one existing folder")?;
+                } else {
+                    if let Some(pump) = self.pump.take() {
+                        pump.stop();
+                    }
+                    self.folder = PathBuf::from(&paths[0]);
+                    ui.set_enabled(ids.sample, false)?; // never seed or write into a dropped folder
+                    ui.set_text(
+                        ids.folder_label,
+                        &format!("Watching: {}", self.folder.display()),
+                    )?;
+                    ui.set_text(ids.log, "")?;
+                    self.pump = Some(spawn_pump(
+                        Box::new(SnapshotSource::new(self.folder.clone(), POLL_INTERVAL)),
+                        ui.task_proxy(),
+                        ids.log,
+                        ids.status,
+                        self.paused.clone(),
+                    ));
+                }
+            }
+            UiEvent::Clicked { widget_id } if widget_id == ids.reveal => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Err(e) = open::that(&self.folder) {
+                    ui.set_text(ids.status, &e.to_string())?;
+                }
+            }
+
             UiEvent::Clicked { widget_id } if widget_id == ids.pause => {
                 let paused = !self.paused.load(Ordering::SeqCst);
                 self.paused.store(paused, Ordering::SeqCst);

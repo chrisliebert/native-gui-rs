@@ -1345,6 +1345,8 @@ pub struct InspectorIds {
     pub load_req_btn: WidgetId,
     pub del_req_btn: WidgetId,
     pub export_col_btn: WidgetId,
+    pub duplicate_btn: WidgetId,
+    pub copy_response_btn: WidgetId,
 
     // Response section
     pub status_label: WidgetId,
@@ -1375,6 +1377,7 @@ pub struct InspectorApp {
     pub ids: Option<InspectorIds>,
     pub in_flight: Option<InFlightHandle>,
     pub last_error: Option<String>,
+    collections_path: Option<std::path::PathBuf>,
 }
 
 impl InspectorApp {
@@ -1399,6 +1402,7 @@ impl InspectorApp {
             ids: None,
             in_flight: None,
             last_error: None,
+            collections_path: None,
         }
     }
 
@@ -1464,11 +1468,26 @@ impl InspectorApp {
             ids: None,
             in_flight: None,
             last_error: None,
+            collections_path: None,
         }
     }
 
     /// Constructs the complete inspector widget tree on `ui`.
     pub fn build<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+        let path = ui
+            .app_data_dir()?
+            .join("native-gui/http-inspector/collections.json");
+        match std::fs::read_to_string(&path) {
+            Ok(text) => {
+                self.collections = serde_json::from_str(&text).map_err(|e| {
+                    GuiError::Backend(format!("Collections file invalid (left untouched): {e}"))
+                })?
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(GuiError::Backend(e.to_string())),
+        }
+        self.collections_path = Some(path);
+
         let window = ui.create(WidgetKind::Window, Some("HTTP Inspector"))?;
         ui.set_size(window, 880, 680)?;
 
@@ -1607,6 +1626,10 @@ impl InspectorApp {
         ui.set_icon(export_col_btn, Some(IconRole::Save))?;
         ui.attach(col_btn_row, export_col_btn)?;
 
+        let duplicate_btn = ui.create(WidgetKind::Button, Some("Duplicate request"))?;
+        ui.attach(col_btn_row, duplicate_btn)?;
+        let copy_response_btn = ui.create(WidgetKind::Button, Some("Copy response body"))?;
+        ui.attach(col_btn_row, copy_response_btn)?;
         let collection_list = ui.create(WidgetKind::DataList, None)?;
         ui.set_min_size(collection_list, 840, 140)?;
         ui.set_flex_grow(collection_list, 1.0)?;
@@ -1705,6 +1728,8 @@ impl InspectorApp {
             load_req_btn,
             del_req_btn,
             export_col_btn,
+            duplicate_btn,
+            copy_response_btn,
             status_label,
             latency_label,
             size_label,
@@ -1726,6 +1751,38 @@ impl InspectorApp {
         };
 
         match event {
+            UiEvent::Clicked { widget_id } if *widget_id == ids.duplicate_btn => {
+                let index = ui
+                    .widget(ids.collection_list)
+                    .and_then(|w| w.selected_index);
+                if let Some(request) = self
+                    .collections
+                    .first()
+                    .and_then(|c| index.and_then(|i| c.requests.get(i)))
+                    .map(|r| r.request.clone())
+                {
+                    let col = &mut self.collections[0];
+                    let mut copy = request;
+                    copy.id = generate_id();
+                    copy.name.push_str(" (copy)");
+                    col.add_request(copy);
+                    ui.set_data_list_items(
+                        ids.collection_list,
+                        &col.requests
+                            .iter()
+                            .map(|r| r.name.clone())
+                            .collect::<Vec<_>>(),
+                    )?;
+                    self.persist_collections()?;
+                }
+            }
+            UiEvent::Clicked { widget_id } if *widget_id == ids.copy_response_btn => {
+                if let Some(response) = &self.last_response {
+                    ui.backend_mut().set_clipboard_text(&response.body_text)?;
+                    ui.set_text(ids.status_label, "Response body copied")?;
+                }
+            }
+
             UiEvent::Clicked { widget_id } if *widget_id == ids.send_btn => {
                 self.send_request(ui)?;
             }
@@ -2060,6 +2117,7 @@ impl InspectorApp {
         }
 
         self.collections[0].add_request(self.current_request.clone());
+        self.persist_collections()?;
         let names: Vec<String> = self.collections[0]
             .requests
             .iter()
@@ -2128,7 +2186,27 @@ impl InspectorApp {
                 ui.set_text(ids.status_label, "Status: Request removed")?;
             }
         }
+        self.persist_collections()?;
         Ok(())
+    }
+
+    fn persist_collections(&self) -> GuiResult<()> {
+        let Some(path) = &self.collections_path else {
+            return Ok(());
+        };
+        let body = serde_json::to_vec_pretty(&self.collections)
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+        std::fs::create_dir_all(path.parent().unwrap())
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+        let tmp = path.with_extension("json.tmp");
+        (|| -> std::io::Result<()> {
+            use std::io::Write;
+            let mut file = std::fs::File::create(&tmp)?;
+            file.write_all(&body)?;
+            file.sync_all()?;
+            std::fs::rename(&tmp, path)
+        })()
+        .map_err(|e| GuiError::Backend(format!("Could not persist collections: {e}")))
     }
 
     /// Exports all collections as a pretty formatted JSON string.

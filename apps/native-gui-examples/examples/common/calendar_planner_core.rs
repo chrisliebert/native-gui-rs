@@ -5,7 +5,7 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 pub const APP_DIR: &str = "native-gui/calendar-planner";
 pub const FILE_NAME: &str = "appointments.tsv";
 
@@ -13,6 +13,7 @@ pub const FILE_NAME: &str = "appointments.tsv";
 pub struct Appointment {
     pub id: u64,
     pub date: String,
+    pub time: String,
     pub title: String,
     pub notes: String,
 }
@@ -20,6 +21,8 @@ pub struct Appointment {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlannerError {
     InvalidDate,
+    InvalidTime,
+    InvalidIcs,
     EmptyTitle,
     UnknownAppointment(u64),
 }
@@ -27,6 +30,11 @@ pub enum PlannerError {
 impl std::fmt::Display for PlannerError {
     fn fmt(&self, output: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::InvalidTime => write!(output, "time must be HH:MM or empty (all day)"),
+            Self::InvalidIcs => write!(
+                output,
+                "unsupported or invalid ICS (local times only; no recurrence)"
+            ),
             Self::InvalidDate => write!(output, "date must use YYYY-MM-DD"),
             Self::EmptyTitle => write!(output, "appointment title is required"),
             Self::UnknownAppointment(id) => write!(output, "appointment {id} no longer exists"),
@@ -98,7 +106,13 @@ impl CalendarPlanner {
     pub fn visible_rows(&self) -> Vec<String> {
         self.visible()
             .into_iter()
-            .map(|item| item.title.clone())
+            .map(|item| {
+                if item.time.is_empty() {
+                    item.title.clone()
+                } else {
+                    format!("{} {}", item.time, item.title)
+                }
+            })
             .collect()
     }
 
@@ -123,6 +137,7 @@ impl CalendarPlanner {
         self.appointments.push(Appointment {
             id,
             date: self.selected_date.clone(),
+            time: String::new(),
             title: title.to_owned(),
             notes: notes.trim().to_owned(),
         });
@@ -162,6 +177,148 @@ impl CalendarPlanner {
         Ok(())
     }
 
+    pub fn upsert_timed(
+        &mut self,
+        title: &str,
+        notes: &str,
+        time: &str,
+    ) -> Result<(), PlannerError> {
+        validate_time(time)?;
+        let id = if let Some(id) = self.selected_id {
+            self.edit(id, title, notes)?;
+            id
+        } else {
+            self.add(title, notes)?
+        };
+        self.set_time(id, time)
+    }
+
+    /// Empty time is an all-day appointment, including migrated v1 rows.
+    pub fn set_time(&mut self, id: u64, time: &str) -> Result<(), PlannerError> {
+        validate_time(time)?;
+        self.appointments
+            .iter_mut()
+            .find(|a| a.id == id)
+            .ok_or(PlannerError::UnknownAppointment(id))?
+            .time = time.to_owned();
+        Ok(())
+    }
+
+    /// Small floating-local-time ICS subset; recurrence and timezone conversion are not supported.
+    pub fn export_ics(&self) -> String {
+        let mut lines = vec![
+            "BEGIN:VCALENDAR".to_owned(),
+            "VERSION:2.0".into(),
+            "PRODID:-//NativeGui//Planner//EN".into(),
+        ];
+        for a in &self.appointments {
+            lines.push("BEGIN:VEVENT".into());
+            lines.push(format!("UID:{}@native-gui-planner", a.id));
+            lines.push("DTSTAMP:20260101T000000Z".into());
+            lines.push(if a.time.is_empty() {
+                format!("DTSTART;VALUE=DATE:{}", a.date.replace('-', ""))
+            } else {
+                format!(
+                    "DTSTART:{}T{}00",
+                    a.date.replace('-', ""),
+                    a.time.replace(':', "")
+                )
+            });
+            lines.push(format!("SUMMARY:{}", ics_escape(&a.title)));
+            lines.push(format!("DESCRIPTION:{}", ics_escape(&a.notes)));
+            lines.push("END:VEVENT".into());
+        }
+        lines.push("END:VCALENDAR".into());
+        let mut output = String::new();
+        for line in lines {
+            let mut count = 0;
+            for ch in line.chars() {
+                if count + ch.len_utf8() > 75 {
+                    output.push_str("\r\n ");
+                    count = 1;
+                }
+                output.push(ch);
+                count += ch.len_utf8();
+            }
+            output.push_str("\r\n");
+        }
+        output
+    }
+
+    /// Parse completely before appending; malformed imports never partially mutate the planner.
+    pub fn import_ics(&mut self, input: &str) -> Result<usize, PlannerError> {
+        let input = input.replace("\r\n ", "").replace("\r\n\t", "");
+        let mut pending = Vec::new();
+        let mut current: Option<Appointment> = None;
+        if !input.lines().any(|l| l == "BEGIN:VCALENDAR")
+            || !input.lines().any(|l| l == "END:VCALENDAR")
+        {
+            return Err(PlannerError::InvalidIcs);
+        }
+        for line in input.lines() {
+            if line == "BEGIN:VEVENT" {
+                if current.is_some() {
+                    return Err(PlannerError::InvalidIcs);
+                }
+                current = Some(Appointment {
+                    id: 0,
+                    date: String::new(),
+                    time: String::new(),
+                    title: String::new(),
+                    notes: String::new(),
+                });
+            } else if line == "END:VEVENT" {
+                let a = current.take().ok_or(PlannerError::InvalidIcs)?;
+                validate_date(&a.date)?;
+                validate_time(&a.time)?;
+                if a.title.trim().is_empty() {
+                    return Err(PlannerError::EmptyTitle);
+                }
+                pending.push(a);
+            } else if let Some(a) = current.as_mut() {
+                let (key, value) = line.split_once(':').ok_or(PlannerError::InvalidIcs)?;
+                match key {
+                    "DTSTART;VALUE=DATE" | "DTSTART" => {
+                        let bytes = value.as_bytes();
+                        if !bytes
+                            .iter()
+                            .enumerate()
+                            .all(|(i, b)| b.is_ascii_digit() || (i == 8 && *b == b'T'))
+                            || !matches!(bytes.len(), 8 | 15)
+                        {
+                            return Err(PlannerError::InvalidIcs);
+                        }
+                        a.date = format!("{}-{}-{}", &value[..4], &value[4..6], &value[6..8]);
+                        if bytes.len() == 15
+                            && (&value[13..] != "00" || key == "DTSTART;VALUE=DATE")
+                        {
+                            return Err(PlannerError::InvalidIcs);
+                        }
+                        if bytes.len() == 15 {
+                            a.time = format!("{}:{}", &value[9..11], &value[11..13]);
+                        }
+                    }
+                    "SUMMARY" => a.title = ics_unescape(value),
+                    "DESCRIPTION" => a.notes = ics_unescape(value),
+                    "RRULE" | "RDATE" | "EXDATE" => return Err(PlannerError::InvalidIcs),
+                    key if key.starts_with("DTSTART") => return Err(PlannerError::InvalidIcs),
+                    _ => {}
+                }
+            }
+        }
+        if current.is_some() {
+            return Err(PlannerError::InvalidIcs);
+        }
+        let count = pending.len();
+        for mut a in pending {
+            a.id = self.next_id;
+            self.next_id += 1;
+            self.appointments.push(a);
+        }
+        self.message = format!("Imported {count} appointment(s)");
+        Ok(count)
+    }
+
     pub fn save_to(&mut self, path: &Path) -> io::Result<()> {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
@@ -169,11 +326,12 @@ impl CalendarPlanner {
         let mut body = format!("version\t{SCHEMA_VERSION}\n");
         for item in &self.appointments {
             body.push_str(&format!(
-                "{}\t{}\t{}\t{}\n",
+                "{}\t{}\t{}\t{}\t{}\n",
                 item.id,
                 item.date,
                 escape(&item.title),
-                escape(&item.notes)
+                escape(&item.notes),
+                item.time
             ));
         }
         let temporary = path.with_extension("tsv.tmp");
@@ -191,7 +349,8 @@ impl CalendarPlanner {
             Err(error) => return Err(error),
         };
         let mut lines = body.lines();
-        if lines.next() != Some("version\t1") {
+        let version = lines.next();
+        if !matches!(version, Some("version\t1" | "version\t2")) {
             return Err(io::Error::new(
                 ErrorKind::InvalidData,
                 "unsupported planner version",
@@ -199,8 +358,8 @@ impl CalendarPlanner {
         }
         let mut appointments = Vec::new();
         for line in lines {
-            let fields: Vec<_> = line.splitn(4, '\t').collect();
-            if fields.len() != 4 {
+            let fields: Vec<_> = line.split('\t').collect();
+            if fields.len() != if version == Some("version\t1") { 4 } else { 5 } {
                 return Err(io::Error::new(
                     ErrorKind::InvalidData,
                     "invalid appointment row",
@@ -216,7 +375,12 @@ impl CalendarPlanner {
                 date: fields[1].to_owned(),
                 title: unescape(fields[2]),
                 notes: unescape(fields[3]),
+                time: fields.get(4).unwrap_or(&"").to_string(),
             });
+        }
+        for a in &appointments {
+            validate_time(&a.time)
+                .map_err(|e| io::Error::new(ErrorKind::InvalidData, e.to_string()))?;
         }
         self.next_id = appointments.iter().map(|item| item.id).max().unwrap_or(0) + 1;
         self.saved = appointments.clone();
@@ -227,6 +391,43 @@ impl CalendarPlanner {
     }
 }
 
+fn validate_time(value: &str) -> Result<(), PlannerError> {
+    if value.is_empty() {
+        return Ok(());
+    }
+    let b = value.as_bytes();
+    if b.len() == 5
+        && b[2] == b':'
+        && [0, 1, 3, 4].iter().all(|i| b[*i].is_ascii_digit())
+        && value[..2].parse::<u8>().unwrap() < 24
+        && value[3..].parse::<u8>().unwrap() < 60
+    {
+        Ok(())
+    } else {
+        Err(PlannerError::InvalidTime)
+    }
+}
+fn ics_escape(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('\r', "")
+        .replace('\n', "\\n")
+        .replace(',', "\\,")
+        .replace(';', "\\;")
+}
+fn ics_unescape(s: &str) -> String {
+    let mut out = String::new();
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            if let Some(c) = chars.next() {
+                out.push(if c == 'n' || c == 'N' { '\n' } else { c });
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
 fn validate_date(value: &str) -> Result<(), PlannerError> {
     let bytes = value.as_bytes();
     if bytes.len() == 10
@@ -237,7 +438,30 @@ fn validate_date(value: &str) -> Result<(), PlannerError> {
             .enumerate()
             .all(|(index, byte)| index == 4 || index == 7 || byte.is_ascii_digit())
     {
-        Ok(())
+        let year = value[..4].parse::<u32>().unwrap();
+        let month = value[5..7].parse::<usize>().unwrap();
+        let day = value[8..].parse::<u32>().unwrap();
+        let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+        let days = [
+            0,
+            31,
+            if leap { 29 } else { 28 },
+            31,
+            30,
+            31,
+            30,
+            31,
+            31,
+            30,
+            31,
+            30,
+            31,
+        ];
+        if year > 0 && (1..=12).contains(&month) && day > 0 && day <= days[month] {
+            Ok(())
+        } else {
+            Err(PlannerError::InvalidDate)
+        }
     } else {
         Err(PlannerError::InvalidDate)
     }
@@ -249,10 +473,25 @@ fn escape(value: &str) -> String {
         .replace('\n', "\\n")
 }
 fn unescape(value: &str) -> String {
-    value
-        .replace("\\n", "\n")
-        .replace("\\t", "\t")
-        .replace("\\\\", "\\")
+    let mut chars = value.chars();
+    let mut output = String::new();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('n') => output.push('\n'),
+                Some('t') => output.push('\t'),
+                Some('\\') => output.push('\\'),
+                Some(c) => {
+                    output.push('\\');
+                    output.push(c);
+                }
+                None => output.push('\\'),
+            }
+        } else {
+            output.push(c);
+        }
+    }
+    output
 }
 
 #[cfg(test)]
@@ -316,5 +555,42 @@ mod tests {
             "no temp file survives a successful save"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    #[test]
+    fn timed_ics_roundtrip_and_recurrence_refusal() {
+        let mut source = CalendarPlanner::default();
+        source.upsert_timed("Review, specs; rust", "line one\nline two \\n", "14:30").unwrap();
+        let mut target = CalendarPlanner::default();
+        assert_eq!(target.import_ics(&source.export_ics()).unwrap(), 1);
+        assert_eq!(target.appointments()[0].time, "14:30");
+        assert_eq!(target.appointments()[0].notes, source.appointments()[0].notes);
+        let count = target.appointments().len();
+        assert!(target.import_ics(&source.export_ics().replace("END:VEVENT", "RRULE:FREQ=DAILY\r\nEND:VEVENT")).is_err());
+        assert_eq!(target.appointments().len(), count);
+        assert!(source.upsert_timed("bad", "", "25:10").is_err());
+        assert_eq!(source.appointments()[0].time, "14:30");
+        assert!(source.set_selected_date("2026-02-30").is_err());
+    }
+    #[test]
+    fn migrate_v1_to_all_day_without_losing_escapes() {
+        let root = std::env::temp_dir().join(format!("suite-calendar-migration-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("appointments.tsv");
+        fs::write(&path, "version\t1\n42\t2026-09-15\tReview\tfirst\\nsecond\\\\n\n").unwrap();
+        let mut planner = CalendarPlanner::default();
+        planner.load_from(&path).unwrap();
+        assert_eq!(planner.appointments()[0].id, 42);
+        assert_eq!(planner.appointments()[0].notes, "first\nsecond\\n");
+        assert!(planner.appointments()[0].time.is_empty());
+        planner.save_to(&path).unwrap();
+        let saved = planner.appointments().to_vec();
+        planner.load_from(&path).unwrap();
+        assert_eq!(planner.appointments(), saved);
+        fs::remove_dir_all(root).unwrap();
     }
 }
