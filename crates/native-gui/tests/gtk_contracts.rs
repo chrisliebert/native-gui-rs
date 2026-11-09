@@ -398,11 +398,22 @@ fn gtk_native_contract_invariants() {
             vec![
                 "Ship native menu implementation".to_owned(),
                 "Mina".to_owned(),
+                "Kai".to_owned(),
+                "In progress".to_owned(),
+                "High".to_owned(),
             ],
-            vec!["Review".to_owned(), "Kai".to_owned()],
+            vec![
+                "Review".to_owned(),
+                "Kai".to_owned(),
+                "Mina".to_owned(),
+                "Ready".to_owned(),
+                "Medium".to_owned(),
+            ],
         ],
     )
     .expect("install data grid rows");
+    ui.set_data_grid_selection(grid, &[(0, 0), (0, 1), (0, 2), (0, 3), (0, 4)])
+        .expect("install 5-column selection on data grid");
     assert!(
         matches!(
             ui.set_data_grid_col_width(grid, 0, 180),

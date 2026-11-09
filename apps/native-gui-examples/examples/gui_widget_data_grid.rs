@@ -164,7 +164,7 @@ fn main() {
     // an honest degrade, not a failure - so keep the uniform grid usable and
     // surface the degrade in the status line (B-437 pattern).
     let mut metrics_note: Option<&str> = None;
-    for (col, width) in [(0, 90), (1, 320), (2, 130), (3, 130)] {
+    for (col, width) in [(0, 90), (1, 320), (2, 130), (3, 130), (4, 110)] {
         match ui.set_data_grid_col_width(grid, col, width) {
             Ok(()) => {}
             Err(GuiError::UnsupportedCapability(_)) => {
@@ -230,12 +230,9 @@ fn main() {
                 table.select(index.saturating_sub(1));
                 let _ = ui.set_text(status, &status_line(&table, metrics_note));
 
-                // Highlight the selected row
-                let mut selection = Vec::new();
-                for c in 0..4 {
-                    // 4 columns in TaskTable
-                    selection.push((index, c));
-                }
+                // Highlight the selected row across all columns
+                let col_count = table.rows().first().map(|r| r.len()).unwrap_or(5);
+                let selection: Vec<(usize, usize)> = (0..col_count).map(|c| (index, c)).collect();
                 let _ = ui.set_data_grid_selection(grid, &selection);
             }
             UiEvent::GridCellClicked {
@@ -246,11 +243,9 @@ fn main() {
                 table.select(row.saturating_sub(1));
                 let _ = ui.set_text(status, &status_line(&table, metrics_note));
 
-                // Highlight the selected row
-                let mut selection = Vec::new();
-                for c in 0..4 {
-                    selection.push((row, c));
-                }
+                // Highlight the selected row across all columns
+                let col_count = table.rows().first().map(|r| r.len()).unwrap_or(5);
+                let selection: Vec<(usize, usize)> = (0..col_count).map(|c| (row, c)).collect();
                 let _ = ui.set_data_grid_selection(grid, &selection);
             }
             UiEvent::Activated {

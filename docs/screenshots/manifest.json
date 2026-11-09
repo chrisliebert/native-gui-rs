@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-09T07:23:47.639828+00:00",
+  "last_updated": "2026-11-09T07:34:48.932059+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1713,7 +1713,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_widget_data_grid.png",
-          "size_bytes": 32314
+          "size_bytes": 40622
         },
         "web": {
           "status": "captured",
