@@ -91,6 +91,11 @@
       "status": "captured"
     },
     {
+      "feature": "gui_widget_multi_select",
+      "screenshot": "screenshots/linux/widgets/gui_widget_multi_select.png",
+      "status": "captured"
+    },
+    {
       "feature": "gui_widget_progress_bar",
       "screenshot": "screenshots/linux/widgets/gui_widget_progress_bar.png",
       "status": "captured"
