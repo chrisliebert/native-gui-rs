@@ -356,13 +356,15 @@ impl Rgba8Image {
                         .copy_from_slice(&src_pixels[src_idx..src_idx + 4]);
                 } else {
                     let inv_a = 255 - sa;
+                    let da = u32::from(self.pixels[dst_idx + 3]);
+                    let alpha_numerator = sa * 255 + da * inv_a;
                     for c in 0..3 {
                         let sc = u32::from(src_pixels[src_idx + c]);
                         let dc = u32::from(self.pixels[dst_idx + c]);
-                        self.pixels[dst_idx + c] = ((sc * sa + dc * inv_a) / 255) as u8;
+                        self.pixels[dst_idx + c] =
+                            ((sc * sa * 255 + dc * da * inv_a) / alpha_numerator) as u8;
                     }
-                    let da = u32::from(self.pixels[dst_idx + 3]);
-                    self.pixels[dst_idx + 3] = (sa + (da * inv_a) / 255) as u8;
+                    self.pixels[dst_idx + 3] = (alpha_numerator / 255) as u8;
                 }
             }
         }
@@ -1343,9 +1345,43 @@ impl PixelPatch {
     }
 }
 
+fn rasterize_oriented(text: &str, typography: &TextTypography, turns: u8) -> (u32, u32, Vec<u8>) {
+    let (w, h, p) = rasterize_text(text, typography);
+    if turns.is_multiple_of(4) || w == 0 || h == 0 {
+        return (w, h, p);
+    }
+    let raw = image::RgbaImage::from_raw(w, h, p).unwrap();
+    let rotated = match turns % 4 {
+        1 => image::imageops::rotate90(&raw),
+        2 => image::imageops::rotate180(&raw),
+        _ => image::imageops::rotate270(&raw),
+    };
+    (rotated.width(), rotated.height(), rotated.into_raw())
+}
+
+/// Editable source retained independently of the raster canvas. Image files flatten it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextObject {
+    pub quarter_turns: u8,
+    pub origin: (i32, i32),
+    pub text: String,
+    pub typography: TextTypography,
+}
+impl TextObject {
+    pub fn bounds(&self) -> SelectionRect {
+        let (mut w, mut h) = measure_text_bounds(&self.text, &self.typography);
+        if self.quarter_turns % 2 == 1 {
+            std::mem::swap(&mut w, &mut h);
+        }
+        SelectionRect::new(self.origin.0, self.origin.1, w.max(1), h.max(1))
+    }
+}
+
 /// One undoable canvas dimension and full-buffer change patch (e.g. crop or canvas resize).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DimensionPatch {
+    pub before_text: Vec<TextObject>,
+    pub after_text: Vec<TextObject>,
     pub before_width: u32,
     pub before_height: u32,
     pub before_pixels: Vec<u8>,
@@ -1356,7 +1392,14 @@ pub struct DimensionPatch {
 
 impl DimensionPatch {
     fn bytes(&self) -> usize {
-        self.before_pixels.len() + self.after_pixels.len()
+        self.before_pixels.len()
+            + self.after_pixels.len()
+            + self
+                .before_text
+                .iter()
+                .chain(&self.after_text)
+                .map(|t| t.text.len() + t.typography.font_family.len() + 64)
+                .sum::<usize>()
     }
 
     fn rect(&self) -> DirtyRect {
@@ -1376,6 +1419,12 @@ pub enum HistoryPatch {
     Pixel(PixelPatch),
     /// Dimension change with full buffer transition (e.g. crop).
     Dimension(DimensionPatch),
+    /// Source-only changes avoid copying a potentially large raster canvas.
+    Text {
+        before: Vec<TextObject>,
+        after: Vec<TextObject>,
+        rect: DirtyRect,
+    },
 }
 
 impl HistoryPatch {
@@ -1383,6 +1432,11 @@ impl HistoryPatch {
         match self {
             HistoryPatch::Pixel(p) => p.bytes(),
             HistoryPatch::Dimension(d) => d.bytes(),
+            HistoryPatch::Text { before, after, .. } => before
+                .iter()
+                .chain(after)
+                .map(|t| t.text.len() + t.typography.font_family.len() + 64)
+                .sum(),
         }
     }
 }
@@ -1427,15 +1481,20 @@ impl History {
         }
     }
 
-    fn undo(&mut self, image: &mut Rgba8Image) -> Option<DirtyRect> {
+    fn undo(&mut self, image: &mut Rgba8Image, texts: &mut Vec<TextObject>) -> Option<DirtyRect> {
         let patch = self.undo.pop()?;
         self.bytes -= patch.bytes();
         let rect = match &patch {
+            HistoryPatch::Text { before, rect, .. } => {
+                *texts = before.clone();
+                *rect
+            }
             HistoryPatch::Pixel(p) => {
                 write_rect(image, p.x, p.y, p.width, p.height, &p.before);
                 p.rect()
             }
             HistoryPatch::Dimension(d) => {
+                *texts = d.before_text.clone();
                 let _ =
                     image.replace_with(d.before_width, d.before_height, d.before_pixels.clone());
                 DirtyRect {
@@ -1450,15 +1509,20 @@ impl History {
         Some(rect)
     }
 
-    fn redo(&mut self, image: &mut Rgba8Image) -> Option<DirtyRect> {
+    fn redo(&mut self, image: &mut Rgba8Image, texts: &mut Vec<TextObject>) -> Option<DirtyRect> {
         let patch = self.redo.pop()?;
         self.bytes += patch.bytes();
         let rect = match &patch {
+            HistoryPatch::Text { after, rect, .. } => {
+                *texts = after.clone();
+                *rect
+            }
             HistoryPatch::Pixel(p) => {
                 write_rect(image, p.x, p.y, p.width, p.height, &p.after);
                 p.rect()
             }
             HistoryPatch::Dimension(d) => {
+                *texts = d.after_text.clone();
                 let _ = image.replace_with(d.after_width, d.after_height, d.after_pixels.clone());
                 DirtyRect {
                     x: 0,
@@ -1487,6 +1551,11 @@ pub struct PaintDocument {
     path: Option<PathBuf>,
     selection: SelectionState,
     text_insertion: TextInsertionState,
+    texts: Vec<TextObject>,
+    selected_text: Option<usize>,
+    editing_text: Option<usize>,
+    pub current_typography: TextTypography,
+    text_drag_before: Option<Vec<TextObject>>,
 }
 
 impl PaintDocument {
@@ -1513,6 +1582,11 @@ impl PaintDocument {
             path: None,
             selection: SelectionState::None,
             text_insertion: TextInsertionState::Inactive,
+            texts: Vec::new(),
+            selected_text: None,
+            editing_text: None,
+            current_typography: TextTypography::default(),
+            text_drag_before: None,
         })
     }
 
@@ -1531,7 +1605,322 @@ impl PaintDocument {
             path: Some(path.to_path_buf()),
             selection: SelectionState::None,
             text_insertion: TextInsertionState::Inactive,
+            texts: Vec::new(),
+            selected_text: None,
+            editing_text: None,
+            current_typography: TextTypography::default(),
+            text_drag_before: None,
         })
+    }
+
+    /// Creates a transparent canvas; the default white constructor is retained.
+    pub fn new_transparent(width: u32, height: u32) -> Result<Self, PaintError> {
+        let mut doc = Self::new(width, height)?;
+        doc.image = Rgba8Image::new_filled(width, height, TRANSPARENT)?;
+        Ok(doc)
+    }
+    /// Clears pixels and live objects to transparency as one undoable operation.
+    pub fn clear_transparent(&mut self) -> Result<(), PaintError> {
+        self.text_insertion = TextInsertionState::Inactive;
+        self.editing_text = None;
+        self.selected_text = None;
+        let before = std::mem::take(&mut self.texts);
+        let image = Rgba8Image::new_filled(self.width(), self.height(), TRANSPARENT)?;
+        self.replace_undoable(image, before);
+        Ok(())
+    }
+    pub fn text_objects(&self) -> &[TextObject] {
+        &self.texts
+    }
+    pub fn selected_text(&self) -> Option<&TextObject> {
+        self.selected_text.and_then(|i| self.texts.get(i))
+    }
+    pub fn select_text_at(&mut self, x: i32, y: i32) -> bool {
+        self.selected_text = self.texts.iter().rposition(|t| t.bounds().contains(x, y));
+        if self.selected_text.is_some() {
+            if self.selection.is_floating() {
+                let _ = self.commit_floating_selection();
+            }
+            self.selection = SelectionState::None;
+        }
+        self.selected_text.is_some()
+    }
+    fn record_text_change(&mut self, before: Vec<TextObject>) {
+        let patch = HistoryPatch::Text {
+            before,
+            after: self.texts.clone(),
+            rect: DirtyRect {
+                x: 0,
+                y: 0,
+                width: self.width(),
+                height: self.height(),
+            },
+        };
+        self.history.bytes += patch.bytes();
+        self.history.redo.clear();
+        self.history.undo.push(patch);
+        self.history.evict();
+        self.dirty = true;
+    }
+    pub fn move_selected_text(&mut self, dx: i32, dy: i32) -> bool {
+        let Some(i) = self.selected_text else {
+            return false;
+        };
+        if dx == 0 && dy == 0 {
+            return false;
+        }
+        let before = self.texts.clone();
+        self.texts[i].origin.0 += dx;
+        self.texts[i].origin.1 += dy;
+        self.record_text_change(before);
+        true
+    }
+    pub fn begin_text_drag(&mut self) {
+        self.text_drag_before = Some(self.texts.clone());
+    }
+    pub fn preview_text_drag(&mut self, dx: i32, dy: i32) {
+        if let Some(i) = self.selected_text {
+            self.texts[i].origin.0 += dx;
+            self.texts[i].origin.1 += dy;
+        }
+    }
+    pub fn finish_text_drag(&mut self) {
+        if let Some(before) = self.text_drag_before.take() {
+            if before != self.texts {
+                self.record_text_change(before);
+            }
+        }
+    }
+    pub fn delete_selected_text(&mut self) -> bool {
+        let Some(i) = self.selected_text.take() else {
+            return false;
+        };
+        let before = self.texts.clone();
+        self.texts.remove(i);
+        self.record_text_change(before);
+        true
+    }
+    pub fn edit_selected_text(&mut self) -> bool {
+        let Some(i) = self.selected_text else {
+            return false;
+        };
+        let t = self.texts[i].clone();
+        let _ = self.begin_text_insertion(t.origin.0, t.origin.1, t.typography);
+        self.insert_text_str(&t.text);
+        self.editing_text = Some(i);
+        true
+    }
+    /// Typography for the active editor, selected source object, or next insertion.
+    pub fn current_text_typography(&self) -> &TextTypography {
+        if self.text_insertion.is_active() {
+            return self.text_insertion.typography().unwrap();
+        }
+        self.selected_text()
+            .map(|t| &t.typography)
+            .unwrap_or(&self.current_typography)
+    }
+    pub fn text_edit_bounds(&self) -> Option<SelectionRect> {
+        if !self.text_insertion.is_active() {
+            return None;
+        }
+        let mut rect = self.text_insertion.bounding_box()?;
+        if self
+            .editing_text
+            .and_then(|i| self.texts.get(i))
+            .is_some_and(|t| t.quarter_turns % 2 == 1)
+        {
+            std::mem::swap(&mut rect.width, &mut rect.height);
+        }
+        Some(rect)
+    }
+    pub fn apply_font(&mut self, font: &native_gui::FontDescriptor) {
+        let mut typo = self.current_text_typography().clone();
+        typo.font_family = font.family.clone();
+        typo.font_size = (font.size_pt.round() as u32).clamp(1, 256);
+        typo.bold = matches!(
+            font.weight,
+            native_gui::FontWeight::Bold | native_gui::FontWeight::Semibold
+        );
+        typo.italic = font.italic;
+        self.current_typography = typo.clone();
+        if self.text_insertion.is_active() {
+            self.set_text_typography(typo);
+        } else if let Some(i) = self.selected_text {
+            let before = self.texts.clone();
+            self.texts[i].typography = typo;
+            self.record_text_change(before);
+        }
+    }
+    /// Composites for display and image export; editable source is never flattened in-session.
+    pub fn composited_image(&self) -> Rgba8Image {
+        let mut image = self.image.clone();
+        if let SelectionState::Floating {
+            current_rect,
+            pixels,
+            ..
+        } = &self.selection
+        {
+            // Match commit's replacement blit (not source-over, which changes alpha).
+            image.blit_pixels(
+                pixels,
+                current_rect.width,
+                current_rect.height,
+                current_rect.x,
+                current_rect.y,
+            );
+        }
+        for (i, t) in self.texts.iter().enumerate() {
+            if self.editing_text == Some(i) {
+                continue;
+            }
+            let (w, h, p) = rasterize_oriented(&t.text, &t.typography, t.quarter_turns);
+            image.blend_pixels(&p, w, h, t.origin.0, t.origin.1);
+        }
+        if let TextInsertionState::Active {
+            origin,
+            buffer,
+            typography,
+            ..
+        } = &self.text_insertion
+        {
+            let orientation = self
+                .editing_text
+                .and_then(|i| self.texts.get(i))
+                .map(|t| t.quarter_turns)
+                .unwrap_or(0);
+            let (w, h, p) = rasterize_oriented(buffer, typography, orientation);
+            image.blend_pixels(&p, w, h, origin.0, origin.1);
+        }
+        image
+    }
+    /// Writes a flattened copy without changing the current path or dirty flag.
+    /// PNG/JPEG do not recover text objects on reopening.
+    pub fn export(&self, path: &Path) -> Result<(), PaintError> {
+        match path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("png")
+            .to_ascii_lowercase()
+            .as_str()
+        {
+            "jpg" | "jpeg" => self.composited_image().save_jpeg(path, 90),
+            "png" => self.composited_image().save_png(path),
+            "gif" | "bmp" | "webp" => {
+                let image = self.composited_image();
+                let raw =
+                    image::RgbaImage::from_raw(image.width(), image.height(), image.pixels.clone())
+                        .unwrap();
+                raw.save(path)
+                    .map_err(|e| PaintError::Encode(e.to_string()))
+            }
+            _ => Err(PaintError::Encode(
+                "Use .png, .jpg, .gif, .bmp or .webp".into(),
+            )),
+        }
+    }
+    fn replace_undoable(&mut self, image: Rgba8Image, before_text: Vec<TextObject>) {
+        self.history.push_dimension(DimensionPatch {
+            before_text,
+            after_text: self.texts.clone(),
+            before_width: self.width(),
+            before_height: self.height(),
+            before_pixels: self.image.pixels.clone(),
+            after_width: image.width(),
+            after_height: image.height(),
+            after_pixels: image.pixels.clone(),
+        });
+        self.image = image;
+        self.selection = SelectionState::None;
+        self.dirty = true;
+    }
+    /// Scales pixels and live text origins. Both dimensions are capped at 8192.
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), PaintError> {
+        if width == 0 || height == 0 {
+            return Err(PaintError::InvalidDimensions { width, height });
+        }
+        if width > 8192 || height > 8192 {
+            return Err(PaintError::TooLarge { width, height });
+        }
+        self.commit_text_insertion()?;
+        if self.selection.is_floating() {
+            self.commit_floating_selection()?;
+        }
+        let raw =
+            image::RgbaImage::from_raw(self.width(), self.height(), self.image.pixels.clone())
+                .unwrap();
+        let scaled =
+            image::imageops::resize(&raw, width, height, image::imageops::FilterType::Triangle);
+        let before = self.texts.clone();
+        let (old_w, old_h) = (self.width(), self.height());
+        for t in &mut self.texts {
+            t.origin.0 = (t.origin.0 as f64 * width as f64 / old_w as f64).round() as i32;
+            t.origin.1 = (t.origin.1 as f64 * height as f64 / old_h as f64).round() as i32;
+        }
+        self.replace_undoable(
+            Rgba8Image::from_pixels(width, height, scaled.into_raw())?,
+            before,
+        );
+        Ok(())
+    }
+    /// Rotates the active pixel selection, or the canvas; quarter turns clockwise.
+    /// Live text rotates with the canvas while retaining its editable source.
+    pub fn rotate(&mut self, turns: u8) -> Result<(), PaintError> {
+        self.commit_text_insertion()?;
+        if self.selection.is_floating() {
+            self.commit_floating_selection()?;
+        }
+        let rect = self.selection.rect();
+        let src = if let Some(r) = rect {
+            self.image.sub_image(r)?
+        } else {
+            self.image.clone()
+        };
+        let raw =
+            image::RgbaImage::from_raw(src.width(), src.height(), src.pixels.clone()).unwrap();
+        let rotated = match turns % 4 {
+            1 => image::imageops::rotate90(&raw),
+            2 => image::imageops::rotate180(&raw),
+            3 => image::imageops::rotate270(&raw),
+            _ => return Ok(()),
+        };
+        let out = Rgba8Image::from_pixels(rotated.width(), rotated.height(), rotated.into_raw())?;
+        let before = self.texts.clone();
+        if let Some(r) = rect {
+            let mut image = self.image.clone();
+            for y in r.y..r.bottom() {
+                for x in r.x..r.right() {
+                    image.set_pixel(x, y, TRANSPARENT);
+                }
+            }
+            image.blit_pixels(out.pixels(), out.width(), out.height(), r.x, r.y);
+            self.replace_undoable(image, before);
+        } else {
+            let (w, h) = (self.width() as i32, self.height() as i32);
+            for t in &mut self.texts {
+                let (x, y) = t.origin;
+                let b = t.bounds();
+                t.origin = match turns % 4 {
+                    1 => (h - y - b.height as i32, x),
+                    2 => (w - x - b.width as i32, h - y - b.height as i32),
+                    _ => (y, w - x - b.width as i32),
+                };
+                t.quarter_turns = (t.quarter_turns + turns) % 4;
+            }
+            self.replace_undoable(out, before);
+        }
+        Ok(())
+    }
+    /// Stamps pixels at the selection origin, or (0,0), preserving the document path.
+    pub fn import_image(&mut self, source: &Rgba8Image) -> Result<(), PaintError> {
+        self.commit_text_insertion()?;
+        if self.selection.is_floating() {
+            self.commit_floating_selection()?;
+        }
+        let (x, y) = self.selection.rect().map(|r| (r.x, r.y)).unwrap_or((0, 0));
+        let mut image = self.image.clone();
+        image.blend_pixels(source.pixels(), source.width(), source.height(), x, y);
+        self.replace_undoable(image, self.texts.clone());
+        Ok(())
     }
 
     /// Image width in pixels.
@@ -1557,11 +1946,16 @@ impl PaintDocument {
     /// Whether there are unsaved changes.
     pub fn dirty(&self) -> bool {
         self.dirty
+            || (self.text_insertion.is_active()
+                && self.text_insertion.buffer().is_some_and(|s| !s.is_empty()))
     }
 
     /// Reads a pixel for tests and inspectors.
     pub fn pixel(&self, x: i32, y: i32) -> Option<Rgba> {
-        self.image.pixel(x, y)
+        if self.texts.is_empty() {
+            return self.image.pixel(x, y);
+        }
+        self.composited_image().pixel(x, y)
     }
 
     /// Active tool.
@@ -1637,7 +2031,11 @@ impl PaintDocument {
 
     /// Saves as PNG, marking the document clean and remembering the path.
     pub fn save_png(&mut self, path: &Path) -> Result<(), PaintError> {
-        self.image.save_png(path)?;
+        self.commit_text_insertion()?;
+        if self.selection.is_floating() {
+            self.commit_floating_selection()?;
+        }
+        self.composited_image().save_png(path)?;
         self.path = Some(path.to_path_buf());
         self.dirty = false;
         Ok(())
@@ -1645,7 +2043,11 @@ impl PaintDocument {
 
     /// Saves as JPEG (alpha flattened onto white).
     pub fn save_jpeg(&mut self, path: &Path, quality: u8) -> Result<(), PaintError> {
-        self.image.save_jpeg(path, quality)?;
+        self.commit_text_insertion()?;
+        if self.selection.is_floating() {
+            self.commit_floating_selection()?;
+        }
+        self.composited_image().save_jpeg(path, quality)?;
         self.path = Some(path.to_path_buf());
         self.dirty = false;
         Ok(())
@@ -1690,7 +2092,7 @@ impl PaintDocument {
                     }
                 }
                 let _ = self.commit_text_insertion();
-                let typo = TextTypography::default().with_color(self.primary);
+                let typo = self.current_typography.clone().with_color(self.primary);
                 let _ = self.begin_text_insertion(x, y, typo);
                 self.stroke = Some(Stroke::new(PaintTool::Text, (x, y)));
                 StrokeOutcome::Started
@@ -1819,7 +2221,10 @@ impl PaintDocument {
 
     /// Undoes the most recent operation.
     pub fn undo(&mut self) -> Option<DirtyRect> {
-        let rect = self.history.undo(&mut self.image);
+        self.selected_text = None;
+        self.editing_text = None;
+        self.text_insertion = TextInsertionState::Inactive;
+        let rect = self.history.undo(&mut self.image, &mut self.texts);
         if rect.is_some() {
             self.dirty = true;
         }
@@ -1828,7 +2233,10 @@ impl PaintDocument {
 
     /// Redoes the most recently undone operation.
     pub fn redo(&mut self) -> Option<DirtyRect> {
-        let rect = self.history.redo(&mut self.image);
+        self.selected_text = None;
+        self.editing_text = None;
+        self.text_insertion = TextInsertionState::Inactive;
+        let rect = self.history.redo(&mut self.image, &mut self.texts);
         if rect.is_some() {
             self.dirty = true;
         }
@@ -1838,6 +2246,21 @@ impl PaintDocument {
     /// Clears the canvas to white as one undoable operation; `None` when the
     /// canvas is already white.
     pub fn clear(&mut self) -> Option<DirtyRect> {
+        if !self.texts.is_empty() || self.text_insertion.is_active() {
+            self.text_insertion = TextInsertionState::Inactive;
+            self.editing_text = None;
+            self.selected_text = None;
+            let before = std::mem::take(&mut self.texts);
+            let image = Rgba8Image::new_filled(self.width(), self.height(), WHITE).ok()?;
+            self.replace_undoable(image, before);
+            return Some(DirtyRect {
+                x: 0,
+                y: 0,
+                width: self.width(),
+                height: self.height(),
+            });
+        }
+
         if self
             .image
             .pixels()
@@ -2216,7 +2639,14 @@ impl PaintDocument {
         self.image
             .replace_with(new_width, new_height, after_pixels.clone())?;
 
+        let before_text = self.texts.clone();
+        for text in &mut self.texts {
+            text.origin.0 -= clamped.x;
+            text.origin.1 -= clamped.y;
+        }
         self.history.push_dimension(DimensionPatch {
+            before_text,
+            after_text: self.texts.clone(),
             before_width,
             before_height,
             before_pixels,
@@ -2479,10 +2909,7 @@ impl PaintDocument {
         }
     }
 
-    /// Commits the active floating text insertion session, rasterizing its glyphs
-    /// and alpha-blending the result into the canvas image buffer.
-    ///
-    /// An undoable [`PixelPatch`] is pushed into history for the affected damage rectangle.
+    /// Commits editable source as a live object. Rasterization is display/export only.
     pub fn commit_text_insertion(&mut self) -> Result<Option<DirtyRect>, PaintError> {
         let (origin, buffer, typography, _bounding_box) =
             match std::mem::replace(&mut self.text_insertion, TextInsertionState::Inactive) {
@@ -2497,62 +2924,43 @@ impl PaintDocument {
             };
 
         if buffer.trim().is_empty() {
+            if self.editing_text.take().is_some() {
+                self.delete_selected_text();
+            }
             return Ok(None);
         }
 
-        let (w, h, raster_pixels) = rasterize_text(&buffer, &typography);
-        let dest_rect = SelectionRect::new(origin.0, origin.1, w, h);
-        let Some(clamped) = dest_rect.clamp_to(self.image.width(), self.image.height()) else {
-            return Ok(None);
+        let object = TextObject {
+            quarter_turns: self
+                .editing_text
+                .and_then(|i| self.texts.get(i))
+                .map(|t| t.quarter_turns)
+                .unwrap_or(0),
+            origin,
+            text: buffer.clone(),
+            typography: typography.clone(),
         };
-
-        let cw = clamped.width as usize;
-        let ch = clamped.height as usize;
-        let stride = self.image.width() as usize;
-
-        // Capture 'before' pixels
-        let mut before = Vec::with_capacity(cw * ch * 4);
-        for row in 0..ch {
-            let y = clamped.y as usize + row;
-            let start = (y * stride + clamped.x as usize) * 4;
-            let end = start + cw * 4;
-            before.extend_from_slice(&self.image.pixels[start..end]);
+        let dest_rect = object.bounds();
+        let before = self.texts.clone();
+        if let Some(index) = self.editing_text.take() {
+            self.texts[index] = object;
+            self.selected_text = Some(index);
+        } else {
+            self.texts.push(object);
+            self.selected_text = Some(self.texts.len() - 1);
         }
-
-        // Alpha-blend rasterized text into canvas
-        self.image
-            .blend_pixels(&raster_pixels, w, h, origin.0, origin.1);
-
-        // Capture 'after' pixels
-        let mut after = Vec::with_capacity(cw * ch * 4);
-        for row in 0..ch {
-            let y = clamped.y as usize + row;
-            let start = (y * stride + clamped.x as usize) * 4;
-            let end = start + cw * 4;
-            after.extend_from_slice(&self.image.pixels[start..end]);
-        }
-
-        self.history.push_pixel(PixelPatch {
-            x: clamped.x as u32,
-            y: clamped.y as u32,
-            width: clamped.width,
-            height: clamped.height,
-            before,
-            after,
-        });
-
-        self.dirty = true;
+        self.record_text_change(before);
         self.text_insertion = TextInsertionState::Committed {
             rect: dest_rect,
             text: buffer,
             typography,
         };
-
-        Ok(clamped.to_dirty_rect())
+        Ok(dest_rect.to_dirty_rect())
     }
 
     /// Cancels any active text insertion session without mutating the canvas pixels.
     pub fn cancel_text_insertion(&mut self) -> Option<DirtyRect> {
+        self.editing_text = None;
         match std::mem::replace(&mut self.text_insertion, TextInsertionState::Inactive) {
             TextInsertionState::Active { bounding_box, .. } => bounding_box.to_dirty_rect(),
             _ => None,
@@ -4008,5 +4416,65 @@ mod tests {
         // end_stroke returns damage rect
         let dirty = doc.end_stroke();
         assert!(dirty.is_some());
+    }
+}
+
+#[cfg(test)]
+mod floating_composite_regression {
+    use super::*;
+    #[test]
+    fn composite_matches_commit_without_mutation() {
+        let mut doc = PaintDocument::new_transparent(4, 4).unwrap();
+        doc.selection = SelectionState::Floating {
+            original_rect: SelectionRect {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
+            },
+            current_rect: SelectionRect {
+                x: 2,
+                y: 1,
+                width: 1,
+                height: 1,
+            },
+            pixels: vec![12, 34, 56, 78],
+        };
+        let composite = doc.composited_image();
+        assert_eq!(composite.pixel(2, 1), Some([12, 34, 56, 78]));
+        assert_eq!(doc.image.pixel(2, 1), Some([0, 0, 0, 0]));
+        assert!(matches!(doc.selection, SelectionState::Floating { .. }));
+        doc.commit_floating_selection().unwrap();
+        assert_eq!(doc.image.pixels, composite.pixels);
+    }
+    #[test]
+    fn lifted_moved_selection_is_exported_without_committing() {
+        let mut doc = PaintDocument::new(4, 4).unwrap();
+        doc.image.blit_pixels(&[12, 34, 56, 78], 1, 1, 0, 0);
+        doc.set_selection(SelectionState::Selected {
+            rect: SelectionRect {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
+            },
+        });
+        doc.lift_selection().unwrap();
+        doc.move_floating_selection(2, 1);
+        let pixels = doc.image.pixels.clone();
+        let history = doc.undo_depth();
+        let dirty = doc.dirty();
+        let path_before = doc.path().map(Path::to_path_buf);
+        let path = std::env::temp_dir().join(format!("floating-export-{}.png", std::process::id()));
+        doc.export(&path).unwrap();
+        let exported = PaintDocument::open(&path).unwrap();
+        assert_eq!(exported.image.pixel(2, 1), Some([12, 34, 56, 78]));
+        assert_eq!(exported.image.pixel(0, 0), Some(WHITE));
+        assert_eq!(doc.image.pixels, pixels);
+        assert_eq!(doc.undo_depth(), history);
+        assert_eq!(doc.dirty(), dirty);
+        assert_eq!(doc.path().map(Path::to_path_buf), path_before);
+        assert!(doc.selection.is_floating());
+        std::fs::remove_file(path).unwrap();
     }
 }

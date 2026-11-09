@@ -36,6 +36,142 @@ pub const PALETTE: &[(&str, [u8; 3])] = &[
     ("Light green", [180, 230, 180]),
 ];
 
+/// Label of the native colour-picker button beside the quick swatches.
+pub const MORE_COLORS_LABEL: &str = "More colors…";
+
+/// Applies a native colour-dialog result (`UiEvent::ColorSelected`) to the
+/// primary colour. `Some(rgb)` replaces RGB while preserving the current
+/// primary alpha. `None` (the user cancelled) leaves the colour unchanged.
+/// Returns whether the
+/// primary was set.
+pub fn apply_color_choice(doc: &mut PaintDocument, choice: Option<[u8; 3]>) -> bool {
+    match choice {
+        Some([r, g, b]) => {
+            doc.set_primary([r, g, b, doc.primary()[3]]);
+            true
+        }
+        None => false,
+    }
+}
+
+/// Image extensions the decoder is built with (the `image` crate features in
+/// this package's manifest); a dropped file must carry one to be opened.
+pub const OPENABLE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "bmp", "webp"];
+
+/// What a file drop onto the Drawing Board asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DropOpen {
+    /// Open this image (the first supported one in the drop).
+    Open(PathBuf),
+    /// Nothing in the drop is an image this build can open; the message is
+    /// shown in the status bar.
+    Unsupported(String),
+}
+
+/// Decodes `%XX` escapes (file URLs); malformed escapes are kept as typed.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' && index + 2 < bytes.len() {
+            let value = std::str::from_utf8(&bytes[index + 1..index + 3])
+                .ok()
+                .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+            if let Some(value) = value {
+                out.push(value);
+                index += 3;
+                continue;
+            }
+        }
+        out.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// One dropped entry as a local path: plain paths as-is, `file://` URLs
+/// decoded (`file:///C:/x` → `C:/x`). Other URL schemes are not files.
+/// A plain path that does not exist but contains `%` escapes is decoded
+/// too, because some lanes strip `file://` without unescaping.
+pub fn dropped_path(entry: &str) -> Option<PathBuf> {
+    let entry = entry.trim();
+    if entry.is_empty() {
+        return None;
+    }
+    if let Some(rest) = entry.strip_prefix("file://") {
+        let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+        let decoded = percent_decode(rest);
+        let bytes = decoded.as_bytes();
+        let local = if bytes.len() >= 3 && bytes[0] == b'/' && bytes[2] == b':' {
+            decoded[1..].to_owned()
+        } else {
+            decoded
+        };
+        return Some(PathBuf::from(local));
+    }
+    if entry.contains("://") {
+        return None;
+    }
+    let raw = PathBuf::from(entry);
+    if !raw.exists() && entry.contains('%') {
+        let decoded = PathBuf::from(percent_decode(entry));
+        if decoded.exists() {
+            return Some(decoded);
+        }
+    }
+    Some(raw)
+}
+
+/// Whether `path` has an extension this build can decode.
+pub fn is_openable_image(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            OPENABLE_EXTENSIONS
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        })
+}
+
+/// Picks what a drop opens (`UiEvent::FilesDropped` paths or
+/// `UiEvent::UrlsDropped` file URLs): the first entry with a supported
+/// image extension. Decode failures surface later through the normal open
+/// path ("Open failed: …").
+pub fn drop_open_choice(entries: &[String]) -> DropOpen {
+    let paths: Vec<PathBuf> = entries
+        .iter()
+        .filter_map(|entry| dropped_path(entry))
+        .collect();
+    if let Some(path) = paths.iter().find(|path| is_openable_image(path)) {
+        return DropOpen::Open(path.clone());
+    }
+    let message = match paths.first() {
+        Some(path) => format!(
+            "Cannot open {}: not a supported image (PNG, JPEG, GIF, BMP, WebP)",
+            display_name(path)
+        ),
+        None => "Drop ignored: no local files".to_owned(),
+    };
+    DropOpen::Unsupported(message)
+}
+
+/// Confirmation text shown before a drop replaces a document with unsaved
+/// changes (same guard as closing, GH-056).
+pub fn discard_for_open_message(path: &Path) -> String {
+    format!(
+        "Open {} and discard the unsaved changes?",
+        display_name(path)
+    )
+}
+
+fn display_name(path: &Path) -> String {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .map(str::to_owned)
+        .unwrap_or_else(|| path.display().to_string())
+}
+
 /// JPEG quality used when a save target has a `.jpg`/`.jpeg` extension.
 pub const JPEG_QUALITY: u8 = 90;
 
@@ -355,6 +491,37 @@ mod tests {
         ))
     }
 
+    /// Drop payloads: file URLs decode (Windows drive form included), web
+    /// URLs are not files, and extensions match case-insensitively.
+    #[test]
+    fn drop_choice_picks_first_openable_image() {
+        assert_eq!(
+            dropped_path("file:///C:/Pics/a%20b.PNG"),
+            Some(PathBuf::from("C:/Pics/a b.PNG"))
+        );
+        assert_eq!(
+            dropped_path("file://localhost/tmp/x.png"),
+            Some(PathBuf::from("/tmp/x.png"))
+        );
+        assert_eq!(dropped_path("https://example.com/x.png"), None);
+        assert_eq!(dropped_path("  "), None);
+        assert!(is_openable_image(Path::new("/x/Photo.JPEG")));
+        assert!(!is_openable_image(Path::new("/x/notes.txt")));
+        assert!(!is_openable_image(Path::new("/x/noext")));
+        assert_eq!(
+            drop_open_choice(&["/a/readme.md".to_owned(), "/a/pic.webp".to_owned()]),
+            DropOpen::Open(PathBuf::from("/a/pic.webp"))
+        );
+        assert_eq!(
+            drop_open_choice(&[]),
+            DropOpen::Unsupported("Drop ignored: no local files".to_owned())
+        );
+        assert!(matches!(
+            drop_open_choice(&["/a/readme.md".to_owned()]),
+            DropOpen::Unsupported(message) if message.contains("readme.md")
+        ));
+    }
+
     #[test]
     fn palette_is_the_documented_swatch_set() {
         assert_eq!(PALETTE.len(), 16);
@@ -640,5 +807,150 @@ mod tests {
         assert!(failed.status_message().starts_with("Save failed: "));
         assert_eq!(doc.path(), Some(path.as_path()));
         let _ = std::fs::remove_file(&path);
+    }
+}
+
+/// Shared handlers for the native image menu and portable typed fallback.
+/// mode: 0 resize (WIDTHxHEIGHT), 1 import, 2 export.
+pub fn image_command(
+    doc: &mut PaintDocument,
+    mode: u8,
+    input: &str,
+) -> Result<(), crate::paint_core::PaintError> {
+    use crate::paint_core::{PaintError, Rgba8Image};
+    match mode {
+        0 => {
+            let (w, h) = input
+                .trim()
+                .split_once('x')
+                .ok_or(PaintError::InvalidDimensions {
+                    width: 0,
+                    height: 0,
+                })?;
+            let width = w
+                .trim()
+                .parse()
+                .map_err(|_| PaintError::InvalidDimensions {
+                    width: 0,
+                    height: 0,
+                })?;
+            let height = h
+                .trim()
+                .parse()
+                .map_err(|_| PaintError::InvalidDimensions {
+                    width: 0,
+                    height: 0,
+                })?;
+            doc.resize(width, height)
+        }
+        1 => doc.import_image(&Rgba8Image::open(std::path::Path::new(input.trim()))?),
+        _ => doc.export(std::path::Path::new(input.trim())),
+    }
+}
+
+/// Starts a fresh document only after the shell has obtained discard consent.
+/// A rejected/cancelled action must leave pixels, text and undo history alone.
+pub fn new_transparent_canvas(
+    doc: &mut PaintDocument,
+    discard: bool,
+) -> Result<bool, crate::paint_core::PaintError> {
+    if close_intent(doc) == CloseIntent::Confirm && !discard {
+        return Ok(false);
+    }
+    *doc = PaintDocument::new_transparent(800, 600)?;
+    Ok(true)
+}
+
+/// Cocoa emits Char after KeyDown even for function/command keys.
+#[derive(Default)]
+pub struct TextCharFilter {
+    command: bool,
+}
+impl TextCharFilter {
+    pub fn key_down(&mut self, ctrl: bool) {
+        self.command = ctrl;
+    }
+    pub fn committed(&mut self, text: &str) -> String {
+        if std::mem::take(&mut self.command) {
+            return String::new();
+        }
+        text.chars()
+            .filter(|c| !c.is_control() && !('\u{f700}'..='\u{f8ff}').contains(c))
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod input_and_new_regressions {
+    use super::*;
+    use native_gui::{UiEvent, WidgetId};
+    #[test]
+    fn cocoa_keydown_then_char_does_not_insert_commands() {
+        let canvas = WidgetId(42);
+        let mut filter = TextCharFilter::default();
+        for (key, ctrl) in [
+            ("\u{f702}", false),
+            ("\u{f703}", false),
+            ("\u{f728}", false),
+            ("\r", false),
+            ("\u{7f}", false),
+            ("\t", false),
+            ("z", true),
+        ] {
+            let events = [
+                UiEvent::KeyDown {
+                    widget_id: canvas,
+                    key: key.into(),
+                    ctrl,
+                    shift: false,
+                    alt: false,
+                },
+                UiEvent::Char {
+                    widget_id: canvas,
+                    text: key.into(),
+                },
+            ];
+            for event in events {
+                match event {
+                    UiEvent::KeyDown { ctrl, .. } => filter.key_down(ctrl),
+                    UiEvent::Char { text, .. } => assert!(filter.committed(&text).is_empty()),
+                    _ => unreachable!(),
+                }
+            }
+        }
+        // A command which produced no Char must not eat the next typed letter.
+        filter.key_down(true);
+        filter.key_down(false);
+        assert_eq!(filter.committed("Hello é"), "Hello é");
+    }
+    #[test]
+    fn new_transparent_requires_discard_consent_when_dirty() {
+        let mut doc = PaintDocument::new(8, 8).unwrap();
+        doc.begin_stroke(1, 1);
+        doc.end_stroke();
+        assert_eq!(close_intent(&doc), CloseIntent::Confirm);
+        assert!(!new_transparent_canvas(&mut doc, false).unwrap());
+        assert_eq!(doc.image().width(), 8);
+        assert!(doc.undo().is_some()); // cancel preserved history
+        doc.redo();
+        assert!(new_transparent_canvas(&mut doc, true).unwrap());
+        assert_eq!(doc.image().width(), 800);
+        assert_eq!(doc.image().pixel(0, 0), Some([0, 0, 0, 0]));
+        assert!(doc.undo().is_none());
+        assert!(new_transparent_canvas(&mut doc, false).unwrap());
+    }
+}
+
+#[cfg(test)]
+mod alpha_regression {
+    use super::*;
+    #[test]
+    fn rgb_choice_preserves_alpha_and_cancel_is_noop() {
+        let mut doc = PaintDocument::new(8, 8).unwrap();
+        doc.set_primary([1, 2, 3, 42]);
+        assert!(apply_color_choice(&mut doc, Some([4, 5, 6])));
+        assert_eq!(doc.primary(), [4, 5, 6, 42]);
+        assert!(!apply_color_choice(&mut doc, None));
+        assert_eq!(doc.primary(), [4, 5, 6, 42]);
     }
 }

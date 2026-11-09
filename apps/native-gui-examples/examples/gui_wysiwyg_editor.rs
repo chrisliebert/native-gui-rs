@@ -42,8 +42,9 @@ use std::rc::Rc;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
-    CanvasPrimitive, CanvasRect, CanvasScene, Color, ContainerDirection, FileChooserMode, IconRole,
-    ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent, WidgetId, WidgetKind,
+    CanvasPrimitive, CanvasRect, CanvasScene, Color, ColorDialogData, ContainerDirection,
+    FileChooserMode, IconRole, Rgba, ToolId, ToolSpec, ToolUpdate, ToolbarItem, Ui, UiEvent,
+    WidgetId, WidgetKind,
 };
 
 /// Stable editor tool ids (NPC-008e, B-394): application-owned values shared
@@ -118,9 +119,12 @@ mod design_export;
 ))]
 fn main() {
     use native_gui::i18n::{Locale, Localizer};
+    use native_gui_builder::wysiwyg::commands::{PropField, PropValue};
+    use native_gui_builder::wysiwyg::document::Rgb;
     use native_gui_builder::wysiwyg::document::{
         validate_structure, DesignDocument, LayoutProps, NodeId,
     };
+    use native_gui_builder::wysiwyg::interaction::{Alignment, Axis};
     use native_gui_builder::wysiwyg::journal;
     use native_gui_builder::wysiwyg::preview::PreviewSession;
     use native_gui_builder::wysiwyg::shell::{EditorShell, ShellNotice};
@@ -266,6 +270,25 @@ fn main() {
             Some(&localizer.tr(keys::BTN_TOGGLE_CHECKED)),
         )
         .expect("create inspector toggle");
+    let inspector_actions = ui
+        .create(WidgetKind::Container, None)
+        .expect("inspector actions");
+    let _ = ui.set_container_direction(inspector_actions, ContainerDirection::Horizontal);
+    let color_picker = ui
+        .create(WidgetKind::ColorDialog, Some("Pick background color…"))
+        .ok();
+    let color_control = color_picker.unwrap_or_else(|| {
+        let button = ui
+            .create(WidgetKind::Button, Some("Color picker unavailable"))
+            .expect("color fallback");
+        let _ = ui.set_enabled(button, false);
+        button
+    });
+    let _ = ui.set_size(inspector_toggle, 210, 36);
+    let _ = ui.set_size(color_control, 220, 36);
+    let _ = ui.attach(inspector_actions, inspector_toggle);
+    let _ = ui.attach(inspector_actions, color_control);
+    let _ = ui.set_focusable(canvas, true);
     let status = ui
         .create(WidgetKind::Label, Some(&localizer.tr(keys::STATUS_READY)))
         .expect("create status");
@@ -297,8 +320,15 @@ fn main() {
         .expect("attach inspector input");
     ui.attach(center, inspector_apply)
         .expect("attach inspector apply");
-    ui.attach(center, inspector_toggle)
+    ui.attach(center, inspector_actions)
         .expect("attach inspector toggle");
+    let mut assistant = native_gui_builder::wysiwyg::ai_chat_ui::AssistantUi::new(
+        &mut ui,
+        column,
+        native_gui_builder::wysiwyg::ai_chat::ChatSettings::store_path(&app_data_root),
+    )
+    .expect("create local assistant");
+
     ui.attach(column, status).expect("attach status");
 
     ui.set_layout_root(window).expect("register layout root");
@@ -321,18 +351,35 @@ fn main() {
         inspector,
         input: inspector_input,
         apply: inspector_apply,
-        toggle: inspector_toggle,
+        toggle: inspector_actions,
         status,
     };
-    native_gui_builder::wysiwyg::layout::apply_editor_layout(
+    native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
         &mut ui,
         editor_widgets,
         editor_width,
         editor_height,
+        assistant.panel_layout(),
     )
     .expect("lay out editor");
 
     // --- Menu bar ------------------------------------------------------
+    #[derive(Clone, Copy)]
+    enum Power {
+        Cut,
+        Copy,
+        Paste,
+        Duplicate,
+        Delete,
+        Clear,
+        Cycle(bool),
+        FocusText,
+        Align(Alignment),
+        Distribute(Axis),
+        Reorder(bool),
+        Zoom(f32),
+        Nudge((i32, i32), bool, bool),
+    }
     let menu = ui.create_menu().expect("create menu");
     let file = ui
         .add_submenu(menu, &localizer.tr(keys::MENU_FILE))
@@ -377,6 +424,60 @@ fn main() {
     let mi_redo = ui
         .add_menu_item(edit, &localizer.tr(keys::MENU_REDO))
         .expect("add Redo");
+    let mi_preferences =
+        native_gui_builder::wysiwyg::ai_chat_ui::AssistantUi::add_preferences_menu(&mut ui, edit)
+            .expect("add Preferences");
+    let mut power_items = Vec::new();
+    for (label, action) in [
+        ("Cut (Ctrl+X)", Power::Cut),
+        ("Copy (Ctrl+C)", Power::Copy),
+        ("Paste (Ctrl+V)", Power::Paste),
+        ("Duplicate (Ctrl+D)", Power::Duplicate),
+        ("Delete (Delete / Backspace)", Power::Delete),
+        (
+            "Nudge right (Arrow; Shift = 8 px)",
+            Power::Nudge((1, 0), false, false),
+        ),
+        (
+            "Grow width (Ctrl+Arrow = resize)",
+            Power::Nudge((1, 0), false, true),
+        ),
+        ("Edit text (F2)", Power::FocusText),
+        ("Bring to front (Ctrl+])", Power::Reorder(true)),
+        ("Send to back (Ctrl+[)", Power::Reorder(false)),
+    ] {
+        power_items.push((
+            ui.add_menu_item(edit, label).expect("power edit menu"),
+            action,
+        ));
+    }
+    let arrange = ui
+        .add_submenu(edit, "Arrange selection")
+        .expect("arrange menu");
+    for (label, action) in [
+        ("Align left", Power::Align(Alignment::Left)),
+        ("Align right", Power::Align(Alignment::Right)),
+        ("Align top", Power::Align(Alignment::Top)),
+        ("Align bottom", Power::Align(Alignment::Bottom)),
+        (
+            "Align horizontal centers",
+            Power::Align(Alignment::HorizontalCenter),
+        ),
+        (
+            "Align vertical centers",
+            Power::Align(Alignment::VerticalCenter),
+        ),
+        (
+            "Distribute horizontally",
+            Power::Distribute(Axis::Horizontal),
+        ),
+        ("Distribute vertically", Power::Distribute(Axis::Vertical)),
+    ] {
+        power_items.push((
+            ui.add_menu_item(arrange, label).expect("arrange item"),
+            action,
+        ));
+    }
     let view = ui
         .add_submenu(menu, &localizer.tr(keys::MENU_VIEW))
         .expect("add View");
@@ -386,6 +487,13 @@ fn main() {
     let mi_tutorial = ui
         .add_menu_item(view, &localizer.tr(keys::MENU_TUTORIAL))
         .expect("add tutorial tip");
+    for (label, action) in [
+        ("Zoom in (Ctrl+=)", Power::Zoom(1.25)),
+        ("Zoom out (Ctrl+-)", Power::Zoom(0.8)),
+        ("Actual size (Ctrl+0)", Power::Zoom(0.0)),
+    ] {
+        power_items.push((ui.add_menu_item(view, label).expect("zoom item"), action));
+    }
     let language_menu = ui
         .add_submenu(view, &localizer.tr(keys::MENU_LANGUAGE))
         .expect("add language menu");
@@ -423,6 +531,9 @@ fn main() {
     let mut preview_windows: Vec<WidgetId> = Vec::new();
     let mut preview_session: Option<PreviewSession> = None;
     let mut inspector_draft = String::new();
+    let mut shift_pressed = false;
+    let mut inspector_selection = Vec::new();
+    let mut inspector_focused = false;
     let mut tab_pages: Vec<WidgetId> = Vec::new();
     let mut tutorial_step = 0usize;
 
@@ -804,7 +915,9 @@ fn main() {
         Redo,
         Arm(usize),
         TreeSelect(usize),
-        PointerDown((i32, i32)),
+        PointerDown((i32, i32), bool),
+        Power(Power),
+        Background(Rgb),
         PointerMove((i32, i32)),
         PointerUp((i32, i32)),
         DraftChanged(String),
@@ -854,11 +967,12 @@ fn main() {
         recents_list,
         &empty_recents,
     );
-    native_gui_builder::wysiwyg::layout::apply_editor_layout(
+    native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
         &mut ui,
         editor_widgets,
         editor_width,
         editor_height,
+        assistant.panel_layout(),
     )
     .expect("lay out initial document");
     ui.set_canvas_scene(canvas, &workspace.active_shell().scene())
@@ -866,10 +980,10 @@ fn main() {
     let initial_inspector_body = inspector_text(
         &mut localizer,
         &workspace.active_shell().doc,
-        workspace.active_shell().selected,
+        workspace.active_shell().primary(),
     );
     let _ = ui.set_text(inspector, &initial_inspector_body);
-    if let Some(selected_id) = workspace.active_shell().selected {
+    if let Some(selected_id) = workspace.active_shell().primary() {
         if let Some(node) = workspace.active_shell().doc.find_node(selected_id) {
             if let Some(text) = &node.props.text {
                 let _ = ui.set_text(inspector_input, text);
@@ -959,8 +1073,12 @@ fn main() {
             }
         }
 
+        let mut assistant_events = Vec::new();
+        let mut open_preferences = false;
         let pending_loop = Rc::clone(&pending);
         ui.dispatch_events(|event| {
+            assistant_events.push(event.clone());
+            if matches!(event, UiEvent::MenuItemSelected { item_id, .. } if item_id == mi_preferences) { open_preferences = true; }
             let mut actions = pending_loop.borrow_mut();
             match event {
                 UiEvent::Clicked { widget_id } => {
@@ -1034,7 +1152,10 @@ fn main() {
                 UiEvent::PointerDown {
                     widget_id, x, y, ..
                 } if widget_id == canvas => {
-                    actions.push(Action::PointerDown((x.round() as i32, y.round() as i32)));
+                    actions.push(Action::PointerDown(
+                        (x.round() as i32, y.round() as i32),
+                        shift_pressed,
+                    ));
                 }
                 UiEvent::PointerMove { widget_id, x, y } if widget_id == canvas => {
                     actions.push(Action::PointerMove((x.round() as i32, y.round() as i32)));
@@ -1043,6 +1164,68 @@ fn main() {
                     widget_id, x, y, ..
                 } if widget_id == canvas => {
                     actions.push(Action::PointerUp((x.round() as i32, y.round() as i32)));
+                }
+                UiEvent::KeyDown {
+                    widget_id,
+                    key,
+                    ctrl,
+                    shift,
+                    alt,
+                } => {
+                    shift_pressed = shift || key == "Shift" || key == "Shift_L" || key == "Shift_R";
+                    // Inspector/native text editing always owns its keystrokes.
+                    if [canvas, window, tree_list, palette].contains(&widget_id) && !alt {
+                        let key = native_gui_builder::wysiwyg::interaction::normalize_key(&key);
+                        let power = match key.as_str() {
+                            "x" if ctrl => Some(Power::Cut),
+                            "c" if ctrl => Some(Power::Copy),
+                            "v" if ctrl => Some(Power::Paste),
+                            "d" if ctrl => Some(Power::Duplicate),
+                            "delete" | "backspace" => Some(Power::Delete),
+                            "escape" => Some(Power::Clear),
+                            "tab" => Some(Power::Cycle(shift)),
+                            "f2" => Some(Power::FocusText),
+                            "left" | "arrowleft" => Some(Power::Nudge((-1, 0), shift, ctrl)),
+                            "right" | "arrowright" => Some(Power::Nudge((1, 0), shift, ctrl)),
+                            "up" | "arrowup" => Some(Power::Nudge((0, -1), shift, ctrl)),
+                            "down" | "arrowdown" => Some(Power::Nudge((0, 1), shift, ctrl)),
+                            "]" if ctrl => Some(Power::Reorder(true)),
+                            "[" if ctrl => Some(Power::Reorder(false)),
+                            "=" | "+" if ctrl => Some(Power::Zoom(1.25)),
+                            "-" if ctrl => Some(Power::Zoom(0.8)),
+                            "0" if ctrl => Some(Power::Zoom(0.0)),
+                            _ => None,
+                        };
+                        if let Some(power) = power {
+                            actions.push(Action::Power(power));
+                        } else if ctrl && key == "z" {
+                            actions.push(if shift { Action::Redo } else { Action::Undo });
+                        } else if ctrl && key == "y" {
+                            actions.push(Action::Redo);
+                        }
+                    }
+                }
+                UiEvent::KeyUp { key, shift, .. } => {
+                    shift_pressed =
+                        shift && !matches!(key.as_str(), "Shift" | "Shift_L" | "Shift_R");
+                }
+                UiEvent::FocusChanged { widget_id, focused } => {
+                    if widget_id == inspector_input {
+                        inspector_focused = focused;
+                    }
+                    if widget_id == window && !focused {
+                        shift_pressed = false;
+                    }
+                }
+                UiEvent::ColorSelected {
+                    widget_id,
+                    color: Some(color),
+                } if Some(widget_id) == color_picker => {
+                    actions.push(Action::Background(Rgb {
+                        r: color.r,
+                        g: color.g,
+                        b: color.b,
+                    }));
                 }
                 UiEvent::TextChanged { widget_id, text } if widget_id == inspector_input => {
                     actions.push(Action::DraftChanged(text));
@@ -1054,7 +1237,9 @@ fn main() {
                     actions.push(Action::DialogResponse { token, confirmed });
                 }
                 UiEvent::MenuItemSelected { item_id, .. } => {
-                    if item_id == mi_undo {
+                    if let Some((_, power)) = power_items.iter().find(|(id, _)| *id == item_id) {
+                        actions.push(Action::Power(*power));
+                    } else if item_id == mi_undo {
                         actions.push(Action::Undo);
                     } else if item_id == mi_redo {
                         actions.push(Action::Redo);
@@ -1117,6 +1302,39 @@ fn main() {
         })
         .expect("dispatch should succeed");
 
+        if open_preferences {
+            if let Err(error) = assistant.open_preferences(&mut ui) {
+                let _ = ui.set_text(status, &format!("Preferences failed: {error}"));
+            }
+        }
+        let mut assistant_layout_changed = false;
+        for event in assistant_events {
+            match assistant.handle_event(&mut ui, &event, workspace.active_shell()) {
+                Ok(changed) => assistant_layout_changed |= changed,
+                Err(error) => {
+                    let _ = ui.set_text(status, &format!("AI assistant: {error}"));
+                }
+            }
+        }
+        match assistant.pump(&mut ui, workspace.active_shell_mut()) {
+            Ok(true) => {
+                tree_dirty = true;
+                scene_dirty = true;
+            }
+            Err(error) => {
+                let _ = ui.set_text(status, &format!("AI assistant: {error}"));
+            }
+            _ => {}
+        }
+        if assistant_layout_changed {
+            let _ = native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
+                &mut ui,
+                editor_widgets,
+                editor_width,
+                editor_height,
+                assistant.panel_layout(),
+            );
+        }
         let actions: Vec<Action> = pending.borrow_mut().drain(..).collect();
         for action in actions {
             match action {
@@ -1147,8 +1365,11 @@ fn main() {
                         let _ = ui.set_text(status, &message);
                     }
                 }
-                Action::PointerDown(pos) => {
-                    workspace.active_shell_mut().pointer_down(pos);
+                Action::PointerDown(pos, shift) => {
+                    let _ = ui.focus(canvas);
+                    workspace
+                        .active_shell_mut()
+                        .pointer_down_modified(pos, shift);
                     tree_dirty = true;
                     scene_dirty = true;
                     if let Some(notice) = workspace.active_shell().notice() {
@@ -1157,22 +1378,86 @@ fn main() {
                     }
                 }
                 Action::PointerMove(pos) => {
-                    if workspace.active_shell_mut().pointer_move(pos).is_some() {
-                        scene_dirty = true;
-                    }
+                    workspace.active_shell_mut().pointer_move(pos);
+                    scene_dirty = true;
+                    tree_dirty = true;
                 }
-                Action::PointerUp(pos) => workspace.active_shell_mut().pointer_up(pos),
+                Action::PointerUp(pos) => {
+                    workspace.active_shell_mut().pointer_up(pos);
+                    scene_dirty = true;
+                    tree_dirty = true;
+                }
+                Action::Power(power) => {
+                    let shell = workspace.active_shell_mut();
+                    match power {
+                        Power::Cut => {
+                            shell.cut();
+                        }
+                        Power::Copy => {
+                            shell.copy();
+                        }
+                        Power::Paste => {
+                            shell.paste();
+                        }
+                        Power::Duplicate => {
+                            shell.duplicate();
+                        }
+                        Power::Delete => {
+                            shell.delete_selection();
+                        }
+                        Power::Clear => shell.clear_selection(),
+                        Power::Cycle(back) => {
+                            shell.cycle_selection(back);
+                            let _ = ui.focus(canvas);
+                        }
+                        Power::Align(alignment) => {
+                            shell.align(alignment);
+                        }
+                        Power::Distribute(axis) => {
+                            shell.distribute(axis);
+                        }
+                        Power::Reorder(front) => {
+                            shell.reorder_selection(front);
+                        }
+                        Power::Nudge(delta, grid, resize) => {
+                            shell.nudge(delta, grid, resize);
+                        }
+                        Power::Zoom(factor) => shell.set_zoom(if factor == 0.0 {
+                            1.0
+                        } else {
+                            shell.zoom() * factor
+                        }),
+                        Power::FocusText => {
+                            if shell.common_field(PropField::Text) {
+                                let _ = ui.focus(inspector_input);
+                            }
+                        }
+                    }
+                    scene_dirty = true;
+                    tree_dirty = true;
+                }
+                Action::Background(color) => {
+                    workspace.active_shell_mut().set_selection_prop(
+                        PropField::BackgroundColor,
+                        Some(PropValue::BackgroundColor(color)),
+                    );
+                    scene_dirty = true;
+                    tree_dirty = true;
+                }
                 Action::DraftChanged(text) => {
                     inspector_draft = text;
                 }
-                Action::ApplyInspectorText(submitted) => match workspace.active_shell().selected {
+                Action::ApplyInspectorText(submitted) => match workspace.active_shell().primary() {
                     None => {
                         let message = localizer.tr(keys::STATUS_SELECT_NODE_FIRST);
                         let _ = ui.set_text(status, &message);
                     }
                     Some(id) => {
                         let text = submitted.unwrap_or_else(|| inspector_draft.clone());
-                        if workspace.active_shell_mut().set_text(id, Some(text)) {
+                        if workspace
+                            .active_shell_mut()
+                            .set_selection_prop(PropField::Text, Some(PropValue::Text(text)))
+                        {
                             tree_dirty = true;
                             scene_dirty = true;
                         }
@@ -1184,7 +1469,7 @@ fn main() {
                         let _ = ui.set_text(status, &message);
                     }
                 },
-                Action::ToggleInspectorChecked => match workspace.active_shell().selected {
+                Action::ToggleInspectorChecked => match workspace.active_shell().primary() {
                     None => {
                         let message = localizer.tr(keys::STATUS_SELECT_NODE_FIRST);
                         let _ = ui.set_text(status, &message);
@@ -1197,7 +1482,10 @@ fn main() {
                             .and_then(|node| node.props.checked);
                         match checked {
                             Some(checked)
-                                if workspace.active_shell_mut().set_checked(id, !checked) =>
+                                if workspace.active_shell_mut().set_selection_prop(
+                                    PropField::Checked,
+                                    Some(PropValue::Checked(!checked)),
+                                ) =>
                             {
                                 tree_dirty = true;
                                 scene_dirty = true;
@@ -1311,6 +1599,7 @@ fn main() {
                     }
                 },
                 Action::Load(path) => {
+                    assistant.session.stop();
                     // Opening loads into a new tab, so it never discards the
                     // current document and needs no dirty guard (PLAN-005).
                     match workspace.open_tab(&path) {
@@ -1358,6 +1647,7 @@ fn main() {
                     }
                 },
                 Action::New => {
+                    assistant.session.stop();
                     // File > New Tab: a fresh document in its own tab, so the
                     // current design is never discarded (PLAN-005).
                     workspace.new_tab("Untitled");
@@ -1405,6 +1695,7 @@ fn main() {
                     }
                 }
                 Action::RecoverJournal => {
+                    assistant.session.stop();
                     if let Some(found) = recovery.take() {
                         workspace.active_shell_mut().adopt(found.snapshot.document);
                         inspector_draft.clear();
@@ -1470,6 +1761,7 @@ fn main() {
                     preview_session = None;
                 }
                 Action::SelectTab(index) => {
+                    assistant.session.stop();
                     // The outgoing document is flushed into the shared journal
                     // before the journal belongs to the incoming tab.
                     let now = autosave_clock.elapsed().as_millis() as u64;
@@ -1487,6 +1779,7 @@ fn main() {
                     }
                 }
                 Action::CloseTab => {
+                    assistant.session.stop();
                     let index = workspace.active_index();
                     if workspace.tab_dirty(index) {
                         let title = localizer.tr(keys::DIALOG_CLOSE_TITLE);
@@ -1524,6 +1817,7 @@ fn main() {
                     let _ = ui.set_text(status, &message);
                 }
                 Action::OpenRecent(index) => {
+                    assistant.session.stop();
                     let entry = workspace.recents().entries().get(index).cloned();
                     match entry {
                         Some(path) => match workspace.open_tab(&path) {
@@ -1554,6 +1848,7 @@ fn main() {
                     }
                 }
                 Action::NewFromTemplate(index) => {
+                    assistant.session.stop();
                     // Template gallery (PLAN-008): the chosen first-run design
                     // opens as an unsaved tab, so it starts dirty and the
                     // journal protects it until the first save.
@@ -1641,12 +1936,15 @@ fn main() {
                 Action::WindowResized { width, height } => {
                     editor_width = width;
                     editor_height = height;
-                    if let Err(error) = native_gui_builder::wysiwyg::layout::apply_editor_layout(
-                        &mut ui,
-                        editor_widgets,
-                        editor_width,
-                        editor_height,
-                    ) {
+                    if let Err(error) =
+                        native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
+                            &mut ui,
+                            editor_widgets,
+                            editor_width,
+                            editor_height,
+                            assistant.panel_layout(),
+                        )
+                    {
                         let _ =
                             ui.set_text(status, &format!("Editor resize layout failed: {error}"));
                     }
@@ -1668,23 +1966,84 @@ fn main() {
             let inspector_body = inspector_text(
                 &mut localizer,
                 &workspace.active_shell().doc,
-                workspace.active_shell().selected,
+                workspace.active_shell().primary(),
             );
+            let inspector_body = if workspace.active_shell().selected.len() > 1 {
+                format!(
+                    "{} widgets selected · shared properties only",
+                    workspace.active_shell().selected.len()
+                )
+            } else {
+                inspector_body
+            };
             let _ = ui.set_text(inspector, &inspector_body);
             let shell = workspace.active_shell();
+            for (control, field) in [
+                (inspector_input, PropField::Text),
+                (inspector_apply, PropField::Text),
+                (inspector_toggle, PropField::Checked),
+                (color_control, PropField::BackgroundColor),
+            ] {
+                let common = shell.common_field(field);
+                let _ = ui.set_visible(control, common);
+                let _ = ui.set_enabled(
+                    control,
+                    common && (control != color_control || color_picker.is_some()),
+                );
+            }
+            let actual_text = shell
+                .primary()
+                .and_then(|id| shell.doc.find_node(id))
+                .and_then(|n| n.props.text.clone())
+                .unwrap_or_default();
+            if inspector_selection != shell.selected
+                || (!inspector_focused && inspector_draft != actual_text)
+            {
+                inspector_selection = shell.selected.clone();
+                inspector_draft = actual_text;
+                let _ = ui.set_text(inspector_input, &inspector_draft);
+            }
+            if let Some(picker) = color_picker {
+                let color = shell
+                    .primary()
+                    .and_then(|id| shell.doc.find_node(id))
+                    .and_then(|n| n.props.background_color)
+                    .unwrap_or(Rgb {
+                        r: 255,
+                        g: 255,
+                        b: 255,
+                    });
+                let available = ui
+                    .set_color_dialog_data(
+                        picker,
+                        ColorDialogData::new(Rgba::rgb(color.r, color.g, color.b)),
+                    )
+                    .is_ok();
+                let _ = ui.set_enabled(
+                    picker,
+                    available && shell.common_field(PropField::BackgroundColor),
+                );
+            }
             let nodes = localizer.trn(keys::STATUS_SUMMARY_NODES, shell.doc.nodes.len() as i64);
             let undoable = localizer.trn(
                 keys::STATUS_SUMMARY_UNDOABLE,
                 shell.history.undo_len() as i64,
             );
             let tabs = localizer.trn(keys::STATUS_SUMMARY_TABS, workspace.len() as i64);
-            let _ = ui.set_text(status, &format!("{nodes} · {undoable} · {tabs}"));
+            let _ = ui.set_text(
+                status,
+                &format!(
+                    "{nodes} · {undoable} · {tabs} · {:.0}% · Arrows: nudge / Ctrl: resize",
+                    shell.zoom() * 100.0
+                ),
+            );
             let _ = validate_structure(&shell.doc); // commands mirror exactly
-            if let Err(error) = native_gui_builder::wysiwyg::layout::apply_editor_layout(
+            if let Err(error) = native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
                 &mut ui,
                 editor_widgets,
                 editor_width,
                 editor_height,
+                assistant.panel_layout(),
             ) {
                 let _ = ui.set_text(status, &format!("Editor document layout failed: {error}"));
             }
@@ -1694,7 +2053,14 @@ fn main() {
         // The evidence fixture owns the canvas scene while it runs (B-356);
         // the ordinary editor repaints from the shell's scene builder.
         if scene_dirty && !evidence_mode {
-            let _ = ui.set_canvas_scene(canvas, &workspace.active_shell().scene());
+            let scene = workspace.active_shell().scene();
+            let _ = ui.set_size(
+                canvas,
+                scene.logical_width.round() as i32,
+                scene.logical_height.round() as i32,
+            );
+            let _ = ui.compute_layout(window, editor_width as f32, editor_height as f32);
+            let _ = ui.set_canvas_scene(canvas, &scene);
             scene_dirty = false;
         }
 
