@@ -1290,8 +1290,20 @@ and grand total.",
 // ============================================================================
 
 use process_monitor::{
-    demo_command_line, running_line, CommandSpec, ProcessPlan, ProcessTargets, RunningProcess,
+    demo_command_line, running_line, shell_command, ProcessPlan, ProcessTargets, RunningProcess,
+    TreeRow,
 };
+
+/// A Kill / Kill tree waiting for the native confirm dialog.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingKill {
+    /// Confirm-dialog token.
+    pub token: u64,
+    /// PID to kill.
+    pub pid: u32,
+    /// `true` for Kill tree.
+    pub tree: bool,
+}
 
 /// Application container for the Process Monitor demo.
 pub struct ProcessMonitorApp {
@@ -1300,10 +1312,20 @@ pub struct ProcessMonitorApp {
     pub command_input: Option<WidgetId>,
     pub start_button: Option<WidgetId>,
     pub cancel_button: Option<WidgetId>,
+    pub kill_button: Option<WidgetId>,
+    pub kill_tree_button: Option<WidgetId>,
+    pub tree_list: Option<WidgetId>,
     pub status: Option<WidgetId>,
     pub log_widget: Option<WidgetId>,
     pub running: Option<RunningProcess>,
     pub proxy: Option<UiProxy>,
+    /// PID picked in the job tree (`None` = the job root).
+    pub selected_pid: Option<u32>,
+    /// Kill awaiting confirmation.
+    pub pending_kill: Option<PendingKill>,
+    /// Replaces the real `sh -c` / `cmd /C` run (headless tests use a
+    /// scripted multi-process tree).
+    pub plan_override: Option<ProcessPlan>,
 }
 
 impl ProcessMonitorApp {
@@ -1314,10 +1336,16 @@ impl ProcessMonitorApp {
             command_input: None,
             start_button: None,
             cancel_button: None,
+            kill_button: None,
+            kill_tree_button: None,
+            tree_list: None,
             status: None,
             log_widget: None,
             running: None,
             proxy: None,
+            selected_pid: None,
+            pending_kill: None,
+            plan_override: None,
         }
     }
 
@@ -1327,7 +1355,7 @@ impl ProcessMonitorApp {
 
     pub fn build<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let window = ui.create(WidgetKind::Window, Some("Process monitor"))?;
-        ui.set_size(window, 680, 540)?;
+        ui.set_size(window, 680, 640)?;
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -1364,19 +1392,37 @@ impl ProcessMonitorApp {
 
         let start_button = ui.create(WidgetKind::Button, Some("Start"))?;
         ui.attach(controls_row, start_button)?;
-        ui.set_size(start_button, 140, 32)?;
+        ui.set_size(start_button, 110, 32)?;
         ui.set_icon(start_button, Some(IconRole::Play))?;
 
         let cancel_button = ui.create(WidgetKind::Button, Some("Cancel"))?;
         ui.attach(controls_row, cancel_button)?;
-        ui.set_size(cancel_button, 140, 32)?;
+        ui.set_size(cancel_button, 110, 32)?;
         ui.set_icon(cancel_button, Some(IconRole::Stop))?;
         ui.set_enabled(cancel_button, false)?;
 
+        let kill_button = ui.create(WidgetKind::Button, Some("Kill"))?;
+        ui.attach(controls_row, kill_button)?;
+        ui.set_size(kill_button, 110, 32)?;
+
+        let kill_tree_button = ui.create(WidgetKind::Button, Some("Kill tree"))?;
+        ui.attach(controls_row, kill_tree_button)?;
+        ui.set_size(kill_tree_button, 110, 32)?;
+
         let status = ui.create(WidgetKind::Label, Some("exited 0 — 6 line(s)"))?;
-        ui.attach(controls_row, status)?;
+        ui.attach(root, status)?;
         ui.set_min_size(status, 0, 24)?;
-        ui.set_flex_grow(status, 1.0)?;
+
+        let tree_label = ui.create(
+            WidgetKind::Label,
+            Some("Job process tree (select a process, then Kill or Kill tree):"),
+        )?;
+        ui.attach(root, tree_label)?;
+        ui.set_min_size(tree_label, 0, 24)?;
+
+        let tree_list = ui.create(WidgetKind::DataList, None)?;
+        ui.attach(root, tree_list)?;
+        ui.set_min_size(tree_list, 648, 110)?;
 
         let output_label = ui.create(WidgetKind::Label, Some("Output:"))?;
         ui.attach(root, output_label)?;
@@ -1385,7 +1431,7 @@ impl ProcessMonitorApp {
         let log_panel = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(log_panel, ContainerDirection::Vertical)?;
         ui.attach(root, log_panel)?;
-        ui.set_min_size(log_panel, 648, 300)?;
+        ui.set_min_size(log_panel, 648, 260)?;
         ui.set_flex_grow(log_panel, 1.0)?;
         ui.set_background_color(log_panel, Color::rgb(0xFF, 0xFF, 0xFF))?;
 
@@ -1408,10 +1454,125 @@ out | build finished successfully";
         self.command_input = Some(command_input);
         self.start_button = Some(start_button);
         self.cancel_button = Some(cancel_button);
+        self.kill_button = Some(kill_button);
+        self.kill_tree_button = Some(kill_tree_button);
+        self.tree_list = Some(tree_list);
         self.status = Some(status);
         self.log_widget = Some(log_widget);
 
         Ok(window)
+    }
+
+    /// The process a Kill targets: the selected row, else the job root.
+    fn kill_target(&self) -> Option<TreeRow> {
+        let control = self.running.as_ref()?.control.as_ref()?;
+        let rows = control.rows();
+        let pid = self.selected_pid.unwrap_or_else(|| control.root_pid());
+        rows.iter()
+            .find(|row| row.pid == pid)
+            .or_else(|| rows.first())
+            .cloned()
+    }
+
+    fn request_kill<B: Backend>(&mut self, ui: &mut Ui<B>, tree: bool) -> GuiResult<()> {
+        let Some(status) = self.status else {
+            return Ok(());
+        };
+        let Some(target) = self.kill_target() else {
+            ui.set_text(status, "no running job to kill")?;
+            return Ok(());
+        };
+        let message = if tree {
+            let descendants = self
+                .running
+                .as_ref()
+                .and_then(|running| running.control.as_ref())
+                .map_or(0, |control| {
+                    process_monitor::subtree_pids(
+                        &control
+                            .rows()
+                            .iter()
+                            .map(|row| process_monitor::ProcNode::new(row.pid, row.ppid, &row.name))
+                            .collect::<Vec<_>>(),
+                        target.pid,
+                    )
+                    .len()
+                    .saturating_sub(1)
+                });
+            format!(
+                "Kill PID {} ({}) and its {descendants} descendant process(es)?",
+                target.pid, target.name
+            )
+        } else {
+            format!(
+                "Kill PID {} ({})? It is terminated immediately.",
+                target.pid, target.name
+            )
+        };
+        let title = if tree {
+            "Kill process tree"
+        } else {
+            "Kill process"
+        };
+        let token = ui.show_confirm_dialog(title, &message)?;
+        self.pending_kill = Some(PendingKill {
+            token,
+            pid: target.pid,
+            tree,
+        });
+        ui.set_text(status, &format!("confirm: {message}"))?;
+        Ok(())
+    }
+
+    fn perform_kill<B: Backend>(&mut self, ui: &mut Ui<B>, kill: PendingKill) -> GuiResult<()> {
+        let (Some(status), Some(tree_list)) = (self.status, self.tree_list) else {
+            return Ok(());
+        };
+        let Some(control) = self
+            .running
+            .as_ref()
+            .and_then(|running| running.control.clone())
+        else {
+            ui.set_text(status, "the job already ended")?;
+            return Ok(());
+        };
+        let result = if kill.tree {
+            control.kill_tree(kill.pid)
+        } else {
+            control.kill(kill.pid)
+        };
+        let text = match result {
+            Ok(report) => report.summary(),
+            Err(refusal) => refusal.message(),
+        };
+        ui.set_text(status, &text)?;
+        let rows: Vec<String> = control.refresh().iter().map(TreeRow::render).collect();
+        ui.set_data_list_items(tree_list, &rows)?;
+        self.selected_pid = None;
+        Ok(())
+    }
+
+    fn finish_run<B: Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        task: native_gui::TaskId,
+    ) -> GuiResult<()> {
+        if let Some(process) = self.running.take() {
+            if process.token.id() == task {
+                process.join();
+                self.selected_pid = None;
+                self.pending_kill = None;
+                if let Some(start_button) = self.start_button {
+                    ui.set_enabled(start_button, true)?;
+                }
+                if let Some(cancel_button) = self.cancel_button {
+                    ui.set_enabled(cancel_button, false)?;
+                }
+            } else {
+                self.running = Some(process);
+            }
+        }
+        Ok(())
     }
 
     pub fn handle_event<B: Backend>(&mut self, ui: &mut Ui<B>, event: &UiEvent) -> GuiResult<()> {
@@ -1440,44 +1601,60 @@ out | build finished successfully";
                         let targets = ProcessTargets {
                             status,
                             log: log_widget,
+                            tree: self.tree_list,
                         };
-                        let plan =
-                            ProcessPlan::Real(CommandSpec::new("echo", &["process", "started"]));
-                        let handle =
-                            process_monitor::spawn_run(proxy.clone(), token.clone(), targets, plan);
-                        self.running = Some(RunningProcess { token, handle });
+                        let plan = self.plan_override.clone().unwrap_or_else(|| {
+                            ProcessPlan::Real(shell_command(&self.command_line))
+                        });
+                        self.selected_pid = None;
+                        self.running = Some(process_monitor::start_run(
+                            proxy.clone(),
+                            token,
+                            targets,
+                            plan,
+                        ));
                     }
                 }
             }
             UiEvent::Clicked { widget_id } if *widget_id == cancel_button => {
                 if let Some(process) = &self.running {
+                    // Kills the whole job tree right away, then the worker
+                    // reaps the child and reports `cancelled`.
                     process.request_cancel();
                     ui.set_enabled(cancel_button, false)?;
                     ui.set_text(status, "cancelling…")?;
                 }
             }
-            UiEvent::Task(TaskEvent::Finished { task }) => {
-                if let Some(process) = self.running.take() {
-                    if process.token.id() == *task {
-                        process.join();
-                        ui.set_enabled(start_button, true)?;
-                        ui.set_enabled(cancel_button, false)?;
+            UiEvent::Clicked { widget_id } if Some(*widget_id) == self.kill_button => {
+                self.request_kill(ui, false)?;
+            }
+            UiEvent::Clicked { widget_id } if Some(*widget_id) == self.kill_tree_button => {
+                self.request_kill(ui, true)?;
+            }
+            UiEvent::SelectionChanged {
+                widget_id, index, ..
+            } if Some(*widget_id) == self.tree_list => {
+                self.selected_pid = index.and_then(|index| {
+                    self.running
+                        .as_ref()
+                        .and_then(|running| running.control.as_ref())
+                        .and_then(|control| control.row_at(index))
+                        .map(|row| row.pid)
+                });
+            }
+            UiEvent::DialogResponse { token, confirmed } => {
+                if let Some(kill) = self.pending_kill.take() {
+                    if kill.token != *token {
+                        self.pending_kill = Some(kill);
+                    } else if *confirmed {
+                        self.perform_kill(ui, kill)?;
                     } else {
-                        self.running = Some(process);
+                        ui.set_text(status, "kill cancelled")?;
                     }
                 }
             }
-            UiEvent::Task(TaskEvent::Failed { task, .. }) => {
-                if let Some(process) = self.running.take() {
-                    if process.token.id() == *task {
-                        process.join();
-                        ui.set_enabled(start_button, true)?;
-                        ui.set_enabled(cancel_button, false)?;
-                    } else {
-                        self.running = Some(process);
-                    }
-                }
-            }
+            UiEvent::Task(TaskEvent::Finished { task }) => self.finish_run(ui, *task)?,
+            UiEvent::Task(TaskEvent::Failed { task, .. }) => self.finish_run(ui, *task)?,
             _ => {}
         }
         Ok(())
@@ -1548,9 +1725,39 @@ with clean exit status code 0 and log tail scroll view.",
                 id: "cancel-process",
                 title: "Cancel running process",
                 trigger: "Toolbar › Cancel",
-                description: "Sends cooperative cancellation token to abort child worker.",
+                description: "Kills the launched job's whole process tree and reaps the child.",
                 script: |app| vec![Input::Click(app.cancel_button.expect("cancel button"))],
                 expect: None,
+            },
+            Step {
+                id: "select-process",
+                title: "Select a process in the job tree",
+                trigger: "Job process tree",
+                description: "Picks the process that Kill / Kill tree target (default: the job root).",
+                script: |app| vec![Input::Select(app.tree_list.expect("tree list"), 1, None)],
+                expect: None,
+            },
+            Step {
+                id: "kill-process",
+                title: "Kill the selected process",
+                trigger: "Toolbar › Kill",
+                description: "Confirms, then terminates the selected job process immediately (SIGKILL / TerminateProcess).",
+                script: |app| vec![Input::Click(app.kill_button.expect("kill button"))],
+                expect: Some(Expect {
+                    widget: pm_status,
+                    contains: "no running job",
+                }),
+            },
+            Step {
+                id: "kill-tree",
+                title: "Kill the selected process tree",
+                trigger: "Toolbar › Kill tree",
+                description: "Confirms, then kills the selected process and all descendants (process group / job object for the root).",
+                script: |app| vec![Input::Click(app.kill_tree_button.expect("kill tree button"))],
+                expect: Some(Expect {
+                    widget: pm_status,
+                    contains: "no running job",
+                }),
             },
         ],
         exclusions: vec![Exclusion {
