@@ -30,6 +30,8 @@ fn gtk_native_contracts() {
     println!("gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970: passed");
     gtk_system_tray_contracts();
     println!("gtk_system_tray_contracts: passed");
+    gtk_composite_multi_select_dropdown_contracts();
+    println!("gtk_composite_multi_select_dropdown_contracts: passed");
     gtk_color_and_font_dialog_contracts();
     println!("gtk_color_and_font_dialog_contracts: passed");
     gtk_shell_layout_needs_no_min_size();
@@ -1286,6 +1288,72 @@ fn gtk_system_tray_contracts() {
     assert!(!ui.backend().has_tray_icon(tray_id));
     assert_eq!(ui.backend().tray_icon_count(), 0);
     assert!(!ui.backend().tray_icon_is_registered(tray_id));
+}
+
+fn gtk_composite_multi_select_dropdown_contracts() {
+    gtk::init().expect("GTK test display must be available");
+    let mut ui = Ui::new(GtkBackend::new("com.native_gui.tests.gtk_multi_select"));
+    let window = ui.create(WidgetKind::Window, Some("Dropdown Test")).unwrap();
+    let container = ui.create(WidgetKind::Container, None).unwrap();
+    ui.attach(window, container).unwrap();
+
+    let wrapper = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(wrapper, native_gui::ContainerDirection::Vertical).unwrap();
+    ui.attach(container, wrapper).unwrap();
+
+    let button = ui.create(WidgetKind::Button, Some("Select options... (0 selected)  ▼")).unwrap();
+    ui.attach(wrapper, button).unwrap();
+
+    let popup = ui.create(WidgetKind::Container, None).unwrap();
+    ui.set_container_direction(popup, native_gui::ContainerDirection::Vertical).unwrap();
+    ui.attach(wrapper, popup).unwrap();
+
+    let cb1 = ui.create(WidgetKind::Checkbox, Some("Alpha")).unwrap();
+    ui.attach(popup, cb1).unwrap();
+    let cb2 = ui.create(WidgetKind::Checkbox, Some("Beta")).unwrap();
+    ui.attach(popup, cb2).unwrap();
+
+    // Dropdown starts closed, popup is hidden
+    ui.hide(popup).unwrap();
+    assert!(!ui.is_visible(popup));
+
+    ui.show(window).unwrap();
+
+    // 1. Simulate clicking button natively to open
+    assert!(ui.backend().native_click(button).unwrap());
+    let mut clicked_btn = false;
+    let _ = ui.dispatch_events(|event| {
+        if let native_gui::UiEvent::Clicked { widget_id } = event {
+            if widget_id == button {
+                clicked_btn = true;
+            }
+        }
+    });
+    assert!(clicked_btn, "native_click on button emitted Clicked event");
+
+    // Open popup on button click
+    ui.show(popup).unwrap();
+    assert!(ui.is_visible(popup), "popup becomes visible when opened");
+
+    // 2. Simulate checking Alpha
+    assert!(ui.backend().native_click(cb1).unwrap());
+    let mut toggled_alpha = false;
+    let _ = ui.dispatch_events(|event| {
+        if let native_gui::UiEvent::Toggled { widget_id, checked } = event {
+            if widget_id == cb1 && checked {
+                toggled_alpha = true;
+            }
+        }
+    });
+    assert!(toggled_alpha, "native_click on checkbox emitted Toggled event");
+    assert_eq!(ui.widget(cb1).unwrap().checked, Some(true));
+
+    // 3. Simulate clicking button again to close
+    assert!(ui.backend().native_click(button).unwrap());
+    ui.hide(popup).unwrap();
+    assert!(!ui.is_visible(popup), "popup becomes hidden when closed");
+
+    ui.remove(window).ok();
 }
 
 #[allow(dead_code)]
