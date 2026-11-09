@@ -6,7 +6,7 @@ use native_gui::app::App;
 use native_gui::backend::mock::MockBackend;
 use native_gui::{Color, IconRole, RowKey, RowSet, Ui, UiEvent, WidgetKind};
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -288,10 +288,16 @@ fn cancellation_wakes_idle_wait_and_drop_joins_worker() {
 #[test]
 fn real_worker_10000_burst_has_bounded_queue_with_explicit_losses() {
     let fixture = Fixture::new();
-    let bytes = "INFO burst\n".repeat(10_000);
-    fs::write(fixture.log(), bytes).unwrap();
+    fs::write(fixture.log(), b"INFO initial\n").unwrap();
     let worker = Worker::spawn(fixture.log(), 1, Duration::from_millis(5)).unwrap();
     let mut model = Model::new(1);
+    wait_until(|| {
+        worker.drain(&mut model, 16);
+        model.rows().len() == 1
+    });
+    // The open window is seeded first. An unconsumed *live* burst can
+    // still overflow the bounded queue, with explicit loss accounting.
+    fixture.append("INFO burst\n".repeat(10_000).as_bytes());
     wait_until(|| {
         worker.drain(&mut model, 0);
         model.counters.queue_dropped == 10_000 - QUEUED_FRAMES as u64
@@ -300,7 +306,7 @@ fn real_worker_10000_burst_has_bounded_queue_with_explicit_losses() {
     wait_until(|| !worker.is_running());
     let count = worker.drain(&mut model, usize::MAX);
     assert_eq!(count, QUEUED_FRAMES);
-    assert_eq!(model.rows().len(), QUEUED_FRAMES);
+    assert_eq!(model.rows().len(), QUEUED_FRAMES + 1);
     assert!(model.retained_text_bytes() <= RING_ENTRIES * ENTRY_BYTES);
     assert_eq!(worker.drain(&mut model, 1), 0);
     worker.stop().unwrap();
@@ -472,4 +478,363 @@ fn mock_selection_events_keyed_snapshots_and_clipboard_details() {
     ui.set_text(detail, &model.copy_details().unwrap()).unwrap();
     ui.copy_to_clipboard(detail).unwrap();
     assert_eq!(ui.backend().clipboard.as_deref(), Some("ERROR duplicate"));
+}
+
+fn write_large(fixture: &Fixture, lines: usize) -> u64 {
+    let mut file = BufWriter::new(fs::File::create(fixture.log()).unwrap());
+    for index in 0..lines {
+        writeln!(file, "INFO large line {index:06} payload abcdefghij").unwrap();
+    }
+    file.flush().unwrap();
+    file.get_ref().metadata().unwrap().len()
+}
+
+fn drain_source(source: &mut TailSource, model: &mut Model, sequence: &mut u64) {
+    for _ in 0..1_000 {
+        let frames = source.poll().unwrap();
+        if frames.is_empty() && !source.filling() {
+            break;
+        }
+        for frame in frames {
+            model.apply(Envelope {
+                generation: 1,
+                sequence: *sequence,
+                frame,
+            });
+            *sequence += 1;
+        }
+        assert!(model.rows().len() <= RING_ENTRIES);
+        assert!(source.window().lines <= RING_ENTRIES);
+        assert!(source.partial_bytes() <= ENTRY_BYTES);
+    }
+    assert!(!source.filling(), "window did not finish loading");
+}
+
+fn navigate(source: &mut TailSource, model: &mut Model, sequence: &mut u64, nav: Nav) {
+    let before = source.bytes_read();
+    let frame = source.navigate(nav).unwrap();
+    model.apply(Envelope {
+        generation: 1,
+        sequence: *sequence,
+        frame,
+    });
+    *sequence += 1;
+    drain_source(source, model, sequence);
+    let read = source.bytes_read() - before;
+    eprintln!("{nav:?}: read {read} bytes, window {:?}", source.window());
+    assert!(read < 64 * 1024, "{nav:?} read {read} bytes");
+}
+
+fn first_text(model: &Model) -> &str {
+    &model.rows().front().unwrap().text
+}
+
+fn last_text(model: &Model) -> &str {
+    &model.rows().back().unwrap().text
+}
+
+#[test]
+fn large_file_opens_at_tail_and_pages_by_seek() {
+    const LINES: usize = 60_000;
+    let fixture = Fixture::new();
+    let size = write_large(&fixture, LINES);
+    let mut source = TailSource::open(fixture.log()).unwrap();
+    let mut model = Model::new(1);
+    let mut sequence = 0;
+    drain_source(&mut source, &mut model, &mut sequence);
+    let read = source.bytes_read();
+    eprintln!("open: read {read} of {size} bytes");
+    assert!(size > 2_000_000);
+    assert!(read * 50 < size, "open read {read} of {size}");
+    assert_eq!(model.rows().len(), RING_ENTRIES);
+    assert_eq!(
+        last_text(&model),
+        format!("INFO large line {:06} payload abcdefghij", LINES - 1)
+    );
+    assert_eq!(
+        first_text(&model),
+        format!(
+            "INFO large line {:06} payload abcdefghij",
+            LINES - RING_ENTRIES
+        )
+    );
+    let window = source.window();
+    assert!(window.following);
+    assert_eq!((window.file_len, window.end), (size, size));
+
+    navigate(&mut source, &mut model, &mut sequence, Nav::Start);
+    assert_eq!(
+        first_text(&model),
+        "INFO large line 000000 payload abcdefghij"
+    );
+    assert_eq!(model.rows().len(), RING_ENTRIES);
+    assert!(!source.window().following);
+    assert_eq!(source.window().start, 0);
+
+    navigate(&mut source, &mut model, &mut sequence, Nav::Newer);
+    assert!(first_text(&model).contains(&format!("{RING_ENTRIES:06}")));
+    navigate(&mut source, &mut model, &mut sequence, Nav::Newer);
+    navigate(&mut source, &mut model, &mut sequence, Nav::Older);
+    assert!(first_text(&model).contains(&format!("{RING_ENTRIES:06}")));
+    assert!(last_text(&model).contains(&format!("{:06}", 2 * RING_ENTRIES - 1)));
+    navigate(&mut source, &mut model, &mut sequence, Nav::Older);
+    assert_eq!(
+        first_text(&model),
+        "INFO large line 000000 payload abcdefghij"
+    );
+
+    // Browse windows do not grow on append; following picks appends up again.
+    fixture.append(b"WARN appended after open\n");
+    drain_source(&mut source, &mut model, &mut sequence);
+    assert!(!last_text(&model).contains("appended"));
+    navigate(&mut source, &mut model, &mut sequence, Nav::FollowTail);
+    assert_eq!(last_text(&model), "WARN appended after open");
+    fixture.append(b"ERROR live append\n");
+    drain_source(&mut source, &mut model, &mut sequence);
+    assert_eq!(last_text(&model), "ERROR live append");
+    assert!(
+        source.bytes_read() * 10 < size,
+        "total {}",
+        source.bytes_read()
+    );
+
+    // Truncate/rewrite: Reset and re-seed from the new tail.
+    let before = source.bytes_read();
+    let new_size = write_large(&fixture, 20_000);
+    drain_source(&mut source, &mut model, &mut sequence);
+    assert_eq!(model.counters.resets, 1);
+    assert_eq!(
+        last_text(&model),
+        "INFO large line 019999 payload abcdefghij"
+    );
+    assert!(model.rows().len() <= RING_ENTRIES);
+    assert!((source.bytes_read() - before) * 20 < new_size);
+}
+
+#[test]
+fn worker_navigates_large_file_while_paused() {
+    let fixture = Fixture::new();
+    write_large(&fixture, 20_000);
+    let worker = Worker::spawn(fixture.log(), 1, Duration::from_millis(5)).unwrap();
+    let mut model = Model::new(1);
+    wait_until(|| {
+        worker.drain(&mut model, 128);
+        model
+            .rows()
+            .back()
+            .is_some_and(|e| e.text.contains("019999"))
+    });
+    worker.pause(true);
+    worker.navigate(Nav::Start);
+    wait_until(|| {
+        worker.drain(&mut model, 128);
+        model.rows().len() == RING_ENTRIES && model.rows()[0].text.contains("000000")
+    });
+    assert!(!worker.status().window.following);
+    assert!(worker.status().bytes_read < 200_000);
+}
+
+#[test]
+fn short_pages_and_navigation_boundaries_do_not_overlap_or_disappear() {
+    let fixture = Fixture::new();
+    write_large(&fixture, 300);
+    let mut source = TailSource::open(fixture.log()).unwrap();
+    let mut model = Model::new(1);
+    let mut sequence = 0;
+    drain_source(&mut source, &mut model, &mut sequence);
+    assert!(first_text(&model).contains("000044"));
+    navigate(&mut source, &mut model, &mut sequence, Nav::Older);
+    assert_eq!(model.rows().len(), 44);
+    assert!(first_text(&model).contains("000000"));
+    assert!(last_text(&model).contains("000043"));
+    navigate(&mut source, &mut model, &mut sequence, Nav::Newer);
+    assert_eq!(model.rows().len(), RING_ENTRIES);
+    assert!(first_text(&model).contains("000044"));
+    // At EOF, Newer keeps the page rather than blanking the display.
+    navigate(&mut source, &mut model, &mut sequence, Nav::Newer);
+    assert!(first_text(&model).contains("000044"));
+    assert!(last_text(&model).contains("000299"));
+    navigate(&mut source, &mut model, &mut sequence, Nav::Start);
+    navigate(&mut source, &mut model, &mut sequence, Nav::Older);
+    assert_eq!(model.rows().len(), RING_ENTRIES);
+    assert!(first_text(&model).contains("000000"));
+}
+
+#[test]
+fn sparse_four_gib_file_reads_only_its_tail_window() {
+    let fixture = Fixture::new();
+    let mut file = fs::File::create(fixture.log()).unwrap();
+    let tail = 4 * 1024 * 1024 * 1024u64;
+    file.seek(SeekFrom::Start(tail)).unwrap();
+    file.write_all(b"\n").unwrap();
+    for index in 0..RING_ENTRIES {
+        writeln!(file, "INFO sparse {index:06}").unwrap();
+    }
+    drop(file);
+    let mut source = TailSource::open(fixture.log()).unwrap();
+    let mut model = Model::new(1);
+    let mut sequence = 0;
+    drain_source(&mut source, &mut model, &mut sequence);
+    assert_eq!(model.rows().len(), RING_ENTRIES);
+    assert_eq!(first_text(&model), "INFO sparse 000000");
+    assert_eq!(last_text(&model), "INFO sparse 000255");
+    assert_eq!(source.window().start, tail + 1);
+    assert!(source.bytes_read() < 32 * 1024);
+}
+
+#[test]
+fn unterminated_utf8_suffix_preserves_all_complete_tail_lines() {
+    let fixture = Fixture::new();
+    write_large(&fixture, 600);
+    fixture.append(b"INFO caf\xc3");
+    let mut source = TailSource::open(fixture.log()).unwrap();
+    let mut model = Model::new(1);
+    let mut sequence = 0;
+    drain_source(&mut source, &mut model, &mut sequence);
+    assert_eq!(model.rows().len(), RING_ENTRIES);
+    assert!(first_text(&model).contains("000344"));
+    assert!(last_text(&model).contains("000599"));
+    assert_eq!(source.partial_bytes(), 9);
+    fixture.append(b"\xa9\n");
+    drain_source(&mut source, &mut model, &mut sequence);
+    assert_eq!(last_text(&model), "INFO café");
+    assert_eq!(source.window().lines, RING_ENTRIES);
+}
+
+#[test]
+fn oversized_unterminated_suffix_does_not_hide_preceding_tail_lines() {
+    let fixture = Fixture::new();
+    write_large(&fixture, 300);
+    // More than the former backward-scan cap: scanning must still find
+    // the last complete lines, with only one scan chunk held at a time.
+    fixture.append(&vec![b'x'; ENTRY_BYTES * (RING_ENTRIES + 2)]);
+    let mut source = TailSource::open(fixture.log()).unwrap();
+    let mut model = Model::new(1);
+    let mut sequence = 0;
+    drain_source(&mut source, &mut model, &mut sequence);
+    assert_eq!(model.rows().len(), RING_ENTRIES);
+    assert!(first_text(&model).contains("000044"));
+    assert!(last_text(&model).contains("000299"));
+    assert_eq!(source.partial_bytes(), ENTRY_BYTES);
+    fixture.append(b"\nINFO recovered\n");
+    drain_source(&mut source, &mut model, &mut sequence);
+    assert_eq!(model.counters.rejected_lines, 1);
+    assert_eq!(last_text(&model), "INFO recovered");
+}
+
+#[test]
+fn rotation_and_truncation_while_browsing_reseed_large_tail() {
+    let fixture = Fixture::new();
+    write_large(&fixture, 20_000);
+    let mut source = TailSource::open_verified(fixture.log()).unwrap();
+    let mut model = Model::new(1);
+    let mut sequence = 0;
+    drain_source(&mut source, &mut model, &mut sequence);
+    navigate(&mut source, &mut model, &mut sequence, Nav::Start);
+    fs::rename(fixture.log(), fixture.0.join("rotated.log")).unwrap();
+    write_large(&fixture, 10_000);
+    let before = source.bytes_read();
+    drain_source(&mut source, &mut model, &mut sequence);
+    assert_eq!(model.counters.resets, 1);
+    assert!(last_text(&model).contains("009999"));
+    assert!(source.window().following);
+    assert!(source.bytes_read() - before < 64 * 1024);
+    navigate(&mut source, &mut model, &mut sequence, Nav::Start);
+    // Same inode and prefix, shorter than the known file but still beyond
+    // the browsed offset: this must reset too.
+    write_large(&fixture, 5_000);
+    let before = source.bytes_read();
+    drain_source(&mut source, &mut model, &mut sequence);
+    assert_eq!(model.counters.resets, 2);
+    assert!(last_text(&model).contains("004999"));
+    assert!(source.bytes_read() - before < 64 * 1024);
+}
+
+#[test]
+fn worker_backpressure_preserves_windows_and_cancels_when_queue_full() {
+    let fixture = Fixture::new();
+    write_large(&fixture, 1_000);
+    let worker = Worker::spawn(fixture.log(), 1, Duration::from_millis(5)).unwrap();
+    let mut model = Model::new(1);
+    // Let the worker fill the queue without a consumer; then drain slowly.
+    wait_until(|| worker.status().window.lines > QUEUED_FRAMES);
+    // A new navigation request interrupts a blocked old window. Its clear
+    // marker must survive the full queue so old tail rows cannot leak in.
+    worker.navigate(Nav::Start);
+    wait_until(|| worker.status().window.start == 0);
+    wait_until(|| {
+        worker.drain(&mut model, 7);
+        model.rows().len() == RING_ENTRIES && first_text(&model).contains("000000")
+    });
+    assert!(last_text(&model).contains("000255"));
+    assert_eq!(model.counters.queue_dropped, 0);
+    worker.pause(true);
+    wait_until(|| worker.status().paused);
+    worker.navigate(Nav::FollowTail);
+    wait_until(|| worker.status().window.following);
+    // Cancellation must interrupt backpressure even with no further drain.
+    let start = Instant::now();
+    worker.stop().unwrap();
+    assert!(start.elapsed() < Duration::from_secs(3));
+}
+
+#[test]
+fn shell_navigation_buttons_load_pages_and_tail_resumes_following() {
+    let fixture = Fixture::new();
+    write_large(&fixture, 1_000);
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = log_viewer::shell::LogViewerApp::with_file(Some(fixture.log()));
+    App::build(&mut app, &mut ui).unwrap();
+    let c = app.controls.unwrap();
+    wait_until(|| {
+        app.poll_incoming(&mut ui).unwrap();
+        app.model.rows().len() == RING_ENTRIES
+    });
+    // Every loaded row (not just the first 25) is reachable in the scroll area.
+    let last_id = app.model.rows().back().unwrap().id;
+    assert!(app.row_widget_for_entry(last_id).is_some());
+    App::update(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: c.pause_btn,
+        },
+    )
+    .unwrap();
+    for (button, first, last) in [
+        (c.start_btn, "000000", "000255"),
+        (c.newer_btn, "000256", "000511"),
+        (c.older_btn, "000000", "000255"),
+    ] {
+        App::update(&mut app, &mut ui, UiEvent::Clicked { widget_id: button }).unwrap();
+        wait_until(|| {
+            app.poll_incoming(&mut ui).unwrap();
+            app.model.rows().len() == RING_ENTRIES
+                && first_text(&app.model).contains(first)
+                && last_text(&app.model).contains(last)
+        });
+        assert!(!app.following_tail);
+    }
+    App::update(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: c.tail_btn,
+        },
+    )
+    .unwrap();
+    wait_until(|| {
+        app.poll_incoming(&mut ui).unwrap();
+        app.model.rows().len() == RING_ENTRIES && last_text(&app.model).contains("000999")
+    });
+    assert!(!app.paused);
+    assert!(app.following_tail);
+    fixture.append(b"WARN live again\n");
+    wait_until(|| {
+        app.poll_incoming(&mut ui).unwrap();
+        last_text(&app.model) == "WARN live again"
+    });
+    let status = ui.widget(c.status).unwrap().text.as_deref().unwrap();
+    assert!(status.contains("following tail"));
+    assert!(status.contains("filter applies to loaded window"));
 }

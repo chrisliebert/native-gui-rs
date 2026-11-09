@@ -4,7 +4,7 @@
 //! pause/resume, severity/literal filtering, color-coded clickable rows,
 //! detail inspection, and clipboard copy.
 
-use super::{Model, Severity, Worker};
+use super::{Model, Nav, Severity, Worker};
 use native_gui::app::{App, AppFlow};
 use native_gui::{
     Backend, Color, ContainerDirection, FileChooserMode, GuiError, GuiResult, IconRole,
@@ -18,6 +18,10 @@ pub struct Controls {
     pub window: WidgetId,
     pub file_chooser: WidgetId,
     pub pause_btn: WidgetId,
+    pub start_btn: WidgetId,
+    pub older_btn: WidgetId,
+    pub newer_btn: WidgetId,
+    pub tail_btn: WidgetId,
     pub filter_input: WidgetId,
     pub sev_all: WidgetId,
     pub sev_info: WidgetId,
@@ -122,6 +126,7 @@ impl LogViewerApp {
                 self.worker = Some(worker);
                 self.path = Some(path.clone());
                 self.paused = false;
+                self.following_tail = true;
                 if let Some(c) = self.controls {
                     ui.set_text(c.pause_btn, "Pause")?;
                     ui.set_icon(c.pause_btn, Some(IconRole::Stop))?;
@@ -141,13 +146,28 @@ impl LogViewerApp {
         Ok(())
     }
 
+    /// Re-window the open file by seeking; never loads the whole file.
+    pub fn navigate<B: Backend>(&mut self, ui: &mut Ui<B>, nav: Nav) -> GuiResult<()> {
+        if let Some(ref worker) = self.worker {
+            worker.navigate(nav);
+            self.following_tail = nav == Nav::FollowTail;
+            if self.following_tail {
+                self.paused = false;
+                worker.pause(false);
+                if let Some(c) = self.controls {
+                    ui.set_text(c.pause_btn, "Pause")?;
+                    ui.set_icon(c.pause_btn, Some(IconRole::Stop))?;
+                }
+            }
+        }
+        self.refresh_views(ui)
+    }
+
     pub fn poll_incoming<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
         let mut changed = false;
         if let Some(ref worker) = self.worker {
-            while let Ok(envelope) = worker.receiver.try_recv() {
-                self.model.apply(envelope);
-                changed = true;
-            }
+            changed = worker.drain(&mut self.model, super::QUEUED_FRAMES) > 0;
+            self.following_tail = worker.status().window.following;
         }
         if changed {
             self.refresh_views(ui)?;
@@ -164,7 +184,6 @@ impl LogViewerApp {
         let entries: Vec<_> = visible_ids
             .iter()
             .filter_map(|id| self.model.rows().iter().find(|entry| entry.id == *id))
-            .take(25)
             .collect();
         for (i, entry) in entries.iter().enumerate() {
             let label = severity_label(entry.severity);
@@ -240,9 +259,22 @@ impl LogViewerApp {
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_else(|| "No file open".into());
 
+        let window = self
+            .worker
+            .as_ref()
+            .map(|worker| worker.status().window)
+            .unwrap_or_default();
+        let mode = if window.following {
+            "following tail"
+        } else {
+            "browsing"
+        };
         let status_str = format!(
-            "{} | {} entries ({} visible) | {} evicted, {} dropped",
+            "{} | {} bytes, window {}..{} ({mode}) | {} entries ({} visible; filter applies to loaded window) | {} evicted, {} dropped",
             file_name,
+            window.file_len,
+            window.start,
+            window.end,
             self.model.rows().len(),
             visible_ids.len(),
             self.model.counters.evicted,
@@ -289,6 +321,17 @@ impl<B: Backend> App<B> for LogViewerApp {
         ui.set_size(pause_btn, 104, 32)?;
         ui.set_icon(pause_btn, Some(IconRole::Stop))?;
         ui.set_tooltip(pause_btn, "Pause or resume the live tail")?;
+
+        let nav_button = |ui: &mut Ui<B>, name: &str, tip: &str| -> GuiResult<WidgetId> {
+            let id = child(ui, toolbar, WidgetKind::Button, name)?;
+            ui.set_size(id, 96, 32)?;
+            ui.set_tooltip(id, tip)?;
+            Ok(id)
+        };
+        let start_btn = nav_button(ui, "Start", "Show the first lines of the file")?;
+        let older_btn = nav_button(ui, "Older", "Show the page before this window")?;
+        let newer_btn = nav_button(ui, "Newer", "Show the page after this window")?;
+        let tail_btn = nav_button(ui, "Tail", "Jump to the end and follow new lines")?;
 
         let filters = child(ui, root, WidgetKind::Container, "Filters")?;
         ui.set_container_direction(filters, ContainerDirection::Horizontal)?;
@@ -349,6 +392,10 @@ impl<B: Backend> App<B> for LogViewerApp {
             window,
             file_chooser,
             pause_btn,
+            start_btn,
+            older_btn,
+            newer_btn,
+            tail_btn,
             filter_input,
             sev_all,
             sev_info,
@@ -398,6 +445,21 @@ impl<B: Backend> App<B> for LogViewerApp {
                 };
                 ui.set_text(c.pause_btn, label)?;
                 ui.set_icon(c.pause_btn, Some(icon))?;
+                Ok(AppFlow::Continue)
+            }
+            UiEvent::Clicked { widget_id }
+                if [c.start_btn, c.older_btn, c.newer_btn, c.tail_btn].contains(&widget_id) =>
+            {
+                let nav = if widget_id == c.start_btn {
+                    Nav::Start
+                } else if widget_id == c.older_btn {
+                    Nav::Older
+                } else if widget_id == c.newer_btn {
+                    Nav::Newer
+                } else {
+                    Nav::FollowTail
+                };
+                self.navigate(ui, nav)?;
                 Ok(AppFlow::Continue)
             }
             UiEvent::Clicked { widget_id } if widget_id == c.copy_btn => {
