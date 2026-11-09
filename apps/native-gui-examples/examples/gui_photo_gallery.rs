@@ -50,6 +50,7 @@ fn main() {
         Backend, Color, ContainerDirection, FileChooserMode, IconRole, ImageFit, RowSet, TaskEvent,
         Ui, UiEvent, WidgetId, WidgetKind,
     };
+    use photo_gallery::dnd::{self, DropPlan};
     use photo_gallery::library::{PhotoId, PhotoSource, RealPhotoSource, ScanOutcome};
     use photo_gallery::ratings::{RatingsStore, StoreLoad};
     use photo_gallery::shell::{self, ShellCommand, ShellState};
@@ -89,6 +90,8 @@ fn main() {
         Resized(i32, i32),
         /// The user moved the gallery/inspector divider.
         SplitPaneMoved(i32, i32),
+        /// Files or folders dropped from the OS (Explorer, Files, Finder).
+        Dropped(Vec<PathBuf>),
     }
 
     /// The responsive tile grid (B-810): a `MAX_GRID_ROWS` x
@@ -900,6 +903,12 @@ fn main() {
     ui.attach(right, controls_sort)
         .expect("attach sort controls");
     ui.attach(right, grid).expect("attach grid");
+    // Incoming OS drops (Explorer, Files, Finder). Backends without a file
+    // drop bridge (Cocoa until its NSDraggingDestination lands) report
+    // `UnsupportedCapability`; the gallery then simply has no drop intake.
+    for target in [window, grid, places_list, collections] {
+        let _ = ui.set_file_drop_target(target, true);
+    }
     ui.attach(inspector, inspector_title)
         .expect("attach inspector title");
     ui.attach(inspector, inspector_preview)
@@ -1469,6 +1478,15 @@ fn main() {
                 } if widget_id == content_row && extent > 0 => {
                     actions.push(Action::SplitPaneMoved(position, extent));
                 }
+                UiEvent::FilesDropped { paths, .. } => {
+                    actions.push(Action::Dropped(dnd::files_dropped_to_paths(&paths)));
+                }
+                UiEvent::UrlsDropped { urls, .. } => {
+                    let paths = dnd::file_urls_to_paths(&urls);
+                    if !paths.is_empty() {
+                        actions.push(Action::Dropped(paths));
+                    }
+                }
                 _ => {}
             }
         })
@@ -1530,6 +1548,41 @@ fn main() {
                     }
                     dirty = true;
                     sync_controls = true;
+                }
+                Action::Dropped(paths) => {
+                    let drop = dnd::classify_drop(&paths, Path::is_dir);
+                    let plan = dnd::plan_drop(&drop, state.root.as_deref(), None);
+                    let mut report = None;
+                    let (command, select) = match &plan {
+                        DropPlan::Open { folder, select, .. } => (
+                            Some(ShellCommand::OpenFolder(folder.clone())),
+                            select.clone(),
+                        ),
+                        DropPlan::CopyInto { dest, images } => {
+                            let copied = dnd::copy_images_into(dest, images);
+                            let select = copied.copied.clone();
+                            report = Some(copied);
+                            (Some(ShellCommand::Rescan), select)
+                        }
+                        DropPlan::Nothing => (None, Vec::new()),
+                    };
+                    let mut scan_notice = None;
+                    if let Some(command) = command {
+                        let effects = state.apply(&store, command);
+                        if let Some(root_path) = effects.scan {
+                            scan_notice = scan_folder(&mut ui, &mut state, &root_path);
+                            generation += 1;
+                            pool.set_generation(generation);
+                        }
+                        state.select_paths(&store, &select);
+                        sync_controls = true;
+                        inspector_dirty = true;
+                    }
+                    notice = match (dnd::drop_notice(&drop, &plan, report.as_ref()), scan_notice) {
+                        (Some(a), Some(b)) => Some(format!("{a}. {b}")),
+                        (a, b) => a.or(b),
+                    };
+                    dirty = true;
                 }
                 Action::Rescan => {
                     notice = None;
