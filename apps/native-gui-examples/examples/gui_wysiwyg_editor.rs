@@ -299,6 +299,13 @@ fn main() {
         .expect("attach inspector apply");
     ui.attach(center, inspector_toggle)
         .expect("attach inspector toggle");
+    let mut assistant = native_gui_builder::wysiwyg::ai_chat_ui::AssistantUi::new(
+        &mut ui,
+        column,
+        native_gui_builder::wysiwyg::ai_chat::ChatSettings::store_path(&app_data_root),
+    )
+    .expect("create local assistant");
+
     ui.attach(column, status).expect("attach status");
 
     ui.set_layout_root(window).expect("register layout root");
@@ -324,11 +331,12 @@ fn main() {
         toggle: inspector_toggle,
         status,
     };
-    native_gui_builder::wysiwyg::layout::apply_editor_layout(
+    native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
         &mut ui,
         editor_widgets,
         editor_width,
         editor_height,
+        assistant.panel_layout(),
     )
     .expect("lay out editor");
 
@@ -377,6 +385,9 @@ fn main() {
     let mi_redo = ui
         .add_menu_item(edit, &localizer.tr(keys::MENU_REDO))
         .expect("add Redo");
+    let mi_preferences =
+        native_gui_builder::wysiwyg::ai_chat_ui::AssistantUi::add_preferences_menu(&mut ui, edit)
+            .expect("add Preferences");
     let view = ui
         .add_submenu(menu, &localizer.tr(keys::MENU_VIEW))
         .expect("add View");
@@ -854,11 +865,12 @@ fn main() {
         recents_list,
         &empty_recents,
     );
-    native_gui_builder::wysiwyg::layout::apply_editor_layout(
+    native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
         &mut ui,
         editor_widgets,
         editor_width,
         editor_height,
+        assistant.panel_layout(),
     )
     .expect("lay out initial document");
     ui.set_canvas_scene(canvas, &workspace.active_shell().scene())
@@ -959,8 +971,12 @@ fn main() {
             }
         }
 
+        let mut assistant_events = Vec::new();
+        let mut open_preferences = false;
         let pending_loop = Rc::clone(&pending);
         ui.dispatch_events(|event| {
+            assistant_events.push(event.clone());
+            if matches!(event, UiEvent::MenuItemSelected { item_id, .. } if item_id == mi_preferences) { open_preferences = true; }
             let mut actions = pending_loop.borrow_mut();
             match event {
                 UiEvent::Clicked { widget_id } => {
@@ -1117,6 +1133,39 @@ fn main() {
         })
         .expect("dispatch should succeed");
 
+        if open_preferences {
+            if let Err(error) = assistant.open_preferences(&mut ui) {
+                let _ = ui.set_text(status, &format!("Preferences failed: {error}"));
+            }
+        }
+        let mut assistant_layout_changed = false;
+        for event in assistant_events {
+            match assistant.handle_event(&mut ui, &event, workspace.active_shell()) {
+                Ok(changed) => assistant_layout_changed |= changed,
+                Err(error) => {
+                    let _ = ui.set_text(status, &format!("AI assistant: {error}"));
+                }
+            }
+        }
+        match assistant.pump(&mut ui, workspace.active_shell_mut()) {
+            Ok(true) => {
+                tree_dirty = true;
+                scene_dirty = true;
+            }
+            Err(error) => {
+                let _ = ui.set_text(status, &format!("AI assistant: {error}"));
+            }
+            _ => {}
+        }
+        if assistant_layout_changed {
+            let _ = native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
+                &mut ui,
+                editor_widgets,
+                editor_width,
+                editor_height,
+                assistant.panel_layout(),
+            );
+        }
         let actions: Vec<Action> = pending.borrow_mut().drain(..).collect();
         for action in actions {
             match action {
@@ -1311,6 +1360,7 @@ fn main() {
                     }
                 },
                 Action::Load(path) => {
+                    assistant.session.stop();
                     // Opening loads into a new tab, so it never discards the
                     // current document and needs no dirty guard (PLAN-005).
                     match workspace.open_tab(&path) {
@@ -1358,6 +1408,7 @@ fn main() {
                     }
                 },
                 Action::New => {
+                    assistant.session.stop();
                     // File > New Tab: a fresh document in its own tab, so the
                     // current design is never discarded (PLAN-005).
                     workspace.new_tab("Untitled");
@@ -1405,6 +1456,7 @@ fn main() {
                     }
                 }
                 Action::RecoverJournal => {
+                    assistant.session.stop();
                     if let Some(found) = recovery.take() {
                         workspace.active_shell_mut().adopt(found.snapshot.document);
                         inspector_draft.clear();
@@ -1470,6 +1522,7 @@ fn main() {
                     preview_session = None;
                 }
                 Action::SelectTab(index) => {
+                    assistant.session.stop();
                     // The outgoing document is flushed into the shared journal
                     // before the journal belongs to the incoming tab.
                     let now = autosave_clock.elapsed().as_millis() as u64;
@@ -1487,6 +1540,7 @@ fn main() {
                     }
                 }
                 Action::CloseTab => {
+                    assistant.session.stop();
                     let index = workspace.active_index();
                     if workspace.tab_dirty(index) {
                         let title = localizer.tr(keys::DIALOG_CLOSE_TITLE);
@@ -1524,6 +1578,7 @@ fn main() {
                     let _ = ui.set_text(status, &message);
                 }
                 Action::OpenRecent(index) => {
+                    assistant.session.stop();
                     let entry = workspace.recents().entries().get(index).cloned();
                     match entry {
                         Some(path) => match workspace.open_tab(&path) {
@@ -1554,6 +1609,7 @@ fn main() {
                     }
                 }
                 Action::NewFromTemplate(index) => {
+                    assistant.session.stop();
                     // Template gallery (PLAN-008): the chosen first-run design
                     // opens as an unsaved tab, so it starts dirty and the
                     // journal protects it until the first save.
@@ -1641,12 +1697,15 @@ fn main() {
                 Action::WindowResized { width, height } => {
                     editor_width = width;
                     editor_height = height;
-                    if let Err(error) = native_gui_builder::wysiwyg::layout::apply_editor_layout(
-                        &mut ui,
-                        editor_widgets,
-                        editor_width,
-                        editor_height,
-                    ) {
+                    if let Err(error) =
+                        native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
+                            &mut ui,
+                            editor_widgets,
+                            editor_width,
+                            editor_height,
+                            assistant.panel_layout(),
+                        )
+                    {
                         let _ =
                             ui.set_text(status, &format!("Editor resize layout failed: {error}"));
                     }
@@ -1680,11 +1739,12 @@ fn main() {
             let tabs = localizer.trn(keys::STATUS_SUMMARY_TABS, workspace.len() as i64);
             let _ = ui.set_text(status, &format!("{nodes} · {undoable} · {tabs}"));
             let _ = validate_structure(&shell.doc); // commands mirror exactly
-            if let Err(error) = native_gui_builder::wysiwyg::layout::apply_editor_layout(
+            if let Err(error) = native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(
                 &mut ui,
                 editor_widgets,
                 editor_width,
                 editor_height,
+                assistant.panel_layout(),
             ) {
                 let _ = ui.set_text(status, &format!("Editor document layout failed: {error}"));
             }
