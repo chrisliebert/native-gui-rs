@@ -1482,6 +1482,9 @@ fn apply_widget_background_color(
     if let Some(provider) = bg_providers.get(&widget_id) {
         provider.load_from_string(&css);
         widget.add_css_class(&class);
+        if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = native {
+            area.view.add_css_class(&class);
+        }
         return Ok(());
     }
 
@@ -1501,6 +1504,9 @@ fn apply_widget_background_color(
     );
 
     widget.add_css_class(&class);
+    if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = native {
+        area.view.add_css_class(&class);
+    }
     bg_providers.insert(widget_id, provider);
     Ok(())
 }
@@ -2434,6 +2440,18 @@ impl NativeDataList {
     }
 }
 
+/// A multi-line text widget wrapped in a `GtkScrolledWindow` (B-1381).
+///
+/// Win32 (`WS_VSCROLL`), Cocoa (`NSScrollView` wrapping `NSTextView`), and
+/// Web (`<textarea>`) encapsulate scrolling inside the multi-line editor so
+/// natural text height does not balloon the parent layout container or cause
+/// outer container scrollbars to scroll the application toolbar and status bar off-screen.
+#[derive(Clone)]
+struct NativeTextArea {
+    scroller: gtk::ScrolledWindow,
+    view: gtk::TextView,
+}
+
 enum NativeWidget {
     Window(gtk::ApplicationWindow),
     Container(NativeContainer),
@@ -2457,8 +2475,8 @@ enum NativeWidget {
     ColorDialog(gtk::Button),
     FontDialog(gtk::Button),
     TextInput(gtk::Entry),
-    TextArea(gtk::TextView),
-    RichText(gtk::TextView),
+    TextArea(NativeTextArea),
+    RichText(NativeTextArea),
     #[cfg(feature = "widgets-canvas")]
     VulkanCanvas(NativeVulkanCanvas),
     Checkbox(gtk::CheckButton),
@@ -2632,7 +2650,9 @@ impl NativeWidget {
             | NativeWidget::ColorDialog(value)
             | NativeWidget::FontDialog(value) => value.upcast_ref(),
             NativeWidget::TextInput(value) => value.upcast_ref(),
-            NativeWidget::TextArea(value) | NativeWidget::RichText(value) => value.upcast_ref(),
+            NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
+                value.scroller.upcast_ref()
+            }
             #[cfg(feature = "widgets-canvas")]
             NativeWidget::VulkanCanvas(value) => value.area.upcast_ref(),
             NativeWidget::Checkbox(value) => value.upcast_ref(),
@@ -3487,8 +3507,8 @@ impl GtkBackend {
         };
         widget.ensure_property(WidgetProperty::Monospace)?;
         match widget {
-            NativeWidget::TextArea(view) | NativeWidget::RichText(view) => {
-                view.set_monospace(monospace);
+            NativeWidget::TextArea(area) | NativeWidget::RichText(area) => {
+                area.view.set_monospace(monospace);
             }
             NativeWidget::TextInput(entry) => {
                 if monospace {
@@ -5607,7 +5627,19 @@ impl Backend for GtkBackend {
                     let text = buffer.text(&start, &end, true).to_string();
                     bridge_text_changes(widget_id, &events, &pending_text, text);
                 });
-                NativeWidget::TextArea(text_area)
+                let scroller = gtk::ScrolledWindow::new();
+                scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+                scroller.set_has_frame(false);
+                scroller.set_overlay_scrolling(false);
+                scroller.set_propagate_natural_height(false);
+                scroller.set_propagate_natural_width(false);
+                scroller.set_hexpand(true);
+                scroller.set_vexpand(true);
+                scroller.set_child(Some(&text_area));
+                NativeWidget::TextArea(NativeTextArea {
+                    scroller,
+                    view: text_area,
+                })
             }
             WidgetKind::RichText => {
                 let text_view = gtk::TextView::new();
@@ -5663,7 +5695,19 @@ impl Backend for GtkBackend {
                     let text = buffer.text(&start, &end, true).to_string();
                     bridge_text_changes(widget_id, &events, &pending_text, text);
                 });
-                NativeWidget::RichText(text_view)
+                let scroller = gtk::ScrolledWindow::new();
+                scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+                scroller.set_has_frame(false);
+                scroller.set_overlay_scrolling(false);
+                scroller.set_propagate_natural_height(false);
+                scroller.set_propagate_natural_width(false);
+                scroller.set_hexpand(true);
+                scroller.set_vexpand(true);
+                scroller.set_child(Some(&text_view));
+                NativeWidget::RichText(NativeTextArea {
+                    scroller,
+                    view: text_view,
+                })
             }
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => {
@@ -7336,7 +7380,7 @@ impl Backend for GtkBackend {
                 }
             }
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
-                let buffer = value.buffer();
+                let buffer = value.view.buffer();
                 let (start, end) = buffer.bounds();
                 if buffer.text(&start, &end, true) != text {
                     self.without_echo(|| buffer.set_text(text));
@@ -7452,7 +7496,7 @@ impl Backend for GtkBackend {
                 ))
             }
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
-                let buffer = value.buffer();
+                let buffer = value.view.buffer();
                 let (start, end) = buffer.selection_bounds().map_or_else(
                     || {
                         let at = buffer.cursor_position();
@@ -7483,12 +7527,14 @@ impl Backend for GtkBackend {
                 value.select_region(start as i32, end as i32);
             }
             NativeWidget::TextArea(value) | NativeWidget::RichText(value) => {
-                let buffer = value.buffer();
+                let buffer = value.view.buffer();
                 let start_iter = buffer.iter_at_offset(start as i32);
                 let end_iter = buffer.iter_at_offset(end as i32);
                 buffer.select_range(&start_iter, &end_iter);
                 // Keep a programmatic jump (find, go to line) on screen.
-                value.scroll_to_mark(&buffer.get_insert(), 0.1, false, 0.0, 0.0);
+                value
+                    .view
+                    .scroll_to_mark(&buffer.get_insert(), 0.1, false, 0.0, 0.0);
             }
             _ => return Err(GuiError::UnsupportedWidget("set_text_selection")),
         }
@@ -7536,7 +7582,7 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         let view = match widget {
-            NativeWidget::RichText(view) | NativeWidget::TextArea(view) => view,
+            NativeWidget::RichText(view) | NativeWidget::TextArea(view) => &view.view,
             _ => return Err(GuiError::UnsupportedWidget("set_rich_text_runs")),
         };
         apply_rich_text_runs(view, runs)?;
@@ -7559,6 +7605,10 @@ impl Backend for GtkBackend {
         widget
             .widget()
             .update_property(&[gtk::accessible::Property::Label(name)]);
+        if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+            area.view
+                .update_property(&[gtk::accessible::Property::Label(name)]);
+        }
         Ok(())
     }
 
@@ -7574,6 +7624,10 @@ impl Backend for GtkBackend {
         widget
             .widget()
             .update_property(&[gtk::accessible::Property::Description(description)]);
+        if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+            area.view
+                .update_property(&[gtk::accessible::Property::Description(description)]);
+        }
         Ok(())
     }
 
@@ -7614,7 +7668,7 @@ impl Backend for GtkBackend {
                 let text = match widget {
                     NativeWidget::TextInput(entry) => Some(entry.text()),
                     NativeWidget::TextArea(view) | NativeWidget::RichText(view) => {
-                        let buffer = view.buffer();
+                        let buffer = view.view.buffer();
                         let (start, end) = buffer.bounds();
                         Some(buffer.text(&start, &end, true))
                     }
@@ -7954,7 +8008,7 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         let view = match widget {
-            NativeWidget::RichText(view) => view,
+            NativeWidget::RichText(view) => &view.view,
             _ => return Err(GuiError::UnsupportedWidget("set_rich_text_images")),
         };
 
@@ -7982,7 +8036,7 @@ impl Backend for GtkBackend {
         if enabled {
             let events = Rc::clone(&self.events);
             let maybe_text_view = match widget {
-                NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => Some(tv.clone()),
+                NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => Some(tv.view.clone()),
                 _ => None,
             };
             let drop_target =
@@ -8942,6 +8996,9 @@ impl Backend for GtkBackend {
         if let Some(provider) = self.theme_override_providers.get(&(widget_id, role)) {
             provider.load_from_string(&css);
             widget.widget().add_css_class(&class);
+            if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+                area.view.add_css_class(&class);
+            }
             return Ok(());
         }
 
@@ -8958,6 +9015,9 @@ impl Backend for GtkBackend {
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
         widget.widget().add_css_class(&class);
+        if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+            area.view.add_css_class(&class);
+        }
         self.theme_override_providers
             .insert((widget_id, role), provider);
         Ok(())
@@ -8983,9 +9043,13 @@ impl Backend for GtkBackend {
         }
 
         for role in ["bg", "fg", "pad", "font"] {
+            let class_name = format!("native-gui-ov-{role}-{}", widget_id.0);
             widget
                 .widget()
-                .remove_css_class(&format!("native-gui-ov-{role}-{}", widget_id.0));
+                .remove_css_class(&class_name);
+            if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+                area.view.remove_css_class(&class_name);
+            }
         }
         Ok(())
     }
@@ -10018,7 +10082,11 @@ impl Backend for GtkBackend {
         // GTK moves focus only to focusable widgets that are mapped; the
         // resulting focus-in/out signals surface as `UiEvent::FocusChanged`
         // through the `GtkEventControllerFocus` installed at creation.
-        let _ = widget.widget().grab_focus();
+        if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+            let _ = area.view.grab_focus();
+        } else {
+            let _ = widget.widget().grab_focus();
+        }
         Ok(())
     }
 
@@ -10029,6 +10097,9 @@ impl Backend for GtkBackend {
 
         use gtk::prelude::*;
         widget.widget().set_can_focus(focusable);
+        if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+            area.view.set_can_focus(focusable);
+        }
         Ok(())
     }
 
@@ -10135,7 +10206,8 @@ impl Backend for GtkBackend {
                 entry.set_position(position);
                 Ok(())
             }
-            NativeWidget::TextArea(view) | NativeWidget::RichText(view) => {
+            NativeWidget::TextArea(area) | NativeWidget::RichText(area) => {
+                let view = &area.view;
                 if !view.is_editable() || !view.grab_focus() {
                     return Err(GuiError::Backend(
                         "e2e.type_text: text view is not editable or could not acquire focus"
@@ -10171,7 +10243,7 @@ impl Backend for GtkBackend {
         {
             NativeWidget::TextInput(entry) => Ok(entry.text().to_string()),
             NativeWidget::TextArea(view) | NativeWidget::RichText(view) => {
-                let buffer = view.buffer();
+                let buffer = view.view.buffer();
                 Ok(buffer
                     .text(&buffer.start_iter(), &buffer.end_iter(), true)
                     .to_string())
@@ -10418,7 +10490,7 @@ impl Backend for GtkBackend {
             NativeWidget::Label(lbl) => Ok(Some(lbl.text().to_string())),
             NativeWidget::TextInput(entry) => Ok(Some(entry.text().to_string())),
             NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => {
-                let buf = tv.buffer();
+                let buf = tv.view.buffer();
                 Ok(Some(
                     buf.text(&buf.start_iter(), &buf.end_iter(), true)
                         .to_string(),
@@ -10471,7 +10543,7 @@ impl Backend for GtkBackend {
                 Ok(true)
             }
             NativeWidget::TextArea(tv) | NativeWidget::RichText(tv) => {
-                tv.buffer().set_text(text);
+                tv.view.buffer().set_text(text);
                 Ok(true)
             }
             _ => Ok(false),
@@ -11973,7 +12045,7 @@ mod tests {
         let NativeWidget::TextArea(area) = backend.widgets.get(&id).unwrap() else {
             panic!()
         };
-        let buffer = area.buffer();
+        let buffer = area.view.buffer();
         let start = buffer.start_iter();
         let end = buffer.end_iter();
         assert_eq!(buffer.text(&start, &end, true), "After");
@@ -12014,7 +12086,7 @@ mod tests {
         let NativeWidget::TextArea(view) = backend.widgets.get(&area).unwrap() else {
             panic!()
         };
-        let buffer = view.buffer();
+        let buffer = view.view.buffer();
         let (start, end) = buffer.selection_bounds().expect("selection is set");
         assert_eq!((start.offset(), end.offset()), (0, 5));
     }
@@ -13069,7 +13141,7 @@ mod tests {
         let NativeWidget::TextArea(view) = backend.widgets.get(&area).unwrap() else {
             panic!()
         };
-        view.buffer().set_text("user typed");
+        view.view.buffer().set_text("user typed");
         assert!(events(&mut backend).iter().any(|event| matches!(
             event,
             UiEvent::TextChanged { widget_id, text } if *widget_id == area && text == "user typed"
@@ -15281,8 +15353,8 @@ mod tests {
         let NativeWidget::RichText(view) = backend.widgets.get(&id).unwrap() else {
             panic!("expected RichText");
         };
-        assert_eq!(view.wrap_mode(), gtk::WrapMode::WordChar);
-        let buffer = view.buffer();
+        assert_eq!(view.view.wrap_mode(), gtk::WrapMode::WordChar);
+        let buffer = view.view.buffer();
         let (start, end) = buffer.bounds();
         assert_eq!(buffer.text(&start, &end, true), "Hello World");
         assert!(box_child_fills_cross_axis(WidgetKind::RichText));
@@ -15300,7 +15372,7 @@ mod tests {
         let NativeWidget::RichText(view) = backend.widgets.get(&id).unwrap() else {
             panic!("expected RichText");
         };
-        let buffer = view.buffer();
+        let buffer = view.view.buffer();
 
         // Place cursor at offset 10 and select 10..15 ("brown")
         let iter_start = buffer.iter_at_offset(10);
@@ -15405,7 +15477,7 @@ mod tests {
             .set_text_selection(id, 2, 7)
             .expect("set text selection");
         let view = match backend.widgets.get(&id).unwrap() {
-            NativeWidget::RichText(v) => v.clone(),
+            NativeWidget::RichText(v) => v.view.clone(),
             _ => panic!("expected RichText"),
         };
         let (s, e) = view.buffer().selection_bounds().expect("selection active");
