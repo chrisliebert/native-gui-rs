@@ -72,6 +72,15 @@ fn main() {
     let mut ui = Ui::new(backend);
 
     let mut app = showcase_data_apps::create_showcase_http_inspector();
+    // Deterministic showcase tours are ephemeral; ordinary interactive runs
+    // load and save collections in the platform application-data directory.
+    if step.is_none() {
+        app = app.with_collections_path(
+            ui.app_data_dir()
+                .expect("app data directory")
+                .join("native-gui/http-inspector/collections.json"),
+        );
+    }
     let window = app.build(&mut ui).expect("build HTTP inspector UI");
     showcase_data_apps::seed_http_inspector(&mut app, &mut ui).expect("seed inspector");
 
@@ -101,7 +110,11 @@ fn main() {
         if let native_gui::UiEvent::WindowClosed { .. } = event {
             break;
         }
-        let _ = app.handle_event(&mut ui, &event);
+        if let Err(error) = app.handle_event(&mut ui, &event) {
+            if let Some(ids) = app.ids {
+                let _ = ui.set_text(ids.status_label, &error.to_string());
+            }
+        }
     }
 }
 

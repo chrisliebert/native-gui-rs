@@ -1579,6 +1579,47 @@ mod tests {
     use crate::csv_editor::storage::{RecordId, SourceOffset};
     use native_gui::backend::mock::MockBackend;
 
+    #[test]
+    fn dropping_csv_uses_import_preview_and_never_discards_dirty_edits() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        let window = app.build(&mut ui).unwrap();
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/examples/assets/showcase/sales_pipeline.csv"
+        );
+        app.update(
+            &mut ui,
+            UiEvent::FilesDropped {
+                widget_id: window,
+                paths: vec![path.into()],
+            },
+        )
+        .unwrap();
+        assert!(app.proposal.is_some());
+        assert!(app.document.is_none()); // same explicit Confirm import as the picker
+        app.confirm_import().unwrap();
+        app.advance_index().unwrap();
+        app.document
+            .as_mut()
+            .unwrap()
+            .apply_transaction(
+                &[CellEdit::new(RecordId::new(1), 1, "local change")],
+                &CancellationToken::new(),
+            )
+            .unwrap();
+        app.update(
+            &mut ui,
+            UiEvent::FilesDropped {
+                widget_id: window,
+                paths: vec![path.into()],
+            },
+        )
+        .unwrap();
+        assert!(app.document.as_ref().unwrap().is_dirty());
+        assert!(app.status.contains("Save or discard"));
+    }
+
     fn menu_pick(ui: &Ui<MockBackend>, label: &str) -> UiEvent {
         let item_id = *ui
             .backend()

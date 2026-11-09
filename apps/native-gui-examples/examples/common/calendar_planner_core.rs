@@ -250,8 +250,11 @@ impl CalendarPlanner {
         let input = input.replace("\r\n ", "").replace("\r\n\t", "");
         let mut pending = Vec::new();
         let mut current: Option<Appointment> = None;
-        if !input.lines().any(|l| l == "BEGIN:VCALENDAR")
-            || !input.lines().any(|l| l == "END:VCALENDAR")
+        let lines: Vec<_> = input.lines().collect();
+        if lines.first() != Some(&"BEGIN:VCALENDAR")
+            || lines.last() != Some(&"END:VCALENDAR")
+            || lines.iter().filter(|l| **l == "BEGIN:VCALENDAR").count() != 1
+            || lines.iter().filter(|l| **l == "END:VCALENDAR").count() != 1
         {
             return Err(PlannerError::InvalidIcs);
         }
@@ -280,11 +283,15 @@ impl CalendarPlanner {
                 match key {
                     "DTSTART;VALUE=DATE" | "DTSTART" => {
                         let bytes = value.as_bytes();
+                        if !a.date.is_empty() {
+                            return Err(PlannerError::InvalidIcs);
+                        }
                         if !bytes
                             .iter()
                             .enumerate()
                             .all(|(i, b)| b.is_ascii_digit() || (i == 8 && *b == b'T'))
                             || !matches!(bytes.len(), 8 | 15)
+                            || (bytes.len() == 15 && bytes[8] != b'T')
                         {
                             return Err(PlannerError::InvalidIcs);
                         }
@@ -300,7 +307,14 @@ impl CalendarPlanner {
                     }
                     "SUMMARY" => a.title = ics_unescape(value),
                     "DESCRIPTION" => a.notes = ics_unescape(value),
-                    "RRULE" | "RDATE" | "EXDATE" => return Err(PlannerError::InvalidIcs),
+                    key if matches!(
+                        key.split(';').next(),
+                        Some("RRULE" | "RDATE" | "EXDATE" | "EXRULE" | "RECURRENCE-ID")
+                    ) =>
+                    {
+                        return Err(PlannerError::InvalidIcs)
+                    }
+                    "BEGIN" | "END" => return Err(PlannerError::InvalidIcs),
                     key if key.starts_with("DTSTART") => return Err(PlannerError::InvalidIcs),
                     _ => {}
                 }
@@ -564,13 +578,24 @@ mod polish_tests {
     #[test]
     fn timed_ics_roundtrip_and_recurrence_refusal() {
         let mut source = CalendarPlanner::default();
-        source.upsert_timed("Review, specs; rust", "line one\nline two \\n", "14:30").unwrap();
+        source
+            .upsert_timed("Review, specs; rust", "line one\nline two \\n", "14:30")
+            .unwrap();
         let mut target = CalendarPlanner::default();
         assert_eq!(target.import_ics(&source.export_ics()).unwrap(), 1);
         assert_eq!(target.appointments()[0].time, "14:30");
-        assert_eq!(target.appointments()[0].notes, source.appointments()[0].notes);
+        assert_eq!(
+            target.appointments()[0].notes,
+            source.appointments()[0].notes
+        );
         let count = target.appointments().len();
-        assert!(target.import_ics(&source.export_ics().replace("END:VEVENT", "RRULE:FREQ=DAILY\r\nEND:VEVENT")).is_err());
+        assert!(target
+            .import_ics(
+                &source
+                    .export_ics()
+                    .replace("END:VEVENT", "RRULE:FREQ=DAILY\r\nEND:VEVENT")
+            )
+            .is_err());
         assert_eq!(target.appointments().len(), count);
         assert!(source.upsert_timed("bad", "", "25:10").is_err());
         assert_eq!(source.appointments()[0].time, "14:30");
@@ -578,10 +603,15 @@ mod polish_tests {
     }
     #[test]
     fn migrate_v1_to_all_day_without_losing_escapes() {
-        let root = std::env::temp_dir().join(format!("suite-calendar-migration-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("suite-calendar-migration-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         let path = root.join("appointments.tsv");
-        fs::write(&path, "version\t1\n42\t2026-09-15\tReview\tfirst\\nsecond\\\\n\n").unwrap();
+        fs::write(
+            &path,
+            "version\t1\n42\t2026-09-15\tReview\tfirst\\nsecond\\\\n\n",
+        )
+        .unwrap();
         let mut planner = CalendarPlanner::default();
         planner.load_from(&path).unwrap();
         assert_eq!(planner.appointments()[0].id, 42);
@@ -592,5 +622,35 @@ mod polish_tests {
         planner.load_from(&path).unwrap();
         assert_eq!(planner.appointments(), saved);
         fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod ics_validation_tests {
+    use super::*;
+    #[test]
+    fn folded_unicode_roundtrip_and_invalid_datetime_are_atomic() {
+        let mut planner = CalendarPlanner::default();
+        planner
+            .upsert_timed(&"é".repeat(100), "first\nsecond", "23:59")
+            .unwrap();
+        let body = planner.export_ics();
+        assert!(body.contains("\r\n "));
+        let mut target = CalendarPlanner::default();
+        target.import_ics(&body).unwrap();
+        assert_eq!(
+            target.appointments()[0].title,
+            planner.appointments()[0].title
+        );
+        for bad in [
+            body.replace("T235900", "1235900"),
+            body.replace("DTSTART:", "DTSTART;TZID=UTC:"),
+            body.replace("END:VCALENDAR", ""),
+            body.replace("END:VEVENT", "DTSTART:20260915T235900\r\nEND:VEVENT"),
+        ] {
+            let before = target.appointments().to_vec();
+            assert!(target.import_ics(&bad).is_err());
+            assert_eq!(target.appointments(), before);
+        }
     }
 }

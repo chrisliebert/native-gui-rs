@@ -644,6 +644,8 @@ fn main() {
         .expect("go to line window");
     let goto_root = ui.create(native_gui::WidgetKind::Container, None).unwrap();
     ui.attach(goto_window, goto_root).unwrap();
+    ui.set_container_direction(goto_root, ContainerDirection::Vertical)
+        .unwrap();
     let goto_input = ui
         .create(native_gui::WidgetKind::TextInput, Some("1"))
         .unwrap();
@@ -826,6 +828,7 @@ fn main() {
 
         if goto_request {
             let _ = ui.show(goto_window);
+            let _ = ui.focus(goto_input);
         }
         if goto_execute {
             let line = ui
@@ -836,6 +839,7 @@ fn main() {
                 match ui.set_text_selection(text_area, offset, offset) {
                     Ok(()) => {
                         let _ = ui.hide(goto_window);
+                        let _ = ui.focus(text_area);
                     }
                     Err(e) => {
                         let _ = ui.set_text(status_label, &format!("Cannot move caret: {e}"));

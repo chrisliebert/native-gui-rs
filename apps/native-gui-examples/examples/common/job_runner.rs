@@ -1690,3 +1690,50 @@ pub fn load_selected_job_editor<B: native_gui::Backend>(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    fn finish(runner: &mut JobRunner) {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while runner.is_running {
+            runner.drain_messages(None);
+            assert!(Instant::now() < deadline, "simulated job did not finish");
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+    #[test]
+    fn rerun_last_starts_only_that_job_and_resets_its_log() {
+        let mut runner = JobRunner::new(
+            vec![
+                Job::new(JobId(1), "one", "fixture", &[]),
+                Job::new(JobId(2), "two", "fixture", &[]),
+            ],
+            1,
+        );
+        runner.set_use_simulated(true);
+        runner.set_script(
+            JobId(1),
+            vec![ScriptStep::new(0, StreamKind::Stdout, "one output")],
+            0,
+        );
+        runner.set_script(
+            JobId(2),
+            vec![ScriptStep::new(0, StreamKind::Stderr, "two output")],
+            1,
+        );
+        assert!(runner.rerun_last(None).is_err());
+        runner.start_all(None);
+        finish(&mut runner);
+        assert_eq!(runner.last_started, Some(JobId(2)));
+        let first_log = runner.jobs[0].full_log_text();
+        runner.rerun_last(None).unwrap();
+        finish(&mut runner);
+        assert_eq!(runner.jobs[0].full_log_text(), first_log);
+        assert_eq!(
+            runner.jobs[1].full_log_text().matches("two output").count(),
+            1
+        );
+        assert_eq!(runner.jobs[1].status, JobStatus::Failed);
+    }
+}
