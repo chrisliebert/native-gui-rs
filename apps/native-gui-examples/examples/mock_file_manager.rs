@@ -523,6 +523,167 @@ fn main() {
         "the clipboard survives navigation/tab switches until the shell clears it"
     );
 
+    // 17b. Full drag-and-drop and copy/paste between the two panes. The
+    // left pane browses /home/test, the right pane /home/test/Documents.
+    {
+        use file_manager_ops::{
+            check_drop, clipboard_paths_text, external_drop_sources, model_drop_target,
+            model_row_sources, paths_from_clipboard_text, DropCheck,
+        };
+        let home = PathBuf::from("/home/test");
+        let docs = home.join("Documents");
+        let left = FileManagerModel::new(Box::new(fixture()));
+        let mut right = FileManagerModel::new(Box::new(fixture()));
+        right
+            .navigate_to(docs.clone())
+            .expect("right pane in Documents");
+        let row_of = |model: &FileManagerModel, name: &str| {
+            model
+                .visible_entries()
+                .iter()
+                .position(|(_, entry)| entry.name == name)
+                .expect("row present")
+        };
+
+        // Copy in the left pane, paste into the right pane's folder; the
+        // copied paths are also published as clipboard text.
+        let fs = fixture();
+        let alpha = model_row_sources(&left, &[row_of(&left, "alpha.txt")]);
+        assert_eq!(alpha, vec![home.join("alpha.txt")]);
+        let text = clipboard_paths_text(&alpha);
+        assert_eq!(text, "/home/test/alpha.txt");
+        assert_eq!(paths_from_clipboard_text(&text, &fs), alpha);
+        let mut copy = file_manager_core::Clipboard {
+            mode: file_manager_core::ClipboardMode::Copy,
+            sources: alpha.clone(),
+        };
+        assert_eq!(copy.drop_stale_sources(&fs), 0);
+        file_manager_core::paste_into(
+            &fs,
+            right.current_dir(),
+            &copy.mode,
+            &copy.sources,
+            false,
+            &|| false,
+            &mut |_, _| {},
+        )
+        .expect("copy into the other pane");
+        assert!(fs.exists(&docs.join("alpha.txt")));
+        assert!(fs.exists(&home.join("alpha.txt")), "copy keeps the source");
+
+        // Cut in the right pane, paste into the left pane's folder.
+        let notes = model_row_sources(&right, &[row_of(&right, "notes.txt")]);
+        let cut = file_manager_core::Clipboard {
+            mode: file_manager_core::ClipboardMode::Cut,
+            sources: notes.clone(),
+        };
+        file_manager_core::paste_into(
+            &fs,
+            left.current_dir(),
+            &cut.mode,
+            &cut.sources,
+            false,
+            &|| false,
+            &mut |_, _| {},
+        )
+        .expect("cut into the other pane");
+        assert!(fs.exists(&home.join("notes.txt")));
+        assert!(!fs.exists(&docs.join("notes.txt")), "cut moves the source");
+
+        // Drag budget.csv onto the Archive folder row in the same grid.
+        let fs = fixture();
+        let archive_row = row_of(&right, "Archive");
+        let dest = model_drop_target(&right, archive_row);
+        assert_eq!(dest, docs.join("Archive"), "a folder row is the target");
+        let sources = model_row_sources(&right, &[row_of(&right, "budget.csv")]);
+        let DropCheck::Transfer(sources) = check_drop(&sources, &dest) else {
+            panic!("drop onto a folder row transfers");
+        };
+        file_manager_core::move_into(&fs, &dest, &sources, &|| false, &mut |_, _| {})
+            .expect("drop onto folder row");
+        assert!(fs.exists(&docs.join("Archive").join("budget.csv")));
+        assert!(!fs.exists(&docs.join("budget.csv")));
+
+        // Drag alpha.txt from the left grid onto a file row (or empty area)
+        // of the right grid: it lands in the right pane's folder.
+        let file_row = row_of(&right, "notes.txt");
+        assert_eq!(model_drop_target(&right, file_row), docs);
+        assert_eq!(
+            model_drop_target(&right, 999),
+            docs,
+            "empty area below rows"
+        );
+        let sources = model_row_sources(&left, &[row_of(&left, "alpha.txt")]);
+        let DropCheck::Transfer(sources) = check_drop(&sources, &docs) else {
+            panic!("drop into the other pane transfers");
+        };
+        file_manager_core::move_into(&fs, &docs, &sources, &|| false, &mut |_, _| {})
+            .expect("drop into the other pane");
+        assert!(fs.exists(&docs.join("alpha.txt")));
+        assert!(!fs.exists(&home.join("alpha.txt")));
+
+        // Dropping onto a file row of the source's own folder is a no-op.
+        let notes = model_row_sources(&right, &[row_of(&right, "notes.txt")]);
+        assert_eq!(check_drop(&notes, &docs), DropCheck::AlreadyThere);
+
+        // External OS drop (FilesDropped): existing local paths and
+        // file:// URIs are copied into the pane's folder; missing ones and
+        // non-file text are skipped.
+        let dropped = vec![
+            "file:///home/test/Documents/Archive/old.pdf".to_owned(),
+            "/home/test/.hidden".to_owned(),
+            "/home/test/missing.bin".to_owned(),
+            "https://example.com/x".to_owned(),
+        ];
+        let external = external_drop_sources(&dropped, &fs);
+        assert_eq!(
+            external,
+            vec![docs.join("Archive").join("old.pdf"), home.join(".hidden")]
+        );
+        let DropCheck::Transfer(external) = check_drop(&external, left.current_dir()) else {
+            panic!("external drop transfers");
+        };
+        assert_eq!(external, vec![docs.join("Archive").join("old.pdf")]);
+        file_manager_core::paste_into(
+            &fs,
+            left.current_dir(),
+            &file_manager_core::ClipboardMode::Copy,
+            &external,
+            false,
+            &|| false,
+            &mut |_, _| {},
+        )
+        .expect("external drop copies");
+        assert!(fs.exists(&home.join("old.pdf")));
+        assert!(
+            fs.exists(&docs.join("Archive").join("old.pdf")),
+            "external drops copy; the source app keeps its file"
+        );
+        assert_eq!(
+            external_drop_sources(&["file:///home/test/My%20Docs".to_owned()], &fs),
+            Vec::<PathBuf>::new(),
+            "percent-decoded, then skipped because it does not exist"
+        );
+
+        // Refuse dropping a folder into itself or a descendant.
+        let docs_sources = model_row_sources(&left, &[row_of(&left, "Documents")]);
+        assert_eq!(
+            check_drop(&docs_sources, &docs),
+            DropCheck::Refused("Cannot drop Documents into itself".to_owned())
+        );
+        assert!(matches!(
+            check_drop(&docs_sources, &docs.join("Archive")),
+            DropCheck::Refused(_)
+        ));
+        assert!(matches!(check_drop(&[], &docs), DropCheck::Refused(_)));
+
+        // Clipboard text that is not a list of existing absolute paths is
+        // not pasted as files.
+        assert!(paths_from_clipboard_text("hello world", &fs).is_empty());
+        assert!(paths_from_clipboard_text("/home/test\nrelative.txt", &fs).is_empty());
+        assert!(paths_from_clipboard_text("", &fs).is_empty());
+    }
+
     // 18. Sidebar places composition (FS-316/GH-025): standard quick places
     // for directories that exist, Home labeled "Home", then pinned bookmarks
     // deduped against the quick places.
@@ -723,7 +884,7 @@ fn main() {
     );
 
     println!(
-        "mock_file_manager PASS — 21 scenarios, {} widgets, {} visible entries, status: {}",
+        "mock_file_manager PASS — 22 scenarios, {} widgets, {} visible entries, status: {}",
         ui.widget_count(),
         rows.len(),
         model.status_text()
