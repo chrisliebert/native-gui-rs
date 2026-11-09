@@ -2,6 +2,34 @@
 
 ## Maintenance updates
 
+### Benchmark Visualizations Integration (2026-11-09 UTC)
+
+Trigger: Monograph synchronization (`/book-update`) to visualize empirical benchmark results data and integrate high-resolution vector charts into *The Native Contract*:
+- **Quantitative Benchmark Vector Assets (`docs/visualizations/`):**
+  - Created `docs/visualizations/competitive-benchmark-matrix.svg`: High-resolution vector chart unifying the 3 core architectural physical dimensions across Native GUI (0.67 MiB exe, 16.34 MiB working set / 2.44 MiB private commit, 443.5 ms cold time-to-window), Tauri 2 (6.70 MiB exe, 29.18 MiB shell WS, 686.9 ms TTW), egui 0.32 glow (3.67 MiB exe, 65.08 MiB WS, 1,738.6 ms TTW), and iced 0.13 wgpu (8.88 MiB exe, 129.00 MiB WS, 2,011.2 ms TTW) based on `docs/benchmarks/comparison.json`.
+  - Integrated `docs/visualizations/process-memory-breakdown.svg`: Bare-window post-show working set and private commit distinguishing exclusive private commit (2.44 MiB) from shared OS DLLs, with Tauri exclusions and Electron 4-process tree floor (315.36 MiB).
+  - Integrated `docs/visualizations/benchmark-budget-headroom.svg`: Headless Criterion performance on 10,000-node trees versus PRD Section 8.3 CI budgets (1,078× to 40,984× margin headroom).
+- **Chapter 26 Performance and Benchmarks (`book/part-4-quality/ch-26-performance.md`):**
+  - Embedded `Figure 26.5: Bare-window post-show working set and private commit` (`docs/visualizations/process-memory-breakdown.svg`).
+  - Renumbered time-to-window chart to `Figure 26.6: Bare-window time-to-window samples and medians` (`docs/visualizations/startup-samples.svg`).
+  - Added new subsection `### The comparative benchmark matrix` with `Figure 26.7: Multi-dimensional benchmark matrix` (`docs/visualizations/competitive-benchmark-matrix.svg`) and detailed architectural analysis of why native controls win over webview runtimes and custom GPU rasterizers.
+  - Embedded `Figure 26.8: Measured headless Criterion execution versus PRD Section 8.3 CI budgets` (`docs/visualizations/benchmark-budget-headroom.svg`).
+  - Updated `*Sources:*` to include the three new vector assets and `comparison-webview.json`.
+- **Chapter 33 Migrating from Webviews (`book/part-5-case-studies/ch-33-migrating-from-webviews.md`):**
+  - Replaced crude Mermaid Gantt chart workaround in `Figure 33.2` with high-resolution vector visual `docs/visualizations/process-memory-breakdown.svg` referencing empirical measurements from `comparison.json` and `comparison-webview.json`.
+  - Updated `*Sources:*` to cite `docs/visualizations/process-memory-breakdown.svg`.
+- **Outline ledger and sources reconciliation (`book/meta/OUTLINE.md`, `book/meta/SOURCES.md`):**
+  - Updated Chapter 26 to 12.2 pp (3,668 words) and Chapter 33 to 6.4 pp (1,916 words) in `book/meta/OUTLINE.md`.
+  - Synced documentation sources in `book/meta/SOURCES.md`.
+- **Files touched:**
+  - `docs/visualizations/competitive-benchmark-matrix.svg`
+  - `book/part-4-quality/ch-26-performance.md`
+  - `book/part-5-case-studies/ch-33-migrating-from-webviews.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/SOURCES.md`
+  - `book/meta/polish-log.md`
+- **Verification:** `python scripts/check_book.py --pages` (0 issues, 159,152 words ≈ 530.5 pages), `python scripts/check_backlog.py` (0 issues), `git diff --check` (clean).
+
 ### Wave 127 Book inventory, caption honesty, and table layout (2026-11-07 UTC)
 
 - **[B-1344, B-1358, B-1345, B-1359, B-1362]:** Book inventory claims reconciled with 76-example catalog; caption honesty rewritten across Figures 1.2, 1.3, 10.1, 11.2, 13.3, 14.3, 15.2, 15.3, 16.2, 16.3, 21.2, 25.2; raster determinism qualified as document-buffer math; Cocoa Table 21.2 print layout restructured to 3 columns.
