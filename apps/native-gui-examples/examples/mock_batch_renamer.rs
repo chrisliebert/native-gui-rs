@@ -171,9 +171,8 @@ fn test_source_identity_verification_detects_replaced_source() {
     let id_first = FileIdentity::from_path_no_follow(&src_path).expect("get identity");
 
     // Replace the source file with a new file at the same path.
-    fs::remove_file(&src_path).expect("remove file");
-    // Create a dummy file to consume the recycled inode.
-    let _dummy = fix.create_file("inode_consumer.txt", b"consume");
+    // Keep the old inode alive; unlink + create can legally recycle it.
+    fs::rename(&src_path, fix.path().join("original-held.txt")).expect("hold original");
     let mut f2 = OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -445,6 +444,18 @@ fn test_mock_shell_apply_with_mutation_allowed() -> GuiResult<()> {
         },
     )?;
 
+    assert!(
+        fix.path().join("file_a.txt").exists(),
+        "first click only confirms"
+    );
+    let token = ui.backend().confirm_requests.last().unwrap().0;
+    app.update(
+        &mut ui,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: true,
+        },
+    )?;
     // Files should be renamed to preview-file_a.txt and preview-file_b.txt.
     assert_eq!(
         fs::read(fix.path().join("preview-file_a.txt")).unwrap(),
@@ -517,4 +528,103 @@ mod tests {
     fn run_all_checks() {
         main().unwrap();
     }
+}
+
+#[cfg(test)]
+mod polish_tests {
+    use super::*;
+    #[test]
+    fn conflicts_and_stale_inventory_refused_before_apply() {
+        let mut fix = TempFixture::new();
+        fix.create_file("a.txt", b"A");
+        fix.create_file("b.txt", b"B");
+        let plan = preview_targets(
+            scan(fix.path()).unwrap(),
+            &[("a.txt".into(), "b.txt".into())],
+        )
+        .unwrap();
+        assert!(plan.request_apply().is_err());
+        assert!(plan.execute_guarded(|| false).is_err());
+        let plan = preview_targets(
+            scan(fix.path()).unwrap(),
+            &[("a.txt".into(), "c.txt".into())],
+        )
+        .unwrap();
+        assert!(plan.request_apply().is_ok());
+        fix.create_file("new.txt", b"new");
+        assert!(plan.request_apply().is_err());
+        assert!(plan.execute_guarded(|| false).is_err());
+        assert_eq!(fs::read(fix.path().join("a.txt")).unwrap(), b"A");
+        assert!(!fix.path().join("c.txt").exists());
+    }
+    #[test]
+    fn replaced_identity_refused_even_when_length_matches() {
+        let mut fix = TempFixture::new();
+        fix.create_file("a.txt", b"A");
+        let plan = preview_targets(
+            scan(fix.path()).unwrap(),
+            &[("a.txt".into(), "c.txt".into())],
+        )
+        .unwrap();
+        fs::rename(fix.path().join("a.txt"), fix.path().join("hold.txt")).unwrap();
+        fix.create_file("a.txt", b"B");
+        assert!(plan.execute_guarded(|| false).is_err());
+        assert_eq!(fs::read(fix.path().join("a.txt")).unwrap(), b"B");
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn cancellation_after_partial_swap_restores_both_identities() {
+    let mut fix = TempFixture::new();
+    fix.create_file("a.txt", b"A");
+    fix.create_file("b.txt", b"B");
+    let plan = preview_targets(
+        scan(fix.path()).unwrap(),
+        &[
+            ("a.txt".into(), "b.txt".into()),
+            ("b.txt".into(), "a.txt".into()),
+        ],
+    )
+    .unwrap();
+    let calls = std::cell::Cell::new(0);
+    let result = plan.execute_guarded(|| {
+        calls.set(calls.get() + 1);
+        calls.get() == 4
+    });
+    assert!(matches!(result, Err(GuardedRenameError::Cancelled)));
+    assert_eq!(fs::read(fix.path().join("a.txt")).unwrap(), b"A");
+    assert_eq!(fs::read(fix.path().join("b.txt")).unwrap(), b"B");
+    assert!(!fix.path().join(".native-gui-rename-journal.json").exists());
+}
+
+#[cfg(test)]
+#[test]
+fn commit_collision_restores_every_staged_source_and_preserves_occupant() {
+    let mut fix = TempFixture::new();
+    fix.create_file("a.txt", b"A");
+    fix.create_file("b.txt", b"B");
+    let anchored = AnchoredDirectory::open(fix.path()).unwrap();
+    let engine = GuardedRenameEngine::new(&anchored);
+    // Inject a destination after staging, just before the second commit.
+    let calls = std::cell::Cell::new(0);
+    let result = engine.execute_batch(
+        &[
+            ("a.txt".into(), "x.txt".into()),
+            ("b.txt".into(), "y.txt".into()),
+        ],
+        || {
+            calls.set(calls.get() + 1);
+            if calls.get() == 4 {
+                fs::write(fix.path().join("y.txt"), b"external").unwrap();
+            }
+            false
+        },
+    );
+    assert!(result.is_err());
+    assert_eq!(fs::read(fix.path().join("a.txt")).unwrap(), b"A");
+    assert_eq!(fs::read(fix.path().join("b.txt")).unwrap(), b"B");
+    assert_eq!(fs::read(fix.path().join("y.txt")).unwrap(), b"external");
+    assert!(!fix.path().join("x.txt").exists());
+    assert!(!engine.journal_path.exists());
 }

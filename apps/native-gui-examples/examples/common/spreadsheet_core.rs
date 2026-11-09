@@ -155,6 +155,54 @@ impl Sheet {
         }
     }
 
+    /// CSV stores editable columns only; totals are always recomputed.
+    pub fn to_csv(&self) -> Result<Vec<u8>, String> {
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer
+            .write_record(["item", "qty", "price", "taxable"])
+            .map_err(|e| e.to_string())?;
+        for item in &self.items {
+            writer
+                .write_record([
+                    item.item.clone(),
+                    item.qty.to_string(),
+                    item.price.to_string(),
+                    item.taxable.to_string(),
+                ])
+                .map_err(|e| e.to_string())?;
+        }
+        writer.into_inner().map_err(|e| e.to_string())
+    }
+
+    pub fn from_csv(bytes: &[u8]) -> Result<Self, String> {
+        let mut reader = csv::Reader::from_reader(bytes);
+        if reader.headers().map_err(|e| e.to_string())?
+            != &csv::StringRecord::from(vec!["item", "qty", "price", "taxable"])
+        {
+            return Err("Expected CSV columns: item,qty,price,taxable".into());
+        }
+        let mut items = Vec::new();
+        for record in reader.records() {
+            let r = record.map_err(|e| e.to_string())?;
+            let qty = r[1].parse::<i32>().map_err(|e| e.to_string())?;
+            let price = r[2].parse::<f64>().map_err(|e| e.to_string())?;
+            let taxable = parse_boolean(&r[3]).ok_or("Invalid taxable boolean")?;
+            if r[0].trim().is_empty()
+                || !(0..=MAX_QTY).contains(&qty)
+                || !price.is_finite()
+                || !(0.0..=MAX_PRICE).contains(&price)
+            {
+                return Err("Invalid item, quantity or price".into());
+            }
+            items.push(LineItem::new(&r[0], qty, price, taxable));
+        }
+        Ok(Self {
+            items,
+            message: "Opened CSV".into(),
+            selection: Vec::new(),
+        })
+    }
+
     /// Current status-line text.
     pub fn message(&self) -> &str {
         &self.message
@@ -745,5 +793,22 @@ mod tests {
         assert_eq!(sheet.get_editor(1, COL_TOTAL), None);
         assert_eq!(sheet.get_editor(0, COL_ITEM), None);
         assert_eq!(sheet.get_editor(5, COL_ITEM), None);
+    }
+}
+
+#[cfg(test)]
+mod csv_tests {
+    use super::*;
+    #[test]
+    fn csv_roundtrip_and_validation() {
+        let mut sheet = Sheet::sample();
+        sheet.items[0].item = "Desk, \"large\"\nwhite".into();
+        let bytes = sheet.to_csv().unwrap();
+        let copy = Sheet::from_csv(&bytes).unwrap();
+        assert_eq!(copy.items(), sheet.items());
+        assert_eq!(copy.grand_total(), sheet.grand_total());
+        assert!(Sheet::from_csv(b"item,qty,price,taxable\na,1,NaN,true\n").is_err());
+        assert!(Sheet::from_csv(b"item,qty,price,taxable\na,-1,4,true\n").is_err());
+        assert!(Sheet::from_csv(b"wrong,headers\na,b\n").is_err());
     }
 }

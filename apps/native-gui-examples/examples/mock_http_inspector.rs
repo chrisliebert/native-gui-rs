@@ -52,7 +52,7 @@ fn test_request_collection_roundtrip() {
 
 fn test_inspector_ui_creation_and_events() -> GuiResult<()> {
     let mut ui = Ui::new(MockBackend::default());
-    let mut app = InspectorApp::new();
+    let mut app = InspectorApp::new().without_persistence();
 
     let window = app.build(&mut ui)?;
     assert!(ui.widget_count() >= 15);
