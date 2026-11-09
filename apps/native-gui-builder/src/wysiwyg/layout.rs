@@ -68,6 +68,17 @@ pub fn apply_editor_layout<B: Backend>(
     width: i32,
     height: i32,
 ) -> GuiResult<EditorLayout> {
+    apply_editor_layout_with_chat(ui, widgets, width, height, None)
+}
+
+/// Reserves a bottom panel below the split only while the assistant is enabled.
+pub fn apply_editor_layout_with_chat<B: Backend>(
+    ui: &mut Ui<B>,
+    widgets: EditorWidgets,
+    width: i32,
+    height: i32,
+    chat: Option<(WidgetId, i32)>,
+) -> GuiResult<EditorLayout> {
     if width <= 0 || height <= 0 {
         return Err(GuiError::Backend(
             "editor viewport must be positive".to_owned(),
@@ -86,8 +97,13 @@ pub fn apply_editor_layout<B: Backend>(
     let input_height = natural_height(widgets.input, INPUT_HEIGHT);
     let apply_height = natural_height(widgets.apply, ACTION_HEIGHT);
     let toggle_height = natural_height(widgets.toggle, ACTION_HEIGHT);
-    let split_height =
-        (height - toolbar_height - tabs_height - status_height - 3 * ROOT_GAP).max(1);
+    let split_height = (height
+        - toolbar_height
+        - tabs_height
+        - status_height
+        - 3 * ROOT_GAP
+        - chat.map_or(0, |(_, height)| height + ROOT_GAP))
+    .max(1);
     let left_width = (width * i32::from(SPLIT_RATIO) / 100).max(1);
     let right_width = (width - left_width - SPLIT_GAP).max(1);
     let canvas_viewport_height = (split_height
@@ -131,6 +147,10 @@ pub fn apply_editor_layout<B: Backend>(
     ] {
         ui.set_size(id, w, h)?;
         set_fixed_layout_style(ui, id, (id == widgets.split).then_some(SPLIT_GAP))?;
+    }
+    if let Some((panel, panel_height)) = chat {
+        ui.set_size(panel, width, panel_height)?;
+        set_fixed_layout_style(ui, panel, None)?;
     }
     apply_left_col_layout(
         ui,
@@ -361,6 +381,37 @@ mod tests {
         assert!(w > 0 && h > 0);
         assert!(x >= 0 && y >= 0);
         assert!(x + w <= pw && y + h <= ph, "{child:?} outside {parent:?}");
+    }
+
+    #[test]
+    fn assistant_panel_reserves_space_and_disabled_layout_restores_it() {
+        let (mut ui, widgets) = editor();
+        let panel = ui.create(WidgetKind::Container, None).unwrap();
+        ui.attach(widgets.column, panel).unwrap();
+        for (width, height) in [(960, 600), (640, 480), (1280, 900)] {
+            ui.show(panel).unwrap();
+            let enabled = apply_editor_layout_with_chat(
+                &mut ui,
+                widgets,
+                width,
+                height,
+                Some((panel, super::super::ai_chat_ui::PANEL_HEIGHT)),
+            )
+            .unwrap();
+            for id in [widgets.split, widgets.status, panel] {
+                assert_contained(&ui, id, widgets.column);
+            }
+            assert_eq!(
+                ui.widget(panel).unwrap().size.unwrap().1,
+                super::super::ai_chat_ui::PANEL_HEIGHT
+            );
+            ui.hide(panel).unwrap();
+            let disabled = apply_editor_layout(&mut ui, widgets, width, height).unwrap();
+            assert_eq!(
+                disabled.split_height - enabled.split_height,
+                super::super::ai_chat_ui::PANEL_HEIGHT + ROOT_GAP
+            );
+        }
     }
 
     #[test]

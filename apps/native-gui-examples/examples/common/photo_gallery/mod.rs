@@ -14,6 +14,7 @@
 // the current skeletons import through the submodules directly.
 #![allow(unused_imports)]
 
+pub mod dnd;
 pub mod layout;
 pub mod library;
 pub mod ratings;
