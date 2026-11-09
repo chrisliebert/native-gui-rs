@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-08T06:28:36.172285+00:00",
+  "last_updated": "2026-11-09T04:27:45.826910+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -56,7 +56,7 @@
       "total": 76
     },
     "tui": {
-      "captured": 72,
+      "captured": 73,
       "total": 76
     }
   },
@@ -905,9 +905,9 @@
           "size_bytes": 0
         },
         "tui": {
-          "status": "in-development",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/tui/demos/gui_multi_select_dropdown.png",
+          "size_bytes": 983567
         }
       }
     },

@@ -3792,8 +3792,7 @@ unsafe extern "C-unwind" fn handle_rich_text_command(
     if command != sel!(insertBacktab:) {
         return NO;
     }
-    // SAFETY: AppKit invokes this delegate on its UI thread with a live
-    // NSTextView; insertText:replacementRange: has the NSTextInputClient ABI.
+    // SAFETY: AppKit invokes this delegate on UI thread with live NSTextView; insertText:replacementRange: has NSTextInputClient ABI.
     unsafe {
         let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         push_bridged_event(UiEvent::KeyDown {
@@ -11066,8 +11065,7 @@ impl Backend for MacosBackend {
         if !matches!(entry.kind, WidgetKind::TextArea | WidgetKind::RichText) {
             return Err(GuiError::UnsupportedWidget("text_selection"));
         }
-        // SAFETY: The live NSTextView and its NSString are used only on the
-        // AppKit thread. selectedRange and substringToIndex: use UTF-16.
+        // SAFETY: Live NSTextView and NSString are used only on AppKit thread; selectedRange and substringToIndex: use UTF-16.
         unsafe {
             let view: id = msg_send![entry.view, documentView];
             let range: NSRange = msg_send![view, selectedRange];
@@ -11223,8 +11221,7 @@ impl Backend for MacosBackend {
             return Err(GuiError::UnsupportedWidget("set_spell_check"));
         }
         let view = entry.view;
-        // SAFETY: AppKit stays on the main thread; the scroll view and its
-        // NSTextView document view are live, and the BOOL selector ABI matches.
+        // SAFETY: AppKit stays on main thread; scroll view and NSTextView doc view are live, and BOOL selector ABI matches.
         unsafe {
             let doc_view: id = msg_send![view, documentView];
             let text_view = if doc_view != nil { doc_view } else { view };
@@ -13235,9 +13232,7 @@ impl Backend for MacosBackend {
     fn paste_image_from_clipboard(
         &mut self,
     ) -> GuiResult<Option<native_gui_core::widgets::ClipboardImage>> {
-        // SAFETY: NSPasteboard/NSImage are used on AppKit's main thread; the
-        // owned image is released after its pixels have been copied. The
-        // native decoder accepts both TIFF (macOS screenshots) and PNG.
+        // SAFETY: NSPasteboard/NSImage are used on AppKit main thread; owned image is released after pixels copied; decoder accepts TIFF and PNG.
         unsafe {
             let pasteboard: id = msg_send![class!(NSPasteboard), generalPasteboard];
             if pasteboard == nil {
@@ -15424,9 +15419,7 @@ mod tests {
             1,
             vec![255, 0, 0, 255, 0, 255, 0, 255],
         );
-        // SAFETY: This test runs AppKit under the same guard as the other
-        // native tests. NSData copies the source bytes; NSPasteboard owns the
-        // published data and the image reader copies it before returning.
+        // SAFETY: AppKit runs under test guard; NSData copies source bytes; NSPasteboard owns published data and image reader copies before returning.
         unsafe {
             let pasteboard: id = msg_send![class!(NSPasteboard), generalPasteboard];
             let _: isize = msg_send![pasteboard, clearContents];
