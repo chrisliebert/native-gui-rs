@@ -277,6 +277,50 @@ manager and API gateway with Info, Warn, and Error severities and detailed stack
                     contains: "Resume",
                 }),
             },
+            Step {
+                id: "nav-start",
+                title: "Seek to start of file",
+                trigger: "Toolbar › Start",
+                description: "Re-windows to the first lines of the open log without loading the whole file.",
+                script: |app| vec![Input::Click(lv_controls(app).start_btn)],
+                expect: Some(Expect {
+                    widget: |app| lv_controls(app).status.into(),
+                    contains: "entries",
+                }),
+            },
+            Step {
+                id: "nav-older",
+                title: "Page to older lines",
+                trigger: "Toolbar › Older",
+                description: "Moves the loaded window one page toward earlier lines in the file.",
+                script: |app| vec![Input::Click(lv_controls(app).older_btn)],
+                expect: Some(Expect {
+                    widget: |app| lv_controls(app).status.into(),
+                    contains: "entries",
+                }),
+            },
+            Step {
+                id: "nav-newer",
+                title: "Page to newer lines",
+                trigger: "Toolbar › Newer",
+                description: "Moves the loaded window one page toward later lines in the file.",
+                script: |app| vec![Input::Click(lv_controls(app).newer_btn)],
+                expect: Some(Expect {
+                    widget: |app| lv_controls(app).status.into(),
+                    contains: "entries",
+                }),
+            },
+            Step {
+                id: "nav-tail",
+                title: "Jump to live tail",
+                trigger: "Toolbar › Tail",
+                description: "Jumps to the end of the file and resumes following newly appended lines.",
+                script: |app| vec![Input::Click(lv_controls(app).tail_btn)],
+                expect: Some(Expect {
+                    widget: |app| lv_controls(app).status.into(),
+                    contains: "entries",
+                }),
+            },
         ],
         exclusions: vec![Exclusion {
             label: "Open Log File",
