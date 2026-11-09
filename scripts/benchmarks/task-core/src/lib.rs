@@ -1,8 +1,29 @@
+pub mod canvas;
+pub mod delivery;
 pub mod hash;
+pub mod lifecycle;
 pub mod log;
 pub mod table;
 
-pub use hash::{fnv1a_64, sha256_hex};
+pub use canvas::{
+    generate_initial_scene, generate_w4_trace, w4_oracle, CanvasPrimitive, CanvasState, W4Action,
+    W4Oracle, W4_HIT_TESTS, W4_MUTATIONS, W4_PAN_STEPS, W4_PRIMITIVES_COUNT, W4_SEED,
+    W4_ZOOM_STEPS,
+};
+
+pub use delivery::{
+    generate_w5_batch_body, w5_oracle, DeliveryError, W5Batch, W5Counts, W5Oracle, W5Result,
+    W5State, W5ViewportSummary, W5_DRAIN_TIMEOUT_S, W5_LATE_THRESHOLD_NS, W5_OFFERED_DURATION_S,
+    W5_PAYLOAD_SIZES, W5_QUEUE_CAPACITY, W5_RATES_PER_S,
+};
+pub use hash::{fnv1a_64, sha256_hex, Sha256};
+pub use lifecycle::{
+    w6_cell, w6_initial_dataset, w6_oracle, w6_row_bytes, w6_sorted_matching_row_ids,
+    LifecycleError, W6CycleSummary, W6CycleView, W6LifecycleManager, W6Oracle,
+    W6_BASELINE_QUIESCE_S, W6_COLUMNS, W6_CYCLES, W6_CYCLE_QUIESCE_S, W6_DRAIN_TIMEOUT_S,
+    W6_EXPORT_ROWS, W6_FINAL_QUIESCE_S, W6_MIDDLE_ROW_ID, W6_MIDDLE_ROW_INDEX, W6_SEED,
+    W6_TOTAL_ROWS,
+};
 pub use log::{
     generate_w3_trace, generate_w3_trace_with_count, w3_log_line, w3_oracle, LogAction, LogError,
     LogLevel, LogRecord, LogState, SearchResult, W3Oracle, DEFAULT_INITIAL_LINES,

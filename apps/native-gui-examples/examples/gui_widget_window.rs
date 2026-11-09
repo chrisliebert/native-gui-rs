@@ -85,13 +85,8 @@ fn main() {
         )
         .expect("label should be created");
     ui.attach(container, label).expect("attach label");
-    ui.set_container_padding(container, 16)
-        .expect("container padding");
-    ui.set_flex_grow(container, 1.0)
-        .expect("container should grow");
 
     ui.set_layout_root(window).expect("layout root");
-    ui.set_size(window, 420, 180).expect("window size");
     ui.show(window).expect("show window");
 
     // B-442: a capture/smoke runner can bound this run with
