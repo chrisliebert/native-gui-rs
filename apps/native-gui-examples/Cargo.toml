@@ -65,6 +65,7 @@ js-sys = { version = "0.3", optional = true }
 [features]
 default = ["serde"]
 serde = ["native-gui/serde"]
+tls = ["ureq/tls"]
 e2e = ["native-gui/e2e"]
 gtk = ["native-gui/gtk", "dep:gtk4"]
 gtk-backend = ["native-gui/gtk-backend", "dep:gtk4", "e2e"]

@@ -4278,9 +4278,18 @@ fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> 
     if let Some(display) = gtk::gdk::Display::default() {
         let theme = gtk::IconTheme::for_display(&display);
         let symbolic = format!("{}-symbolic", role.xdg_name());
-        for name in [symbolic.as_str(), role.xdg_name()] {
+        let candidates: &[&str] = match role {
+            IconRole::ThemeToggle => &[
+                "weather-clear-night-symbolic",
+                "weather-clear-night",
+                symbolic.as_str(),
+                role.xdg_name(),
+            ],
+            _ => &[symbolic.as_str(), role.xdg_name()],
+        };
+        for name in candidates {
             if theme.has_icon(name) {
-                let image = gtk::Image::from_icon_name(name);
+                let image = gtk::Image::from_icon_name(*name);
                 image.set_pixel_size(IconSize::Small.pixels() as i32);
                 return Ok(image);
             }
@@ -8712,8 +8721,16 @@ impl Backend for GtkBackend {
         // gdk-pixbuf; the SVG loader rasterizes symbolic art at the
         // requested edge.
         let symbolic = format!("{}-symbolic", role.xdg_name());
-        let path = theme_icon_path(&theme, role.xdg_name(), size.pixels())
-            .or_else(|| theme_icon_path(&theme, &symbolic, size.pixels()));
+        let path = match role {
+            IconRole::ThemeToggle => {
+                theme_icon_path(&theme, "weather-clear-night-symbolic", size.pixels())
+                    .or_else(|| theme_icon_path(&theme, "weather-clear-night", size.pixels()))
+                    .or_else(|| theme_icon_path(&theme, role.xdg_name(), size.pixels()))
+                    .or_else(|| theme_icon_path(&theme, &symbolic, size.pixels()))
+            }
+            _ => theme_icon_path(&theme, role.xdg_name(), size.pixels())
+                .or_else(|| theme_icon_path(&theme, &symbolic, size.pixels())),
+        };
         let Some(path) = path else {
             return Err(native_gui_core::artprov::unsupported_native_icon(
                 role,
