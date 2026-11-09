@@ -13,6 +13,14 @@
 //! Worker cancellation interrupts its condition-variable wait, not an OS file
 //! read/open. The small-file lane does not certify hung network filesystems or
 //! a pathname replaced with a special file between metadata and open.
+//!
+//! Large files are windowed, never slurped: open (and every reset) seeds from
+//! the tail by scanning backward in `READ_BYTES` chunks for enough newlines to
+//! fill the ring, then follows from there. `Nav` re-windows by seeking (start,
+//! older page, newer page, follow tail). Only the ring, one read chunk, one
+//! backward-scan chunk, and `RING_ENTRIES` line-start offsets are retained;
+//! there is no whole-file read, line index, or mmap. Filters apply to the
+//! loaded window only.
 
 pub mod identity;
 pub use identity::FileIdentity;
@@ -55,9 +63,49 @@ impl Severity {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Frame {
-    Line { epoch: u64, text: String },
-    Rejected { epoch: u64, reason: &'static str },
-    Reset { epoch: u64, partial_bytes: usize },
+    Line {
+        epoch: u64,
+        text: String,
+    },
+    Rejected {
+        epoch: u64,
+        reason: &'static str,
+    },
+    Reset {
+        epoch: u64,
+        partial_bytes: usize,
+    },
+    /// The source re-windowed (navigation); retained rows belong to the old window.
+    Window {
+        epoch: u64,
+        start: u64,
+        following: bool,
+    },
+}
+
+/// Navigation request that re-windows a source by seeking.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nav {
+    /// First `RING_ENTRIES` complete lines from byte 0.
+    Start,
+    /// The `RING_ENTRIES` lines before the current window start.
+    Older,
+    /// The `RING_ENTRIES` lines after the current window end.
+    Newer,
+    /// Re-seed from EOF and keep following appended lines.
+    FollowTail,
+}
+
+/// Byte window currently shown from the source file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WindowInfo {
+    pub file_len: u64,
+    /// Start of the oldest retained line.
+    pub start: u64,
+    /// End of the newest complete line consumed.
+    pub end: u64,
+    pub following: bool,
+    pub lines: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -165,6 +213,19 @@ impl Model {
                 self.notice = Some(format!(
                     "Source reset; discarded {partial_bytes} partial bytes"
                 ));
+            }
+            Frame::Window {
+                start, following, ..
+            } => {
+                self.rows.clear();
+                self.visible.clear();
+                self.selected = None;
+                self.can_continue = false;
+                self.notice = Some(if following {
+                    format!("Following tail from byte {start}")
+                } else {
+                    format!("Showing window from byte {start}")
+                });
             }
             Frame::Rejected { reason, .. } => {
                 self.mark_incomplete();
@@ -301,6 +362,41 @@ pub struct TailSource {
     partial: Vec<u8>,
     line_bytes: usize,
     oversized: bool,
+    /// Remaining complete lines to read in a browse window; `None` follows.
+    budget: Option<usize>,
+    /// Start offsets of retained lines (bounded by `RING_ENTRIES`).
+    line_starts: VecDeque<u64>,
+    window_end: u64,
+    /// Snapshot boundary for loading a window (not a limit on live following).
+    fill_end: u64,
+    file_len: u64,
+    bytes_read: u64,
+}
+
+/// Walk backward in fixed-size chunks to locate the last `lines` complete
+/// physical lines before `end`, including any unterminated suffix. Even a
+/// pathological long line uses constant memory; no full-file index is built.
+fn scan_back(file: &mut File, end: u64, lines: usize, read: &mut u64) -> io::Result<u64> {
+    let mut pos = end;
+    let mut found = 0;
+    let mut chunk = [0u8; READ_BYTES];
+    while pos > 0 {
+        let from = pos.saturating_sub(READ_BYTES as u64);
+        let len = (pos - from) as usize;
+        file.seek(SeekFrom::Start(from))?;
+        file.read_exact(&mut chunk[..len])?;
+        *read += len as u64;
+        for i in (0..len).rev() {
+            if chunk[i] == b'\n' {
+                if found == lines {
+                    return Ok(from + i as u64 + 1);
+                }
+                found += 1;
+            }
+        }
+        pos = from;
+    }
+    Ok(0)
 }
 
 fn regular_file(path: &Path) -> io::Result<(File, Metadata)> {
@@ -323,7 +419,7 @@ fn regular_file(path: &Path) -> io::Result<(File, Metadata)> {
     Ok((file, metadata))
 }
 
-fn prefix(file: &mut File, size: usize) -> io::Result<Vec<u8>> {
+fn prefix(file: &mut File, size: usize, read: &mut u64) -> io::Result<Vec<u8>> {
     file.seek(SeekFrom::Start(0))?;
     let mut bytes = vec![0; size];
     let mut used = 0;
@@ -335,6 +431,7 @@ fn prefix(file: &mut File, size: usize) -> io::Result<Vec<u8>> {
         used += count;
     }
     bytes.truncate(used);
+    *read += used as u64;
     Ok(bytes)
 }
 
@@ -349,7 +446,8 @@ impl TailSource {
 
     fn open_internal(path: PathBuf, verify: bool) -> io::Result<Self> {
         let (mut file, metadata) = regular_file(&path)?;
-        let prefix = prefix(&mut file, PREFIX_BYTES)?;
+        let mut bytes_read = 0;
+        let prefix = prefix(&mut file, PREFIX_BYTES, &mut bytes_read)?;
         let identity = if verify {
             FileIdentity::from_file(&file)
                 .ok()
@@ -358,7 +456,7 @@ impl TailSource {
             None
         };
         let verify_identity = verify && identity.is_some();
-        Ok(Self {
+        let mut source = Self {
             path,
             file,
             identity,
@@ -370,7 +468,91 @@ impl TailSource {
             partial: Vec::with_capacity(ENTRY_BYTES),
             line_bytes: 0,
             oversized: false,
+            budget: None,
+            line_starts: VecDeque::with_capacity(RING_ENTRIES),
+            window_end: 0,
+            fill_end: metadata.len(),
+            file_len: metadata.len(),
+            bytes_read,
+        };
+        source.seed_tail()?;
+        Ok(source)
+    }
+
+    /// Clear line state and start reading complete lines at `start`.
+    fn rewind(&mut self, start: u64, budget: Option<usize>) {
+        self.offset = start;
+        self.window_end = start;
+        self.partial.clear();
+        self.line_bytes = 0;
+        self.oversized = false;
+        self.fill_end = self.file_len;
+        self.budget = budget;
+        self.line_starts.clear();
+    }
+
+    /// Position at the last `RING_ENTRIES` complete lines (plus any partial).
+    fn seed_tail(&mut self) -> io::Result<()> {
+        let end = self.file.metadata()?.len();
+        self.file_len = end;
+        let start = scan_back(&mut self.file, end, RING_ENTRIES, &mut self.bytes_read)?;
+        self.rewind(start, None);
+        Ok(())
+    }
+
+    /// Re-window by seeking. Returns the frame that tells the model to clear.
+    pub fn navigate(&mut self, nav: Nav) -> io::Result<Frame> {
+        self.file_len = self.file.metadata()?.len();
+        match nav {
+            Nav::FollowTail => self.seed_tail()?,
+            Nav::Start => self.rewind(0, Some(RING_ENTRIES)),
+            Nav::Older => {
+                let end = self.window().start;
+                let start = scan_back(&mut self.file, end, RING_ENTRIES, &mut self.bytes_read)?;
+                self.rewind(start, Some(RING_ENTRIES));
+                if end > 0 {
+                    self.fill_end = end;
+                }
+            }
+            Nav::Newer => {
+                let end = self.window_end.min(self.file_len);
+                if end == self.file_len {
+                    // At EOF keep the last page instead of clearing it.
+                    let start = self.window().start.min(end);
+                    self.rewind(start, Some(RING_ENTRIES));
+                    self.fill_end = end;
+                } else {
+                    self.rewind(end, Some(RING_ENTRIES));
+                }
+            }
+        }
+        self.epoch += 1;
+        Ok(Frame::Window {
+            epoch: self.epoch,
+            start: self.offset,
+            following: self.budget.is_none(),
         })
+    }
+
+    /// Current byte window; computed from bounded bookkeeping only.
+    pub fn window(&self) -> WindowInfo {
+        WindowInfo {
+            file_len: self.file_len,
+            start: self.line_starts.front().copied().unwrap_or(self.window_end),
+            end: self.window_end,
+            following: self.budget.is_none(),
+            lines: self.line_starts.len(),
+        }
+    }
+
+    /// True while the initial tail or a requested window is still loading.
+    pub fn filling(&self) -> bool {
+        self.budget != Some(0) && self.offset < self.fill_end
+    }
+
+    /// Total bytes read from disk by this source (open, scans, polls, prefixes).
+    pub fn bytes_read(&self) -> u64 {
+        self.bytes_read
     }
 
     pub fn identity_verified(&self) -> bool {
@@ -387,17 +569,17 @@ impl TailSource {
 
     pub fn poll(&mut self) -> io::Result<Vec<Frame>> {
         let (mut candidate, metadata) = regular_file(&self.path)?;
-        let current_prefix = prefix(&mut candidate, self.prefix.len())?;
+        let current_prefix = prefix(&mut candidate, self.prefix.len(), &mut self.bytes_read)?;
         let created = metadata.created().ok();
         let prefix_changed = current_prefix != self.prefix;
 
         let reset = if self.identity_verified() {
             let candidate_id = FileIdentity::from_file(&candidate).ok();
             let identity_changed = candidate_id.is_none() || candidate_id != self.identity;
-            let truncated = metadata.len() < self.offset;
+            let truncated = metadata.len() < self.file_len;
             identity_changed || truncated || prefix_changed
         } else {
-            metadata.len() < self.offset
+            metadata.len() < self.file_len
                 || prefix_changed
                 || (created.is_some() && self.created.is_some() && created != self.created)
         };
@@ -408,28 +590,40 @@ impl TailSource {
                 epoch: self.epoch,
                 partial_bytes: self.line_bytes,
             });
-            self.offset = 0;
-            self.partial.clear();
-            self.line_bytes = 0;
-            self.oversized = false;
             self.created = created;
             if self.verify_identity {
                 self.identity = FileIdentity::from_file(&candidate)
                     .ok()
                     .filter(|id| id.is_supported());
             }
-            self.prefix = prefix(&mut candidate, PREFIX_BYTES)?;
+            self.prefix = prefix(&mut candidate, PREFIX_BYTES, &mut self.bytes_read)?;
             self.file = candidate;
+            // Re-seed from the new tail; never replay a vanished prefix.
+            self.seed_tail()?;
+        }
+        self.file_len = metadata.len();
+        if self.budget == Some(0) {
+            return Ok(frames);
         }
         self.file.seek(SeekFrom::Start(self.offset))?;
         let mut bytes = [0; READ_BYTES];
-        let count = self.file.read(&mut bytes)?;
+        let limit = if self.budget.is_some() {
+            self.fill_end
+                .saturating_sub(self.offset)
+                .min(READ_BYTES as u64) as usize
+        } else {
+            READ_BYTES
+        };
+        let count = self.file.read(&mut bytes[..limit])?;
+        self.bytes_read += count as u64;
+        let chunk_start = self.offset;
         self.offset += count as u64;
         // Extend only through already consumed bytes, never an unconsumed suffix.
         if self.prefix.len() < PREFIX_BYTES {
-            self.prefix = prefix(&mut self.file, PREFIX_BYTES.min(self.offset as usize))?;
+            let size = PREFIX_BYTES.min(self.offset as usize);
+            self.prefix = prefix(&mut self.file, size, &mut self.bytes_read)?;
         }
-        for byte in &bytes[..count] {
+        for (index, byte) in bytes[..count].iter().enumerate() {
             if *byte == b'\n' {
                 if self.oversized {
                     frames.push(Frame::Rejected {
@@ -454,6 +648,21 @@ impl TailSource {
                 self.partial.clear();
                 self.line_bytes = 0;
                 self.oversized = false;
+                let next = chunk_start + index as u64 + 1;
+                // Retain exactly one start per complete physical line.
+                if self.line_starts.len() == RING_ENTRIES {
+                    self.line_starts.pop_front();
+                }
+                self.line_starts.push_back(self.window_end);
+                self.window_end = next;
+                if let Some(left) = self.budget.as_mut() {
+                    *left = left.saturating_sub(1);
+                    if *left == 0 {
+                        // Browse window full: stop exactly after this line.
+                        self.offset = next;
+                        break;
+                    }
+                }
             } else {
                 self.line_bytes = self.line_bytes.saturating_add(1);
                 if self.partial.len() < ENTRY_BYTES {
@@ -471,6 +680,7 @@ impl TailSource {
 struct Control {
     cancelled: bool,
     paused: bool,
+    nav: Option<Nav>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -480,6 +690,8 @@ pub struct WorkerStatus {
     pub partial_bytes: usize,
     pub identity_verified: bool,
     pub paused: bool,
+    pub window: WindowInfo,
+    pub bytes_read: u64,
 }
 
 pub struct Worker {
@@ -536,10 +748,16 @@ impl Worker {
                         .expect("log status poisoned")
                         .identity_verified = source.identity_verified();
                     let mut sequence = 0;
-                    loop {
+                    let mut loading_window = true;
+                    'poll: loop {
                         let (lock, wake) = &*worker_control;
                         let mut state = lock.lock().expect("log control poisoned");
-                        while state.paused && !state.cancelled {
+                        // A browse window still filling keeps reading while paused.
+                        while state.paused
+                            && !state.cancelled
+                            && state.nav.is_none()
+                            && !source.filling()
+                        {
                             worker_status.lock().expect("log status poisoned").paused = true;
                             state = wake.wait(state).expect("log control poisoned");
                         }
@@ -547,12 +765,21 @@ impl Worker {
                         if state.cancelled {
                             return Ok(());
                         }
+                        let nav = state.nav.take();
                         drop(state);
-                        let frames = source.poll()?;
+                        let mut frames = Vec::new();
+                        if let Some(nav) = nav {
+                            loading_window = true;
+                            frames.push(source.navigate(nav)?);
+                        }
+                        frames.extend(source.poll()?);
+                        loading_window |= frames.iter().any(|f| matches!(f, Frame::Reset { .. }));
                         let idle = frames.is_empty();
                         let mut status = worker_status.lock().expect("log status poisoned");
                         status.partial_bytes = source.partial_bytes();
                         status.identity_verified = source.identity_verified();
+                        status.window = source.window();
+                        status.bytes_read = source.bytes_read();
                         drop(status);
                         for frame in frames {
                             if lock.lock().expect("log control poisoned").cancelled {
@@ -564,17 +791,40 @@ impl Worker {
                                 frame,
                             };
                             sequence += 1;
-                            match sender.try_send(envelope) {
-                                Ok(()) => {}
-                                Err(TrySendError::Full(_)) => {
-                                    worker_dropped.fetch_add(1, Ordering::Relaxed);
+                            let mut pending = envelope;
+                            loop {
+                                match sender.try_send(pending) {
+                                    Ok(()) => break,
+                                    Err(TrySendError::Full(envelope)) if loading_window => {
+                                        // Backpressure for finite windows: never silently lose
+                                        // a page or its Window/Reset marker to the small queue.
+                                        pending = envelope;
+                                        let state = lock.lock().expect("log control poisoned");
+                                        if state.cancelled {
+                                            return Ok(());
+                                        }
+                                        if state.nav.is_some() {
+                                            continue 'poll;
+                                        }
+                                        let _guard = wake
+                                            .wait_timeout(
+                                                state,
+                                                interval.min(Duration::from_millis(20)),
+                                            )
+                                            .expect("log control poisoned");
+                                    }
+                                    Err(TrySendError::Full(_)) => {
+                                        worker_dropped.fetch_add(1, Ordering::Relaxed);
+                                        break;
+                                    }
+                                    Err(TrySendError::Disconnected(_)) => return Ok(()),
                                 }
-                                Err(TrySendError::Disconnected(_)) => return Ok(()),
                             }
                         }
+                        loading_window &= source.filling();
                         if idle {
                             let state = lock.lock().expect("log control poisoned");
-                            if !state.cancelled && !state.paused {
+                            if !state.cancelled && !state.paused && state.nav.is_none() {
                                 let _guard = wake
                                     .wait_timeout(state, interval)
                                     .expect("log control poisoned");
@@ -607,6 +857,12 @@ impl Worker {
         self.control.1.notify_all();
     }
 
+    /// Ask the worker to re-window; applied at the next bounded poll, even while paused.
+    pub fn navigate(&self, nav: Nav) {
+        self.control.0.lock().expect("log control poisoned").nav = Some(nav);
+        self.control.1.notify_all();
+    }
+
     pub fn drain(&self, model: &mut Model, budget: usize) -> usize {
         if self.generation == model.generation {
             model.counters.queue_dropped = self.dropped.load(Ordering::Relaxed);
@@ -616,6 +872,7 @@ impl Worker {
             model.apply(envelope);
             count += 1;
         }
+        self.control.1.notify_all();
         count
     }
 
