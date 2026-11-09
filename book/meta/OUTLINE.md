@@ -66,7 +66,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 19.0 | polished* |
 | 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 13.8 | current |
-| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 10.2 | polished* |
+| 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 12.2 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 6.3 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 10.3 | polished* |
 | 38 | Debugging and Diagnostics | `part-4-quality/ch-38-debugging-and-diagnostics.md` | 14 | 7.0 | draft |
@@ -80,7 +80,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 13.0 | polished* |
 | 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 5.3 | polished* |
 | 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 10.1 | polished* |
-| 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 6.5 | polished* |
+| 33 | Migrating from Webview Shells and Toolkits | `part-5-case-studies/ch-33-migrating-from-webviews.md` | 14 | 6.4 | polished* |
 
 ## Part VI — Contributing and the Future
 

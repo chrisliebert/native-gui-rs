@@ -826,3 +826,486 @@ def w2l_oracle(rows: int = 10000, columns: int = 8,
         "export_fingerprint": f"{fnv1a_64(export):016x}",
         "export_sha256": sha256_hex(export),
     }
+
+
+# ---------------------------------------------------------------------------
+# W5: Worker-to-Visible Delivery (BENCH-011 / B-781)
+# ---------------------------------------------------------------------------
+
+W5_PAYLOAD_SIZES = (1024, 65536, 1048576)
+W5_RATES_PER_S = (1, 10)
+W5_OFFERED_DURATION_S = 60
+W5_DRAIN_TIMEOUT_S = 10
+W5_QUEUE_CAPACITY = 10
+W5_LATE_THRESHOLD_NS = 100_000_000  # 100 ms
+
+W5_GOLDEN_HASHES: dict[tuple[int, int], str] = {
+    (1024, 1): "28d89f900d18a7d89ac6b27d0be4401bbf2a55c9e9a2af1fcda3fc9d28292b07",
+    (1024, 10): "b7f6968a966b5a4130cd943e59f3991ffa769c80a80020e99a55ec8ba13aeadf",
+    (65536, 1): "d7eecf43d8fee50b5d019b74ae6e943418abfc920db43b119454e901f2a25d35",
+    (65536, 10): "ff0cff8808a8303ccac0f08f3d014168b9990932868fbeed1c072169254dd0b9",
+    (1048576, 1): "bb9b557d590cdb2daec11806af435cd0dcde6f78ab864eba4521b5eccc8afbf3",
+    (1048576, 10): "fbee7762db85d03552e7b1f806531959e4f80f3bf345a0941999200be4c1ab66",
+}
+
+
+def w5_batch_body(payload_bytes: int) -> str:
+    """ASCII 'x' repeated payload_bytes - 1 followed by LF."""
+    assert payload_bytes >= 1
+    return ("x" * (payload_bytes - 1)) + "\n"
+
+
+def w5_oracle(payload_bytes: int, rate: int) -> dict[str, Any]:
+    """Independent W5 ground-truth oracle for one payload x rate cell."""
+    total_batches = rate * W5_OFFERED_DURATION_S
+    total_body_bytes = payload_bytes * total_batches
+    digest = W5_GOLDEN_HASHES.get((payload_bytes, rate))
+    if not digest:
+        h = hashlib.sha256()
+        chunk = w5_batch_body(payload_bytes).encode("utf-8")
+        for _ in range(total_batches):
+            h.update(chunk)
+        digest = h.hexdigest()
+    return {
+        "payload_bytes": payload_bytes,
+        "rate": rate,
+        "total_batches": total_batches,
+        "total_body_bytes": total_body_bytes,
+        "body_sha256": digest,
+    }
+
+
+class W5State:
+    """W5 runner state machine managing FIFO queue, visibility, accounting, and goodput."""
+
+    def __init__(self, payload_bytes: int, rate: int) -> None:
+        self.payload_bytes = payload_bytes
+        self.rate = rate
+        self.total_batches = rate * W5_OFFERED_DURATION_S
+        self.counts = {
+            "offered": 0,
+            "accepted": 0,
+            "applied": 0,
+            "verified": 0,
+            "visible": 0,
+            "rejected": 0,
+            "late": 0,
+            "lost": 0,
+        }
+        self.viewport = {
+            "latest_seq": 0,
+            "cumulative_body_bytes": 0,
+            "first_80_chars": "",
+        }
+        self.queue: list[tuple[dict[str, Any], int]] = []
+        self._hasher = hashlib.sha256()
+        self.first_offered_ns = 0
+        self.last_verified_ns = 0
+
+    def offer_batch(self, batch: dict[str, Any], offered_ns: int) -> bool:
+        self.counts["offered"] += 1
+        if self.first_offered_ns == 0:
+            self.first_offered_ns = offered_ns
+
+        if len(self.queue) >= W5_QUEUE_CAPACITY:
+            self.counts["rejected"] += 1
+            return False
+
+        self.counts["accepted"] += 1
+        self.queue.append((batch, offered_ns))
+        return True
+
+    def apply_next(self, visible_ns: int) -> dict[str, Any] | None:
+        if not self.queue:
+            return None
+        batch, offered_ns = self.queue.pop(0)
+
+        latency_ns = max(0, visible_ns - offered_ns)
+        if latency_ns > W5_LATE_THRESHOLD_NS:
+            self.counts["late"] += 1
+
+        body_str = batch["body"]
+        body_bytes = body_str.encode("utf-8")
+        if len(body_bytes) != self.payload_bytes:
+            self.counts["lost"] += 1
+            raise ValueError(f"batch body length mismatch: expected {self.payload_bytes}, got {len(body_bytes)}")
+
+        self.counts["applied"] += 1
+        self.counts["verified"] += 1
+        self.counts["visible"] += 1
+        self.last_verified_ns = visible_ns
+
+        self._hasher.update(body_bytes)
+
+        self.viewport["latest_seq"] = batch["seq"]
+        self.viewport["cumulative_body_bytes"] += len(body_bytes)
+        self.viewport["first_80_chars"] = body_str[:80]
+        return batch
+
+    def finalize(self, completion_ns: int) -> dict[str, Any]:
+        if self.last_verified_ns == 0:
+            self.last_verified_ns = completion_ns
+        digest = self._hasher.hexdigest()
+        elapsed_ns = max(1, completion_ns - self.first_offered_ns)
+        goodput = (self.viewport["cumulative_body_bytes"]) / (elapsed_ns / 1e9)
+        return {
+            "payload_bytes": self.payload_bytes,
+            "rate": self.rate,
+            "counts": dict(self.counts),
+            "viewport": dict(self.viewport),
+            "body_sha256": digest,
+            "elapsed_ns": elapsed_ns,
+            "goodput_bytes_per_sec": goodput,
+        }
+
+
+# ---------------------------------------------------------------------------
+# W6: Lifecycle and Sustained Responsiveness (BENCH-011 / B-781)
+# ---------------------------------------------------------------------------
+
+W6_SEED = 773
+W6_TOTAL_ROWS = 10000
+W6_COLUMNS = 8
+W6_CYCLES = 100
+W6_DRAIN_TIMEOUT_S = 10
+W6_CYCLE_QUIESCE_S = 5
+W6_FINAL_QUIESCE_S = 30
+W6_BASELINE_QUIESCE_S = 30
+W6_EXPORT_ROWS = 1000
+W6_MIDDLE_ROW_INDEX = 500
+W6_MIDDLE_ROW_ID = 6640
+
+
+def w6_cell(row: int, col: int) -> Any:
+    """Compute cell value for W6 10000x8 dataset with seed 773."""
+    if col % 4 == 0:
+        return mix_64(W6_SEED, row, col) % 1000
+    elif col % 4 == 1:
+        padding = 256 if row % 10 == 0 else 8
+        return f"r{row}/c{col}/café/雪/{'x' * padding}"
+    elif col % 4 == 2:
+        return (row + col) % 2 == 0
+    else:
+        return (row // 7) % 100
+
+
+def w6_row_bytes(row: int, columns: int = 8) -> bytes:
+    """Compute canonical UTF-8 row bytes [id, [cells]]\\n."""
+    cells = [w6_cell(row, col) for col in range(columns)]
+    return json.dumps([row, cells], separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
+
+
+def w6_sorted_matching_row_ids() -> list[int]:
+    """Computes sorted matching row IDs for W6 (r % 10 == 0, sort col3 asc, col0 desc, id asc)."""
+    matching = [r for r in range(W6_TOTAL_ROWS) if r % 10 == 0]
+
+    def sort_key(r: int) -> tuple[int, int, int]:
+        c3 = (r // 7) % 100
+        c0 = mix_64(W6_SEED, r, 0) % 1000
+        return (c3, -c0, r)
+
+    matching.sort(key=sort_key)
+    return matching
+
+
+def w6_oracle() -> dict[str, Any]:
+    """Independent W6 ground-truth oracle."""
+    sorted_ids = w6_sorted_matching_row_ids()
+    return {
+        "parent_dataset_sha256": "c566faab4a16fa7bec9c7e32a552ec69f5790f8ef4b9f4abaff59b868eb341c8",
+        "baseline_export_sha256": "b2cc9936d9b3efc085df6d30450c9b0af5bbe6134b6fb4519320a6fab2a6502b",
+        "middle_row_id": W6_MIDDLE_ROW_ID,
+        "cycle_0_export_sha256": "533a02f9cec8cf84612398efc4c0d7cd709ec33b305a5ccd54539b5bf468209c",
+        "cycle_1_export_sha256": "784890d922196f29b0b70ac4dd31f82f525f1ef407c5131a9a47b25ad32e3680",
+        "cycle_99_export_sha256": "6aa7bb65628679af385420ee888531aa262d718b2e0e285f10927b758ed8f9f2",
+        "sorted_matching_rows": len(sorted_ids),
+    }
+
+
+class W6CycleView:
+    """State for a single secondary view within a cycle."""
+
+    def __init__(self, cycle: int) -> None:
+        self.cycle = cycle
+        self.sorted_rows = w6_sorted_matching_row_ids()
+        self.overlays: dict[int, str] = {}
+        self.selected_row: int | None = None
+        self.viewport_top = 0
+        self.export_digest = ""
+        self.export_visible = ""
+
+    def perform_jumps(self) -> list[int]:
+        jumps = [0, 500, 960]
+        self.viewport_top = jumps[2]
+        return jumps
+
+    def select_middle_row(self) -> int:
+        row_id = self.sorted_rows[W6_MIDDLE_ROW_INDEX]
+        self.selected_row = row_id
+        return row_id
+
+    def edit_middle_row(self, value: str) -> None:
+        row_id = self.sorted_rows[W6_MIDDLE_ROW_INDEX]
+        self.overlays[row_id] = value
+
+    def verify_cell(self, row_id: int, col: int) -> Any:
+        if col == 1 and row_id in self.overlays:
+            return self.overlays[row_id]
+        return w6_cell(row_id, col)
+
+    def export(self) -> bytes:
+        lines = []
+        for row_id in self.sorted_rows:
+            cells = [
+                self.overlays[row_id] if col == 1 and row_id in self.overlays else w6_cell(row_id, col)
+                for col in range(W6_COLUMNS)
+            ]
+            lines.append(
+                json.dumps([row_id, cells], separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
+            )
+        all_bytes = b"".join(lines)
+        self.export_digest = sha256_hex(all_bytes)
+        self.export_visible = f"Exported {len(self.sorted_rows)}"
+        return all_bytes
+
+
+# ---------------------------------------------------------------------------
+# W4: Canvas primitive rendering, pan/zoom, hit-test (BENCH-009 / B-778)
+# ---------------------------------------------------------------------------
+
+W4_SEED = 774
+W4_PRIMITIVES_COUNT = 1000
+W4_PAN_STEPS = 120
+W4_ZOOM_STEPS = 60
+W4_HIT_TESTS = 200
+W4_MUTATIONS = 100
+
+W4_TRACE_FP = "7e1ef041b8afd690"
+W4_TRACE_SHA256 = "3d0cba6feb02ac5dac2079c250cb365bec164f4078ce78fcfa3d1169f11fe750"
+W4_SCENE_SHA256 = "9ca927525a85a862c4f585871c4e203e421a4d33de70c5adb862636746159942"
+W4_ORACLE_SHA256 = "7e3d11cdd018c8ae9d8e23bb6b669fe96ec65faf42601c048c22c572b7c88de3"
+
+
+def _w4_next_lcg(s: int) -> int:
+    return (s * 6364136223846793005 + 1442695040888963407) & 0xFFFFFFFFFFFFFFFF
+
+
+def generate_w4_initial_scene(seed: int = W4_SEED, count: int = W4_PRIMITIVES_COUNT) -> list[dict[str, Any]]:
+    """Generates the canonical initial W4 scene of 1,000 primitives from W4_SEED."""
+    rng = seed
+    primitives: list[dict[str, Any]] = []
+
+    for id_ in range(count):
+        rng = _w4_next_lcg(rng)
+        kind_roll = rng % 10
+        rng = _w4_next_lcg(rng)
+        x = float((rng % 1800) + 10)
+        rng = _w4_next_lcg(rng)
+        y = float((rng % 1000) + 10)
+        rng = _w4_next_lcg(rng)
+        r = rng % 256
+        rng = _w4_next_lcg(rng)
+        g = rng % 256
+        rng = _w4_next_lcg(rng)
+        b = rng % 256
+        a = 255
+
+        if kind_roll < 6:
+            rng = _w4_next_lcg(rng)
+            w = float((rng % 150) + 10)
+            rng = _w4_next_lcg(rng)
+            h = float((rng % 100) + 10)
+            rng = _w4_next_lcg(rng)
+            stroke_w = float((rng % 4) + 1)
+            primitives.append({
+                "type": "Rect",
+                "id": id_,
+                "x": x,
+                "y": y,
+                "w": w,
+                "h": h,
+                "fill_rgba": [r, g, b, a],
+                "stroke_rgba": [255 - r, 255 - g, 255 - b, 255],
+                "stroke_width": stroke_w,
+            })
+        elif kind_roll < 8:
+            rng = _w4_next_lcg(rng)
+            dx = float((rng % 200) - 100)
+            rng = _w4_next_lcg(rng)
+            dy = float((rng % 200) - 100)
+            rng = _w4_next_lcg(rng)
+            width = float((rng % 5) + 1)
+            primitives.append({
+                "type": "Line",
+                "id": id_,
+                "x1": x,
+                "y1": y,
+                "x2": min(max(x + dx, 0.0), 1920.0),
+                "y2": min(max(y + dy, 0.0), 1080.0),
+                "color_rgba": [r, g, b, a],
+                "width": width,
+            })
+        else:
+            rng = _w4_next_lcg(rng)
+            font_size = float((rng % 16) + 10)
+            text = f"lbl_{id_}_{r}"
+            primitives.append({
+                "type": "Text",
+                "id": id_,
+                "x": x,
+                "y": y,
+                "text": text,
+                "color_rgba": [r, g, b, a],
+                "font_size": font_size,
+            })
+
+    return primitives
+
+
+def generate_w4_trace() -> tuple[list[dict[str, Any]], bytes, str, str]:
+    """Generates the canonical W4 action sequence, bytes, fingerprint, and SHA-256."""
+    rng = W4_SEED
+    actions: list[dict[str, Any]] = []
+
+    # 1. Pan steps: 120 viewport translations
+    for _ in range(W4_PAN_STEPS):
+        rng = _w4_next_lcg(rng)
+        dx = float((rng % 41) - 20)
+        rng = _w4_next_lcg(rng)
+        dy = float((rng % 41) - 20)
+        actions.append({"action": "Pan", "dx": dx, "dy": dy})
+
+    # 2. Zoom steps: 60 zoom changes
+    for i in range(W4_ZOOM_STEPS):
+        factor = 1.05 if i % 2 == 0 else 0.95
+        actions.append({"action": "Zoom", "factor": factor})
+
+    # 3. Hit-test probes: 200 queries
+    for _ in range(W4_HIT_TESTS):
+        rng = _w4_next_lcg(rng)
+        x = float(rng % 1920)
+        rng = _w4_next_lcg(rng)
+        y = float(rng % 1080)
+        actions.append({"action": "HitTest", "x": x, "y": y})
+
+    # 4. Mutations: 100 dynamic mutations
+    for _ in range(W4_MUTATIONS):
+        rng = _w4_next_lcg(rng)
+        id_ = rng % W4_PRIMITIVES_COUNT
+        rng = _w4_next_lcg(rng)
+        dx = float((rng % 11) - 5)
+        rng = _w4_next_lcg(rng)
+        dy = float((rng % 11) - 5)
+        actions.append({"action": "Mutate", "id": id_, "dx": dx, "dy": dy})
+
+    raw = json.dumps(actions, separators=(",", ":")).encode("utf-8")
+    fp = f"{fnv1a_64(raw):016x}"
+    sha = sha256_hex(raw)
+    return actions, raw, fp, sha
+
+
+class CanvasBenchmarkState:
+    """In-memory reference engine for W4 canvas benchmarks."""
+
+    def __init__(self, seed: int = W4_SEED, count: int = W4_PRIMITIVES_COUNT) -> None:
+        self.primitives = generate_w4_initial_scene(seed, count)
+        self.pan_x = 0.0
+        self.pan_y = 0.0
+        self.zoom = 1.0
+        self.hit_test_results: list[int | None] = []
+
+    def apply(self, action: dict[str, Any]) -> None:
+        act = action.get("action")
+        if act == "Pan":
+            self.pan_x += float(action.get("dx", 0.0))
+            self.pan_y += float(action.get("dy", 0.0))
+        elif act == "Zoom":
+            factor = float(action.get("factor", 1.0))
+            self.zoom = min(max(self.zoom * factor, 0.1), 10.0)
+        elif act == "HitTest":
+            x = float(action.get("x", 0.0))
+            y = float(action.get("y", 0.0))
+            cx = (x - self.pan_x) / self.zoom
+            cy = (y - self.pan_y) / self.zoom
+            hit: int | None = None
+            for p in reversed(self.primitives):
+                ptype = p["type"]
+                pid = p["id"]
+                if ptype == "Rect":
+                    if p["x"] <= cx <= p["x"] + p["w"] and p["y"] <= cy <= p["y"] + p["h"]:
+                        hit = pid
+                        break
+                elif ptype == "Line":
+                    x1, y1, x2, y2 = p["x1"], p["y1"], p["x2"], p["y2"]
+                    l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2
+                    w = max(p["width"], 3.0) / 2.0
+                    if l2 == 0.0:
+                        if ((cx - x1) ** 2 + (cy - y1) ** 2) ** 0.5 <= w:
+                            hit = pid
+                            break
+                    else:
+                        t = max(0.0, min(1.0, ((cx - x1) * (x2 - x1) + (cy - y1) * (y2 - y1)) / l2))
+                        px = x1 + t * (x2 - x1)
+                        py = y1 + t * (y2 - y1)
+                        if ((cx - px) ** 2 + (cy - py) ** 2) ** 0.5 <= w:
+                            hit = pid
+                            break
+                elif ptype == "Text":
+                    tw = len(p["text"]) * p["font_size"] * 0.6
+                    th = p["font_size"]
+                    if p["x"] <= cx <= p["x"] + tw and p["y"] <= cy <= p["y"] + th:
+                        hit = pid
+                        break
+            self.hit_test_results.append(hit)
+        elif act == "Mutate":
+            id_ = action.get("id")
+            dx = float(action.get("dx", 0.0))
+            dy = float(action.get("dy", 0.0))
+            for p in self.primitives:
+                if p["id"] == id_:
+                    if p["type"] in ("Rect", "Text"):
+                        p["x"] += dx
+                        p["y"] += dy
+                    elif p["type"] == "Line":
+                        p["x1"] += dx
+                        p["y1"] += dy
+                        p["x2"] += dx
+                        p["y2"] += dy
+                    break
+
+    def scene_digest(self) -> str:
+        serialized = json.dumps(self.primitives, separators=(",", ":")).encode("utf-8")
+        return sha256_hex(serialized)
+
+    def hit_test_digest(self) -> str:
+        serialized = json.dumps(self.hit_test_results, separators=(",", ":")).encode("utf-8")
+        return sha256_hex(serialized)
+
+
+def w4_oracle() -> dict[str, Any]:
+    """Computes the exact ground-truth W4 oracle by evaluating the trace."""
+    actions, _, _, _ = generate_w4_trace()
+    state = CanvasBenchmarkState()
+    for act in actions:
+        state.apply(act)
+
+    hit_tests_matched = sum(1 for h in state.hit_test_results if h is not None)
+    scene_sha256 = state.scene_digest()
+    hit_test_sha256 = state.hit_test_digest()
+
+    canonical_summary = f"{W4_SEED}:{W4_PRIMITIVES_COUNT}:{len(actions)}:{W4_HIT_TESTS}:{hit_tests_matched}:{scene_sha256}:{hit_test_sha256}"
+    oracle_sha256 = sha256_hex(canonical_summary.encode("utf-8"))
+
+    return {
+        "seed": W4_SEED,
+        "primitive_count": W4_PRIMITIVES_COUNT,
+        "total_actions": len(actions),
+        "hit_tests_total": W4_HIT_TESTS,
+        "hit_tests_matched": hit_tests_matched,
+        "final_pan_x": state.pan_x,
+        "final_pan_y": state.pan_y,
+        "final_zoom": state.zoom,
+        "scene_sha256": scene_sha256,
+        "hit_test_sha256": hit_test_sha256,
+        "oracle_sha256": oracle_sha256,
+    }

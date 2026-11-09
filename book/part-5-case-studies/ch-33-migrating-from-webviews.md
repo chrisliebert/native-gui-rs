@@ -79,19 +79,8 @@ The diagram is one half of the comparison; the other is what the runtime costs a
 rest. The reference run measures bare windows — identical empty widget graphs, so
 the rows are the framework floor, not an application budget:
 
-```mermaid
-gantt
-    title Bare-window working sets (MiB, rounded), 2026-09-14 Windows 11 ARM64 host
-    dateFormat X
-    axisFormat %s
-    section Working set after show
-    Native GUI 17 : a1, 0, 17
-    Tauri 30 : a2, 0, 30
-    egui 66 : a3, 0, 66
-    iced 130 : a4, 0, 130
-```
-
-*Figure 33.2: Bare-window working-set footprints (Native GUI 16.84 MiB, Tauri 29.64 MiB webview shell, egui 65.58 MiB, iced 129.71 MiB) from docs/benchmarks/comparison.md, sampled with the same 3-second post-show protocol as Figure 26.1 on the 2026-09-14 Windows 11 ARM64 reference host — one host, one run. Tauri's row excludes the WebView2 runtime the shell loads on top, so the webview contrast understates the shell it replaces; Electron packaging cells are still pending, and docs/audits/the-webview-tax.md carries the order-of-magnitude table this chapter's first section quotes.*
+[![Bare-window post-show working set and private commit: Native GUI 16.34 MiB (2.44 MiB private commit), Tauri 29.18 MiB, egui 65.08 MiB, iced 129.00 MiB, and Electron 105.12 MiB main / 315.36 MiB process tree floor.](../../docs/visualizations/process-memory-breakdown.svg)](../../docs/visualizations/process-memory-breakdown.svg)
+*Figure 33.2: Bare-window post-show working set and private commit from docs/benchmarks/comparison.json and comparison-webview.json, Windows 11 ARM64, 2026-09-25, sampled with the standard 3-second post-show protocol. While Tauri reports 29.18 MiB for its shell wrapper, it excludes the underlying WebView2 browser runtime; Electron's honest runtime floor requires 315.36 MiB across its 4-process tree. Native GUI operates at 16.34 MiB working set with only 2.44 MiB private commit.*
 
 ## The audits as migration maps
 
@@ -212,6 +201,8 @@ growth history demonstrates in reverse (capabilities arriving one row at a time)
    plans, and worth quoting in your own estimates.
 
 *Sources:* `docs/audits/the-webview-tax.md`, `docs/benchmarks/comparison.md`,
+`docs/benchmarks/comparison.json`, `docs/benchmarks/comparison-webview.json`,
+`docs/visualizations/process-memory-breakdown.svg`,
 `docs/audits/wxwidgets-sample-audit.md`, `docs/audits/qt-sample-audit.md`, `docs/audits/gtk-sample-audit.md`,
 `docs/examples-index.md`. Tracker rows behind this chapter: `B-357` (the
 Electron packaging cells — still pending).

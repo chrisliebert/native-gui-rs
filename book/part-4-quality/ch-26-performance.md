@@ -121,6 +121,16 @@ this chapter is about how to trust them.
 [![Bare-window release executables: Native GUI 0.67 MiB, egui 3.67 MiB, iced 8.88 MiB, and Tauri 6.70 MiB.](../../docs/visualizations/release-executable-size.svg)](../../docs/visualizations/release-executable-size.svg)
 *Figure 26.4: Single release executable sizes from [comparison.json](../../docs/benchmarks/comparison.json), Windows 11 ARM64, 2026-09-25. Zero-based linear MiB scale; runtime prerequisites such as WebView2 are excluded, so these bars are not total installation sizes.*
 
+Executable size captures the distribution cost, but runtime memory governs
+daily developer and user experience. While release binaries determine disk footprint
+and download duration, working-set memory governs multi-tasking density, background
+page paging, and system battery life. Figure 26.5 charts the post-show working
+set across comparator runtimes, isolating Native GUI's private commit from shared
+operating system libraries:
+
+[![Bare-window post-show working set: Native GUI 16.34 MiB (2.44 MiB private commit), Tauri 29.18 MiB, egui 65.08 MiB, iced 129.00 MiB, and Electron 105.12 MiB main / 315.36 MiB process tree floor.](../../docs/visualizations/process-memory-breakdown.svg)](../../docs/visualizations/process-memory-breakdown.svg)
+*Figure 26.5: Whole-process working set sampled 3 seconds post-show from [comparison.json](../../docs/benchmarks/comparison.json) and [comparison-webview.json](../../docs/benchmarks/comparison-webview.json), Windows 11 ARM64, 2026-09-25. Linear MiB scale. Native GUI's 2.44 MiB private commit isolates heap and stack owned exclusively by the application process; the remainder comprises shared OS modules. Tauri excludes the out-of-process WebView2 runtime; Electron incurs a 315.36 MiB tree floor across its four processes.*
+
 Protocol rules that make such numbers fair game:
 
 1. **Release builds only** for size and memory claims.
@@ -152,7 +162,7 @@ On the reference host, read the medians alongside all five launches rather
 than hiding the sample spread behind a single bar:
 
 [![Five launch samples per framework with median markers: Native GUI 443.5 ms, egui 1738.6 ms, iced 2011.2 ms, and Tauri 686.9 ms.](../../docs/visualizations/startup-samples.svg)](../../docs/visualizations/startup-samples.svg)
-*Figure 26.5: Bare-window time-to-window samples and medians from [comparison.json](../../docs/benchmarks/comparison.json), Windows 11 ARM64, 2026-09-25. Horizontal positions measure milliseconds; vertical offsets only separate dots. Tauri's visible shell is not proof that its web content is ready.*
+*Figure 26.6: Bare-window time-to-window samples and medians from [comparison.json](../../docs/benchmarks/comparison.json), Windows 11 ARM64, 2026-09-25. Horizontal positions measure milliseconds; vertical offsets only separate dots. Tauri's visible shell is not proof that its web content is ready.*
 
 The raw samples span 960.5–7064 ms for iced and 1148.4–3933.1 ms for egui.
 Those spreads are observations, not confidence intervals. The dataset does not
@@ -182,6 +192,45 @@ powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1
 # Or re-measure without rebuilding:
 powershell -NoProfile -File scripts/benchmarks/run_comparison.ps1 -SkipBuild -Runs 5
 ```
+
+### The comparative benchmark matrix
+
+Evaluating GUI architectures by inspecting any single metric in isolation produces
+misleading trade-offs. A webview shell may appear to achieve modest initial binary
+sizes by deferring rendering to system browser components, but pays for that choice
+in startup latency, multi-process memory consumption, and IPC marshalling overhead.
+Conversely, custom retained-mode and immediate-mode engines avoid the webview runtime,
+but must bundle their own vector rasterizers, shader compilers, and GPU swapchain
+infrastructures into every distributed binary.
+
+Figure 26.7 brings all three fundamental physical dimensions together—release
+executable size, post-show working-set memory floor, and cold time-to-window
+startup latency—measured under uniform 3-second protocol conditions on the reference
+Windows 11 ARM64 host:
+
+[![Cross-framework benchmark matrix: Native Controls vs Retained and Webview Runtimes across binary size, working set, and cold startup latency.](../../docs/visualizations/competitive-benchmark-matrix.svg)](../../docs/visualizations/competitive-benchmark-matrix.svg)
+*Figure 26.7: Multi-dimensional benchmark matrix from [comparison.json](../../docs/benchmarks/comparison.json), Windows 11 ARM64, 2026-09-25. Single bare-window release builds. Native GUI delivers the smallest binary (0.67 MiB), lowest post-show memory floor (16.34 MiB whole-process / 2.44 MiB private commit), and fastest cold time-to-window (443.5 ms median), avoiding both the webview runtime tax and retained GPU engine overhead.*
+
+The empirical advantages highlighted in Figure 26.7 stem directly from Native GUI's
+architectural contract:
+
+1. **Zero Embedded Browser Runtime:** By relying on native OS widgets rather than
+   Chromium, WebKit, or WebView2, Native GUI eliminates the JavaScript virtual machine,
+   the redundant DOM layout tree, and asynchronous IPC serialization. The binary remains
+   sub-megabyte (703 KB), and memory is not partitioned across multiple child processes.
+2. **Zero Bundled GPU Rasterizers:** Unlike iced (which links `wgpu`, DirectX/Vulkan
+   drivers, and `tiny-skia`) or egui (which links `glow` and custom shader pipelines),
+   Native GUI leverages the operating system's existing window manager and desktop
+   compositing subsystem. It avoids shader compilation stalls and GPU context initialization
+   during early window startup.
+3. **OS-Level Shared Memory Density:** Native platform controls (`BUTTON`, `EDIT`,
+   `SysListView32` on Windows; `GtkButton`, `GtkEntry` on Linux) reside in system
+   libraries mapped into the desktop window manager and shared OS pages. As a result,
+   the application's private commit is merely 2.44 MiB.
+4. **Direct Synchronous Message Loop:** Window events flow directly from the platform's
+   native message dispatch loop (`GetMessage`/`DispatchMessage` or `g_main_context_iteration`)
+   into Rust match arms without intermediate event queues, string conversions, or
+   webview messaging hops.
 
 ## Budgets and verdicts
 
@@ -282,6 +331,11 @@ worth adopting:
   of node count) — these catch algorithmic surprises (accidentally quadratic
   rebuilds) that absolute numbers hide.
 
+Figure 26.8 illustrates the enforcement envelope for PRD §8.3 budgets on 10,000-node trees:
+
+[![Headless benchmark execution vs CI performance budgets: set_text 92.8 ns vs 100 µs budget (1,078x margin), set_background 29.0 ns vs 100 µs budget (3,448x margin), poll_empty_queue 24.4 ns vs 1 ms budget (40,984x margin), poll_one_queued_event 57.2 ns vs 1 ms budget (17,482x margin).](../../docs/visualizations/benchmark-budget-headroom.svg)](../../docs/visualizations/benchmark-budget-headroom.svg)
+*Figure 26.8: Measured headless Criterion execution versus PRD Section 8.3 CI budgets, Windows 11 ARM64, 2026-09-25. Logarithmic headroom margins range from 1,078× to 40,984× below enforcement envelopes on 10,000-node trees. The CI `bench-budgets` gate fails any pull request that breaches these envelopes.*
+
 The application-level budgets are the ones users feel, and the book has already
 encountered them twice: idle frames doing zero widget writes (the todo-board
 walkthrough asserts exactly that on Mock) and saves not happening per keystroke
@@ -369,8 +423,13 @@ lane. A number without provenance is an anecdote, however precise it looks.
 
 *Sources:* `scripts/benchmarks/runner/runner.py`, `crates/native-gui/tests/benchmarks/runner/test_runner.py`,
 `crates/native-gui/benches/*.rs`, `docs/benchmarks/benchmark-results.md`,
-`docs/benchmarks/comparison.json`, `docs/visualizations/release-executable-size.svg`,
-`docs/visualizations/startup-samples.svg`, `docs/visualizations/layout-time.svg`,
+`docs/benchmarks/comparison.json`, `docs/benchmarks/comparison-webview.json`,
+`docs/visualizations/release-executable-size.svg`,
+`docs/visualizations/process-memory-breakdown.svg`,
+`docs/visualizations/startup-samples.svg`,
+`docs/visualizations/competitive-benchmark-matrix.svg`,
+`docs/visualizations/benchmark-budget-headroom.svg`,
+`docs/visualizations/layout-time.svg`,
 `docs/visualizations/widget-graph-memory.svg`,
 `docs/ways-of-work/plan/competitive-task-benchmarks/epic.md`,
 `docs/benchmarks/comparison.md`, `scripts/measure_memory.sh`,

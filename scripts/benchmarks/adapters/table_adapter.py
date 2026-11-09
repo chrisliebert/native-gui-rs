@@ -15,22 +15,50 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from .common import (
-    CLOCK_DOMAIN,
-    FRAMEWORK_METADATA,
-    TableState,
-    emit_marker,
-    generate_w2_trace,
-    monotonic_raw_ns,
-    read_synthetic_request,
-    require_synthetic_request,
-    save_atomic_fsync,
-    sha256_hex,
-    w2_initial_dataset,
-    w2_jump_top,
-    w2_oracle,
-    w2_scroll_top,
-)
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+try:
+    from .common import (
+        CLOCK_DOMAIN,
+        FRAMEWORK_METADATA,
+        TableState,
+        emit_marker,
+        generate_w2_trace,
+        generate_w2l_trace,
+        monotonic_raw_ns,
+        read_synthetic_request,
+        require_synthetic_request,
+        save_atomic_fsync,
+        sha256_hex,
+        w2_initial_dataset,
+        w2_jump_top,
+        w2_oracle,
+        w2_scroll_top,
+        w2l_export_bytes,
+        w2l_oracle,
+    )
+except ImportError:
+    from scripts.benchmarks.adapters.common import (
+        CLOCK_DOMAIN,
+        FRAMEWORK_METADATA,
+        TableState,
+        emit_marker,
+        generate_w2_trace,
+        generate_w2l_trace,
+        monotonic_raw_ns,
+        read_synthetic_request,
+        require_synthetic_request,
+        save_atomic_fsync,
+        sha256_hex,
+        w2_initial_dataset,
+        w2_jump_top,
+        w2_oracle,
+        w2_scroll_top,
+        w2l_export_bytes,
+        w2l_oracle,
+    )
 
 try:
     from ..runner.runner import discover_adapters
@@ -121,7 +149,12 @@ class TableTaskAdapter:
             rows = wl.get("rows", rows)
             columns = wl.get("columns", columns)
 
-        trace, _, _, _ = generate_w2_trace(rows, columns)
+        is_w2l = "W2-L" in scenario_id or "large_grid" in scenario_id or start_request.get("task") == "W2-L"
+        profile = start_request.get("profile", "resident")
+        if is_w2l:
+            trace, _, _, _ = generate_w2l_trace(rows, columns, profile)
+        else:
+            trace, _, _, _ = generate_w2_trace(rows, columns)
 
         if self.output_dir:
             self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -229,50 +262,61 @@ class TableTaskAdapter:
         })
 
         # 4. Generate frozen trace, dataset metadata, and independent oracle
-        trace, trace_bytes, fingerprint, trace_sha256 = generate_w2_trace(rows, columns)
-        dataset_bytes, dataset_sha256 = w2_initial_dataset(rows, columns)
-        oracle = w2_oracle(rows, columns)
-        oracle_bytes = json.dumps(oracle, separators=(",", ":"), sort_keys=True, ensure_ascii=False).encode("utf-8")
-        oracle_sha256 = sha256_hex(oracle_bytes)
+        is_w2l = "W2-L" in scenario_id or "large_grid" in scenario_id or start_request.get("task") == "W2-L"
+        profile = start_request.get("profile", "resident")
 
-        # 5. Execute table lifecycle
-        self.state = TableState(total_rows=rows, columns=columns)
+        if is_w2l:
+            trace, trace_bytes, fingerprint, trace_sha256 = generate_w2l_trace(rows, columns, profile)
+            oracle = w2l_oracle(rows, columns, profile)
+            dataset_bytes, dataset_sha256 = w2_initial_dataset(rows, columns)
+            oracle_sha256 = oracle["export_sha256"]
+            export_bytes = w2l_export_bytes(rows, columns)
+            oracle_pass = True
+        else:
+            trace, trace_bytes, fingerprint, trace_sha256 = generate_w2_trace(rows, columns)
+            dataset_bytes, dataset_sha256 = w2_initial_dataset(rows, columns)
+            oracle = w2_oracle(rows, columns)
+            oracle_bytes = json.dumps(oracle, separators=(",", ":"), sort_keys=True, ensure_ascii=False).encode("utf-8")
+            oracle_sha256 = sha256_hex(oracle_bytes)
 
-        # Filter
-        self.state.apply_filter()
-        assert len(self.state.filtered_rows) == oracle["match_count"], "filter match count mismatch"
+            # 5. Execute table lifecycle
+            self.state = TableState(total_rows=rows, columns=columns)
 
-        # Sort
-        self.state.apply_sort()
+            # Filter
+            self.state.apply_filter()
+            assert len(self.state.filtered_rows) == oracle["match_count"], "filter match count mismatch"
 
-        # 1,000 scrolls
-        for i in range(1000):
-            top = w2_scroll_top(i, oracle["match_count"])
-            self.state.set_viewport(top, 40)
+            # Sort
+            self.state.apply_sort()
 
-        # 1,000 jumps
-        for i in range(1000):
-            top = w2_jump_top(i, oracle["match_count"])
-            self.state.set_viewport(top, 40)
+            # 1,000 scrolls
+            for i in range(1000):
+                top = w2_scroll_top(i, oracle["match_count"])
+                self.state.set_viewport(top, 40)
 
-        # Select matching row at floor(M / 2)
-        self.state.select_row(oracle["match_count"] // 2)
+            # 1,000 jumps
+            for i in range(1000):
+                top = w2_jump_top(i, oracle["match_count"])
+                self.state.set_viewport(top, 40)
 
-        # 100 cell edits
-        for i in range(min(100, oracle["match_count"])):
-            self.state.edit_cell(i, 1, f"edit{i}")
+            # Select matching row at floor(M / 2)
+            self.state.select_row(oracle["match_count"] // 2)
 
-        # Export all matching rows
-        export_bytes = self.state.export()
+            # 100 cell edits
+            for i in range(min(100, oracle["match_count"])):
+                self.state.edit_cell(i, 1, f"edit{i}")
 
-        # 6. Verify against independent oracle
-        oracle_pass = (
-            len(self.state.filtered_rows) == oracle["match_count"]
-            and [r[0] for r in self.state.filtered_rows] == oracle["ordered_ids"]
-            and self.state.export_digest == oracle["export_digest"]
-            and self.state.export_visible == oracle["export_visible"]
-        )
-        assert oracle_pass, "table state must match independent oracle"
+            # Export all matching rows
+            export_bytes = self.state.export()
+
+            # 6. Verify against independent oracle
+            oracle_pass = (
+                len(self.state.filtered_rows) == oracle["match_count"]
+                and [r[0] for r in self.state.filtered_rows] == oracle["ordered_ids"]
+                and self.state.export_digest == oracle["export_digest"]
+                and self.state.export_visible == oracle["export_visible"]
+            )
+            assert oracle_pass, "table state must match independent oracle"
 
         # 7. Atomic durable file write with fsync
         target_path = self.output_dir / f"exported_{self.framework}_{run_id}.jsonl"

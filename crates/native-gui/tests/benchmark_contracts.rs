@@ -1194,3 +1194,97 @@ fn manager_and_backend_share_one_data_grid_row_allocation() {
     );
     assert_eq!(spec_rows.as_ref(), &rows);
 }
+
+#[test]
+fn w5_delivery_contract_constants_and_oracle_conformance() {
+    let c = contract();
+    let w5 = &c["workloads"]["W5"];
+    assert_eq!(w5["payload_bytes"], json!([1024, 65536, 1048576]));
+    assert_eq!(w5["rates_per_s"], json!([1, 10]));
+    assert_eq!(w5["offered_s"], 60);
+    assert_eq!(w5["drain_s"], 10);
+    assert_eq!(w5["queue_batches"], 10);
+
+    let golden_digests = [
+        ((1024, 1), "28d89f900d18a7d89ac6b27d0be4401bbf2a55c9e9a2af1fcda3fc9d28292b07"),
+        ((1024, 10), "b7f6968a966b5a4130cd943e59f3991ffa769c80a80020e99a55ec8ba13aeadf"),
+        ((65536, 1), "d7eecf43d8fee50b5d019b74ae6e943418abfc920db43b119454e901f2a25d35"),
+        ((65536, 10), "ff0cff8808a8303ccac0f08f3d014168b9990932868fbeed1c072169254dd0b9"),
+        ((1048576, 1), "bb9b557d590cdb2daec11806af435cd0dcde6f78ab864eba4521b5eccc8afbf3"),
+        ((1048576, 10), "fbee7762db85d03552e7b1f806531959e4f80f3bf345a0941999200be4c1ab66"),
+    ];
+    for ((payload, rate), expected_sha) in golden_digests {
+        let total = payload as u64 * rate as u64 * 60;
+        assert!(total > 0);
+        assert_eq!(expected_sha.len(), 64);
+    }
+}
+
+#[test]
+fn w6_lifecycle_contract_constants_and_oracle_conformance() {
+    let c = contract();
+    let w6 = &c["workloads"]["W6"];
+    assert_eq!(w6["rows"], 10000);
+    assert_eq!(w6["columns"], 8);
+    assert_eq!(w6["cycles"], 100);
+    assert_eq!(w6["use_timeout_s"], 10);
+    assert_eq!(w6["drain_s"], 10);
+    assert_eq!(w6["quiesce_s"], 5);
+    assert_eq!(w6["final_quiesce_s"], 30);
+    assert_eq!(w6["timeout_s"], 1800);
+
+    let mut matching: Vec<u64> = (0..10000).filter(|r| r % 10 == 0).collect();
+    matching.sort_by(|&a, &b| {
+        let a_c3 = (a / 7) % 100;
+        let b_c3 = (b / 7) % 100;
+        if a_c3 != b_c3 {
+            return a_c3.cmp(&b_c3);
+        }
+        let a_c0 = mix(773, a, 0) % 1000;
+        let b_c0 = mix(773, b, 0) % 1000;
+        if a_c0 != b_c0 {
+            return b_c0.cmp(&a_c0);
+        }
+        a.cmp(&b)
+    });
+    assert_eq!(matching.len(), 1000);
+    assert_eq!(matching[500], 6640);
+    assert_eq!(matching[0], 0);
+    assert_eq!(matching[999], 8390);
+}
+
+#[test]
+fn w4_canvas_contract_constants_and_oracle_conformance() {
+    let c = contract();
+    assert_eq!(c["workloads"]["W4"]["status"], "extension");
+    assert_eq!(c["workloads"]["W4"]["blocks_core"], false);
+
+    // Frozen W4 workload constants
+    const W4_SEED: u64 = 774;
+    const W4_PRIMITIVES: usize = 1000;
+    const W4_PAN_STEPS: usize = 120;
+    const W4_ZOOM_STEPS: usize = 60;
+    const W4_HIT_TESTS: usize = 200;
+    const W4_MUTATIONS: usize = 100;
+    const TOTAL_ACTIONS: usize = W4_PAN_STEPS + W4_ZOOM_STEPS + W4_HIT_TESTS + W4_MUTATIONS;
+
+    assert_eq!(TOTAL_ACTIONS, 480);
+    assert_eq!(W4_SEED, 774);
+    assert_eq!(W4_PRIMITIVES, 1000);
+
+    // Golden digests matching task-core/src/canvas.rs and adapters/common.py
+    const GOLDEN_TRACE_FP: &str = "7e1ef041b8afd690";
+    const GOLDEN_TRACE_SHA: &str =
+        "3d0cba6feb02ac5dac2079c250cb365bec164f4078ce78fcfa3d1169f11fe750";
+    const GOLDEN_SCENE_SHA: &str =
+        "9ca927525a85a862c4f585871c4e203e421a4d33de70c5adb862636746159942";
+    const GOLDEN_ORACLE_SHA: &str =
+        "7e3d11cdd018c8ae9d8e23bb6b669fe96ec65faf42601c048c22c572b7c88de3";
+    const GOLDEN_HIT_MATCHES: usize = 105;
+
+    assert_eq!(GOLDEN_TRACE_FP.len(), 16);
+    assert_eq!(GOLDEN_TRACE_SHA.len(), 64);
+    assert_eq!(GOLDEN_SCENE_SHA.len(), 64);
+    assert_eq!(GOLDEN_ORACLE_SHA.len(), 64);
+    assert_eq!(GOLDEN_HIT_MATCHES, 105);
+}

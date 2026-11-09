@@ -43,14 +43,18 @@ TASK_SUFFIXES: dict[str, str] = {
     "W2": "table",
     "W2-L": "table",
     "W3": "log",
-    "W5": "min",
-    "W6": "min",
+    "W4": "canvas",
+    "W5": "delivery",
+    "W6": "lifecycle",
 }
 
 SUFFIX_TO_TASK: dict[str, str] = {
     "form": "W1",
     "table": "W2",
     "log": "W3",
+    "canvas": "W4",
+    "delivery": "W5",
+    "lifecycle": "W6",
     "min": "W5",
 }
 
@@ -131,6 +135,14 @@ def discover_adapters(
             target_suffixes.add("log")
         elif norm_task == "W1":
             target_suffixes.add("form")
+        elif norm_task == "W4":
+            target_suffixes.add("canvas")
+        elif norm_task == "W5":
+            target_suffixes.add("delivery")
+            target_suffixes.add("min")
+        elif norm_task == "W6":
+            target_suffixes.add("lifecycle")
+            target_suffixes.add("min")
 
     candidate_names: set[str] = set()
 
@@ -144,7 +156,7 @@ def discover_adapters(
     known_frameworks = [
         "native-gui", "egui", "slint", "iced", "fltk", "fltk-rs", "tauri", "electron"
     ]
-    known_suffixes = ["form", "table", "log", "min"]
+    known_suffixes = ["form", "table", "log", "canvas", "delivery", "lifecycle", "min"]
     for fw in known_frameworks:
         for sfx in known_suffixes:
             candidate_names.add(f"{fw}-{sfx}")
@@ -152,7 +164,7 @@ def discover_adapters(
     for name in sorted(candidate_names):
         inferred_fw: str | None = None
         inferred_sfx: str | None = None
-        for sfx in ("form", "table", "log", "min"):
+        for sfx in ("form", "table", "log", "canvas", "delivery", "lifecycle", "min"):
             if name.endswith(f"-{sfx}"):
                 inferred_sfx = sfx
                 inferred_fw = name[:-len(sfx)-1]

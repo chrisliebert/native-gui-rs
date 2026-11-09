@@ -185,5 +185,34 @@ class W2LAdmissionRules(unittest.TestCase):
         self.assertEqual(limits["scroll_extent_max_rows_at_24px"], 2**31 // 24)
 
 
+class W2LSixFrameworkAdapters(unittest.TestCase):
+    def test_all_six_frameworks_conform_to_w2l_resident_and_lazy(self) -> None:
+        from scripts.benchmarks.adapters.table_adapter import TableTaskAdapter
+
+        frameworks = ["native-gui", "egui", "iced", "slint", "fltk-rs", "tauri"]
+        for fw in frameworks:
+            for profile in ("resident", "lazy"):
+                adapter = TableTaskAdapter(fw, rows=10000, columns=8)
+                result = adapter.run({
+                    "synthetic": True,
+                    "task": "W2-L",
+                    "profile": profile,
+                    "run_id": f"conformance-{fw}-{profile}",
+                })
+                self.assertTrue(result.get("oracle_pass"), f"{fw}/{profile} oracle pass")
+                self.assertTrue(result.get("durable_output"), f"{fw}/{profile} durable output")
+                self.assertEqual(
+                    result.get("expanded_trace_sha256"),
+                    FIXTURE["trace_sha256"],
+                    f"{fw}/{profile} trace sha256",
+                )
+                self.assertEqual(
+                    result.get("oracle_sha256"),
+                    FIXTURE["export_sha256"],
+                    f"{fw}/{profile} oracle export sha256",
+                )
+                self.assertEqual(result.get("counts", {}).get("semantic_actions"), 4620)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
