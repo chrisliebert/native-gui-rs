@@ -367,3 +367,500 @@ fn sample_editor_fixtures_are_rich() {
     assert_eq!(total, 8);
     assert_eq!(done, 3);
 }
+
+// ---------------------------------------------------------------------------
+// MarkPad word-processor commands on the Mock backend
+// ---------------------------------------------------------------------------
+
+fn markpad_ui(text: &str) -> (MockUi, MarkPad) {
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = MarkPad::from_text(text);
+    App::<MockBackend>::build(&mut app, &mut ui).expect("build MarkPad");
+    (ui, app)
+}
+
+fn send(ui: &mut MockUi, app: &mut MarkPad, event: UiEvent) {
+    App::<MockBackend>::update(app, ui, event).expect("MarkPad update");
+}
+
+fn menu(
+    ui: &mut MockUi,
+    app: &mut MarkPad,
+    pick: fn(&showcase_editors::markpad::MarkPadMenuItems) -> native_gui::MenuItemId,
+) {
+    let menus = app.menu_items.expect("menus");
+    let item_id = pick(&menus);
+    send(
+        ui,
+        app,
+        UiEvent::MenuItemSelected {
+            menu_id: menus.menu_bar,
+            item_id,
+        },
+    );
+}
+
+fn status(ui: &MockUi, app: &MarkPad) -> String {
+    let widgets = app.widgets.expect("widgets");
+    ui.text(widgets.status_msg).unwrap_or_default().to_owned()
+}
+
+fn editor_selection(ui: &MockUi, app: &MarkPad) -> Option<(usize, usize)> {
+    let editor = app.widgets.expect("widgets").editor;
+    ui.backend().created[&editor].text_selection
+}
+
+fn temp_markdown(name: &str, contents: &str) -> std::path::PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock")
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("markpad_{name}_{nanos}"));
+    fs::create_dir_all(&dir).expect("temp dir");
+    let path = dir.join(format!("{name}.md"));
+    fs::write(&path, contents).expect("write document");
+    path
+}
+
+#[test]
+fn markpad_find_replace_and_go_to_line_drive_native_bars() {
+    let (mut ui, mut app) = markpad_ui("# Café\n\nnative one\nNATIVE two\nnative three\n");
+    let w = app.widgets.expect("widgets");
+    assert!(!ui.is_visible(w.find_bar) && !ui.is_visible(w.goto_bar));
+    menu(&mut ui, &mut app, |m| m.item_find);
+    assert!(ui.is_visible(w.find_bar));
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::TextChanged {
+            widget_id: w.find_input,
+            text: "native".into(),
+        },
+    );
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::Clicked {
+            widget_id: w.find_next,
+        },
+    );
+    let first = app.text().find("native").unwrap();
+    assert_eq!(app.doc.selection(), first..first + 6);
+    // Native offsets are characters: "é" is one char but two bytes.
+    assert_eq!(editor_selection(&ui, &app), Some((first - 1, first + 5)));
+    assert!(
+        status(&ui, &app).contains("3 matches"),
+        "{}",
+        status(&ui, &app)
+    );
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::Toggled {
+            widget_id: w.match_case,
+            checked: true,
+        },
+    );
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::Clicked {
+            widget_id: w.find_prev,
+        },
+    );
+    assert_eq!(&app.text()[app.doc.selection()], "native");
+    assert!(
+        app.doc.selection().start > first,
+        "previous wraps to the last exact match"
+    );
+
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::TextChanged {
+            widget_id: w.replace_input,
+            text: "GUI".into(),
+        },
+    );
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::Clicked {
+            widget_id: w.replace_all,
+        },
+    );
+    assert_eq!(app.text(), "# Café\n\nGUI one\nNATIVE two\nGUI three\n");
+    assert_eq!(ui.text(w.editor).unwrap(), app.text());
+    assert!(status(&ui, &app).contains("Replaced 2 matches"));
+    menu(&mut ui, &mut app, |m| m.item_undo);
+    assert!(app.text().contains("native one"));
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::Clicked {
+            widget_id: w.find_close,
+        },
+    );
+    assert!(!ui.is_visible(w.find_bar));
+
+    menu(&mut ui, &mut app, |m| m.item_goto);
+    assert!(ui.is_visible(w.goto_bar));
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::TextSubmitted {
+            widget_id: w.goto_input,
+            text: "4".into(),
+        },
+    );
+    assert_eq!(app.stats().line, 4);
+    assert!(!ui.is_visible(w.goto_bar));
+    let at = app.doc.selection().start;
+    assert!(app.text()[at..].starts_with("NATIVE two"));
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::TextSubmitted {
+            widget_id: w.goto_input,
+            text: "abc".into(),
+        },
+    );
+    assert!(status(&ui, &app).contains("not a line number"));
+}
+
+#[test]
+fn markpad_outline_lists_headings_and_jumps() {
+    let (mut ui, mut app) = markpad_ui("# One\n\ntext\n\n## Two\n\nmore\n\n### Three\n");
+    let w = app.widgets.expect("widgets");
+    assert!(!ui.is_visible(w.outline));
+    menu(&mut ui, &mut app, |m| m.item_outline);
+    assert!(ui.is_visible(w.outline));
+    assert_eq!(
+        ui.backend().created[&w.outline].data_list_items,
+        vec!["One", "    Two", "        Three"]
+    );
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::SelectionChanged {
+            widget_id: w.outline,
+            selected: None,
+            index: Some(1),
+        },
+    );
+    let at = app.doc.selection().start;
+    assert!(app.text()[at..].starts_with("Two"));
+    assert!(editor_selection(&ui, &app).is_some());
+    assert!(status(&ui, &app).contains("Two"));
+    // A new heading refreshes the list.
+    let mut text = app.text().to_owned();
+    text.push_str("\n## Four\n");
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::TextChanged {
+            widget_id: w.editor,
+            text,
+        },
+    );
+    assert_eq!(ui.backend().created[&w.outline].data_list_items.len(), 4);
+}
+
+#[test]
+fn markpad_enter_and_tab_edit_lists_through_the_widget() {
+    let (mut ui, mut app) = markpad_ui("- one");
+    let w = app.widgets.expect("widgets");
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::TextChanged {
+            widget_id: w.editor,
+            text: "- one\n".into(),
+        },
+    );
+    assert_eq!(app.text(), "- one\n- ");
+    assert_eq!(ui.text(w.editor).unwrap(), "- one\n- ");
+    assert_eq!(editor_selection(&ui, &app), Some((8, 8)));
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::TextChanged {
+            widget_id: w.editor,
+            text: "- one\n- two".into(),
+        },
+    );
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::KeyDown {
+            widget_id: w.editor,
+            key: "Tab".into(),
+            ctrl: false,
+            shift: false,
+            alt: false,
+        },
+    );
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::TextChanged {
+            widget_id: w.editor,
+            text: "- one\n- two\t".into(),
+        },
+    );
+    assert_eq!(app.text(), "- one\n  - two");
+    menu(&mut ui, &mut app, |m| m.item_outdent);
+    assert_eq!(app.text(), "- one\n- two");
+    menu(&mut ui, &mut app, |m| m.item_indent);
+    assert_eq!(app.text(), "- one\n  - two");
+}
+
+#[test]
+fn markpad_table_helpers_zoom_and_spell_check() {
+    let (mut ui, mut app) = markpad_ui("intro\n\n| A | B |\n|---|---|\n| 1 | 2 |\n");
+    let w = app.widgets.expect("widgets");
+    menu(&mut ui, &mut app, |m| m.item_row_below);
+    assert!(
+        status(&ui, &app).contains("caret in a table"),
+        "{}",
+        status(&ui, &app)
+    );
+    let at = app.text().find("1 |").unwrap();
+    app.doc.set_selection(at..at);
+    menu(&mut ui, &mut app, |m| m.item_row_below);
+    assert_eq!(
+        app.text(),
+        "intro\n\n| A | B |\n|---|---|\n| 1 | 2 |\n|  |  |\n"
+    );
+    menu(&mut ui, &mut app, |m| m.item_col_right);
+    assert!(app.text().contains("| A | Column 3 | B |"), "{}", app.text());
+    menu(&mut ui, &mut app, |m| m.item_col_delete);
+    menu(&mut ui, &mut app, |m| m.item_row_delete);
+    assert_eq!(ui.text(w.editor).unwrap(), app.text());
+
+    menu(&mut ui, &mut app, |m| m.item_zoom_in);
+    menu(&mut ui, &mut app, |m| m.item_zoom_in);
+    assert!((app.zoom - 1.2).abs() < 1e-6);
+    let runs = &ui.backend().created[&w.editor].rich_text_runs;
+    assert_eq!(runs[0].range, 0..app.text().len());
+    assert_eq!(runs[0].style.scale, Some(1.2));
+    assert!(status(&ui, &app).contains("120%"));
+    menu(&mut ui, &mut app, |m| m.item_zoom_reset);
+    assert!(app.active_runs().iter().all(|r| r.style.scale != Some(1.2)));
+
+    assert_eq!(ui.backend().spell_check.get(&w.editor), Some(&true));
+    menu(&mut ui, &mut app, |m| m.item_spell_check);
+    assert_eq!(ui.backend().spell_check.get(&w.editor), Some(&false));
+    assert!(status(&ui, &app).contains("Spell check off"));
+}
+
+#[test]
+fn markpad_status_bar_shows_reading_time_and_selected_words() {
+    let (mut ui, mut app) = markpad_ui(&"word ".repeat(401));
+    let w = app.widgets.expect("widgets");
+    app.doc.set_selection(0..14);
+    menu(&mut ui, &mut app, |m| m.item_bold);
+    let words = ui.text(w.status_words).unwrap().to_owned();
+    assert!(
+        words.contains("401 words") && words.contains("3 min read"),
+        "{words}"
+    );
+    assert!(words.contains("3 selected"), "{words}");
+}
+
+fn record_print(path: &std::path::Path) -> std::io::Result<()> {
+    let page = fs::read_to_string(path)?;
+    assert!(page.contains("window.print()"));
+    PRINTED.store(true, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+
+static PRINTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[test]
+fn markpad_html_export_copy_print_and_pasted_images() {
+    let path = temp_markdown("export", "# Heading\n\nSome **bold** text.\n");
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = MarkPad::from_file(&path).expect("open");
+    App::<MockBackend>::build(&mut app, &mut ui).expect("build");
+    app.external_opener = record_print;
+
+    menu(&mut ui, &mut app, |m| m.item_export_html);
+    let (token, request) = ui
+        .backend()
+        .file_dialog_requests
+        .last()
+        .cloned()
+        .expect("save dialog");
+    let _ = request;
+    let out = path.with_extension("html");
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::FileDialogResponse {
+            token,
+            paths: vec![out.clone()],
+        },
+    );
+    let page = fs::read_to_string(&out).expect("exported page");
+    assert!(page.contains("<h1>Heading</h1>") && page.contains("<strong>bold</strong>"));
+
+    menu(&mut ui, &mut app, |m| m.item_copy_html);
+    assert_eq!(
+        ui.backend().clipboard.as_deref(),
+        Some("<h1>Heading</h1>\n<p>Some <strong>bold</strong> text.</p>\n")
+    );
+    assert!(status(&ui, &app).contains("document as HTML"));
+
+    menu(&mut ui, &mut app, |m| m.item_print);
+    assert!(PRINTED.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(status(&ui, &app).contains("print"));
+
+    // Paste falls back to the clipboard image only when there is no text.
+    ui.backend_mut().clipboard = None;
+    ui.backend_mut().clipboard_image = Some(native_gui::widgets::ClipboardImage::new(
+        1,
+        1,
+        vec![255, 0, 0, 255],
+    ));
+    let end = app.text().len();
+    app.doc.set_selection(end..end);
+    menu(&mut ui, &mut app, |m| m.item_paste);
+    let png = path.parent().unwrap().join("export-image-1.png");
+    assert!(png.exists(), "pasted PNG saved beside the document");
+    assert!(
+        app.text()
+            .ends_with("![export-image-1](export-image-1.png)"),
+        "{}",
+        app.text()
+    );
+    ui.backend_mut().clipboard = Some("plain".into());
+    menu(&mut ui, &mut app, |m| m.item_paste);
+    assert!(
+        app.text().ends_with("plain"),
+        "text paste wins over the image"
+    );
+    fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+#[test]
+fn markpad_autosave_reload_on_disk_change_and_caret_restore() {
+    let path = temp_markdown("watch", "# Watch\n\nbody text\n");
+    let (mut ui, mut app) = markpad_ui("");
+    let w = app.widgets.expect("widgets");
+    let timer = app.watch_timer.expect("watch timer");
+    let tick = |ui: &mut MockUi, app: &mut MarkPad| {
+        send(
+            ui,
+            app,
+            UiEvent::TimerFired {
+                timer,
+                elapsed: std::time::Duration::from_secs(2),
+                missed: 0,
+            },
+        )
+    };
+    // Untitled documents never autosave.
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::TextChanged {
+            widget_id: w.editor,
+            text: "draft".into(),
+        },
+    );
+    tick(&mut ui, &mut app);
+    tick(&mut ui, &mut app);
+    assert!(app.is_dirty());
+
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::SelectionChanged {
+            widget_id: w.open_file_chooser,
+            selected: Some(path.to_string_lossy().into_owned()),
+            index: None,
+        },
+    );
+    assert_eq!(app.text(), "# Watch\n\nbody text\n");
+    let typed = "# Watch\n\nbody text!\n";
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::TextChanged {
+            widget_id: w.editor,
+            text: typed.into(),
+        },
+    );
+    tick(&mut ui, &mut app);
+    assert!(app.is_dirty(), "waits for typing to pause");
+    tick(&mut ui, &mut app);
+    assert!(!app.is_dirty());
+    assert_eq!(fs::read_to_string(&path).unwrap(), typed);
+    assert!(status(&ui, &app).contains("Autosaved"));
+
+    // A clean document reloads silently when changed outside.
+    fs::write(&path, "# Watch\n\nchanged elsewhere, longer\n").unwrap();
+    tick(&mut ui, &mut app);
+    assert_eq!(app.text(), "# Watch\n\nchanged elsewhere, longer\n");
+    assert_eq!(ui.text(w.editor).unwrap(), app.text());
+    assert!(status(&ui, &app).contains("Reloaded"));
+
+    // A dirty document asks first; declining keeps the edits.
+    let mine = format!("{}mine\n", app.text());
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::TextChanged {
+            widget_id: w.editor,
+            text: mine.clone(),
+        },
+    );
+    fs::write(&path, "outside edit\n").unwrap();
+    tick(&mut ui, &mut app);
+    let (token, title, _) = ui
+        .backend()
+        .confirm_requests
+        .last()
+        .cloned()
+        .expect("reload prompt");
+    assert_eq!(title, "File Changed on Disk");
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: false,
+        },
+    );
+    assert_eq!(app.text(), mine);
+    assert!(app.is_dirty());
+    fs::write(&path, "outside again\n").unwrap();
+    tick(&mut ui, &mut app);
+    let (token, _, _) = ui.backend().confirm_requests.last().cloned().unwrap();
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: true,
+        },
+    );
+    assert_eq!(app.text(), "outside again\n");
+
+    // The caret comes back when the file is reopened.
+    app.doc.set_selection(7..7);
+    menu(&mut ui, &mut app, |m| m.item_new);
+    send(
+        &mut ui,
+        &mut app,
+        UiEvent::SelectionChanged {
+            widget_id: w.open_file_chooser,
+            selected: Some(path.to_string_lossy().into_owned()),
+            index: None,
+        },
+    );
+    assert_eq!(app.doc.selection(), 7..7);
+    assert_eq!(editor_selection(&ui, &app), Some((7, 7)));
+    fs::remove_dir_all(path.parent().unwrap()).ok();
+}

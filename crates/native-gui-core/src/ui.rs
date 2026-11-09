@@ -1324,6 +1324,13 @@ pub trait Backend: TextMeasure {
         Ok(())
     }
 
+    /// Turns the text control's built-in spell checking on or off
+    /// (MD-PERF follow-up). Only flags the native control already provides
+    /// are flipped; lanes without one report the typed unsupported error.
+    fn set_spell_check(&mut self, _widget_id: WidgetId, _enabled: bool) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability("spell_check".to_owned()))
+    }
+
     /// Sets monospace font rendering for text-bearing widgets (B-1054).
     fn set_monospace(&mut self, _widget_id: WidgetId, _monospace: bool) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("set_monospace"))
@@ -2636,6 +2643,21 @@ impl<B: Backend> Ui<B> {
             spec.monospace = monospace;
         }
         Ok(())
+    }
+
+    /// Enables or disables the native control's built-in spell checking on a
+    /// `TextArea` or `RichText` (NSTextView continuous checking, RichEdit
+    /// `IMF_SPELLCHECKING`). No dictionary engine is bundled: lanes whose
+    /// control has no built-in checker (GTK4 `GtkTextView`, TUI, Web) return
+    /// [`GuiError::UnsupportedCapability`].
+    pub fn set_spell_check(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(spec) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if !matches!(spec.kind, WidgetKind::TextArea | WidgetKind::RichText) {
+            return Err(GuiError::UnsupportedWidget("set_spell_check"));
+        }
+        self.backend.set_spell_check(widget_id, enabled)
     }
 
     /// Sets styled text runs on a `RichText` widget (MD-003a, B-795).
