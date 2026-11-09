@@ -7,7 +7,7 @@ publish = false
 [workspace]
 
 [dependencies]
-native-gui = { path = "../../../../crates/native-gui", default-features = false, features = ["gtk-backend"] }
+native-gui = { path = "../../../../crates/native-gui", default-features = false, features = ["full", "mock", "gtk-backend"] }
 native-gui-core = { path = "../../../../crates/native-gui-core", default-features = false }
 benchmark-task-core = { path = "../../task-core" }
 serde_json = "1.0"

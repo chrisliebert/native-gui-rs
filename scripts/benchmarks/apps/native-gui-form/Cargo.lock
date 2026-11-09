@@ -545,10 +545,6 @@ dependencies = [
 [[package]]
 name = "native-gui-core"
 version = "1.0.0"
-dependencies = [
- "serde",
- "serde_json",
-]
 
 [[package]]
 name = "native-gui-form"
@@ -575,8 +571,6 @@ name = "native-gui-mock"
 version = "1.0.0"
 dependencies = [
  "native-gui-core",
- "serde",
- "serde_json",
 ]
 
 [[package]]

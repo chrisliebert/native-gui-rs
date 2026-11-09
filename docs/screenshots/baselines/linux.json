@@ -9,10 +9,10 @@
       "width": 800
     },
     "apps/gui_calculator.png": {
-      "height": 284,
-      "mean_gray": 44.5,
-      "phash": "876a42a5c36ed6a5",
-      "sha256": "02a34eaca0f60db51be4873154270c71f5252f8dd05f8a4a4ee95ebf944ae83a",
+      "height": 380,
+      "mean_gray": 43.1,
+      "phash": "a55a07a5c36e56a5",
+      "sha256": "162aa5c8f69270de7e9fa87cd997ed9189f3c2237f5e699e09b22a27e8f7fe7e",
       "width": 420
     },
     "apps/gui_controls_lab.png": {
@@ -59,9 +59,9 @@
     },
     "apps/gui_job_runner.png": {
       "height": 680,
-      "mean_gray": 243.4,
-      "phash": "dbc824d926f0cf25",
-      "sha256": "62a4445fe294d5c62c0e2ba076146f7fa1db8304b3b200cc209395dd76ce0983",
+      "mean_gray": 245.9,
+      "phash": "37d7dbd849c62421",
+      "sha256": "83092f36313611976cda7701a577d2d06a0d2c4415e1a5d6733cdb4a45b43575",
       "width": 1040
     },
     "apps/gui_log_viewer.png": {
@@ -87,9 +87,9 @@
     },
     "apps/gui_preferences.png": {
       "height": 540,
-      "mean_gray": 247.0,
-      "phash": "f708d4fafcfc0101",
-      "sha256": "de8acd76d4cba457982bfed948bb67b1d83d1030fa2b0b394a5bc80409ae8cc0",
+      "mean_gray": 241.7,
+      "phash": "5e5e560b09f0f0f1",
+      "sha256": "dbd9f0b7af42126de22919008e49330397d481e8adda4e5bc169938a7406dca4",
       "width": 640
     },
     "apps/gui_sqlite_explorer.png": {
@@ -534,7 +534,7 @@
       "width": 420
     }
   },
-  "generated": "2026-10-30T21:08:06Z",
+  "generated": "2026-11-09T02:15:29Z",
   "generator": "scripts/visual_regression.py",
   "lane": "linux",
   "schema": "native-gui-visual-baselines/1",
