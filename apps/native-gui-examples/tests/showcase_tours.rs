@@ -101,18 +101,42 @@ impl Harness for SqliteExplorerApp {
                 assert_eq!(text_of(ui, ids.btn_mode_diagram), "ER Diagram");
             }
             "er-diagram" => {
-                let schema_text = text_of(ui, ids.schema_info);
-                assert!(schema_text.contains("ER DIAGRAM"));
-                assert!(schema_text.contains("users [PK: id]"));
-                assert!(schema_text.contains("categories [PK: id]"));
-                assert!(schema_text.contains("products [PK: id]"));
-                assert!(schema_text.contains("orders [PK: id]"));
-                assert!(schema_text.contains("order_items [PK: id]"));
-                assert!(schema_text.contains("[tricky identifiers & logs] [PK: id]"));
-                assert!(schema_text.contains("(FK: category_id)"));
-                assert!(schema_text.contains("(FK: user_id)"));
-                assert!(schema_text.contains("(FK: order_id)"));
-                assert!(schema_text.contains("(FK: product_id)"));
+                // The diagram is a canvas scene, not text in the schema pane.
+                assert!(!ui.is_visible(ids.schema_info));
+                assert!(ui.is_visible(ids.er_canvas));
+                let scene = ui
+                    .widget(ids.er_canvas)
+                    .and_then(|spec| spec.canvas_scene.clone())
+                    .expect("ER canvas carries a scene");
+                let texts: Vec<&str> = scene
+                    .primitives
+                    .iter()
+                    .filter_map(|p| match p {
+                        native_gui::CanvasPrimitive::Text { text, .. } => Some(text.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                for name in [
+                    "users",
+                    "categories",
+                    "products",
+                    "orders",
+                    "order_items",
+                    "[tricky identifiers & logs]",
+                    "category_id",
+                    "user_id",
+                    "order_id",
+                    "product_id",
+                ] {
+                    assert!(texts.contains(&name), "ER canvas shows {name}");
+                }
+                let lines = scene
+                    .primitives
+                    .iter()
+                    .filter(|p| matches!(p, native_gui::CanvasPrimitive::Line { .. }))
+                    .count();
+                assert!(lines >= 4, "every foreign key draws a connector");
+                assert!(status_text.contains("(6 tables, 4 relations)"));
                 assert!(status_text.contains("Viewing whole-database ER diagram in schema pane"));
                 assert_eq!(text_of(ui, ids.btn_mode_details), "Schema Details");
                 assert_eq!(text_of(ui, ids.btn_mode_diagram), "● ER Diagram");

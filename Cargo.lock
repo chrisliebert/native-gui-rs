@@ -1168,6 +1168,7 @@ dependencies = [
  "native-gui",
  "serde",
  "serde_json",
+ "ureq",
 ]
 
 [[package]]
