@@ -267,13 +267,6 @@
       "sha256": "d08da44fcab1990e7c453eb98dffc93f03a95dd5fe96a52e4364feb2cc06c36b",
       "width": 2048
     },
-    "showcase/gui_sqlite_explorer/er-diagram.png": {
-      "height": 1532,
-      "mean_gray": 242.9,
-      "phash": "23a7d7c6b62938c1",
-      "sha256": "d222b98ec7435ae053d6dbb75e790f6ce48cd97354a14434c0bd180f69689cfc",
-      "width": 2048
-    },
     "showcase/gui_sqlite_explorer/export-csv.png": {
       "height": 1532,
       "mean_gray": 244.9,
@@ -765,7 +758,7 @@
       "width": 840
     }
   },
-  "generated": "2026-11-09T02:21:24Z",
+  "generated": "2026-11-09T23:50:10Z",
   "generator": "scripts/visual_regression.py",
   "lane": "macos",
   "schema": "native-gui-visual-baselines/1",

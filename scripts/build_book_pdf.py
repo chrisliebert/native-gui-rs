@@ -1035,6 +1035,7 @@ h4, h5, h6 {{
 /* Images & Chapter Illustrations */
 img {{
     max-width: 100%;
+    box-sizing: border-box;
     height: auto;
     display: block;
     margin: 12px auto;
@@ -1188,6 +1189,19 @@ th, td {{
     border: 1px solid #d0d7de;
     padding: 6px 10px;
     text-align: left;
+    /* Long code paths and identifiers in cells must wrap. One unbreakable
+       token wider than the page makes Chrome shrink the WHOLE document to fit
+       (body text printed at ~7pt and the cover at 2/3 size, not full-bleed). */
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}}
+th code, td code {{
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+}}
+p code, li code {{
+    overflow-wrap: anywhere;
 }}
 th {{
     background-color: #f6f8fa;

@@ -559,6 +559,7 @@ mod win32_evidence {
             input: inspector_input,
             apply: inspector_apply,
             toggle: inspector_toggle,
+            toggle_row: [None, None],
             status,
         };
         native_gui_builder::wysiwyg::layout::apply_editor_layout(&mut ui, editor_widgets, 960, 600)

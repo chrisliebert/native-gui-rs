@@ -101,7 +101,7 @@ def extract_existing_captions(output_path: Path) -> dict[str, str]:
         return {}
     captions: dict[str, str] = {}
     pattern = re.compile(
-        r"^\*Figure G\.\d+:\s+.*?\(.*?`([a-z0-9_]+)`.*?\)\s+across\s+[^\*]+?\.\s*(.*?)\*$",
+        r"^\*Figure G\.\d+:\s+.*?\(.*?`([a-z0-9_]+(?:/[a-z0-9_-]+)?)`.*?\)\s+across\s+[^\*]+?\.\s*(.*?)\*$",
         re.MULTILINE,
     )
     for m in pattern.finditer(output_path.read_text(encoding="utf-8")):
@@ -279,13 +279,12 @@ def render(
                 cells.append(cell)
             lines.append("| " + " | ".join(cells) + " |")
             lanes = ", ".join(p[1].replace(" · ", " ") for p in PLATFORMS)
-            lines.extend(
-                [
-                    "",
-                    f"*Figure G.{figure}: {app_title}, {step_title} (`{app_id}/{step_id}`) across {lanes}.*",
-                    "",
-                ]
-            )
+            # Action-state captions keep their hand-written notes too (keyed
+            # `app/step`), e.g. why a lane is pending recapture (B-1393).
+            step_note = (existing_captions or {}).get(f"{app_id}/{step_id}")
+            caption = f"*Figure G.{figure}: {app_title}, {step_title} (`{app_id}/{step_id}`) across {lanes}."
+            caption += f" {step_note}*" if step_note else "*"
+            lines.extend(["", caption, ""])
 
     lines.extend(
         [
