@@ -36,7 +36,7 @@ fn main() {
     assert_eq!(
         ui.widget(multi_select.search_input)
             .and_then(|w| w.placeholder_text.as_deref()),
-        Some("Type options (e.g. Zig, Go) or click 🔍..."),
+        Some("Type options (e.g. Zig, Go)..."),
         "search input placeholder is configured"
     );
 
