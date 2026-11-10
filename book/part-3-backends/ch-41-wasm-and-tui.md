@@ -338,8 +338,9 @@ mounts `native-gui-showcase` in-process, renders the cell grid twice, and writes
 settled frame as a PNG. For every other id it spawns the real example binary built with
 `--features tui-backend`, waits for the example's `NATIVE_GUI_CAPTURE_READY` line,
 requires a clean exit and clean stderr, and validates the PNG dimensions against the
-reported viewport. The capture batches (`B-1196`…`B-1198`) then captured all 74 cells —
-36 widget-category entries, 20 demos, and 18 applications — at exactly 640 x 384.
+reported viewport. The capture batches (`B-1196`…`B-1198`) then captured every cell the catalog had at
+the time (74). The catalog has since grown to 76 — 37 widget-category entries, 21 demos,
+and 18 applications — and the lane captures all 76 at exactly 640 x 384.
 `B-1199` seeded the TUI visual-regression baseline
 (`docs/screenshots/baselines/tui.json`) at a zero-bit pHash threshold because the
 cell-grid raster is deterministic, and `B-1200` added the nightly capture cell. The
@@ -376,7 +377,7 @@ must say so with `UnsupportedWidget` or `UnsupportedCapability`, and the gallery
 show the labeled placeholder rather than a fabricated success.
 
 > **Honesty.** The TUI lane remains in development. The crate, runner, capture script,
-> and 74 committed 640 x 384 captures exist, but there is no numbered matrix cell and
+> and 76 committed 640 x 384 captures exist, but there is no numbered matrix cell and
 > several capability cells are labeled degradation frames rather than working native
 > controls. A captured cell is evidence that the example mounts and settles, not
 > evidence of desktop parity.
@@ -417,7 +418,7 @@ What I want you to remember when you leave the desktop trio:
    browser cannot" from "this backend has not yet."
 
 3. Read the closed rows `B-1181`, `B-1199`, and `B-1200` in `docs/backlog.md`, then
-   check the artifacts they name: the 74 Web and 74 TUI PNGs under
+   check the artifacts they name: the 74 Web and 76 TUI PNGs under
    `docs/screenshots/`, the two baselines under `docs/screenshots/baselines/`, and the
    nightly capture job in `.github/workflows/ci.yml`. The point is the same discipline
    Chapter 22 applies to desktop parity: a row is a plan until the artifact exists,

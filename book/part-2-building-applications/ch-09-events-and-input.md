@@ -270,7 +270,7 @@ the shared layer, per `crates/native-gui-core/src/focus.rs` and the `Ui` API:
 |:---:|:---:|:---:|
 | [![Focus traversal and tab order on Windows Win32](../../docs/screenshots/windows/widgets/gui_taborder.png)](../../docs/screenshots/windows/widgets/gui_taborder.png)<br><sub>Win32 Native</sub> | [![Focus traversal and tab order on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_taborder.png)](../../docs/screenshots/macos/widgets/gui_taborder.png)<br><sub>Cocoa AppKit</sub> | [![Focus traversal and tab order on Linux GTK4](../../docs/screenshots/linux/widgets/gui_taborder.png)](../../docs/screenshots/linux/widgets/gui_taborder.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 9.3: Form focus traversal (gui_taborder) across Windows Win32, macOS Cocoa, and Linux GTK4. Each capture shows the disabled Legacy renderer checkbox, the non-focusable Delete button, and the focus status line. The platform captures also show the full tab order, Full name → Email → Send release notes → Plan → Save, which skips both of those controls.*
+*Figure 9.3: Form focus traversal (gui_taborder) across Windows Win32, macOS Cocoa, and Linux GTK4. Each capture shows the disabled Legacy renderer checkbox, the non-focusable Delete button, and the focus status line. The full tab order, Full name → Email → Send release notes → Plan → Save, skips both of those controls. Only the Linux capture shows that whole line: the Windows frame cuts it at the window's bottom edge, and the macOS frame truncates it after "Full name → Email →".*
 
 ## Dialogs, drops, and lifecycle payloads in practice
 

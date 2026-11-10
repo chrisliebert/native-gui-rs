@@ -1274,6 +1274,10 @@ impl WebBackend {
                 } => {
                     ctx.set_fill_style_str(&format!("rgb({}, {}, {})", color.r, color.g, color.b));
                     ctx.set_font(&format!("{}px sans-serif", size));
+                    // `pos` is the text box's top-left, as on Win32, Cocoa
+                    // and the TUI; the canvas default is the alphabetic
+                    // baseline.
+                    ctx.set_text_baseline("top");
                     let _ = ctx.fill_text(text, pos.0 as f64, pos.1 as f64);
                 }
                 CanvasPrimitive::Image { .. } => {}

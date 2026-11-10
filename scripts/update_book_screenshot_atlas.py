@@ -96,6 +96,29 @@ def showcase_cell_markup(
     return image_markup(alt, raw_path.as_posix(), technology)
 
 
+# Action states whose detail cannot be read at five-lane thumbnail size
+# (r6b: each canvas ER capture printed about 120 px wide). Each captured
+# lane is repeated below the row at the full text width.
+PLATE_STEPS = {"gui_sqlite_explorer/er-diagram"}
+
+
+def plate_markup(app_id: str, step_id: str, title: str) -> list[str]:
+    lines = []
+    for platform, label, technology in PLATFORMS:
+        raw_path = PurePosixPath("screenshots", platform, "showcase", app_id, f"{step_id}.png")
+        if not (ROOT / "docs" / Path(*raw_path.parts)).is_file():
+            continue
+        relative_path = relative_screenshot_path(raw_path.as_posix())
+        lines.extend(
+            [
+                f'<p class="atlas-plate"><a href="{relative_path}"><img src="{relative_path}" '
+                f'alt="{title} on {label}, full width"></a><br><sub>{label} · {technology}, full width</sub></p>',
+                "",
+            ]
+        )
+    return lines
+
+
 def extract_existing_captions(output_path: Path) -> dict[str, str]:
     if not output_path.is_file():
         return {}
@@ -285,6 +308,8 @@ def render(
             caption = f"*Figure G.{figure}: {app_title}, {step_title} (`{app_id}/{step_id}`) across {lanes}."
             caption += f" {step_note}*" if step_note else "*"
             lines.extend(["", caption, ""])
+            if f"{app_id}/{step_id}" in PLATE_STEPS:
+                lines.extend(plate_markup(app_id, step_id, f"{app_title} — {step_title}"))
 
     lines.extend(
         [

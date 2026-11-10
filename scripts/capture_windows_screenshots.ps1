@@ -734,6 +734,21 @@ foreach ($ex in $TargetExamples) {
         $envRestore['NATIVE_GUI_SCREENSHOT_MODE'] = $env:NATIVE_GUI_SCREENSHOT_MODE
         $env:NATIVE_GUI_SCREENSHOT_MODE = '1'
     }
+    elseif ($ex -eq 'gui_preferences' -or $ex -eq 'gui_wysiwyg_editor') {
+        # r6b review: both examples keep state under APPDATA. Preferences
+        # prints its preferences.json path, so the real profile leaked the
+        # capture machine's user name into Fig 16.2; the WYSIWYG editor
+        # restores a leftover design or autosave journal instead of opening
+        # the starter template with its first control selected, so the
+        # Windows frame showed no inspector (Fig 32.1). Give both a fresh,
+        # empty profile under the shared Public folder, which also keeps the
+        # printed path free of a personal user name.
+        $fixture = Join-Path $env:PUBLIC "native-gui-capture-appdata"
+        if (Test-Path $fixture) { Remove-Item -Path $fixture -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path $fixture | Out-Null
+        $envRestore['APPDATA'] = $env:APPDATA
+        $env:APPDATA = $fixture
+    }
     elseif ($ex -eq 'gui_multi_select_dropdown') {
         # B-1398: the example starts collapsed; picture the open option list
         # (Rust/Python checked) on every lane.
@@ -1010,7 +1025,7 @@ foreach ($ex in $TargetExamples) {
     Restore-CaptureEnv $envRestore
     # The file-manager fixture is scratch state; leave no trace
     # (GALLERY-016 / B-366).
-    if ($ex -eq 'gui_file_manager') {
+    if ($ex -eq 'gui_file_manager' -or $ex -eq 'gui_preferences' -or $ex -eq 'gui_wysiwyg_editor') {
         Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
