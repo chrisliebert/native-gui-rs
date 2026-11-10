@@ -3646,23 +3646,24 @@ fn scene_data_grid<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_flex_grow(container, 1.0)?;
     ui.set_flex_grow(grid, 1.0)?;
     ui.set_size(window, 640, 320)?;
+    // B-1407: same header row and task dataset as the desktop example
+    // (`examples/common/data_grid_demo.rs`, `TaskTable::sample`). The scene
+    // used to ship four header-less rows with different names, so the frozen
+    // first row was a data row and Web/TUI pictured another table.
     let rows: Vec<Vec<String>> = [
-        ("Write launch notes", "Ada", "High", "In progress"),
-        ("Review API surface", "Grace", "Medium", "Blocked"),
-        ("Update gallery", "Linus", "Low", "Done"),
-        ("Triage bug reports", "Margaret", "High", "Todo"),
+        ["ID", "Task", "Owner", "Status", "Priority"],
+        ["101", "Ship native menus", "Mina", "In progress", "High"],
+        ["102", "Polish keyboard flow", "Jon", "Ready", "Medium"],
+        ["103", "Add screenshot gallery", "Priya", "Review", "Low"],
+        ["104", "Test clipboard parity", "Mina", "Done", "High"],
+        ["105", "Document Canvas events", "Alex", "Ready", "Medium"],
     ]
     .iter()
-    .map(|cells| {
-        [cells.0, cells.1, cells.2, cells.3]
-            .iter()
-            .map(|cell| (*cell).to_owned())
-            .collect()
-    })
+    .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
     .collect();
     ui.set_data_grid_rows(grid, &rows)?;
     ui.set_data_grid_frozen_panes(grid, 1, 0)?;
-    for (col, width) in [(0, 70), (1, 260), (2, 110), (3, 110)] {
+    for (col, width) in [(0, 60), (1, 230), (2, 90), (3, 120), (4, 90)] {
         match ui.set_data_grid_col_width(grid, col, width) {
             Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
             Err(error) => return Err(error),

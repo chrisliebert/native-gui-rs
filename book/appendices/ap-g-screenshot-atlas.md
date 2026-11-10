@@ -2,9 +2,9 @@
 
 This atlas is generated from the primary and action-state screenshot catalogs: [`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json) and [`docs/screenshots/showcase.json`](../../docs/screenshots/showcase.json). Each comparison row uses the same example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; cells without an image are labeled Pending Capture or Unsupported.
 
-**Example-matrix snapshot:** 2026-11-09 · 76 examples · 370 captured screenshots (Windows 75/76, macOS 73/76, Linux 75/76, Web 74/76, TUI 73/76).
+**Example-matrix snapshot:** 2026-11-10 · 76 examples · 370 captured screenshots (Windows 75/76, macOS 73/76, Linux 75/76, Web 74/76, TUI 73/76).
 
-**Action showcases:** 36 states across 2 applications · 38 captured PNGs (Windows 2, macOS 36, Linux 0, Web 0, TUI 0).
+**Action showcases:** 36 states across 2 applications · 37 captured PNGs (Windows 2, macOS 35, Linux 0, Web 0, TUI 0).
 
 The screenshot verification scripts check catalog references and image files. They do not prove that an image matches current code or that its layout is correct. Read the comparison notes in [Chapter 25](../part-4-quality/ch-25-screenshots-visual-qa.md) and consult the active backlog before making a parity claim.
 
@@ -694,9 +694,9 @@ Trigger: View › ER Diagram.
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| *Pending capture* | [![SQLite Explorer — ER diagram action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>Cocoa AppKit</sub> | *Pending capture* | *Pending capture* | *Pending capture* |
+| *Pending capture* | *Pending capture* | *Pending capture* | *Pending capture* | *Pending capture* |
 
-*Figure G.83: SQLite Explorer, ER diagram (`gui_sqlite_explorer/er-diagram`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
+*Figure G.83: SQLite Explorer, ER diagram (`gui_sqlite_explorer/er-diagram`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. The ER Diagram action now draws the whole schema on a canvas: one card per table with PK/FK badges and a routed connector per foreign key. No lane has captured that view yet. The earlier Cocoa capture showed the retired box-drawing text dump, cut off after order_items, so it was withdrawn rather than shown as current (backlog B-1393).*
 
 **SELECT * on the selected table** (`select-all`) — Replaces the query with SELECT * for the selected table and runs it.
 

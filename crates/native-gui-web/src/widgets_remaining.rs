@@ -787,6 +787,10 @@ fn create_toolbar(
                 set_css(&button, "border", "1px solid #c9d1d9");
                 set_css(&button, "border-radius", "4px");
                 set_css(&button, "background", "#f6f8fa");
+                // B-1407: the shell's `button[type="button"]` rule paints
+                // white text for its green buttons; without an explicit
+                // colour the tool labels were white on this light fill.
+                set_css(&button, "color", "#24292f");
                 set_css(&button, "font", "12px system-ui, sans-serif");
 
                 let queue = Rc::clone(&backend.event_queue);

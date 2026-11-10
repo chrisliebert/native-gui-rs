@@ -2186,6 +2186,8 @@ pub const WINDOW_WIDTH: i32 = 1100;
 pub const WINDOW_HEIGHT: i32 = 760;
 /// Schema pane sizing in Details mode (restored when leaving the diagram).
 const LEFT_PANE_MIN_WIDTH: i32 = 340;
+/// Table list height: six rows plus the list frame on every desktop lane.
+const TABLE_LIST_HEIGHT: i32 = 160;
 const LEFT_PANE_FLEX: f32 = 0.36;
 /// Schema pane sizing while the ER diagram is shown.
 const LEFT_PANE_DIAGRAM_FLEX: f32 = 0.5;
@@ -2578,8 +2580,11 @@ impl SqliteExplorerApp {
         ui.attach(left_pane, table_list)?;
         ui.set_data_list_items(table_list, &self.db.table_order)?;
         let _ = ui.set_selected_index(table_list, 0);
-        ui.set_size(table_list, 330, 115)?;
-        ui.set_min_size(table_list, 330, 115)?;
+        // Tall enough for all six sample tables on GTK's ~24 px rows; at
+        // 115 px the sixth table ("tricky identifiers & logs") needed a
+        // scroll to be seen (B-1399).
+        ui.set_size(table_list, 330, TABLE_LIST_HEIGHT)?;
+        ui.set_min_size(table_list, 330, TABLE_LIST_HEIGHT)?;
 
         let mode_buttons_row = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(mode_buttons_row, ContainerDirection::Horizontal)?;
@@ -2760,19 +2765,16 @@ impl SqliteExplorerApp {
             status_label,
             toolbar,
         };
+        // Recent databases live in the header row, not as a bare full-width
+        // bar under the split, and stay hidden until there is something to
+        // reopen: an empty combo rendered as a stray "(None)" strip at the
+        // bottom of the GTK window (B-1399).
         let recent_list = ui.create(WidgetKind::ComboBox, Some("Recent databases"))?;
         ui.set_accessible_name(recent_list, "Recent databases (select to open)")?;
         ui.set_min_size(recent_list, 160, 28)?;
-        ui.attach(root, recent_list)?;
-        ui.set_items(
-            recent_list,
-            &self
-                .recent_paths
-                .iter()
-                .map(|p| p.display().to_string())
-                .collect::<Vec<_>>(),
-        )?;
+        ui.attach(header, recent_list)?;
         self.recent_list = Some(recent_list);
+        self.sync_recent_list(ui)?;
         self.ids = Some(ids);
 
         // Run initial query to populate results
@@ -2782,6 +2784,23 @@ impl SqliteExplorerApp {
         ui.show(window)?;
 
         Ok(window)
+    }
+
+    /// Pushes the recent-database paths into the header combo and shows it
+    /// only while there is at least one path to reopen (B-1399).
+    fn sync_recent_list<B: Backend>(&self, ui: &mut Ui<B>) -> GuiResult<()> {
+        let Some(list) = self.recent_list else {
+            return Ok(());
+        };
+        ui.set_items(
+            list,
+            &self
+                .recent_paths
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect::<Vec<_>>(),
+        )?;
+        ui.set_visible(list, !self.recent_paths.is_empty())
     }
 
     /// Builds the application menu bar and attaches it to the window.
@@ -2820,8 +2839,11 @@ impl SqliteExplorerApp {
 
         ui.attach_menu_to_window(window, bar)?;
         // B-878 / B-1303: re-apply size after attaching menu so the client area
-        // is not reduced by the menu bar height on Win32.
-        ui.set_size(window, 1024, 700)?;
+        // is not reduced by the menu bar height on Win32. Re-apply the same
+        // default size `build` asked for: a hard-coded 1024x700 here undid the
+        // 1100x760 default the canvas ER layout needs, so lanes that honour
+        // this second call (Win32) clipped the right-hand controls (B-1399).
+        ui.set_size(window, WINDOW_WIDTH, WINDOW_HEIGHT)?;
 
         self.menu_ids = Some(ExplorerMenuIds {
             bar,
@@ -3039,16 +3061,7 @@ impl SqliteExplorerApp {
                 self.update_schema_view(ui)?;
                 self.run_query_internal(ui)?;
                 self.remember_database(path);
-                if let Some(list) = self.recent_list {
-                    ui.set_items(
-                        list,
-                        &self
-                            .recent_paths
-                            .iter()
-                            .map(|p| p.display().to_string())
-                            .collect::<Vec<_>>(),
-                    )?;
-                }
+                self.sync_recent_list(ui)?;
                 self.status_message =
                     "Opened read-only snapshot (demo SELECT subset; optional sqlite3 CLI)".into();
                 if let Err(e) = self.save_recents() {
@@ -4463,6 +4476,41 @@ mod polish_tests {
         assert!(app.recent_paths.is_empty());
         fs::remove_dir_all(dir).unwrap();
     }
+    #[test]
+    fn layout_keeps_default_size_all_tables_visible_and_no_empty_recent_bar() {
+        // B-1399: the menu re-size must keep the 1100x760 default, the table
+        // list must be tall enough for all six sample tables, and an empty
+        // recent-databases combo must not render as a stray bar.
+        let mut app = SqliteExplorerApp::new();
+        app.recent_store = Some(std::env::temp_dir().join(format!(
+            "suite-sqlite-no-recent-{}/recent.json",
+            std::process::id()
+        )));
+        let mut ui = Ui::new(MockBackend::default());
+        let window = app.build(&mut ui).unwrap();
+        assert_eq!(
+            ui.widget(window).unwrap().size,
+            Some((WINDOW_WIDTH, WINDOW_HEIGHT))
+        );
+        let ids = app.ids.unwrap();
+        // The showcase sample database has six tables (five plus "tricky
+        // identifiers & logs"); the list must fit them without scrolling.
+        let (_, list_h) = ui.widget(ids.table_list).unwrap().size.unwrap();
+        assert!(
+            list_h >= 6 * 24,
+            "table list {list_h}px cannot show six rows"
+        );
+        let recent = app.recent_list.unwrap();
+        assert!(app.recent_paths.is_empty());
+        assert!(!ui.is_visible(recent), "an empty recent list stays hidden");
+        app.remember_database(std::env::temp_dir().join("example.db"));
+        app.sync_recent_list(&mut ui).unwrap();
+        assert!(
+            ui.is_visible(recent),
+            "a remembered database shows the combo"
+        );
+    }
+
     #[test]
     fn recent_databases_are_bounded_deduplicated_persisted_and_activated() {
         let dir = std::env::temp_dir().join(format!("suite-sqlite-recent-{}", std::process::id()));

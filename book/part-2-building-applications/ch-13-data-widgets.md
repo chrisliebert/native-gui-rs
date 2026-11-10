@@ -31,7 +31,7 @@ large data sets manageable.
 |:---:|:---:|:---:|
 | [![Data grid on Windows Win32](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)](../../docs/screenshots/windows/widgets/gui_widget_data_grid.png)<br><sub>Win32 Native</sub> | [![Data grid on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png)](../../docs/screenshots/macos/widgets/gui_widget_data_grid.png)<br><sub>Cocoa AppKit</sub> | [![Data grid on Linux GTK4](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)](../../docs/screenshots/linux/widgets/gui_widget_data_grid.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 13.1: The DataGrid widget with rows and cell selection across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_widget_data_grid).* 
+*Figure 13.1: The DataGrid widget (gui_widget_data_grid) across Windows Win32, macOS Cocoa, and Linux GTK4, showing the same five task rows under ID, Task, Owner, Status and Priority columns. Only the macOS capture shows a selected row, taken after a status sort. The Windows and Linux captures show the grid at launch with no selection.*
 
 | Widget | Native mapping | Use for |
 |---|---|---|
