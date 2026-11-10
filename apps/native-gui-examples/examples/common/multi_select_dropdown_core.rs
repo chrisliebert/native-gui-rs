@@ -1,14 +1,23 @@
 //! Composite `MultiSelectDropdown` implementation.
 //!
-//! Provides a composite drop-down control using portable native widgets:
-//! a summary trigger button, an expandable container with checkboxes,
-//! an integrated search/filter input, and live selection tracking.
+//! Provides an enterprise LOV (List of Values) composite multi-select drop-down
+//! component following the Oracle OA Framework (OAF) LOV pattern:
+//! - Primary focusable search input (`TextInput`) directly in the form tab sequence,
+//!   enabling immediate typing on Tab navigation without requiring a preliminary click.
+//! - Companion browse button (`Button`) providing mouse toggle and visual dropdown affordance.
+//! - Auto-complete and tab-completion integration via `Ui::set_text_completion_items`,
+//!   `UiEvent::SuggestionSelected`, and `UiEvent::TextSubmitted`.
+//! - Fast-entry delimiter tokenization: typing a comma (`,`) or semicolon (`;`)
+//!   commits the current prefix match to the selection and resets the input for the next item.
+//! - Expandable popover container of checkboxes with live query filtering and bidirectional sync.
 
 use native_gui::{ContainerDirection, GuiError, Ui, UiEvent, WidgetId, WidgetKind};
 
 pub struct MultiSelectDropdown {
     #[allow(dead_code)]
     pub wrapper: WidgetId,
+    #[allow(dead_code)]
+    pub input_row: WidgetId,
     pub button: WidgetId,
     pub popup: WidgetId,
     pub search_input: WidgetId,
@@ -27,21 +36,32 @@ impl MultiSelectDropdown {
         ui.set_container_direction(wrapper, ContainerDirection::Vertical)?;
         ui.attach(parent, wrapper)?;
 
+        // Oracle OAF LOV pattern: input row with search_input as the primary focusable widget
+        let input_row = ui.create(WidgetKind::Container, None)?;
+        ui.set_container_direction(input_row, ContainerDirection::Horizontal)?;
+        ui.set_container_gap(input_row, 4)?;
+        ui.attach(wrapper, input_row)?;
+
+        let search_input = ui.create(WidgetKind::TextInput, Some(""))?;
+        let _ = ui.set_placeholder_text(search_input, "Search options...");
+        let _ = ui.set_flex_grow(search_input, 1.0);
+        ui.attach(input_row, search_input)?;
+
+        // Configure native text completion items for Tab/Enter auto-complete
+        let completion_items: Vec<String> = options.iter().map(|s| (*s).to_string()).collect();
+        let _ = ui.set_text_completion_items(search_input, &completion_items);
+
         let button = ui.create(
             WidgetKind::Button,
             Some("Select options... (0 selected)  ▼"),
         )?;
-        ui.attach(wrapper, button)?;
+        ui.attach(input_row, button)?;
 
         let popup = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(popup, ContainerDirection::Vertical)?;
         ui.set_container_padding(popup, 6)?;
         ui.set_container_gap(popup, 4)?;
         ui.attach(wrapper, popup)?;
-
-        let search_input = ui.create(WidgetKind::TextInput, Some(""))?;
-        let _ = ui.set_placeholder_text(search_input, "Search options...");
-        ui.attach(popup, search_input)?;
 
         let mut items = Vec::new();
         for opt in options {
@@ -60,6 +80,7 @@ impl MultiSelectDropdown {
 
         Ok(Self {
             wrapper,
+            input_row,
             button,
             popup,
             search_input,
@@ -75,6 +96,11 @@ impl MultiSelectDropdown {
     ///   (`▲` when open, `▼` when closed), shows or hides the popup container, and focuses
     ///   the search input when opened.
     /// - `TextChanged` on the search input filters the options by case-insensitive substring match.
+    ///   If the user types a delimiter (`,` or `;`), the preceding token is committed into the
+    ///   selection and the search field is cleared for the next entry.
+    /// - `TextSubmitted` commits the typed query (exact, prefix, or substring match) into the
+    ///   selection and clears the search input.
+    /// - `SuggestionSelected` commits an accepted auto-complete suggestion into the selection.
     /// - `Toggled` on a checkbox syncs the checked state, updates the button summary text,
     ///   and returns `Some(selected)` with the newly selected option labels.
     pub fn handle_event<B: native_gui::Backend>(
@@ -98,7 +124,57 @@ impl MultiSelectDropdown {
                 Ok(None)
             }
             UiEvent::TextChanged { widget_id, text } if *widget_id == self.search_input => {
+                // Delimiter completion (comma or semicolon): commits preceding token into selection
+                if text.ends_with(',') || text.ends_with(';') {
+                    let token = text[..text.len() - 1].trim();
+                    if !token.is_empty() {
+                        let toggled = self.toggle_option_by_name(ui, token, true)?;
+                        if toggled {
+                            let _ = ui.set_text(self.search_input, "");
+                            self.filter(ui, "")?;
+                            let selected = self.selected_items(ui);
+                            self.sync_button_summary(ui, &selected)?;
+                            return Ok(Some(selected));
+                        }
+                    }
+                }
+                // Auto-open popup on typing if closed so user sees real-time matching list
+                if !self.is_open && !text.is_empty() {
+                    self.is_open = true;
+                    ui.show(self.popup)?;
+                    let arrow = if self.is_open { "▲" } else { "▼" };
+                    let selected = self.selected_items(ui);
+                    let label = format!("Select options... ({} selected)  {}", selected.len(), arrow);
+                    let _ = ui.set_text(self.button, &label);
+                }
                 self.filter(ui, text)?;
+                Ok(None)
+            }
+            UiEvent::TextSubmitted { widget_id, text } if *widget_id == self.search_input => {
+                // Enter committed in search field: commit the best match (exact or prefix)
+                let token = text.trim();
+                if !token.is_empty() {
+                    let toggled = self.toggle_option_by_name(ui, token, true)?;
+                    if toggled {
+                        let _ = ui.set_text(self.search_input, "");
+                        self.filter(ui, "")?;
+                        let selected = self.selected_items(ui);
+                        self.sync_button_summary(ui, &selected)?;
+                        return Ok(Some(selected));
+                    }
+                }
+                Ok(None)
+            }
+            UiEvent::SuggestionSelected { widget_id, text } if *widget_id == self.search_input => {
+                // Tab/Enter completion suggestion accepted from native completion
+                let toggled = self.toggle_option_by_name(ui, text.trim(), true)?;
+                if toggled {
+                    let _ = ui.set_text(self.search_input, "");
+                    self.filter(ui, "")?;
+                    let selected = self.selected_items(ui);
+                    self.sync_button_summary(ui, &selected)?;
+                    return Ok(Some(selected));
+                }
                 Ok(None)
             }
             UiEvent::Toggled {
@@ -111,12 +187,60 @@ impl MultiSelectDropdown {
                     let arrow = if self.is_open { "▲" } else { "▼" };
                     let label = format!("Select options... ({} selected)  {}", selected.len(), arrow);
                     ui.set_text(self.button, &label)?;
+                    self.sync_button_summary(ui, &selected)?;
                     return Ok(Some(selected));
                 }
                 Ok(None)
             }
             _ => Ok(None),
         }
+    }
+
+    /// Synchronizes the button label summary with the current selection count and arrow.
+    pub fn sync_button_summary<B: native_gui::Backend>(
+        &self,
+        ui: &mut Ui<B>,
+        selected: &[String],
+    ) -> Result<(), GuiError> {
+        let arrow = if self.is_open { "▲" } else { "▼" };
+        let label = format!("Select options... ({} selected)  {}", selected.len(), arrow);
+        ui.set_text(self.button, &label)
+    }
+
+    /// Selects or deselects an option by its label (case-insensitive exact, prefix, or substring match).
+    /// Returns `true` if an item was found and updated.
+    pub fn toggle_option_by_name<B: native_gui::Backend>(
+        &mut self,
+        ui: &mut Ui<B>,
+        name: &str,
+        checked: bool,
+    ) -> Result<bool, GuiError> {
+        let needle = name.trim().to_lowercase();
+        if needle.is_empty() {
+            return Ok(false);
+        }
+        // First try exact match
+        for (id, label) in &self.items {
+            if label.to_lowercase() == needle {
+                ui.set_checked(*id, checked)?;
+                return Ok(true);
+            }
+        }
+        // Then try prefix match
+        for (id, label) in &self.items {
+            if label.to_lowercase().starts_with(&needle) {
+                ui.set_checked(*id, checked)?;
+                return Ok(true);
+            }
+        }
+        // Finally substring match
+        for (id, label) in &self.items {
+            if label.to_lowercase().contains(&needle) {
+                ui.set_checked(*id, checked)?;
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Filters the dropdown items by a query string.
