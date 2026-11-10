@@ -67,7 +67,7 @@ impl MultiSelectDropdown {
         ui.attach(wrapper, input_row)?;
 
         let search_input = ui.create(WidgetKind::TextInput, Some(""))?;
-        let _ = ui.set_placeholder_text(search_input, "Type options (e.g. Zig, Go) or click 🔍...");
+        let _ = ui.set_placeholder_text(search_input, "Type options (e.g. Zig, Go)...");
         let _ = ui.set_flex_grow(search_input, 1.0);
         ui.attach(input_row, search_input)?;
 
@@ -75,7 +75,7 @@ impl MultiSelectDropdown {
         let completion_items: Vec<String> = options.iter().map(|s| (*s).to_string()).collect();
         let _ = ui.set_text_completion_items(search_input, &completion_items);
 
-        let button = ui.create(WidgetKind::Button, Some(" 🔍 LOV (0 selected)  ▼ "))?;
+        let button = ui.create(WidgetKind::Button, Some(" (0 selected)  ▼ "))?;
         ui.attach(input_row, button)?;
 
         // 2. Oracle OAF Search and Select LOV popover panel
@@ -330,7 +330,7 @@ impl MultiSelectDropdown {
         selected: &[String],
     ) -> Result<(), GuiError> {
         let arrow = if self.is_open { "▲" } else { "▼" };
-        let label = format!(" 🔍 LOV ({} selected)  {}", selected.len(), arrow);
+        let label = format!(" ({} selected)  {}", selected.len(), arrow);
         ui.set_text(self.button, &label)?;
         let count_str = format!("({} of {} selected)", selected.len(), self.items.len());
         let _ = ui.set_text(self.count_label, &count_str);
