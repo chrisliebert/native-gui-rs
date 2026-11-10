@@ -45,6 +45,16 @@ use native_gui_core::{
     TrayIconSpec, TreeItem, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
+/// Tallest floor, in cell rows, that [`Backend::min_compressed_size`] gives
+/// a compressed leaf on this lane. Lists, text areas and grids taller than
+/// this can still shrink to it, so fixed footers stay on the 80x24 grid.
+pub const MAX_COMPRESSED_ROWS: usize = 3;
+
+/// Widest floor, in cell columns, that [`Backend::min_compressed_size`]
+/// gives a compressed leaf in a row. Button labels fit under it; wider text
+/// fields and status labels can still shrink to it.
+pub const MAX_COMPRESSED_COLS: usize = 20;
+
 pub use grid::{Cell, CellGrid, CellStyle, CELL_HEIGHT_PX, CELL_WIDTH_PX};
 
 /// Environment variable a headless runner sets in the spawned example process
@@ -275,17 +285,30 @@ impl TuiBackend {
         };
         ui.set_size(window_id, target_w, target_h)?;
 
+        // Lay the children out in the cells the window really gives them:
+        // the frame border, title row, menu bar and context-menu hint all
+        // take cells out of the window rectangle before `draw_children`
+        // runs. Laying out at the full window size put the last rows below
+        // the bottom border, where they were clipped (r6b review).
+        let (content_w, content_h) = ui.backend().content_px(window_id, target_w, target_h);
+        // The first pass seeds every dirty branch, which resets each node's
+        // `min_size` to the app's own minimum; caps written before it would
+        // be discarded, so they are applied to the seeded styles below.
+        ui.compute_layout(window_id, content_w as f32, content_h as f32)?;
+
         // If any descendant node has a min_size that would starve siblings in the
         // constrained TUI viewport (e.g. Tabs requesting min_size 300px in a 384px window
         // with padding and footer buttons), cap child min_size to fit the viewport bounds (B-1408).
+        let max_child_min_h = (content_h as f32) * 0.6;
+        let max_child_min_w = content_w as f32;
         let nodes: Vec<_> = ui.layout_nodes.iter().map(|(id, n)| (*id, *n)).collect();
+        let mut capped = false;
         for (id, node) in nodes {
             if id == window_id {
                 continue;
             }
             if let Ok(mut style) = ui.layout_tree.style(node).cloned() {
                 let mut changed = false;
-                let max_child_min_h = (max_h as f32) * 0.6;
                 if let native_gui_core::layout::Dimension::Length(h) = style.min_size.height {
                     if h > max_child_min_h {
                         style.min_size.height =
@@ -294,19 +317,63 @@ impl TuiBackend {
                     }
                 }
                 if let native_gui_core::layout::Dimension::Length(w) = style.min_size.width {
-                    if w > max_w as f32 {
-                        style.min_size.width = native_gui_core::layout::Dimension::length(max_w as f32);
+                    if w > max_child_min_w {
+                        style.min_size.width =
+                            native_gui_core::layout::Dimension::length(max_child_min_w);
                         changed = true;
                     }
                 }
                 if changed {
                     let _ = ui.layout_tree.set_style(node, style);
+                    capped = true;
                 }
             }
         }
-
-        ui.compute_layout(window_id, target_w as f32, target_h as f32)?;
+        if capped {
+            ui.compute_layout(window_id, content_w as f32, content_h as f32)?;
+        }
         Ok((target_w, target_h))
+    }
+
+    /// Pixel size of the area a window of `width` x `height` px leaves for
+    /// its children after the frame chrome this lane paints: one border cell
+    /// on each side (the title sits in the top border), one row for an
+    /// attached menu bar, one for a context-menu hint, and the footer rows
+    /// visible tray placeholders reserve.
+    pub fn content_px(&self, window_id: WidgetId, width: i32, height: i32) -> (i32, i32) {
+        let tray_rows = self.visible_tray_placeholders().len().saturating_mul(2);
+        let cols = render::px_to_cols(width).min(self.cols);
+        let rows = render::px_to_rows(height).min(self.rows.saturating_sub(tray_rows));
+        let mut chrome_rows = 2;
+        if self
+            .window_menus
+            .get(&window_id)
+            .is_some_and(|menus| !menus.is_empty())
+        {
+            chrome_rows += 1;
+        }
+        if self.subtree_has_context_menu(window_id) {
+            chrome_rows += 1;
+        }
+        let content_cols = cols.saturating_sub(2);
+        let content_rows = rows.saturating_sub(chrome_rows);
+        (
+            (content_cols as i32).saturating_mul(CELL_WIDTH_PX as i32),
+            (content_rows as i32).saturating_mul(CELL_HEIGHT_PX as i32),
+        )
+    }
+
+    fn subtree_has_context_menu(&self, root: WidgetId) -> bool {
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            if self.context_menus.contains_key(&id) {
+                return true;
+            }
+            if let Some(children) = self.children.get(&id) {
+                stack.extend(children.iter().copied());
+            }
+        }
+        false
     }
 
     /// Constrains all registered (or discovered) root windows to the TUI viewport bounds (B-1408).
@@ -527,6 +594,37 @@ impl TuiBackend {
     }
 
     fn build_frame(&self) -> CellGrid {
+        self.build_frame_with_placements().0
+    }
+
+    /// Pairs of visible sibling widgets the current frame paints onto
+    /// overlapping cells (an overprint), in paint order.
+    ///
+    /// A pixel layout that compresses siblings below one cell row each would
+    /// floor them onto the same row; this reports every such pair so tests
+    /// and capture diagnostics can refuse a frame where labels, fields or
+    /// buttons are drawn over each other.
+    pub fn overprinted_siblings(&self) -> Vec<(WidgetId, WidgetId)> {
+        let (_, placements) = self.build_frame_with_placements();
+        let mut overlaps = Vec::new();
+        for (index, (parent, first, a)) in placements.iter().enumerate() {
+            for (other_parent, second, b) in &placements[index + 1..] {
+                if parent != other_parent {
+                    continue;
+                }
+                let intersects = a.row < b.bottom()
+                    && b.row < a.bottom()
+                    && a.col < b.right()
+                    && b.col < a.right();
+                if intersects {
+                    overlaps.push((*first, *second));
+                }
+            }
+        }
+        overlaps
+    }
+
+    fn build_frame_with_placements(&self) -> (CellGrid, Vec<(WidgetId, WidgetId, render::Rect)>) {
         let tray_placeholders = self.visible_tray_placeholders();
         let ctx = render::RenderContext {
             widgets: &self.widgets,
@@ -546,7 +644,7 @@ impl TuiBackend {
             gpu_fallbacks: &self.gpu_fallbacks,
             tray_placeholders: &tray_placeholders,
         };
-        render::render(&ctx, self.rows, self.cols)
+        render::render_with_placements(&ctx, self.rows, self.cols)
     }
 
     fn spec_mut(&mut self, widget_id: WidgetId) -> GuiResult<&mut WidgetSpec> {
@@ -663,6 +761,7 @@ impl TuiBackend {
         let painter = render::Painter {
             ctx: &ctx,
             grid: CellGrid::new(self.rows, self.cols),
+            placements: Vec::new(),
         };
         Some(painter.natural_size(spec))
     }
@@ -788,6 +887,35 @@ impl Backend for TuiBackend {
             cropped.extend_from_slice(&full[start..end]);
         }
         Ok((crop_w, crop_h, cropped))
+    }
+
+    fn min_compressed_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        // Every widget paints in whole cells, so a leaf the pixel layout
+        // compresses below one row floors onto its sibling's row and
+        // overprints it (r6b review: "PLANEGACY RENDERER"), and a button
+        // squeezed below its label loses its brackets ("[Save[Undo").
+        // Keep each leaf at its natural cell size, capped so long lists,
+        // text areas and fields can still give cells back to the 80x24
+        // viewport.
+        let spec = self.widgets.get(&widget_id)?;
+        if spec.kind == WidgetKind::Window {
+            return None;
+        }
+        let (cols, mut rows) = self.measure_cells(widget_id)?;
+        if spec.kind == WidgetKind::Button {
+            // A button paints as a block of its laid-out height (a 28 px
+            // toolbar button is two rows); squeezing its row below that
+            // clipped every Text Editor toolbar button away (r7).
+            if let Some((_, h)) = spec.size {
+                rows = rows.max(render::px_to_rows_nearest(h));
+            }
+        }
+        let cols = cols.clamp(1, MAX_COMPRESSED_COLS);
+        let rows = rows.clamp(1, MAX_COMPRESSED_ROWS);
+        Some((
+            (cols as i32).saturating_mul(CELL_WIDTH_PX as i32),
+            (rows as i32).saturating_mul(CELL_HEIGHT_PX as i32),
+        ))
     }
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
@@ -2422,7 +2550,9 @@ mod tests {
         let mut ui = Ui::new(TuiBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
         let container = ui.create(WidgetKind::Container, None).unwrap();
-        let combo = ui.create(WidgetKind::ComboBox, Some("Option A|Option B|Option C")).unwrap();
+        let combo = ui
+            .create(WidgetKind::ComboBox, Some("Option A|Option B|Option C"))
+            .unwrap();
         ui.attach(window, container).unwrap();
         ui.attach(container, combo).unwrap();
         ui.set_selected_index(combo, 0).unwrap();
@@ -2430,13 +2560,18 @@ mod tests {
         ui.show(window).unwrap();
         ui.compute_layout_if_dirty();
         let text = ui.backend_mut().render().text();
-        assert!(text.contains("[ Option A v ] (3 items)"), "ComboBox text must show Option A: {text}");
+        assert!(
+            text.contains("[ Option A v ] (3 items)"),
+            "ComboBox text must show Option A: {text}"
+        );
 
         // 2. TreeView displays text fallback hierarchy
         let mut ui = Ui::new(TuiBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
         let container = ui.create(WidgetKind::Container, None).unwrap();
-        let tree = ui.create(WidgetKind::TreeView, Some("Root\n  Child A\n  Child B")).unwrap();
+        let tree = ui
+            .create(WidgetKind::TreeView, Some("Root\n  Child A\n  Child B"))
+            .unwrap();
         ui.attach(window, container).unwrap();
         ui.attach(container, tree).unwrap();
         ui.set_layout_root(window).unwrap();
@@ -2444,21 +2579,32 @@ mod tests {
         ui.compute_layout_if_dirty();
         let text = ui.backend_mut().render().text();
         assert!(text.contains("Root"), "TreeView must contain Root: {text}");
-        assert!(text.contains("Child A"), "TreeView must contain Child A: {text}");
-        assert!(text.contains("Child B"), "TreeView must contain Child B: {text}");
+        assert!(
+            text.contains("Child A"),
+            "TreeView must contain Child A: {text}"
+        );
+        assert!(
+            text.contains("Child B"),
+            "TreeView must contain Child B: {text}"
+        );
 
         // 3. Tabs displays active page content
         let mut ui = Ui::new(TuiBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Tabs Window")).unwrap();
         let container = ui.create(WidgetKind::Container, None).unwrap();
         let tabs = ui.create(WidgetKind::Tabs, None).unwrap();
-        let tab_one = ui.create(WidgetKind::Label, Some("Tab one content")).unwrap();
-        let tab_two = ui.create(WidgetKind::Label, Some("Tab two content")).unwrap();
+        let tab_one = ui
+            .create(WidgetKind::Label, Some("Tab one content"))
+            .unwrap();
+        let tab_two = ui
+            .create(WidgetKind::Label, Some("Tab two content"))
+            .unwrap();
         ui.attach(window, container).unwrap();
         ui.attach(container, tabs).unwrap();
         ui.attach(tabs, tab_one).unwrap();
         ui.attach(tabs, tab_two).unwrap();
-        ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()]).unwrap();
+        ui.set_tab_items(tabs, &["One".to_owned(), "Two".to_owned()])
+            .unwrap();
         ui.set_selected_index(tabs, 0).unwrap();
         ui.set_min_size(tabs, 480, 240).unwrap();
         ui.set_flex_grow(tabs, 1.0).unwrap();
@@ -2467,15 +2613,23 @@ mod tests {
         ui.show(window).unwrap();
         ui.compute_layout_if_dirty();
         let text = ui.backend_mut().render().text();
-        assert!(text.contains("Tab one content"), "Tabs must contain active tab one content: {text}");
-        assert!(!text.contains("Tab two content"), "Tabs must NOT contain inactive tab two content: {text}");
+        assert!(
+            text.contains("Tab one content"),
+            "Tabs must contain active tab one content: {text}"
+        );
+        assert!(
+            !text.contains("Tab two content"),
+            "Tabs must NOT contain inactive tab two content: {text}"
+        );
 
         // 4. GroupBox displays child checkbox with label
         let mut ui = Ui::new(TuiBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Window")).unwrap();
         let container = ui.create(WidgetKind::Container, None).unwrap();
         let group_box = ui.create(WidgetKind::GroupBox, Some("Settings")).unwrap();
-        let checkbox = ui.create(WidgetKind::Checkbox, Some("Enable feature")).unwrap();
+        let checkbox = ui
+            .create(WidgetKind::Checkbox, Some("Enable feature"))
+            .unwrap();
         ui.attach(window, container).unwrap();
         ui.attach(container, group_box).unwrap();
         ui.attach(group_box, checkbox).unwrap();
@@ -2483,14 +2637,27 @@ mod tests {
         ui.show(window).unwrap();
         ui.compute_layout_if_dirty();
         let text = ui.backend_mut().render().text();
-        assert!(text.contains("Settings"), "GroupBox must contain Settings: {text}");
-        assert!(text.contains("[ ] Enable feature"), "GroupBox must contain checkbox label: {text}");
+        assert!(
+            text.contains("Settings"),
+            "GroupBox must contain Settings: {text}"
+        );
+        assert!(
+            text.contains("[ ] Enable feature"),
+            "GroupBox must contain checkbox label: {text}"
+        );
 
         // 5. MultiSelect displays options with [*] and [ ] selection markers (B-1371)
         let mut ui = Ui::new(TuiBackend::default());
-        let window = ui.create(WidgetKind::Window, Some("MultiSelect Window")).unwrap();
+        let window = ui
+            .create(WidgetKind::Window, Some("MultiSelect Window"))
+            .unwrap();
         let container = ui.create(WidgetKind::Container, None).unwrap();
-        let multi = ui.create(WidgetKind::MultiSelect, Some("Option A|Option B|Option C|Option D")).unwrap();
+        let multi = ui
+            .create(
+                WidgetKind::MultiSelect,
+                Some("Option A|Option B|Option C|Option D"),
+            )
+            .unwrap();
         ui.attach(window, container).unwrap();
         ui.attach(container, multi).unwrap();
         ui.set_selected_indices(multi, &[0, 2]).unwrap();
@@ -2498,20 +2665,40 @@ mod tests {
         ui.show(window).unwrap();
         ui.compute_layout_if_dirty();
         let text = ui.backend_mut().render().text();
-        assert!(text.contains("[*] Option A"), "MultiSelect must have [*] Option A: {text}");
-        assert!(text.contains("[ ] Option B"), "MultiSelect must have [ ] Option B: {text}");
-        assert!(text.contains("[*] Option C"), "MultiSelect must have [*] Option C: {text}");
-        assert!(text.contains("[ ] Option D"), "MultiSelect must have [ ] Option D: {text}");
-        assert!(!text.contains("(empty list)"), "MultiSelect must not display (empty list): {text}");
+        assert!(
+            text.contains("[*] Option A"),
+            "MultiSelect must have [*] Option A: {text}"
+        );
+        assert!(
+            text.contains("[ ] Option B"),
+            "MultiSelect must have [ ] Option B: {text}"
+        );
+        assert!(
+            text.contains("[*] Option C"),
+            "MultiSelect must have [*] Option C: {text}"
+        );
+        assert!(
+            text.contains("[ ] Option D"),
+            "MultiSelect must have [ ] Option D: {text}"
+        );
+        assert!(
+            !text.contains("(empty list)"),
+            "MultiSelect must not display (empty list): {text}"
+        );
     }
 
     #[test]
     fn oversized_window_is_constrained_to_viewport_during_layout_and_rendering() {
         let mut ui = Ui::new(TuiBackend::default());
-        let window = ui.create(WidgetKind::Window, Some("Oversized Window")).unwrap();
+        let window = ui
+            .create(WidgetKind::Window, Some("Oversized Window"))
+            .unwrap();
         let container = ui.create(WidgetKind::Container, None).unwrap();
-        ui.set_container_direction(container, ContainerDirection::Vertical).unwrap();
-        let top = ui.create(WidgetKind::Label, Some("Header Content")).unwrap();
+        ui.set_container_direction(container, ContainerDirection::Vertical)
+            .unwrap();
+        let top = ui
+            .create(WidgetKind::Label, Some("Header Content"))
+            .unwrap();
         ui.set_size(top, 600, 300).unwrap();
         let footer_btn = ui.create(WidgetKind::Button, Some("Save Changes")).unwrap();
         ui.set_size(footer_btn, 120, 32).unwrap();
@@ -2531,8 +2718,14 @@ mod tests {
 
         ui.compute_layout_if_dirty();
         let text = ui.backend_mut().render().text();
-        assert!(text.contains("Header Content"), "grid must contain Header: {text}");
-        assert!(text.contains("Save Changes"), "grid must contain footer button: {text}");
+        assert!(
+            text.contains("Header Content"),
+            "grid must contain Header: {text}"
+        );
+        assert!(
+            text.contains("Save Changes"),
+            "grid must contain footer button: {text}"
+        );
     }
 
     #[test]
@@ -2542,16 +2735,155 @@ mod tests {
         ui.show(scene.window).unwrap();
 
         // Preferences requests 640x540; constrain it to 640x384 (B-1408)
-        let (target_w, target_h) = TuiBackend::constrain_root_layout(&mut ui, scene.window).unwrap();
+        let (target_w, target_h) =
+            TuiBackend::constrain_root_layout(&mut ui, scene.window).unwrap();
         assert_eq!(target_w, 640);
         assert_eq!(target_h, 384);
 
         ui.compute_layout_if_dirty();
         let text = ui.backend_mut().render().text();
-        assert!(text.contains("General preferences"), "must contain General tab content: {text}");
-        assert!(text.contains("Save"), "must contain Save footer button: {text}");
-        assert!(text.contains("Reset defaults"), "must contain Reset defaults button: {text}");
-        assert!(text.contains("Revert"), "must contain Revert button: {text}");
-        assert!(text.contains("Defaults loaded"), "must contain Defaults loaded: {text}");
+        assert!(
+            text.contains("General preferences"),
+            "must contain General tab content: {text}"
+        );
+        assert!(
+            text.contains("Save"),
+            "must contain Save footer button: {text}"
+        );
+        assert!(
+            text.contains("Reset defaults"),
+            "must contain Reset defaults button: {text}"
+        );
+        assert!(
+            text.contains("Revert"),
+            "must contain Revert button: {text}"
+        );
+        assert!(
+            text.contains("Defaults loaded"),
+            "must contain Defaults loaded: {text}"
+        );
+    }
+
+    /// Builds a shared showcase scene the way `tui_capture` does and returns
+    /// the backend after the two settled render passes.
+    fn captured_scene(example: &str) -> Ui<TuiBackend> {
+        let mut ui = Ui::new(TuiBackend::default());
+        ui.set_gpu_degradation_policy(native_gui_core::GpuDegradationPolicy::DiagnosticPlaceholder);
+        let scene = native_gui_showcase::build_scene(&mut ui, example).unwrap();
+        ui.show(scene.window).unwrap();
+        TuiBackend::constrain_root_layout(&mut ui, scene.window).unwrap();
+        ui.compute_layout_if_dirty();
+        ui.backend_mut().render();
+        ui.backend_mut().render();
+        ui
+    }
+
+    #[test]
+    fn no_shared_scene_overprints_siblings_in_the_80x24_capture() {
+        // r6b review: after the B-1408 viewport clamp the shared layout
+        // compressed siblings below one cell, and the painter floored them
+        // onto the same cells ("PLANEGACY RENDERER", "[NEW][SAVE[UNDO").
+        let mut failures = Vec::new();
+        for example in native_gui_showcase::SUPPORTED_EXAMPLES {
+            let ui = captured_scene(example);
+            let overlaps = ui.backend().overprinted_siblings();
+            if !overlaps.is_empty() {
+                failures.push(format!("{example}: {overlaps:?}"));
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "overprinted siblings:\n{}",
+            failures.join("\n")
+        );
+    }
+
+    #[test]
+    fn shared_app_scenes_show_the_desktop_menu_bar() {
+        // r6b review: every TUI capture of an app with a desktop menu bar
+        // lost it, because the shared scenes attached no menu.
+        for (example, bar) in [
+            ("gui_calculator", "View | Edit | Help"),
+            ("gui_csv_editor", "File | Edit | View"),
+            ("gui_drawing_board", "File | Edit | Tools | Image | Help"),
+            ("gui_job_runner", "File | Run | Help"),
+            (
+                "gui_markdown_editor",
+                "File | Edit | Format | Insert | View | Help",
+            ),
+            ("gui_photo_gallery", "File | View | Go | Help"),
+            (
+                "gui_sqlite_explorer",
+                "File | View | Query | Navigate | Help",
+            ),
+            ("gui_text_editor", "File | Edit"),
+            ("gui_todo_board", "File"),
+            ("gui_calendar_planner", "File | Edit | Help"),
+            ("gui_spreadsheet", "File | Edit | Help"),
+            ("gui_menu_example", "Help | File"),
+        ] {
+            let ui = captured_scene(example);
+            let text = ui.backend().frame().text();
+            let menu_row = text.lines().nth(1).unwrap_or_default();
+            assert!(
+                menu_row
+                    .trim_matches(|c| c == '|' || c == ' ')
+                    .starts_with(bar),
+                "{example}: row 1 must be the menu bar `{bar}`, got `{menu_row}`"
+            );
+            assert!(
+                !menu_row.contains('&'),
+                "{example}: mnemonic markers leaked: {menu_row}"
+            );
+        }
+    }
+
+    #[test]
+    fn tab_order_capture_keeps_every_row_readable() {
+        let ui = captured_scene("gui_taborder");
+        let text = ui.backend().frame().text();
+        assert!(
+            !text.contains("Planegacy"),
+            "Plan label overprints Legacy: {text}"
+        );
+        for expected in [
+            "[ ] Legacy renderer (disabled)",
+            "Starter",
+            "Team",
+            "Enterprise",
+            "Delete (non-focusable)",
+            "Save",
+            "Focus next (Tab)",
+            "Focus previous",
+        ] {
+            assert!(text.contains(expected), "missing `{expected}`: {text}");
+        }
+    }
+
+    #[test]
+    fn calculator_keypad_rows_use_uniform_key_spacing() {
+        let ui = captured_scene("gui_calculator");
+        let text = ui.backend().frame().text();
+        let row = text
+            .lines()
+            .find(|line| line.contains("[ 4 ]"))
+            .unwrap_or_else(|| panic!("keypad row missing: {text}"));
+        assert!(
+            row.contains("[ 4 ][ 5 ][ 6 ][ × ][ ( ][ ) ]"),
+            "keys must sit at one uniform pitch: {row}"
+        );
+    }
+
+    #[test]
+    fn compressed_toolbar_rows_keep_their_buttons() {
+        // r7: the Text Editor toolbar row was compressed below its buttons'
+        // height and the painter clipped every button away.
+        let ui = captured_scene("gui_text_editor");
+        let text = ui.backend().frame().text();
+        assert!(
+            text.lines()
+                .any(|line| line.contains("[ New ]") && line.contains("[ Undo ]")),
+            "toolbar buttons missing: {text}"
+        );
     }
 }

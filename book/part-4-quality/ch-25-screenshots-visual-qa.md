@@ -23,7 +23,7 @@ closes the loop.
 - The manifest contract and the verifying script.
 - The gallery document, examples index, and complete book atlas, and how they are generated.
 - Cross-platform capture: Windows (75/76), Linux (75/76), macOS (73/76), WebAssembly (74/76),
-  and terminal (TUI, 73/76) lanes.
+  and terminal (TUI, 76/76) lanes.
 - The human review loop (the `gallery-review` workflow).
 - Accuracy in visual claims: pending states, captures vs ideals.
 
@@ -223,9 +223,9 @@ One generated gallery plus focused companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
-| `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (75/76), macOS (73/76), Linux (75/76), Web (74/76), and TUI (73/76) |
+| `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (75/76), macOS (73/76), Linux (75/76), Web (74/76), and TUI (76/76) |
 | [Appendix G](../appendices/ap-g-screenshot-atlas.md) | Book readers | Every captured screenshot embedded in five-platform comparison rows; unavailable cells retain their pending or unsupported status |
-| `docs/screenshots/showcase.json` | Maintainers | Catalog of action states with available Windows and macOS screenshots, plus pending cells for lanes without a capture |
+| `docs/screenshots/showcase.json` | Maintainers | Catalog of action states with available Windows, macOS, and Linux screenshots, plus pending cells for lanes without a capture |
 | `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
 | `gui_example_browser` | Newcomers | In-app launcher that reads `docs/screenshots/manifest.json` and each example's `//!` header, shows the host-preferred capture (falling back to another platform's), and launches the selection with `cargo run` |
 | `docs/reference/widget-reference.md` | API users | Hand-maintained visual reference with captioned previews reusing canonical screenshot assets |
@@ -396,8 +396,7 @@ Each lane has its own capture script because each OS has its own automation real
   (`tui_capture.rs`) and `scripts/capture_tui_screenshots.sh`. The contract fixes an
   80 x 24 cell viewport rasterized at 8 x 16 px per cell to a 640 x 384 px PNG, with
   the real example mounted in bare mode and settle markers tracking completion.
-  74 of the 76 catalog entries are captured in `docs/screenshots/tui/` (with multi-select
-  in development) and verified with a zero-bit threshold baseline under
+  All 76 catalog entries are captured in `docs/screenshots/tui/` and verified with a zero-bit threshold baseline under
   `scripts/update_screenshot_gallery.py --verify`.
 
 Pixels need eyes, and the project has a workflow for human review of capture sets —

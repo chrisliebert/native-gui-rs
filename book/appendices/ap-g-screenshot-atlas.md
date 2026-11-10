@@ -698,6 +698,10 @@ Trigger: View › ER Diagram.
 
 *Figure G.83: SQLite Explorer, ER diagram (`gui_sqlite_explorer/er-diagram`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. The ER Diagram action draws the whole schema on a canvas: one card per table with PK/FK badges and a routed connector per foreign key. Windows Win32 and Linux GTK4 captured live; Cocoa lane pending (backlog B-1393).*
 
+<p class="atlas-plate"><a href="../../docs/screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png"><img src="../../docs/screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png" alt="SQLite Explorer — ER diagram on Windows · Win32, full width"></a><br><sub>Windows · Win32 · Win32 Native, full width</sub></p>
+
+<p class="atlas-plate"><a href="../../docs/screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png"><img src="../../docs/screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png" alt="SQLite Explorer — ER diagram on Linux · GTK4, full width"></a><br><sub>Linux · GTK4 · GTK4 Adwaita, full width</sub></p>
+
 **SELECT * on the selected table** (`select-all`) — Replaces the query with SELECT * for the selected table and runs it.
 
 Trigger: View › SELECT *.
