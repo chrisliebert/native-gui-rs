@@ -2,7 +2,7 @@
 //!
 //! r6b book review: the Windows capture squeezed the toggle to
 //! "lect options... (2 selected)" with no arrow. Chris's Search and Select
-//! redesign (4abb2876) puts the field and the " 🔍 LOV (n selected) ▼ "
+//! redesign (4abb2876, b4f4a794) puts the field and the " (n selected) ▼ "
 //! launcher on one row in a 440x420 window; this test keeps that row from
 //! squeezing the launcher and keeps the status line inside the window.
 

@@ -112,10 +112,9 @@ pub(crate) fn glyph(ch: char) -> [u8; GLYPH_HEIGHT] {
         '\u{23F9}' => [0b00000, 0b11111, 0b11111, 0b11111, 0b11111, 0b11111, 0b00000],
         '\u{2715}' => [0b00000, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b00000],
         '\u{2605}' => [0b00100, 0b00100, 0b11111, 0b01110, 0b01110, 0b11011, 0b10001],
-        // Multi-select LOV launcher: open/closed arrows and the magnifier.
+        // Multi-select LOV launcher: open/closed arrows.
         '\u{25B2}' => [0b00000, 0b00100, 0b01110, 0b11111, 0b00000, 0b00000, 0b00000],
         '\u{25BC}' => [0b00000, 0b11111, 0b01110, 0b00100, 0b00000, 0b00000, 0b00000],
-        '\u{1F50D}' => [0b01100, 0b10010, 0b10010, 0b01100, 0b00010, 0b00001, 0b00000],
         _ => FALLBACK,
     }
 }
@@ -127,22 +126,9 @@ mod tests {
     #[test]
     fn calculator_operators_and_separators_have_real_glyphs() {
         for ch in [
-            '\u{00D7}',
-            '\u{00F7}',
-            '\u{2212}',
-            '\u{00B2}',
-            '\u{221A}',
-            '\u{FF1D}',
-            '\u{00B7}',
-            '\u{2192}',
-            '\u{203A}',
-            '\u{25B6}',
-            '\u{23F9}',
-            '\u{2715}',
-            '\u{2605}',
-            '\u{25B2}',
+            '\u{00D7}', '\u{00F7}', '\u{2212}', '\u{00B2}', '\u{221A}', '\u{FF1D}', '\u{00B7}',
+            '\u{2192}', '\u{203A}', '\u{25B6}', '\u{23F9}', '\u{2715}', '\u{2605}', '\u{25B2}',
             '\u{25BC}',
-            '\u{1F50D}',
         ] {
             assert_ne!(
                 glyph(ch),
