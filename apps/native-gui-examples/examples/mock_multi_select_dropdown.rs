@@ -272,9 +272,83 @@ fn main() {
     let final_selected = multi_select.selected_items(&ui);
     assert_eq!(final_selected.len(), 5);
 
+    // 4. Verify composite accessibility instrumentation (B-1422)
+    let search_spec = ui.widget(multi_select.search_input).expect("search_input spec");
+    assert_eq!(
+        search_spec.accessibility.name.as_deref(),
+        Some("Options quick entry"),
+        "search_input accessible name"
+    );
+    assert!(
+        search_spec.accessibility.description.is_some(),
+        "search_input accessible description"
+    );
+
+    let btn_spec = ui.widget(multi_select.button).expect("button spec");
+    assert_eq!(
+        btn_spec.accessibility.name.as_deref(),
+        Some("Toggle options panel"),
+        "button accessible name"
+    );
+    assert!(
+        btn_spec.accessibility.description.as_deref().unwrap_or("").contains("5 of 6 selected"),
+        "button accessible description has updated count"
+    );
+
+    let filter_spec = ui.widget(multi_select.filter_input).expect("filter_input spec");
+    assert_eq!(
+        filter_spec.accessibility.name.as_deref(),
+        Some("Filter options"),
+        "filter_input accessible name"
+    );
+
+    let reset_spec = ui.widget(multi_select.clear_filter_btn).expect("clear_filter_btn spec");
+    assert_eq!(
+        reset_spec.accessibility.name.as_deref(),
+        Some("Reset filter"),
+        "clear_filter_btn accessible name"
+    );
+
+    let select_all_spec = ui.widget(multi_select.select_all_btn).expect("select_all_btn spec");
+    assert_eq!(
+        select_all_spec.accessibility.name.as_deref(),
+        Some("Select all"),
+        "select_all_btn accessible name"
+    );
+
+    let select_none_spec = ui.widget(multi_select.clear_all_btn).expect("clear_all_btn spec");
+    assert_eq!(
+        select_none_spec.accessibility.name.as_deref(),
+        Some("Select none"),
+        "clear_all_btn accessible name"
+    );
+
+    let done_spec = ui.widget(multi_select.done_btn).expect("done_btn spec");
+    assert_eq!(
+        done_spec.accessibility.name.as_deref(),
+        Some("Apply selection"),
+        "done_btn accessible name"
+    );
+
+    let cancel_spec = ui.widget(multi_select.cancel_btn).expect("cancel_btn spec");
+    assert_eq!(
+        cancel_spec.accessibility.name.as_deref(),
+        Some("Cancel changes"),
+        "cancel_btn accessible name"
+    );
+
+    for (cb_id, opt_name) in &multi_select.items {
+        let cb_spec = ui.widget(*cb_id).expect("checkbox spec");
+        assert_eq!(
+            cb_spec.accessibility.name.as_deref(),
+            Some(opt_name.as_str()),
+            "checkbox accessible name matches option"
+        );
+    }
+
     ui.show(window).expect("show window");
     println!(
-        "Mock MultiSelectDropdown OK: created {} widgets, {} selected, open/close toggle, fast delimiter, tab completion, and search filter verified",
+        "Mock MultiSelectDropdown OK: created {} widgets, {} selected, accessibility metadata verified, open/close toggle, fast delimiter, tab completion, and search filter verified",
         ui.widget_count(),
         final_selected.len()
     );

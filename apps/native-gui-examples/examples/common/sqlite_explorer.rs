@@ -2564,8 +2564,10 @@ impl SqliteExplorerApp {
         // backend shows a menu (B-990).
         self.build_menu(ui, window)?;
 
-        // Split Pane (Horizontal split: Left schema, Right query & results)
-        let split_pane = ui.create(WidgetKind::SplitPane, None)?;
+        // Split Pane (Horizontal split: Left schema 35% ~385px, Right query & results 65% ~715px)
+        let split_pane = ui.create_with(WidgetKind::SplitPane, |spec| {
+            spec.split_ratio = Some(35);
+        })?;
         ui.set_container_direction(split_pane, ContainerDirection::Horizontal)?;
         ui.attach(root, split_pane)?;
         ui.set_flex_grow(split_pane, 1.0)?;
