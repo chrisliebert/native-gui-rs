@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-10T02:41:53.279171+00:00",
+  "last_updated": "2026-11-10T02:49:16.672428+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -56,7 +56,7 @@
       "total": 76
     },
     "tui": {
-      "captured": 73,
+      "captured": 76,
       "total": 76
     }
   },
@@ -2061,9 +2061,9 @@
           "size_bytes": 8337
         },
         "tui": {
-          "status": "in-development",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/tui/widgets/gui_widget_metal_canvas.png",
+          "size_bytes": 983567
         }
       }
     },
@@ -2401,9 +2401,9 @@
           "size_bytes": 21827
         },
         "tui": {
-          "status": "in-development",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/tui/widgets/gui_widget_text_input.png",
+          "size_bytes": 983567
         }
       }
     },
@@ -2537,9 +2537,9 @@
           "size_bytes": 10518
         },
         "tui": {
-          "status": "in-development",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/tui/widgets/gui_widget_vulkan_canvas.png",
+          "size_bytes": 983567
         }
       }
     },

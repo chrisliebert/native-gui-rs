@@ -41,7 +41,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use native_gui_core::Ui;
+use native_gui_core::{GpuDegradationPolicy, Ui};
 use native_gui_tui::png::PNG_SIGNATURE;
 use native_gui_tui::{TuiBackend, CAPTURE_PATH_ENV, CELL_HEIGHT_PX, CELL_WIDTH_PX};
 
@@ -209,6 +209,7 @@ fn capture_shared_scene(example_id: &str, output: &Path, output_arg: &Path) -> R
         TuiBackend::DEFAULT_ROWS,
         TuiBackend::DEFAULT_COLS,
     ));
+    ui.set_gpu_degradation_policy(GpuDegradationPolicy::DiagnosticPlaceholder);
     let scene = native_gui_showcase::build_scene(&mut ui, example_id)
         .map_err(|error| format!("shared showcase builder `{example_id}` failed: {error}"))?;
     ui.show(scene.window)

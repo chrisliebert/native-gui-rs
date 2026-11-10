@@ -117,7 +117,7 @@ def audit_image(image_path: Path, im: Optional[Image.Image] = None) -> List[Glit
             col_bright_ratio = np.mean(bright_mask, axis=0)
             # Find contiguous columns with bright ratio > 0.45
             bright_cols = np.where(col_bright_ratio > 0.45)[0]
-            if len(bright_cols) >= 6:
+            if 6 <= len(bright_cols) <= int(client_w * 0.25):
                 # Check contiguity
                 diffs = np.diff(bright_cols)
                 if len(diffs) > 0 and np.all(diffs == 1):

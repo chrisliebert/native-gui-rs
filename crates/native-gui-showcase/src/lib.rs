@@ -4024,7 +4024,15 @@ fn scene_text_input<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         .iter()
         .map(|command| (*command).to_owned())
         .collect();
-    ui.set_text_completion_items(input, &items)?;
+    let completion_available = match ui.set_text_completion_items(input, &items) {
+        Ok(()) => true,
+        Err(native_gui_core::GuiError::UnsupportedCapability(ref cap))
+            if cap == "text_completion" =>
+        {
+            false
+        }
+        Err(error) => return Err(error),
+    };
     let status = ui.create(
         WidgetKind::Label,
         Some("Value \"\" — 30 commands configured; type a prefix to filter"),
@@ -4039,9 +4047,14 @@ fn scene_text_input<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     attach(ui, root, contract)?;
     let log_label = ui.create(WidgetKind::Label, Some("Event log:"))?;
     attach(ui, root, log_label)?;
+    let log_msg = if completion_available {
+        "ready     completion attached with 30 commands"
+    } else {
+        "ready     completion popup unavailable on this backend; the field stays usable"
+    };
     let log = ui.create(
         WidgetKind::TextArea,
-        Some("ready     completion attached with 30 commands"),
+        Some(log_msg),
     )?;
     attach(ui, root, log)?;
     ui.set_min_size(log, 480, 260)?;
