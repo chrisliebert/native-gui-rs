@@ -19,7 +19,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use native_gui::i18n::{isolate_text, Locale, Localizer, MessageCatalog, PluralCategory};
+use native_gui::i18n::{
+    is_rtl_locale, isolate_text, Locale, Localizer, MessageCatalog, PluralCategory,
+};
 
 /// The locale the builder falls back to.
 pub const DEFAULT_LOCALE: &str = "en";
@@ -146,15 +148,49 @@ pub fn catalog(tag: &str) -> MessageCatalog {
 
 /// Renders `key` with named values substituted: `{name}` placeholders in the
 /// catalog text are replaced by the values. Dynamic values are wrapped in
-/// the B-184 directional isolate for RTL locales so paths and titles keep
-/// their reading order inside a localized sentence.
+/// the B-184 directional isolate when the text is genuinely mixed-direction:
+/// the UI locale is right-to-left, or the value itself contains right-to-left
+/// script. A left-to-right value inside a left-to-right sentence cannot be
+/// reordered, so it is inserted as-is. Wrapping it anyway put U+2066/U+2069
+/// into every status and inspector string, and Win32 controls draw those
+/// invisible format characters as boxed "LRI"/"PDI" glyphs (B-1394).
 pub fn render(localizer: &mut Localizer, key: &str, values: &[(&str, &str)]) -> String {
     let mut text = localizer.tr(key);
     for (name, value) in values {
-        let isolated = isolate_text(localizer.locale(), value);
-        text = text.replace(&format!("{{{name}}}"), &isolated);
+        let placeholder = format!("{{{name}}}");
+        if needs_direction_isolate(localizer.locale(), value) {
+            let isolated = isolate_text(localizer.locale(), value);
+            text = text.replace(&placeholder, &isolated);
+        } else {
+            text = text.replace(&placeholder, value);
+        }
     }
     text
+}
+
+/// Whether a substituted value needs a directional isolate inside a sentence
+/// in `locale`: always for RTL locales, otherwise only when the value carries
+/// right-to-left script that could reorder the surrounding LTR sentence.
+pub fn needs_direction_isolate(locale: &Locale, value: &str) -> bool {
+    is_rtl_locale(locale) || value.chars().any(is_strong_rtl_char)
+}
+
+/// Strong right-to-left characters (Hebrew, Arabic, Syriac, Thaana, NKo,
+/// Samaritan, Mandaic, their presentation forms, and the RTL SMP blocks), plus
+/// explicit RTL marks and embeddings.
+fn is_strong_rtl_char(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x0590..=0x08FF
+            | 0xFB1D..=0xFDFF
+            | 0xFE70..=0xFEFF
+            | 0x10800..=0x10FFF
+            | 0x1E800..=0x1EFFF
+            | 0x200F
+            | 0x202B
+            | 0x202E
+            | 0x2067
+    )
 }
 
 /// Locale-aware number formatting with the active locale's separators.
@@ -635,11 +671,23 @@ mod tests {
             keys::STATUS_SAVED,
             &[("path", "/designs/report.native-gui-design.json")],
         );
-        // `isolate_text` isolates both directions (LTR isolate for LTR), so
-        // the path keeps its reading order inside any localized sentence.
-        assert!(rendered.starts_with("Saved "), "{rendered}");
-        assert!(rendered.contains('\u{2066}') && rendered.contains('\u{2069}'));
-        assert!(rendered.contains("/designs/report.native-gui-design.json"));
+        // An LTR value in an LTR sentence cannot reorder, so it is inserted
+        // without isolate controls (Win32 draws U+2066/U+2069 as boxed
+        // "LRI"/"PDI" glyphs, B-1394).
+        assert_eq!(rendered, "Saved /designs/report.native-gui-design.json");
+        assert!(!rendered.contains('\u{2066}') && !rendered.contains('\u{2069}'));
+
+        // An RTL value inside an LTR sentence still gets the LTR-context
+        // isolate so it cannot reorder the surrounding text.
+        let rendered = render(
+            &mut localizer,
+            keys::STATUS_SAVED,
+            &[("path", "تقرير.json")],
+        );
+        assert!(
+            rendered.contains('\u{2066}') && rendered.contains('\u{2069}'),
+            "RTL value in LTR UI is isolated: {rendered}"
+        );
 
         // An RTL locale resolves the same message through the fallback chain
         // (Arabic has no builder catalog yet) and switches to the RTL

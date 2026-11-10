@@ -504,6 +504,11 @@ graceful_stop() {
 failures=0
 profile_dir=""
 app_pid=""
+# B-1405: the File Manager capture browses a short, fixed fixture home so the
+# toolbar path and breadcrumb read the same on every run instead of showing a
+# truncated random mktemp name (`/tmp/native-gui-linux-capture.Bqnyw7sY`).
+FILE_MANAGER_HOME="/tmp/sample-home"
+file_manager_home=""
 
 cleanup_run() {
   if [[ -n "${app_pid}" ]]; then
@@ -519,6 +524,13 @@ cleanup_run() {
     fi
     rm -rf -- "${profile_dir}"
     profile_dir=""
+  fi
+  if [[ -n "${file_manager_home}" ]]; then
+    # Only remove the fixed File Manager fixture this run created.
+    if [[ "${file_manager_home}" == "${FILE_MANAGER_HOME}" && -d "${file_manager_home}" && ! -L "${file_manager_home}" && -O "${file_manager_home}" ]]; then
+      rm -rf -- "${file_manager_home}"
+    fi
+    file_manager_home=""
   fi
 }
 trap cleanup_run EXIT
@@ -541,7 +553,17 @@ prepare_profile() {
 }
 
 prepare_file_manager_fixture() {
-  local fixture="${profile_dir}/home"
+  local fixture="${FILE_MANAGER_HOME}"
+  if [[ -e "${fixture}" || -L "${fixture}" ]]; then
+    if [[ -d "${fixture}" && ! -L "${fixture}" && -O "${fixture}" ]]; then
+      rm -rf -- "${fixture}"
+    else
+      echo "Refusing to reuse unexpected File Manager fixture: ${fixture}" >&2
+      return 1
+    fi
+  fi
+  mkdir -m 700 "${fixture}"
+  file_manager_home="${fixture}"
   mkdir -p "${fixture}/Documents" "${fixture}/Projects"
   printf 'Synthetic screenshot sample. No personal files.\n' >"${fixture}/Readme.txt"
   printf 'Example project notes.\n' >"${fixture}/Documents/Notes.txt"
@@ -636,13 +658,20 @@ for example in "${examples[@]}"; do
     fixture_env=()
     if [[ "${example}" == "gui_file_manager" ]]; then
       prepare_file_manager_fixture
-      fixture_env+=("NATIVE_GUI_FILE_MANAGER_FOLDER=${profile_dir}/home")
+      fixture_env+=(
+        "NATIVE_GUI_FILE_MANAGER_FOLDER=${FILE_MANAGER_HOME}"
+        "HOME=${FILE_MANAGER_HOME}"
+      )
     elif [[ "${example}" == "gui_batch_renamer" ]]; then
       prepare_batch_renamer_fixture
       fixture_env+=("NATIVE_GUI_BATCH_RENAMER_FOLDER=${profile_dir}/rename-fixture")
     elif [[ "${example}" == "gui_photo_gallery" ]]; then
       prepare_gallery_fixture
       fixture_env+=("NATIVE_GUI_GALLERY_FOLDER=${GALLERY_FIXTURE_DIR}")
+    elif [[ "${example}" == "gui_multi_select_dropdown" ]]; then
+      # B-1398: picture the open option list (Rust/Python checked) like the
+      # Win32 and TUI cells; the example starts collapsed otherwise.
+      fixture_env+=("NATIVE_GUI_DROPDOWN_OPEN=1")
     fi
 
     # Launch the binary directly so its PID owns the window we capture. The
