@@ -72,6 +72,73 @@ Single shared backlog for all active and open development work in `Native GUI`. 
   - Open rows: All 8 open rows confirmed legitimately gated; dispatchable set $D = \emptyset$.
 - **Stop reason:** **Early clean stop — no further dispatchable work** (dispatchable set empty on fresh baseline; zero new findings filed).
 
+## Development cycle (2026-11-09, Windows x86_64 3-iteration run) — /dev-cycle 3
+
+**Inputs:**
+- Iterations: 3 requested (`/dev-cycle 3`).
+- Host: Windows (`x86_64-pc-windows-msvc`, Windows 11, cargo/rustc, Python 3.13) + WSL (`Ubuntu-24.04`, GTK 4.14.5, Xvfb).
+- Review scope: Whole project, weighted to recent dogfood improvements and post-Wave 154 work (Oracle OA Framework LOV multi-select dropdown architecture, delimiter tokenization and tab completion, WSL Linux GTK4 live canvas SQLite ER Diagram capture, full-lane TUI screenshot stabilization with GPU placeholder policy, visual glitch heuristics threshold calibration).
+- Concurrency / Lanes: Host default (~5 lanes; single-batch mode).
+- Wave cap: 8 waves per iteration.
+- Stall limit: 2 consecutive waves closing zero rows.
+- Phase controls: All phases enabled.
+
+### Iteration 1 of 3
+
+- **Phase 0 — Preflight & baseline:** Done (2026-11-09 20:54 UTC).
+  - Host & matrix: Windows (`x86_64-pc-windows-msvc`). Mock L0–L2 runnable cells verified: `cargo test -p native-gui-mock` PASS (26/26 passed, 0 failed). Native Win32 check verified: `cargo check --features windows-backend --examples` PASS (0 warnings, 0 errors). Native Win32 tests verified: `cargo test -p native-gui-win32` PASS (112/112 passed, 0 failed).
+  - Stale processes: Verified clean via `check_stale_target_processes.ps1` (0 stale target processes).
+  - Backlog health: `python scripts/check_backlog.py` (41 active rows checked, 0 issues, single contiguous data table intact). Active rows: 41 total (29 done, 12 open, 0 claimed).
+  - Repo checkers: All baseline checkers clean: `check_corruption.py` (0 signatures), `check_content_shrink.py` (0 un-allowlisted incidents), `check_mojibake.py` (423 files clean), `check_claims.py` (40 claims clean), `check_example_coverage.py` (76 gui, 72 mock, 36 widget examples, 0 issues), `check_book.py` (0 issues), `update_screenshot_gallery.py --verify` (valid).
+- **Phase 1 — Adversarial review (phd-review):** Done (2026-11-09 20:56 UTC).
+  - Audited recent dogfood changes across simulated academic personas:
+    - Formal Methods (Prof. Rostova): verified discrete state machine transition invariants for delimiter tokenization (`,`, `;`), Enter key submission (`UiEvent::TextSubmitted`), native auto-complete suggestion selection (`UiEvent::SuggestionSelected`), and selection retention monotonicity across query mutations.
+    - HCI & Accessibility (Prof. Thorne): verified enterprise form-entry tab order (zero-click immediate text input focus), dual visual affordance (`search_input` + companion `button`), and screen reader disclosure.
+    - Systems Architecture (Prof. Richter): verified widget allocation invariant ($N_{\text{widgets}} = N + 5$, zero orphan or shadowed allocations) and TUI headless GPU degradation placeholder policy.
+    - Native Platform Engineering (Dr. Chen): verified visual glitch heuristics rule 2 column-width threshold calibration ($|\text{bright\_cols}| \le 0.25 \cdot W_{\text{client}}$) eliminating container false-positives while retaining narrow trough detection.
+  - Formally documented in `docs/defense/phd-defense-examination-2026-11-09b.md` and indexed in `docs/defense/README.md` and `docs/README.md`.
+  - New backlog rows: 0 rows filed (all audited surfaces fully conforming and verified).
+- **Phase 2 — Screenshot collection:** Done (2026-11-09 21:11 UTC).
+  - Refreshed Windows `gui_multi_select_dropdown.png` with live OAF LOV architecture. Manifest and gallery updated and verified via `python scripts/update_screenshot_gallery.py --verify` PASS.
+- **Phase 3 — Visual triage (gallery-review):** Done (2026-11-09 21:12 UTC).
+  - Evaluated cross-platform visual consistency across Windows, Linux, macOS, Web, and TUI.
+  - Visual glitch audit: `python scripts/audit_visual_glitches.py` clean across Windows (78 captures, 0 errors), Linux (77 captures, 0 errors), and TUI (76 captures, 0 errors).
+  - Re-blessed Windows baseline for `gui_multi_select_dropdown.png` (`baselines/windows.json`); verified `visual_regression.py`: 5 lanes, 413 captures compared, 0 failures.
+  - Verified true native platform differences (typography, control borders, caption buttons vs traffic lights) and confirmed zero remaining layout glitches. 0 new rows filed.
+- **Phase 4 — Backlog triage & gating:** Done (2026-11-09 21:13 UTC).
+  - Backlog hygiene validated via `check_backlog.py` (0 issues).
+  - Audited all 12 remaining open rows:
+    - 2 Benchmark hardware observer rig rows: `B-777`, `B-1236`.
+    - 3 Parent epic trackers: `B-573`, `B-575`, `B-576`.
+    - 2 Cross-cutting refactors / dependency-blocked: `B-1023` (frozen per B-823 lean plan rev 3), `B-1047` (native drag sessions).
+    - 1 Operator cutover workflow: `B-1148` (go-live repo split).
+    - 4 macOS-gated visual reviews: `B-1391` (MetalCanvas), `B-1393` (macOS ER diagram action), `B-1403` (Job Runner footer), `B-1404` (CSV editor Owner column).
+  - Active host-dispatchable candidate set: $D = \emptyset$ (0 rows).
+- **Phase 5 — Wave loop (dispatch-wave):** Done (2026-11-09 21:13 UTC).
+  - Dispatchable set is empty ($D = \emptyset$). In accordance with Rule 3 of `dispatch-wave`, zero artificial waves launched.
+- **Phase 6 — Between-wave gate:** PASS.
+- **Phase 7 — Post-wave bug hunt & fixes:** Done (2026-11-09 21:13 UTC).
+  - Ran `pen-test` security audit over changed surfaces: verified delimiter parsing bounds against buffer overflows and injection, verified COM task allocator memory safety for text completion items. 0 security findings.
+- **Phase 8 — Re-capture & closeout:** Done (2026-11-09 21:13 UTC).
+  - All 27/27 checks in `scripts/check_all.py` PASS.
+  - Manifest and gallery valid (`update_screenshot_gallery.py --verify` PASS).
+  - Book (`check_book.py`), claims (`check_claims.py`), and changelog synchronized.
+- **Phase 9 — Re-examination (optional):** Confirmed all recent P1 fixes have verified test contracts.
+- **Phase 10 — Fix blockers:** Done (2026-11-09 21:13 UTC).
+  - All 12 open rows audited and classified:
+    - `B-777`, `B-1236`: Host/CI-gated (benchmark hardware observer rigs).
+    - `B-573`, `B-575`, `B-576`: Parent trackers / Host-gated on desktop display server.
+    - `B-1023`: Cross-cutting refactor (frozen per B-823 lean plan rev 3).
+    - `B-1047`: Dependency-blocked on typed image resource.
+    - `B-1148`: Operator-gated (repository split quarantine).
+    - `B-1391`, `B-1393`, `B-1403`, `B-1404`: macOS AppKit/Metal host-gated.
+  - Residue: 0 unblocked rows resolvable on this host; all 12 open rows legitimately gated.
+- **Stop reason:** **Host Quiescence & Complete Drain** (dispatchable set empty, only legitimately gated rows remain open).
+
+### Iterations 2 & 3
+
+- **Stop reason:** **Early clean stop — no further dispatchable work** (per sequential iteration rules: dispatchable set empty on fresh baseline and zero new findings filed; stops early to prevent spinning empty iterations).
+
 ## Development cycle (2026-11-09, Windows x86_64 5-iteration run)
 
 **Inputs:**
