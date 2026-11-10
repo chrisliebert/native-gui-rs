@@ -23,8 +23,8 @@ fn toggle_button_is_never_squeezed_below_its_label() {
     let container = ui.create(WidgetKind::Container, None).unwrap();
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .unwrap();
-    ui.set_container_padding(container, 16).unwrap();
-    ui.set_container_gap(container, 12).unwrap();
+    ui.set_container_padding(container, 12).unwrap();
+    ui.set_container_gap(container, 8).unwrap();
     let title = ui
         .create(WidgetKind::Label, Some("Select Programming Languages:"))
         .unwrap();
