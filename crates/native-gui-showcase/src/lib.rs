@@ -133,6 +133,11 @@ pub const WIDGET_EXAMPLES: &[&str] = &[
     "gui_widget_window",
 ];
 
+/// Entries in `docs/screenshots/manifest.json`, the catalog the desktop
+/// Example Browser reads (it lists every entry except itself). Held to the
+/// manifest by `apps/native-gui-examples/tests/showcase_sqlite_scene_parity.rs`.
+pub const CATALOG_EXAMPLES: usize = 76;
+
 /// Every gallery id [`build_scene`] can mount.
 ///
 /// Keep this additive: follow-up batches append ids here as their builders
@@ -474,6 +479,34 @@ pub fn frame<B: Backend>(
     Ok((window_id, root))
 }
 
+/// One top-level menu of a scene's menu bar: its title and its items as
+/// `(label, shortcut)`.
+pub type MenuSpec<'a> = (&'a str, &'a [(&'a str, Option<&'a str>)]);
+
+/// Attaches a menu bar with the desktop example's top-level menus to
+/// `window`.
+///
+/// The shared scenes are still captures, so most pass only the desktop
+/// example's top-level titles (including any `&` mnemonic) with no items:
+/// neither shared lane opens a menu in a frame, and the TUI lane prints the
+/// bar's titles. Before this helper the shared scenes attached no menu at
+/// all, so every TUI capture of an app with a desktop menu bar lost it (r6b
+/// review).
+pub fn menu_bar<B: Backend>(
+    ui: &mut Ui<B>,
+    window: WidgetId,
+    menus: &[MenuSpec<'_>],
+) -> GuiResult<()> {
+    let bar = ui.create_menu()?;
+    for (title, items) in menus {
+        let menu = ui.add_submenu(bar, title)?;
+        for (label, shortcut) in *items {
+            ui.add_menu_item_with_shortcut(menu, label, *shortcut)?;
+        }
+    }
+    ui.attach_menu_to_window(window, bar)
+}
+
 /// Creates `kind` under `parent` with optional text.
 pub fn child<B: Backend>(
     ui: &mut Ui<B>,
@@ -620,6 +653,7 @@ fn scene_batch_renamer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// `gui_calculator` — the dark scientific keypad.
 fn scene_calculator<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, TITLE_CALCULATOR, Some((318, 322)))?;
+    menu_bar(ui, window, &[("View", &[]), ("Edit", &[]), ("Help", &[])])?;
     ui.set_theme_mode(ThemeMode::Dark)?;
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 8)?;
@@ -949,6 +983,11 @@ fn image_widget<B: Backend>(
 /// `gui_csv_editor` — the sales-pipeline workbench.
 fn scene_csv_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, title_for("gui_csv_editor").unwrap(), Some((1040, 720)))?;
+    menu_bar(
+        ui,
+        window,
+        &[("&File", &[]), ("&Edit", &[]), ("&View", &[])],
+    )?;
     ui.set_container_padding(root, 12)?;
     ui.set_container_gap(root, 8)?;
     let top = row(ui, root)?;
@@ -1136,6 +1175,17 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_drawing_board").unwrap(),
         Some((1120, 780)),
     )?;
+    menu_bar(
+        ui,
+        window,
+        &[
+            ("File", &[]),
+            ("Edit", &[]),
+            ("Tools", &[]),
+            ("Image", &[]),
+            ("Help", &[]),
+        ],
+    )?;
     ui.set_flex_grow(root, 1.0)?;
     let toolbar = row(ui, root)?;
     ui.set_container_gap(toolbar, 4)?;
@@ -1292,14 +1342,22 @@ fn scene_example_browser<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_size(title, 720, 34)?;
     ui.set_theme_override(title, ThemeOverride::FontSize(24.0))?;
-    let subtitle = child(
-        ui,
-        titles,
-        WidgetKind::Label,
-        Some("74 examples   ·   one shared Rust API   ·   native Win32 · GTK4 · Cocoa controls"),
+    let subtitle = child(ui, titles, WidgetKind::Label, None)?;
+    // The desktop browser lists every catalog example except itself.
+    ui.set_text(
+        subtitle,
+        &format!(
+            "{} examples   ·   one shared Rust API   ·   native Win32 · GTK4 · Cocoa controls",
+            CATALOG_EXAMPLES - 1
+        ),
     )?;
     ui.set_size(subtitle, 720, 24)?;
-    let badge = child(ui, header, WidgetKind::Label, Some("  Web · WASM DOM  "))?;
+    // Name the lane that is actually rendering (r7: the TUI capture said Web).
+    let badge_text = match ui.backend().backend_name() {
+        "tui" => "  TUI · Cell Grid  ",
+        _ => "  Web · WASM DOM  ",
+    };
+    let badge = child(ui, header, WidgetKind::Label, Some(badge_text))?;
     ui.set_size(badge, 170, 34)?;
     ui.set_background_color(badge, Color::rgb(247, 120, 48))?;
 
@@ -1583,6 +1641,7 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// `gui_job_runner` — the build dashboard with six pending demo jobs.
 fn scene_job_runner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, title_for("gui_job_runner").unwrap(), Some((1040, 680)))?;
+    menu_bar(ui, window, &[("File", &[]), ("Run", &[]), ("Help", &[])])?;
     ui.set_container_padding(root, 12)?;
     ui.set_container_gap(root, 8)?;
     ui.set_flex_grow(root, 1.0)?;
@@ -1755,6 +1814,18 @@ fn scene_markdown_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_markdown_editor").unwrap(),
         Some((960, 640)),
     )?;
+    menu_bar(
+        ui,
+        window,
+        &[
+            ("File", &[]),
+            ("Edit", &[]),
+            ("Format", &[]),
+            ("Insert", &[]),
+            ("View", &[]),
+            ("Help", &[]),
+        ],
+    )?;
     let toolbar = row(ui, root)?;
     ui.set_min_size(toolbar, 0, 34)?;
     for label in [
@@ -1805,6 +1876,11 @@ fn scene_photo_gallery<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         title_for("gui_photo_gallery").unwrap(),
         Some((1100, 740)),
+    )?;
+    menu_bar(
+        ui,
+        window,
+        &[("File", &[]), ("View", &[]), ("Go", &[]), ("Help", &[])],
     )?;
     ui.set_container_padding(root, 10)?;
     ui.set_container_gap(root, 8)?;
@@ -1997,6 +2073,17 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_sqlite_explorer").unwrap(),
         Some((1024, 700)),
     )?;
+    menu_bar(
+        ui,
+        window,
+        &[
+            ("File", &[]),
+            ("View", &[]),
+            ("Query", &[]),
+            ("Navigate", &[]),
+            ("Help", &[]),
+        ],
+    )?;
     ui.set_flex_grow(root, 1.0)?;
     let toolbar = row(ui, root)?;
     ui.set_container_gap(toolbar, 6)?;
@@ -2016,7 +2103,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         header,
         WidgetKind::Label,
-        Some("DB: 'eCommerce Sample DB' (4 tables, 46 total rows)"),
+        Some("DB: 'Northwind Outfitters (sample)' (6 tables, 168 total rows)"),
     )?;
     let split = row(ui, root)?;
     ui.set_flex_grow(split, 1.0)?;
@@ -2033,9 +2120,11 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         tables,
         &[
             "users".to_owned(),
+            "categories".to_owned(),
             "products".to_owned(),
             "orders".to_owned(),
             "order_items".to_owned(),
+            "[tricky identifiers & logs]".to_owned(),
         ],
     )?;
     ui.set_position(tables, 0, 24)?;
@@ -2053,7 +2142,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         left,
         WidgetKind::TextArea,
-        Some("CREATE TABLE users (\n  id INTEGER PRIMARY KEY,\n  username TEXT NOT NULL,\n  email TEXT,\n  role TEXT DEFAULT 'customer',\n  avatar BLOB,\n  created_at TEXT\n);"),
+        Some("Table: users\nColumns (6):\n  [0] id : INTEGER (PRIMARY KEY, NOT NULL)\n  [1] username : TEXT (NOT NULL)\n  [2] email : TEXT\n  [3] role : TEXT (customer)\n  [4] avatar : BLOB\n  [5] created_at : TEXT\nReferenced By:\n  orders.user_id -> id\nRow count: 24"),
     )?;
     let _ = ui.set_monospace(schema, true);
     ui.set_position(schema, 0, 204)?;
@@ -2102,7 +2191,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         page_bar,
         WidgetKind::Label,
-        Some("Page 1 of 1 (5 rows)"),
+        Some("Page 1 of 3 (24 rows)"),
     )?;
     for (label, width) in [("Next >", 70), (">>", 40), ("Size: 10", 85)] {
         let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
@@ -2111,47 +2200,90 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let grid = child(ui, right, WidgetKind::DataGrid, None)?;
     ui.set_min_size(grid, 640, 300)?;
     ui.set_flex_grow(grid, 1.0)?;
+    // First result page of the desktop showcase database (Northwind
+    // Outfitters, `examples/common/showcase_sqlite.rs`); the examples test
+    // `showcase_sqlite_scene_parity` holds these literals to that dataset.
     let rows: Vec<Vec<String>> = [
         ["id", "username", "email", "role", "avatar", "created_at"],
         [
             "1",
-            "alice_wonderland",
-            "alice@example.com",
+            "Alice Johnson",
+            "alice.johnson@example.com",
             "admin",
-            "BLOB(4)",
-            "2026-01-10 09:30:00",
+            "X'89504E4701'",
+            "2026-01-01 08:00:00",
         ],
         [
             "2",
-            "bob_builder",
-            "bob@construction.org",
+            "Bob Martinez",
+            "bob.martinez@example.com",
             "member",
             "NULL",
-            "2026-01-12 11:15:00",
+            "2026-01-04 09:07:00",
         ],
         [
             "3",
-            "田中太郎 (Tanaka)",
-            "tanaka@tokyo.jp",
+            "田中 太郎",
+            "taro.tanaka@example.jp",
             "member",
-            "BLOB(3)",
-            "2026-01-15 14:00:00",
+            "NULL",
+            "2026-01-07 10:14:00",
         ],
         [
             "4",
-            "Marie Curie ⚛️",
+            "Marie Curie",
             "NULL",
             "vip",
-            "NULL",
-            "2026-02-01 08:00:00",
+            "X'89504E4704'",
+            "2026-01-10 11:21:00",
         ],
         [
             "5",
             "José García",
-            "jose@empresa.es",
+            "jose.garcia@example.es",
             "member",
-            "BLOB(4)",
-            "2026-02-14 16:45:00",
+            "NULL",
+            "2026-01-13 12:28:00",
+        ],
+        [
+            "6",
+            "Priya Natarajan",
+            "priya.n@example.in",
+            "vip",
+            "NULL",
+            "2026-01-16 13:35:00",
+        ],
+        [
+            "7",
+            "Liam O'Connor",
+            "liam.oconnor@example.ie",
+            "member",
+            "X'89504E4707'",
+            "2026-01-19 14:42:00",
+        ],
+        [
+            "8",
+            "Sofia Rossi",
+            "sofia.rossi@example.it",
+            "member",
+            "NULL",
+            "2026-01-22 15:49:00",
+        ],
+        [
+            "9",
+            "Chen Wei",
+            "chen.wei@example.cn",
+            "support",
+            "NULL",
+            "2026-02-25 16:56:00",
+        ],
+        [
+            "10",
+            "Fatima Al-Sayed",
+            "fatima.alsayed@example.ae",
+            "member",
+            "X'89504E470A'",
+            "2026-02-28 17:03:00",
         ],
     ]
     .iter()
@@ -2166,7 +2298,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         right,
         WidgetKind::Label,
-        Some("Ready · Read-only database browser · 5 rows returned"),
+        Some("24 rows returned · Read-only active"),
     )?;
     Ok(window)
 }
@@ -2174,6 +2306,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// `gui_text_editor` — the README excerpt with the toolbar and status line.
 fn scene_text_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, title_for("gui_text_editor").unwrap(), Some((600, 480)))?;
+    menu_bar(ui, window, &[("File", &[]), ("Edit", &[])])?;
     ui.set_background_color(root, Color::rgb(240, 240, 240))?;
     let toolbar_row = row(ui, root)?;
     ui.set_container_padding(toolbar_row, 8)?;
@@ -2209,6 +2342,7 @@ It provides one shared desktop widget API backed by each platform's native contr
 /// `gui_todo_board` — the seeded kanban board.
 fn scene_todo_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, title_for("gui_todo_board").unwrap(), Some((980, 640)))?;
+    menu_bar(ui, window, &[("File", &[])])?;
     ui.set_theme_mode(ThemeMode::Dark)?;
     ui.set_container_padding(root, 20)?;
     ui.set_container_gap(root, 12)?;
@@ -2766,6 +2900,7 @@ fn scene_calendar_planner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_calendar_planner").unwrap(),
         Some((640, 460)),
     )?;
+    menu_bar(ui, window, &[("File", &[]), ("Edit", &[]), ("Help", &[])])?;
     let date = child(ui, root, WidgetKind::DatePicker, None)?;
     ui.set_position(date, 20, 20)?;
     ui.set_min_size(date, 160, 28)?;
@@ -3110,6 +3245,20 @@ fn scene_keyboard<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// `gui_menu_example` — the menu structure and last-activation line.
 fn scene_menu_example<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, title_for("gui_menu_example").unwrap(), Some((540, 270)))?;
+    menu_bar(
+        ui,
+        window,
+        &[
+            (
+                "Help",
+                &[
+                    ("About", Some("Ctrl+A")),
+                    ("Help Topics", Some("Ctrl+Shift+H")),
+                ],
+            ),
+            ("File", &[("Quit", Some("Ctrl+Q"))]),
+        ],
+    )?;
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 6)?;
     let area = child(
@@ -3188,6 +3337,7 @@ fn scene_multi_state_tabs<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 /// `gui_spreadsheet` — the sample invoice sheet from `spreadsheet_core`.
 fn scene_spreadsheet<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(ui, title_for("gui_spreadsheet").unwrap(), Some((720, 420)))?;
+    menu_bar(ui, window, &[("File", &[]), ("Edit", &[]), ("Help", &[])])?;
     ui.set_container_padding(root, 16)?;
     ui.set_container_gap(root, 10)?;
     let toolbar = row(ui, root)?;
@@ -4052,10 +4202,7 @@ fn scene_text_input<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     } else {
         "ready     completion popup unavailable on this backend; the field stays usable"
     };
-    let log = ui.create(
-        WidgetKind::TextArea,
-        Some(log_msg),
-    )?;
+    let log = ui.create(WidgetKind::TextArea, Some(log_msg))?;
     attach(ui, root, log)?;
     ui.set_min_size(log, 480, 260)?;
     ui.set_flex_grow(log, 1.0)?;
@@ -4352,15 +4499,26 @@ mod tests {
     fn container_directions_scene_has_contract_size_and_padding() {
         let (ui, scene) = build("gui_widget_container_directions");
         assert_eq!(scene.title, "Container directions example");
-        let window_spec = ui.backend().created.get(&scene.window).expect("window spec");
-        assert_eq!(window_spec.size, Some((620, 360)), "window must have contract size 620x360");
+        let window_spec = ui
+            .backend()
+            .created
+            .get(&scene.window)
+            .expect("window spec");
+        assert_eq!(
+            window_spec.size,
+            Some((620, 360)),
+            "window must have contract size 620x360"
+        );
         let root_container = ui
             .backend()
             .created
             .values()
             .find(|spec| spec.kind == WidgetKind::Container && spec.container_padding == Some(16))
             .expect("root container with padding 16");
-        assert_eq!(root_container.container_direction, Some(ContainerDirection::Horizontal));
+        assert_eq!(
+            root_container.container_direction,
+            Some(ContainerDirection::Horizontal)
+        );
     }
 
     #[test]
