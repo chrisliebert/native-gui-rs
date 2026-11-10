@@ -451,13 +451,13 @@ impl Database {
         });
         let fk_total = self.total_foreign_keys();
         prims.push(CanvasPrimitive::Text {
-            pos: (ER_GUTTER, 22),
+            pos: (ER_GUTTER, ER_TITLE_TOP),
             text: "ER Diagram".to_string(),
             color: ER_TITLE,
             size: 16,
         });
         prims.push(CanvasPrimitive::Text {
-            pos: (ER_GUTTER, 38),
+            pos: (ER_GUTTER, ER_SUBTITLE_TOP),
             text: format!(
                 "{} · {} tables · {} relationships",
                 self.name,
@@ -677,11 +677,16 @@ const ER_HEADER_FONT: u8 = 11;
 const ER_COLUMN_FONT: u8 = 10;
 const ER_TYPE_FONT: u8 = 9;
 const ER_BADGE_FONT: u8 = 8;
-/// Text offsets inside a header / row band. Lanes disagree on whether a text
-/// position is the baseline (GTK, Web) or the top-left (Win32, Cocoa); these
-/// offsets keep the glyphs inside the band under either convention.
-const ER_TEXT_INSET_HEADER: i32 = 9;
-const ER_TEXT_INSET_ROW: i32 = 8;
+/// Top of the text inside a header / row band. A canvas text position is
+/// the top-left of the text box on every backend (GTK and Web used to treat
+/// it as the baseline, which put the r6b Linux card titles at the top edge
+/// of their header bars), so these centre the glyphs in the band.
+const ER_TEXT_INSET_HEADER: i32 = 6;
+const ER_TEXT_INSET_ROW: i32 = 4;
+/// Top of the diagram title and its subtitle line. The title is 16 px tall,
+/// so the subtitle starts below its descenders (r6b Windows: they touched).
+const ER_TITLE_TOP: i32 = 10;
+const ER_SUBTITLE_TOP: i32 = 32;
 /// Spacing between parallel connectors that share a gutter.
 const ER_LANE_STEP: i32 = 6;
 
