@@ -1318,6 +1318,9 @@ pub struct JobRunnerMenuIds {
     pub mi_about: MenuItemId,
 }
 
+/// Minimum status-bar width that fits every job summary line (B-1403).
+const STATUS_MIN_WIDTH: i32 = 420;
+
 /// Widget IDs for the job runner view.
 #[derive(Debug, Clone, Copy)]
 pub struct JobRunnerWidgetIds {
@@ -1530,7 +1533,11 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     // Bottom Status Bar
     let status_label = ui.create(WidgetKind::Label, Some("Ready."))?;
     ui.attach(root, status_label)?;
-    ui.set_min_size(status_label, 0, 22)?;
+    // Wide enough for the longest summary ("Running N active jobs (N
+    // pending)..." / "Completed: N succeeded, N failed."): a lane that sizes
+    // the label from its first text ("Ready.") truncated the completed
+    // summary to "Completed: 2 succeeded, 1" (B-1403).
+    ui.set_min_size(status_label, STATUS_MIN_WIDTH, 22)?;
 
     let menu_bar = ui.create_menu()?;
     let file = ui.add_submenu(menu_bar, "File")?;

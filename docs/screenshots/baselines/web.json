@@ -346,9 +346,9 @@
     },
     "widgets/gui_widget_data_grid.png": {
       "height": 320,
-      "mean_gray": 248.7,
-      "phash": "33cd37cd274c2271",
-      "sha256": "69d376f08cad3f3ed285caaa58c72cd6f0096f6b9c470c31f44aedf97eda24e8",
+      "mean_gray": 246.4,
+      "phash": "b7cd3b0c270c8675",
+      "sha256": "9d4791be2c6b99d819880b192c335208873a80b0b092fd8e3efe637ea7d65abb",
       "width": 640
     },
     "widgets/gui_widget_data_list.png": {
@@ -520,7 +520,7 @@
       "width": 420
     }
   },
-  "generated": "2026-11-08T03:52:58Z",
+  "generated": "2026-11-10T00:01:55Z",
   "generator": "scripts/visual_regression.py",
   "lane": "web",
   "schema": "native-gui-visual-baselines/1",

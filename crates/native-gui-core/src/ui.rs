@@ -1672,9 +1672,11 @@ impl<B: Backend> Ui<B> {
         // SplitPane panes fill the pane on the cross axis like a Container's
         // children (dogfooding: a padded Container in a SplitPane kept
         // its padding-only height instead of stretching).
+        // Tabs pages fill the Tabs height the same way (B-1406); see
+        // `style_tab_page` for their width.
         if matches!(
             kind,
-            WidgetKind::Container | WidgetKind::Window | WidgetKind::SplitPane
+            WidgetKind::Container | WidgetKind::Window | WidgetKind::SplitPane | WidgetKind::Tabs
         ) {
             owned_style.align_items = Some(crate::layout::AlignItems::Stretch);
         }
@@ -5331,9 +5333,50 @@ impl<B: Backend> Ui<B> {
         ) {
             let _ = self.layout_tree.attach_child(parent_node, child_node);
         }
+        if self.widgets.get(&parent).map(|spec| spec.kind) == Some(WidgetKind::Tabs) {
+            self.style_tab_page(child);
+        }
         // The new parent's direction can wake an auto axis of the child's
         // leaves (PERF-006).
         self.invalidate_layout(child);
+    }
+
+    /// Lays a `Tabs` page out at the full width of its `Tabs` (B-1406).
+    ///
+    /// Only one page is visible at a time, but the shared layout tree keeps
+    /// every page as a flex child of the `Tabs` row. With the default style
+    /// the pages split the width between them and shrank to fit, and lanes
+    /// that draw page content from the computed geometry (TUI, and the
+    /// children of Win32's natively sized pages) squeezed every control onto
+    /// the first few rows: overprinted checkboxes in the Preferences General
+    /// tab. Each page now takes the whole box (`100%` on both axes, no
+    /// shrink), so its children keep their natural heights; pages
+    /// after the first sit beyond the visible area in the shared tree, which
+    /// no lane uses for the page box itself, since every lane places the
+    /// selected page in its own tab body.
+    fn style_tab_page(&mut self, page: WidgetId) {
+        let Some(&node) = self.layout_nodes.get(&page) else {
+            return;
+        };
+        let Ok(mut style) = self.layout_tree.style(node).cloned() else {
+            return;
+        };
+        let mut changed = false;
+        if style.size.width == crate::layout::Dimension::Auto {
+            style.size.width = crate::layout::Dimension::percent(1.0);
+            changed = true;
+        }
+        if style.size.height == crate::layout::Dimension::Auto {
+            style.size.height = crate::layout::Dimension::percent(1.0);
+            changed = true;
+        }
+        if style.flex_shrink != 0.0 {
+            style.flex_shrink = 0.0;
+            changed = true;
+        }
+        if changed {
+            let _ = self.layout_tree.set_style(node, style);
+        }
     }
 
     /// Reparents an existing child to a new parent.
@@ -12790,6 +12833,85 @@ mod tests {
             "following widget y offset must remain >= tabs minimum height with empty pages, got {}",
             following_y_pages
         );
+    }
+
+    /// B-1406: every `Tabs` page gets the whole `Tabs` box, so a page's
+    /// vertical stack keeps each control on its own row instead of the pages
+    /// splitting the width and shrinking their children to the strip height
+    /// (the TUI / Win32 Preferences "Restore last session" and "Check for
+    /// updates" overprint).
+    #[test]
+    fn tabs_pages_fill_the_tabs_box_and_keep_their_rows_apart() {
+        for with_min in [true, false] {
+            let mut ui = Ui::new(MockBackend::with_natural_sizes());
+            let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+            let root = ui.create(WidgetKind::Container, None).expect("root");
+            ui.set_container_direction(root, ContainerDirection::Vertical)
+                .expect("vertical");
+            ui.attach(window, root).expect("attach root");
+            let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+            ui.attach(root, tabs).expect("attach tabs");
+            if with_min {
+                ui.set_min_size(tabs, 600, 300).expect("tabs min");
+            }
+            let mut pages = Vec::new();
+            let mut rows = Vec::new();
+            for _ in 0..3 {
+                let page = ui.create(WidgetKind::Container, None).expect("page");
+                ui.set_container_direction(page, ContainerDirection::Vertical)
+                    .expect("page vertical");
+                ui.set_container_gap(page, 10).expect("page gap");
+                ui.attach(tabs, page).expect("attach page");
+                for text in ["Restore last session", "Check for updates", "Theme"] {
+                    let check = ui
+                        .create(WidgetKind::Checkbox, Some(text))
+                        .expect("checkbox");
+                    ui.attach(page, check).expect("attach checkbox");
+                    rows.push((page, check));
+                }
+                pages.push(page);
+            }
+            ui.compute_layout(window, 640.0, 480.0).expect("layout");
+            let (tabs_w, tabs_h) = ui
+                .widget(tabs)
+                .and_then(|spec| spec.size)
+                .expect("tabs size");
+            let first = ui
+                .widget(pages[0])
+                .and_then(|spec| spec.size)
+                .expect("page size");
+            for &page in &pages {
+                let (w, h) = ui
+                    .widget(page)
+                    .and_then(|spec| spec.size)
+                    .expect("page size");
+                assert_eq!(
+                    (w, h),
+                    first,
+                    "every page gets the same box (min={with_min})"
+                );
+                assert_eq!(h, tabs_h, "page fills the Tabs height (min={with_min})");
+                // Pages never split the Tabs width between them.
+                assert!(
+                    w * 2 > tabs_w && w <= tabs_w,
+                    "page width {w} vs Tabs {tabs_w} (min={with_min})"
+                );
+            }
+            for page in pages {
+                let mut bottom = 0;
+                for &(_, check) in rows.iter().filter(|(owner, _)| *owner == page) {
+                    let spec = ui.widget(check).expect("checkbox spec");
+                    let (_, y) = spec.position.expect("checkbox position");
+                    let (_, h) = spec.size.expect("checkbox size");
+                    assert!(h >= 24, "checkbox keeps its natural height, got {h}");
+                    assert!(
+                        y >= bottom,
+                        "checkbox rows overlap: y={y} < previous bottom {bottom}"
+                    );
+                    bottom = y + h;
+                }
+            }
+        }
     }
 
     #[derive(Debug, Default)]

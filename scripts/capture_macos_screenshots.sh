@@ -714,6 +714,9 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   )
   if [[ "${example}" == "gui_gpu_paint" ]]; then
     autoclose_env+=("NATIVE_GUI_SCREENSHOT_MODE=1")
+  elif [[ "${example}" == "gui_multi_select_dropdown" ]]; then
+    # B-1398: capture the open option list on every lane.
+    autoclose_env+=("NATIVE_GUI_DROPDOWN_OPEN=1")
   fi
 
   echo "[build] cargo build --features ${FEATURE} --example ${example}"

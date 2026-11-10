@@ -734,6 +734,12 @@ foreach ($ex in $TargetExamples) {
         $envRestore['NATIVE_GUI_SCREENSHOT_MODE'] = $env:NATIVE_GUI_SCREENSHOT_MODE
         $env:NATIVE_GUI_SCREENSHOT_MODE = '1'
     }
+    elseif ($ex -eq 'gui_multi_select_dropdown') {
+        # B-1398: the example starts collapsed; picture the open option list
+        # (Rust/Python checked) on every lane.
+        $envRestore['NATIVE_GUI_DROPDOWN_OPEN'] = $env:NATIVE_GUI_DROPDOWN_OPEN
+        $env:NATIVE_GUI_DROPDOWN_OPEN = '1'
+    }
 
     $steps = @('')
     if ($Showcase) {

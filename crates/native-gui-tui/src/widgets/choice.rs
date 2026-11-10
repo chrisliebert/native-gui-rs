@@ -14,18 +14,8 @@ pub(crate) fn draw_checkbox(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, re
     let checked = spec.checked.unwrap_or(false);
     let mark = if checked { "[x]" } else { "[ ]" };
     let text = spec.text.as_deref().unwrap_or("");
-    let line = if text.is_empty() {
-        mark.to_owned()
-    } else {
-        format!("{mark} {text}")
-    };
-    painter.put_line(
-        rect,
-        middle_row(rect),
-        &fit(&line, rect.width),
-        style,
-        LabelAlignment::Left,
-    );
+    let line = mark_and_text(mark, text, rect.width);
+    painter.put_line(rect, middle_row(rect), &line, style, LabelAlignment::Left);
 }
 
 /// Draws a `RadioButton` as `(o) label`.
@@ -37,18 +27,8 @@ pub(crate) fn draw_radio_button(painter: &mut Painter<'_, '_>, spec: &WidgetSpec
     let checked = spec.checked.unwrap_or(false);
     let mark = if checked { "(o)" } else { "( )" };
     let text = spec.text.as_deref().unwrap_or("");
-    let line = if text.is_empty() {
-        mark.to_owned()
-    } else {
-        format!("{mark} {text}")
-    };
-    painter.put_line(
-        rect,
-        middle_row(rect),
-        &fit(&line, rect.width),
-        style,
-        LabelAlignment::Left,
-    );
+    let line = mark_and_text(mark, text, rect.width);
+    painter.put_line(rect, middle_row(rect), &line, style, LabelAlignment::Left);
 }
 
 /// Draws a `ComboBox` as `[selected v]`.
@@ -145,6 +125,18 @@ pub(crate) fn draw_tabs(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: 
             painter.put_line(inner, 0, "(empty tab)", muted, LabelAlignment::Left);
         }
     }
+}
+
+/// `mark label` fitted to `width` cells. The state mark is never truncated:
+/// a cell too narrow for the label keeps the bare `[x]` / `(o)` instead of
+/// an ellipsized `[..` that hides whether the control is checked (B-1406;
+/// the shared showcase pairs a 22 px checkbox with its own text label).
+fn mark_and_text(mark: &str, text: &str, width: usize) -> String {
+    let mark_width = mark.chars().count();
+    if text.is_empty() || width <= mark_width + 1 {
+        return fit(mark, width);
+    }
+    fit(&format!("{mark} {text}"), width)
 }
 
 /// Vertical center row for a one-line control.

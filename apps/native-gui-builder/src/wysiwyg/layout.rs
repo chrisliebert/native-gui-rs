@@ -48,6 +48,13 @@ pub struct EditorWidgets {
     pub input: WidgetId,
     pub apply: WidgetId,
     pub toggle: WidgetId,
+    /// Controls hosted inside `toggle` when it is a horizontal action row
+    /// (for example the Toggle Checked button and the colour picker). Backends
+    /// do not measure containers, so the row height is taken from these
+    /// children; otherwise a native control taller than [`ACTION_HEIGHT`]
+    /// (GTK buttons are ~34 px) overflows the fixed row into the status bar
+    /// (B-1395). Empty when `toggle` is a single leaf control.
+    pub toggle_row: [Option<WidgetId>; 2],
     pub status: WidgetId,
 }
 
@@ -92,11 +99,18 @@ pub fn apply_editor_layout_with_chat<B: Backend>(
     let toolbar_height = natural_height(widgets.toolbar, TOOLBAR_HEIGHT);
     let tabs_height = natural_height(widgets.tabs, TABS_HEIGHT)
         .max(ui.min_tabs_height(widgets.tabs).ceil() as i32);
-    let status_height = STATUS_HEIGHT;
+    // The status label is measured like the other leaves: a fixed 24 px row
+    // clipped the status text on lanes whose label font is taller (B-1395).
+    let status_height = natural_height(widgets.status, STATUS_HEIGHT);
     let inspector_height = natural_height(widgets.inspector, INSPECTOR_HEIGHT);
     let input_height = natural_height(widgets.input, INPUT_HEIGHT);
     let apply_height = natural_height(widgets.apply, ACTION_HEIGHT);
-    let toggle_height = natural_height(widgets.toggle, ACTION_HEIGHT);
+    let toggle_height = widgets
+        .toggle_row
+        .iter()
+        .flatten()
+        .map(|&child| natural_height(child, ACTION_HEIGHT))
+        .fold(natural_height(widgets.toggle, ACTION_HEIGHT), i32::max);
     let split_height = (height
         - toolbar_height
         - tabs_height
@@ -289,7 +303,11 @@ mod tests {
     use native_gui::{backend::mock::MockBackend, WidgetKind};
 
     fn editor() -> (Ui<MockBackend>, EditorWidgets) {
-        let mut ui = Ui::new(MockBackend::default());
+        editor_on(MockBackend::default())
+    }
+
+    fn editor_on(backend: MockBackend) -> (Ui<MockBackend>, EditorWidgets) {
+        let mut ui = Ui::new(backend);
         let window = ui.create(WidgetKind::Window, Some("Designer")).unwrap();
         let column = ui.create(WidgetKind::Container, None).unwrap();
         let toolbar = ui.create(WidgetKind::Toolbar, None).unwrap();
@@ -367,6 +385,7 @@ mod tests {
             input,
             apply,
             toggle,
+            toggle_row: [None, None],
             status,
         };
         (ui, widgets)
@@ -552,5 +571,60 @@ mod tests {
             status_y >= toggle_bottom,
             "status (top {status_y}) overlaps the toggle button (bottom {toggle_bottom})"
         );
+    }
+
+    /// B-1395: the example's bottom row is a horizontal container holding the
+    /// Toggle Checked button and the colour picker. Backends do not measure
+    /// containers, so the row used to be fixed at `ACTION_HEIGHT` (28 px) even
+    /// when its buttons were taller, and the colour picker overflowed into
+    /// the status bar (GTK r5 capture). The row height now comes from its
+    /// children and the status keeps its measured height.
+    #[test]
+    fn action_row_height_comes_from_its_children_and_stays_above_status() {
+        let (mut ui, mut widgets) = editor_on(MockBackend::with_natural_sizes());
+        let row = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .unwrap();
+        let toggle = ui
+            .create(WidgetKind::Button, Some("Toggle Checked"))
+            .unwrap();
+        let picker = ui
+            .create(WidgetKind::Button, Some("Pick background color…"))
+            .unwrap();
+        // The fixture's single-leaf toggle is replaced by the example's row.
+        ui.hide(widgets.toggle).unwrap();
+        ui.attach(widgets.center, row).unwrap();
+        ui.attach(row, toggle).unwrap();
+        ui.attach(row, picker).unwrap();
+        widgets.toggle = row;
+        widgets.toggle_row = [Some(toggle), Some(picker)];
+        let natural_button = MockBackend::mock_natural_size(ui.widget(picker).unwrap())
+            .unwrap()
+            .1;
+        assert!(
+            natural_button > ACTION_HEIGHT,
+            "fixture must be taller than the floor"
+        );
+        for (width, height) in [(960, 600), (1280, 900)] {
+            apply_editor_layout(&mut ui, widgets, width, height).unwrap();
+            let row_spec = ui.widget(row).unwrap();
+            assert!(row_spec.size.unwrap().1 >= natural_button);
+            let split = ui.widget(widgets.split).unwrap();
+            let center = ui.widget(widgets.center).unwrap();
+            let row_bottom = split.position.unwrap().1
+                + center.position.unwrap().1
+                + row_spec.position.unwrap().1
+                + row_spec.size.unwrap().1;
+            let status = ui.widget(widgets.status).unwrap();
+            assert!(
+                status.position.unwrap().1 >= row_bottom,
+                "status overlaps the action row ({row_bottom})"
+            );
+            assert_eq!(
+                status.position.unwrap().1 + status.size.unwrap().1,
+                height,
+                "status ends at the content edge"
+            );
+        }
     }
 }

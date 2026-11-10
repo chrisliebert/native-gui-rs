@@ -892,10 +892,14 @@ mod tests {
     fn data_grid_scene_mounts_rows_and_toolbar() {
         let (ui, _) = build("gui_widget_data_grid");
         let grid = find_kind(&ui, WidgetKind::DataGrid).expect("grid");
-        assert_eq!(
-            ui.widget(grid).map(|spec| spec.data_grid_rows.len()),
-            Some(4)
-        );
+        let rows = ui
+            .widget(grid)
+            .map(|spec| spec.data_grid_rows.clone())
+            .expect("grid rows");
+        // B-1407: a header row plus the desktop example's five tasks.
+        assert_eq!(rows.len(), 6);
+        assert_eq!(rows[0], ["ID", "Task", "Owner", "Status", "Priority"]);
+        assert_eq!(rows[1][2], "Mina");
         assert!(find_kind(&ui, WidgetKind::Toolbar).is_some());
         assert!(find_kind(&ui, WidgetKind::TextInput).is_some());
     }
