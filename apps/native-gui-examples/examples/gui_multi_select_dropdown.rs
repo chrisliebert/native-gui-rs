@@ -82,7 +82,7 @@ fn main() {
 
     ui.attach(window, container).expect("attach container");
     ui.set_layout_root(window).expect("layout root");
-    ui.set_size(window, 400, 320).expect("set window size");
+    ui.set_size(window, 440, 420).expect("set window size");
     ui.show(window).expect("show window");
 
     // Pre-select Rust and Python
@@ -99,12 +99,9 @@ fn main() {
         &format!("Current selection: {}", initial.join(", ")),
     )
     .expect("set initial status");
-    let arrow = if multi_select.is_open { "▲" } else { "▼" };
-    ui.set_text(
-        multi_select.button,
-        &format!("Select options... ({} selected)  {}", initial.len(), arrow),
-    )
-    .expect("set initial button text");
+    multi_select
+        .sync_button_summary(&mut ui, &initial)
+        .expect("set initial button text");
 
     let autoclose = platform_backend::Autoclose::from_env();
     platform_backend::run_until_closed_with(
