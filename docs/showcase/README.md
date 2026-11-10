@@ -14,5 +14,5 @@ has no step. Native lanes replay one step per launch (`NATIVE_GUI_SHOWCASE_STEP=
 
 | App | Actions | Captured (macOS / Linux / Windows) |
 |---|---|---|
-| [SQLite Explorer](gui_sqlite_explorer.md) | 21 | 20 / 0 / 1 |
+| [SQLite Explorer](gui_sqlite_explorer.md) | 21 | 20 / 0 / 2 |
 | [CSV Workbench](gui_csv_editor.md) | 15 | 15 / 0 / 1 |
