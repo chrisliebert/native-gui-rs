@@ -241,9 +241,9 @@
     },
     "widgets/gui_multi_select_dropdown.png": {
       "height": 359,
-      "mean_gray": 240.9,
-      "phash": "9716d2f0f20f0ee1",
-      "sha256": "8a96867d6d54979a65d7284e117fd3d4c7ddccfa26acc8eb2b41b743233ef944",
+      "mean_gray": 240.6,
+      "phash": "531252f8d70f5ce1",
+      "sha256": "b6569e6241f16ac826ce3bd0d95dd054b6f5d5b72917f21153bea65b049e159d",
       "width": 402
     },
     "widgets/gui_multi_state_tabs.png": {
@@ -548,7 +548,7 @@
       "width": 422
     }
   },
-  "generated": "2026-11-10T02:19:39Z",
+  "generated": "2026-11-10T05:11:59Z",
   "generator": "scripts/visual_regression.py",
   "lane": "windows",
   "schema": "native-gui-visual-baselines/1",
