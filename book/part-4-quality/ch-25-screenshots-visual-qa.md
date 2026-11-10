@@ -396,8 +396,7 @@ Each lane has its own capture script because each OS has its own automation real
   (`tui_capture.rs`) and `scripts/capture_tui_screenshots.sh`. The contract fixes an
   80 x 24 cell viewport rasterized at 8 x 16 px per cell to a 640 x 384 px PNG, with
   the real example mounted in bare mode and settle markers tracking completion.
-  74 of the 76 catalog entries are captured in `docs/screenshots/tui/` (with multi-select
-  in development) and verified with a zero-bit threshold baseline under
+  All 76 catalog entries are captured in `docs/screenshots/tui/` and verified with a zero-bit threshold baseline under
   `scripts/update_screenshot_gallery.py --verify`.
 
 Pixels need eyes, and the project has a workflow for human review of capture sets —
