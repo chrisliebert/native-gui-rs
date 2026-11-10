@@ -64,24 +64,10 @@ pub struct SettleReport {
 
 /// Recomputes pending layout at the backend's fixed viewport size.
 ///
-/// [`Ui::compute_layout_if_dirty`] only knows a root's size after one explicit
-/// `compute_layout` call. A fresh headless backend has never resized a window,
-/// so settle adopts the first window as the layout root and lays it out at
-/// `cols*8 x rows*16` before giving up. This keeps the gallery runner from
-/// timing out on a UI that simply never saw a resize.
+/// Ensures root windows are constrained to the TUI viewport bounds (`cols * 8`
+/// by `rows * 16`), reflowing flex/container layouts so controls do not fall
+/// off the terminal grid (B-1408).
 fn flush_layout(ui: &mut Ui<TuiBackend>) {
-    ui.compute_layout_if_dirty();
-    if !ui.has_dirty_layout() {
-        return;
-    }
-
-    let size = {
-        let backend = ui.backend();
-        (
-            backend.cols() as f32 * CELL_WIDTH_PX as f32,
-            backend.rows() as f32 * CELL_HEIGHT_PX as f32,
-        )
-    };
     let mut roots: Vec<WidgetId> = ui.layout_roots().iter().copied().collect();
     if roots.is_empty() {
         let adopted = ui
@@ -94,8 +80,9 @@ fn flush_layout(ui: &mut Ui<TuiBackend>) {
         }
     }
     for root in roots {
-        let _ = ui.compute_layout(root, size.0, size.1);
+        let _ = TuiBackend::constrain_root_layout(ui, root);
     }
+    ui.compute_layout_if_dirty();
 }
 
 fn settle_timeout(stage: &str, budget: &SettleBudget) -> GuiError {

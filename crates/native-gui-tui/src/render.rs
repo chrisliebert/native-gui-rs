@@ -331,10 +331,10 @@ impl<'c, 'a> Painter<'c, 'a> {
             height = height.max(1);
 
             let (row, col) = match child.position {
-                Some((x, y)) => (inner.row + px_to_row(y), inner.col + px_to_col(x)),
+                Some((x, y)) => (area.row + px_to_row(y), area.col + px_to_col(x)),
                 None => (cursor_row, cursor_col),
             };
-            let rect = clamp_rect(Rect::new(row, col, width, height), inner);
+            let rect = clamp_rect(Rect::new(row, col, width, height), area);
             if rect.is_empty() {
                 continue;
             }
@@ -365,8 +365,22 @@ impl<'c, 'a> Painter<'c, 'a> {
                     .map(|tab| tab.chars().count() + 2)
                     .sum::<usize>()
                     .max(8);
-                let (width, height) = self.flow_children_size(spec);
-                (strip.max(width), height.max(1).saturating_add(1))
+                let mut max_child_w = 0usize;
+                let mut max_child_h = 0usize;
+                for child_id in self.children_of(spec.id) {
+                    if self.ctx.hidden.contains(child_id) {
+                        continue;
+                    }
+                    if let Some(child) = self.ctx.widgets.get(child_id) {
+                        let (child_w, child_h) = match child.size {
+                            Some((w, h)) => (px_to_cols(w), px_to_rows(h)),
+                            None => self.natural_size(child),
+                        };
+                        max_child_w = max_child_w.max(child_w);
+                        max_child_h = max_child_h.max(child_h);
+                    }
+                }
+                (strip.max(max_child_w), max_child_h.max(1).saturating_add(2))
             }
             WidgetKind::SplitPane => {
                 let mut width = 0usize;
