@@ -4169,6 +4169,7 @@ fn scene_toolbar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     };
     if let Some(vertical) = vertical {
         attach(ui, column, vertical)?;
+        ui.hide(vertical)?;
     }
     let status = ui.create(
         WidgetKind::Label,
@@ -4347,5 +4348,37 @@ mod tests {
             .find(|spec| spec.kind == WidgetKind::Container && spec.container_padding == Some(16))
             .expect("root container with padding 16");
         assert_eq!(root_container.container_direction, Some(ContainerDirection::Horizontal));
+    }
+
+    #[test]
+    fn toolbar_scene_hides_vertical_toolbar_by_default() {
+        let (ui, scene) = build("gui_widget_toolbar");
+        assert_eq!(scene.title, "Toolbar widget example");
+
+        let toolbars: Vec<_> = ui
+            .backend()
+            .created
+            .values()
+            .filter(|spec| spec.kind == WidgetKind::Toolbar)
+            .collect();
+        assert_eq!(toolbars.len(), 2, "must create main and vertical toolbars");
+
+        let main_toolbar = toolbars
+            .iter()
+            .find(|spec| spec.text.as_deref() == Some("Main"))
+            .expect("main toolbar spec");
+        let vertical_toolbar = toolbars
+            .iter()
+            .find(|spec| spec.text.as_deref() == Some("Vertical"))
+            .expect("vertical toolbar spec");
+
+        assert!(
+            ui.is_visible(main_toolbar.id),
+            "main toolbar should be visible"
+        );
+        assert!(
+            !ui.is_visible(vertical_toolbar.id),
+            "vertical toolbar should be hidden by default"
+        );
     }
 }

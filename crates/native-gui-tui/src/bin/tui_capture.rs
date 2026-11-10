@@ -214,6 +214,12 @@ fn capture_shared_scene(example_id: &str, output: &Path, output_arg: &Path) -> R
     ui.show(scene.window)
         .map_err(|error| format!("shared showcase scene `{example_id}` failed to show: {error}"))?;
 
+    // Clamp or configure the root window layout size to the TUI viewport bounds
+    // (at most cols * CELL_WIDTH_PX width and rows * CELL_HEIGHT_PX height)
+    // so the flex/container layout reflows into the available 80x24 grid (B-1408).
+    TuiBackend::constrain_root_layout(&mut ui, scene.window)
+        .map_err(|error| format!("shared showcase `{example_id}` layout constraint failed: {error}"))?;
+
     // Two deterministic passes: the first materializes geometry-sensitive
     // content, the second produces the settled frame the contract captures.
     ui.compute_layout_if_dirty();
