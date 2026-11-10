@@ -160,11 +160,74 @@ fn main() {
     assert!(btn_text.contains('▼'), "button arrow flips to down when closed: {btn_text}");
     assert!(btn_text.contains("2 selected"), "selection count retained after close: {btn_text}");
 
+    // --- Oracle OAF LOV fast form-entry keyboard tests ---
+    // 1. Fast delimiter entry (comma-completion): typing "Zig," commits "Zig"
+    let text_zig_delim = UiEvent::TextChanged {
+        widget_id: multi_select.search_input,
+        text: "Zig,".to_string(),
+    };
+    let res = multi_select
+        .handle_event(&mut ui, &text_zig_delim)
+        .expect("handle delimiter completion for Zig");
+    assert_eq!(
+        res,
+        Some(vec!["Rust".to_string(), "Go".to_string(), "Zig".to_string()]),
+        "comma delimiter commits Zig into selection"
+    );
+    assert_eq!(
+        ui.widget(multi_select.search_input)
+            .and_then(|w| w.text.as_deref()),
+        Some(""),
+        "search field is cleared after delimiter commit"
+    );
+
+    // 2. Enter submission (TextSubmitted): typing "Type" and pressing Enter commits "TypeScript"
+    let submit_ts = UiEvent::TextSubmitted {
+        widget_id: multi_select.search_input,
+        text: "Type".to_string(),
+    };
+    let res = multi_select
+        .handle_event(&mut ui, &submit_ts)
+        .expect("handle Enter commit for TypeScript");
+    assert_eq!(
+        res,
+        Some(vec![
+            "Rust".to_string(),
+            "TypeScript".to_string(),
+            "Go".to_string(),
+            "Zig".to_string()
+        ]),
+        "Enter submission commits prefix match TypeScript"
+    );
+
+    // 3. Tab-completion suggestion acceptance (SuggestionSelected): commits "C++"
+    let suggest_cpp = UiEvent::SuggestionSelected {
+        widget_id: multi_select.search_input,
+        text: "C++".to_string(),
+    };
+    let res = multi_select
+        .handle_event(&mut ui, &suggest_cpp)
+        .expect("handle SuggestionSelected for C++");
+    assert_eq!(
+        res,
+        Some(vec![
+            "Rust".to_string(),
+            "TypeScript".to_string(),
+            "Go".to_string(),
+            "C++".to_string(),
+            "Zig".to_string()
+        ]),
+        "SuggestionSelected commits C++ into selection"
+    );
+
+    let final_selected = multi_select.selected_items(&ui);
+    assert_eq!(final_selected.len(), 5);
+
     ui.show(window).expect("show window");
     println!(
-        "Mock MultiSelectDropdown OK: created {} widgets, {} selected, open/close toggle and search filter verified",
+        "Mock MultiSelectDropdown OK: created {} widgets, {} selected, open/close toggle, fast delimiter, tab completion, and search filter verified",
         ui.widget_count(),
-        selected.len()
+        final_selected.len()
     );
 }
 

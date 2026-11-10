@@ -2,6 +2,27 @@
 
 ## Maintenance updates
 
+### Linux GTK & TUI Recaptures, OAF LOV Architecture & Baseline Re-blessing (2026-11-09 UTC)
+
+Trigger: Monograph synchronization (`/book-update`) for Linux GTK multi-select open recapture (`B-1398`), Linux SQLite Explorer 1100×760 and hidden recent bar (`B-1399`), Linux File Manager fixed `/tmp/sample-home` fixture (`B-1405`), Linux SQLite ER Diagram canvas capture (`B-1393`), full 76-capture TUI lane refresh (`B-1410`), and Oracle OA Framework LOV keyboard architecture in `MultiSelectDropdown`:
+- **Chapter 25 Screenshots and Visual QA (`book/part-4-quality/ch-25-screenshots-visual-qa.md`):**
+  - Updated screenshot totals to 412 captured images (373 primary example-matrix captures and 39 action-state captures). Documented that both Windows Win32 and Linux GTK4 have live canvas-drawn ER view captures (`er-diagram.png`), with TUI at 100% (76/76) captured coverage.
+- **Appendix G Complete Screenshot Atlas (`book/appendices/ap-g-screenshot-atlas.md`):**
+  - Embedded live Linux GTK4 ER Diagram screenshot in Figure G.83 alongside Windows Win32.
+  - Embedded live TUI screenshots for MetalCanvas (Fig G.61), TextInput (Fig G.71), and VulkanCanvas (Fig G.75).
+- **Composite MultiSelectDropdown LOV Pattern (`multi_select_dropdown_core.rs`):**
+  - Re-architected composite drop-down component following Oracle OA Framework (OAF) LOV patterns: primary `TextInput` directly in form tab order for heads-down typing, companion browse button (`▼`), native completion item integration (`set_text_completion_items`), delimiter tokenization (`,` and `;`), and `TextSubmitted`/`SuggestionSelected` commit handling.
+- **Outline ledger reconciliation (`book/meta/OUTLINE.md`):**
+  - Re-measured page and word counts: 61 content files, 159,864 words, 532.9 pp (`python scripts/check_book.py --pages`).
+- **Files touched:**
+  - `book/part-4-quality/ch-25-screenshots-visual-qa.md`
+  - `book/appendices/ap-g-screenshot-atlas.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+  - `apps/native-gui-examples/examples/common/multi_select_dropdown_core.rs`
+  - `apps/native-gui-examples/examples/mock_multi_select_dropdown.rs`
+- **Verification:** `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --pages` (159,864 words ≈ 532.9 pp), `python scripts/update_book_screenshot_atlas.py --check` (current), `python scripts/check_all.py` (27/27 passed).
+
 ### Win32 Dark Theming, TUI Viewport Clamping & SQLite ER Canvas Capture Synchronization (2026-11-09 UTC)
 
 Trigger: Monograph synchronization (`/book-update`) for Win32 dark theme scrollbar trough fixes and dynamic combo box items (`B-1389`), TUI 80×24 discrete cell-grid layout quantization and tab header natural height calculation (`B-1408`), Windows SQLite Explorer ER diagram canvas capture (`B-1393`), and complete screenshot atlas / count reconciliation:
