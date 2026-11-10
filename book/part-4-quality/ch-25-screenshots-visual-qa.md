@@ -472,13 +472,13 @@ let a stale image speak for current code.
 - Capture is scripted per lane; Linux/GTK is the reference pipeline (Xvfb +
   imagemagick + manifest), Windows and macOS have their own scripts into the same
   schema, and Web adds a headless-Firefox script into `docs/screenshots/web/`.
-- The Web (74/76) and TUI (73/76) lanes provide broad captured coverage (Web 74/76 and TUI 73/76 of
+- The Web (74/76) and TUI (76/76) lanes provide broad captured coverage (Web 74/76 and TUI 76/76 of
   76 catalog entries captured, with in-development placeholder cells withdrawn) alongside
   desktop captures (macOS 73/76, Windows 75/76, Linux 75/76); the CI `screenshot-capture`
   job enforces manifest consistency and baseline thresholds (`B-1200`).
-- Appendix G embeds all 408 captured images: the 370 primary example-matrix captures and
-  38 action-state captures. The live canvas-drawn ER view was captured on Windows (`er-diagram.png`),
-  while macOS and Linux remain pending following the withdrawal of the stale text-mode capture (B-1393).
+- Appendix G embeds all 412 captured images: the 373 primary example-matrix captures and
+  39 action-state captures. The live canvas-drawn ER view was captured on Windows and Linux (`er-diagram.png`),
+  while macOS remains pending following the withdrawal of the stale text-mode capture (B-1393).
   The atlas preserves pending and unsupported cells; its generator
   checks each referenced PNG and can run in `--check` mode for catalog drift.
 - The manifest is the claim list; `verify_screenshot_manifest.sh` enforces example ⇄

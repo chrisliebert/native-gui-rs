@@ -2,9 +2,9 @@
 
 This atlas is generated from the primary and action-state screenshot catalogs: [`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json) and [`docs/screenshots/showcase.json`](../../docs/screenshots/showcase.json). Each comparison row uses the same example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; cells without an image are labeled Pending Capture or Unsupported.
 
-**Example-matrix snapshot:** 2026-11-10 · 76 examples · 370 captured screenshots (Windows 75/76, macOS 73/76, Linux 75/76, Web 74/76, TUI 73/76).
+**Example-matrix snapshot:** 2026-11-10 · 76 examples · 373 captured screenshots (Windows 75/76, macOS 73/76, Linux 75/76, Web 74/76, TUI 76/76).
 
-**Action showcases:** 36 states across 2 applications · 38 captured PNGs (Windows 3, macOS 35, Linux 0, Web 0, TUI 0).
+**Action showcases:** 36 states across 2 applications · 39 captured PNGs (Windows 3, macOS 35, Linux 1, Web 0, TUI 0).
 
 The screenshot verification scripts check catalog references and image files. They do not prove that an image matches current code or that its layout is correct. Read the comparison notes in [Chapter 25](../part-4-quality/ch-25-screenshots-visual-qa.md) and consult the active backlog before making a parity claim.
 
@@ -498,7 +498,7 @@ The screenshot verification scripts check catalog references and image files. Th
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| *Unsupported* | [![MetalCanvas screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/macos/widgets/gui_widget_metal_canvas.png)<br><sub>Cocoa AppKit</sub> | *Unsupported* | [![MetalCanvas screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/web/widgets/gui_widget_metal_canvas.png)<br><sub>HTML5 DOM</sub> | *In-Development* |
+| *Unsupported* | [![MetalCanvas screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/macos/widgets/gui_widget_metal_canvas.png)<br><sub>Cocoa AppKit</sub> | *Unsupported* | [![MetalCanvas screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/web/widgets/gui_widget_metal_canvas.png)<br><sub>HTML5 DOM</sub> | [![MetalCanvas screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_metal_canvas.png)](../../docs/screenshots/tui/widgets/gui_widget_metal_canvas.png)<br><sub>Terminal Grid</sub> |
 
 *Figure G.61: MetalCanvas (`gui_widget_metal_canvas`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
@@ -578,7 +578,7 @@ The screenshot verification scripts check catalog references and image files. Th
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| [![TextInput screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)<br><sub>Win32 Native</sub> | [![TextInput screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)<br><sub>Cocoa AppKit</sub> | [![TextInput screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)<br><sub>GTK4 Adwaita</sub> | [![TextInput screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_text_input.png)](../../docs/screenshots/web/widgets/gui_widget_text_input.png)<br><sub>HTML5 DOM</sub> | *In-Development* |
+| [![TextInput screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)<br><sub>Win32 Native</sub> | [![TextInput screenshot on macOS · Cocoa](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)](../../docs/screenshots/macos/widgets/gui_widget_text_input.png)<br><sub>Cocoa AppKit</sub> | [![TextInput screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)](../../docs/screenshots/linux/widgets/gui_widget_text_input.png)<br><sub>GTK4 Adwaita</sub> | [![TextInput screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_text_input.png)](../../docs/screenshots/web/widgets/gui_widget_text_input.png)<br><sub>HTML5 DOM</sub> | [![TextInput screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_text_input.png)](../../docs/screenshots/tui/widgets/gui_widget_text_input.png)<br><sub>Terminal Grid</sub> |
 
 *Figure G.71: TextInput (`gui_widget_text_input`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
@@ -610,7 +610,7 @@ The screenshot verification scripts check catalog references and image files. Th
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| [![VulkanCanvas screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png)<br><sub>Win32 Native</sub> | *Unsupported* | [![VulkanCanvas screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png)<br><sub>GTK4 Adwaita</sub> | [![VulkanCanvas screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/web/widgets/gui_widget_vulkan_canvas.png)<br><sub>HTML5 DOM</sub> | *In-Development* |
+| [![VulkanCanvas screenshot on Windows · Win32](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/windows/widgets/gui_widget_vulkan_canvas.png)<br><sub>Win32 Native</sub> | *Unsupported* | [![VulkanCanvas screenshot on Linux · GTK4](../../docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/linux/widgets/gui_widget_vulkan_canvas.png)<br><sub>GTK4 Adwaita</sub> | [![VulkanCanvas screenshot on Web · WASM](../../docs/screenshots/web/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/web/widgets/gui_widget_vulkan_canvas.png)<br><sub>HTML5 DOM</sub> | [![VulkanCanvas screenshot on TUI · Cell Grid](../../docs/screenshots/tui/widgets/gui_widget_vulkan_canvas.png)](../../docs/screenshots/tui/widgets/gui_widget_vulkan_canvas.png)<br><sub>Terminal Grid</sub> |
 
 *Figure G.75: VulkanCanvas (`gui_widget_vulkan_canvas`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid.*
 
@@ -694,9 +694,9 @@ Trigger: View › ER Diagram.
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| [![SQLite Explorer — ER diagram action screenshot on Windows · Win32](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>Win32 Native</sub> | *Pending capture* | *Pending capture* | *Pending capture* | *Pending capture* |
+| [![SQLite Explorer — ER diagram action screenshot on Windows · Win32](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>Win32 Native</sub> | *Pending capture* | [![SQLite Explorer — ER diagram action screenshot on Linux · GTK4](../../docs/screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>GTK4 Adwaita</sub> | *Pending capture* | *Pending capture* |
 
-*Figure G.83: SQLite Explorer, ER diagram (`gui_sqlite_explorer/er-diagram`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. The ER Diagram action draws the whole schema on a canvas: one card per table with PK/FK badges and a routed connector per foreign key. Windows Win32 captured live; Cocoa and Linux lanes pending (backlog B-1393).*
+*Figure G.83: SQLite Explorer, ER diagram (`gui_sqlite_explorer/er-diagram`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. The ER Diagram action draws the whole schema on a canvas: one card per table with PK/FK badges and a routed connector per foreign key. Windows Win32 and Linux GTK4 captured live; Cocoa lane pending (backlog B-1393).*
 
 **SELECT * on the selected table** (`select-all`) — Replaces the query with SELECT * for the selected table and runs it.
 
