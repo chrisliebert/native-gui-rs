@@ -595,6 +595,42 @@ def transform_mermaid_blocks(md_text, diagrams_dir, mmdc_cmd):
     return pattern.sub(replace_mermaid, md_text)
 
 
+# Tables this narrow keep whole words in their cells (see the CSS note).
+WORDS_TABLE_MAX_COLUMNS = 3
+_TABLE_RE = re.compile(r"<table\b.*?</table>", re.S)
+_CODE_RE = re.compile(r"(<code\b[^>]*>)(.*?)(</code>)", re.S)
+_CODE_BREAK_RE = re.compile(r"(::|[/_.,=|\\])(?=[^\s<])")
+
+
+def soften_table_code(html):
+    """Adds <wbr> break points to inline code inside tables.
+
+    Cells of tables with at most `WORDS_TABLE_MAX_COLUMNS` columns no longer
+    break anywhere (that split prose words mid-word), so the table gets the
+    `words` class and its long paths and identifiers get explicit break
+    opportunities after path and identifier separators.
+    Code text is HTML-escaped, so the separators never sit inside an entity
+    or a tag.
+    """
+
+    def soften_code(match):
+        open_tag, text, close_tag = match.groups()
+        if "<" in text:
+            return match.group(0)
+        return open_tag + _CODE_BREAK_RE.sub(r"\1<wbr>", text) + close_tag
+
+    def soften_table(match):
+        table = match.group(0)
+        header = re.search(r"<tr\b.*?</tr>", table, re.S)
+        columns = len(re.findall(r"<t[hd]\b", header.group(0))) if header else 0
+        if not 0 < columns <= WORDS_TABLE_MAX_COLUMNS:
+            return table
+        table = re.sub(r"^<table\b", '<table class="words"', table, count=1)
+        return _CODE_RE.sub(soften_code, table)
+
+    return _TABLE_RE.sub(soften_table, html)
+
+
 def compile_book_html(sections, browser_exe=None):
     """Compile all Markdown sections into a single self-contained HTML publication."""
     mmdc_cmd = find_mermaid_cli()
@@ -766,7 +802,7 @@ def compile_book_html(sections, browser_exe=None):
 
         # Convert to HTML
         md_converter.reset()
-        section_html = md_converter.convert(processed_md)
+        section_html = soften_table_code(md_converter.convert(processed_md))
 
         is_part_intro = "00-part-intro.md" in rel_path
         section_class = "book-part-intro" if is_part_intro else "book-chapter"
@@ -1191,7 +1227,8 @@ th, td {{
     text-align: left;
     /* Long code paths and identifiers in cells must wrap. One unbreakable
        token wider than the page makes Chrome shrink the WHOLE document to fit
-       (body text printed at ~7pt and the cover at 2/3 size, not full-bleed). */
+       (body text printed at ~7pt and the cover at 2/3 size, not full-bleed),
+       so cells may break anywhere (B-1392). */
     overflow-wrap: anywhere;
     word-break: break-word;
 }}
@@ -1199,6 +1236,20 @@ th code, td code {{
     white-space: normal;
     overflow-wrap: anywhere;
     word-break: break-all;
+}}
+/* `anywhere` also lowers a cell's min-content width to one letter, so in
+   two- and three-column tables the auto layout starved the narrow columns
+   and split words mid-word ("AUDI/ENC/E", "Evalu/ators", r6b p.392). Those
+   tables have room for whole words; `soften_table_code` marks them
+   `words` and adds <wbr> break points after / : _ . and similar separators
+   so their code still wraps. Wider tables keep breaking anywhere. */
+table.words th, table.words td {{
+    overflow-wrap: break-word;
+    word-break: normal;
+}}
+table.words th code, table.words td code {{
+    overflow-wrap: break-word;
+    word-break: normal;
 }}
 p code, li code {{
     overflow-wrap: anywhere;
