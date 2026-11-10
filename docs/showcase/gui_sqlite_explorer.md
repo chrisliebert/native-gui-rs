@@ -112,7 +112,7 @@ The entity-relationship diagram of the whole database, with primary keys and for
 
 | Windows | macOS | Linux |
 |---|---|---|
-| <a href="../screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png"><img src="../screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png" width="480" alt="SQLite Explorer: ER diagram (Windows)"></a> | *Pending capture (Cocoa)* | *Pending capture (GTK4)* |
+| <a href="../screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png"><img src="../screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png" width="480" alt="SQLite Explorer: ER diagram (Windows)"></a> | *Pending capture (Cocoa)* | <a href="../screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png"><img src="../screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png" width="480" alt="SQLite Explorer: ER diagram (Linux)"></a> |
 
 <a id="select-all"></a>
 
