@@ -36,7 +36,7 @@ fn main() {
     assert_eq!(
         ui.widget(multi_select.search_input)
             .and_then(|w| w.placeholder_text.as_deref()),
-        Some("Search options..."),
+        Some("Type options (e.g. Zig, Go) or click 🔍..."),
         "search input placeholder is configured"
     );
 
@@ -55,8 +55,8 @@ fn main() {
     assert!(ui.is_visible(multi_select.popup), "popup container is visible when open");
     assert_eq!(
         ui.focused(),
-        Some(multi_select.search_input),
-        "search input is focused on open"
+        Some(multi_select.filter_input),
+        "filter input is focused on open"
     );
     let btn_text = ui
         .widget(multi_select.button)
@@ -65,9 +65,29 @@ fn main() {
     assert!(btn_text.contains('▲'), "button arrow flips to up when open: {btn_text}");
     assert_eq!(multi_select.visible_items(&ui).len(), 6);
 
+    // Test OAF LOV Table Actions: Select All
+    let click_select_all = UiEvent::Clicked {
+        widget_id: multi_select.select_all_btn,
+    };
+    let res = multi_select
+        .handle_event(&mut ui, &click_select_all)
+        .expect("handle select all");
+    assert_eq!(res.as_ref().map(|v| v.len()), Some(6));
+    assert_eq!(multi_select.selected_items(&ui).len(), 6);
+
+    // Test OAF LOV Table Actions: Select None
+    let click_clear_all = UiEvent::Clicked {
+        widget_id: multi_select.clear_all_btn,
+    };
+    let res = multi_select
+        .handle_event(&mut ui, &click_clear_all)
+        .expect("handle select none");
+    assert_eq!(res.as_ref().map(|v| v.len()), Some(0));
+    assert_eq!(multi_select.selected_items(&ui).len(), 0);
+
     // Filter by "yt" -> only "Python" visible
     let text_yt = UiEvent::TextChanged {
-        widget_id: multi_select.search_input,
+        widget_id: multi_select.filter_input,
         text: "yt".to_string(),
     };
     multi_select
@@ -79,14 +99,13 @@ fn main() {
         vec!["Python".to_string()]
     );
 
-    // Clear filter via TextChanged "" -> all 6 visible
-    let text_empty = UiEvent::TextChanged {
-        widget_id: multi_select.search_input,
-        text: "".to_string(),
+    // Reset filter via Reset button -> all 6 visible
+    let click_reset = UiEvent::Clicked {
+        widget_id: multi_select.clear_filter_btn,
     };
     multi_select
-        .handle_event(&mut ui, &text_empty)
-        .expect("handle filter clear");
+        .handle_event(&mut ui, &click_reset)
+        .expect("handle clear filter");
     assert_eq!(multi_select.query, "");
     assert_eq!(multi_select.visible_items(&ui).len(), 6);
 
@@ -159,6 +178,36 @@ fn main() {
         .unwrap_or_default();
     assert!(btn_text.contains('▼'), "button arrow flips to down when closed: {btn_text}");
     assert!(btn_text.contains("2 selected"), "selection count retained after close: {btn_text}");
+
+    // Test OAF Apply (done_btn) closes popover and focuses search_input
+    multi_select
+        .handle_event(&mut ui, &click_open)
+        .expect("re-open for apply test");
+    assert!(multi_select.is_open);
+    let click_done = UiEvent::Clicked {
+        widget_id: multi_select.done_btn,
+    };
+    let res = multi_select
+        .handle_event(&mut ui, &click_done)
+        .expect("handle done/apply");
+    assert!(!multi_select.is_open, "dropdown closed on Apply");
+    assert_eq!(res, Some(vec!["Rust".to_string(), "Go".to_string()]));
+    assert_eq!(ui.focused(), Some(multi_select.search_input));
+
+    // Test OAF Cancel (cancel_btn) closes popover without returning selection
+    multi_select
+        .handle_event(&mut ui, &click_open)
+        .expect("re-open for cancel test");
+    assert!(multi_select.is_open);
+    let click_cancel = UiEvent::Clicked {
+        widget_id: multi_select.cancel_btn,
+    };
+    let res = multi_select
+        .handle_event(&mut ui, &click_cancel)
+        .expect("handle cancel");
+    assert!(!multi_select.is_open, "dropdown closed on Cancel");
+    assert_eq!(res, None);
+    assert_eq!(ui.focused(), Some(multi_select.search_input));
 
     // --- Oracle OAF LOV fast form-entry keyboard tests ---
     // 1. Fast delimiter entry (comma-completion): typing "Zig," commits "Zig"

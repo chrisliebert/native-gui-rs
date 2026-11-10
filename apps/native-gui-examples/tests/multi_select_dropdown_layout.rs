@@ -1,9 +1,10 @@
-//! The multi-select toggle keeps its whole label in the example's window.
+//! The multi-select launcher keeps its whole label in the example's window.
 //!
-//! r6b book review: after the LOV change (c577c8e7) put the search field and
-//! the toggle button on one row, the Windows capture squeezed the toggle to
-//! "lect options... (2 selected)" with no arrow. The search field grew from
-//! its natural width, so the shared layout pass had to shrink both.
+//! r6b book review: the Windows capture squeezed the toggle to
+//! "lect options... (2 selected)" with no arrow. Chris's Search and Select
+//! redesign (4abb2876) puts the field and the " 🔍 LOV (n selected) ▼ "
+//! launcher on one row in a 440x420 window; this test keeps that row from
+//! squeezing the launcher and keeps the status line inside the window.
 
 #[path = "../examples/common/multi_select_dropdown_core.rs"]
 #[allow(dead_code)]
@@ -36,10 +37,11 @@ fn toggle_button_is_never_squeezed_below_its_label() {
     ui.attach(container, status).unwrap();
     ui.attach(window, container).unwrap();
     ui.set_layout_root(window).unwrap();
-    ui.set_size(window, 400, 320).unwrap();
-    ui.set_text(dropdown.button, "Select options... (2 selected)  ▼")
+    ui.set_size(window, 440, 420).unwrap();
+    dropdown
+        .sync_button_summary(&mut ui, &["Rust".to_string(), "Python".to_string()])
         .unwrap();
-    ui.compute_layout(window, 400.0, 320.0).unwrap();
+    ui.compute_layout(window, 440.0, 420.0).unwrap();
 
     let spec = ui.widget(dropdown.button).expect("button spec").clone();
     let (natural_width, _) = MockBackend::mock_natural_size(&spec).expect("button natural size");
@@ -55,7 +57,7 @@ fn toggle_button_is_never_squeezed_below_its_label() {
     // The open list (NATIVE_GUI_DROPDOWN_OPEN=1 in captures) and the status
     // line still fit the 320 px window with the stacked field.
     ui.show(dropdown.popup).unwrap();
-    ui.compute_layout(window, 400.0, 320.0).unwrap();
+    ui.compute_layout(window, 440.0, 420.0).unwrap();
     let mut bottom = ui
         .widget(status)
         .and_then(|s| s.size)
@@ -68,7 +70,7 @@ fn toggle_button_is_never_squeezed_below_its_label() {
         cursor = spec.parent;
     }
     assert!(
-        bottom <= 320,
+        bottom <= 420,
         "status line falls off the window: bottom {bottom}px"
     );
 }
