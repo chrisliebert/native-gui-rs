@@ -352,6 +352,7 @@ fn main() {
         input: inspector_input,
         apply: inspector_apply,
         toggle: inspector_actions,
+        toggle_row: [Some(inspector_toggle), Some(color_control)],
         status,
     };
     native_gui_builder::wysiwyg::layout::apply_editor_layout_with_chat(

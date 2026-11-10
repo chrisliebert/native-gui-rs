@@ -87,9 +87,9 @@
     },
     "apps/gui_preferences.png": {
       "height": 384,
-      "mean_gray": 23.1,
-      "phash": "e101e1e10fe3af0f",
-      "sha256": "e926b688fd0ff4cc7946605377fb6893b8cca47ef35ce411deb8ffd949a46422",
+      "mean_gray": 23.9,
+      "phash": "f981f1f10df90307",
+      "sha256": "a2a9d0a4298f9b866d0f9792467cc315f8f2c52461787454bdd0b739a19e1a81",
       "width": 640
     },
     "apps/gui_sqlite_explorer.png": {
@@ -353,9 +353,9 @@
     },
     "widgets/gui_widget_data_grid.png": {
       "height": 384,
-      "mean_gray": 24.3,
-      "phash": "ab2b313131a98f8f",
-      "sha256": "4999b9c7d791f784d3128daf9003a8e5872214952d4db8e29a9fa5779a674493",
+      "mean_gray": 25.2,
+      "phash": "c3c3a3393939a3c3",
+      "sha256": "44986fa8c405a417d7370d7fb2d82c995b85875d87a81a9451f58cbe829d8fb9",
       "width": 640
     },
     "widgets/gui_widget_data_list.png": {
@@ -513,7 +513,7 @@
       "width": 640
     }
   },
-  "generated": "2026-11-09T04:28:18Z",
+  "generated": "2026-11-10T00:01:55Z",
   "generator": "scripts/visual_regression.py",
   "lane": "tui",
   "schema": "native-gui-visual-baselines/1",
