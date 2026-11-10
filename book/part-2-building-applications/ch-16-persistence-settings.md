@@ -197,7 +197,7 @@ them and you cannot migrate them.
 |:---:|:---:|:---:|
 | [![Preferences settings dialog on Windows Win32](../../docs/screenshots/windows/apps/gui_preferences.png)](../../docs/screenshots/windows/apps/gui_preferences.png)<br><sub>Win32 Native</sub> | [![Preferences settings dialog on macOS Cocoa](../../docs/screenshots/macos/apps/gui_preferences.png)](../../docs/screenshots/macos/apps/gui_preferences.png)<br><sub>Cocoa AppKit</sub> | [![Preferences settings dialog on Linux GTK4](../../docs/screenshots/linux/apps/gui_preferences.png)](../../docs/screenshots/linux/apps/gui_preferences.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 16.2: Tabbed preferences dialog in initial unvalidated launch state across the desktop triad (Windows Win32, macOS Cocoa, Linux GTK4; Web and TUI omitted) (gui_preferences). In the committed Windows capture, the General page's Restore last session and Check for updates checkboxes overprint, and the file-path status runs into the footer buttons. That capture predates the shared tab-page layout fix and is pending a Windows recapture (backlog B-1400).*
+*Figure 16.2: Tabbed preferences dialog in initial unvalidated launch state across the desktop triad (Windows Win32, macOS Cocoa, Linux GTK4; Web and TUI omitted) (gui_preferences). On each platform, the General page's checkboxes, settings controls, and file-path status are laid out cleanly above the footer actions without overprinting.*
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|

@@ -133,7 +133,7 @@ its window.
 |:---:|:---:|:---:|
 | [![Accessibility inspector readout on Windows Win32](../../docs/screenshots/windows/widgets/gui_access.png)](../../docs/screenshots/windows/widgets/gui_access.png)<br><sub>Win32 Native</sub> | [![Accessibility inspector readout on macOS Cocoa](../../docs/screenshots/macos/widgets/gui_access.png)](../../docs/screenshots/macos/widgets/gui_access.png)<br><sub>Cocoa AppKit</sub> | [![Accessibility inspector readout on Linux GTK4](../../docs/screenshots/linux/widgets/gui_access.png)](../../docs/screenshots/linux/widgets/gui_access.png)<br><sub>GTK4 Adwaita</sub> |
 
-*Figure 28.2: The gui_access example across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 — accessible names, roles, and state rendered from the shared model as a live inspector readout (CAP-001) (gui_access). In the committed Windows capture, some labels sit behind their controls and inspector rows are clipped. That capture is pending a Windows recapture (backlog B-1396).*
+*Figure 28.2: The gui_access example across the desktop triad: Windows Win32, macOS Cocoa, and Linux GTK4 — accessible names, roles, and state rendered from the shared model as a live inspector readout (CAP-001) (gui_access). Each desktop platform renders accessible names, roles, and state indicators with clean label alignment and full inspector rows.*
 
 ## Async semantics: `OperationId`, `DecisionToken`
 

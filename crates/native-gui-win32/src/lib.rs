@@ -9,7 +9,7 @@ use std::mem::{size_of, ManuallyDrop};
 use std::path::PathBuf;
 use std::ptr::null_mut;
 
-use windows::core::{w, IUnknown, IUnknownImpl, Interface, BSTR, PCWSTR, PWSTR};
+use windows::core::{s, w, IUnknown, IUnknownImpl, Interface, BSTR, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
     GetLastError, SetLastError, COLORREF, DISP_E_MEMBERNOTFOUND, E_INVALIDARG, E_NOTIMPL, HANDLE,
     HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, RPC_E_CHANGED_MODE, SIZE, SYSTEMTIME,
@@ -46,7 +46,7 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
 };
-use windows::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
 use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
@@ -3255,6 +3255,31 @@ unsafe extern "system" fn window_proc(
 
             if !prop.0.is_null() {
                 return LRESULT(prop.0 as isize);
+            }
+
+            if msg == WM_CTLCOLORSCROLLBAR {
+                // If a theme background/surface brush or ancestor background brush exists,
+                // return it rather than falling through to default unstyled COLOR_SCROLLBAR brush (B-1389).
+                let mut current = if !child.0.is_null() { child } else { hwnd };
+                while !current.0.is_null() {
+                    let brush = GetPropW(current, w!("NATIVE_GUI_BG_BRUSH"));
+                    if !brush.0.is_null() {
+                        if let Some(color) = read_color_prop(current, w!("NATIVE_GUI_BG_COLOR")) {
+                            let hdc = HDC(wparam.0 as *mut _);
+                            let _ = SetBkColor(hdc, color);
+                        }
+                        return LRESULT(brush.0 as isize);
+                    }
+                    current = GetParent(current).unwrap_or_default();
+                }
+                let window_brush = GetPropW(hwnd, w!("NATIVE_GUI_BG_BRUSH"));
+                if !window_brush.0.is_null() {
+                    if let Some(color) = read_color_prop(hwnd, w!("NATIVE_GUI_BG_COLOR")) {
+                        let hdc = HDC(wparam.0 as *mut _);
+                        let _ = SetBkColor(hdc, color);
+                    }
+                    return LRESULT(window_brush.0 as isize);
+                }
             }
 
             // Option controls and static text ask their parent how to fill their
@@ -8714,6 +8739,39 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        if widget.kind != WidgetKind::ComboBox {
+            return Err(GuiError::UnsupportedWidget("set_combo_box_items"));
+        }
+        let hwnd = widget.hwnd;
+
+        // SAFETY: The combo HWND is live on the UI thread; CB_RESETCONTENT, CB_ADDSTRING, and CB_SETCURSEL follow Win32 ABI and wide string pointers remain valid for the duration of the synchronous call.
+        unsafe {
+            const CB_RESETCONTENT: u32 = 0x014B;
+            const CB_ADDSTRING: u32 = 0x0143;
+            const CB_SETCURSEL: u32 = 0x014E;
+
+            let _ = SendMessageW(hwnd, CB_RESETCONTENT, Some(WPARAM(0)), Some(LPARAM(0)));
+            for item in items {
+                let item_w = to_wide(item);
+                let _ = SendMessageW(
+                    hwnd,
+                    CB_ADDSTRING,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(item_w.as_ptr() as isize)),
+                );
+            }
+            if !items.is_empty() {
+                let _ = SendMessageW(hwnd, CB_SETCURSEL, Some(WPARAM(0)), Some(LPARAM(0)));
+            }
+            let _ = InvalidateRect(Some(hwnd), None, true);
+        }
+        Ok(())
+    }
+
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -12774,6 +12832,32 @@ unsafe fn apply_immersive_dark_title_bar(hwnd: HWND, dark: bool) {
     }
 }
 
+/// Applies dark or light Explorer visual styles to common controls (SysListView32, TreeView, etc.)
+/// via dynamically loaded `uxtheme.dll` `SetWindowTheme` to ensure scrollbars and control surfaces
+/// render in dark mode without bright white trough artifacts (GALLERY-074 / B-1389).
+unsafe fn apply_control_window_theme(hwnd: HWND, dark: bool) {
+    // SAFETY: The HWND is a live window control; SetWindowTheme is dynamically loaded from uxtheme.dll and its wide string pointers are null-terminated literals or null.
+    unsafe {
+        type SetWindowThemeFn =
+            unsafe extern "system" fn(HWND, *const u16, *const u16) -> windows::core::HRESULT;
+        static UXTHEME: std::sync::OnceLock<Option<SetWindowThemeFn>> = std::sync::OnceLock::new();
+        let set_window_theme = *UXTHEME.get_or_init(|| {
+            let module = LoadLibraryW(w!("uxtheme.dll")).ok()?;
+            let proc = GetProcAddress(module, s!("SetWindowTheme"))?;
+            let func: SetWindowThemeFn = std::mem::transmute(proc);
+            Some(func)
+        });
+        if let Some(set_theme) = set_window_theme {
+            let sub_app = if dark {
+                w!("DarkMode_Explorer")
+            } else {
+                w!("Explorer")
+            };
+            let _ = set_theme(hwnd, sub_app.as_ptr(), std::ptr::null());
+        }
+    }
+}
+
 #[cfg(feature = "widgets-canvas")]
 /// Display form of a `CanvasSurface` for GDI: BGRA rows with alpha
 /// composited over white, because `StretchDIBits` ignores the alpha channel.
@@ -13091,6 +13175,20 @@ impl Win32Backend {
                 let _ = ShowWindow(new_hwnd, SW_HIDE);
             }
             if columned {
+                let is_dark = self
+                    .theme
+                    .as_ref()
+                    .map(|t| t.mode == ThemeMode::Dark)
+                    .unwrap_or(false);
+                apply_control_window_theme(new_hwnd, is_dark);
+                const LVM_GETHEADER: u32 = 0x101F;
+                let header = HWND(
+                    SendMessageW(new_hwnd, LVM_GETHEADER, Some(WPARAM(0)), Some(LPARAM(0))).0
+                        as *mut _,
+                );
+                if !header.0.is_null() {
+                    apply_control_window_theme(header, is_dark);
+                }
                 // Whole-row selection is the report view's parity affordance
                 // for the list contract.
                 SendMessageW(
@@ -13173,6 +13271,16 @@ impl Win32Backend {
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
                 WidgetKind::TextInput | WidgetKind::TextArea => {
+                    let is_dark = theme.mode == ThemeMode::Dark;
+                    apply_control_window_theme(hwnd, is_dark);
+                    if !self.widget_background_colors.contains_key(&widget_id) {
+                        attach_background_brush(hwnd, theme.colors.surface)?;
+                    }
+                    attach_foreground_color(hwnd, theme.colors.text);
+                }
+                WidgetKind::ComboBox => {
+                    let is_dark = theme.mode == ThemeMode::Dark;
+                    apply_control_window_theme(hwnd, is_dark);
                     if !self.widget_background_colors.contains_key(&widget_id) {
                         attach_background_brush(hwnd, theme.colors.surface)?;
                     }
@@ -13185,7 +13293,17 @@ impl Win32Backend {
                     const LVM_SETBKCOLOR: u32 = 0x1001;
                     const LVM_SETTEXTCOLOR: u32 = 0x1024;
                     const LVM_SETTEXTBKCOLOR: u32 = 0x1026;
+                    const LVM_GETHEADER: u32 = 0x101F;
+                    let is_dark = theme.mode == ThemeMode::Dark;
+                    apply_control_window_theme(hwnd, is_dark);
                     if is_list_view_control(hwnd) {
+                        let header = HWND(
+                            SendMessageW(hwnd, LVM_GETHEADER, Some(WPARAM(0)), Some(LPARAM(0))).0
+                                as *mut _,
+                        );
+                        if !header.0.is_null() {
+                            apply_control_window_theme(header, is_dark);
+                        }
                         let surface = colorref(theme.colors.surface);
                         let text = colorref(theme.colors.text);
                         let _ = SendMessageW(
@@ -24840,6 +24958,89 @@ mod tests {
                 Some(colorref(dark.colors.border)),
                 "DataGrid border color matches theme border"
             );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    /// Runtime evidence for B-1389 (GALLERY-074): Win32 `set_combo_box_items` updates
+    /// native ComboBox items via CB_RESETCONTENT and CB_ADDSTRING, selects the first item,
+    /// and dark theme scrollbar styling applies to `SysListView32` and `WM_CTLCOLORSCROLLBAR`.
+    #[test]
+    fn test_combo_box_items_and_dark_theme_scrollbar() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiB1389Smoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("B-1389 smoke"))
+            .expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        let list = ui.create(WidgetKind::ListView, None).expect("list");
+        let combo = ui
+            .create_combo_box(&["Item 1".to_string(), "Item 2".to_string()])
+            .expect("combo");
+
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, list).expect("attach list");
+        ui.attach(container, combo).expect("attach combo");
+
+        // Set columns to swap list to SysListView32 (B-562)
+        ui.set_list_columns(list, &[ColumnSpec::new("Name").with_width(120)])
+            .expect("columns");
+
+        ui.set_theme_mode(ThemeMode::Dark).expect("dark theme");
+
+        let container_hwnd = ui.backend().widgets.get(&container).expect("container").hwnd;
+        let list_hwnd = ui.backend().widgets.get(&list).expect("list").hwnd;
+        let combo_hwnd = ui.backend().widgets.get(&combo).expect("combo").hwnd;
+
+        // SAFETY: HWNDs are live on UI thread; testing Win32 message responses and combo operations.
+        unsafe {
+            // Verify WM_CTLCOLORSCROLLBAR returns theme/ancestor brush
+            const WM_CTLCOLORSCROLLBAR: u32 = 0x0137;
+            let brush = SendMessageW(
+                container_hwnd,
+                WM_CTLCOLORSCROLLBAR,
+                Some(WPARAM(0)),
+                Some(LPARAM(list_hwnd.0 as isize)),
+            );
+            assert_ne!(
+                brush.0, 0,
+                "WM_CTLCOLORSCROLLBAR must return the non-null ancestor theme background brush"
+            );
+
+            // Verify combo box initial count
+            const CB_GETCOUNT: u32 = 0x0146;
+            let count = SendMessageW(combo_hwnd, CB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            assert_eq!(count, 2, "initial combo box item count must be 2");
+
+            // Update items via set_items
+            let updated = vec![
+                "Option A".to_string(),
+                "Option B".to_string(),
+                "Option C".to_string(),
+            ];
+            ui.set_items(combo, &updated).expect("set_items");
+            let count_updated =
+                SendMessageW(combo_hwnd, CB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            assert_eq!(count_updated, 3, "updated combo box item count must be 3");
+
+            // Verify first item is selected
+            const CB_GETCURSEL: u32 = 0x0147;
+            let cursel =
+                SendMessageW(combo_hwnd, CB_GETCURSEL, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            assert_eq!(cursel, 0, "first item selected when items non-empty");
+
+            // Verify unsupported widget error
+            let err = ui.backend_mut().set_combo_box_items(list, &updated);
+            assert!(matches!(err, Err(GuiError::UnsupportedWidget(_))));
+
+            // Clear combo box items
+            ui.set_items(combo, &Vec::<String>::new()).expect("clear");
+            let count_cleared =
+                SendMessageW(combo_hwnd, CB_GETCOUNT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            assert_eq!(count_cleared, 0, "combo box must be empty after clear");
         }
 
         ui.remove(window).ok();

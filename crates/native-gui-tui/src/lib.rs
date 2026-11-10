@@ -42,7 +42,7 @@ use native_gui_core::{
     ColorDialogData, ContainerDirection, FileChooserMode, FontDialogData, GpuDegradationPolicy,
     GpuSurfaceCapabilities, IconRole, ImageFit, LabelAlignment, LabelWrap, MenuId, MenuItemId,
     RichTextImage, TextRun, Theme, ThemeOverride, ToolbarItem, ToolbarOrientation, TrayIconId,
-    TrayIconSpec, TreeItem, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    TrayIconSpec, TreeItem, Ui, UiEvent, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 
 pub use grid::{Cell, CellGrid, CellStyle, CELL_HEIGHT_PX, CELL_WIDTH_PX};
@@ -247,6 +247,82 @@ impl TuiBackend {
     /// Number of cell columns in the frame.
     pub fn cols(&self) -> usize {
         self.cols
+    }
+
+    /// Pixel dimensions of the cell grid viewport (`(cols * CELL_WIDTH_PX, rows * CELL_HEIGHT_PX)`).
+    pub fn viewport_px(&self) -> (u32, u32) {
+        (
+            (self.cols as u32).saturating_mul(CELL_WIDTH_PX),
+            (self.rows as u32).saturating_mul(CELL_HEIGHT_PX),
+        )
+    }
+
+    /// Clamps requested window dimensions to the TUI viewport bounds (at most
+    /// `cols * CELL_WIDTH_PX` width and `rows * CELL_HEIGHT_PX` height) (B-1408).
+    pub fn clamp_window_size(&self, width: i32, height: i32) -> (i32, i32) {
+        let (max_w, max_h) = self.viewport_px();
+        (width.clamp(0, max_w as i32), height.clamp(0, max_h as i32))
+    }
+
+    /// Constrains the root window layout size to the TUI viewport bounds (at most
+    /// `cols * CELL_WIDTH_PX` width and `rows * CELL_HEIGHT_PX` height) and recomputes
+    /// layout so flex/container layouts reflow within the visible terminal grid (B-1408).
+    pub fn constrain_root_layout(ui: &mut Ui<Self>, window_id: WidgetId) -> GuiResult<(i32, i32)> {
+        let (max_w, max_h) = ui.backend().viewport_px();
+        let (target_w, target_h) = match ui.widget(window_id).and_then(|spec| spec.size) {
+            Some((w, h)) => (w.clamp(0, max_w as i32), h.clamp(0, max_h as i32)),
+            None => (max_w as i32, max_h as i32),
+        };
+        ui.set_size(window_id, target_w, target_h)?;
+
+        // If any descendant node has a min_size that would starve siblings in the
+        // constrained TUI viewport (e.g. Tabs requesting min_size 300px in a 384px window
+        // with padding and footer buttons), cap child min_size to fit the viewport bounds (B-1408).
+        let nodes: Vec<_> = ui.layout_nodes.iter().map(|(id, n)| (*id, *n)).collect();
+        for (id, node) in nodes {
+            if id == window_id {
+                continue;
+            }
+            if let Ok(mut style) = ui.layout_tree.style(node).cloned() {
+                let mut changed = false;
+                let max_child_min_h = (max_h as f32) * 0.6;
+                if let native_gui_core::layout::Dimension::Length(h) = style.min_size.height {
+                    if h > max_child_min_h {
+                        style.min_size.height =
+                            native_gui_core::layout::Dimension::length(max_child_min_h);
+                        changed = true;
+                    }
+                }
+                if let native_gui_core::layout::Dimension::Length(w) = style.min_size.width {
+                    if w > max_w as f32 {
+                        style.min_size.width = native_gui_core::layout::Dimension::length(max_w as f32);
+                        changed = true;
+                    }
+                }
+                if changed {
+                    let _ = ui.layout_tree.set_style(node, style);
+                }
+            }
+        }
+
+        ui.compute_layout(window_id, target_w as f32, target_h as f32)?;
+        Ok((target_w, target_h))
+    }
+
+    /// Constrains all registered (or discovered) root windows to the TUI viewport bounds (B-1408).
+    pub fn constrain_all_root_layouts(ui: &mut Ui<Self>) -> GuiResult<()> {
+        let mut roots: Vec<WidgetId> = ui.layout_roots().iter().copied().collect();
+        if roots.is_empty() {
+            let backend_roots = ui.backend().roots.clone();
+            for root in backend_roots {
+                let _ = ui.set_layout_root(root);
+                roots.push(root);
+            }
+        }
+        for root in roots {
+            Self::constrain_root_layout(ui, root)?;
+        }
+        Ok(())
     }
 
     /// Returns the widget spec for `widget_id`, when it exists.
@@ -486,6 +562,12 @@ impl TuiBackend {
     }
 
     fn insert_spec(&mut self, spec: &WidgetSpec) {
+        let mut spec = spec.clone();
+        if spec.kind == WidgetKind::Window {
+            if let Some((w, h)) = spec.size {
+                spec.size = Some(self.clamp_window_size(w, h));
+            }
+        }
         let id = spec.id;
         let existing_parent = self.widgets.get(&id).and_then(|old| old.parent);
         if let Some(parent) = existing_parent {
@@ -709,6 +791,14 @@ impl Backend for TuiBackend {
     }
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        let spec = self.widgets.get(&widget_id)?;
+        if spec.kind == WidgetKind::Tabs {
+            // Tab strip height in TUI is 2 cells (strip row + border) = 32px (B-657, B-1408)
+            return Some((
+                (self.cols as i32).saturating_mul(CELL_WIDTH_PX as i32),
+                2 * CELL_HEIGHT_PX as i32,
+            ));
+        }
         let (width_cells, height_cells) = self.measure_cells(widget_id)?;
         Some((
             (width_cells as i32).saturating_mul(CELL_WIDTH_PX as i32),
@@ -868,6 +958,15 @@ impl Backend for TuiBackend {
     }
 
     fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+        let is_window = self
+            .widgets
+            .get(&widget_id)
+            .is_some_and(|spec| spec.kind == WidgetKind::Window);
+        let (width, height) = if is_window {
+            self.clamp_window_size(width, height)
+        } else {
+            (width, height)
+        };
         self.spec_mut(widget_id)?.size = Some((width, height));
         Ok(())
     }
@@ -2404,5 +2503,55 @@ mod tests {
         assert!(text.contains("[*] Option C"), "MultiSelect must have [*] Option C: {text}");
         assert!(text.contains("[ ] Option D"), "MultiSelect must have [ ] Option D: {text}");
         assert!(!text.contains("(empty list)"), "MultiSelect must not display (empty list): {text}");
+    }
+
+    #[test]
+    fn oversized_window_is_constrained_to_viewport_during_layout_and_rendering() {
+        let mut ui = Ui::new(TuiBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Oversized Window")).unwrap();
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(container, ContainerDirection::Vertical).unwrap();
+        let top = ui.create(WidgetKind::Label, Some("Header Content")).unwrap();
+        ui.set_size(top, 600, 300).unwrap();
+        let footer_btn = ui.create(WidgetKind::Button, Some("Save Changes")).unwrap();
+        ui.set_size(footer_btn, 120, 32).unwrap();
+
+        ui.attach(window, container).unwrap();
+        ui.attach(container, top).unwrap();
+        ui.attach(container, footer_btn).unwrap();
+
+        ui.set_layout_root(window).unwrap();
+        ui.set_size(window, 640, 540).unwrap();
+        ui.show(window).unwrap();
+
+        // Constrain root layout to TUI viewport bounds (640x384 px) (B-1408)
+        let (clamped_w, clamped_h) = TuiBackend::constrain_root_layout(&mut ui, window).unwrap();
+        assert_eq!(clamped_w, 640);
+        assert_eq!(clamped_h, 384);
+
+        ui.compute_layout_if_dirty();
+        let text = ui.backend_mut().render().text();
+        assert!(text.contains("Header Content"), "grid must contain Header: {text}");
+        assert!(text.contains("Save Changes"), "grid must contain footer button: {text}");
+    }
+
+    #[test]
+    fn showcase_preferences_oversized_window_constrained_to_viewport() {
+        let mut ui = Ui::new(TuiBackend::default());
+        let scene = native_gui_showcase::build_scene(&mut ui, "gui_preferences").unwrap();
+        ui.show(scene.window).unwrap();
+
+        // Preferences requests 640x540; constrain it to 640x384 (B-1408)
+        let (target_w, target_h) = TuiBackend::constrain_root_layout(&mut ui, scene.window).unwrap();
+        assert_eq!(target_w, 640);
+        assert_eq!(target_h, 384);
+
+        ui.compute_layout_if_dirty();
+        let text = ui.backend_mut().render().text();
+        assert!(text.contains("General preferences"), "must contain General tab content: {text}");
+        assert!(text.contains("Save"), "must contain Save footer button: {text}");
+        assert!(text.contains("Reset defaults"), "must contain Reset defaults button: {text}");
+        assert!(text.contains("Revert"), "must contain Revert button: {text}");
+        assert!(text.contains("Defaults loaded"), "must contain Defaults loaded: {text}");
     }
 }
