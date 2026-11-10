@@ -1215,6 +1215,7 @@ dependencies = [
  "js-sys",
  "native-gui",
  "native-gui-builder",
+ "native-gui-showcase",
  "native-gui-tui",
  "native-gui-web",
  "objc2",

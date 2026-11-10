@@ -168,7 +168,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 158 items: 156 methods declared here, the inherited
+/// The trait carries 159 items: 157 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -182,7 +182,7 @@ impl Operation {
 /// | Menus & menu items | 10 | menu structure, attachment, item enablement/labels, dynamic insert/remove |
 /// | Text & input properties | 11 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace, live selection readback, native spell checking |
 /// | Value & selection properties | 8 | checked, value/range/step, tab labels, selected index/indices, link URL |
-/// | Layout, containers & flow | 11 | size/min size/layout size, natural size, position, flow padding, container direction/scroll/gap/padding |
+/// | Layout, containers & flow | 12 | size/min size/layout size, natural size, compressed-size floor, position, flow padding, container direction/scroll/gap/padding |
 /// | Collections, grids & trees | 17 | list items, runtime combo-box items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
 /// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
 /// | Presentation & tool strips | 10 | background, tooltip, alert level, image source/fit, toolbar items/orientation, typed image resources |
@@ -204,7 +204,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/native-gui-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 156 fns + 1 assoc type + 1 supertrait fn = 158
+/// It must print `Backend 157 fns + 1 assoc type + 1 supertrait fn = 159
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -464,6 +464,23 @@ pub trait Backend: TextMeasure {
     /// auto-sized rows and labels get real heights instead of measuring
     /// zero; `None` keeps the node's flex style untouched.
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        let _ = widget_id;
+        None
+    }
+    /// Smallest size, `(width, height)` in logical pixels, a visible leaf
+    /// may be compressed to when its window is too small for its natural
+    /// content.
+    ///
+    /// `Ui::compute_layout` resets every non-root `min_size` to the app's own
+    /// minimum so natural sizes stay a shrinkable basis and rows compress to
+    /// the window. That suits lanes that can paint a control at any size. A
+    /// lane with quantized geometry (the TUI cell grid paints every widget
+    /// in whole cells) returns a floor here so compressed siblings cannot
+    /// land on the same cells and overprint each other or lose their labels.
+    /// The height floor always applies; the width floor applies only in row
+    /// parents, the same rule that seeds a leaf's natural width. `None`
+    /// (the default) keeps the shrink-to-zero behaviour.
+    fn min_compressed_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
         let _ = widget_id;
         None
     }
@@ -5141,6 +5158,10 @@ impl<B: Backend> Ui<B> {
     /// caches.
     fn seed_branch(&mut self, branch_root: WidgetId, layout_root: WidgetId) {
         let mut stack = vec![branch_root];
+        // Visible row containers in visit (pre-) order and the nodes that
+        // got a quantized-lane floor; see the pass after the loop.
+        let mut row_containers = Vec::new();
+        let mut floored = HashSet::new();
         while let Some(id) = stack.pop() {
             if let Some(children) = self.children_index.get(&id) {
                 stack.extend(children.iter().copied());
@@ -5211,6 +5232,44 @@ impl<B: Backend> Ui<B> {
             } else {
                 app_min_width as f32
             };
+            // Quantized lanes (TUI) keep a visible leaf at least as large as
+            // its paint unit, so compression never overprints (r6b review).
+            // An explicit app size caps the floor: the floor only stops the
+            // pass compressing a leaf below what it asked for.
+            let compressed_floor = if is_leaf && !is_hidden {
+                self.backend.min_compressed_size(id).map(|(w, h)| {
+                    let cap = |floor: i32, dim: crate::layout::Dimension| match dim {
+                        crate::layout::Dimension::Length(px) => floor.min(px.max(0.0) as i32),
+                        _ => floor,
+                    };
+                    (cap(w, next.size.width), cap(h, next.size.height))
+                })
+            } else {
+                None
+            };
+            // Only button rows (toolbars, action rows) propagate: a button
+            // paints as one block and vanishes when its row is clipped,
+            // while a label/field row compresses gracefully.
+            if compressed_floor.is_some()
+                && self.widgets.get(&id).map(|spec| spec.kind) == Some(WidgetKind::Button)
+            {
+                floored.insert(node);
+            }
+            if !is_leaf
+                && !is_hidden
+                && matches!(
+                    next.flex_direction,
+                    crate::layout::FlexDirection::Row | crate::layout::FlexDirection::RowReverse
+                )
+            {
+                row_containers.push(node);
+            }
+            let min_width = match compressed_floor {
+                Some((floor, _)) if parent_row && !in_split_pane => {
+                    min_width.max(floor.max(0) as f32)
+                }
+                _ => min_width,
+            };
             let owned_min_w = crate::layout::Dimension::length(min_width);
             if next.min_size.width != owned_min_w {
                 next.min_size.width = owned_min_w;
@@ -5232,6 +5291,12 @@ impl<B: Backend> Ui<B> {
                     0.0
                 }
                 .max(app_min_height as f32);
+                // Quantized lanes (TUI) keep a visible leaf at least as tall
+                // as their paint unit, so compression never overprints.
+                let min_height = match compressed_floor {
+                    Some((_, floor)) => min_height.max(floor.max(0) as f32),
+                    None => min_height,
+                };
                 let owned_min_h = crate::layout::Dimension::length(min_height);
                 if next.min_size.height != owned_min_h {
                     next.min_size.height = owned_min_h;
@@ -5250,6 +5315,49 @@ impl<B: Backend> Ui<B> {
             }
             if changed {
                 let _ = self.layout_tree.set_style(node, next);
+            }
+        }
+        // A row of buttons (a toolbar, an action row) must not be compressed
+        // below its tallest button's floor plus its vertical padding, or the
+        // quantized painter clips the whole row away (r7: the TUI Text
+        // Editor toolbar went blank). Only direct button children count, so
+        // the floor never spreads to the rows that contain a toolbar.
+        for node in row_containers.into_iter().rev() {
+            let Ok(children) = self.layout_tree.children(node).map(|c| c.to_vec()) else {
+                continue;
+            };
+            let mut tallest = None::<f32>;
+            for child in children {
+                if !floored.contains(&child) {
+                    continue;
+                }
+                if let Ok(style) = self.layout_tree.style(child) {
+                    if let crate::layout::Dimension::Length(h) = style.min_size.height {
+                        tallest = Some(tallest.unwrap_or(0.0).max(h));
+                    }
+                }
+            }
+            let Some(tallest) = tallest else {
+                continue;
+            };
+            let Ok(mut style) = self.layout_tree.style(node).cloned() else {
+                continue;
+            };
+            let pad = |value: crate::layout::LengthPercentage| match value {
+                crate::layout::LengthPercentage::Length(px) => px.max(0.0),
+                crate::layout::LengthPercentage::Percent(_) => 0.0,
+            };
+            let mut floor = tallest + pad(style.padding.top) + pad(style.padding.bottom);
+            if let crate::layout::Dimension::Length(px) = style.size.height {
+                floor = floor.min(px.max(0.0));
+            }
+            let current = match style.min_size.height {
+                crate::layout::Dimension::Length(px) => px,
+                _ => 0.0,
+            };
+            if floor > current {
+                style.min_size.height = crate::layout::Dimension::length(floor);
+                let _ = self.layout_tree.set_style(node, style);
             }
         }
     }
@@ -12476,6 +12584,92 @@ mod tests {
         );
     }
 
+    /// Lays out eight 24 px labels and a row of buttons in a window far too
+    /// short for them, with or without a backend compression floor.
+    /// Label rects and button rects as `(y, height)` / `(x, width)` pairs.
+    type ColumnRects = (Vec<(i32, i32)>, Vec<(i32, i32)>);
+
+    fn compressed_column(floor: Option<(i32, i32)>) -> ColumnRects {
+        let mut ui = Ui::new(CustomMeasuringBackend {
+            inner: MockBackend::with_natural_sizes(),
+            compressed_floor: floor,
+            ..CustomMeasuringBackend::default()
+        });
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("column direction");
+        ui.attach(window, column).expect("attach column");
+        let mut labels = Vec::new();
+        for index in 0..8 {
+            let label = ui
+                .create(WidgetKind::Label, Some(&format!("Row {index}")))
+                .expect("label");
+            ui.attach(column, label).expect("attach label");
+            labels.push(label);
+        }
+        let row = ui.create(WidgetKind::Container, None).expect("row");
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .expect("row direction");
+        ui.attach(column, row).expect("attach row");
+        let mut buttons = Vec::new();
+        for text in ["New", "Save", "Undo", "Redo", "Clear"] {
+            let button = ui.create(WidgetKind::Button, Some(text)).expect("button");
+            ui.attach(row, button).expect("attach button");
+            buttons.push(button);
+        }
+        ui.compute_layout(window, 120.0, 64.0).expect("layout");
+        let rows = labels
+            .iter()
+            .map(|id| {
+                let spec = ui.widget(*id).expect("label spec");
+                (
+                    spec.position.unwrap_or((0, 0)).1,
+                    spec.size.unwrap_or((0, 0)).1,
+                )
+            })
+            .collect();
+        let cols = buttons
+            .iter()
+            .map(|id| {
+                let spec = ui.widget(*id).expect("button spec");
+                (
+                    spec.position.unwrap_or((0, 0)).0,
+                    spec.size.unwrap_or((0, 0)).0,
+                )
+            })
+            .collect();
+        (rows, cols)
+    }
+
+    #[test]
+    fn compression_floor_keeps_quantized_leaves_from_overlapping() {
+        // Without a floor the shared pass compresses leaves to fit (desktop
+        // behaviour): eight labels share 64 px, so each is far below 16 px.
+        let (rows, _) = compressed_column(None);
+        assert!(
+            rows.iter().any(|(_, h)| *h < 16),
+            "default lanes still compress: {rows:?}"
+        );
+
+        // A lane that declares a 16 px floor (TUI: one cell row) never gets
+        // a leaf shorter than the floor or a sibling that starts above the
+        // previous one's bottom edge, and row leaves keep their floor width.
+        let (rows, cols) = compressed_column(Some((40, 16)));
+        let mut bottom = i32::MIN;
+        for (y, h) in &rows {
+            assert!(*h >= 16, "leaf compressed below the floor: {rows:?}");
+            assert!(*y >= bottom, "siblings overlap: {rows:?}");
+            bottom = y + h;
+        }
+        let mut right = i32::MIN;
+        for (x, w) in &cols {
+            assert!(*w >= 40, "row leaf compressed below the floor: {cols:?}");
+            assert!(*x >= right, "row siblings overlap: {cols:?}");
+            right = x + w;
+        }
+    }
+
     #[test]
     fn creation_time_parent_attaches_through_the_backend() {
         let mut ui = Ui::new(CustomMeasuringBackend::default());
@@ -12918,6 +13112,7 @@ mod tests {
     struct CustomMeasuringBackend {
         inner: MockBackend,
         tabs_natural_height: Option<i32>,
+        compressed_floor: Option<(i32, i32)>,
         reject_file_drop: bool,
         reject_add_child: bool,
         reject_row_writes: bool,
@@ -12961,6 +13156,10 @@ mod tests {
                 }
             }
             self.inner.natural_size(widget_id)
+        }
+
+        fn min_compressed_size(&self, _widget_id: WidgetId) -> Option<(i32, i32)> {
+            self.compressed_floor
         }
 
         fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {

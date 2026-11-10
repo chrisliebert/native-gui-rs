@@ -1,8 +1,11 @@
 //! Built-in 5x7 bitmap font used by the headless frame buffer.
 //!
 //! The font is intentionally dependency-free. Lowercase ASCII maps to the
-//! uppercase glyph so a TUI frame stays legible without a second table;
-//! characters outside printable ASCII render as a hollow box.
+//! uppercase glyph so a TUI frame stays legible without a second table.
+//! A short list of non-ASCII symbols the shipped examples print (calculator
+//! operators, the middle dot, arrows, dashes, chevrons, play/stop/close
+//! marks and the rating star) has its own glyph; every
+//! other character outside printable ASCII renders as a hollow box.
 
 /// Glyph width in pixels.
 pub(crate) const GLYPH_WIDTH: usize = 5;
@@ -89,6 +92,56 @@ pub(crate) fn glyph(ch: char) -> [u8; GLYPH_HEIGHT] {
         '|' => [0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
         '}' => [0b01000, 0b00100, 0b00100, 0b00010, 0b00100, 0b00100, 0b01000],
         '~' => [0b00000, 0b00000, 0b01000, 0b10101, 0b00010, 0b00000, 0b00000],
+        // Non-ASCII symbols the examples print (r6b review: calculator keys
+        // and "·" / "→" separators rendered as hollow boxes).
+        '\u{2212}' | '\u{2013}' | '\u{2014}' => [0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000],
+        '\u{00D7}' => [0b00000, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b00000],
+        '\u{00F7}' => [0b00000, 0b00100, 0b00000, 0b11111, 0b00000, 0b00100, 0b00000],
+        '\u{00B2}' => [0b01100, 0b10010, 0b00100, 0b01000, 0b11110, 0b00000, 0b00000],
+        '\u{221A}' => [0b00111, 0b00100, 0b00100, 0b00100, 0b10100, 0b01100, 0b00100],
+        '\u{FF1D}' => [0b00000, 0b00000, 0b11111, 0b00000, 0b11111, 0b00000, 0b00000],
+        '\u{00B7}' => [0b00000, 0b00000, 0b00000, 0b00100, 0b00000, 0b00000, 0b00000],
+        '\u{2022}' => [0b00000, 0b00000, 0b01110, 0b01110, 0b01110, 0b00000, 0b00000],
+        '\u{2192}' => [0b00000, 0b00100, 0b00010, 0b11111, 0b00010, 0b00100, 0b00000],
+        '\u{2190}' => [0b00000, 0b00100, 0b01000, 0b11111, 0b01000, 0b00100, 0b00000],
+        '\u{2026}' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b10101],
+        // Breadcrumb chevrons, play/stop and close marks, the rating star.
+        '\u{203A}' => [0b00000, 0b01000, 0b00100, 0b00010, 0b00100, 0b01000, 0b00000],
+        '\u{2039}' => [0b00000, 0b00010, 0b00100, 0b01000, 0b00100, 0b00010, 0b00000],
+        '\u{25B6}' => [0b01000, 0b01100, 0b01110, 0b01111, 0b01110, 0b01100, 0b01000],
+        '\u{23F9}' => [0b00000, 0b11111, 0b11111, 0b11111, 0b11111, 0b11111, 0b00000],
+        '\u{2715}' => [0b00000, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b00000],
+        '\u{2605}' => [0b00100, 0b00100, 0b11111, 0b01110, 0b01110, 0b11011, 0b10001],
+        // Multi-select LOV launcher: open/closed arrows.
+        '\u{25B2}' => [0b00000, 0b00100, 0b01110, 0b11111, 0b00000, 0b00000, 0b00000],
+        '\u{25BC}' => [0b00000, 0b11111, 0b01110, 0b00100, 0b00000, 0b00000, 0b00000],
         _ => FALLBACK,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{glyph, FALLBACK};
+
+    #[test]
+    fn calculator_operators_and_separators_have_real_glyphs() {
+        for ch in [
+            '\u{00D7}', '\u{00F7}', '\u{2212}', '\u{00B2}', '\u{221A}', '\u{FF1D}', '\u{00B7}',
+            '\u{2192}', '\u{203A}', '\u{25B6}', '\u{23F9}', '\u{2715}', '\u{2605}', '\u{25B2}',
+            '\u{25BC}',
+        ] {
+            assert_ne!(
+                glyph(ch),
+                FALLBACK,
+                "{ch:?} must not render as a hollow box"
+            );
+        }
+        assert_eq!(glyph('\u{FF1D}'), glyph('='));
+        assert_eq!(glyph('\u{2212}'), glyph('-'));
+        assert_eq!(
+            glyph('\u{4E00}'),
+            FALLBACK,
+            "undefined characters keep the box"
+        );
     }
 }
