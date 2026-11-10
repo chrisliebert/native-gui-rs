@@ -43,6 +43,16 @@ const HEADER_H: f32 = 88.0;
 const STATUS_H: f32 = 36.0;
 const GUTTER: f32 = 16.0;
 const CARD_PAD: f32 = 20.0;
+/// One line of body text. Win32 sizes `ThemeOverride::FontSize` in points
+/// (13 pt is about 17 px) and places controls at exactly the size given, so
+/// 18 px rows clipped every line in the r6b Windows capture.
+const LINE_H: f32 = 24.0;
+/// The detail title (title size + 4 pt).
+const TITLE_LINE_H: f32 = 40.0;
+/// Height of the screenshot preview frame. With the card padding and the
+/// 8 px gaps, the card's fixed rows must add up to no more than its inner
+/// height, otherwise the layout shrinks every row below its text (r6b).
+const PREVIEW_H: f32 = 236.0;
 #[derive(Clone, Copy)]
 pub struct Ids {
     pub window: WidgetId,
@@ -462,7 +472,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
 .bind_id(&mut pad_sidebar)
                                     .gap(0.0, 10.0)
                                     .bg_color(SURFACE)
-                                    .child(Label::new("Search").size(side_inner, 18.0))
+                                    .child(Label::new("Search").size(side_inner, LINE_H))
                                     .child(
                                         TextInput::new("")
                                             .size(side_inner, 32.0)
@@ -488,7 +498,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
                                             .flex_grow(1.0)
                                             .bind_id(&mut ids.list),
                                     )
-                                    .child(Label::new("").size(side_inner, 18.0).bind_id(&mut ids.count)),
+                                    .child(Label::new("").size(side_inner, LINE_H).bind_id(&mut ids.count)),
                             )
                             .child(
                                 Container::vertical()
@@ -498,26 +508,26 @@ impl<B: Backend> App<B> for ExampleBrowser {
 .bind_id(&mut pad_card)
                                     .gap(0.0, 8.0)
                                     .bg_color(SURFACE)
-                                    .child(Label::new("").size(inner_w, 34.0).bind_id(&mut ids.detail_title))
-                                    .child(Label::new("").size(inner_w, 18.0).bind_id(&mut ids.detail_meta))
-                                    .child(Label::new("").size(inner_w, 54.0).bind_id(&mut ids.summary))
+                                    .child(Label::new("").size(inner_w, TITLE_LINE_H).bind_id(&mut ids.detail_title))
+                                    .child(Label::new("").size(inner_w, LINE_H).bind_id(&mut ids.detail_meta))
+                                    .child(Label::new("").size(inner_w, LINE_H * 2.0).bind_id(&mut ids.summary))
                                     .child(
                                         Container::vertical()
-                                            .size(inner_w, 300.0)
+                                            .size(inner_w, PREVIEW_H)
                                             .flex_grow(1.0)
                                             .padding(8.0)
 .bind_id(&mut pad_frame)
                                             .bg_color(INK_DEEP)
                                             .child(
                                                 Image::new()
-                                                    .size(inner_w - 16.0, 284.0)
+                                                    .size(inner_w - 16.0, PREVIEW_H - 16.0)
                                                     .flex_grow(1.0)
                                                     .bind_id(&mut ids.screenshot),
                                             ),
                                     )
-                                    .child(Label::new("").size(inner_w, 18.0).bind_id(&mut ids.caption))
-                                    .child(Label::new("").size(inner_w, 72.0).bind_id(&mut ids.about))
-                                    .child(Label::new("").size(inner_w, 36.0).bind_id(&mut ids.widgets))
+                                    .child(Label::new("").size(inner_w, LINE_H).bind_id(&mut ids.caption))
+                                    .child(Label::new("").size(inner_w, LINE_H * 3.0).bind_id(&mut ids.about))
+                                    .child(Label::new("").size(inner_w, 28.0).bind_id(&mut ids.widgets))
                                     .child(
                                         Container::horizontal()
                                             .size(inner_w, 38.0)
@@ -532,27 +542,27 @@ impl<B: Backend> App<B> for ExampleBrowser {
                                             )
                                             .child(
                                                 Button::new("Copy command")
-                                                    .size(140.0, 38.0)
+                                                    .size(170.0, 38.0)
                                                     .bg_color(SURFACE_RAISED)
                                                     .icon(IconRole::Copy)
                                                     .bind_id(&mut ids.copy),
                                             )
                                             .child(
                                                 Button::new("View source")
-                                                    .size(130.0, 38.0)
+                                                    .size(150.0, 38.0)
                                                     .bg_color(SURFACE_RAISED)
                                                     .icon(IconRole::File)
                                                     .bind_id(&mut ids.source),
                                             )
                                             .child(
                                                 Button::new("Widget docs")
-                                                    .size(130.0, 38.0)
+                                                    .size(150.0, 38.0)
                                                     .bg_color(SURFACE_RAISED)
                                                     .icon(IconRole::Help)
                                                     .bind_id(&mut ids.docs),
                                             ),
                                     )
-                                    .child(Label::new("").size(inner_w, 18.0).bind_id(&mut ids.command)),
+                                    .child(Label::new("").size(inner_w, LINE_H).bind_id(&mut ids.command)),
                             ),
                     )
                     .child(
@@ -563,7 +573,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
                             .bg_color(INK)
                             .child(
                                 Label::new("Select an example to read about it — launch it to try it live.")
-                                    .size(WINDOW_W - 24.0, 18.0)
+                                    .size(WINDOW_W - 24.0, LINE_H)
                                     .flex_grow(1.0)
                                     .bind_id(&mut ids.status),
                             ),

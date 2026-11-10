@@ -561,9 +561,19 @@ for index in "${!SELECTED_IDS[@]}"; do
   stderr_log="${TMP_DIR}/${example_id}.stderr.log"
   expected_written="NATIVE_GUI_CAPTURE_WRITTEN ${example_id} ${output_path} ${VIEWPORT_TAG}"
 
+  # Per-example capture state, mirroring the desktop lanes: the multi-select
+  # example starts collapsed unless NATIVE_GUI_DROPDOWN_OPEN=1 (B-1398; the
+  # r6b review found the TUI cell pictured closed while Linux and Windows
+  # were open).
+  declare -a capture_env=()
+  if [[ "${example_id}" == "gui_multi_select_dropdown" ]]; then
+    capture_env+=("NATIVE_GUI_DROPDOWN_OPEN=1")
+  fi
+
   echo "Capturing ${example_id} (${category}) -> ${display_path}"
   CURRENT_OUTPUT="${output_path}"
   set +e
+  env "${capture_env[@]}" \
   NATIVE_GUI_TUI_EXAMPLE_DIR="${EXAMPLE_DIR}" \
   NATIVE_GUI_TUI_CAPTURE_TIMEOUT_MS="${TUI_CAPTURE_TIMEOUT_MS}" \
   NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS="${AUTOCLOSE_MS}" \
