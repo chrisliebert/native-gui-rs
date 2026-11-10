@@ -528,6 +528,17 @@ fn main() {
     )));
     if let Some(template_doc) = native_gui_builder::wysiwyg::templates::build(0) {
         workspace.active_shell_mut().open_unsaved(template_doc);
+        // Pre-select the starter template's first child widget (Label #2) so the
+        // inspector panel, text property input, and Apply button are immediately active (B-1394, B-1413).
+        if let Some(first_child) = workspace
+            .active_shell()
+            .doc
+            .nodes
+            .iter()
+            .find(|n| n.parent.is_some())
+        {
+            workspace.active_shell_mut().selected = vec![first_child.id];
+        }
     }
     let mut preview_windows: Vec<WidgetId> = Vec::new();
     let mut preview_session: Option<PreviewSession> = None;

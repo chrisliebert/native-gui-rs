@@ -62,9 +62,9 @@ fn main() {
         .expect("container should be created");
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .expect("vertical direction");
-    ui.set_container_padding(container, 16)
+    ui.set_container_padding(container, 12)
         .expect("container padding");
-    ui.set_container_gap(container, 12).expect("container gap");
+    ui.set_container_gap(container, 8).expect("container gap");
 
     let title = ui
         .create(WidgetKind::Label, Some("Select Programming Languages:"))

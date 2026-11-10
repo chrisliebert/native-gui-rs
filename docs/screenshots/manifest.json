@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-10T19:01:37.561441+00:00",
+  "last_updated": "2026-11-10T19:20:01.142993+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -513,7 +513,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_example_browser.png",
-          "size_bytes": 111688
+          "size_bytes": 109310
         },
         "macos": {
           "status": "captured",
@@ -887,7 +887,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_multi_select_dropdown.png",
-          "size_bytes": 15568
+          "size_bytes": 15709
         },
         "macos": {
           "status": "in-development",
@@ -1023,7 +1023,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_preferences.png",
-          "size_bytes": 12997
+          "size_bytes": 12890
         },
         "macos": {
           "status": "captured",
@@ -1193,7 +1193,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_sqlite_explorer.png",
-          "size_bytes": 66726
+          "size_bytes": 66718
         },
         "macos": {
           "status": "captured",
@@ -1203,7 +1203,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_sqlite_explorer.png",
-          "size_bytes": 105763
+          "size_bytes": 117383
         },
         "web": {
           "status": "captured",
@@ -2621,7 +2621,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 33047
+          "size_bytes": 36298
         },
         "macos": {
           "status": "captured",
