@@ -1268,6 +1268,8 @@ pub enum CanvasPrimitive {
         color: Color,
         width: u8,
     },
+    /// Single-line text. `pos` is the top-left corner of the text box in
+    /// scene coordinates (not the baseline), on every backend.
     Text {
         pos: (i32, i32),
         text: String,

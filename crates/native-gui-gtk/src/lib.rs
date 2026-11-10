@@ -286,7 +286,15 @@ fn draw_canvas_content(
             } => {
                 ctx.set_source_rgb(channel(color.r), channel(color.g), channel(color.b));
                 ctx.set_font_size(*size as f64);
-                ctx.move_to(pos.0 as f64, pos.1 as f64);
+                // `pos` is the top-left of the text box (the Win32, Cocoa
+                // and TUI contract); cairo draws from the baseline, so move
+                // down by the font ascent. Without it the r6b ER cards
+                // printed their titles above the middle of the header bar.
+                let ascent = ctx
+                    .font_extents()
+                    .map(|extents| extents.ascent())
+                    .unwrap_or(*size as f64 * 0.8);
+                ctx.move_to(pos.0 as f64, pos.1 as f64 + ascent);
                 let _ = ctx.show_text(text);
             }
             CanvasPrimitive::Image { .. } => {

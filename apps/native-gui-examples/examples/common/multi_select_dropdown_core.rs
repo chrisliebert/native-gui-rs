@@ -36,15 +36,19 @@ impl MultiSelectDropdown {
         ui.set_container_direction(wrapper, ContainerDirection::Vertical)?;
         ui.attach(parent, wrapper)?;
 
-        // Oracle OAF LOV pattern: input row with search_input as the primary focusable widget
+        // Oracle OAF LOV pattern: search_input is created first, so it is the
+        // primary focusable widget in the tab sequence. The field and the
+        // toggle stack vertically: on one row the field's flex growth and
+        // the toggle's label could not both fit the 400 px example window,
+        // and the shared layout pass squeezed the toggle to
+        // "lect options... (2 selected)" with no arrow (r6b review, Windows).
         let input_row = ui.create(WidgetKind::Container, None)?;
-        ui.set_container_direction(input_row, ContainerDirection::Horizontal)?;
+        ui.set_container_direction(input_row, ContainerDirection::Vertical)?;
         ui.set_container_gap(input_row, 4)?;
         ui.attach(wrapper, input_row)?;
 
         let search_input = ui.create(WidgetKind::TextInput, Some(""))?;
         let _ = ui.set_placeholder_text(search_input, "Search options...");
-        let _ = ui.set_flex_grow(search_input, 1.0);
         ui.attach(input_row, search_input)?;
 
         // Configure native text completion items for Tab/Enter auto-complete
