@@ -139,7 +139,14 @@ pub(crate) fn draw_alert_dialog(painter: &mut Painter<'_, '_>, spec: &WidgetSpec
         .or_else(|| spec.accessibility.description.clone())
         .unwrap_or_else(|| "(no message)".to_owned());
     let lines = wrap_lines(&body, inner.width, spec.label_wrap);
-    let body_height = inner.height.saturating_sub(1);
+    // With a single inner row the message wins over the [ OK ] button: an
+    // alert squeezed to three rows in a small capture window otherwise
+    // showed an empty box (r7).
+    let body_height = if inner.height == 1 {
+        1
+    } else {
+        inner.height - 1
+    };
     for (offset, line) in lines.iter().take(body_height).enumerate() {
         painter.put_line(inner, offset, line, style, LabelAlignment::Left);
     }

@@ -94,7 +94,7 @@ fn menu_label(menu: Option<&TuiMenu>, menu_id: MenuId) -> String {
     };
     let mut entries: Vec<String> = Vec::new();
     for submenu in &menu.submenus {
-        entries.push(submenu.text.clone());
+        entries.push(strip_mnemonic(&submenu.text));
     }
     for item in &menu.items {
         entries.push(item_label(item));
@@ -107,8 +107,28 @@ fn menu_label(menu: Option<&TuiMenu>, menu_id: MenuId) -> String {
 }
 
 fn item_label(item: &TuiMenuItem) -> String {
+    let text = strip_mnemonic(&item.text);
     match &item.shortcut {
-        Some(shortcut) => format!("{} [{}]", item.text, shortcut),
-        None => item.text.clone(),
+        Some(shortcut) => format!("{text} [{shortcut}]"),
+        None => text,
     }
+}
+
+/// Removes Win32-style `&` access-key markers (`&File` -> `File`, `&&` ->
+/// `&`). The cell grid has no underline to show the access key, so printing
+/// the marker leaked `&FILE | &EDIT | &VIEW` into the CSV capture.
+pub(crate) fn strip_mnemonic(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '&' {
+            if chars.peek() == Some(&'&') {
+                chars.next();
+                out.push('&');
+            }
+            continue;
+        }
+        out.push(ch);
+    }
+    out
 }

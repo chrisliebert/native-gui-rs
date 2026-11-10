@@ -115,16 +115,48 @@ pub(crate) fn px_to_rows(px: i32) -> usize {
     px.div_ceil(CELL_HEIGHT_PX as usize)
 }
 
+/// Converts a laid-out height in pixels to the nearest whole cell row count
+/// (halves round down).
+///
+/// Desktop-authored rows are 20-28 px tall; rounding those up to two cell
+/// rows doubled every single-line label and field in a compressed 80x24
+/// frame. Snapping to the nearest row keeps one-line widgets on one row,
+/// and [`Painter::draw_children`]'s flow guard keeps the snapped siblings
+/// from overlapping.
+pub(crate) fn px_to_rows_nearest(px: i32) -> usize {
+    let px = px.max(0) as usize;
+    let cell = CELL_HEIGHT_PX as usize;
+    (px + cell / 2 - 1) / cell
+}
+
+/// Converts a laid-out width in pixels to the nearest whole cell column count
+/// (halves round down); the horizontal twin of [`px_to_rows_nearest`].
+pub(crate) fn px_to_cols_nearest(px: i32) -> usize {
+    let px = px.max(0) as usize;
+    let cell = CELL_WIDTH_PX as usize;
+    (px + cell / 2 - 1) / cell
+}
+
 /// Number of footer rows reserved for visible tray placeholders.
 fn tray_placeholder_rows(count: usize, rows: usize) -> usize {
     count.saturating_mul(2).min(rows)
 }
 
-/// Paints one frame from a [`RenderContext`].
-pub(crate) fn render(ctx: &RenderContext<'_>, rows: usize, cols: usize) -> CellGrid {
+/// Paints one frame from a [`RenderContext`] and returns it with every flow placement the painter made,
+/// as `(parent, child, rect)` in cell space.
+///
+/// Tests and diagnostics use the placements to prove that no two siblings
+/// were given overlapping cells (overprint), which the pixels alone cannot
+/// show reliably.
+pub(crate) fn render_with_placements(
+    ctx: &RenderContext<'_>,
+    rows: usize,
+    cols: usize,
+) -> (CellGrid, Vec<(WidgetId, WidgetId, Rect)>) {
     let mut painter = Painter {
         ctx,
         grid: CellGrid::new(rows, cols),
+        placements: Vec::new(),
     };
     for &root in ctx.roots {
         if ctx.hidden.contains(&root) {
@@ -142,13 +174,15 @@ pub(crate) fn render(ctx: &RenderContext<'_>, rows: usize, cols: usize) -> CellG
         }
     }
     painter.draw_tray_placeholders();
-    painter.grid
+    (painter.grid, painter.placements)
 }
 
 /// Drawing surface handed to the per-kind renderers.
 pub(crate) struct Painter<'c, 'a> {
     pub(crate) ctx: &'c RenderContext<'a>,
     pub(crate) grid: CellGrid,
+    /// Flow placements made by [`Painter::draw_children`]: `(parent, child, rect)`.
+    pub(crate) placements: Vec<(WidgetId, WidgetId, Rect)>,
 }
 
 impl<'c, 'a> Painter<'c, 'a> {
@@ -303,6 +337,15 @@ impl<'c, 'a> Painter<'c, 'a> {
         let child_ids: Vec<WidgetId> = self.children_of(parent.id).to_vec();
         let mut cursor_row = inner.row;
         let mut cursor_col = inner.col;
+        // End (exclusive) of the previous sibling along the flow axis. A flex
+        // line never overlaps siblings on its main axis, so a laid-out child
+        // that would start above/left of its predecessor's last cell is the
+        // product of compression or cell rounding, not intent. Pushing it to
+        // the next free cell keeps every sibling readable; whatever no longer
+        // fits is clipped at the frame edge instead of overprinted (r6b).
+        let mut flow_end: Option<usize> = None;
+        // Pixel end of the previous sibling in the computed layout.
+        let mut flow_px_end: Option<i32> = None;
 
         for child_id in child_ids {
             if self.ctx.hidden.contains(&child_id) {
@@ -317,7 +360,7 @@ impl<'c, 'a> Painter<'c, 'a> {
 
             let natural = self.natural_size(child);
             let (mut width, mut height) = match child.size {
-                Some((w, h)) => (px_to_cols(w), px_to_rows(h)),
+                Some((w, h)) => (px_to_cols(w), px_to_rows_nearest(h)),
                 None => {
                     let (min_width, min_height) =
                         self.ctx.min_sizes.get(&child.id).copied().unwrap_or((0, 0));
@@ -330,16 +373,49 @@ impl<'c, 'a> Painter<'c, 'a> {
             width = width.max(1);
             height = height.max(1);
 
-            let (row, col) = match child.position {
+            let (mut row, mut col) = match child.position {
                 Some((x, y)) => (area.row + px_to_row(y), area.col + px_to_col(x)),
                 None => (cursor_row, cursor_col),
             };
+            if let (Some(end), Some((x, y)), Some(prev_px_end)) =
+                (flow_end, child.position, flow_px_end)
+            {
+                // Quantize the laid-out gap to the previous sibling rather
+                // than the absolute offset: a 44 px key pitch is 5.5 cells,
+                // so flooring absolute x made calculator rows ragged, while
+                // a uniform 4 px gap maps to the same cell count every time.
+                // Vertical gaps floor, so the 6-10 px gaps desktop scenes
+                // use do not each burn one of the 22 content rows; horizontal
+                // gaps round to the nearest column, so a checkbox keeps its
+                // one-cell space before its label.
+                if vertical {
+                    row = end + px_to_row(y - prev_px_end);
+                } else {
+                    col = end + px_to_cols_nearest(x - prev_px_end);
+                }
+            } else if let Some(end) = flow_end {
+                if vertical {
+                    row = row.max(end);
+                } else {
+                    col = col.max(end);
+                }
+            }
             let rect = clamp_rect(Rect::new(row, col, width, height), area);
             if rect.is_empty() {
                 continue;
             }
 
+            self.placements.push((parent.id, child_id, rect));
             widgets::draw(self, child, rect);
+            flow_end = Some(if vertical {
+                rect.bottom()
+            } else {
+                rect.right()
+            });
+            flow_px_end = match (child.position, child.size) {
+                (Some((x, y)), Some((w, h))) => Some(if vertical { y + h } else { x + w }),
+                _ => None,
+            };
 
             if vertical {
                 cursor_row = rect.row.saturating_add(rect.height).saturating_add(gap);
@@ -452,11 +528,12 @@ impl<'c, 'a> Painter<'c, 'a> {
                     .map(|row| row.chars().count())
                     .max()
                     .unwrap_or(0);
-                let extra_pad = if spec.kind == WidgetKind::MultiSelect { 5 } else { 2 };
-                (
-                    width.max(8).saturating_add(extra_pad),
-                    rows.len().max(1),
-                )
+                let extra_pad = if spec.kind == WidgetKind::MultiSelect {
+                    5
+                } else {
+                    2
+                };
+                (width.max(8).saturating_add(extra_pad), rows.len().max(1))
             }
             WidgetKind::TreeView => {
                 let mut rows: Vec<String> = spec

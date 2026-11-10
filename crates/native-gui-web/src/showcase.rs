@@ -1116,9 +1116,11 @@ mod tests {
             .widget(grid)
             .map(|spec| spec.data_grid_rows.clone())
             .unwrap();
-        assert_eq!(rows.len(), 6);
+        // Header plus the first page of the Northwind Outfitters users
+        // table, as the desktop lanes show it (r6b review finding 8).
+        assert_eq!(rows.len(), 11);
         assert_eq!(rows[0][0], "id");
-        assert_eq!(rows[3][1], "田中太郎 (Tanaka)");
+        assert_eq!(rows[3][1], "田中 太郎");
 
         let (ui, _) = build("gui_job_runner");
         let lists: Vec<_> = ui
