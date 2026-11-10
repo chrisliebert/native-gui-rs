@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-10T18:21:29.528210+00:00",
+  "last_updated": "2026-11-10T18:51:23.593500+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -887,7 +887,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_multi_select_dropdown.png",
-          "size_bytes": 9945
+          "size_bytes": 16100
         },
         "macos": {
           "status": "in-development",
@@ -897,7 +897,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_multi_select_dropdown.png",
-          "size_bytes": 14438
+          "size_bytes": 25427
         },
         "web": {
           "status": "in-development",

@@ -213,9 +213,9 @@
     },
     "demos/gui_multi_select_dropdown.png": {
       "height": 384,
-      "mean_gray": 21.7,
-      "phash": "33b3939b93931313",
-      "sha256": "b865d11138b3fac31df2ab34287edd818447e2105859c5524463c81932a5d9d4",
+      "mean_gray": 23.3,
+      "phash": "cb1b93830bdb9313",
+      "sha256": "5303235aeeec106ef6916813793cb9709f4debf453dc7232270f4dc9869abc6f",
       "width": 640
     },
     "demos/gui_multi_state_tabs.png": {
@@ -534,7 +534,7 @@
       "width": 640
     }
   },
-  "generated": "2026-11-10T18:21:29Z",
+  "generated": "2026-11-10T18:51:19Z",
   "generator": "scripts/visual_regression.py",
   "lane": "tui",
   "schema": "native-gui-visual-baselines/1",
