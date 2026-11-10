@@ -476,9 +476,9 @@ let a stale image speak for current code.
   76 catalog entries captured, with in-development placeholder cells withdrawn) alongside
   desktop captures (macOS 73/76, Windows 75/76, Linux 75/76); the CI `screenshot-capture`
   job enforces manifest consistency and baseline thresholds (`B-1200`).
-- Appendix G embeds all 407 captured images: the 370 primary example-matrix captures and
-  37 action-state captures. The stale macOS ER-diagram capture, which predates the
-  canvas-drawn ER view, was withdrawn, so that state now shows as pending on every lane.
+- Appendix G embeds all 408 captured images: the 370 primary example-matrix captures and
+  38 action-state captures. The live canvas-drawn ER view was captured on Windows (`er-diagram.png`),
+  while macOS and Linux remain pending following the withdrawal of the stale text-mode capture (B-1393).
   The atlas preserves pending and unsupported cells; its generator
   checks each referenced PNG and can run in `--check` mode for catalog drift.
 - The manifest is the claim list; `verify_screenshot_manifest.sh` enforces example ⇄

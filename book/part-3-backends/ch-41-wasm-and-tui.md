@@ -347,7 +347,11 @@ full-catalog epic (`B-1181`) is closed.
 
 The count is capture coverage, not capability parity. `VulkanCanvas`, `MetalCanvas`,
 tray requests, and the TUI's OS file, color, and font dialogs appear as labeled
-degradation frames under contract §8. The lane still has no numbered `MATRIX` cell and
+degradation frames under contract §8. Viewport constraints are strictly enforced:
+root windows clamp their layout dimensions to the 80 x 24 cell grid (640 x 384 px),
+and multi-page `Tabs` containers measure natural height from the tab bar header rather
+than the sum of hidden page contents (`B-1408`), preventing oversized windows from
+collapsing internal layout hierarchies. The lane still has no numbered `MATRIX` cell and
 its API remains provisional.
 
 A terminal is a real platform with real conventions: a cell grid, a cursor, keyboard

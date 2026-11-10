@@ -2,6 +2,29 @@
 
 ## Maintenance updates
 
+### Win32 Dark Theming, TUI Viewport Clamping & SQLite ER Canvas Capture Synchronization (2026-11-09 UTC)
+
+Trigger: Monograph synchronization (`/book-update`) for Win32 dark theme scrollbar trough fixes and dynamic combo box items (`B-1389`), TUI 80×24 discrete cell-grid layout quantization and tab header natural height calculation (`B-1408`), Windows SQLite Explorer ER diagram canvas capture (`B-1393`), and complete screenshot atlas / count reconciliation:
+- **Chapter 19 Win32 Backend (`book/part-3-backends/ch-19-win32-backend.md`):**
+  - Documented `SysListView32` dark theme non-client scrollbar styling: dynamically loading `SetWindowTheme` from `uxtheme.dll` to apply `DarkMode_Explorer` and pairing with `WM_CTLCOLORSCROLLBAR` brush routing (`B-1389`), eliminating bright white 21px scrollbar trough artifacts without breaking minimal environment portability.
+  - Documented dynamic combo box item replacement via `set_combo_box_items` utilizing `CB_RESETCONTENT`, `CB_ADDSTRING`, and `CB_SETCURSEL` in the Edge Behaviors table.
+- **Chapter 41 Beyond the Desktop: WebAssembly and the Terminal (`book/part-3-backends/ch-41-wasm-and-tui.md`):**
+  - Documented TUI viewport layout constraints: root windows clamp dimensions to the discrete 80×24 cell grid (640×384 px), and multi-page `Tabs` containers measure natural height from the tab bar header rather than the sum of hidden page contents (`B-1408`).
+- **Chapter 25 Screenshots and Visual QA (`book/part-4-quality/ch-25-screenshots-visual-qa.md`):**
+  - Updated embedded screenshot counts to 408 total images (370 primary example-matrix captures and 38 action-state captures), documenting the live canvas-drawn ER view captured on Windows (`er-diagram.png`).
+- **Appendix G Complete Screenshot Atlas (`book/appendices/ap-g-screenshot-atlas.md`):**
+  - Embedded the newly captured Windows Win32 SQLite Explorer ER Diagram screenshot (`Figure G.83`) generated from the shared manifest via `scripts/update_book_screenshot_atlas.py`.
+- **Outline ledger reconciliation (`book/meta/OUTLINE.md`):**
+  - Re-measured page and word counts: Chapter 19 (2,940 words, 9.8 pp), Chapter 25 (4,715 words, 15.7 pp), Chapter 41 (3,723 words, 12.4 pp), and total manuscript (61 files, 159,832 words, 532.8 pp).
+- **Files touched:**
+  - `book/part-3-backends/ch-19-win32-backend.md`
+  - `book/part-3-backends/ch-41-wasm-and-tui.md`
+  - `book/part-4-quality/ch-25-screenshots-visual-qa.md`
+  - `book/appendices/ap-g-screenshot-atlas.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+- **Verification:** `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --pages` (159,832 words ≈ 532.8 pp), `python scripts/update_book_screenshot_atlas.py --check` (current), `python scripts/check_all.py` (27/27 passed).
+
 ### Visual QA Heuristics, GTK File Drops & System Tray Synchronization (2026-11-09 UTC)
 
 Trigger: Monograph synchronization (`/book-update`) for automated visual glitch heuristics (`B-1388`), GTK desktop file manager drag-and-drop targets (`B-1383`), StatusNotifierItem system tray integration (`B-1387`), and book sample count reconciliation:

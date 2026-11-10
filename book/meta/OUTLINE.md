@@ -52,20 +52,20 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 |---|---|---|---|---|---|
 | 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 13.7 | polished* |
 | 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 7.4 | polished* |
-| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 9.6 | polished* |
+| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 9.8 | polished* |
 | 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 13.2 | current |
 | 21 | Cocoa: Real Controls on macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 21.3 | polished* |
 | 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 8.0 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 8.4 | polished* |
 | 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 6.8 | draft |
-| 41 | Beyond the Desktop: WebAssembly and the Terminal | `part-3-backends/ch-41-wasm-and-tui.md` | 12 | 13.3 | draft |
+| 41 | Beyond the Desktop: WebAssembly and the Terminal | `part-3-backends/ch-41-wasm-and-tui.md` | 12 | 12.4 | draft |
 
 ## Part IV — Quality and Operations
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
 | 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 19.0 | polished* |
-| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 15.6 | current |
+| 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 15.7 | current |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 12.2 | polished* |
 | 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 6.3 | polished* |
 | 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 10.3 | polished* |
@@ -102,7 +102,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | G | Complete Screenshot Atlas | `appendices/ap-g-screenshot-atlas.md` |
 | Appendix H | Try it Solutions | `appendices/ap-h-try-it-solutions.md` | 30 | 33.1 | current |
 
-Re-measured 2026-10-24 after the photo-gallery resize update and event-catalog addition (Chapter 31, Appendix B): 57 content files, 151,608 words ≈ **505.4 pages**. The 2026-10-23 measurement after security audit and skills catalog synchronization (Chapters 34 and 40, Appendix F) was 151,437 words ≈ 504.8 pages; before that, the five-lane screenshot atlas update was 151,387 words ≈ 504.6 pages. Before adding the action-state captures, the same-day measurement was 148,016 words ≈493.4 pages. The previous 2026-10-18 measurement was 135,043 words ≈450.1 pages after four comprehensive graphics and book-polish passes. Earlier measurements follow. Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
+Re-measured 2026-11-09 after Win32 dark theme scrollbar trough fixes, combo box item updates, TUI discrete viewport clamping, and SQLite ER diagram canvas capture synchronization (Chapters 19, 25, 41, Appendix G): 61 content files, 159,832 words ≈ **532.8 pages**. Re-measured 2026-10-24 after the photo-gallery resize update and event-catalog addition (Chapter 31, Appendix B): 57 content files, 151,608 words ≈ **505.4 pages**. The 2026-10-23 measurement after security audit and skills catalog synchronization (Chapters 34 and 40, Appendix F) was 151,437 words ≈ 504.8 pages; before that, the five-lane screenshot atlas update was 151,387 words ≈ 504.6 pages. Before adding the action-state captures, the same-day measurement was 148,016 words ≈493.4 pages. The previous 2026-10-18 measurement was 135,043 words ≈450.1 pages after four comprehensive graphics and book-polish passes. Earlier measurements follow. Measured 2026-10-04 after the workspace-split path migration (B-860, from B-829); the previous measurement (2026-10-03) followed CAP-026 shared API and Mock contract (B-719), GTK dynamic accessibility (B-720), Linux capture profile isolation (B-731),
 platform-specific contributor setup guidance,
 GTK Calendar documentation (B-722/B-725), GTK worker-task wake behavior (B-686),
 Cocoa unsafe-site checker documentation (B-687), the CAP-026 implementation-status reconciliation,

@@ -219,6 +219,10 @@ Three painting stories coexist:
   `NATIVE_GUI_BG_BRUSH`. This is the mechanism behind the platform note in Chapter 12:
   Win32 paints backgrounds via brushes, GTK via CSS, and the visual result differs
   in exactly the details each platform owns (borders, focus rings, disabled tinting).
+  Common controls (`SysListView32`) also require non-client dark theming: without
+  `SetWindowTheme(hwnd, "DarkMode_Explorer", NULL)` (loaded dynamically from
+  `uxtheme.dll` to preserve minimal environment portability), the system paints an
+  unstyled 21px bright white scrollbar trough between panes in dark mode (`B-1389`).
 
 `draw_demo_cube` exists for the Vulkan demo path and paints on demand; real GPU work
 goes through the `VulkanCanvasHandle::Win32 { hwnd, hinstance }` surface handle
@@ -306,6 +310,7 @@ implementation:
 | Tooltip after `remove` | Tooltip control destroyed with the owner | Per-widget tooltip controls are owned children |
 | Background on a standard control | Parent answers `WM_CTLCOLOR*` with the child's brush | Child controls with their own painting (e.g. lists) tint only partially |
 | Context menu on any widget | `NATIVE_GUI_CONTEXT_MENU` property + `TrackPopupMenuW` | The menu fires through the same `MenuItemSelected` path as the menu bar |
+| Combo box items updated dynamically | `CB_RESETCONTENT` + `CB_ADDSTRING` + `CB_SETCURSEL` | Replaces items in place without tearing down the native window (`B-1389`) |
 | Combo box with an attached list | List stays expanded (documented quirk) | Deliberate note in the source; avoid pop-out styles when in doubt |
 | Multiline `EDIT` text | CRLF line breaks in the control | Conversion happens at the seam; the shared model sees `\n` |
 | `Ctrl+C`/`Delete`/... with a focused `EDIT` | The stroke stays with the control; no registered accelerator fires | The control already processed the key natively, so the pump exempts the editing class (`is_text_editing_stroke`, FS-312) — mimicking GTK, where the widget claims those keys first (Chapter 9) |
