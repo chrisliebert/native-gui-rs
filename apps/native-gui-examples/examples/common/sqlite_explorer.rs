@@ -2701,28 +2701,28 @@ impl SqliteExplorerApp {
         ui.set_min_size(page_bar, 0, 30)?;
         ui.attach(right_pane, page_bar)?;
 
-        let btn_first_page = ui.create(WidgetKind::Button, Some("<<"))?;
+        let btn_first_page = ui.create(WidgetKind::Button, Some("First"))?;
         ui.attach(page_bar, btn_first_page)?;
-        ui.set_size(btn_first_page, 40, 26)?;
+        ui.set_size(btn_first_page, 55, 26)?;
         ui.set_icon(btn_first_page, Some(IconRole::NavigateBack))?;
 
-        let btn_prev_page = ui.create(WidgetKind::Button, Some("< Prev"))?;
+        let btn_prev_page = ui.create(WidgetKind::Button, Some("Prev"))?;
         ui.attach(page_bar, btn_prev_page)?;
-        ui.set_size(btn_prev_page, 70, 26)?;
+        ui.set_size(btn_prev_page, 65, 26)?;
         ui.set_icon(btn_prev_page, Some(IconRole::NavigateBack))?;
 
         let lbl_page_info = ui.create(WidgetKind::Label, Some("Page 1 of 1 (0 rows)"))?;
         ui.attach(page_bar, lbl_page_info)?;
         ui.set_min_size(lbl_page_info, 180, 26)?;
 
-        let btn_next_page = ui.create(WidgetKind::Button, Some("Next >"))?;
+        let btn_next_page = ui.create(WidgetKind::Button, Some("Next"))?;
         ui.attach(page_bar, btn_next_page)?;
-        ui.set_size(btn_next_page, 70, 26)?;
+        ui.set_size(btn_next_page, 65, 26)?;
         ui.set_icon(btn_next_page, Some(IconRole::NavigateForward))?;
 
-        let btn_last_page = ui.create(WidgetKind::Button, Some(">>"))?;
+        let btn_last_page = ui.create(WidgetKind::Button, Some("Last"))?;
         ui.attach(page_bar, btn_last_page)?;
-        ui.set_size(btn_last_page, 40, 26)?;
+        ui.set_size(btn_last_page, 55, 26)?;
         ui.set_icon(btn_last_page, Some(IconRole::NavigateForward))?;
 
         let btn_page_size = ui.create(WidgetKind::Button, Some("Size: 10"))?;
@@ -3412,25 +3412,25 @@ impl SqliteExplorerApp {
         let rows = self.pagination.format_grid_rows(&self.query_result);
         ui.set_data_grid_rows(ids.results_grid, &rows)?;
 
-        // Apply column widths so all columns fit without clipping (B-1144).
+        // Apply column widths so all columns fit without clipping or ellipsis (B-1144, B-1432).
         for (col_idx, col_name) in self.query_result.columns.iter().enumerate() {
             let col_lower = col_name.to_lowercase();
+            let max_content_len = rows
+                .iter()
+                .map(|r| r.get(col_idx).map(|s| s.len()).unwrap_or(0))
+                .max()
+                .unwrap_or(col_name.len())
+                .max(col_name.len());
+            let computed_width = ((max_content_len as i32) * 9 + 28).max(60);
+
             let width = match col_lower.as_str() {
-                "id" | "cid" | "pk" => 50,
-                "username" | "name" | "title" => 130,
-                "email" => 165,
-                "role" | "status" | "type" => 75,
-                "avatar" | "blob" | "image" => 95,
-                "created_at" | "updated_at" | "date" | "timestamp" => 135,
-                _ => {
-                    let max_len = rows
-                        .iter()
-                        .map(|r| r.get(col_idx).map(|s| s.len()).unwrap_or(0))
-                        .max()
-                        .unwrap_or(col_name.len())
-                        .max(col_name.len());
-                    ((max_len as i32) * 8 + 20).clamp(50, 240)
-                }
+                "id" | "cid" | "pk" => computed_width.max(50),
+                "username" | "name" | "title" => computed_width.max(130),
+                "email" => computed_width.max(220),
+                "role" | "status" | "type" => computed_width.max(80),
+                "avatar" | "blob" | "image" => computed_width.max(95),
+                "created_at" | "updated_at" | "date" | "timestamp" => computed_width.max(175),
+                _ => computed_width.clamp(60, 280),
             };
             let _ = ui.set_data_grid_col_width(ids.results_grid, col_idx, width);
         }
@@ -4587,5 +4587,56 @@ mod polish_tests {
         assert!(!fs::read(&csv).unwrap().is_empty());
         fs::remove_file(csv).unwrap();
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn pagination_labels_and_column_widths_contract() {
+        let mut app = SqliteExplorerApp::new();
+        let mut ui = Ui::new(MockBackend::default());
+        app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+
+        // 1. Pagination buttons must not have redundant arrow characters (B-1432).
+        let text_of = |id| ui.widget(id).and_then(|w| w.text.clone()).unwrap_or_default();
+        assert_eq!(text_of(ids.btn_first_page), "First");
+        assert_eq!(text_of(ids.btn_prev_page), "Prev");
+        assert_eq!(text_of(ids.btn_next_page), "Next");
+        assert_eq!(text_of(ids.btn_last_page), "Last");
+
+        // 2. Result grid column widths for email and timestamp must accommodate content.
+        app.query_result = QueryResult {
+            columns: vec!["id".into(), "email".into(), "created_at".into()],
+            rows: vec![vec![
+                SqlValue::Integer(1),
+                SqlValue::Text("margaret.peacock@northwind.com".into()),
+                SqlValue::Text("2026-11-10 22:30:00".into()),
+            ]],
+            execution_duration: std::time::Duration::from_millis(5),
+            total_matched_rows: 1,
+            is_capped: false,
+        };
+        app.refresh_grid_view(&mut ui).unwrap();
+
+        let email_width = ui
+            .backend()
+            .data_grid_col_widths
+            .get(&(ids.results_grid, 1))
+            .copied()
+            .unwrap_or(0);
+        assert!(
+            email_width >= 220,
+            "email column width {email_width} must be >= 220px to prevent clipping"
+        );
+
+        let created_at_width = ui
+            .backend()
+            .data_grid_col_widths
+            .get(&(ids.results_grid, 2))
+            .copied()
+            .unwrap_or(0);
+        assert!(
+            created_at_width >= 175,
+            "created_at column width {created_at_width} must be >= 175px to prevent timestamp ellipsis"
+        );
     }
 }
