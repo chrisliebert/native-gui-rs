@@ -53,13 +53,28 @@
 6. After tools, summarize paths changed and how to verify.
 
 ## Visual inspection & cross-platform screenshot workflow
-- **Capture screenshots** when UI, widget, layout, or example code changes (`scripts/capture_windows_screenshots.ps1`, `scripts/capture_linux_screenshots.sh`, `scripts/capture_macos_screenshots.sh`).
+- **Capture screenshots** when UI, widget, layout, or example code changes (`scripts/capture_windows_screenshots.ps1`, `scripts/capture_linux_screenshots.sh`, `scripts/capture_macos_screenshots.sh`). Capture into `target/` scratch for your own before/after checks. Write into the canonical `docs/screenshots/<platform>/` tree only when the user or the running workflow asked for a recapture. Captures are always serialized, and re-blessing follows `docs/quality/visual-regression.md`.
 - **Analyze captures for layout glitches**: inspect for clipped descenders, crushed widget bounds (0px width/height), container collapse, dead-zone gutters, and missing child widgets.
 - **Cross-platform comparison**: compare captures against peer platforms in `docs/screenshots/<platform>/` (Win32, GTK4, Cocoa).
 - **Distinguish platform differences from bugs**:
   - *True Platform Difference*: Native OS design language, HIG compliance, system font baselines (San Francisco vs Segoe UI vs Cantarell), window chrome (traffic lights vs caption buttons, global menu bar vs in-window menu bar), and native control affordances (macOS pill buttons, Win32 flat borders, GTK Adwaita curves). Preserve native fidelity.
   - *Layout Glitch / Parity Bug*: Flexbox/container collapse, clipped descenders, missing native affordances (no dropdown arrow, missing radio dot), 0px element collapse, coordinate flips, unpainted gutters.
 - **Action**: Log any layout glitch or parity bug as an evidence-backed row in `docs/backlog.md` with screenshot paths and root causes; implement and fix when dispatchable on the active host.
+- Gallery `--verify`, `visual_regression.py` PASS, and audit zeros are coverage metadata, not visual proof. Open the changed frames at actual size, before and after.
+
+## Verification contract (read before marking anything done)
+Full rules, commands and rationale: [`docs/guides/agent-verification-contract.md`](docs/guides/agent-verification-contract.md). In short:
+1. **Inventory first.** List the affected backends (Mock, Win32, GTK4, Cocoa, Web, TUI), the owning test targets, the tests that cite the row's `B-` IDs, and the book captions and counts that describe the surface.
+2. **Use the owning target.** Plain `cargo test` never runs tests inside `examples/*.rs`. Use `cargo test -p native-gui-examples --example mock_<app>` or `--examples`. A filter reporting `0 passed` did not run anything.
+3. **Reproduce, then add a regression test.** Reproduce the defect, add a test that fails before the fix, and re-run the neighbouring tests in the same target.
+4. **Never weaken expectations to pass.** Do not change asserted values, snapshots, baselines or thresholds to go green unless the row asks for that contract change. Re-check the invariant the old value protected.
+5. **Claim only what you ran.** No platform is "verified" without a native runtime run or capture on it. Report `compile-only` or `not run (<reason>)` instead. Not every task needs every platform.
+6. **Visual means looking.** Inspect before/after frames at actual size, with their capture date and source commit. A code fix without a fresh picture is `code fixed, visual pending`.
+7. **Book print changes need a PDF build.** If you change print CSS in `scripts/build_book_pdf.py`, build the PDF before and after, and compare page count, body font size, full-bleed cover, stranded headings and word count.
+8. **Status follows acceptance.** Set `done` only when the row's acceptance criteria hold. Otherwise keep the row open, or split the pending half into a new row.
+9. **Treat flaky as a finding.** A fail-then-pass rerun (nextest `retries = 1`) is a finding to record, not a pass.
+10. **Respect others' work.** Fetch and review `main` before pushing. Never touch other sessions' stashes, branches or uncommitted work. Never push to `main`. Merge only on explicit request.
+11. **Write the done report.** It lists exact commands with pass/fail/ignored counts, the state of each platform, and the visual evidence files. The template is §11 of the contract.
 
 ## Efficiency
 - Read only what the task needs.
@@ -72,7 +87,10 @@
 - Do not disable auth, TLS, or sandboxing for convenience.
 
 ## Scripts / commands (detected)
-- (none detected)
+- Hygiene, all checkers: `python scripts/check_all.py` (`--list` for ids; `--only <id>`).
+- Mock tests: `cargo test` runs the default members' lib and integration tests. It compiles examples but does not run their tests. Example walkthroughs: `cargo test -p native-gui-examples --examples`.
+- Backend cells per host: the `test-matrix` skill (`.agents/skills/test-matrix/SKILL.md`). Cocoa from any host: `macos-verify` (compile only).
+- Backlog: `python scripts/check_backlog.py`. Book: `python scripts/check_book.py`, and `python scripts/build_book_pdf.py` for the PDF.
 
 ## Quality
 - Keep changes scoped to the request.

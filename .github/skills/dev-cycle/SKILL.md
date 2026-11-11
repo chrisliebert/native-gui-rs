@@ -111,7 +111,7 @@ Before filing, query `docs/backlog.md` **and** `docs/archive/backlog-archive.md`
 
 ## Phase 2 — Screenshot collection
 
-Capture fresh evidence for every lane this host can produce, **serially** — one capture run at a time, never alongside another session's capture. Fresh screenshots must be collected whenever UI components, widgets, layout calculus, or examples are modified or evaluated.
+Capture fresh evidence for every lane this host can produce, **serially** — one capture run at a time, never alongside another session's capture. Fresh screenshots must be collected whenever UI components, widgets, layout calculus, or examples are modified or evaluated. Running this cycle without `skip captures` counts as the request for a canonical recapture. Outside the cycle, captures go to `target/` scratch unless the user asked for a recapture (`AGENTS.md`).
 
 | Host | Command | Notes |
 |---|---|---|
@@ -184,6 +184,11 @@ Every wave must leave the tree green before the next one starts.
 - **Clean working tree**: `git status` must be clean; no stray uncommitted files or dirty modifications from finished or aborted lanes.
 - If the wave touched docs/book/claims/examples: `check_book.py`, `check_claims.py`, `check_example_coverage.py`, `check_dx_metrics.py --run` as relevant.
 - If the wave touched captures: `update_screenshot_gallery.py --verify`.
+- **Per-row acceptance** ([`docs/guides/agent-verification-contract.md`](../../../docs/guides/agent-verification-contract.md)):
+  - every row closed in the wave ran its owning target (`cargo test -p native-gui-examples --examples` when examples changed);
+  - the wave diff changes no asserted value, snapshot, baseline or threshold unless the row asked for it (`git diff -- '*test*' '*mock_*' docs/screenshots/baselines`);
+  - rows whose acceptance needs another platform or a picture are left `code fixed, visual pending` or split, not closed.
+  A violation reopens the row as P0 for the next wave.
 - A regression introduced by the wave becomes a **P0 row** at the head of the next wave; never paper over it by reverting another lane's work.
 
 ## Termination
@@ -220,7 +225,8 @@ actually touched, not another architecture defense or screenshot review.
    triage), record or extend a backlog row, claim it before editing, add a regression
    test or scratch visual capture where practical, make the smallest complete fix,
    and run the targeted test plus the applicable `test-matrix` lanes. Mark the row done
-   only with the actual verification result. Process fixes serially so each has a
+   only with the actual verification result and the contract §11 report
+   fields (commands with counts, per-platform state, visual evidence). Process fixes serially so each has a
    clear owner and green gate.
 4. If a finding needs another host, human evidence, broad cross-lane work or
    unavailable resources, leave it open with the exact blocker and closing
@@ -243,7 +249,7 @@ actually touched, not another architecture defense or screenshot review.
 
 ## Phase 8 — Re-capture and closeout
 
-1. **Re-capture** the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), then regenerate and `--verify` the gallery. Spot-check changed captures visually against the defects they were meant to fix, and cross-compare against peer platforms to confirm visual parity and layout health without compromising native platform fidelity.
+1. **Re-capture** the lanes on this host whose examples or backend files changed during the waves (serial, Phase 2 rules), then regenerate and `--verify` the gallery. Spot-check changed captures visually against the defects they were meant to fix, and cross-compare against peer platforms to confirm visual parity and layout health without compromising native platform fidelity. View each frame at actual size. Re-read every book caption and count that describes a changed frame, and correct any claim the picture contradicts. Record each frame's capture date and source commit in the closing row.
 2. **Book.** Load `book-update`: update chapters that own changed files (`book/meta/SOURCES.md`), refresh `book/meta/OUTLINE.md`, append a polish-log pass; `python scripts/check_book.py`.
 3. **Claims.** Add or update `docs/quality/claim-evidence-ledger.md` rows for any support/parity claim that changed; `python scripts/check_claims.py`.
 4. **Status docs.** Sync `docs/quality/testing-matrix.md`, the widget reference/README widget table (when widgets changed), and roadmap status — never overstate capability.
@@ -296,6 +302,7 @@ The last working phase. A cycle that ends by *listing* blockers it could have re
 - [ ] Captures ran serially; gallery regenerated and `--verify` clean.
 - [ ] Every wave's lanes were claim-verified and finished before the next wave.
 - [ ] Between-wave gate green after every wave.
+- [ ] Every row closed this cycle met the verification contract (owning target, no weakened expectations, platform claims backed by a native run, visual claims backed by an actual-size frame); otherwise it stayed open or was split.
 - [ ] Post-wave bug hunt completed or explicitly skipped; findings fixed with regression coverage or left gated/open with evidence.
 - [ ] `pen-test` pass ran over the cycle's changed surfaces (or was explicitly skipped with a reason); security findings filed with category/severity/repro, P0/P1 fixed with regression tests, host-gated findings named with their closing lane.
 - [ ] Stop reason recorded; gated rows listed with their closing lane.
