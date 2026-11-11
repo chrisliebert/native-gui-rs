@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-10T19:20:01.142993+00:00",
+  "last_updated": "2026-11-11T05:13:40.183283+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -314,7 +314,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_csv_editor.png",
-          "size_bytes": 570745
+          "size_bytes": 589118
         },
         "linux": {
           "status": "captured",
@@ -722,7 +722,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_job_runner.png",
-          "size_bytes": 308810
+          "size_bytes": 345198
         },
         "linux": {
           "status": "captured",
@@ -2048,7 +2048,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_metal_canvas.png",
-          "size_bytes": 111135
+          "size_bytes": 839026
         },
         "linux": {
           "status": "unsupported",
@@ -2626,7 +2626,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/apps/gui_wysiwyg_editor.png",
-          "size_bytes": 321199
+          "size_bytes": 336622
         },
         "linux": {
           "status": "captured",

@@ -11574,6 +11574,19 @@ impl Backend for MacosBackend {
         Some(self.leaf_size(entry))
     }
 
+    fn set_combo_box_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+        let native = self.native(widget_id)?;
+        if native.kind != WidgetKind::ComboBox {
+            return Err(GuiError::UnsupportedWidget("set_combo_box_items"));
+        }
+        let view = native.view;
+        // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
+        unsafe {
+            populate_combo_items(view, items);
+        }
+        Ok(())
+    }
+
     fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::DataListItems)?;
