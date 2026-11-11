@@ -12552,6 +12552,9 @@ fn theme_text_kind(kind: WidgetKind) -> bool {
             | WidgetKind::Checkbox
             | WidgetKind::RadioButton
             | WidgetKind::GroupBox
+            | WidgetKind::ColorDialog
+            | WidgetKind::FontDialog
+            | WidgetKind::FileChooserDialog
     )
 }
 
@@ -22457,16 +22460,28 @@ mod tests {
         let edit = ui
             .create(WidgetKind::TextInput, None)
             .expect("edit should be created");
+        let color_btn = ui
+            .create(WidgetKind::ColorDialog, Some("Pick color…"))
+            .expect("color dialog button should be created");
+        let font_btn = ui
+            .create(WidgetKind::FontDialog, Some("Pick font…"))
+            .expect("font dialog button should be created");
+        let file_btn = ui
+            .create(WidgetKind::FileChooserDialog, Some("Choose file…"))
+            .expect("file chooser button should be created");
         ui.attach(window, button).expect("attach button");
         ui.attach(window, edit).expect("attach edit");
+        ui.attach(window, color_btn).expect("attach color button");
+        ui.attach(window, font_btn).expect("attach font button");
+        ui.attach(window, file_btn).expect("attach file button");
         ui.show(window).expect("show should succeed");
 
         // Controls created outside a dialog template inherit the classic
-        // bitmap stock font unless the backend sends `WM_SETFONT` (B-496).
+        // bitmap stock font unless the backend sends `WM_SETFONT` (B-496, B-1424).
         let expected =
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe { message_logfont() };
-        for widget in [button, edit] {
+        for widget in [button, edit, color_btn, font_btn, file_btn] {
             let hwnd = ui.backend().widgets.get(&widget).expect("widget").hwnd;
             let font =
             // SAFETY: The target HWND is live on the UI thread; synchronous WM_GETFONT parameters obey that control message's ABI and pointed-to inputs remain live through the call.

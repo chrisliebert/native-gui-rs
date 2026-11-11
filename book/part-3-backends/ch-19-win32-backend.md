@@ -275,7 +275,7 @@ MSAA-layer facts and UIA roadmap facts distinct (Chapter 22).
 |:---:|
 | [![Native EDIT control with placeholder text on Windows](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)](../../docs/screenshots/windows/widgets/gui_widget_text_input.png)<br><sub>Win32 EDIT Control</sub> |
 
-*Figure 19.3: A native EDIT control with the system caret and focus ring — the surface the IME, Enter-to-submit, and clipboard paths above act on (gui_widget_text_input).*
+*Figure 19.3: A native EDIT control with placeholder text on Windows — the surface the IME, Enter-to-submit, and clipboard paths above act on (gui_widget_text_input).*
 
 ## The debugging checklist
 
