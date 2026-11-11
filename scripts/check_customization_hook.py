@@ -41,11 +41,19 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILL_PREFIXES = (".agents/skills/", ".github/skills/")
 AGENT_PREFIXES = (".github/agents/", ".github/instructions/")
 #: Individual files that are customization surfaces.
-EXACT_PATHS = ("AGENTS.md", ".github/copilot-instructions.md")
+EXACT_PATHS = (
+    "AGENTS.md",
+    ".github/copilot-instructions.md",
+    "docs/guides/agent-verification-contract.md",
+)
 #: File-name suffixes that identify a customization file anywhere in the tree.
 NAME_SUFFIXES = (".agent.md", ".instructions.md", ".prompt.md")
 #: Linters to run once a customization file is known to have been touched.
-LINTERS = ("scripts/check_skill_parity.py", "scripts/check_agent_customization.py")
+LINTERS = (
+    "scripts/check_skill_parity.py",
+    "scripts/check_agent_customization.py",
+    "scripts/check_agent_guidance.py",
+)
 
 
 def normalize(candidate: str) -> str:
@@ -128,6 +136,10 @@ def self_test() -> int:
     # The filter must recognise every customization surface.
     expect(is_customization_path("AGENTS.md"), "AGENTS.md not matched")
     expect(is_customization_path(".github/copilot-instructions.md"), "copilot-instructions not matched")
+    expect(
+        is_customization_path("docs/guides/agent-verification-contract.md"),
+        "verification contract not matched",
+    )
     expect(is_customization_path(".agents/skills/add-widget/SKILL.md"), "agents skill not matched")
     expect(is_customization_path(".github\\skills\\dev-cycle\\SKILL.md"), "windows path not matched")
     expect(is_customization_path("./.github/agents/backlog-dev.agent.md"), "agent file not matched")

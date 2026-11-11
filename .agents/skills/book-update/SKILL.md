@@ -60,6 +60,7 @@ plumbing, backlog bookkeeping).
 When `scripts/build_book_pdf.py` CSS or HTML transforms, wide tables or book images change, `check_book.py` is not enough: it reads Markdown. Chrome shrinks the **whole** document when one element overflows the page, and a falling page count can hide that (B-1436). Follow `docs/guides/agent-verification-contract.md` §7:
 
 - build before and after with `python scripts/build_book_pdf.py -o target/book-<before|after>.pdf --keep-html`;
+- run `python scripts/check_book_pdf_layout.py <pdf> --html <compiled.html>` to verify layout invariants (cover full-bleed ±1.5 pt, dominant body font 10.0–11.0 pt, 0 stranded headings; B-1436 / B-1446);
 - compare the page count, dominant body size (10.5 pt), full-bleed cover, stranded headings or plate titles, mid-word splits and body word count;
 - view the changed pages at actual size.
 

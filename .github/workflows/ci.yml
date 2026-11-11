@@ -603,6 +603,10 @@ jobs:
         run: python3 scripts/check_agent_customization.py
       - name: Check customization lint fixture tests
         run: python3 scripts/check_agent_customization_test.py
+      - name: Check agent guidance wiring
+        run: |
+          python3 scripts/check_agent_guidance.py
+          python3 scripts/check_agent_guidance.py --self-test
       - name: Check native SAFETY comments
         run: |
           python3 scripts/check_safety_comments.py

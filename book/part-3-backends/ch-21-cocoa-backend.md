@@ -147,7 +147,7 @@ exhaustive mapping across all 34 `WidgetKind` variants:
 | `FontDialog` | `NSButton` + shared `NSFontPanel`<br>Target-action opens panel;<br>`changeFont:` | Push button that opens shared font panel. Emits live `FontChanged`, then one `FontSelected` on panel close (B-691). |
 | `Calendar` | `NSDatePicker`<br>(`NSDatePickerStyle`<br>`ClockAndCalendar`)<br>`NSDatePickerElementFlag`<br>`YearMonthDay`, `setDateValue:`,<br>`setMinDate:` / `setMaxDate:` | Graphical date-only calendar (no clock/time elements); emits `CalendarDateSelected` on selection, `CalendarMonthChanged` on month crossing; multi-date selection is a typed refusal (B-716). |
 | `RichText` | `NSScrollView` + `NSTextView`<br>`NativeGuiRichTextDelegate`,<br>`apply_rich_text_runs` with<br>`NSMutableAttributedString` | Styled-run editor (MD-003a, B-798) configured for rich-text editing with bold, italic, underline, strikethrough, foreground, and background colors. |
-| `MultiSelect` | `NSScrollView` + `NSTableView`<br>Driven by `NativeGuiTableBridge`<br>(`NSTableViewDataSource`) | Multi-select collection control with item-level checkboxes and multiple selection (B-823/B-1008). |
+| `MultiSelect` | `NSScrollView` + `NSTableView`<br>Driven by `NativeGuiTableBridge`<br>(`NSTableViewDataSource`) | Multi-select collection control without headers; multiple selection enabled by default (B-1437); emits `MultiSelectionChanged`. |
 
 Every one of the 34 `WidgetKind` variants is accounted for — with full native AppKit mappings across controls, dialogs, collections, and GPU surfaces. Unknown future kinds degrade safely to a plain `NSView`.
 

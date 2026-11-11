@@ -129,7 +129,7 @@ core; the WebAssembly and HTML5 DOM substrate (`crates/native-gui-web`, Epic B-1
 compiling to `wasm32-unknown-unknown`, creating all 34 widget kinds (31 as semantic
 DOM controls or structures, three as labeled placeholders: `FontDialog`, `VulkanCanvas`,
 and `MetalCanvas`), and running a cooperative `requestAnimationFrame` loop. The Web substrate
-ships with complete 74/76 visual captures in the gallery (`screenshot-capture (web + tui)` CI job);
+ships with 74/76 visual captures in the gallery (`screenshot-capture (web + tui)` CI job);
 the terminal (TUI) substrate (`crates/native-gui-tui`) similarly ships all 34 kinds with complete
 76/76 cell-grid visual captures.
 
@@ -290,7 +290,7 @@ know exactly what that contract is, what it covers, and what it does not.
   operating-system control fidelity.
 - Maturity ledger: shipped (desktop core across Mock, GTK4, Win32, and Cocoa;
   window state M14, async threading M15 with B-666 UI-thread wake hooks,
-  native accessibility bridges, the native `MetalCanvas` surface on Cocoa, and complete 74/76 Web and 76/76 TUI visual captures),
+  native accessibility bridges, the native `MetalCanvas` surface on Cocoa, and 74/76 Web and 76/76 TUI visual captures),
   in progress (CAP-026 capability discovery and policy APIs shipped while native placeholder/2D renderers remain planned;
   advanced families with closed design contracts; real Web/TUI example mounts), planned (the `VulkanCanvas`-to-Metal fallback bridge (M17),
   StyledText and WebView engines, wider UIA)

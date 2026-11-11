@@ -33,7 +33,7 @@ sessions. These rules are binding for every chapter and every maintenance update
 | Native Linux backend | **GTK4** | GTK 4 via `gtk4-rs` |
 | macOS backend | **Cocoa** | AppKit via `objc2` / `objc2-app-kit` |
 | Browser backend | **Web** (`WebBackend`) | WebAssembly on `wasm32-unknown-unknown`; semantic HTML5 controls via `wasm-bindgen` / `web-sys`; not a webview |
-| Terminal backend (in development) | **terminal lane (TUI)** | Cell-grid backend in `crates/native-gui-tui`; 74/74 captures in the current manifest |
+| Terminal backend (in development) | **terminal lane (TUI)** | Cell-grid backend in `crates/native-gui-tui`; 76/76 captures in the current manifest |
 | A property of a backend that may be missing | **capability** | Missing capabilities surface as `GuiError::UnsupportedCapability` |
 | Consistent behavior across lanes | **parity** | Consistent behavior across Mock, GTK4, Win32, and Cocoa |
 

@@ -6220,7 +6220,13 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
         let _: () = msg_send![table, setHeaderView: nil];
         let _: () = msg_send![table, setRowHeight: TABLE_ROW_HEIGHT];
         let _: () = msg_send![table, setAllowsEmptySelection: YES];
-        let _: () = msg_send![table, setAllowsMultipleSelection: NO];
+        // B-1437: MultiSelect defaults to multiple selection even when initially empty.
+        let allows_multiple = if spec.kind == WidgetKind::MultiSelect {
+            YES
+        } else {
+            NO
+        };
+        let _: () = msg_send![table, setAllowsMultipleSelection: allows_multiple];
         // The table tracks the scroll view's content size.
         let _: () = msg_send![table, setAutoresizingMask: 18u64];
         if spec.kind == WidgetKind::DataGrid {
@@ -6981,6 +6987,17 @@ impl MacosBackend {
         unsafe {
             let rows: i64 = msg_send![table, numberOfRows];
             Some(rows.max(0) as usize)
+        }
+    }
+
+    /// Readback of whether a collection widget's NSTableView allows multiple selection (B-1437).
+    #[doc(hidden)]
+    pub fn native_allows_multiple_selection(&self, widget_id: WidgetId) -> Option<bool> {
+        let table = collection_view(widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let allows: bool = msg_send![table, allowsMultipleSelection];
+            Some(allows)
         }
     }
 

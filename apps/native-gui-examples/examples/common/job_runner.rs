@@ -1385,13 +1385,17 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
 
     let log_actions = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(log_actions, ContainerDirection::Horizontal)?;
+    ui.set_container_gap(log_actions, 8)?;
     ui.attach(root, log_actions)?;
     let copy_log_btn = ui.create(WidgetKind::Button, Some("Copy selected log"))?;
+    ui.set_size(copy_log_btn, 130, 28)?;
     ui.attach(log_actions, copy_log_btn)?;
     let save_log_btn = ui.create(WidgetKind::FileChooserDialog, Some("Save selected log"))?;
+    ui.set_size(save_log_btn, 130, 28)?;
     ui.set_file_chooser_mode(save_log_btn, native_gui::FileChooserMode::SaveFile)?;
     ui.attach(log_actions, save_log_btn)?;
     let rerun_btn = ui.create(WidgetKind::Button, Some("Rerun last job"))?;
+    ui.set_size(rerun_btn, 110, 28)?;
     ui.attach(log_actions, rerun_btn)?;
 
     // Toolbar row
@@ -1400,17 +1404,17 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.set_container_gap(toolbar_row, 8)?;
     ui.attach(root, toolbar_row)?;
 
-    let run_btn = ui.create(WidgetKind::Button, Some("▶ Run All"))?;
+    let run_btn = ui.create(WidgetKind::Button, Some("Run All"))?;
     ui.attach(toolbar_row, run_btn)?;
     ui.set_size(run_btn, 100, 28)?;
     ui.set_icon(run_btn, Some(IconRole::Play))?;
 
-    let stop_btn = ui.create(WidgetKind::Button, Some("⏹ Stop All"))?;
+    let stop_btn = ui.create(WidgetKind::Button, Some("Stop All"))?;
     ui.attach(toolbar_row, stop_btn)?;
     ui.set_size(stop_btn, 100, 28)?;
     ui.set_icon(stop_btn, Some(IconRole::Stop))?;
 
-    let clear_btn = ui.create(WidgetKind::Button, Some("🗑 Clear / Reset"))?;
+    let clear_btn = ui.create(WidgetKind::Button, Some("Clear / Reset"))?;
     ui.attach(toolbar_row, clear_btn)?;
     ui.set_size(clear_btn, 145, 28)?;
     ui.set_icon(clear_btn, Some(IconRole::Delete))?;
@@ -1742,5 +1746,37 @@ mod polish_tests {
             1
         );
         assert_eq!(runner.jobs[1].status, JobStatus::Failed);
+    }
+
+    /// B-1440: toolbar buttons with IconRole must not duplicate icons with leading literal pictographs,
+    /// and log_actions container must have uniform sizing and a non-zero container gap.
+    #[test]
+    fn test_toolbar_buttons_no_duplicate_glyphs_and_log_actions_gap() {
+        use native_gui::backend::mock::MockBackend;
+        let mut ui = Ui::new(MockBackend::default());
+        let runner = JobRunner::new(Vec::new(), 4);
+        let ids = build_job_runner_ui(&mut ui, &runner).expect("build ui");
+
+        let run_spec = ui.widget(ids.run_btn).expect("run button spec");
+        assert_eq!(run_spec.text.as_deref(), Some("Run All"));
+        assert_eq!(run_spec.icon, Some(IconRole::Play));
+
+        let stop_spec = ui.widget(ids.stop_btn).expect("stop button spec");
+        assert_eq!(stop_spec.text.as_deref(), Some("Stop All"));
+        assert_eq!(stop_spec.icon, Some(IconRole::Stop));
+
+        let clear_spec = ui.widget(ids.clear_btn).expect("clear button spec");
+        assert_eq!(clear_spec.text.as_deref(), Some("Clear / Reset"));
+        assert_eq!(clear_spec.icon, Some(IconRole::Delete));
+
+        // B-1440: log_actions container must have a non-zero gap
+        let copy_spec = ui.widget(ids.copy_log_btn).expect("copy log button");
+        let parent_id = copy_spec.parent.expect("log actions container id");
+        let container_spec = ui.widget(parent_id).expect("container spec");
+        assert_eq!(
+            container_spec.container_gap,
+            Some(8),
+            "log actions container must have a gap of 8px"
+        );
     }
 }
