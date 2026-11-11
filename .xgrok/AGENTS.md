@@ -68,4 +68,7 @@
 - Preserve public APIs unless the user asks to break them.
 - Prefer typed APIs where the stack supports them.
 
+## Verification contract
+- The repository root `AGENTS.md` and [`docs/guides/agent-verification-contract.md`](../docs/guides/agent-verification-contract.md) apply to every change. In short: use the owning test target, never weaken expected values to pass, inspect visuals at actual size, claim only the platforms you ran, and set `done` only when the row's acceptance criteria hold.
+
 See `.xgrok/BEST_PRACTICES.md` and `.xgrok/SECURITY.md`.

@@ -103,6 +103,8 @@ Per-capture checklist:
 5. No foreign window content.
 6. No unexplained dead space (dead zone vs layout gutter — caption-button position tells them apart).
 7. Theme colors produce readable foreground/background pairs.
+8. Every book caption and count that describes this frame (Appendix G atlas, chapter figures) matches what is pictured. A caption covering several lanes is checked against every lane's PNG.
+9. No duplicated decoration: a glyph embedded in a label plus a native `set_icon` shows twice.
 
 ## Step 3B — Cross-platform comparative sweep & defect discrimination
 
@@ -135,7 +137,7 @@ When widgets look noticeably different across platforms, evaluate whether the di
      - Visible symptom and exact paths of both the offending capture and healthy peer-platform captures.
      - Root cause analysis (e.g., container constraint calculation, coordinate inversion `isFlipped`, DPI scaling truncation, missing intrinsic size calculation).
      - Target files and closing host lane.
-   - If dispatchable on the active host (e.g., Win32 bug on a Windows host), claim and implement the fix as part of the current wave/cycle, re-capture, and visually verify the resolution.
+   - If dispatchable on the active host (e.g., Win32 bug on a Windows host), claim and implement the fix as part of the current wave/cycle, re-capture, and visually verify the resolution. Re-capture into scratch (Step 4) unless the canonical recapture was requested. Close the row only when the fresh frame, viewed at actual size, shows the fix. A code fix without one is recorded as `code fixed, visual pending` (`docs/guides/agent-verification-contract.md` §8).
 
 ## Step 4 — Fresh-capture triage (stale asset vs current-code bug)
 
@@ -171,6 +173,7 @@ Follow the claiming rules in `docs/backlog.md`:
 3. Reference the owning lane/row (`B-209` Win32 auto-layout, `B-230` theme application, `B-219` capture tooling, `B-227` GTK image raster, `B-252`…`B-254` gallery lanes) and add `Depends on …` so the fix lane absorbs the finding.
 4. Row shape: **Item** = visible symptom + exact asset paths + peer-platform comparison paths + the example names; **Source** = `gallery review <date>` + the commands that produced the evidence; **Plan** = re-capture list and `--verify`; **Notes** = classification (current-code vs stale vs lane-pending, plus True Platform Difference vs Glitch discrimination).
 5. Platform findings you cannot verify from this host (GTK runtime from Windows, Cocoa) are recorded as lane-pending notes, not confirmed code bugs.
+6. Before confirming a `done` row as fixed, check that the pictured capture post-dates the fix commit (`git log -1 --format=%h -- <png>` vs the fix). An older capture proves nothing about the fix. When a `done` row's acceptance is contradicted by the current picture, reopen it with a dated note rather than filing a twin.
 
 ## Step 6 — Generated-doc hygiene
 
