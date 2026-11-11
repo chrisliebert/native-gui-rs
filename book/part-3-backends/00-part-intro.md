@@ -30,9 +30,9 @@ proves the difference*.
   unsupported widgets, missing capabilities, backend errors, and the typed refusal
   guarantees that keep errors non-fatal and inspection deterministic.
 - **Chapter 41 — Beyond the Desktop: WebAssembly and the Terminal.** The browser
-  substrate: semantic HTML5 controls, the cooperative `run_web` loop, and the 33
-  widget kinds it maps (with 74/74 screenshot captures). Then the terminal lane —
-  a cell-grid backend (`crates/native-gui-tui`) with 74/74 committed screenshot
+  substrate: semantic HTML5 controls, the cooperative `run_web` loop, and the 34
+  widget kinds it maps (with 74/76 screenshot captures). Then the terminal lane —
+  a cell-grid backend (`crates/native-gui-tui`) with 76/76 committed screenshot
   captures — and the evidence each lane must produce before the book calls it done.
 
 Read Part III if you contribute to a backend, debug platform-specific behavior, or

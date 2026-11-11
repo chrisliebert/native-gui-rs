@@ -113,7 +113,7 @@ A three-tier ledger at the tracked version:
 
 **Shipped and evidenced (desktop core).** The shared model; Mock, GTK4, Win32, and
 Cocoa desktop lanes with the test matrix and screenshots (M1 Cocoa core runtime
-verified on Apple Silicon; 73/74 window-scoped screenshot examples captured (98.6%),
+verified on Apple Silicon; 73/76 window-scoped screenshot examples captured (96.1%),
 with VulkanCanvas unsupported on macOS and MetalCanvas supported instead via B-1155; B-632, B-645, B-696);
 window state and geometry persistence (M14; the CAP-025 window-state contract,
 `crates/native-gui-core/src/window_state.rs`, B-269);
@@ -126,12 +126,12 @@ bridge and GTK4/Cocoa native accessibility bridges; focus, theming, and art
 capability models; async proxy; the file-manager, paint, gallery, and builder
 example programs at their documented scopes, including the shipped v1 WYSIWYG
 core; the WebAssembly and HTML5 DOM substrate (`crates/native-gui-web`, Epic B-1166..B-1171),
-compiling to `wasm32-unknown-unknown`, creating all 33 widget kinds (30 as semantic
+compiling to `wasm32-unknown-unknown`, creating all 34 widget kinds (31 as semantic
 DOM controls or structures, three as labeled placeholders: `FontDialog`, `VulkanCanvas`,
 and `MetalCanvas`), and running a cooperative `requestAnimationFrame` loop. The Web substrate
-ships with complete 74/74 visual captures in the gallery (`screenshot-capture (web + tui)` CI job);
-the terminal (TUI) substrate (`crates/native-gui-tui`) similarly ships all 33 kinds with complete
-74/74 cell-grid visual captures.
+ships with complete 74/76 visual captures in the gallery (`screenshot-capture (web + tui)` CI job);
+the terminal (TUI) substrate (`crates/native-gui-tui`) similarly ships all 34 kinds with complete
+76/76 cell-grid visual captures.
 
 **In progress, with named gaps.** CAP-026 capability discovery and policy APIs shipped
 (`Ui::supports_capability`, `gpu_surface_capabilities`, and strict/diagnostic/2D
@@ -230,7 +230,7 @@ without an appropriate legal basis.
 - **Capacity** (above): the dominant risk. Long horizons with small teams slip;
   the gate structure exists to make slips visible early.
 - **Cocoa parity and GPU convergence.** The macOS Cocoa core desktop lane has converged
-  and shipped (M1; 73/74 screenshot examples captured, 98.6%; B-632, B-645, B-696,
+  and shipped (M1; 73/76 screenshot examples captured, 96.1%; B-632, B-645, B-696,
   B-650..B-656). The remaining platform disparity on macOS is embedded 3D acceleration:
   Vulkan is absent, and `WidgetKind::VulkanCanvas` returns
   `GuiError::UnsupportedCapability("vulkan_surface")`. CAP-026 capability
@@ -290,7 +290,7 @@ know exactly what that contract is, what it covers, and what it does not.
   operating-system control fidelity.
 - Maturity ledger: shipped (desktop core across Mock, GTK4, Win32, and Cocoa;
   window state M14, async threading M15 with B-666 UI-thread wake hooks,
-  native accessibility bridges, the native `MetalCanvas` surface on Cocoa, and complete 74/74 Web and TUI visual captures),
+  native accessibility bridges, the native `MetalCanvas` surface on Cocoa, and complete 74/76 Web and 76/76 TUI visual captures),
   in progress (CAP-026 capability discovery and policy APIs shipped while native placeholder/2D renderers remain planned;
   advanced families with closed design contracts; real Web/TUI example mounts), planned (the `VulkanCanvas`-to-Metal fallback bridge (M17),
   StyledText and WebView engines, wider UIA)

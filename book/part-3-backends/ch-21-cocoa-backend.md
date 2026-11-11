@@ -83,8 +83,8 @@ The operational reality of the backend is summarized in Table 21.1:
 | Backend module | `crates/native-gui-cocoa/src/lib.rs`, gated by `cfg(target_os = "macos")` + `features = ["cocoa-backend"]` | `B-178` |
 | Dependencies | `objc2 = "0.6.4"`, `objc2-foundation = "0.3.2"`, `objc2-app-kit = "0.3.2"` (migrated in `B-632`; deprecated `cocoa`/`objc` removed) | `B-150`, `B-632` |
 | Widget coverage | Cocoa core and collection controls map to native views; support remains capability-specific, with current gaps listed in the testing matrix | `MATRIX-007`, `B-719` |
-| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/native-gui/tests/cocoa_contracts.rs`), and 73/74 screenshot examples captured (98.6%) | `MATRIX-007`, `B-645`, `B-976`, `B-1155` |
-| Parity gate | Core verified on Apple Silicon; only one Vulkan cell (`gui_widget_vulkan_canvas`) remains unsupported while `gui_gpu_paint` is captured via `MetalCanvas` (73/74 captures, 98.6%) | `MATRIX-007`, `B-976`, `B-1155` |
+| Evidence level | `MATRIX-007` records compile checks, headless unit/bridge suites, live AppKit contract tests (`crates/native-gui/tests/cocoa_contracts.rs`), and 73/76 screenshot examples captured (96.1%) | `MATRIX-007`, `B-645`, `B-976`, `B-1155` |
+| Parity gate | Core verified on Apple Silicon; only one Vulkan cell (`gui_widget_vulkan_canvas`) remains unsupported while `gui_gpu_paint` is captured via `MetalCanvas` (73/76 captures, 96.1%) | `MATRIX-007`, `B-976`, `B-1155` |
 | Documentation | `docs/platforms/macos.md` (normative spec, AppKit mappings, test plan, bounty ledger) | `B-152` |
 
 When documentation or release notes state that a control is supported on macOS, it means the
@@ -110,7 +110,7 @@ Section 7 details the mathematics and runtime architecture of these convergence 
 
 `MacosBackend::create_widget` inspects the incoming `WidgetSpec` and constructs the matching
 native AppKit view hierarchy in `create_native_view`. Table 21.2 specifies the complete
-exhaustive mapping across all 33 `WidgetKind` variants:
+exhaustive mapping across all 34 `WidgetKind` variants:
 
 | `WidgetKind` | Native AppKit Control & Key Selectors | Operational Notes |
 |---|---|---|
@@ -147,8 +147,9 @@ exhaustive mapping across all 33 `WidgetKind` variants:
 | `FontDialog` | `NSButton` + shared `NSFontPanel`<br>Target-action opens panel;<br>`changeFont:` | Push button that opens shared font panel. Emits live `FontChanged`, then one `FontSelected` on panel close (B-691). |
 | `Calendar` | `NSDatePicker`<br>(`NSDatePickerStyle`<br>`ClockAndCalendar`)<br>`NSDatePickerElementFlag`<br>`YearMonthDay`, `setDateValue:`,<br>`setMinDate:` / `setMaxDate:` | Graphical date-only calendar (no clock/time elements); emits `CalendarDateSelected` on selection, `CalendarMonthChanged` on month crossing; multi-date selection is a typed refusal (B-716). |
 | `RichText` | `NSScrollView` + `NSTextView`<br>`NativeGuiRichTextDelegate`,<br>`apply_rich_text_runs` with<br>`NSMutableAttributedString` | Styled-run editor (MD-003a, B-798) configured for rich-text editing with bold, italic, underline, strikethrough, foreground, and background colors. |
+| `MultiSelect` | `NSScrollView` + `NSTableView`<br>Driven by `NativeGuiTableBridge`<br>(`NSTableViewDataSource`) | Multi-select collection control with item-level checkboxes and multiple selection (B-823/B-1008). |
 
-Every one of the 33 `WidgetKind` variants is accounted for — with full native AppKit mappings across controls, dialogs, collections, and GPU surfaces. Unknown future kinds degrade safely to a plain `NSView`.
+Every one of the 34 `WidgetKind` variants is accounted for — with full native AppKit mappings across controls, dialogs, collections, and GPU surfaces. Unknown future kinds degrade safely to a plain `NSView`.
 
 | macOS · Cocoa |
 |:---:|

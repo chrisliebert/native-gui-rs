@@ -76,8 +76,8 @@ names in the sample are the crate, the backend constructor, and the runner.
 
 ### The widget-to-DOM mapping
 
-`WebBackend::create_widget` now accepts all 33 `WidgetKind` variants in a
-default-features build. Thirty create a real HTML control or structure; three
+`WebBackend::create_widget` now accepts all 34 `WidgetKind` variants in a
+default-features build. Thirty-one create a real HTML control or structure; three
 (`FontDialog`, `VulkanCanvas`, and `MetalCanvas`) create the capture contract's
 labeled placeholder. In addition, system tray icon requests yield a labeled DOM
 placeholder note in a fixed viewport stack (`ng-tray-placeholder-stack`). The
@@ -389,7 +389,7 @@ What I want you to remember when you leave the desktop trio:
 - The seam does not owe you a window. Browser and terminal are legitimate targets;
   only the browser is production-shaped today, while the terminal is a first-cut
   still growing into its evidence.
-- `WebBackend` creates all 33 `WidgetKind`s: most as real HTML controls, three
+- `WebBackend` creates all 34 `WidgetKind`s: most as real HTML controls, three
   (`FontDialog`, `VulkanCanvas`, `MetalCanvas`) as labeled placeholders, trays as
   fixed viewport notes — refusals you can see, not silent holes.
 - Do not call `run_until_closed` in the browser. Use `run_web`: cooperative drains
@@ -400,7 +400,7 @@ What I want you to remember when you leave the desktop trio:
   galleries are complete; menus, filesystem persistence, and real GPU surfaces are
   still gaps or labeled degradations — read the honesty notes, not just the PNG.
 
-<!-- backlog evidence refs: HOST-001; Web 74/74 @ 1280x800; TUI B-1181, 74/74 @ 640x384, zero-bit baseline -->
+<!-- backlog evidence refs: HOST-001; Web 74/76 @ 1280x800; TUI B-1181, 76/76 @ 640x384, zero-bit baseline -->
 
 ## Try it
 

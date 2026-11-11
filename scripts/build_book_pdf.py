@@ -595,20 +595,22 @@ def transform_mermaid_blocks(md_text, diagrams_dir, mmdc_cmd):
     return pattern.sub(replace_mermaid, md_text)
 
 
-# Tables this narrow keep whole words in their cells (see the CSS note).
-WORDS_TABLE_MAX_COLUMNS = 3
+# Tables with 5+ columns use compact typography so wide matrices fit the page (B-1417).
+WIDE_TABLE_MIN_COLUMNS = 5
 _TABLE_RE = re.compile(r"<table\b.*?</table>", re.S)
 _CODE_RE = re.compile(r"(<code\b[^>]*>)(.*?)(</code>)", re.S)
 _CODE_BREAK_RE = re.compile(r"(::|[/_.,=|\\])(?=[^\s<])")
 
 
 def soften_table_code(html):
-    """Adds <wbr> break points to inline code inside tables.
+    """Adds <wbr> break points to inline code inside tables and flags wide tables.
 
-    Cells of tables with at most `WORDS_TABLE_MAX_COLUMNS` columns no longer
-    break anywhere (that split prose words mid-word), so the table gets the
-    `words` class and its long paths and identifiers get explicit break
-    opportunities after path and identifier separators.
+    All table cells use `overflow-wrap: break-word; word-break: normal` to
+    prevent mid-word splits ("AUDI/ENC/E", "Evalu/ators", B-1417). Long paths
+    and identifiers in cell code get explicit break points after path and
+    identifier separators (<wbr>) so code tokens still wrap without page
+    overflow. Tables with 5+ columns get the `wide-table` class for compact
+    typography.
     Code text is HTML-escaped, so the separators never sit inside an entity
     or a tag.
     """
@@ -623,9 +625,8 @@ def soften_table_code(html):
         table = match.group(0)
         header = re.search(r"<tr\b.*?</tr>", table, re.S)
         columns = len(re.findall(r"<t[hd]\b", header.group(0))) if header else 0
-        if not 0 < columns <= WORDS_TABLE_MAX_COLUMNS:
-            return table
-        table = re.sub(r"^<table\b", '<table class="words"', table, count=1)
+        if columns >= WIDE_TABLE_MIN_COLUMNS:
+            table = re.sub(r"^<table\b", '<table class="wide-table"', table, count=1)
         return _CODE_RE.sub(soften_code, table)
 
     return _TABLE_RE.sub(soften_table, html)
@@ -1225,31 +1226,21 @@ th, td {{
     border: 1px solid #d0d7de;
     padding: 6px 10px;
     text-align: left;
-    /* Long code paths and identifiers in cells must wrap. One unbreakable
-       token wider than the page makes Chrome shrink the WHOLE document to fit
-       (body text printed at ~7pt and the cover at 2/3 size, not full-bleed),
-       so cells may break anywhere (B-1392). */
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    overflow-wrap: break-word;
+    word-break: normal;
 }}
 th code, td code {{
     white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: break-all;
-}}
-/* `anywhere` also lowers a cell's min-content width to one letter, so in
-   two- and three-column tables the auto layout starved the narrow columns
-   and split words mid-word ("AUDI/ENC/E", "Evalu/ators", r6b p.392). Those
-   tables have room for whole words; `soften_table_code` marks them
-   `words` and adds <wbr> break points after / : _ . and similar separators
-   so their code still wraps. Wider tables keep breaking anywhere. */
-table.words th, table.words td {{
     overflow-wrap: break-word;
     word-break: normal;
 }}
-table.words th code, table.words td code {{
-    overflow-wrap: break-word;
-    word-break: normal;
+/* Wide tables (5+ columns): use a compact table font so many columns fit cleanly across the page (B-1417) */
+table.wide-table th, table.wide-table td {{
+    font-size: 8pt;
+    padding: 4px 6px;
+}}
+table.wide-table th code, table.wide-table td code {{
+    font-size: 7.5pt;
 }}
 p code, li code {{
     overflow-wrap: anywhere;

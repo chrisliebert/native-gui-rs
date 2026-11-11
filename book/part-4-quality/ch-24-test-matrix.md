@@ -121,18 +121,18 @@ The repository maps platform targets and backends to canonical cell identifiers 
 | `MATRIX-004` | Windows 2022 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
 | `MATRIX-005` | Windows 2022 | Win32 | `windows-backend` | `L0`–`L3` | `cargo check --examples --features windows-backend`<br/>`cargo nextest run --profile ci --no-default-features --features windows-backend`<br/>`powershell -File .\scripts\run_windows_widget_examples.ps1` | JUnit XML<br/>Windows smoke logs | **Live** (Every push) |
 | `MATRIX-006` | macOS 14 | Mock | (default features) | `L0`–`L2` | `cargo nextest run --profile ci`<br/>`cargo check --examples` | `target/nextest/ci/junit.xml` | **Live** (Every push) |
-| `MATRIX-007` | macOS 14 / Apple Silicon | Cocoa | `cocoa-backend` | `L0`–`L4` | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`<br/>`cargo test --features cocoa-backend --test cocoa_contracts`<br/>`cargo check --examples --features cocoa-backend`<br/>`bash scripts/capture_macos_screenshots.sh`<br/>`python scripts/update_screenshot_gallery.py --verify` | JUnit XML<br/>`docs/screenshots/macos/**/*.png`<br/>`docs/screenshots/manifest.json` | **Live** (`L0` compile, `L1` unit, `L2` functional, `L3` live AppKit contracts & window smoke, `L4` 73/74 captures (98.6%); one unsupported Vulkan canvas cell, native MetalCanvas shipped) |
+| `MATRIX-007` | macOS 14 / Apple Silicon | Cocoa | `cocoa-backend` | `L0`–`L4` | `cargo nextest run --profile ci --no-default-features --features cocoa-backend`<br/>`cargo test --features cocoa-backend --test cocoa_contracts`<br/>`cargo check --examples --features cocoa-backend`<br/>`bash scripts/capture_macos_screenshots.sh`<br/>`python scripts/update_screenshot_gallery.py --verify` | JUnit XML<br/>`docs/screenshots/macos/**/*.png`<br/>`docs/screenshots/manifest.json` | **Live** (`L0` compile, `L1` unit, `L2` functional, `L3` live AppKit contracts & window smoke, `L4` 73/76 captures (96.1%); one unsupported Vulkan canvas cell, native MetalCanvas shipped) |
 
 Two lanes sit outside that numbered set. The WebAssembly lane has contract-level
 evidence: `cargo test -p native-gui-web` runs its host suite,
 `cargo check --target wasm32-unknown-unknown -p native-gui-web --tests --example
 web_demo` is its `L0` gate, and `scripts/test_web_backend.sh` adds a browser suite when
-`wasm-pack` is installed. Its screenshot lane has 74 of 74 manifest entries captured
-(`docs/screenshots/manifest.json`, SHA-256 `4e9c07095ef871aad3a12db6f07ccc573ece3c449737949d0e570110c3d0d450`).
-The terminal (TUI) lane (`crates/native-gui-tui`) similarly delivers 74 of 74 committed captures
+`wasm-pack` is installed. Its screenshot lane has 74 of 76 manifest entries captured
+(`docs/screenshots/manifest.json`).
+The terminal (TUI) lane (`crates/native-gui-tui`) similarly delivers 76 of 76 committed captures
 via `scripts/capture_tui_screenshots.sh`. Both lanes are verified in CI by the dedicated
-`screenshot-capture` workflow job, joining the desktop captures (macOS 73/74,
-Windows 73/74, Linux 71/74). Until dedicated execution cells are numbered in the matrix table,
+`screenshot-capture` workflow job, joining the desktop captures (macOS 73/76,
+Windows 75/76, Linux 75/76). Until dedicated execution cells are numbered in the matrix table,
 treat Web and TUI runtime verification as specialized capture and contract lanes. Chapter
 41 documents the Web backend and the terminal architecture.
 
@@ -555,8 +555,8 @@ You now have a ladder and a map of cells — use both before you claim parity:
 
 - The **Evidence Ladder** grades claims across five strict levels: `L0` (Compile), `L1` (Unit Semantics), `L2` (Mock Functional Flows), `L3` (Native Backend Smoke), and `L4` (Visual Ground Truth).
 - The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
-- The WebAssembly and terminal lanes sit outside that numbered set: both have full 74/74 screenshot captures (`docs/screenshots/manifest.json`) verified by the CI `screenshot-capture` job, with Web backed by host/wasm32 contract suites and TUI backed by headless cell-grid rendering.
-- `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73/74 Cocoa screenshot examples captured (98.6%); one Vulkan canvas example is unsupported (with native MetalCanvas shipped under).
+- The WebAssembly and terminal lanes sit outside that numbered set: Web (74/76) and TUI (76/76) screenshot captures (`docs/screenshots/manifest.json`) are verified by the CI `screenshot-capture` job, with Web backed by host/wasm32 contract suites and TUI backed by headless cell-grid rendering.
+- `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73/76 Cocoa screenshot examples captured (96.1%); one Vulkan canvas example is unsupported (with native MetalCanvas shipped under).
 - **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
 - Five runtime invariants are formalized above: dynamic visibility monotonicity (layout `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, uniform top-left coordinate isomorphism via `isFlipped`, and observational bisimulation of incremental row-delta updates.

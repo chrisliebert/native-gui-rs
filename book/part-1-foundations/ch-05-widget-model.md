@@ -26,7 +26,7 @@ specs, and expect typed answers.**
 
 ## The vocabulary: `WidgetKind`
 
-Thirty-three variants. The list is closed on purpose: a shared vocabulary is only
+Thirty-four variants. The list is closed on purpose: a shared vocabulary is only
 shared if it is enumerated somewhere, and new kinds enter through a documented design
 process (Chapter 23) rather than by accretion.
 
@@ -36,13 +36,13 @@ process (Chapter 23) rather than by accretion.
 | Text | `Label`, `LinkLabel`, `TextInput`, `TextArea`, `RichText` |
 | Buttons & toggles | `Button`, `Checkbox`, `RadioButton` |
 | Numeric | `Slider`, `SpinBox`, `ProgressBar` |
-| Choices | `ComboBox`, `DatePicker`, `Calendar` |
+| Choices | `ComboBox`, `DatePicker`, `Calendar`, `MultiSelect` |
 | Data | `DataList`, `ListView`, `TreeView`, `DataGrid` |
 | Media & drawing | `Image`, `Canvas`, `VulkanCanvas`, `MetalCanvas` |
 | Tool strips | `Toolbar` |
 | Dialogs | `FileChooserDialog`, `AlertDialog`, `ColorDialog`, `FontDialog` |
 
-In default builds (`default = ["full"]`), all 33 variants are compiled in.
+In default builds (`default = ["full"]`), all 34 variants are compiled in.
 When compiling with `default-features = false`, eight widget-family features
 (`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`,
 `widgets-media`, `widgets-canvas`, `widgets-chrome`, `widgets-pickers`) allow
@@ -316,7 +316,7 @@ Five properties of the model are worth internalising before you use it:
 
 ## The Extensibility Boundary and Closed-World Soundness
 
-The `WidgetKind` enum is a closed set (currently 33 variants). This is a deliberate architectural constraint establishing the **Closed-World Model Invariant**:
+The `WidgetKind` enum is a closed set (currently 34 variants). This is a deliberate architectural constraint establishing the **Closed-World Model Invariant**:
 
 - **Statement**: Every widget managed by `Ui<B>` belongs to the closed enumeration `WidgetKind`. The property applicability matrix (`WidgetProperty::applicable_kinds`) and backend trait dispatch are total functions over this domain.
 - **Assumptions**: Applications compose custom user interface components from existing primitives (`WidgetKind::Canvas`, containers) rather than injecting unmanaged platform handles (`HWND`, `GtkWidget*`, `NSView*`) directly into the shared widget tree.
@@ -497,7 +497,7 @@ container placement fields — and nothing platform-specific has been typed yet.
 
 ## Summary
 
-- `WidgetKind` is a closed vocabulary of 33 variants grouped by role; the kind
+- `WidgetKind` is a closed vocabulary of 34 variants grouped by role; the kind
   selects the native control, the setter surface, and per-kind defaults.
 - `WidgetSpec` is the complete data description of a widget; fluent builders for
   construction, `Ui::set_*` for mutation, `Ui::widget(id)` for inspection.
