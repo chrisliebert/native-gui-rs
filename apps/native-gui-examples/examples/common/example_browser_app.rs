@@ -45,14 +45,14 @@ const GUTTER: f32 = 16.0;
 const CARD_PAD: f32 = 20.0;
 /// One line of body text. Win32 sizes `ThemeOverride::FontSize` in points
 /// (13 pt is about 17 px) and places controls at exactly the size given, so
-/// 18 px rows clipped every line in the r6b Windows capture.
-const LINE_H: f32 = 24.0;
+/// 26 px gives comfortable headroom for ascent, descent, and leading (B-1433).
+const LINE_H: f32 = 26.0;
 /// The detail title (title size + 4 pt).
 const TITLE_LINE_H: f32 = 40.0;
-/// Height of the screenshot preview frame. With the card padding and the
-/// 8 px gaps, the card's fixed rows must add up to no more than its inner
-/// height, otherwise the layout shrinks every row below its text (r6b).
-const PREVIEW_H: f32 = 236.0;
+/// Height of the screenshot preview frame. Budgeted at 210 px so the card's
+/// fixed rows stay strictly inside available inner height, preventing flex
+/// compression and descender clipping across all platforms (B-1426, B-1433).
+const PREVIEW_H: f32 = 210.0;
 #[derive(Clone, Copy)]
 pub struct Ids {
     pub window: WidgetId,
@@ -406,7 +406,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
             _ => "  Headless · Mock  ",
         };
         let counts = format!(
-            "{} examples   ·   one shared Rust API   ·   native Win32 · GTK4 · Cocoa controls",
+            "{} available examples (of 76 catalog)   ·   one shared Rust API   ·   native Win32 · GTK4 · Cocoa controls",
             self.catalog.entries.len()
         );
 
@@ -439,19 +439,19 @@ impl<B: Backend> App<B> for ExampleBrowser {
                                     .bg_color(INK)
                                     .child(
                                         Label::new("native-gui  Example Browser")
-                                            .size(720.0, 34.0)
+                                            .size(720.0, 32.0)
                                             .bind_id(&mut ids.title),
                                     )
                                     .child(
                                         Label::new(counts)
-                                            .size(720.0, 24.0)
+                                            .size(720.0, 26.0)
                                             .bind_id(&mut ids.subtitle),
                                     ),
                             )
                             .child(Container::horizontal().size(8.0, 60.0).flex_grow(1.0).bg_color(INK))
                             .child(
                                 Label::new(backend_badge)
-                                    .size(170.0, 34.0)
+                                    .size(190.0, 34.0)
                                     .bg_color(RUST_ORANGE)
                                     .bind_id(&mut ids.badge),
                             ),
@@ -510,7 +510,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
                                     .bg_color(SURFACE)
                                     .child(Label::new("").size(inner_w, TITLE_LINE_H).bind_id(&mut ids.detail_title))
                                     .child(Label::new("").size(inner_w, LINE_H).bind_id(&mut ids.detail_meta))
-                                    .child(Label::new("").size(inner_w, LINE_H * 2.0).bind_id(&mut ids.summary))
+                                    .child(Label::new("").size(inner_w, 54.0).bind_id(&mut ids.summary))
                                     .child(
                                         Container::vertical()
                                             .size(inner_w, PREVIEW_H)
@@ -526,7 +526,7 @@ impl<B: Backend> App<B> for ExampleBrowser {
                                             ),
                                     )
                                     .child(Label::new("").size(inner_w, LINE_H).bind_id(&mut ids.caption))
-                                    .child(Label::new("").size(inner_w, LINE_H * 3.0).bind_id(&mut ids.about))
+                                    .child(Label::new("").size(inner_w, 80.0).bind_id(&mut ids.about))
                                     .child(Label::new("").size(inner_w, 28.0).bind_id(&mut ids.widgets))
                                     .child(
                                         Container::horizontal()
@@ -637,8 +637,8 @@ impl<B: Backend> App<B> for ExampleBrowser {
         let _ = ui.set_list_columns(
             ids.list,
             &[
-                ColumnSpec::new("Example").with_width(240),
-                ColumnSpec::new("Kind").with_width(80),
+                ColumnSpec::new("Example").with_width(220),
+                ColumnSpec::new("Kind").with_width(95),
             ],
         );
         let chip_labels = std::iter::once(format!("All {}", self.catalog.count(None))).chain(
