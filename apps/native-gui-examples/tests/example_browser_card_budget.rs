@@ -50,7 +50,17 @@ fn detail_card_rows_are_not_compressed() {
             height(id)
         );
     }
-    assert!(height(ids.summary) >= 48, "summary {}", height(ids.summary));
-    assert!(height(ids.about) >= 72, "about {}", height(ids.about));
+    assert!(height(ids.summary) >= 54, "summary {}", height(ids.summary));
+    assert!(height(ids.about) >= 80, "about {}", height(ids.about));
     assert!(width(ids.copy) >= 170, "Copy command {}", width(ids.copy));
+    assert!(width(ids.badge) >= 190, "badge {}", width(ids.badge));
+    assert!(height(ids.subtitle) >= 26, "subtitle {}", height(ids.subtitle));
+    assert!(
+        ui.widget(ids.subtitle)
+            .and_then(|s| s.text.clone())
+            .as_deref()
+            .unwrap_or_default()
+            .contains("available examples"),
+        "subtitle should clarify platform-available count"
+    );
 }
