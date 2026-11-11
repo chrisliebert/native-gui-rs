@@ -7807,3 +7807,27 @@ Operator invoked /dispatch-wave on native Windows host (x86_64-pc-windows-msvc, 
   - `python scripts/check_all.py`: 27/27 PASS.
   - `git diff --check`: clean.
 - **Stop Reason:** **Complete Host Drain & Quiescence** — 0 host-dispatchable rows remaining ($D = \emptyset$). All 9 open rows legitimately gated.
+
+## Concurrent workstream dispatch (2026-11-11, Wave 173) — /dispatch-wave
+
+Operator invoked `/dispatch-wave` on native Windows host (`x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`, Windows 11).
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5.
+- **Preconditions:** clean working tree; clean backlog (`python scripts/check_backlog.py` 0 issues); 41 active rows (25 done, 16 open, 0 claimed).
+- **Execution & Scope:**
+  - Audited full live backlog against host capabilities (Windows 11, WSL2 Linux GTK4, TUI).
+  - Evaluated candidate set: all 16 open rows are legitimately gated ($D = \emptyset$).
+  - In accordance with Rule 3 of `dispatch-wave` ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial waves launched.
+- **Gated / non-dispatchable residue (16 open rows):**
+  - Benchmark hardware rigs (2 rows): `B-777`, `B-1236`.
+  - Parent trackers / epics (3 rows): `B-573`, `B-575`, `B-576`.
+  - Refactors / dependencies (2 rows): `B-1023` (frozen per B-823 lean plan rev 3), `B-1047` (native drag sessions).
+  - Operator cutover (1 row): `B-1148` (monorepo split).
+  - macOS host-gated visual defects (4 rows): `B-1404`, `B-1413`, `B-1437`, `B-1444`.
+  - Web/browser host-gated rows (3 rows): `B-1428`, `B-1438`, `B-1442`.
+  - Multi-platform dependent documentation (1 row): `B-1439`.
+- **Final Verification:**
+  - `python scripts/update_screenshot_gallery.py --verify`: PASS.
+  - `python scripts/check_all.py`: 30/30 PASS.
+  - `git diff --check`: clean.
+- **Stop Reason:** **Complete Host Drain & Quiescence** — 0 host-dispatchable rows remaining ($D = \emptyset$). All 16 open rows legitimately gated.
