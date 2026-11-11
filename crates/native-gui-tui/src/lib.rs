@@ -2799,6 +2799,69 @@ mod tests {
     }
 
     #[test]
+    fn multi_select_dropdown_layout_fits_within_24_rows() {
+        let mut ui = Ui::new(TuiBackend::default());
+        let window = ui
+            .create(WidgetKind::Window, Some("Composite MultiSelectDropdown"))
+            .expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        ui.set_container_direction(container, ContainerDirection::Vertical)
+            .expect("vertical direction");
+        ui.set_container_padding(container, 0).expect("padding");
+        ui.set_container_gap(container, 0).expect("gap");
+        ui.attach(window, container).expect("attach container");
+
+        let header = ui
+            .create(WidgetKind::Label, Some("Select Technologies:"))
+            .expect("header");
+        ui.attach(container, header).expect("attach header");
+
+        let items = ["Rust", "TypeScript", "Python", "Go", "C++", "Kotlin"];
+        for item in &items {
+            let cb = ui.create(WidgetKind::Checkbox, Some(item)).expect("checkbox");
+            ui.attach(container, cb).expect("attach checkbox");
+        }
+
+        let actions = ui.create(WidgetKind::Container, None).expect("actions");
+        ui.set_container_direction(actions, ContainerDirection::Horizontal)
+            .expect("horizontal");
+        ui.set_container_padding(actions, 0).expect("actions padding");
+        ui.set_container_gap(actions, 0).expect("actions gap");
+        ui.attach(container, actions).expect("attach actions");
+
+        let btn_all = ui.create(WidgetKind::Button, Some("Select All")).expect("btn_all");
+        let btn_clear = ui.create(WidgetKind::Button, Some("Clear")).expect("btn_clear");
+        ui.attach(actions, btn_all).expect("attach btn_all");
+        ui.attach(actions, btn_clear).expect("attach btn_clear");
+
+        let status = ui
+            .create(WidgetKind::Label, Some("Current selection: Rust, Python"))
+            .expect("status");
+        ui.attach(container, status).expect("attach status");
+
+        ui.show(window).expect("show");
+        ui.compute_layout_if_dirty();
+
+        let backend = ui.backend_mut();
+        backend.render();
+        backend.render();
+        let text = backend.frame().text();
+
+        assert!(text.contains("Select Technologies:"), "header missing: {text}");
+        for item in &items {
+            assert!(text.contains(item), "item {item} missing: {text}");
+        }
+        assert!(text.contains("Select All"), "Select All missing: {text}");
+        assert!(text.contains("Clear"), "Clear missing: {text}");
+        assert!(
+            text.contains("Current selection: Rust, Python"),
+            "status missing: {text}"
+        );
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 24, "TUI grid height must equal 24 rows");
+    }
+
+    #[test]
     fn shared_app_scenes_show_the_desktop_menu_bar() {
         // r6b review: every TUI capture of an app with a desktop menu bar
         // lost it, because the shared scenes attached no menu.
