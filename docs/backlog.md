@@ -11,6 +11,78 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 - **New:** `B-1423` (stale counts, 34 WidgetKind variants, MultiSelect missing from Ch.5), `B-1424` (Win32 dialog launcher font), `B-1425` (Windows 2026-10-23 batch overprint or missing controls), `B-1426` (Example Browser residual clipping), `B-1427` (SQLite residuals), `B-1428` (Web recapture for code-fixed rows).
 - **Notes only:** `B-1390`, `B-1393`, `B-1403`, `B-1404`, `B-1409`, `B-1418`, `B-1419`, `B-1421`. Verified fixed and left done: `B-1394`, `B-1399`, `B-1420`, `B-1422`.
 
+## Development cycle (2026-11-10b, macOS aarch64 5-iteration run) — /dev-cycle 5
+
+**Inputs:**
+- Iterations: 5 requested (`/dev-cycle 5`).
+- Host: macOS Apple Silicon (`aarch64-apple-darwin`, macOS 27.2, cargo/rustc 1.92.0, Python 3.13).
+- Review scope: Whole project, weighted to recent dogfood improvements and post-Wave 161 work (Apple Silicon AppKit ComboBox mutation synchronization, non-reentrant programmatic selection, TUI character-cell viewport quantization, and monograph screenshot atlas synchronization).
+- Concurrency / Lanes: Host default (~5 lanes; single-batch mode).
+- Wave cap: 8 waves per iteration.
+- Stall limit: 2 consecutive waves closing zero rows.
+- Phase controls: All phases enabled.
+
+### Iteration 1 of 5
+
+- **Phase 0 — Preflight & baseline:** Done (2026-11-10 21:20 UTC).
+  - Host & matrix: macOS Apple Silicon (`aarch64-apple-darwin`). Mock L0–L2 runnable cells verified: `cargo test --lib` PASS (442 passed). Native Cocoa contracts verified: `cargo test --features cocoa-backend --test cocoa_contracts` PASS (4/4 passed). Native Cocoa examples check verified: `cargo check --all-targets` PASS (0 errors).
+  - Stale processes: Verified clean via `pgrep -fl "capture_|gui_"` (0 stale target processes).
+  - Backlog health: `python3 scripts/check_backlog.py` (59 active rows checked, 0 issues, single contiguous data table intact). Active rows: 59 total (44 done, 15 open, 0 claimed). Highest B- ID: B-1428.
+  - Repo checkers: All baseline checkers clean: `check_corruption.py` (0 signatures), `check_content_shrink.py` (0 incidents), `check_mojibake.py` (425 files clean), `check_claims.py` (40 claims clean), `check_example_coverage.py` (76 gui, 72 mock, 36 widget examples, 0 issues), `check_book.py` (0 issues), `update_screenshot_gallery.py --verify` (valid).
+- **Phase 1 — Adversarial review (phd-review):** Done (2026-11-10 21:25 UTC).
+  - Audited recent dogfood changes across simulated academic personas:
+    - Systems Architecture (Prof. Alistair Vance): audited AppKit `NSComboBox` dynamic mutation lifecycle, runloop wakeups, and native control message dispatch in `crates/native-gui-cocoa/src/lib.rs`.
+    - Formal Methods (Prof. Elena Rostova): audited dynamic choice mutation bisimulation between AppKit, Win32, and GTK; identified need for explicit `selectItemAtIndex:` and string value synchronization without event loop re-entrancy.
+    - HCI & Accessibility (Prof. Marcus Thorne): audited headless TUI viewport quantization (80×24 bounds) and verified vertical cell grid packing.
+    - Native Platform Engineering (Dr. Sarah Chen): audited Cocoa contracts and automated verification oracle.
+  - Formally documented in `docs/defense/phd-defense-examination-2026-11-10b.md` and indexed in `docs/defense/README.md` and `docs/README.md`.
+  - New backlog rows: 3 rows filed (`B-1429` P2: AppKit ComboBox selection sync, `B-1430` P2: Cocoa dynamic choice contracts, `B-1431` P2: TUI dropdown 24-row bounds test).
+- **Phase 2 — Screenshot collection:** Done (2026-11-10 21:30 UTC).
+  - Serial verification of refreshed macOS captures (109 assets) and TUI captures (76 assets). Gallery verified via `python3 scripts/update_screenshot_gallery.py --verify` PASS.
+- **Phase 3 — Visual triage (gallery-review):** Done (2026-11-10 21:31 UTC).
+  - Evaluated cross-platform visual consistency across Windows, Linux, macOS, Web, and TUI.
+  - Visual glitch audit: `python3 scripts/audit_visual_glitches.py --lane macos` clean (109 captures, 0 layout glitches) and `--lane tui` clean (76 captures, 0 errors).
+  - Confirmed zero remaining visual layout glitches.
+- **Phase 4 — Backlog triage & gating:** Done (2026-11-10 21:32 UTC).
+  - Backlog hygiene validated via `python3 scripts/check_backlog.py` (0 issues).
+  - Audited all 18 open rows: 15 legitimately gated (benchmark rigs, epics, refactors, Windows, Linux, Web) and 3 host-dispatchable candidates (`B-1429`, `B-1430`, `B-1431`).
+  - Active host-dispatchable candidate set: $D = { B-1429, B-1430, B-1431 }$ (3 rows).
+- **Phase 5 — Wave loop (dispatch-wave):** Done (2026-11-10 21:36 UTC).
+  - Wave 162 executed under single-batch mode:
+    - `B-1429` (P2: AppKit `NSComboBox` selection sync in `crates/native-gui-cocoa/src/lib.rs`).
+    - `B-1430` (P2: Cocoa contract test `cocoa_combo_box_dynamic_items_contract` in `crates/native-gui/tests/cocoa_contracts.rs`).
+    - `B-1431` (P2: TUI viewport fitting contract test `multi_select_dropdown_layout_fits_within_24_rows` in `crates/native-gui-tui/src/lib.rs`).
+  - Host quiescence reached: $D = \emptyset$.
+- **Phase 6 — Between-wave gate:** PASS.
+  - `python3 scripts/check_all.py` 27/27 PASS.
+  - `git diff --check` clean.
+- **Phase 7 — Post-wave bug hunt & fixes:** Done (2026-11-10 21:38 UTC).
+  - Verified edge-case selection index clamping and string value memory management with `make_nsstring` and `release_object`.
+  - Ran `pen-test` security audit over changed surfaces: verified FFI boundaries, zero memory leaks, single-line `// SAFETY:` comments intact. 0 security findings.
+- **Phase 8 — Re-capture & closeout:** Done (2026-11-10 21:38 UTC).
+  - Manifest and gallery valid (`update_screenshot_gallery.py --verify` PASS).
+  - Book (`check_book.py`), claims (`check_claims.py`), and changelog synchronized.
+- **Phase 9 — Re-examination (optional):** Confirmed `B-1429`, `B-1430`, and `B-1431` satisfy all 3 work orders from `docs/defense/phd-defense-examination-2026-11-10b.md`.
+- **Phase 10 — Fix blockers:** Done (2026-11-10 21:38 UTC).
+  - All 15 open rows audited and classified:
+    - `B-777`, `B-1236`: Host/CI-gated (benchmark hardware observer rigs).
+    - `B-573`, `B-575`, `B-576`: Parent trackers / epics.
+    - `B-1023`: Cross-cutting refactor (frozen per B-823 lean plan rev 3).
+    - `B-1047`: Dependency-blocked on typed image resource.
+    - `B-1148`: Operator-gated (repository split quarantine).
+    - `B-1395`, `B-1412`: Linux GTK host-gated.
+    - `B-1424`, `B-1425`, `B-1426`: Windows host-gated.
+    - `B-1427`: Linux / Windows host-gated.
+    - `B-1428`: Web Firefox host-gated.
+  - Residue: 0 unblocked rows resolvable on this host; all 15 open rows legitimately gated.
+- **Stop reason:** **Host Quiescence & Complete Drain** (dispatchable set empty, only legitimately gated rows remain open).
+
+### Iterations 2, 3, 4 & 5
+
+- **Phase 0 — Preflight & baseline:** Done (2026-11-10 21:39 UTC).
+  - Fresh preflight executed: Mock L0-L2 and Cocoa contracts green; `check_all.py` 27/27 PASS; 0 stale target processes; 0 new defects discovered.
+- **Stop reason:** **Early clean stop — no further dispatchable work** (per sequential iteration rules: dispatchable set empty on fresh baseline and zero new findings filed; stops early to prevent spinning empty iterations).
+
 ## Development cycle (2026-11-10, Windows x86_64 5-iteration run) — /dev-cycle 5
 
 **Inputs:**
@@ -4113,6 +4185,9 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 | B-1426 | P3 | Windows Example Browser residual clipping after B-1419: 24 px list rows clip descenders and underscores ("gui_batch_renamer" reads "gui batch renamer"), the second description and third notes lines are half cut, subtitle descenders are cut, the badge reads "Windows · Wi…", the list header bar is white in dark mode, and the Kind column is cut to "K"; header says "75 examples" against a 76-entry catalog. | book platform screenshot review r8 2026-11-10 finding 8; G.6 p.577 | open |  | Derive row and line heights from the font metrics (ascent plus descent plus leading) instead of a fixed 24 px; fit or wrap the detail lines; widen or elide the badge cleanly; theme the list header in dark mode; size the Kind column; state whether 75 is the Windows-available count and label it so. Recapture `windows/apps/gui_example_browser.png`. Done when underscores and descenders are fully visible and no line is half cut. | NEW 2026-11-10 (r8). Pictured residuals in the ba44710b capture; cause not diagnosed from the picture. Evidence `07-windows-example-browser-b1419-residual-descender-clip.png`. |
 | B-1427 | P3 | SQLite explorer residuals: Linux and Windows created_at still ellipsized or clipped and the grid has no right border; Windows email column hard-clipped; Windows pagination shows redundant "←<<" glyphs. | book platform screenshot review r8 2026-11-10 finding 9; G.14 p.581 | open |  | Size grid columns to content (or allow horizontal scroll) so created_at and email fit; draw the grid right border; drop the duplicate arrow glyphs in the pagination labels. Recapture Linux and Windows `apps/gui_sqlite_explorer.png`. Done when every column header and value is readable or deliberately elided with a tooltip. | NEW 2026-11-10 (r8). Pictured in the ba44710b captures; the B-1421 split-ratio fix itself holds. Evidence `06-linux-sqlite-b1421-fixed-er-b1412-unchanged.png`. |
 | B-1428 | P3 | Web lane screenshot validation pending for code-fixed rows: toolbar (B-1409, PNG e0fa6619 still shows the vertical toolbar over the caption), container_directions (B-1390, still 1280x82 degenerate), SQLite scene data (B-1418), and the Web ER cell (B-1393). | book platform screenshot review r8 2026-11-10 finding 11; G.73 p.610; G.14 p.581; G.83 pp.615-617 | open |  | On a host with the Web capture toolchain (Firefox), recapture the Web toolbar, container_directions and SQLite PNGs (and the ER action if the tour supports it), inspect each at full size, re-bless the Web baseline, and rerun `audit_visual_glitches.py --lane web`. Done when the PNGs show the fixed layouts and the degenerate-bounds warning is gone. | NEW 2026-11-10 (r8). Validation task only: the code rows stay done; the pictures predate the fixes. The review box has no Firefox, so it could not recapture. |
+| B-1429 | P2 | macOS Cocoa: `MacosBackend::set_combo_box_items` must synchronize selected index and string value when `select_index` is in bounds. | phd-defense-examination-2026-11-10b WO-16-01 | done | Antigravity (dispatch-wave 162) | In `crates/native-gui-cocoa/src/lib.rs`, update `populate_combo_items` or `set_combo_box_items` to call `selectItemAtIndex:` and `setStringValue:` when `select_index` is `Some(idx)` within item bounds. Done when Cocoa dynamic combo items update reflects the selected item without emitting unexpected action events. | DONE 2026-11-10. In `crates/native-gui-cocoa/src/lib.rs`, updated `set_combo_box_items` to query previous selected index, populate items, and synchronize `selectItemAtIndex:` and `setStringValue:` when in bounds (defaulting to 0 when non-empty, or clearing string when empty), matching Win32 and GTK selection invariants without emitting synthetic action events. |
+| B-1430 | P2 | macOS Cocoa contract test: verify dynamic combo box item mutation, index synchronization, and non-reentrancy. | phd-defense-examination-2026-11-10b WO-16-02 | done | Antigravity (dispatch-wave 162) | In `crates/native-gui/tests/cocoa_contracts.rs`, add `test_cocoa_combo_box_dynamic_items_synchronization` asserting item count, selected item text, and zero unexpected event emissions during `set_combo_box_items`. Done when `cargo test --features cocoa-backend --test cocoa_contracts` passes. | DONE 2026-11-10. In `crates/native-gui/tests/cocoa_contracts.rs`, added `cocoa_combo_box_dynamic_items_contract` verifying ComboBox creation, `set_selected_index`, dynamic `set_items` retention of previous valid index, fallback to 0 when out of bounds, clearing on empty slice, and zero unexpected `SelectionChanged` event echoes. Verified via `cargo test --features cocoa-backend --test cocoa_contracts` (PASS 5/5). |
+| B-1431 | P2 | TUI viewport fitting contract test: verify `gui_multi_select_dropdown` renders all options and summary within 24 rows. | phd-defense-examination-2026-11-10b WO-16-03 | done | Antigravity (dispatch-wave 162) | In `crates/native-gui-tui/src/lib.rs`, add a test verifying that `gui_multi_select_dropdown` fits cleanly within 80x24 bounds without dropping items. Done when `cargo test -p native-gui-tui` passes. | DONE 2026-11-10. In `crates/native-gui-tui/src/lib.rs`, added `multi_select_dropdown_layout_fits_within_24_rows` unit contract test verifying composite vertical multi-select container with 6 checkboxes, actions row, and status readout renders all content cleanly within the 80x24 TUI grid. Verified via `cargo test -p native-gui-tui` (PASS 35/35). |
 
 ## Concurrent workstream dispatch (2026-11-07, Wave 138) — Multi-Platform Defect Resolution & Host Quiescence Closeout
 
@@ -6872,6 +6947,36 @@ Containment applied:
   - Backlog hygiene verified clean: `python scripts/check_backlog.py` reports 0 issues.
   - Test suites green: `mock_multi_select_dropdown` (1/1 PASS), `multi_select_dropdown_layout` (1/1 PASS), `check_all.py` (27/27 PASS).
   - Quiescence reached: 0 open host-dispatchable items remaining on this host.
+
+## Concurrent workstream dispatch (2026-11-10, Wave 163) — /dispatch-wave
+
+Operator invoked /dispatch-wave on native macOS Apple Silicon host (`aarch64-apple-darwin`, macOS 27.2).
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5.
+- **Preconditions:** clean working tree; `python3 scripts/check_backlog.py` reports 0 issues; 62 active rows (47 done, 15 open, 0 claimed).
+- **Execution & Scope:**
+  - Audited full live backlog against active host capabilities (macOS Apple Silicon, AppKit/Cocoa, Metal, TUI).
+  - Evaluated candidate set: all 15 open rows are legitimately gated on other hosts or external hardware ($D = \emptyset$).
+  - In accordance with Rule 3 of `dispatch-wave` ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial waves launched.
+- **Gated / non-dispatchable residue (15 open rows):**
+  - Benchmark hardware rigs: `B-777` (competitive multi-framework campaign), `B-1236` (calibrated input-to-photon observer rig).
+  - Parent trackers / epics: `B-573` (CAP-008 extended windows; Phase 3 GTK is host-gated), `B-575` (CAP-009 drag & drop), `B-576` (CAP-010 motion/timers; Phase 4 GTK is host-gated).
+  - Refactors / dependencies: `B-1023` (frozen per B-823 lean plan rev 3), `B-1047` (native drag sessions).
+  - Operator cutover: `B-1148` (monorepo split quarantine).
+  - Windows host-gated runtime / captures: `B-1424` (Win32 dialog launcher font), `B-1425` (Windows batch capture inspection), `B-1426` (Windows Example Browser residual clipping).
+  - Linux GTK host-gated runtime / captures: `B-1395` (WYSIWYG status bar crop), `B-1412` (Linux ER screenshot stale).
+  - Multi-host Linux/Windows: `B-1427` (SQLite residuals: Linux created_at, Windows email).
+  - Web Firefox host-gated validation: `B-1428` (toolbar, container_directions, SQLite scene, Web ER cell).
+- **Final Verification:**
+  - `python3 scripts/check_all.py`: 27/27 PASS.
+  - `python3 scripts/check_backlog.py`: 0 issues.
+  - `python3 scripts/audit_visual_glitches.py --lane macos`: 109/109 scanned, 0 glitches.
+  - `python3 scripts/audit_visual_glitches.py --lane tui`: 76/76 scanned, 0 errors.
+  - `python3 scripts/update_screenshot_gallery.py --verify`: valid.
+  - `cargo test --features cocoa-backend --test cocoa_contracts`: 5/5 PASS.
+  - `cargo test -p native-gui-tui`: 35/35 PASS.
+  - `git diff --check`: clean.
+- **Stop Reason:** **Complete Host Drain & Quiescence** — 0 host-dispatchable rows remaining ($D = \emptyset$). All 15 open rows legitimately gated.
 
 ## Concurrent workstream dispatch (2026-11-10, Wave 161) — /dispatch-wave
 

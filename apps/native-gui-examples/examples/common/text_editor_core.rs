@@ -258,7 +258,7 @@ impl Document {
     pub fn save_as(&mut self, path: &Path) -> Result<PathBuf, String> {
         write_atomic(path, &self.text).map_err(|err| err.to_string())?;
         self.path = Some(path.to_path_buf());
-        self.disk_stamp = disk_stamp(&path);
+        self.disk_stamp = disk_stamp(path);
         self.mark_saved();
         Ok(path.to_path_buf())
     }

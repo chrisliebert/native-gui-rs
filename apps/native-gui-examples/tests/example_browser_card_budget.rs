@@ -10,7 +10,6 @@
 mod example_browser_app;
 
 #[path = "../examples/common/example_browser_core.rs"]
-#[allow(dead_code)]
 mod example_browser_core;
 
 use example_browser_app::ExampleBrowser;
