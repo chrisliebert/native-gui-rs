@@ -6948,6 +6948,36 @@ Containment applied:
   - Test suites green: `mock_multi_select_dropdown` (1/1 PASS), `multi_select_dropdown_layout` (1/1 PASS), `check_all.py` (27/27 PASS).
   - Quiescence reached: 0 open host-dispatchable items remaining on this host.
 
+## Concurrent workstream dispatch (2026-11-10, Wave 164) — /dispatch-wave
+
+Operator invoked /dispatch-wave on native macOS Apple Silicon host (`aarch64-apple-darwin`, macOS 27.2).
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5.
+- **Preconditions:** clean working tree; `python3 scripts/check_backlog.py` reports 0 issues; 62 active rows (47 done, 15 open, 0 claimed).
+- **Execution & Scope:**
+  - Audited full live backlog against active host capabilities (macOS Apple Silicon, AppKit/Cocoa, Metal, TUI).
+  - Evaluated candidate set: all 15 open rows are legitimately gated on other hosts or external hardware ($D = \emptyset$).
+  - In accordance with Rule 3 of `dispatch-wave` ("Never fabricate work to fill slots; reduce concurrency when resources or file scopes require it"), zero artificial waves launched.
+- **Gated / non-dispatchable residue (15 open rows):**
+  - Benchmark hardware rigs: `B-777` (competitive multi-framework campaign), `B-1236` (calibrated input-to-photon observer rig).
+  - Parent trackers / epics: `B-573` (CAP-008 extended windows; Phase 3 GTK is host-gated), `B-575` (CAP-009 drag & drop), `B-576` (CAP-010 motion/timers; Phase 4 GTK is host-gated).
+  - Refactors / dependencies: `B-1023` (frozen per B-823 lean plan rev 3), `B-1047` (native drag sessions).
+  - Operator cutover: `B-1148` (monorepo split quarantine).
+  - Windows host-gated runtime / captures: `B-1424` (Win32 dialog launcher font), `B-1425` (Windows batch capture inspection), `B-1426` (Windows Example Browser residual clipping).
+  - Linux GTK host-gated runtime / captures: `B-1395` (WYSIWYG status bar crop), `B-1412` (Linux ER screenshot stale).
+  - Multi-host Linux/Windows: `B-1427` (SQLite residuals: Linux created_at, Windows email).
+  - Web Firefox host-gated validation: `B-1428` (toolbar, container_directions, SQLite scene, Web ER cell).
+- **Final Verification:**
+  - `python3 scripts/check_all.py`: 27/27 PASS.
+  - `python3 scripts/check_backlog.py`: 0 issues.
+  - `python3 scripts/audit_visual_glitches.py --lane macos`: 109/109 scanned, 0 glitches.
+  - `python3 scripts/audit_visual_glitches.py --lane tui`: 76/76 scanned, 0 errors.
+  - `python3 scripts/update_screenshot_gallery.py --verify`: valid.
+  - `cargo test --features cocoa-backend --test cocoa_contracts`: 5/5 PASS.
+  - `cargo test -p native-gui-tui`: 35/35 PASS.
+  - `git diff --check`: clean.
+- **Stop Reason:** **Complete Host Drain & Quiescence** — 0 host-dispatchable rows remaining ($D = \emptyset$). All 15 open rows legitimately gated.
+
 ## Concurrent workstream dispatch (2026-11-10, Wave 163) — /dispatch-wave
 
 Operator invoked /dispatch-wave on native macOS Apple Silicon host (`aarch64-apple-darwin`, macOS 27.2).
