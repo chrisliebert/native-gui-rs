@@ -37,6 +37,14 @@ The format is based on Keep a Changelog.
 - Doc drift in the README, tutorial, cookbook, e2e guide and embedding guide: MSRV, paths, `ImageDiffOptions`, `ThemeChanged` and the e2e quickstart.
 
 ### Added
+- Agent verification contract (B-1445). `docs/guides/agent-verification-contract.md` is linked from `AGENTS.md`, the `backlog-dev` agent, the `dev-cycle`, `dispatch-wave`, `gallery-review`, `book-update` and `test-matrix` skills, the lane brief and `CONTRIBUTING.md`. It requires agents to:
+  - run the owning test target (plain `cargo test` never runs tests inside `examples/*.rs`);
+  - not weaken expected values to pass;
+  - inspect visuals at actual size;
+  - report platform status honestly;
+  - run book PDF checks for print CSS changes;
+  - follow a structured done report.
+  `scripts/check_agent_guidance.py` (run by `check_all.py`) fails when the contract loses a required section, when an entry point stops linking it, or when a command it quotes names a missing script.
 - Cocoa: `set_file_drop_target(id, true)` now works. Dropping files from Finder onto a registered widget or window emits `UiEvent::FilesDropped { widget_id, paths }` with decoded filesystem paths, matching GTK and Win32. Disabling unregisters the target. The window delegate receives the drag (`registerForDraggedTypes:` with `public.file-url` and `NSFilenamesPboardType`) and routes it to the innermost registered widget under the pointer. Enabling no longer returns `UnsupportedCapability("drag_file_drop")`. Compile-checked for `aarch64-apple-darwin`; not yet verified at runtime on a Mac.
 - File Manager example: rows can be dragged between both file grids and the folder tree, onto folder rows and onto the other pane's folder. Files dropped from the OS file manager are copied into the pane they land on. Copy and Cut also put the absolute paths on the OS clipboard as text, and Paste accepts a pasted list of existing paths when nothing was copied in the window.
 - Implemented radio button mutual exclusion, group state synchronization, and container-scoped default grouping in `WebBackend` (`crates/native-gui-web/src/lib.rs`, `B-1319`): added `radio_groups` and `group_members` index tracking, container-scoped default HTML `name="ng-radio-group-<parent_id>"` attributes to prevent cross-container mutual exclusion collisions, and synchronized sibling deselection in `checked_states` and the browser DOM in `set_checked`.
