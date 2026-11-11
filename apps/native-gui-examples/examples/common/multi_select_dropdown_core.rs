@@ -114,8 +114,16 @@ impl MultiSelectDropdown {
         // 2. Search and Select options popover panel
         let popup = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(popup, ContainerDirection::Vertical)?;
-        ui.set_container_padding(popup, 6)?;
-        ui.set_container_gap(popup, 4)?;
+        #[cfg(feature = "tui-backend")]
+        {
+            ui.set_container_padding(popup, 0)?;
+            ui.set_container_gap(popup, 0)?;
+        }
+        #[cfg(not(feature = "tui-backend"))]
+        {
+            ui.set_container_padding(popup, 6)?;
+            ui.set_container_gap(popup, 4)?;
+        }
         ui.attach(wrapper, popup)?;
 
         // 2a. Options Title Header
@@ -222,7 +230,7 @@ impl MultiSelectDropdown {
 
         let is_open = std::env::var("NATIVE_GUI_DROPDOWN_OPEN")
             .map(|v| v == "1")
-            .unwrap_or(false);
+            .unwrap_or(cfg!(feature = "tui-backend"));
 
         if !is_open {
             ui.hide(popup)?;
