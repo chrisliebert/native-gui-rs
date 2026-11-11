@@ -67,6 +67,11 @@ between-wave gates, wave cap, and stall limit remain effective.
   - In `/dev-cycle`'s single-batch mode, rows added mid-cycle are triaged at the
     next wave boundary. Standalone `/dispatch-wave` triages them during the run
     and on every refill.
+- **Closing a row follows the [agent verification contract](agent-verification-contract.md).**
+  - Use the owning test target.
+  - Never weaken an expected value to pass.
+  - Claim a platform only with a native run.
+  - Code fixed without a fresh picture stays `visual pending`.
 - **Captures are serialized.**
   - Never run two capture runs at once.
   - Lanes never write into `docs/screenshots/`; the coordinator re-captures in Phase 8.

@@ -55,6 +55,16 @@ plumbing, backlog bookkeeping).
    - walk the changed chapters' relative links (GitHub + mdBook relative paths);
    - confirm `SUMMARY.md` ↔ `OUTLINE.md` ↔ files on disk agree (chapter count, names).
 
+## Print and PDF changes
+
+When `scripts/build_book_pdf.py` CSS or HTML transforms, wide tables or book images change, `check_book.py` is not enough: it reads Markdown. Chrome shrinks the **whole** document when one element overflows the page, and a falling page count can hide that (B-1436). Follow `docs/guides/agent-verification-contract.md` §7:
+
+- build before and after with `python scripts/build_book_pdf.py -o target/book-<before|after>.pdf --keep-html`;
+- compare the page count, dominant body size (10.5 pt), full-bleed cover, stranded headings or plate titles, mid-word splits and body word count;
+- view the changed pages at actual size.
+
+Captions and counts are claims: open every PNG a caption describes, and derive counts from `python scripts/update_screenshot_gallery.py --stats`. "Complete" means N/N.
+
 ## Adding a chapter
 
 1. Create `book/<part>/ch-NN-slug.md` (or `appendices/ap-X-slug.md`) using the
