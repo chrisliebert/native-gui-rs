@@ -136,6 +136,7 @@ fn run_contract_suite() {
     cocoa_run_loop_wake_contract(&mut ui);
     cocoa_owned_layout_engine_contract(&mut ui);
     cocoa_metal_canvas_contract(&mut ui);
+    cocoa_combo_box_dynamic_items_contract(&mut ui);
     cocoa_nested_vertical_layout_uses_updated_parent_frames(&mut ui);
     #[cfg(feature = "e2e")]
     cocoa_interactive_event_loop_and_e2e_contract();
@@ -1810,6 +1811,47 @@ fn cocoa_metal_canvas_contract(ui: &mut Ui<MacosBackend>) {
     // 6. Cleanup
     ui.remove(window).expect("remove window");
     eprintln!("PASS Cocoa Metal canvas contract (discovery, creation, handle vending, demo cube draw, removal)");
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_combo_box_dynamic_items_contract(ui: &mut Ui<MacosBackend>) {
+    let window = ui
+        .create(WidgetKind::Window, Some("ComboBox Dynamic Test"))
+        .expect("create window");
+    let combo = ui
+        .create_combo_box(&["Option A", "Option B", "Option C"])
+        .expect("create combo box");
+    ui.attach(window, combo).expect("attach combo");
+    ui.show(window).expect("show window");
+
+    // Select second item (index 1)
+    ui.set_selected_index(combo, 1).expect("select index 1");
+    assert_eq!(ui.selected_index(combo).unwrap(), Some(1));
+
+    // Mutate items dynamically: 4 items, previous index 1 should remain selected
+    ui.set_items(combo, &["Alpha", "Beta", "Gamma", "Delta"])
+        .expect("set items");
+    assert_eq!(ui.selected_index(combo).unwrap(), Some(1));
+
+    // Mutate items dynamically: 1 item, previous index 1 is out of range, should clamp to 0
+    ui.set_items(combo, &["Solo"]).expect("set items solo");
+    assert_eq!(ui.selected_index(combo).unwrap(), Some(0));
+
+    // Mutate items dynamically: empty items, selection should be None
+    ui.set_items(combo, &[] as &[&str]).expect("set empty items");
+    assert_eq!(ui.selected_index(combo).unwrap(), None);
+
+    // Ensure no unexpected selection changed events were echoed to the queue
+    let mut event_count = 0;
+    while let Ok(Some(event)) = ui.poll_event() {
+        if matches!(event, UiEvent::SelectionChanged { widget_id, .. } if widget_id == combo) {
+            event_count += 1;
+        }
+    }
+    assert_eq!(event_count, 0, "dynamic item mutation must not emit SelectionChanged");
+
+    ui.remove(window).expect("remove window");
+    eprintln!("PASS Cocoa ComboBox dynamic items synchronization and selection contract");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]

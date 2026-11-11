@@ -11582,7 +11582,23 @@ impl Backend for MacosBackend {
         let view = native.view;
         // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
         unsafe {
+            let prev_index: i64 = msg_send![view, indexOfSelectedItem];
             populate_combo_items(view, items);
+            if !items.is_empty() {
+                let target_index = if prev_index >= 0 && (prev_index as usize) < items.len() {
+                    prev_index as usize
+                } else {
+                    0
+                };
+                let _: () = msg_send![view, selectItemAtIndex: target_index as i64];
+                let value = make_nsstring(&items[target_index]);
+                let _: () = msg_send![view, setStringValue: value];
+                release_object(value);
+            } else {
+                let empty = make_nsstring("");
+                let _: () = msg_send![view, setStringValue: empty];
+                release_object(empty);
+            }
         }
         Ok(())
     }
