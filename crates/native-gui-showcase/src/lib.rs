@@ -2183,7 +2183,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     }
     let page_bar = row(ui, right)?;
     ui.set_container_gap(page_bar, 6)?;
-    for (label, width) in [("<<", 40), ("< Prev", 70)] {
+    for (label, width) in [("First", 55), ("Prev", 65)] {
         let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, width, 26)?;
     }
@@ -2193,7 +2193,7 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Page 1 of 3 (24 rows)"),
     )?;
-    for (label, width) in [("Next >", 70), (">>", 40), ("Size: 10", 85)] {
+    for (label, width) in [("Next", 65), ("Last", 55), ("Size: 10", 85)] {
         let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
         ui.set_size(button, width, 26)?;
     }
