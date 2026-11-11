@@ -76,12 +76,16 @@ fn apply_poll(source: &mut TailSource, model: &mut Model, sequence: &mut u64) ->
     count
 }
 
-fn wait_until(mut predicate: impl FnMut() -> bool) {
+fn wait_until_labeled(label: &str, mut predicate: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(3);
     while !predicate() {
-        assert!(Instant::now() < deadline, "wait_until timeout exceeded");
+        assert!(Instant::now() < deadline, "wait_until timeout exceeded: {label}");
         std::thread::sleep(Duration::from_millis(2));
     }
+}
+
+fn wait_until(predicate: impl FnMut() -> bool) {
+    wait_until_labeled("unlabeled", predicate);
 }
 
 #[test]
@@ -195,13 +199,51 @@ fn test_worker_verified_spawn() {
     fs::rename(temp.path(), temp.rotated()).expect("rename");
     temp.write_new("INFO worker item 2 (new file)\n");
 
-    wait_until(|| {
+    wait_until_labeled("resets >= 1 && rows >= 2 after rotation", || {
         worker.drain(&mut model, 16);
         model.counters.resets >= 1 && model.rows().len() >= 2
     });
     assert_eq!(
         model.rows().back().unwrap().text,
         "INFO worker item 2 (new file)"
+    );
+
+    worker.stop().expect("stop worker");
+}
+
+/// B-1443: Deterministic test that the worker thread survives when the path is temporarily
+/// absent between rotation rename and new file recreation without terminating or panicking.
+#[test]
+fn test_worker_survives_rotation_gap_deterministic() {
+    let temp = TempLog::new();
+    temp.write_new("INFO initial line 1\n");
+
+    let worker =
+        Worker::spawn_verified(temp.path(), 1, Duration::from_millis(5)).expect("spawn worker");
+    let mut model = Model::new(1);
+    wait_until_labeled("read initial line", || {
+        worker.drain(&mut model, 16);
+        model.rows().len() == 1
+    });
+
+    // Simulate rotation gap: file renamed away while worker is actively running
+    fs::rename(temp.path(), temp.rotated()).expect("rename");
+    // Let worker run poll ticks during the gap
+    std::thread::sleep(Duration::from_millis(25));
+    assert!(
+        worker.is_running(),
+        "worker must survive rotation gap and remain running"
+    );
+
+    // Now write the new file
+    temp.write_new("INFO rotated line 2\n");
+    wait_until_labeled("read rotated line after gap", || {
+        worker.drain(&mut model, 16);
+        model.counters.resets >= 1 && model.rows().len() >= 2
+    });
+    assert_eq!(
+        model.rows().back().unwrap().text,
+        "INFO rotated line 2"
     );
 
     worker.stop().expect("stop worker");

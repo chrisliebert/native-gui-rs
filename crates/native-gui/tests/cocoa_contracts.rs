@@ -137,6 +137,7 @@ fn run_contract_suite() {
     cocoa_owned_layout_engine_contract(&mut ui);
     cocoa_metal_canvas_contract(&mut ui);
     cocoa_combo_box_dynamic_items_contract(&mut ui);
+    cocoa_multi_select_contract(&mut ui);
     cocoa_nested_vertical_layout_uses_updated_parent_frames(&mut ui);
     #[cfg(feature = "e2e")]
     cocoa_interactive_event_loop_and_e2e_contract();
@@ -1852,6 +1853,27 @@ fn cocoa_combo_box_dynamic_items_contract(ui: &mut Ui<MacosBackend>) {
 
     ui.remove(window).expect("remove window");
     eprintln!("PASS Cocoa ComboBox dynamic items synchronization and selection contract");
+}
+
+/// B-1437: MultiSelect NSTableView must have allowsMultipleSelection: true from inception.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_multi_select_contract(ui: &mut Ui<MacosBackend>) {
+    let window = ui
+        .create(WidgetKind::Window, Some("MultiSelect Contract"))
+        .expect("create window");
+    let multi_select = ui
+        .create(WidgetKind::MultiSelect, None)
+        .expect("create multi_select");
+    ui.attach(window, multi_select).expect("attach multi_select");
+
+    assert_eq!(
+        ui.backend().native_allows_multiple_selection(multi_select),
+        Some(true),
+        "MultiSelect NSTableView must have allowsMultipleSelection: true from inception (B-1437)"
+    );
+
+    ui.remove(window).expect("remove window");
+    eprintln!("PASS Cocoa MultiSelect multiple selection default contract");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]

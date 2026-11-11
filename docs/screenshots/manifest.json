@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-11T08:19:14.584640+00:00",
+  "last_updated": "2026-11-11T22:14:08.227534+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -717,7 +717,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/apps/gui_job_runner.png",
-          "size_bytes": 42869
+          "size_bytes": 45298
         },
         "macos": {
           "status": "captured",

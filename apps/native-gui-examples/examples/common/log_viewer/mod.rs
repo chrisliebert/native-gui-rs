@@ -772,7 +772,21 @@ impl Worker {
                             loading_window = true;
                             frames.push(source.navigate(nav)?);
                         }
-                        frames.extend(source.poll()?);
+                        let polled_frames = match source.poll() {
+                            Ok(frames) => frames,
+                            Err(e)
+                                if e.kind() == io::ErrorKind::NotFound
+                                    || e.kind() == io::ErrorKind::PermissionDenied =>
+                            {
+                                // B-1443: During log rotation (rename-then-recreate), the file is
+                                // momentarily absent or locked while the new file is being written.
+                                // Treat as temporarily empty so the worker thread survives the
+                                // rotation gap and catches the new file on the next poll tick.
+                                Vec::new()
+                            }
+                            Err(e) => return Err(e),
+                        };
+                        frames.extend(polled_frames);
                         loading_window |= frames.iter().any(|f| matches!(f, Frame::Reset { .. }));
                         let idle = frames.is_empty();
                         let mut status = worker_status.lock().expect("log status poisoned");
