@@ -2376,6 +2376,94 @@ pub struct SqliteExplorerApp {
     recent_store: Option<PathBuf>,
 }
 
+/// Pure, unit-testable budget-planning algorithm for SQLite grid column widths (B-1144, B-1432).
+///
+/// Allocates column widths so that results fit within `available_px` without clipping or container
+/// overflow where possible, while honoring per-column minimums and expanding readable columns
+/// when budget permits.
+pub fn plan_grid_column_widths(
+    columns: &[String],
+    rows: &[Vec<String>],
+    available_px: i32,
+) -> Vec<i32> {
+    if columns.is_empty() {
+        return Vec::new();
+    }
+
+    struct ColPlan {
+        min: i32,
+        desired: i32,
+    }
+
+    let plans: Vec<ColPlan> = columns
+        .iter()
+        .enumerate()
+        .map(|(col_idx, col_name)| {
+            let col_lower = col_name.to_lowercase();
+            let max_chars = rows
+                .iter()
+                .map(|r| r.get(col_idx).map(|s| s.chars().count()).unwrap_or(0))
+                .max()
+                .unwrap_or(col_name.chars().count())
+                .max(col_name.chars().count());
+
+            let char_px = (max_chars as i32) * 9 + 28;
+
+            let (min, max, base_desired) = match col_lower.as_str() {
+                "id" | "cid" | "pk" => (50, 70, 50),
+                "username" | "name" | "title" => (130, 180, 130),
+                "email" => (165, 280, 220),
+                "role" | "status" | "type" => (75, 110, 80),
+                "avatar" | "blob" | "image" => (95, 120, 95),
+                "created_at" | "updated_at" | "date" | "timestamp" => (135, 180, 175),
+                _ => (60, 280, char_px.clamp(60, 240)),
+            };
+
+            let desired = char_px.clamp(min, max).max(base_desired);
+            ColPlan { min, desired }
+        })
+        .collect();
+
+    let sum_desired: i32 = plans.iter().map(|p| p.desired).sum();
+    let sum_min: i32 = plans.iter().map(|p| p.min).sum();
+
+    if sum_desired <= available_px {
+        return plans.iter().map(|p| p.desired).collect();
+    }
+
+    if available_px <= sum_min {
+        return plans.iter().map(|p| p.min).collect();
+    }
+
+    // Distribute available budget proportionally between min and desired
+    let shrinkable = sum_desired - sum_min;
+    let excess = sum_desired - available_px;
+    let mut widths: Vec<i32> = plans
+        .iter()
+        .map(|p| {
+            let col_shrinkable = p.desired - p.min;
+            let shrink_amount = (col_shrinkable * excess) / shrinkable;
+            (p.desired - shrink_amount).max(p.min)
+        })
+        .collect();
+
+    // Adjust any integer division remainder so sum(widths) <= available_px
+    let current_sum: i32 = widths.iter().sum();
+    if current_sum > available_px {
+        let diff = current_sum - available_px;
+        if let Some((max_idx, _)) = widths
+            .iter()
+            .enumerate()
+            .filter(|(idx, &w)| w > plans[*idx].min)
+            .max_by_key(|(_, &w)| w)
+        {
+            widths[max_idx] = (widths[max_idx] - diff).max(plans[max_idx].min);
+        }
+    }
+
+    widths
+}
+
 impl SqliteExplorerApp {
     #[allow(dead_code)]
     pub fn new() -> Self {
@@ -3413,25 +3501,14 @@ impl SqliteExplorerApp {
         ui.set_data_grid_rows(ids.results_grid, &rows)?;
 
         // Apply column widths so all columns fit without clipping or ellipsis (B-1144, B-1432).
-        for (col_idx, col_name) in self.query_result.columns.iter().enumerate() {
-            let col_lower = col_name.to_lowercase();
-            let max_content_len = rows
-                .iter()
-                .map(|r| r.get(col_idx).map(|s| s.len()).unwrap_or(0))
-                .max()
-                .unwrap_or(col_name.len())
-                .max(col_name.len());
-            let computed_width = ((max_content_len as i32) * 9 + 28).max(60);
-
-            let width = match col_lower.as_str() {
-                "id" | "cid" | "pk" => computed_width.max(50),
-                "username" | "name" | "title" => computed_width.max(130),
-                "email" => computed_width.max(220),
-                "role" | "status" | "type" => computed_width.max(80),
-                "avatar" | "blob" | "image" => computed_width.max(95),
-                "created_at" | "updated_at" | "date" | "timestamp" => computed_width.max(175),
-                _ => computed_width.clamp(60, 280),
-            };
+        let available_px = ui
+            .layout_rect(ids.results_grid)
+            .ok()
+            .map(|r| (r.width as i32) - 16)
+            .filter(|&w| w > 200)
+            .unwrap_or(650);
+        let widths = plan_grid_column_widths(&self.query_result.columns, &rows, available_px);
+        for (col_idx, width) in widths.into_iter().enumerate() {
             let _ = ui.set_data_grid_col_width(ids.results_grid, col_idx, width);
         }
 

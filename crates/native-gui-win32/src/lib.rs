@@ -641,6 +641,27 @@ unsafe fn measure_text(hwnd: HWND, text: &str) -> Option<(i32, i32)> {
     }
 }
 
+/// `SS_NOPREFIX`: Prevents interpreting the ampersand (&) character in the
+/// control's text as an accelerator prefix character (B-1441).
+const SS_NOPREFIX: u32 = 0x0000_0080;
+
+fn is_button_class_control(kind: WidgetKind) -> bool {
+    matches!(
+        kind,
+        WidgetKind::Button
+            | WidgetKind::Checkbox
+            | WidgetKind::RadioButton
+            | WidgetKind::GroupBox
+            | WidgetKind::ColorDialog
+            | WidgetKind::FontDialog
+            | WidgetKind::FileChooserDialog
+    )
+}
+
+fn escape_mnemonic_ampersands(text: &str) -> String {
+    text.replace('&', "&&")
+}
+
 fn label_static_style_bits(alignment: LabelAlignment, wrap: LabelWrap, text: &str) -> u32 {
     let alignment_style = match alignment {
         LabelAlignment::Left => SS_LEFT.0,
@@ -648,6 +669,7 @@ fn label_static_style_bits(alignment: LabelAlignment, wrap: LabelWrap, text: &st
         LabelAlignment::Right => SS_RIGHT.0,
     };
     alignment_style
+        | SS_NOPREFIX
         | if wrap == LabelWrap::None && !text.contains('\n') {
             SS_ENDELLIPSIS.0
         } else {
@@ -662,8 +684,9 @@ fn apply_label_static_style(
     text: &str,
 ) -> GuiResult<()> {
     // The low five style bits select the STATIC alignment; SS_ENDELLIPSIS is
-    // independently managed to keep no-wrap labels from expanding.
-    let managed = 0x1f | SS_ENDELLIPSIS.0;
+    // independently managed to keep no-wrap labels from expanding; SS_NOPREFIX
+    // preserves literal ampersands (B-1441).
+    let managed = 0x1f | SS_ENDELLIPSIS.0 | SS_NOPREFIX;
     // SAFETY: `hwnd` is a live label control owned by this backend; style reads/writes and frame recalculation run synchronously on the UI thread.
     unsafe {
         let current = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
@@ -6388,6 +6411,8 @@ impl Backend for Win32Backend {
         let display_text = spec.text.clone().unwrap_or_default();
         let text_owned = if spec.kind == WidgetKind::TextArea || spec.kind == WidgetKind::RichText {
             to_multiline_text(&display_text)
+        } else if is_button_class_control(spec.kind) {
+            escape_mnemonic_ampersands(&display_text)
         } else {
             display_text
         };
@@ -7730,20 +7755,23 @@ impl Backend for Win32Backend {
             // SAFETY: The control HWND is live on the UI thread; its current text is copied into owned Rust storage.
             unsafe { window_text(hwnd) }
         };
-        // B-809: SetWindowTextW on an edit control moves the caret to 0, so
-        // echoing unchanged text from a TextChanged handler would reverse
-        // typed input; identical text is a no-op.
-        if old_text == text {
-            return Ok(());
-        }
         let rendered = if kind == WidgetKind::Label {
             let state = self.label_states.get(&widget_id).ok_or_else(|| {
                 GuiError::Backend(format!("missing label state for widget {}", widget_id.0))
             })?;
             render_label_text(hwnd, &text, state.width, state.wrap)?
+        } else if is_button_class_control(kind) {
+            escape_mnemonic_ampersands(&text)
         } else {
             text.clone()
         };
+        // B-809: SetWindowTextW on an edit control moves the caret to 0, so
+        // echoing unchanged text from a TextChanged handler would reverse
+        // typed input; identical text is a no-op.
+        let target_cmp = if kind == WidgetKind::Label { &text } else { &rendered };
+        if old_text == *target_cmp {
+            return Ok(());
+        }
         let text_w = to_wide(&rendered);
 
         // SAFETY: The control HWND is live on the UI thread; the UTF-16 buffer remains valid through the synchronous control call.
@@ -17676,6 +17704,71 @@ mod tests {
                 "SS_ENDELLIPSIS must NOT be set on multiline static label"
             );
         }
+    }
+
+    /// B-1441: Win32 STATIC labels include `SS_NOPREFIX` to prevent swallowing `&` as a mnemonic prefix,
+    /// and BUTTON-class controls escape `&` -> `&&` so literal ampersands display properly.
+    #[test]
+    fn test_win32_label_and_button_ampersand_handling() {
+        // 1. Verify label_static_style_bits includes SS_NOPREFIX across alignments and wraps.
+        for alignment in [LabelAlignment::Left, LabelAlignment::Center, LabelAlignment::Right] {
+            for wrap in [LabelWrap::None, LabelWrap::Word, LabelWrap::Char, LabelWrap::WordChar] {
+                let bits = label_static_style_bits(alignment, wrap, "native-gui Job Runner & Build Dashboard");
+                assert_ne!(
+                    bits & SS_NOPREFIX,
+                    0,
+                    "SS_NOPREFIX must be set in label_static_style_bits for {alignment:?} / {wrap:?}"
+                );
+            }
+        }
+
+        // 2. Verify escaping helper round-trips correctly.
+        assert_eq!(escape_mnemonic_ampersands("Save & Close"), "Save && Close");
+        assert_eq!(
+            escape_mnemonic_ampersands("Hardware Acceleration & Diagnostics Subsystem:"),
+            "Hardware Acceleration && Diagnostics Subsystem:"
+        );
+        assert_eq!(escape_mnemonic_ampersands("No ampersand"), "No ampersand");
+
+        // 3. Verify live HWNDs on Win32 backend: STATIC has SS_NOPREFIX, BUTTON has escaped text.
+        let _guard = native_test_guard();
+        let mut backend = Win32Backend::new("NativeGuiAmpersandSmoke").expect("backend");
+        let window_id = WidgetId(9310);
+        let label_id = WidgetId(9311);
+        let button_id = WidgetId(9312);
+        backend
+            .create_widget(&WidgetSpec::new(window_id, WidgetKind::Window))
+            .expect("create window");
+
+        let mut label_spec = WidgetSpec::new(label_id, WidgetKind::Label);
+        label_spec.text = Some("native-gui Job Runner & Build Dashboard".to_owned());
+        backend.create_widget(&label_spec).expect("create label");
+
+        let mut button_spec = WidgetSpec::new(button_id, WidgetKind::Button);
+        button_spec.text = Some("Run & Build".to_owned());
+        backend.create_widget(&button_spec).expect("create button");
+
+        let label_hwnd = backend.widgets.get(&label_id).expect("label widget").hwnd;
+        // SAFETY: label_hwnd is a live static control on this test thread.
+        unsafe {
+            let style = GetWindowLongPtrW(label_hwnd, GWL_STYLE) as u32;
+            assert_ne!(
+                style & SS_NOPREFIX,
+                0,
+                "SS_NOPREFIX must be present in live static label window style"
+            );
+        }
+
+        let button_hwnd = backend.widgets.get(&button_id).expect("button widget").hwnd;
+        // SAFETY: button_hwnd is a live button control on this test thread.
+        let native_btn_text = unsafe { window_text(button_hwnd) };
+        assert_eq!(native_btn_text, "Run && Build");
+
+        // Test updating text via set_text
+        backend.set_text(button_id, "Save & Exit").expect("set_text");
+        // SAFETY: button_hwnd is a live button control on this test thread.
+        let updated_btn_text = unsafe { window_text(button_hwnd) };
+        assert_eq!(updated_btn_text, "Save && Exit");
     }
 
     /// B-568 (DX-009a) runtime evidence: the Win32 keyed-collection

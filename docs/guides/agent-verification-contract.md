@@ -104,7 +104,7 @@ Chrome scales the **whole document** down when any element is wider than the pag
    - no heading or plate title is stranded at a page bottom;
    - no prose word is split mid-word;
    - the body word count is unchanged unless content changed.
-   Use PyMuPDF or `pdftotext`. Once the B-1436 post-build layout checker lands, run it as well.
+   Use PyMuPDF or `pdftotext`. Run the post-build layout checker: `python scripts/check_book_pdf_layout.py <pdf> --html <compiled.html>` (verifies full-bleed cover ±1.5 pt, dominant body font 10.0–11.0 pt, and 0 stranded headings; B-1436 / B-1446).
 3. View the changed pages, and a page before and after each change, at actual size.
 4. Run `python scripts/check_book.py` as well. It reads Markdown, not the PDF.
 
