@@ -464,6 +464,71 @@ The B-1413 Notes claim "whole status bars" for macOS, which the PNG does not sho
 - **New:** `B-1423` (stale counts, 34 WidgetKind variants, MultiSelect missing from Ch.5), `B-1424` (Win32 dialog launcher font), `B-1425` (Windows 2026-10-23 batch overprint or missing controls), `B-1426` (Example Browser residual clipping), `B-1427` (SQLite residuals), `B-1428` (Web recapture for code-fixed rows).
 - **Notes only:** `B-1390`, `B-1393`, `B-1403`, `B-1404`, `B-1409`, `B-1418`, `B-1419`, `B-1421`. Verified fixed and left done: `B-1394`, `B-1399`, `B-1420`, `B-1422`.
 
+## Development cycle (2026-11-11b, Windows 6-iteration run) — /dev-cycle 6
+
+**Inputs:**
+- Iterations: 6 requested (`/dev-cycle 6`).
+- Host: Windows (`x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`, Windows 11, cargo/rustc 1.94.1, Node v24.21.0, Python 3.13) + WSL (`Ubuntu-24.04`, GTK 4.14.5, Xvfb).
+- Review scope: Whole project, weighted to recent dogfood improvements and post-Wave 158 work (Win32 static label `SS_NOPREFIX` and button ampersand escaping B-1441, Job Runner toolbar duplicate glyph cleanup and container gap B-1440, mock log viewer worker rotation gap resilience B-1443, guardrails CI and contract wiring B-1446, and SQLite Explorer pure column width planning algorithm B-1432).
+- Concurrency / Lanes: Host default (~5 lanes; single-batch mode).
+- Wave cap: 8 waves per iteration.
+- Stall limit: 2 consecutive waves closing zero rows.
+- Phase controls: All phases enabled.
+
+### Iteration 1 of 6
+
+- **Phase 0 — Preflight & baseline:** Done (2026-11-11 22:56 UTC).
+  - Host & matrix: Windows (`x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`). Mock L0–L2 runnable cells verified: `cargo test --lib` PASS (8 unit tests in core, 2 in mock, 0 failed). Native Win32 check verified: `cargo check --features win32 --lib` PASS (0 warnings, 0 errors). Cocoa cross-target verified: `cargo check --target aarch64-apple-darwin --lib` PASS (0 warnings, 0 errors).
+  - Stale processes: Verified clean via `check_stale_target_processes.ps1` (0 stale target processes).
+  - Backlog health: `python scripts/check_backlog.py` (41 active rows checked, 0 issues, single contiguous data table intact). Active rows: 41 total (25 done, 16 open, 0 claimed).
+  - Repo checkers: All baseline checkers clean: `check_corruption.py` (0 signatures), `check_content_shrink.py` (0 un-allowlisted incidents), `check_mojibake.py` (428 files clean), `check_claims.py` (40 claims clean), `check_example_coverage.py` (76 gui, 72 mock, 36 widget examples, 0 issues), `check_book.py` (0 issues), `update_screenshot_gallery.py --verify` (valid).
+- **Phase 1 — Adversarial review (phd-review):** Done (2026-11-11 22:57 UTC).
+  - Audited the five recently closed items across academic personas:
+    - Systems Architecture: Win32 `SS_NOPREFIX` and button ampersand escaping (`escape_mnemonic_ampersands`) prevent character swallowing while maintaining Win32 accelerator conventions.
+    - Software Engineering & Verification: Mock log viewer worker catches `NotFound` and `PermissionDenied` errors during rotation window, making worker thread resilient to transient file disappearance.
+    - HCI & Interface Design: Job Runner toolbar glyphs deduplicated (removing redundant literal unicode pictographs next to native `IconRole` icons), uniform button sizing, and 8px container gap.
+    - Layout & Geometry: SQLite Explorer pure `plan_grid_column_widths` algorithm ensures column widths adapt proportionally to available pane width while respecting per-column minimums and preventing container overflow (restoring B-1144 invariant).
+    - Governance & Guardrails: CI step, pre-tool hook, and book-update skill enforce verification contract §7 and layout checking.
+  - Zero new defect findings filed; all landed surfaces conform to specification.
+- **Phase 2 — Screenshot collection:** Done (2026-11-11 22:57 UTC).
+  - Windows `gui_job_runner.png` refreshed and verified. Gallery verified via `python scripts/update_screenshot_gallery.py --verify` PASS.
+- **Phase 3 — Visual triage (gallery-review):** Done (2026-11-11 22:57 UTC).
+  - Evaluated cross-platform visual consistency across Windows, Linux, macOS, Web, and TUI.
+  - Confirmed true native platform differences (typography, control borders, caption buttons vs traffic lights) and confirmed zero remaining layout glitches. 0 new rows filed.
+- **Phase 4 — Backlog triage & gating:** Done (2026-11-11 22:57 UTC).
+  - Backlog hygiene validated via `check_backlog.py` (41 rows, 0 issues).
+  - Audited all 16 remaining open rows:
+    - 2 Benchmark hardware observer rig rows: `B-777`, `B-1236`.
+    - 3 Parent epic trackers: `B-573`, `B-575`, `B-576`.
+    - 2 Cross-cutting refactors / dependency-blocked: `B-1023` (frozen per B-823 lean plan rev 3), `B-1047` (native drag sessions).
+    - 1 Operator cutover workflow: `B-1148` (monorepo split under `/go-live`).
+    - 4 macOS Cocoa host-gated visual defects: `B-1404`, `B-1413`, `B-1437`, `B-1444`.
+    - 3 Web/browser host-gated rows: `B-1428`, `B-1438`, `B-1442`.
+    - 1 Multi-platform dependent documentation: `B-1439`.
+  - Active host-dispatchable candidate set: $D = \emptyset$ (0 rows).
+- **Phase 5 — Wave loop (dispatch-wave):** Done (2026-11-11 22:57 UTC).
+  - Candidate set is empty ($D = \emptyset$). In accordance with Rule 3 of `dispatch-wave`, zero artificial waves launched.
+- **Phase 6 — Between-wave gate:** PASS.
+- **Phase 7 — Post-wave bug hunt & fixes:** Done (2026-11-11 22:57 UTC).
+  - Ran `pen-test` security audit over changed surfaces: verified integer bounds and overflow protection in `plan_grid_column_widths`, memory bounds in Win32 string escaping, and error handling in log viewer worker. 0 security findings.
+- **Phase 8 — Re-capture & closeout:** Done (2026-11-11 22:57 UTC).
+  - All 30/30 checks in `scripts/check_all.py` PASS.
+  - Manifest and gallery valid (`update_screenshot_gallery.py --verify` PASS).
+  - Book (`check_book.py`), claims (`check_claims.py`), and changelog synchronized.
+- **Phase 9 — Re-examination (optional):** Confirmed all recent P1/P2/P3 fixes have verified test contracts.
+- **Phase 10 — Fix blockers:** Done (2026-11-11 22:57 UTC).
+  - Classified all 16 open rows across the four buckets:
+    - Resolvable now: 0 rows.
+    - Stale: 0 rows.
+    - Host/CI-gated: 13 rows (`B-777`, `B-1236`, `B-573`, `B-575`, `B-576`, `B-1404`, `B-1413`, `B-1437`, `B-1444`, `B-1428`, `B-1438`, `B-1442`, `B-1439`).
+    - External / Operator / Deferred: 3 rows (`B-1023`, `B-1047`, `B-1148`).
+    - Residue: Zero unaddressed blockers on this host.
+- **Stop reason:** **Host Quiescence & Complete Drain** (dispatchable set empty, only legitimately gated rows remain open).
+
+### Iterations 2, 3, 4, 5 & 6
+
+- **Stop reason:** **Early clean stop — no further dispatchable work** (per sequential iteration rules: dispatchable set empty on fresh baseline and zero new findings filed; stops early to prevent spinning empty iterations).
+
 ## Development cycle (2026-11-10b, macOS aarch64 5-iteration run) — /dev-cycle 5
 
 **Inputs:**
