@@ -599,7 +599,12 @@ def transform_mermaid_blocks(md_text, diagrams_dir, mmdc_cmd):
 WIDE_TABLE_MIN_COLUMNS = 5
 _TABLE_RE = re.compile(r"<table\b.*?</table>", re.S)
 _CODE_RE = re.compile(r"(<code\b[^>]*>)(.*?)(</code>)", re.S)
-_CODE_BREAK_RE = re.compile(r"(::|[/_.,=|\\])(?=[^\s<])")
+_CODE_BREAK_RE = re.compile(r"(::|[/_.,=|\\(])(?=[^\s<])")
+# camelCase / PascalCase humps in table code ("Unsupported|Capability",
+# "NSProgress|Indicator"): long identifiers otherwise set a table column's
+# min-content width, and one auto-layout table wider than the page makes
+# Chrome shrink the WHOLE document (B-1392 regressed this way in r9).
+_CODE_HUMP_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z][a-z])")
 
 
 def soften_table_code(html):
@@ -619,7 +624,8 @@ def soften_table_code(html):
         open_tag, text, close_tag = match.groups()
         if "<" in text:
             return match.group(0)
-        return open_tag + _CODE_BREAK_RE.sub(r"\1<wbr>", text) + close_tag
+        text = _CODE_BREAK_RE.sub(r"\1<wbr>", text)
+        return open_tag + _CODE_HUMP_RE.sub("<wbr>", text) + close_tag
 
     def soften_table(match):
         table = match.group(0)
@@ -630,6 +636,98 @@ def soften_table_code(html):
         return _CODE_RE.sub(soften_code, table)
 
     return _TABLE_RE.sub(soften_table, html)
+
+
+# Code blocks up to this many lines stay whole on one page; longer ones may
+# break across pages (with orphans/widows) instead of being pushed whole to
+# the next page and leaving most of the previous page empty.
+KEEP_CODE_BLOCK_MAX_LINES = 18
+_CODEHILITE_RE = re.compile(r'<div class="codehilite">(.*?)</div>', re.S)
+_PLAIN_PRE_RE = re.compile(r"<pre><code\b(.*?)</code></pre>", re.S)
+
+
+def mark_long_code_blocks(html):
+    """Flags code blocks longer than `KEEP_CODE_BLOCK_MAX_LINES` as `breakable`.
+
+    `pre` keeps `break-inside: avoid`, which is right for short listings but
+    pushes a 40-line listing to the next page whole. Long blocks get the
+    `breakable` class, whose CSS allows a page break inside them.
+    """
+
+    def lines_of(text):
+        return re.sub(r"<[^>]+>", "", text).strip("\n").count("\n") + 1
+
+    def codehilite(match):
+        if lines_of(match.group(1)) <= KEEP_CODE_BLOCK_MAX_LINES:
+            return match.group(0)
+        return '<div class="codehilite breakable">' + match.group(1) + "</div>"
+
+    def plain(match):
+        if lines_of(match.group(1)) <= KEEP_CODE_BLOCK_MAX_LINES:
+            return match.group(0)
+        return '<pre class="breakable"><code' + match.group(1) + "</code></pre>"
+
+    return _PLAIN_PRE_RE.sub(plain, _CODEHILITE_RE.sub(codehilite, html))
+
+
+_IMG_TABLE_RE = re.compile(r"<table\b(?:(?!</table>).)*?<img\b(?:(?!</table>).)*?</table>", re.S)
+_TRAILING_P_RE = re.compile(r"<p>((?:(?!<p>|</p>).)*)</p>\s*$", re.S)
+_LEADING_CAPTION_RE = re.compile(r"^\s*<p><em>(?:(?!</p>).)*</p>", re.S)
+FIGURE_LEAD_IN_MAX_CHARS = 400
+
+
+def group_figure_tables(html):
+    """Wraps each screenshot table with its title lines and caption in one block.
+
+    A screenshot table (a table holding images) is one figure: an optional
+    bold title paragraph (Appendix G "**Calculator** (`gui_calculator`)"), an
+    optional "Trigger: ..." line for action plates, the table, and its italic
+    caption. Chrome does not reliably honour `break-inside: avoid` on tables
+    or `break-after: avoid` before them, so the title was stranded at the
+    bottom of a page and table rows could split from their labels. A
+    `figure-block` div with `break-inside: avoid` keeps the parts together.
+    """
+    out = []
+    pos = 0
+    for match in _IMG_TABLE_RE.finditer(html):
+        before = html[pos:match.start()]
+        lead = ""
+        for _ in range(2):
+            prev = _TRAILING_P_RE.search(before)
+            if not prev:
+                break
+            inner = prev.group(1)
+            text = re.sub(r"<[^>]+>", "", inner).strip()
+            if not (inner.startswith("<strong>") or text.startswith("Trigger:")):
+                break
+            if len(text) > FIGURE_LEAD_IN_MAX_CHARS:
+                break
+            lead = before[prev.start():] + lead
+            before = before[:prev.start()]
+        after = html[match.end():]
+        caption = _LEADING_CAPTION_RE.match(after)
+        caption_html = caption.group(0) if caption else ""
+        out.append(before)
+        out.append('<div class="figure-block">' + lead + match.group(0) + caption_html + "</div>")
+        pos = match.end() + (caption.end() if caption else 0)
+    out.append(html[pos:])
+    return "".join(out)
+
+
+_CAPTION_P_RE = re.compile(r"<p>(\s*<em>(?:(?!</?em\b|</p>).)*</em>\s*)</p>", re.S)
+
+
+def mark_caption_paragraphs(html):
+    """Gives paragraphs that are entirely one `<em>` the `caption` class.
+
+    The theme styles `p > em:first-child` as a block caption, but
+    `:first-child` ignores text nodes, so inline emphasis that is merely the
+    first element of a sentence ("The book is called *The Native Contract*
+    because ...") was pulled out onto its own grey line and could strand the
+    sentence's opening words at a page bottom. The PDF stylesheet restores
+    inline emphasis for every paragraph without this class.
+    """
+    return _CAPTION_P_RE.sub(r'<p class="caption">\1</p>', html)
 
 
 def compile_book_html(sections, browser_exe=None):
@@ -803,7 +901,11 @@ def compile_book_html(sections, browser_exe=None):
 
         # Convert to HTML
         md_converter.reset()
-        section_html = soften_table_code(md_converter.convert(processed_md))
+        section_html = mark_caption_paragraphs(
+            group_figure_tables(
+                mark_long_code_blocks(soften_table_code(md_converter.convert(processed_md)))
+            )
+        )
 
         is_part_intro = "00-part-intro.md" in rel_path
         section_class = "book-part-intro" if is_part_intro else "book-chapter"
@@ -985,7 +1087,7 @@ p {{
 }}
 .toc-item {{
     font-size: 9.5pt;
-    padding: 3px 0;
+    padding: 2px 0;
     line-height: 1.4;
 }}
 .toc-link {{
@@ -1028,14 +1130,15 @@ h1, h2, h3, h4, h5, h6 {{
     page-break-inside: avoid;
 }}
 
-/* Lock heading to immediately following section content (requires at least 2 content blocks to start section) */
+/* Keep each heading with the first block that follows it. That block used to
+   avoid a break after itself too, which chained heading + paragraph + a long
+   listing or figure and pushed all three to the next page, leaving pages
+   mostly empty. Paragraph orphans (3 lines) still keep a heading from
+   standing alone. */
 h1 + *, h2 + *, h3 + *, h4 + *, h5 + *, h6 + * {{
     break-before: avoid;
     break-before: avoid-page;
     page-break-before: avoid;
-    break-after: avoid;
-    break-after: avoid-page;
-    page-break-after: avoid;
 }}
 
 h1 {{
@@ -1175,6 +1278,17 @@ pre code {{
     border-radius: 6px;
     break-inside: avoid;
 }}
+/* Long listings (see `mark_long_code_blocks`) may continue on the next page
+   instead of leaving the rest of this one empty; keep 4 lines together at
+   each end of the break. */
+.codehilite.breakable,
+.codehilite.breakable pre,
+pre.breakable {{
+    break-inside: auto;
+    page-break-inside: auto;
+    orphans: 4;
+    widows: 4;
+}}
 .codehilite pre {{
     font-size: 8pt;
     white-space: pre-wrap;
@@ -1193,6 +1307,73 @@ div > em:last-child {{
     page-break-before: avoid;
     break-inside: avoid;
     page-break-inside: avoid;
+}}
+
+/* Lead-ins stay with what they introduce. Atlas entries are a bold title
+   paragraph (plus, for action plates, a "Trigger: ..." line) followed by a
+   one-row screenshot table that cannot split; without this the title was
+   stranded at the bottom of most atlas pages and its plate started the next
+   page. A prose lead-in ("The fields, by category:") keeps its table's first
+   rows on the same page the same way. */
+/* (A has-selector may not contain another one; one invalid selector in a
+   list drops the whole rule.) */
+p:has(+ table),
+p:has(+ .platform-card),
+p:has(+ p + table img) {{
+    break-after: avoid;
+    break-after: avoid-page;
+    page-break-after: avoid;
+}}
+table:has(img),
+.figure-block {{
+    break-inside: avoid;
+    page-break-inside: avoid;
+}}
+
+/* Figure blocks (`group_figure_tables`): the title, table and caption are
+   one unit, so their gaps can be tight. Image size is unchanged (cells are
+   as wide as before, with less padding); only the vertical air between the
+   parts shrinks, which lets three Appendix G plates share a page instead of
+   two plus a third of a page left empty. */
+.figure-block {{
+    margin: 12px 0 16px 0;
+}}
+.figure-block > p {{
+    margin: 0 0 4px 0;
+}}
+.figure-block > table {{
+    margin: 4px 0 0 0;
+}}
+.figure-block > table thead th,
+.figure-block > table tbody td {{
+    padding: 5px 6px;
+}}
+.figure-block > table td sub {{
+    margin-top: 2px;
+}}
+.figure-block > table td img {{
+    margin-bottom: 3px;
+}}
+.figure-block > table + p {{
+    margin: 6px 0 0 0;
+}}
+.figure-block > table + p.caption > em {{
+    margin: 0;
+}}
+
+/* Only whole-paragraph emphasis is a caption (`mark_caption_paragraphs`).
+   The theme's `p > em:first-child` caption rule also matches inline emphasis
+   that happens to be a paragraph's first element (text nodes do not count
+   for :first-child); keep that emphasis inline. Higher specificity than the
+   theme rule, which is loaded later. */
+body p:not(.caption) > em:first-child {{
+    display: inline;
+    font-size: inherit;
+    color: inherit;
+    line-height: inherit;
+    margin: 0;
+    break-before: auto;
+    page-break-before: auto;
 }}
 
 /* Tables */
