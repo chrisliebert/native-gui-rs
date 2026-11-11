@@ -37,6 +37,7 @@ class TableTests(unittest.TestCase):
         self.assertIn("backlog", ids)
         self.assertIn("skill_parity", ids)
         self.assertIn("agent_customization", ids)
+        self.assertIn("agent_guidance", ids)
         self.assertEqual(len(ids), len(set(ids)))
 
 

@@ -80,6 +80,13 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
         (),
         "Customization fixture suite",
     ),
+    ("agent_guidance", "check_agent_guidance.py", (), "Agent verification-contract wiring"),
+    (
+        "agent_guidance_self_test",
+        "check_agent_guidance.py",
+        ("--self-test",),
+        "Agent guidance fixtures",
+    ),
     ("safety_comments", "check_safety_comments.py", (), "Backend SAFETY comments (all backends)"),
     (
         "safety_comments_gtk",

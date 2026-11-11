@@ -47,7 +47,7 @@ done
 
 Test levels: `L0` compile, `L1` unit tests, `L2` Mock functional tests, `L3` native backend smoke (compile + headless run), `L4` screenshot capture + manifest verify (GTK only).
 
-Cells for a *different* OS are CI-only — do not run them locally; list them as `ci-only` in the report.
+Cells for a *different* OS are CI-only — do not run them locally; list them as `ci-only` in the report. A `ci-only` or skipped cell is never reported as a pass. A test that passes only on retry (nextest `ci` profile `retries = 1` marks it `FLAKY`) is reported as flaky.
 
 ## Step 4 — Pick the test runner (with fallback)
 
@@ -58,19 +58,20 @@ if command -v nextest >/dev/null 2>&1; then RUNNER="cargo nextest run --profile 
 
 ## Step 5 — Run the runnable levels, in order
 
-Stop at the first failure and record it; do not ask before continuing.
+Stop at the first failure and record it; do not ask before continuing. Before marking backlog work done, also run the change's owning target and report it in the format of [`docs/guides/agent-verification-contract.md`](../../../docs/guides/agent-verification-contract.md) §2 and §11.
 
 The same rules are encoded as data in `native-gui-mcp`: `verification_plan {changed_paths}` returns the applicable lanes for a change set and `run_lane`/`example_run`/`gallery_verify` run them with capped output (`cargo run -p native-gui-mcp -- --tool verification_plan --args-file plan.json`). The commands below stay the source of truth.
 
 **Mock cell (all OSes)**
 1. `$RUNNER` — L1+L2 (Mock backend; works headless). No feature flag.
 2. `cargo check --examples` — L0 (default features).
+3. `cargo test -p native-gui-examples --examples` — L2 `mock_*` walkthrough tests. Plain `cargo test` only compiles examples and never runs their `#[test]`s (CI runs `cargo test --examples`). For a single app, `--example mock_<app>`. A filter that reports `0 passed` ran nothing.
 
 **Native cell on Linux (GTK, `MATRIX-002`)**
-3. `cargo check --examples --features gtk` — L0.
-4. `cargo test --no-default-features --features gtk` (or nextest equivalent) — L2 under the GTK feature.
-5. L3 headless smoke — only if `xvfb-run=yes` **and** `scripts/run_widget_examples_headless.sh=yes`: `bash scripts/run_widget_examples_headless.sh`. Otherwise skip L3 and note `TASK-013` (script) + `xvfb` are pending; fall back to `cargo check --features gtk --lib` as the compile check.
-6. L4 screenshots — only if `xvfb-run=yes` **and** `magick=yes`/`convert=yes` **and** the capture script exists: `bash scripts/capture_gui_widget_screenshots.sh` then `bash scripts/verify_screenshot_manifest.sh`. Otherwise skip L4 and note `TASK-014`/`TASK-015` + missing tooling.
+4. `cargo check --examples --features gtk` — L0.
+5. `cargo test --no-default-features --features gtk` (or nextest equivalent) — L2 under the GTK feature.
+6. L3 headless smoke — only if `xvfb-run=yes` **and** `scripts/run_widget_examples_headless.sh=yes`: `bash scripts/run_widget_examples_headless.sh`. Otherwise skip L3 and note `TASK-013` (script) + `xvfb` are pending; fall back to `cargo check --features gtk --lib` as the compile check.
+7. L4 screenshots — only if `xvfb-run=yes` **and** `magick=yes`/`convert=yes` **and** the capture script exists: `bash scripts/capture_gui_widget_screenshots.sh` then `bash scripts/verify_screenshot_manifest.sh`. Otherwise skip L4 and note `TASK-014`/`TASK-015` + missing tooling.
 
 **Native cell on Windows (Win32, `MATRIX-005`)**
 - `cargo check --examples --features win32`
@@ -103,6 +104,7 @@ Always end with a summary table plus a one-line "Next action":
 |---|---|---|---|
 | MATRIX-001 | Mock | L1–L2 | pass/fail |
 | MATRIX-001 | Mock | L0 | pass/fail |
+| MATRIX-001 | Mock | L2 examples (`--examples`) | pass/fail (counts) |
 | MATRIX-002 | GTK4 X11 | L0 | pass/fail |
 | MATRIX-002 | GTK4 X11 | L2 | pass/fail |
 | MATRIX-002 | GTK4 X11 | L3 | pass/fail/skipped (why) |

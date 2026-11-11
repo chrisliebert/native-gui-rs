@@ -254,6 +254,10 @@ Use your configured Python interpreter (`python3` on hosts without a `python`
 alias). For documentation-only changes, run the relevant checkers rather than
 unrelated native builds; validate any changed commands or examples separately.
 
+`cargo test` compiles examples but does not run the `#[test]`s inside
+`examples/*.rs`. After changing an example or `examples/common/*`, also run
+`cargo test -p native-gui-examples --examples` (CI runs `cargo test --examples`).
+
 ## Code style
 
 - Keep public API additions small and backend-agnostic.
@@ -265,6 +269,11 @@ unrelated native builds; validate any changed commands or examples separately.
 
 - [ ] Scope is documented and linked to an issue.
 - [ ] Tests added or updated.
+- [ ] Agent-authored changes follow the [agent verification contract](docs/guides/agent-verification-contract.md):
+  - owning test target run, with counts;
+  - no expected value weakened to pass;
+  - platforms reported as runtime-verified, compile-only or not run;
+  - visual claims backed by actual-size frames.
 - [ ] Native and Mock examples updated when relevant.
 - [ ] New or changed `gui_*` windows follow the [resize guidelines](docs/guides/resize-guidelines.md) (layout root, flex-grow content, no clipping when shrunk).
 - [ ] New kinds/properties follow the closed widget model (`ALL_KINDS`, `WidgetSpec`,
