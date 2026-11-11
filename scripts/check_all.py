@@ -33,6 +33,7 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
     ("backlog_self_test", "check_backlog_test.py", (), "Backlog checker fixtures"),
     ("book", "check_book.py", (), "Book structure and links"),
     ("book_self_test", "check_book.py", ("--self-test",), "Book checker fixtures"),
+    ("book_pdf_layout_self_test", "build_book_pdf_test.py", (), "Book PDF layout transform fixtures"),
     ("mojibake", "check_mojibake.py", (), "Documentation encoding"),
     ("mojibake_self_test", "check_mojibake.py", ("--self-test",), "Mojibake fixtures"),
     ("claims", "check_claims.py", (), "Claim-to-evidence ledger"),
