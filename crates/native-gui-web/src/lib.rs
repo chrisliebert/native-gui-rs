@@ -783,6 +783,28 @@ impl WebBackend {
         self.selected_indices.get(&widget_id).copied()
     }
 
+    /// Returns the selected indices for a multi-selection widget, if any.
+    pub fn multi_selected_indices(&self, widget_id: WidgetId) -> Option<Vec<usize>> {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = self.elements.get(&widget_id) {
+            if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+                let options = select.options();
+                let mut indices = Vec::new();
+                for i in 0..options.length() {
+                    if let Some(opt_node) = options.item(i) {
+                        if let Ok(opt) = opt_node.dyn_into::<web_sys::HtmlOptionElement>() {
+                            if opt.selected() {
+                                indices.push(i as usize);
+                            }
+                        }
+                    }
+                }
+                return Some(indices);
+            }
+        }
+        self.multi_selected_indices.get(&widget_id).cloned()
+    }
+
     /// Returns the alert level of an AlertDialog, if set.
     pub fn alert_level(&self, widget_id: WidgetId) -> Option<AlertLevel> {
         self.alert_levels.get(&widget_id).copied()
@@ -1934,6 +1956,9 @@ impl Backend for WebBackend {
                 };
                 el.set_class_name(class_name);
                 let _ = el.set_attribute("size", "8");
+                if spec.kind == WidgetKind::MultiSelect {
+                    let _ = el.set_attribute("multiple", "");
+                }
                 let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
@@ -1960,26 +1985,55 @@ impl Backend for WebBackend {
                 }
                 self.list_items.insert(spec.id, items);
                 if let Ok(select) = html_el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
-                    if let Some(idx) = spec.selected_index {
+                    if spec.kind == WidgetKind::MultiSelect {
+                        let options = select.options();
+                        for i in 0..options.length() {
+                            if let Some(opt_node) = options.item(i) {
+                                if let Ok(opt) = opt_node.dyn_into::<web_sys::HtmlOptionElement>() {
+                                    opt.set_selected(spec.selected_indices.contains(&(i as usize)));
+                                }
+                            }
+                        }
+                        self.multi_selected_indices.insert(spec.id, spec.selected_indices.clone());
+                    } else if let Some(idx) = spec.selected_index {
                         select.set_selected_index(idx as i32);
                         self.selected_indices.insert(spec.id, idx);
                     }
                     let queue = Rc::clone(&self.event_queue);
                     let widget_id = spec.id;
                     let select_clone = select.clone();
+                    let is_multi = spec.kind == WidgetKind::MultiSelect;
                     let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
                         move |_e: web_sys::Event| {
-                            let idx = select_clone.selected_index();
-                            let (index, selected) = if idx >= 0 {
-                                (Some(idx as usize), Some(select_clone.value()))
+                            if is_multi {
+                                let mut indices = Vec::new();
+                                let options = select_clone.options();
+                                for i in 0..options.length() {
+                                    if let Some(opt_node) = options.item(i) {
+                                        if let Ok(opt) = opt_node.dyn_into::<web_sys::HtmlOptionElement>() {
+                                            if opt.selected() {
+                                                indices.push(i as usize);
+                                            }
+                                        }
+                                    }
+                                }
+                                queue.borrow_mut().push_back(UiEvent::MultiSelectionChanged {
+                                    widget_id,
+                                    indices,
+                                });
                             } else {
-                                (None, None)
-                            };
-                            queue.borrow_mut().push_back(UiEvent::SelectionChanged {
-                                widget_id,
-                                selected,
-                                index,
-                            });
+                                let idx = select_clone.selected_index();
+                                let (index, selected) = if idx >= 0 {
+                                    (Some(idx as usize), Some(select_clone.value()))
+                                } else {
+                                    (None, None)
+                                };
+                                queue.borrow_mut().push_back(UiEvent::SelectionChanged {
+                                    widget_id,
+                                    selected,
+                                    index,
+                                });
+                            }
                         },
                     ));
                     let _ = html_el.add_event_listener_with_callback(
@@ -3137,6 +3191,19 @@ impl Backend for WebBackend {
         if let Some(kind) = self.widget_kinds.get(&widget_id) {
             if !WidgetProperty::SelectedIndices.supports(*kind) {
                 return Err(GuiError::UnsupportedWidget("set_selected_indices"));
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = _el {
+            if let Ok(select) = el.clone().dyn_into::<web_sys::HtmlSelectElement>() {
+                let options = select.options();
+                for i in 0..options.length() {
+                    if let Some(opt_node) = options.item(i) {
+                        if let Ok(opt) = opt_node.dyn_into::<web_sys::HtmlOptionElement>() {
+                            opt.set_selected(indices.contains(&(i as usize)));
+                        }
+                    }
+                }
             }
         }
         self.multi_selected_indices
