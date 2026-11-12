@@ -575,3 +575,70 @@ fn the_whole_lane_runs_without_a_terminal() {
         "NATIVE_GUI_CAPTURE_READY gui_headless 80x24"
     );
 }
+
+#[test]
+fn interactive_terminal_keyboard_navigation_and_resize() {
+    let mut ui = Ui::new(TuiBackend::new_interactive(24, 80));
+    assert!(ui.backend().is_interactive());
+
+    let window = ui.create(WidgetKind::Window, Some("Interactive TUI")).expect("window");
+    let container = ui.create(WidgetKind::Container, None).expect("container");
+    ui.attach(window, container).expect("attach container");
+
+    let btn1 = ui.create(WidgetKind::Button, Some("Submit")).expect("btn1");
+    let input = ui.create(WidgetKind::TextInput, Some("")).expect("input");
+    let chk = ui.create(WidgetKind::Checkbox, Some("Enable")).expect("chk");
+    ui.attach(container, btn1).expect("attach btn1");
+    ui.attach(container, input).expect("attach input");
+    ui.attach(container, chk).expect("attach chk");
+    ui.show(window).expect("show");
+
+    // 1. Tab navigation cycles through focusable controls (B-1449)
+    let events = ui.backend_mut().feed_terminal_input(b"\t").expect("feed tab");
+    assert_eq!(events.len(), 1);
+    assert_eq!(ui.backend().focused_widget(), Some(btn1));
+
+    let events2 = ui.backend_mut().feed_terminal_input(b"\t").expect("feed tab 2");
+    assert_eq!(events2.len(), 1);
+    assert_eq!(ui.backend().focused_widget(), Some(input));
+
+    // 2. Typing into focused text input produces TextChanged events
+    let events_text = ui.backend_mut().feed_terminal_input(b"abc").expect("feed abc");
+    assert_eq!(events_text.len(), 3);
+    assert_eq!(ui.backend().widget(input).unwrap().text.as_deref(), Some("abc"));
+
+    // 3. Backspace deletes characters
+    let events_bs = ui.backend_mut().feed_terminal_input(b"\x7f").expect("feed backspace");
+    assert_eq!(events_bs.len(), 1);
+    assert_eq!(ui.backend().widget(input).unwrap().text.as_deref(), Some("ab"));
+
+    // 4. Tab to checkbox and toggle with Space
+    ui.backend_mut().feed_terminal_input(b"\t").expect("tab to chk");
+    assert_eq!(ui.backend().focused_widget(), Some(chk));
+    let events_toggle = ui.backend_mut().feed_terminal_input(b" ").expect("space toggle");
+    assert_eq!(events_toggle, vec![UiEvent::Toggled { widget_id: chk, checked: true }]);
+
+    // 5. Shift-Tab (BackTab) cycles backward
+    ui.backend_mut().feed_terminal_input(b"\x1b[Z").expect("shift-tab");
+    assert_eq!(ui.backend().focused_widget(), Some(input));
+
+    // 6. Terminal resize event handling
+    ui.backend_mut().resize(40, 120);
+    assert_eq!(ui.backend().rows(), 40);
+    assert_eq!(ui.backend().cols(), 120);
+    let mut resize_ev = None;
+    while let Ok(Some(ev)) = ui.poll_event() {
+        if matches!(ev, UiEvent::WindowResized { .. }) {
+            resize_ev = Some(ev);
+            break;
+        }
+    }
+    assert_eq!(resize_ev, Some(UiEvent::WindowResized { widget_id: window, width: 120 * 8, height: 40 * 16 }));
+
+    // 7. ANSI rendering buffer check
+    let mut ansi_buf = Vec::new();
+    ui.backend_mut().render_ansi(&mut ansi_buf).expect("render ansi");
+    assert!(!ansi_buf.is_empty());
+    let ansi_str = String::from_utf8_lossy(&ansi_buf);
+    assert!(ansi_str.contains("\x1b[H"));
+}
