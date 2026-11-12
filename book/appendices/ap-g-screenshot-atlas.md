@@ -4,7 +4,7 @@ This atlas is generated from the primary and action-state screenshot catalogs: [
 
 **Example-matrix snapshot:** 2026-11-11 · 76 examples · 373 captured screenshots (Windows 75/76, macOS 73/76, Linux 75/76, Web 74/76, TUI 76/76).
 
-**Action showcases:** 36 states across 2 applications · 40 captured PNGs (Windows 3, macOS 36, Linux 1, Web 0, TUI 0).
+**Action showcases:** 36 states across 2 applications · 41 captured PNGs (Windows 3, macOS 36, Linux 1, Web 0, TUI 1).
 
 The screenshot verification scripts check catalog references and image files. They do not prove that an image matches current code or that its layout is correct. Read the comparison notes in [Chapter 25](../part-4-quality/ch-25-screenshots-visual-qa.md) and consult the active backlog before making a parity claim.
 
@@ -694,7 +694,7 @@ Trigger: View › ER Diagram.
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 | Web · WASM | TUI · Cell Grid |
 |:---:|:---:|:---:|:---:|:---:|
-| [![SQLite Explorer — ER diagram action screenshot on Windows · Win32](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>Win32 Native</sub> | [![SQLite Explorer — ER diagram action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>Cocoa AppKit</sub> | [![SQLite Explorer — ER diagram action screenshot on Linux · GTK4](../../docs/screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>GTK4 Adwaita</sub> | *Pending capture* | *Pending capture* |
+| [![SQLite Explorer — ER diagram action screenshot on Windows · Win32](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/windows/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>Win32 Native</sub> | [![SQLite Explorer — ER diagram action screenshot on macOS · Cocoa](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>Cocoa AppKit</sub> | [![SQLite Explorer — ER diagram action screenshot on Linux · GTK4](../../docs/screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>GTK4 Adwaita</sub> | *Pending capture* | [![SQLite Explorer — ER diagram action screenshot on TUI · Cell Grid](../../docs/screenshots/tui/showcase/gui_sqlite_explorer/er-diagram.png)](../../docs/screenshots/tui/showcase/gui_sqlite_explorer/er-diagram.png)<br><sub>Terminal Grid</sub> |
 
 *Figure G.83: SQLite Explorer, ER diagram (`gui_sqlite_explorer/er-diagram`) across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, TUI Cell Grid. The ER Diagram action draws the whole schema on a canvas: one card per table with PK/FK badges and a routed connector per foreign key. Windows Win32, macOS Cocoa, and Linux GTK4 captured live; Web and TUI lanes pending.*
 
@@ -703,6 +703,8 @@ Trigger: View › ER Diagram.
 <p class="atlas-plate"><a href="../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png"><img src="../../docs/screenshots/macos/showcase/gui_sqlite_explorer/er-diagram.png" alt="SQLite Explorer — ER diagram on macOS · Cocoa, full width"></a><br><sub>macOS · Cocoa · Cocoa AppKit, full width</sub></p>
 
 <p class="atlas-plate"><a href="../../docs/screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png"><img src="../../docs/screenshots/linux/showcase/gui_sqlite_explorer/er-diagram.png" alt="SQLite Explorer — ER diagram on Linux · GTK4, full width"></a><br><sub>Linux · GTK4 · GTK4 Adwaita, full width</sub></p>
+
+<p class="atlas-plate"><a href="../../docs/screenshots/tui/showcase/gui_sqlite_explorer/er-diagram.png"><img src="../../docs/screenshots/tui/showcase/gui_sqlite_explorer/er-diagram.png" alt="SQLite Explorer — ER diagram on TUI · Cell Grid, full width"></a><br><sub>TUI · Cell Grid · Terminal Grid, full width</sub></p>
 
 **SELECT * on the selected table** (`select-all`) — Replaces the query with SELECT * for the selected table and runs it.
 

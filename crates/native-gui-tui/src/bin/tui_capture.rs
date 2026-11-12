@@ -255,9 +255,13 @@ fn capture_shared_scene(example_id: &str, output: &Path, output_arg: &Path) -> R
 
 fn is_safe_id(example_id: &str) -> bool {
     !example_id.is_empty()
+        && !example_id.starts_with('/')
+        && !example_id.ends_with('/')
+        && !example_id.contains("//")
+        && !example_id.contains("..")
         && example_id
             .chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' || ch == '/')
 }
 
 fn absolute(path: &Path) -> Result<PathBuf, String> {
@@ -339,9 +343,12 @@ mod tests {
     fn ids_cannot_escape_the_example_directory() {
         assert!(is_safe_id("gui_widget_button"));
         assert!(is_safe_id("gui-taborder"));
+        assert!(is_safe_id("gui_sqlite_explorer/er-diagram"));
         assert!(!is_safe_id(""));
         assert!(!is_safe_id("../gui_widget_button"));
-        assert!(!is_safe_id("gui/widget"));
+        assert!(!is_safe_id("/gui_widget"));
+        assert!(!is_safe_id("gui_widget/"));
+        assert!(!is_safe_id("gui//widget"));
         assert!(!is_safe_id("gui widget"));
     }
 

@@ -91,3 +91,51 @@ fn shared_catalog_size_matches_the_screenshot_manifest() {
     let entries = json["entries"].as_array().expect("entries").len();
     assert_eq!(native_gui_showcase::CATALOG_EXAMPLES, entries);
 }
+
+#[test]
+fn shared_sqlite_er_scene_parity_matches_desktop_database() {
+    let db = showcase_sqlite::create_showcase_database();
+    let desktop_scene = db.generate_schema_diagram_scene(None);
+    assert_eq!(desktop_scene.logical_width, 457.0);
+    assert_eq!(desktop_scene.logical_height, 590.0);
+
+    let mut ui = Ui::new(MockBackend::default());
+    native_gui_showcase::build_scene(&mut ui, "gui_sqlite_explorer/er-diagram")
+        .expect("build er-diagram scene");
+
+    let specs: Vec<_> = ui.backend().created.values().cloned().collect();
+    let texts: Vec<String> = specs.iter().filter_map(|spec| spec.text.clone()).collect();
+
+    assert!(texts.contains(&"● ER Diagram".to_string()));
+    assert!(texts.contains(&"Viewing whole-database ER diagram in schema pane (6 tables, 4 relations)".to_string()));
+
+    let canvas = specs
+        .iter()
+        .find(|spec| spec.kind == WidgetKind::Canvas)
+        .expect("ER canvas must be present");
+
+    let scene = canvas
+        .canvas_scene
+        .as_ref()
+        .expect("canvas scene must be populated");
+    assert_eq!(scene.logical_width, desktop_scene.logical_width);
+    assert_eq!(scene.logical_height, desktop_scene.logical_height);
+    assert_eq!(scene.primitives.len(), desktop_scene.primitives.len());
+
+    for table in &db.table_order {
+        let has_table = scene.primitives.iter().any(|p| match p {
+            native_gui::CanvasPrimitive::Text { text, .. } => text == table,
+            _ => false,
+        });
+        assert!(has_table, "ER scene must contain table card `{table}`");
+    }
+
+    let fks = db.total_foreign_keys();
+    assert_eq!(fks, 4);
+    let line_count = scene
+        .primitives
+        .iter()
+        .filter(|p| matches!(p, native_gui::CanvasPrimitive::Line { .. }))
+        .count();
+    assert!(line_count >= fks * 7, "expected >= 28 line segments for 4 relationships, found {line_count}");
+}
