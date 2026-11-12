@@ -444,6 +444,9 @@ impl LabState {
             UiEvent::Activated { widget_id, index } => {
                 format!("activate  widget={} index={:?}", widget_id.0, index)
             }
+            UiEvent::MenuItemSelected { menu_id, item_id } => {
+                format!("menu      menu={} item={}", menu_id.0, item_id.0)
+            }
             UiEvent::WindowResized { width, height, .. } => {
                 if *width <= 0 || *height <= 0 {
                     return false;
@@ -500,7 +503,7 @@ impl LabState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use native_gui::WidgetId;
+    use native_gui::{MenuId, MenuItemId, WidgetId};
 
     #[test]
     fn catalog_covers_every_portable_kind() {
@@ -604,15 +607,20 @@ mod tests {
             widget_id,
             value: 42,
         }));
+        assert!(lab.record_event(&UiEvent::MenuItemSelected {
+            menu_id: MenuId(1),
+            item_id: MenuItemId(2),
+        }));
         assert!(!lab.record_event(&UiEvent::ProgressChanged {
             widget_id,
             value: 0.5,
         }));
 
-        assert_eq!(lab.log().len(), 3);
+        assert_eq!(lab.log().len(), 4);
         assert!(lab.log()[0].contains("clicked"));
         assert!(lab.log()[1].contains("\"hello\""));
         assert!(lab.log()[2].contains("42"));
+        assert!(lab.log()[3].contains("menu"));
 
         for _ in 0..20 {
             lab.record_event(&UiEvent::Clicked { widget_id });

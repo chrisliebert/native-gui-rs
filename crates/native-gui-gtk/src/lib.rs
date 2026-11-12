@@ -11,6 +11,7 @@ use std::collections::VecDeque;
 use std::os::raw::{c_int, c_uint, c_ulong, c_void};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::Instant;
 
 use gtk::glib::translate::ToGlibPtr;
 use gtk::prelude::*;
@@ -19,8 +20,12 @@ use gtk4 as gtk;
 use native_gui_core::artprov::{ArtCapabilities, IconRole, IconSize, IconSource, StockIcon};
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::theme::{Theme, ThemeCapabilities, ThemeMode, ThemeOverride};
+use native_gui_core::timer::{TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy};
 use native_gui_core::toolbar::{self, ToolDisplay, ToolId, ToolbarItem, ToolbarOrientation};
 use native_gui_core::widgets::RowOp;
+use native_gui_core::windowing::{
+    ShowEffect, Stacking, WindowCapabilities, WindowOptions, WindowRole, WindowShape,
+};
 use native_gui_core::VulkanCanvasHandle;
 use native_gui_core::{
     AccessibleNotification, AlertLevel, Backend, CanvasScene, CanvasSurface, Color,
@@ -2469,6 +2474,15 @@ struct NativeTextArea {
     view: gtk::TextView,
 }
 
+/// Internal record of one active GTK timer (CAP-010, B-576).
+#[derive(Debug, Clone, Copy)]
+struct GtkTimer {
+    spec: TimerSpec,
+    started_at: Instant,
+    deadline: Instant,
+    widget_scope: Option<(WidgetId, TimerStopPolicy)>,
+}
+
 enum NativeWidget {
     Window(gtk::ApplicationWindow),
     Container(NativeContainer),
@@ -2811,6 +2825,12 @@ pub struct GtkBackend {
     echo_suppression: Rc<Cell<usize>>,
     /// Active system tray icons registered with this backend (CAP-006, B-958).
     tray_icons: HashMap<TrayIconId, NativeTrayIcon>,
+    /// Extended window options per top-level window (CAP-008, B-573).
+    window_options: HashMap<WidgetId, WindowOptions>,
+    /// Transient owner tracking per window (CAP-008, B-573).
+    transient_parents: HashMap<WidgetId, WidgetId>,
+    /// Active timer records (CAP-010, B-576).
+    timers: HashMap<TimerId, GtkTimer>,
 }
 
 impl GtkBackend {
@@ -2933,6 +2953,9 @@ impl GtkBackend {
             wake_flag: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             echo_suppression: Rc::new(Cell::new(0)),
             tray_icons: HashMap::new(),
+            window_options: HashMap::new(),
+            transient_parents: HashMap::new(),
+            timers: HashMap::new(),
         }
     }
 
@@ -4071,6 +4094,289 @@ impl GtkBackend {
         if let Some(conn) = &icon.dbus_conn {
             let path = format!("/StatusNotifierItem/native_gui_{}", id.0);
             let _ = conn.emit_signal(None, &path, "org.kde.StatusNotifierItem", "NewIcon", None);
+        }
+        Ok(())
+    }
+
+    // --- Window Capabilities (CAP-008, B-573) ---
+
+    /// Reports extended window capabilities on GTK4 (CAP-008, B-573).
+    pub fn window_capabilities(&self) -> WindowCapabilities {
+        if std::env::var("NATIVE_GUI_DISABLE_EXTENDED_WINDOWS").is_ok_and(|val| val == "1") {
+            return WindowCapabilities::none();
+        }
+        WindowCapabilities {
+            anchored_popups: false,
+            popup_focus_dismissal: false,
+            transient_ownership: true,
+            undecorated: true,
+            always_on_top: false,
+            uniform_translucency: true,
+            shape_rounded: false,
+            shape_region: false,
+            show_fade: false,
+            show_slide: false,
+        }
+    }
+
+    /// Applies extended window options to an existing top-level GTK window (CAP-008, B-573).
+    pub fn set_window_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &WindowOptions,
+    ) -> GuiResult<()> {
+        let window = match self.widgets.get(&widget_id) {
+            Some(NativeWidget::Window(win)) => win.clone(),
+            Some(_) => return Err(GuiError::UnsupportedWidget("set_window_options")),
+            None => return Err(GuiError::WidgetNotFound(widget_id.0)),
+        };
+
+        let caps = self.window_capabilities();
+        if !options.decorations && !caps.undecorated {
+            return Err(GuiError::UnsupportedCapability(
+                "window_undecorated".to_owned(),
+            ));
+        }
+        if options.stacking == Stacking::AlwaysOnTop && !caps.always_on_top {
+            return Err(GuiError::UnsupportedCapability(
+                "window_always_on_top".to_owned(),
+            ));
+        }
+        if options.opacity < 1.0 && !caps.uniform_translucency {
+            return Err(GuiError::UnsupportedCapability("window_opacity".to_owned()));
+        }
+        if let WindowShape::Rounded { .. } = options.shape {
+            if !caps.shape_rounded {
+                return Err(GuiError::UnsupportedCapability(
+                    "window_shape_rounded".to_owned(),
+                ));
+            }
+        }
+        if options.role == WindowRole::Popup && !caps.anchored_popups {
+            return Err(GuiError::UnsupportedCapability("window_popup".to_owned()));
+        }
+        if options.show_effect != ShowEffect::None && !caps.show_fade {
+            return Err(GuiError::UnsupportedCapability(
+                "window_show_effect".to_owned(),
+            ));
+        }
+        if options.hide_effect != ShowEffect::None {
+            return Err(GuiError::UnsupportedCapability(
+                "window_hide_effect".to_owned(),
+            ));
+        }
+
+        // 1. Transient ownership
+        if let Some(old_parent) = self.transient_parents.remove(&widget_id) {
+            let _ = old_parent;
+            window.set_transient_for(None::<&gtk::Window>);
+        }
+        if let Some(parent_id) = options.transient_for {
+            let parent_window = match self.widgets.get(&parent_id) {
+                Some(NativeWidget::Window(parent_win)) => parent_win.clone(),
+                Some(_) => return Err(GuiError::UnsupportedWidget("transient_for")),
+                None => return Err(GuiError::WidgetNotFound(parent_id.0)),
+            };
+            window.set_transient_for(Some(&parent_window));
+            self.transient_parents.insert(widget_id, parent_id);
+        }
+
+        // 2. Decorations
+        window.set_decorated(options.decorations);
+
+        // 3. Opacity
+        let alpha = (options.opacity as f64).clamp(0.0, 1.0);
+        window.set_opacity(alpha);
+
+        self.window_options.insert(widget_id, *options);
+        Ok(())
+    }
+
+    /// Returns the options last applied to a window, if recorded (CAP-008, B-573).
+    pub fn window_options(&self, widget_id: WidgetId) -> Option<WindowOptions> {
+        self.window_options.get(&widget_id).copied()
+    }
+
+    /// Hides a popup without synthesizing user-dismissal events.
+    pub fn dismiss_popup(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        self.hide(widget_id)
+    }
+
+    // --- Timers (CAP-010, B-576) ---
+
+    /// Reports native timer capabilities on GTK (CAP-010, B-576).
+    pub fn timer_capabilities(&self) -> TimerCapabilities {
+        if std::env::var("NATIVE_GUI_DISABLE_TIMERS").is_ok_and(|val| val == "1") {
+            return TimerCapabilities::none();
+        }
+        TimerCapabilities {
+            timers: true,
+            widget_timers: true,
+        }
+    }
+
+    /// Starts a standalone one-shot or repeating timer (CAP-010, B-576).
+    pub fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
+        let caps = self.timer_capabilities();
+        if !caps.timers {
+            return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
+        }
+        spec.validate()?;
+        if self.timers.contains_key(&timer) {
+            return Err(GuiError::Backend(format!(
+                "Timer already exists: {}",
+                timer.0
+            )));
+        }
+        let now = Instant::now();
+        let deadline = now
+            .checked_add(spec.first_delay)
+            .ok_or_else(|| GuiError::Backend("Timer deadline overflow".to_owned()))?;
+        self.timers.insert(
+            timer,
+            GtkTimer {
+                spec,
+                started_at: now,
+                deadline,
+                widget_scope: None,
+            },
+        );
+        let wake = gtk::glib::MainContext::default();
+        gtk::glib::timeout_add_local_once(spec.first_delay, move || {
+            wake.wakeup();
+        });
+        Ok(())
+    }
+
+    /// Starts a timer bound to a widget lifecycle (CAP-010, B-576).
+    pub fn start_widget_timer(
+        &mut self,
+        timer: TimerId,
+        widget_id: WidgetId,
+        spec: TimerSpec,
+        stop_policy: TimerStopPolicy,
+    ) -> GuiResult<()> {
+        let caps = self.timer_capabilities();
+        if !caps.timers {
+            return Err(GuiError::UnsupportedCapability("ui_timer".to_owned()));
+        }
+        if !caps.widget_timers {
+            return Err(GuiError::UnsupportedCapability(
+                "widget_timer".to_owned(),
+            ));
+        }
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        spec.validate()?;
+        if self.timers.contains_key(&timer) {
+            return Err(GuiError::Backend(format!(
+                "Timer already exists: {}",
+                timer.0
+            )));
+        }
+        let now = Instant::now();
+        let deadline = now
+            .checked_add(spec.first_delay)
+            .ok_or_else(|| GuiError::Backend("Timer deadline overflow".to_owned()))?;
+        self.timers.insert(
+            timer,
+            GtkTimer {
+                spec,
+                started_at: now,
+                deadline,
+                widget_scope: Some((widget_id, stop_policy)),
+            },
+        );
+        let wake = gtk::glib::MainContext::default();
+        gtk::glib::timeout_add_local_once(spec.first_delay, move || {
+            wake.wakeup();
+        });
+        Ok(())
+    }
+
+    /// Cancels a live timer id (CAP-010, B-576).
+    pub fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
+        if self.timers.remove(&timer).is_some() {
+            Ok(())
+        } else {
+            Err(GuiError::Backend(format!("Timer not found: {}", timer.0)))
+        }
+    }
+
+    /// Advances and services any due timers, queueing `UiEvent::TimerFired` events (CAP-010, B-576).
+    pub fn service_due_timers(&mut self) -> GuiResult<()> {
+        let now = Instant::now();
+        let mut due: Vec<(TimerId, GtkTimer)> = self
+            .timers
+            .iter()
+            .filter_map(|(&id, &timer)| (timer.deadline <= now).then_some((id, timer)))
+            .collect();
+        due.sort_by(|(id_a, a), (id_b, b)| {
+            a.deadline.cmp(&b.deadline).then_with(|| id_a.cmp(id_b))
+        });
+
+        for (id, timer) in due {
+            if !self.timers.contains_key(&id) {
+                continue;
+            }
+            let elapsed = now.saturating_duration_since(timer.started_at);
+            if let Some(interval) = timer.spec.interval {
+                if interval.is_zero() {
+                    self.timers.remove(&id);
+                    continue;
+                }
+                if timer.spec.coalesce {
+                    let overdue = now.saturating_duration_since(timer.deadline);
+                    let missed = (overdue.as_nanos() / interval.as_nanos()) as u32;
+                    let steps = (missed as u64) + 1;
+                    if let Some(next_deadline) = timer
+                        .deadline
+                        .checked_add(interval.saturating_mul(steps as u32))
+                    {
+                        if let Some(stored) = self.timers.get_mut(&id) {
+                            stored.deadline = next_deadline;
+                        }
+                        let wake = gtk::glib::MainContext::default();
+                        let remaining = next_deadline.saturating_duration_since(now);
+                        gtk::glib::timeout_add_local_once(remaining, move || {
+                            wake.wakeup();
+                        });
+                    } else {
+                        self.timers.remove(&id);
+                    }
+                    self.events.borrow_mut().push_back(UiEvent::TimerFired {
+                        timer: id,
+                        elapsed,
+                        missed,
+                    });
+                } else {
+                    if let Some(next_deadline) = timer.deadline.checked_add(interval) {
+                        if let Some(stored) = self.timers.get_mut(&id) {
+                            stored.deadline = next_deadline;
+                        }
+                        let wake = gtk::glib::MainContext::default();
+                        let remaining = next_deadline.saturating_duration_since(now);
+                        gtk::glib::timeout_add_local_once(remaining, move || {
+                            wake.wakeup();
+                        });
+                    } else {
+                        self.timers.remove(&id);
+                    }
+                    self.events.borrow_mut().push_back(UiEvent::TimerFired {
+                        timer: id,
+                        elapsed,
+                        missed: 0,
+                    });
+                }
+            } else {
+                self.timers.remove(&id);
+                self.events.borrow_mut().push_back(UiEvent::TimerFired {
+                    timer: id,
+                    elapsed,
+                    missed: 0,
+                });
+            }
         }
         Ok(())
     }
@@ -10183,6 +10489,8 @@ impl Backend for GtkBackend {
         if let Some(scroller) = widget.row_list_scroller() {
             scroller.set_visible(false);
         }
+        self.timers
+            .retain(|_, timer| timer.widget_scope != Some((widget_id, TimerStopPolicy::RemoveOrHide)));
         Ok(())
     }
 
@@ -10251,6 +10559,10 @@ impl Backend for GtkBackend {
         self.canvas_surfaces.remove(&widget_id);
         self.color_dialog_data.borrow_mut().remove(&widget_id);
         self.font_dialog_data.borrow_mut().remove(&widget_id);
+        self.window_options.remove(&widget_id);
+        self.transient_parents.remove(&widget_id);
+        self.timers
+            .retain(|_, timer| timer.widget_scope.map(|(id, _)| id) != Some(widget_id));
         Ok(())
     }
 
@@ -10597,6 +10909,10 @@ impl Backend for GtkBackend {
     }
 
     fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+        self.service_due_timers()?;
+        if let Some(event) = self.events.borrow_mut().pop_front() {
+            return Ok(Some(event));
+        }
         if self
             .wake_flag
             .swap(false, std::sync::atomic::Ordering::SeqCst)
@@ -10612,6 +10928,7 @@ impl Backend for GtkBackend {
         while context.pending() {
             context.iteration(false);
         }
+        self.service_due_timers()?;
         if self
             .wake_flag
             .swap(false, std::sync::atomic::Ordering::SeqCst)
@@ -10632,6 +10949,7 @@ impl Backend for GtkBackend {
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
         let context = gtk::glib::MainContext::default();
         loop {
+            self.service_due_timers()?;
             if self
                 .wake_flag
                 .swap(false, std::sync::atomic::Ordering::SeqCst)
@@ -10641,6 +10959,7 @@ impl Backend for GtkBackend {
             while context.pending() {
                 context.iteration(false);
             }
+            self.service_due_timers()?;
             if self
                 .wake_flag
                 .swap(false, std::sync::atomic::Ordering::SeqCst)
@@ -10762,6 +11081,44 @@ impl Backend for GtkBackend {
 
     fn set_tray_icon_icon(&mut self, id: TrayIconId, icon_bytes: Option<Vec<u8>>) -> GuiResult<()> {
         self.set_tray_icon_icon_impl(id, icon_bytes)
+    }
+
+    fn window_capabilities(&self) -> WindowCapabilities {
+        self.window_capabilities()
+    }
+
+    fn set_window_options(
+        &mut self,
+        widget_id: WidgetId,
+        options: &WindowOptions,
+    ) -> GuiResult<()> {
+        self.set_window_options(widget_id, options)
+    }
+
+    fn dismiss_popup(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        self.dismiss_popup(widget_id)
+    }
+
+    fn timer_capabilities(&self) -> TimerCapabilities {
+        self.timer_capabilities()
+    }
+
+    fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
+        self.start_timer(timer, spec)
+    }
+
+    fn start_widget_timer(
+        &mut self,
+        timer: TimerId,
+        widget_id: WidgetId,
+        spec: TimerSpec,
+        stop_policy: TimerStopPolicy,
+    ) -> GuiResult<()> {
+        self.start_widget_timer(timer, widget_id, spec, stop_policy)
+    }
+
+    fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
+        self.cancel_timer(timer)
     }
 }
 
@@ -16372,6 +16729,199 @@ mod tests {
             .expect("stored font data");
         assert_eq!(stored.initial.family, "Sans");
         assert_eq!(stored.initial.size_pt, 14.0);
+    }
+
+    #[test]
+    fn test_gtk_window_capabilities_and_refusals() {
+        let mut backend = GtkBackend::new("org.native_gui.test.window_caps");
+        let caps = backend.window_capabilities();
+        assert!(caps.undecorated, "GTK4 supports undecorated windows");
+        assert!(caps.transient_ownership, "GTK4 supports set_transient_for");
+        assert!(caps.uniform_translucency, "GTK4 supports window set_opacity");
+        assert!(!caps.always_on_top, "GTK4 does not expose always_on_top");
+        assert!(!caps.shape_rounded, "GTK4 window manager manages border shapes");
+        assert!(!caps.anchored_popups, "GTK popups use separate popover lane");
+
+        // Rejection on unknown widget
+        let unknown_id = WidgetId(9100);
+        let opts = WindowOptions::default();
+        assert!(matches!(
+            backend.set_window_options(unknown_id, &opts),
+            Err(GuiError::WidgetNotFound(9100))
+        ));
+
+        // Rejection on non-window widget
+        let btn_id = create(&mut backend, 9101, WidgetKind::Button, Some("Click"));
+        assert!(matches!(
+            backend.set_window_options(btn_id, &opts),
+            Err(GuiError::UnsupportedWidget("set_window_options"))
+        ));
+
+        // Refusal of always-on-top
+        let win_id = create(&mut backend, 9102, WidgetKind::Window, Some("Extended Window"));
+        let top_opts = WindowOptions {
+            stacking: Stacking::AlwaysOnTop,
+            ..Default::default()
+        };
+        assert!(matches!(
+            backend.set_window_options(win_id, &top_opts),
+            Err(GuiError::UnsupportedCapability(cap)) if cap == "window_always_on_top"
+        ));
+
+        // Refusal of rounded shape
+        let shape_opts = WindowOptions {
+            shape: WindowShape::Rounded { radius: 8 },
+            ..Default::default()
+        };
+        assert!(matches!(
+            backend.set_window_options(win_id, &shape_opts),
+            Err(GuiError::UnsupportedCapability(cap)) if cap == "window_shape_rounded"
+        ));
+
+        // Dismiss popup
+        assert!(backend.dismiss_popup(win_id).is_ok());
+    }
+
+    #[test]
+    fn test_gtk_window_options_application() {
+        let mut backend = GtkBackend::new("org.native_gui.test.window_options");
+        let parent_win = create(&mut backend, 9110, WidgetKind::Window, Some("Parent Window"));
+        let child_win = create(&mut backend, 9111, WidgetKind::Window, Some("Child Window"));
+
+        let opts = WindowOptions {
+            transient_for: Some(parent_win),
+            decorations: false,
+            opacity: 0.85,
+            ..Default::default()
+        };
+
+        assert!(backend.set_window_options(child_win, &opts).is_ok());
+        let recorded = backend.window_options(child_win).expect("recorded options");
+        assert_eq!(recorded.transient_for, Some(parent_win));
+        assert!(!recorded.decorations);
+        assert!((recorded.opacity - 0.85).abs() < f32::EPSILON);
+
+        // Verify transient parent link
+        assert_eq!(backend.transient_parents.get(&child_win), Some(&parent_win));
+
+        // Verify removing window clears options and transient link
+        assert!(backend.remove(child_win).is_ok());
+        assert!(backend.window_options(child_win).is_none());
+        assert!(backend.transient_parents.get(&child_win).is_none());
+    }
+
+    #[test]
+    fn test_gtk_timer_capabilities_and_oneshot() {
+        let mut backend = GtkBackend::new("org.native_gui.test.timer_oneshot");
+        let caps = backend.timer_capabilities();
+        assert!(caps.timers);
+        assert!(caps.widget_timers);
+
+        let timer_id = TimerId(1001);
+        let spec = TimerSpec {
+            first_delay: std::time::Duration::from_millis(5),
+            interval: None,
+            coalesce: true,
+        };
+
+        assert!(backend.start_timer(timer_id, spec).is_ok());
+        assert!(backend.timers.contains_key(&timer_id));
+
+        // Duplicate timer returns error
+        assert!(backend.start_timer(timer_id, spec).is_err());
+
+        // Wait past deadline and poll event
+        std::thread::sleep(std::time::Duration::from_millis(15));
+        let event = backend.poll_event().expect("poll_event").expect("event");
+        match event {
+            UiEvent::TimerFired {
+                timer,
+                elapsed,
+                missed,
+            } => {
+                assert_eq!(timer, timer_id);
+                assert!(elapsed >= std::time::Duration::from_millis(5));
+                assert_eq!(missed, 0);
+            }
+            other => panic!("expected TimerFired, got {other:?}"),
+        }
+
+        // Oneshot timer is auto-removed
+        assert!(!backend.timers.contains_key(&timer_id));
+
+        // Cancelling completed timer fails
+        assert!(backend.cancel_timer(timer_id).is_err());
+    }
+
+    #[test]
+    fn test_gtk_timer_repeating_and_cancel() {
+        let mut backend = GtkBackend::new("org.native_gui.test.timer_repeating");
+        let timer_id = TimerId(1002);
+        let spec = TimerSpec {
+            first_delay: std::time::Duration::from_millis(5),
+            interval: Some(std::time::Duration::from_millis(5)),
+            coalesce: true,
+        };
+
+        assert!(backend.start_timer(timer_id, spec).is_ok());
+
+        // Wait and service
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        backend.service_due_timers().expect("service");
+        let event = backend.events.borrow_mut().pop_front().expect("fired event");
+        match event {
+            UiEvent::TimerFired { timer, missed, .. } => {
+                assert_eq!(timer, timer_id);
+                assert!(missed >= 1, "missed ticks coalesced");
+            }
+            other => panic!("expected TimerFired, got {other:?}"),
+        }
+
+        // Repeating timer is still active
+        assert!(backend.timers.contains_key(&timer_id));
+
+        // Cancel timer
+        assert!(backend.cancel_timer(timer_id).is_ok());
+        assert!(!backend.timers.contains_key(&timer_id));
+    }
+
+    #[test]
+    fn test_gtk_timer_widget_scoped_lifecycle() {
+        let mut backend = GtkBackend::new("org.native_gui.test.timer_widget_scope");
+        let win = create(&mut backend, 9120, WidgetKind::Window, Some("Timer Host"));
+
+        let timer_remove = TimerId(1003);
+        let timer_hide = TimerId(1004);
+
+        let spec = TimerSpec {
+            first_delay: std::time::Duration::from_millis(50),
+            interval: Some(std::time::Duration::from_millis(50)),
+            coalesce: true,
+        };
+
+        // Unknown widget rejection
+        assert!(backend
+            .start_widget_timer(timer_remove, WidgetId(9999), spec, TimerStopPolicy::Remove)
+            .is_err());
+
+        // Start Remove policy timer and RemoveOrHide policy timer
+        assert!(backend
+            .start_widget_timer(timer_remove, win, spec, TimerStopPolicy::Remove)
+            .is_ok());
+        assert!(backend
+            .start_widget_timer(timer_hide, win, spec, TimerStopPolicy::RemoveOrHide)
+            .is_ok());
+
+        assert_eq!(backend.timers.len(), 2);
+
+        // Hiding window removes RemoveOrHide timer, keeps Remove timer
+        assert!(backend.hide(win).is_ok());
+        assert!(backend.timers.contains_key(&timer_remove));
+        assert!(!backend.timers.contains_key(&timer_hide));
+
+        // Removing window removes Remove timer
+        assert!(backend.remove(win).is_ok());
+        assert!(!backend.timers.contains_key(&timer_remove));
     }
 }
 
