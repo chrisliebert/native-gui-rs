@@ -4,6 +4,572 @@ Single shared backlog for all active and open development work in `Native GUI`. 
 
 > Completed items (`B-001` through `B-863`) and historical wave dispatch notes have been archived to [`docs/archive/backlog-archive.md`](archive/backlog-archive.md) for agent efficiency and context economy. All historical IDs remain valid and resolve across tooling. Keep the active table small: `python scripts/archive_backlog_done.py` moves the completed tail across (B-896), and `check_backlog.py` warns once more than 60 completed rows are active or a cell passes 1,200 characters.
 
+## GTK example exercise intake (2026-11-12)
+
+- **Source:** interactive use of the official example apps on the Linux GTK4 lane (2026-11-12, about 08:40–10:35 PST). Release binaries were built from a detached checkout of `764e8bac` into a local target dir and driven by hand on an Xvfb desktop (`DISPLAY=:2`), each app in a scratch working directory. A Mock-backend script harness run of the same app cores on the same commit (local notes `findings.md`, F-01–F-46) was used to find candidates; only findings re-seen on GTK (or, for the TUI row, in a real pty) are filed here.
+- **Base:** main `764e8bac`. Backlog-only intake: no code, screenshots, captions or workflows changed.
+- **Evidence:** local to the review box, not committed. `EX/` is `/workspace/example-exercise-notes/gtk-findings/` (GTK screenshots `*.webp`, batch notes `batch1.md`, `batch2.md`, `batch4.md`, `batch5.md`); `H/` is `/workspace/example-exercise-notes/` (harness `findings.md` and `evidence/*.log`).
+- **Source paths:** `A/` is `apps/native-gui-examples/examples/`, `C/` is `crates/native-gui-core/src/`, `T/` is `crates/native-gui-tui/src/`. Line numbers are at `764e8bac`.
+- **Cause labels:** *confirmed* means read in the code at `764e8bac`; *HYP* means a hypothesis to check first.
+- **Open rows checked:** none of the 8 open rows (B-777, B-575, B-1023, B-1047, B-1148, B-1236, B-1404, B-1428) covers these findings, so nothing below is a reproduction of an open row. B-1404, B-1428 and B-575/B-1047 were not re-tested and are not claimed to fail.
+- **Closed rows not reopened:** B-1449 (TUI backend, done) is related to B-1474 but stays done: its library work exists; B-1474 is the example-runner wiring it did not cover. B-1440 (Job Runner glyphs) is unrelated to B-1454. B-1444 (CSV "Indexed 16 records" closed as intended) is not reopened; the header-only count in B-1459 is a separate case. B-739 (guarded rename) covered only the Batch Renamer; B-1451 is the File Manager path.
+- **New:**
+  - `B-1451` (P1): File Manager rename silently overwrites an existing file.
+  - `B-1452` (P1): Example Browser starts a real `cargo run` from Enter in the search field.
+  - `B-1453` (P1): hand-rolled example loops skip `Ui::pre_dispatch`, so typed text is stale (HTTP Inspector Send ignores the edited URL; Job Runner Add Job says "Enter a job name").
+  - `B-1454` (P2): Job Runner seeded cargo jobs fake-PASS with fabricated logs.
+  - `B-1455` (P1): Log Viewer exits on a log line containing NUL.
+  - `B-1456` (P1): Batch Renamer puts numbering and suffix after the extension, including on Apply.
+  - `B-1457` (P1): Markdown, CSV and Drawing Board discard unsaved work on New/Open with no prompt.
+  - `B-1458` (P2): Markdown Save on a new document writes `Untitled.md` in the cwd with no prompt; "• edited" can stay after Save.
+  - `B-1459` (P2): CSV Editor Undo stays disabled after a cell edit; header-only file reports "Indexed 1 records".
+  - `B-1460` (P2): GTK secondary windows: Find & Replace and Drawing Board Resize open empty; File Manager content collapses after its dialogs; WYSIWYG left panels collapse after Save.
+  - `B-1461` (P2): Text Editor Ctrl+S does nothing, Save on a new document does not ask for a name, toolbar Undo/Redo stay greyed.
+  - `B-1462` (P2): Drawing Board canvas drag scrolls the window and hides the toolbar.
+  - `B-1463` (P2): Calculator Undo/digits edit the literal "Error" ("Erro", "Erro8").
+  - `B-1464` (P3): `first_app` Quit button overlaps the label.
+  - `B-1465` (P2): Todo Board fast typing splits titles; input not cleared; column scrolls sideways.
+  - `B-1466` (P3): Preferences Dark theme is saved but never applied.
+  - `B-1467` (P2): Spreadsheet `$89.50` rejected as "invalid float literal"; stale cell highlight after Open.
+  - `B-1468` (P2): Controls Lab window keeps growing off-screen after selecting DataGrid or Slider.
+  - `B-1469` (P3): long status/error text widens the window instead of wrapping (HTTP Inspector, Download Manager).
+  - `B-1470` (P3): Calendar Planner action buttons covered by the list; Title/Notes prefilled with literal text.
+  - `B-1471` (P3): Wizard disables Next with no reason; the last page has no Finish/Close.
+  - `B-1472` (P2): SQLite Explorer `COUNT(*)` shows "No results"; text after `;` is silently ignored.
+  - `B-1473` (P2): Photo Gallery "9 shown" but 7 tiles, last tile stretched; corrupt/empty files get no tile or error.
+  - `B-1474` (P1): official TUI example runner is not interactive (example wiring gap after B-1449).
+- **Coverage map (exercise finding → ID):**
+
+| Finding | ID |
+|---|---|
+| File Manager rename overwrites (F-01) | B-1451 |
+| Example Browser Enter in search runs `cargo run` (cf. F-10) | B-1452 |
+| HTTP Inspector Send ignores edited URL | B-1453 |
+| Job Runner seeded jobs fake-PASS (F-18) | B-1454 |
+| Log Viewer NUL exits (F-07) | B-1455 |
+| Batch Renamer number/suffix after extension (F-11) | B-1456 |
+| Markdown New/Open discard (F-05) | B-1457 |
+| Markdown Save writes `Untitled.md`, edited marker stays | B-1458 |
+| CSV Open discards edits (F-04) | B-1457 |
+| CSV Undo disabled; header-only "Indexed 1 records" | B-1459 |
+| Drawing Board New discards (F-03) | B-1457 |
+| Drawing Board drag hides toolbar | B-1462 |
+| Drawing Board Resize dialog empty | B-1460 |
+| Text Editor Find & Replace empty | B-1460 |
+| Text Editor Ctrl+S, Save on new doc, toolbar Undo/Redo | B-1461 |
+| Calculator "Erro" / "Erro8" (F-22) | B-1463 |
+| first_app Quit overlaps label | B-1464 |
+| Todo Board fast typing / input not cleared / sideways scroll | B-1465 |
+| Preferences Dark not applied | B-1466 |
+| Spreadsheet `$89.50` rejected; stale highlight | B-1467 |
+| WYSIWYG left panels collapse after Save | B-1460 |
+| Controls Lab window grows (DataGrid, Slider) | B-1468 |
+| Calendar Planner buttons covered; literal prefill | B-1470 |
+| Wizard no reason for disabled Next; no Finish/Close | B-1471 |
+| SQLite `COUNT(*)` "No results"; text after `;` ignored | B-1472 |
+| HTTP Inspector window widens on long error | B-1469 |
+| Job Runner Add Job "Enter a job name" with name filled | B-1453 |
+| Photo Gallery 9 shown / 7 tiles / stretched / silent bad files | B-1473 |
+| File Manager content collapses after dialogs | B-1460 |
+| Download Manager long error not wrapped | B-1469 |
+| TUI runner not interactive (F-02) | B-1474 |
+
+- **Not filed:** `gui_form_validation` stale errors (static demo, known); Wizard "Free" after Pro (not reproduced); File Manager new folder "b5new" created as "b" (input tool may have garbled keys); Download Manager "Open completed" opening the folder (may be intended); one-offs (Folder Watcher blank about 10 s on first launch, Process Monitor PID digit clipped, HTTP header value landing in the name field); Preferences font-size clamp to 32 (correct); SQLite Export writing to a temp path (documented in `docs/example-suite-polish.md`: "reports its temporary path"); Spreadsheet double-click edit (not proven); Photo Gallery Unicode name display (screenshot shows the accents; not a defect); Download Manager https failure without `--features tls` (expected). Harness-only items not re-tested on GTK (for example F-08 Authorization forwarded on redirect, F-09 CRLF header injection, F-14 HEAD) stay unverified; B-1453 blocked every HTTP request to the local server.
+
+<a id="ex-plans"></a>
+## GTK example exercise plans (2026-11-12)
+
+Each plan gives evidence, cause (*confirmed* or *HYP*), ordered steps, tests, acceptance and what must not regress. Tests marked *(form)* are the expected command; nothing was run for these plans beyond the exercise itself. Code work and GTK re-verification are separate: a Mock/unit fix can land on any host; the GTK check needs a Linux desktop session.
+
+<a id="ex-b-1451"></a>
+### B-1451 (new): File Manager rename silently overwrites an existing file
+
+**Evidence:** in a sandbox `work/` with `a.txt` (`AAAA`, 4 B) and `b.txt` (`BBBBBBBB`, 8 B), Rename `a.txt` → `b.txt`, OK. No prompt; afterwards only `b.txt` exists, 4 B, contents `AAAA`. `EX/b5_file_manager_rename_dialog_before_ok.webp`, `EX/b5_file_manager_rename_overwrites_b_txt.webp`, `EX/b5_file_manager_rename_evidence.txt`; harness F-01 (`H/evidence/gui_file_manager_2.log`).
+
+**Confirmed cause:**
+- `A/common/file_manager_core.rs:1313-1319` `rename_path` validates the name and calls `self.fs.rename(from, &target)` with no existence check. The F2/inline path just above it (`rename_selected`, l.1293) has the same shape.
+- `RealFs::rename` (l.229-232) is `std::fs::rename`, which replaces the target on Unix (Rust's Windows `fs::rename` also replaces, via `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING`).
+- `MockFs::rename` (l.636-641) returns `AlreadyExists`, so Mock tests pass while the real filesystem loses data.
+- Paste already guards the same case with an "Overwrite?" confirm (`A/gui_file_manager.rs` about l.2680-2687).
+- B-739 (archived) added a guarded no-replace rename for the Batch Renamer only.
+
+**Steps:**
+1. In `rename_path` (and `rename_selected`), return `FsError::AlreadyExists` when `target` exists (`symlink_metadata(target).is_ok()`), except when `target` is the same entry (case-only rename on a case-insensitive FS: compare canonical paths or inode/file-id, and allow it).
+2. Make `RealFs::rename` no-replace at the OS level too, so a race cannot overwrite: reuse the B-739 guarded rename helper if it is reachable from the File Manager (`renameat2(RENAME_NOREPLACE)` on Linux, `MoveFileExW` without `REPLACE_EXISTING` on Windows, `renamex_np(RENAME_EXCL)` on macOS), falling back to the existence check plus a clear error.
+3. In `A/gui_file_manager.rs` `Pending::Rename` (l.2250-2257), on `AlreadyExists` keep the dialog open with "An entry named X already exists" (or offer the same Overwrite? confirm as Paste, sending the old target to the trash first). Pick one and document it; the default should never lose data silently.
+4. Make `MockFs` and `RealFs` agree: add a `RealFs` test in a tempdir.
+
+**Tests:**
+- New unit test: `RealFs` in a tempdir, `rename_path(a.txt, "b.txt")` with `b.txt` present returns `AlreadyExists`, and both files keep their bytes.
+- Case-only rename (`a.txt` → `A.txt`) still succeeds.
+- `cargo test -p native-gui-examples --example mock_file_manager` and `--examples` *(form)*.
+- GTK: repeat the exercise above; expect an error or prompt and `b.txt` still `BBBBBBBB`.
+
+**Acceptance:** no rename path replaces an existing entry without an explicit confirmation; Mock and real filesystem behave the same.
+
+**Do not regress:** Paste's Overwrite? flow, Batch Renamer (B-739), F2 inline rename with basename selection (`basename_selection`), trash-based delete.
+
+<a id="ex-b-1452"></a>
+### B-1452 (new): Example Browser starts a real `cargo run` from Enter in the search field
+
+**Evidence:** search `photo`, Photo Gallery selected, press Enter in the search box: status "Launching Photo Gallery — the first run builds it with cargo… 1 running", and a `cargo run` build of the workspace started (killed by hand). `EX/b5_example_browser_enter_in_search_launches_cargo_build.webp`. Harness F-10 (`H/evidence/example_browser_stray_launch.txt`) is related but different: it launched while the Launch button was disabled in a headless build.
+
+**Confirmed cause:** `A/common/example_browser_app.rs:684-686` maps `TextSubmitted` on `ids.search` to `self.launch(ui)`, and `Activated` on the list (l.696-703) also calls `launch`. `launch()` (l.296) spawns `cargo run`. The only gate is the Launch button's enabled state (about l.271-272), which these paths ignore.
+
+**Steps:**
+1. Remove the launch from `TextSubmitted` on search. Enter in search should select the first visible match (or do nothing) and move focus to the list.
+2. Keep list `Activated` (double-click / Enter on a row) as a launch only if it goes through one guard: a shared `can_launch()` that checks the same condition as the Launch button (headless/TUI/web builds, an already-running child, no selection).
+3. When the launch would build (first run), confirm first: "Build and run gui_photo_gallery with cargo? This compiles the workspace." with Run/Cancel. The explicit Launch button may skip the confirm if that is already documented, but search must never start a build.
+4. Update the status/help text so Enter in search is not described as launching.
+
+**Tests:**
+- Mock: `TextSubmitted` on search spawns nothing (assert the child list is empty) and selects the first match.
+- Mock: with Launch disabled, list `Activated` spawns nothing (closes F-10).
+- `cargo test -p native-gui-examples --example mock_example_browser` *(form)*.
+- GTK: type `photo`, press Enter; no `cargo` process appears (`pgrep -f 'cargo run'`).
+
+**Acceptance:** only an explicit Launch action (button, or a guarded row activation) can start `cargo run`, and never while Launch is disabled.
+
+**Do not regress:** Copy command, View source, the filter chips, B-1419/B-1426/B-1433 layout.
+
+<a id="ex-b-1453"></a>
+### B-1453 (new): hand-rolled example loops skip `Ui::pre_dispatch`, so typed text is stale
+
+**Evidence:**
+- HTTP Inspector: the URL field showed `http://127.0.0.1:18080/ok/get`; Send and Enter both failed with "Protocol error: HTTPS/TLS is not enabled in this build…", the result for the startup `https://api.acme.cloud/...` URL. The local server logged zero requests. Two fresh launches. `EX/b4_http_send_ignores_edited_url.webp`, `EX/batch4.md`.
+- Job Runner: Add Job reported "Enter a job name" with `nap` / `sleep` / `10` in the editor fields. `EX/b5_job_runner_add_job_says_enter_name_when_filled.webp`. Because of this, a custom `sleep` job, Stop and Cancel were not tested on GTK.
+
+**Confirmed cause:**
+- `C/ui.rs` `Ui::wait_event` (l.6414) and `Ui::poll_event` (l.6450) return backend events without calling `pre_dispatch` (l.6815). Only the `dispatch_events*` / `run_*` paths call it (via `dispatch_event`, l.6805).
+- `pre_dispatch` is what mirrors user edits into the widget spec (`mirror_user_value`, l.6894-6905, for `TextInput`/`TextArea`/`RichText`), recomputes layout roots on `WindowResized` (l.6816-6825), tracks focus and runs registered callbacks.
+- `A/common/platform_backend.rs` `wait_event_bounded` (l.401-470) is built on `ui.wait_event()` / `ui.poll_event()`. Its callers include `gui_http_inspector.rs:102` and `gui_job_runner.rs:93` (and about 20 more `gui_*.rs`; `gui_drawing_board.rs` calls `ui.poll_event()` directly).
+- So `ui.widget(id).text` stays at the creation/last `set_text` value. HTTP Inspector's `TextChanged` handler sets `current_request.url` correctly (`A/common/http_inspector.rs:2027-2029`), but `send_request` (l.2072-2075) then overwrites it with the stale spec text. Job Runner `editor_values` (`A/common/showcase_data_apps.rs:874-884`) reads the stale (empty) spec text, so `validate_job_config` (`A/common/job_runner.rs:1288-1296`) says "Enter a job name".
+- Mock e2e tests pass because the Mock driver goes through the dispatch path.
+
+**Steps:**
+1. Fix at the source, once: make the events returned by `Ui::wait_event` / `Ui::poll_event` go through the same bookkeeping as `dispatch_event`. Either call `self.pre_dispatch(&event)` before returning, or add a public `Ui::observe_event(&UiEvent)` and call it in `wait_event_bounded` and the direct `poll_event` loops. Prefer the first if no caller depends on the raw behaviour; check callbacks are not run twice for callers that also use `dispatch_events`.
+2. Defence in depth in the two apps: in `send_request`, drop the spec read (or use `ui.text(ids.url_input)` only when `current_request.url` is empty); in Job Runner, keep the editor values in app state from `TextChanged`, as HTTP Inspector does.
+3. Audit every `ui.widget(..).text` / `ui.text(..)` read in examples that use `wait_event_bounded` or raw `poll_event` (grep `spec.text`, `.text(ids.`), and list them in the PR.
+4. Add a core test: a backend event `TextChanged` read through `Ui::wait_event` / `poll_event` updates `ui.text(id)`; a `WindowResized` for a layout root recomputes layout.
+
+**Tests:**
+- New core test in `crates/native-gui-core` (Mock backend push_event + `poll_event`).
+- Mock: HTTP Inspector, type a URL with `TextChanged` delivered through `poll_event`, Send; the request URL is the typed one.
+- Mock: Job Runner Add Job with typed name/command adds the job.
+- `cargo test -p native-gui-core`, `cargo test -p native-gui-examples --examples` *(form)*.
+- GTK: HTTP Inspector GET `http://127.0.0.1:<port>/ok/get` reaches a local server; Job Runner adds `nap`/`sleep 10`.
+
+**Acceptance:** any example on any loop sees the user's current text via `ui.text()`/`ui.widget().text`; the two GTK symptoms are gone.
+
+**Do not regress:** programmatic `set_text` round-trips; `TextSubmitted` handling; focus events; registered callbacks firing exactly once; the TUI/Web branches of `wait_event_bounded`.
+
+**Follow-up once fixed:** re-run on GTK the HTTP checks this bug blocked (GET/POST, custom headers, redirect, cross-origin Authorization (F-08), CRLF headers (F-09), Cancel on `/slow`, HEAD (F-14)) and Job Runner: add `nap` / `sleep` / `10`, Run, Stop; Cancel a running job; a job with a missing command. Record results in this row's Notes and file what reproduces.
+
+<a id="ex-b-1454"></a>
+### B-1454 (new): Job Runner seeded cargo jobs fake-PASS
+
+**Evidence:** cwd an empty folder (no `Cargo.toml`), Run All: all 6 seeded jobs PASS in 0.0–0.1 s with fabricated logs (for example clippy "Finished … clippy passed with 1 warning"). `EX/b5_job_runner_fake_cargo_pass_in_empty_dir.webp`; harness F-18 (`H/evidence/gui_job_runner.log`; Save log wrote the fabricated output to disk).
+
+**Confirmed cause:** `A/common/showcase_data_apps.rs:854-857` calls `runner.set_use_simulated(true)` and loads `default_simulated_scripts()` (`A/common/job_runner.rs:1167`), which returns canned success output. `A/gui_job_runner.rs:3` says the app "Spawns background subprocesses". Nothing in the UI says the seeded jobs are simulated.
+
+**Steps (pick one, recommended first):**
+1. Keep the seeded jobs simulated but label them: a "Demo (simulated)" badge or name suffix on each seeded row, a status line "Seeded jobs are simulated; add a job to run a real command", and a `[simulated]` first line in each fabricated log and in Save log output.
+2. Or run the seeded jobs for real in the selected working directory, so `cargo check` fails with "could not find `Cargo.toml`" in an empty folder. If so, gate it behind an explicit choice because it builds the user's workspace.
+3. Either way, fix the module doc at `A/gui_job_runner.rs:3` and the B-1440 screenshots' caption if it implies real cargo results.
+
+**Tests:** Mock: seeded rows carry the simulated label and the log starts with the marker; a user-added job still runs for real (`sleep 1` takes about 1 s). `cargo test -p native-gui-examples job_runner` *(form)*.
+
+**Acceptance:** a user can tell at a glance that seeded results are not real; no fabricated PASS is presented as a real cargo run.
+
+**Do not regress:** B-1440 toolbar/log-action layout; user-added real jobs; the showcase tours that depend on deterministic seeded output (`--test showcase_data_tours`).
+
+<a id="ex-b-1455"></a>
+### B-1455 (new): Log Viewer exits on a log line containing NUL
+
+**Evidence:** opened a 3-line log whose middle line contains `\x00`, then cleared the filter / clicked All: the window disappears, exit 1, stderr `Error: Backend("text cannot contain an embedded NUL")`. `EX/log_viewer_nul_file_loaded_before_crash.webp`, `EX/log_viewer_nul_file_app_exited.webp`; harness F-07 (`H/evidence/gui_log_viewer.stderr`).
+
+**Confirmed cause:** `A/common/log_viewer/shell.rs:208` (and the similar call about l.231) does `ui.set_text(row_item.button, &button_text)?`; `C/ui.rs` `reject_embedded_nul` (l.7152) rejects it (B-1160 input sanitising); the `?` propagates out of `update`, `run_app` returns the error and `main` exits. `A/common/log_viewer/mod.rs:236` (`Frame::Line`) does no control-character sanitising.
+
+**Steps:**
+1. Sanitise at ingestion in `log_viewer/mod.rs` (where `Frame::Line` is built, about l.638): replace `\0` with U+2400 (␀) and other C0 controls except `\t` with their U+2400-block symbols (or U+FFFD). Keep the raw bytes only if a "copy raw" feature needs them.
+2. Make per-row `set_text` failures non-fatal in `shell.rs`: log to the status line ("1 line could not be displayed") instead of `?`.
+3. Optional: detect binary files (high ratio of NUL/control bytes in the first 8 KiB) and show "This looks like a binary file" instead of loading.
+
+**Tests:** unit test on the sanitiser; Mock: open a fixture with a NUL line, the app keeps running and the row shows `␀`. `cargo test -p native-gui-examples --example mock_log_viewer` *(form)*. GTK: repeat the exercise.
+
+**Acceptance:** no log content can terminate the app.
+
+**Do not regress:** B-1160 NUL rejection in core (do not weaken `reject_embedded_nul`); B-1443 rotation test; filter and severity counts; large-file performance.
+
+<a id="ex-b-1456"></a>
+### B-1456 (new): Batch Renamer puts numbering and suffix after the extension
+
+**Evidence:** default sample Preview: `DSC_4821_RAW.cr2` → `2026_field_DSC_4821.cr2001`. Apply on a scratch copy turned `DSC_1040.JPG` into `2026_field_DSC_1040.JPG002_v2`, which is no longer a `.JPG`. Only a sandbox was renamed. `EX/b3_batch_renamer_number_after_extension_sample.webp`, `EX/b3_batch_renamer_apply_destroys_extensions.webp`, `EX/b3_batch_renamer_number_suffix_after_ext_real_folder.webp`; harness F-11.
+
+**Confirmed cause:** `A/common/batch_renamer/mod.rs:54-82` `Rules::destination` builds `format!("{}{replaced}{number}{}", prefix, suffix)` over the whole file name, extension included.
+
+**Steps:**
+1. Split the source into stem and extension (last `.` that is not the first character; `.bashrc` and names without a dot have no extension; consider known double extensions such as `.tar.gz` as one extension).
+2. Apply replacement to the stem only (document whether replacement may touch the extension; default no), then `prefix + stem + number + suffix + ext`. Consider a separator option between stem and number (today none; keep none as default only if the sample output stays readable).
+3. Keep collision checks and the B-739 guarded apply unchanged; they now see the corrected names.
+4. Add a preview warning when any destination changes or drops the extension (defence in depth).
+
+**Tests:** unit tests for `destination`: `DSC_1040.JPG` + prefix/number/suffix → `2026_field_DSC_1040002_v2.JPG` (or with the chosen separator); `.bashrc`; `noext`; `archive.tar.gz`; replacement that matches text in the extension. `cargo test -p native-gui-examples --example mock_batch_renamer` *(form)*. GTK: Preview and Apply on a scratch folder; every extension is kept.
+
+**Acceptance:** Preview and Apply never move text after the extension.
+
+**Do not regress:** B-739 guarded no-replace apply, rollback, collision detection; the stale "preview-only / B-739" text (harness F-17) is a separate doc issue and is not part of this row.
+
+<a id="ex-b-1457"></a>
+### B-1457 (new): Markdown, CSV and Drawing Board discard unsaved work with no prompt
+
+**Evidence:**
+- Markdown Editor: typed text ("• edited"), Ctrl+N → buffer cleared silently; Open of another file also discarded edits. `EX/md_editor_before_new_edited.webp`, `EX/md_editor_new_discards_edits_no_prompt.webp`; harness F-05.
+- CSV Editor: edited a cell, opened another CSV through the chooser → edits lost silently. `EX/csv_editor_modified_before_open.webp`, `EX/csv_editor_open_discards_edits_no_prompt.webp`; harness F-04.
+- Drawing Board: drew strokes, New → canvas cleared, no prompt. `EX/drawing_board_modified_before_new.webp`, `EX/drawing_board_new_discards_without_prompt.webp`; harness F-03.
+
+**Confirmed cause:** each app already has a guard on some paths but not these:
+- Markdown: `A/common/markdown_editor.rs` New (l.2206-2207 → `new_document` l.921) and Open (l.2352-2354 → `open_file` l.930) do not check dirty; Exit/close are guarded (l.2270-2282, l.2384-2396).
+- CSV: `A/common/csv_editor/shell.rs` chooser `SelectionChanged` (about l.1302) calls `open_source` (l.414) directly; only drop is guarded (l.1274-1288, "Save or discard your edits before dropping another file").
+- Drawing Board: `A/gui_drawing_board.rs:1536-1541` `item_new` replaces the document; New transparent canvas, Open, drop and Exit already confirm.
+
+**Steps:**
+1. In each app, route New/Open (and Markdown drop, F-05) through the existing dirty guard: if dirty, show the app's existing confirm ("Discard unsaved changes?" with Save / Discard / Cancel where Save exists) and only proceed on Discard or after a successful Save.
+2. For the CSV chooser path, either confirm or refuse like the drop path, and keep the chooser selection from being applied until confirmed.
+3. Consider a small shared helper (for example in `showcase_utils.rs`) only if it does not force a big refactor; per-app fixes are fine.
+
+**Tests:** Mock per app: make the doc dirty, trigger New/Open, assert a confirm request was raised and the content is unchanged until Discard. `cargo test -p native-gui-examples --examples` *(form)*. GTK: repeat the three exercises.
+
+**Acceptance:** none of the three apps loses unsaved work on New/Open without a confirmation.
+
+**Do not regress:** the existing Exit/close/drop guards; clean documents open without a prompt; Undo history after Discard is reset deliberately.
+
+**Related (not in this row):** harness F-06 (Text Editor Exit/close), F-12 (Calendar Exit), F-13 (Spreadsheet Exit) were not exercised on GTK in this pass.
+
+<a id="ex-b-1458"></a>
+### B-1458 (new): Markdown Save on a new document writes `Untitled.md` with no prompt; "• edited" can stay after Save
+
+**Evidence:** Save on a new document wrote `Untitled.md` in the process cwd with no Save As dialog, and the "• edited" marker stayed. `EX/md_editor_still_edited_after_save.webp`, `EX/batch2.md`.
+
+**Confirmed cause:** `A/common/markdown_editor.rs:958-962` `save()` falls back to `save_as(ui, "Untitled.md")` when the doc has no path (same at l.2213). Dirty marker: *HYP*, `after_save` / `sync_chrome` (about l.899 builds "• edited") is not refreshed after the `save_as` fallback, or the dirty flag compares against a baseline that is not reset.
+
+**Steps:**
+1. When the document has no path, Save must open the Save As chooser (as Text Editor's Save As does), defaulting the name to `Untitled.md` in the user's documents folder, not the cwd. Cancel leaves the doc dirty.
+2. Never overwrite an existing `Untitled.md` silently; the chooser handles it.
+3. After any successful save, reset the dirty baseline and refresh the status chrome; add a test.
+
+**Tests:** Mock: new doc, type, Save → a file-chooser request, not a write; after choosing a path the status no longer shows "• edited". *(form)* `cargo test -p native-gui-examples --example mock_markdown_editor`. GTK: repeat.
+
+**Acceptance:** Save on a new document always asks where to save; the edited marker clears after a save.
+
+**Do not regress:** Save on an opened file writes in place; recent files list; Exit guard.
+
+<a id="ex-b-1459"></a>
+### B-1459 (new): CSV Editor Undo stays disabled after a cell edit; header-only file reports "Indexed 1 records"
+
+**Evidence:** after a cell edit, the status says the record was updated but the Undo button stays disabled. `EX/csv_editor_undo_button_disabled_after_edit.webp`. Opening `header_only.csv` reports "Indexed 1 records" (`EX/batch2.md`).
+
+**Cause:** *HYP* for Undo: the edit is committed to the model without pushing an undo entry, or the Undo button's enabled state is not refreshed after a grid edit (check the cell-commit handler in `A/common/csv_editor/shell.rs` and where Undo's `set_enabled` is called). Header count: *HYP*, the record indexer counts the header line as a record when there is no data row (related harness F-33: "Record N" counts the header, `shell.rs:1416-1417`). This is not B-1444, which closed the macOS 16-row preview as intended.
+
+**Steps:**
+1. Make every committed cell edit push an undo entry and refresh Undo/Redo enabled state in the same refresh path as the status text.
+2. Header-only file: report "0 records" (and "Record N" numbering from data row 1). Keep the B-1444 preview behaviour unchanged.
+
+**Tests:** Mock: edit a cell → Undo enabled → Undo restores the value; header-only fixture reports 0 records. *(form)* `cargo test -p native-gui-examples --example mock_csv_editor`. GTK: repeat.
+
+**Acceptance:** Undo is usable right after an edit; the header-only count is 0.
+
+**Do not regress:** B-1404/B-1444 CSV layout and preview; Export; filter/sort.
+
+<a id="ex-b-1460"></a>
+### B-1460 (new): GTK secondary windows: empty Find/Resize dialogs; main content collapses after dialogs or Save
+
+**Evidence (GTK):**
+- Text Editor Edit → Find… opens "Find & Replace" with no controls (maximizing shows nothing). `EX/text_editor_find_replace_dialog_empty.webp`.
+- Drawing Board Image → Resize… opens an empty prompt window (so invalid sizes could not be typed). `EX/drawing_board_resize_dialog_empty.webp`.
+- File Manager: after the rename, new-folder or delete dialog closes, the sidebar and file list collapse to a thin strip at the top of the window, leaving a large empty area. `EX/b5_file_manager_content_shrinks_after_each_dialog.webp`.
+- WYSIWYG Designer: after Save, the left panels collapse to a sliver. `EX/b3_wysiwyg_left_panels_collapse_after_save.webp`.
+
+**Cause:** *HYP*, one shared defect in how a second top-level `WidgetKind::Window` is laid out and shown on GTK. The prompts are hidden secondary windows built at startup and shown later (`A/gui_text_editor.rs:241-273` `build_find_prompt`; `A/gui_drawing_board.rs` `build_save_as_prompt`, about l.141-160, reused for Resize at l.985-1003; `A/common/file_manager_ops.rs` `show_dialog`/`show_confirm`/`hide_dialog`, about l.440-500 and l.658-661). Candidates to check, in order:
+1. The secondary window is not a registered layout root (`Ui::add_layout_root`, `C/ui.rs` about l.7058), or its first `WindowResized` arrives while hidden, so its children are never laid out (empty dialog).
+2. On show/hide the GTK backend emits `WindowResized` with the dialog's size but the wrong `widget_id`, so `pre_dispatch` (l.6816-6825) lays the *main* root out at dialog size (the File Manager strip is about the dialog's height).
+3. Drawing Board uses raw `ui.poll_event()`, which skips `pre_dispatch` entirely (see B-1453).
+
+**Steps:**
+1. Reproduce on GTK with event logging (`WindowResized` ids and sizes) around showing and hiding each dialog.
+2. Fix in the GTK backend and/or core so that: each secondary window is laid out when shown (register it as a layout root at creation or on `show`), and `WindowResized` always carries the id of the window that changed.
+3. Check the WYSIWYG Save path: if it shows a prompt/secondary window, it is the same bug; if not, split it into its own row with a cause.
+4. Add a GTK-free core test with Mock: create main + hidden secondary window, show/hide the secondary, assert the main root's layout rect is unchanged and the secondary's children have non-zero rects.
+
+**Tests:** the new Mock test; `cargo test -p native-gui-core`; *(form)* `cargo test -p native-gui-gtk` if a GTK test exists for window show; GTK manual: open and close each dialog three times; the main window keeps its layout and every dialog shows its controls.
+
+**Acceptance:** Find & Replace and Resize show their fields; File Manager and WYSIWYG keep their layout after dialogs and Save.
+
+**Do not regress:** B-1316 GTK modal dialogs, B-648 multiple layout roots, B-744 WYSIWYG allocation; Win32/Cocoa dialog behaviour.
+
+<a id="ex-b-1461"></a>
+### B-1461 (new): Text Editor Ctrl+S does nothing, Save on a new document does not ask, toolbar Undo/Redo stay greyed
+
+**Evidence (GTK, `EX/batch1.md`, no screenshot):** Ctrl+S does nothing; File → Save on an untitled document gives no prompt (Save As works); toolbar Undo/Redo stay greyed while Edit → Undo is enabled.
+
+**Confirmed cause (first two):**
+- `A/gui_text_editor.rs:601` adds Save with `add_menu_item` (no shortcut). Only "Go to line…" uses `add_menu_item_with_shortcut` (l.662). No Ctrl+S binding exists.
+- Save on a path-less doc (`l.1191-1213`) only sets the status "No file to save to — use Save As".
+- Toolbar state: *HYP*. The loop calls `ui.update_tool(toolbar, TOOL_UNDO/TOOL_REDO, with_enabled)` (l.1225-1238) on every iteration; if it errors the message goes to stderr only. Check whether GTK `update_tool` applies `enabled` (`crates/native-gui-gtk/src/lib.rs`) and whether the refresh runs after text edits (edits may not set the flags that trigger the refresh).
+
+**Steps:**
+1. Use `add_menu_item_with_shortcut` for New (Ctrl+N), Open (Ctrl+O), Save (Ctrl+S), Save As (Ctrl+Shift+S), Find (Ctrl+F), matching the other editors (B-353 precedent for `gui_paint`).
+2. Save on an untitled doc opens the Save As chooser (same as `mi_save_as`).
+3. Find why toolbar Undo/Redo stay disabled on GTK; fix the backend or the refresh trigger; add a Mock/GTK contract test that `update_tool(.., with_enabled(true))` enables the tool.
+
+**Tests:** Mock: Save on untitled → chooser request; Ctrl+S accelerator is registered; after typing, toolbar Undo is enabled. *(form)* `cargo test -p native-gui-examples --example mock_text_editor` and the existing `toolbar_tools_use_stock_art_and_track_history_availability`. GTK: repeat.
+
+**Acceptance:** Ctrl+S saves (or asks when untitled); toolbar Undo/Redo follow Edit → Undo/Redo.
+
+**Do not regress:** the New/Open unsaved guards; Open Recent; Find (once B-1460 lands).
+
+<a id="ex-b-1462"></a>
+### B-1462 (new): Drawing Board canvas drag scrolls the window and hides the toolbar
+
+**Evidence:** dragging on the canvas scrolls the whole window so the toolbar goes off the top; scrolling back up does not bring it back. `EX/drawing_board_drag_scrolls_window_hides_toolbar.webp`, `EX/drawing_board_toolbar_not_restored_after_scroll_up.webp`.
+
+**Cause:** *HYP*. The canvas sits in a scroll container (`A/gui_drawing_board.rs:681-696`, `set_container_scroll(scroll, true, true)`, min 800x500) but the toolbar should be outside it. Candidates: the root itself scrolls (window content larger than the window, so GTK scrolls an ancestor), or GTK's drag-to-scroll/autoscroll on the scrolled window moves an outer viewport. Not restoring on scroll-up suggests the outer allocation changed, not just the scroll offset.
+
+**Steps:**
+1. Confirm which container scrolls (GTK inspector: `GTK_DEBUG=interactive`).
+2. Keep the toolbar and status outside any scrollable ancestor; only the canvas scroller may scroll. Make the root non-scrolling and give the scroller `flex_grow` with a bounded min size.
+3. Consume pointer drags on the canvas so they do not start a kinetic/drag scroll of the parent (disable kinetic scrolling on that scrolled window if needed).
+
+**Tests:** GTK manual: draw long strokes in all directions; the toolbar stays visible. Mock: layout test that the toolbar rect is outside the scroll container.
+
+**Acceptance:** drawing never hides the toolbar.
+
+**Do not regress:** canvas scrolling for large images; resize; B-249 paint shell layout.
+
+<a id="ex-b-1463"></a>
+### B-1463 (new): Calculator Undo and digits edit the literal "Error"
+
+**Evidence:** `5 ÷ 0 =` shows "Error"; Undo shows "Erro"; typing `8` gives "Erro8". `EX/calculator_undo_after_error_erro.webp`, `EX/calculator_digit_appended_to_erro.webp`; harness F-22 ("Error5").
+
+**Confirmed cause:** `A/common/calculator_core.rs:198-201` `show_error` stores "Error" as the expression text; `undo` (l.140-145) pops a character and `append`/`append_str` (l.203-221) push onto it.
+
+**Steps:**
+1. Represent the error as state (`error: Option<CalcError>` or a flag), not as expression text; render "Error" from that state.
+2. In error state: a digit, `.` or `(` starts a new expression; an operator is ignored (or starts from 0, document it); Undo clears the error and restores the expression that caused it (or clears to empty, document it); C/CE clear.
+
+**Tests:** unit tests in `calculator_core.rs` for each key after an error; *(form)* `cargo test -p native-gui-examples --example mock_calculator`. GTK: repeat.
+
+**Acceptance:** "Error" is never partially edited or concatenated.
+
+**Do not regress:** chaining after a result, memory keys, %, SQRT, decimal handling.
+
+<a id="ex-b-1464"></a>
+### B-1464 (new): `first_app` Quit button overlaps the label
+
+**Evidence:** the "Hello, native world!" label is drawn under the Quit button at launch. `EX/first_app_quit_button_overlaps_label.webp`.
+
+**Confirmed cause:** `A/first_app.rs:31-36` attaches the label and the button directly to the `Window`, with no container, so the GTK window's fixed placement puts both at the origin.
+
+**Steps:** attach a vertical `Container` (gap 8, padding 12) to the window and put the label and button in it. Since this is the onboarding example, update any book/README snippet that copies these lines in the same PR.
+
+**Tests:** *(form)* `cargo run --example first_app` on GTK: label above the button. Check the book/README snippet matches the code (`python scripts/check_all.py`).
+
+**Acceptance:** no overlap on GTK (and Win32/Cocoa if checked).
+
+**Do not regress:** the example stays minimal; `Routes` usage unchanged.
+
+<a id="ex-b-1465"></a>
+### B-1465 (new): Todo Board fast typing splits titles; input not cleared; column scrolls sideways
+
+**Evidence:** typing quickly right after Add splits one title into several tasks and drops characters (`EX/todo_fast_typing_after_add_splits_title.webp`); the input often does not clear after Add, so the next title is appended to the old text (`EX/todo_field_not_cleared_text_concatenated.webp`); clicking a task scrolls the column horizontally and hides its header and move/delete buttons (`EX/todo_column_scrolls_horizontally_hiding_header.webp`).
+
+**Cause:** *HYP, with a likely mechanism in the code*. `A/common/todo_board.rs` keeps the draft in `self.draft` (`DraftChanged`, l.648; cleared on submit, l.635-642 and l.735) and the view writes the input text back from `self.draft` on every render (l.842). On GTK, `TextChanged` arrives asynchronously, so a render that writes an older draft overwrites keystrokes typed in between (dropped characters), and the echo of the programmatic write can re-enter as a user edit. Splitting suggests a submit (`TextSubmitted`, l.382) firing while the input still holds part of the next title. The sideways scroll suggests the column list's content is wider than its viewport (a long or unwrapped row), so GTK scrolls the focused row into view horizontally. Check `A/common/todo_board.rs` add/clear handling and the column container scroll policy.
+
+**Steps:**
+1. Do not write the input text on every render: write it only when the app changes it (the clear after Add), and suppress the `TextChanged` echo of that programmatic write (core or GTK backend: block the signal handler during programmatic sets).
+2. Make Add idempotent per submit (ignore a second submit with the same text in the same event batch).
+3. Turn off horizontal scrolling on the columns (vertical only) and ellipsize/wrap long titles so rows never exceed the column width.
+
+**Tests:** Mock: Add then immediate typing produces one task with the full title, and the input holds only the new text; GTK manual: type 5 titles quickly with Enter; click tasks with long titles; header and buttons stay visible.
+
+**Acceptance:** each submitted title becomes exactly one task with all its characters; the input is empty after Add; columns never scroll sideways.
+
+**Do not regress:** move between columns, delete, unicode titles, keyboard-only use.
+
+<a id="ex-b-1466"></a>
+### B-1466 (new): Preferences Dark theme is saved but never applied
+
+**Evidence:** choosing Dark and saving changes the stored JSON but not the window appearance (`EX/batch1.md`). Save, Revert, persistence and the font-size clamp to 32 all worked and are not part of this row.
+
+**Confirmed cause:** `A/gui_preferences.rs:428-435` only calls `self.prefs.set_theme(*theme)` on the preferences model; nothing calls `Ui::set_theme_mode` (`C/ui.rs:6082`) or `Ui::set_theme` (l.6075), at startup or on change.
+
+**Steps:**
+1. Map `Theme::{Light, Dark, System}` to `ThemeMode` and call `ui.set_theme_mode` on selection change (live preview) and on startup after loading preferences; Revert re-applies the saved value.
+2. If a backend cannot apply a theme (capability check), show "Theme applies on supported platforms" instead of silently doing nothing.
+
+**Tests:** Mock: selecting Dark records a theme-mode change on the backend; *(form)* `cargo test -p native-gui-examples --example mock_preferences`. GTK: Dark visibly darkens the window (GTK prefers-dark).
+
+**Acceptance:** the selected theme is visible, or the UI says why not.
+
+**Do not regress:** save/revert/persist, B-1420 path redaction, font-size clamp.
+
+<a id="ex-b-1467"></a>
+### B-1467 (new): Spreadsheet `$89.50` rejected as "invalid float literal"; stale highlight after Open
+
+**Evidence:** status "Monitor arm: 4 x $89.50 · invalid float literal" (`EX/b3_spreadsheet_dollar_comma_price_rejected.webp`). After opening another CSV, the Price cell of the old selection stays highlighted while the status says "No cells selected (0 cells)" (`EX/b3_spreadsheet_stale_highlight_after_open.webp`).
+
+**Cause:**
+- Price: *HYP, partly confirmed*. `A/common/spreadsheet_core.rs:590-602` `parse_price` strips `$` and `,` (harness F-40 shows the opposite risk: it strips them anywhere), but `from_csv` (l.188) uses a raw `r[2].parse::<f64>()` and surfaces Rust's `ParseFloatError` text "invalid float literal". So the CSV/load path and the edit path disagree, and the user sees a Rust error string. Confirm which path produced the screenshot.
+- Highlight: *HYP*, the grid's native selection/highlight is not cleared when the model is replaced, while the app's selection state is (status "No cells selected").
+
+**Steps:**
+1. One price parser for both paths, with an explicit grammar: optional leading `$`, digits with optional `,` thousands groups in valid positions only, optional `.` and up to 2 decimals. Reject `1,5`, `$1$2` and `-0` (F-40) with a clear message ("Price must look like 89.50 or $1,234.50").
+2. Never show raw `ParseFloatError`/`ParseIntError` text; map to the same message, including row/column on load.
+3. On Open, clear the grid selection natively (`set_data_grid_selection(None)` or the equivalent) before or after replacing the model.
+
+**Tests:** unit tests for the parser (`$89.50`, `1,234.50`, `1,5`, `$1$2`, `-0`, `89.555`); Mock: load a CSV with `$89.50` succeeds; open another CSV → no selected cells in the backend state. GTK: repeat.
+
+**Acceptance:** `$89.50` is accepted in both paths; bad input gets a readable message; no stale highlight.
+
+**Do not regress:** totals and rounding, Save CSV format, Exit/Open guard ("Save CSV before opening another sheet").
+
+<a id="ex-b-1468"></a>
+### B-1468 (new): Controls Lab window keeps growing off-screen after selecting DataGrid or Slider
+
+**Evidence:** selecting DataGrid or Slider makes the window grow wider repeatedly (event log showed resizes up to about 2203x664) until it runs off-screen. `EX/b3_controls_lab_datagrid_window_grows_offscreen.webp`, `EX/b3_controls_lab_slider_select_window_grows.webp`.
+
+**Cause:** *HYP*, a resize feedback loop. `A/gui_controls_lab.rs:510-517` handles every `WindowResized` by calling `relayout(ui, &ids, width, height)` and appending to the event log label. If `relayout` sets min sizes from the current width (or the log label/preview grows with its text), GTK grows the window, which sends another `WindowResized`, and so on. DataGrid/Slider previews may request a larger natural width that starts the loop.
+
+**Steps:**
+1. Log `WindowResized` sizes and the min sizes `relayout` sets; confirm the loop.
+2. Make `relayout` idempotent: derive child sizes from the window size minus fixed chrome, never set a min size that is >= the current window size, and ignore `WindowResized` events whose size equals the last laid-out size.
+3. Keep the event log from driving width: bound it (wrap or ellipsize, `set_label_wrap`) and cap its width.
+
+**Tests:** Mock: feed `WindowResized` 960x680 then select DataGrid and Slider; no further resize requests; the log shows at most one resize per real change. GTK manual: select every control kind; the window stays 960 px wide unless the user resizes it.
+
+**Acceptance:** selecting any control never changes the window size.
+
+**Do not regress:** the 0x0 startup resize suppression (l.507-509), user-driven resizes, the filter combinations.
+
+<a id="ex-b-1469"></a>
+### B-1469 (new): long status/error text widens the window instead of wrapping
+
+**Evidence:**
+- HTTP Inspector: after the long TLS error, the window grew from about 590 px to about 840 px wide, leaving empty grey space on the right. `EX/b4_http_window_grows_on_long_error.webp`.
+- Download Manager: the long "no TLS backend is configured" error does not wrap; the content widens and the Download button is clipped off the right edge. The https failure itself is expected without `--features tls`; only the layout is a bug. `EX/b5_download_manager_long_error_clips_download_button.webp`.
+
+**Cause:** *HYP, likely confirmed by grep*: neither app sets `Ui::set_label_wrap` (`C/ui.rs:2581`) on its status/error labels (no hit in `A/gui_download_manager.rs`, `A/common/download_manager_core.rs` or `A/common/http_inspector.rs`), so GTK's label natural width follows the text and the window grows.
+
+**Steps:**
+1. Set word wrap (or end ellipsis plus a tooltip/details pane for the full text) on every status and error label in both apps, and cap the label's width to its container.
+2. Optional: a lint/test that status labels in the showcase apps set a wrap mode.
+
+**Tests:** Mock: a 300-character error does not change the laid-out root width; GTK manual: trigger the https error in both apps; the window width stays the same and the Download/Send buttons stay visible.
+
+**Acceptance:** long messages wrap or ellipsize; no window growth, no clipped buttons.
+
+**Do not regress:** the TLS hint text itself; B-1425 Windows Download Manager layout.
+
+<a id="ex-b-1470"></a>
+### B-1470 (new): Calendar Planner action buttons covered by the list; Title/Notes prefilled with literal text
+
+**Evidence:** at the default size, the "Add or update / Delete selected / Save" row is partly covered by the appointment list. Title and Notes contain the literal text "Appointment title" / "Notes", so Add without clearing creates an appointment titled "Appointment title". `EX/calendar_buttons_overlapped_by_list.webp`, `EX/batch2.md`.
+
+**Cause:** *HYP* for the overlap: the list has a fixed height (or a min size) larger than its allotted space, and the button row is placed after it without the container reserving space. Prefill: *confirmed*, `A/gui_calendar_planner.rs:90` and `:94` create the inputs with the text "Appointment title" / "Notes", and l.481 writes "Notes" back, instead of using `set_placeholder_text`.
+
+**Steps:**
+1. Put the list in a `flex_grow` region with a min height and keep the button row's height fixed and outside it, so the list shrinks first.
+2. Create Title/Notes empty with `set_placeholder_text("Appointment title")` / `("Notes")`; Add with an empty title shows "Enter a title".
+
+**Tests:** Mock layout test: button row rect does not intersect the list rect at the default size and at the minimum size; Add with empty title is refused. GTK manual.
+
+**Acceptance:** buttons fully visible and clickable; no accidental "Appointment title" entries.
+
+**Do not regress:** ICS export/import, edit/update flow.
+
+<a id="ex-b-1471"></a>
+### B-1471 (new): Wizard disables Next with no reason; the last page has no Finish/Close
+
+**Evidence (GTK, `EX/batch2.md`):** an invalid email disables Next and the hint stays "Enter your name and email, then choose Next."; on the final page every button is disabled and there is no Finish or Close. Harness F-45 shows the same hint behaviour.
+
+**Confirmed cause:** `A/gui_wizard.rs:369-399`: the status shows `state.note()` or a fixed per-page hint, never `state.validation_for(page)` (`A/common/wizard_core.rs:217`); when `finished`, Next, Back and Cancel are all disabled (l.369-372) and no other button is offered.
+
+**Steps:**
+1. When `validation_for(page)` is `Some(reason)` and the user has edited the page, show the reason in the status (or next to the field).
+2. On `Page::Done`, relabel Next as "Close" (enabled) that closes the window, or add a Close button; on Review, label Next as "Finish".
+3. Optional (F-45, harness only): tighten the email check (`a@@b.c`, `a b@c.d`, `jane@example..com`).
+
+**Tests:** Mock: invalid email shows the reason; on Done, Close is enabled and closes the window. *(form)* `cargo test -p native-gui-examples --example mock_wizard`. GTK manual.
+
+**Acceptance:** the user always knows why Next is disabled and can leave the finished wizard.
+
+**Do not regress:** the plan/billing flow; Back after a plan change.
+
+<a id="ex-b-1472"></a>
+### B-1472 (new): SQLite Explorer `COUNT(*)` shows "No results"; text after `;` is silently ignored
+
+**Evidence:**
+- `SELECT COUNT(*) FROM orders;` → grid "No results", status "0 rows returned in 0.00ns", no error. There are 40 orders (Sample: Join returns 40). `EX/b4_sqlite_count_star_no_results.webp`.
+- `SELECT * FROM users;ELECT COUNT(*) FROM orders` ran only the first statement (24 rows) and said nothing about the rest. `EX/b4_sqlite_text_after_semicolon_ignored.webp`.
+- Harness F-23/F-42 (Mock): trailing statements changed results to "0 rows" and `COUNT(*)` status said "24 rows returned".
+
+**Cause:**
+- `COUNT(*)`: *HYP*. The engine supports it (`A/common/sqlite_explorer.rs:2003-2009` `project_columns` returns one `count(*)` row), so the loss is in the UI path: `run_query_internal` (about l.3447) / the status uses `total_matched_rows` (F-42, about l.3477-3479) and the grid refresh/paging may page over matched rows rather than result rows, leaving an empty page. The "0.00ns" timing also looks wrong.
+- Trailing text: *confirmed*. `execute_query` (l.1262) only trims trailing `;`; `check_mutation_forbidden` (about l.1224-1242) looks only at the first word; the parser stops at the first `;` without checking the rest.
+
+**Steps:**
+1. Reproduce `COUNT(*)` with the exact text through the UI path in Mock; fix paging/status to use the result row count; fix the elapsed-time display.
+2. Split on `;` outside string literals; if more than one non-empty statement remains, refuse with "Only one statement can run at a time" (or run only the first and say so in the status). Run the read-only check on every statement.
+
+**Tests:** Mock: `SELECT COUNT(*) FROM orders;` shows one row with 40 and status "1 row"; the semicolon cases refuse or warn; `'a;b'` inside a string is not split. `cargo test -p native-gui-examples --example mock_sqlite_explorer` and `--test showcase_sqlite_scene_parity` *(form)*. GTK: repeat.
+
+**Acceptance:** aggregate queries display; multi-statement input never silently drops text.
+
+**Do not regress:** B-1432/B-1427 column widths, paging, read-only enforcement, Export (temporary-path behaviour is documented and not part of this row), ER diagram.
+
+<a id="ex-b-1473"></a>
+### B-1473 (new): Photo Gallery "9 shown" but 7 tiles; last tile stretched; corrupt/empty files silent
+
+**Evidence:** folder of 9 files including `corrupt_image.png` and `zero_bytes.jpg`: status "9 photos · 9 shown · Page 1 / 1", only 7 tiles drawn, the 7th stretched across two columns and cropped; the corrupt and empty files get no tile and no error. `EX/b5_photo_gallery_9_shown_but_7_tiles_last_stretched.webp`. (The Unicode-named file displays correctly with its accents.)
+
+**Cause:** *HYP*. The status counts library entries (`A/common/photo_gallery/shell.rs:1258-1262`, `self.model.visible(ratings).len()`), while tiles are created only for images that decode; the grid layout (`A/common/photo_gallery/layout.rs` `fit_tile_grid`/`page_window`) then has fewer children than slots and the last child is stretched by flex instead of keeping the tile size.
+
+**Steps:**
+1. Give every entry a tile: undecodable or empty files get a placeholder tile ("Can't open", broken-image icon) with the reason in the inspector.
+2. Make the counts agree: "9 photos · 9 shown · 2 unreadable" (or exclude unreadable from "shown" and say so).
+3. Fix tile sizing: each tile has a fixed size (no `flex_grow` on the last tile; fill the last row with spacers if needed).
+
+**Tests:** Mock with the same 9-file fixture: 9 tiles, 2 placeholders, all tile rects equal size; status counts match. *(form)* `cargo test -p native-gui-examples --example mock_photo_gallery`. GTK manual.
+
+**Acceptance:** counts match tiles; no stretched tile; bad files are visible as bad.
+
+**Do not regress:** B-1317 responsive relayout, pagination, ratings/favourites, decompression-bomb rejection (pg116 tests).
+
+<a id="ex-b-1474"></a>
+### B-1474 (new): official TUI example runner is not interactive
+
+**Evidence (real pty, harness, 2026-11-12 09:20 PST):** `gui_calculator` built with `--features tui-backend`, run under a pty, keys `1 + 2 = Enter Tab Down q Ctrl-Q`: the only output is `NATIVE_GUI_CAPTURE_READY gui_calculator 80x24`; keys echo through the cooked tty; nothing is drawn; only SIGINT ends it. `H/evidence/tui_calculator_pty.log`, `H/evidence/tui-build.log`; harness F-02.
+
+**Confirmed cause:**
+- `A/common/platform_backend.rs:76-78` `make_backend` returns `TuiBackend::default()` (`interactive: false`, `T/lib.rs` about l.254); `set_interactive` is never called.
+- The TUI loop branches (about l.491-519 `run_until_closed_with`, l.585-614 `run_event_loop`, l.407-429 `wait_event_bounded`) only poll the in-memory queue and sleep; nothing reads stdin or renders.
+- `render_ansi` (`T/lib.rs` about l.291), `handle_terminal_key` (about l.396) and `feed_terminal_input` (about l.551) from B-1449 are not called from any example (`grep` of `apps/` finds none).
+- `handle_terminal_key` has no arms for arrows, Home or End (`_ => Ok(None)` about l.441, l.477, l.546), so lists, combos, sliders and menus would still be unreachable once wired.
+
+**Steps:**
+1. In `make_backend` (TUI branch), use `TuiBackend::new_interactive()` when stdout is a TTY and no capture/headless env var is set; keep `default()` for captures so headless contracts stay byte-identical.
+2. In the TUI loop branches: enter the alternate screen and raw mode, read stdin non-blockingly and pass bytes to `feed_terminal_input`, render with `render_ansi` after each dispatch, handle SIGWINCH via `resize`, and restore the terminal on exit and on panic (guard object).
+3. Add arrow/Home/End/PageUp/PageDown handling in `handle_terminal_key` for list, combo, slider and menu widgets.
+4. Ctrl-Q / Ctrl-C quit cleanly.
+
+**Tests:** `cargo test -p native-gui-tui`; `cargo test -p native-gui --test tui_contracts --features tui-backend` (B-1449 suites must stay green); a new pty test (for example with `expectrl` or a `script`-based harness) that runs `gui_calculator`, sends `1+2=`, sees `3` in the rendered grid and exits on Ctrl-Q.
+
+**Acceptance:** official examples run interactively in a real terminal; captures unchanged.
+
+**Do not regress:** headless TUI captures and `NATIVE_GUI_CAPTURE_READY`; B-1431 24-row fit; Web branch.
+
+**Note:** B-1449 stays done; this row is the example-runner wiring it did not cover, not a reopen.
+
 ## Book platform screenshot review r9 intake (2026-11-11)
 
 - **Merge note (2026-11-11):**
@@ -4796,6 +5362,30 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 | B-1448 | P2 | WebAssembly backend completion (native-gui-web): complete remaining unsupported widget property setters, optimize bundle size, and verify full DOM event round-trip parity across all 34 WidgetKind variants. | user request 2026-11-11 (remove in-development mentions from README); CL-040 | done | Antigravity (dispatch w177-1 wasm-completion) 2026-11-12 | Implement remaining property setters in crates/native-gui-web/src/lib.rs, expand web_dom_contracts.rs with full round-trip tests, and verify wasm32 compilation and headless browser execution. | DONE 2026-11-12 by Antigravity (dispatch w177-1 wasm-completion). In crates/native-gui-web/src/lib.rs, implemented remaining property setters (set_placeholder_text, set_value, set_range, set_step) guarded by element_or_test_guard and WidgetProperty type system; added tracking fields (placeholder_texts, values, ranges, steps) and getter accessors; cleaned up fields in remove(); fixed unused_mut warning in web_dom_contracts.rs; added test_host_full_catalog_and_property_contracts covering full 34-kind catalog and property type-safety refusals. cargo test -p native-gui-web passed (57/57); cargo check --target wasm32-unknown-unknown clean (0 warnings). |
 | B-1449 | P2 | Terminal backend completion (native-gui-tui): live terminal keyboard navigation, interactive event loop polling in terminal emulators, and full screen resizing beyond headless cell grid captures. | user request 2026-11-12 (remove in-development mentions from README); CL-041 | done | Antigravity (Wave 178) 2026-11-12 UTC | Plan (Wave 178): implement ANSI terminal rendering, escape sequence parsing, keyboard navigation (Tab/Shift-Tab focus, Enter/Space/Char dispatch), terminal resize handling, and interactive event loop polling; add unit and contract tests in native-gui-tui and native-gui. | DONE 2026-11-12 UTC. Implemented `terminal` module in `crates/native-gui-tui/src/terminal.rs` with truecolor RGB ANSI grid rendering (`render_grid_ansi`), alternate screen management (`enter_alternate_screen`/`leave_alternate_screen`), and escape sequence parser (`parse_ansi_sequence`); integrated interactive terminal mode (`new_interactive`, `set_interactive`, `is_interactive`, `render_ansi`), live keyboard navigation (`focus_next`, `focus_prev` with Tab/Shift-Tab), input event dispatch (`handle_terminal_key`, `feed_terminal_input`), and dynamic viewport resizing (`resize`) in `crates/native-gui-tui/src/lib.rs`. Preserved 100% headless contract fidelity for captures. Verified with `cargo test -p native-gui-tui` (41/41 passed) and `cargo test -p native-gui --test tui_contracts --features="tui-backend"` (10/10 passed). |
 | B-1450 | P2 | Native dialog & picker cross-platform completion: implement native ColorDialog and FontDialog platform picker integrations for Win32 and GTK4, and native Toolbar AppKit composition for Cocoa. | user request 2026-11-11 (remove in-development/pending mentions from README); B-095, B-097, B-392 | done | Antigravity (dispatch w176-4 dialog-picker-closeout) 2026-11-11 | (1) Map ColorDialog to ChooseColorW on Win32 and GtkColorChooserDialog on GTK; (2) Map FontDialog to ChooseFontW on Win32 and GtkFontChooserDialog on GTK; (3) Implement NSToolbar composition in crates/native-gui-cocoa/src/lib.rs. | DONE 2026-11-11 by Antigravity (dispatch w176-4 dialog-picker-closeout). Verified native dialog & picker cross-platform implementations: (1) Win32 ChooseColorW/ChooseFontW modal dialogs in crates/native-gui-win32/src/lib.rs; (2) GTK4 gtk::ColorDialog/gtk::FontDialog modern async dialogs in crates/native-gui-gtk/src/lib.rs; (3) Cocoa AppKit window-owned NSToolbar composition in crates/native-gui-cocoa/src/lib.rs. cargo test -p native-gui-win32 passes (113/113). |
+| B-1451 | P1 | File Manager Rename onto an existing name silently overwrites it: renaming `a.txt` to existing `b.txt` gives no prompt and replaces `b.txt` (data loss). `rename_path` has no exists check and `RealFs::rename` is `fs::rename`; `MockFs::rename` returns AlreadyExists, so Mock tests miss it. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); harness F-01; `apps/native-gui-examples/examples/common/file_manager_core.rs` l.1293-1319, l.229-232, l.636-641 | open |  | [ex plan](#ex-b-1451): refuse or confirm when the target exists (match Paste's Overwrite? flow), make `RealFs::rename` no-replace at the OS level (reuse the B-739 guarded rename), allow case-only renames, add a real-filesystem tempdir test. | NEW 2026-11-12. GTK: `a.txt` (AAAA, 4 B) renamed to existing `b.txt` (BBBBBBBB, 8 B), OK, no prompt; only `b.txt` left, 4 B, `AAAA`. Evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``b5_file_manager_rename_dialog_before_ok.webp`, `b5_file_manager_rename_overwrites_b_txt.webp`, `b5_file_manager_rename_evidence.txt`. Sandbox only. Related: B-739 (done) guarded only the Batch Renamer. |
+| B-1452 | P1 | Example Browser: pressing Enter in the search field launches the selected example with a real `cargo run` (first run builds the workspace) with no confirmation. List-row activation calls the same `launch()` and ignores the Launch button's disabled state (harness F-10). | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); harness F-10; `apps/native-gui-examples/examples/common/example_browser_app.rs` l.296, l.684-703 | open |  | [ex plan](#ex-b-1452): drop launch from search `TextSubmitted` (select first match instead), route row activation through one `can_launch()` guard shared with the Launch button, confirm before a first-run build. | NEW 2026-11-12. GTK: search `photo`, Enter: status "Launching Photo Gallery — the first run builds it with cargo… 1 running"; the cargo child was killed by hand. Evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``b5_example_browser_enter_in_search_launches_cargo_build.webp`; harness `/workspace/example-exercise-notes/evidence/example_browser_stray_launch.txt`. |
+| B-1453 | P1 | Hand-rolled example loops (`platform_backend::wait_event_bounded`, raw `ui.poll_event()`) skip `Ui::pre_dispatch`, so `ui.widget(id).text` stays stale and layout roots are not recomputed on resize. GTK symptoms: HTTP Inspector Send ignores the edited URL and sends the startup URL; Job Runner Add Job says "Enter a job name" with the name filled. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `crates/native-gui-core/src/ui.rs` l.6414, l.6450, l.6815-6905; `apps/native-gui-examples/examples/common/platform_backend.rs` l.401-470; `common/http_inspector.rs` l.2072-2075; `common/showcase_data_apps.rs` l.874-884 | open |  | [ex plan](#ex-b-1453): run the `pre_dispatch` bookkeeping for events returned by `Ui::wait_event`/`poll_event` (or a public `observe_event` called by the example loops), add a core test, keep app-state text in HTTP Inspector and Job Runner, audit spec-text reads; then re-run the blocked HTTP and Job Runner checks on GTK. | NEW 2026-11-12. GTK, 2 fresh launches: URL field `http://127.0.0.1:18080/ok/get`, Send/Enter → "HTTPS/TLS is not enabled" for the startup `https://api.acme.cloud/...`; local server logged 0 requests. Job Runner `nap`/`sleep`/`10` → "Enter a job name". Evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``b4_http_send_ignores_edited_url.webp`, `b5_job_runner_add_job_says_enter_name_when_filled.webp`. Blocked on GTK: HTTP GET/POST, headers, redirects (F-08/F-09 unverified), Cancel, HEAD; Job Runner sleep job, Stop/Cancel. |
+| B-1454 | P2 | Job Runner seeded "cargo …" jobs are simulated but shown as real: Run All in an empty folder (no `Cargo.toml`) marks all 6 jobs PASS in 0.0–0.1 s with fabricated logs, and Save log writes them to disk. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); harness F-18; `apps/native-gui-examples/examples/common/showcase_data_apps.rs` l.854-857; `common/job_runner.rs` l.1167 | open |  | [ex plan](#ex-b-1454): label seeded jobs and their logs as simulated (recommended), or run them for real behind an explicit choice; fix the module doc; keep showcase tours deterministic. | NEW 2026-11-12. GTK, cwd an empty scratch folder: all 6 PASS in 0.0–0.1 s (for example clippy "Finished … clippy passed with 1 warning"). Evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``b5_job_runner_fake_cargo_pass_in_empty_dir.webp`. No real cargo ran. Unrelated to B-1440 (glyphs, done). |
+| B-1455 | P1 | Log Viewer exits (code 1) when a loaded log line contains a NUL byte: `set_text` on the row is rejected (`text cannot contain an embedded NUL`) and the `?` ends the app. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); harness F-07; `apps/native-gui-examples/examples/common/log_viewer/shell.rs` l.208; `common/log_viewer/mod.rs` l.236, l.638; `crates/native-gui-core/src/ui.rs` l.7152 | open |  | [ex plan](#ex-b-1455): replace NUL/C0 controls with visible symbols at ingestion, make per-row `set_text` failures non-fatal, optionally detect binary files; keep core NUL rejection (B-1160). | NEW 2026-11-12. GTK: 3-line log with `\x00` in the middle line; the window disappears; stderr `Error: Backend("text cannot contain an embedded NUL")`, exit 1. Evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``log_viewer_nul_file_loaded_before_crash.webp`, `log_viewer_nul_file_app_exited.webp`. |
+| B-1456 | P1 | Batch Renamer inserts numbering and suffix after the file extension in Preview and Apply (`DSC_1040.JPG` → `2026_field_DSC_1040.JPG002_v2`), so applied renames break file types. `Rules::destination` formats over the whole name. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); harness F-11; `apps/native-gui-examples/examples/common/batch_renamer/mod.rs` l.54-82 | open |  | [ex plan](#ex-b-1456): split stem and extension (dotfiles, no extension, `.tar.gz`), build `prefix+stem+number+suffix+ext`, warn in preview if an extension would change, unit tests; keep B-739 guarded apply. | NEW 2026-11-12. GTK Preview: `DSC_4821_RAW.cr2` → `2026_field_DSC_4821.cr2001`. Apply on a scratch copy: `DSC_1040.JPG` → `2026_field_DSC_1040.JPG002_v2`. Only a sandbox was renamed. Evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``b3_batch_renamer_number_after_extension_sample.webp`, `b3_batch_renamer_apply_destroys_extensions.webp`. |
+| B-1457 | P1 | Editors discard unsaved work with no prompt: Markdown Editor New and Open, CSV Editor Open (file chooser), Drawing Board New. Each app already guards other paths (Exit, close, drop), not these. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); harness F-03, F-04, F-05; `common/markdown_editor.rs` l.921-930, l.2206, l.2352; `common/csv_editor/shell.rs` l.414, l.1274-1302; `gui_drawing_board.rs` l.1536-1541 | open |  | [ex plan](#ex-b-1457): route New/Open (and Markdown drop) through each app's existing dirty guard with Save/Discard/Cancel; Mock tests per app. | NEW 2026-11-12. GTK: Markdown typed text then Ctrl+N (and Open) → cleared silently; CSV edited cell then Open → edits lost; Drawing Board strokes then New → cleared. Evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``md_editor_before_new_edited.webp`, `md_editor_new_discards_edits_no_prompt.webp`, `csv_editor_modified_before_open.webp`, `csv_editor_open_discards_edits_no_prompt.webp`, `drawing_board_modified_before_new.webp`, `drawing_board_new_discards_without_prompt.webp`. |
+| B-1458 | P2 | Markdown Editor Save on a new document silently writes `Untitled.md` in the process working directory (no Save As prompt), and the "• edited" marker can stay after Save. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `apps/native-gui-examples/examples/common/markdown_editor.rs` l.958-962, l.2213 | open |  | [ex plan](#ex-b-1458): Save on a path-less doc opens the Save As chooser; reset the dirty baseline and refresh chrome after every successful save. | NEW 2026-11-12. GTK: Save wrote `Untitled.md` in the scratch cwd with no dialog; status still "• edited". Evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``md_editor_still_edited_after_save.webp`, `batch2.md`. |
+| B-1459 | P2 | CSV Editor: the Undo button stays disabled after a committed cell edit (status says the record was updated); a header-only file reports "Indexed 1 records". | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); related harness F-33; `apps/native-gui-examples/examples/common/csv_editor/shell.rs` | open |  | [ex plan](#ex-b-1459): push an undo entry for every committed cell edit and refresh Undo/Redo state; header-only file reports 0 records. B-1444 preview behaviour unchanged. | NEW 2026-11-12. GTK: Undo disabled after an edit; `header_only.csv` → "Indexed 1 records". Evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``csv_editor_undo_button_disabled_after_edit.webp`, `batch2.md`. Not a reopen of B-1444 (16-row macOS preview, closed as intended). |
+| B-1460 | P2 | GTK secondary windows: Text Editor Find & Replace and Drawing Board Resize open as empty windows; File Manager's sidebar and list collapse to a thin strip after its rename/new-folder/delete dialogs; WYSIWYG left panels collapse after Save. HYP: one layout/show defect for a second top-level Window. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `gui_text_editor.rs` l.241-273; `gui_drawing_board.rs` l.141-160, l.985-1003; `common/file_manager_ops.rs` l.440-500, l.658-661; `crates/native-gui-core/src/ui.rs` l.6816-6825, l.7058 | open |  | [ex plan](#ex-b-1460): log `WindowResized` ids/sizes around dialog show/hide on GTK; lay out secondary windows when shown and keep resize events on the right window; Mock test that the main root keeps its layout; confirm or split WYSIWYG. | NEW 2026-11-12. GTK evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``text_editor_find_replace_dialog_empty.webp`, `drawing_board_resize_dialog_empty.webp`, `b5_file_manager_content_shrinks_after_each_dialog.webp`, `b3_wysiwyg_left_panels_collapse_after_save.webp`. Cause not confirmed; WYSIWYG grouping is provisional. |
+| B-1461 | P2 | Text Editor: Ctrl+S does nothing (Save has no accelerator); File → Save on a new document only says "No file to save to — use Save As"; toolbar Undo/Redo stay greyed while Edit → Undo is enabled. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `apps/native-gui-examples/examples/gui_text_editor.rs` l.601, l.662, l.1191-1213, l.1225-1238 | open |  | [ex plan](#ex-b-1461): add Ctrl+N/O/S/Shift+S/F accelerators, Save on untitled opens Save As, find why GTK toolbar enabled state does not follow `update_tool`; tests. | NEW 2026-11-12. GTK observation (no screenshot), `/workspace/example-exercise-notes/gtk-findings/batch1.md`. Save As works. Exit/close discard (harness F-06) not exercised on GTK. |
+| B-1462 | P2 | Drawing Board: dragging on the canvas scrolls the whole window so the toolbar goes off the top, and scrolling back up does not restore it. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `apps/native-gui-examples/examples/gui_drawing_board.rs` l.681-696 | open |  | [ex plan](#ex-b-1462): find the scrolling ancestor, keep toolbar/status outside any scroller, stop canvas drags from scrolling the parent. | NEW 2026-11-12. GTK evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``drawing_board_drag_scrolls_window_hides_toolbar.webp`, `drawing_board_toolbar_not_restored_after_scroll_up.webp`. |
+| B-1463 | P2 | Calculator stores "Error" as expression text: after ÷0 shows "Error", Undo shows "Erro" and a digit gives "Erro8". | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); harness F-22; `apps/native-gui-examples/examples/common/calculator_core.rs` l.140-145, l.198-221 | open |  | [ex plan](#ex-b-1463): keep the error as state, not text; define digit/operator/Undo/C behaviour after an error; unit tests. | NEW 2026-11-12. GTK: `5 ÷ 0 =`, Undo → "Erro", `8` → "Erro8". Evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``calculator_undo_after_error_erro.webp`, `calculator_digit_appended_to_erro.webp`. |
+| B-1464 | P3 | `first_app`: the Quit button overlaps the "Hello, native world!" label on GTK because both are attached directly to the Window with no container. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `apps/native-gui-examples/examples/first_app.rs` l.31-36 | open |  | [ex plan](#ex-b-1464): wrap label and button in a vertical Container; update any book/README copy of the snippet. | NEW 2026-11-12. GTK evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``first_app_quit_button_overlaps_label.webp`. |
+| B-1465 | P2 | Todo Board: fast typing right after Add splits one title into several tasks and drops characters; the input often does not clear after Add, so titles concatenate; clicking a task scrolls the column sideways and hides its header and buttons. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `apps/native-gui-examples/examples/common/todo_board.rs` l.382, l.635-648, l.735, l.842 | open |  | [ex plan](#ex-b-1465): stop re-writing the input from `self.draft` on every render, suppress echo of programmatic sets, make Add idempotent per submit, vertical-only column scrolling with ellipsized titles. | NEW 2026-11-12. GTK evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``todo_fast_typing_after_add_splits_title.webp`, `todo_field_not_cleared_text_concatenated.webp`, `todo_column_scrolls_horizontally_hiding_header.webp`. Cause HYP. |
+| B-1466 | P3 | Preferences: choosing the Dark theme is saved but never applied; the window does not change. Nothing calls `Ui::set_theme_mode`. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `apps/native-gui-examples/examples/gui_preferences.rs` l.428-435; `crates/native-gui-core/src/ui.rs` l.6075-6082 | open |  | [ex plan](#ex-b-1466): apply the theme with `set_theme_mode` on change and at startup, or say it is unsupported on the backend. | NEW 2026-11-12. GTK, `batch1.md`. Save, Revert, persistence and the font-size clamp to 32 worked and are not bugs. |
+| B-1467 | P2 | Spreadsheet: a price typed as `$89.50` is rejected with Rust's raw "invalid float literal"; after opening another CSV a cell highlight stays while the status says "No cells selected". | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); related harness F-40; `apps/native-gui-examples/examples/common/spreadsheet_core.rs` l.188, l.590-602 | open |  | [ex plan](#ex-b-1467): one strict price parser for load and edit with a readable error, never show raw parse errors, clear native grid selection on Open. | NEW 2026-11-12. GTK evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``b3_spreadsheet_dollar_comma_price_rejected.webp` (status "Monitor arm: 4 x $89.50 · invalid float literal"), `b3_spreadsheet_stale_highlight_after_open.webp`. Double-click edit not proven; not filed. |
+| B-1468 | P2 | Controls Lab: selecting DataGrid or Slider makes the window keep growing horizontally (resizes up to about 2203x664) until it runs off-screen. HYP: `WindowResized` → `relayout` feedback loop. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `apps/native-gui-examples/examples/gui_controls_lab.rs` l.507-517 | open |  | [ex plan](#ex-b-1468): confirm the loop, make `relayout` idempotent and never set min sizes >= the window size, bound the event-log label width. | NEW 2026-11-12. GTK evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``b3_controls_lab_datagrid_window_grows_offscreen.webp`, `b3_controls_lab_slider_select_window_grows.webp`. |
+| B-1469 | P3 | Long status/error text widens the window instead of wrapping: HTTP Inspector grows from about 590 to 840 px after the TLS error, leaving empty space; Download Manager's "no TLS backend is configured" error clips the Download button. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `apps/native-gui-examples/examples/common/http_inspector.rs`; `gui_download_manager.rs`; `crates/native-gui-core/src/ui.rs` l.2581 (`set_label_wrap`) | open |  | [ex plan](#ex-b-1469): wrap or ellipsize status/error labels and cap their width in both apps. | NEW 2026-11-12. GTK evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``b4_http_window_grows_on_long_error.webp`, `b5_download_manager_long_error_clips_download_button.webp`. The https failure without `--features tls` is expected; only the layout is filed. |
+| B-1470 | P3 | Calendar Planner: the Add or update / Delete selected / Save row is partly covered by the appointment list at the default size; Title/Notes are prefilled with literal text, so Add can create "Appointment title". | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `apps/native-gui-examples/examples/gui_calendar_planner.rs` l.90, l.94, l.481 | open |  | [ex plan](#ex-b-1470): let the list shrink in a flex region with the button row outside it; empty inputs with placeholders; refuse an empty title. | NEW 2026-11-12. GTK evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``calendar_buttons_overlapped_by_list.webp`, `batch2.md`. |
+| B-1471 | P3 | Wizard: an invalid email disables Next with no reason shown; on the last page Next, Back and Cancel are all disabled and there is no Finish or Close. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); related harness F-45; `apps/native-gui-examples/examples/gui_wizard.rs` l.369-399; `common/wizard_core.rs` l.217 | open |  | [ex plan](#ex-b-1471): show `validation_for` reasons; label Finish on Review and offer Close on Done. | NEW 2026-11-12. GTK observation, `/workspace/example-exercise-notes/gtk-findings/batch2.md`. "Free" after picking Pro was not reproduced and is not filed. |
+| B-1472 | P2 | SQLite Explorer: `SELECT COUNT(*) FROM orders;` shows "No results" / 0 rows with no error (40 expected); text after `;` is silently ignored (`SELECT * FROM users;ELECT …` runs only the first statement). | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); related harness F-23, F-42; `apps/native-gui-examples/examples/common/sqlite_explorer.rs` l.1224-1262, l.2003-2009, l.3447-3479 | open |  | [ex plan](#ex-b-1472): find where the UI path loses the one-row COUNT result (paging/status on matched rows), refuse or warn on multiple statements and check each for read-only. | NEW 2026-11-12. GTK evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``b4_sqlite_count_star_no_results.webp`, `b4_sqlite_text_after_semicolon_ignored.webp`. Export to a temporary path is documented (`docs/example-suite-polish.md`) and not filed. |
+| B-1473 | P2 | Photo Gallery: status "9 photos · 9 shown" but only 7 tiles are drawn and the last is stretched and cropped; `corrupt_image.png` and `zero_bytes.jpg` get no tile and no error. | GTK example exercise 2026-11-12 (interactive GTK4 on the Linux review box, release build of `764e8bac`); `apps/native-gui-examples/examples/common/photo_gallery/shell.rs` l.1258-1262; `common/photo_gallery/layout.rs` | open |  | [ex plan](#ex-b-1473): placeholder tiles for unreadable files, matching counts, fixed tile size (no stretched last tile). | NEW 2026-11-12. GTK evidence: local evidence `/workspace/example-exercise-notes/gtk-findings/``b5_photo_gallery_9_shown_but_7_tiles_last_stretched.webp`. The Unicode file name displays with its accents; not filed. |
+| B-1474 | P1 | Official TUI example runner is not interactive: examples use `TuiBackend::default()` (non-interactive), the TUI loops only poll the in-memory queue, and B-1449's `render_ansi`/`handle_terminal_key`/`feed_terminal_input` are never called; arrows/Home/End are unhandled. | GTK example exercise 2026-11-12 (real-pty TUI run, harness F-02); `apps/native-gui-examples/examples/common/platform_backend.rs` l.76-78, l.401-614; `crates/native-gui-tui/src/lib.rs` | open |  | [ex plan](#ex-b-1474): use `new_interactive` on a TTY outside captures, read stdin into `feed_terminal_input`, render with `render_ansi`, handle resize and restore the terminal; add arrow keys; pty test. Keep headless captures byte-identical. | NEW 2026-11-12. Real pty, `gui_calculator` built with `--features tui-backend`: only `NATIVE_GUI_CAPTURE_READY gui_calculator 80x24`; keys echo; nothing drawn; only SIGINT exits. Evidence `/workspace/example-exercise-notes/evidence/tui_calculator_pty.log`. B-1449 stays done; this is the example wiring it did not cover. |
 
 ## Concurrent workstream dispatch (2026-11-07, Wave 138) — Multi-Platform Defect Resolution & Host Quiescence Closeout
 
