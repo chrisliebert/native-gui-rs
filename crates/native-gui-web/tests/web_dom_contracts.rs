@@ -1461,7 +1461,7 @@ fn test_wasm_browser_dom_multi_select() {
     let mut backend = WebBackend::new();
 
     let win_id = WidgetId(900);
-    let mut win_spec = WidgetSpec::new(win_id, WidgetKind::Window);
+    let win_spec = WidgetSpec::new(win_id, WidgetKind::Window);
     assert!(backend.create_widget(&win_spec).is_ok());
 
     let multi_id = WidgetId(901);
@@ -1716,4 +1716,159 @@ fn test_host_multi_select_contracts() {
     // Removal cleanup
     assert!(backend.remove(multi_id).is_ok());
     assert_eq!(backend.multi_selected_indices(multi_id), None);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn test_host_full_catalog_and_property_contracts() {
+    let mut backend = WebBackend::new();
+
+    // 1. Slider: range and value contracts
+    let slider_id = WidgetId(910);
+    backend.register_test_widget(slider_id, WidgetKind::Slider);
+    assert!(backend.set_range(slider_id, 0, 100).is_ok());
+    assert_eq!(backend.widget_range(slider_id), Some((0, 100)));
+    assert!(backend.set_value(slider_id, 42).is_ok());
+    assert_eq!(backend.widget_value(slider_id), Some(42));
+
+    // 2. SpinBox: range, step, and value contracts
+    let spin_id = WidgetId(911);
+    backend.register_test_widget(spin_id, WidgetKind::SpinBox);
+    assert!(backend.set_range(spin_id, 1, 50).is_ok());
+    assert_eq!(backend.widget_range(spin_id), Some((1, 50)));
+    assert!(backend.set_step(spin_id, 5).is_ok());
+    assert_eq!(backend.widget_step(spin_id), Some(5));
+    assert!(backend.set_value(spin_id, 15).is_ok());
+    assert_eq!(backend.widget_value(spin_id), Some(15));
+
+    // 3. Separator
+    let sep_id = WidgetId(912);
+    backend.register_test_widget(sep_id, WidgetKind::Separator);
+    assert!(backend.remove(sep_id).is_ok());
+
+    // 4. LinkLabel: link URL contract
+    let link_id = WidgetId(913);
+    backend.register_test_widget(link_id, WidgetKind::LinkLabel);
+    assert!(backend.set_link_url(link_id, "https://nativegui.dev").is_ok());
+    assert_eq!(backend.link_url(link_id), Some("https://nativegui.dev"));
+
+    // 5. ListView: list items and selection contract
+    let list_id = WidgetId(914);
+    backend.register_test_widget(list_id, WidgetKind::ListView);
+    assert!(backend
+        .set_list_items(list_id, &["Item 1".to_string(), "Item 2".to_string()])
+        .is_ok());
+    assert_eq!(
+        backend.list_items(list_id),
+        Some(&["Item 1".to_string(), "Item 2".to_string()][..])
+    );
+    assert!(backend.set_selected_index(list_id, 1).is_ok());
+    assert_eq!(backend.selected_index(list_id), Some(1));
+
+    // 6. TextArea and TextInput: text and placeholder contracts
+    let area_id = WidgetId(915);
+    backend.register_test_widget(area_id, WidgetKind::TextArea);
+    assert!(backend.set_text(area_id, "Multi\nLine\nText").is_ok());
+    assert_eq!(backend.widget_text(area_id), Some("Multi\nLine\nText"));
+    assert_eq!(
+        backend.set_placeholder_text(area_id, "Enter description..."),
+        Err(GuiError::UnsupportedWidget("set_placeholder_text"))
+    );
+
+    let input_id = WidgetId(925);
+    backend.register_test_widget(input_id, WidgetKind::TextInput);
+    assert!(backend.set_placeholder_text(input_id, "Search...").is_ok());
+    assert_eq!(backend.placeholder_text(input_id), Some("Search..."));
+
+    // 7. ProgressBar: progress value contract (and verify range is rejected)
+    let prog_id = WidgetId(916);
+    backend.register_test_widget(prog_id, WidgetKind::ProgressBar);
+    assert_eq!(
+        backend.set_range(prog_id, 0, 100),
+        Err(GuiError::UnsupportedWidget("set_range"))
+    );
+    assert!(backend.set_value(prog_id, 80).is_ok());
+    assert_eq!(backend.widget_value(prog_id), Some(80));
+
+    // 8. DataList: items and selection contract
+    let dlist_id = WidgetId(917);
+    backend.register_test_widget(dlist_id, WidgetKind::DataList);
+    assert!(backend
+        .set_data_list_items(dlist_id, &["Row A".to_string(), "Row B".to_string()])
+        .is_ok());
+    assert_eq!(
+        backend.list_items(dlist_id),
+        Some(&["Row A".to_string(), "Row B".to_string()][..])
+    );
+    assert!(backend.set_selected_index(dlist_id, 0).is_ok());
+    assert_eq!(backend.selected_index(dlist_id), Some(0));
+
+    // 9. ColorDialog: color dialog data contract
+    let color_id = WidgetId(918);
+    backend.register_test_widget(color_id, WidgetKind::ColorDialog);
+    let color_data = native_gui_core::pickers::ColorDialogData::new(
+        native_gui_core::pickers::Rgba::rgb(30, 60, 90),
+    );
+    assert!(backend.set_color_dialog_data(color_id, &color_data).is_ok());
+    assert_eq!(backend.color_dialog_data(color_id), Some(&color_data));
+
+    // 10. Toolbar: creation and removal
+    let tb_id = WidgetId(919);
+    backend.register_test_widget(tb_id, WidgetKind::Toolbar);
+    assert!(backend.remove(tb_id).is_ok());
+
+    // 11. RichText: rich text text content and removal
+    let rt_id = WidgetId(920);
+    backend.register_test_widget(rt_id, WidgetKind::RichText);
+    assert!(backend.set_text(rt_id, "Formatted text paragraph").is_ok());
+    assert_eq!(backend.widget_text(rt_id), Some("Formatted text paragraph"));
+    assert!(backend.remove(rt_id).is_ok());
+
+    // 12. Full catalog verification: ensure all 34 WidgetKind variants register
+    let all_kinds = [
+        WidgetKind::Window,
+        WidgetKind::Container,
+        WidgetKind::Label,
+        WidgetKind::Button,
+        WidgetKind::RadioButton,
+        WidgetKind::Slider,
+        WidgetKind::SpinBox,
+        WidgetKind::Separator,
+        WidgetKind::GroupBox,
+        WidgetKind::Tabs,
+        #[cfg(feature = "widgets-media")]
+        WidgetKind::Image,
+        WidgetKind::DatePicker,
+        WidgetKind::LinkLabel,
+        WidgetKind::ListView,
+        WidgetKind::TreeView,
+        WidgetKind::SplitPane,
+        WidgetKind::FileChooserDialog,
+        WidgetKind::AlertDialog,
+        WidgetKind::TextInput,
+        WidgetKind::TextArea,
+        #[cfg(feature = "widgets-canvas")]
+        WidgetKind::VulkanCanvas,
+        #[cfg(feature = "widgets-canvas")]
+        WidgetKind::MetalCanvas,
+        WidgetKind::Checkbox,
+        WidgetKind::ComboBox,
+        WidgetKind::ProgressBar,
+        WidgetKind::DataList,
+        WidgetKind::DataGrid,
+        #[cfg(feature = "widgets-canvas")]
+        WidgetKind::Canvas,
+        WidgetKind::ColorDialog,
+        WidgetKind::FontDialog,
+        WidgetKind::Toolbar,
+        WidgetKind::Calendar,
+        WidgetKind::RichText,
+        WidgetKind::MultiSelect,
+    ];
+
+    for (i, &kind) in all_kinds.iter().enumerate() {
+        let test_id = WidgetId(1000 + i as u64);
+        backend.register_test_widget(test_id, kind);
+        assert!(backend.remove(test_id).is_ok());
+    }
 }
