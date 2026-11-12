@@ -15,7 +15,7 @@ mod platform_backend;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-use native_gui::{Color, Ui, WidgetKind};
+use native_gui::{Color, ContainerDirection, Ui, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -35,6 +35,8 @@ fn main() {
     let container = ui
         .create(WidgetKind::Container, None)
         .expect("container should be created");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("container direction");
     let label = ui
         .create(WidgetKind::Label, Some("Label"))
         .expect("label should be created");

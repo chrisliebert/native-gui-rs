@@ -1683,9 +1683,16 @@ impl<B: Backend> Ui<B> {
         } else {
             self.backend.create_widget(&spec)?;
         }
+        let container_direction = spec.container_direction;
         self.widgets.insert(id, spec);
 
         let mut owned_style = crate::layout::Style::default();
+        if let Some(direction) = container_direction {
+            owned_style.flex_direction = match direction {
+                ContainerDirection::Horizontal => crate::layout::FlexDirection::Row,
+                ContainerDirection::Vertical => crate::layout::FlexDirection::Column,
+            };
+        }
         // SplitPane panes fill the pane on the cross axis like a Container's
         // children (dogfooding: a padded Container in a SplitPane kept
         // its padding-only height instead of stretching).
