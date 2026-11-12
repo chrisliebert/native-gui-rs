@@ -278,6 +278,65 @@ fn main() {
         "preview button is styled with crisp 160x34 bounds inside GroupBox",
     );
 
+    // 13. Menu bar lifecycle, keyboard shortcuts, and menu event dispatch.
+    let menu_bar = ui.create_menu().expect("create menu bar");
+    let file_menu = ui.add_submenu(menu_bar, "File").expect("add File submenu");
+    let item_reset = ui
+        .add_menu_item_with_shortcut(file_menu, "Reset Preview", Some("Ctrl+R"))
+        .expect("add Reset Preview menu item");
+    let item_clear_log = ui
+        .add_menu_item_with_shortcut(file_menu, "Clear Event Log", Some("Ctrl+L"))
+        .expect("add Clear Event Log menu item");
+    let cat_menu = ui
+        .add_submenu(menu_bar, "Categories")
+        .expect("add Categories submenu");
+    let _item_cat_all = ui
+        .add_menu_item(cat_menu, "All Categories")
+        .expect("add All Categories item");
+    for category in Category::ALL {
+        let _ = ui
+            .add_menu_item(cat_menu, category.label())
+            .expect("add category menu item");
+    }
+    let help_menu = ui.add_submenu(menu_bar, "Help").expect("add Help submenu");
+    let _item_about = ui
+        .add_menu_item(help_menu, "About Controls Lab")
+        .expect("add About item");
+
+    ui.attach_menu_to_window(window, menu_bar)
+        .expect("attach menu bar to window");
+
+    harness.check(
+        ui.backend().menus.contains_key(&menu_bar),
+        "menu bar is recorded by mock backend",
+    );
+    harness.check(
+        ui.backend().menu_shortcuts.get(&item_reset) == Some(&"Ctrl+R".to_owned()),
+        "Reset Preview menu shortcut is Ctrl+R",
+    );
+    harness.check(
+        ui.backend().menu_shortcuts.get(&item_clear_log) == Some(&"Ctrl+L".to_owned()),
+        "Clear Event Log menu shortcut is Ctrl+L",
+    );
+
+    // Dispatch menu item selection event through mock backend.
+    ui.backend_mut().push_event(UiEvent::MenuItemSelected {
+        menu_id: file_menu,
+        item_id: item_reset,
+    });
+    let menu_ev = ui
+        .poll_event()
+        .expect("poll should succeed")
+        .expect("menu event should be queued");
+    harness.check(
+        lab.record_event(&menu_ev),
+        "menu selection events are logged",
+    );
+    harness.check(
+        lab.log().iter().any(|entry| entry.contains("menu") && entry.contains(&format!("item={}", item_reset.0))),
+        "event log records menu item activation",
+    );
+
     if harness.failures == 0 {
         println!(
             "mock_controls_lab PASS — {} scenarios, {}",

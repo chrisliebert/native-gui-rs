@@ -30,10 +30,21 @@ mod platform_backend;
 
 use controls_lab::{Category, LabState, CATALOG};
 use native_gui::app::{App, AppFlow};
-use native_gui::{Backend, GuiResult, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::{Backend, GuiResult, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind};
+
+/// Menu item ids created by [`build_menu`].
+#[derive(Clone)]
+struct MenuIds {
+    file_reset: MenuItemId,
+    file_clear_log: MenuItemId,
+    file_exit: MenuItemId,
+    category_all: MenuItemId,
+    category_items: Vec<(MenuItemId, Category)>,
+    help_about: MenuItemId,
+}
 
 /// Widget ids created by [`build_widgets`].
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Ids {
     window: WidgetId,
     search: WidgetId,
@@ -48,6 +59,42 @@ struct Ids {
     reset_button: WidgetId,
     status: WidgetId,
     log_label: WidgetId,
+    menus: MenuIds,
+}
+
+/// Builds the menu bar attached to the main window.
+fn build_menu<B: Backend>(ui: &mut Ui<B>, window: WidgetId) -> GuiResult<MenuIds> {
+    let menu_bar = ui.create_menu()?;
+
+    // File menu: Reset Preview, Clear Event Log, Exit
+    let file = ui.add_submenu(menu_bar, "File")?;
+    let file_reset = ui.add_menu_item_with_shortcut(file, "Reset Preview", Some("Ctrl+R"))?;
+    let file_clear_log = ui.add_menu_item_with_shortcut(file, "Clear Event Log", Some("Ctrl+L"))?;
+    let file_exit = ui.add_menu_item_with_shortcut(file, "Exit", Some("Ctrl+Q"))?;
+
+    // Categories menu: All Categories, followed by each individual category
+    let cat_menu = ui.add_submenu(menu_bar, "Categories")?;
+    let category_all = ui.add_menu_item(cat_menu, "All Categories")?;
+    let mut category_items = Vec::new();
+    for category in Category::ALL {
+        let item = ui.add_menu_item(cat_menu, category.label())?;
+        category_items.push((item, category));
+    }
+
+    // Help menu: About Controls Lab
+    let help = ui.add_submenu(menu_bar, "Help")?;
+    let help_about = ui.add_menu_item(help, "About Controls Lab")?;
+
+    ui.attach_menu_to_window(window, menu_bar)?;
+
+    Ok(MenuIds {
+        file_reset,
+        file_clear_log,
+        file_exit,
+        category_all,
+        category_items,
+        help_about,
+    })
 }
 
 /// App state driven by [`app::run`].
@@ -66,6 +113,15 @@ impl ControlsLabApp {
             preview: None,
             settled: false,
         }
+    }
+
+    fn reset_preview<B: Backend>(&mut self, ui: &mut Ui<B>, ids: &Ids) {
+        self.lab.reset();
+        let _ = ui.set_text(ids.text_input, self.lab.text());
+        let _ = ui.set_value(ids.value_slider, self.lab.value());
+        let _ = ui.set_checked(ids.enabled_toggle, self.lab.enabled());
+        let _ = ui.set_checked(ids.hidden_toggle, !self.lab.visible());
+        rebuild_preview(ui, ids.preview_container, &mut self.preview, &self.lab);
     }
 }
 
@@ -238,6 +294,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.set_size(log_label, 920, 103).expect("size log label");
     ui.set_min_size(log_label, 860, 80).expect("min size log label");
 
+    let menus = build_menu(ui, window)?;
+
     Ok(Ids {
         window,
         search,
@@ -252,10 +310,11 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         reset_button,
         status,
         log_label,
+        menus,
     })
 }
 
-fn relayout<B: Backend>(ui: &mut Ui<B>, ids: Ids, width: i32, height: i32) {
+fn relayout<B: Backend>(ui: &mut Ui<B>, ids: &Ids, width: i32, height: i32) {
     let content_width = (width - 40).max(620);
     let left_width = 210;
     let inspector_width = 220;
@@ -318,9 +377,10 @@ impl<B: Backend> App<B> for ControlsLabApp {
         }
         rebuild_preview(ui, ids.preview_container, &mut self.preview, &self.lab);
         let _ = ui.set_text(ids.status, &self.lab.status_line());
-        relayout(ui, ids, 960, 680);
+        relayout(ui, &ids, 960, 680);
+        let window = ids.window;
         self.ids = Some(ids);
-        Ok(ids.window)
+        Ok(window)
     }
 
     /// One event-loop step; `app::run` hands over `&mut Ui`, so lists and
@@ -329,9 +389,47 @@ impl<B: Backend> App<B> for ControlsLabApp {
         if matches!(event, UiEvent::WindowClosed { .. }) {
             return Ok(AppFlow::Exit);
         }
-        let ids = self.ids.expect("build() runs first");
+        let ids = self.ids.clone().expect("build() runs first");
 
         match event {
+            UiEvent::MenuItemSelected { item_id, .. } => {
+                if item_id == ids.menus.file_reset {
+                    self.reset_preview(ui, &ids);
+                    log_event(ui, ids.log_label, &mut self.lab, &event);
+                } else if item_id == ids.menus.file_clear_log {
+                    self.lab.clear_log();
+                    let _ = ui.set_data_list_items(
+                        ids.log_label,
+                        &["Events: (none yet)".to_owned()],
+                    );
+                    log_event(ui, ids.log_label, &mut self.lab, &event);
+                } else if item_id == ids.menus.file_exit {
+                    return Ok(AppFlow::Exit);
+                } else if item_id == ids.menus.category_all {
+                    self.lab.set_category(None);
+                    let _ = ui.set_selected_index(ids.categories, 0);
+                    refresh_entries(ui, ids.entries, &self.lab);
+                    log_event(ui, ids.log_label, &mut self.lab, &event);
+                } else if let Some((_, cat)) = ids
+                    .menus
+                    .category_items
+                    .iter()
+                    .find(|(id, _)| *id == item_id)
+                    .copied()
+                {
+                    self.lab.set_category(Some(cat));
+                    if let Some(pos) = Category::ALL.iter().position(|c| *c == cat) {
+                        let _ = ui.set_selected_index(ids.categories, pos + 1);
+                    }
+                    refresh_entries(ui, ids.entries, &self.lab);
+                    log_event(ui, ids.log_label, &mut self.lab, &event);
+                } else if item_id == ids.menus.help_about {
+                    let about_text =
+                        "Controls Lab — native GUI widget catalog and live inspector";
+                    let _ = ui.set_text(ids.status, about_text);
+                    log_event(ui, ids.log_label, &mut self.lab, &event);
+                }
+            }
             UiEvent::SelectionChanged {
                 widget_id,
                 index: Some(index),
@@ -403,23 +501,14 @@ impl<B: Backend> App<B> for ControlsLabApp {
                 log_event(ui, ids.log_label, &mut self.lab, &event);
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.reset_button => {
-                self.lab.reset();
-                ui.set_text(ids.text_input, self.lab.text())
-                    .expect("text reset should succeed");
-                ui.set_value(ids.value_slider, self.lab.value())
-                    .expect("slider reset should succeed");
-                ui.set_checked(ids.enabled_toggle, self.lab.enabled())
-                    .expect("enabled reset should succeed");
-                ui.set_checked(ids.hidden_toggle, !self.lab.visible())
-                    .expect("hidden reset should succeed");
-                rebuild_preview(ui, ids.preview_container, &mut self.preview, &self.lab);
+                self.reset_preview(ui, &ids);
                 log_event(ui, ids.log_label, &mut self.lab, &event);
             }
             UiEvent::WindowResized { width, height, .. } if width <= 0 || height <= 0 => {
                 // Suppress anomalous 0x0 resize startup events during window initialization.
             }
             UiEvent::WindowResized { width, height, .. } => {
-                relayout(ui, ids, width, height);
+                relayout(ui, &ids, width, height);
                 if self.settled {
                     log_event(ui, ids.log_label, &mut self.lab, &event);
                 } else {
