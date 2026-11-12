@@ -27,11 +27,14 @@ pub mod font;
 pub mod grid;
 pub mod png;
 pub mod render;
+pub mod terminal;
 pub mod widgets;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use crate::terminal::{parse_ansi_sequence, render_grid_ansi, TerminalKey};
 
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::layout::{AvailableSpace, Size};
@@ -203,6 +206,8 @@ pub struct TuiBackend {
     settled: bool,
     /// Whether the env-triggered capture hook already wrote this process's PNG.
     capture_written: bool,
+    /// Whether this backend operates in interactive terminal mode (B-1449).
+    interactive: bool,
 }
 
 impl Default for TuiBackend {
@@ -246,7 +251,317 @@ impl TuiBackend {
             frame_seq: 0,
             settled: false,
             capture_written: false,
+            interactive: false,
         }
+    }
+
+    /// Creates an interactive TUI backend with an initial `rows` x `cols` cell grid (B-1449).
+    pub fn new_interactive(rows: usize, cols: usize) -> Self {
+        let mut b = Self::new(rows, cols);
+        b.interactive = true;
+        b
+    }
+
+    /// Sets whether this backend operates in interactive terminal mode (B-1449).
+    pub fn set_interactive(&mut self, interactive: bool) {
+        self.interactive = interactive;
+    }
+
+    /// Whether this backend operates in interactive terminal mode (B-1449).
+    pub fn is_interactive(&self) -> bool {
+        self.interactive
+    }
+
+    /// Dynamically resizes the cell grid to `rows` x `cols` and queues a `WindowResized` event (B-1449).
+    pub fn resize(&mut self, rows: usize, cols: usize) {
+        self.rows = rows;
+        self.cols = cols;
+        self.frame = CellGrid::new(rows, cols);
+        let (w, h) = self.viewport_px();
+        for &root in &self.roots {
+            self.events.push_back(UiEvent::WindowResized {
+                widget_id: root,
+                width: w as i32,
+                height: h as i32,
+            });
+        }
+    }
+
+    /// Renders the current cell grid to `w` using ANSI escape sequences with truecolor RGB (B-1449).
+    pub fn render_ansi(&mut self, w: &mut dyn std::io::Write) -> std::io::Result<()> {
+        let _ = self.render();
+        render_grid_ansi(&self.frame, w)
+    }
+
+    /// Returns all interactive/focusable widget IDs in the hierarchy in deterministic order (B-1449).
+    pub fn focusable_widgets(&self) -> Vec<WidgetId> {
+        let mut focusable = Vec::new();
+        for (&id, spec) in &self.widgets {
+            if self.hidden.contains(&id) || spec.enabled == Some(false) {
+                continue;
+            }
+            let is_focusable = spec.focusable.unwrap_or_else(|| {
+                matches!(
+                    spec.kind,
+                    WidgetKind::Button
+                        | WidgetKind::Checkbox
+                        | WidgetKind::RadioButton
+                        | WidgetKind::TextInput
+                        | WidgetKind::TextArea
+                        | WidgetKind::LinkLabel
+                        | WidgetKind::ComboBox
+                        | WidgetKind::Slider
+                        | WidgetKind::SpinBox
+                        | WidgetKind::DataGrid
+                        | WidgetKind::DataList
+                        | WidgetKind::ListView
+                        | WidgetKind::TreeView
+                )
+            });
+            if is_focusable && spec.kind != WidgetKind::Window && spec.kind != WidgetKind::Container {
+                focusable.push(id);
+            }
+        }
+        focusable.sort_by_key(|w| w.0);
+        focusable
+    }
+
+    /// Advances focus to the next focusable widget, emitting `UiEvent::FocusChanged` (B-1449).
+    pub fn focus_next(&mut self) -> Option<WidgetId> {
+        let focusable = self.focusable_widgets();
+        if focusable.is_empty() {
+            return None;
+        }
+        let old_focus = self.focused_widget;
+        let next_id = match old_focus {
+            Some(curr) => {
+                if let Some(pos) = focusable.iter().position(|&id| id == curr) {
+                    focusable[(pos + 1) % focusable.len()]
+                } else {
+                    focusable[0]
+                }
+            }
+            None => focusable[0],
+        };
+        self.focused_widget = Some(next_id);
+        if let Some(old) = old_focus {
+            self.events.push_back(UiEvent::FocusChanged {
+                widget_id: old,
+                focused: false,
+            });
+        }
+        self.events.push_back(UiEvent::FocusChanged {
+            widget_id: next_id,
+            focused: true,
+        });
+        Some(next_id)
+    }
+
+    /// Moves focus to the previous focusable widget, emitting `UiEvent::FocusChanged` (B-1449).
+    pub fn focus_prev(&mut self) -> Option<WidgetId> {
+        let focusable = self.focusable_widgets();
+        if focusable.is_empty() {
+            return None;
+        }
+        let old_focus = self.focused_widget;
+        let prev_id = match old_focus {
+            Some(curr) => {
+                if let Some(pos) = focusable.iter().position(|&id| id == curr) {
+                    if pos == 0 {
+                        focusable[focusable.len() - 1]
+                    } else {
+                        focusable[pos - 1]
+                    }
+                } else {
+                    focusable[focusable.len() - 1]
+                }
+            }
+            None => focusable[focusable.len() - 1],
+        };
+        self.focused_widget = Some(prev_id);
+        if let Some(old) = old_focus {
+            self.events.push_back(UiEvent::FocusChanged {
+                widget_id: old,
+                focused: false,
+            });
+        }
+        self.events.push_back(UiEvent::FocusChanged {
+            widget_id: prev_id,
+            focused: true,
+        });
+        Some(prev_id)
+    }
+
+    /// Dispatches a [`TerminalKey`] to the focused widget or event queue (B-1449).
+    pub fn handle_terminal_key(&mut self, key: TerminalKey) -> GuiResult<Option<UiEvent>> {
+        match key {
+            TerminalKey::Tab => {
+                self.focus_next();
+                Ok(self.events.back().cloned())
+            }
+            TerminalKey::BackTab => {
+                self.focus_prev();
+                Ok(self.events.back().cloned())
+            }
+            TerminalKey::Enter => {
+                if let Some(focused) = self.focused_widget {
+                    let spec = self.spec_mut(focused)?;
+                    match spec.kind {
+                        WidgetKind::Button => {
+                            let ev = UiEvent::Clicked { widget_id: focused };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::LinkLabel => {
+                            let ev = UiEvent::LinkActivated {
+                                widget_id: focused,
+                                url: spec.link_url.clone().unwrap_or_default(),
+                            };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::Checkbox => {
+                            let next = !spec.checked.unwrap_or(false);
+                            spec.checked = Some(next);
+                            let ev = UiEvent::Toggled {
+                                widget_id: focused,
+                                checked: next,
+                            };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::TextInput => {
+                            let ev = UiEvent::TextSubmitted {
+                                widget_id: focused,
+                                text: spec.text.clone().unwrap_or_default(),
+                            };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        _ => Ok(None),
+                    }
+                } else {
+                    Ok(None)
+                }
+            }
+            TerminalKey::Char(' ') => {
+                if let Some(focused) = self.focused_widget {
+                    let spec = self.spec_mut(focused)?;
+                    match spec.kind {
+                        WidgetKind::Checkbox => {
+                            let next = !spec.checked.unwrap_or(false);
+                            spec.checked = Some(next);
+                            let ev = UiEvent::Toggled {
+                                widget_id: focused,
+                                checked: next,
+                            };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::Button => {
+                            let ev = UiEvent::Clicked { widget_id: focused };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::TextInput | WidgetKind::TextArea => {
+                            let text = spec.text.get_or_insert_with(String::new);
+                            text.push(' ');
+                            let text_copy = text.clone();
+                            let ev = UiEvent::TextChanged {
+                                widget_id: focused,
+                                text: text_copy,
+                            };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        _ => Ok(None),
+                    }
+                } else {
+                    Ok(None)
+                }
+            }
+            TerminalKey::Char(c) => {
+                if let Some(focused) = self.focused_widget {
+                    let spec = self.spec_mut(focused)?;
+                    if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea) {
+                        let text = spec.text.get_or_insert_with(String::new);
+                        text.push(c);
+                        let text_copy = text.clone();
+                        let ev = UiEvent::TextChanged {
+                            widget_id: focused,
+                            text: text_copy,
+                        };
+                        self.events.push_back(ev.clone());
+                        Ok(Some(ev))
+                    } else if (c == 'q' || c == 'Q') && self.roots.first().is_some() {
+                        let root = self.roots[0];
+                        let ev = UiEvent::WindowClosed { widget_id: root };
+                        self.events.push_back(ev.clone());
+                        Ok(Some(ev))
+                    } else {
+                        Ok(None)
+                    }
+                } else if (c == 'q' || c == 'Q') && self.roots.first().is_some() {
+                    let root = self.roots[0];
+                    let ev = UiEvent::WindowClosed { widget_id: root };
+                    self.events.push_back(ev.clone());
+                    Ok(Some(ev))
+                } else {
+                    Ok(None)
+                }
+            }
+            TerminalKey::Backspace => {
+                if let Some(focused) = self.focused_widget {
+                    let spec = self.spec_mut(focused)?;
+                    if matches!(spec.kind, WidgetKind::TextInput | WidgetKind::TextArea) {
+                        let text = spec.text.get_or_insert_with(String::new);
+                        text.pop();
+                        let text_copy = text.clone();
+                        let ev = UiEvent::TextChanged {
+                            widget_id: focused,
+                            text: text_copy,
+                        };
+                        self.events.push_back(ev.clone());
+                        Ok(Some(ev))
+                    } else {
+                        Ok(None)
+                    }
+                } else {
+                    Ok(None)
+                }
+            }
+            TerminalKey::Ctrl('c') | TerminalKey::Ctrl('d') | TerminalKey::Ctrl('q') => {
+                if let Some(&root) = self.roots.first() {
+                    let ev = UiEvent::WindowClosed { widget_id: root };
+                    self.events.push_back(ev.clone());
+                    Ok(Some(ev))
+                } else {
+                    Ok(None)
+                }
+            }
+            TerminalKey::Resize(rows, cols) => {
+                self.resize(rows, cols);
+                Ok(self.events.back().cloned())
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// Feeds raw terminal input bytes, parsing ANSI escape sequences and queuing UI events (B-1449).
+    pub fn feed_terminal_input(&mut self, bytes: &[u8]) -> GuiResult<Vec<UiEvent>> {
+        let mut events = Vec::new();
+        let mut offset = 0;
+        while offset < bytes.len() {
+            if let Some((key, consumed)) = parse_ansi_sequence(&bytes[offset..]) {
+                offset += consumed;
+                if let Some(ev) = self.handle_terminal_key(key)? {
+                    events.push(ev);
+                }
+            } else {
+                offset += 1;
+            }
+        }
+        Ok(events)
     }
 
     /// Number of cell rows in the frame.
@@ -1639,7 +1954,17 @@ impl Backend for TuiBackend {
     }
 
     fn wait_event(&mut self) -> GuiResult<UiEvent> {
-        Err(GuiError::UnsupportedCapability("wait_event".to_owned()))
+        if !self.interactive {
+            return Err(GuiError::UnsupportedCapability("wait_event".to_owned()));
+        }
+        if let Some(event) = self.events.pop_front() {
+            return Ok(event);
+        }
+        if let Some(&root) = self.roots.first() {
+            Ok(UiEvent::WindowClosed { widget_id: root })
+        } else {
+            Err(GuiError::Backend("interactive terminal closed".to_owned()))
+        }
     }
 
     fn show_confirm_dialog(&mut self, _token: u64, _title: &str, _message: &str) -> GuiResult<()> {

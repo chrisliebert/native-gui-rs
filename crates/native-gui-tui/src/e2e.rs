@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::{LoopFlow, Ui, UiEvent, WidgetId, WidgetKind};
 
-use crate::grid::{CellGrid, CELL_HEIGHT_PX, CELL_WIDTH_PX};
+use crate::grid::CellGrid;
 use crate::TuiBackend;
 
 /// Bounds applied to one [`settle`] call.
