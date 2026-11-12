@@ -322,6 +322,14 @@ pub struct WebBackend {
     radio_groups: HashMap<WidgetId, String>,
     /// B-1319: member widgets per radio group name.
     group_members: HashMap<String, Vec<WidgetId>>,
+    /// B-1448: placeholder text per widget.
+    placeholder_texts: HashMap<WidgetId, String>,
+    /// B-1448: integer value per widget (Slider, ProgressBar, SpinBox).
+    values: HashMap<WidgetId, i32>,
+    /// B-1448: range (min, max) per widget (Slider, ProgressBar, SpinBox).
+    ranges: HashMap<WidgetId, (i32, i32)>,
+    /// B-1448: step per widget (SpinBox).
+    steps: HashMap<WidgetId, i32>,
     tabs_children: HashMap<WidgetId, Vec<WidgetId>>,
     tabs_headers: HashMap<WidgetId, web_sys::HtmlElement>,
     tabs_contents: HashMap<WidgetId, web_sys::HtmlElement>,
@@ -380,6 +388,10 @@ impl WebBackend {
             checked_states: HashMap::new(),
             radio_groups: HashMap::new(),
             group_members: HashMap::new(),
+            placeholder_texts: HashMap::new(),
+            values: HashMap::new(),
+            ranges: HashMap::new(),
+            steps: HashMap::new(),
             tabs_children: HashMap::new(),
             tabs_headers: HashMap::new(),
             tabs_contents: HashMap::new(),
@@ -478,6 +490,26 @@ impl WebBackend {
         } else {
             format!("ng-radio-group-{}", widget_id.0)
         }
+    }
+
+    /// Returns the placeholder text configured for a widget, if any (B-1448).
+    pub fn placeholder_text(&self, widget_id: WidgetId) -> Option<&str> {
+        self.placeholder_texts.get(&widget_id).map(String::as_str)
+    }
+
+    /// Returns the integer value configured for a widget, if any (B-1448).
+    pub fn widget_value(&self, widget_id: WidgetId) -> Option<i32> {
+        self.values.get(&widget_id).copied()
+    }
+
+    /// Returns the range (min, max) configured for a widget, if any (B-1448).
+    pub fn widget_range(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        self.ranges.get(&widget_id).copied()
+    }
+
+    /// Returns the step increment configured for a widget, if any (B-1448).
+    pub fn widget_step(&self, widget_id: WidgetId) -> Option<i32> {
+        self.steps.get(&widget_id).copied()
     }
 
     /// Registers a radio button widget for simulated test execution without browser DOM (B-1319).
@@ -2553,6 +2585,10 @@ impl Backend for WebBackend {
         self.canvas_scenes.remove(&widget_id);
         self.color_dialog_data.remove(&widget_id);
         self.file_chooser_modes.remove(&widget_id);
+        self.placeholder_texts.remove(&widget_id);
+        self.values.remove(&widget_id);
+        self.ranges.remove(&widget_id);
+        self.steps.remove(&widget_id);
         self.tabs_children.remove(&widget_id);
         self.tabs_headers.remove(&widget_id);
         self.tabs_contents.remove(&widget_id);
@@ -2610,19 +2646,30 @@ impl Backend for WebBackend {
     }
 
     fn set_placeholder_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
-        let el = self
-            .elements
-            .get(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
-            input.set_placeholder(text);
-            Ok(())
-        } else if let Ok(textarea) = el.clone().dyn_into::<web_sys::HtmlTextAreaElement>() {
-            textarea.set_placeholder(text);
-            Ok(())
-        } else {
-            Err(GuiError::UnsupportedWidget("set_placeholder_text"))
+        let el = self.element_or_test_guard(widget_id)?.cloned();
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::PlaceholderText.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+            }
         }
+        self.placeholder_texts.insert(widget_id, text.to_owned());
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = el {
+            if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                input.set_placeholder(text);
+                return Ok(());
+            } else if let Ok(textarea) = el.clone().dyn_into::<web_sys::HtmlTextAreaElement>() {
+                textarea.set_placeholder(text);
+                return Ok(());
+            } else {
+                return Err(GuiError::UnsupportedWidget("set_placeholder_text"));
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = el;
+        }
+        Ok(())
     }
 
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
@@ -2705,49 +2752,82 @@ impl Backend for WebBackend {
     }
 
     fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
-        let el = self
-            .elements
-            .get(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
-            input.set_value(&value.to_string());
-            Ok(())
-        } else if let Ok(progress) = el.clone().dyn_into::<web_sys::HtmlProgressElement>() {
-            progress.set_value(value as f64);
-            Ok(())
-        } else {
-            Err(GuiError::UnsupportedWidget("set_value"))
+        let el = self.element_or_test_guard(widget_id)?.cloned();
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::Value.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("set_value"));
+            }
         }
+        self.values.insert(widget_id, value);
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = el {
+            if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                input.set_value(&value.to_string());
+                return Ok(());
+            } else if let Ok(progress) = el.clone().dyn_into::<web_sys::HtmlProgressElement>() {
+                progress.set_value(value as f64);
+                return Ok(());
+            } else {
+                return Err(GuiError::UnsupportedWidget("set_value"));
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = el;
+        }
+        Ok(())
     }
 
     fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
-        let el = self
-            .elements
-            .get(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
-            input.set_min(&min.to_string());
-            input.set_max(&max.to_string());
-            Ok(())
-        } else if let Ok(progress) = el.clone().dyn_into::<web_sys::HtmlProgressElement>() {
-            progress.set_max(max as f64);
-            Ok(())
-        } else {
-            Err(GuiError::UnsupportedWidget("set_range"))
+        let el = self.element_or_test_guard(widget_id)?.cloned();
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::Range.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("set_range"));
+            }
         }
+        self.ranges.insert(widget_id, (min, max));
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = el {
+            if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                input.set_min(&min.to_string());
+                input.set_max(&max.to_string());
+                return Ok(());
+            } else if let Ok(progress) = el.clone().dyn_into::<web_sys::HtmlProgressElement>() {
+                progress.set_max(max as f64);
+                return Ok(());
+            } else {
+                return Err(GuiError::UnsupportedWidget("set_range"));
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = el;
+        }
+        Ok(())
     }
 
     fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
-        let el = self
-            .elements
-            .get(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
-            input.set_step(&step.to_string());
-            Ok(())
-        } else {
-            Err(GuiError::UnsupportedWidget("set_step"))
+        let el = self.element_or_test_guard(widget_id)?.cloned();
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::Step.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("set_step"));
+            }
         }
+        self.steps.insert(widget_id, step);
+        #[cfg(target_arch = "wasm32")]
+        if let Some(el) = el {
+            if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                input.set_step(&step.to_string());
+                return Ok(());
+            } else {
+                return Err(GuiError::UnsupportedWidget("set_step"));
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = el;
+        }
+        Ok(())
     }
 
     fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
