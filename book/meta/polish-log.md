@@ -2059,4 +2059,7 @@ full-catalog capture epic (`B-1181`…`B-1200`).
 - **Left alone:** Parts I–II except Chapter 8's correction; appendices other than D;
   existing `<!-- ANECDOTE -->` prompts for the author.
 - **Verification:** `python scripts/check_all.py` (30/30), `python
-  scripts/check_book.py` (0 issues), `git diff --check` clean.
+  scripts/check_book.py` (0 issues), `git diff --check` clean; full PDF built with
+  `scripts/build_book_pdf.py --strict` (no missing images, no Mermaid warnings). The
+  renamed Chapter 8 and Chapter 39 diagrams were rendered to new cached SVGs; the
+  old cached SVGs were left in place.
