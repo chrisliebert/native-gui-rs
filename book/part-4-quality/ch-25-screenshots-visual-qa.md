@@ -6,13 +6,16 @@
 > *At the crest of a frost-bound ridge, an ancient stone arch carved with glowing golden runes frames a wintry valley. A red-haired traveler rests her hand upon the icy pillar as three hooded figures with lanterns approach through the mist. Beside her on a fallen runestone, an ominous warning glows in violet: "What was sworn shall be unmade."*
 >
 > **The Engineering Reality**  
-> Unit tests cannot detect that a button is clipped by two pixels or rendered with the wrong font color. Chapter 25 covers visual QA across Windows, macOS, Linux, the browser, and the terminal: capturing each lane, checking repeatability against its own baseline, and comparing same-example evidence before code merges.
+> Unit tests cannot notice that a button is cut off by two pixels or drawn in the wrong color. Only a picture can. This chapter is about those pictures: capturing every example on Windows, macOS, Linux, the browser, and the terminal; checking each new capture against that platform's saved baseline; and lining the same example up across platforms before code is merged.
 
 Automated tests cannot tell you that a button is the wrong shade, that a layout
-clipped a label, or that a theme looks broken. For a native-controls library, pixels
-are a first-class output, and the project treats them that way: every widget example
-can be captured per platform, every capture is tracked in a manifest, the gallery is
-generated from the manifest, and the whole pipeline is verified by script. This
+clipped a label, or that a theme looks broken. For a library whose whole point is
+real native controls, what ends up on screen matters as much as what the code
+returns. So the project treats pictures as test output. Every widget example can be
+captured on each platform. Every capture is listed in a **manifest**, a JSON file
+(`docs/screenshots/manifest.json`) that says which image belongs to which example on
+which platform. The gallery is generated from that list, and scripts check that the
+list, the images, and the gallery agree. This
 chapter covers the capture system, the manifest contract, the five-lane gallery,
 the complete screenshot atlas in Appendix G, and the human review process that
 closes the loop.
@@ -468,13 +471,13 @@ let a stale image speak for current code.
 
 ## Summary
 
-- Capture is scripted per lane; Linux/GTK is the reference pipeline (Xvfb +
-  imagemagick + manifest), Windows and macOS have their own scripts into the same
-  schema, and Web adds a headless-Firefox script into `docs/screenshots/web/`.
-- The Web (74/76) and TUI (76/76) lanes provide broad captured coverage (Web 74/76 and TUI 76/76 of
-  76 catalog entries captured, with in-development placeholder cells withdrawn) alongside
-  desktop captures (macOS 73/76, Windows 75/76, Linux 75/76); the CI `screenshot-capture`
-  job enforces manifest consistency and baseline thresholds (`B-1200`).
+- Every lane has a capture script. Linux/GTK is the reference pipeline (a virtual
+  Xvfb display, ImageMagick, and the manifest). Windows and macOS have their own
+  scripts that write the same manifest format, and the Web lane uses headless Firefox
+  to write into `docs/screenshots/web/`.
+- Of the 76 catalog entries, the current manifest has Windows 75, Linux 75, macOS
+  73, Web 74, and TUI 76 captured. The CI `screenshot-capture` job checks that the
+  manifest is consistent and that captures stay within their baseline thresholds.
 - Appendix G embeds all 412 captured images: the 373 primary example-matrix captures and
   39 action-state captures. The live canvas-drawn ER view was captured on Windows and Linux (`er-diagram.png`),
   while macOS remains pending following the withdrawal of the stale text-mode capture (B-1393).
@@ -486,10 +489,12 @@ let a stale image speak for current code.
 - The gallery and examples-index tables are generated alongside the manifests; blog/brand
   assets are authored and excluded; `docs/quality/testing-matrix.md` remains the canonical
   status source.
-- Human review (the `gallery-review` workflow) sweeps lanes for defect classes and
-  re-captures suspects to separate stale assets from real bugs.
-- Accuracy: pending is a visible state, captures prove rendering not correctness, and
-  capture conditions are part of the evidence.
+- People still look. The `gallery-review` workflow sweeps each lane for known kinds
+  of defects and re-captures anything suspicious, so an old image is not mistaken
+  for a new bug.
+- A missing capture is shown as pending, not hidden. A capture proves something was
+  drawn, not that it was drawn correctly, and the conditions it was taken under are
+  part of the evidence.
 
 ## Try it
 

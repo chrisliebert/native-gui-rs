@@ -6,14 +6,20 @@
 > *In a stone-walled tower room adorned with castle tapestries, two figures sit opposite each other across a broad wooden table. A woman in an emerald cloak embroidered with ravens studies a treaty, while a scarred gentleman offers a glass vial of glowing purple elixir. Between them lies a map partitioned into colored domains, charting the careful custody and transfer of precious artifacts.*
 >
 > **The Engineering Reality**  
-> A file manager is the canonical dual-pane desktop application. Chapter 29 breaks down the architecture of building a complete native file manager: dual directory panes, async filesystem scanning, tree navigation, file metadata inspection, drag-and-drop operations, and clipboard file handling—all using native controls.
+> Two parties, one map, and a careful agreement about who holds what: that is a file manager. Files move between folders and panes, and every move needs rules. This chapter builds the repository's largest app in three phases: a browsing core you can test without a disk, then folder trees, tabs, search, and properties, then context menus, drag-and-drop, bookmarks, and two side-by-side panes, all with native controls.
 
-The file manager is the repository's largest application and its best-documented
-epic: fifteen user stories (`GH-020`…`GH-034`), three delivery phases, a dedicated PRD,
-and a trail of backlog rows where application needs turned into library capabilities.
-If Part II taught you the parts, this chapter shows the assembly — including the
-places where the assembly required *new machinery*, which is the most instructive part
-of any real project.
+Everyone has used a file manager: Explorer on Windows, Finder on a Mac, Files on
+Linux. It looks simple until you build one. What happens when you paste a file into
+a folder that already has one with that name? When you drag a folder into itself?
+When a copy is halfway done and the user hits Cancel?
+
+The file manager is the repository's largest app and its best-documented one. It
+started from fifteen user stories (`GH-020`…`GH-034`), short descriptions of what a
+user wants to do, collected in a PRD (product requirements document) and built in
+three phases. Along the way, some of what the app needed did not exist in the
+library yet, so the library grew. If Part II taught you the parts, this chapter
+shows the assembly, including the places where the assembly needed *new machinery*.
+That is usually the most instructive part of any real project.
 
 **In this chapter:**
 
@@ -226,9 +232,10 @@ semantics, history, permanent delete, multi-select totals, empty-selection error
 a drag-move plus Mock assertions for context-menu and drag wiring, and the two
 worker-pipeline scenarios (a real thread posting monotonic progress to 100, then a
 pre-cancelled token leaving no partial target). It is also the
-repository's designated proof that the FS-001 "testable core" promise held to the
-end: everything that could go wrong in file management had a headless test before it
-had a GUI bug.
+repository's designated proof that the FS-001 "testable core" promise mostly held:
+the copy, move, delete, and cancel paths had headless tests before they had GUI
+bugs. The rename collision above is the exception that shows why the rule matters,
+because it is exactly the case no scenario covered.
 
 ## Five decisions worth stealing
 
@@ -240,6 +247,14 @@ had a GUI bug.
    designed; the caveat traveled with it.
 3. **Put every policy in the core.** Overwrite, subtree, cross-device: model
    methods with tests — the event loop never decides policy.
+
+   > **Honesty.** Rename does not follow this rule yet. At this edition's code,
+   > `rename_selected` and `rename_path` in
+   > `apps/native-gui-examples/examples/common/file_manager_core.rs` call
+   > `Fs::rename` without checking whether the new name is already taken. On Linux
+   > the real filesystem then replaces the existing file without asking. A
+   > November 2026 exercise pass found this, and it is queued for a fix that gives
+   > rename the same overwrite prompt that paste already has.
 4. **One shared helper module per app family.** `file_manager_ops.rs` (dialogs,
    row formatting, progress math) prevented the same dialog choreography from being
    written four times. When two handlers want the same widget dance, extract the
@@ -283,17 +298,21 @@ is flaky or must be deferred, the row names the user-visible promise at stake.
 
 ## Summary
 
-- The file manager is a three-phase epic (browse core → tree/tabs/search →
-  ops/drag/bookmarks/dual pane) with the repository's canonical architecture: `Fs`
-  trait + `MockFs`, a policy-heavy core (29 tests), thin shared UI helpers, a native
-  shell, and a 21-scenario headless twin.
-- Phase 2 shows the improvement loop: app needs → doc-first design → library
-  capability (`TreeItem`, multi-select, search support) → app consumption.
-- Phase 3 shows direct manipulation: context menus and drag-and-drop as index-payload
-  events whose *moves* live in the core.
-- The `DataGrid`→`ListView` pivot is the model for choosing around a gap and
-  documenting the choice with its tracking row.
-- The twin's scenarios are the PRD's acceptance criteria made executable.
+- The file manager was built in three phases: a browsing core, then trees, tabs, and
+  search, then file operations, drag-and-drop, bookmarks, and dual panes. Its shape
+  is the one every case study uses: an `Fs` trait with a fake `MockFs`, a core full
+  of rules (29 unit tests), small shared UI helpers, a thin native shell, and a
+  headless twin with 21 scenarios.
+- Phase 2 shows how an app improves a library: the app needs something, the design
+  is written down first, the library gains it (`TreeItem`, multi-select, search
+  support), and the app uses it.
+- Phase 3 shows direct manipulation. Context menus and drags arrive as events that
+  carry row indexes, and the actual *moves* happen in the core.
+- When `DataGrid` could not do the job yet, the app switched to `ListView` and wrote
+  down why. That is the model for working around a gap.
+- The twin's scenarios are the PRD's acceptance criteria turned into code you can
+  run. Where a case is missing, such as renaming onto an existing name, a bug can
+  slip through.
 
 ## Try it
 

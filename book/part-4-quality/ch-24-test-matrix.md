@@ -6,14 +6,15 @@
 > *Rain lashes violently across a rooftop terrace as jagged lightning fractures the midnight sky over a soot-stained industrial city. A detective grips a waterlogged telegram: "IT ENDS TONIGHT. - STOP - YOU WERE WARNED". At his feet on the wet flagstones lie a briefcase of dossiers, a shattered pocket watch, and a spent brass casing. He finally understands what was meant by "the last witness."*
 >
 > **The Engineering Reality** 
-> Software stability is proven only under the relentless storm of automated testing. Chapter 24 details Native GUI's multi-layered Test Matrix: Level 0 unit tests, Level 1 backend contract tests, Level 2 cross-platform integration tests, Level 3 headless visual assertions, and Level 4 end-to-end stress tests—guaranteeing zero regressions across all OS targets.
+> A detective does not trust a story until a witness backs it up. In this project, the witnesses are tests. This chapter explains the test matrix: five levels of proof, from `L0` (it compiles) through `L1` and `L2` (headless tests on Mock) and `L3` (the app really starts on that platform) to `L4` (a screenshot shows it), and the named cells that say which platform each test ran on. No matrix can promise zero bugs; it tells you exactly what has been checked.
 
 You cannot prove a native GUI with "it compiles on my laptop." A button can type-check
 against Win32 and crash on high-DPI move; a table can layout on GTK and drop rows on
 Cocoa; IME can pass every Linux unit test and die on Windows composition. The matrix is
-how you know: named cells (`MATRIX-001`…`MATRIX-007`), graded levels (`L0`…`L4`),
-headless smokes, pixel captures, and hygiene guards that turn parity claims into
-artifacts you can triage without guessing.
+how you know. It has named cells (`MATRIX-001`…`MATRIX-007`) that say *where* a test
+ran, graded levels (`L0`…`L4`) that say *how much* it proved, quick "smoke" runs
+(does the app start and stay up?), screenshots, and housekeeping checks. Together
+they turn "it works everywhere" into evidence you can check without guessing.
 
 You will leave able to place a change on the evidence ladder, pick the right host
 commands, read a red cell without folklore, and walk an API mutation from an `L1` Mock
@@ -59,7 +60,8 @@ checkbox state changes; each action uses the normal event-dispatch path.
 The native seam now queries `Capability` per target and operation. GTK button
 activation, committed text insertion, checkbox changes and live readback passed
 the repaired fixture on 2026-10-05 under WSL Ubuntu-24.04, GTK 4.14.5 and Xvfb
-(). These are semantic native paths, not hardware input;
+(a virtual X11 display that lets Linux test machines run GUI apps with no monitor).
+These are semantic native paths, not hardware input;
 requesting unsupported fidelity fails without performing input. Win32's
 button mapping is compile-checked here, not runtime-verified.
 
@@ -390,75 +392,61 @@ The script verifies:
 
 ---
 
-## Formal Invariants and Their Realization
+## Five promises the tests keep
 
-The project formalizes five runtime invariants of the unified retained-declarative abstract machine across layout, concurrency, platform coordinate spaces, and delta mutation calculus. Each statement below names the code path and the tests that realize it:
+Some rules are important enough that the project writes them down as *invariants*:
+things that must always be true, no matter what the app does. An older draft of this
+section stated them as formulas. Here they are as plain promises, each with the code
+that keeps it and the test that checks it.
 
-### Invariant 1: Dynamic Visibility Monotonicity in Layout
+### Promise 1: Hidden widgets take up no space
 
-Let $G = (V, E)$ be the retained widget tree with layout root $r \in V$. Let $\mathcal{T}: V \to \text{LayoutNode}$ be the bijective embedding into the layout graph. Let $v: V \to \{\text{true}, \text{false}\}$ denote explicit widget visibility (`Ui::show` / `Ui::hide`).
+Hide a toolbar and the widgets after it should slide up to fill the gap, not leave a
+blank hole. A widget counts as hidden if it, *or any parent above it*, has been
+hidden with `Ui::hide`. `Ui::is_effectively_hidden` in
+`crates/native-gui-core/src/ui.rs` walks up the parent chain to decide. Hidden
+widgets get `Display::None` in the layout engine, which, as in web flexbox layout,
+means "no box at all": zero width, zero height, and no push on their neighbors.
 
-**Definition 1 (Effective Visibility):**
-A node $u \in V$ is effectively visible, denoted $\mathcal{V}(u) = \text{true}$, if and only if every ancestor on the path to root $r$ is explicitly visible:
-$$ \mathcal{V}(u) \iff \bigwedge_{w \in \operatorname{Path}(r, u)} v(w) $$
+### Promise 2: Resizing one window never moves another
 
-**Invariant 1.1 (Zero-Area Bounding and Non-Displacement):**
-Under `Ui::compute_layout`, if $\mathcal{V}(u) = \text{false}$, then:
-$$ \operatorname{Area}(\operatorname{Box}(u)) = \operatorname{Width}(u) \times \operatorname{Height}(u) = 0 $$
-and node $u$ contributes zero displacement to any adjacent sibling $w \in \operatorname{Siblings}(u)$ along the container's primary layout axis:
-$$ \operatorname{Offset}_{\text{axis}}(w) = \sum_{k < w, \, \mathcal{V}(k) = \text{true}} \left(\operatorname{Size}_{\text{axis}}(k) + \operatorname{Gap}\right) $$
+Dialogs, floating palettes, and inspector windows each register as their own layout
+root with `Ui::add_layout_root`, and `Ui::layout_roots` keeps the set. When you
+resize one root, `Ui::compute_layout` only recomputes that root and the widgets
+inside it. As long as two roots do not share widgets, dragging the corner of a
+palette cannot shift a single pixel in the main window.
 
-*Realization and Verification:* In `crates/native-gui-core/src/ui.rs`, `Ui::is_effectively_hidden` recursively evaluates the ancestor chain. When $\mathcal{V}(u) = \text{false}$, the layout engine sets `display: Display::None`. By the flexbox specification, nodes with `Display::None` generate no layout box and contribute zero dimension to the parent flex stream. In `Ui::compute_layout`, effective visibility clamps dimensions to $(0, 0)$ and suppresses child frame emission, eliminating ghost spacing and sibling displacement.
+### Promise 3: Worker messages are never dropped and arrive in order
 
-### Invariant 2: Disjoint Multi-Root Layout Isolation
+Background threads talk to the UI thread through `UiProxy`, which uses a bounded
+queue (a waiting line with a size limit) of 256 slots by default
+(`DEFAULT_TASK_QUEUE_CAPACITY` in `crates/native-gui-core/src/async_ui.rs`). If a
+worker sends with `UiProxy::send_lossless` while the line is full, the worker waits
+instead of the message being thrown away. Memory cannot grow without limit, and as
+long as the UI thread keeps running its event loop (`Ui::dispatch_events` or
+`app::run`), every message gets through in the order it was sent.
 
-Let $R \subset V$ be the set of registered layout roots in `Ui::layout_roots` (`HashSet<WidgetId>`). Let $T(r) = (V_r, E_r)$ denote the subtree rooted at $r \in R$.
+### Promise 4: Every lane measures from the top-left
 
-**Invariant 2.1 (Subtree Disjointness Invariant):**
-If all registered layout roots are disjoint:
-$$ \forall r_1, r_2 \in R \quad (r_1 \ne r_2 \implies V_{r_1} \cap V_{r_2} = \emptyset) $$
-then any resize perturbation $\Delta(w, h)$ applied to $r_1$ leaves the layout of $T(r_2)$ strictly invariant:
-$$ \frac{\partial \operatorname{Layout}(u)}{\partial \operatorname{Size}(r_1)} = 0, \quad \forall u \in V_{r_2} $$
+AppKit normally puts (0, 0) at the *bottom*-left of a view, with y growing upward.
+Win32, GTK4, and the shared model put (0, 0) at the *top*-left, with y growing
+downward. Rather than flipping numbers widget by widget, every container and
+custom view class the Cocoa backend registers (`NativeGuiContainerView`,
+`NativeGuiWindowView`, `NativeGuiImageView`, `NativeGuiCanvasView`) answers `YES`
+to AppKit's `isFlipped` question, which tells AppKit to use top-left coordinates
+for that view. `crates/native-gui/tests/cocoa_contracts.rs` checks against real
+AppKit windows that layout frames and pointer coordinates match the shared model.
 
-*Realization and Verification:* Secondary dialogs, floating palettes, and inspector windows register as separate layout roots via `Ui::add_layout_root`. In `Ui::compute_layout(r, w, h)`, layout recomputation is strictly scoped to the perturbed node $\mathcal{T}(r)$ and its descendants. Because disjoint subtrees share no layout edges in the layout graph, secondary window resize operations cannot alter the geometry or trigger unintended re-layouts of the primary application window.
+### Promise 5: Updating rows a little at a time gives the same table as replacing it
 
-### Invariant 3: Bounded Mailbox Backpressure and Liveness
-
-Let $\mathcal{M}$ be the bounded task channel of default capacity $C = 256$ (`DEFAULT_TASK_QUEUE_CAPACITY` in `crates/native-gui-core/src/async_ui.rs`) associated with `UiProxy`. Let $\lambda_{\text{prod}}$ be the arrival rate of asynchronous worker tasks, and $\mu_{\text{cons}}$ be the UI thread event pump consumption rate.
-
-**Invariant 3.1 (Lossless Determinism and FIFO Dispatch):**
-For any task $t \in \mathcal{M}$ submitted via `UiProxy::send_lossless(t)`, if the channel reaches capacity ($|\mathcal{M}| = C$), the producing thread suspends execution without dropped frames or message corruption:
-$$ \mathbb{P}(\operatorname{Drop}(t)) = 0 $$
-Under the liveness assumption that the UI thread continues to pump events ($\mu_{\text{cons}} > 0$ via `Ui::dispatch_events` or `app::run`), progress is guaranteed with FIFO ordering:
-$$ t_1 \prec_{\text{enqueue}} t_2 \implies t_1 \prec_{\text{dispatch}} t_2 $$
-
-*Realization and Verification (M15):* Threaded worker tasks communicate with the UI thread exclusively through `UiProxy`. Tasks submitted through `send_lossless` block producing threads cleanly when the bounded queue saturates, preventing unconstrained memory growth while guaranteeing that every task executes in strict FIFO sequence when the main event loop drains the mailbox.
-
-### Invariant 4: Platform Coordinate Space Homomorphism
-
-AppKit default views place $(0, 0)$ at the bottom-left with $Y$ increasing upward, contrasting with Win32, GTK4, and standard screen geometry ($y=0$ at top-left, increasing downward).
-
-**Invariant 4.1 (Uniform Coordinate Homomorphism):**
-All container views and custom controls created by `Native GUI` on macOS (`NativeGuiContainerView`, `NativeGuiWindowView`, `NativeGuiImageView`, `NativeGuiCanvasView`) implement `isFlipped -> YES`. Consequently:
-$$ \mathbf{x}_{\text{AppKit}} = (x, y), \quad \text{where } (0, 0) \text{ is Top-Left and } y \text{ increases downwards} $$
-This guarantees that container hierarchies remain strictly homomorphic across Win32, GTK4, Cocoa, and Mock backends without per-widget Cartesian coordinate flips or child inversion bugs.
-
-*Realization and Verification ():* In `crates/native-gui-cocoa/src/lib.rs`, every registered container and custom view class implements the `isFlipped` selector returning `YES`. This invariant is verified at runtime against real AppKit windows in `crates/native-gui/tests/cocoa_contracts.rs`, proving that computed layout frames and pointer event coordinates match the shared top-left model.
-
-### Invariant 5: Observational Bisimulation of Incremental Row Deltas
-
-Let $\mathcal{R}$ be an ordered sequence of keyed rows $R = \langle r_1, r_2, \dots, r_n \rangle$ where each row has unique key $k(r_i) \in \mathcal{K}$ and cell values $c(r_i)$. Let $R'$ be an arbitrary updated sequence.
-
-Let $\Delta = \operatorname{diff\_row\_ops}(R, R')$ compute the minimal patch sequence of `RowOp` operations (`Insert`, `Remove`, `Update`).
-Let $\operatorname{apply\_row\_ops}(R, \Delta)$ be the in-place incremental application of $\Delta$.
-
-**Invariant 5.1 (Observational Bisimulation):**
-For all initial states $R$ and target states $R'$:
-$$ \operatorname{apply\_row\_ops}(R, \operatorname{diff\_row\_ops}(R, R')) \equiv R' $$
-And for any projection $\pi \in \{\text{cells}, \text{items}, \text{keys}\}$:
-$$ \pi(\operatorname{apply\_row\_ops}(R, \Delta)) = \pi(R') $$
-
-*Realization and Verification:* In `crates/native-gui-core/tests/row_delta_bisimulation.rs`, a differential and property bisimulation test suite executes 10,000 pseudo-random mutation cycles (using deterministic LCG seeding) exercising random permutations, deletions, insertions, and duplicate key handling across `RowSet`, cell matrices (`Vec<Vec<String>>`), and text item vectors (`Vec<String>`). The tests verify that incremental delta application is strictly bisimilar to full tabular replacement, preserving selection anchors and scroll positions without full model rebuilds.
+When a table changes, sending only the differences is much faster than sending
+everything again. `diff_row_ops` works out the inserts, removals, and updates
+(`RowOp`) needed to turn the old rows into the new rows; `apply_row_ops` applies
+them. The promise is that applying the differences always produces exactly the
+same rows, cells, and keys as replacing the whole table.
+`crates/native-gui-core/tests/row_delta_bisimulation.rs` checks this with 10,000
+randomly generated changes (shuffles, deletions, insertions, duplicate keys) from a
+fixed random seed, so a failure can always be replayed.
 
 ---
 
@@ -553,13 +541,13 @@ When introducing a new operating system target, containerized runtime, or distin
 
 You now have a ladder and a map of cells — use both before you claim parity:
 
-- The **Evidence Ladder** grades claims across five strict levels: `L0` (Compile), `L1` (Unit Semantics), `L2` (Mock Functional Flows), `L3` (Native Backend Smoke), and `L4` (Visual Ground Truth).
+- The evidence ladder has five rungs: `L0` it compiles, `L1` unit tests pass, `L2` whole flows pass on Mock, `L3` the app really starts on that platform, and `L4` a screenshot shows it.
 - The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
 - The WebAssembly and terminal lanes sit outside that numbered set: Web (74/76) and TUI (76/76) screenshot captures (`docs/screenshots/manifest.json`) are verified by the CI `screenshot-capture` job, with Web backed by host/wasm32 contract suites and TUI backed by headless cell-grid rendering.
-- `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73/76 Cocoa screenshot examples captured (96.1%); one Vulkan canvas example is unsupported (with native MetalCanvas shipped under).
-- **Canvas Paint Evidence** (`DRAW-001c`, `PA-101c`) verifies real rasterized pixels via `BitBlt` and Xvfb coordinate probes, preventing the illusion of correctness caused by checking stored in-memory scene graphs.
+- `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73 of 76 Cocoa screenshot examples captured; one Vulkan canvas example is unsupported on macOS, where the native `MetalCanvas` takes its place.
+- Canvas paint checks (`DRAW-001c`, `PA-101c`) read back real pixels from the screen (with `BitBlt` on Windows and coordinate probes under Xvfb on Linux), because a drawing stored in memory proves nothing about what the user sees.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
-- Five runtime invariants are formalized above: dynamic visibility monotonicity (layout `Display::None`), multi-root layout isolation (`Ui::layout_roots`), bounded mailbox backpressure/liveness, uniform top-left coordinate isomorphism via `isFlipped`, and observational bisimulation of incremental row-delta updates.
+- Five promises always hold and are tested: hidden widgets take no space, resizing one window never moves another, worker messages are never dropped and stay in order, every lane measures from the top-left, and row-by-row table updates match a full replacement.
 - Operational hygiene guards like `check_stale_target_processes.ps1` and Nextest's `ci` profile eliminate binary locks and flake noise in CI.
 - When an automated test turns red, always follow the four-step triage ladder: shared model → platform compilation → native smoke → visual capture.
 

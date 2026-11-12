@@ -6,9 +6,10 @@
 > *Deep within a vaulted stone crypt beneath a circular constellation rose window, a hooded seeker touches a cracked floor medallion pulsing with luminous violet energy. In the alcove shadows behind her, the dark silhouette of a magistrate in a powdered judicial wig watches with glowing eyes. On the stones lie an overturned chalice, an iron key, and scattered pages recording past judgments.*
 >
 > **The Engineering Reality**  
-> Native GUI rejects panicking or silent failure when interacting with host platform APIs. Chapter 39 details the comprehensive `GuiError` taxonomy: fail-closed semantics, strongly typed error variants (`WindowCreationFailed`, `BackendNotAvailable`, `WidgetNotFound`), and ensuring that all OS-level error codes (such as Win32 `GetLastError()` or POSIX errors) are cleanly mapped into idiomatic Rust `Result`s.
+> When something goes wrong, Native GUI neither crashes your program (a Rust *panic*) nor pretends it worked. It hands you an error value you can inspect. This chapter walks through all nine `GuiError` variants, from `WidgetNotFound` to `ResourceExhausted`, sorts them into three groups by what you should do about them, and shows how platform failures, such as a Win32 call that runs out of handles, come back to you as an ordinary Rust `Result`.
 
-A panic on button-click is how you lose someone's unsaved buffer. A silent `Ok(())`
+A panic, Rust's emergency stop that ends the program, is how a button click loses
+someone's unsaved work. A silent `Ok(())`
 when Cocoa cannot honor a setter is how you lose *their trust*. This library's answer
 is boring on purpose: `GuiResult<T>`, nine typed `GuiError` variants, and a hard rule
 that capability gaps refuse out loud. The rest of this chapter is how you handle those
@@ -45,7 +46,7 @@ has a worse day on your behalf.
 
 ## 2. The Complete `GuiError` Taxonomy
 
-The `GuiError` enum in `crates/native-gui-core/src/error.rs` contains nine variants. The following table provides the authoritative reference for each:
+The `GuiError` enum in `crates/native-gui-core/src/error.rs` has nine variants. Skim the table now and come back to it when one shows up in your logs:
 
 | Variant | Payload | When Returned | Recommended Handling |
 |---|---|---|---|
@@ -69,7 +70,7 @@ Three tiers matter when you decide what to do next:
 flowchart TD
     Err[GuiError] --> Cat1[Category 1: Structural & Layout Invariant Errors]
     Err --> Cat2[Category 2: Typed Capability Refusals]
-    Err --> Cat3[Category 3: Runtime Substrate Failures]
+    Err --> Cat3[Category 3: Platform Failures]
 
     Cat1 --> V1["WidgetNotFound<br>InvalidParentChild<br>UnsupportedWidget<br>InvalidNumericInput<br>InvalidLayoutGeometry<br>UnsupportedLayoutMode"]
     Cat2 --> V2["UnsupportedCapability"]
@@ -110,9 +111,10 @@ match ui.set_icon(btn, Some(IconRole::Save)) {
 That refusal is permission to degrade: keep a text-only toolbar when icons are
 absent, instead of shipping a blank mystery button.
 
-### Category 3: Runtime Substrate Failures (`Backend`, `ResourceExhausted`)
+### Category 3: Platform Failures (`Backend`, `ResourceExhausted`)
 
-These errors reflect external system failures outside the application's immediate control:
+Here the bug is not in your code. The operating system or toolkit underneath you
+said no:
 - The user's system is out of memory or GDI handles.
 - A dynamic library failed to load.
 - The X11 display server connection dropped.

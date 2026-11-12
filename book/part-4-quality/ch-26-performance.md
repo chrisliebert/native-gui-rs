@@ -6,14 +6,16 @@
 > *High on a timber overlook above a fog-covered graveyard, an ancient stone belfry holds an enormous bronze church bell. A jagged hole breaks through its side, and icicles hang from its lip. A solitary traveler rests a hand against the cold metal, waiting for the dawn when its resonant chime will ring out across the valley without friction or dissonance.*
 >
 > **The Engineering Reality**  
-> A GUI that drops frames or consumes gigabytes of memory is a broken bell—it stutters and jars the user. Chapter 26 presents the performance architecture of Native GUI: sub-millisecond event dispatching, zero-allocation layout algorithms, cache-friendly flat tree storage, and empirical benchmarks comparing memory footprint and startup times against Electron and Tauri.
+> A cracked bell still rings, just badly. A slow GUI still works, just badly enough that people stop using it. This chapter is about measuring speed and size honestly: the Criterion benchmarks for the library's own costs, the scripts that measure memory and file size, and a comparison harness that sets a bare Native GUI window beside egui, iced, Tauri, and Electron under the same rules, with every number tied to the machine and command that produced it.
 
-Performance claims are the easiest thing in software to fake and the most expensive
-to inherit. This project's countermeasure is a small, careful measurement system:
-Criterion benchmarks for the framework's own costs, memory and binary-size scripts
-with stated protocols, a cross-framework comparison harness that regenerates the
-numbers it quotes, and writing rules that attach a host and a command to every
-number. This chapter reads the system and — more usefully — teaches you to run it on
+"Our app is fast" is the easiest claim in software to make and the hardest to
+check. A number without the machine, the build settings, and the command that
+produced it could mean almost anything. This project answers with a small, careful
+measurement setup. **Criterion** (a Rust benchmarking library that runs code many
+times and reports the spread) measures the library's own costs. Scripts measure
+memory and program size following written steps. A comparison harness
+regenerates every cross-framework number it quotes. And a writing rule says every
+number in the docs carries its host and command. This chapter reads the system and — more usefully — teaches you to run it on
 your own application.
 
 **In this chapter:**
@@ -237,8 +239,7 @@ architectural contract:
 ### Planned task comparisons
 
 The [Competitive Task Benchmark Epic](../../docs/prds/competitive-task-benchmarks/epic.md)
-(B-769/B-779; implementation B-770-B-778, B-780/B-781) adds a planned measurement layer, not new
-results. You compare completed settings-form actions, table filtering/editing,
+adds a planned measurement layer, not new results. You compare completed settings-form actions, table filtering/editing,
 and live-log search/append work against egui, iced, Slint, fltk-rs and Tauri. A canvas
 extension follows the core jobs.
 
@@ -248,13 +249,13 @@ response rather than substituting first-window appearance or internal dispatch.
 Memory includes the owned process tree; build and shipping costs have separate
 boundaries. A capability gap stays in the report as an explicit non-ranked cell.
 
-### Multi-process resource attribution (B-1279)
+### Counting every process an app starts
 
-Modern desktop application architectures frequently spawn multi-process helper
-hierarchies—for example, WebKit/Chromium renderers in Tauri, WebView2 broker
-processes on Windows, or worker sub-processes. Measuring only the root process ID
-yields artificially depressed memory (RSS) and CPU time metrics, distorting comparisons
-against single-process native runtimes. Under B-1279, the benchmark runner
+Many desktop apps are secretly several programs. A Tauri app starts a separate
+browser-engine process to draw its window, WebView2 on Windows adds helper
+processes, and some apps start their own workers. If you only measure the first
+process, those apps look far smaller and cheaper than they really are, which is
+unfair to apps that do everything in one process. The benchmark runner
 (`scripts/benchmarks/runner/runner.py`) aggregates resource consumption across
 the entire process tree:
 
@@ -397,18 +398,19 @@ lane. A number without provenance is an anecdote, however precise it looks.
 
 ## Summary
 
-- Four Criterion suites measure framework costs on Mock: widget creation, event
-  dispatch, layout computation, memory footprint.
-- Memory and binary size use released builds, fixed post-show delays, and stated
-  exclusions; the bare-window floor is ≈0.67 MiB / ≈16.3 MiB working set on the
-  reference Win32 host.
-- The cross-framework harness regenerates its own document, marks impossible cells
-  `not-run`, refuses latency comparisons and sub-200 ms rankings, and calls its
-  numbers engineering figures — not a scoreboard.
-- Budgets come in two shapes (envelopes, scaling slopes) and verdicts are recorded
-  with evidence.
-- The same discipline transfers to your app: floor, budgets, cheap CI gates, caveats
-  attached.
+- Four Criterion suites measure the library's own costs on Mock: creating widgets,
+  dispatching events, computing layout, and memory use.
+- Memory and file size are measured on release builds, a fixed time after the
+  window appears, with anything left out named. On the reference Win32 machine, a
+  bare window is about 0.67 MiB on disk and uses about 16.3 MiB of memory (working
+  set).
+- The comparison harness rewrites its own report, marks cells it could not run as
+  `not-run`, and refuses to rank frameworks on latency or on differences under
+  200 ms. Its numbers are engineering figures, not a scoreboard.
+- Budgets come in two shapes, a fixed envelope ("under N") or a scaling slope ("grows
+  no faster than this"), and every verdict is written down with its evidence.
+- You can do the same for your app: measure a floor, set budgets, add cheap CI
+  checks, and keep the caveats attached to the numbers.
 
 ## Try it
 

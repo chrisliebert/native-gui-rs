@@ -6,10 +6,12 @@
 > *Standing upon the stone flagstones of a ruined classical amphitheater at sunset, a traveler in a green cloak cups her ear to catch the melodic strains of a ghostly choir. Translucent hooded spirits sing with open oval mouths, their musical notes floating upward into the twilight. Deprived of clear vision in the fading dusk, she navigates the space guided entirely by the clear voices of the choir.*
 >
 > **The Engineering Reality**  
-> Accessibility is not an optional afterthought; it is fundamental to the native contract. When assistive technologies (screen readers, voice control) inspect an application, they rely on semantic trees rather than raw pixels. Chapter 37 explores Native GUI's accessibility architecture: mapping widgets to Microsoft UI Automation on Windows, NSAccessibility on macOS, and AT-SPI on Linux.
+> In the dusk she cannot see the choir, so she follows their voices. Many people use apps the same way. A screen reader cannot look at pixels; it asks the app what each control is, what it is called, and what state it is in, and reads the answers aloud. This chapter shows how Native GUI answers those questions: through MSAA and UI Automation on Windows, AT-SPI2 on Linux, and NSAccessibility on macOS, and where you still have to supply the words yourself.
 
-If the only name your icon-only toolbar button exposes is "button," a screen reader
-user gets a row of identical mysteries. Accessibility here is not a CSS skin — it
+Close your eyes and tab through a toolbar while a screen reader talks. If the only
+name each icon-only button exposes is "button," you hear "button, button, button,
+button" and have no idea which one saves your work. A screen reader user gets a row
+of identical mysteries. Accessibility here is not a CSS skin — it
 is role, name, state, and actions projected through the same seam as everything
 else (CAP-001), into UI Automation / MSAA on Windows, AT-SPI2 on Linux, and
 `NSAccessibility` on macOS. Native controls buy you a baseline; icon-only tools,

@@ -2,9 +2,10 @@
 
 *Reader's note: this short page introduces the part.*
 
-Documentation explains parts; architecture shows assemblies. Part V follows five
-complete applications from requirements to shipped example, each built with the
-patterns from Part II and each exercising a different corner of the library:
+Learning the parts of a bicycle is not the same as riding one. Part V puts the
+pieces together. Each chapter follows one complete app, from "what does it need to
+do?" to a runnable example in the repository, and each one pushes on a different
+corner of the library:
 
 - **Chapter 29 — A File Manager.** A three-phase epic: browsing core, tabs and
   folder trees, then context menus, drag-and-drop, and dual panes. This is the
@@ -23,7 +24,8 @@ patterns from Part II and each exercising a different corner of the library:
   translation table.
 
 Each case study follows the same arc: **requirements → shared core → native shell →
-headless walkthrough → lessons.** The `examples/common/` pattern — one
+headless walkthrough → lessons.** The headless walkthrough is a `mock_*` program that
+plays the app's scenarios on Mock, with no window, and prints PASS or FAIL. The `examples/common/` pattern — one
 backend-agnostic core, thin `gui_*` and `mock_*` entry points — is the architecture
 every one of these applications converges on; by the end of the part you will be
 able to apply it to your own product.

@@ -6,9 +6,11 @@
 > *In the crumbling hall of an ancient sanctuary beneath shattered stained-glass portraits of departed kings, a cloaked seeker reaches out toward a thorn-encircled silver crown resting upon a velvet throne. Beside the dais lie a broken sword and an ancient treaty scroll, while an inscription in the margin solemnly warns: "It remembers every head it failed."*
 >
 > **The Engineering Reality**  
-> The desktop GUI landscape is littered with fallen giants—MFC, Motif, Swing, WPF, and abandoned custom toolkits. Chapter 35 maps out the future of Native GUI toward v1.0 and beyond: multi-window support, mobile and tablet targets, internationalization, and solidifying a truly native, lightweight, and modern standard for cross-platform desktop development in Rust.
+> The crown remembers every head it failed. Desktop GUI history is full of toolkits that were once the future, such as MFC, Motif, and Swing. This chapter does not crown Native GUI. It lays out the roadmap documents, what is shipped, what is in progress, and what is only planned; the real limit, which is how many engineer-years are available; the named risks; and a checklist for deciding whether to adopt the library today.
 
-Every technical book ends with a forecast, and most forecasts rot. This one is built
+Before you build a product on a library, you want an honest answer to one question:
+will it still be here, and will it do what I need, in three years? Every technical
+book ends with a forecast, and most forecasts rot. This one is built
 differently: it reports the project's roadmap stack, its capacity reality, and a
 maturity assessment you can check against the same evidence this book has used
 throughout — and it says which parts are shipped, which are promised, and which are
@@ -288,13 +290,17 @@ know exactly what that contract is, what it covers, and what it does not.
   kill criteria.
 - Desktop focus: engineering is directed toward workstation ergonomics and native
   operating-system control fidelity.
-- Maturity ledger: shipped (desktop core across Mock, GTK4, Win32, and Cocoa;
-  window state M14, async threading M15 with B-666 UI-thread wake hooks,
-  native accessibility bridges, the native `MetalCanvas` surface on Cocoa, and 74/76 Web and 76/76 TUI visual captures),
-  in progress (CAP-026 capability discovery and policy APIs shipped while native placeholder/2D renderers remain planned;
-  advanced families with closed design contracts; real Web/TUI example mounts), planned (the `VulkanCanvas`-to-Metal fallback bridge (M17),
-  StyledText and WebView engines, wider UIA)
-  — anything not in the backlog with a source is imagination.
+- What is shipped: the desktop core on Mock, GTK4, Win32, and Cocoa; saved window
+  state (milestone M14); background threads that can wake the UI thread (M15);
+  native accessibility bridges; the native `MetalCanvas` surface on Cocoa; and
+  visual captures for 74 of 76 Web and 76 of 76 TUI examples.
+- What is in progress: GPU capability discovery and fallback policy (the APIs exist,
+  native placeholder and 2D renderers do not yet); the advanced control families,
+  whose designs are settled; real Web and TUI example mounts; and the new
+  interactive terminal pieces, which are not yet wired to the app runner.
+- What is planned: the `VulkanCanvas`-to-Metal fallback bridge (M17), the StyledText
+  and WebView engines, and wider UI Automation support on Windows. Anything that is
+  not in the backlog with a source is imagination.
 - Capacity is the dominant constraint and is published; the reduced plan sequences
   families instead of over-promising.
 - Assurance proposes scoped commercial assistance alongside MIT, not a paid

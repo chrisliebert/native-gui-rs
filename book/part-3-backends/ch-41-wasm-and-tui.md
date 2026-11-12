@@ -6,12 +6,18 @@
 > *Around a council table in a stone chamber, delegates study an open codex illustrating the vast roots and canopy of the World Tree. Through an arched window under a crescent moon, the ancient tree itself glows with emerald light from within its hollow trunk. On the wooden board lie an hourglass, burned candles, keys, and maps, while the margin inscription observes: "They agreed but the tree remembers. No one leaves with both hands empty."*
 >
 > **The Engineering Reality**  
-> Although Native GUI is built for desktop operating systems, its architecture extends far beyond traditional desktop windows. Chapter 41 explores taking the Native GUI contract to WebAssembly via the browser DOM (`native-gui-web`) and terminal emulators via ANSI text surfaces (`native-gui-tui`), demonstrating how the same widget tree and event semantics can flourish across entirely different environments.
+> Native GUI grew up on desktop windows, but the contract never said it had to stay there. This chapter takes the same widget tree and the same events to two very different places: a web page, through WebAssembly and the browser's own HTML controls (`native-gui-web`), and a text terminal, where every widget is drawn from character cells (`native-gui-tui`).
 
 Nothing in the `Backend` trait says "open a window." That is easy to forget after a
-hundred pages of Win32 and GTK. The Web and terminal lanes exist to keep us honest:
-same widgets, same events, no compositor required. If a concept only makes sense when
-pixels and AppKit are present, it did not belong on the seam in the first place.
+hundred pages of Win32 and GTK. The Web and terminal lanes are the test of that
+claim: same widgets, same events, and no desktop window system underneath. If an
+idea only makes sense when there are desktop windows and AppKit around, it did not
+belong on the seam in the first place.
+
+Two terms first. **WebAssembly** (often shortened to *wasm*) is a compact program
+format that browsers can run at close to native speed; Rust can compile to it. The
+**DOM** (Document Object Model) is the browser's live tree of page elements, such as
+`<button>` and `<input>`, that JavaScript and wasm code can create and change.
 
 The browser lane (`native-gui-web`) is working today — semantic HTML5 controls, a
 cooperative `run_web` loop, typed refusals for what the DOM cannot do. The terminal
@@ -280,14 +286,31 @@ The terminal lane is still in development, but its evidence now exists.
 `crates/native-gui-tui` contains `TuiBackend`, an in-process cell-grid renderer
 implementing `Backend` and `TextMeasure`, with `snapshot_rgba()` returning top-down RGBA
 bytes, `save_png` for capture, and an embedded 8 x 16 bitmap font so a frame can be
-captured without a TTY. It is a workspace member. `B-1184` has mapped the full
-`WidgetKind` catalog: every kind renders a cell-grid representation, and the
+captured without a TTY (a real terminal device). It is a workspace member. The
+lane now maps the full `WidgetKind` catalog: every kind renders a cell-grid representation, and the
 capabilities a terminal cannot provide — GPU surfaces and OS file, color, and font
 pickers — render the contract's labeled placeholder instead of a fake control. A
 visible tray request renders a reserved footer placeholder naming `Tray icon` and the
-`TUI` lane rather than falling through to a typed refusal (`B-1192`). Its unit tests
+`TUI` lane rather than falling through to a typed refusal. Its unit tests
 include a catalog-wide render check, the RGBA snapshot, and the PNG encoder. Treat the
 API as provisional: this is the first cut of the lane, not its final surface.
+
+The newest pieces are the ones that let a terminal app come alive. In
+`crates/native-gui-tui/src/terminal.rs`, the backend can draw its cell grid to a real
+terminal with ANSI escape codes (the special character sequences terminals use for
+color and cursor moves), switch to the terminal's alternate screen, and parse
+keystrokes: arrows, Home/End, Page Up/Down, Tab and Shift-Tab, Enter, Backspace, and
+ordinary text. `TuiBackend::new_interactive(rows, cols)` creates a backend in that
+mode, `feed_terminal_input` turns raw bytes into `UiEvent`s, `focus_next` and
+`focus_prev` move the keyboard focus, and `resize` changes the grid and queues a
+`WindowResized` event. `crates/native-gui/tests/tui_contracts.rs` drives these pieces
+by feeding bytes such as `b"\t"` and `b"abc"`.
+
+> **Honesty.** Those are building blocks, not yet a finished terminal app runner.
+> At this edition's code, `app::run` under `tui-backend` still starts the default,
+> non-interactive `TuiBackend`, and nothing in the library reads your keyboard from
+> a live terminal and feeds it in for you. The examples still run as headless
+> captures.
 
 ```mermaid
 flowchart TD
@@ -389,16 +412,19 @@ What I want you to remember when you leave the desktop trio:
 - The seam does not owe you a window. Browser and terminal are legitimate targets;
   only the browser is production-shaped today, while the terminal is a first-cut
   still growing into its evidence.
-- `WebBackend` creates all 34 `WidgetKind`s: most as HTML controls (MultiSelect with native `<select multiple>` per B-1438), three
+- `WebBackend` creates all 34 `WidgetKind`s: most as real HTML controls (MultiSelect is a native `<select multiple>`), three
   (`FontDialog`, `VulkanCanvas`, `MetalCanvas`) as labeled placeholders, trays as
   fixed viewport notes — refusals you can see, not silent holes.
 - Do not call `run_until_closed` in the browser. Use `run_web`: cooperative drains
   on `requestAnimationFrame` because `wait_event` cannot block.
 - Put domain work behind `AppHost` (`native-gui-host`, `run_web_with_host`) so the
   same `.wasm` can run standalone or full-stack without rewriting the UI.
-- Treat a captured cell as "mounted and settled," not "desktop parity." Web and TUI
-  galleries are complete; menus, filesystem persistence, and real GPU surfaces are
-  still gaps or labeled degradations — read the honesty notes, not just the PNG.
+- Treat a captured cell as "mounted and settled," not "desktop parity." The TUI
+  gallery has all 76 captures and the Web gallery 74 of 76; menus, filesystem
+  persistence, and real GPU surfaces are still gaps or labeled placeholders. Read
+  the honesty notes, not just the PNG.
+- The terminal backend can now render ANSI output, parse keys, move focus, and
+  resize, but the app runner does not yet wire a live terminal to it.
 
 <!-- backlog evidence refs: HOST-001; Web 74/76 @ 1280x800; TUI B-1181, 76/76 @ 640x384, zero-bit baseline -->
 

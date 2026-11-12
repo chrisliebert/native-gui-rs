@@ -6,23 +6,31 @@
 > *Clasping a confidential dossier marked "CASE 21" to her chest, an investigator ascends the cracked marble steps of a neoclassical hall of justice. Above the pillared pediment, phantom jurists raise hands in the sunset clouds, weighing their verdicts on floating scales of justice. At the foot of the stairs, a judge's gavel and a white lily rest in quiet testimony.*
 >
 > **The Engineering Reality** 
-> macOS is a platform defined by strict aesthetic conventions, demanding typography, and unwavering human interface guidelines. Chapter 21 examines the Cocoa backend: bridging into AppKit using `objc2`, interfacing with `NSApplication`, `NSWindow`, and `NSView`, respecting the macOS main-thread run loop, and ensuring full compliance with Apple's notarization requirements.
+> macOS judges apps strictly. Its users expect Apple's look, Apple's fonts, and Apple's rules, and Apple itself checks your app before it will run on other people's Macs (that check is called notarization). This chapter takes you into that hall: how Rust talks to AppKit through the `objc2` crate, how `NSApplication`, `NSWindow`, and `NSView` fit together, and why everything has to happen on the main thread.
 
-You will treat macOS as optional until notarization blocks your release. The Cocoa lane
-is first-class: `MacosBackend` behind `cocoa-backend`, real AppKit controls on hardware,
-Retina captures for nearly the full matrix (one Vulkan cell stays explicitly unsupported
-while `MetalCanvas` ships), live contract tests in `crates/native-gui/tests/cocoa_contracts.rs`,
-automatic container flow (`plan_flow`), and a `macos-verify` workflow so you can
-cross-compile from Windows or Linux without owning a Mac. Cocoa reports `vulkan_surface`
+It is tempting to treat macOS as "later". Then release week arrives, Apple's
+notarization check rejects your build, and later becomes now. This chapter makes
+sure the Mac side is not a mystery when that happens.
+
+**Cocoa** is Apple's name for the frameworks behind Mac apps; **AppKit** is the
+part that provides windows, buttons, and menus. The Cocoa lane is a full backend,
+not a sketch. `MacosBackend` sits behind the `cocoa-backend` feature and builds real
+AppKit controls. It has Retina screenshots for almost the whole example set, live
+contract tests in `crates/native-gui/tests/cocoa_contracts.rs`, automatic container
+layout (`plan_flow`), and a `macos-verify` workflow so you can check that it compiles
+from Windows or Linux without owning a Mac. One gap is deliberate: Cocoa reports `vulkan_surface`
 unavailable through the GPU surface capability contract and returns
 `UnsupportedCapability("vulkan_surface")` when you create a `VulkanCanvas`; native Metal
 surfaces exist via `WidgetKind::MetalCanvas`, `metal_surface`, and `Ui::metal_canvas_handle`.
 See the [CAP-026 decision record](../../docs/decisions/cap-026-gpu-surface-contract.md).
 
-Read this as an architectural deep dive and a runbook. You will see how Rust talks to the
-Objective-C runtime through modern `objc2`, how AppKit's flipped coordinates become
-top-left logical space, how delegates stage `UiEvent`s without re-entrancy deadlocks, how
-`plan_flow` / `plan_split` keep layout honest, and where support ends on purpose.
+Read the chapter as a tour and a runbook. AppKit is written in Objective-C, a
+different language from Rust, so the backend uses the `objc2` crate to send it
+messages. You will see how that works; why AppKit measures y from the *bottom* of the
+window while the shared model measures from the top; how **delegates** (helper
+objects AppKit calls when something happens) save events in a queue instead of
+calling your code mid-action; how `plan_flow` and `plan_split` lay out children; and
+where support stops on purpose.
 
 <!-- ANECDOTE: Chris, add a real story about a Cocoa-only failure (coordinates, main-thread, or notarization) that Mock could not have caught -->
 
@@ -91,18 +99,20 @@ When documentation or release notes state that a control is supported on macOS, 
 code compiles cleanly against the Apple SDK and exercises verified unit bridges and live contract
 assertions — not that every edge case of macOS rendering has reached visual screenshot sign-off.
 
-**Wave 5 and Wave 6 AppKit Convergence.** In October 2026, two major multi-agent development
-waves resolved long-standing Cocoa visual and structural defects (),
-advancing the backend to native visual parity:
+**What changed in October 2026.** Early Mac screenshots looked wrong in ways a
+test could not explain away: containers did not flow their children into rows or
+columns, split panes did not sit side by side, and text-only toolbar buttons showed
+empty circles. A round of fixes that month
+brought the Mac lane in line with the others:
 - **Automatic container flow (`plan_flow`)**: AppKit containers now stack children vertically or horizontally with default 8 px spacing, cross-axis fill, and dynamic reflow on resize.
 - **Proportional split panes (`plan_split`)**: `NSSplitView` defaults to side-by-side orientation and computes pane frames around native divider thickness.
 - **Native surface boundaries**: Empty collection scroll views and text areas configure `NSBezelBorder`, while `Canvas` receives a soft `NSShadow` document boundary against white window backgrounds.
-- **Toolbar affordances and SF Symbols**: Stock icon roles resolve to macOS system SF Symbols; text-only tools get push-button bezels without empty circular placeholders ().
+- **Toolbar affordances and SF Symbols**: Stock icon roles resolve to macOS system SF Symbols; text-only tools get push-button bezels without empty circular placeholders.
 - **Compound SpinBox architecture**: A compound `NSView` wrapper couples an `NSTextField` and an `NSStepper` with bidirectional value synchronization.
 - **TreeView outline reload**: Indented text automatically converts to hierarchical `TreeItem` nodes, immediately expanded via `reloadData`.
 - **Shared layout fixes**: Hidden widgets take zero layout volume (`Display::None`), and tab strips maintain an enforced height floor (`MIN_TABS_HEIGHT = 30.0 pt`) preventing collapse.
 
-Section 7 details the mathematics and runtime architecture of these convergence systems.
+Section 7 shows how each of these works.
 
 ---
 
@@ -570,7 +580,7 @@ To restore native affordances:
 
 ### 7.4 Native SF Symbols and Text Toolbar Affordances
 
-macOS toolbars rely on system iconography and native button bezels. In Wave 5 ():
+macOS toolbars rely on system icons and native button bezels. The October fixes did two things:
 - The backend maps standard stock art roles (`New`, `Open`, `Save`, `Preferences`, `Delete`) directly
   to macOS SF Symbol identifiers (`square.and.pencil`, `folder`, `square.and.arrow.down`,
   `gearshape`, `trash`) via `[NSImage imageWithSystemSymbolName:accessibilityDescription:]`,
@@ -694,7 +704,7 @@ Ignoring the impossible index (rather than erroring) is the deliberate cross-bac
 contract: GTK's `set_current_page` and Win32's `TCM_SETCURSEL` ignore an index past the
 last page, so all three native lanes behave identically and no lane aborts. Two live
 Cocoa defects of this class — `setEditable:` sent to an `NSTableView`, which does not
-implement it (), and the unguarded `selectTabViewItemAtIndex:` —
+implement it, and the unguarded `selectTabViewItemAtIndex:` —
 came from exactly this mistake: an unsupported selector or an unchecked index is a
 process abort, not a failed call.
 
@@ -741,8 +751,8 @@ compares every native frame with its shared frame across resize cycles.
 
 The generic file-drop setter does not have a Cocoa bridge yet. Enabling it
 returns `UnsupportedCapability("drag_file_drop")`; disabling an inert target
-succeeds. Do not equate that refusal repair with Finder file-delivery support
-(), or with the separate RichText drag paths.
+succeeds. A clean refusal is not the same as being able to drop files from Finder,
+and it says nothing about the separate RichText drag paths.
 
 ---
 
@@ -813,12 +823,14 @@ You now know what Cocoa ships, what it refuses, and how AppKit events reach your
   optional `cocoa-backend` Cargo feature, powered by modern `objc2`.
 - Cocoa maps core and collection controls to authentic AppKit views; support is
   capability-specific, and unsupported surfaces remain explicit in `MATRIX-007`.
-- Event handling uses eleven registered Objective-C classes (action, picker, completion, rich-text,
-  toolbar, and table delegates; window, appearance, and display observers; canvas and image view subclasses)
-  built with `ClassDecl` over `objc2::runtime::ClassBuilder` that stage callbacks into a thread-local queue to
-  prevent re-entrancy deadlocks.
-- All target and delegate references in AppKit are weak; `MacosBackend` explicitly manages and
-  retains bridge objects in `NativeWidget` and `CollectionEntry`.
+- AppKit tells the backend about clicks and changes through eleven small Objective-C
+  classes the backend registers itself (action, picker, completion, rich-text,
+  toolbar, and table delegates; window, appearance, and display observers; canvas and
+  image views). Each one saves the event in a thread-local queue instead of calling
+  your code in the middle of AppKit's work.
+- AppKit only holds *weak* references to targets and delegates, which means it will
+  not keep them alive. `MacosBackend` keeps its own strong references in `NativeWidget`
+  and `CollectionEntry` so the bridges do not vanish while still in use.
 - Automatic container flow layout (`plan_flow`) provides Win32-parity vertical and horizontal
   stacking with 8 px spacing, GroupBox title insets, cross-axis fill, and anchored layout decoupling.
 - Proportional split panes (`plan_split`) normalize `NSSplitView` to side-by-side default layout

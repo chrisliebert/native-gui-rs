@@ -6,10 +6,11 @@
 > *In the crumbling tiers of an ancient amphitheater bathed in twin-moon twilight, a cloaked woman raises a green lantern over the shattered marble torso of a classical monument. Below on the stone steps, a weary adventurer sits beside an antique revolver, a broken hourglass leaking violet sand, and scattered maps, preparing to reconstruct the fractured stone piece by piece.*
 >
 > **The Engineering Reality**  
-> When a new control is added to Native GUI—such as a DatePicker, Slider, or ProgressBar—it must be implemented across all backends. Chapter 23 provides a step-by-step masterclass in porting a widget: defining the `WidgetKind` variant and spec, writing the Mock backend implementation, creating the Win32 `HWND` control, building the GTK4 widget, and wiring the macOS Cocoa view.
+> Rebuilding a statue means putting every piece back, not just the face. A new widget is the same: it has to exist in the shared model, in Mock, and in each native backend before it counts. This chapter follows one real port, the tree view's content, step by step: the `WidgetKind` variant and spec field, the `Ui` setter, the Mock version, the GTK4, Win32, and Cocoa versions, then the examples, tests, and docs.
 
-You are about to add a widget the wrong way at least once: shared enum updated, one
-lane painted, Mock forgotten, capability matrix lying by omission. This chapter is
+You are about to add a widget the wrong way at least once: the shared enum updated,
+one lane drawing it, Mock forgotten, and the capability matrix lying by leaving it
+out. This chapter is
 the corrective — the same `add-widget` path the repo uses — told through the
 tree-view content port so you see the artifacts (Mock, tests, matrix row) rather
 than a vibes-based checklist. If a step has no artifact, it did not happen.

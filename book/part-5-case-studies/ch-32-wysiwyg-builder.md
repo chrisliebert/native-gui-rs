@@ -6,10 +6,15 @@
 > *Leaning over the stone parapet of an ancient cistern under a crescent moon, a surveyor lowers a lantern into the void. Plumes of luminous white vapor spiral upward, shaping themselves into ethereal human forms whispering that "the echo remembers." On the wall behind him, his shadow stretches out in synchronized gesture, mirroring every stroke of the open technical sketchbook at his feet.*
 >
 > **The Engineering Reality**  
-> A WYSIWYG (What You See Is What You Get) builder is a visual tool that inspects and mutates live UI trees. Chapter 32 breaks down the design of a visual UI designer: rendering live widget previews, hit-testing components for drag-and-drop rearrangement, property inspector panels, and bidirectional synchronization between visual trees and emitted Rust source code.
+> A well throws your voice back to you, and a good visual designer does the same with your layout: what you drag onto the canvas is exactly what the app will show. That is what WYSIWYG ("what you see is what you get") means. This chapter takes apart the repository's builder: a palette, a live canvas you can click and drag on, an inspector for editing properties, undo and redo for every change, and export to Rust code you can keep.
+
+Imagine building a settings window by dragging a checkbox from a palette onto a
+canvas, nudging it until it lines up, typing its label in a side panel, and then
+pressing Undo three times because you changed your mind. Every one of those actions
+has to be recorded, reversible, and saved safely.
 
 The WYSIWYG builder is the project's most ambitious application: a visual designer
-for the widget vocabulary itself, built with the library it designs for. It is also
+for the library's own widgets, built with the library it designs for. It is also
 the case study that most repays study, because every hard problem in application
 architecture — typed commands, undo/redo, gesture state machines, document formats,
 incremental adoption — appears in it at least once, solved and tested.
@@ -383,12 +388,14 @@ harder," it was converting the class into a convention.
 
 ## Summary
 
-- The builder layers document → commands → interaction → shell; each layer is pure
-  until the shell translates events.
+- The builder is stacked in four layers: the document, the commands that change it,
+  the interaction logic for clicks and drags, and the shell that shows it all. Every
+  layer is plain Rust with no widgets until the shell turns events into commands.
 - The document is a validated, versioned arena with a strict schema, path-addressed
   errors, and save-validates-first discipline.
-- Commands are invertible (including subtree restores), history-capped, truncating
-  on redo, and coalesce gestures into one edit.
+- Every command can be undone, even one that deleted a whole subtree. History has a
+  size cap, making a new edit after undoing throws away the redo steps, and one drag
+  gesture counts as one edit instead of hundreds.
 - The interaction machine is five states with tested thresholds (3 px drag, 8 px
   snap); canvas events drive it, the document's hit-test decides targets.
 - The shell wires palette/canvas/tree/inspector/preview to **one document through

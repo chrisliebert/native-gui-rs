@@ -6,22 +6,29 @@
 > *By the glow of a carriage lantern, a scholar pores over an open ledger where dozens of contractual entries have been systematically struck through with bold X marks. He lifts an official sealed decree, comparing each clause against reality. In the background, a veiled observer with a pocket watch waits by the rainy window, while the scales in the margin weigh coins against a beating heart.*
 >
 > **The Engineering Reality**  
-> Not every operating system implements every widget natively. Windows has native status bars, macOS uses top-level menu bars, and Linux features header bars. Chapter 22 introduces Native GUI's Capability Matrix: querying runtime platform capabilities, graceful feature degradation, and maintaining a strict contract where unsupported features fail fast and visibly rather than silently misbehaving.
+> The scholar is checking promises against reality, line by line, and crossing out the ones that do not hold. That is this chapter's job. Not every platform can do everything; a Mac puts its menu bar at the top of the screen, a browser has no native font picker. You will learn how the library names what each platform can do (its capabilities), how your app asks, and why a missing feature fails loudly instead of quietly doing nothing.
 
-Cross-platform libraries fail at the same place: the space between "it compiles
-everywhere" and "it works everywhere." This project fights that space with two
-systems — a **parity convention** that defines when a widget is done, and a
-**capability model** that names what each lane can and cannot do — plus a matrix that
-records the evidence. This chapter teaches you to read all three, and to apply the
-same discipline to your own applications.
+Imagine a friend tells you your app "works on Mac." Does that mean it compiled for
+macOS? That it opened a window on a real Mac? That someone clicked every button?
+Those are very different promises. Cross-platform libraries usually break in the
+gap between "it compiles everywhere" and "it works everywhere."
+
+This project uses three tools to keep that gap visible. **Parity** means a feature
+behaves the same way on every lane, and the project defines exactly when a widget
+counts as done. A **capability** is one thing a lane may or may not be able to do,
+like screen-reader support or a GPU drawing surface, and each one has a name your
+code can check. And the **platform matrix** is the table that records what has
+actually been tested where. This chapter teaches you to read all three and to use
+the same habits in your own apps.
 
 **In this chapter:**
 
-- What parity means here, exactly (and what it does not include yet).
-- The test levels `L0–L4` and the matrix cells `MATRIX-001`…`MATRIX-007`.
-- Capability families: `CAP-001`, `CAP-002`, `CAP-004`, `PA-101`, and friends.
-- The taxonomy of "not supported" answers and what each implies for your app.
-- How to read the evidence: compile-verified vs smoke vs screenshot vs benchmark.
+- What "done" means for a widget here, and what it does not include yet.
+- The test levels `L0`–`L4` and the matrix cells `MATRIX-001`…`MATRIX-007`, explained
+  in plain terms.
+- The capability families (`CAP-001`, `CAP-002`, and friends) and what each covers.
+- The four kinds of "not supported" answer, and what your app should do with each.
+- How to tell a compile check from a smoke run, a screenshot, or a benchmark.
 
 ## Parity, defined
 
@@ -33,8 +40,10 @@ The project's contract:
 Three things follow from that definition, and all three explain behavior you will
 observe:
 
-1. **All four backends in full parity** — Mock, Win32, GTK4, and Cocoa (Chapter 21).
-   Widgets ship across all native desktop platforms, with evidence recorded for each in the live testing matrix.
+1. **Four backends share the bar** — Mock, Win32, GTK4, and Cocoa (Chapter 21).
+   A widget is not done until all four have it, with evidence for each in the live
+   testing matrix. The matrix still lists gaps; for example, the Cocoa screenshot
+   set is 73 of 76 and one Vulkan example is unsupported on macOS by design.
 2. **"Done" is a testable state.** Parity is demonstrated by the widget example
    (`gui_widget_*`) compiling and running on the lane, the Mock tests passing, and
    the functional canary covering the kind — not by a maintainer's confidence.
@@ -79,7 +88,7 @@ binaries running across the native desktop trio (Windows Win32, macOS Cocoa, and
 
 ## The Web and terminal lanes
 
-Desktop parity is evaluated across the desktop trio (Win32, Cocoa, GTK4) and the Mock oracle. The WebAssembly backend (`crates/native-gui-web`, Epic B-1166) carries the same `Backend` contract into browser user agents, but with a narrower implemented surface than the desktop trio. The terminal (TUI) lane is powered by `crates/native-gui-tui`, a cell-grid backend and capture runner with 76/76 gallery captures; both are documented in [Chapter 41](ch-41-wasm-and-tui.md).
+Desktop parity is evaluated across the desktop trio (Win32, Cocoa, GTK4) and the Mock oracle. The WebAssembly backend (`crates/native-gui-web`) carries the same `Backend` contract into browser user agents, but with a narrower implemented surface than the desktop trio. The terminal (TUI) lane is powered by `crates/native-gui-tui`, a cell-grid backend and capture runner with 76/76 gallery captures; both are documented in [Chapter 41](ch-41-wasm-and-tui.md).
 
 What the Web lane does today:
 
@@ -112,17 +121,19 @@ is named; when it says "compile-verified only," it means `L0` and no more.
 
 ## The capability model
 
-Some things are not widgets — accessibility, focus semantics, theming, IME — and
-modeling them as "widget support" blurs the truth. The project tracks them as
+Some things are not widgets at all. Screen-reader support, which control has the
+keyboard (focus), colors and themes, and typing in languages like Japanese through
+an input method editor (IME) all cut across every widget. Calling them "widget
+support" blurs the truth. The project tracks them as
 **capability families**, each with its own identifiers, design document section, and
 evidence rules. The families you will meet in this book and the docs:
 
 | Family | Scope | Shared model | Native application |
 |---|---|---|---|
-| `CAP-001` | Accessibility metadata (`AccessibilitySpec`, roles, states) | Implemented | Per-lane bridges track separately (Win32 `IAccessible` shipped; UIA on the roadmap; GTK/Cocoa per `B-205`…`B-207`) |
+| `CAP-001` | Accessibility metadata (`AccessibilitySpec`, roles, states) | Implemented | Per-lane bridges track separately (Win32 MSAA `IAccessible` and a UIA root provider for backend-owned windows shipped; wider UIA coverage on the roadmap; GTK/Cocoa per `B-205`…`B-207`) |
 | `CAP-002` (incl. `-c`) | Focus, tab order, keyboard/IME semantics | Implemented (`crates/native-gui-core/src/focus.rs`; `KeyDown`/`Char`/`CompositionChanged` contracts) | Native focus application per lane (`B-224`), IME behavior per lane |
 | `CAP-004` (incl. `-c`, `-d`) | Theming and stock art | Tokens, modes, capability queries, art provider implemented | Native theme application per lane (`B-230`); native art tier per lane |
-| `CAP-005` | Display and monitor metrics (`DisplayInfo`, work areas, scale factors) | Implemented (`crates/native-gui-core/src/displays.rs`: capability query + typed `display_metrics` error) | Win32 enumeration and `WM_DPICHANGED` → `DisplayChanged` shipped with runtime tests; GTK/Cocoa lanes pending (`B-383`) |
+| `CAP-005` | Display and monitor metrics (`DisplayInfo`, work areas, scale factors) | Implemented (`crates/native-gui-core/src/displays.rs`: capability query + typed `display_metrics` error) | All three desktop lanes report full display capabilities: Win32 enumeration and `WM_DPICHANGED` → `DisplayChanged` with runtime tests; Cocoa enumerates `NSScreen`s and re-reports on `NSApplicationDidChangeScreenParametersNotification`; GTK4 reports the same capability set |
 | `CAP-026` | GPU host-surface discovery and degradation policy | Implemented baseline (`GpuSurfaceCapabilities`, including `metal_surface`, with strict/diagnostic/2D policy) | Win32/GTK4 advertise existing Vulkan hosts and report `metal_surface` unavailable; Cocoa reports no Vulkan surface but implements the native Metal surface (`WidgetKind::MetalCanvas`, `CAMetalLayer`); fallback execution is Mock-only; the Vulkan-to-Metal fallback bridge (M17) remains planned |
 | `PA-101` (`a`, `f`, …) | Paint-app workstream: canvas surfaces, close guards, and friends | Implemented pieces | Per-lane as designed |
 | `ADV-*` / `PG-*` | Advanced-control families (PropertyGrid, StyledText, WebView) | Gated; see Chapter 28 | Mixed: Mock + Win32 proven so far |
@@ -196,15 +207,19 @@ process artifact this project has to offer:
 
 ## Summary
 
-- Parity means Mock + GTK4 + Win32 + Cocoa, demonstrated by tests and live screenshot
-  evidence across all native desktop platforms.
-- Cells `MATRIX-001`…`MATRIX-007` and levels `L0–L4` grade evidence from
-  compile-check to captured screenshot; quote the tier you actually have.
-- Capability families (`CAP-*`, `PA-*`, `ADV-*`) model non-widget surfaces with the
-   same pattern: queries answer, setters refuse, names travel in typed errors.
-- "Not supported" has four typed answers; silent success is not among them.
-- Parity thinking transfers to your own applications: lanes, testable done,
-  reference lane, named refusals, recorded evidence.
+- A widget is done when Mock, GTK4, Win32, and Cocoa all have it and the tests and
+  screenshots show it. The matrix records the gaps that remain.
+- The matrix cells (`MATRIX-001`…`MATRIX-007`) say *where* something ran, and the
+  levels (`L0`–`L4`) say *how much* it proved, from "it compiled" to "here is a
+  screenshot." Always quote the level you actually reached.
+- Things that are not widgets, such as accessibility, focus, theming, and GPU
+  surfaces, are capability families. Each one follows the same pattern: a query
+  tells you the truth, and a setter that cannot work refuses by name.
+- "Not supported" comes in four typed answers. Silently doing nothing is never one
+  of them.
+- You can run your own app the same way: pick your platforms, define "done" as a
+  test, keep one cheap reference platform, name every refusal, and write down the
+  evidence.
 
 ## Try it
 

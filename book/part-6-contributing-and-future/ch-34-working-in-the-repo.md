@@ -6,12 +6,18 @@
 > *Beside a tranquil lake where a classical rotunda temple stands half-submerged in the evening tide, a fellowship of cloaked architects gathers in council. Spread out before them on the shoreline is an intricate map of branching river channels. Nearby on a pillar marked "34", an hourglass, a seal, and an iron key mark where collective bargains are struck beneath indifferent stars.*
 >
 > **The Engineering Reality**  
-> Contributing to a massive native GUI monorepo requires rigorous workflow discipline. Chapter 34 guides contributors through the Native GUI repository: workspace crate layout, automated hygiene checks (`check_all.py`), running the comprehensive test matrix, maintaining documentation invariants, and collaborating with autonomous subagents during concurrent dispatch cycles.
+> A group of builders meets by the water with one shared map. Many people, and many automated agent sessions, work in this repository at the same time, and they need the same thing: rules everyone follows. This chapter covers them: how the crates are laid out, the hygiene checks (`check_all.py`), the test commands, the shared backlog where work is claimed before it starts, and the checklist every pull request has to pass.
 
-This chapter is for people about to change the codebase: the conventions that keep a
-multi-contributor, multi-*agent* project navigable, the checklist a change must pass,
-and the shared backlog protocol that lets concurrent work sessions coordinate without
-stepping on each other. Most of it is portable to any serious Rust project; all of it
+Picture two people fixing the same bug on the same afternoon without knowing it.
+Both finish. Both open pull requests. One of them wasted the day, and the merge is a
+mess. Now picture that with a dozen contributors, some of them human and some of
+them AI coding agents working in parallel. That is the problem this chapter solves.
+
+This chapter is for people about to change the codebase. It covers the conventions
+that keep a project with many contributors and many *agents* navigable, the
+checklist a change must pass, and the shared **backlog** (the project's to-do list
+in `docs/backlog.md`) with its rule that you claim an item before you start, so
+parallel sessions do not step on each other. Most of it is portable to any serious Rust project; all of it
 is binding here.
 
 **In this chapter:**
@@ -299,16 +305,18 @@ does not care who (or what) holds the claim — only that one holder owns one ro
 
 ## Summary
 
-- Ten conventions, each with a rationale; the load-bearing pair is Mock-first parity
-  and platform-work-in-the-library.
+- There are ten conventions, each with its reason. The two everything else rests on
+  are "build it in Mock first, then reach parity" and "platform work belongs in the
+  library, not in apps."
 - The backlog is the coordination core: claim before work, one item at a time,
   additive history, sourced rows, automated hygiene.
 - The PR checklist turns the conventions into a merge gate; reviewers check guards,
   negative tests, evidence tiers, examples, and documentation truth — in that order.
 - Workflows are encoded as skills at the point of need; the same device maintains
   this book.
-- Concurrency is designed for: claims, additive edits, same-session docs, explicit
-  evidence handoffs.
+- Working in parallel is planned for, not hoped for: claim the item, add to history
+  instead of rewriting it, update the docs in the same session, and hand off with
+  the evidence written down.
 
 ## Try it
 
