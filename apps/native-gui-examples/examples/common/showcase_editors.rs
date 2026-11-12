@@ -42,8 +42,8 @@ use native_gui::declarative::{
 };
 use native_gui::toolbar::{ToolId, ToolSpec, ToolbarItem};
 use native_gui::{
-    Backend, CanvasSurface, Color, ContainerDirection, GuiResult, IconRole, MenuId, MenuItemId, Ui,
-    UiEvent, WidgetId, WidgetKind,
+    Backend, CanvasSurface, Color, ColorDialogData, ContainerDirection, GuiResult, IconRole,
+    MenuId, MenuItemId, Rgba, Ui, UiEvent, WidgetId, WidgetKind,
 };
 
 // ===========================================================================
@@ -1263,6 +1263,7 @@ pub struct PaintApp {
     pub size_spin: WidgetId,
     pub tool_buttons: Vec<(WidgetId, paint_core::PaintTool)>,
     pub palette_buttons: Vec<(WidgetId, Color)>,
+    pub color_picker: WidgetId,
     pub open_chooser: WidgetId,
     pub save_as_window: WidgetId,
     pub save_as_input: WidgetId,
@@ -1364,6 +1365,16 @@ impl PaintApp {
             palette_buttons.push((swatch, color));
         }
 
+        let color_picker = ui.create(WidgetKind::ColorDialog, Some("More colors…"))?;
+        ui.set_size(color_picker, 120, 26)?;
+        ui.set_min_size(color_picker, 120, 26)?;
+        ui.set_color_dialog_data(
+            color_picker,
+            ColorDialogData::new(Rgba::rgb(0, 0, 0)),
+        )?;
+        let _ = ui.set_tooltip(color_picker, "Choose any primary color with the native color picker");
+        ui.attach(palette_row, color_picker)?;
+
         // Canvas
         let scroll = ui.create(WidgetKind::Container, None)?;
         ui.set_container_scroll(scroll, true, true)?;
@@ -1413,6 +1424,7 @@ impl PaintApp {
             size_spin,
             tool_buttons,
             palette_buttons,
+            color_picker,
             open_chooser,
             save_as_window: s_win,
             save_as_input: s_input,
@@ -1458,6 +1470,10 @@ impl PaintApp {
                     self.palette_buttons.iter().find(|(id, _)| *id == widget_id)
                 {
                     self.doc.set_primary([color.r, color.g, color.b, 255]);
+                    let _ = ui.set_color_dialog_data(
+                        self.color_picker,
+                        ColorDialogData::new(Rgba::rgb(color.r, color.g, color.b)),
+                    );
                     let _ = ui.set_text(self.status, "Color changed");
                 } else if widget_id == self.save_as_save {
                     let _ = ui.hide(self.save_as_window);
@@ -1466,6 +1482,20 @@ impl PaintApp {
                     let _ = ui.hide(self.save_as_window);
                     let _ = ui.set_text(self.status, "Save As cancelled");
                 }
+            }
+            UiEvent::ColorSelected {
+                widget_id,
+                color: Some(color),
+            } if widget_id == self.color_picker => {
+                self.doc.set_primary([color.r, color.g, color.b, 255]);
+                let _ = ui.set_color_dialog_data(
+                    self.color_picker,
+                    ColorDialogData::new(Rgba::rgb(color.r, color.g, color.b)),
+                );
+                let _ = ui.set_text(
+                    self.status,
+                    &format!("Color selected: #{:02X}{:02X}{:02X}", color.r, color.g, color.b),
+                );
             }
             UiEvent::ValueChanged { widget_id, value } => {
                 if widget_id == self.size_spin {

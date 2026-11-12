@@ -653,6 +653,26 @@ fn native_main() {
         ui.attach(palette_row, swatch).expect("attach swatch");
         palette_buttons.push((swatch, color));
     }
+
+    // Active primary color preview swatch showing the actual selected color.
+    let current_swatch = ui
+        .create(WidgetKind::Button, Some(""))
+        .expect("current color swatch");
+    ui.set_size(current_swatch, 28, 28).expect("current swatch size");
+    ui.set_min_size(current_swatch, 28, 28).expect("current swatch min");
+    let init_p = doc.primary();
+    let _ = ui.set_background_color(
+        current_swatch,
+        Color::rgb(init_p[0], init_p[1], init_p[2]),
+    );
+    let _ = ui.set_tooltip(
+        current_swatch,
+        "Active primary color (click to open color picker dialog)",
+    );
+    let _ = ui.set_accessible_name(current_swatch, "Active primary color swatch");
+    ui.attach(palette_row, current_swatch)
+        .expect("attach current swatch");
+
     // Any other colour comes from the system colour panel (GtkColorDialog,
     // NSColorPanel, ChooseColor): a ColorDialog button after the swatches,
     // seeded with the current primary colour.
@@ -732,6 +752,10 @@ fn native_main() {
     let seeded_primary: std::cell::Cell<Option<[u8; 4]>> = std::cell::Cell::new(None);
     let sync_chrome = |ui: &mut Ui<platform_backend::NativeBackend>, doc: &PaintDocument| {
         let primary = doc.primary();
+        let _ = ui.set_background_color(
+            current_swatch,
+            Color::rgb(primary[0], primary[1], primary[2]),
+        );
         if seeded_primary.get() != Some(primary) {
             let seed = ColorDialogData::new(Rgba::rgb(primary[0], primary[1], primary[2]));
             if ui.set_color_dialog_data(color_picker, seed).is_ok() {
@@ -1132,6 +1156,8 @@ fn native_main() {
                         palette_buttons.iter().find(|(id, _)| *id == widget_id)
                     {
                         doc.set_primary([color.r, color.g, color.b, doc.primary()[3]]);
+                    } else if widget_id == current_swatch {
+                        let _ = ui.activate(color_picker);
                     }
                     sync_chrome(&mut ui, &doc);
                 }

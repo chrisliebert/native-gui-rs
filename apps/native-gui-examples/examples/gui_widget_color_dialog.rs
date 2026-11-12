@@ -16,7 +16,7 @@ mod platform_backend;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
-    ColorDialogData, ContainerDirection, GuiResult, LoopFlow, Rgba, Ui, UiEvent, WidgetKind,
+    Color, ColorDialogData, ContainerDirection, GuiResult, LoopFlow, Rgba, Ui, UiEvent, WidgetKind,
 };
 
 #[cfg(any(
@@ -45,6 +45,24 @@ fn main() {
     let color_dialog = ui
         .create(WidgetKind::ColorDialog, Some("Choose a color..."))
         .expect("color dialog should be created");
+
+    let preview_row = ui
+        .create(WidgetKind::Container, None)
+        .expect("preview container should be created");
+    ui.set_container_direction(preview_row, ContainerDirection::Horizontal)
+        .expect("preview direction");
+    ui.set_container_gap(preview_row, 12).expect("preview gap");
+
+    let color_swatch = ui
+        .create(WidgetKind::Button, Some(""))
+        .expect("color swatch should be created");
+    ui.set_size(color_swatch, 48, 28).expect("swatch size");
+    ui.set_min_size(color_swatch, 48, 28).expect("swatch min size");
+    ui.set_background_color(color_swatch, Color::rgb(65, 105, 225))
+        .expect("swatch color");
+    let _ = ui.set_tooltip(color_swatch, "Current selected color (click to change)");
+    let _ = ui.set_accessible_name(color_swatch, "Current selected color swatch");
+
     let status = ui
         .create(WidgetKind::Label, Some("Selected color: #4169E1"))
         .expect("status label should be created");
@@ -54,7 +72,9 @@ fn main() {
     ui.attach(window, container).expect("attach container");
     ui.attach(container, color_dialog)
         .expect("attach color dialog button");
-    ui.attach(container, status).expect("attach status label");
+    ui.attach(preview_row, color_swatch).expect("attach swatch");
+    ui.attach(preview_row, status).expect("attach status label");
+    ui.attach(container, preview_row).expect("attach preview row");
     ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
 
@@ -67,19 +87,26 @@ fn main() {
         &mut ui,
         &autoclose,
         |ui, event| -> GuiResult<LoopFlow> {
-            if let UiEvent::ColorSelected {
-                widget_id,
-                color: Some(color),
-            } = event
-            {
-                if widget_id == color_dialog {
+            match event {
+                UiEvent::ColorSelected {
+                    widget_id,
+                    color: Some(color),
+                } if widget_id == color_dialog => {
                     let text = format!(
                         "Selected color: #{:02X}{:02X}{:02X}",
                         color.r, color.g, color.b
                     );
                     ui.set_text(status, &text)?;
+                    let _ = ui.set_background_color(
+                        color_swatch,
+                        Color::rgb(color.r, color.g, color.b),
+                    );
                     println!("{text}");
                 }
+                UiEvent::Clicked { widget_id } if widget_id == color_swatch => {
+                    let _ = ui.activate(color_dialog);
+                }
+                _ => {}
             }
             Ok(LoopFlow::Continue)
         },

@@ -82,6 +82,12 @@ fn test_style_mutation_synchronization() {
     let container = ui.create(WidgetKind::Container, None).unwrap();
     let node = ui.layout_nodes[&container];
 
+    // Fresh container defaults to vertical (Column) in layout tree
+    assert_eq!(
+        ui.layout_tree.style(node).unwrap().flex_direction,
+        native_gui_core::layout::FlexDirection::Column
+    );
+
     // Direction
     ui.set_container_direction(container, ContainerDirection::Horizontal)
         .unwrap();
