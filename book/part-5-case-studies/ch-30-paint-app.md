@@ -6,11 +6,12 @@
 > *Beneath a blood-red lunar eclipse framed by a gothic window, a cloaked guardian drags the tip of a broadsword across cracked stone flagstones. From the blade's point bursts a brilliant golden vector of light, parting a swirling river of deep cosmic blue paint. Spectral smoke figures shield their eyes in awe as pure artistic color erupts through the dark stone.*
 >
 > **The Engineering Reality**  
-> Building a paint application tests every aspect of a GUI toolkit's rendering and input capabilities. Chapter 30 walks through implementing a native raster and vector paint tool: capturing pointer motion at high polling rates, drawing smooth antialiased strokes on a hardware-accelerated canvas, managing undo/redo stacks, and exporting finished canvases to PNG.
+> One stroke across the stone, and light pours out. A paint app is judged on exactly that moment: you drag, and color appears under the pointer with no lag. This chapter walks through the repository's drawing board: native toolbars and menus around a pure-Rust document, a raster `CanvasSurface` (a grid of pixels) for finished work, a vector `CanvasScene` (a list of shapes) for live previews, undo and redo, and PNG export handled by the app rather than the library.
 
 `gui_drawing_board` is where the library stops being "native controls with opinions"
-and starts being a small graphics app. The chrome — toolbars, palettes, menus,
-status — must still feel like the host OS. The document is a pure-Rust engine. The
+and starts being a small graphics app. The *chrome* (designers' word for everything
+around the document: toolbars, palettes, menus, status bar) must still feel like the
+host OS. The document is a pure-Rust engine. The
 pixels cross the seam as `CanvasSurface` (committed raster) with `CanvasScene` for
 what must feel instant. Below are five decisions we actually paid for — including
 the ones that hurt — plus the headless twin (`mock_drawing_board`) that proves undo

@@ -6,18 +6,35 @@
 > *As the midnight steam locomotive #17 rolls into the snow-dusted depot under a cracked station clock, a traveler prepares to board the heavy iron engine. In her hand is a satchel packed with essentials, while discarded drafts and crumpled notes scatter across the platform behind her. On the boards, her shadow waves a fond farewell to the familiar terminal.*
 >
 > **The Engineering Reality** 
-> Chapter 17 marks the architectural turning point of the book: transitioning from high-level application code down to the iron machinery of the `Backend` trait contract. Application logic stays cleanly on the platform, while the low-level trait implementations bridge into the platform's native windowing subsystem with strict, unsafe-isolated guarantees.
+> This is where the book changes direction. Until now you stood on the platform and wrote apps. From here you climb down into the engine: the `Backend` trait, the one list of jobs every platform has to do for your app. The traveler keeps what she needs and leaves the drafts behind; your app code stays on the platform while each backend does the platform-specific work below.
 
-You are reading the chapter the book is named for. The `Backend` trait in
-`crates/native-gui-core/src/ui.rs` is the full list of promises a platform makes to every
-app on this library — and, read in reverse, the checklist you walk when you implement a
-new lane. Miss a default-body flavor and you ship silent no-ops; miss a guard and you
-corrupt widget state across kinds.
+You are reading the chapter the book is named for. Picture your app calling
+`set_text(button, "Save")`. On Windows that call has to end up as a Win32 window
+message; on Linux it becomes a GTK function call; on a Mac it becomes an AppKit
+message; in a browser it changes a `<button>` element. Your app should not care
+which. Something has to stand in the middle and say: *every platform must be able
+to do these exact jobs, and here is what each one is called.*
 
-You will walk the method groups (construction, setters, content, lifecycle, menus,
-dialogs, clipboard, focus/theme/a11y, canvases, events, tasks), learn the three default
-implementation flavors, internalize the shared guard rules, and sketch a minimal backend
-that can turn tests green before you touch Win32, GTK, or AppKit.
+In Rust that "something" is a **trait**: a named list of functions a type promises
+to provide. This library's list is the `Backend` trait in
+`crates/native-gui-core/src/ui.rs`. A **backend** (also called a **lane**) is one
+platform's implementation of that list. The book calls the boundary itself **the
+seam (the `Backend` trait)**, because it is where the shared code and the
+platform code are stitched together. Read from the top, the trait is the full list
+of promises a platform makes to every app. Read from the bottom, it is the checklist
+you work through when you write a new backend. Skip the wrong default and a button
+silently ignores you; skip a safety check and one widget's settings leak into
+another's.
+
+**In this chapter:**
+
+- The method groups, from creating widgets to delivering events, and what each
+  one promises.
+- The three kinds of default behavior a method can have, and how to pick one.
+- The four rules every backend method follows.
+- The contract's ground rules, written as plain promises instead of formulas.
+- A minimal backend you could start writing today, and the tests that tell you
+  it works.
 
 <!-- ANECDOTE: Chris, add a real story about a backend method that returned Ok() while doing nothing, and how Mock or a contract test caught it -->
 
@@ -60,19 +77,18 @@ documentation.
 
 ## The method groups
 
-The contract stays available when you disable default features. Optional
-modules gate their own APIs; native implementations do not automatically gain
-support because vocabulary exists. CAP-008 window options, CAP-009 MIME drag
-sessions and CAP-010 timers currently have shared validation and Mock behavior,
-with native capability flags false (). Typed refusals are part
-of the seam, not a substitute for implementing the native phases.
-
-The RGBA resource provider adds capability, load and release methods; motion
-adds a capability query (). `Ui` derives Mock motion progress from
-widget-scoped timer events instead of adding a second event loop. Native
-resource and motion capability flags remain false, with `image_resource_rgba`
-and `ui_motion` refusals. Allocating pixels does not implement drag previews
-or animated-image playback.
+One warning before the tour: a method being *on the list* does not mean every
+platform *does* it yet. Having a word for something is not the same as having it
+built. Look at three newer groups. Timers now run natively on Win32, GTK4, and
+Cocoa. Extra window options (always-on-top, no title bar, popups anchored to a
+control, and so on) are partly there: each lane's `window_capabilities()` reports
+exactly which options it has, and Win32 has the most. Drag-and-drop of typed data
+(MIME drags) still works only in Mock; the native lanes keep the trait's default
+answer of "not supported". The raw-pixel image provider and motion (animation)
+are in the same spot: Mock can drive motion from timer events, while the native
+lanes refuse with the `image_resource_rgba` and `ui_motion` capability names. A
+clear "not supported" answer is part of the contract. It is not a replacement for
+building the real feature.
 
 Below, each group with its purpose and the guarantees that matter. Signatures are
 abbreviated; `crates/native-gui-core/src/ui.rs` is the reference for the exact list at the tracked version.
@@ -165,7 +181,7 @@ GTK) derives from the table today. A method that
 **capability-refusing default**, discussed below.
 
 Beyond the per-call guards, the shared core gives the string setters
-**transactional semantics** (): `Ui::set_text`,
+**all-or-nothing behavior**: `Ui::set_text`,
 `Ui::set_placeholder_text`, `Ui::set_tab_items`, `Ui::set_image_source`,
 `Ui::set_tooltip`, `Ui::set_accessible_name`, and `Ui::set_accessible_description`
 capture the previous `WidgetSpec` value and restore it when the backend call
@@ -373,46 +389,48 @@ trustworthy across ~a hundred methods:
    private cache must treat it as an implementation detail (see Win32 window
    properties, Chapter 19) — never as a second source of truth your events report.
 
-## Contract invariants and operational semantics
+## The ground rules, in plain words
 
-To satisfy the requirements of a formal software contract (in the sense of Meyer's
-Design by Contract and Liskov substitutability), the `Backend` trait defines precise
-pre-conditions, post-conditions, and structural invariants that every lane must uphold:
+Some books write contracts like this as math. You do not need the symbols; you
+need the promises, and each one is checked somewhere in the code.
 
-### 1. Structural invariants ($\text{Inv}$)
+- **A widget has at most one parent, and the tree never loops.** A button can sit
+  inside a panel inside a window, but a panel can never end up inside its own
+  child. Layout, focus order, and removal all depend on walking that tree without
+  going in circles.
+- **Widget ids are never reused.** `Ui` hands out each `WidgetId` from a counter
+  that only goes up (`next_id` in `crates/native-gui-core/src/ui.rs`). If you
+  remove widget 7, no later widget ever becomes widget 7, so a stale id held by
+  old code fails with `WidgetNotFound` instead of quietly poking a stranger.
+- **Every call that takes an id needs a live id.** The id must have come from
+  `create_widget` and must not have been removed yet.
+- **A property only goes to widgets that have it.** `WidgetProperty::supports`
+  in `crates/native-gui-core/src/widgets.rs` holds the table of which widget kinds
+  accept which properties. Asking a slider for placeholder text is rejected with
+  `GuiError::UnsupportedWidget` every time, on every lane.
+- **The shared model is the record.** What the native control shows should match
+  the `WidgetSpec` that `Ui` stores. A backend may cache things, but its cache is
+  never allowed to become a second, competing truth.
+- **Text is converted without loss.** Rust strings are UTF-8. Win32 wants UTF-16,
+  so the Win32 lane converts with `to_wide` in `crates/native-gui-win32/src/lib.rs`;
+  GTK and AppKit take UTF-8 or `NSString` forms. Because native APIs stop at an
+  embedded NUL byte, the shared core rejects such strings before any backend sees
+  them (see the setter section above).
+- **Removing a widget removes its children too.** `Ui::remove` walks the subtree
+  first, then frees the widget itself. If a child's removal fails partway, the
+  children that are already gone stay gone, and the ones still waiting are kept
+  in the index so you can retry. That is "retryable", not "nothing changed", and
+  the difference matters when you write cleanup code.
+- **Callbacks stay on the shared side.** Application callbacks such as window-close
+  and menu handlers are stored in `Ui`, not handed to the platform. The one
+  function that crosses the other way is `wake_handle`, which a backend can return
+  as an `Arc<dyn Fn() + Send + Sync>` so a worker thread can nudge the event loop.
 
-- **FFI Memory Boundary and Ownership Isomorphism:** The contract requires rigorous ownership transfer rules at the FFI seam. When passing data (strings, closures) to a backend:
-  1. *Lossless Strings:* Rust's UTF-8 `String` must be transcoded losslessly to the platform's native format (e.g., UTF-16 for Win32, null-terminated UTF-8 for GTK) with ownership explicitly transferred or bounded by the FFI call duration.
-  2. *Closure Lifetimes:* User-provided callbacks (`Box<dyn Fn>`) passed across the FFI boundary must be wrapped in `std::rc::Rc` or `std::sync::Arc` to guarantee they outlive the async native event loop's dispatch cycle, preventing use-after-free conditions.
-- **Accessibility Graph Homomorphism:** The semantic AT-SPI/UIAutomation tree must remain structurally homomorphic to the layout tree, guaranteeing that logical relations (like `controls` or `described_by` ARIA-style properties) are preserved accurately across backends when visual elements are virtualized or re-parented.
-- **Tree acyclicity and single parentage:** For every widget $w \in \text{Widgets}$,
-  $w$ has at most one parent $p \in \text{Widgets}$, and the ancestor closure
-  $\text{Ancestors}(w)$ contains no cycles ($w \notin \text{Ancestors}(w)$).
-- **Monotonic identifier allocation:** Every allocated `WidgetId` is strictly monotonic
-  and non-recycled within an application session. If widget $w$ with ID $i$ is removed
-  via `remove(i)`, $i$ will never be reallocated to a subsequent widget.
-- **Specification-native coherence:** The native control's observed visual state
-  corresponds to the in-memory `WidgetSpec` stored in `Ui`. The backend maintains no
-  authoritative divergent state.
-
-### 2. Method pre-conditions ($\text{Pre}$)
-
-- **Identity validity:** Every method accepting `id: WidgetId` requires that $id$ was
-  previously created via `create_widget` and has not been subsequently removed:
-  $$\text{Pre}(id) \implies id \in \text{LiveWidgets}$$
-- **Kind-property compatibility:** For any property mutation method $\text{set\_prop}(id, v)$,
-  the target widget's kind must satisfy the applicability relation:
-  $$\text{Pre}(\text{set\_prop}, id) \implies \text{WidgetProperty}::\text{supports}(w.\text{kind})$$
-  Calls violating this condition must be deterministically rejected with
-  `GuiError::UnsupportedWidget`.
-
-### 3. Method post-conditions ($\text{Post}$)
-
-- **Deterministic failure:** If a method returns `Err(GuiError)`, the target widget
-  and all sibling native handles remain completely unmodified (transactional safety).
-- **Destruction completeness:** Following $\text{remove}(id)$, the target widget and
-  all transitive descendants $\text{Descendants}(id)$ are released:
-  $$\text{Post}(\text{remove}(id)) \implies \forall d \in \{id\} \cup \text{Descendants}(id), \quad d \notin \text{LiveWidgets}$$
+> **Note (corrected in this edition).** An earlier draft of this section described
+> the rules with set-theory notation and claimed that a failed call always leaves
+> every widget untouched and that user closures cross the platform boundary. The
+> code does neither; the list above matches `Ui::remove` and the `Backend` trait as
+> they stand.
 
 ## Implementing a minimal backend
 
@@ -473,16 +491,18 @@ second, manually numbered list in the book.
 
 You now hold the contract as a checklist, not a slogan:
 
-- The `Backend` trait is the complete, static list of what a platform can do; the
-  shared model is platform-free because nothing escapes through a side door.
-- Seventeen method groups have a mechanically checked inventory on the trait;
-  window, MIME drag and timer extensions currently have Mock-only producers.
-- Default implementations come in exactly three flavors: delegate/no-op, capability
-  query, and refusing setter — choose by asking whether silence would be noticed.
-- Guards, typed errors, resource release, and "no second source of truth" are the
-  four rules every concrete method obeys.
-- A new backend starts as a struct implementing the trait; Mock is the reference
-  implementation to model on, and the widget example suite is the acceptance test.
+- The `Backend` trait is the complete list of what a platform can do for your app.
+  The shared model stays free of platform code because nothing sneaks around it.
+- The trait's seventeen groups are counted by a test, so the list in the code and
+  the list in the docs cannot quietly drift. Timers are native on the three
+  desktop lanes, window options are partial, and typed drags are still Mock-only.
+- Every default body is one of three kinds: a harmless fallback, a "can you do
+  this?" question, or a refusal. Pick by asking whether a user would notice if the
+  call silently did nothing.
+- Every backend method re-checks the widget kind, returns typed errors, frees what
+  it allocated, and never keeps a second source of truth.
+- A new backend starts as a struct that implements the trait. Mock is the one to
+  copy, and the widget example suite is the exam it has to pass.
 
 ## Try it
 

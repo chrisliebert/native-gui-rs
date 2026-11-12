@@ -2,9 +2,11 @@
 
 *Reader's note: this short page introduces the part.*
 
-A cross-platform library is only as good as its evidence. Part IV documents how this
-project produces and audits that evidence — and doubles as a playbook you can copy
-for your own applications.
+Saying "it works on Windows, macOS, and Linux" is easy. Showing it is the hard
+part. You need tests that run without a screen, screenshots you can compare,
+timings you can repeat, and a list of the bugs that bite people most often. Part IV
+is about that proof: how this project collects it, how it checks it, and how you
+can copy the same habits into your own apps.
 
 - **Chapter 24 — The Test Matrix.** Test levels `L0–L4`, the platform cells
   `MATRIX-001`…`MATRIX-007`, what each cell proves and what it cannot, and the exact

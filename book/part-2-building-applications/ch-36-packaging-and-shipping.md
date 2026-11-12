@@ -6,23 +6,36 @@
 > *In a cozy, wood-paneled attic lit by the warm glow of an oil lamp, an author reviews an open manuscript while neatly bound packages tied with string rest in orderly stacks on either side. Through the skylight, the moon illuminates a distant hill, while upon the desk, keys, letters, and wax seals signify that the work has been bundled, sealed, and prepared for shipment into the wide world.*
 >
 > **The Engineering Reality**  
-> Writing software is only half the battle; getting it into users' hands safely is the other half. Chapter 36 covers packaging and shipping Native GUI applications: building Windows MSIX and standalone installers, creating signed and notarized macOS `.app` bundles and DMGs, packaging Linux Flatpaks and AppImages, and setting up reproducible CI release workflows.
+> The manuscript is finished; now it has to be wrapped, sealed, and sent. Shipping an app is the same last step. This chapter covers it platform by platform: manifests, icons, and WiX or Inno Setup installers on Windows; Flatpak, `.deb`, and `.rpm` packages on Linux; signed and notarized `.app` bundles in a `.dmg` on macOS; and the choice between letting an app store or package manager deliver updates and building your own updater.
 
-You have written your application, attached your widgets, structured your event loop, wired background workers, and verified your business logic against the Mock backend. You run `cargo build --release`, and Cargo leaves a single executable in `target/release/`. If you double-click that binary on your development machine, it runs. But shipping software to end users requires far more than copying a raw compiler output: desktop operating systems expect application bundles, embedded metadata manifests, vector or multi-resolution icons, cryptographic code signatures, and installer packages that register uninstallers and desktop shortcuts. This chapter shows you how to take a *Native GUI* release binary and package it for production deployment on Windows, Linux, and macOS.
+Your app works. You run `cargo build --release`, Cargo leaves one executable in
+`target/release/`, and you double-click it. It runs. So you email it to a friend.
+
+On Windows, a blue SmartScreen box warns them the app is from an unknown publisher.
+On a Mac, Gatekeeper refuses to open it at all. On Linux, it complains that a GTK
+library is missing. Nothing is wrong with your code. What is missing is everything
+operating systems expect around a program: an app bundle or installer, a manifest
+describing the app, icons in several sizes, a digital signature saying who made it,
+and an uninstaller. This chapter shows you how to take a *Native GUI* release binary
+and package it properly for Windows, Linux, and macOS.
 
 **In this chapter:**
-- **The shipping reality.** Why `cargo build --release` produces an executable, not an installable product.
-- **Windows distribution.** Embedding Windows application manifests (DPI awareness, ComCtl32 v6 styles, execution level), application icons, WiX Toolset / Inno Setup installers, and Authenticode signing.
-- **Linux distribution.** Handling system shared library dependencies (`libgtk-4.so`), packaging for traditional managers (`.deb`, `.rpm`), and modern containerized sandboxes (Flatpak).
-- **macOS distribution.** Constructing standard `.app` bundles, `Info.plist` configuration, High-DPI `.icns` icons, code signing, and Apple notarization.
-- **Code signing and reputation.** Navigating SmartScreen, Gatekeeper, and package checksums without user friction.
-- **Update strategies.** Designing in-app self-updaters versus relying on OS package managers (`winget`, Homebrew, APT).
+- Why `cargo build --release` gives you a program, not something people can install.
+- Windows: the application manifest (sharp text on high-DPI screens, modern control
+  styles, no admin prompt), icons, WiX Toolset or Inno Setup installers, and
+  Authenticode signing.
+- Linux: the GTK libraries your app needs (`libgtk-4.so`), `.deb` and `.rpm`
+  packages, and Flatpak sandboxes.
+- macOS: `.app` bundles, `Info.plist`, high-resolution `.icns` icons, code signing,
+  and Apple notarization.
+- Getting past SmartScreen and Gatekeeper warnings, and publishing checksums.
+- Updates: building your own updater versus letting `winget`, Homebrew, or APT do it.
 
 ---
 
 ## 1. The Native Shipping Model
 
-When you build a webview-based application (such as an Electron app), the framework tooling bundles an entire Chromium browser engine, a Node.js runtime, standard web assets, and an installer script. The resulting download is 80 to 150 megabytes. In contrast, a release binary built with *Native GUI* compiles to a lean, standalone machine-code executable—typically between 15 and 30 megabytes uncompressed, and under 8 megabytes when archived:
+When you build a webview-based application (such as an Electron app), the framework tooling bundles an entire Chromium browser engine, a Node.js runtime, your web assets, and an installer script. In Chapter 26's comparison, the packaged bare-window Electron app's launcher alone measured 216.08 MiB. A *Native GUI* release binary is ordinary machine code that uses the controls already on the system; the same comparison measured a bare-window release executable at about 0.67 MiB on the reference Win32 host. Your real app will be larger as you add features and dependencies, so measure your own build rather than trusting anyone's round number:
 
 ```bash
 cargo build --release --features windows-backend
@@ -35,7 +48,7 @@ families your application never instantiates. Setting `default-features = false`
 lets you select only the target backend (`windows-backend`, `gtk-backend`, or
 `cocoa-backend`) and the exact widget families required: `widgets-text`,
 `widgets-choice`, `widgets-range`, `widgets-data`, `widgets-media`,
-`widgets-canvas`, `widgets-chrome`, and `widgets-pickers` (B-1023). Unreached
+`widgets-canvas`, `widgets-chrome`, and `widgets-pickers`. Unreached
 `WidgetKind` variants and their backend control arms are eliminated at compile
 time, producing an even leaner binary.
 
@@ -416,12 +429,12 @@ The following checklist summarizes the division of responsibility:
 
 ## Summary
 
-- **Lean binaries with native dependencies.** Release builds compile to compact executables (15–30 MB) that dynamically link directly against platform controls and system libraries.
-- **Windows requires embedded manifests.** Always use `winres` to embed `app.manifest` declaring Common Controls v6, `asInvoker` UAC level, and Per-Monitor V2 DPI awareness.
-- **Linux benefits from Flatpak.** Flatpak encapsulates GTK 4 runtime variances across distributions into a stable, sandboxed container. Native `.deb` and `.rpm` packages are suitable for distribution-specific releases.
-- **macOS mandates `.app` bundles.** Finder requires a directory structure with `Contents/MacOS/`, `Info.plist`, and `AppIcon.icns`. Unnotarized apps trigger Gatekeeper blocks.
-- **Code signing is non-negotiable for consumer software.** Windows SmartScreen and macOS Gatekeeper display high-friction security alerts unless executables are digitally signed and timestamped.
-- **Distribution scope is distinct from UI code.** The library provides cross-platform controls and rendering; your packaging and CI pipeline owns installers, signing, and updates.
+- A release build is small because it links to controls and libraries the system already has. A bare window measured about 0.67 MiB on the reference Win32 host (Chapter 26); measure your own app.
+- On Windows, embed an `app.manifest` with `winres`. It turns on Common Controls v6 (the modern look), runs the app without asking for admin rights (`asInvoker`), and declares Per-Monitor V2 DPI awareness so text stays sharp on high-resolution screens.
+- On Linux, Flatpak ships your app with a known GTK 4 runtime inside a sandbox, so it behaves the same on every distribution. Native `.deb` and `.rpm` packages suit releases aimed at one distribution.
+- On macOS, the app must be an `.app` bundle: a folder with `Contents/MacOS/`, an `Info.plist`, and an `AppIcon.icns`. If Apple has not notarized it, Gatekeeper blocks it.
+- For software you hand to the public, sign it. Without a timestamped signature, SmartScreen and Gatekeeper show warnings that scare most people away.
+- Packaging is your job, not the library's. Native GUI provides the controls and drawing; your build pipeline owns installers, signing, and updates.
 
 ---
 

@@ -447,9 +447,9 @@ flowchart TD
     end
 
     subgraph Backends ["Native Backends (Native GUI)"]
-        WinLane["windows_win32.rs<br/>WM_DPICHANGED, GetDpiForWindow"]
-        GtkLane["linux_gtk.rs<br/>GdkSurface scale-factor notify"]
-        CocoaLane["macos_cocoa.rs<br/>windowDidChangeBackingProperties"]
+        WinLane["native-gui-win32<br/>WM_DPICHANGED, GetDpiForWindow"]
+        GtkLane["native-gui-gtk<br/>GdkSurface scale-factor notify"]
+        CocoaLane["native-gui-cocoa<br/>screen-parameter notification"]
     end
 
     subgraph Core ["Shared Model (crates/native-gui-core)"]
@@ -516,7 +516,7 @@ On Linux, display scaling depends heavily on the windowing protocol:
   the coordinate conversion internally, exposing standard logical units to the `Ui`
   container.
 
-When a GTK window moves between outputs with differing scales, `linux_gtk.rs` connects to
+When a GTK window moves between outputs with differing scales, the GTK backend (`crates/native-gui-gtk/src/lib.rs`) connects to
 the `notify::scale-factor` signal on the underlying `GdkSurface`. When fired, the backend
 invalidates layout and issues a re-render pass.
 
@@ -529,10 +529,11 @@ In `Native GUI`, macOS points map 1:1 to logical DIPs.
 - `NSWindow` exposes `backingScaleFactor`, which returns `1.0` on standard displays and
   `2.0` on Retina displays.
 - Sub-pixel anti-aliasing and font metrics are handled transparently by Core Graphics.
-- When an `NSWindow` moves between a built-in Retina screen and an external standard
-  monitor, macOS dispatches `NSWindowDidChangeBackingPropertiesNotification`.
-- `macos_cocoa.rs` hooks this notification, resynchronizes the backing store scale, and
-  notifies the shared event loop.
+- When displays change (a resolution switch, a monitor attached or removed, a
+  rearrangement), AppKit posts `NSApplicationDidChangeScreenParametersNotification`.
+- The Cocoa backend (`crates/native-gui-cocoa/src/lib.rs`) observes that notification
+  per window, re-reads the `NSScreen` metrics, and reports the window's display as
+  `UiEvent::DisplayChanged`.
 
 ### Live DPI changes and multi-monitor drag
 

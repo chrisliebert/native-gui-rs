@@ -6,13 +6,20 @@
 > *In the pouring rain outside a classical civic hall, an impassioned confrontation erupts across the wet cobbles. A sister in a dark habit holding a document faces a furious magistrate who clutches a legal tome marked "31". Scattered between them across the stones lie photographic portraits and case files, their stark monochrome images capturing incontrovertible proof that defies denial.*
 >
 > **The Engineering Reality**  
-> Photo galleries require handling massive collections of images without running out of RAM or dropping below 60 FPS. Chapter 31 explores building a photo gallery in Native GUI: background thread thumbnail generation, LRU image caching, virtualized grid layouts, metadata parsing (EXIF), and smooth responsive resizing.
+> Photographs are evidence: you either have the picture or you do not. A gallery app has to show thousands of them without making the user wait. This chapter follows the gallery example as it turns images into thumbnails on background threads, saves them to a disk cache, places tiles before the pictures arrive, and keeps selection instant, all without ever blocking the thread that runs the window.
 
-A photo gallery is the scale test: hundreds or thousands of items, thumbnails that
-are expensive to produce, layout that must stay fluid while they arrive, and a
-selection model users drive at speed. This case study covers how the gallery example
-handles scale without ever blocking the UI thread — and what its design teaches about
-the library's data and layout layers under pressure.
+Open a folder with three thousand vacation photos. Each one is a big file, and
+turning it into a small thumbnail (decoding it) takes real time. If the app decoded
+them one by one before showing anything, you would stare at a frozen window. If it
+decoded them all at once, it could run out of memory.
+
+A photo gallery is the scale test. There are hundreds or thousands of items, the
+thumbnails are expensive to make, the layout has to stay smooth while they arrive,
+and people click and arrow through the selection fast. All of the window's work
+happens on one thread, the **UI thread**; if anything slow runs there, the window
+freezes. This case study shows how the gallery example handles scale without ever
+blocking that thread, and what its design teaches about the library's data and
+layout layers under pressure.
 
 **In this chapter:**
 
@@ -167,18 +174,19 @@ would hide behind fast hardware.
 
 ## Summary
 
-- The gallery is a scale study: PRD stories define both features and a cost budget
-  before code.
-- Decoding is off-thread in a worker pool; results arrive via the `UiProxy` channel;
-  stale decodes are discarded cooperatively by generation token.
+- The gallery is a study in scale. Its PRD stories set both the features and a cost
+  budget before any code was written.
+- Thumbnails are decoded by a pool of worker threads, never on the UI thread. Results
+  come back through the `UiProxy` channel, and each folder visit gets a generation
+  number, so a thumbnail from a folder you already left is simply thrown away.
 - The native gallery refits a reusable tile pool to the live viewport; minimum
   dimensions on the sidebar and inspector rows keep adjacent controls separate.
   Its draggable split gives the inspector more room on demand, while divider
   events refit the tile grid and preserve compact thumbnail rows.
 - Selection is single-selection positional in the widget and keyed in the core;
   rows update via `set_rows_keyed`.
-- The twin tests 16 headless scenarios and surfaces algorithmic regressions that
-  compute-fast hardware would hide.
+- The twin runs 16 headless scenarios. It catches code that has quietly become
+  slower in principle, the kind of regression a fast computer would hide.
 
 ## Try it
 

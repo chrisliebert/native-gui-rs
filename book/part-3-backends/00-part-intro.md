@@ -2,12 +2,20 @@
 
 *Reader's note: this short page introduces the part.*
 
-Below the seam, the same contract has five implementations — Mock, Win32, GTK4,
-Cocoa, and WebAssembly — and a terminal lane in development. Part III is the
-contributor's half of the book, and it is the part that most distinguishes it from
-typical framework documentation: it does not stop at "your code runs everywhere"; it shows *how* each
-lane honors the contract, *where* each lane still falls short, and *how the project
-proves the difference*.
+So far you have written apps from the top. You asked for a button, a list, a
+menu, and they appeared. Part III opens the hood and shows who did the work.
+
+Your app talks to one shared layer. Underneath it sits **the seam (the `Backend`
+trait)**: a single list of jobs, such as "make a button" or "change this label's
+text", that every platform has to know how to do. Each platform's answer to that
+list is a **backend**, which this book also calls a **lane**. There are five
+today: Mock (a pretend backend with no screen, used for testing), Win32 (Windows),
+GTK4 (Linux), Cocoa (macOS), and Web (the browser). A sixth, the terminal lane
+(TUI), draws the same widgets as text characters and is still in development.
+
+Plenty of framework docs stop at "your code runs everywhere." This part goes
+further. It shows *how* each lane keeps the promise, *where* each lane still falls
+short, and *how* the project proves which is which.
 
 - **Chapter 17 — The Backend Contract.** The trait, method group by method group,
   with the rules that keep it consistent: guards, default implementations, and typed

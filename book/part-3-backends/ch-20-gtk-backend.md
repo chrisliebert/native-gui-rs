@@ -6,34 +6,45 @@
 > *In a rain-washed garret listening to the storm beat against church steeples outside, a woman in a cloche hat levers up a weathered attic floorboard. Beneath the dust lies a concealed treasure trove: a rusted metal strongbox, tied bundles of correspondence, an antique doll, and keys. The inscription at the foot of the page observes: "...the truth had been underfoot all along."*
 >
 > **The Engineering Reality**  
-> For Linux desktop applications, the GTK4 toolkit is the bedrock beneath the floorboards. Chapter 20 covers wiring Native GUI into GTK4: navigating GObject inheritance hierarchies, signal connections, GLib main event contexts, Wayland versus X11 display boundaries, and integrating GNOME's modern Libadwaita styling.
+> On Linux, GTK4 is what lies under the floorboards: the toolkit that actually builds the buttons and windows. This chapter lifts the boards. You will see how GTK's objects (GObjects) form a tree, how their signals become Native GUI events, how one main loop drives everything, and why styling here means CSS instead of Windows-style brushes. (The backend uses plain GTK4 and the system theme; it does not add GNOME's Libadwaita library.)
 
-The GTK4 lane is the project's Linux story and, in many ways, its most direct: GTK's
-object model maps almost one-to-one onto the shared widget vocabulary, signals map
-naturally onto `UiEvent`, and CSS does the styling that Win32 does with brushes. The
-differences that remain are the interesting ones — signal lifetimes, container
-semantics, main-context iteration — and this chapter walks them methodically so that
-your first GTK debugging session is a short one.
+If you just read the Win32 chapter, GTK4 will feel like a relief. GTK already
+thinks in roughly the same shapes the shared model does: a tree of widgets, each
+widget firing named signals when something happens, and styling done with CSS, the
+same style language web pages use. Most of the shared widget kinds have an obvious
+GTK twin.
+
+The differences that remain are the ones that bite: when a signal handler is
+allowed to run, how containers lay out their children, and how the main loop is
+driven and woken. This chapter walks through each so your first GTK debugging
+session is a short one.
 
 **In this chapter:**
 
-- The GTK4 object model in three sentences.
-- The widget mapping table (what each `WidgetKind` becomes).
-- Signals → events: the queueing discipline.
-- Styling: CSS instead of brushes.
-- The event loop: `gtk4::init`, main-context iteration, and waking it.
-- Focus, clipboard, dialogs, and the GTK-specific gotchas.
-- The debugging checklist.
+- GTK's object model in three sentences.
+- What each shared widget kind becomes in GTK.
+- Why every GTK signal is turned into a queued event instead of calling your code.
+- Styling with CSS instead of brushes.
+- How the event loop starts, waits, and wakes up.
+- Focus, clipboard, dialogs, and the GTK-specific surprises.
+- A checklist for when something looks wrong.
 
 ## The object model, briefly
 
-If you know Rust's `Rc` and observer patterns, you know GTK: every widget is a
-reference-counted `GObject` in a single-threaded tree; every interaction is a
-**signal** (`connect_clicked`, `connect_changed`, `connect_activate`, …) that runs
-your closure synchronously; and the whole UI lives inside the GTK **main context**,
-which the application iterates to dispatch events. There is no per-window procedure
-and no message queue of your own — the context *is* the loop. Everything below
-follows from those three facts.
+If you know Rust's `Rc`, you are most of the way to GTK. Three facts cover it:
+
+1. Every widget is a **`GObject`**, GTK's base object type. It is
+   *reference-counted*: it stays alive while something holds a reference, like an
+   `Rc`. All widgets live in one tree on one thread.
+2. Every interaction is a **signal**, a named notification such as
+   `connect_clicked`, `connect_changed`, or `connect_activate`. When you connect a
+   closure to a signal, GTK runs it right away, in the middle of whatever it was
+   doing.
+3. The whole UI lives inside GTK's **main context**, the event loop that waits
+   for input and hands it out. There is no per-window procedure and no message
+   queue of your own; the context *is* the loop.
+
+Everything below follows from those three facts.
 
 ```mermaid
 flowchart TD
@@ -232,7 +243,7 @@ A few mappings deserve a note because they reveal design decisions:
 
 ## Signals: the queueing discipline
 
-Every signal handler in `linux_gtk.rs` does the same two-step dance:
+Every signal handler in `crates/native-gui-gtk/src/lib.rs` does the same two-step dance:
 
 1. Extract the payload from the GTK object (row index, text, boolean).
 2. Push a `UiEvent` onto the backend's event queue — **never** call back into
@@ -241,9 +252,11 @@ Every signal handler in `linux_gtk.rs` does the same two-step dance:
 The queue is drained by `wait_event`/`poll_event`, which then applies Chapter 9's
 processing order. This indirection is why GTK signal semantics never leak into
 application code: by the time your handler runs, the event is normalized, ordered,
-and safe to act on. It also protects against GTK's re-entrancy hazards — a signal
-fired while widgets are mid-mutation becomes a queued event instead of a reentrant
-call stack.
+and safe to act on. It also protects against *re-entrancy*: code being called
+again while it is still in the middle of running. Imagine your handler changes a
+list, the change fires another signal, and that signal calls your handler again
+before the first call finished. With the queue, that second signal just waits its
+turn.
 
 ## The event loop
 
@@ -257,13 +270,14 @@ call stack.
 - **Polling.** `poll_event` polls the main context once before draining. GDK delivers
   X input through a source that only becomes *observable* after a poll, so checking
   `pending()` alone left self-driven loops — the paint app's `poll_event` plus idle
-  sleep — with no pointer or keyboard input at all; the canvas surface evidence lane
-  (`B-303`, Chapter 25) surfaced the starvation and this release fixes it. The
-  blocking and polling paths now differ only in whether they wait.
+  sleep — with no pointer or keyboard input at all. The paint app simply stopped
+  responding to the mouse. The canvas screenshot checks (Chapter 25) caught it,
+  and the fix is to poll first. The blocking and polling paths now differ only in
+  whether they wait.
 - **Waking.** `wake_handle` sets an atomic pending marker and calls
   `MainContext::wakeup()`. A blocked `wait_event` then returns the internal
   `TasksPending` marker, which `Ui` consumes while draining worker-posted
-  `UiProxy` commands (Chapter 15; B-686). The GTK contract test covers this path
+  `UiProxy` commands (Chapter 15). The GTK contract test covers this path
   without requiring an organic input event.
 
 ## Styling: CSS instead of brushes
@@ -365,7 +379,7 @@ use the GTK 4.14 API, so the GTK backend now requires GTK 4.14 or newer.
 ## Signal wiring catalog
 
 The signals each mapping connects and the event each produces — the lane's
-integration surface in one table (verified against `linux_gtk.rs`):
+integration surface in one table (verified against `crates/native-gui-gtk/src/lib.rs`):
 
 | GTK signal | Widgets | UiEvent produced |
 |---|---|---|
@@ -421,23 +435,23 @@ Two habits keep this table accurate as the lane grows:
 
 ## Summary
 
-- GTK maps more directly than Win32: one reference-counted object tree, synchronous
-  signals, one main context; the backend queues normalized events instead of
-  callbacks.
-- The verified mapping table covers the lane's mapped kinds — including `RichText`
-  (`GtkTextView` with buffer text tags), `MetalCanvas` refusal, and the `Toolbar`
-  composition (B-435) — while `ColorDialog`/`FontDialog` still refuse the kind
-  until native mappings land (design contracts closed in B-095/B-097); `TreeView`
-  (indented rows) and `DataGrid` (model-backed custom painting) are the composite
-  cases with tracked evolution.
-- Calendar currently covers single-date selection only; its bounds, week-start,
-  selection-mode, and month-change limits are explicitly enforced and verified by B-722.
-- The loop: `gtk4::init`, queue-first `wait_event`, guarded main-context iteration,
-  main-context wake hook for worker posts.
-- Styling is CSS: same tokens, different coverage than Win32 brushes — expect
-  platform-owned details to differ.
-- Focus, clipboard (with the async-read pattern), and dialogs each implement the
-  shared contracts with GTK-native mechanics.
+- GTK fits the shared model more directly than Win32 does: one reference-counted
+  object tree, signals that run right away, and one main loop. The backend turns
+  every signal into a queued event instead of calling your code from inside GTK.
+- Most widget kinds have a plain GTK twin. `RichText` becomes a `GtkTextView` with
+  text tags, and `Toolbar` is built from several GTK pieces. `MetalCanvas` (an
+  Apple-only graphics surface) is refused. `ColorDialog` and `FontDialog` are still
+  refused until native versions land. `TreeView` and `DataGrid` are the composite
+  cases still evolving.
+- The Calendar handles single-date selection only. Requests it cannot honor, such
+  as date bounds or range selection, return named `UnsupportedCapability` errors
+  instead of being quietly ignored.
+- The loop drains queued events first, then lets GTK's main context run. It never
+  parks forever when nothing is scheduled, and worker threads can wake it.
+- Styling is CSS. The tokens are the same as on Win32, but what each platform lets
+  you restyle differs, so expect small visual differences.
+- Focus, clipboard (read asynchronously), and dialogs follow the shared rules
+  using GTK's own mechanisms.
 
 ## Try it
 

@@ -6,7 +6,13 @@
 > *At a candle-lit circular table, three mortal leaders—a matriarch in feathered mantle, a battle-weary soldier, and a young scout—pour over open grimoires and treaties. Looming directly behind their chairs are two massive, horned shadow beasts with hollow eyes, resting heavy skeletal claws upon the chair backs in a silent reminder of the monstrous pacts of the past.*
 >
 > **The Engineering Reality**  
-> Developers migrating from Electron or heavy webview frameworks often feel trapped by the enormous memory footprints, multi-process bloat, and translation overhead of embedded browsers. Chapter 33 is a battle-tested roadmap for breaking free from webview monstrosities: replacing HTML/CSS with native widgets, translating JavaScript state stores to idiomatic Rust models, and achieving orders-of-magnitude faster performance.
+> Old decisions cast long shadows. Teams that built on Electron or another webview shell often find themselves living with large memory use, extra processes, and a message-passing layer between their UI and their real code. This chapter is a plain map for moving off that: what moves over cleanly, what needs redesign, what does not survive, and how to translate wxWidgets, Qt, and GTK habits into the shared model one stage at a time, with the old app still shippable throughout.
+
+Say your team ships a chat app built on a webview: a browser engine inside a native
+window, drawing an HTML interface. It works, but it is big, it starts slowly, and
+every button click has to cross from JavaScript to your Rust code through a
+message-passing layer (IPC, inter-process communication). You are wondering whether
+to move to native controls, and how to do it without stopping work for a year.
 
 Migration chapters are usually written by vendors with a stake in the answer. This
 one tries a different approach: it states what moves cleanly, what needs redesign,

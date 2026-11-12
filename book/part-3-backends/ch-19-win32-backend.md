@@ -6,26 +6,54 @@
 > *A cloaked traveler traverses a stone bridge spanning a foggy abyss, approaching an ancient arch carved with Roman numeral "XIX". From the mist, spectral figures of past trials reach out with gavels and legal scrolls, while broken hourglasses litter the crossing. In the darkness below the arches, watchful eyes gleam, testing the traveler's footing on every mossy paving stone.*
 >
 > **The Engineering Reality**  
-> The Win32 API is one of computing's oldest, most resilient bridges—carrying decades of legacy backward compatibility. Chapter 19 explores building real Windows controls: managing `HWND` handles, writing subclassed `WndProc` message procedures, handling `WM_COMMAND` and `WM_NOTIFY`, and taming the subtleties of Microsoft's C FFI from safe, idiomatic Rust.
+> Win32 is an old bridge. Programs written for Windows decades ago still cross it, and every stone carries some of that history. This chapter walks you across: window handles (`HWND`), the message procedures that receive every click and keystroke, the `WM_COMMAND` and `WM_NOTIFY` messages controls send their parents, and the careful steps Rust takes when it calls Microsoft's C functions.
 
-The Win32 lane is this project's proof that "native controls" is not a slogan: every
-widget becomes a real `HWND`, text is paint-set by the system's own controls, menus
-are `HMENU`s, and accessibility rides the OS's `IAccessible` machinery. It is also
-the lane with the most machinery *between* those facts and the shared contract —
-message bridging, per-window state, subclassing — and this chapter explains all of
-it. Read it before debugging anything Windows-shaped.
+Open any Native GUI example on Windows and point a tool like Spy++ or Accessibility
+Insights at it. Every button you see is a real Windows button, the same kind
+Notepad uses. The text inside it is drawn by Windows itself. The menus are real
+Windows menus. Screen readers learn each control's name and role through Windows'
+standard accessibility interface (`IAccessible`).
+That is what "native controls" means in this book, and the Win32 lane is where you
+can see it most plainly.
+
+It is also the lane with the most plumbing between your app and those real
+controls. Windows was designed long before Rust, and it talks to programs in its
+own way. This chapter shows that plumbing piece by piece. Read it before you debug
+anything that only goes wrong on Windows.
 
 **In this chapter:**
 
-- The architecture: one struct, many windows, zero global state.
-- Window classes: which widgets run the backend's `window_proc` and why.
-- The `WM_COMMAND` bridging pattern (`WM_BRIDGED_*`).
-- Window properties: state across the static-procedure boundary.
-- Subclassing rules (`GWLP_WNDPROC`, always chain).
-- Painting: GDI canvases, `WM_CTLCOLOR*` brushes, the DataGrid's custom proc.
-- Accessibility via `WM_GETOBJECT` and the `NATIVE_GUI_A11Y` snapshot.
-- Focus, IME, clipboard, tooltips — the platform integrations.
-- The debugging checklist.
+- A short phrasebook for Windows terms you will meet on every page.
+- How one Rust struct manages every window without global variables.
+- How clicks and edits travel from a Windows control back to your app.
+- How the backend watches a control without replacing its normal behavior.
+- How painting, accessibility, focus, typing in other languages (IME), the
+  clipboard, and tooltips map onto Windows.
+- A checklist for when something looks wrong.
+
+## A Windows phrasebook
+
+You need five words to read the rest of this chapter.
+
+- **`HWND` (window handle).** On Windows, almost everything on screen is a
+  "window": the main frame, but also every button, text box, and list. Windows
+  gives each one a number called a handle, and you refer to the control by that
+  number.
+- **Message.** Windows does not call your code directly when the user clicks.
+  It puts a *message* in a queue, such as `WM_LBUTTONDOWN` ("left mouse button
+  pressed") or `WM_COMMAND` ("a control has something to report"). The `WM_`
+  prefix just means "window message".
+- **Window procedure (`WndProc`).** The function that receives a window's
+  messages. Every kind of window, called a **window class**, has one. The system's
+  `BUTTON` class has Microsoft's procedure; windows the backend registers itself
+  have the backend's procedure.
+- **Subclassing.** Swapping in your own procedure in front of a control's
+  original one so you can *notice* certain messages, then passing everything on
+  to the original.
+- **FFI (foreign function interface).** The way Rust calls functions written in
+  another language, here Microsoft's C API, through the `windows-rs` crate. Those
+  calls are `unsafe` in Rust's sense: the compiler cannot check them, so the
+  backend keeps them small and documents why each one is correct.
 
 ## Architecture: one backend, many windows, no globals
 
@@ -248,9 +276,18 @@ through `WM_GETOBJECT`, built from a shared snapshot:
 
 The pattern to notice: **the snapshot is the shared model's; the COM object is the
 platform's.** Your app sets an accessible name once (`Ui::set_accessible_name`) —
-portable — and each lane delivers it in the platform's own vocabulary. UIA
-(UI Automation) adoption on top of this is tracked (`B-374` family); the book keeps
-MSAA-layer facts and UIA roadmap facts distinct (Chapter 22).
+portable — and each lane delivers it in the platform's own vocabulary.
+
+Windows has two accessibility languages. The older one, MSAA, is the `IAccessible`
+interface above. The newer one is **UI Automation (UIA)**, which modern screen
+readers prefer. The backend-owned window classes (`Window`, `Container`,
+`SplitPane`, `Canvas`, `DataGrid`) speak both: when `WM_GETOBJECT` asks for
+`UiaRootObjectId`, they return a UIA provider built from the same snapshot
+(`NativeGuiUiaProvider`, plus row and canvas-element providers for grids and
+canvases) through `UiaReturnRawElementProvider`. Standard controls such as
+`BUTTON` already ship Microsoft's own UIA providers, so the backend passes that
+request through untouched. Wider UIA coverage is still on the roadmap; the book
+keeps what ships and what is planned distinct (Chapter 22).
 
 ## Focus, IME, clipboard, tooltips
 
@@ -328,17 +365,23 @@ the site and, if user-visible, a note in `docs/reference/widget-reference.md`.**
 
 ## Summary
 
-- One backend struct owns all state; static procedures reach it through window
-  properties, and standard controls keep their system procedures.
-- Notifications are re-posted as `WM_BRIDGED_*` messages and translated in one
-  mapping function; `WM_TASK_WAKE` wakes the loop for worker posts.
-- Subclassing is observation-only, always chains, and always cleans up.
-- Painting splits three ways: GDI canvas replay (images refused), custom DataGrid
-  painting, and `WM_CTLCOLOR*` brush backgrounds for everything else.
-- Accessibility serves a shared snapshot through `IAccessible`/`WM_GETOBJECT` and
-  delegates the rest to the system standard object.
-- Focus, IME, clipboard, and tooltips each map to their Win32 facilities, with the
-  contracts from Parts I–II implemented rather than redefined.
+- One backend struct owns all the state. Window procedures have no `self`, so
+  they find the backend through window properties, and standard controls such as
+  `BUTTON` keep Microsoft's own procedures.
+- Controls report to their parent window. The backend re-posts the reports it
+  cares about as private `WM_BRIDGED_*` messages, and one function,
+  `map_message_to_event`, turns them into `UiEvent`s. `WM_TASK_WAKE` wakes the loop
+  when a worker thread posts.
+- When the backend subclasses a control, it only watches. It always passes
+  messages on to the original procedure and puts the original back on teardown.
+- Painting comes in three flavors: canvas scenes replayed with GDI (images are
+  refused there), a custom-painted DataGrid, and background brushes for everything
+  else.
+- Screen readers get a shared snapshot of names and roles through `WM_GETOBJECT`,
+  as MSAA (`IAccessible`) and, for backend-owned windows, as a UI Automation
+  provider; everything else falls back to Windows' standard objects.
+- Focus, IME, clipboard, and tooltips use the normal Windows features for each,
+  following the same rules you learned in Parts I and II.
 
 ## Try it
 

@@ -6,12 +6,18 @@
 > *By an open window looking out on rain-slicked cobbles and flickering gas lamps, a woman with braided silver hair writes in her journal: "I finally understand why you left." On the wooden desk, bundles of tied letters, burnt correspondence, and a portrait marked "RETURN TO SENDER" bear testimony to a long, hard-won journey from raw experience to mature clarity.*
 >
 > **The Engineering Reality**  
-> Real-world desktop applications require more than simple buttons and labels. Chapter 28 explores Native GUI's advanced controls: date pickers, virtualized tree views, splitters, tabbed containers, and rich text editors—examining how to wrap platform-specific native controls while exposing a consistent, ergonomic Rust API.
+> Some lessons take years. So do some controls. This chapter covers the three big ones the project is building on purpose, slowly: a property grid (the two-column "name and value" editor you see in design tools), a styled-text editor for code and documents, and an embedded web view for showing web content inside an app. You will see what has landed, what is only planned, and how each one tells you honestly whether your platform supports it.
 
-Property grids, code editors, embedded web content — the "everything apps" of the
-desktop world. These are the features every mature toolkit has and every young one
-lacks, and this project is building them deliberately: feature-gated, capability-
-reported, Mock-first, and refused by name where a lane cannot host them. This chapter
+Open the settings panel of a game engine or a photo editor and you will usually find
+a property grid: a long two-column table of names and values you can edit in place.
+Open a code editor and you get colored keywords, folding, and autocomplete. Open a
+help page inside an app and there is often a small web view. Mature toolkits have
+all three; young ones usually do not.
+
+This project is building them deliberately. Each one is **feature-gated** (you turn
+it on with a Cargo feature, so apps that do not need it do not pay for it), reports
+its **capabilities** so your app can ask what works, is built in Mock first, and is
+refused by name on any lane that cannot host it. This chapter
 covers the program's architecture, its current state, and what "supported" means when
 a family is optional.
 
@@ -148,7 +154,9 @@ reason: **answer comes later** must never mean "guess which request it belongs t
 **Policy decisions with a safe default.** Web content and host commands raise policy
 questions (may this navigation happen? may this script run?). `DecisionToken` and
 `DecisionOutcome` model a **default-deny** flow: a policy hook may answer; if nothing
-answers in time, the decision defaults to denial — the safe outcome. `DecisionCounters`
+answers in time, the decision defaults to denial — the safe outcome. Think of a
+school door that stays locked unless someone with a key opens it: forgetting to
+answer never lets a stranger in. `DecisionCounters`
 track outcomes for diagnostics. The security posture is in the architecture, not
 bolted onto the API later.
 
@@ -421,18 +429,22 @@ precision:
 
 ## Summary
 
-- The advanced program targets portable equivalents of PropertyGrid, StyledText, and
-  WebView, with manifests, quarterly gates, and kill criteria (`B-067`…`B-090`).
-- Architecture: independent features, one hosting hook on the base trait
-  (refusal-by-default), typed facades, explicitly non-portable native extensions.
-- Capability records (`AdvancedHostCapabilities`, `EngineInfo`, family capability
-  types) make "supported" a struct, not a slogan; async operations correlate by
-  `OperationId`; policy is default-deny via `DecisionToken`.
-- Landed: the typed property model and its mutation/validation/event contract, and
-  a hosting spike proven in Mock and Win32; GTK hosting is the named outstanding
-  proof.
-- Gated/lane/engine labels carry all the precision you need to read any claim in
-  this space.
+- The advanced program aims at portable versions of three controls: PropertyGrid,
+  StyledText, and WebView. Each has a written scope, regular checkpoints, and
+  *kill criteria*, the conditions under which the project would stop and do
+  something simpler instead.
+- Each family is its own Cargo feature. The base `Backend` trait gets one hosting
+  hook that refuses by default, apps use typed wrappers (facades), and anything that
+  only works on one platform is clearly labeled non-portable.
+- "Supported" is a struct you can read, not a slogan: `AdvancedHostCapabilities`,
+  `EngineInfo`, and each family's capability types. Answers that arrive later are
+  matched to their request by `OperationId`, and policy questions default to "no"
+  through `DecisionToken`.
+- What has landed: the typed property model with its rules for changing,
+  validating, and reporting values, plus a hosting experiment proven in Mock and
+  Win32. GTK hosting is the next named proof.
+- Read every claim in this area by its labels: which feature gate, which lane, which
+  engine version.
 
 ## Try it
 

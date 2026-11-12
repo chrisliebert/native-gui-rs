@@ -113,8 +113,8 @@ capture status consumed by galleries and verification (Chapter 25).
 <a id="matrix-cell"></a>
 
 <a id="mock"></a>
-**[Mock](#mock)** — `MockBackend`: the always-compiled headless backend and the **semantic
-oracle** — when lanes disagree, Mock's tests define the contract (Chapters 1, 18).
+**[Mock](#mock)** — `MockBackend`: the headless backend (on by default through the facade's
+`full` feature) and the **semantic oracle** — when lanes disagree, Mock's tests define the contract (Chapters 1, 18).
 
 <a id="nsview"></a>
 **[NSView](#nsview)** — AppKit view object. The Cocoa lane maps widgets to real `NSView` /
@@ -186,6 +186,54 @@ blocked `wait_event` when a worker posts (Chapter 15).
 asserted in twins and Bindings counters (Chapters 8, 27).
 
 <a id="zero-write-idle"></a>
+
+### Plain-language terms used in Parts III–VI
+
+These short definitions back the first-use explanations in the later chapters.
+
+<a id="dom"></a>
+**[DOM](#dom)** — Document Object Model: the browser's live tree of page elements such as
+`<button>` and `<input>`. The Web lane creates and updates DOM elements instead of
+drawing pixels (Chapter 41).
+
+<a id="headless"></a>
+**[Headless](#headless)** — Running with no screen. Mock, the twins, and CI test jobs are
+headless (Chapters 18, 24).
+
+<a id="ime"></a>
+**[IME](#ime)** — Input method editor: the system tool for typing languages such as Japanese,
+Chinese, or Korean, where several keystrokes form a temporary *composition* that is
+then *committed* (Chapters 9, 27).
+
+<a id="mime-type"></a>
+**[MIME type](#mime-type)** — A standard label for a kind of data, such as `text/plain`. Typed
+drag-and-drop sessions carry MIME-labeled payloads (Chapters 17–18).
+
+<a id="msaa--uia"></a>
+**[MSAA / UIA](#msaa--uia)** — Windows' two accessibility interfaces: the older Microsoft Active
+Accessibility (`IAccessible`) and the newer UI Automation. The Win32 lane answers
+both from one snapshot (Chapters 19, 37).
+
+<a id="notarization"></a>
+**[Notarization](#notarization)** — Apple's automated check of a signed macOS app; Gatekeeper
+blocks apps that have not passed it (Chapters 21, 36).
+
+<a id="re-entrancy"></a>
+**[Re-entrancy](#re-entrancy)** — Code being called again while it is still running, for example
+a handler whose change fires a signal that calls the same handler. Backends queue
+events to avoid it (Chapters 20, 27).
+
+<a id="trust-boundary"></a>
+**[Trust boundary](#trust-boundary)** — Any place where data from something you do not control
+enters your code; the place to validate it (Chapter 40).
+
+<a id="webassembly"></a>
+**[WebAssembly (wasm)](#webassembly)** — A compact program format browsers run at close to native
+speed. The Web lane compiles to `wasm32-unknown-unknown` (Chapter 41).
+
+<a id="xvfb"></a>
+**[Xvfb](#xvfb)** — X virtual framebuffer: an invisible X11 display that lets Linux test machines
+run and screenshot GUI apps with no monitor (Chapters 24–25).
 
 **[ArtProv / ArtProvider](#artprov--artprovider)** — Stock icon provider (`crates/native-gui-core/src/artprov.rs`)
 with portable and optional native tiers (Chapter 12).

@@ -6,17 +6,32 @@
 > *Around an ancient council table in a vaulted stone chamber, three investigators conduct an intense inquest. A wounded officer with an eye patch points an accusatory finger at an empty chair, while a sorceress stamps official document #338. On the table, a bleeding mask, an overturned chalice spilling wine into a hangman's miniature noose, and a green candle declare: "No one leaves until the debt is named."*
 >
 > **The Engineering Reality**  
-> When native crashes, memory leaks, or layout glitches occur, developers cannot rely on web browser developer consoles. Chapter 38 covers native debugging and diagnostics: using WinDbg, LLDB, and Valgrind, enabling Native GUI's internal debug logging, tracing window message cascades, and pinpointing memory and layout anomalies down to the exact line of code.
+> An inquest asks one question: what really happened? Native GUI bugs need the same patience, because there is no browser console to open. This chapter gives you the tools: Mock to replay a bug with no window, Spy++, Accessibility Insights, and WinDbg on Windows, the GTK Inspector and GDB on Linux, LLDB and Instruments on macOS, and a short list of the three usual reasons a UI freezes.
 
-Debugging a cross-platform native GUI application is fundamentally different from debugging a web page or a command-line tool. You cannot simply open a browser DOM inspector to inspect elements, nor can you rely exclusively on `println!` statements when the operating system's native message pump is running. When a window fails to render, when an event handler triggers a deadlock, or when a widget behaves differently on Linux than on Windows, you need concrete diagnostics: native toolkit inspectors, system debuggers, event trace logging, and headless deterministic simulation. This chapter provides recipes for debugging *Native GUI* applications across all supported lanes, diagnosing frozen event loops, and using the headless Mock backend as a diagnostic oracle.
+Your app works on Windows. On Linux, one button does nothing when you click it. On a
+web page you would right-click, choose Inspect, and look. A native app has no such
+button, and sprinkling `println!` only goes so far once the operating system's event
+loop is in charge.
+
+So debugging here starts with one question: *is the bug in the shared code, or in
+one platform?* If it happens on Mock too, it is in shared Rust code, and an ordinary
+test will catch it. If it only happens on one platform, you need that platform's own
+tools: an inspector that shows the real widget tree, a debugger, and logs of the
+messages flowing through. This chapter gives you a recipe for each lane, plus a
+short guide to frozen event loops (when the window stops responding because the UI
+thread is stuck).
 
 **In this chapter:**
-- **The diagnostic layers.** Distinguishing shared model logic bugs from platform-specific window procedure errors.
-- **The Mock backend as an oracle.** Reproducing, capturing, and asserting UI event flows in a deterministic, headless environment.
-- **Windows diagnostics.** Inspecting window hierarchies with Spy++, verifying control properties with Accessibility Insights, and capturing native Win32 errors.
-- **Linux diagnostics.** Using the GTK4 Interactive Inspector (`GTK_DEBUG=interactive`), environment logging (`G_MESSAGES_DEBUG`), and GDB.
-- **macOS diagnostics.** Attaching LLDB, running Apple Instruments (Allocations, Time Profiler), and diagnosing AppKit runloop stalls.
-- **When the event loop hangs.** Identifying the three root causes of UI freezes: synchronous OS re-entrancy, UI thread disk/network I/O, and worker thread channel backpressure.
+- How to tell a bug in shared code from a bug in one platform's backend.
+- How to replay a bug on Mock, with no window, and turn it into a test.
+- Windows tools: Spy++ for window trees and messages, Accessibility Insights for
+  control properties, and catching Win32 error codes.
+- Linux tools: the GTK Inspector (`GTK_DEBUG=interactive`), GLib debug messages
+  (`G_MESSAGES_DEBUG`), and GDB.
+- macOS tools: LLDB, Instruments (Allocations, Time Profiler), and spotting a stuck
+  AppKit run loop.
+- The three usual reasons a UI freezes: a handler that triggers itself, slow disk or
+  network work on the UI thread, and a full worker queue.
 
 ---
 
@@ -38,7 +53,7 @@ flowchart TD
 1. **Shared model defects:** An event handler updates application state incorrectly, a widget ID is dropped, or a layout constraint produces an unexpected rectangle. Because the shared model is backend-agnostic, these bugs reproduce identically on `MockBackend`.
 2. **Platform substrate defects:** A control fails to repaint due to a missing `WM_PAINT` or `InvalidateRect`, GTK reports a CSS constraint warning, or a subpixel rounding error clips an edit control on a 150% scaled display. These bugs are specific to an operating system's native window procedure.
 
-By testing first against `MockBackend`, you eliminate 80% of GUI debugging overhead before launching a native platform debugger.
+Trying the bug on `MockBackend` first tells you which half of the problem you are in before you open a native debugger at all.
 
 ---
 
@@ -262,11 +277,11 @@ Before filing a bug or debugging deep native FFI code, run through this verifica
 
 ## Summary
 
-- **Distinguish model bugs from platform bugs.** If an issue reproduces on `MockBackend`, it is a logic bug in pure Rust. If it only reproduces on a native backend, inspect the native OS message stream.
-- **MockBackend is a deterministic diagnostic tool.** Use it to reproduce timing-dependent event ordering issues headlessly in unit tests.
-- **Windows relies on Spy++ and Accessibility Insights.** Use Spy++ to trace `HWND` message traffic and Accessibility Insights to verify visual bounding rectangles.
-- **Linux leverages the GTK4 Interactive Inspector.** Run with `GTK_DEBUG=interactive` to inspect CSS rules, container allocations, and widget trees in real time.
-- **UI hangs stem from message pump starvation.** Never perform blocking I/O on the UI thread, guard against synchronous re-entrancy loops, and monitor worker channel capacities.
+- First ask where the bug lives. If it reproduces on `MockBackend`, it is a logic bug in shared Rust code. If it only shows up on one native backend, look at that platform's own message traffic.
+- Mock replays the same events in the same order every time, so a bug that depends on event order can become an ordinary unit test.
+- On Windows, Spy++ shows the messages each `HWND` receives, and Accessibility Insights shows each control's name, role, and on-screen rectangle.
+- On Linux, run with `GTK_DEBUG=interactive` to open the GTK Inspector and look at CSS rules, sizes, and the widget tree while the app runs.
+- A frozen UI almost always means the event loop is not getting a turn. Keep slow disk and network work off the UI thread, watch for handlers that trigger themselves, and keep an eye on how full the worker queue is.
 
 ---
 

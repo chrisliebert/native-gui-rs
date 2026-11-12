@@ -6,14 +6,21 @@
 > *In a secluded attic room under the evening sky, an intelligence operative writes in an encrypted journal, holding a confidential dispatch securely against her chest. On the wall behind her, a map of Europe is crisscrossed with red yarn linking critical nodes. Beside a cracked window looking out over the city rooftops, a suitcase of classified papers and a ticking pocket watch stand vigilant against intrusion.*
 >
 > **The Engineering Reality**  
-> Desktop applications interact directly with sensitive user resources—files, clipboards, processes, and network sockets. Chapter 40 examines security in Native GUI: process sandboxing (Windows AppContainer, macOS Sandbox), preventing clipboard injection attacks, sanitizing file dialog paths, defending against DLL hijacking, and eliminating memory vulnerabilities through Rust's type system.
+> A desktop app holds things people care about: their files, their clipboard, their settings. This chapter is about guarding those things. You will draw the trust boundaries (where data from outside meets your code), validate paths, text, and images where you use them, treat events and background results as untrusted input, and see what the browser and terminal lanes add. Rust removes whole classes of memory bugs, but it does not decide who is allowed to do what; that part is still yours.
 
-Desktop applications handle user-controlled files, text, persisted settings, and
-native operating-system resources. This chapter gives you a practical way to
-reason about those boundaries when building with *Native GUI*: what the
-shared Rust model can guarantee, what remains the application's responsibility,
-and where a native backend or the host operating system changes the threat
-model.
+Suppose your app shows the name of a file the user just downloaded. That name
+came from a stranger on the internet. Could it be ten thousand characters long?
+Could it contain invisible control characters that trick a terminal? Could it
+contain `../` so that "save next to it" writes somewhere else? Security in a GUI
+app is mostly this kind of question: where does outside data enter, and what do you
+check before you trust it?
+
+A **trust boundary** is any line where data crosses from something you do not
+control into something you do. A **threat model** is your written list of who might
+attack, what they could reach, and what you will do about it. This chapter gives
+you a practical way to reason about both when building with *Native GUI*: what the
+shared Rust model can guarantee, what stays your app's job, and where a native
+backend or the operating system changes the picture.
 
 **In this chapter:**
 
@@ -227,7 +234,7 @@ application inputs are safe.
 In applications targeting WebAssembly via `crates/native-gui-web` ([Chapter 41](../part-3-backends/ch-41-wasm-and-tui.md)), the host platform is a browser user agent rather than a native desktop compositor. This shifts the threat model from native memory safety and OS handles to browser execution boundaries:
 
 1. **Markup and attribute injection:** The backend maps `WidgetKind` variants into semantic HTML5 elements (`<button>`, `<input>`, `<div>`, `<dialog>`). To protect against Cross-Site Scripting (XSS), user-provided text, label contents, and placeholder strings are bound directly to DOM text properties (`node.set_text_content(Some(text))`, `input.set_value(text)`) rather than being evaluated through `innerHTML` or raw string-to-markup parsing sinks. When generating serialized JSON or DOM-reflected queries in showcase harnesses (e.g. `json_escape` in `crates/native-gui-web/src/showcase.rs`), candidate identifiers and attribute parameters are systematically escaped to neutralize quotation breaks, angle brackets, and script tag injections. Embedded NUL bytes are rejected before reaching DOM text mutations via `reject_embedded_nul`.
-2. **Event-origin checks and synthetic input:** Browser events flow from JavaScript event listener callbacks into `WebBackend`'s cooperative `run_web` queue (`VecDeque<UiEvent>`). In multi-frame or embedded web contexts, external scripts or `window.postMessage` listeners can attempt to synthesize mouse, keyboard, or focus events. The backend inspects `event.is_trusted()` where appropriate and confirms that the triggering element's registered `WidgetId` belongs to the application's active window hierarchy before translating it into a `UiEvent`. Unregistered DOM nodes or unverified cross-origin events are rejected, preventing third-party scripts from triggering application command callbacks.
+2. **Event origin and synthetic input:** Browser events flow from event listeners into `WebBackend`'s cooperative `run_web` queue (`VecDeque<UiEvent>`). The backend attaches those listeners only to elements it created itself (`add_event_listener_with_callback` in `crates/native-gui-web/src/lib.rs`), so every event it queues names a `WidgetId` it registered. It does **not** check the browser's `isTrusted` flag at this edition's code, which means any script running in the same page can dispatch a fake click on one of those elements and your handler will see it. Treat the page itself as the trust boundary: keep third-party scripts out with the Content Security Policy below, and re-check permissions in your handler before doing anything sensitive.
 3. **Content Security Policy (CSP):** A desktop process relies on OS sandboxing; a WebAssembly application relies on browser origin isolation and the hosting page's Content Security Policy. Deployments should configure strict CSP headers:
    - Disallow `'unsafe-inline'` and `'unsafe-eval'` in `script-src` (modern WebAssembly operates under `'wasm-unsafe-eval'` or standard script execution controls).
    - Restrict `connect-src` strictly to approved origin endpoints (e.g. `'self'` and explicitly designated WebSocket or HTTPS API endpoints).
@@ -241,8 +248,10 @@ In applications targeting WebAssembly via `crates/native-gui-web` ([Chapter 41](
 The terminal lane (`crates/native-gui-tui`, [Chapter 41](../part-3-backends/ch-41-wasm-and-tui.md)) introduces a character-cell execution environment. While it eliminates native GUI widget library FFI risks, it exposes distinct terminal-specific threat vectors:
 
 1. **ANSI escape injection:** Terminal emulators parse in-band escape sequences (starting with `ESC` `0x1B` or `\x1b[`) to reposition cursors, change text colors, clear the screen buffer, or query terminal status. If user-controlled data (file names, log lines, user input, chat messages) contains unescaped control codes, an attacker can overwrite adjacent terminal content, spoof authentication prompts, or exploit vulnerabilities in the host terminal emulator.
-   `TuiBackend` addresses this by decoupling widget state from terminal stream rendering. Its in-memory cell grid (`crates/native-gui-tui/src/grid.rs`) stores discrete character glyphs and color attributes across explicit row and column coordinates. In headless capture mode, the backend rasterizes cells to an in-memory bitmap font without emitting escape sequences to a TTY. When driving an interactive terminal, raw control characters (`\x1b`, C0 control codes `< 0x20` other than newline) in user-provided text are neutralized, normalized, or stripped before output, preventing escape sequence injection attacks.
-2. **OSC52 clipboard manipulation:** Operating System Command 52 (OSC52) allows terminal applications to query and set the system clipboard across TTY and SSH connections via escape strings like `\x1b]52;c;<base64>\x07`. If untrusted text containing OSC52 commands is streamed directly to the terminal, malicious payloads could overwrite the host user's clipboard or exfiltrate sensitive copied data. Native GUI treats clipboard access as an explicit, typed backend capability (`Backend::get_clipboard_text`, `Backend::set_clipboard_text`). On the TUI substrate, raw OSC52 sequences are never permitted to pass through label or text rendering channels. Clipboard operations require explicit application invocations that can be inspected, bounded, or refused if the hosting terminal environment does not provide isolated clipboard access.
+   `TuiBackend` keeps widget state in an in-memory cell grid (`crates/native-gui-tui/src/grid.rs`): one character and one style per row and column. In headless capture mode, the backend draws those cells with its bitmap font and never writes escape sequences to a terminal, so the capture path cannot be hijacked this way.
+
+   > **Honesty.** The interactive path is newer and does not filter yet. At this edition's code, `render_grid_ansi` in `crates/native-gui-tui/src/terminal.rs` writes each cell's character as-is, and `CellGrid::put_str` does not strip control characters. A label containing `ESC` (`\x1b`) or another C0 control code would reach the terminal unchanged. Until the backend filters them, strip or replace control characters (everything below `0x20`, plus `0x7f`) in any untrusted text before you hand it to a TUI widget.
+2. **OSC52 clipboard manipulation:** Operating System Command 52 (OSC52) lets a terminal program set, and in some terminals read, the system clipboard, even over SSH, with an escape string like `\x1b]52;c;<base64>\x07`. If untrusted text containing that string reaches the terminal, it could overwrite the user's clipboard. Native GUI's own clipboard access is an explicit, typed backend call (`Backend::get_clipboard_text`, `Backend::set_clipboard_text`), never a side effect of drawing text. But because the interactive renderer does not yet filter control characters (see the note above), the same stripping rule protects you here: an OSC52 string cannot start without its `ESC` byte.
 3. **Terminal-size assumptions and bounds invariants:** Unlike desktop windows that enforce minimum client areas, a terminal window can be resized to arbitrary dimensions—including degenerate dimensions such as 1x1 or 0x0 cells—or experience asynchronous `SIGWINCH` signals in the middle of a layout pass. A robust TUI backend cannot assume an 80x24 minimum canvas:
    - Cell coordinates, text layout clipping, and split pane gutters must check bounds explicitly against grid dimensions, preventing panics or buffer overruns.
    - Capture artifact paths are rigorously sanitized against directory traversal attacks. In `crates/native-gui-tui/src/e2e.rs` and `tui_capture.rs`, `sanitize_artifact_name` normalizes paths, stripping `../../` sequences and invalid path separators (verified by executable tests checking that `../../escape/../bad name` safely maps to `escape_bad_name`).
@@ -260,9 +269,9 @@ Across all backends (Mock, Win32, GTK4, Cocoa, Web, and TUI), the shared `Ui` co
 
 - `GuiError::UnsupportedCapability(String)`: Refuses substrate-incompatible capabilities with clear error context (for example, missing native accessibility bridges, headless timer constraints, or unsupported modal dialogs).
 - `GuiError::UnsupportedWidget(&'static str)`: Refuses instantiation of widgets not supported by the selected backend.
-- `GuiError::InvalidParentChild { parent, child }`: Refuses cyclic or invalid attachments before mutating the widget tree.
+- `GuiError::InvalidParentChild { parent, child }`: Refuses invalid attachments that a lane detects, such as a parent kind that cannot hold children. (A cycle caught by the shared `Ui::attach` comes back as `GuiError::Backend`; see Chapter 39.)
 - `GuiError::ResourceExhausted { operation, code }`: Rejects operations that would exceed OS handle or canvas size limits.
-- Transactional rollback: As established in Chapter 17, any property mutation refused by a backend leaves the shared spec and model completely reverted to its pre-mutation state, ensuring the model never retains state the control failed to present.
+- Rollback on string setters: As established in Chapter 17, the string setters (`set_text`, `set_placeholder_text`, `set_tab_items`, `set_image_source`, `set_tooltip`, and the accessible-name and description setters) put the previous value back if the backend refuses, so the model never keeps a string the control never showed.
 
 ## Sandboxing is a packaging decision
 
@@ -317,15 +326,19 @@ library.
   boundary.
 - Bound input size and work, and handle worker queue pressure and stale results
   explicitly.
-- The DOM substrate (`WebBackend`) defends against markup injection via textContent
-  binding and JSON escaping, guards event origins, requires strict CSP headers,
-  and frames out-of-process host bridge RPC (`HOST-001`).
-- The TUI substrate (`TuiBackend`) defends against ANSI escape injection by decoupling
-  rendering into an in-memory cell grid, prevents unauthorized OSC52 clipboard access,
-  and guards against degenerate terminal sizes and traversal escapes.
-- All substrates fail closed: unsupported capabilities and widgets yield typed
-  `GuiError::UnsupportedCapability` or `UnsupportedWidget` refusals, and transactional
-  setters preserve model invariants on refusal.
+- In the browser, `WebBackend` writes text through `textContent` and form values
+  instead of HTML parsing, and escapes JSON in its showcase harness. It only listens
+  on elements it created but does not reject script-made events, so a strict Content
+  Security Policy and permission checks in your handlers still matter. Calls through
+  the host bridge (`HOST-001`) cross a real network boundary and need size limits,
+  authentication, and schema checks.
+- In the terminal, headless captures never write escape sequences. The newer
+  interactive renderer writes cell text as-is, so strip control characters from
+  untrusted text yourself for now. Capture file names are sanitized against `../`
+  tricks.
+- Every lane fails closed: unsupported features and widgets come back as typed
+  `UnsupportedCapability` or `UnsupportedWidget` refusals, and the string setters
+  roll back on refusal.
 - Treat Mock as an in-process behavior oracle, not a sandbox.
 - Match security claims to the exact Miri, sanitizer, native, pen-test, and packaging
   evidence recorded for the change.

@@ -6,24 +6,28 @@
 > *Around a stone chamber table illuminated by a wrought-iron chandelier, battle-hardened commanders and mystics seat a mysterious ally. Clad in a dark cowl, the figure possesses no flesh or features—only hollow darkness and two piercing white points of light. It speaks no words and draws no blade, yet mirrors every command and seal with dispassionate, infallible fidelity.*
 >
 > **The Engineering Reality**  
-> The Mock backend is the headless phantom of Native GUI. It implements every single method of the `Backend` trait without touching an OS window server or graphics card. This enables lightning-fast automated headless testing, event playback, CI verification on servers without displays, and deterministic assertion of widget trees.
+> The faceless ally is Mock: a backend with no window and no face. It implements the whole `Backend` trait without opening a window or touching a graphics card, so a test can build an app, "click" its buttons, and check the result on a server that has no screen at all. It never draws a pixel, but it remembers every command it was given.
 
-Every GUI project eventually wishes it could test the GUI without the GUI. This
-project did something unusual: it built that wish into the architecture as a
-first-class lane — `MockBackend` — and then made every other backend prove itself
-against it. This chapter explains what Mock is, what it can and cannot prove, and how
-to use it the way the repository does: as the semantic reference, the test harness,
-and the project's single most load-bearing quality instrument.
+Say you change how your app's Save button works, and you want to know you did not
+break it. You could launch the app, click Save, and look. Now do that on three
+operating systems, after every change, forever. Nobody keeps that up.
+
+Every GUI project wishes it could test the GUI without the GUI. This project built
+that wish in as a full backend, `MockBackend`, and then made every other backend
+measure itself against it. Mock is a **headless** backend: "headless" means it runs
+with no screen. It keeps the widgets in memory, lets a test pretend to be the user,
+and lets the test inspect what happened. Because it is fast and behaves the same
+way every run, it is the project's main testing tool and its reference for how
+every widget is *supposed* to behave.
 
 **In this chapter:**
 
-- What Mock is: a complete `Backend` implementation with no display.
-- The widget graph it maintains and how tests inspect it.
-- Event injection: `push_event` and the dispatch paths under test.
-- Feature behaviors: context-menu associations, confirm requests, wake hook.
-- GPU capability profiles and deterministic degradation simulation (CAP-026).
-- What Mock proves (and what only a real lane can prove).
-- The repository's testing idioms, from unit tests to mock walkthroughs.
+- What Mock keeps track of, and how a test looks at it.
+- How a test pretends to be the user by pushing events into the queue.
+- How Mock fakes time, windows, drags, and graphics-card failures so tests can
+  cover them.
+- The three kinds of test the repository writes on top of Mock.
+- What Mock can prove, and the things only a real platform can prove.
 
 ## What Mock is
 
@@ -49,7 +53,9 @@ Its internal model is deliberately simple and inspectable:
   from `set_row_drag`, and so on.
 
 The mock backend's own docs describe the philosophy in one line: *treat Mock as the
-semantic oracle — when backends disagree, the Mock test is the contract.*
+semantic oracle — when backends disagree, the Mock test is the contract.* An
+*oracle* here just means the answer key. "Semantic" means it is the answer key for
+what things *mean* (this click selects that row), not for what they look like.
 
 ```mermaid
 flowchart TD
@@ -74,27 +80,31 @@ flowchart TD
 ```
 *Figure 18.1: The Mock Semantic Oracle Architecture: full behavioral inspection without display servers, GPU drivers, or unsafe OS message procedures.*
 
-For CAP-026, Mock reports every GPU capability by default; a test can replace
-that profile with `set_gpu_surface_capabilities`. When a fixture disables
-`vulkan_surface`, `Ui::set_gpu_degradation_policy` selects strict failure,
-diagnostic-placeholder simulation, or 2D-canvas simulation. The fallback policy
-is recorded per widget, `Ui::is_gpu_degraded` reports successful degradation,
-and the 2D path accepts `set_canvas_scene`. This proves shared control flow; it
-does not prove native placeholder pixels or a native GPU driver.
+Mock can also play a computer with a weak graphics card. By default it claims
+every GPU feature. A test can take some away with `set_gpu_surface_capabilities`,
+for example switching off `vulkan_surface`, and then check what the app does.
+`Ui::set_gpu_degradation_policy` chooses the plan: fail with an error, show a
+placeholder, or fall back to a plain 2D canvas. `Ui::is_gpu_degraded` tells you a
+fallback happened, and the 2D path accepts `set_canvas_scene`. That proves your
+app's fallback *logic*. It does not prove what a real driver or a real placeholder
+looks like.
 
-## Window sessions, MIME drags and virtual time
+## Fake windows, fake drags, and fake time
 
-The CAP-008/009/010 foundations use Mock to test behavior before native support
-exists. Window options round-trip through `Ui::set_window_options`; popup
-sessions dismiss once on user/system actions and stay silent for programmatic
-hide/remove/dismiss. Splashes use `WindowRole::Splash` plus `Ui::show`.
-Native window extensions remain B-1046.
+Mock is often where a feature runs first, before any native backend has it. Three
+examples:
 
-Text/custom-MIME drags accept bounded payloads, negotiate target kinds/effects
-and permit one active session. Mock emits ordered phases and exactly one terminal
-drop or cancellation. The old row/file event shapes stay intact. Native
-sessions remain B-1047; bounded RGBA storage landed in B-1048, but drag previews
-remain unavailable.
+- **Extra window options.** `Ui::set_window_options` stores options such as
+  always-on-top or no title bar. A popup closes once when the user clicks away and
+  stays quiet when your own code hides or removes it. A splash screen is a window
+  with `WindowRole::Splash`, shown with `Ui::show`. Win32 and Cocoa now support
+  some of these options natively and GTK4 a few; each lane's
+  `window_capabilities()` says which.
+- **Dragging typed data.** "MIME" is the standard label for a kind of data, such as
+  `text/plain`. Mock lets a test drag text or a custom MIME type, with a size limit,
+  one drag at a time. It reports each phase in order and ends with exactly one drop
+  or cancel. The native lanes do not have these drag sessions yet, and drag
+  previews are not available anywhere.
 
 You construct `ImageData` from exact row-major RGBA8 pixels and load it through
 `Ui::load_image_resource`. Mock retains the pixels for readback under a stable
@@ -105,15 +115,16 @@ no id. Native providers still refuse with `image_resource_rgba`. These handles
 are not yet accepted by Image widgets or drag previews.
 
 Mock motion uses `Ui::start_motion(widget, MotionSpec { duration })` over
-coalesced widget timers (B-1050). The first deadline is `min(duration,16 ms)`;
+coalesced widget timers. The first deadline is `min(duration,16 ms)`;
 later ticks use a 16 ms cadence, yielding linear `MotionTicked` progress and
 one `MotionFinished` after progress reaches 1.0. You can advance the same
 virtual clock to test completion without sleeping. Cancellation or widget
 removal purges pending events; hiding preserves motion. Native motion remains
-unsupported (`ui_motion`), and animated-image playback remains B-1051.
+unsupported (`ui_motion`), and animated images do not play yet.
 
-You advance Mock time explicitly, without sleeping. This verified fragment
-mirrors `crates/native-gui-core/src/timer.rs`:
+The neatest trick is time. A real timer test would have to wait. With Mock you
+move the clock forward yourself, so a test about "35 milliseconds later" finishes
+instantly. This verified fragment mirrors `crates/native-gui-core/src/timer.rs`:
 
 <!-- sample: standalone crate=native-gui -->
 ```rust
@@ -143,8 +154,9 @@ fn main() -> native_gui::GuiResult<()> {
 Deadlines never fire early. Ordinary queued events take precedence over
 `wait_event` auto-advance, including in scripted nested modal pumps. Widget
 timers follow `Remove` or `RemoveOrHide` cancellation policy and purge pending
-fires on teardown. This proves timing semantics, not native run-loop latency:
-native timers, motion and animated-image playback remain B-1049/B-1050/B-1051.
+fires on teardown. This proves the timing *rules*, not how quickly a real
+platform's loop wakes up. Native timers now exist on Win32, GTK4, and Cocoa; native
+motion and animated-image playback do not.
 
 ## The testing idioms
 
@@ -222,9 +234,10 @@ Key contract points:
   then your handler. Tests therefore exercise the *real* pipeline, not a bypass.
 - **Deterministic, synchronous, instant.** No sleeps, no frame timing, no flakiness.
   A test that needs "the dialog was answered" pushes a `DialogResponse`.
-- **The wake hook is real.** Mock implements the `UiProxy` wake hook with a condvar
-  (`B-149`), so `wait_event` returns promptly when a worker posts — tests can assert
-  cross-thread behavior without production time scales.
+- **The wake hook is real.** When a background thread finishes work, it has to
+  wake the sleeping event loop. Mock does this with a condition variable (a
+  standard "sleep until someone signals" tool), so `wait_event` returns promptly
+  when a worker posts, and tests can check cross-thread behavior quickly.
 
 ## Recorded feature state
 
@@ -296,17 +309,21 @@ the same binaries serve as executable documentation of what each application doe
 
 ## Summary
 
-- Mock is a full, always-compiled `Backend` implementation with no display: spec
-  store, shown set, event queue, and recorded feature state.
-- It is the semantic oracle: when lanes disagree, Mock's tests define the contract.
-- Three testing levels: shared-model unit tests, functional flows (with a
-  every-kind canary), and application walkthroughs with PASS/FAIL scenarios.
-- Event injection flows through the real pipeline, including ordering rules and the
-  worker wake hook (condvar), so tests are faithful and deterministic.
-- Mock proves semantics and application logic; it cannot prove native mechanics,
-  pixels, or real input paths — those belong to the matrix lanes and screenshots.
-- Adopt the habit: core tests + Mock graph tests + a mock walkthrough for your own
-  applications.
+- Mock is a complete `Backend` with no screen. It is on by default through the
+  `full` feature and keeps a store of widget specs, a list of what is shown, an
+  event queue, and a record of feature requests such as confirm dialogs.
+- It is the answer key: when two lanes disagree about what something means, the
+  Mock test decides.
+- The repository tests on three levels: small unit tests on the shared model,
+  functional flows (including a canary test that must touch every widget kind),
+  and full app walkthroughs that print PASS or FAIL.
+- Pushed events go through the same pipeline your app uses, in the same order, and
+  Mock's fake clock lets timer tests finish without waiting.
+- Mock proves meaning and app logic. It cannot prove that a real control drew the
+  right pixels or that real keyboard input arrived; that is the job of the
+  platform lanes and the screenshots.
+- For your own app, the habit is simple: test the core, test the widget graph on
+  Mock, and keep a `mock_` walkthrough that CI runs on every change.
 
 ## Try it
 

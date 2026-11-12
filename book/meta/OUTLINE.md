@@ -50,33 +50,33 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 13.7 | polished* |
-| 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 7.4 | polished* |
-| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 9.8 | polished* |
-| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 13.2 | current |
-| 21 | Cocoa: Real Controls on macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 21.3 | polished* |
-| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 8.0 | polished* |
+| 17 | The Backend Contract | `part-3-backends/ch-17-backend-contract.md` | 16 | 14.9 | polished* |
+| 18 | The Mock Backend | `part-3-backends/ch-18-mock-backend.md` | 14 | 8.4 | polished* |
+| 19 | Win32: Real Controls on Windows | `part-3-backends/ch-19-win32-backend.md` | 16 | 11.2 | polished* |
+| 20 | GTK4: Real Controls on Linux | `part-3-backends/ch-20-gtk-backend.md` | 16 | 13.8 | current |
+| 21 | Cocoa: Real Controls on macOS | `part-3-backends/ch-21-cocoa-backend.md` | 14 | 21.1 | polished* |
+| 22 | Parity, Capabilities, and the Platform Matrix | `part-3-backends/ch-22-parity-and-capabilities.md` | 14 | 8.8 | polished* |
 | 23 | Porting a Widget End to End | `part-3-backends/ch-23-porting-a-widget.md` | 14 | 8.4 | polished* |
 | 39 | Error Handling and the GuiError Taxonomy | `part-3-backends/ch-39-error-handling.md` | 14 | 6.8 | draft |
-| 41 | Beyond the Desktop: WebAssembly and the Terminal | `part-3-backends/ch-41-wasm-and-tui.md` | 12 | 12.4 | draft |
+| 41 | Beyond the Desktop: WebAssembly and the Terminal | `part-3-backends/ch-41-wasm-and-tui.md` | 12 | 13.4 | draft |
 
 ## Part IV — Quality and Operations
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 19.0 | polished* |
+| 24 | The Test Matrix | `part-4-quality/ch-24-test-matrix.md` | 14 | 17.7 | polished* |
 | 25 | Screenshots and Visual QA | `part-4-quality/ch-25-screenshots-visual-qa.md` | 12 | 15.7 | current |
 | 26 | Performance and Benchmarks | `part-4-quality/ch-26-performance.md` | 14 | 12.2 | polished* |
-| 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 6.3 | polished* |
-| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 10.3 | polished* |
+| 27 | Cross-Platform Pitfalls: A Field Guide | `part-4-quality/ch-27-pitfalls-field-guide.md` | 14 | 6.9 | polished* |
+| 28 | Advanced Controls: The Frontier | `part-4-quality/ch-28-advanced-controls.md` | 14 | 11.1 | polished* |
 | 38 | Debugging and Diagnostics | `part-4-quality/ch-38-debugging-and-diagnostics.md` | 14 | 7.0 | draft |
-| 40 | Security Considerations | `part-4-quality/ch-40-security-considerations.md` | 14 | 12.2 | polished* |
+| 40 | Security Considerations | `part-4-quality/ch-40-security-considerations.md` | 14 | 13.1 | polished* |
 
 ## Part V — Case Studies
 
 | # | Chapter | File | Target pp | Current pp | Status |
 |---|---|---|---|---|---|
-| 29 | Case Study: File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 8.8 | polished* |
+| 29 | Case Study: File Manager | `part-5-case-studies/ch-29-file-manager.md` | 16 | 9.6 | polished* |
 | 30 | Case Study: A Paint App | `part-5-case-studies/ch-30-paint-app.md` | 14 | 13.0 | polished* |
 | 31 | Case Study: A Photo Gallery | `part-5-case-studies/ch-31-photo-gallery.md` | 14 | 5.3 | polished* |
 | 32 | Case Study: The WYSIWYG Builder | `part-5-case-studies/ch-32-wysiwyg-builder.md` | 16 | 10.1 | polished* |
@@ -96,7 +96,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | A | Widget Quick Reference | `appendices/ap-a-widget-quick-reference.md` | 8 | 5.5 | polished* |
 | B | The UiEvent Catalog | `appendices/ap-b-event-catalog.md` | 6 | 12.2 | polished* |
 | C | Feature, Platform, and Capability Matrix | `appendices/ap-c-feature-platform-matrix.md` | 6 | 5.6 | polished* |
-| D | Glossary | `appendices/ap-d-glossary.md` | 6 | 1.9 | polished* |
+| D | Glossary | `appendices/ap-d-glossary.md` | 6 | 3.9 | polished* |
 | E | Further Reading and Source Map | `appendices/ap-e-further-reading.md` | 5 | 2.2 | polished* |
 | F | How This Book Is Maintained | `appendices/ap-f-book-maintenance.md` | 4 | 3.2 | polished* |
 | G | Complete Screenshot Atlas | `appendices/ap-g-screenshot-atlas.md` |

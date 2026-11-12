@@ -2,8 +2,9 @@
 
 *Reader's note: this short page introduces the part.*
 
-The last two chapters are about the project as a place to work, and as a bet on the
-future:
+By now you know how to use the library and how it works inside. The last two
+chapters answer two practical questions: how do you change it without breaking
+things, and where is it going next?
 
 - **Chapter 34 — Working in the Repository.** The conventions that make the codebase
   navigable — the Mock-first rule, the `Ui::set_*` pattern, the examples discipline,

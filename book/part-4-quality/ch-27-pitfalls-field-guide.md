@@ -6,12 +6,22 @@
 > *A lone figure ascends cracked marble steps toward an eerie nocturnal courtroom, carrying a broadsheet stamped "VERDICT" in crimson wax. Above the colonnade, massive unbalanced scales hang precarious in the dark, while through arched windows the glowing eyes of twenty-seven silent witnesses observe. Scattered on the steps lie a bloodstained glove, a pocket watch, and warning broadsheets.*
 >
 > **The Engineering Reality**  
-> Writing cross-platform GUI code is fraught with treacherous pitfalls: reentrancy deadlocks during modal loops, coordinate origin differences (top-left on Windows vs bottom-left on Cocoa), DPI scaling rounding errors, and thread-affinity violations. Chapter 27 is an adversarial field guide cataloging the most dangerous bugs and how to prevent them.
+> Every bug in this chapter left evidence behind in this repository. This is a field guide to twenty ways cross-platform GUI code really breaks: handlers that get called again while still running, widgets touched from the wrong thread, menus that swallow keystrokes, lists rebuilt when only the selection changed, and tests that never actually run. Each entry gives the symptom you see, the cause underneath, and the pattern that prevents it.
 
-This chapter is a catalog of the ways cross-platform GUI code actually breaks — each
-entry with the symptom you observe, the cause underneath, and the pattern that fixes
-it. Every entry comes from this repository's history: a review finding, a regression,
-a documented gotcha. Field guides beat war stories; keep this one nearby.
+You type into a search box and the list under it jumps back to the top after every
+letter. Nothing crashed. No test failed. The app just feels broken. That is what most
+GUI bugs look like, and it is why this chapter is organized by *symptom*: the thing
+you can actually see.
+
+Each entry gives the symptom, the cause underneath, and the pattern that fixes it.
+Every one comes from this repository's history: a review finding, a regression, or a
+documented gotcha. Keep this chapter nearby the way a hiker keeps a guide to
+poisonous plants.
+
+One term comes up often. An **IME** (input method editor) is the system tool that
+lets people type languages like Japanese, Chinese, or Korean: you type several keys,
+see a temporary *composition*, and then *commit* the final characters. Code that
+assumes "one key press, one letter" breaks for those users.
 
 **How to use it:** find your symptom, read the cause, apply the pattern. Then check
 whether the pattern is already a convention in your codebase — most of them should
@@ -242,19 +252,21 @@ any codebase you own:
 
 ## Summary
 
-- The catalog's five groups: state/rendering, events/input, layout/painting,
-  lifecycle/threading, build/testing — twenty concrete pitfalls with causes and
-  patterns.
-- Most bugs are classes, not incidents: change-only writes, positional identity,
-  translate-then-act, create-once dialogs, layout roots, one-backend builds,
-  protocol-attached numbers.
-- The IME and accelerator ordering contracts are platform-defined details the
-  shared model normalizes — but only if you program against the contract, not your
-  own machine's behavior.
-- Evidence tiers and target-specific test registration decide whether a regression
-  is caught or hides.
-- Every fix here started as a finding with evidence; the culture is the durable
-  artifact.
+- The twenty pitfalls fall into six groups: state and rendering, events and input,
+  layout and painting, lifecycle and threading, build and configuration, and testing
+  and evidence.
+- Most bugs belong to a family, so fix the family. Write only what changed, identify
+  rows by stable keys instead of position or title, turn the event into an action
+  before acting on it, create dialogs once, use layout roots, build one backend at a
+  time, and attach the protocol to every number.
+- Typing through an IME and keyboard shortcuts both follow rules each platform sets.
+  The shared model smooths them out, but only if you code to its contract instead
+  of to what your own machine happens to do.
+- Whether a regression gets caught depends on two dull things: which evidence level
+  you actually reached, and whether the test is registered for the target that runs
+  it.
+- Every fix here started as a finding with evidence. The habit of writing findings
+  down is what lasts.
 
 ## Try it
 

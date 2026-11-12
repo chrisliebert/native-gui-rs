@@ -1993,3 +1993,70 @@ full-catalog capture epic (`B-1181`…`B-1200`).
 - Voice rewrite Ch.08, 12, 17, 21, 24 (stakes openers; agendas removed; narrative backlog IDs → Sources).
 - Appendices H–J (solutions, cheat sheet, index); glossary expansion; media LFS scaffolding; EPUB/slim PDF tooling.
 
+
+## 2026-11-12 — later-chapter voice and readability pass (author request)
+
+- **Reason:** The author asked for the later chapters to sound less robotic, be a
+  little more interesting, and avoid ultra-technical jargon so a motivated
+  14-year-old can follow them. Voice/readability pass; no screenshots recaptured,
+  no library code changed.
+- **Files:** Part III intro and Chapters 17–23, 39, 41; Part IV intro and Chapters
+  24–28, 38, 40; Part V intro and Chapters 29–33; Part VI intro and Chapters 34–35;
+  Chapters 36–37; Chapter 8 (one stale file-name and notification correction);
+  Appendix D (new "Plain-language terms" block); `meta/OUTLINE.md` page counts.
+- **What changed:** every later chapter's "Engineering Reality" epigraph rewritten to
+  describe the chapter's actual content in plain words; openings rewritten around a
+  concrete situation; first-use plain-English explanations for trait, backend/lane,
+  seam, headless, oracle, HWND, message, window procedure, subclassing, FFI, GObject,
+  signal, main context, re-entrancy, Cocoa/AppKit, delegate, parity, capability, IME,
+  Xvfb, MIME, WebAssembly, DOM, ANSI escapes, trust boundary, threat model, chrome,
+  feature gate, PRD, and notarization; Summary bullets rewritten as plain sentences;
+  narrative backlog IDs and wave numbers trimmed where they stood in for a story;
+  leftover empty `()` citation stubs removed (Ch. 17, 21, 24).
+- **Ch. 17:** the "Contract invariants" section (set-theory notation) replaced with
+  plain promises, each tied to code.
+- **Ch. 24:** the "Formal Invariants" section (formulas) replaced with five plain
+  promises, each tied to its code path and test.
+- **Prose corrected to match code at `764e8bac`:**
+  - Ch. 17/18: timers are native on Win32, GTK4, and Cocoa, and window options are
+    partly native (`window_capabilities()` per lane); only MIME drag sessions,
+    RGBA image resources, and motion remain Mock-only. The prose said all were
+    Mock-only.
+  - Ch. 17: removed the claims that a failed call always leaves every widget
+    untouched (`Ui::remove` keeps a retryable tail, not a full rollback) and that
+    user closures cross the platform boundary (callbacks stay in `Ui`; only
+    `wake_handle` crosses).
+  - Ch. 19/22/37: the Win32 lane serves both MSAA (`IAccessible`) and a UI
+    Automation root provider for backend-owned window classes; the prose said UIA
+    was roadmap-only.
+  - Ch. 20: the GTK backend source is `crates/native-gui-gtk/src/lib.rs`, not
+    `linux_gtk.rs`; the backend does not integrate Libadwaita (epigraph claim
+    removed).
+  - Ch. 8: the GTK and Cocoa DPI paragraphs named non-existent files
+    (`linux_gtk.rs`, `macos_cocoa.rs`) and a Cocoa notification the backend does not
+    observe; Cocoa observes `NSApplicationDidChangeScreenParametersNotification`.
+  - Ch. 22: CAP-005 display metrics are reported by all three desktop lanes, not
+    Win32 only.
+  - Ch. 27: the pitfalls fall into six groups, not five.
+  - Ch. 29: rename does not check for an existing target name
+    (`rename_selected` / `rename_path` call `Fs::rename` directly), so the "every
+    policy in the core" claim gained an honesty note.
+  - Ch. 36: removed the unsourced "15–30 MB" and "80–150 MB" size claims; the
+    chapter now cites Chapter 26's measured bare-window figures.
+  - Ch. 39: epigraph listed `GuiError` variants that do not exist
+    (`WindowCreationFailed`, `BackendNotAvailable`).
+  - Ch. 40: the Web lane does not check `isTrusted`, and the new interactive TUI
+    renderer (`render_grid_ansi`) writes cell text without filtering control
+    characters; both claims were rewritten with honesty notes and app-side
+    guidance.
+  - Ch. 41: documented the new interactive terminal building blocks
+    (`new_interactive`, `feed_terminal_input`, `focus_next`/`focus_prev`, `resize`,
+    `render_ansi`) with a note that `app::run` does not yet drive a live terminal;
+    the Summary no longer calls the Web gallery complete (74 of 76).
+  - Several epigraphs promised content the chapters do not contain (MSIX/AppImage,
+    WinDbg/Valgrind-only debugging, mobile targets, LRU/EXIF, Electron "orders of
+    magnitude", "zero regressions"); all were rewritten to match the chapter body.
+- **Left alone:** Parts I–II except Chapter 8's correction; appendices other than D;
+  existing `<!-- ANECDOTE -->` prompts for the author.
+- **Verification:** `python scripts/check_all.py` (30/30), `python
+  scripts/check_book.py` (0 issues), `git diff --check` clean.
