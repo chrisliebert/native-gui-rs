@@ -23,6 +23,12 @@ PLATFORMS = (
     ("web", "Web · WASM", "HTML5 DOM"),
     ("tui", "TUI · Cell Grid", "Terminal Grid"),
 )
+
+# Fixed inline display height (px) for every atlas comparison thumbnail.
+# Normalizing display height keeps the cross-lane comparison rows visually even
+# and baseline-aligned across each row regardless of each backend's native capture
+# resolution (Cocoa Retina 2x, Win32 DPI scaling, Web, TUI cell grid).
+ATLAS_THUMBNAIL_HEIGHT = 180
 CATEGORY_ORDER = ("application", "demo", "widget")
 CATEGORY_TITLES = {
     "application": "Applications",
@@ -45,7 +51,13 @@ def relative_screenshot_path(raw_path: str) -> str:
     return (Path("../../docs") / Path(*path.parts)).as_posix()
 
 
-def cell_markup(entry: dict, platform: str, label: str, technology: str) -> str:
+def cell_markup(
+    entry: dict,
+    platform: str,
+    label: str,
+    technology: str,
+    thumbnail_height: int = ATLAS_THUMBNAIL_HEIGHT,
+) -> str:
     info = entry["platforms"].get(platform, {})
     status = info.get("status", "pending")
     if status == "captured":
@@ -60,7 +72,7 @@ def cell_markup(entry: dict, platform: str, label: str, technology: str) -> str:
             raise ValueError(f"{entry['id']} / {platform}: missing {raw_path}")
         alt = f"{entry['title']} screenshot on {label}"
         return (
-            f"[![{alt}]({relative_path})]({relative_path})"
+            f'[<img src="{relative_path}" alt="{alt}" height="{thumbnail_height}">]({relative_path})'
             f"<br><sub>{technology}</sub>"
         )
     if status == "unsupported":
@@ -70,14 +82,19 @@ def cell_markup(entry: dict, platform: str, label: str, technology: str) -> str:
     return f"*{status.replace('_', ' ').title()}*"
 
 
-def image_markup(alt: str, raw_path: str, technology: str) -> str:
+def image_markup(
+    alt: str,
+    raw_path: str,
+    technology: str,
+    thumbnail_height: int = ATLAS_THUMBNAIL_HEIGHT,
+) -> str:
     relative_path = relative_screenshot_path(raw_path)
     absolute_path = (ROOT / "docs" / Path(*PurePosixPath(raw_path).parts)).resolve()
     if not absolute_path.is_relative_to(ROOT / "docs" / "screenshots"):
         raise ValueError(f"screenshot path leaves docs/screenshots: {raw_path}")
     if not absolute_path.is_file():
         raise ValueError(f"missing screenshot: {raw_path}")
-    return f"[![{alt}]({relative_path})]({relative_path})<br><sub>{technology}</sub>"
+    return f'[<img src="{relative_path}" alt="{alt}" height="{thumbnail_height}">]({relative_path})<br><sub>{technology}</sub>'
 
 
 def showcase_cell_markup(
@@ -87,13 +104,14 @@ def showcase_cell_markup(
     platform: str,
     label: str,
     technology: str,
+    thumbnail_height: int = ATLAS_THUMBNAIL_HEIGHT,
 ) -> str:
     raw_path = PurePosixPath("screenshots", platform, "showcase", app_id, f"{step_id}.png")
     path = ROOT / "docs" / Path(*raw_path.parts)
     if not path.is_file():
         return "*Pending capture*"
     alt = f"{title} action screenshot on {label}"
-    return image_markup(alt, raw_path.as_posix(), technology)
+    return image_markup(alt, raw_path.as_posix(), technology, thumbnail_height=thumbnail_height)
 
 
 # Action states whose detail cannot be read at five-lane thumbnail size
@@ -139,6 +157,7 @@ def render(
     manifest: dict,
     showcase_manifest: dict,
     existing_captions: dict[str, str] | None = None,
+    thumbnail_height: int = ATLAS_THUMBNAIL_HEIGHT,
 ) -> str:
     entries = manifest.get("entries")
     if not isinstance(entries, list):
@@ -204,8 +223,8 @@ def render(
         "[`docs/screenshots/manifest.json`](../../docs/screenshots/manifest.json) and "
         "[`docs/screenshots/showcase.json`](../../docs/screenshots/showcase.json). "
         "Each comparison row uses the same example across Windows Win32, macOS Cocoa, Linux GTK4, Web WASM, "
-        "and TUI Cell Grid. Captured thumbnails link to their full-resolution PNGs; cells without an image "
-        "are labeled Pending Capture or Unsupported.",
+        f"and TUI Cell Grid. Captured thumbnails render at a normalized display height ({thumbnail_height}px) "
+        "and link to their full-resolution PNGs; cells without an image are labeled Pending Capture or Unsupported.",
         "",
         f"**Example-matrix snapshot:** {updated} · {len(entries)} examples · {captured} captured screenshots "
         f"(Windows {counts['windows']}/{len(entries)}, macOS {counts['macos']}/{len(entries)}, "
@@ -249,7 +268,7 @@ def render(
             lines.append("| " + " | ".join(p[1] for p in PLATFORMS) + " |")
             lines.append("|" + "|".join(":---:" for _ in PLATFORMS) + "|")
             cells = [
-                cell_markup(entry, platform, platform_label, technology)
+                cell_markup(entry, platform, platform_label, technology, thumbnail_height=thumbnail_height)
                 for platform, platform_label, technology in PLATFORMS
             ]
             lines.append("| " + " | ".join(cells) + " |")
@@ -298,6 +317,7 @@ def render(
                     platform,
                     platform_label,
                     technology,
+                    thumbnail_height=thumbnail_height,
                 )
                 cells.append(cell)
             lines.append("| " + " | ".join(cells) + " |")
@@ -330,6 +350,12 @@ def main() -> int:
         action="store_true",
         help="fail if the generated atlas differs from the manifest",
     )
+    parser.add_argument(
+        "--thumbnail-height",
+        type=int,
+        default=ATLAS_THUMBNAIL_HEIGHT,
+        help="Fixed inline display height (px) for atlas thumbnails",
+    )
     args = parser.parse_args()
 
     try:
@@ -338,6 +364,7 @@ def main() -> int:
             load_json(MANIFEST_PATH),
             load_json(SHOWCASE_PATH),
             existing_captions,
+            thumbnail_height=args.thumbnail_height,
         )
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

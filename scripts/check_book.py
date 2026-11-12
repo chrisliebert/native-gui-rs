@@ -33,6 +33,7 @@ from pathlib import Path
 
 LINK_RE = re.compile(r"\]\(([^)#]+?\.md)(?:#[^)]*)?\)")
 IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)#]+?)(?:#[^)]*)?\)")
+HTML_IMAGE_RE = re.compile(r"""<img\b[^>]*?\bsrc=["']([^"']+)["']""")
 BACKTICK_RE = re.compile(r"`((?:part-[^`/]+|appendices|front)/[^`]+\.md)`")
 FIGURE_RE = re.compile(r"\*Figure\s+(\d+)\.(\d+)")
 NEXT_RE = re.compile(r"\*\*Next:\*\*\s*\[([^\]]+)\]\(([^)]+)\)")
@@ -59,6 +60,16 @@ def check_root(root: Path) -> list[str]:
             if not target.exists():
                 issues.append(f"{_rel(root, f)}: broken link -> {m.group(1)}")
         for m in IMAGE_RE.finditer(text):
+            img_src = m.group(1).strip()
+            if img_src.startswith("http://") or img_src.startswith("https://") or img_src.startswith("data:"):
+                continue
+            target = (f.parent / img_src).resolve()
+            media_dir = (root / "media").resolve()
+            if target == media_dir or media_dir in target.parents:
+                continue
+            if not target.exists():
+                issues.append(f"{_rel(root, f)}: broken image -> {img_src}")
+        for m in HTML_IMAGE_RE.finditer(text):
             img_src = m.group(1).strip()
             if img_src.startswith("http://") or img_src.startswith("https://") or img_src.startswith("data:"):
                 continue

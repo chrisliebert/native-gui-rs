@@ -90,16 +90,24 @@ table tbody tr:last-child td {
 /* 2. Platform Comparison Image Containers */
 table td img {
   max-width: 100%;
-  max-height: 200px;
-  width: auto;
-  height: auto;
-  object-fit: contain;
   border-radius: 6px;
   border: 1px solid var(--table-border-color);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
   display: block;
   margin: 0 auto 6px auto;
   transition: transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+table td img:not([height]) {
+  max-height: 200px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+table td img[height] {
+  width: auto;
+  object-fit: contain;
 }
 
 table td a:hover img {

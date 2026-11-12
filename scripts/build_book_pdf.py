@@ -1398,10 +1398,15 @@ tr {{
     break-inside: avoid-page;
     page-break-inside: avoid;
 }}
-table td img,
-td img {{
+table td img:not([height]),
+td img:not([height]) {{
     max-width: 100%;
     height: auto;
+}}
+table td img[height],
+td img[height] {{
+    max-width: 100%;
+    object-fit: contain;
 }}
 th, td {{
     border: 1px solid #d0d7de;
