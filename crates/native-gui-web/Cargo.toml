@@ -43,6 +43,7 @@ web-sys = { version = "0.3", features = [
   "HtmlDialogElement",
   "HtmlSelectElement",
   "HtmlOptionElement",
+  "HtmlOptionsCollection",
   "HtmlCanvasElement",
   "CanvasRenderingContext2d",
   "FileList",

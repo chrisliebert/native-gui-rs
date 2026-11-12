@@ -1455,6 +1455,46 @@ fn test_wasm_browser_combo_box_and_group_box_content() {
     backend.remove(group).expect("remove group");
 }
 
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen_test]
+fn test_wasm_browser_dom_multi_select() {
+    let mut backend = WebBackend::new();
+
+    let win_id = WidgetId(900);
+    let mut win_spec = WidgetSpec::new(win_id, WidgetKind::Window);
+    assert!(backend.create_widget(&win_spec).is_ok());
+
+    let multi_id = WidgetId(901);
+    let mut multi_spec = WidgetSpec::new(multi_id, WidgetKind::MultiSelect);
+    multi_spec.text = Some("Alpha|Beta|Gamma|Delta".to_string());
+    multi_spec.selected_indices = vec![0, 2];
+    assert!(backend.create_widget(&multi_spec).is_ok());
+    assert!(backend.add_child(win_id, multi_id).is_ok());
+
+    let el = backend
+        .element(multi_id)
+        .cloned()
+        .expect("MultiSelect element must exist");
+    assert_eq!(el.tag_name().to_lowercase(), "select");
+    assert!(el.class_name().contains("ng-multi-select"));
+    assert_eq!(el.get_attribute("size").as_deref(), Some("8"));
+    assert!(
+        el.has_attribute("multiple"),
+        "MultiSelect must have multiple attribute"
+    );
+
+    // Read back initial selections
+    assert_eq!(backend.multi_selected_indices(multi_id), Some(vec![0, 2]));
+
+    // Programmatic set_selected_indices updates DOM
+    assert!(backend.set_selected_indices(multi_id, &[1, 3]).is_ok());
+    assert_eq!(backend.multi_selected_indices(multi_id), Some(vec![1, 3]));
+
+    // Removal cleanup
+    assert!(backend.remove(multi_id).is_ok());
+    assert_eq!(backend.multi_selected_indices(multi_id), None);
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn test_host_checkbox_and_radio_button_contracts() {
@@ -1644,4 +1684,36 @@ fn test_host_combo_box_and_group_box_contracts() {
     assert!(backend.remove(combo).is_ok());
     assert!(backend.remove(group).is_ok());
     assert!(backend.remove(check).is_ok());
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn test_host_multi_select_contracts() {
+    let mut backend = WebBackend::new();
+
+    let multi_id = WidgetId(860);
+    backend.register_test_widget(multi_id, WidgetKind::MultiSelect);
+
+    // Initial state is None
+    assert_eq!(backend.multi_selected_indices(multi_id), None);
+
+    // Dynamic set_selected_indices records indices
+    assert!(backend.set_selected_indices(multi_id, &[0, 2, 3]).is_ok());
+    assert_eq!(backend.multi_selected_indices(multi_id), Some(vec![0, 2, 3]));
+
+    // Updating selection
+    assert!(backend.set_selected_indices(multi_id, &[1]).is_ok());
+    assert_eq!(backend.multi_selected_indices(multi_id), Some(vec![1]));
+
+    // Setting indices on unsupported widget errors with UnsupportedWidget
+    let btn_id = WidgetId(861);
+    backend.register_test_widget(btn_id, WidgetKind::Button);
+    assert_eq!(
+        backend.set_selected_indices(btn_id, &[0]),
+        Err(GuiError::UnsupportedWidget("set_selected_indices"))
+    );
+
+    // Removal cleanup
+    assert!(backend.remove(multi_id).is_ok());
+    assert_eq!(backend.multi_selected_indices(multi_id), None);
 }

@@ -77,7 +77,7 @@ names in the sample are the crate, the backend constructor, and the runner.
 ### The widget-to-DOM mapping
 
 `WebBackend::create_widget` now accepts all 34 `WidgetKind` variants in a
-default-features build. Thirty-one create an HTML control or structure (MultiSelect currently renders a single-select `<select>`, tracked in B-1438); three
+default-features build. Thirty-one create an HTML control or structure (with MultiSelect rendering `<select multiple>` per B-1438); three
 (`FontDialog`, `VulkanCanvas`, and `MetalCanvas`) create the capture contract's
 labeled placeholder. In addition, system tray icon requests yield a labeled DOM
 placeholder note in a fixed viewport stack (`ng-tray-placeholder-stack`). The
@@ -389,7 +389,7 @@ What I want you to remember when you leave the desktop trio:
 - The seam does not owe you a window. Browser and terminal are legitimate targets;
   only the browser is production-shaped today, while the terminal is a first-cut
   still growing into its evidence.
-- `WebBackend` creates all 34 `WidgetKind`s: most as HTML controls (MultiSelect qualified in B-1438), three
+- `WebBackend` creates all 34 `WidgetKind`s: most as HTML controls (MultiSelect with native `<select multiple>` per B-1438), three
   (`FontDialog`, `VulkanCanvas`, `MetalCanvas`) as labeled placeholders, trays as
   fixed viewport notes — refusals you can see, not silent holes.
 - Do not call `run_until_closed` in the browser. Use `run_web`: cooperative drains
