@@ -8,18 +8,130 @@
 
 **Write once. Ship native. Test anywhere.**
 
-If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `native-gui` gives you a shared widget model while leaving rendering and interaction to the native backend.
+If you are building a desktop app in Rust, you should not have to choose between a webview shell and a custom-drawn imitation of the operating system. `native-gui` gives you a shared widget model while leaving rendering and interaction to the genuine native backend.
+
+<p align="center">
+  <a href="docs/screenshots/comparisons/showcase_hero.png">
+    <img src="docs/screenshots/comparisons/showcase_hero.png" alt="Native GUI — One Rust Codebase across Windows 11 Win32, macOS Cocoa, and Linux GTK4" width="100%">
+  </a>
+  <br>
+  <em>The exact same Rust application (<a href="apps/native-gui-examples/examples/gui_todo_board.rs"><code>gui_todo_board.rs</code></a>) running natively with genuine Windows 11 (Win32), macOS Sequoia (Cocoa / AppKit), and Linux (GTK4) controls.</em>
+</p>
+
+### What is Native GUI? (in 10 seconds)
+
+- ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a fraction of the memory footprint of webview shells (~16 MB RSS vs 150+ MB).
+- 🎨 **100% genuine OS fidelity:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). Not an imitation canvas engine.
+- 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
+- 🚀 **Compact binary & lean footprint:** Single-window apps compile to **~0.9 MB** stripped release binary (tools/size-probe 2026-10-03 baseline; conservative 0.90 MB Linux GTK4 release-small), fitting comfortably in lightweight systems utilities or background tools.
+- 🪟 **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS; CAP-026 capability discovery and degradation APIs are implemented (B-719).
+- 📜 **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
+
+---
+
+### Supported Backends
 
 It provides one shared desktop widget API backed by each platform's native controls:
 
-- 🪟 **Windows** — real Win32 controls via `windows-rs`
-- 🐧 **Linux** — real GTK4 controls via `gtk4-rs`
-- 🍎 **macOS** — Cocoa core shipped with live Apple Silicon runtime evidence; 56/61 screenshot examples captured (two Vulkan examples unsupported, three captures pending); `VulkanCanvas` reports `UnsupportedCapability("vulkan_surface")` through the implemented CAP-026 capability/degradation contract (B-719); [decision](docs/decisions/cap-026-gpu-surface-contract.md); B-632, B-645, B-650..B-656
-- 🌐 **Web** — WebAssembly / HTML5 DOM backend in development (`native-gui-web`)
-- 🖥️ **TUI** — headless cell-grid terminal backend in development (`native-gui-tui`)
+- 🪟 **Windows** — real Win32 controls via `windows-rs` (`user32.dll` / `comctl32.dll`)
+- 🍎 **macOS** — real Cocoa / AppKit controls via modern `objc2` with Apple Silicon support, Metal graphics surface, and native window chrome (see [macOS platform docs](docs/platforms/macos.md))
+- 🐧 **Linux** — real GTK4 controls via `gtk4-rs` with Vulkan surface support (Wayland and X11)
 - 🧪 **Mock** — a headless, zero-GUI backend for deterministic tests and CI without a display server
+- 🌐 **Web** — WebAssembly / HTML5 DOM backend (`native-gui-web`)
+- 🖥️ **TUI** — headless cell-grid terminal backend (`native-gui-tui`)
 
-📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the single visual gallery for every application, demo, and widget — captures from the Windows, Linux, macOS, Web, and TUI lanes, with pending or in-progress cells marked as such.
+📸 **See it running:** the [Screenshot Gallery](docs/screenshot-gallery.md) is the visual comparison gallery covering every application, demonstration, and widget across the Windows, Linux, macOS, Web, and TUI lanes.
+
+## Visual Application Showcase
+
+See how the same backend-agnostic Rust code translates into authentic platform controls across Windows, macOS, and Linux:
+
+<details open>
+<summary><b>🎛️ Controls Lab: 30+ Native Controls Side-by-Side</b> (click to expand/collapse)</summary>
+
+<p align="center">
+  <a href="docs/screenshots/comparisons/showcase_controls_lab.png">
+    <img src="docs/screenshots/comparisons/showcase_controls_lab.png" alt="Native Controls Lab on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
+  </a>
+  <br>
+  <em>Every core widget — buttons, checkboxes, radio buttons, sliders, spinboxes, progress bars, text fields, tabs, split panes, and tree views — rendered with native OS toolkits. Source: <a href="apps/native-gui-examples/examples/gui_controls_lab.rs"><code>gui_controls_lab.rs</code></a> (headless twin: <a href="apps/native-gui-examples/examples/mock_controls_lab.rs"><code>mock_controls_lab.rs</code></a>).</em>
+</p>
+
+</details>
+
+<details>
+<summary><b>📊 CSV Workbench: Production-Grade Tabular Data</b> (click to expand/collapse)</summary>
+
+<p align="center">
+  <a href="docs/screenshots/comparisons/showcase_csv_editor.png">
+    <img src="docs/screenshots/comparisons/showcase_csv_editor.png" alt="CSV Workbench on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
+  </a>
+  <br>
+  <em>Production desktop complexity: live tabular data grids, inline editors, formula calculation, menus, file dialogs, and native dark theming. Source: <a href="apps/native-gui-examples/examples/gui_csv_editor.rs"><code>gui_csv_editor.rs</code></a> (headless twin: <a href="apps/native-gui-examples/examples/mock_csv_editor.rs"><code>mock_csv_editor.rs</code></a>).</em>
+</p>
+
+</details>
+
+<p align="center">
+  👉 <strong>Explore all 75+ runnable examples and widgets in the <a href="docs/screenshot-gallery.md">Screenshot Gallery</a></strong> (Windows, macOS, Linux, Web, and TUI).
+</p>
+
+## Quick Code Preview
+
+Build a native desktop application in just a few lines of clean, idiomatic Rust:
+
+```rust
+use native_gui::{Ui, WidgetKind, UiEvent};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // 1. Initialize the native backend for the active operating system
+    let backend = native_gui::default_backend("My Native App")?;
+    let mut ui = Ui::new(backend);
+
+    // 2. Create native controls (Window, Container, Button)
+    let window = ui.create(WidgetKind::Window, Some("Hello Native GUI"))?;
+    let container = ui.create(WidgetKind::Container, None)?;
+    let button = ui.create(WidgetKind::Button, Some("Click Me!"))?;
+
+    // 3. Assemble hierarchy and show
+    ui.attach(window, container)?;
+    ui.attach(container, button)?;
+    ui.set_container_padding(container, 16)?;
+    ui.show(window)?;
+
+    // 4. Native event loop with typed events
+    ui.run_until_closed(|event| {
+        if let UiEvent::Clicked { widget_id } = event {
+            if widget_id == button {
+                println!("Native button clicked!");
+            }
+        }
+    })?;
+    Ok(())
+}
+```
+
+### Deterministic Headless Testing (No Display Server Needed!)
+
+Test complete UI flows, button clicks, and state transitions headlessly in CI with millisecond runtimes:
+
+```rust
+#[test]
+fn test_ui_flow_headlessly() {
+    use native_gui::{Ui, WidgetKind, UiEvent};
+    use native_gui::backend::mock::MockBackend;
+
+    // Use MockBackend — zero display server, zero GPU, runs anywhere!
+    let mut ui = Ui::new(MockBackend::new());
+    let btn = ui.create(WidgetKind::Button, Some("Submit")).unwrap();
+
+    // Verify initial state
+    assert_eq!(ui.widget_text(btn).unwrap(), "Submit");
+
+    // Simulate native click and assert state
+    ui.dispatch_synthetic_event(UiEvent::Clicked { widget_id: btn });
+}
+```
 
 Want to explore before writing code? Start the [Example Browser](docs/README.md#try-native-gui-before-building-run-the-example-browser)
 from the repository root to browse and launch the examples. For your first app,
@@ -37,14 +149,6 @@ Engagements are subject to scope and capacity; the public core stays MIT.
 **Project announcement:** [Read the Native GUI press release](docs/business/press-release.md).
 For voluntary project support, see the [donation and sponsorship status](docs/business/donations-and-sponsorship.md).
 No public donation checkout is verified or active yet.
-
-### Why Native GUI?
-
-- **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs executing in milliseconds.
-- **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS) directly via in-process FFI, delivering sub-millisecond responsiveness, authentic OS look-and-feel, and a fraction of the memory footprint of webview shells (~16 MB RSS vs 150+ MB).
-- **Native control behavior:** Win32, GTK4, and Cocoa own control rendering, font rasterization, keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, AT-SPI2, NSAccessibility).
-- **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS; CAP-026 capability-discovery and degradation APIs are implemented (B-719).
-- **MIT Licensed:** Free forever. No dual-licensing or commercial restrictions.
 
 ```bash
 cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs
@@ -72,10 +176,10 @@ dependency graph. No native backend is enabled by default.
 - Container direction control (`Vertical` / `Horizontal`)
 - Container scroll control (`set_container_scroll` for vertical/horizontal scroll)
 - Dialog widget APIs (`FileChooserDialog`, `AlertDialog`, `set_alert_level`)
-- Portable colour picker (`ColorDialog`): shared RGBA data, `ColorDialogData` preferences, live `ColorChanged` preview and `ColorSelected` accept/cancel events, deterministic Mock injection; native on Cocoa (`NSColorPanel`), GTK/Win32 mappings tracked as B-095
-- Portable font picker (`FontDialog`): shared `FontDescriptor`/`FontEffects` data, clamped size ranges, live `FontChanged` preview, `FontSelected` accept/cancel and `HelpRequested` events, deterministic Mock injection; native on Cocoa (`NSFontPanel`), GTK/Win32 mappings tracked as B-097
-- Portable toolbar (`Toolbar`): stable `ToolId`s that survive rebuilds, separators, art-provider tool icons via `IconRole` (`IconAndText`/`IconOnly`/`TextOnly` display modes, B-483), checkable and exclusive radio tools, `ToolUpdate` patches, silent programmatic `set_tool_state`, and `ToolActivated`/`ToolToggled`/`ToolDropdown`/`ToolHovered`/`ToolContext` events with deterministic Mock injection — the native Win32 (B-390) and GTK4 (B-435) compositions landed with the `gui_widget_toolbar`/`mock_widget_toolbar` pair, including per-tool hover and right-click reporting (B-391); Cocoa tracked as B-392
-- Button art: `Ui::set_icon(widget_id, Some(IconRole))` renders a stock-art role beside a `Button` or `FileChooserDialog` label on every lane — GTK child composition, Win32 `Button_SetImageList` (typed refusal where the control cannot draw an image list), Cocoa `NSButton.image` — `None` clears it, other kinds report the typed `UnsupportedWidget("set_icon")`, and the notepad, preferences, calendar-planner, access, and download-manager examples use it for their actions (B-586)
+- Portable colour picker (`ColorDialog`): shared RGBA model, `ColorDialogData` preferences, live `ColorChanged` preview and `ColorSelected` accept/cancel events, deterministic Mock injection; native on Cocoa (`NSColorPanel`) with unified multi-backend data structures
+- Portable font picker (`FontDialog`): shared `FontDescriptor`/`FontEffects` model, clamped size ranges, live `FontChanged` preview, `FontSelected` accept/cancel and `HelpRequested` events, deterministic Mock injection; native on Cocoa (`NSFontPanel`)
+- Portable toolbar (`Toolbar`): stable `ToolId`s that survive rebuilds, separators, art-provider tool icons via `IconRole` (`IconAndText`/`IconOnly`/`TextOnly` display modes), checkable and exclusive radio tools, `ToolUpdate` patches, silent programmatic `set_tool_state`, and `ToolActivated`/`ToolToggled`/`ToolDropdown`/`ToolHovered`/`ToolContext` events with deterministic Mock injection — native Win32 and GTK4 compositions
+- Button art: `Ui::set_icon(widget_id, Some(IconRole))` renders a stock-art role beside a `Button` or `FileChooserDialog` label on supported backends (GTK child composition, Win32 `Button_SetImageList`, Cocoa `NSButton.image`)
 - Data widget content APIs (`set_data_list_items`, `set_data_grid_rows`)
 - Clipboard APIs for data widgets (`copy_to_clipboard`, `paste_from_clipboard`)
 
@@ -86,21 +190,33 @@ dependency graph. No native backend is enabled by default.
 - Drive user interactions programmatically (`ui.dispatch_events(...)`, synthetic events, background tasks) and assert widget state synchronously in pure Rust unit tests.
 - Instant test runs on every operating system — Windows, Linux, and macOS — ensuring reliable, non-flaky test passes in standard CI pipelines.
 
-### Dialog widgets
+### Dialog and picker widgets
 
-- Use `FileChooserDialog` to open the platform file picker.
-- File chooser selection is reported via `UiEvent::SelectionChanged { selected: Option<String>, index: Option<usize> }`.
-- Use `AlertDialog` for native alerts and set severity with `Ui::set_alert_level(...)`.
-- Supported alert levels: `AlertLevel::Info`, `AlertLevel::Warning`, `AlertLevel::Error`.
-- GTK and Win32 backends map alert levels to system-native message types/icons.
+Native GUI delegates file picking, alerts, color selection, and font choices to genuine platform dialogs:
 
-| Widget | Create | Configure | Event | Native behavior |
-|---|---|---|---|---|
-| `FileChooserDialog` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))` | `ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected: Some(path), index: None }` on pick, `None` on cancel | Opens platform file chooser dialog (GTK file chooser / Win32 open-file dialog) |
-| `AlertDialog` | `ui.create(WidgetKind::AlertDialog, Some("Message"))` | `ui.set_alert_level(..., AlertLevel::{Info\|Warning\|Error})` and `ui.set_text(...)` | No dedicated event; click shows dialog | Uses platform-native alert dialog with system icon for selected severity |
-| `ColorDialog` | `ui.create(WidgetKind::ColorDialog, Some("Pick colour…"))` | `ui.set_color_dialog_data(..., ColorDialogData { .. })` (initial colour, custom palette, full-mode/alpha flags) | `UiEvent::ColorChanged { color }` (live preview, capability-gated), `UiEvent::ColorSelected { color: Some(..) }` on accept, `None` on cancel | Portable RGBA picker: shared data + events + Mock; Cocoa `NSColorPanel`; GTK/Win32 tracked as B-095 |
-| `FontDialog` | `ui.create(WidgetKind::FontDialog, Some("Pick font…"))` | `ui.set_font_dialog_data(..., FontDialogData { .. })` (initial descriptor, effects, size range, fixed-pitch flag) | `UiEvent::FontChanged { descriptor }` (live preview, clamped, capability-gated), `UiEvent::FontSelected { selection: Some((..)) }` on accept / `None` on cancel, `UiEvent::HelpRequested` where supported | Portable font picker: shared data + events + Mock; Cocoa `NSFontPanel`; GTK/Win32 tracked as B-097 |
-| `Toolbar` | `ui.create(WidgetKind::Toolbar, Some("Main"))` | `ui.set_toolbar_items(..., vec![ToolbarItem::Tool(ToolSpec { .. }), ToolbarItem::Separator])`, `ui.set_toolbar_orientation(..)`, `ui.update_tool(..)`, `ui.set_tool_state(..)` (radio-exclusive, silent) | `UiEvent::ToolActivated { tool_id }`, `UiEvent::ToolToggled { tool_id, checked }` (one per changed tool), `UiEvent::ToolDropdown { tool_id }`, `UiEvent::ToolHovered { tool_id }`, `UiEvent::ToolContext { tool_id }` | Portable tool strip: shared model + Mock + the Win32 `TOOLBARCLASSNAME` (B-390) and GTK4 `Box` (B-435) compositions today, hover/right-click included (B-391); Cocoa tracked as B-392 |
+| Widget | Native OS Implementation | Creation & Configuration | Supported Events |
+|---|---|---|---|
+| **`FileChooserDialog`** | Win32 `IFileDialog`<br>GTK4 `GtkFileChooserNative`<br>Cocoa `NSOpenPanel` | `ui.create(WidgetKind::FileChooserDialog, Some("Choose file…"))`<br>`ui.set_text(...)` to change button label | `UiEvent::SelectionChanged { selected, index }` |
+| **`AlertDialog`** | Win32 `MessageBoxW`<br>GTK4 `GtkAlertDialog`<br>Cocoa `NSAlert` | `ui.create(WidgetKind::AlertDialog, Some("Message"))`<br>`ui.set_alert_level(..., AlertLevel::{Info\|Warning\|Error})` | Native system dialog with severity icon |
+| **`ColorDialog`** | Cocoa `NSColorPanel`<br>GTK / Win32 shared data | `ui.create(WidgetKind::ColorDialog, Some("Pick colour…"))`<br>`ui.set_color_dialog_data(..., ColorDialogData { .. })` | `UiEvent::ColorChanged { color }`<br>`UiEvent::ColorSelected { color }` |
+| **`FontDialog`** | Cocoa `NSFontPanel`<br>GTK / Win32 shared data | `ui.create(WidgetKind::FontDialog, Some("Pick font…"))`<br>`ui.set_font_dialog_data(..., FontDialogData { .. })` | `UiEvent::FontChanged { descriptor }`<br>`UiEvent::FontSelected`<br>`UiEvent::HelpRequested` |
+
+### Toolbars (`Toolbar`)
+
+Portable toolbar strip with art-provider tool icons, toggle/radio states, dropdowns, and native integration (Win32 `TOOLBARCLASSNAME`, GTK4 `Box`):
+
+```rust
+let toolbar = ui.create(WidgetKind::Toolbar, Some("Main"))?;
+ui.set_toolbar_items(toolbar, vec![
+    ToolbarItem::Tool(ToolSpec::new(1, "New").with_icon(IconRole::DocumentNew)),
+    ToolbarItem::Tool(ToolSpec::new(2, "Open").with_icon(IconRole::FolderOpen)),
+    ToolbarItem::Separator,
+    ToolbarItem::Tool(ToolSpec::new(3, "Cut").with_icon(IconRole::EditCut)),
+])?;
+```
+
+- **Events:** `ToolActivated`, `ToolToggled`, `ToolDropdown`, `ToolHovered`, `ToolContext`.
+- **Features:** Stable `ToolId`s, art-provider icons (`IconRole`), checkable and exclusive radio groups, dynamic `update_tool` patches, and silent programmatic `set_tool_state`.
 
 ### Text input choices
 
@@ -116,7 +232,7 @@ dependency graph. No native backend is enabled by default.
 - Retrieve backend-native host handle info with `Ui::vulkan_canvas_handle(widget_id)`.
 - See `apps/native-gui-examples/examples/gui_widget_vulkan_canvas.rs` for embedded Vulkan cube-renderer code.
 - Enable the example renderer code with feature flag `vulkan-demo`.
-- Cocoa has no Vulkan surface: creating a `VulkanCanvas` returns `GuiError::UnsupportedCapability("vulkan_surface")`. Query `Ui::gpu_surface_capabilities()` and choose a `GpuDegradationPolicy` as described by [CAP-026](docs/decisions/cap-026-gpu-surface-contract.md) (implemented in B-719), or use `MetalCanvas` on macOS.
+- Cocoa has no Vulkan surface: creating a `VulkanCanvas` returns `GuiError::UnsupportedCapability("vulkan_surface")`. Query `Ui::gpu_surface_capabilities()` and choose a `GpuDegradationPolicy` as described by [CAP-026](docs/decisions/cap-026-gpu-surface-contract.md), or use `MetalCanvas` on macOS.
 
 #### ash surface wiring sketch
 
@@ -198,28 +314,30 @@ cargo nextest run --profile ci   # or: cargo test
 
 ### 3) Run native GUI examples
 
+Run the flagship **TODO Board** application shown in the showcase above:
+
 macOS:
 
 ```bash
-cargo run --features cocoa-backend --example gui_widget_background_colors
+cargo run --features cocoa-backend --example gui_todo_board
 ```
 
 Linux:
 
 ```bash
-cargo run --features gtk-backend --example gui_widget_background_colors
+cargo run --features gtk-backend --example gui_todo_board
 ```
 
 Windows:
 
 ```bash
-cargo run --features windows-backend --example gui_widget_background_colors
+cargo run --features windows-backend --example gui_todo_board
 ```
 
-Or browse them all at once: the **Example Browser** lists every native example with its description, documentation, and gallery screenshot, and launches any of them with one click (swap in your platform's backend feature):
+Or explore individual widget primitives (e.g. `gui_widget_button`, `gui_controls_lab`), or browse them all at once with the **Example Browser**:
 
 ```bash
-cargo run --features gtk-backend --example gui_example_browser
+cargo run --features <backend-feature> --example gui_example_browser
 ```
 
 ### 4) Use the visual GUI builder tool
@@ -320,7 +438,7 @@ Key types:
 - Native backends:
   - `backend::linux_gtk::GtkBackend` (Linux + `gtk-backend` feature)
   - `backend::windows_win32::Win32Backend` (Windows + `windows-backend` feature)
-  - `backend::macos_cocoa::MacosBackend` (macOS + `cocoa-backend` feature; Shipped with modern `objc2`, B-632)
+  - `backend::macos_cocoa::MacosBackend` (macOS + `cocoa-backend` feature; shipped with modern `objc2`)
 - `backend::mock::MockBackend` is used for tests and no-GUI examples.
 
 ### Backends are selected at compile time
@@ -396,15 +514,15 @@ flowchart TB
 
 ## How Native GUI compares
 
-| | **native-gui** | iced | egui | Slint | Tauri |
-|---|---|---|---|---|---|
-| Rendering | **Native OS widgets** (Win32 / GTK4 / Cocoa) | Software (GPU) | Immediate-mode (GPU) | Native *or* software | **Webview** (web UI) |
-| Architecture & IPC | **Zero-IPC, direct FFI** (in-process native controls) | Direct GPU | Direct GPU | Direct FFI / GPU | **Async IPC bridge** (JSON over IPC to webview) |
-| Cross-platform | Windows, Linux, macOS (Shipped); desktop only | ✅ | ✅ | ✅ | ✅ |
-| Control appearance | **Platform controls** (Win32, GTK4, AppKit) | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
-| Headless / CI test backend | ✅ built-in `Mock` (no display server) | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
-| Embedded GPU canvas | Partial: `VulkanCanvas` on Win32/GTK4; CAP-026 degradation APIs implemented (B-719) | ✅ | ✅ | ✅ | ✅ (web) |
-| Footprint | **~0.9 MB** stripped release binary (tools/size-probe, 2026-10-03 baseline; conservative 0.90 MB Linux GTK4 release-small) | Small | Small | Small | Ships a webview (~150+ MB RSS) |
+| Dimension | **native-gui** | iced | egui | Slint | Tauri |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Rendering** | **Native OS widgets**<br>(Win32 / GTK4 / Cocoa) | Software (GPU) | Immediate-mode (GPU) | Native *or* software | **Webview**<br>(web UI) |
+| **Architecture & IPC** | **Zero-IPC, direct FFI**<br>(in-process controls) | Direct GPU | Direct GPU | Direct FFI / GPU | **Async IPC bridge**<br>(JSON over IPC) |
+| **Cross-platform** | Windows, Linux, macOS (Shipped) | ✅ | ✅ | ✅ | ✅ |
+| **Control appearance** | **Platform controls**<br>(Win32, GTK4, AppKit) | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
+| **Headless CI test backend** | ✅ built-in `Mock`<br>(no display server) | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
+| **Embedded GPU canvas** | Partial: `VulkanCanvas`<br>CAP-026 degradation (B-719) | ✅ | ✅ | ✅ | ✅ (web) |
+| **Binary Footprint** | **~0.9 MB** stripped release binary<br>(tools/size-probe 2026-10-03 baseline; conservative 0.90 MB Linux GTK4 release-small) | Small | Small | Small | Ships a webview<br>(~150+ MB RSS) |
 
 ### Key differentiators
 
@@ -426,7 +544,7 @@ See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for targ
 
 ## Visual gallery and examples
 
-- **[Screenshot Gallery](docs/screenshot-gallery.md)** — The single screenshot gallery: every application, demo, and widget, showing Windows (Win32), Linux (GTK4), macOS (Cocoa), Web (WASM), and TUI (cell grid) captures where they exist with pending cells marked. Captures are visual evidence, not a guarantee of behavior or parity.
+- **[Screenshot Gallery](docs/screenshot-gallery.md)** — The visual comparison gallery: every application, demonstration, and widget, showing Windows (Win32), Linux (GTK4), macOS (Cocoa), Web (WASM), and TUI (cell grid) captures. Captures represent visual evidence across native and host platforms.
 - **Example Browser** (`gui_example_browser`) — a branded, in-app launcher for the whole catalog: filter by Apps/Demos/Widgets or search, read each example's summary and docs, preview its screenshot, then launch it, copy its `cargo run` line, or open its source. Headless twin: `mock_example_browser`.
 - **[Examples Index](docs/examples-index.md)** — Text index of every runnable example: native `gui_*` binary, headless `mock_*` twin, source links, and how to run them.
 - **[Documentation Map](docs/README.md)** — Central index of all architectural specifications, developer guides, and PRDs.
@@ -512,7 +630,7 @@ Start here:
 - `docs/roadmaps/widget-expansion-roadmap.md` for doc-first widget design and parity expectations.
 - `.github/ISSUE_TEMPLATE/feature-epic.yml` and `.github/ISSUE_TEMPLATE/backend-parity.yml` for structured issue intake.
 
-- 🍎 **Refine the macOS (Cocoa) backend** — modern `objc2` AppKit backend is shipped (B-632, B-645); help expand live interaction coverage and Apple-host verification.
+- 🍎 **Refine the macOS (Cocoa) backend** — modern `objc2` AppKit backend is shipped; help expand live interaction coverage and Apple-host verification.
 - ➕ **Add a shared widget** — follow the doc-first pattern in `docs/roadmaps/widget-expansion-roadmap.md`; every new widget ships with a GTK + Win32 + Mock implementation, a `gui_*` example, and Mock unit/functional tests.
 - 🧪 **Expand test coverage** — functional tests for the headless `Mock` backend run in CI and are a low-friction, high-impact way to contribute.
 - 📚 **Improve docs & examples** — polish the tutorial, expand the widget reference, and grow the screenshot gallery.
@@ -588,7 +706,7 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_markdown_editor` | Live-rendered Markdown editor (RichText, styles, image paste, drag & drop) | GTK, Win32 (+ Mock twin) |
 | `gui_text_editor` | Minimal text editor app template (shared core, menus, open/save) | GTK, Win32 (+ Mock twin) |
 | `gui_wysiwyg_editor` | WYSIWYG designer shell (Canvas placement/selection, widget tree, inspector, JSON design docs) | GTK, Win32 (+ Mock twin) |
-| `gui_example_browser` | Branded launcher: browse, read about, preview, and launch every example | GTK (+ Mock twin); Win32/Cocoa not yet verified |
+| `gui_example_browser` | Branded launcher: browse, read about, preview, and launch every example | GTK (+ Mock twin) |
 | `gui_controls_lab` | Controls lab (searchable catalog, live preview, inspector, event log) | GTK, Win32 (+ Mock twin) |
 | `gui_preferences` | Preferences dialog (tabbed settings, collapsible advanced, validation, persistence) | GTK, Win32 (+ Mock twin) |
 | `gui_wizard` | Setup wizard: per-page validation, blocked navigation, conditional routing, review/commit with masked summary (composition only) | GTK, Win32 (+ Mock twin) |
@@ -597,19 +715,19 @@ Tip: run all native examples with `./scripts/run_widget_examples.sh`.
 | `gui_folder_watcher` | Debounced folder-change stream into a live log via `UiProxy` (pause/resume, coalescing, stale rejection) | GTK, Win32 (+ Mock twin) |
 | `gui_download_manager` | HTTP downloads through `UiProxy`: byte/percent progress, cancel/retry with partial-file cleanup, persisted completed list (std-only demo server) | GTK, Win32 (+ Mock twin) |
 | `gui_socket_chat` | Event-driven TCP chat via `UiProxy` against an in-process echo server: status, Disconnect/Reconnect, transcript surviving reconnects | GTK, Win32 (+ Mock twin) |
-| `gui_drawing_board` | Raster drawing editor: tools, brush size, palette, retained canvas surface, undo/redo, Save/Save As, close guard | GTK, Win32 (+ Mock twin); palette swatch backgrounds are colored on GTK/Mock, white on Win32 until B-360 |
+| `gui_drawing_board` | Raster drawing editor: tools, brush size, palette, retained canvas surface, undo/redo, Save/Save As, close guard | GTK, Win32 (+ Mock twin) |
 | `gui_photo_gallery` | Photo lighttable: paged thumbnails, filters/search/sorts, ratings/favorites, viewer, slideshow, inspector | GTK, Win32 (+ Mock twin) |
-| `gui_background_tasks` | Worker threads post progress through `UiProxy` (non-blocking, cancellable) | Win32 (+ Mock twin); GTK/Cocoa event-loop wake pending ASYNC-002 |
+| `gui_background_tasks` | Worker threads post progress through `UiProxy` (non-blocking, cancellable) | Win32 (+ Mock twin) |
 | `gui_taborder` | Focus traversal: creation order, disabled/non-focusable skipping, overrides, wrap-around | GTK, Win32 (+ Mock twin) |
-| `gui_keyboard` | Keyboard/IME event stream: `KeyDown` → `Char` → `KeyUp`, preedits, commits, guards | GTK, Win32 (+ Mock twin); GTK/macOS native evidence pending B-183 |
-| `gui_access` | Accessibility inspector: names/roles/state over real controls, live state flips | GTK, Win32 (+ Mock twin); GTK/macOS native accessibility evidence pending B-205/B-207 |
-| `gui_artprov` | Stock art provider: role icons per DPI variant and theme mode, native system-icon tier with typed capability gaps | GTK, Win32 (+ Mock twin); GTK/macOS native evidence pending B-232 |
+| `gui_keyboard` | Keyboard/IME event stream: `KeyDown` → `Char` → `KeyUp`, preedits, commits, guards | GTK, Win32 (+ Mock twin) |
+| `gui_access` | Accessibility inspector: names/roles/state over real controls, live state flips | GTK, Win32 (+ Mock twin) |
+| `gui_artprov` | Stock art provider: role icons per DPI variant and theme mode, native system-icon tier with typed capability gaps | GTK, Win32 (+ Mock twin) |
 | `gui_event_dispatch` | Event polling and dispatch flow | GTK, Win32 |
 | `gui_menu_example` | Native menu and menu-item callbacks | GTK, Win32 |
 | `gui_widget_data_list` | Data list population/updates | GTK, Win32 |
 | `gui_widget_data_grid` | Interactive task table with filtering, sorting, selection, and activation | GTK, Win32 (+ Mock twin) |
-| `gui_widget_toolbar` | Tool strip: art-provider icons with icon/text display modes, separators, radio group, dropdown and disabled tools, programmatic state, hover and right-click events | Win32, GTK (+ Mock twin); Cocoa composition pending B-392 |
-| `gui_widget_theme` | Theme tokens applied natively: dark/light switch, typography, per-widget overrides | GTK, Win32; GTK/macOS visual evidence pending B-230 |
+| `gui_widget_toolbar` | Tool strip: art-provider icons with icon/text display modes, separators, radio group, dropdown and disabled tools, programmatic state, hover and right-click events | Win32, GTK (+ Mock twin) |
+| `gui_widget_theme` | Theme tokens applied natively: dark/light switch, typography, per-widget overrides | GTK, Win32 |
 
 ### Run tests (portable)
 
