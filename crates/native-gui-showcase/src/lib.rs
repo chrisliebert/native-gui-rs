@@ -225,12 +225,13 @@ pub const SUPPORTED_EXAMPLES: &[&str] = &[
 /// [`SUPPORTED_EXAMPLES`] (which stays feature-independent).
 pub fn is_supported(example: &str) -> bool {
     SUPPORTED_EXAMPLES.contains(&example)
+        || example == "gui_sqlite_explorer/er-diagram"
         || (cfg!(feature = "widgets-media") && example == "gui_widget_image")
 }
 
 /// Returns the gallery category (`application`, `demo`, or `widget`).
 pub fn category_for(example: &str) -> Option<&'static str> {
-    if APPLICATION_EXAMPLES.contains(&example) {
+    if APPLICATION_EXAMPLES.contains(&example) || example == "gui_sqlite_explorer/er-diagram" {
         Some("application")
     } else if DEMO_EXAMPLES.contains(&example) {
         Some("demo")
@@ -279,6 +280,7 @@ pub fn build_scene<B: Backend>(ui: &mut Ui<B>, example: &str) -> GuiResult<Showc
         "gui_photo_gallery" => scene_photo_gallery(ui)?,
         "gui_preferences" => scene_preferences(ui)?,
         "gui_sqlite_explorer" => scene_sqlite_explorer(ui)?,
+        "gui_sqlite_explorer/er-diagram" => scene_sqlite_explorer_er(ui)?,
         "gui_text_editor" => scene_text_editor(ui)?,
         "gui_todo_board" => scene_todo_board(ui)?,
         "gui_wizard" => scene_wizard(ui)?,
@@ -373,6 +375,7 @@ pub fn title_for(example: &str) -> Option<&'static str> {
         "gui_photo_gallery" => "Photo Gallery",
         "gui_preferences" => "Preferences",
         "gui_sqlite_explorer" => "SQLite Explorer (Read-Only)",
+        "gui_sqlite_explorer/er-diagram" => "SQLite Explorer (Read-Only)",
         "gui_text_editor" => "Text Editor",
         "gui_todo_board" => "Task Board — Native GUI",
         "gui_wizard" => "Setup Wizard",
@@ -2302,6 +2305,329 @@ fn scene_sqlite_explorer<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     Ok(window)
 }
+
+/// Builds the pre-computed canvas scene for the Northwind showcase database ER diagram.
+#[cfg(feature = "widgets-canvas")]
+pub fn build_northwind_er_scene() -> CanvasScene {
+    let mut scene = CanvasScene::new(457.0, 590.0);
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 0, y: 0, width: 457, height: 590 }, fill: Some(Color::rgb(241, 244, 248)), stroke: Some(Color::rgb(213, 220, 229)), stroke_width: 1 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (28, 10), text: "ER Diagram".to_owned(), color: Color::rgb(31, 42, 55), size: 16 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (28, 32), text: "Northwind Outfitters (sample) · 6 tables · 4 relationships".to_owned(), color: Color::rgb(91, 103, 120), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (429, 348), to: (437, 348), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (437, 348), to: (437, 110), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (437, 110), to: (429, 110), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (180, 308), to: (198, 308), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (198, 308), to: (198, 239), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (198, 239), to: (20, 239), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (20, 239), to: (20, 110), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (20, 110), to: (28, 110), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (28, 486), to: (20, 486), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (20, 486), to: (20, 288), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (20, 288), to: (28, 288), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (180, 506), to: (204, 506), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (204, 506), to: (204, 288), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (204, 288), to: (228, 288), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 31, y: 79, width: 152, height: 148 }, fill: Some(Color::rgb(217, 223, 231)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 28, y: 76, width: 152, height: 148 }, fill: Some(Color::rgb(255, 255, 255)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 28, y: 76, width: 152, height: 24 }, fill: Some(Color::rgb(62, 106, 158)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 28, y: 76, width: 152, height: 148 }, fill: None, stroke: Some(Color::rgb(184, 194, 207)), stroke_width: 1 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (36, 82), text: "users".to_owned(), color: Color::rgb(255, 255, 255), size: 11 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (36, 104), text: "PK".to_owned(), color: Color::rgb(183, 121, 31), size: 8 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 104), text: "id".to_owned(), color: Color::rgb(183, 121, 31), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (132, 104), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 29, y: 120, width: 150, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 124), text: "username".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (149, 124), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 144), text: "email".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (149, 144), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 29, y: 160, width: 150, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 164), text: "role".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (149, 164), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 184), text: "avatar".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (149, 184), text: "BLOB".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 29, y: 200, width: 150, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 204), text: "created_at".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (149, 204), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 231, y: 79, width: 201, height: 88 }, fill: Some(Color::rgb(217, 223, 231)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 228, y: 76, width: 201, height: 88 }, fill: Some(Color::rgb(255, 255, 255)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 228, y: 76, width: 201, height: 24 }, fill: Some(Color::rgb(60, 140, 124)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 228, y: 76, width: 201, height: 88 }, fill: None, stroke: Some(Color::rgb(184, 194, 207)), stroke_width: 1 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (236, 82), text: "categories".to_owned(), color: Color::rgb(255, 255, 255), size: 11 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (236, 104), text: "PK".to_owned(), color: Color::rgb(183, 121, 31), size: 8 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 104), text: "id".to_owned(), color: Color::rgb(183, 121, 31), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (381, 104), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 229, y: 120, width: 199, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 124), text: "name".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (398, 124), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 144), text: "description".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (398, 144), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 231, y: 257, width: 201, height: 148 }, fill: Some(Color::rgb(217, 223, 231)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 228, y: 254, width: 201, height: 148 }, fill: Some(Color::rgb(255, 255, 255)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 228, y: 254, width: 201, height: 24 }, fill: Some(Color::rgb(138, 92, 158)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 228, y: 254, width: 201, height: 148 }, fill: None, stroke: Some(Color::rgb(184, 194, 207)), stroke_width: 1 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (236, 260), text: "products".to_owned(), color: Color::rgb(255, 255, 255), size: 11 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (236, 282), text: "PK".to_owned(), color: Color::rgb(183, 121, 31), size: 8 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 282), text: "id".to_owned(), color: Color::rgb(183, 121, 31), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (381, 282), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 229, y: 298, width: 199, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 302), text: "name".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (398, 302), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 322), text: "sku".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (398, 322), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 229, y: 338, width: 199, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (236, 342), text: "FK".to_owned(), color: Color::rgb(46, 111, 181), size: 8 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 342), text: "category_id".to_owned(), color: Color::rgb(46, 111, 181), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (381, 342), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 362), text: "price".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (398, 362), text: "REAL".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 229, y: 378, width: 199, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 382), text: "stock_qty".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (381, 382), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 31, y: 257, width: 152, height: 128 }, fill: Some(Color::rgb(217, 223, 231)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 28, y: 254, width: 152, height: 128 }, fill: Some(Color::rgb(255, 255, 255)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 28, y: 254, width: 152, height: 24 }, fill: Some(Color::rgb(176, 106, 59)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 28, y: 254, width: 152, height: 128 }, fill: None, stroke: Some(Color::rgb(184, 194, 207)), stroke_width: 1 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (36, 260), text: "orders".to_owned(), color: Color::rgb(255, 255, 255), size: 11 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (36, 282), text: "PK".to_owned(), color: Color::rgb(183, 121, 31), size: 8 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 282), text: "id".to_owned(), color: Color::rgb(183, 121, 31), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (132, 282), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 29, y: 298, width: 150, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (36, 302), text: "FK".to_owned(), color: Color::rgb(46, 111, 181), size: 8 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 302), text: "user_id".to_owned(), color: Color::rgb(46, 111, 181), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (132, 302), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 322), text: "order_date".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (149, 322), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 29, y: 338, width: 150, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 342), text: "total_amount".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (149, 342), text: "REAL".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 362), text: "status".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (149, 362), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 31, y: 435, width: 152, height: 128 }, fill: Some(Color::rgb(217, 223, 231)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 28, y: 432, width: 152, height: 128 }, fill: Some(Color::rgb(255, 255, 255)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 28, y: 432, width: 152, height: 24 }, fill: Some(Color::rgb(90, 125, 58)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 28, y: 432, width: 152, height: 128 }, fill: None, stroke: Some(Color::rgb(184, 194, 207)), stroke_width: 1 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (36, 438), text: "order_items".to_owned(), color: Color::rgb(255, 255, 255), size: 11 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (36, 460), text: "PK".to_owned(), color: Color::rgb(183, 121, 31), size: 8 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 460), text: "id".to_owned(), color: Color::rgb(183, 121, 31), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (132, 460), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 29, y: 476, width: 150, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (36, 480), text: "FK".to_owned(), color: Color::rgb(46, 111, 181), size: 8 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 480), text: "order_id".to_owned(), color: Color::rgb(46, 111, 181), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (132, 480), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (36, 500), text: "FK".to_owned(), color: Color::rgb(46, 111, 181), size: 8 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 500), text: "product_id".to_owned(), color: Color::rgb(46, 111, 181), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (132, 500), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 29, y: 516, width: 150, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 520), text: "quantity".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (132, 520), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (56, 540), text: "unit_price".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (149, 540), text: "REAL".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 231, y: 435, width: 201, height: 108 }, fill: Some(Color::rgb(217, 223, 231)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 228, y: 432, width: 201, height: 108 }, fill: Some(Color::rgb(255, 255, 255)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 228, y: 432, width: 201, height: 24 }, fill: Some(Color::rgb(158, 75, 94)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 228, y: 432, width: 201, height: 108 }, fill: None, stroke: Some(Color::rgb(184, 194, 207)), stroke_width: 1 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (236, 438), text: "[tricky identifiers & logs]".to_owned(), color: Color::rgb(255, 255, 255), size: 11 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (236, 460), text: "PK".to_owned(), color: Color::rgb(183, 121, 31), size: 8 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 460), text: "id".to_owned(), color: Color::rgb(183, 121, 31), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (381, 460), text: "INTEGER".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 229, y: 476, width: 199, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 480), text: "[order tag]".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (398, 480), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 500), text: "\"log message\"".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (398, 500), text: "TEXT".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Rect { rect: CanvasRect { x: 229, y: 516, width: 199, height: 20 }, fill: Some(Color::rgb(246, 248, 251)), stroke: None, stroke_width: 0 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (256, 520), text: "`price (€)`".to_owned(), color: Color::rgb(43, 51, 64), size: 10 });
+    scene.primitives.push(CanvasPrimitive::Text { pos: (398, 520), text: "REAL".to_owned(), color: Color::rgb(138, 148, 163), size: 9 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (437, 105), to: (429, 110), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (437, 115), to: (429, 110), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (437, 348), to: (429, 343), color: Color::rgb(92, 124, 163), width: 1 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (437, 348), to: (429, 353), color: Color::rgb(92, 124, 163), width: 1 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (20, 105), to: (28, 110), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (20, 115), to: (28, 110), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (188, 308), to: (180, 303), color: Color::rgb(92, 124, 163), width: 1 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (188, 308), to: (180, 313), color: Color::rgb(92, 124, 163), width: 1 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (20, 283), to: (28, 288), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (20, 293), to: (28, 288), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (20, 486), to: (28, 481), color: Color::rgb(92, 124, 163), width: 1 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (20, 486), to: (28, 491), color: Color::rgb(92, 124, 163), width: 1 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (220, 283), to: (228, 288), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (220, 293), to: (228, 288), color: Color::rgb(92, 124, 163), width: 2 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (188, 506), to: (180, 501), color: Color::rgb(92, 124, 163), width: 1 });
+    scene.primitives.push(CanvasPrimitive::Line { from: (188, 506), to: (180, 511), color: Color::rgb(92, 124, 163), width: 1 });
+    scene
+}
+
+
+/// `gui_sqlite_explorer/er-diagram` — the SQLite database schema ER diagram scene.
+fn scene_sqlite_explorer_er<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+    let (window, root) = frame(
+        ui,
+        title_for("gui_sqlite_explorer/er-diagram").unwrap(),
+        Some((1024, 700)),
+    )?;
+    menu_bar(
+        ui,
+        window,
+        &[
+            ("File", &[]),
+            ("View", &[]),
+            ("Query", &[]),
+            ("Navigate", &[]),
+            ("Help", &[]),
+        ],
+    )?;
+    ui.set_flex_grow(root, 1.0)?;
+    let toolbar = row(ui, root)?;
+    ui.set_container_gap(toolbar, 6)?;
+    for label in ["Open Sample DB", "Refresh", "Schema", "Export"] {
+        let button = child(ui, toolbar, WidgetKind::Button, Some(label))?;
+        ui.set_size(button, 120, 30)?;
+    }
+    let header = row(ui, root)?;
+    ui.set_min_size(header, 0, 36)?;
+    child(
+        ui,
+        header,
+        WidgetKind::Label,
+        Some("  SQLite Explorer — Read-Only Database Browser  |  "),
+    )?;
+    child(
+        ui,
+        header,
+        WidgetKind::Label,
+        Some("DB: 'Northwind Outfitters (sample)' (6 tables, 168 total rows)"),
+    )?;
+    let split = row(ui, root)?;
+    ui.set_flex_grow(split, 1.0)?;
+    let left = column(ui, split)?;
+    ui.set_size(left, 500, 540)?;
+    ui.set_min_size(left, 460, 0)?;
+    ui.set_flex_grow(left, 0.55)?;
+    ui.set_container_gap(left, 6)?;
+
+    let modes = row(ui, left)?;
+    ui.set_size(modes, 280, 28)?;
+    ui.set_container_gap(modes, 6)?;
+    let btn_details = child(ui, modes, WidgetKind::Button, Some("Schema Details"))?;
+    ui.set_size(btn_details, 135, 28)?;
+    let btn_diagram = child(ui, modes, WidgetKind::Button, Some("● ER Diagram"))?;
+    ui.set_size(btn_diagram, 135, 28)?;
+
+    let er_scroll = child(ui, left, WidgetKind::Container, None)?;
+    ui.set_container_scroll(er_scroll, true, true)?;
+    ui.set_background_color(er_scroll, Color::rgb(241, 244, 248))?;
+    ui.set_flex_grow(er_scroll, 1.0)?;
+    ui.set_min_size(er_scroll, 460, 480)?;
+
+    #[cfg(feature = "widgets-canvas")]
+    {
+        let canvas = ui.create_with(WidgetKind::Canvas, |spec| {
+            spec.size = Some((457, 590));
+        })?;
+        attach(ui, er_scroll, canvas)?;
+        ui.set_min_size(canvas, 457, 590)?;
+        ui.set_size(canvas, 457, 590)?;
+        let scene = build_northwind_er_scene();
+        ui.set_canvas_scene(canvas, &scene)?;
+    }
+    #[cfg(not(feature = "widgets-canvas"))]
+    {
+        let placeholder = child(
+            ui,
+            er_scroll,
+            WidgetKind::Label,
+            Some("[ER Diagram requires the widgets-canvas feature]"),
+        )?;
+        ui.set_min_size(placeholder, 457, 590)?;
+        ui.set_flex_grow(placeholder, 1.0)?;
+    }
+
+    let right = column(ui, split)?;
+    ui.set_min_size(right, 480, 0)?;
+    ui.set_flex_grow(right, 0.45)?;
+    ui.set_container_gap(right, 6)?;
+    child(ui, right, WidgetKind::Label, Some("SQL Query (Read-Only):"))?;
+    let query = child(
+        ui,
+        right,
+        WidgetKind::TextArea,
+        Some("SELECT * FROM users;"),
+    )?;
+    let _ = ui.set_monospace(query, true);
+    ui.set_min_size(query, 480, 70)?;
+    let query_bar = row(ui, right)?;
+    ui.set_container_gap(query_bar, 6)?;
+    for (label, width) in [
+        ("Run Query", 100),
+        ("Cancel", 80),
+        ("Clear", 80),
+        ("Sample: Join", 110),
+        ("Tricky IDs", 100),
+    ] {
+        let button = child(ui, query_bar, WidgetKind::Button, Some(label))?;
+        ui.set_size(button, width, 28)?;
+    }
+    let page_bar = row(ui, right)?;
+    ui.set_container_gap(page_bar, 6)?;
+    for (label, width) in [("First", 55), ("Prev", 65)] {
+        let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
+        ui.set_size(button, width, 26)?;
+    }
+    child(
+        ui,
+        page_bar,
+        WidgetKind::Label,
+        Some("Page 1 of 3 (24 rows)"),
+    )?;
+    for (label, width) in [("Next", 65), ("Last", 55), ("Size: 10", 85)] {
+        let button = child(ui, page_bar, WidgetKind::Button, Some(label))?;
+        ui.set_size(button, width, 26)?;
+    }
+    let grid = child(ui, right, WidgetKind::DataGrid, None)?;
+    ui.set_min_size(grid, 480, 300)?;
+    ui.set_flex_grow(grid, 1.0)?;
+    let rows: Vec<Vec<String>> = [
+        ["id", "username", "email", "role", "avatar", "created_at"],
+        [
+            "1",
+            "Alice Johnson",
+            "alice.johnson@example.com",
+            "admin",
+            "X'89504E4701'",
+            "2026-01-01 08:00:00",
+        ],
+        [
+            "2",
+            "Bob Martinez",
+            "bob.martinez@example.com",
+            "member",
+            "NULL",
+            "2026-01-04 09:07:00",
+        ],
+        [
+            "3",
+            "田中 太郎",
+            "taro.tanaka@example.jp",
+            "member",
+            "NULL",
+            "2026-01-07 10:14:00",
+        ],
+    ]
+    .iter()
+    .map(|cells| cells.iter().map(|cell| (*cell).to_owned()).collect())
+    .collect();
+    ui.set_data_grid_rows(grid, &rows)?;
+    let footer = row(ui, root)?;
+    ui.set_min_size(footer, 0, 24)?;
+    child(
+        ui,
+        footer,
+        WidgetKind::Label,
+        Some("Viewing whole-database ER diagram in schema pane (6 tables, 4 relations)"),
+    )?;
+    Ok(window)
+}
+
 
 /// `gui_text_editor` — the README excerpt with the toolbar and status line.
 fn scene_text_editor<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {

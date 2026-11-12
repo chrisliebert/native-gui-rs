@@ -34,7 +34,7 @@ pulldown-cmark = { version = "0.13.4", default-features = false }
 [dev-dependencies]
 # The shared Web/TUI scene builders, so a parity test can hold the SQLite
 # scene to the desktop showcase dataset (r6b review).
-native-gui-showcase = { path = "../../crates/native-gui-showcase" }
+native-gui-showcase = { path = "../../crates/native-gui-showcase", features = ["widgets-canvas", "widgets-media"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 windows = { workspace = true }
