@@ -904,3 +904,206 @@ fn interrupted_journal_rollback_is_explicit_and_restores_original_identity() {
     assert!(!fixture.root.join(stage).exists());
     assert!(!engine.journal_path.exists());
 }
+
+#[test]
+fn guarded_execution_atomic_journal_and_collision_prevention() {
+    use batch_renamer::{AnchoredDirectory, GuardedRenameEngine, GuardedRenameError};
+    let mut fixture = Fixture::new();
+    fixture.file("file1.txt", b"payload 1");
+    fixture.file("file2.txt", b"payload 2");
+    fixture.file("existing_dest.txt", b"untouchable occupant");
+
+    let anchored = AnchoredDirectory::open(&fixture.root).unwrap();
+    let engine = GuardedRenameEngine::new(&anchored);
+
+    // file1 renames to new1.txt, but file2 tries to rename to existing_dest.txt (which collides)
+    let mappings = vec![
+        ("file1.txt".to_string(), "new1.txt".to_string()),
+        ("file2.txt".to_string(), "existing_dest.txt".to_string()),
+    ];
+
+    let result = engine.execute_batch(&mappings, || false);
+    assert!(
+        matches!(result, Err(GuardedRenameError::DestinationAlreadyExists(_))),
+        "Must refuse to overwrite existing destination: {result:?}"
+    );
+
+    // Collision prevention and rollback invariant:
+    // Neither original file is lost; file1 is rolled back to file1.txt, file2 stays at file2.txt.
+    assert_eq!(
+        fs::read(fixture.root.join("file1.txt")).unwrap(),
+        b"payload 1"
+    );
+    assert_eq!(
+        fs::read(fixture.root.join("file2.txt")).unwrap(),
+        b"payload 2"
+    );
+    // Occupant is completely preserved.
+    assert_eq!(
+        fs::read(fixture.root.join("existing_dest.txt")).unwrap(),
+        b"untouchable occupant"
+    );
+    // Target was not left created.
+    assert!(!fixture.root.join("new1.txt").exists());
+    // Journal cleaned up after clean rollback.
+    assert!(!engine.journal_path.exists());
+}
+
+#[test]
+fn guarded_execution_transactional_rollback_confirmation_in_shell() {
+    use batch_renamer::{
+        AnchoredDirectory, FileIdentity, GuardedRenameEngine, ItemStatus, JournalItem,
+        RenameJournal,
+    };
+    let mut fixture = Fixture::new();
+    fixture.file("document.txt", b"important document text");
+    let anchored = AnchoredDirectory::open(&fixture.root).unwrap();
+    let identity = FileIdentity::from_path_no_follow(&fixture.root.join("document.txt")).unwrap();
+    let stage = anchored.generate_stage_name(0).unwrap();
+    let engine = GuardedRenameEngine::new(&anchored);
+
+    // Simulate an interrupted/crashed batch operation
+    let journal = RenameJournal::new(vec![JournalItem {
+        original_name: "document.txt".into(),
+        destination_name: "new_document.txt".into(),
+        stage_name: Some(stage.clone()),
+        identity: Some(identity),
+        status: ItemStatus::Planned,
+    }]);
+    journal.flush_to(&engine.journal_path, &anchored).unwrap();
+    anchored
+        .guarded_rename_step("document.txt", &stage, Some(identity))
+        .unwrap();
+
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::with_startup_folder(Some(&fixture.root)).with_mutation(true);
+    app.build(&mut ui).unwrap();
+    let ids = app.controls.unwrap();
+
+    // 1. Click rollback -> confirm dialog appears
+    app.update(&mut ui, clicked(ids.recover)).unwrap();
+    let token = ui.backend().confirm_requests.last().unwrap().0;
+    assert_eq!(
+        ui.backend().confirm_requests.last().unwrap().1,
+        "Roll back interrupted batch?"
+    );
+
+    // 2. Reject/cancel confirmation -> status reports cancellation, no change
+    app.update(
+        &mut ui,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: false,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        ui_text(&ui, ids.status),
+        "Rollback cancelled; no files changed"
+    );
+    assert!(!fixture.root.join("document.txt").exists());
+    assert!(fixture.root.join(&stage).exists());
+
+    // 3. Click rollback again and confirm -> transactional rollback succeeds
+    app.update(&mut ui, clicked(ids.recover)).unwrap();
+    let token2 = ui.backend().confirm_requests.last().unwrap().0;
+    app.update(
+        &mut ui,
+        UiEvent::DialogResponse {
+            token: token2,
+            confirmed: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        ui_text(&ui, ids.status),
+        "Rollback complete: 1 file(s) restored; preview again"
+    );
+    assert_eq!(
+        fs::read(fixture.root.join("document.txt")).unwrap(),
+        b"important document text"
+    );
+    assert!(!fixture.root.join(&stage).exists());
+    assert!(!engine.journal_path.exists());
+}
+
+#[test]
+fn guarded_execution_opt_in_mutation_toggle() {
+    let mut fixture = Fixture::new();
+    fixture.file("sample.txt", b"content");
+
+    // Case 1: Read-only mode (with_mutation(false))
+    {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = RenamerApp::with_startup_folder(Some(&fixture.root)).with_mutation(false);
+        let win = app.build(&mut ui).unwrap();
+        let ids = app.controls.unwrap();
+
+        assert_eq!(
+            ui_text(&ui, win),
+            "Batch Renamer - Preview Only"
+        );
+
+        // Preview is conflict-free, but Apply stays disabled in read-only mode
+        app.update(&mut ui, clicked(ids.preview)).unwrap();
+        assert_eq!(ui.widget(ids.apply).unwrap().enabled, Some(false));
+        assert_eq!(
+            ui_text(&ui, ids.status),
+            "Read-only preview mode; Apply disabled."
+        );
+
+        // Clicking Apply is blocked
+        app.update(&mut ui, clicked(ids.apply)).unwrap();
+        assert_eq!(
+            ui_text(&ui, ids.status),
+            "Read-only preview mode; no files changed"
+        );
+
+        // Recover is blocked
+        app.update(&mut ui, clicked(ids.recover)).unwrap();
+        assert_eq!(
+            ui_text(&ui, ids.status),
+            "Choose a folder in writable mode before rollback"
+        );
+    }
+
+    // Case 2: Mutation-enabled mode (with_mutation(true))
+    {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = RenamerApp::with_startup_folder(Some(&fixture.root)).with_mutation(true);
+        let win = app.build(&mut ui).unwrap();
+        let ids = app.controls.unwrap();
+
+        assert_eq!(
+            ui_text(&ui, win),
+            "Batch Renamer"
+        );
+
+        // Generate preview
+        app.update(&mut ui, clicked(ids.preview)).unwrap();
+        assert_eq!(ui.widget(ids.apply).unwrap().enabled, Some(true));
+        assert!(ui_text(&ui, ids.status).contains("Conflict-free preview"));
+
+        // Click Apply -> requests confirmation
+        app.update(&mut ui, clicked(ids.apply)).unwrap();
+        let token = ui.backend().confirm_requests.last().unwrap().0;
+        assert_eq!(
+            ui.backend().confirm_requests.last().unwrap().1,
+            "Apply batch rename?"
+        );
+
+        // Confirm Apply -> executes guarded rename
+        app.update(
+            &mut ui,
+            UiEvent::DialogResponse {
+                token,
+                confirmed: true,
+            },
+        )
+        .unwrap();
+
+        assert!(ui_text(&ui, ids.status).contains("Applied 1 rename(s) successfully"));
+        assert!(fixture.root.join("preview-sample.txt").exists());
+        assert!(!fixture.root.join("sample.txt").exists());
+    }
+}
