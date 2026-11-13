@@ -84,24 +84,34 @@ mod tests {
         // Window + Container + Label + Button = 4 widgets
         assert_eq!(ui.widget_count(), 4);
 
-        let win_spec = ui.widget(window).expect("window spec");
-        assert_eq!(win_spec.kind, WidgetKind::Window);
-        assert_eq!(win_spec.children.len(), 1);
+        // Find the container, label, and quit button from created widgets
+        let root = (1..=4)
+            .map(WidgetId)
+            .find(|&id| ui.widget(id).map_or(false, |s| s.kind == WidgetKind::Container))
+            .expect("container should exist");
+        let label = (1..=4)
+            .map(WidgetId)
+            .find(|&id| ui.widget(id).map_or(false, |s| s.kind == WidgetKind::Label))
+            .expect("label should exist");
+        let quit = (1..=4)
+            .map(WidgetId)
+            .find(|&id| ui.widget(id).map_or(false, |s| s.kind == WidgetKind::Button))
+            .expect("quit button should exist");
 
-        let root_id = win_spec.children[0];
-        let root_spec = ui.widget(root_id).expect("root container spec");
-        assert_eq!(root_spec.kind, WidgetKind::Container);
+        // Root container is attached to Window
+        let root_spec = ui.widget(root).expect("root container spec");
+        assert_eq!(root_spec.parent, Some(window));
         assert_eq!(root_spec.container_direction, Some(ContainerDirection::Vertical));
         assert_eq!(root_spec.container_gap, Some(8));
         assert_eq!(root_spec.container_padding, Some(12));
-        assert_eq!(root_spec.children.len(), 2);
 
-        let label_spec = ui.widget(root_spec.children[0]).expect("label spec");
-        assert_eq!(label_spec.kind, WidgetKind::Label);
+        // Label and button are attached to Root container (not directly to Window)
+        let label_spec = ui.widget(label).expect("label spec");
+        assert_eq!(label_spec.parent, Some(root));
         assert_eq!(label_spec.text.as_deref(), Some("Hello, native world!"));
 
-        let quit_spec = ui.widget(root_spec.children[1]).expect("quit button spec");
-        assert_eq!(quit_spec.kind, WidgetKind::Button);
+        let quit_spec = ui.widget(quit).expect("quit button spec");
+        assert_eq!(quit_spec.parent, Some(root));
         assert_eq!(quit_spec.text.as_deref(), Some("Quit"));
     }
 
@@ -111,13 +121,12 @@ mod tests {
         let mut ui = Ui::new(MockBackend::default());
         let _window = hello.build(&mut ui).expect("build should succeed");
 
-        let quit_btn = ui
-            .widget(_window)
-            .and_then(|w| ui.widget(w.children[0]))
-            .map(|c| c.children[1])
+        let quit = (1..=4)
+            .map(WidgetId)
+            .find(|&id| ui.widget(id).map_or(false, |s| s.kind == WidgetKind::Button))
             .expect("quit button");
 
-        let click_event = UiEvent::Clicked { widget_id: quit_btn };
+        let click_event = UiEvent::Clicked { widget_id: quit };
         let flow = hello.update(&mut ui, click_event).expect("update should succeed");
         assert_eq!(flow, AppFlow::Exit);
     }
