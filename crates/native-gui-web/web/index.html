@@ -114,6 +114,85 @@
     .ng-button:hover, button[type="button"]:hover {
       background-color: #2c974b;
     }
+    /* Toolbar & Tool Strip (NPC-008d, B-393) */
+    .ng-toolbar {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px 6px;
+      background-color: #f6f8fa;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      box-sizing: border-box;
+      user-select: none;
+      width: fit-content;
+    }
+    .ng-toolbar-separator {
+      background-color: #d0d7de;
+    }
+    button.ng-toolbar-tool,
+    .ng-toolbar button.ng-toolbar-tool,
+    .ng-toolbar .ng-toolbar-tool {
+      background-color: transparent !important;
+      color: #24292f !important;
+      border: 1px solid transparent !important;
+      border-radius: 4px !important;
+      padding: 4px 8px !important;
+      font-family: inherit;
+      font-size: 12px !important;
+      font-weight: 500 !important;
+      line-height: 1.2 !important;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      box-sizing: border-box;
+      box-shadow: none !important;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    button.ng-toolbar-tool:hover:not(:disabled),
+    .ng-toolbar .ng-toolbar-tool:hover:not(:disabled) {
+      background-color: #eaeef2 !important;
+      border-color: #d0d7de !important;
+      color: #0969da !important;
+    }
+    button.ng-toolbar-tool:active:not(:disabled),
+    .ng-toolbar .ng-toolbar-tool:active:not(:disabled) {
+      background-color: #d8e2eb !important;
+      border-color: #afb8c1 !important;
+    }
+    button.ng-toolbar-tool[aria-pressed="true"],
+    .ng-toolbar .ng-toolbar-tool[aria-pressed="true"] {
+      background-color: #ddf4ff !important;
+      border-color: #54aeff !important;
+      color: #0969da !important;
+      font-weight: 600 !important;
+    }
+    button.ng-toolbar-tool:disabled,
+    .ng-toolbar .ng-toolbar-tool:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      background-color: transparent !important;
+      border-color: transparent !important;
+      color: #8c959f !important;
+    }
+    .ng-toolbar-icon {
+      font-size: 14px;
+      line-height: 1;
+      display: inline-block;
+    }
+    .ng-toolbar-label {
+      font-size: 12px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .ng-toolbar-dropdown-arrow {
+      font-size: 9px;
+      line-height: 1;
+      margin-left: 2px;
+      opacity: 0.7;
+    }
     .ng-text-input, input[type="text"] {
       background-color: #f6f8fa;
       border: 1px solid #d0d7de;
