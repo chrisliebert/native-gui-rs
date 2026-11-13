@@ -188,6 +188,258 @@ fn read_entry(item: fs::DirEntry) -> Result<Entry, FsError> {
     })
 }
 
+/// Returns true if `from` and `to` resolve to the same underlying filesystem entry
+/// (for example, case-only renames on case-insensitive filesystems).
+fn is_same_file_entry(from: &Path, to: &Path) -> bool {
+    if from == to {
+        return true;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (fs::symlink_metadata(from), fs::symlink_metadata(to)) {
+            (Ok(m1), Ok(m2)) => m1.dev() == m2.dev() && m1.ino() == m2.ino(),
+            _ => false,
+        }
+    }
+    #[cfg(windows)]
+    {
+        if let (Ok(c1), Ok(c2)) = (fs::canonicalize(from), fs::canonicalize(to)) {
+            if c1 == c2 {
+                return true;
+            }
+        }
+        use std::fs::OpenOptions;
+        use std::os::windows::fs::OpenOptionsExt;
+        use std::os::windows::io::AsRawHandle;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+        let f1 = OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(from);
+        let f2 = OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(to);
+        if let (Ok(f1), Ok(f2)) = (f1, f2) {
+            #[repr(C)]
+            #[derive(Default)]
+            struct ByHandleFileInformation {
+                dw_file_attributes: u32,
+                ft_creation_time_low: u32,
+                ft_creation_time_high: u32,
+                ft_last_access_time_low: u32,
+                ft_last_access_time_high: u32,
+                ft_last_write_time_low: u32,
+                ft_last_write_time_high: u32,
+                dw_volume_serial_number: u32,
+                n_file_size_high: u32,
+                n_file_size_low: u32,
+                n_number_of_links: u32,
+                n_file_index_high: u32,
+                n_file_index_low: u32,
+            }
+            extern "system" {
+                fn GetFileInformationByHandle(
+                    handle: *mut std::ffi::c_void,
+                    info: *mut ByHandleFileInformation,
+                ) -> i32;
+            }
+            let mut info1 = ByHandleFileInformation::default();
+            let mut info2 = ByHandleFileInformation::default();
+            // SAFETY: Borrowed raw handle from open `f1`; pointer to valid stack-allocated ByHandleFileInformation.
+            let s1 = unsafe { GetFileInformationByHandle(f1.as_raw_handle() as *mut _, &mut info1) };
+            // SAFETY: Borrowed raw handle from open `f2`; pointer to valid stack-allocated ByHandleFileInformation.
+            let s2 = unsafe { GetFileInformationByHandle(f2.as_raw_handle() as *mut _, &mut info2) };
+            if s1 != 0 && s2 != 0 {
+                return info1.dw_volume_serial_number == info2.dw_volume_serial_number
+                    && info1.n_file_index_high == info2.n_file_index_high
+                    && info1.n_file_index_low == info2.n_file_index_low;
+            }
+        }
+        false
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        false
+    }
+}
+
+/// Atomically renames `from` to `to` without replacing an existing destination.
+///
+/// B-1451: `std::fs::rename` replaces destinations on Unix and Windows, causing silent
+/// data loss. This helper enforces no-replace semantics at both the filesystem check
+/// level and the OS syscall level:
+/// - Windows uses `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` (dwFlags = 0).
+/// - Linux uses `renameat2(AT_FDCWD, ..., AT_FDCWD, ..., RENAME_NOREPLACE)`.
+/// - macOS uses `renameatx_np(AT_FDCWD, ..., AT_FDCWD, ..., RENAME_EXCL)`.
+/// - Other platforms fall back to an existence check followed by `std::fs::rename`.
+/// Case-only renames of the same entry on case-insensitive filesystems are explicitly
+/// detected via [`is_same_file_entry`] and allowed to proceed.
+fn rename_no_replace(from: &Path, to: &Path) -> Result<(), FsError> {
+    if !fs::symlink_metadata(from).is_ok() {
+        return Err(FsError::NotFound);
+    }
+    if from == to {
+        return Ok(());
+    }
+    if is_same_file_entry(from, to) {
+        // Same entry with different casing on a case-insensitive filesystem.
+        fs::rename(from, to)?;
+        return Ok(());
+    }
+    if fs::symlink_metadata(to).is_ok() {
+        return Err(FsError::AlreadyExists);
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::ffi::OsStrExt;
+
+        let src_w: Vec<u16> = from.as_os_str().encode_wide().chain(Some(0)).collect();
+        let dst_w: Vec<u16> = to.as_os_str().encode_wide().chain(Some(0)).collect();
+
+        extern "system" {
+            fn MoveFileExW(
+                lpExistingFileName: *const u16,
+                lpNewFileName: *const u16,
+                dwFlags: u32,
+            ) -> i32;
+            fn GetLastError() -> u32;
+        }
+
+        // SAFETY: `src_w` and `dst_w` are null-terminated UTF-16 wide strings valid for the
+        // duration of the MoveFileExW call. Passing 0 for dwFlags prevents overwriting an
+        // existing destination.
+        let ret = unsafe { MoveFileExW(src_w.as_ptr(), dst_w.as_ptr(), 0) };
+        if ret != 0 {
+            return Ok(());
+        }
+
+        // SAFETY: Calling GetLastError immediately following a failed Win32 API call.
+        let err = unsafe { GetLastError() };
+        match err {
+            183 | 80 => Err(FsError::AlreadyExists),
+            2 | 3 => Err(FsError::NotFound),
+            _ => Err(FsError::Io(io::Error::from_raw_os_error(err as i32))),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+        const RENAME_NOREPLACE: std::os::raw::c_uint = 1;
+        const AT_FDCWD: std::os::raw::c_int = -100;
+
+        extern "C" {
+            fn renameat2(
+                olddirfd: std::os::raw::c_int,
+                oldpath: *const std::os::raw::c_char,
+                newdirfd: std::os::raw::c_int,
+                newpath: *const std::os::raw::c_char,
+                flags: std::os::raw::c_uint,
+            ) -> std::os::raw::c_int;
+        }
+
+        let c_src = CString::new(from.as_os_str().as_bytes())
+            .map_err(|_| FsError::InvalidName)?;
+        let c_dst = CString::new(to.as_os_str().as_bytes())
+            .map_err(|_| FsError::InvalidName)?;
+
+        // SAFETY: `c_src` and `c_dst` are valid null-terminated C strings; `AT_FDCWD` is the standard Linux constant.
+        let ret = unsafe {
+            renameat2(
+                AT_FDCWD,
+                c_src.as_ptr(),
+                AT_FDCWD,
+                c_dst.as_ptr(),
+                RENAME_NOREPLACE,
+            )
+        };
+        if ret == 0 {
+            return Ok(());
+        }
+
+        let err = io::Error::last_os_error();
+        match err.raw_os_error() {
+            Some(17) | Some(39) => Err(FsError::AlreadyExists),
+            Some(2) => Err(FsError::NotFound),
+            Some(38) | Some(22) => {
+                // ENOSYS, EINVAL: fallback to check + rename
+                if fs::symlink_metadata(to).is_ok() {
+                    return Err(FsError::AlreadyExists);
+                }
+                fs::rename(from, to)?;
+                Ok(())
+            }
+            _ => Err(FsError::Io(err)),
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+        const RENAME_EXCL: std::os::raw::c_uint = 0x00000004;
+        const AT_FDCWD: std::os::raw::c_int = -2;
+
+        extern "C" {
+            fn renameatx_np(
+                olddirfd: std::os::raw::c_int,
+                oldpath: *const std::os::raw::c_char,
+                newdirfd: std::os::raw::c_int,
+                newpath: *const std::os::raw::c_char,
+                flags: std::os::raw::c_uint,
+            ) -> std::os::raw::c_int;
+        }
+
+        let c_src = CString::new(from.as_os_str().as_bytes())
+            .map_err(|_| FsError::InvalidName)?;
+        let c_dst = CString::new(to.as_os_str().as_bytes())
+            .map_err(|_| FsError::InvalidName)?;
+
+        // SAFETY: `c_src` and `c_dst` are valid null-terminated C strings; `AT_FDCWD` is the standard macOS constant.
+        let ret = unsafe {
+            renameatx_np(
+                AT_FDCWD,
+                c_src.as_ptr(),
+                AT_FDCWD,
+                c_dst.as_ptr(),
+                RENAME_EXCL,
+            )
+        };
+        if ret == 0 {
+            return Ok(());
+        }
+
+        let err = io::Error::last_os_error();
+        match err.raw_os_error() {
+            Some(17) => Err(FsError::AlreadyExists),
+            Some(2) => Err(FsError::NotFound),
+            Some(78) => {
+                // ENOSYS: fallback to check + rename
+                if fs::symlink_metadata(to).is_ok() {
+                    return Err(FsError::AlreadyExists);
+                }
+                fs::rename(from, to)?;
+                Ok(())
+            }
+            _ => Err(FsError::Io(err)),
+        }
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    {
+        if fs::symlink_metadata(to).is_ok() {
+            return Err(FsError::AlreadyExists);
+        }
+        fs::rename(from, to)?;
+        Ok(())
+    }
+}
+
 impl Fs for RealFs {
     fn list(&self, dir: &Path) -> Result<Vec<Entry>, FsError> {
         let mut entries = Vec::new();
@@ -635,6 +887,9 @@ impl Fs for MockFs {
     fn rename(&self, from: &Path, to: &Path) -> Result<(), FsError> {
         if !self.exists(from) {
             return Err(FsError::NotFound);
+        }
+        if from == to {
+            return Ok(());
         }
         if self.exists(to) {
             return Err(FsError::AlreadyExists);
