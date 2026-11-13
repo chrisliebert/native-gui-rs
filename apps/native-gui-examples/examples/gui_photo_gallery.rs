@@ -110,6 +110,7 @@ fn main() {
         /// tile size, and hides the pool tiles outside the fitted shape.
         fn apply<B: Backend>(&mut self, ui: &mut Ui<B>, fit: photo_gallery::layout::TileGridFit) {
             let resize = fit.tile != self.fit.tile;
+            let width = fit.tile.0 as i32;
             let height = fit.tile.1 as i32;
             self.active.clear();
             for (row_index, row) in self.rows.iter().enumerate() {
@@ -125,10 +126,10 @@ fn main() {
                 };
                 for (column, tile) in self.pool[row_index].iter().enumerate() {
                     if resize {
-                        // The tile minimum controls its height only. Its
-                        // width grows with the row and can shrink when the
-                        // inspector divider moves.
-                        let _ = ui.set_min_size(*tile, 1, height.max(1));
+                        // Fixed tile size prevents the last tile from stretching across spare columns (B-1473).
+                        let _ = ui.set_min_size(*tile, width.max(1), height.max(1));
+                        let _ = ui.set_size(*tile, width.max(1), height.max(1));
+                        let _ = ui.set_flex_grow(*tile, 0.0);
                     }
                     if row_index < fit.rows && column < fit.columns {
                         self.active.push(*tile);
@@ -255,9 +256,40 @@ fn main() {
         let _ = ui.set_text(page_label, &state.page_label(ratings));
     }
 
+    /// Creates or returns a placeholder image for unreadable or corrupt photos (B-1473).
+    fn ensure_placeholder_image(cache_dir: &Path) -> PathBuf {
+        let path = cache_dir.join("placeholder_unreadable.png");
+        if !path.exists() {
+            let _ = std::fs::create_dir_all(cache_dir);
+            let mut img = image::RgbImage::new(160, 120);
+            for (x, y, pixel) in img.enumerate_pixels_mut() {
+                let mut r = 0x24u8;
+                let mut g = 0x28u8;
+                let mut b = 0x30u8;
+                if x == 0 || x == 159 || y == 0 || y == 119 {
+                    r = 0x4A;
+                    g = 0x50;
+                    b = 0x60;
+                }
+                if (60..=100).contains(&x) && (40..=80).contains(&y) {
+                    let dx = (x as i32 - 80).abs();
+                    let dy = (y as i32 - 60).abs();
+                    if (dx - dy).abs() <= 2 {
+                        r = 0xD9;
+                        g = 0x53;
+                        b = 0x4F;
+                    }
+                }
+                *pixel = image::Rgb([r, g, b]);
+            }
+            let _ = img.save(&path);
+        }
+        path
+    }
+
     /// Renders the current page into the fixed tile grid: binds ids, applies
     /// the fit and selection colors, shows cached thumbnails, and queues the
-    /// rest for the pool.
+    /// rest for the pool. Undecodable files receive a placeholder tile (B-1473).
     #[allow(clippy::too_many_arguments)]
     fn render_grid<B: Backend>(
         ui: &mut Ui<B>,
@@ -268,6 +300,7 @@ fn main() {
         cache: &ThumbnailCache,
         pool: &ThumbnailPool,
         generation: u64,
+        unreadable: &std::collections::BTreeMap<PhotoId, String>,
     ) {
         let positions = state.page_positions(ratings);
         let selected = state.model.selection.clone();
@@ -289,15 +322,21 @@ fn main() {
             let _ = ui.set_background_color(tile, color);
             if tile_ids[index].as_ref() != Some(&id) {
                 tile_ids[index] = Some(id.clone());
-                let _ = ui.hide(tile);
             }
-            match cache.lookup(photo) {
-                Some(path) => {
-                    let _ = ui.set_image_source(tile, &path.display().to_string());
-                    let _ = ui.show(tile);
-                }
-                None => {
-                    let _ = pool.submit(photo, generation);
+            if let Some(_reason) = unreadable.get(&id) {
+                let placeholder = ensure_placeholder_image(cache.root());
+                let _ = ui.set_image_source(tile, &placeholder.display().to_string());
+                let _ = ui.show(tile);
+            } else {
+                match cache.lookup(photo) {
+                    Some(path) => {
+                        let _ = ui.set_image_source(tile, &path.display().to_string());
+                        let _ = ui.show(tile);
+                    }
+                    None => {
+                        let _ = ui.hide(tile);
+                        let _ = pool.submit(photo, generation);
+                    }
                 }
             }
         }
@@ -323,6 +362,7 @@ fn main() {
         cache: &ThumbnailCache,
         pool: &ThumbnailPool,
         generation: u64,
+        unreadable: &std::collections::BTreeMap<PhotoId, String>,
     ) {
         for (label, line) in counts_labels.iter().zip(state.filter_counts_lines(ratings)) {
             let _ = ui.set_text(*label, &line);
@@ -339,13 +379,23 @@ fn main() {
         };
         let _ = ui.set_text(name_label, &info.name);
         let _ = ui.set_text(path_label, &info.path);
+        let Some(photo) = state.model.selected() else {
+            return;
+        };
+        if let Some(reason) = unreadable.get(&photo.id) {
+            let _ = ui.set_text(meta_label, &format!("{} · Can't open ({reason})", info.size));
+            let _ = ui.set_text(stars_label, &format!("{}  {}/5", info.stars, info.rating));
+            let _ = ui.set_checked(favorite_check, info.favorite);
+            let placeholder = ensure_placeholder_image(cache.root());
+            let _ = ui.set_image_source(preview, &placeholder.display().to_string());
+            let _ = ui.show(preview);
+            *preview_id = Some(photo.id.clone());
+            return;
+        }
         let _ = ui.set_text(meta_label, &format!("{} · {}", info.size, info.modified));
         let _ = ui.set_text(stars_label, &format!("{}  {}/5", info.stars, info.rating));
         let _ = ui.set_checked(favorite_check, info.favorite);
 
-        let Some(photo) = state.model.selected() else {
-            return;
-        };
         if preview_id.as_ref() == Some(&photo.id) {
             return;
         }
@@ -641,9 +691,11 @@ fn main() {
         let mut row_tiles = Vec::with_capacity(shell::MAX_GRID_COLUMNS);
         for _ in 0..shell::MAX_GRID_COLUMNS {
             let tile = ui.create(WidgetKind::Image, None).expect("create tile");
-            ui.set_min_size(tile, 1, shell::TILE_SIZE.1 as i32)
+            ui.set_min_size(tile, shell::TILE_SIZE.0 as i32, shell::TILE_SIZE.1 as i32)
                 .expect("tile minimum size");
-            ui.set_flex_grow(tile, 1.0).expect("tile width grows");
+            ui.set_size(tile, shell::TILE_SIZE.0 as i32, shell::TILE_SIZE.1 as i32)
+                .expect("tile size");
+            ui.set_flex_grow(tile, 0.0).expect("tile fixed size");
             ui.set_focusable(tile, true).expect("tiles opt into focus");
             ui.attach(row, tile).expect("attach tile");
             ui.hide(tile).expect("tiles start hidden");
@@ -1098,6 +1150,7 @@ fn main() {
     // being discarded as stale - `fresh_results` drops older generations and
     // the grid would stay hidden while the status line counted the photos.
     pool.set_generation(generation);
+    let mut unreadable: std::collections::BTreeMap<PhotoId, String> = std::collections::BTreeMap::new();
     let mut tile_ids: Vec<Option<PhotoId>> = vec![None; tile_grid.active.len()];
     let mut inspector_preview_id: Option<PhotoId> = None;
     let mut viewed_photo: Option<PhotoId> = None;
@@ -1225,6 +1278,7 @@ fn main() {
         &cache,
         &pool,
         generation,
+        &unreadable,
     );
     render_inspector(
         &mut ui,
@@ -1241,6 +1295,7 @@ fn main() {
         &cache,
         &pool,
         generation,
+        &unreadable,
     );
 
     // --- Event loop -----------------------------------------------------
@@ -1540,6 +1595,8 @@ fn main() {
                 }
                 Action::ChooserPicked(path) => {
                     notice = None;
+                    unreadable.clear();
+                    state.unreadable_count = 0;
                     let effects = state.apply(&store, ShellCommand::OpenFolder(path));
                     if let Some(root_path) = effects.scan {
                         notice = scan_folder(&mut ui, &mut state, &root_path);
@@ -1586,6 +1643,8 @@ fn main() {
                 }
                 Action::Rescan => {
                     notice = None;
+                    unreadable.clear();
+                    state.unreadable_count = 0;
                     let effects = state.apply(&store, ShellCommand::Rescan);
                     if let Some(root_path) = effects.scan {
                         notice = scan_folder(&mut ui, &mut state, &root_path);
@@ -1598,6 +1657,8 @@ fn main() {
                     if let Some(place) = places_snapshot.get(index) {
                         let path = place.path.clone();
                         notice = None;
+                        unreadable.clear();
+                        state.unreadable_count = 0;
                         let effects = state.apply(&store, ShellCommand::OpenFolder(path));
                         if let Some(root_path) = effects.scan {
                             notice = scan_folder(&mut ui, &mut state, &root_path);
@@ -1750,6 +1811,30 @@ fn main() {
                                 }
                             }
                             ThumbOutcome::Failed(reason) => {
+                                let newly_failed = !unreadable.contains_key(&result.id);
+                                unreadable.insert(result.id.clone(), reason.clone());
+                                if newly_failed {
+                                    state.unreadable_count = unreadable.len();
+                                    dirty = true;
+                                }
+                                if let Some(index) = tile_ids
+                                    .iter()
+                                    .position(|id| id.as_ref() == Some(&result.id))
+                                {
+                                    let tile = tile_grid.active[index];
+                                    let placeholder = ensure_placeholder_image(cache.root());
+                                    let _ = ui.set_image_source(tile, &placeholder.display().to_string());
+                                    let _ = ui.show(tile);
+                                }
+                                if state.model.selection.as_ref() == Some(&result.id) {
+                                    let placeholder = ensure_placeholder_image(cache.root());
+                                    let _ = ui.set_image_source(
+                                        inspector_preview,
+                                        &placeholder.display().to_string(),
+                                    );
+                                    let _ = ui.show(inspector_preview);
+                                    inspector_preview_id = Some(result.id.clone());
+                                }
                                 if state.viewer_photo(&store).map(|photo| &photo.id)
                                     == Some(&result.id)
                                 {
@@ -1853,6 +1938,7 @@ fn main() {
                 &cache,
                 &pool,
                 generation,
+                &unreadable,
             );
         }
         if dirty || inspector_dirty || viewer_dirty {
@@ -1871,6 +1957,7 @@ fn main() {
                 &cache,
                 &pool,
                 generation,
+                &unreadable,
             );
         }
         if dirty || shell_dirty || viewer_dirty || unsupported_fit {

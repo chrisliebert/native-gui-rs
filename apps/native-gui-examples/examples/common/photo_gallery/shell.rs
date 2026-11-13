@@ -515,6 +515,8 @@ pub struct ShellState {
     pub columns: usize,
     /// Fit mode applied to every grid tile (cover crops to fill the tile).
     pub tile_fit: ImageFit,
+    /// Count of unreadable / corrupt files discovered during thumbnail loading (B-1473).
+    pub unreadable_count: usize,
     /// Slideshow interval used by the next start (PG-113).
     pub slideshow_interval: u32,
     /// Whether the slideshow loops when it reaches the end.
@@ -531,6 +533,7 @@ impl ShellState {
             tiles_per_page: tiles_per_page.max(1),
             columns: GRID_COLUMNS,
             tile_fit: ImageFit::Cover,
+            unreadable_count: 0,
             slideshow_interval: 5,
             slideshow_loop: true,
             end_of_album: false,
@@ -658,6 +661,7 @@ impl ShellState {
     /// controls, and asks the host to scan.
     fn begin_scan(&mut self, path: PathBuf, effects: &mut ShellEffects) {
         self.root = Some(path.clone());
+        self.unreadable_count = 0;
         self.model.search.clear();
         self.model.filter = Filter::All;
         self.reset_projection();
@@ -1256,8 +1260,13 @@ impl ShellState {
             return "No folder open - use File > Open Folder (Ctrl+O)".to_owned();
         }
         let shown = self.model.visible(ratings).len();
+        let unreadable_str = if self.unreadable_count > 0 {
+            format!(" · {} unreadable", self.unreadable_count)
+        } else {
+            String::new()
+        };
         let mut status = format!(
-            "{} photos · {} shown · {}",
+            "{} photos · {} shown{unreadable_str} · {}",
             self.model.photos.len(),
             shown,
             self.page_label(ratings)
@@ -1620,6 +1629,14 @@ mod tests {
             "10 photos · 0 shown · Page 1 / 1 · 01.jpg selected"
         );
         assert_eq!(state.title(), "Photo Gallery - photos");
+
+        // B-1473: Unreadable count reported when greater than 0
+        state.unreadable_count = 2;
+        state.apply(&ratings, ShellCommand::SetFilter(Filter::All));
+        assert_eq!(
+            state.status_line(&ratings),
+            "10 photos · 10 shown · 2 unreadable · Page 1 / 3 · 01.jpg selected"
+        );
     }
 
     #[test]

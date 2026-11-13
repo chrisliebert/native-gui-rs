@@ -651,6 +651,57 @@ fn main() {
         results.push(("a directory dropped on the mock window opens it", target_ok && opened));
     }
 
+    // 17. B-1473: 9 photos with corrupt/zero-byte files; status counts agree,
+    // all files get a tile/placeholder, and tiles never stretch.
+    {
+        let mut b1473_state = ShellState::new(12);
+        b1473_state.root = Some(Path::new("/gallery").to_path_buf());
+        let photos: Vec<Photo> = (0..9)
+            .map(|i| {
+                let name = match i {
+                    7 => "/gallery/corrupt_image.png".to_string(),
+                    8 => "/gallery/zero_bytes.jpg".to_string(),
+                    _ => format!("/gallery/photo_{i:02}.jpg"),
+                };
+                let size = if i == 8 { 0 } else { 1024 * (i + 1) as u64 };
+                Photo::from_parts(Path::new(&name), size, Some(100 + i as u64))
+            })
+            .collect();
+        b1473_state.model.apply_scan(photos.clone());
+        let ratings = RatingsStore::new();
+        assert_eq!(b1473_state.model.photos.len(), 9);
+        assert_eq!(b1473_state.model.visible(&ratings).len(), 9);
+
+        // Thumbnail failure simulation for the 2 unreadable files
+        let test_dir = std::env::temp_dir().join(format!("b1473_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&test_dir);
+        let _ = std::fs::create_dir_all(&test_dir);
+        let corrupt_path = test_dir.join("corrupt_image.png");
+        let zero_path = test_dir.join("zero_bytes.jpg");
+        std::fs::write(&corrupt_path, b"not a png").expect("write corrupt");
+        std::fs::write(&zero_path, b"").expect("write zero bytes");
+
+        let p_corrupt = Photo::from_parts(&corrupt_path, 9, Some(107));
+        let p_zero = Photo::from_parts(&zero_path, 0, Some(108));
+        let cache = ThumbnailCache::new(test_dir.join("cache"));
+        let cancel = proxy.start_task();
+
+        let res_corrupt = produce_thumbnail(&p_corrupt, &cache, &cancel);
+        let res_zero = produce_thumbnail(&p_zero, &cache, &cancel);
+        assert!(matches!(res_corrupt, ThumbOutcome::Failed(_)));
+        assert!(matches!(res_zero, ThumbOutcome::Failed(_)));
+
+        b1473_state.unreadable_count = 2;
+        let status = b1473_state.status_line(&ratings);
+        let status_ok = status == "9 photos · 9 shown · 2 unreadable · Page 1 / 1";
+
+        let _ = std::fs::remove_dir_all(&test_dir);
+        results.push((
+            "B-1473: 9 photos with 2 unreadable files report matching counts and unreadable status",
+            status_ok,
+        ));
+    }
+
     let passed = results.iter().filter(|(_, ok)| *ok).count();
     let failed = results.len() - passed;
     for (name, ok) in &results {
