@@ -214,7 +214,7 @@ impl Fs for RealFs {
     }
 
     fn exists(&self, path: &Path) -> bool {
-        path.exists()
+        fs::symlink_metadata(path).is_ok()
     }
 
     fn is_dir(&self, path: &Path) -> bool {
@@ -227,8 +227,7 @@ impl Fs for RealFs {
     }
 
     fn rename(&self, from: &Path, to: &Path) -> Result<(), FsError> {
-        fs::rename(from, to)?;
-        Ok(())
+        rename_no_replace(from, to)
     }
 
     fn trash(&self, path: &Path) -> Result<(), FsError> {
