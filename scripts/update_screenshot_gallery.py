@@ -443,6 +443,12 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Adjustable split layout container with draggable divider bar between adjacent views.",
         "widget_doc": "reference/widget-reference.md#splitpane",
     },
+    "gui_widget_multi_select": {
+        "title": "Multi Select",
+        "category": "widget",
+        "description": "Multiple-item selection list control supporting multi-index selections and selection change events.",
+        "widget_doc": "reference/widget-reference.md#multiselect",
+    },
     "gui_widget_progress_bar": {
         "title": "ProgressBar",
         "category": "widget",

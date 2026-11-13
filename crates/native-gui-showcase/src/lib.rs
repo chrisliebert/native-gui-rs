@@ -4343,7 +4343,8 @@ fn scene_multi_select<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         "Option D".to_string(),
     ];
     let multi_select = ui.create_with(WidgetKind::MultiSelect, |spec| {
-        spec.options = options;
+        spec.text = Some("Option A|Option B|Option C|Option D".to_string());
+        spec.data_list_items = options;
         spec.selected_indices = vec![0, 2];
     })?;
     ui.set_min_size(multi_select, 300, 130)?;
@@ -4786,7 +4787,7 @@ mod tests {
 
     #[test]
     fn every_supported_builder_matches_its_window_title() {
-        assert_eq!(SUPPORTED_EXAMPLES.len(), 73);
+        assert_eq!(SUPPORTED_EXAMPLES.len(), 74);
         for example in SUPPORTED_EXAMPLES {
             let (ui, scene) = build(example);
             assert_eq!(
