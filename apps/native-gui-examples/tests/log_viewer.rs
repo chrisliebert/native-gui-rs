@@ -898,3 +898,115 @@ fn log_with_embedded_nul_and_c0_controls_sanitized_without_exit() {
     });
     assert_eq!(direct_model.rows()[0].text, "WARN direct\u{2400}apply");
 }
+
+/// B-1478: Verify that multi-gigabyte files (e.g. 4 GiB+ sparse file) are indexed
+/// with memory-bounded chunk-windowed indexing and followed asynchronously in live-tail
+/// mode without reading the full file or exhausting memory.
+#[test]
+fn b1478_multigigabyte_chunk_windowed_indexing_and_async_live_tail() {
+    let fixture = Fixture::new();
+    let mut file = fs::File::create(fixture.log()).unwrap();
+    let sparse_offset = 4 * 1024 * 1024 * 1024u64; // 4 GiB
+    file.seek(SeekFrom::Start(sparse_offset)).unwrap();
+    file.write_all(b"\n").unwrap();
+    for index in 0..1000 {
+        writeln!(file, "INFO sparse gigabyte log entry {index:06}").unwrap();
+    }
+    file.sync_all().unwrap();
+    drop(file);
+
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = log_viewer::shell::LogViewerApp::with_file(Some(fixture.log()));
+    App::build(&mut app, &mut ui).unwrap();
+    let c = app.controls.unwrap();
+
+    // 1. Initial open must position at tail window (entries 744..999) without slurping 4 GiB
+    wait_until(|| {
+        app.poll_incoming(&mut ui).unwrap();
+        app.model.rows().len() == RING_ENTRIES
+            && last_text(&app.model).contains("000999")
+    });
+    assert!(first_text(&app.model).contains("000744"));
+    assert!(app.following_tail);
+
+    // Verify worker bytes read is memory bounded (< 64 KiB vs 4 GiB file)
+    let bytes_read = app.worker.as_ref().map(|w| w.status().bytes_read).unwrap_or(0);
+    assert!(
+        bytes_read < 64 * 1024,
+        "bytes read during 4 GiB open must be under 64 KiB: {bytes_read}"
+    );
+
+    // Status bar summarizes file size (> 4 GiB) and following mode
+    let status_str = ui.widget(c.status).unwrap().text.as_deref().unwrap();
+    assert!(status_str.contains("following tail"));
+    assert!(status_str.contains("42949")); // part of 4 GiB byte count
+
+    // 2. Chunk-windowed navigation: Older button pages backward by 256 lines
+    App::update(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: c.older_btn,
+        },
+    )
+    .unwrap();
+    wait_until(|| {
+        app.poll_incoming(&mut ui).unwrap();
+        app.model.rows().len() == RING_ENTRIES
+            && last_text(&app.model).contains("000743")
+    });
+    assert!(first_text(&app.model).contains("000488"));
+    assert!(!app.following_tail);
+
+    // 3. Chunk-windowed navigation: Newer button pages forward
+    App::update(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: c.newer_btn,
+        },
+    )
+    .unwrap();
+    wait_until(|| {
+        app.poll_incoming(&mut ui).unwrap();
+        app.model.rows().len() == RING_ENTRIES
+            && last_text(&app.model).contains("000999")
+    });
+    assert!(first_text(&app.model).contains("000744"));
+
+    // 4. Return to Tail mode (resumes live following)
+    App::update(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: c.tail_btn,
+        },
+    )
+    .unwrap();
+    wait_until(|| {
+        app.poll_incoming(&mut ui).unwrap();
+        app.following_tail
+    });
+
+    // 5. Asynchronous live-tail follow mode: append new lines to the 4 GiB file
+    let mut append_file = OpenOptions::new().append(true).open(fixture.log()).unwrap();
+    writeln!(append_file, "WARN live appended entry 001000").unwrap();
+    append_file.sync_all().unwrap();
+    drop(append_file);
+
+    wait_until(|| {
+        app.poll_incoming(&mut ui).unwrap();
+        last_text(&app.model).contains("001000")
+    });
+    assert_eq!(last_text(&app.model), "WARN live appended entry 001000");
+
+    let final_bytes_read = app.worker.as_ref().map(|w| w.status().bytes_read).unwrap_or(0);
+    assert!(
+        final_bytes_read < 256 * 1024,
+        "total bytes read for multi-gigabyte operations must remain under 256 KiB: {final_bytes_read}"
+    );
+
+    if let Some(worker) = app.worker.take() {
+        worker.cancel();
+    }
+}
