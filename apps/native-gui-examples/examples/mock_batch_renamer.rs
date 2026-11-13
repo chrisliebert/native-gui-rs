@@ -477,6 +477,74 @@ fn test_mock_shell_apply_with_mutation_allowed() -> GuiResult<()> {
     Ok(())
 }
 
+fn test_extension_preservation_in_mock_shell() -> GuiResult<()> {
+    let mut fix = TempFixture::new();
+    fix.create_file("DSC_1040.JPG", b"jpeg image payload");
+    fix.create_file("archive.tar.gz", b"compressed tar payload");
+
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::with_startup_folder(Some(fix.path())).with_mutation(true);
+    let _window = app.build(&mut ui)?;
+    let controls = app.controls.expect("controls");
+
+    // Configure prefix, suffix, and 3-digit numbering starting at 2.
+    ui.set_text(controls.prefix, "2026_field_")?;
+    ui.set_text(controls.suffix, "_v2")?;
+    ui.set_text(controls.number, "2")?;
+    ui.set_text(controls.width, "3")?;
+
+    app.update(
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: controls.preview,
+        },
+    )?;
+
+    let plan = app.plan.as_ref().expect("plan generated");
+    assert_eq!(plan.operations.len(), 2);
+    // archive.tar.gz is first alphabetically, DSC_1040.JPG is second
+    assert_eq!(plan.operations[0].source, "DSC_1040.JPG");
+    assert_eq!(
+        plan.operations[0].destination,
+        "2026_field_DSC_1040002_v2.JPG"
+    );
+    assert_eq!(plan.operations[1].source, "archive.tar.gz");
+    assert_eq!(
+        plan.operations[1].destination,
+        "2026_field_archive003_v2.tar.gz"
+    );
+
+    // Apply with confirmation
+    app.update(
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: controls.apply,
+        },
+    )?;
+    let token = ui.backend().confirm_requests.last().unwrap().0;
+    app.update(
+        &mut ui,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: true,
+        },
+    )?;
+
+    // Both files must have their extensions preserved on disk
+    assert_eq!(
+        fs::read(fix.path().join("2026_field_DSC_1040002_v2.JPG")).unwrap(),
+        b"jpeg image payload"
+    );
+    assert_eq!(
+        fs::read(fix.path().join("2026_field_archive003_v2.tar.gz")).unwrap(),
+        b"compressed tar payload"
+    );
+    assert!(!fix.path().join("DSC_1040.JPG").exists());
+    assert!(!fix.path().join("archive.tar.gz").exists());
+
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Running mock_batch_renamer verification suite...");
 
@@ -515,6 +583,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     test_mock_shell_apply_with_mutation_allowed()?;
     println!("  [OK] Mock shell apply with mutation allowed");
+
+    test_extension_preservation_in_mock_shell()?;
+    println!("  [OK] Extension preservation in mock shell (B-1456)");
 
     println!("All mock_batch_renamer tests passed successfully!");
     Ok(())

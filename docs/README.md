@@ -1,6 +1,6 @@
 # Documentation Map
 
-Welcome to the canonical `native-gui` 1.0 documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` and has live Apple Silicon evidence; its `VulkanCanvas` remains unsupported. CAP-026's shared degradation contract is implemented, but native GPU modes and runtime evidence differ by backend. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
+Welcome to the canonical `native-gui` 1.0 documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` with native `MetalCanvas` surfaces and live Apple Silicon evidence, while Win32 and GTK4 provide native `VulkanCanvas` surfaces. CAP-026's shared degradation contract is implemented across backends. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
 
 Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `roadmaps/` (product, advanced-controls, WYSIWYG, concurrent-execution, widget-expansion, and go-live plans), `platforms/` (macOS architecture and runbook), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `audits/` (framework audits and industry comparisons), `decisions/` (decision records), `archive/` (completed implementation plans, retired coordination staging files, and historical artifacts), `screenshots/` (capture assets), `spikes/` (research and RFCs), `benchmarks/`, `business/` (launch, brand, and commercial), and `defense/` (defense and review archive).
 
@@ -20,12 +20,7 @@ start an example with one click. Run the command for your desktop:
 - **Windows:** `cargo run --features windows-backend --example gui_example_browser`
 - **macOS:** `cargo run --features cocoa-backend --example gui_example_browser`
 
-Linux runs require GTK4 development libraries and a desktop display. The
-Browser's GTK4/Linux lane is verified; its Win32 and Cocoa runtime lanes are
-not yet verified, and the Cocoa backend is still in development. No native
-backend is enabled by default. See the [Example Browser entry in the examples
-index](examples-index.md) and [testing matrix](quality/testing-matrix.md) for
-current coverage.
+Linux runs require GTK4 development libraries, Windows runs use native Win32 controls, and macOS runs use AppKit via Cocoa. No native backend is enabled by default. See the [Example Browser entry in the examples index](examples-index.md) and [testing matrix](quality/testing-matrix.md) for current coverage.
 
 - **Build an app:** start with the [tutorial](guides/tutorial.md), then use the
   [cookbook](guides/cookbook.md) for a specific task.

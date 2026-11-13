@@ -3042,6 +3042,9 @@ impl Backend for WebBackend {
         if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Button) {
             return Some((72, 30));
         }
+        if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::SpinBox) {
+            return Some((140, 32));
+        }
         None
     }
 
@@ -4704,6 +4707,37 @@ mod tests {
         assert!(pieces[0].2.bold);
         assert_eq!(pieces[1].1, " world");
         assert!(!pieces[1].2.bold);
+
+        // Toolbar: every IconRole has a non-empty Unicode glyph representation.
+        for role in native_gui_core::IconRole::ALL {
+            let glyph = crate::widgets_remaining::icon_role_unicode(role);
+            assert!(!glyph.trim().is_empty(), "icon role {role:?} missing glyph");
+        }
+
+        // Toolbar: tool content resolution and text fallback rules.
+        use native_gui_core::toolbar::ToolDisplay;
+        // IconOnly with icon shows icon only.
+        let res = crate::widgets_remaining::resolve_tool_content(ToolDisplay::IconOnly, true);
+        assert!(res.show_icon);
+        assert!(!res.show_label);
+        // IconOnly without icon falls back to text label!
+        let res = crate::widgets_remaining::resolve_tool_content(ToolDisplay::IconOnly, false);
+        assert!(!res.show_icon);
+        assert!(res.show_label);
+        // TextOnly always shows label and never icon.
+        let res = crate::widgets_remaining::resolve_tool_content(ToolDisplay::TextOnly, true);
+        assert!(!res.show_icon);
+        assert!(res.show_label);
+        let res = crate::widgets_remaining::resolve_tool_content(ToolDisplay::TextOnly, false);
+        assert!(!res.show_icon);
+        assert!(res.show_label);
+        // IconAndText shows both if icon present, label only if no icon.
+        let res = crate::widgets_remaining::resolve_tool_content(ToolDisplay::IconAndText, true);
+        assert!(res.show_icon);
+        assert!(res.show_label);
+        let res = crate::widgets_remaining::resolve_tool_content(ToolDisplay::IconAndText, false);
+        assert!(!res.show_icon);
+        assert!(res.show_label);
     }
 
     #[test]

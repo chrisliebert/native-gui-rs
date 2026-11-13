@@ -166,6 +166,14 @@ Everything else the book references — the test suite, the examples (located un
 `apps/native-gui-examples/examples/`), the backlog, the
 planning documents — is in that tree.
 
+## About the Author
+
+**Chris Liebert** is a systems architect, software engineer, and open-source craftsman based in Portland, Oregon, where he lives with his lovely wife. With over fifteen years in the software industry, Chris has developed an enduring passion for high-performance software engineering, operating system internals, lifetime learning, the Rust programming language, and crafting responsive user interfaces accompanied by thorough, honest technical documentation.
+
+Native GUI was primarily inspired by the timeless cross-platform design philosophy of wxWidgets—bringing genuine native operating system controls together under an idiomatic, modern abstraction without the overhead of an embedded browser or the visual compromise of custom-rendered canvas approximations.
+
+Outside of engineering, Chris pursues continuous self-improvement and enjoys immersing himself in the natural world. He loves building things with his hands, playing the drums, landscaping, smoking barbecue meats, trading stocks, enabling others, and actively serving his local community.
+
 ## A closing note
 
 Cross-platform GUI work has a long tradition of overselling. "Write once, run
@@ -178,6 +186,6 @@ works.
 This book follows the same rule. Where the library is complete, the book is concrete.
 Where it is incomplete, the book says so — and tells you where the work is tracked.
 
-— *The Native GUI book maintainers*
+— *Chris Liebert*
 
 **Next:** [How to Read This Book](02-reading-paths.md) →

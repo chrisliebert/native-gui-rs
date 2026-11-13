@@ -43,6 +43,29 @@ pub const QUEUED_FRAMES: usize = 128;
 pub const FILTER_BYTES: usize = 256;
 const PREFIX_BYTES: usize = 64;
 
+/// Replaces C0 control characters (except `\t` and `\n`) and DEL with visible
+/// symbols from Unicode Control Pictures (U+2400 block) or U+FFFD (B-1455).
+pub fn sanitize_c0_char(c: char) -> char {
+    match c {
+        '\t' | '\n' => c,
+        '\x00'..='\x1f' => char::from_u32(0x2400 + c as u32).unwrap_or('\u{FFFD}'),
+        '\x7f' => '\u{2421}', // ␡
+        _ => c,
+    }
+}
+
+/// Sanitizes a log line so that embedded NUL bytes and C0 control characters are
+/// replaced by visible symbols, preventing backend rejection (e.g. B-1160 / B-1455).
+pub fn sanitize_line(text: &str) -> String {
+    if !text
+        .chars()
+        .any(|c| (c.is_ascii_control() && c != '\t' && c != '\n') || c == '\0')
+    {
+        return text.to_string();
+    }
+    text.chars().map(sanitize_c0_char).collect()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
     Info,
@@ -234,6 +257,7 @@ impl Model {
                 self.notice = Some(reason.into());
             }
             Frame::Line { epoch, text } => {
+                let text = sanitize_line(&text);
                 if text.len() > ENTRY_BYTES {
                     self.mark_incomplete();
                     self.can_continue = false;
@@ -637,7 +661,7 @@ impl TailSource {
                     match String::from_utf8(std::mem::take(&mut self.partial)) {
                         Ok(text) => frames.push(Frame::Line {
                             epoch: self.epoch,
-                            text,
+                            text: sanitize_line(&text),
                         }),
                         Err(_) => frames.push(Frame::Rejected {
                             epoch: self.epoch,
@@ -921,5 +945,23 @@ impl Drop for Worker {
                 eprintln!("log-tail worker panicked during cleanup");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sanitizer_replaces_nul_and_c0_controls() {
+        assert_eq!(sanitize_line("clean text"), "clean text");
+        assert_eq!(sanitize_line("with\ttab\nnewline"), "with\ttab\nnewline");
+        assert_eq!(sanitize_line("mid\0nul"), "mid\u{2400}nul");
+        assert_eq!(sanitize_line("\0start"), "\u{2400}start");
+        assert_eq!(sanitize_line("end\0"), "end\u{2400}");
+        assert_eq!(sanitize_line("multi\0\0nul"), "multi\u{2400}\u{2400}nul");
+        assert_eq!(sanitize_line("bell\x07"), "bell\u{2407}");
+        assert_eq!(sanitize_line("del\x7f"), "del\u{2421}");
+        assert_eq!(sanitize_line("esc\x1b"), "esc\u{241b}");
     }
 }

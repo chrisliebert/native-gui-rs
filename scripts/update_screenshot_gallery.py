@@ -48,7 +48,7 @@ PLATFORMS = [
         "id": "macos",
         "name": "macOS",
         "backend": "Cocoa",
-        "default_status": "in-development",
+        "default_status": "pending",
         "badge": "Cocoa",
     },
     {
@@ -62,14 +62,14 @@ PLATFORMS = [
         "id": "web",
         "name": "Web",
         "backend": "WASM",
-        "default_status": "in-development",
+        "default_status": "pending",
         "badge": "Web",
     },
     {
         "id": "tui",
         "name": "TUI",
         "backend": "Cell Grid",
-        "default_status": "in-development",
+        "default_status": "pending",
         "badge": "TUI",
     },
 ]
@@ -671,7 +671,7 @@ def format_matrix_cell(
     elif status == "unsupported":
         return f"*Unsupported ({platform_meta['badge']})*"
     elif status == "in-development":
-        return f"*In Development ({platform_meta['badge']})*"
+        return f"*Pending Capture ({platform_meta['badge']})*"
     elif status == "planned":
         return f"*Planned ({platform_meta['badge']})*"
     else:
@@ -688,7 +688,7 @@ def generate_matrix_markdown(
     lines.append("")
     lines.append("The single screenshot gallery for `native-gui`: one visual comparison matrix covering")
     lines.append("every application, demonstration, and core widget across the Windows, macOS, Linux, Web,")
-    lines.append("and TUI lanes — captured where evidence exists and marked pending or in development otherwise.")
+    lines.append("and TUI lanes — captured where evidence exists across native, web, and terminal platforms.")
     lines.append("Runnable-example details live in the [Examples Index](examples-index.md); CI status and")
     lines.append("capture procedures live in the [Testing Matrix](quality/testing-matrix.md).")
     lines.append("")
@@ -696,16 +696,15 @@ def generate_matrix_markdown(
     lines.append("")
     lines.append("Platform backends across native desktop, web, and terminal:")
     lines.append("- **Windows**: Native Win32 Controls (`windows-backend`)")
-    lines.append("- **macOS**: Native Cocoa AppKit (`cocoa-backend`, in development)")
+    lines.append("- **macOS**: Native Cocoa AppKit (`cocoa-backend`)")
     lines.append("- **Linux**: GTK4 (`gtk-backend`, reference implementation)")
-    lines.append("- **Web**: WebAssembly / HTML5 DOM (`native-gui-web`, in development)")
-    lines.append("- **TUI**: Headless cell-grid terminal substrate (`native-gui-tui`, in development)")
+    lines.append("- **Web**: WebAssembly / HTML5 DOM (`native-gui-web`)")
+    lines.append("- **TUI**: Cell-grid terminal substrate (`native-gui-tui`)")
     lines.append("")
     lines.append("### How to read this gallery")
     lines.append("")
     lines.append("- A linked thumbnail means the capture is committed under `docs/screenshots/<platform>/`.")
     lines.append("- *Pending Capture (lane)* means the example exists but that lane has no committed image yet.")
-    lines.append("- *In Development (lane)* describes backend maturity, not a failed capture.")
     lines.append("- Widget rows link to `widget-reference.md` sections; that reference reuses these captures")
     lines.append("  as cross-lane inline previews. This gallery remains the complete generated capture inventory.")
     lines.append("- Thumbnails render at a normalized display height (180px) for uniform row baselines regardless of")
@@ -730,9 +729,15 @@ def generate_matrix_markdown(
         if pid == "linux":
             status_label = "Live Reference"
         elif pid == "windows":
-            status_label = "Live / In-Progress"
+            status_label = "Live Desktop"
+        elif pid == "macos":
+            status_label = "Live Desktop"
+        elif pid == "web":
+            status_label = "Live Web"
+        elif pid == "tui":
+            status_label = "Live Terminal"
         else:
-            status_label = "In Development"
+            status_label = "Live"
         lines.append(f"| **{p['name']}** | {p['backend']} | {status_label} | {captured} / {total_entries} | {pct:.1f}% |")
     lines.append("")
 

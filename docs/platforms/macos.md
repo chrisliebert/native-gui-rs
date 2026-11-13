@@ -490,19 +490,7 @@ At the end of a macOS session, leave:
 
 ## Backend Bounty
 
-The original sponsorship proposal below is historical and no longer describes
-the implementation status. M1 is shipped / verified as recorded above, using
-the modern `objc2` stack. Cocoa remains an in-development backend overall;
-consult the current platform matrix and roadmap for remaining capability gaps.
-
-### Original sponsorship proposal
-
-The original proposal sought to pool funds to sponsor a dedicated Rust/macOS systems engineer to complete this milestone. Its sponsorship links remain placeholders:
-
-1. **GitHub Sponsors:** [Sponsor the project here](#) *(link your GitHub Sponsors profile)*
-2. **Open Collective:** [Contribute to the macOS Milestone](#) *(link your Open Collective)*
-
-**Corporate Sponsors ($500+):**
-If your company sponsors the macOS backend, your logo will be permanently placed in the `README.md` as a "Platform Founding Sponsor", and you will receive priority issue triage for all your internal desktop tooling needs.
-
-Read the [Detailed Design](#detailed-design) to see where we left off.
+The macOS (Cocoa) backend is shipped and verified using the modern `objc2` stack.
+Consult the current platform matrix and roadmap for capability details.
+For sponsorship and commercial support options, see the
+[donations and sponsorship guide](../business/donations-and-sponsorship.md).

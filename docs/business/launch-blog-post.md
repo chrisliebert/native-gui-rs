@@ -18,12 +18,12 @@ That feeling is what `native-gui` is built around.
 
 - **Windows** uses Win32 controls through `windows-rs`.
 - **Linux** uses GTK4 through `gtk4-rs`.
-- **macOS** has a Cocoa backend in active development.
+- **macOS** uses Cocoa and AppKit through `objc2`.
 - **Mock** provides the same shared surface without opening a window.
 
 The application describes a widget graph. It creates windows, containers, buttons, text inputs, lists, data grids, dialogs, menus, canvases, and more. The backend owns the platform details. That boundary is the whole point: application code stays portable while the controls remain native.
 
-The product targets desktop applications: Windows and Linux are the active native targets, macOS Cocoa is in development, and Mock makes the shared model testable without a display.
+The product targets desktop applications across Windows, Linux, and macOS, while Mock makes the shared model testable without a display.
 
 This is not a browser shell pretending to be a desktop application, and it is not a software renderer trying to imitate every operating system at once. It is a compact Rust abstraction over the controls the operating system already knows how to render and operate.
 

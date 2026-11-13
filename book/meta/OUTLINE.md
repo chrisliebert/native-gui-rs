@@ -15,7 +15,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | File | Target pp | Current pp | Status |
 |---|---|---|---|
 | `front/00-title.md` | 1 | 0.8 | draft |
-| `front/01-preface.md` | 5 | 4.9 | draft |
+| `front/01-preface.md` | 5 | 5.4 | draft |
 | `front/02-reading-paths.md` | 4 | 2.9 | draft |
 
 ## Part I — Foundations
@@ -156,7 +156,7 @@ Part IV and book totals were re-measured after the additions.
 
 | Section | Target pp | Current pp (measured) |
 |---|---|---|
-| Front matter | 10 | 8.6 |
+| Front matter | 10 | 9.1 |
 | Part I | 68 | 48.3 |
 | Part II | 138 | 150.3 |
 | Part III | 104 | 108.6 |
@@ -164,12 +164,12 @@ Part IV and book totals were re-measured after the additions.
 | Part V | 74 | 46.6 |
 | Part VI | 26 | 19.8 |
 | Appendices | 35 | 93.5 |
-| **Total** | **523** | **562.0** |
+| **Total** | **523** | **562.5** |
 
 Part rows include their part-intro pages. Section figures are directory sums
 (measured with `--pages`); per-chapter figures above are per-file estimates. The
 total also counts 0.3 pp of Markdown under `book/media/`. Re-measured 2026-11-12
-after the full chapter review: 168,604 words / 562.0 pages.
+after merging main (About the Author preface): 168,761 words / 562.5 pages.
 
 > The total carries an intentional overhang above 500 pages so that polish (which
 > tightens prose) and maintenance (which adds new capabilities) both have room.

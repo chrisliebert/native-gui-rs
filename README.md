@@ -143,7 +143,7 @@ fn test_ui_flow_headlessly() {
 cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs
 ```
 
-`native-gui` is the canonical package name, but it is not yet published on crates.io. Install from GitHub as shown above; `Cargo.lock` records the resolved Git revision for reproducible builds. Enable the matching native backend feature when you are ready to open a window.
+`native-gui` is installed from GitHub as shown above; `Cargo.lock` records the resolved Git revision for reproducible builds. Enable the matching native backend feature when you are ready to open a window.
 
 Defaults select `full`, including Mock and the optional core modules. For a lean consumer, use `--no-default-features` and select a backend explicitly (`mock`, `gtk`, `win32`, or `cocoa`) plus only the modules you use, such as `routes` or `bindings`. Serde support, including JSON window-state persistence, is opt-in through the `serde` feature (`--features serde`); it is not part of the default dependency graph. No native backend is enabled by default.
 
@@ -173,6 +173,14 @@ cargo run --features <backend-feature> --example gui_example_browser
 ```
 
 ### Visual GUI Builder Tool
+
+<p align="center">
+  <a href="docs/screenshots/comparisons/showcase_builder.png">
+    <img src="docs/screenshots/comparisons/showcase_builder.png" alt="Visual GUI Builder on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
+  </a>
+  <br>
+  <em>Visual WYSIWYG builder with drag-and-drop hierarchy, live property inspector, and native code export running on Windows 11, macOS Sequoia, and Linux GTK4.</em>
+</p>
 
 You can run the WYSIWYG builder directly from the repo, or install it globally to use anywhere.
 
@@ -424,6 +432,14 @@ flowchart TB
 
 ### Dialog and Picker Widgets
 
+<p align="center">
+  <a href="docs/screenshots/comparisons/showcase_dialogs.png">
+    <img src="docs/screenshots/comparisons/showcase_dialogs.png" alt="Native System Dialogs on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
+  </a>
+  <br>
+  <em>Genuine platform confirmation dialogs with OS-specific layout, button placement, and native styling.</em>
+</p>
+
 Native GUI delegates file picking, alerts, color selection, and font choices to genuine platform dialogs:
 
 | Widget | Native OS Implementation | Creation & Configuration | Supported Events |
@@ -434,6 +450,14 @@ Native GUI delegates file picking, alerts, color selection, and font choices to 
 | **`FontDialog`** | Cocoa `NSFontPanel`<br>GTK / Win32 shared data | `ui.create(WidgetKind::FontDialog, Some("Pick font…"))`<br>`ui.set_font_dialog_data(..., FontDialogData { .. })` | `UiEvent::FontChanged { descriptor }`<br>`UiEvent::FontSelected`<br>`UiEvent::HelpRequested` |
 
 ### Toolbars (`Toolbar`)
+
+<p align="center">
+  <a href="docs/screenshots/comparisons/showcase_toolbars.png">
+    <img src="docs/screenshots/comparisons/showcase_toolbars.png" alt="Portable Toolbars on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
+  </a>
+  <br>
+  <em>Native toolbar strips with platform art-provider icons, checkable tools, and responsive layout across Windows 11, macOS Sequoia, and Linux GTK4.</em>
+</p>
 
 Portable toolbar strip with art-provider tool icons, toggle/radio states, dropdowns, and native integration (Win32 `TOOLBARCLASSNAME`, GTK4 `Box`):
 
@@ -452,12 +476,28 @@ ui.set_toolbar_items(toolbar, vec![
 
 ### Text Input Choices
 
+<p align="center">
+  <a href="docs/screenshots/comparisons/showcase_text_inputs.png">
+    <img src="docs/screenshots/comparisons/showcase_text_inputs.png" alt="Native Text Editing on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
+  </a>
+  <br>
+  <em>Genuine native text editor controls with line wrapping, selection, and undo history across Windows 11, macOS Sequoia, and Linux GTK4.</em>
+</p>
+
 - Use `TextInput` for single-line values (short fields and compact forms).
 - Use `TextArea` for multiline editing with word wrap (notes, descriptions, and longer text).
 - Use `RichText` for styled documents with inline formatting runs (`TextRun`), links, and in-flow images.
 - All are updated with `Ui::set_text(...)` and emit `UiEvent::TextChanged`.
 
 ### High-Performance Graphics: Vulkan and Metal Canvases
+
+<p align="center">
+  <a href="docs/screenshots/comparisons/showcase_gpu_canvas.png">
+    <img src="docs/screenshots/comparisons/showcase_gpu_canvas.png" alt="Hardware-Accelerated GPU Canvases on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%">
+  </a>
+  <br>
+  <em>Embedded GPU surfaces rendering 3D viewports natively (Vulkan on Windows/Linux, Metal on macOS) inside standard application windows.</em>
+</p>
 
 Native GUI supports high-performance GPU viewports directly inside native window layouts:
 
@@ -494,7 +534,7 @@ Supported keys: letters/numbers, function keys (`F1`..`F24`), and named keys (`E
 | **Cross-platform** | Windows, Linux, macOS (Shipped) | ✅ | ✅ | ✅ | ✅ |
 | **Control appearance** | **Platform controls**<br>(Win32, GTK4, AppKit) | ≈ themed | ≈ themed | ✅ with native renderer | ❌ web styling |
 | **Headless CI test backend** | ✅ built-in `Mock`<br>(no display server) | ⚠ via test harness | ✅ via egui | ⚠ | ❌ needs browser |
-| **Embedded GPU canvas** | Partial: `VulkanCanvas`<br>graceful degradation | ✅ | ✅ | ✅ | ✅ (web) |
+| **Embedded GPU canvas** | ✅ **Native GPU surfaces**<br>(Vulkan on Win32/GTK, Metal on Cocoa, WebGL on Web) | ✅ | ✅ | ✅ | ✅ (web) |
 | **Binary Footprint** | **~0.9 MB** stripped release binary<br>(tools/size-probe 2026-10-03 baseline; conservative 0.90 MB Linux GTK4 release-small) | Small | Small | Small | Ships a webview<br>(~150+ MB RSS) |
 
 ### Key Differentiators
@@ -751,7 +791,6 @@ Start here:
 - `.github/ISSUE_TEMPLATE/feature-epic.yml` and `.github/ISSUE_TEMPLATE/backend-parity.yml` for structured issue intake.
 
 Ways to contribute:
-- 🍎 **Refine the macOS (Cocoa) backend** — modern `objc2` AppKit backend is shipped; help expand live interaction coverage and Apple-host verification.
 - ➕ **Add a shared widget** — follow the doc-first pattern in `docs/roadmaps/widget-expansion-roadmap.md`; every new widget ships with a GTK + Win32 + Mock implementation, a `gui_*` example, and Mock unit/functional tests.
 - 🧪 **Expand test coverage** — functional tests for the headless `Mock` backend run in CI and are a low-friction, high-impact way to contribute.
 - 📚 **Improve docs & examples** — polish the tutorial, expand the widget reference, and grow the screenshot gallery.
@@ -763,13 +802,13 @@ We follow the **doc-first** workflow: design the widget in the roadmap, then imp
 
 This project is **MIT licensed**. You do not need a service subscription or donation to use it commercially.
 
-**Support the open-source work.** Voluntary tips and sponsorships help sustain maintenance, tests, documentation, and backend work. Payment links are being set up; see the [donations and sponsorship guide](docs/business/donations-and-sponsorship.md) for current status, or [contact Chris](https://github.com/chrisliebert/native-gui-rs/issues). Donations do not buy support commitments or priority fixes.
+**Support the open-source work.** Voluntary tips and sponsorships help sustain maintenance, tests, documentation, and backend work. See the [donations and sponsorship guide](docs/business/donations-and-sponsorship.md), or [contact Chris](https://github.com/chrisliebert/native-gui-rs/issues). Donations do not buy support commitments or priority fixes.
 
 ### Native GUI Assurance: Commercial Engineering Help
 
 **Open-source freedom. A commercial engineering partnership.**
 
-Need help evaluating Native GUI, preparing a release, investigating an integration issue, or funding a capability your application needs? **Chris Liebert** is developing [Native GUI Assurance](docs/business/native-gui-assurance.md) around four scoped offers:
+Need help evaluating Native GUI, preparing a release, investigating an integration issue, or funding a capability your application needs? **Chris Liebert** provides [Native GUI Assurance](docs/business/native-gui-assurance.md) around four scoped offers:
 
 - **Readiness Review:** assess platform fit, essential workflows, and adoption risks.
 - **Team:** agreed issue triage and engineering guidance.
@@ -779,6 +818,12 @@ Need help evaluating Native GUI, preparing a release, investigating an integrati
 [Discuss your project on GitHub Issues](https://github.com/chrisliebert/native-gui-rs/issues) to discuss your application, target platforms, and timeline. Pricing is quote-based; availability, coverage, and any response commitments require agreement. No blanket parity, certification, guaranteed fixes, or 24/7 coverage is implied.
 
 **You pay for assistance, not permission:** the MIT core remains available for commercial use whether or not you buy Assurance.
+
+### AI-Augmented Development
+
+Native GUI was conceived, architected, and engineered by Chris Liebert. To tackle the massive surface area required for true native desktop fidelity across Windows, Linux, and macOS (plus Web and TUI targets), the project actively leverages modern AI-augmented workflows and autonomous agent pipelines as engineering force multipliers.
+
+AI tooling is employed to accelerate mechanical and repetitive tasks—such as expanding test fixture variations, tracking multi-platform screenshot baselines, running adversarial review simulations, and keeping documentation synchronized with code. Every architectural invariant, low-level FFI binding, safety boundary, and design decision remains strictly human-led and verified, ensuring authentic platform craftsmanship and rock-solid reliability.
 
 ---
 

@@ -1,7 +1,8 @@
 //! Preview and guarded, journaled batch application.
 //!
-//! Rules operate on the entire filename: literal replacement, prefix,
-//! optional appended number, then suffix. Numbering follows selection order.
+//! Rules operate on the filename stem, preserving the extension: literal replacement
+//! of the stem, prefix, optional appended number, suffix, then extension.
+//! Numbering follows selection order.
 //! Portable MVP names are ASCII only; Unicode equivalence/case folding is
 //! deliberately not approximated. Metadata snapshots are advisory, not stable
 //! identities or protection against concurrent pathname replacement.
@@ -24,6 +25,33 @@ use std::time::SystemTime;
 pub const MAX_ENTRIES: usize = 4096;
 pub const APPLY_GATE: &str =
     "Create a conflict-free preview, then confirm Apply. No files changed yet.";
+
+pub const KNOWN_DOUBLE_EXTENSIONS: &[&str] = &[
+    ".tar.gz",
+    ".tar.bz2",
+    ".tar.xz",
+    ".tar.zst",
+    ".tar.z",
+];
+
+/// Splits a filename into stem and extension:
+/// - Known compound extensions (such as `.tar.gz`) are treated as a single extension if preceded by a stem.
+/// - Single extensions split at the last `.` that is not the first character.
+/// - Dotfiles (e.g. `.bashrc`) and names without dots have an empty extension.
+pub fn split_stem_extension(name: &str) -> (&str, &str) {
+    for &double_ext in KNOWN_DOUBLE_EXTENSIONS {
+        if name.len() > double_ext.len() {
+            let suffix_idx = name.len() - double_ext.len();
+            if name[suffix_idx..].eq_ignore_ascii_case(double_ext) {
+                return (&name[..suffix_idx], &name[suffix_idx..]);
+            }
+        }
+    }
+    match name.rfind('.') {
+        Some(pos) if pos > 0 => (&name[..pos], &name[pos..]),
+        _ => (name, ""),
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error(pub String);
@@ -61,9 +89,10 @@ impl Rules {
                 "Literal replacement must have nonempty search text".into(),
             ));
         }
-        let replaced = match &self.replacement {
-            Some((from, to)) => source.replace(from, to),
-            None => source.to_owned(),
+        let (stem, ext) = split_stem_extension(source);
+        let replaced_stem = match &self.replacement {
+            Some((from, to)) => stem.replace(from, to),
+            None => stem.to_owned(),
         };
         let number = match &self.numbering {
             Some(number) => {
@@ -78,7 +107,10 @@ impl Rules {
             }
             None => String::new(),
         };
-        Ok(format!("{}{replaced}{number}{}", self.prefix, self.suffix))
+        Ok(format!(
+            "{}{replaced_stem}{number}{}{ext}",
+            self.prefix, self.suffix
+        ))
     }
 }
 
@@ -229,6 +261,7 @@ pub struct Operation {
     pub source: String,
     pub destination: String,
     pub conflicts: Vec<String>,
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -243,6 +276,10 @@ impl Preview {
         self.operations.iter().any(|op| !op.conflicts.is_empty())
     }
 
+    pub fn has_warnings(&self) -> bool {
+        self.operations.iter().any(|op| !op.warnings.is_empty())
+    }
+
     pub fn rows(&self) -> Vec<String> {
         self.operations
             .iter()
@@ -250,6 +287,11 @@ impl Preview {
                 let status = if op.conflicts.is_empty() {
                     if op.source == op.destination {
                         "Unchanged (not applied)".to_owned()
+                    } else if !op.warnings.is_empty() {
+                        format!(
+                            "Warning: {} (preview only; guarded staging required)",
+                            op.warnings.join("; ")
+                        )
                     } else {
                         "Preview only; guarded staging required".to_owned()
                     }
@@ -384,6 +426,7 @@ pub fn preview_targets(snapshot: Snapshot, targets: &[(String, String)]) -> Resu
     let mut operations = Vec::new();
     for (source, destination) in targets {
         let mut conflicts = Vec::new();
+        let mut warnings = Vec::new();
         if let Err(error) = validate_name(destination) {
             conflicts.push(error.to_string());
         }
@@ -418,10 +461,23 @@ pub fn preview_targets(snapshot: Snapshot, targets: &[(String, String)]) -> Resu
                 }
             }
         }
+        // Defence in depth: warn if destination drops or changes the file extension.
+        let (_, src_ext) = split_stem_extension(source);
+        let (_, dst_ext) = split_stem_extension(destination);
+        if !src_ext.is_empty() && !src_ext.eq_ignore_ascii_case(dst_ext) {
+            if dst_ext.is_empty() {
+                warnings.push(format!("Destination drops file extension '{src_ext}'"));
+            } else {
+                warnings.push(format!(
+                    "Destination changes file extension from '{src_ext}' to '{dst_ext}'"
+                ));
+            }
+        }
         operations.push(Operation {
             source: source.clone(),
             destination: destination.clone(),
             conflicts,
+            warnings,
         });
     }
     let identities = (|| -> Result<_, GuardedRenameError> {

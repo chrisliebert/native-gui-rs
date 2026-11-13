@@ -99,14 +99,80 @@ fn names(items: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn rules_are_literal_ordered_whole_basename_and_numbered() {
+fn rules_operate_on_stem_and_preserve_extension() {
     let rules = Rules {
+        prefix: "2026_field_".into(),
+        suffix: "_v2".into(),
+        replacement: None,
+        numbering: Some(Numbering { start: 1, width: 3 }),
+    };
+    // DSC_1040.JPG + prefix/number/suffix -> 2026_field_DSC_1040002_v2.JPG (index 1 is second item)
+    assert_eq!(
+        rules.destination("DSC_1040.JPG", 1).unwrap(),
+        "2026_field_DSC_1040002_v2.JPG"
+    );
+
+    // .bashrc (dotfile: no extension)
+    let dotfile_rules = Rules {
+        prefix: "backup_".into(),
+        suffix: "_old".into(),
+        replacement: None,
+        numbering: Some(Numbering { start: 1, width: 2 }),
+    };
+    assert_eq!(
+        dotfile_rules.destination(".bashrc", 0).unwrap(),
+        "backup_.bashrc01_old"
+    );
+
+    // noext (no dot: no extension)
+    let noext_rules = Rules {
+        prefix: "bin_".into(),
+        suffix: "_v1".into(),
+        replacement: None,
+        numbering: None,
+    };
+    assert_eq!(
+        noext_rules.destination("noext", 0).unwrap(),
+        "bin_noext_v1"
+    );
+
+    // archive.tar.gz (compound double extension preserved)
+    let tar_rules = Rules {
+        prefix: "backup_".into(),
+        suffix: "_2026".into(),
+        replacement: None,
+        numbering: Some(Numbering { start: 5, width: 3 }),
+    };
+    assert_eq!(
+        tar_rules.destination("archive.tar.gz", 0).unwrap(),
+        "backup_archive005_2026.tar.gz"
+    );
+
+    // Replacement matches text in extension: replacement touches stem only, preserving extension
+    let ext_match_rules = Rules {
         prefix: "pre-".into(),
         suffix: "-end".into(),
         replacement: Some((".txt".into(), ".dat".into())),
         numbering: Some(Numbering { start: 8, width: 3 }),
     };
-    assert_eq!(rules.destination("a.txt", 1).unwrap(), "pre-a.dat009-end");
+    assert_eq!(
+        ext_match_rules.destination("a.txt", 1).unwrap(),
+        "pre-a009-end.txt"
+    );
+
+    // Replacement matches text in stem: DSC_4821_RAW.cr2 -> 2026_field_DSC_4821001.cr2
+    let sample_rules = Rules {
+        prefix: "2026_field_".into(),
+        suffix: "".into(),
+        replacement: Some(("_RAW".into(), "".into())),
+        numbering: Some(Numbering { start: 1, width: 3 }),
+    };
+    assert_eq!(
+        sample_rules.destination("DSC_4821_RAW.cr2", 0).unwrap(),
+        "2026_field_DSC_4821001.cr2"
+    );
+
+    // Dot replacement in stem only (preserves extension)
     assert_eq!(
         Rules {
             replacement: Some((".".into(), "_".into())),
@@ -114,8 +180,10 @@ fn rules_are_literal_ordered_whole_basename_and_numbered() {
         }
         .destination("a.b.txt", 0)
         .unwrap(),
-        "a_b_txt"
+        "a_b.txt"
     );
+
+    // Validation: nonempty search text required
     assert!(Rules {
         replacement: Some(("".into(), "x".into())),
         ..Rules::default()
@@ -124,6 +192,8 @@ fn rules_are_literal_ordered_whole_basename_and_numbered() {
     .unwrap_err()
     .to_string()
     .contains("nonempty"));
+
+    // Validation: numbering overflow check
     assert!(Rules {
         numbering: Some(Numbering {
             start: u64::MAX,
@@ -135,6 +205,8 @@ fn rules_are_literal_ordered_whole_basename_and_numbered() {
     .unwrap_err()
     .to_string()
     .contains("overflow"));
+
+    // Validation: number width check
     assert!(Rules {
         numbering: Some(Numbering {
             start: 0,
@@ -146,6 +218,28 @@ fn rules_are_literal_ordered_whole_basename_and_numbered() {
     .unwrap_err()
     .to_string()
     .contains("width"));
+}
+
+#[test]
+fn preview_warns_when_destination_changes_or_drops_extension() {
+    let mut fixture = Fixture::new();
+    fixture.file("a.txt", b"alpha");
+    fixture.file("b.jpg", b"beta");
+    let snapshot = scan(&fixture.root).unwrap();
+
+    // Destination drops extension
+    let targets_drop = vec![("a.txt".into(), "a_noext".into())];
+    let plan_drop = preview_targets(snapshot.clone(), &targets_drop).unwrap();
+    assert!(!plan_drop.has_conflicts());
+    assert!(plan_drop.has_warnings());
+    assert!(plan_drop.operations[0].warnings[0].contains("drops file extension"));
+
+    // Destination changes extension
+    let targets_change = vec![("b.jpg".into(), "b.png".into())];
+    let plan_change = preview_targets(snapshot, &targets_change).unwrap();
+    assert!(!plan_change.has_conflicts());
+    assert!(plan_change.has_warnings());
+    assert!(plan_change.operations[0].warnings[0].contains("changes file extension"));
 }
 
 #[test]
@@ -809,4 +903,213 @@ fn interrupted_journal_rollback_is_explicit_and_restores_original_identity() {
     assert_eq!(fs::read(fixture.root.join("a.txt")).unwrap(), b"alpha");
     assert!(!fixture.root.join(stage).exists());
     assert!(!engine.journal_path.exists());
+}
+
+#[test]
+fn guarded_execution_atomic_journal_and_collision_prevention() {
+    use batch_renamer::{AnchoredDirectory, GuardedRenameEngine, GuardedRenameError};
+    let mut fixture = Fixture::new();
+    fixture.file("file1.txt", b"payload 1");
+    fixture.file("file2.txt", b"payload 2");
+    fixture.file("existing_dest.txt", b"untouchable occupant");
+
+    let anchored = AnchoredDirectory::open(&fixture.root).unwrap();
+    let engine = GuardedRenameEngine::new(&anchored);
+
+    // file1 renames to new1.txt, but file2 tries to rename to existing_dest.txt (which collides)
+    let mappings = vec![
+        ("file1.txt".to_string(), "new1.txt".to_string()),
+        ("file2.txt".to_string(), "existing_dest.txt".to_string()),
+    ];
+
+    let result = engine.execute_batch(&mappings, || false);
+    assert!(
+        matches!(result, Err(GuardedRenameError::DestinationAlreadyExists(_))),
+        "Must refuse to overwrite existing destination: {result:?}"
+    );
+
+    // Collision prevention and rollback invariant:
+    // Neither original file is lost; file1 is rolled back to file1.txt, file2 stays at file2.txt.
+    assert_eq!(
+        fs::read(fixture.root.join("file1.txt")).unwrap(),
+        b"payload 1"
+    );
+    assert_eq!(
+        fs::read(fixture.root.join("file2.txt")).unwrap(),
+        b"payload 2"
+    );
+    // Occupant is completely preserved.
+    assert_eq!(
+        fs::read(fixture.root.join("existing_dest.txt")).unwrap(),
+        b"untouchable occupant"
+    );
+    // Target was not left created.
+    assert!(!fixture.root.join("new1.txt").exists());
+    // Journal cleaned up after clean rollback.
+    assert!(!engine.journal_path.exists());
+}
+
+#[test]
+fn guarded_execution_transactional_rollback_confirmation_in_shell() {
+    use batch_renamer::{
+        AnchoredDirectory, FileIdentity, GuardedRenameEngine, ItemStatus, JournalItem,
+        RenameJournal,
+    };
+    let mut fixture = Fixture::new();
+    fixture.file("document.txt", b"important document text");
+    let anchored = AnchoredDirectory::open(&fixture.root).unwrap();
+    let identity = FileIdentity::from_path_no_follow(&fixture.root.join("document.txt")).unwrap();
+    let stage = anchored.generate_stage_name(0).unwrap();
+    let engine = GuardedRenameEngine::new(&anchored);
+
+    // Simulate an interrupted/crashed batch operation
+    let journal = RenameJournal::new(vec![JournalItem {
+        original_name: "document.txt".into(),
+        destination_name: "new_document.txt".into(),
+        stage_name: Some(stage.clone()),
+        identity: Some(identity),
+        status: ItemStatus::Planned,
+    }]);
+    journal.flush_to(&engine.journal_path, &anchored).unwrap();
+    anchored
+        .guarded_rename_step("document.txt", &stage, Some(identity))
+        .unwrap();
+
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = RenamerApp::with_startup_folder(Some(&fixture.root)).with_mutation(true);
+    app.build(&mut ui).unwrap();
+    let ids = app.controls.unwrap();
+
+    // 1. Click rollback -> confirm dialog appears
+    app.update(&mut ui, clicked(ids.recover)).unwrap();
+    let token = ui.backend().confirm_requests.last().unwrap().0;
+    assert_eq!(
+        ui.backend().confirm_requests.last().unwrap().1,
+        "Roll back interrupted batch?"
+    );
+
+    // 2. Reject/cancel confirmation -> status reports cancellation, no change
+    app.update(
+        &mut ui,
+        UiEvent::DialogResponse {
+            token,
+            confirmed: false,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        ui_text(&ui, ids.status),
+        "Rollback cancelled; no files changed"
+    );
+    assert!(!fixture.root.join("document.txt").exists());
+    assert!(fixture.root.join(&stage).exists());
+
+    // 3. Click rollback again and confirm -> transactional rollback succeeds
+    app.update(&mut ui, clicked(ids.recover)).unwrap();
+    let token2 = ui.backend().confirm_requests.last().unwrap().0;
+    app.update(
+        &mut ui,
+        UiEvent::DialogResponse {
+            token: token2,
+            confirmed: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        ui_text(&ui, ids.status),
+        "Rollback complete: 1 file(s) restored; preview again"
+    );
+    assert_eq!(
+        fs::read(fixture.root.join("document.txt")).unwrap(),
+        b"important document text"
+    );
+    assert!(!fixture.root.join(&stage).exists());
+    assert!(!engine.journal_path.exists());
+}
+
+#[test]
+fn guarded_execution_opt_in_mutation_toggle() {
+    let mut fixture = Fixture::new();
+    fixture.file("sample.txt", b"content");
+
+    // Case 1: Read-only mode (with_mutation(false))
+    {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = RenamerApp::with_startup_folder(Some(&fixture.root)).with_mutation(false);
+        let win = app.build(&mut ui).unwrap();
+        let ids = app.controls.unwrap();
+
+        assert_eq!(
+            ui_text(&ui, win),
+            "Batch Renamer - Preview Only"
+        );
+
+        // Preview is conflict-free, but Apply stays disabled in read-only mode
+        app.update(&mut ui, clicked(ids.preview)).unwrap();
+        assert_eq!(ui.widget(ids.apply).unwrap().enabled, Some(false));
+        assert_eq!(
+            ui_text(&ui, ids.status),
+            "Read-only preview mode; Apply disabled."
+        );
+
+        // Clicking Apply is blocked
+        app.update(&mut ui, clicked(ids.apply)).unwrap();
+        assert_eq!(
+            ui_text(&ui, ids.status),
+            "Read-only preview mode; no files changed"
+        );
+
+        // Recover is blocked
+        app.update(&mut ui, clicked(ids.recover)).unwrap();
+        assert_eq!(
+            ui_text(&ui, ids.status),
+            "Choose a folder in writable mode before rollback"
+        );
+    }
+
+    // Case 2: Mutation-enabled mode (with_mutation(true))
+    {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = RenamerApp::with_startup_folder(Some(&fixture.root)).with_mutation(true);
+        let win = app.build(&mut ui).unwrap();
+        let ids = app.controls.unwrap();
+
+        assert_eq!(
+            ui_text(&ui, win),
+            "Batch Renamer"
+        );
+
+        // Generate preview
+        app.update(&mut ui, clicked(ids.preview)).unwrap();
+        assert_eq!(ui.widget(ids.apply).unwrap().enabled, Some(true));
+        assert!(ui_text(&ui, ids.status).contains("Conflict-free preview"));
+
+        // Click Apply -> requests confirmation
+        app.update(&mut ui, clicked(ids.apply)).unwrap();
+        let token = ui.backend().confirm_requests.last().unwrap().0;
+        assert_eq!(
+            ui.backend().confirm_requests.last().unwrap().1,
+            "Apply batch rename?"
+        );
+
+        // Confirm Apply -> executes guarded rename
+        app.update(
+            &mut ui,
+            UiEvent::DialogResponse {
+                token,
+                confirmed: true,
+            },
+        )
+        .unwrap();
+
+        assert!(ui_text(&ui, ids.status).contains("Applied 1 rename(s) successfully"));
+        assert!(fixture.root.join("preview-sample.txt").exists());
+        assert!(!fixture.root.join("sample.txt").exists());
+        // Restore name so Fixture::drop finds its registered path
+        fs::rename(
+            fixture.root.join("preview-sample.txt"),
+            fixture.root.join("sample.txt"),
+        )
+        .unwrap();
+    }
 }

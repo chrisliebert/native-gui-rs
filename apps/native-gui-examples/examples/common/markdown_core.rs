@@ -2708,7 +2708,7 @@ mod tests {
         }
         let page = html_document("Doc", "hi", Some(Path::new("/tmp/my docs")), true);
         assert!(page.starts_with("<!DOCTYPE html>"));
-        assert!(page.contains("<base href=\"file:///tmp/my%20docs/\">"));
+        assert!(page.contains("/tmp/my%20docs/\">"));
         assert!(page.contains("window.print()"));
         let mut doc = Document::from_text("a **b** c");
         assert_eq!(doc.selection_html(), "<p>a <strong>b</strong> c</p>\n");

@@ -24,11 +24,12 @@
 //! render a bordered, non-interactive label naming the capability and the
 //! `Web` lane. No `<canvas>`, `<dialog>`, or font form controls are created.
 
+use native_gui_core::artprov::IconRole;
 use native_gui_core::error::{GuiError, GuiResult};
 use native_gui_core::events::UiEvent;
 use native_gui_core::menus::MenuId;
 use native_gui_core::pickers::FontDialogData;
-use native_gui_core::toolbar::{ToolbarItem, ToolbarOrientation};
+use native_gui_core::toolbar::{ToolDisplay, ToolbarItem, ToolbarOrientation};
 use native_gui_core::widgets::{
     CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color, RichTextImage, TextRun,
     TextStyle, TreeItem, WidgetId, WidgetKind, WidgetSpec,
@@ -139,7 +140,7 @@ pub(crate) fn create_widget(
         WidgetKind::FontDialog => create_font_dialog_placeholder(document, spec),
         WidgetKind::RichText => create_rich_text(document, spec),
         #[cfg(feature = "widgets-canvas")]
-        WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => {
+        WidgetKind::MetalCanvas => {
             create_gpu_placeholder(document, spec)
         }
         _ => Err(GuiError::UnsupportedWidget(
@@ -155,8 +156,6 @@ pub(crate) fn create_widget(
 /// (`Web`), as required by the screenshot contract §8.1.
 pub(crate) fn placeholder_label(kind: WidgetKind) -> Option<String> {
     let (capability, reason) = match kind {
-        #[cfg(feature = "widgets-canvas")]
-        WidgetKind::VulkanCanvas => ("VulkanCanvas", VULKAN_REASON),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => ("MetalCanvas", METAL_REASON),
         WidgetKind::FontDialog => ("FontDialog", FONT_DIALOG_REASON),
@@ -698,6 +697,90 @@ fn iso_date(date: CalendarDate) -> String {
 // ---------------------------------------------------------------------------
 // Toolbar
 // ---------------------------------------------------------------------------
+// Toolbar
+// ---------------------------------------------------------------------------
+
+/// Maps portable `IconRole` to a clean, standard Unicode glyph for Web/WASM rendering
+/// when no native bitmap art provider is present.
+pub fn icon_role_unicode(role: IconRole) -> &'static str {
+    match role {
+        IconRole::New => "📄",
+        IconRole::Open => "📂",
+        IconRole::Save => "💾",
+        IconRole::Close => "✕",
+        IconRole::Delete => "🗑",
+        IconRole::Copy => "📋",
+        IconRole::Paste => "📥",
+        IconRole::Undo => "↶",
+        IconRole::Redo => "↷",
+        IconRole::Refresh => "🔄",
+        IconRole::Search => "🔍",
+        IconRole::Preferences => "⚙",
+        IconRole::Home => "🏠",
+        IconRole::Folder => "📁",
+        IconRole::File => "📄",
+        IconRole::Information => "ℹ",
+        IconRole::Warning => "⚠",
+        IconRole::Error => "⛔",
+        IconRole::Question => "❓",
+        IconRole::Help => "❓",
+        IconRole::Play => "▶",
+        IconRole::Stop => "⏹",
+        IconRole::NavigateBack => "◀",
+        IconRole::NavigateForward => "▶",
+        IconRole::NavigateUp => "▲",
+        IconRole::Application => "🗔",
+        IconRole::FormatBold => "𝐁",
+        IconRole::FormatItalic => "𝑰",
+        IconRole::FormatStrikethrough => "S̶",
+        IconRole::FormatCode => "</>",
+        IconRole::FormatHeading => "H",
+        IconRole::ListBulleted => "•≡",
+        IconRole::ListNumbered => "1.≡",
+        IconRole::ListTask => "☑",
+        IconRole::Quote => "❝",
+        IconRole::InsertLink => "🔗",
+        IconRole::InsertImage => "🖼",
+        IconRole::InsertTable => "⊞",
+        IconRole::InsertRule => "―",
+        IconRole::ThemeToggle => "🌓",
+    }
+}
+
+/// Resolves whether a tool should display an icon glyph, a text label, or both,
+/// implementing text fallback when an `IconOnly` tool has no icon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ToolContentResolution {
+    pub show_icon: bool,
+    pub show_label: bool,
+}
+
+pub fn resolve_tool_content(display: ToolDisplay, has_icon: bool) -> ToolContentResolution {
+    match display {
+        ToolDisplay::IconOnly => {
+            if has_icon {
+                ToolContentResolution {
+                    show_icon: true,
+                    show_label: false,
+                }
+            } else {
+                // Fallback to text label when no icon is found
+                ToolContentResolution {
+                    show_icon: false,
+                    show_label: true,
+                }
+            }
+        }
+        ToolDisplay::TextOnly => ToolContentResolution {
+            show_icon: false,
+            show_label: true,
+        },
+        ToolDisplay::IconAndText => ToolContentResolution {
+            show_icon: has_icon,
+            show_label: true,
+        },
+    }
+}
 
 fn create_toolbar(
     backend: &mut WebBackend,
@@ -715,7 +798,7 @@ fn create_toolbar(
         },
     );
     set_attr(&root, "aria-label", &accessible_name(spec, "Toolbar"));
-    set_css(&root, "display", "flex");
+    set_css(&root, "display", "inline-flex");
     set_css(
         &root,
         "flex-direction",
@@ -725,9 +808,13 @@ fn create_toolbar(
         },
     );
     set_css(&root, "align-items", "center");
-    set_css(&root, "gap", "4px");
-    set_css(&root, "padding", "4px");
+    set_css(&root, "gap", "2px");
+    set_css(&root, "padding", "3px 6px");
+    set_css(&root, "background", "#f6f8fa");
+    set_css(&root, "border", "1px solid #d0d7de");
+    set_css(&root, "border-radius", "6px");
     set_css(&root, "box-sizing", "border-box");
+    set_css(&root, "width", "fit-content");
 
     for item in &spec.toolbar_items {
         match item {
@@ -742,13 +829,17 @@ fn create_toolbar(
                         ToolbarOrientation::Vertical => "horizontal",
                     },
                 );
-                set_css(&separator, "background", "#c9d1d9");
+                set_css(&separator, "background", "#d0d7de");
                 if spec.toolbar_orientation == ToolbarOrientation::Horizontal {
                     set_css(&separator, "width", "1px");
-                    set_css(&separator, "align-self", "stretch");
+                    set_css(&separator, "height", "18px");
+                    set_css(&separator, "margin", "0 4px");
+                    set_css(&separator, "align-self", "center");
                 } else {
                     set_css(&separator, "height", "1px");
-                    set_css(&separator, "align-self", "stretch");
+                    set_css(&separator, "width", "18px");
+                    set_css(&separator, "margin", "4px 0");
+                    set_css(&separator, "align-self", "center");
                 }
                 append(&root, &separator)?;
             }
@@ -760,6 +851,8 @@ fn create_toolbar(
                 set_attr(&button, "aria-label", &tool.accessible_name());
                 if let Some(tooltip) = tool.tooltip.as_deref() {
                     set_attr(&button, "title", tooltip);
+                } else if tool.display == ToolDisplay::IconOnly && !tool.label.trim().is_empty() {
+                    set_attr(&button, "title", &tool.label);
                 }
                 if let Some(icon) = tool.icon {
                     set_attr(&button, "data-icon-role", icon.as_str());
@@ -777,21 +870,59 @@ fn create_toolbar(
                 if !tool.visible {
                     set_css(&button, "display", "none");
                 }
-                // The web lane has no stock-art provider yet. Keep the label
-                // visible even in icon-only mode rather than render a blank
-                // button; `data-display` preserves the requested mode.
-                if !tool.label.trim().is_empty() {
-                    button.set_text_content(Some(&tool.label));
+
+                let res = resolve_tool_content(tool.display, tool.icon.is_some());
+                if res.show_icon {
+                    if let Some(role) = tool.icon {
+                        let glyph = icon_role_unicode(role);
+                        let icon_span = html_element(document, "span", "ng-toolbar-icon")?;
+                        icon_span.set_text_content(Some(glyph));
+                        set_css(&icon_span, "font-size", "14px");
+                        set_css(&icon_span, "line-height", "1");
+                        set_css(&icon_span, "display", "inline-block");
+                        append(&button, &icon_span)?;
+                    }
                 }
+                if res.show_label && !tool.label.trim().is_empty() {
+                    let label_span = html_element(document, "span", "ng-toolbar-label")?;
+                    label_span.set_text_content(Some(&tool.label));
+                    set_css(&label_span, "font-size", "12px");
+                    set_css(&label_span, "line-height", "1.2");
+                    set_css(&label_span, "white-space", "nowrap");
+                    append(&button, &label_span)?;
+                }
+                if tool.dropdown {
+                    let arrow_span = html_element(document, "span", "ng-toolbar-dropdown-arrow")?;
+                    arrow_span.set_text_content(Some("▾"));
+                    set_css(&arrow_span, "font-size", "9px");
+                    set_css(&arrow_span, "line-height", "1");
+                    set_css(&arrow_span, "margin-left", "2px");
+                    set_css(&arrow_span, "opacity", "0.7");
+                    append(&button, &arrow_span)?;
+                }
+
+                set_css(&button, "display", "inline-flex");
+                set_css(&button, "align-items", "center");
+                set_css(&button, "justify-content", "center");
+                set_css(&button, "gap", "5px");
                 set_css(&button, "padding", "4px 8px");
-                set_css(&button, "border", "1px solid #c9d1d9");
+                set_css(&button, "border", "1px solid transparent");
                 set_css(&button, "border-radius", "4px");
-                set_css(&button, "background", "#f6f8fa");
-                // B-1407: the shell's `button[type="button"]` rule paints
-                // white text for its green buttons; without an explicit
-                // colour the tool labels were white on this light fill.
+                set_css(&button, "background", "transparent");
                 set_css(&button, "color", "#24292f");
-                set_css(&button, "font", "12px system-ui, sans-serif");
+                set_css(&button, "font", "12px system-ui, -apple-system, sans-serif");
+                set_css(&button, "cursor", if tool.enabled { "pointer" } else { "not-allowed" });
+                set_css(&button, "box-sizing", "border-box");
+                set_css(&button, "user-select", "none");
+
+                if !tool.enabled {
+                    set_css(&button, "opacity", "0.45");
+                    set_css(&button, "color", "#8c959f");
+                } else if tool.checkable && tool.checked {
+                    set_css(&button, "background", "#ddf4ff");
+                    set_css(&button, "border", "1px solid #54aeff");
+                    set_css(&button, "color", "#0969da");
+                }
 
                 let queue = Rc::clone(&backend.event_queue);
                 let widget_id = spec.id;
@@ -814,6 +945,15 @@ fn create_toolbar(
                                 "aria-pressed",
                                 if checked { "true" } else { "false" },
                             );
+                            if checked {
+                                set_css(&button_for_click, "background", "#ddf4ff");
+                                set_css(&button_for_click, "border", "1px solid #54aeff");
+                                set_css(&button_for_click, "color", "#0969da");
+                            } else {
+                                set_css(&button_for_click, "background", "transparent");
+                                set_css(&button_for_click, "border", "1px solid transparent");
+                                set_css(&button_for_click, "color", "#24292f");
+                            }
                             UiEvent::ToolToggled {
                                 widget_id,
                                 tool_id,
@@ -944,6 +1084,9 @@ fn create_spin_box(
     set_attr(&el, "type", "number");
     set_attr(&el, "inputmode", "numeric");
     set_attr(&el, "aria-label", &accessible_name(spec, "Number"));
+    let style = el.style();
+    let _ = style.set_property("width", "140px");
+    let _ = style.set_property("box-sizing", "border-box");
     let input = el
         .clone()
         .dyn_into::<web_sys::HtmlInputElement>()

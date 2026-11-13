@@ -67,12 +67,12 @@ with the repo, and the crates.io name is currently unclaimed.
 | Hero hook | *Your Rust desktop app ships a web browser. Does it need to?* |
 | **Primary tagline** | **Write once. Ship native. Test anywhere.** |
 | Alternate tagline | Real controls. Real tests. |
-| One-liner (25 words) | One shared Rust API for genuine Windows and Linux controls, with a headless Mock backend that makes desktop UI flows testable in CI. |
-| Elevator (50 words) | native-gui is a shared Rust UI API for real OS widgets — not a webview shell and not a custom replacement toolkit. Define a Button, DataGrid, or VulkanCanvas once and use native Windows/Linux backends with a headless Mock test backend. macOS is in development. |
+| One-liner (25 words) | One shared Rust API for genuine Windows, Linux, and macOS controls, with a headless Mock backend that makes desktop UI flows testable in CI. |
+| Elevator (50 words) | native-gui is a shared Rust UI API for real OS widgets — not a webview shell and not a custom replacement toolkit. Define a Button, DataGrid, or GPU Canvas once and use native Windows, Linux, and macOS backends with a headless Mock test backend. |
 
 ### The three pillars (use everywhere, in this order)
 
-1. **Native fidelity** — real Win32/GTK4 controls, menus, dialogs, input.
+1. **Native fidelity** — real Win32, GTK4, and AppKit/Cocoa controls, menus, dialogs, input.
 2. **One shared API** — one widget graph, many backends, no per-OS code.
 3. **Testable by design** — the `Mock` backend: unit, snapshot, and CI tests with no display.
 

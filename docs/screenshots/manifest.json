@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-13T01:11:02.040887+00:00",
+  "last_updated": "2026-11-13T04:48:00.352591+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -13,7 +13,7 @@
       "id": "macos",
       "name": "macOS",
       "backend": "Cocoa",
-      "default_status": "in-development",
+      "default_status": "pending",
       "badge": "Cocoa"
     },
     {
@@ -27,14 +27,14 @@
       "id": "web",
       "name": "Web",
       "backend": "WASM",
-      "default_status": "in-development",
+      "default_status": "pending",
       "badge": "Web"
     },
     {
       "id": "tui",
       "name": "TUI",
       "backend": "Cell Grid",
-      "default_status": "in-development",
+      "default_status": "pending",
       "badge": "TUI"
     }
   ],
@@ -285,7 +285,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_controls_lab.png",
-          "size_bytes": 58068
+          "size_bytes": 56752
         },
         "web": {
           "status": "captured",
@@ -664,7 +664,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_gpu_paint.png",
-          "size_bytes": 28821
+          "size_bytes": 15297
         },
         "tui": {
           "status": "captured",
@@ -890,7 +890,7 @@
           "size_bytes": 15709
         },
         "macos": {
-          "status": "in-development",
+          "status": "pending",
           "path": null,
           "size_bytes": 0
         },
@@ -900,7 +900,7 @@
           "size_bytes": 24398
         },
         "web": {
-          "status": "in-development",
+          "status": "pending",
           "path": null,
           "size_bytes": 0
         },
@@ -2080,7 +2080,7 @@
           "size_bytes": 4408
         },
         "macos": {
-          "status": "in-development",
+          "status": "pending",
           "path": null,
           "size_bytes": 0
         },
@@ -2145,7 +2145,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_radio_button.png",
-          "size_bytes": 4253
+          "size_bytes": 5255
         },
         "macos": {
           "status": "captured",
@@ -2160,7 +2160,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_radio_button.png",
-          "size_bytes": 1741
+          "size_bytes": 2365
         },
         "tui": {
           "status": "captured",
@@ -2262,7 +2262,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_spin_box.png",
-          "size_bytes": 702
+          "size_bytes": 1192
         },
         "tui": {
           "status": "captured",
@@ -2466,7 +2466,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_toolbar.png",
-          "size_bytes": 9574
+          "size_bytes": 8026
         },
         "tui": {
           "status": "captured",
@@ -2534,7 +2534,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_vulkan_canvas.png",
-          "size_bytes": 10518
+          "size_bytes": 8605
         },
         "tui": {
           "status": "captured",

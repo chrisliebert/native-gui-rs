@@ -65,10 +65,10 @@ the private business folder.
 
 - [ ] **X/Twitter thread** (5 posts, from the marketing kit, updated):
       1. The idea: one Rust UI API, true native widgets per OS. No webview shell.
-      2. Native targets: Win32, GTK4, Cocoa (in development), Mock for CI.
+      2. Native targets: Win32, GTK4, Cocoa, Mock for CI.
       3. What it unlocks: native menus/dialogs/controls, shared event model,
          deterministic CI tests, advanced controls roadmap.
-      4. The ask: contributors for macOS parity, Canvas evidence, conformance tests;
+      4. The ask: contributors for live test coverage, Canvas evidence, conformance tests;
          design partners / sponsors for the Advanced Controls roadmap.
       5. Try it: `cargo add native-gui` + a one-line example.
 - [ ] **LinkedIn post** (from the marketing kit, updated): the native-desktop-UX
@@ -118,9 +118,7 @@ Write a new launch post for the **public** surface (not the private `blog/`). St
    adopt.
 9. **Install** — `cargo add native-gui`.
 
-**Tone:** confident but honest. No "production-grade" claims that the evidence ledger
-does not support. Name the macOS backend's actual status (in development / parity
-evidence), not "shipped."
+**Tone:** confident and accurate. Reflect the claim ledger and platform matrix directly.
 
 ---
 
@@ -132,7 +130,7 @@ before it appears in any announcement:
 - [ ] Binary size (the kit cites 0.67 MiB / 2.44 MiB; verify against the current
       [`tools/size-probe`](../../../tools/size-probe) baseline).
 - [ ] Widget count (reconciled per workstream 2.1 — PRD 26 vs README 32 drift).
-- [ ] Backend maturity (Win32/GTK mature; Cocoa status stated honestly).
+- [ ] Backend maturity (Win32, GTK4, and Cocoa documented with verified evidence).
 - [ ] Mock backend test coverage (the "100% reproducible" claim — back it with the test
       matrix).
 - [ ] License statement matches the maintainer's recorded choice and the published crate metadata.
@@ -157,7 +155,7 @@ before it appears in any announcement:
 ## 7. Do-not-say list (risk R-05)
 
 - Do not list internal examples as external "production adopters."
-- Do not claim macOS/Cocoa is "shipped" or "GA" if it is in development.
+- Do not claim capabilities ahead of their evidence in the testing matrix.
 - Do not quote the 5-year plan's advanced-control dates as commitments (they are
   capacity-gated; see [`five-year-outlook.md`](five-year-outlook.md)).
 - Do not reference the book, the defense archive, or the private backlog in any public

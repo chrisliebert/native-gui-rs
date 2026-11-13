@@ -3463,6 +3463,7 @@ fn scene_gpu_paint<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let canvas = child(ui, root, WidgetKind::VulkanCanvas, None)?;
         ui.set_min_size(canvas, 900, 500)?;
         ui.set_flex_grow(canvas, 1.0)?;
+        let _ = ui.draw_demo_cube(canvas);
     }
     #[cfg(not(feature = "widgets-canvas"))]
     {
@@ -4372,11 +4373,16 @@ fn scene_radio_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, container) = frame(
         ui,
         title_for("gui_widget_radio_button").unwrap(),
-        Some((360, 140)),
+        Some((360, 180)),
     )?;
-    let radio = ui.create(WidgetKind::RadioButton, Some("Enable mode"))?;
-    ui.set_checked(radio, true)?;
-    attach(ui, container, radio)?;
+    ui.set_container_gap(container, 8)?;
+    let radio1 = ui.create(WidgetKind::RadioButton, Some("Option A"))?;
+    let radio2 = ui.create(WidgetKind::RadioButton, Some("Option B"))?;
+    let radio3 = ui.create(WidgetKind::RadioButton, Some("Option C"))?;
+    ui.set_checked(radio1, true)?;
+    attach(ui, container, radio1)?;
+    attach(ui, container, radio2)?;
+    attach(ui, container, radio3)?;
     Ok(window)
 }
 
@@ -4744,6 +4750,7 @@ fn scene_vulkan_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let canvas = ui.create(WidgetKind::VulkanCanvas, None)?;
         ui.set_flex_grow(canvas, 1.0)?;
         attach(ui, container, canvas)?;
+        let _ = ui.draw_demo_cube(canvas);
     }
     #[cfg(not(feature = "widgets-canvas"))]
     {

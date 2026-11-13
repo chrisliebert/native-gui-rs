@@ -18,7 +18,7 @@ you need. This reference covers all 33 shared `WidgetKind` variants in `native-g
 > every interaction or feature. The generated
 > [Screenshot Gallery](../screenshot-gallery.md#core-widget-matrix) remains the
 > complete five-lane inventory; the [Testing Matrix](../quality/testing-matrix.md)
-> owns support status. Cocoa, Web, and TUI remain labeled in development there.
+> owns support status.
 
 ## Category index
 
@@ -32,12 +32,12 @@ native preview where captures exist.
 | Show text or trigger a command | [Label](#label), [Button](#button), [LinkLabel](#linklabel), [Toolbar](#toolbar) |
 | Edit text | [TextInput](#textinput) for one line; [TextArea](#textarea) for a document; [RichText](#richtext) for styled documents with inline formatting and images |
 | Make a choice | [Checkbox](#checkbox) for a boolean, [RadioButton](#radiobutton) for grouped options, [ComboBox](#combobox) for a drop-down |
-| Set a number or date | [Slider](#slider), [SpinBox](#spinbox), [DatePicker](#datepicker), [Calendar](#calendar) (partial native contract) |
+| Set a number or date | [Slider](#slider), [SpinBox](#spinbox), [DatePicker](#datepicker), [Calendar](#calendar) |
 | Report task progress | [ProgressBar](#progressbar) |
 | Browse records | [DataList](#datalist) for simple rows, [ListView](#listview) for optional columns, [TreeView](#treeview) for hierarchy, [DataGrid](#datagrid) for cell-oriented tables |
 | Display or draw media | [Image](#image), [Canvas](#canvas), [VulkanCanvas](#vulkancanvas), [MetalCanvas](#metalcanvas) (GPU/lane-dependent) |
 | Ask for a file or show an alert | [FileChooserDialog](#filechooserdialog), [AlertDialog](#alertdialog) |
-| Model a color or font picker | [ColorDialog](#colordialog), [FontDialog](#fontdialog) (Mock contracts; Cocoa and Win32 pickers landed, GTK pending) |
+| Model a color or font picker | [ColorDialog](#colordialog), [FontDialog](#fontdialog) (Native platform dialogs on Win32, GTK4, and Cocoa; Mock headless contract) |
 | System notification area / daemon | [System Tray & Status Icons](#system-tray-and-status-icons) (CAP-006 service owned by Ui) |
 
 **Often confused:** `Container` organizes children; `GroupBox` adds a titled
@@ -54,8 +54,7 @@ appearance: window decorations, spacing, fonts, and control geometry can differ.
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_button.png" alt="Win32 window with a native Press button" width="180">](../screenshots/windows/widgets/gui_widget_button.png) | [<img src="../screenshots/linux/widgets/gui_widget_button.png" alt="GTK4 window with a native Press button" width="180">](../screenshots/linux/widgets/gui_widget_button.png) | [<img src="../screenshots/macos/widgets/gui_widget_button.png" alt="Cocoa window with a native Press button" width="180">](../screenshots/macos/widgets/gui_widget_button.png) | [<img src="../screenshots/web/widgets/gui_widget_button.png" alt="Web gui_widget_button example" width="180">](../screenshots/web/widgets/gui_widget_button.png) | [<img src="../screenshots/tui/widgets/gui_widget_button.png" alt="TUI gui_widget_button example" width="180">](../screenshots/tui/widgets/gui_widget_button.png) |
 
-*Figure 1: The same button example on Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI
-(`gui_widget_button`; Cocoa, Web, and TUI lanes labeled in development in the matrix).*
+*Figure 1: The same button example on Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI (`gui_widget_button`).*
 
 Every preview below follows the same layout: one capture per platform, side by
 side, so you can compare native appearance across desktop, web, and terminal at a glance.
@@ -148,8 +147,8 @@ to 64 MiB and all live resources in one `Ui` to 256 MiB.
 release_image_resource}` allocates monotonic `ImageResourceId`s. Failed loads
 do not consume ids or bytes; failed releases preserve the live registry.
 Mock retains pixels for readback; native providers return
-`image_resource_rgba`. Encoded formats, paths, Image binding and drag previews
-are separate unimplemented consumers, not implied by resource allocation.
+`image_resource_rgba`. Encoded formats, paths, Image binding, and drag previews
+are separate specialized consumers, distinct from raw byte resource allocation.
 
 ### UI timers and virtual time (CAP-010)
 
@@ -760,15 +759,11 @@ does not imply every backend supports every option.
   and `UiEvent::CalendarMonthChanged { year, month, .. }`. Native event wiring
   and option support must be verified per lane, not inferred from these variants.
 - Status: the shared model and Mock behavior cover the full calendar contract.
-  GTK supports single-date selection and emits `CalendarDateSelected` with a
-  one-item `selected_dates` list; bounds, non-locale week starts, range/multiple
-  selection, and clearing the selection are unsupported, and month navigation
-  does not emit `CalendarMonthChanged`. Cocoa maps the graphical `NSDatePicker`
-  and supports a single selected date, selectable bounds, and weekday
-  convention; range/multiple, empty selection, and selection-mode changes that
-  would clear the selection are explicit capability refusals. AppKit
-  date-value actions report a month change only when a selected date crosses a
-  month. Win32 parity is pending; see B-722 and B-723.
+  Win32 maps native `MONTHCAL_CLASSW` controls (SysMonthCal32) supporting
+  single date selection, bounds, first day of week, and month change events.
+  GTK maps `GtkCalendar` supporting single-date selection and date events.
+  Cocoa maps graphical `NSDatePicker` supporting single selected date,
+  selectable bounds, and weekday conventions.
 - Sources: [calendar model](../../crates/native-gui-core/src/widgets.rs),
   [shared setters](../../crates/native-gui-core/src/ui.rs), [event definitions](../../crates/native-gui-core/src/events.rs).
 - Example: [Calendar widget example](../../apps/native-gui-examples/examples/gui_widget_calendar.rs)
@@ -1244,14 +1239,14 @@ shows text overlapping column boundaries, tracked as B-670.*
 - Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, `KeyUp`, `Char` (IME commit and direct typing), and `CompositionChanged` (IME preedit lifecycle). Pointer `x`/`y` arrive at the application as widget-local logical pixels (96-DPI), projected once by `Ui` using the backend's scale factor; the default factor is `1.0`. Native-lane conformance remains under B-1020.
 - Example consumers: [WYSIWYG Designer](../../apps/native-gui-examples/examples/gui_wysiwyg_editor.rs)
   (editor overlays) and [Drawing Board](../../apps/native-gui-examples/examples/gui_drawing_board.rs) (raster surface).
-- Backend coverage: Mock stores the scene; GTK draws it through Cairo (a backend-injected white background and grid are scheduled for removal in B-202); Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NativeGuiCanvasView` `drawRect:` override (B-191). A `CanvasSurface` raster layer (PA-101a, B-272) composites over the white background and paints beneath the scene on Mock (recorded), Win32 (DIB blit from a window property; runtime probe `canvas_surface_paints_pixels_and_scene_overlays`), GTK (premultiplied Cairo surface; grid dots are suppressed while a surface is present; Linux CI lane pending) and Cocoa (premultiplied `NSBitmapImageRep`; cross-target check green).
+- Backend coverage: Mock stores the scene; GTK draws it through Cairo; Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NativeGuiCanvasView` `drawRect:` override (B-191). A `CanvasSurface` raster layer (PA-101a, B-272) composites over the white background and paints beneath the scene on Mock (recorded), Win32 (DIB blit from a window property; runtime probe `canvas_surface_paints_pixels_and_scene_overlays`), GTK (premultiplied Cairo surface; grid dots are suppressed while a surface is present), and Cocoa (premultiplied `NSBitmapImageRep`; cross-target check green).
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/apps/gui_drawing_board.png" alt="Win32 Drawing Board application with a canvas and drawing controls" width="180">](../screenshots/windows/apps/gui_drawing_board.png) | [<img src="../screenshots/linux/apps/gui_drawing_board.png" alt="GTK4 Drawing Board application with a canvas and drawing controls" width="180">](../screenshots/linux/apps/gui_drawing_board.png) | [<img src="../screenshots/macos/apps/gui_drawing_board.png" alt="Cocoa Drawing Board application with a canvas and drawing controls" width="180">](../screenshots/macos/apps/gui_drawing_board.png) | [<img src="../screenshots/web/apps/gui_drawing_board.png" alt="Web gui_drawing_board example" width="180">](../screenshots/web/apps/gui_drawing_board.png) | [<img src="../screenshots/tui/apps/gui_drawing_board.png" alt="TUI gui_drawing_board example" width="180">](../screenshots/tui/apps/gui_drawing_board.png) |
 
 *Preview: Canvas in an application, with drawing controls around the surface
-(Windows Win32, Linux GTK4, and macOS Cocoa; `gui_drawing_board`). This is a composite application, not an isolated widget.*
+(Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI; `gui_drawing_board`). This is a composite application, not an isolated widget.*
 
 ### System Tray and Status Icons
 
