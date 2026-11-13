@@ -339,7 +339,11 @@ fn check_app(root: &Path, report: &mut Report) {
         ),
     );
 
-    // B-1452 / F-10: with Launch disabled (default headless Mock), list Activated spawns nothing.
+    // B-1452 / F-10: with Launch disabled (simulate headless build), list Activated spawns nothing.
+    browser.native_backend_override = Some(false);
+    if let Some(r) = row {
+        browser.select_row(&mut ui, Some(r));
+    }
     report.check(
         "Launch is disabled in headless build",
         !browser.can_launch()
