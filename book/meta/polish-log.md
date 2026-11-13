@@ -18,6 +18,63 @@ Trigger: Monograph synchronization (`/book-update`) for biographical and archite
   - `book/meta/polish-log.md`
 - **Verification:** `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --pages` (165,632 words ≈ 552.1 pp), `python scripts/check_all.py`.
 
+### Full Chapter Review: Source Truth, Plain Language & Compiled Samples (2026-11-12)
+
+Trigger: a chapter-by-chapter review of the whole manuscript against library source on
+`origin/main` 5a95ffe3, with two goals: every claim matches the code, and every chapter
+reads warmly enough that a motivated 14-year-old can follow it. Parts I–II, the front
+matter, and the appendices got the deepest pass; Parts III–VI got surgical fixes only.
+No anecdotes were added; every `<!-- ANECDOTE: … -->` placeholder is untouched.
+
+- **Plain language (front matter, Part I–II intros, Chapters 1–16, 37):** rewrote dry
+  or jargon-heavy epigraphs and passages, explained terms on first use, replaced
+  invented-sounding headings ("Continuous Input Virtualization Algebra", "Operational
+  Invariant") with plain ones, and removed LaTeX notation from Chapter 14.
+- **Factual corrections against source:**
+  - Chapter 8 / Appendix H: the todo board syncs through `Bindings` (DX-005), not
+    per-column dirty flags; `ImageFit` is `Contain`/`Cover`/`Fill`/`None`; no `@2x`
+    loader; scale comes from `ui.displays()` / `DisplayChanged`; `artprov` supersamples 4×.
+  - Chapter 9: `UiEvent` has 63 variants (catalog now points to the rest by area);
+    native focus is implemented on Win32/GTK/Cocoa/TUI/Mock and refused on Web;
+    `PointerMove` carries no button; `run_until_closed_with` skeleton corrected.
+  - Chapter 10: Cocoa maps Ctrl/Cmd/Meta to ⌘; Cocoa toolbar (NPC-008c) and context
+    menus (COCOA-005) are implemented; Try-it 1 now names `set_text_selection`.
+  - Chapters 11/20, Appendix A: Color/Font dialogs are native on Win32, GTK and Cocoa
+    (B-1450); only Cocoa sends live `ColorChanged`/`FontChanged`; Cocoa confirm uses
+    `NSAlert runModal`.
+  - Chapter 12: English ordinals use exact 1/2/3 only; isolates use RLI for RTL and LRI
+    otherwise; no NFC step; backends do not mirror layout for RTL yet; Windows text is
+    GDI/Uniscribe (no DirectWrite/Direct2D); binary size cites 0.66 MiB evidence;
+    `FontDescriptor.family` is one name.
+  - Chapter 13: native mapping table for all three desktop lanes; CSV shell does not
+    save back to disk yet even though the core persistence (B-704–B-708) exists.
+  - Chapter 14: Win32 canvas is GDI, Cocoa Core Graphics; `MetalCanvas` listed;
+    canvas focus (B-224) implemented.
+  - Chapter 15: `start_task` returns a `TaskToken`; commands include collection
+    updates and `TaskEvent::Aborted`; lossless helpers; Cocoa wakes via `CFRunLoopWakeUp`.
+  - Chapter 16: per-lane `data_dir`; todo board path `native-gui/todo-board`; no fsync
+    in the todo board (HTTP inspector uses `sync_all`); new "Remembering the window"
+    section with an honesty note (no window-position getter on `Ui`).
+  - Chapters 18, 24, 37, 38, 39: samples hidden inside `#[test]` used APIs that do not
+    exist (`create_widget`, `on_click`, hard-coded widget ids); rewritten as compiled
+    `main` programs or reframed as hypothetical.
+  - Chapter 22: Web lane maps 31 kinds to real HTML controls (MultiSelect is
+    `<select multiple>`). Chapter 29 points rename overwrite to B-1451; Chapter 31 notes
+    the tile-count bug (B-1473); Chapter 40 is honest that TUI does not filter control
+    characters and Web does not check `isTrusted`.
+- **Paths:** 170 backticked `examples/...` paths normalized to
+  `apps/native-gui-examples/examples/...`; test-path shorthands expanded; the
+  ways-of-work reference now points at `docs/prds/competitive-task-benchmarks/epic.md`.
+- **Rebased onto `c95fac24`:** that commit added the Web multi-select capture, so the
+  atlas was regenerated (`scripts/update_book_screenshot_atlas.py`) and the Web count
+  moved from 74/76 to 75/76 (374 primary captures, 413 atlas images) in the preface and
+  Chapters 22, 24, 25, 35, 41, the Part III intro, and Appendix C.
+- **Spot-checked, unchanged:** Chapters 27, 28, 33, 34, 36 and Appendices E, F, G, I.
+- **Outline ledger:** re-measured 61 files, 168,604 words, 562.0 pp.
+- **Verification:** `python3 scripts/check_book.py` (0 issues),
+  `python3 scripts/check_book.py --pages`, `python3 scripts/check_book_samples.py
+  --compile` (199 fences, 33 standalone, all compile), `git diff --check`.
+
 ### Linux GTK & TUI Recaptures, OAF LOV Architecture & Baseline Re-blessing (2026-11-09 UTC)
 
 Trigger: Monograph synchronization (`/book-update`) for Linux GTK multi-select open recapture (`B-1398`), Linux SQLite Explorer 1100×760 and hidden recent bar (`B-1399`), Linux File Manager fixed `/tmp/sample-home` fixture (`B-1405`), Linux SQLite ER Diagram canvas capture (`B-1393`), full 76-capture TUI lane refresh (`B-1410`), and Oracle OA Framework LOV keyboard architecture in `MultiSelectDropdown`:

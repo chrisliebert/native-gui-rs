@@ -6,7 +6,7 @@
 > *Cloaked figures gather in solemn assembly around an immense oak conference table beneath gothic lancet windows. At the head sits a leader with a bell talisman, while an officer gestures toward an open ledger of covenants. Maps with wax seals cover the board, and in the foreground, a single pristine white rose is cataloged under a glass bell jar labeled "NULL & VOID".*
 >
 > **The Engineering Reality**  
-> Tabular and hierarchical data—lists, trees, and data grids—are the backbone of enterprise desktop software. Chapter 13 covers Native GUI's high-performance data widgets: virtualized row rendering to handle millions of records with sub-millisecond scrolling, tree expansion models, column resizing, and declarative data adapters that avoid storing duplicate copies of business data in the UI layer.
+> The ledger on the council table is the whole story of the kingdom, and a clerk reads only the page in front of them. Most desktop apps are a ledger too: files, messages, tasks, rows of numbers. This chapter covers the four data widgets — `DataList`, `ListView`, `TreeView`, and `DataGrid` — how to feed them, how selection and drag-and-drop work, and how a virtual grid model lets a big table hand the screen only the rows it is showing.
 
 Most desktop applications are, at heart, a table. Files, messages, tasks, inventory,
 results — the data widget is where your core model meets the user's eyes, and where
@@ -23,7 +23,7 @@ large data sets manageable.
 - Trees: `TreeItem` and the indented-rows first cut.
 - Grids: attributes, editors, renderers, spans — and the `DataGridModel` trait.
 - Drag-and-drop between data widgets, and external file drops.
-- Rendering discipline: rebuild-dirty-only, and how to test it.
+- Rendering discipline: write only what changed, and how to test it.
 
 ## The family
 
@@ -33,12 +33,16 @@ large data sets manageable.
 
 *Figure 13.1: The DataGrid widget (gui_widget_data_grid) across Windows Win32, macOS Cocoa, and Linux GTK4, showing the same five task rows under ID, Task, Owner, Status and Priority columns. Only the macOS capture shows a selected row, taken after a status sort. The Windows and Linux captures show the grid at launch with no selection.*
 
-| Widget | Native mapping | Use for |
+| Widget | Native mapping (Win32 / GTK4 / Cocoa) | Use for |
 |---|---|---|
-| `DataList` | Win32 `LISTBOX` / GTK `ListBox` | Simple homogeneous lists (places, bookmarks, choices) |
-| `ListView` | list control variants / `ListBox` with richer rows | Rows with several columns; drag sources/targets |
-| `TreeView` | `SysTreeView32`-class pickers / `ListBox` indented rows | Hierarchies (folders, outlines) |
-| `DataGrid` | dedicated grid class / `TextView`-based grid | Tabular data with cell-level features |
+| `DataList` | `LISTBOX` / `ListBox` / `NSTableView` | Simple homogeneous lists (places, bookmarks, choices) |
+| `ListView` | `LISTBOX`, or report-mode `SysListView32` once it has columns / `ListBox` / `NSTableView` | Rows with several columns; drag sources/targets |
+| `TreeView` | `LISTBOX` with indented rows / `ListBox` with indented rows / `NSOutlineView` | Hierarchies (folders, outlines) |
+| `DataGrid` | the library's own `NativeGuiDataGrid` window class / a custom-drawn `DrawingArea` / `NSTableView` with grid lines | Tabular data with cell-level features |
+
+On Win32 and GTK the tree is still the "first cut" this chapter describes below:
+indented, selectable rows rather than the platform's expand-and-collapse tree
+control. Cocoa already uses a real outline view.
 
 They share the event vocabulary from Chapter 9 (`SelectionChanged`,
 `MultiSelectionChanged`, `Activated`, `GridCell*`), the drag-and-drop pair
@@ -167,23 +171,23 @@ flowchart LR
 
     subgraph VIEWPORT["Visible Viewport Window (e.g. 25 Rows Visible)"]
         direction TB
-        V_SLICING["Viewport Offset Calculator\nComputes first_visible_row and row_extent"]
-        V_ROWS["Rendered Native Grid Cells\nRows 1,420 .. 1,445 (+2 Overscan Rows)"]
+        V_SLICING["Backend scroll position\nwhich rows are on screen"]
+        V_ROWS["Cells drawn this frame\ne.g. rows 1,420 .. 1,445"]
         V_SLICING --> V_ROWS
     end
 
     subgraph OS_SURFACE["Native Toolkit Display"]
-        OS_GRID["Win32 Grid / GTK TreeView / NSTableView"]
+        OS_GRID["Win32 NativeGuiDataGrid / GTK DrawingArea / NSTableView"]
     end
 
     MODEL -->|lazy on-demand queries| V_SLICING
     V_ROWS -->|draw and bind| OS_GRID
 ```
-*Figure 13.4: Virtualized DataGrid Architecture: decoupling millions of logical rows in `DataGridModel` from the bounded visible cell window on native OS tables.*
+*Figure 13.4: A virtual `DataGridModel`: the backend keeps the model and asks `value_at` only for the cells it is about to draw, so a long table never has to be copied into the widget up front.*
 
 ### The spreadsheet shape (worked)
 
-The `gui_spreadsheet` example pair (`examples/common/spreadsheet_core.rs`) turns that
+The `gui_spreadsheet` example pair (`apps/native-gui-examples/examples/common/spreadsheet_core.rs`) turns that
 sentence into a working sheet: a header row, editable data rows, and a computed
 totals row in one `DataGridModel`. Three contracts are worth copying:
 
@@ -206,7 +210,7 @@ The headless twin (`mock_spreadsheet`) walks ten scenarios over the same rules.
 walkthrough drives the app-side copy directly — the same copy the native twin keeps
 beside the backend's rendering model.
 
-The shell in `examples/common/spreadsheet_app.rs` keeps a separate selection
+The shell in `apps/native-gui-examples/examples/common/spreadsheet_app.rs` keeps a separate selection
 line below the grid, so an edit or copy message cannot hide the selected addresses
 and unique cell count. On Win32, GTK4, and Cocoa, click selects one cell, Shift-click
 extends a rectangle, Ctrl/Cmd-click toggles individual cells, and dragging selects
@@ -227,7 +231,7 @@ status message without overwriting the selection line.
 > `NSTableView` column/cell selection bridge (`DataGridModel` / `GridCellAttr`, B-874, B-1052).
 
 The CSV workbench example pair (`gui_csv_editor` and `mock_csv_editor`) uses a
-disk-backed document core in `examples/common/csv_editor/`. It previews a
+disk-backed document core in `apps/native-gui-examples/examples/common/csv_editor/`. It previews a
 bounded import before confirmation, pages a bounded number of records into the
 grid, and provides a cell inspector, edit history, and explicit copy/paste
 actions. The interaction layer keeps a rectangular selection by stable record
@@ -248,11 +252,14 @@ require identical visible state.
 
 This is an early editor shell, not a finished spreadsheet or a large-file
 responsiveness claim. Indexing the next page is synchronous, import choices
-currently accept the detected recommendation, and edits cannot yet be saved.
-Filtering, validation, safe persistence, asynchronous indexing, and measured
-large-file budgets remain open in B-705–B-708. The GTK and Mock lanes compile
-and the Mock walkthrough exercises the shared workflow; Win32/Cocoa runtime
-editing and native capture evidence are not yet established.
+currently accept the detected recommendation, and the shell does not write edits
+back to the source file: Close asks you to discard them, and **Export visible**
+writes a new file instead. The core underneath has moved further — its
+`persistence.rs` module (crash-resistant saving, external-change protection,
+spreadsheet-safe export) and the B-704–B-708 rows are closed — but the shell has
+not been wired to that save path yet. The GTK and Mock lanes compile and the Mock
+walkthrough exercises the shared workflow; Win32/Cocoa runtime editing and native
+capture evidence are not yet established.
 
 ## Selection, activation, identity
 
@@ -308,7 +315,8 @@ rows through `visible_entries()`, refuses into-own-subtree moves in the core, an
 refreshes; its headless twin exercises the move without a single pointer event
 (Chapter 29). Underneath, lanes implement the mechanics: GTK uses a `DragSource`
 with a custom MIME type plus per-row drop targets; Win32's first cut bridges
-`LBN_DBLCLK`/`WM_LBUTTONUP` with hit-testing; both feed the same `UiEvent` pair.
+`LBN_DBLCLK`/`WM_LBUTTONUP` with hit-testing; Cocoa implements the table view's
+drag-and-drop data-source methods; all three feed the same `UiEvent` pair.
 
 External file drops have their own switch and their own event:
 
@@ -327,13 +335,16 @@ A data widget rebuilt per frame destroys exactly the state users feel: scroll
 position, hover, text selection inside cells. The repository learned this the
 expensive way and codified the fix; adopt it from day one.
 
-**Rebuild only what changed.** The todo board's `render()` rebuilds only columns
-whose data is dirty and returns a write count; its headless twin *asserts* that an
-idle render performs zero writes (`B-016`). Implementations of this pattern:
+**Rebuild only what changed.** The todo board's `render()` sends every column's rows
+through `Bindings::rows`, which skips any list whose rows have not changed, and
+returns a write count; its headless twin *asserts* that an idle render performs zero
+writes (`B-016`, DX-005). Implementations of this pattern:
 
-- Track a dirty flag per data widget (per column/pane in complex views) in your core.
-- Route every content write through one `render()` that consults the flags.
-- Combine with `Bindings.rows` for the common single-list case.
+- Route every content write through one `render()`.
+- Let `Bindings::rows` (and its `text`/`checked`/`value`/`enabled` siblings) skip
+  unchanged values; that is usually all you need.
+- Add your own dirty flag only where *building* the rows is expensive (formatting
+  thousands of cells, reading the disk), so you skip the work, not just the write.
 - Assert the idle-write count in a headless test. If your test can't observe zero,
   your UI is doing per-frame native writes.
 
@@ -444,8 +455,9 @@ all, and the shell's half is three lines that cannot go wrong quietly.
 - Drag-and-drop is declared with `set_row_drag` and delivered as
   `DragStarted`/`Dropped` index payloads; the *move* is your core's job. External
   drops arrive as `FilesDropped` after `set_file_drop_target`.
-- Rendering discipline: dirty-flag rebuilds, change-only writes, and a headless
-  assertion that idle frames write nothing.
+- Rendering discipline: change-only writes through `Bindings`, dirty flags only
+  for expensive row building, and a headless assertion that idle frames write
+  nothing.
 
 ## Try it
 
@@ -461,7 +473,7 @@ all, and the shell's half is three lines that cannot go wrong quietly.
 
 *Sources:* `crates/native-gui-core/src/widgets.rs` (`TreeItem`, `DataGridModel`, `GridCell*`),
 `crates/native-gui-core/src/ui.rs` (content/selection/drag APIs), `crates/native-gui-core/tests/row_delta_bisimulation.rs`,
-`examples/common/data_grid_demo.rs`, `examples/common/file_manager_core.rs`, `examples/gui_widget_data_grid.rs`,
-`examples/common/csv_editor/**`, `apps/native-gui-examples/tests/csv_interaction.rs`, `docs/backlog.md` (B-1278).
+`apps/native-gui-examples/examples/common/data_grid_demo.rs`, `apps/native-gui-examples/examples/common/file_manager_core.rs`, `apps/native-gui-examples/examples/gui_widget_data_grid.rs`,
+`apps/native-gui-examples/examples/common/csv_editor/**`, `apps/native-gui-examples/tests/csv_interaction.rs`, `docs/backlog.md` (B-1278).
 
 **Next:** [Chapter 14 — Canvas, Surfaces, and Custom Painting](ch-14-canvas-and-painting.md) →

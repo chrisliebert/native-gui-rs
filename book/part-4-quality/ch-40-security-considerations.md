@@ -60,7 +60,7 @@ Keep these responsibilities distinct:
 | Safe shared API | Typed widget and event values; ownership stays behind the backend interface. | That application decisions are authorized or semantically safe. |
 | Native backend (Win32, GTK4, Cocoa) | Translation between the shared contract and OS controls, handles, and callbacks. | That every OS call is harmless or that a native control is a sandbox. |
 | DOM substrate (`WebBackend`) | HTML5 DOM mapping, browser sandbox isolation, event-origin validation. | CSP compliance, safe JS bridge endpoints, or safe handling of embedding pages. |
-| TUI substrate (`TuiBackend`) | Terminal cell-grid isolation, ANSI escape filtering, terminal bounds checking. | Host terminal authorization, terminal emulator vulnerability mitigation. |
+| TUI substrate (`TuiBackend`) | Terminal cell-grid isolation and bounds checking; escape-free headless captures (the interactive renderer does not filter control characters yet, see below). | Host terminal authorization, terminal emulator vulnerability mitigation. |
 | Application model | Validation and policy for files, user content, permissions, and actions. | Isolation from other processes or the host operating system. |
 | OS sandbox | Process-level restrictions configured by packaging and entitlements. | Correct application-level validation or safe handling of granted resources. |
 
@@ -80,7 +80,7 @@ flowchart LR
         S_NUL["Embedded NUL Byte Rejection (B-1159/B-1160)"]
         S_PATH["Canonical Path & Reparse Point Checks"]
         S_BOUNDS["Bounded Allocation & FIFO Queue Limits"]
-        S_ESC["ANSI Escape & JSON/Attr Sanitization"]
+        S_ESC["JSON/Attr Sanitization\n(ANSI filtering: not yet)"]
         S_NUL ~~~ S_PATH ~~~ S_BOUNDS ~~~ S_ESC
     end
 

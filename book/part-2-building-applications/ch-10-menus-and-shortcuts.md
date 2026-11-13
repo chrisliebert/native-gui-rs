@@ -6,7 +6,7 @@
 > *Standing at a fateful crossroads divided by an ivy-clad pillar, a traveler in a yellow coat gazes back toward the warm sunset glow of home, while to her right stretches an endless, misty gallery of identical closed doors. Each door along the foggy corridor represents a branching path, a choice, or a shortcut into the unknown—some accessible only for a single fleeting moment.*
 >
 > **The Engineering Reality**  
-> Menus and keyboard shortcuts represent the branching decision tree of an application. Chapter 10 explores constructing native menu bars, pop-up context menus, and global accelerators. Just like the doors along the corridor, menu actions must be enabled, disabled, validated, and bound to platform-native conventions (`Command` on macOS, `Ctrl` on Windows and Linux).
+> A menu is a corridor of doors: every command your app offers, laid out where users already know to look. This chapter builds native menu bars and right-click context menus, binds keyboard shortcuts that follow each platform's habits (`Ctrl+S` on Windows and Linux becomes ⌘S on macOS), and shows how to grey out a door when the command behind it cannot run yet.
 
 Menus are the most platform-conventional surface an application has: users navigate
 them by muscle memory, OS guidelines prescribe their structure, and accessibility
@@ -108,9 +108,9 @@ documented grammar:
 Supported examples from the repository's documentation: `Ctrl+Q`, `Ctrl+Shift+S`,
 `Alt+F4`, `F5`.
 
-Alternatively, `add_menu_item` accepts the shortcut directly on some paths; check
-`docs/reference/widget-reference.md` for the current signature set — the reference is the
-source of truth and this book tracks it.
+Plain `add_menu_item(menu, label)` takes no shortcut; use the `_with_shortcut` form
+(or `insert_menu_item_with_shortcut`) when a row needs one.
+`docs/reference/widget-reference.md` keeps the full signature set.
 
 ### Access keys
 
@@ -175,8 +175,8 @@ translate to actions; actions are implemented once.**
 
 ### Menu item reuses a widget flow via `activate`
 
-Some flows are widget-shaped: the file chooser is a widget with an `Activated`
-selection event. "Open…" from the File menu should drive the same chooser, not a
+Some flows are widget-shaped: the file chooser is a widget whose answer arrives
+as an event. "Open…" from the File menu should drive the same chooser, not a
 parallel path. `Ui::activate(widget_id)` synthesizes the click:
 
 ```rust
@@ -193,11 +193,10 @@ The same reasoning now has a shared model behind it. `WidgetKind::Toolbar` (NPC-
 B-098) replaces ad-hoc horizontal `Container`s of buttons with `Ui::set_toolbar_items`
 plus stable `ToolId`s, and reports activation through `ToolActivated`/`ToolToggled`
 instead of a bare `Clicked` — so the deferred-action pattern keeps one implementation,
-while the model owns radio exclusivity and tool state. Win32 (NPC-008a, B-390) and GTK4 (B-435)
-compose the real control, and `gui_widget_toolbar`/`mock_widget_toolbar` (B-393) walk
-the model end to end — including each lane's answer for a runtime orientation
-switch — while Cocoa still refuses the kind with the typed
-`UnsupportedWidget("toolbar")` error until its composition lands (Chapter 5).
+while the model owns radio exclusivity and tool state. Win32 (NPC-008a, B-390), GTK4
+(B-435), and Cocoa (NPC-008c, a window-owned `NSToolbar`) compose the real control,
+and `gui_widget_toolbar`/`mock_widget_toolbar` (B-393) walk the model end to end —
+including each lane's answer for a runtime orientation switch (Chapter 5).
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
@@ -226,7 +225,8 @@ fine) keeps idle frames quiet.
 
 `Ui::attach_context_menu(widget_id, menu_id)` binds a menu to a widget's
 right-click. The backend does the platform dance — GTK pops a `PopoverMenu` from a
-right-click gesture; Win32 answers `WM_CONTEXTMENU` with `TrackPopupMenuW`; the
+right-click gesture; Win32 answers `WM_CONTEXTMENU` with `TrackPopupMenuW`; Cocoa
+sets the view's `menu`, which AppKit shows on right-click (COCOA-005); the
 selection then arrives as `MenuItemSelected` through the same bridge menu-bar items
 use (Chapter 19's `WM_BRIDGED_COMMAND` path) — so your event code cannot tell the
 difference between a menu-bar click and a context-menu click. That is the design
@@ -324,9 +324,10 @@ Three construction rules keep the bar maintainable:
    duplicates an item (Open, Rename, Delete), share the message, not the code — and
    where it deliberately differs (no "New Window" on a row), say so in a comment.
 
-Shortcut style follows platform convention where it exists (Ctrl on Win32/Linux,
-Cmd on macOS once the lane delivers key equivalents) — the shared grammar in this
-chapter names the keys; the platform owns the chord glyphs users see.
+Shortcut style follows platform convention: you write `Ctrl+S` once, Win32 and GTK
+bind Ctrl, and Cocoa maps `Ctrl` (or `Cmd`) to the Command key, so Mac users press
+⌘S as they expect. The shared grammar names the keys; the platform owns the chord
+glyphs users see.
 
 ## Summary
 
@@ -345,8 +346,8 @@ chapter names the keys; the platform owns the chord glyphs users see.
 
 ## Try it
 
-1. In the notepad example, add an Edit → Select All menu item that drives
-   `ui.set_selected_index` or the text API of your choice. Wire it through the
+1. In the notepad example, add an Edit → Select All menu item that selects the whole
+   text area with `ui.set_text_selection` (Chapter 6 covers its arguments). Wire it through the
    deferred-action pattern, not directly in the handler.
 2. Attach the existing Edit menu (Copy/Paste) as a context menu to the text area and
    verify in a Mock test that a dispatched `MenuItemSelected` reaches the same
@@ -356,7 +357,7 @@ chapter names the keys; the platform owns the chord glyphs users see.
    the capability, catch the `UnsupportedCapability` and decide the fallback.
 
 *Sources:* `crates/native-gui-core/src/menus.rs`, `crates/native-gui-core/src/ui.rs` (menu APIs), `README.md` (shortcut formats),
-`examples/gui_menu_example.rs`, `examples/gui_file_manager.rs` (context menu usage),
+`apps/native-gui-examples/examples/gui_menu_example.rs`, `apps/native-gui-examples/examples/gui_file_manager.rs` (context menu usage),
 `docs/reference/widget-reference.md`.
 
 **Next:** [Chapter 11 — Dialogs, Pickers, and Modals](ch-11-dialogs-and-modals.md) →

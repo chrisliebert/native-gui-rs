@@ -39,7 +39,7 @@ short, and *how* the project proves which is which.
   guarantees that keep errors non-fatal and inspection deterministic.
 - **Chapter 41 — Beyond the Desktop: WebAssembly and the Terminal.** The browser
   substrate: semantic HTML5 controls, the cooperative `run_web` loop, and the 34
-  widget kinds it maps (with 74/76 screenshot captures). Then the terminal lane —
+  widget kinds it maps (with 75/76 screenshot captures). Then the terminal lane —
   a cell-grid backend (`crates/native-gui-tui`) with 76/76 committed screenshot
   captures — and the evidence each lane must produce before the book calls it done.
 

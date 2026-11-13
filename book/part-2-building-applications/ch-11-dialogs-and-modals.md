@@ -6,7 +6,7 @@
 > *Before passing through the stone archway into the starlit night, a traveler in a wide-brimmed hat halts on the threshold, pocket watch dangling from gloved fingers under the carriage lamp. Time stands suspended while the open ledger on the flagstones displays a constellation map stamped with an urgent red seal, demanding confirmation before the journey can proceed.*
 >
 > **The Engineering Reality**  
-> Modal dialogs, file pickers, and confirmation alerts freeze normal event dispatching. When a modal opens, time stops for the main interface: the user must make an explicit decision or select a file before the application can resume. Chapter 11 covers native message boxes, file choosers, color pickers, and reentrancy-safe modal loops across Win32, GTK, and Cocoa.
+> A dialog is a threshold: the app stops and asks before the journey goes on. This chapter covers the native ways your app can ask — file choosers, alerts, yes/no confirmations, colour and font pickers, and the guard that catches a close while work is unsaved. The trick throughout is that your code never waits at the door: the question goes out, and the answer comes back later as an ordinary event.
 
 Dialogs are where your application talks *back*: asking for a file, confirming a
 destructive action, warning about unsaved work, protecting an in-progress close. They
@@ -127,7 +127,8 @@ Contract details that matter in real applications:
 - **The dialog is modal to the platform**: GTK builds a `gtk::AlertDialog`
   (`Yes`/`No` buttons, Yes first) parented to the first window, whose `choose`
   callback pushes the event; Win32 shows a blocking
-  `MessageBoxW(MB_YESNO | MB_ICONQUESTION)` and queues the bridged answer. Same
+  `MessageBoxW(MB_YESNO | MB_ICONQUESTION)` and queues the bridged answer; Cocoa
+  runs an `NSAlert` modally (`runModal`) and queues its answer the same way. Same
   contract, platform-native mechanics (and, on Windows, the answer arrives via the
   same queued-event path every other event uses, so your single loop stays the only
   place events are consumed).
@@ -208,9 +209,9 @@ the existing Cancel action. See the concrete flow in
 
 ## Color and font pickers: the shared foundation
 
-The colour picker (`ColorDialog`) and font picker (`FontDialog`) families are the
-next native productivity controls on the roadmap (`docs/roadmaps/widget-expansion-roadmap.md`
-sections 12–14). Their *data* layer landed first, in `crates/native-gui-core/src/pickers.rs`, because
+The colour picker (`ColorDialog`) and font picker (`FontDialog`) families started on
+the roadmap (`docs/roadmaps/widget-expansion-roadmap.md` sections 12–14). Their
+*data* layer landed first, in `crates/native-gui-core/src/pickers.rs`, because
 preferences must validate and round-trip identically on every lane no matter which
 native dialog eventually presents them:
 
@@ -265,10 +266,10 @@ Three contract details are the ones applications get wrong:
 > cancel headlessly, and an activation with no fixture cancels). Cocoa maps the kind
 > to a push button that opens the shared `NSColorPanel`. It emits live `ColorChanged`
 > and exactly one `ColorSelected` when the panel closes (B-691), and the
-> `gui_widget_color_dialog` example pair exercises it (B-718). GTK
-> (`gtk::ColorDialog`) and Win32 (`ChooseColorW`) are still the tracked `B-095` row,
-> so those lanes refuse the kind with `UnsupportedWidget("color_dialog")` instead of
-> faking a chooser.
+> `gui_widget_color_dialog` example pair exercises it (B-718). Since B-1450, GTK
+> (`gtk::ColorDialog`) and Win32 (`ChooseColorW`) open their native choosers too.
+> Those two are modal and report only the final `ColorSelected`; they send no live
+> `ColorChanged` previews, so do not build a feature that depends on previews there.
 
 `FontDialog` mirrors that shape: `set_font_dialog_data` seeds the descriptor,
 effects, and size range; `FontChanged` previews; `FontSelected` answers with
@@ -277,8 +278,9 @@ that offer a help affordance. One extra shared rule applies — the chosen point
 is clamped to the configured `min_size_pt`/`max_size_pt` range where the answer is
 produced and again when the accepted value is stored, so a lane whose native dialog
 cannot restrict itself still returns a portable result. Cocoa opens the shared
-`NSFontPanel` from a push button (B-691; example `gui_widget_font_dialog`). The GTK
-and Win32 mappings are the tracked `B-097` row.
+`NSFontPanel` from a push button (B-691; example `gui_widget_font_dialog`). GTK
+(`gtk::FontDialog`) and Win32 (`ChooseFontW`) open their native font choosers
+(B-1450) and, like their colour dialogs, answer with `FontSelected` only.
 
 ## Close interception: protecting unsaved work
 
@@ -323,7 +325,7 @@ The setup-wizard example pair (`gui_wizard` + `mock_wizard`) answers a question 
 chapter keeps circling: how do you build a multi-step flow when the library has no
 step control? You compose it. The entire flow — pages, per-page validation,
 conditional routing, Back/Next/Cancel, and the review gate — lives in a pure-Rust
-state machine (`examples/common/wizard_core.rs`), and the native window is one
+state machine (`apps/native-gui-examples/examples/common/wizard_core.rs`), and the native window is one
 container per page switched with `show`/`hide`, ordinary inputs, and three buttons.
 
 Three properties fall out of that split, and they are the reason to copy it:
@@ -353,8 +355,10 @@ promise is pixel-identical presentation:
 > **Platform note.** GTK's confirm dialog is a window-modal `gtk::AlertDialog` parented
 > to the first window — it blocks interaction with that window, not your process.
 > Win32's `MessageBoxW` is application-modal and blocking *inside the backend call*,
-> with the answer bridged back as a queued event so `Ui::show_confirm_dialog` still
-> returns immediately to your code. Both deliver `DialogResponse`; neither promises
+> with the answer bridged back as a queued event, and Cocoa's `NSAlert` `runModal`
+> works the same way: on those two lanes the call returns once the user has answered,
+> but the answer still reaches you only as an event. All three deliver
+> `DialogResponse`; none promises
 > identical visuals, button order, or default focus. If a flow depends on the
 > dialog's *look*, that flow is not portable — put the decision in your testable
 > core instead.
@@ -373,14 +377,15 @@ tokens, not as dialog choreography.
 - `AlertDialog` is the fire-and-forget native alert with `AlertLevel`
   (`Info`/`Warning`/`Error`) mapped to native severity.
 - Answers come from `show_confirm_dialog` + `DialogResponse { token, confirmed }`;
-  tokens match answers to requests; the call never blocks.
+  tokens match answers to requests; never treat the call itself as the answer
+  (it returns at once on GTK, after the user answers on Win32 and Cocoa).
 - Prompts use a create-once window with `TextInput` + buttons; show/hide, don't
   create/destroy per use.
 - The `ColorDialog`/`FontDialog` data foundation (`crates/native-gui-core/src/pickers.rs`) round-trips and
   validates preferences (`Rgba`, `FontDescriptor`, `FontEffects`, the 16-entry
   palette cap, the shared size clamp); both widgets also ship with the
-  preview/accept/cancel event contract and a deterministic Mock, while the native
-  mappings (`B-095`/`B-097`) are still tracked rows.
+  preview/accept/cancel event contract and a deterministic Mock. Cocoa, GTK, and
+  Win32 open native choosers; only Cocoa sends live previews.
 - Close interception (`set_close_guard` → `CloseRequested` → approve) makes
   unsaved-work protection reliable and capability-checked.
 - Modal presentation differs per lane; decision logic belongs in the testable core,
@@ -394,13 +399,13 @@ tokens, not as dialog choreography.
 2. Build a create-once prompt window for renaming a label, then drive it three times
    in a Mock walkthrough and assert the label's final text. Note that the walkthrough
    never shows a native window.
-3. Find `TrashFailed` handling in `examples/common/file_manager_ops.rs` (used by
+3. Find `TrashFailed` handling in `apps/native-gui-examples/examples/common/file_manager_ops.rs` (used by
    `gui_file_manager.rs`) and describe in one sentence how the two-confirm sequence
    maps onto the token mechanism.
 
 *Sources:* `crates/native-gui-core/src/ui.rs` (`show_confirm_dialog`, close guard, choosers, alerts),
-`crates/native-gui-core/src/events.rs` (`DialogResponse`, `CloseRequested`), `examples/gui_widget_file_chooser_dialog.rs`,
-`examples/gui_widget_alert_dialog.rs`, `examples/common/file_manager_ops.rs`,
+`crates/native-gui-core/src/events.rs` (`DialogResponse`, `CloseRequested`), `apps/native-gui-examples/examples/gui_widget_file_chooser_dialog.rs`,
+`apps/native-gui-examples/examples/gui_widget_alert_dialog.rs`, `apps/native-gui-examples/examples/common/file_manager_ops.rs`,
 `apps/native-gui-examples/examples/common/markdown_editor.rs`,
 `apps/native-gui-examples/tests/showcase_editor_tours.rs`, `docs/reference/widget-reference.md`.
 

@@ -6,7 +6,7 @@
 > *Under the flickering light of a single tallow candle, an investigator pieces together an intricate cartography of clues across a massive parchment map. Every photograph, classified file card, and architectural blueprint is pinned at an exact coordinate, forming a rigorous taxonomy of evidence where nothing is left to chance and every missing record is methodically tracked.*
 >
 > **The Engineering Reality**  
-> In Native GUI, widgets are not loose, untyped DOM nodes or dynamic objects scattered across memory. They are governed by a closed-world taxonomy: `WidgetKind`, `WidgetSpec`, and strongly typed `WidgetId`s. Every button, label, container, and text field has an exact address and invariant in the widget tree, allowing declarative specification and zero-cost dispatching.
+> Every clue on the investigator's map has a pin, a label, and a place. Native GUI keeps its widgets the same way. There is a fixed list of widget kinds (`WidgetKind`), one plain record describing each widget (`WidgetSpec`), and a numbered id for every widget (`WidgetId`). This chapter walks through all three, the life of a widget from creation to removal, and the one habit that keeps the whole library honest: every setter checks first and answers with a typed error when it cannot help.
 
 This library has a center of gravity: the pair `WidgetKind` + `WidgetSpec`, the
 vocabulary of widgets and the data describing each instance. If Chapter 4 explained
@@ -45,8 +45,10 @@ process (Chapter 23) rather than by accretion.
 In default builds (`default = ["full"]`), all 34 variants are compiled in.
 When compiling with `default-features = false`, eight widget-family features
 (`widgets-text`, `widgets-choice`, `widgets-range`, `widgets-data`,
-`widgets-media`, `widgets-canvas`, `widgets-chrome`, `widgets-pickers`) allow
-applications to compile out unreached widget kinds and their backend arms (B-1023).
+`widgets-media`, `widgets-canvas`, `widgets-chrome`, `widgets-pickers`) are meant to
+let an application leave out widget kinds it never uses, together with their backend
+code. Today only `widgets-media` and `widgets-canvas` actually remove anything; the
+other six are still pending (B-1023, and Chapter 4).
 
 [![Inventory of Native GUI widget vocabulary](../../docs/screenshots/blog/widget-vocabulary.png)](../../docs/screenshots/blog/widget-vocabulary.png)
 *Figure 5.1: The core widget vocabulary rendered as native OS controls (blog/widget-vocabulary).*
@@ -140,9 +142,9 @@ accepts it, so a typed capability refusal leaves the shared model unchanged.
 modes wrap at word boundaries, character boundaries, or words with long-word
 fallback, respectively. GTK maps them to Pango. Win32 measures candidate lines
 with the control's current GDI font, retains the unmodified text, and recomputes
-line breaks after text, width, or mode changes. Mock records the same values;
-Cocoa currently returns a typed `UnsupportedCapability` until its native lane
-implements the mapping.
+line breaks after text, width, or mode changes. Cocoa sets the label cell's wrapping
+and line-break mode (`WordChar` uses AppKit's word wrapping), and Mock records the
+same values.
 
 Two construction idioms exist. The fluent builders shine in tests and descriptions:
 
@@ -251,16 +253,17 @@ example uses to route its Open menu item to the toolbar's file chooser.
 ## The setter pattern
 
 Every property mutation in the library is spelled `Ui::set_<property>`, and every one
-of them follows the same four-step shape. This is not a style preference; it is the
-mechanism that keeps four desktop parity lanes (and the web/terminal implementations) in step.
+of them follows the same shape. This is not a style preference; it is the
+mechanism that keeps the desktop lanes, Mock, and the Web and terminal lanes in step.
 
 <!-- sample: standalone crate=native-gui -->
 ```rust
 // The shape, from crates/native-gui-core/src/ui.rs:
 // 1. Find the widget                    → WidgetNotFound if absent
 // 2. Check the kind supports the setter → UnsupportedWidget("<op>") if not
-// 3. Update the shared spec field
+// 3. Update the shared spec field, remembering the old value
 // 4. Forward to Backend::set_<property> → backend repeats the guard
+// 5. If the backend refuses, put the old value back and return its error
 ```
 
 In code, using a real pair of setters:
@@ -270,6 +273,54 @@ ui.set_text(label, "Count: 1")?;                  // text-capable kinds
 ui.set_value(progress, 42)?;                      // value-capable kinds
 ui.set_background_color(header, Color::rgb(0xEE, 0xEE, 0xEE))?;
 ```
+
+Step 2 reads the allowed kinds from one table, `WidgetProperty::applicable_kinds()`
+in `crates/native-gui-core/src/widgets.rs` (B-380). The setter never spells out a `matches!` list of its
+own, and neither does a backend:
+
+```rust
+// crates/native-gui-core/src/ui.rs — the guard is a table lookup, not a kind list
+pub fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+    let spec = self.require_property(widget_id, WidgetProperty::SelectedIndex)?;
+    let previous = spec.selected_index;
+    spec.selected_index = Some(index);
+    if let Err(error) = self.backend.set_selected_index(widget_id, index) {
+        if let Some(spec) = self.widgets.get_mut(&widget_id) {
+            spec.selected_index = previous; // the backend said no: roll back
+        }
+        return Err(error);
+    }
+    // ... (records keyed selection, then Ok(()))
+}
+
+// crates/native-gui-core/src/widgets.rs — the single source of truth (excerpt)
+WidgetProperty::SelectedIndex => &[
+    WidgetKind::Tabs,
+    WidgetKind::ComboBox,
+    WidgetKind::DataList,
+    WidgetKind::ListView,
+],
+```
+
+What the pattern buys you:
+
+- **Fail fast, fail typed.** Calling `set_range` on a `Label` returns
+  `UnsupportedWidget("set_range")` — you learn immediately, in tests, not visually
+  on one platform months later.
+- **One table, every guard.** The applicability table in `crates/native-gui-core/src/widgets.rs` is the only
+  place the allowed kinds live; `Ui` and each backend ask it
+  (`WidgetSpec::ensure_property` or a native-widget helper) instead of repeating
+  `matches!` lists, and the guard-matrix test keeps the two in lockstep (Chapter 24).
+- **Queryability.** Because the spec holds every value the backend accepted, and a
+  refused value is rolled back, the shared model reflects the logical state of the UI
+  even on backends whose native mirror lags. `ui.widget(id)` is the single
+  inspectable truth.
+
+> **Platform note.** Native mirrors can diverge from the spec transiently — a GTK
+> label's rendering, a Win32 control's paint pass — but the spec is the contract and
+> the source of truth for tests. When debugging "the UI shows X but my code set Y",
+> inspect `ui.widget(id)` first: if the spec says `Y`, the bug is in the backend's
+> application step, and Part III tells you where to look.
 
 ## Tool strips are a model, not ad-hoc rows
 
@@ -314,21 +365,6 @@ Five properties of the model are worth internalising before you use it:
   before a lane maps it. The lanes that still compose their tool buttons from `label`
   alone are tracked as B-1009.
 
-## The Extensibility Boundary and Closed-World Soundness
-
-The `WidgetKind` enum is a closed set (currently 34 variants). This is a deliberate architectural constraint establishing the **Closed-World Model Invariant**:
-
-- **Statement**: Every widget managed by `Ui<B>` belongs to the closed enumeration `WidgetKind`. The property applicability matrix (`WidgetProperty::applicable_kinds`) and backend trait dispatch are total functions over this domain.
-- **Assumptions**: Applications compose custom user interface components from existing primitives (`WidgetKind::Canvas`, containers) rather than injecting unmanaged platform handles (`HWND`, `GtkWidget*`, `NSView*`) directly into the shared widget tree.
-- **Realization & Test Citations**: Compile-time pattern matching in `crates/native-gui-core/src/widgets.rs`, access role derivation in `crates/native-gui-core/src/access.rs`, and the functional test suite in `crates/native-gui/tests/functional_flow.rs` (`functional_all_widget_kinds_create_attach_show`, `functional_setter_guard_matrix_follows_applicability_table`), which verifies lifecycle and guard behavior across every variant.
-
-1. Native-rendered custom controls must be composed of existing primitives (Canvas, Containers) rather than FFI-injected custom HWNDs/GObjects.
-2. An escape hatch exists only through the advanced `BackendCapabilities` extension traits (Chapter 28) for explicitly non-portable, unsafe extensions.
-
-## BiDi Shaping and Platform Typography Delegation
-
-While the owned layout engine computes strict logical bounding boxes, complex text shaping (ligatures, Bidirectional/BiDi reordering, grapheme clustering) is delegated to the native platform (DirectWrite on Win32, Pango on GTK4, CoreText on Cocoa). Without a dedicated software font-rasterization engine in the shared core, cross-platform text metrics rely on platform font measurement via `Backend::natural_size`. Text selection bounds and line breaking follow native platform text rules rather than a shared software rasterizer.
-
 At the tracked version the shared model, its rules, its events, and the deterministic
 Mock reference are in place, and all three native lanes compose the real control: Win32
 (NPC-008a, B-390), GTK4 (B-435), and Cocoa window-owned `NSToolbar` (NPC-008c, B-483). Win32 keeps a creation-time-only orientation
@@ -340,45 +376,43 @@ for that contract: the same `ToolbarItem` list drives a native composition and t
 deterministic Mock reference, and its `New`/`Open`/`Save` rows demonstrate the three
 display modes against real provider art.
 
-Step 2 reads the allowed kinds from one table, `WidgetProperty::applicable_kinds()`
-in `crates/native-gui-core/src/widgets.rs` (B-380). The setter never spells out a `matches!` list of its
-own, and neither does a backend:
+## Why the vocabulary is closed
 
-```rust
-// crates/native-gui-core/src/ui.rs — the guard is a table lookup, not a kind list
-pub fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
-    let spec = self.require_property(widget_id, WidgetProperty::SelectedIndex)?;
-    spec.selected_index = Some(index);
-    self.backend.set_selected_index(widget_id, index)
-}
+`WidgetKind` is a closed list on purpose. Every widget that `Ui<B>` manages is one
+of its 34 variants, and that is what lets the rest of the library be complete: the
+property table (`WidgetProperty::applicable_kinds`) and every backend's
+`create_widget` match can each give an answer for *every* kind, with nothing left
+over. The functional suite checks this across all variants
+(`functional_all_widget_kinds_create_attach_show` and
+`functional_setter_guard_matrix_follows_applicability_table` in
+`crates/native-gui/tests/functional_flow.rs`).
 
-// crates/native-gui-core/src/widgets.rs — the single source of truth (excerpt)
-WidgetProperty::SelectedIndex => &[
-    WidgetKind::Tabs,
-    WidgetKind::ComboBox,
-    WidgetKind::DataList,
-    WidgetKind::ListView,
-],
-```
+The price is that you cannot slip your own native control into the tree. You cannot
+create an `HWND`, a `GtkWidget`, or an `NSView` yourself and attach it as if it were
+a `WidgetKind`. Instead:
 
-What the pattern buys you:
+1. **Compose.** Build custom controls from existing pieces — containers, buttons,
+   labels, and a `Canvas` when you need to draw (Chapter 14).
+2. **Use the sanctioned hooks.** The advanced-controls program (Chapter 28) hosts
+   larger native controls, such as a property grid, through one hosting hook on the
+   `Backend` trait and separate extension traits. GPU canvases expose their native
+   surface handle through `Ui::native_handle`, and `Ui::native_window_handle` lends a
+   window's handle to libraries that need one. These are deliberately non-portable
+   and documented as such.
+3. **Propose a new kind.** New widget kinds enter through the documented process in
+   Chapter 23, so every lane gets a mapping and a test.
 
-- **Fail fast, fail typed.** Calling `set_range` on a `Label` returns
-  `UnsupportedWidget("set_range")` — you learn immediately, in tests, not visually
-  on one platform months later.
-- **One table, every guard.** The applicability table in `crates/native-gui-core/src/widgets.rs` is the only
-  place the allowed kinds live; `Ui` and each backend ask it
-  (`WidgetSpec::ensure_property` or a native-widget helper) instead of repeating
-  `matches!` lists, and the guard-matrix test keeps the two in lockstep (Chapter 24).
-- **Queryability.** Because step 3 updates the spec before the backend call, the
-  shared model always reflects the logical state of the UI, even on backends whose
-  native mirror lags. `ui.widget(id)` is the single inspectable truth.
+## Text shaping belongs to the platform
 
-> **Platform note.** Native mirrors can diverge from the spec transiently — a GTK
-> label's rendering, a Win32 control's paint pass — but the spec is the contract and
-> the source of truth for tests. When debugging "the UI shows X but my code set Y",
-> inspect `ui.widget(id)` first: if the spec says `Y`, the bug is in the backend's
-> application step, and Part III tells you where to look.
+The owned layout engine decides *where* each widget's box goes. It does not draw
+text. Shaping — joining Arabic letters, reordering mixed right-to-left and
+left-to-right text (BiDi), forming ligatures, deciding what counts as one
+"character" — is left to each platform's own text system: the native controls and
+GDI on Win32, Pango on GTK4, and Core Text on Cocoa. The shared core has no font
+rasterizer of its own, so it asks the backend how big text will be
+(`Backend::natural_size`), and selection and line breaking follow each platform's
+rules. That is one reason a label can wrap at a slightly different place on each
+system.
 
 ## Identity and ordering
 
@@ -447,8 +481,7 @@ fn build_settings<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_direction(form, ContainerDirection::Vertical)?;
 
     let theme_label = ui.create(WidgetKind::Label, Some("Theme"))?;
-    let theme_pick = ui.create(WidgetKind::ComboBox, None)?;
-    ui.set_data_list_items(theme_pick, &["System".into(), "Light".into(), "Dark".into()])?;
+    let theme_pick = ui.create_combo_box(&["System", "Light", "Dark"])?;
 
     let autosave_label = ui.create(WidgetKind::Label, Some("Autosave"))?;
     let autosave = ui.create(WidgetKind::Checkbox, None)?;
@@ -514,9 +547,10 @@ container placement fields — and nothing platform-specific has been typed yet.
 ## Try it
 
 1. In a scratch test using `MockBackend::default()` and `Ui::new`, create a
-   `Window`, a `DataList`, and a `Label`. Call `ui.set_data_list_items(list, &items)`
-   on each of the three and observe the three distinct outcomes: success, success,
-   `UnsupportedWidget`. Print `ui.widget_count()` before and after a `remove`.
+   `DataList`, a `ListView`, and a `Label`. Call `ui.set_data_list_items(id, &items)`
+   on each of the three and observe the outcomes: success, success,
+   `UnsupportedWidget("set_data_list_items")`. (A `ComboBox` refuses too: its options
+   come from `ui.create_combo_box(&[...])` or `ui.set_items`.) Print `ui.widget_count()` before and after a `remove`.
 2. Build a `WidgetSpec::new(WidgetId(1), WidgetKind::AlertDialog)` and inspect its
    `alert_level` and `accessibility` fields. Then construct the same spec for
    `WidgetKind::Container` and compare `container_direction`.

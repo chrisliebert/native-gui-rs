@@ -25,7 +25,7 @@ closes the loop.
 - The capture pipeline: script → PNGs → manifest.
 - The manifest contract and the verifying script.
 - The gallery document, examples index, and complete book atlas, and how they are generated.
-- Cross-platform capture: Windows (75/76), Linux (75/76), macOS (73/76), WebAssembly (74/76),
+- Cross-platform capture: Windows (75/76), Linux (75/76), macOS (73/76), WebAssembly (75/76),
   and terminal (TUI, 76/76) lanes.
 - The human review loop (the `gallery-review` workflow).
 - Accuracy in visual claims: pending states, captures vs ideals.
@@ -226,7 +226,7 @@ One generated gallery plus focused companions, each for a different reader:
 
 | Document | Audience | Content |
 |---|---|---|
-| `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (75/76), macOS (73/76), Linux (75/76), Web (74/76), and TUI (76/76) |
+| `docs/screenshot-gallery.md` | Evaluators | The generated visual gallery: one comparison matrix for every app, demo, and widget across Windows (75/76), macOS (73/76), Linux (75/76), Web (75/76), and TUI (76/76) |
 | [Appendix G](../appendices/ap-g-screenshot-atlas.md) | Book readers | Every captured screenshot embedded in five-platform comparison rows; unavailable cells retain their pending or unsupported status |
 | `docs/screenshots/showcase.json` | Maintainers | Catalog of action states with available Windows, macOS, and Linux screenshots, plus pending cells for lanes without a capture |
 | `docs/examples-index.md` | Browsers | Text-only index of runnable examples and their headless twins |
@@ -327,11 +327,11 @@ every user-facing action of a showcased app gets its own screenshot, on sample
 data rich enough to read.
 
 The design rests on one rule from earlier chapters: no test-only code path.
-Each app declares a *tour* in `examples/common/showcase_<app>.rs`, an ordered
+Each app declares a *tour* in `apps/native-gui-examples/examples/common/showcase_<app>.rs`, an ordered
 list of steps. A step has a stable id (it names the PNG), a title, the
 user-facing trigger (`View › ER Diagram`), a one-line description, an input
 script, and optionally the text the result must contain. The runner in
-`examples/common/showcase.rs` turns each input (menu pick, click, typed text,
+`apps/native-gui-examples/examples/common/showcase.rs` turns each input (menu pick, click, typed text,
 file-chooser choice, grid-cell click) into the `UiEvent` a native backend would
 report, and dispatches it through the app's own handler. The tour drives the
 same code a user does.
@@ -476,9 +476,9 @@ let a stale image speak for current code.
   scripts that write the same manifest format, and the Web lane uses headless Firefox
   to write into `docs/screenshots/web/`.
 - Of the 76 catalog entries, the current manifest has Windows 75, Linux 75, macOS
-  73, Web 74, and TUI 76 captured. The CI `screenshot-capture` job checks that the
+  73, Web 75, and TUI 76 captured. The CI `screenshot-capture` job checks that the
   manifest is consistent and that captures stay within their baseline thresholds.
-- Appendix G embeds all 412 captured images: the 373 primary example-matrix captures and
+- Appendix G embeds all 413 captured images: the 374 primary example-matrix captures and
   39 action-state captures. The live canvas-drawn ER view was captured on Windows and Linux (`er-diagram.png`),
   while macOS remains pending following the withdrawal of the stale text-mode capture (B-1393).
   The atlas preserves pending and unsupported cells; its generator

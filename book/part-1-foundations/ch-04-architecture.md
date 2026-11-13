@@ -6,7 +6,7 @@
 > *A wanderer steps out through a high arched four-pane window toward a stormy parapet and distant castle tower, leaving behind a study where an enchanted mirror reflects not the room, but a sinister birch wood with glowing yellow eyes. The manuscripts on the desk warn of false reflections—mirrors that lie about what lies ahead—while a green oil lamp illuminates the threshold between safety and tempest.*
 >
 > **The Engineering Reality**  
-> Cross-platform toolkits often present a "mirror that lies": an emulated canvas claiming identical look-and-feel across operating systems, only to stumble over system fonts, IME keyboards, and platform conventions. Native GUI divides its architecture into four distinct window panes: Win32, GTK4, Cocoa, and Mock. A single pure state model sits on the desk, crossing over cleanly into each host OS lane without emulation or illusion.
+> The mirror in the study shows a forest that is not really outside; the window shows the real storm. Many cross-platform toolkits are mirrors: they paint a copy of each platform's controls and hope nobody notices the difference. Native GUI is built like the four-pane window instead. One shared model sits on the desk, and each pane — Win32, GTK4, Cocoa, and the headless Mock — looks out onto the real thing. This chapter maps the layers, the single trait that separates them, the path one click takes from the OS to your code, and what decides which code ends up in a build.
 
 You can use this library for a long time without understanding its internals. But the
 moment something behaves differently on one platform, or you contribute a widget, or
@@ -22,7 +22,7 @@ handler.
 - The seam: what crosses the `Backend` trait and what never does.
 - One click, traced end to end.
 - Compile-time configuration: features, targets, one-backend-per-build, and the
-  widget-family projection $\pi_F(W)$.
+  widget-family features that leave unused widgets out of a build.
 - The contract's refusal rules — guards, defaults, and capability errors.
 
 ## Layers
@@ -101,8 +101,8 @@ Three properties of this picture do most of the work:
    flows. "Which layer does this behavior belong in?" almost always has a mechanical
    answer: if it is expressible in the shared model, it goes there and every lane
    inherits it.
-3. **Mock is a peer, not a stub.** It implements the same trait and is always
-   compiled. When lanes disagree about semantics, the Mock behavior is the reference
+3. **Mock is a peer, not a stub.** It implements the same trait and is compiled into
+   every default build. When lanes disagree about semantics, the Mock behavior is the reference
    the others are measured against.
 
 ## The shared model, module by module
@@ -111,9 +111,9 @@ The workspace is a Cargo multi-crate layout. `crates/native-gui` is the facade a
 depend on — it re-exports `native-gui-core`, owns `App`/`AppFlow` and `prelude`, and selects a
 backend. `crates/native-gui-core` holds the shared, backend-agnostic model. Each native
 adapter is its own crate: `crates/native-gui-mock` (headless, plus the E2E driver),
-`crates/native-gui-win32`, `crates/native-gui-gtk`, `crates/native-gui-cocoa`, and `crates/native-gui-web` (WebAssembly and HTML5 DOM). Applications and tools
+`crates/native-gui-win32`, `crates/native-gui-gtk`, `crates/native-gui-cocoa`, `crates/native-gui-web` (WebAssembly and HTML5 DOM), and `crates/native-gui-tui` (terminal). Applications and tools
 live alongside in `apps/native-gui-builder`, `apps/native-gui-examples`, `tools/mcp`,
-and `tools/size-probe`. Applications depend directly on `Native GUI`; there is no
+and `tools/size-probe`. Applications depend directly on the `native-gui` crate; there is no
 compatibility package.
 
 Everything above the seam lives in the `native-gui-core` crate (`crates/native-gui-core/src/`), with
@@ -240,28 +240,31 @@ behavior rather than implementation accidents:
   before the backend event that woke the loop, guaranteeing that worker results land
   before the user action that raced them.
 
-### The re-entrancy isolation theorem
+### Why events wait in a queue
 
-Operating system window procedures are historically re-entrant. On Win32, calling
-`SetWindowTextW` can cause the operating system to synchronously execute the window
-procedure (`WNDPROC`) on the current stack frame before returning. If an application
-handler were invoked directly from that procedure, it would observe a partially
-mutated `Ui` instance, violating Rust's aliasing XOR mutability guarantees (`&mut Ui`).
+Window procedures on some platforms are *re-entrant*: they can be called again
+before the previous call has finished. On Win32, for example, calling
+`SetWindowTextW` can make Windows run your window's message handler (its window
+procedure, `WNDPROC`) right away, on the same call stack, before `SetWindowTextW`
+returns. If your app's handler ran from inside that nested call, it would see a `Ui`
+that is halfway through an update — and Rust's rule that a value has either one
+writer or many readers, never both at once, would be broken.
 
-The architecture guarantees **re-entrancy isolation** through an event-staging boundary:
+The library avoids that with a simple discipline: **native code only writes events
+into a queue; your code only runs when the queue is drained.**
 
-$$\forall e \in \text{NativeEvents}, \quad \text{Dispatch}(e) \cap \text{ActiveBorrow}(\text{Ui}) = \emptyset$$
-
-1. **Native callbacks never invoke application closures directly.** Control procedures
-   (`WNDPROC`, GTK signal closures) translate host notifications into normalized
-   `UiEvent` values and append them to an internal FIFO queue (`VecDeque<UiEvent>`),
-   returning control to the host operating system immediately.
-2. **State mutation occurs exclusively during discrete drain phases.** Handlers execute
-   only while `Ui` is in a quiescent, top-level event loop state.
-3. **Invalidation safety.** If a handler mutates the widget graph (e.g.
-   `ui.remove(widget_id)`), any pending `UiEvent` in the queue targeting that destroyed
-   ID is dropped deterministically during dispatch, returning `GuiError::WidgetNotFound`
-   rather than causing undefined behavior or dereferencing dead native handles.
+1. **Native callbacks never call your code directly.** Window procedures and GTK
+   signal handlers turn the platform's notification into a `UiEvent`, push it onto
+   a first-in, first-out queue (a `VecDeque<UiEvent>`), and return to the OS
+   straight away.
+2. **Your handlers run only at the top of the loop.** `Ui` hands events to callbacks
+   and to `App::update` only from `wait_event`, `poll_event`, or `dispatch_events`,
+   when no other borrow of `Ui` is active.
+3. **Removed widgets fail safely, not silently.** If a handler removes a widget,
+   an event for it that is already in the queue is still delivered — `Ui` does not
+   filter the queue. Any setter you then call with that id returns
+   `GuiError::WidgetNotFound` instead of touching a destroyed native control, so the
+   worst case is a typed error you can ignore, never a dangling handle.
 
 ## Compile-time configuration
 
@@ -275,9 +278,11 @@ rules govern it.
 (`gtk-backend`/`windows-backend`/`cocoa-backend`); each turns on the matching
 per-platform crate (`crates/native-gui-gtk`, `crates/native-gui-win32`, `crates/native-gui-cocoa`), whose
 platform dependencies are themselves target-gated in its own manifest. Enabling two
-native features in one build is never valid. The Mock crate and the shared model are
-always compiled, which is why the default build (`default = ["full"]`) still
-produces a working library — one that runs headlessly. `full` does not enable
+native features in one build is never valid. The shared model is
+always compiled, and the default build (`default = ["full"]`) also includes the Mock
+crate, which is why a default build still produces a working library — one that runs
+headlessly. (A lean `default-features = false` build can leave Mock out; the starter
+template keeps it by asking for the `mock` feature.) `full` does not enable
 Serde; serialization and JSON window-state persistence are opt-in through `serde`.
 
 The separate `e2e` feature adds no native dependencies. Pair it with a backend
@@ -300,20 +305,13 @@ model exposes the difference as *data* (`VulkanCanvasHandle::Win32 { .. }` /
 into application code. This is a recurring design instinct you will see throughout
 the library, and it is worth adopting in your own applications.
 
-### Widget-family projection: $\pi_F(W)$
+### Widget families: compiling only the widgets you use
 
-A full build compiles the whole widget vocabulary. A sliced build compiles the
-subset selected by a feature set. Let $W$ be the 33 `WidgetKind` variants in a
-full build, and let
+A full build compiles the whole widget vocabulary: 34 `WidgetKind` variants. The
+library also defines eight *widget-family* features so that a small app can, in
+principle, leave out whole groups of widgets it never uses:
 
-$$F_8 = \{\text{widgets-text}, \text{widgets-choice}, \text{widgets-range},
-\text{widgets-data}, \text{widgets-media}, \text{widgets-canvas},
-\text{widgets-chrome}, \text{widgets-pickers}\}$$
-
-be the eight widget-family features. Each feature selects a member set
-$W_f \subseteq W$:
-
-| Feature | Member kinds $W_f$ |
+| Feature | Widget kinds in the family |
 |---|---|
 | `widgets-text` | `TextInput`, `TextArea`, `LinkLabel`, `RichText` |
 | `widgets-choice` | `Checkbox`, `RadioButton`, `ComboBox` |
@@ -324,78 +322,55 @@ $W_f \subseteq W$:
 | `widgets-chrome` | `Tabs`, `SplitPane`, `Toolbar` (plus the menu subsystem, which is not a `WidgetKind`) |
 | `widgets-pickers` | `DatePicker`, `Calendar`, `FileChooserDialog`, `ColorDialog`, `FontDialog` |
 
-The kinds outside every family are always compiled:
+Kinds outside every family — `Window`, `Container`, `Label`, `Button`, `Separator`,
+`GroupBox`, `AlertDialog`, and `MultiSelect` — are always compiled. The rule is
+simple: the widgets in a build are the always-on set plus the members of every
+family you turned on. `full` (the default) turns them all on.
 
-$$W_0 = W \setminus \bigcup_{f \in F_8} W_f
-      = \{\text{Window}, \text{Container}, \text{Label}, \text{Button},
-          \text{Separator}, \text{GroupBox}, \text{AlertDialog}\}.$$
+> **Honesty.** The table is the target design from the lean-integration plan, not a
+> description of what is enforced today. Only two families actually remove code when
+> they are switched off: `widgets-media` (`Image`) and `widgets-canvas` (`Canvas`,
+> `VulkanCanvas`, `MetalCanvas`). Those kinds are gated in `WidgetKind`, in
+> `ALL_KINDS`, in their property rows, and in each backend's match arms. The other six
+> feature names exist and forward correctly through the facade, but turning one off
+> does not yet remove anything. B-1023 tracks the rest and is currently frozen under
+> the lean plan.
 
-For a selected feature set $F \subseteq F_8$, the projection is
+Why does leaving out a family actually shrink the program? Because widget creation
+is a `match` on an enum, not a lookup in a runtime registry. If a variant does not
+exist in a build, nothing can construct it, its match arms disappear, and the native
+helper code reachable only from those arms is not compiled either. Four rules keep
+that safe:
 
-$$\pi_F(W) = W_0 \cup \bigcup_{f \in F} W_f.$$
+1. **You cannot create what is not there.** `Ui::create` takes a `WidgetKind`, so a
+   kind that is compiled out cannot be named at all — the compiler stops you, not a
+   runtime check.
+2. **Backends follow the same features.** The facade forwards each family feature to
+   every selected backend, so a present backend sees the same set as the core. If the
+   features ever disagree, the contract is that a backend refuses an unknown kind
+   with `GuiError::UnsupportedWidget(operation)` from its catch-all arm. GTK4, Win32,
+   and Web do this today. Cocoa's catch-all creates a plain `NSView`, and Mock and
+   TUI record the spec generically, so this refusal is not yet universal; B-1023
+   covers that gap too.
+3. **Property tables follow too.** With `widgets-media` off, the
+   `ImageSource`/`ImageFit` properties apply to no kind, so their setters return
+   `GuiError::UnsupportedWidget(operation)`. A guard-matrix test walks `ALL_KINDS`
+   and checks that every property accepts exactly its declared kinds, so the table
+   cannot quietly drift.
+4. **Adding a kind is not a breaking change.** `WidgetKind` is `#[non_exhaustive]`,
+   so code in other crates must already have a wildcard (`_ =>`) arm, and a new kind
+   in a minor release does not break its `match`. Inside the library, every compiled
+   variant must still be handled, so the wildcard arm is where the typed refusal
+   lives — never a silent default.
 
-For a single kind, $\pi_F(k) = k$ when $k \in \pi_F(W)$; otherwise the kind is
-not part of the build. `full` is the case $F = F_8$, where
-$\pi_{F_8}(W) = W$. A no-default-features consumer that selects only
-`widgets-media` gets
-$\pi_{\{\text{widgets-media}\}}(W) = W_0 \cup \{\text{Image}\}$.
-
-The table is the target partition from the lean plan; it is a design definition,
-not a claim that every row is enforced today. In the repository as it stands,
-only `widgets-media` has a non-empty `#[cfg]` gate: `Image` is gated in
-`WidgetKind` and `ALL_KINDS`, in the `ImageSource`/`ImageFit` property rows, and
-in each backend's match arms. The other seven feature names exist in the core,
-facade, and backend manifests and forward correctly through the facade's weak
-`?/` feature syntax, but their member sets are still empty, so enabling one does
-not yet remove a kind. B-1023 owns the remaining seven families. `MetalCanvas`
-joins the canvas family by the same GPU-surface rationale as `VulkanCanvas`; the
-lean plan's table predates that kind.
-
-#### Why the projection is closed-world sound
-
-1. **Constructor closure.** `Ui::create` takes a `WidgetKind` value, and a
-   `WidgetSpec` stores one. If $k \notin \pi_F(W)$, the variant does not exist in
-   that build, so no well-typed program can construct a spec for $k$. This is the
-   closed-world premise: the set of reachable kinds is fixed at compile time,
-   not filtered at run time.
-2. **Backend coverage.** The facade forwards each family to every selected
-   backend with weak `?/` syntax, so a backend that is present sees the same
-   feature as the core. With aligned features, each backend's `create_widget`
-   match covers $\pi_F(W)$, and an arm for a kind outside the projection cannot
-   be reached. Under a feature mismatch, a kind can exist in the model but be
-   absent from a backend's arm set; the contract is that the compiled-out kind
-   answers `GuiError::UnsupportedWidget(operation)` through the backend's
-   catch-all, not a silent success or a panic. GTK4, Win32, and Web implement
-   that refusal arm. Cocoa's
-   `#[non_exhaustive]` fallback materializes a plain `NSView`, and Mock and TUI
-   record the spec generically, so the runtime-refusal property is not yet
-   universal across lanes; B-1023 is the row that closes the gap.
-3. **Property closure.** `WidgetProperty::applicable_kinds` is feature-gated
-   with the same condition. With `widgets-media` off, the
-   `ImageSource`/`ImageFit` row is `&[]`, so `WidgetSpec::ensure_property` and
-   the setters return `GuiError::UnsupportedWidget(operation)`. The
-   guard-matrix test walks `ALL_KINDS` and asserts that every property accepts
-   exactly its declared row and rejects everything else with the typed error, so
-   the property table cannot silently drift from the projected inventory.
-4. **Semver closure.** `WidgetKind` is `#[non_exhaustive]`. Downstream crates
-   must already include a wildcard arm, so adding a kind in a minor release does
-   not break their matches. Inside the defining crate, `non_exhaustive` does not
-   relax exhaustiveness: every compiled-in variant must still be handled. The
-   wildcard arm is therefore where the typed refusal lives, and it must not be a
-   silent default.
-
-The compile-time saving follows from the same operator. Dispatch is a `match`
-over an enum value, not a lookup in a runtime registry: when a variant is absent,
-its constructor expression, its match arm, and the native-control helpers
-reachable only from that arm are not compiled. That is a type-level guarantee.
-The number of bytes the linker then saves is an empirical measurement, so this
-chapter does not quote one: `tools/size-probe` is the repository's measurement
-instrument, and B-1023 records the measured result for each family.
+How many bytes a family saves is a measurement, not a promise, so this chapter does
+not quote one: `tools/size-probe` is the repository's measuring tool, and B-1023
+records the results.
 
 ## Summary
 
 - The library is a shared, backend-agnostic model above one `Backend` trait — the
-  seam — with five implementations: Mock (always compiled), Win32, GTK4, Cocoa, and Web (WebAssembly / HTML5 DOM).
+  seam — with five implementations: Mock (in every default build), Win32, GTK4, Cocoa, and Web (WebAssembly / HTML5 DOM).
   A sixth, terminal (TUI) lane is in development ([Chapter 41](../part-3-backends/ch-41-wasm-and-tui.md)).
 - Your application code depends only on the shared model; platform work exists only
   below the seam.
@@ -406,10 +381,10 @@ instrument, and B-1023 records the measured result for each family.
   silently no-op.
 - One click travels: toolkit → backend translation → `Ui` drain (tasks, layout,
   focus, callbacks) → `App::update` → setters → backend → toolkit.
-- Builds contain exactly one native backend; Mock and the shared model are always
-  present, which is what makes headless CI meaningful.
-- Widget-family features project the `WidgetKind` universe to a compile-time
-  subset; only `widgets-media` is gated today, while the remaining seven families
+- Builds contain at most one native backend; the shared model is always present and
+  Mock is in every default build, which is what makes headless CI meaningful.
+- Widget-family features can leave whole groups of widgets out of a build; today
+  only `widgets-media` and `widgets-canvas` actually remove code, and the other six
   are defined but still pending under B-1023.
 
 ## Try it
@@ -420,9 +395,12 @@ instrument, and B-1023 records the measured result for each family.
 2. In `crates/native-gui-core/src/ui.rs`, find the `Backend` trait and count the methods with default
    implementations. Categorize three of them into the three default flavors from
    Rule 3.
-3. Search the repository for `#![cfg` or `#[cfg(target_os` in `examples/` — there
-   should be none in application logic. Understanding *why* that search is expected
-   to come up empty is the point of this chapter.
+3. Search `apps/native-gui-examples/examples/` for `#[cfg(target_os` and `#![cfg_attr`.
+   You will find a handful. Sort each hit: is it about the *GUI* (which widget to
+   build, how to lay it out), or about the *operating system itself* (reading
+   `/proc` on Linux, file-system rules, telling the compiler which binaries need a
+   native backend)? Almost all are the second kind; note any that are the first and
+   ask whether the shared model could absorb them.
 
 *Sources:* `crates/native-gui/src/lib.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/events.rs`,
 `crates/native-gui/src/app.rs`, `crates/native-gui-web/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`,

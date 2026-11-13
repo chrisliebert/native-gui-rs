@@ -58,7 +58,7 @@ handlers:
                              ▼
 ┌─────────────────────────────────────────────────────────┐
 │ Phase 2: Widget-Registered Direct Callbacks             │
-│  - Execute closures registered via ui.on_click(), etc.  │
+│  - Run closures from ui.on_window_close() and friends   │
 │  - Handlers execute with immediate immutable spec view  │
 └────────────────────────────┬────────────────────────────┘
                              │
@@ -378,7 +378,7 @@ UiEvent::MenuItemSelected {
   UiEvent::MenuItemSelected { item_id, .. } => match item_id {
       ID_FILE_OPEN => show_open_dialog(&mut ui)?,
       ID_FILE_SAVE => save_current_file(&mut ui)?,
-      ID_APP_EXIT  => ui.close_window(main_window)?,
+      ID_APP_EXIT  => ui.remove(main_window)?,
       _ => {}
   }
   ```

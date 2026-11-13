@@ -72,7 +72,7 @@ cargo test --features e2e e2e::tests
 xvfb-run -a cargo test --features gtk-backend -- --nocapture
 ```
 
-`gtk-backend` now enables `e2e` for both `Native GUI` and `native-gui-examples`, so this
+`gtk-backend` now enables `e2e` for both `native-gui` and `native-gui-examples`, so this
 single command executes GTK native contracts plus every E2E suite in one run.
 The GTK CI cell runs this contract explicitly. You run both native invariants
 and E2E assertions inside `gtk_native_contracts` on one test thread, so GTK
@@ -129,7 +129,7 @@ Two lanes sit outside that numbered set. The WebAssembly lane has contract-level
 evidence: `cargo test -p native-gui-web` runs its host suite,
 `cargo check --target wasm32-unknown-unknown -p native-gui-web --tests --example
 web_demo` is its `L0` gate, and `scripts/test_web_backend.sh` adds a browser suite when
-`wasm-pack` is installed. Its screenshot lane has 74 of 76 manifest entries captured
+`wasm-pack` is installed. Its screenshot lane has 75 of 76 manifest entries captured
 (`docs/screenshots/manifest.json`).
 The terminal (TUI) lane (`crates/native-gui-tui`) similarly delivers 76 of 76 committed captures
 via `scripts/capture_tui_screenshots.sh`. Both lanes are verified in CI by the dedicated
@@ -218,14 +218,16 @@ On Linux, headless canvas verification executes under Xvfb using `scripts/captur
   - `gui_drawing_board_surface_post_click.png`: Validates pointer coordinate mapping and raster mutation.
 - **Verification Method**: Rather than simple non-blank heuristics, the script enforces three exact criteria:
   1. Detects a continuous connected-component diagonal stroke spanning `(8, 8)` to `(312, 192)`.
-  2. Asserts that an unpainted 120×40 region matches `examples/assets/image.png` byte-for-byte (verifying clean alpha compositing and the absence of extraneous background grid interference).
+  2. Asserts that an unpainted 120×40 region matches `apps/native-gui-examples/examples/assets/image.png` byte-for-byte (verifying clean alpha compositing and the absence of extraneous background grid interference).
   3. Uses `xdotool` to simulate an X11 click at coordinates `(250, 60)` and verifies that a brush dab is deposited at exactly that pixel coordinate, verifying pointer-to-pixel coordinate projection.
 
 ---
 
 ## Worked Example: Tracing a Capability Change Through the Matrix
 
-To understand how the matrix governs day-to-day development, let us trace a real enhancement: adding an indeterminate progress mode (`ProgressMode { Determinate, Indeterminate }`, tracking item) to `ProgressBar`.
+To understand how the matrix governs day-to-day development, let us trace an enhancement through it: adding an indeterminate progress mode (`ProgressMode { Determinate, Indeterminate }`) to `ProgressBar`, the "busy, but I don't know how long" bar that slides back and forth.
+
+> **Honesty.** This is a worked *hypothetical*. At the tracked version the library has no `ProgressMode` and no `set_progress_mode`; the names below show the shape such a change would take, step by step, so the listings that use them are illustrations rather than compiled samples.
 
 ```mermaid
 flowchart TD
@@ -256,14 +258,13 @@ pub enum ProgressMode {
 
 We add `progress_mode: ProgressMode` to `WidgetSpec`, expose `Ui::set_progress_mode(&mut self, id, mode)`, and write an `L1` unit test in `crates/native-gui-core/src/widgets.rs`:
 
-<!-- sample: standalone crate=native-gui -->
 ```rust
 #[test]
 fn progress_bar_mode_transition_and_kind_guard() {
     let mut ui = Ui::new(MockBackend::default());
-    let window = ui.create(WidgetSpec::window("Test", 400, 300)).unwrap();
-    let bar = ui.create(WidgetSpec::progress_bar(0, 100)).unwrap();
-    ui.attach(bar, window).unwrap();
+    let window = ui.create(WidgetKind::Window, Some("Test")).unwrap();
+    let bar = ui.create(WidgetKind::ProgressBar, None).unwrap();
+    ui.attach(window, bar).unwrap();
 
     assert_eq!(ui.widget(bar).unwrap().progress_mode, ProgressMode::Determinate);
 
@@ -271,7 +272,7 @@ fn progress_bar_mode_transition_and_kind_guard() {
     assert_eq!(ui.widget(bar).unwrap().progress_mode, ProgressMode::Indeterminate);
 
     // Kind guard check: buttons cannot have progress mode
-    let btn = ui.create(WidgetSpec::button("Click")).unwrap();
+    let btn = ui.create(WidgetKind::Button, Some("Click")).unwrap();
     assert!(matches!(
         ui.set_progress_mode(btn, ProgressMode::Indeterminate),
         Err(GuiError::UnsupportedWidget(_))
@@ -385,7 +386,7 @@ python scripts/check_example_coverage.py
 ```
 
 The script verifies:
-1. Every `examples/gui_*.rs` has a corresponding `examples/mock_*.rs` twin.
+1. Every `apps/native-gui-examples/examples/gui_*.rs` has a corresponding `apps/native-gui-examples/examples/mock_*.rs` twin.
 2. Every native example is wired into the platform runner scripts (`run_widget_examples.sh`, `run_windows_widget_examples.ps1`).
 3. Every mock example is wired into `run_mock_widget_examples.sh`.
 4. Examples with default features compile cleanly without requiring platform backend flags.
@@ -543,10 +544,10 @@ You now have a ladder and a map of cells — use both before you claim parity:
 
 - The evidence ladder has five rungs: `L0` it compiles, `L1` unit tests pass, `L2` whole flows pass on Mock, `L3` the app really starts on that platform, and `L4` a screenshot shows it.
 - The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
-- The WebAssembly and terminal lanes sit outside that numbered set: Web (74/76) and TUI (76/76) screenshot captures (`docs/screenshots/manifest.json`) are verified by the CI `screenshot-capture` job, with Web backed by host/wasm32 contract suites and TUI backed by headless cell-grid rendering.
+- The WebAssembly and terminal lanes sit outside that numbered set: Web (75/76) and TUI (76/76) screenshot captures (`docs/screenshots/manifest.json`) are verified by the CI `screenshot-capture` job, with Web backed by host/wasm32 contract suites and TUI backed by headless cell-grid rendering.
 - `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73 of 76 Cocoa screenshot examples captured; one Vulkan canvas example is unsupported on macOS, where the native `MetalCanvas` takes its place.
 - Canvas paint checks (`DRAW-001c`, `PA-101c`) read back real pixels from the screen (with `BitBlt` on Windows and coordinate probes under Xvfb on Linux), because a drawing stored in memory proves nothing about what the user sees.
-- Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `examples/common/` and verified by `scripts/check_example_coverage.py`.
+- Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `apps/native-gui-examples/examples/common/` and verified by `scripts/check_example_coverage.py`.
 - Five promises always hold and are tested: hidden widgets take no space, resizing one window never moves another, worker messages are never dropped and stay in order, every lane measures from the top-left, and row-by-row table updates match a full replacement.
 - Operational hygiene guards like `check_stale_target_processes.ps1` and Nextest's `ci` profile eliminate binary locks and flake noise in CI.
 - When an automated test turns red, always follow the four-step triage ladder: shared model → platform compilation → native smoke → visual capture.
@@ -569,6 +570,6 @@ You now have a ladder and a map of cells — use both before you claim parity:
 ---
 
 *Sources:* narrative backlog refs: `B-1155`, `B-1200`, `B-1278`, `B-203`, `B-276`, `B-303`, `B-632`, `B-645`, `B-648`, `B-649`, `B-650`, `B-657`, `B-757`, `B-762`, `B-767`, `B-822`, `B-909`, `B-911`, `B-918`;
- `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/native-gui-core/tests/row_delta_bisimulation.rs`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `examples/common/controls_lab.rs`.
+ `docs/quality/testing-matrix.md`, `docs/visualizations/ci-test-levels.svg`, `docs/quality/test-plan.md`, `crates/native-gui-core/tests/row_delta_bisimulation.rs`, `crates/native-gui/tests/gtk_contracts.rs`, `crates/native-gui/tests/cocoa_contracts.rs`, `scripts/run_widget_examples_headless.sh`, `scripts/capture_macos_screenshots.sh`, `scripts/check_example_coverage.py`, `scripts/check_stale_target_processes.ps1`, `.github/workflows/ci.yml`, `.config/nextest.toml`, `apps/native-gui-examples/examples/common/controls_lab.rs`.
 
 **Next:** [Chapter 25 — Screenshots and Visual QA](ch-25-screenshots-visual-qa.md) →

@@ -6,7 +6,7 @@
 > *By the still waters of a nocturnal lake, a woman watches glowing sky lanterns drift silently into the heavens, each carrying an ethereal silhouette toward distant shores. Her fingers clutch an open pocket watch inscribed "XV - NOT YET" upon a stone pavilion—waiting patiently for the distant signals to return before she can take the next step.*
 >
 > **The Engineering Reality**  
-> Long-running computations, file I/O, and network requests must never freeze the UI thread. The floating lanterns represent asynchronous background tasks (spawned onto worker threads or tokio runtimes), while the woman with her watch is the main event loop, staying completely responsive while waiting for worker channels to yield results back to the GUI.
+> Slow work — copying files, reading a big log, calling a server — must never freeze the window. The floating lanterns are that work, drifting off on worker threads; the woman with her watch is the UI thread, free to answer the user while she waits for each lantern's message to come back. This chapter covers the one handle workers use to send those messages (`UiProxy`), what it promises, and the patterns that keep progress bars honest and saves safe.
 
 A desktop application that freezes is a desktop application users distrust. The rule
 is absolute: **never block the UI thread.** The library makes that rule livable with
@@ -62,7 +62,7 @@ use native_gui::prelude::*;
 let label = ui.create(WidgetKind::Label, Some("idle"))?;
 let proxy = ui.task_proxy();                       // Send handle for workers
 
-let token = proxy.start_task();                    // TaskId(1), app-visible
+let token = proxy.start_task();                    // TaskToken for TaskId(1)
 let worker_proxy = proxy.clone();
 std::thread::spawn(move || {
     // ... the slow work ...
@@ -96,8 +96,12 @@ Five guarantees are documented and tested; each one is a decision you can rely o
 4. **Removed widgets are rejected, not panicked.** A command targeting a removed
    widget is counted in the drain report's `rejected` field; it never panics.
 5. **Widget commands are exactly `set_*`.** `SetText`, `SetValue`, `SetChecked`,
-   `SetEnabled`, `SetVisible` mutate a widget through the same code path as the
-   direct call — same guards, same backend forwarding.
+   `SetEnabled`, `SetVisible`, plus the collection replacements `SetDataListItems`
+   and `SetDataGridRows`, mutate a widget through the same code path as the direct
+   call — same guards, same backend forwarding. A command that cannot apply (its
+   widget was removed, or the widget refused) also comes back to the UI thread as a
+   `TaskEvent::Aborted { widget_id, command, reason }`, one per command, so a worker
+   whose final result was lost does not fail silently.
 
 The first design lesson follows directly from guarantees 2 and 3: **treat posting
 as fallible.** Every posting method returns `Result<(), TaskSendError>`, and the
@@ -111,7 +115,7 @@ Progress and completion travel separately from mutation commands, because the UI
 thread should be able to *react* to worker state, not just receive its effects:
 
 ```rust
-let token = proxy.start_task();          // returns TaskId
+let token = proxy.start_task();          // returns a TaskToken (id + cancel flag)
 proxy.progress(&token, 42.0)?;           // → UiEvent::Task(TaskEvent::Progress { .. })
 proxy.finish(&token)?;                   // → UiEvent::Task(TaskEvent::Finished { .. })
 proxy.fail(&token, "disk full")?;        // → UiEvent::Task(TaskEvent::Failed { .. })
@@ -128,7 +132,8 @@ UiEvent::Task(TaskEvent::Failed { task, message })    => { /* show status */ }
 Design notes from the source that shape how you use it:
 
 - **`TaskId`s are allocated by the proxy** (unique per proxy, starting at 1) and are
-  stable for the operation's lifetime. Storing the id with task state is the supported
+  stable for the operation's lifetime. `start_task` wraps the id in a `TaskToken`;
+  `token.id()` reads it, and storing the id with task state is the supported
   pattern.
 - **`Finished` means "the worker says it is done"** — completed or cancelled is an
   application distinction ("the app decides which," says the docs). Your core
@@ -140,13 +145,15 @@ Design notes from the source that shape how you use it:
 ## The wake hook
 
 A blocking `wait_event` parks the thread inside the platform's event system
-(`GetMessageW` on Win32, main-context iteration on GTK). If a worker posts a command
+(`GetMessageW` on Win32, main-context iteration on GTK, the main run loop on
+Cocoa). If a worker posts a command
 while the UI thread sleeps, something must interrupt it. That something is the
 **wake hook**:
 
 - `Backend::wake_handle()` returns an optional `Arc<dyn Fn() + Send + Sync>` — a
   thread-safe nudge into the backend's loop (Win32 posts `WM_TASK_WAKE` via
-  `PostThreadMessageW`; GTK wakes the main context; Mock uses a condvar, `B-149`).
+  `PostThreadMessageW`; GTK wakes the main context; Cocoa sets a flag and calls
+  `CFRunLoopWakeUp` on the main run loop; Mock uses a condvar, `B-149`).
 - `Ui::task_proxy` embeds the hook into every `UiProxy`, so a post promptly
   interrupts a blocked `wait_event`.
 - The wake travels as an internal `UiEvent::TasksPending` marker that `Ui` **consumes
@@ -180,9 +187,11 @@ architectural distinction between two categories of background messages:
 2. **Lossless lifecycle (task completion, failure tokens, transactional commits):**
    `TaskEvent::Finished`, `TaskEvent::Failed`, and transactional data results **must
    never be dropped**. If a worker drops `Finished` on `TaskSendError::Full`, the UI
-   thread will permanently remain in a busy/disabled state. For lifecycle commands,
-   workers must implement a retry loop with exponential backoff or thread yield
-   (`std::thread::yield_now()`) until the UI thread drains the queue.
+   thread will stay in its busy state forever. The proxy has a built-in path for
+   these: `finish_lossless(&token, timeout)`, `fail_lossless(&token, message,
+   timeout)`, and the general `send_lossless(command, timeout)` keep retrying until
+   the queue has room or the timeout runs out. Only then do they return `Full`, and
+   at that point you know for certain the command was not queued.
 
 ### Cancellation by proxy lifetime, plus a flag
 
@@ -190,12 +199,13 @@ The library gives you two cooperative cancellation tools and no preemption:
 
 - **Lifetime.** Dropping `Ui` closes the channel; the next post returns `Closed`, and
   a well-written worker checks and stops. This covers shutdown.
-- **Flags.** For user-initiated cancel, share an `Arc<AtomicBool>` (or a `Signal`
-  read on the UI thread into a plain bool) and have the worker poll it between work
-  units. The search flow in the file manager uses exactly this shape: the walk
-  checks a cancel flag and reports partial results.
+- **Flags.** For user-initiated cancel, keep a clone of the `TaskToken` on the UI
+  thread and call `token.cancel()`; the worker checks `token.is_cancelled()`
+  between work units. (A shared `Arc<AtomicBool>` is the same idea by hand.) The
+  search flow in the file manager uses exactly this shape: the walk checks a cancel
+  flag and reports partial results.
 
-There is deliberately no task-abort API. Killing a thread mid-write is how data
+There is deliberately no API that kills a running task. Killing a thread mid-write is how data
 corruption happens; asking a worker to stop between units is how robust applications
 are written.
 
@@ -265,7 +275,7 @@ a platform watcher behind the same `WatcherSource` trait when you want immediacy
 
 ## Bounded log-viewer foundation
 
-The B-712 foundation in `examples/common/log_viewer/` tests bounded entry
+The B-712 foundation in `apps/native-gui-examples/examples/common/log_viewer/` tests bounded entry
 storage and worker queues, explicit drop counts, partial UTF-8 lines,
 generation rejection, pause/resume and cancellation with real temporary
 files. The `gui_log_viewer` shell opens and tails a selected file, filters by
@@ -307,11 +317,12 @@ the design:
 - Workers post; the UI thread applies. `UiProxy` is the only cross-thread handle,
   and it is `Send`, bounded (256), FIFO, and closes with the `Ui`.
 - Posting is fallible by design (`Full`, `Closed`); handle the errors.
-- `TaskId` + `TaskEvent` (`Progress`/`Finished`/`Failed`) let the UI react to worker
-  state; `Finished` means "worker done," and duplicates are delivered as-is.
+- `TaskToken` + `TaskEvent` (`Progress`/`Finished`/`Failed`/`Aborted`) let the UI
+  react to worker state; `Finished` means "worker done," and duplicates are
+  delivered as-is. Send completion with `finish_lossless`/`fail_lossless`.
 - The wake hook (per-lane, optional) makes a blocked `wait_event` respond promptly;
   `TasksPending` is consumed internally.
-- Patterns: coarse progress, cancellation via lifetime + flags, debounced
+- Patterns: coarse progress, cancellation via lifetime + `TaskToken::cancel`, debounced
   background saves, external processes behind a spawn trait, values (not formatted
   strings) across the seam.
 - The Job Runner example edits in-memory command definitions and runs user-configured
@@ -325,7 +336,8 @@ the design:
    drain with `dispatch_events` and assert exact order and final widget state. Then
    drop the `Ui` first and assert the worker's next post observes `Closed`.
 2. Deliberately overflow the queue (post 300 commands without draining) and observe
-   `TaskSendError::Full`. Design your retry-or-drop policy in three lines.
+   `TaskSendError::Full`. Then send the final `Finished` with `finish_lossless` while
+   the UI thread drains, and confirm it arrives.
 3. Convert a blocking operation in one of your examples into the debounce pattern:
    idle timer → serialize → background write → status on failure. Keep widget
    access entirely on the UI thread.
@@ -334,10 +346,10 @@ the design:
    verify both interactions on Mock.
 
 *Sources:* `crates/native-gui-core/src/async_ui.rs`, `crates/native-gui-core/src/ui.rs` (`task_proxy`, `drain_task_commands`),
-`crates/native-gui-mock/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs` (wake hooks), `examples/gui_background_tasks.rs`,
-`examples/mock_background_tasks.rs`, `examples/gui_process_monitor.rs`,
-`examples/mock_process_monitor.rs`, `examples/gui_job_runner.rs`,
-`examples/mock_job_runner.rs`, `examples/common/job_runner.rs`,
-`examples/common/showcase_data_apps.rs`.
+`crates/native-gui-mock/src/lib.rs`, `crates/native-gui-win32/src/lib.rs`, `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-cocoa/src/lib.rs` (wake hooks), `apps/native-gui-examples/examples/gui_background_tasks.rs`,
+`apps/native-gui-examples/examples/mock_background_tasks.rs`, `apps/native-gui-examples/examples/gui_process_monitor.rs`,
+`apps/native-gui-examples/examples/mock_process_monitor.rs`, `apps/native-gui-examples/examples/gui_job_runner.rs`,
+`apps/native-gui-examples/examples/mock_job_runner.rs`, `apps/native-gui-examples/examples/common/job_runner.rs`,
+`apps/native-gui-examples/examples/common/showcase_data_apps.rs`.
 
 **Next:** [Chapter 16 — Persistence and Settings](ch-16-persistence-settings.md) →

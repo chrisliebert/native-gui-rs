@@ -81,7 +81,7 @@ flowchart TD
 
 Mechanics that matter:
 
-- **Workers run in a background pool** (`ThumbnailPool` in `common/photo_gallery/thumbs.rs`)
+- **Workers run in a background pool** (`ThumbnailPool` in `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs`)
   pulling jobs from a FIFO channel. Decoded thumbnails are cached to disk and results
   signal the UI thread via `proxy.progress`, which updates tile widgets with
   `ui.set_image_source(tile, &thumb_path)`.
@@ -119,6 +119,13 @@ the new position into a width ratio and refits the grid. Rows keep a minimum hei
 to fill each row, so narrowing the gallery changes the column count without
 leaving oversized gaps between thumbnail rows. The inspector has a minimum width
 of 190 pixels and expands as the divider moves.
+
+> **Honesty.** The fit is not right in every case yet. A November 2026 exercise on
+> GTK4 opened a nine-photo folder whose status line read "9 photos · 9 shown" while
+> only seven tiles were drawn, the last one stretched and cropped; a corrupt PNG and
+> an empty JPEG in the same folder got no tile and no error message. Backlog row
+> `B-1473` tracks both problems. Until it closes, treat the status count, not the
+> tile grid, as the source of truth, and test your own gallery with broken files.
 
 **Layout should lag the model, not block on it.** When a folder opens, the model
 knows the item count immediately (names + metadata), while thumbnails arrive later.
@@ -192,15 +199,15 @@ would hide behind fast hardware.
 
 1. Run `cargo run --example mock_photo_gallery` and inspect the 16 headless scenarios
    exercising folder scanning, filtering, and selection.
-2. Trace the generation token in `common/photo_gallery/thumbs.rs` and observe how
+2. Trace the generation token in `apps/native-gui-examples/examples/common/photo_gallery/thumbs.rs` and observe how
    cancelled or out-of-date thumbnail decodes are discarded before reaching the UI thread.
 3. Run `cargo test -p native-gui-examples --test showcase_utility_tours
    photo_gallery_layout_keeps_sidebar_and_rating_rows_separate` and inspect the
    parent-local geometry assertions. Then take the placeholder-upgrade pattern to
    a list you own: does it show structure before content?
 
-*Sources:* `docs/prds/prd-photo-gallery.md`, `examples/gui_photo_gallery.rs`,
-`examples/mock_photo_gallery.rs`, `Cargo.toml` (codec policy comment),
+*Sources:* `docs/prds/prd-photo-gallery.md`, `apps/native-gui-examples/examples/gui_photo_gallery.rs`,
+`apps/native-gui-examples/examples/mock_photo_gallery.rs`, `Cargo.toml` (codec policy comment),
 `docs/screenshot-gallery.md` (gallery captures).
 
 **Next:** [Chapter 32 — Case Study: The WYSIWYG Builder](ch-32-wysiwyg-builder.md) →

@@ -536,7 +536,7 @@ glossary terms. Re-run after large structural edits; `--check` for CI drift.
 - **Where the alternatives win** — Ch. 1
 - **Why a trait, and why this long** — Ch. 17
 - **Why there is no async runtime** — Ch. 15
-- **Widget-family projection: $\pi_F(W)$** — Ch. 4
+- **Widget families (`widgets-*` features)** — Ch. 4
 - **Win32** — Glossary
 - **Win32 Canvas Paint Evidence (DRAW-001c)** — Ch. 24
 - **Window allocation and flow layout** — Ch. 20

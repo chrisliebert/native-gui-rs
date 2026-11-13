@@ -511,7 +511,7 @@ You now hold the contract as a checklist, not a slogan:
 2. Trace `set_selected_indices` from `Ui` through the Win32, GTK, and Cocoa implementations
    in one of the backend crates (`crates/native-gui-mock`, `crates/native-gui-win32`, `crates/native-gui-gtk`, `crates/native-gui-cocoa`). Identify the kind guard, the state update, and the native call
    in each.
-3. Sketch (on paper) the arms a `create_widget` match needs for the 33 `WidgetKind`
+3. Sketch (on paper) the arms a `create_widget` match needs for the 34 `WidgetKind`
    variants on a toolkit of your choice. Then compare against the GTK mapping table
    in the `add-widget` skill and count what you forgot.
 

@@ -24,7 +24,7 @@ sessions. These rules are binding for every chapter and every maintenance update
 
 | Concept | Term | Notes |
 |---|---|---|
-| The whole library | **Native GUI** (crate `Native GUI`) | Native Rust GUI; never "NGRS" in prose |
+| The whole library | **Native GUI** (crate `native-gui`) | Native Rust GUI; never "NGRS" in prose |
 | The shared widget/event model | **the shared model** | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/ui.rs` |
 | The `Backend` trait boundary | **the seam** | First mention: "the seam (the `Backend` trait)" |
 | A platform implementation | **backend** or **lane** | "the Win32 lane" is idiomatic in this repo's docs |

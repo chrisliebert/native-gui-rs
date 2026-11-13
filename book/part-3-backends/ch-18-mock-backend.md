@@ -169,8 +169,11 @@ Inline `#[cfg(test)]` modules in `crates/native-gui-core/src/widgets.rs` and `cr
 
 <!-- sample: standalone crate=native-gui -->
 ```rust
-#[test]
-fn set_tree_items_populates_tree_view_and_rejects_others() {
+use native_gui::backend::mock::MockBackend;
+use native_gui::{GuiError, TreeItem, Ui, WidgetKind};
+
+// Written as a program here; in the repository it is a #[test] function.
+fn main() {
     let mut ui = Ui::new(MockBackend::default());
     let tree = ui.create(WidgetKind::TreeView, None).unwrap();
     let label = ui.create(WidgetKind::Label, Some("x")).unwrap();
@@ -341,6 +344,6 @@ the same binaries serve as executable documentation of what each application doe
 *Sources:* `crates/native-gui-mock/src/lib.rs`, `crates/native-gui-core/src/windowing.rs`,
 `crates/native-gui-core/src/drag.rs`, `crates/native-gui-core/src/timer.rs`,
 `crates/native-gui/tests/functional_flow.rs`, `docs/quality/test-plan.md`,
-`examples/mock_demo.rs`, `examples/mock_widget_*.rs`, `examples/mock_*.rs`.
+`apps/native-gui-examples/examples/mock_demo.rs`, `apps/native-gui-examples/examples/mock_widget_*.rs`, `apps/native-gui-examples/examples/mock_*.rs`.
 
 **Next:** [Chapter 19 — Win32: Real Controls on Windows](ch-19-win32-backend.md) →

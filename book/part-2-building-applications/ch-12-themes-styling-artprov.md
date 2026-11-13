@@ -6,7 +6,7 @@
 > *Pressed between the pages of an open volume on a study desk, purple petals preserve the memory of an unspoken pact. A carved runestone illustration declares "THE ACCORD IS BROKEN", flanked by dark feathers and an ornate skeleton key. Handwritten margin notes whisper of testimony and memory, signaling that the old aesthetic order has yielded to new forms.*
 >
 > **The Engineering Reality** 
-> Desktop themes cannot be treated as arbitrary CSS overlays; they represent a covenant between the application and the host operating system. Chapter 12 details Native GUI's styling engine: respecting OS light/dark modes, high-contrast accessibility themes, platform-native color palettes, and stock iconography providers (`ArtProvider`) that harmonize with the user's desktop environment.
+> A desktop theme is an agreement between your app and the user's operating system, not a coat of paint you are free to slap on. This chapter covers how far that agreement lets you go: a small set of colour, spacing, and type tokens; light, dark, and high-contrast modes and how to follow the system's choice; stock icons that match the desktop; and the localization helpers that let the same window speak German, Polish, or Arabic.
 
 You will over-style a native app once — paint every panel, fight the OS accent, and
 watch high-contrast mode ignore you. Style too little and the window looks unfinished
@@ -17,8 +17,8 @@ enrichment: when a lane returns `UnsupportedCapability`, your structure must sti
 
 You will leave able to build light and brand themes, follow or ignore system
 `ThemeChanged` events, render DPI-aware `IconRole` art in both themes, and know what
-localization / BiDi / shaping the library owns versus what DirectWrite, Pango, and
-Core Text still do for you.
+localization / BiDi / shaping the library owns versus what the platform's text
+engines (Uniscribe on Windows, Pango on Linux, Core Text on macOS) still do for you.
 
 <!-- ANECDOTE: Chris, add a real story about a theme or icon that looked right on one OS and wrong under high-contrast or dark mode -->
 
@@ -87,7 +87,7 @@ three-line diff.
 
 ## Applying themes
 
-Four calls form the theming surface:
+Five calls form the theming surface:
 
 ```rust
 ui.set_theme(theme)?;                       // resolve and apply a full theme
@@ -112,7 +112,7 @@ the platform's own styling when a lane declines.
 > - **Cocoa:** Sets `NSAppearance` (`NSAppearanceNameAqua` / `NSAppearanceNameDarkAqua`) on `NSApp` and top-level `NSWindow`s and updates view backgrounds.
 > - **Mock:** Records active theme and override tokens in memory for headless assertions.
 >
-> All four desktop backends report `ThemeCapabilities::all`. Third-party or custom backends that decline theme support return typed refusals (`UnsupportedCapability("theme")`) without mutating the caller's model.
+> Win32, GTK4, Cocoa, and Mock report `ThemeCapabilities::all`. Third-party or custom backends that decline theme support return typed refusals (`UnsupportedCapability("theme")`) without mutating the caller's model.
 
 ### Following the system
 
@@ -167,7 +167,7 @@ owns, and verify visually per lane (Chapter 25 is that process).
 
 The repository uses one gear-window mark across its logo assets and Example
 Browser. `docs/screenshots/brand/mark.svg` is the canonical artwork; the
-Example Browser's `examples/assets/native_gui_mark.png` is its 96px raster version.
+Example Browser's `apps/native-gui-examples/examples/assets/native_gui_mark.png` is its 96px raster version.
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
@@ -269,7 +269,7 @@ ui.set_icon(open_btn, Some(IconRole::Open)).expect("open icon");
 ui.set_icon(save_btn, Some(IconRole::Save)).expect("save icon");
 ```
 
-The CSV workbench (`examples/common/csv_editor/shell.rs`) is the app-scale
+The CSV workbench (`apps/native-gui-examples/examples/common/csv_editor/shell.rs`) is the app-scale
 reference for this path: one `button_icons` table binds a role to all fourteen
 art-capable commands in its toolbar rows — `Open` for the file chooser, `Save` for
 the filtered export, `NavigateBack`/`NavigateForward` for paging, `Search` for the
@@ -352,7 +352,7 @@ The table below documents the exact mathematical classification applied by `plur
 | Language Family | Locales | Categories Used | Classification Logic |
 |---|---|---|---|
 | **Germanic & Romance** | `en`, `de`, `nl`, `es`, `it`, `pt`, `sv` | `One`, `Other` | count = 1 selects `One`; otherwise `Other`. |
-| **French & Brazilian** | `fr` | `One`, `Other` | count <= 1 selects `One` (0 and 1 are singular); otherwise `Other`. |
+| **French** | `fr` | `One`, `Other` | count <= 1 selects `One` (0 and 1 are singular); otherwise `Other`. |
 | **West Slavic (Polish)** | `pl` | `One`, `Few`, `Many` | count = 1 selects `One`;<br>last digit 2–4 and last two digits not 12–14 selects `Few`;<br>otherwise `Many` (21, 101 are `Many`). |
 | **East Slavic** | `ru`, `uk` | `One`, `Few`, `Many` | last digit 1 and last two digits not 11 selects `One` (21, 101 are `One`);<br>last digit 2–4 and last two digits not 12–14 selects `Few`;<br>otherwise `Many` (0, 5–20, 25–30 are `Many`). |
 | **Semitic (Arabic)** | `ar` | `Zero`, `One`, `Two`, `Few`, `Many`, `Other` | count = 0 selects `Zero`;<br>count = 1 selects `One`;<br>count = 2 selects `Two`;<br>last two digits 3–10 selects `Few`;<br>last two digits 11–99 selects `Many`;<br>otherwise `Other` (100, 101, 102, 200, …). |
@@ -361,21 +361,23 @@ The table below documents the exact mathematical classification applied by `plur
 
 #### Ordinal plural selection rules
 
-Ordinal numbers (*1st*, *2nd*, *3rd*, *4th*) follow completely different grammatical rules than
-cardinal counts. For example, in English, 1, 21, and 31 take the suffix *-st* (`One`), while
-2, 22, and 32 take *-nd* (`Two`), 3, 23, and 33 take *-rd* (`Few`), and all other numbers take
-*-th* (`Other`).
+Ordinal numbers (*1st*, *2nd*, *3rd*, *4th*) follow different rules than cardinal
+counts. Full English grammar gives 1, 21, and 31 the suffix *-st*, 2, 22, and 32 *-nd*,
+3, 23, and 33 *-rd*, and everything else *-th* — but, as the table shows, the library's
+"lite" rule for English only covers the first three.
 
 The `ordinal_category(locale, count)` function resolves ordinal forms:
 
 | Language | Categories Used | Ordinal Classification Logic |
 |---|---|---|
-| `en` | `One`, `Two`, `Few`, `Other` | last digit 1 and last two digits not 11 selects `One` (*1st*, *21st*);<br>last digit 2 and last two digits not 12 selects `Two` (*2nd*, *22nd*);<br>last digit 3 and last two digits not 13 selects `Few` (*3rd*, *23rd*);<br>otherwise `Other` (*4th*, *11th*, *12th*). |
+| `en` | `One`, `Two`, `Few`, `Other` | exactly 1 selects `One` (*1st*); exactly 2 selects `Two` (*2nd*); exactly 3 selects `Few` (*3rd*); everything else selects `Other`, **including 21, 22, and 23**. If you show ordinals above 20, add the last-digit rule yourself. |
 | `fr` | `One`, `Other` | count = 1 selects `One` (*1er*); otherwise `Other` (*2e*, *3e*). |
 | `ar` | `One`, `Two`, `Few`, `Many`, `Other` | Ordinals never select `Zero` (there is no "0th" in Arabic grammar). count = 1 selects `One`; count = 2 selects `Two`; last two digits 3–10 selects `Few`; last two digits 11–99 selects `Many`; otherwise `Other`. |
 
 When creating catalog entries for plurals, you provide a slice of `(PluralCategory, &str)` pairs.
-If a specific category is omitted in the catalog, lookup degrades safely to `PluralCategory::Other`:
+If a specific category is omitted in the catalog, lookup degrades safely to `PluralCategory::Other`.
+A form the locale's rule never selects is simply never used — English, for example, never
+selects `Zero`, so the first line below only matters for a locale such as Arabic:
 
 ```rust
 catalog.insert_plural(
@@ -424,7 +426,8 @@ reordering the path into `notes.txt/user/home/`.
 
 To solve this, `crates/native-gui-core/src/i18n.rs` provides `isolate_text(locale: &Locale, text: &str) -> String`. It wraps
 the text span in Unicode directional isolates:
-- **First Strong Isolate (FSI, `U+2067`)** or **Left-to-Right Isolate (LRI, `U+2066`)** at the start.
+- **Right-to-Left Isolate (RLI, `U+2067`)** when the locale is right-to-left, otherwise
+  **Left-to-Right Isolate (LRI, `U+2066`)**, at the start.
 - **Pop Directional Isolate (PDI, `U+2069`)** at the end.
 
 <!-- sample: standalone crate=native-gui -->
@@ -439,8 +442,9 @@ let isolated_name = isolate_text(&ar, filename);
 let status = format!("تم حفظ الملف {isolated_name} بنجاح");
 ```
 
-Directional isolates treat the enclosed string as an autonomous paragraph for the purpose of
-bidi reordering, completely preventing spillover into surrounding sentences.
+An isolate makes the enclosed text behave like a sealed box during bidi reordering:
+its characters are arranged on their own and cannot leak into, or pull in, the words
+around it.
 
 #### Container layout and flexbox mirroring
 
@@ -450,11 +454,14 @@ In a complete RTL user interface, container geometry mirrors:
 - Hierarchy tree indents start from the right margin.
 
 The library maintains a clear separation between **application layout** and **toolkit controls**:
-- The owned flexbox layout engine computes logical geometry. For RTL layouts, containers should set
-  `flex_direction: RowReverse` or mirror explicit start/end margin tokens.
-- Native controls (`Button`, `TextInput`, `TreeView`) query the active OS locale or window style:
-  Win32 sets the extended window style `WS_EX_LAYOUTRTL`, GTK4 sets `gtk_widget_set_direction(GTK_TEXT_DIR_RTL)`,
-  and AppKit sets `NSUserInterfaceLayoutDirectionRightToLeft`.
+- The owned flexbox layout engine computes logical geometry and does not flip itself.
+  For RTL layouts, your containers set `FlexDirection::RowReverse` (or mirror explicit
+  start/end margins) when `is_rtl_locale` says so.
+- Native window mirroring is not wired up at the tracked version: the backends do not
+  set Win32's `WS_EX_LAYOUTRTL`, GTK's widget text direction, or AppKit's
+  user-interface layout direction for you. Text *inside* a control is still shaped
+  right-to-left by the platform; it is the arrangement of controls that you mirror
+  yourself.
 
 ### The text shaping boundary: library vs. host platform
 
@@ -466,16 +473,16 @@ the host operating system take responsibility?
 flowchart TD
     subgraph CORE ["Application & Native GUI Core"]
         C1["UTF-8 String Memory Buffers"]
-        C2["Unicode Normalization (NFC)"]
-        C3["Directional Isolates (FSI / LRI / PDI via isolate_text)"]
-        C4["CLDR-Lite Plural Category Resolution (trn)"]
+        C2["Catalog Lookup (tr / trn)"]
+        C3["Directional Isolates (RLI / LRI / PDI via isolate_text)"]
+        C4["CLDR-Lite Plural Category Resolution"]
         C5["Locale Tag Parsing & Fallback Chains"]
         C1 --- C2 --- C3 --- C4 --- C5
     end
 
     subgraph OS ["Host OS Typography Substrates"]
         subgraph ENGINES ["Platform Text Engines"]
-            W["Windows Win32<br/><b>DirectWrite / Uniscribe</b>"]
+            W["Windows Win32<br/><b>GDI / Uniscribe</b>"]
             L["Linux GTK4<br/><b>Pango + HarfBuzz</b>"]
             M["macOS AppKit<br/><b>CoreText</b>"]
         end
@@ -498,23 +505,24 @@ Cross-platform UI toolkits written in Rust often bundle libraries like `harfbuzz
 `cosmic-text`, or `icu4x`. While bundling ensures identical software rasterization across
 platforms, it introduces severe liabilities for a native-controls architecture:
 
-1. **Binary footprint bloat**: A static build of HarfBuzz and ICU4X data tables adds 15 to 30 MB
-   to the compiled executable. By contrast, an entire `Native GUI` application compiles to under 1 MB.
+1. **Binary size**: shaping engines and Unicode data tables add megabytes to every
+   executable. By contrast, the repository's single-window Windows example builds to
+   about 0.66 MiB in release mode (`docs/benchmarks/benchmark-results.md`).
 2. **Memory duplication**: The host operating system already retains multi-megabyte glyph caches
    and OpenType layout tables in memory. A bundled engine duplicates these tables in user-space
    RAM, bloating resident set size (RSS).
 3. **Visual incoherence**: Bundled software rasterizers use FreeType or custom shaders that
    differ noticeably in subpixel antialiasing and hinting from the platform's native text
-   (DirectWrite ClearType on Windows, Quartz font smoothing on macOS). Native buttons drawn with
+   (ClearType on Windows, Quartz font smoothing on macOS). Native buttons drawn with
    alien-rasterized text destroy the native look and feel.
 
-Therefore, the architectural contract is formal and unambiguous:
+So the split is simple:
 **`Native GUI` is responsible for text semantics, catalog lookup, and directional isolation;
-the host operating system is exclusively responsible for glyph shaping, ligatures, and font fallback.**
+the host operating system is responsible for glyph shaping, ligatures, and font fallback.**
 
-- On **Windows**, text pushed to native controls (`SetWindowTextW`, `DrawTextW`, or DirectWrite
-  in `Canvas`) is processed by DirectWrite and Uniscribe. Cursive Arabic letters join correctly,
-  Devenagari conjuncts form proper ligatures, and ClearType renders crisp glyph edges.
+- On **Windows**, text pushed to native controls (`SetWindowTextW`, `DrawTextW`) is laid out by
+  GDI with Uniscribe doing the complex-script work. Cursive Arabic letters join, Devanagari
+  conjuncts form, and ClearType smooths the glyph edges.
 - On **Linux**, GTK4 routes label and text rendering through **Pango**, which invokes **HarfBuzz**
   for OpenType layout and FreeType/Cairo for rasterization.
 - On **macOS**, AppKit controls route text through **CoreText**, which handles dynamic script
@@ -528,11 +536,12 @@ the system must locate an installed font that contains the required glyphs.
 
 If font fallback fails, the user sees unrenderable "tofu" boxes (empty squares or question marks).
 
-Because `Native GUI` relies on native controls and OS typography substrates, your application
-automatically inherits the host operating system's **system composite font cascade**:
+Because `Native GUI` relies on native controls and OS typography, your application
+inherits the host operating system's **font fallback cascade**. The lists below are
+typical defaults, not guarantees — the installed fonts and OS version decide:
 
 #### Windows fallback cascade
-1. Primary font (e.g. `Segoe UI` or the font set via `ThemeOverride::FontSize`).
+1. Primary font (e.g. `Segoe UI`, at the size `ThemeOverride::FontSize` sets).
 2. `Segoe UI Symbol` (mathematical operators, technical symbols).
 3. Script-specific system fallbacks:
    - Japanese: `Meiryo` / `Yu Gothic`
@@ -567,23 +576,32 @@ Apple's CoreText maintains internal font cascade lists linked to `.AppleSystemUI
 #### Safe font configuration for developers
 
 When configuring custom typography through `FontDescriptor` (or using `FontDialog`),
-always specify the preferred typeface family name without attempting to force universal coverage:
+`family` holds **one** family name, not a CSS-style list. Pick a family that exists on
+the platform you are running on, and let the cascade above cover missing glyphs:
 
 <!-- sample: standalone crate=native-gui -->
 ```rust
 use native_gui::pickers::{FontDescriptor, FontWeight};
 
-// Portable, robust font descriptor:
+// One family per descriptor; choose it per platform if you need to.
+let family = if cfg!(target_os = "windows") {
+    "Segoe UI"
+} else if cfg!(target_os = "macos") {
+    "Helvetica Neue"
+} else {
+    "Cantarell"
+};
 let font = FontDescriptor {
-    family: "Segoe UI, Cantarell, -apple-system, sans-serif".to_owned(),
+    family: family.to_owned(),
     size_pt: 11.0,
     weight: FontWeight::Regular,
     italic: false,
 };
 ```
 
-By specifying clean generic fallbacks, the host platform's typography engine smoothly bridges
-unsupported characters through the system font cascade, ensuring zero tofu glyphs in production.
+The platform's fallback then fills in characters your chosen font lacks. That works
+well for scripts with an installed system font; it cannot conjure a glyph no
+installed font has, so test with real text in every script you ship.
 
 ### Complete worked example: building an internationalized status dialog
 
@@ -658,7 +676,8 @@ fn main() {
 
 > **Honesty.** The portable model (`Locale`, `MessageCatalog`, `Localizer`, `plural_category`,
 > `ordinal_category`, `format_number`, `isolate_text`) is fully implemented in `crates/native-gui-core/src/i18n.rs`
-> and verified by headless functional tests today. Platform *resource bundle* integration
+> and verified by headless functional tests today. The rules are deliberately "lite":
+> they cover the locales in the tables above, not all of CLDR. Platform *resource bundle* integration
 > (such as parsing binary `.mo` files or Windows `.rc` string tables) is deliberately not part of
 > the core library; applications parse or link their own resources and populate `MessageCatalog`
 > directly.
@@ -702,7 +721,7 @@ You now have a token system that respects the OS without surrendering your brand
 
 *Sources:* narrative backlog refs: `B-097`;
  `crates/native-gui-core/src/theme.rs`, `crates/native-gui-core/src/artprov.rs`, `crates/native-gui-core/src/i18n.rs`, `crates/native-gui-core/src/ui.rs` (theme/art
-APIs), `examples/gui_widget_theme.rs`, `examples/gui_artprov.rs`,
-`examples/mock_artprov.rs`, `examples/common/csv_editor/shell.rs` (button art), `examples/mock_i18n.rs`, `docs/business/brand-guidelines.md`.
+APIs), `apps/native-gui-examples/examples/gui_widget_theme.rs`, `apps/native-gui-examples/examples/gui_artprov.rs`,
+`apps/native-gui-examples/examples/mock_artprov.rs`, `apps/native-gui-examples/examples/common/csv_editor/shell.rs` (button art), `apps/native-gui-examples/examples/mock_i18n.rs`, `docs/business/brand-guidelines.md`.
 
 **Next:** [Chapter 13 — Data Widgets: Lists, Trees, and Grids](ch-13-data-widgets.md) →

@@ -5,7 +5,7 @@ canonical definition in code or docs, the source is named. HTML anchors below ma
 links from Chapter 1 and the index.
 
 **[App core](#app-core)** — The backend-agnostic module holding an application's state and rules
-(`examples/common/<app>_core.rs`), with no `Native GUI` dependency. See the core +
+(`apps/native-gui-examples/examples/common/<app>_core.rs`), with no `native-gui` dependency. See the core +
 shell + twin pattern (Chapter 6).
 
 <a id="app-core"></a>

@@ -6,11 +6,12 @@
 > *In the quiet seclusion of a dusty attic lit by a solitary candle and a rainy skylight, a young woman unties a black ribbon to read forgotten correspondence. Beside her sits a spiral notebook cataloging every revelation, surrounded by vintage portrait photographs and a pinned map. On the roof beams above, a silent black cat keeps vigil over the unburied words.*
 >
 > **The Engineering Reality**  
-> A real-world desktop text editor—like the classic Notepad—is at its core a custodian of human words. Chapter 6 walks through building a complete, production-ready Notepad application in Native GUI: managing a multiline `TextArea`, wiring file opening and saving dialogs, tracking dirty document state, handling keyboard shortcuts (`Ctrl+S`, `Ctrl+O`), and updating the window title with uncompromising native responsiveness.
+> The letters in the attic outlasted the people who wrote them because someone kept them safe. A text editor's first job is the same: never lose the user's words. This chapter takes apart the repository's notepad example, `gui_text_editor`. You will see where the rules live (a plain Rust `Document` with its own tests), how the window, menus, and toolbar are wired, how unsaved changes are tracked and guarded, and how a headless twin checks the whole thing without opening a window.
 
 Counter apps teach syntax; real apps teach architecture. This chapter dissects the
 repository's notepad example — a complete text editor with file open/save, dirty
-tracking, undo/redo, find & replace, recent files, menus, and a headless test twin —
+tracking, undo/redo, find & replace, go to line, recent files, reload when the file
+changes on disk, menus, and a headless test twin —
 because it establishes the pattern that every application in this repository
 converges on: **a backend-agnostic core, wrapped by a thin native shell, verified by
 a headless walkthrough.** You will use this pattern for the rest of your career with
@@ -50,8 +51,8 @@ examples/mock_<app>.rs            headless walkthrough: exercises the core
 ```mermaid
 flowchart TD
     subgraph APP_CORE["Shared Application Core (examples/common/text_editor_core.rs)"]
-        DOC["NotepadDocument\nText buffer, dirty flag, undo/redo stack"]
-        ACTIONS["Pure Document Actions\nopen(), save(), type_char(), find_replace()"]
+        DOC["Document\nText, saved baseline, undo history"]
+        ACTIONS["Pure Document Actions\nopen(), save(), set_text(), undo(), replace_all()"]
         DOC --- ACTIONS
     end
 
@@ -73,13 +74,13 @@ flowchart TD
 *Figure 6.2: The Core + Shell + Twin Architecture: decoupling pure document state from native shell presentation and headless verification walkthroughs.*
 
 The core file deliberately has **no `Native GUI` dependency**. Look at the header
-of `examples/common/text_editor_core.rs`:
+of `apps/native-gui-examples/examples/common/text_editor_core.rs`:
 
 <!-- sample: standalone crate=native-gui -->
 ```rust
-//! Backend-agnostic notepad document model (review item R-01, backlog
+//! Backend-agnostic textpad document model (defense review R-01, backlog
 //! B-039; polish pack APP-001, backlog B-274). Pure Rust — no
-//! `Native GUI` dependency — so the whole document workflow (open, save,
+//! `native-gui` dependency — so the whole document workflow (open, save,
 //! dirty tracking, undo/redo, find & replace, recent files) is unit-testable
 //! headlessly.
 ```
@@ -101,8 +102,10 @@ skeleton scaled to five-figure line counts.
 
 ## The core: `Document`
 
-The notepad core models exactly three pieces of state and the operations the editor
-needs. Here is the whole public surface, abridged only in its doc comments:
+The notepad core models a handful of pieces of state — where the file lives, what it
+says, what it said when last saved, its undo history, and a small fingerprint of the
+file on disk — plus the operations the editor needs. Here is the public surface,
+abridged only in its doc comments:
 
 ```rust
 pub struct Document {
@@ -111,6 +114,7 @@ pub struct Document {
     saved_text: String,      // content as of the last new/open/save
     history: Vec<String>,    // committed snapshots, oldest first
     cursor: usize,           // index of the current committed snapshot
+    disk_stamp: Option<(u64, Option<SystemTime>)>, // size + modified time on disk
 }
 
 impl Document {
@@ -118,6 +122,10 @@ impl Document {
     pub fn path(&self) -> Option<&Path>;
     pub fn text(&self) -> &str;
     pub fn is_dirty(&self) -> bool;             // derived, not stored
+    pub fn line_offset(&self, line: usize) -> Option<usize>; // for Go to line
+
+    pub fn take_disk_change(&mut self) -> bool; // did the file change on disk?
+    pub fn reload(&mut self, discard_dirty: bool) -> Result<bool, String>;
 
     pub fn set_text(&mut self, text: String);   // live text; history untouched
     pub fn commit_edit(&mut self);              // close the current edit group
@@ -155,7 +163,7 @@ impl RecentFiles {
 }
 ```
 
-Six design decisions in that surface are worth naming, because they recur in every
+Seven design decisions in that surface are worth naming, because they recur in every
 core you will write:
 
 **Fallible operations return `Result<_, String>`.** The core does not know about
@@ -204,19 +212,31 @@ list* rather than an error: a convenience list must never be able to stop the ap
 starting. Chapter 16 returns to that split between "data the user cannot lose" and
 "data that can always be rebuilt".
 
-Those tests exist, in the same file, and all are headless: eight lifecycle tests
+**Changes on disk never erase your work.** If another program rewrites the open
+file, `take_disk_change` notices (it compares the file's size and modified time once
+per polling interval), and `reload` decides what happens: a clean document simply
+reloads, while a dirty one reloads only if you pass `discard_dirty = true` — which
+the shell does only after the user says yes in a confirm dialog. A file that has
+vanished never wipes the text you are looking at.
+
+Those tests exist, in the same file, and all are headless: nine lifecycle tests
 (`new_document_is_empty_and_clean`, `set_text_marks_dirty_only_on_change`,
 `new_document_resets_state`, `save_without_target_returns_none`,
 `save_as_writes_and_clears_dirty`, `open_loads_and_clears_dirty`,
-`save_round_trips_through_current_path`, `open_missing_file_errors`), six history
+`save_round_trips_through_current_path`,
+`failed_save_preserves_the_existing_file_and_dirty_state`,
+`open_missing_file_errors`), six history
 tests (`typing_bursts_commit_as_one_undo_step`, `committed_edits_undo_and_redo_in_order`,
 `typing_after_undo_drops_the_redo_tail`,
 `undo_past_the_save_point_clears_and_redo_restores_dirty`,
 `open_and_new_restart_the_history`, `history_is_bounded_by_max_history`), six
 find/replace tests (wrap-around, case folding, non-overlapping counts, ordinals,
-replace-next, replace-all-as-one-step, non-ASCII offsets), and two recent-files tests
+replace-next, replace-all-as-one-step, non-ASCII offsets), two recent-files tests
 (dedupe/cap/removal, and the versioned round trip with the foreign-version and
-missing-file cases). Twenty-two tests, no GUI, run everywhere:
+missing-file cases), and two newer ones for Go to line
+(`go_to_line_uses_character_offsets`) and safe reloading
+(`reload_preserves_dirty_text_until_confirmed_and_missing_file_never_erases`).
+Twenty-five tests, no GUI, run everywhere:
 
 ```bash
 cargo test --example mock_text_editor -- text_editor_core
@@ -229,20 +249,23 @@ API — `Window`, `Container`, `TextArea`, and `Label` — and binds captured id
 goes. The tree reserves a horizontal row for the toolbar:
 
 ```rust
-let mut app = Window::new("Notepad Clone")
+let mut app = Window::new("Text Editor")
     .bind_id(&mut window_id)
+    .size(840.0, 520.0)
     .bg_color(Color::rgb(240, 240, 240))
     .child(
         Container::vertical()
+            .bind_id(&mut content_id)
             .percent_size(1.0, 1.0)
             .child(
                 Container::horizontal()
                     .bind_id(&mut toolbar_row)
+                    .min_height(36.0)
                     .padding(8.0)
                     .gap(8.0, 8.0),
             )
-            .child(TextArea::new("").bind_id(&mut text_area).flex_grow(1.0))
-            .child(Label::new("").bind_id(&mut status_label).padding(6.0)),
+            .child(TextArea::new(&initial_text).bind_id(&mut text_area).flex_grow(1.0))
+            .child(Label::new(&initial_status).bind_id(&mut status_label).padding(6.0)),
     );
 
 ui.render(&mut app).expect("failed to render declarative UI");
@@ -405,24 +428,30 @@ After the pass, the shell applies the actions against the core:
   the items grey out instead of silently doing nothing.
 - **Find / Replace** — the search cursor (`find_cursor`) advances through the core's
   byte offsets, and every step reports textually: `Found "x" at byte 12 — match 2 of
-  3`, `Replaced 4 occurrence(s) of "x"`. There is no caret or selection API to
-  highlight the match with yet, so the *report* is text and the *truth* stays in the
-  core — when a selection surface lands, only this presentation changes.
+  3`, `Replaced 4 occurrence(s) of "x"`. Find does not highlight the match yet, so
+  the *report* is text and the *truth* stays in the core.
+- **Go to line** — `Ctrl+G` (or Edit ▸ Go to line…) opens a small window; the core's
+  `line_offset` turns the line number into a character offset, and
+  `ui.set_text_selection(text_area, offset, offset)` moves the caret there.
+- **Reload** — about once a second the shell asks `take_disk_change`; if the file
+  changed and you have unsaved edits, `ui.show_confirm_dialog` asks before
+  `reload(true)` replaces them.
 - **Open Recent** — picking a path from the MRU list falls into the same load path as
   Open (dirty guard included), and every successful open or Save As records the file
   back into the list and persists it.
 
-The title doubles as the dirty indicator — `Notepad Clone *` while there are unsaved
+The title doubles as the dirty indicator — `Text Editor *` while there are unsaved
 changes — and the status label carries every transient message. Both replaced
 `println!`/`eprintln!` usage in an earlier revision (`B-034`, `B-035`); a GUI app
 should speak through its GUI.
 
 > **Honesty.** The dirty-guard on New/Open *refuses* the action with a status
 > message; it does not yet raise a native "discard changes?" confirmation dialog.
-> The library's programmatic confirm flow (`Ui::show_confirm_dialog`,
-> `UiEvent::DialogResponse`; `B-032`) exists and other examples use it — the notepad
-> example predates it and could adopt it. This is exactly the kind of small debt the
-> project records rather than hides.
+> The editor already uses the library's programmatic confirm flow
+> (`Ui::show_confirm_dialog`, `UiEvent::DialogResponse`; `B-032`) for one case —
+> asking before a changed-on-disk reload throws away your edits — so New and Open
+> could adopt the same pattern. This is exactly the kind of small debt the project
+> records rather than hides.
 
 ## Undo, find, and recents in the shell
 
@@ -462,9 +491,12 @@ shows it again on demand. The window is not the feature: its buttons read the in
 call the core, and write the answer back into the text area and the status lines.
 Nothing about searching is implemented in the shell, which is why `find_next` can
 wrap, count ordinals, and stay in bounds on multi-byte text without a pixel involved.
-This is also the chapter's payoff for the "no caret API yet" gap: the *report* is
-text (`match 2 of 3 at byte 12`) while the *truth* is a core offset, so when a
-selection surface lands only the presentation changes.
+It also shows why keeping the truth in the core pays off. The *report* is text
+(`match 2 of 3 at byte 12`) while the *truth* is a core offset. The library now has a
+selection API (`Ui::set_text_selection`, which Go to line already uses), so
+highlighting a find match is a presentation-only change — with one catch to watch:
+find offsets count bytes, while text selections count characters, so the shell must
+convert between them for non-ASCII text.
 
 **Open Recent now has a dynamic menu projection.** When a lane supports MENU-002,
 the shell projects its MRU into the `Recent Files` submenu after load, save, removal,
@@ -476,7 +508,7 @@ while Win32 and Mock exercise the mutable-row contract (B-395).
 
 ## The headless twin: `mock_text_editor`
 
-`examples/mock_text_editor.rs` runs with **default features** — no display, no toolkit —
+`apps/native-gui-examples/examples/mock_text_editor.rs` runs with **default features** — no display, no toolkit —
 and walks the core through fifteen scenarios: fresh state, editing, dirty flag
 behavior, save-without-target, save-as round-trip, open, failed open leaving the
 document intact, undo/redo stepping, typing-burst grouping, save-point dirty
@@ -515,8 +547,8 @@ remediation backlog items), and the lessons generalize to every application:
    `should_exit` flag; two exit paths become two shutdown behaviors.
 4. **Defer, then act.** Keep the event handler pure translation; apply side effects
    after the pass.
-5. **Record the debt.** The missing dirty-confirm dialog is *documented*, not
-   forgotten. Your applications deserve a small "known gaps" list kept somewhere
+5. **Record the debt.** The missing confirm dialog on New and Open is *documented*,
+   not forgotten. Your applications deserve a small "known gaps" list kept somewhere
    real — the project uses its backlog.
 
 If you build one application while reading this book, build this shape: a core with
@@ -556,8 +588,8 @@ cargo run --features gtk-backend --example gui_text_editor   # or windows-backen
 3. Deliberately break the dirty rule (`set_text` marks dirty unconditionally), run
    `cargo test`, and confirm the core tests catch it without a GUI. Restore.
 
-*Sources:* `examples/common/text_editor_core.rs`, `examples/gui_text_editor.rs`,
-`examples/mock_text_editor.rs`, `crates/native-gui-core/src/declarative.rs` (introduction),
+*Sources:* `apps/native-gui-examples/examples/common/text_editor_core.rs`, `apps/native-gui-examples/examples/gui_text_editor.rs`,
+`apps/native-gui-examples/examples/mock_text_editor.rs`, `crates/native-gui-core/src/declarative.rs` (introduction),
 `crates/native-gui-core/src/toolbar.rs`, `crates/native-gui-core/src/artprov.rs`,
 `crates/native-gui-core/src/events.rs` (`ToolActivated`),
 `crates/native-gui-core/src/widgets.rs` (`FileChooserMode`),

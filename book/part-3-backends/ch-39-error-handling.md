@@ -210,29 +210,21 @@ Because `MockBackend` implements the full `Backend` trait contract, you can test
 
 <!-- sample: standalone crate=native-gui -->
 ```rust
-#[test]
-fn test_unsupported_widget_property_rejection() {
-    let backend = MockBackend::default();
-    let mut ui = Ui::new(backend);
+use native_gui::backend::mock::MockBackend;
+use native_gui::{GuiError, Ui, WidgetKind};
 
-    // Creating a label
+// In your project these are two #[test] functions; here they run as one program.
+fn main() {
+    // Calling set_checked on a Label must be refused, not ignored.
+    let mut ui = Ui::new(MockBackend::default());
     let label = ui.create(WidgetKind::Label, Some("Label")).unwrap();
-
-    // Calling set_checked on a Label MUST return UnsupportedWidget
     let result = ui.set_checked(label, true);
-    assert_eq!(result, Err(GuiError::UnsupportedWidget("set_checked")));
-}
+    assert!(matches!(result, Err(GuiError::UnsupportedWidget(_))));
 
-#[test]
-fn test_widget_not_found_on_deleted_element() {
-    let backend = MockBackend::default();
-    let mut ui = Ui::new(backend);
-
+    // A removed widget is gone: setters report WidgetNotFound with its id.
     let btn = ui.create(WidgetKind::Button, Some("Button")).unwrap();
     ui.remove(btn).unwrap();
-
-    // The widget no longer exists
-    assert_eq!(ui.set_text(btn, "New Text"), Err(GuiError::WidgetNotFound(10)));
+    assert_eq!(ui.set_text(btn, "New Text"), Err(GuiError::WidgetNotFound(btn.0)));
 }
 ```
 

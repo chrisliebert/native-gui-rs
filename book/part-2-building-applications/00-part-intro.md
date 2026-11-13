@@ -3,11 +3,11 @@
 *Reader's note: this short page introduces the part.*
 
 Part II is the working half of the book. It assumes you have read Part I — or at
-least Chapter 3 and 4 — and takes you through every application-facing subsystem in
+least Chapters 3 and 4 — and takes you through every application-facing subsystem in
 the order a real application needs them:
 
-- **Chapter 6** dissects the notepad example, the smallest complete application in
-  the repository, from core model to native shell.
+- **Chapter 6** takes apart the notepad example (`gui_text_editor`), a small but
+  complete application, from its plain-Rust core to its native shell.
 - **Chapter 7** covers the bootstrap (`app::run`, `App`, `Routes`, `Bindings`) that
   every modern example uses.
 - **Chapter 8** is about time: state, reactive signals, lifecycle, and the layout
@@ -22,8 +22,9 @@ the order a real application needs them:
   painting.
 - **Chapters 15 and 16** finish the application with background work, persistence,
   and settings.
-- **Chapters 36 and 37** conclude application delivery with packaging, distribution,
-  and accessibility across desktop and extended substrates.
+- **Chapters 36 and 37** get the app out the door: packaging and distribution for
+  each platform, and making sure people who use screen readers or keyboards can use
+  what you built.
 
 Every chapter teaches through code that exists in `apps/native-gui-examples/examples/`
 (referenced throughout as `examples/...`) and names the file it draws from, so you can

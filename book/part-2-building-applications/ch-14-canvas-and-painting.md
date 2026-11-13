@@ -6,21 +6,21 @@
 > *In a stone tower chamber lit by black candles, conspirators spread hand-drawn battle lines across the table under a crescent moon. One unmasks their true face while another inks new coordinates into an open ledger with a feather quill. An hourglass lies on its side and red wax seals bind the terms, drafting a visual realm that defies conventional rules.*
 >
 > **The Engineering Reality**  
-> When standard native controls are insufficient, developers require an immediate canvas to draw custom 2D vector shapes, charts, and hardware-accelerated graphics. Chapter 14 introduces Native GUI's custom painting surface: bridging directly to Direct2D on Windows, Cairo on GTK, and Core Graphics/Metal on macOS for smooth, pixel-perfect 60 FPS drawing.
+> Native controls cover a window's chrome, but sooner or later you need a blank sheet of your own — a chart, a diagram, a paint area. This chapter covers the library's three answers: a `CanvasScene` you describe as a list of shapes, a `CanvasSurface` of raw pixels underneath it, and GPU surfaces (Vulkan on Windows and Linux, Metal on macOS) for when the content really needs a graphics card. Each lane draws with its own tools — GDI on Windows, Cairo on GTK, Core Graphics on macOS.
 
 Native controls cover application chrome; they do not cover a drawing surface. Every
 real product eventually needs one — a chart, a diagram, a paint canvas, a designer.
 This chapter covers the library's answer: the **Canvas** widget with its retained
 primitive scene, the **CanvasSurface** raster path beneath it, the pointer/keyboard
-events that make it interactive, and the **VulkanCanvas** host for GPU rendering
-beside ordinary controls.
+events that make it interactive, and the **VulkanCanvas** and **MetalCanvas** hosts
+for GPU rendering beside ordinary controls.
 
 **In this chapter:**
 
 - `CanvasScene` and its four primitive types.
 - `CanvasSurface`: raw RGBA pixels, shared and clipped.
 - Pointer and keyboard events on a canvas.
-- `VulkanCanvas` and `VulkanCanvasHandle`: the native GPU boundary.
+- `VulkanCanvas`, `MetalCanvas`, and their handles: the native GPU boundary.
 - Where each lane's canvas lands today.
 - Patterns: retained scenes vs immediate repaint, and hit-testing.
 
@@ -85,9 +85,9 @@ flowchart TD
     end
 
     subgraph RENDERERS["Native Platform Graphics Substrates"]
-        W32["Win32: GDI / Direct2D\nWM_PAINT & BitBlt Surface"]
+        W32["Win32: GDI\nWM_PAINT & BitBlt Surface"]
         GTK["GTK4: Cairo Context\nGtkDrawingArea Draw Signal"]
-        COCOA["macOS: CoreGraphics / Metal\nNSView drawRect & CAMetalLayer"]
+        COCOA["macOS: Core Graphics\nNSView drawRect"]
         MOCK["Mock: In-Memory Scene Capture\nDeterministic Coordinate Verification"]
     end
 
@@ -111,7 +111,7 @@ flowchart TD
 Scenes are vectors; sometimes you have pixels. `CanvasSurface` wraps a row-major
 RGBA8 buffer and paints it **beneath** the scene:
 
-> **Operational Invariant: Single-Threaded Surface Invalidation.**
+> **One thread repaints.**
 > When replacing a raster surface via `ui.set_canvas_surface`, the backend atomically updates its shared surface reference and queues a standard native invalidation request on the main UI thread (`InvalidateRect` on Win32, `queue_draw` on GTK, `setNeedsDisplay:YES` on Cocoa). The library does not emit custom GPU compositor fences or hook into host OS compositor internals; presentation order follows the native event loop's paint dispatch cycle. Worker threads updating surfaces must post updates to the UI thread via `UiProxy`.
 
 ```rust
@@ -137,7 +137,7 @@ typed image-resource system (source rectangles, sampling) is planned — tracked
 `docs/design/canvas-api-rfc.md` (`B-125` scope).
 
 > **Platform note: Coordinate normalization across backends.**
-> Standard AppKit `NSView` hierarchies place the coordinate origin at the lower-left corner with the vertical axis pointing upward, directly inverted from Win32 GDI/Direct2D and GTK4 Cairo conventions where $(0, 0)$ resides at the top-left. Native GUI normalizes this seam at the native subclass layer: `NativeGuiCanvasView` overrides AppKit's `isFlipped` selector to return `YES`, and passes `respectFlipped: YES` to `drawInRect:` when blitting `CanvasSurface` buffers (`B-1331`). In-memory document-buffer pixel arrays remain upright with top-left origin semantics across backends; this guarantees deterministic document-buffer manipulation in application logic, ensuring that raster buffer blits render upright across desktop backends as pictured in Figure 14.1.
+> Standard AppKit `NSView` hierarchies place the coordinate origin at the lower-left corner with the vertical axis pointing upward, the opposite of Win32 GDI and GTK4 Cairo, where (0, 0) is the top-left corner. Native GUI normalizes this seam at the native subclass layer: `NativeGuiCanvasView` overrides AppKit's `isFlipped` selector to return `YES`, and passes `respectFlipped: YES` to `drawInRect:` when blitting `CanvasSurface` buffers (`B-1331`). In-memory document-buffer pixel arrays remain upright with top-left origin semantics across backends; this guarantees deterministic document-buffer manipulation in application logic, ensuring that raster buffer blits render upright across desktop backends as pictured in Figure 14.1.
 
 The trait defaults keep lanes consistent here too: `set_canvas_surface` defaults to
 `UnsupportedWidget("set_canvas_surface")`, so an app built on surfaces degrades
@@ -244,8 +244,8 @@ their own paint paths (GDI on the control's HDC and a cairo draw func on the dra
 area respectively), and the flag replays on every repaint, so the demo survives
 resizes and window redraws.
 
-> **Operational Invariant: Deterministic Frame Stabilization.**
-> Animated GPU rendering loops introduce frame-to-frame nondeterminism into visual regression suites. The library's GPU demos (`gui_gpu_paint`, `gui_widget_metal_canvas`) honor the `NATIVE_GUI_SCREENSHOT_MODE` environment variable: when set, the rotation timer is disabled, the cube freezes at a canonical orientation ($	heta = 0.7\text{ rad}$), and the initial frame is presented synchronously (`B-1334`). Screenshot captures across Win32, GTK4, and Cocoa thereby produce deterministic, repeatable perceptual hash fingerprints in automated QA pipelines.
+> **Frozen frames for screenshots.**
+> Animated GPU rendering loops introduce frame-to-frame nondeterminism into visual regression suites. The library's GPU demos (`gui_gpu_paint`, `gui_widget_metal_canvas`) honor the `NATIVE_GUI_SCREENSHOT_MODE` environment variable: when set, the rotation timer is disabled, the cube freezes at a fixed angle (0.7 radians), and the initial frame is presented synchronously (`B-1334`). Screenshot captures across Win32, GTK4, and Cocoa thereby produce deterministic, repeatable perceptual hash fingerprints in automated QA pipelines.
 
 ## Choosing your drawing tool
 
@@ -253,7 +253,7 @@ resizes and window redraws.
 |---|---|---|
 | Charts, diagrams, wireframes, selection UI | `CanvasScene` | Retained data; consistent across lanes; cheap updates |
 | Bitmap underlays, rendered buffers, photo content | `CanvasSurface` (+ scene overlays) | Raw pixels with vector on top |
-| Animated GPU content, 3D, video-ish pipelines | `VulkanCanvas` (Win32/GTK4 only) | Native surface where provided; Cocoa reports `UnsupportedCapability("vulkan_surface")` |
+| Animated GPU content, 3D, video-ish pipelines | `VulkanCanvas` (Win32/GTK4) or `MetalCanvas` (Cocoa) | Native surface where provided; each lane refuses the other API with `UnsupportedCapability` |
 | Everything else | Native widgets | That is the whole point of the library |
 
 A pragmatic ordering for most apps: start with native widgets; add a scene when you
@@ -269,10 +269,11 @@ designed so you never pay one before you need it.
   without support refuse loudly.
 - Pointer (`Down/Move/Up` with capture) and keyboard events make canvases
   interactive; event ordering is contract-tested.
-- `VulkanCanvas` exposes Win32/GTK4 native handles and a Mock token; query
-  `Ui::gpu_surface_capabilities` before creation. CAP-026 classifies Cocoa's
-  unavailable surface with `UnsupportedCapability`; non-strict fallbacks are
-  currently Mock simulations, not native renderers.
+- `VulkanCanvas` exposes Win32/GTK4 native handles and a Mock token; `MetalCanvas`
+  is the macOS counterpart. Query `Ui::gpu_surface_capabilities` (or
+  `supports_capability`) before creation; a lane without the surface refuses with
+  `UnsupportedCapability`, and non-strict fallbacks are currently Mock
+  simulations, not native renderers.
 - Lane gaps (like Win32 scene images) are typed rejections, not silent drops; check
   the matrix for your feature set.
 
@@ -289,7 +290,7 @@ designed so you never pay one before you need it.
 
 *Sources:* `crates/native-gui-core/src/widgets.rs` (`CanvasScene`, `CanvasPrimitive`, `CanvasSurface`),
 `crates/native-gui-core/src/ui.rs` (`set_canvas_scene`, `set_canvas_surface`, `vulkan_canvas_handle`),
-`examples/gui_drawing_board.rs`, `examples/canvas_api_prototype.rs`,
+`apps/native-gui-examples/examples/gui_drawing_board.rs`, `apps/native-gui-examples/examples/canvas_api_prototype.rs`,
 `docs/design/canvas-api-rfc.md`, `docs/prds/prd-paint-app.md`,
 `docs/decisions/cap-026-gpu-surface-contract.md`, `docs/quality/testing-matrix.md`,
 `README.md` (ash sketch).

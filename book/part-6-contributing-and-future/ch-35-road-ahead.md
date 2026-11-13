@@ -131,7 +131,7 @@ core; the WebAssembly and HTML5 DOM substrate (`crates/native-gui-web`, Epic B-1
 compiling to `wasm32-unknown-unknown`, creating all 34 widget kinds (31 as semantic
 DOM controls or structures, three as labeled placeholders: `FontDialog`, `VulkanCanvas`,
 and `MetalCanvas`), and running a cooperative `requestAnimationFrame` loop. The Web substrate
-ships with 74/76 visual captures in the gallery (`screenshot-capture (web + tui)` CI job);
+ships with 75/76 visual captures in the gallery (`screenshot-capture (web + tui)` CI job);
 the terminal (TUI) substrate (`crates/native-gui-tui`) similarly ships all 34 kinds with complete
 76/76 cell-grid visual captures.
 
@@ -293,7 +293,7 @@ know exactly what that contract is, what it covers, and what it does not.
 - What is shipped: the desktop core on Mock, GTK4, Win32, and Cocoa; saved window
   state (milestone M14); background threads that can wake the UI thread (M15);
   native accessibility bridges; the native `MetalCanvas` surface on Cocoa; and
-  visual captures for 74 of 76 Web and 76 of 76 TUI examples.
+  visual captures for 75 of 76 Web and 76 of 76 TUI examples.
 - What is in progress: GPU capability discovery and fallback policy (the APIs exist,
   native placeholder and 2D renderers do not yet); the advanced control families,
   whose designs are settled; real Web and TUI example mounts; and the new
@@ -321,7 +321,7 @@ know exactly what that contract is, what it covers, and what it does not.
    matrix. Anything that moved tiers without evidence is a finding worth filing.
 
 *Sources:* `docs/roadmaps/product-improvements-roadmap.md`,
-`docs/ways-of-work/plan/competitive-task-benchmarks/epic.md`,
+`docs/prds/competitive-task-benchmarks/epic.md`,
 `docs/roadmaps/five-year-concurrent-execution-plan.md`,
 `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,

@@ -429,7 +429,7 @@ choices could be improved in a future revision:
 ## 6. Headless Verification: The Mock Paint Twin
 
 A core architectural principle of `Native GUI` is that **behavioral testing must
-not require a display server**. In `examples/mock_drawing_board.rs`, the entire paint document
+not require a display server**. In `apps/native-gui-examples/examples/mock_drawing_board.rs`, the entire paint document
 lifecycle is validated using `MockBackend`.
 
 The headless test runner exercises over 20 distinct end-to-end scenarios, verifying:
@@ -523,14 +523,14 @@ What I would not compromise on in a paint-shaped app:
    verify that `Ctrl+Z` reliably undoes entire strokes.
 
 3. **Extend the Engine with a Custom Tool:**
-   Open `examples/common/drawing_board_core.rs` and implement a new `PaintTool`
+   Open `apps/native-gui-examples/examples/common/drawing_board_core.rs` and implement a new `PaintTool`
    variant that draws custom brush strokes. Add a corresponding headless
    unit test in `mock_drawing_board.rs` ensuring that drawing produces
    the expected composite RGBA value.
 
 ---
 
-*Sources:* `docs/prds/prd-paint-app.md`, `examples/gui_drawing_board.rs`, `examples/mock_drawing_board.rs`,
-`examples/common/drawing_board_core.rs`, `examples/common/drawing_board_shell_core.rs`, `docs/design/canvas-api-rfc.md`.
+*Sources:* `docs/prds/prd-paint-app.md`, `apps/native-gui-examples/examples/gui_drawing_board.rs`, `apps/native-gui-examples/examples/mock_drawing_board.rs`,
+`apps/native-gui-examples/examples/common/drawing_board_core.rs`, `apps/native-gui-examples/examples/common/drawing_board_shell_core.rs`, `docs/design/canvas-api-rfc.md`.
 
 **Next:** [Chapter 31 — Case Study: A Photo Gallery](ch-31-photo-gallery.md) →

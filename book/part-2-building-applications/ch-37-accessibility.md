@@ -89,7 +89,7 @@ With the introduction of the native art provider (ARTPROV-UI-005), buttons can r
 
 ```rust
 // Problematic: An icon button with no text or accessible name
-let delete_btn = ui.create_widget(WidgetSpec::new(WidgetId(10), WidgetKind::Button))?;
+let delete_btn = ui.create(WidgetKind::Button, None)?;
 ui.set_icon(delete_btn, Some(IconRole::Delete))?;
 // Screen reader announces: "Button" or "Unlabeled graphic"
 ```
@@ -128,13 +128,13 @@ ui.set_toolbar_items(toolbar, items)?;   // ToolUpdate::with_accessible_label pa
 A `TextInput` or `TextArea` rarely carries its own label inside the edit box. Visual users rely on a `Label` placed adjacent to the input. For assistive technology, you should set the accessible name on the input control so that focusing the field announces its purpose:
 
 ```rust
-let name_input = ui.create_widget(WidgetSpec::new(WidgetId(20), WidgetKind::TextInput))?;
+let name_input = ui.create(WidgetKind::TextInput, None)?;
 ui.set_accessible_name(name_input, "Full Name")?;
 ```
 
 ### Keyboard Shortcuts and Tooltips
 
-Tooltips configured via `ui.set_tooltip(id, "Ctrl+S")` are automatically mapped to description fields on platforms that support tooltip introspection, allowing keyboard-only users to discover accelerators without hovering a mouse pointer.
+`ui.set_tooltip(id, "Save (Ctrl+S)")` sets the native tooltip, and the library does nothing more with it: whether a screen reader reads it depends on the platform (macOS, for example, exposes a view's tooltip as its accessibility help text). Tooltips also appear only on hover, so keyboard-only users may never see them. If a shortcut matters, put it where everyone can find it — in the menu item's shortcut column (Chapter 10) and, for icon-only buttons, in `set_accessible_description`.
 
 ---
 
@@ -308,31 +308,25 @@ A major advantage of the *Native GUI* architecture is that accessibility metadat
 
 <!-- sample: standalone crate=native-gui -->
 ```rust
-#[cfg(test)]
-mod tests {
-    use native_gui::widgets::*;
-    use native_gui::access::AccessibleRole;
-    use native_gui::ui::Ui;
-    use native_gui::backend::MockBackend;
+use native_gui::backend::mock::MockBackend;
+use native_gui::{AccessibleRole, Ui, WidgetKind};
 
-    #[test]
-    fn verify_all_buttons_have_accessible_names() {
-        let backend = MockBackend::default();
-        let mut ui = Ui::new(backend);
+fn main() {
+    // In a real project this body lives in a #[test] function.
+    let mut ui = Ui::new(MockBackend::default());
 
-        // Build application UI...
-        let btn = ui.create_widget(WidgetSpec::new(WidgetId(1), WidgetKind::Button)).unwrap();
-        ui.set_accessible_name(btn, "Export Report").unwrap();
+    // Build application UI...
+    let btn = ui.create(WidgetKind::Button, None).unwrap();
+    ui.set_accessible_name(btn, "Export Report").unwrap();
 
-        // Audit the widget tree
-        let spec = ui.widget(btn).expect("widget exists");
-        assert_eq!(spec.accessibility.role, AccessibleRole::Button);
-        assert!(
-            spec.accessibility.name.is_some() || spec.text.is_some(),
-            "Button {:?} lacks an accessible name or label text!",
-            btn
-        );
-    }
+    // Audit the widget tree
+    let spec = ui.widget(btn).expect("widget exists");
+    assert_eq!(spec.accessibility.role, AccessibleRole::Button);
+    assert!(
+        spec.accessibility.name.is_some() || spec.text.is_some(),
+        "Button {:?} lacks an accessible name or label text!",
+        btn
+    );
 }
 ```
 
