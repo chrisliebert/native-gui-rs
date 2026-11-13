@@ -509,6 +509,9 @@ pub struct MarkPad {
     pub word_wrap: bool,
     pub close_guarded: bool,
     pub pending_close_token: Option<u64>,
+    pub pending_new_token: Option<u64>,
+    pub pending_open_token: Option<u64>,
+    pub pending_open_file_token: Option<(u64, PathBuf)>,
     pub widgets: Option<MarkPadWidgets>,
     pub menu_items: Option<MarkPadMenuItems>,
     pub status_message: Option<String>,
@@ -615,6 +618,9 @@ impl MarkPad {
             word_wrap: true,
             close_guarded: true,
             pending_close_token: None,
+            pending_new_token: None,
+            pending_open_token: None,
+            pending_open_file_token: None,
             widgets: None,
             menu_items: None,
             status_message,
@@ -926,6 +932,45 @@ impl MarkPad {
         self.outline_revision = None;
         self.status_message = Some("New document".to_owned());
         self.sync_editor_and_runs(ui)
+    }
+
+    pub fn request_new_document<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        if self.doc.is_dirty() {
+            let token = ui.show_confirm_dialog(
+                "Unsaved Changes",
+                "The document has unsaved changes. Discard and create new document?",
+            )?;
+            self.pending_new_token = Some(token);
+        } else {
+            self.new_document(ui)?;
+        }
+        Ok(())
+    }
+
+    pub fn request_open_dialog<B: Backend>(&mut self, ui: &mut Ui<B>, chooser: WidgetId) -> GuiResult<()> {
+        if self.doc.is_dirty() {
+            let token = ui.show_confirm_dialog(
+                "Unsaved Changes",
+                "The document has unsaved changes. Discard and open another file?",
+            )?;
+            self.pending_open_token = Some(token);
+        } else {
+            ui.activate(chooser)?;
+        }
+        Ok(())
+    }
+
+    pub fn request_open_file<B: Backend>(&mut self, ui: &mut Ui<B>, path: PathBuf) -> GuiResult<()> {
+        if self.doc.is_dirty() {
+            let token = ui.show_confirm_dialog(
+                "Unsaved Changes",
+                "The document has unsaved changes. Discard and open file?",
+            )?;
+            self.pending_open_file_token = Some((token, path));
+        } else {
+            self.open_file(ui, &path)?;
+        }
+        Ok(())
     }
 
     pub fn open_file<B: Backend>(&mut self, ui: &mut Ui<B>, path: &Path) -> GuiResult<()> {
@@ -2202,8 +2247,8 @@ impl<B: Backend> App<B> for MarkPad {
             | UiEvent::ToolToggled {
                 widget_id, tool_id, ..
             } if widget_id == widgets.toolbar => match tool_id {
-                TOOL_NEW => self.new_document(ui)?,
-                TOOL_OPEN => ui.activate(widgets.open_file_chooser)?,
+                TOOL_NEW => self.request_new_document(ui)?,
+                TOOL_OPEN => self.request_open_dialog(ui, widgets.open_file_chooser)?,
                 TOOL_SAVE => self.save(ui)?,
                 TOOL_UNDO => self.undo(ui)?,
                 TOOL_REDO => self.redo(ui)?,
@@ -2230,9 +2275,9 @@ impl<B: Backend> App<B> for MarkPad {
             UiEvent::MenuItemSelected { item_id, .. } => {
                 if let Some(menus) = self.menu_items {
                     if item_id == menus.item_new {
-                        self.new_document(ui)?;
+                        self.request_new_document(ui)?;
                     } else if item_id == menus.item_open {
-                        ui.activate(widgets.open_file_chooser)?;
+                        self.request_open_dialog(ui, widgets.open_file_chooser)?;
                     } else if item_id == menus.item_save {
                         self.save(ui)?;
                     } else if item_id == menus.item_save_as {
@@ -2375,7 +2420,7 @@ impl<B: Backend> App<B> for MarkPad {
                 selected: Some(path),
                 ..
             } if widget_id == widgets.open_file_chooser => {
-                self.open_file(ui, Path::new(&path))?;
+                self.request_open_file(ui, PathBuf::from(path))?;
             }
             UiEvent::SelectionChanged {
                 widget_id,
@@ -2403,7 +2448,7 @@ impl<B: Backend> App<B> for MarkPad {
             } => {
                 let path_bufs: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
                 if path_bufs.len() == 1 && is_markdown_file(&path_bufs[0]) {
-                    self.open_file(ui, &path_bufs[0])?;
+                    self.request_open_file(ui, path_bufs[0].clone())?;
                 } else {
                     let offset = self.doc.selection().end;
                     self.doc.apply_drop(offset, &DropPayload::Files(path_bufs));
@@ -2448,6 +2493,31 @@ impl<B: Backend> App<B> for MarkPad {
                     return Ok(AppFlow::Exit);
                 }
             }
+            UiEvent::DialogResponse { token, confirmed }
+                if self.pending_new_token == Some(token) =>
+            {
+                self.pending_new_token = None;
+                if confirmed {
+                    self.new_document(ui)?;
+                }
+            }
+            UiEvent::DialogResponse { token, confirmed }
+                if self.pending_open_token == Some(token) =>
+            {
+                self.pending_open_token = None;
+                if confirmed {
+                    ui.activate(widgets.open_file_chooser)?;
+                }
+            }
+            UiEvent::DialogResponse { token, confirmed }
+                if self.pending_open_file_token.as_ref().map(|(t, _)| *t) == Some(token) =>
+            {
+                if let Some((_, path)) = self.pending_open_file_token.take() {
+                    if confirmed {
+                        self.open_file(ui, &path)?;
+                    }
+                }
+            }
 
             UiEvent::WindowClosed { widget_id } if widget_id == widgets.window => {
                 return Ok(AppFlow::Exit);
@@ -2487,9 +2557,9 @@ impl<B: Backend> App<B> for MarkPad {
                 ..
             } => {
                 if key.eq_ignore_ascii_case("n") {
-                    self.new_document(ui)?;
+                    self.request_new_document(ui)?;
                 } else if key.eq_ignore_ascii_case("o") {
-                    ui.activate(widgets.open_file_chooser)?;
+                    self.request_open_dialog(ui, widgets.open_file_chooser)?;
                 } else if key.eq_ignore_ascii_case("s") {
                     if shift {
                         self.save_as_prompt(ui)?;
@@ -2651,5 +2721,36 @@ mod tests {
         assert_eq!(fs::read_to_string(&doc_path).unwrap(), "Initial and modified");
 
         let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_b1457_markdown_editor_new_and_open_guard_unsaved_changes() {
+        use native_gui::backend::mock::MockBackend;
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = MarkPad::default();
+        app.build(&mut ui).expect("build");
+
+        // Document dirty after typing
+        app.handle_editor_text(&mut ui, "Unsaved text").expect("type");
+        assert!(app.is_dirty());
+
+        // Requesting New while dirty must raise confirm dialog and preserve content
+        app.request_new_document(&mut ui).expect("request new");
+        assert!(app.pending_new_token.is_some(), "pending_new_token must be set");
+        assert_eq!(app.text(), "Unsaved text", "content must remain intact before confirmation");
+
+        // Cancel confirm: content preserved, token cleared
+        let token = app.pending_new_token.unwrap();
+        app.handle_event(&mut ui, UiEvent::DialogResponse { token, confirmed: false }).expect("handle dialog cancel");
+        assert!(app.pending_new_token.is_none());
+        assert_eq!(app.text(), "Unsaved text");
+
+        // Confirm New: document is cleared
+        app.request_new_document(&mut ui).expect("request new again");
+        let token = app.pending_new_token.unwrap();
+        app.handle_event(&mut ui, UiEvent::DialogResponse { token, confirmed: true }).expect("handle dialog confirm");
+        assert_eq!(app.text(), "");
+        assert!(!app.is_dirty());
     }
 }

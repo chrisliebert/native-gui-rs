@@ -133,7 +133,7 @@ fn test_ui_flow_headlessly() {
     assert_eq!(ui.widget_text(btn).unwrap(), "Submit");
 
     // Simulate native click and assert state
-    ui.dispatch_synthetic_event(UiEvent::Clicked { widget_id: btn });
+    ui.backend_mut().push_event(UiEvent::Clicked { widget_id: btn });
 }
 ```
 
