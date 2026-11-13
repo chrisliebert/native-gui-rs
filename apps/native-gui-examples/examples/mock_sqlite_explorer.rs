@@ -16,8 +16,8 @@ mod sqlite_explorer;
 use native_gui::backend::mock::MockBackend;
 use native_gui::{CanvasPrimitive, GuiResult, IconRole, Ui, UiEvent};
 use sqlite_explorer::{
-    create_sample_database, create_sqlite3_fixture_file, execute_query, PaginationState,
-    SchemaViewMode, SqlError, SqlValue, SqliteExplorerApp,
+    create_sample_database, create_sqlite3_fixture_file, execute_query, split_statements,
+    PaginationState, SchemaViewMode, SqlError, SqlValue, SqliteExplorerApp,
 };
 use std::fs;
 use std::path::PathBuf;
@@ -112,6 +112,7 @@ fn test_sql_query_execution() {
     let res_count =
         execute_query(&db, "SELECT count(*) FROM users;", None, None).expect("count(*) succeeds");
     assert_eq!(res_count.rows[0][0], SqlValue::Integer(5));
+    assert_eq!(res_count.total_matched_rows, 1);
 
     // 3. Tricky identifiers (quotes, brackets, backticks, spaces, symbols)
     let res_tricky = execute_query(
@@ -777,6 +778,31 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
         "status bar must reflect read-only violation"
     );
 
+    // 9. B-1472: Typing SELECT COUNT(*) FROM orders; and submitting via Enter
+    ui.set_text(ids.query_input, "SELECT COUNT(*) FROM orders;")?;
+    app.handle_event(
+        &mut ui,
+        UiEvent::TextSubmitted {
+            widget_id: ids.query_input,
+            text: "SELECT COUNT(*) FROM orders;".to_string(),
+        },
+    )?;
+    let count_status = ui
+        .widget(ids.status_label)
+        .and_then(|spec| spec.text.clone())
+        .unwrap_or_default();
+    assert!(
+        count_status.contains("1 row returned"),
+        "status must report '1 row returned', got: {count_status}"
+    );
+    assert!(
+        !count_status.contains("0.00ns"),
+        "duration must not format as 0.00ns, got: {count_status}"
+    );
+    let grid_data = app.pagination.format_grid_rows(&app.query_result);
+    assert_eq!(grid_data.len(), 2, "must have header and 1 data row");
+    assert_eq!(grid_data[1][0], "8", "COUNT(*) must display 8");
+
     println!(
         "mock_sqlite_explorer PASS — schema navigation, queries, joins, read-only refusal, pagination, sorting, and UI walkthrough; {} widgets",
         ui.widget_count()
@@ -785,12 +811,65 @@ fn test_mock_ui_walkthrough() -> GuiResult<()> {
     Ok(())
 }
 
+fn test_b1472_count_star_semicolon_and_multiple_statements() {
+    let db = create_sample_database();
+
+    // 1. SELECT COUNT(*) FROM orders; returns 1 row with value 8 and total_matched_rows == 1
+    let qr = execute_query(&db, "SELECT COUNT(*) FROM orders;", None, None)
+        .expect("COUNT(*) on orders succeeds");
+    assert_eq!(qr.columns, vec!["count(*)"]);
+    assert_eq!(qr.rows.len(), 1);
+    assert_eq!(qr.total_matched_rows, 1);
+    assert_eq!(qr.rows[0][0], SqlValue::Integer(8));
+
+    // 2. COUNT(*) with alias
+    let qr_alias = execute_query(&db, "SELECT COUNT(*) AS total FROM orders;", None, None)
+        .expect("COUNT(*) with alias succeeds");
+    assert_eq!(qr_alias.columns, vec!["total"]);
+    assert_eq!(qr_alias.rows.len(), 1);
+    assert_eq!(qr_alias.total_matched_rows, 1);
+    assert_eq!(qr_alias.rows[0][0], SqlValue::Integer(8));
+
+    // 3. Semicolons inside string literals are NOT statement separators
+    let stmts = split_statements("SELECT * FROM users WHERE username = 'admin;root';");
+    assert_eq!(stmts.len(), 1);
+    assert_eq!(
+        stmts[0],
+        "SELECT * FROM users WHERE username = 'admin;root'"
+    );
+
+    // 4. Multiple statements are rejected with readable syntax error
+    let err_mult = execute_query(&db, "SELECT * FROM users; SELECT * FROM orders;", None, None);
+    match err_mult {
+        Err(SqlError::SyntaxError(msg)) => {
+            assert!(msg.contains("Only one statement can run at a time"));
+        }
+        other => panic!("expected SyntaxError for multiple statements, got: {:?}", other),
+    }
+
+    // 5. Text after semicolon (e.g. ELECT COUNT(*) FROM orders) is rejected
+    let err_trailing = execute_query(&db, "SELECT * FROM users;ELECT COUNT(*) FROM orders", None, None);
+    match err_trailing {
+        Err(SqlError::SyntaxError(msg)) => {
+            assert!(msg.contains("Only one statement can run at a time"));
+        }
+        other => panic!("expected SyntaxError for trailing statement, got: {:?}", other),
+    }
+
+    // 6. Mutation in second statement rejected
+    let err_drop = execute_query(&db, "SELECT * FROM users; DROP TABLE users;", None, None);
+    assert!(err_drop.is_err());
+}
+
 fn main() -> GuiResult<()> {
     test_schema_loading();
     println!("  [OK] Table schema loading and PRAGMA introspection");
 
     test_sql_query_execution();
     println!("  [OK] SQL query execution, expressions, Unicode, and tricky identifiers");
+
+    test_b1472_count_star_semicolon_and_multiple_statements();
+    println!("  [OK] B-1472 COUNT(*) scalar aggregate, statement split, and multi-statement rejection");
 
     test_joins();
     println!("  [OK] Join query execution across tables");

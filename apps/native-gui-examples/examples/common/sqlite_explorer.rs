@@ -1221,9 +1221,45 @@ pub fn unquote_identifier(name: &str) -> &str {
     }
 }
 
-/// Checks whether a query starts with a forbidden mutating statement keyword.
-pub fn check_mutation_forbidden(sql: &str) -> Result<(), SqlError> {
-    let trimmed = sql.trim();
+/// Splits SQL text by semicolons that occur outside of single quotes, double quotes,
+/// backticks, or square brackets (B-1472).
+pub fn split_statements(sql: &str) -> Vec<&str> {
+    let mut stmts = Vec::new();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut in_backtick = false;
+    let mut in_bracket = false;
+    let mut start = 0;
+
+    for (idx, ch) in sql.char_indices() {
+        match ch {
+            '\'' if !in_double && !in_backtick && !in_bracket => in_single = !in_single,
+            '"' if !in_single && !in_backtick && !in_bracket => in_double = !in_double,
+            '`' if !in_single && !in_double && !in_bracket => in_backtick = !in_backtick,
+            '[' if !in_single && !in_double && !in_backtick => in_bracket = true,
+            ']' if in_bracket => in_bracket = false,
+            ';' if !in_single && !in_double && !in_backtick && !in_bracket => {
+                let stmt = sql[start..idx].trim();
+                if !stmt.is_empty() {
+                    stmts.push(stmt);
+                }
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    if start < sql.len() {
+        let stmt = sql[start..].trim();
+        if !stmt.is_empty() {
+            stmts.push(stmt);
+        }
+    }
+    stmts
+}
+
+/// Checks whether a single SQL statement starts with a forbidden mutating keyword.
+fn check_single_statement_mutation(stmt: &str) -> Result<(), SqlError> {
+    let trimmed = stmt.trim();
     let first_word = trimmed
         .split(|c: char| c.is_whitespace() || c == ';' || c == '(')
         .next()
@@ -1239,6 +1275,24 @@ pub fn check_mutation_forbidden(sql: &str) -> Result<(), SqlError> {
         }
         _ => Ok(()),
     }
+}
+
+/// Checks whether any statement in a query starts with a forbidden mutating keyword (B-1472).
+pub fn check_mutation_forbidden(sql: &str) -> Result<(), SqlError> {
+    let statements = split_statements(sql);
+    if statements.is_empty() {
+        return check_single_statement_mutation(sql);
+    }
+    for stmt in statements {
+        check_single_statement_mutation(stmt)?;
+    }
+    Ok(())
+}
+
+/// Formats execution duration human-readably, avoiding misleading 0.00ns display (B-1472).
+pub fn format_execution_duration(d: Duration) -> String {
+    let effective = d.max(Duration::from_micros(1));
+    format!("{:.2?}", effective)
 }
 
 /// Executes a SQL query against the database with bounded output and optional cancellation.
@@ -1257,14 +1311,22 @@ pub fn execute_query(
         }
     }
 
-    // Enforce read-only constraint
+    // Enforce read-only constraint on all statements in the input (B-1472)
     check_mutation_forbidden(sql)?;
 
-    let trimmed = sql.trim().trim_end_matches(';').trim();
-    if trimmed.is_empty() {
+    let statements = split_statements(sql);
+    if statements.is_empty() {
         return Ok(QueryResult::empty());
     }
 
+    // Refuse multiple non-empty statements: only one statement can run at a time (B-1472)
+    if statements.len() > 1 {
+        return Err(SqlError::SyntaxError(
+            "Only one statement can run at a time".into(),
+        ));
+    }
+
+    let trimmed = statements[0];
     let upper = trimmed.to_uppercase();
 
     // 1. Handle PRAGMA commands
@@ -1577,9 +1639,21 @@ fn parse_select(sql: &str) -> Result<SelectStatement, SqlError> {
             if i < tokens.len() {
                 if let Ok(n) = tokens[i].parse::<usize>() {
                     offset = Some(n);
+                    i += 1;
                 }
             }
         }
+    }
+
+    // Reject trailing unparsed tokens (B-1472)
+    while i < tokens.len() && tokens[i] == ";" {
+        i += 1;
+    }
+    if i < tokens.len() {
+        return Err(SqlError::SyntaxError(format!(
+            "Unexpected token '{}' after statement",
+            tokens[i]
+        )));
     }
 
     Ok(SelectStatement {
@@ -1833,6 +1907,13 @@ fn execute_select(
     // Project output columns
     let (output_cols, output_rows) = project_columns(&stmt.columns, &schema_cols, &combined_rows)?;
 
+    let is_count_aggregate = stmt.columns.len() == 1 && parse_count_aggregate(&stmt.columns[0]).is_some();
+    let total_matched = if is_count_aggregate {
+        output_rows.len()
+    } else {
+        total_matched
+    };
+
     Ok(QueryResult {
         columns: output_cols,
         rows: output_rows,
@@ -1990,6 +2071,39 @@ fn match_like(text: &str, pattern: &str) -> bool {
     t_lower == p_lower
 }
 
+/// Parses a COUNT aggregate expression, returning (canonical_name, display_name) if matched (B-1472).
+pub fn parse_count_aggregate(expr: &str) -> Option<(String, String)> {
+    let trimmed = expr.trim();
+    let upper = trimmed.to_uppercase();
+    if upper.starts_with("COUNT(") {
+        if let Some(close_paren) = upper.find(')') {
+            let inside = upper[6..close_paren].trim();
+            if inside == "*" || inside == "1" || !inside.is_empty() {
+                let rest = trimmed[close_paren + 1..].trim();
+                let col_name = if rest.is_empty() {
+                    "count(*)".to_string()
+                } else {
+                    let parts: Vec<&str> = rest.split_whitespace().collect();
+                    if parts.len() >= 2 && parts[0].eq_ignore_ascii_case("AS") {
+                        unquote_identifier(parts[1]).to_string()
+                    } else if !parts.is_empty() {
+                        let name = if parts[0].eq_ignore_ascii_case("AS") {
+                            parts.get(1).copied().unwrap_or(parts[0])
+                        } else {
+                            parts[0]
+                        };
+                        unquote_identifier(name).to_string()
+                    } else {
+                        "count(*)".to_string()
+                    }
+                };
+                return Some(("count(*)".to_string(), col_name));
+            }
+        }
+    }
+    None
+}
+
 fn project_columns(
     selected_cols: &[String],
     schema_cols: &[JoinedCol],
@@ -2000,13 +2114,14 @@ fn project_columns(
         return Ok((names, rows.to_vec()));
     }
 
-    // Check count(*)
-    let norm_count = selected_cols[0].replace(' ', "").to_uppercase();
-    if selected_cols.len() == 1 && norm_count == "COUNT(*)" {
-        return Ok((
-            vec!["count(*)".to_string()],
-            vec![vec![SqlValue::Integer(rows.len() as i64)]],
-        ));
+    // Check count aggregate query (B-1472)
+    if selected_cols.len() == 1 {
+        if let Some((_canonical, display_name)) = parse_count_aggregate(&selected_cols[0]) {
+            return Ok((
+                vec![display_name],
+                vec![vec![SqlValue::Integer(rows.len() as i64)]],
+            ));
+        }
     }
 
     let mut col_indices = Vec::new();
@@ -3070,6 +3185,13 @@ impl SqliteExplorerApp {
                 self.current_query = text;
             }
 
+            // Enter key runs the query from the query input (B-1472)
+            UiEvent::TextSubmitted { widget_id, text } if widget_id == ids.query_input => {
+                self.current_query = text;
+                self.pagination.first_page();
+                self.run_query_internal(ui)?;
+            }
+
             _ => {}
         }
 
@@ -3474,10 +3596,16 @@ impl SqliteExplorerApp {
                 } else {
                     ""
                 };
+                let row_str = if self.query_result.total_matched_rows == 1 {
+                    "1 row returned".to_string()
+                } else {
+                    format!("{} rows returned", self.query_result.total_matched_rows)
+                };
+                let duration_str = format_execution_duration(self.query_result.execution_duration);
                 self.status_message = format!(
-                    "{} rows returned in {:.2?} · Read-only active{}",
-                    self.query_result.total_matched_rows,
-                    self.query_result.execution_duration,
+                    "{} in {} · Read-only active{}",
+                    row_str,
+                    duration_str,
                     cap_str
                 );
             }
