@@ -249,6 +249,83 @@ fn test_worker_survives_rotation_gap_deterministic() {
     worker.stop().expect("stop worker");
 }
 
+/// B-1455: Verify that a log line containing an embedded NUL byte is sanitized
+/// into a visible symbol (U+2400) and does not exit or crash the viewer.
+#[test]
+fn test_log_file_with_embedded_nul_keeps_running_and_shows_symbol() {
+    let temp = TempLog::new();
+    temp.write_new("INFO startup line\nWARN error\0with\0nul\nINFO shutdown complete\n");
+
+    let worker =
+        Worker::spawn_verified(temp.path(), 1, Duration::from_millis(5)).expect("spawn worker");
+    let mut model = Model::new(1);
+    wait_until_labeled("drain log lines with NUL", || {
+        worker.drain(&mut model, 16);
+        model.rows().len() == 3
+    });
+
+    let row1 = &model.rows()[1];
+    assert_eq!(
+        row1.text, "WARN error\u{2400}with\u{2400}nul",
+        "NUL byte must be replaced with visible symbol U+2400 (␀)"
+    );
+    assert!(
+        !row1.text.contains('\0'),
+        "sanitized text must not contain raw embedded NUL"
+    );
+
+    // Verify UI rendering with LogViewerApp
+    let mut app = log_viewer::shell::LogViewerApp::with_file(Some(temp.path()));
+    let mut ui = Ui::new(MockBackend::default());
+    native_gui::app::App::build(&mut app, &mut ui).expect("build app");
+    let c = app.controls.expect("controls");
+
+    wait_until_labeled("poll app rows", || {
+        app.poll_incoming(&mut ui).expect("poll incoming");
+        app.model.rows().len() == 3
+    });
+
+    // Check button text for row 1
+    let row_btn = app
+        .row_widget_for_entry(app.model.rows()[1].id)
+        .expect("row widget button");
+    let btn_text = ui.widget(row_btn).unwrap().text.clone().unwrap_or_default();
+    assert!(
+        btn_text.contains('\u{2400}'),
+        "button text must contain ␀: {btn_text}"
+    );
+    assert!(!btn_text.contains('\0'), "button text must not contain NUL");
+
+    // Select entry and verify detail text
+    native_gui::app::App::update(
+        &mut app,
+        &mut ui,
+        native_gui::UiEvent::Clicked { widget_id: row_btn },
+    )
+    .expect("select row");
+    let detail_text = ui.widget(c.detail).unwrap().text.clone().unwrap_or_default();
+    assert!(
+        detail_text.contains('\u{2400}'),
+        "detail text must contain ␀: {detail_text}"
+    );
+
+    // Clear filter / click All
+    native_gui::app::App::update(
+        &mut app,
+        &mut ui,
+        native_gui::UiEvent::Clicked {
+            widget_id: c.sev_all,
+        },
+    )
+    .expect("click all filter");
+
+    assert_eq!(app.model.rows().len(), 3);
+    if let Some(w) = app.worker.take() {
+        w.cancel();
+    }
+    worker.stop().expect("stop worker");
+}
+
 fn snapshot(model: &Model) -> Vec<RowSet> {
     model
         .rows()

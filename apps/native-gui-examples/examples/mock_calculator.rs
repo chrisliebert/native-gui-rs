@@ -102,6 +102,59 @@ fn main() {
         &mut failed,
     );
 
+    // 4a. B-1463: Undo after error restores expression without editing "Error".
+    calc.press("UNDO");
+    check(
+        "undo after error restores expression (never Erro)",
+        &calc,
+        "1/0",
+        &mut passed,
+        &mut failed,
+    );
+    calc.press("UNDO");
+    check(
+        "second undo pops last character",
+        &calc,
+        "1/",
+        &mut passed,
+        &mut failed,
+    );
+
+    // 4b. B-1463: Typing a digit after error starts fresh input (never "Erro8").
+    calc.clear();
+    for token in ["5", "÷", "0", "="] {
+        calc.press(token);
+    }
+    check(
+        "division by zero shows Error",
+        &calc,
+        "Error",
+        &mut passed,
+        &mut failed,
+    );
+    calc.press("8");
+    check(
+        "digit after error starts fresh input (never Erro8)",
+        &calc,
+        "8",
+        &mut passed,
+        &mut failed,
+    );
+
+    // 4c. B-1463: Operator during error is ignored.
+    calc.clear();
+    for token in ["5", "÷", "0", "="] {
+        calc.press(token);
+    }
+    calc.press("+");
+    check(
+        "operator during error is ignored",
+        &calc,
+        "Error",
+        &mut passed,
+        &mut failed,
+    );
+
     calc.clear();
     for token in ["4", "-", "9", "=", "SQRT"] {
         calc.press(token);
