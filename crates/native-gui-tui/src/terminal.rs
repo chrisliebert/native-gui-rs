@@ -252,6 +252,86 @@ pub fn render_grid_ansi(grid: &CellGrid, w: &mut dyn Write) -> std::io::Result<(
     w.flush()
 }
 
+/// RAII guard that leaves alternate screen and restores console mode on drop (B-1474).
+pub struct TerminalModeGuard {
+    #[cfg(windows)]
+    orig_mode: Option<u32>,
+}
+
+#[cfg(windows)]
+extern "system" {
+    fn GetStdHandle(nStdHandle: u32) -> isize;
+    fn GetConsoleMode(hConsoleHandle: isize, lpMode: *mut u32) -> i32;
+    fn SetConsoleMode(hConsoleHandle: isize, dwMode: u32) -> i32;
+}
+
+#[cfg(unix)]
+fn set_raw_mode_unix(enable: bool) {
+    let flag = if enable { "raw" } else { "-raw" };
+    let echo = if enable { "-echo" } else { "echo" };
+    let _ = std::process::Command::new("stty").args([flag, echo]).status();
+}
+
+/// Enters raw mode and the alternate screen, returning a guard that restores
+/// the original state when dropped (B-1474).
+pub fn enter_raw_terminal() -> std::io::Result<TerminalModeGuard> {
+    let mut stdout = std::io::stdout();
+    enter_alternate_screen(&mut stdout)?;
+
+    #[cfg(windows)]
+    {
+        const STD_INPUT_HANDLE: u32 = -10i32 as u32;
+        const ENABLE_LINE_INPUT: u32 = 0x0002;
+        const ENABLE_ECHO_INPUT: u32 = 0x0004;
+        const ENABLE_VIRTUAL_TERMINAL_INPUT: u32 = 0x0200;
+
+        // SAFETY: Calling GetStdHandle with valid Win32 constant.
+        let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+        let mut orig_mode = 0u32;
+        // SAFETY: Passing valid handle and pointer to orig_mode.
+        if unsafe { GetConsoleMode(handle, &mut orig_mode) } != 0 {
+            let raw_mode = (orig_mode | ENABLE_VIRTUAL_TERMINAL_INPUT)
+                & !(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT);
+            // SAFETY: Setting console mode on valid handle.
+            unsafe { SetConsoleMode(handle, raw_mode) };
+            return Ok(TerminalModeGuard {
+                orig_mode: Some(orig_mode),
+            });
+        }
+        Ok(TerminalModeGuard { orig_mode: None })
+    }
+
+    #[cfg(unix)]
+    {
+        set_raw_mode_unix(true);
+        Ok(TerminalModeGuard {})
+    }
+
+    #[cfg(not(any(windows, unix)))]
+    {
+        Ok(TerminalModeGuard {})
+    }
+}
+
+impl Drop for TerminalModeGuard {
+    fn drop(&mut self) {
+        let mut stdout = std::io::stdout();
+        let _ = leave_alternate_screen(&mut stdout);
+
+        #[cfg(windows)]
+        if let Some(mode) = self.orig_mode {
+            const STD_INPUT_HANDLE: u32 = -10i32 as u32;
+            // SAFETY: Calling GetStdHandle with valid Win32 constant.
+            let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+            // SAFETY: Restoring original console mode on valid handle.
+            unsafe { SetConsoleMode(handle, mode) };
+        }
+
+        #[cfg(unix)]
+        set_raw_mode_unix(false);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
