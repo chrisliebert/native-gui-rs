@@ -154,6 +154,8 @@ fn build_save_as_prompt<B: Backend>(
     ui.attach(buttons, save)?;
     ui.attach(buttons, cancel)?;
     ui.set_size(window, 460, 220)?;
+    ui.add_layout_root(window)?;
+    let _ = ui.compute_layout(window, 460.0, 220.0);
     let _ = ui.set_tooltip(input, "Target file name; .png or .jpg selects the format");
     let _ = ui.set_accessible_name(message, "Save As prompt");
     let _ = ui.set_accessible_name(input, "Save As file name");
@@ -865,6 +867,8 @@ fn native_main() {
     }
     let mut pending_close_token: Option<u64> = None;
     let mut pending_new_token: Option<u64> = None;
+    let mut pending_new_canvas_token: Option<u64> = None;
+    let mut pending_open_chooser_token: Option<u64> = None;
     let mut text_chars = paint_shell_core::TextCharFilter::default();
     // A dropped image waiting on the unsaved-changes confirmation.
     let mut pending_drop_open: Option<(u64, std::path::PathBuf)> = None;
@@ -1442,6 +1446,31 @@ fn native_main() {
                         sync_chrome(&mut ui, &doc);
                     }
                 }
+                UiEvent::DialogResponse { token, confirmed }
+                    if pending_new_canvas_token == Some(token) =>
+                {
+                    pending_new_canvas_token = None;
+                    if confirmed {
+                        if let Ok(fresh) = PaintDocument::new(800, 600) {
+                            doc = fresh;
+                            let _ = ui.set_min_size(canvas, 800, 600);
+                            let _ = apply_surface(&mut ui, canvas, &doc);
+                            sync_chrome(&mut ui, &doc);
+                        }
+                    } else {
+                        let _ = ui.set_text(status, "New canvas cancelled; unsaved changes kept");
+                    }
+                }
+                UiEvent::DialogResponse { token, confirmed }
+                    if pending_open_chooser_token == Some(token) =>
+                {
+                    pending_open_chooser_token = None;
+                    if confirmed {
+                        let _ = ui.activate(open_chooser);
+                    } else {
+                        let _ = ui.set_text(status, "Open cancelled; unsaved changes kept");
+                    }
+                }
                 UiEvent::CloseRequested { widget_id } if widget_id == window => {
                     if pending_new_token.is_none() {
                         request_close(&mut ui, window, status, &doc, &mut pending_close_token);
@@ -1513,6 +1542,8 @@ fn native_main() {
                         &menu_items,
                         open_chooser,
                         &prompt,
+                        &mut pending_new_canvas_token,
+                        &mut pending_open_chooser_token,
                     );
                 }
                 UiEvent::WindowClosed { widget_id } if widget_id == window => {
@@ -1557,6 +1588,8 @@ fn handle_menu(
     menu_items: &MenuItems,
     open_chooser: WidgetId,
     prompt: &SaveAsPrompt,
+    pending_new_canvas_token: &mut Option<u64>,
+    pending_open_chooser_token: &mut Option<u64>,
 ) {
     let MenuItems {
         new: item_new,
@@ -1577,6 +1610,18 @@ fn handle_menu(
         return;
     }
     if item_id == item_open {
+        if paint_shell_core::close_intent(doc) == CloseIntent::Confirm {
+            match ui.show_confirm_dialog(
+                "Unsaved changes",
+                "Open another image and discard the unsaved changes?",
+            ) {
+                Ok(token) => *pending_open_chooser_token = Some(token),
+                Err(error) => {
+                    let _ = ui.set_text(status, &format!("Open blocked: {error}"));
+                }
+            }
+            return;
+        }
         let _ = ui.activate(open_chooser);
         return;
     }
@@ -1589,6 +1634,18 @@ fn handle_menu(
         return;
     }
     if item_id == item_new {
+        if paint_shell_core::close_intent(doc) == CloseIntent::Confirm {
+            match ui.show_confirm_dialog(
+                "Unsaved changes",
+                "Create a new canvas and discard the unsaved changes?",
+            ) {
+                Ok(token) => *pending_new_canvas_token = Some(token),
+                Err(error) => {
+                    let _ = ui.set_text(status, &format!("New canvas blocked: {error}"));
+                }
+            }
+            return;
+        }
         if let Ok(fresh) = PaintDocument::new(800, 600) {
             *doc = fresh;
             let _ = ui.set_min_size(canvas, 800, 600);

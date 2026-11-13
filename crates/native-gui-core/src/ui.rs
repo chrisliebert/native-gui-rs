@@ -5622,6 +5622,14 @@ impl<B: Backend> Ui<B> {
             }
         }
         self.invalidate_layout(widget_id);
+        if self.widgets.get(&widget_id).map(|s| s.kind) == Some(WidgetKind::Window) {
+            if !self.layout_roots.contains(&widget_id) {
+                let _ = self.add_layout_root(widget_id);
+            }
+            if let Some((w, h)) = self.widgets.get(&widget_id).and_then(|spec| spec.size) {
+                let _ = self.compute_layout(widget_id, w as f32, h as f32);
+            }
+        }
         self.backend.show(widget_id)?;
         if let Some(text) = announcement {
             self.backend.post_accessible_notification(
@@ -6425,7 +6433,9 @@ impl<B: Backend> Ui<B> {
             self.flush_layout_roots();
             if let Some(event) = self.pending_events.pop_front() {
                 if let Some(event) = self.translate_motion_event(event)? {
-                    return Ok(self.project_pointer(event));
+                    let event = self.project_pointer(event);
+                    self.pre_dispatch(&event);
+                    return Ok(event);
                 }
                 continue;
             }
@@ -6442,10 +6452,14 @@ impl<B: Backend> Ui<B> {
             self.drain_task_commands();
             if let Some(task_event) = self.pending_events.pop_front() {
                 self.pending_events.push_back(event);
-                return Ok(self.project_pointer(task_event));
+                let task_event = self.project_pointer(task_event);
+                self.pre_dispatch(&task_event);
+                return Ok(task_event);
             }
             if let Some(event) = self.translate_motion_event(event)? {
-                return Ok(self.project_pointer(event));
+                let event = self.project_pointer(event);
+                self.pre_dispatch(&event);
+                return Ok(event);
             }
         }
     }
@@ -6461,7 +6475,9 @@ impl<B: Backend> Ui<B> {
             self.flush_layout_roots();
             if let Some(event) = self.pending_events.pop_front() {
                 if let Some(event) = self.translate_motion_event(event)? {
-                    return Ok(Some(self.project_pointer(event)));
+                    let event = self.project_pointer(event);
+                    self.pre_dispatch(&event);
+                    return Ok(Some(event));
                 }
                 continue;
             }
@@ -6470,7 +6486,9 @@ impl<B: Backend> Ui<B> {
                 Some(UiEvent::TasksPending) => continue,
                 Some(event) => {
                     if let Some(event) = self.translate_motion_event(event)? {
-                        return Ok(Some(self.project_pointer(event)));
+                        let event = self.project_pointer(event);
+                        self.pre_dispatch(&event);
+                        return Ok(Some(event));
                     }
                 }
                 None => return Ok(None),
@@ -6621,7 +6639,6 @@ impl<B: Backend> Ui<B> {
     {
         let mut dispatched = 0;
         while let Some(event) = self.poll_event()? {
-            self.pre_dispatch(&event);
             dispatched += 1;
             if handler(self, event)? == LoopFlow::Exit {
                 break;
@@ -6680,7 +6697,6 @@ impl<B: Backend> Ui<B> {
         loop {
             let event = self.wait_event()?;
             let closed = matches!(event, UiEvent::WindowClosed { .. });
-            self.pre_dispatch(&event);
             let flow = handler(self, event)?;
             if closed || flow == LoopFlow::Exit {
                 return Ok(());
@@ -6813,13 +6829,12 @@ impl<B: Backend> Ui<B> {
     where
         F: FnMut(UiEvent),
     {
-        self.pre_dispatch(&event);
         handler(event);
     }
 
     /// Work shared by every dispatch path: layout recompute for layout
     /// roots, focus bookkeeping, and registered callbacks.
-    fn pre_dispatch(&mut self, event: &UiEvent) {
+    pub fn pre_dispatch(&mut self, event: &UiEvent) {
         if let UiEvent::WindowResized {
             widget_id,
             width,
@@ -13780,5 +13795,116 @@ mod tests {
             extra_create.is_err(),
             "create_with beyond MAX_LAYOUT_DEPTH must be refused"
         );
+    }
+
+    #[test]
+    fn test_b1453_poll_and_wait_event_mirror_user_text_into_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let input = ui
+            .create(WidgetKind::TextInput, Some("initial"))
+            .expect("create input");
+        assert_eq!(ui.text(input).unwrap(), "initial");
+
+        // Test poll_event bookkeeping
+        ui.backend_mut().push_event(UiEvent::TextChanged {
+            widget_id: input,
+            text: "edited_via_poll".to_string(),
+        });
+
+        let event = ui.poll_event().expect("poll event").expect("event exists");
+        assert!(matches!(event, UiEvent::TextChanged { .. }));
+        assert_eq!(
+            ui.text(input).unwrap(),
+            "edited_via_poll",
+            "poll_event must run pre_dispatch to mirror text"
+        );
+        assert_eq!(
+            ui.widget(input).unwrap().text.as_deref(),
+            Some("edited_via_poll")
+        );
+
+        // Test wait_event bookkeeping
+        ui.backend_mut().push_event(UiEvent::TextChanged {
+            widget_id: input,
+            text: "edited_via_wait".to_string(),
+        });
+
+        let event = ui.wait_event().expect("wait event");
+        assert!(matches!(event, UiEvent::TextChanged { .. }));
+        assert_eq!(
+            ui.text(input).unwrap(),
+            "edited_via_wait",
+            "wait_event must run pre_dispatch to mirror text"
+        );
+    }
+
+    #[test]
+    fn test_b1453_poll_event_recomputes_layout_on_window_resized() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Root"))
+            .expect("create window");
+        let btn = ui
+            .create(WidgetKind::Button, Some("Action"))
+            .expect("create btn");
+        ui.attach(window, btn).expect("attach");
+
+        if let Some(&node) = ui.layout_nodes.get(&btn) {
+            let style = crate::layout::Style {
+                size: crate::layout::Size {
+                    width: crate::layout::Dimension::length(50.0),
+                    height: crate::layout::Dimension::length(25.0),
+                },
+                ..Default::default()
+            };
+            let _ = ui.layout_tree.set_style(node, style);
+        }
+
+        ui.add_layout_root(window).expect("add layout root");
+        assert_eq!(ui.widget(btn).and_then(|spec| spec.size), None);
+
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window,
+            width: 1024,
+            height: 768,
+        });
+
+        let event = ui.poll_event().expect("poll event").expect("event exists");
+        assert!(matches!(event, UiEvent::WindowResized { .. }));
+        assert_eq!(
+            ui.widget(btn).and_then(|spec| spec.size),
+            Some((50, 25)),
+            "poll_event must run pre_dispatch to recompute layout root"
+        );
+    }
+
+    #[test]
+    fn test_b1460_secondary_window_show_registers_layout_root_and_preserves_primary() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window1 = ui.create(WidgetKind::Window, Some("Primary")).unwrap();
+        let btn1 = ui.create(WidgetKind::Button, Some("Btn1")).unwrap();
+        ui.attach(window1, btn1).unwrap();
+        ui.set_size(window1, 800, 600).unwrap();
+        ui.show(window1).unwrap();
+
+        assert!(ui.is_layout_root(window1));
+
+        let window2 = ui.create(WidgetKind::Window, Some("Secondary")).unwrap();
+        let btn2 = ui.create(WidgetKind::Button, Some("Btn2")).unwrap();
+        ui.attach(window2, btn2).unwrap();
+        ui.set_size(window2, 400, 300).unwrap();
+
+        ui.show(window2).unwrap();
+        assert!(ui.is_layout_root(window2));
+        assert!(ui.is_layout_root(window1));
+
+        assert!(ui.layout_root_sizes.contains_key(&window1));
+        assert!(ui.layout_root_sizes.contains_key(&window2));
     }
 }

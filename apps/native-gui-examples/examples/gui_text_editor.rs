@@ -267,6 +267,8 @@ fn build_find_prompt<B: Backend>(ui: &mut Ui<B>) -> GuiResult<FindPrompt> {
     ui.attach(buttons, close)?;
     ui.attach(container, status)?;
     ui.set_size(window, 420, 260)?;
+    ui.add_layout_root(window)?;
+    let _ = ui.compute_layout(window, 420.0, 260.0);
     ui.set_checked(match_case, true)?;
     let _ = ui.set_accessible_name(find, "Find text");
     let _ = ui.set_accessible_name(replace, "Replacement text");

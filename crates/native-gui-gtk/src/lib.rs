@@ -5414,6 +5414,9 @@ impl Backend for GtkBackend {
                 let last_size = Cell::new((0, 0));
                 let resize_events = Rc::clone(&events);
                 win.add_tick_callback(move |window, _clock| {
+                    if !window.is_visible() {
+                        return gtk::glib::ControlFlow::Continue;
+                    }
                     let size = window_content_allocation(window);
                     if size.0 > 0 && size.1 > 0 && size != last_size.get() {
                         last_size.set(size);
@@ -10356,6 +10359,8 @@ impl Backend for GtkBackend {
             {
                 container.scroller.set_propagate_natural_width(false);
                 container.scroller.set_propagate_natural_height(false);
+                container.scroller.set_hexpand(true);
+                container.scroller.set_vexpand(true);
             }
         }
 
@@ -10365,6 +10370,8 @@ impl Backend for GtkBackend {
                 // per-window host box so every child survives (B-449).
                 let host = self.ensure_window_host(parent, &window);
                 if flow_root {
+                    child_native.set_hexpand(true);
+                    child_native.set_vexpand(true);
                     host.append(&child_native);
                     return Ok(());
                 }

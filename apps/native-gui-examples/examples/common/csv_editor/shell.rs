@@ -244,6 +244,7 @@ pub struct CsvEditorApp {
     metrics_note: Option<String>,
     icon_note: Option<String>,
     close_confirmation: Option<u64>,
+    open_confirmation: Option<(u64, PathBuf)>,
     indexing_job: Option<IndexingJob>,
 }
 
@@ -268,6 +269,7 @@ impl Default for CsvEditorApp {
             metrics_note: None,
             icon_note: None,
             close_confirmation: None,
+            open_confirmation: None,
             indexing_job: None,
         }
     }
@@ -1363,7 +1365,22 @@ impl<B: Backend> App<B> for CsvEditorApp {
                 widget_id,
                 selected: Some(path),
                 ..
-            } if widget_id == ids.open => match self.open_source(Path::new(&path)) {
+            } if widget_id == ids.open => {
+                if self
+                    .document
+                    .as_ref()
+                    .is_some_and(CsvEditorDocument::is_dirty)
+                {
+                    let token = ui.show_confirm_dialog(
+                        "Discard CSV edits?",
+                        "The document has unsaved edits. Open another file and discard them?",
+                    )?;
+                    self.open_confirmation = Some((token, PathBuf::from(&path)));
+                    self.status = "Confirm whether to discard unsaved edits before opening".to_owned();
+                    self.refresh_widgets(ui)?;
+                    return Ok(AppFlow::Continue);
+                }
+                match self.open_source(Path::new(&path)) {
                 Ok(()) => {
                     if let Some(proposal) = &self.proposal {
                         let preview_rows = proposal.preview.records.len();
@@ -1386,7 +1403,8 @@ impl<B: Backend> App<B> for CsvEditorApp {
                     self.refresh_widgets(ui)?;
                 }
                 Err(error) => self.handle_error(ui, error),
-            },
+            }
+            }
             UiEvent::SelectionChanged {
                 widget_id,
                 selected: Some(path),
@@ -1631,6 +1649,27 @@ impl<B: Backend> App<B> for CsvEditorApp {
                 self.status = "Close cancelled; document remains open".to_owned();
                 self.refresh_widgets(ui)?;
             }
+            UiEvent::DialogResponse { token, confirmed }
+                if self.open_confirmation.as_ref().map(|(t, _)| *t) == Some(token) =>
+            {
+                if let Some((_, path)) = self.open_confirmation.take() {
+                    if confirmed {
+                        match self.open_source(&path) {
+                            Ok(()) => {
+                                self.status = format!("Opened {}", path.display());
+                                self.refresh_widgets(ui)?;
+                            }
+                            Err(e) => {
+                                self.status = format!("Open failed: {e}");
+                                self.refresh_widgets(ui)?;
+                            }
+                        }
+                    } else {
+                        self.status = "Open cancelled; document remains open".to_owned();
+                        self.refresh_widgets(ui)?;
+                    }
+                }
+            }
             _ => {}
         }
         Ok(AppFlow::Continue)
@@ -1804,6 +1843,56 @@ mod tests {
             AppFlow::Exit
         );
         assert!(ui.widget(window).is_none());
+    }
+
+    #[test]
+    fn test_b1457_open_chooser_guards_dirty_csv_document() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        app.build(&mut ui).unwrap();
+        let path = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/examples/assets/showcase/sales_pipeline.csv"
+        ));
+        app.open_source(path).unwrap();
+        app.confirm_import().unwrap();
+        app.advance_index().unwrap();
+        app.document
+            .as_mut()
+            .unwrap()
+            .apply_transaction(
+                &[CellEdit::new(RecordId::new(1), 1, "Changed company")],
+                &CancellationToken::new(),
+            )
+            .unwrap();
+        assert!(app.document.as_ref().unwrap().is_dirty());
+
+        // Attempt to open another file via chooser while dirty
+        let open_id = app.ids.as_ref().unwrap().open;
+        let event = UiEvent::SelectionChanged {
+            widget_id: open_id,
+            selected: Some(path.to_str().unwrap().to_owned()),
+            index: None,
+        };
+        assert_eq!(app.update(&mut ui, event).unwrap(), AppFlow::Continue);
+        assert!(app.open_confirmation.is_some(), "open_confirmation token must be set");
+        let token = app.open_confirmation.as_ref().unwrap().0;
+        assert_eq!(ui.backend().confirm_requests.len(), 1);
+
+        // Cancel open: document remains dirty
+        assert_eq!(
+            app.update(
+                &mut ui,
+                UiEvent::DialogResponse {
+                    token,
+                    confirmed: false
+                }
+            )
+            .unwrap(),
+            AppFlow::Continue
+        );
+        assert!(app.open_confirmation.is_none());
+        assert!(app.document.as_ref().unwrap().is_dirty());
     }
 
     #[test]
