@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-12T22:36:10.760709+00:00",
+  "last_updated": "2026-11-13T01:11:02.040887+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -52,7 +52,7 @@
       "total": 76
     },
     "web": {
-      "captured": 74,
+      "captured": 75,
       "total": 76
     },
     "tui": {
@@ -392,7 +392,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_dialog_confirm.png",
-          "size_bytes": 5995
+          "size_bytes": 5828
         },
         "tui": {
           "status": "captured",
@@ -1412,7 +1412,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_background_colors.png",
-          "size_bytes": 5817
+          "size_bytes": 5538
         },
         "tui": {
           "status": "captured",
@@ -1480,7 +1480,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_calendar.png",
-          "size_bytes": 8940
+          "size_bytes": 8741
         },
         "tui": {
           "status": "captured",
@@ -1650,7 +1650,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_container_directions.png",
-          "size_bytes": 3878
+          "size_bytes": 5065
         },
         "tui": {
           "status": "captured",
@@ -2071,8 +2071,8 @@
       "id": "gui_widget_multi_select",
       "title": "Multi Select",
       "category": "widget",
-      "description": "Example demonstration.",
-      "widget_doc": "reference/widget-reference.md",
+      "description": "Multiple-item selection list control supporting multi-index selections and selection change events.",
+      "widget_doc": "reference/widget-reference.md#multiselect",
       "platforms": {
         "windows": {
           "status": "captured",
@@ -2090,9 +2090,9 @@
           "size_bytes": 5108
         },
         "web": {
-          "status": "in-development",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_multi_select.png",
+          "size_bytes": 4810
         },
         "tui": {
           "status": "captured",
