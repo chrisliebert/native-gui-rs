@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-13T01:46:18.290710+00:00",
+  "last_updated": "2026-11-13T02:38:31.171756+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -2466,7 +2466,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_toolbar.png",
-          "size_bytes": 9574
+          "size_bytes": 8026
         },
         "tui": {
           "status": "captured",
