@@ -203,7 +203,7 @@ impl ExampleBrowser {
         self.select_row(ui, row);
     }
 
-    fn select_row<B: Backend>(&mut self, ui: &mut Ui<B>, row: Option<usize>) {
+    pub fn select_row<B: Backend>(&mut self, ui: &mut Ui<B>, row: Option<usize>) {
         self.selected = row.and_then(|row| self.visible.get(row).copied());
         self.render_detail(ui);
     }

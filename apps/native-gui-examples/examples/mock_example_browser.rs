@@ -514,3 +514,112 @@ fn check_app(root: &Path, report: &mut Report) {
         text(&ui, ids.count),
     );
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn run_walkthrough_checks() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let mut report = Report {
+            passed: 0,
+            failed: 0,
+        };
+        check_model(&root, &mut report);
+        check_app(&root, &mut report);
+        assert_eq!(report.failed, 0, "mock_example_browser checks failed");
+    }
+
+    #[test]
+    fn search_enter_selects_first_match_without_launching_and_focuses_list() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let mut ui = Ui::new(MockBackend::default());
+        let mut browser = ExampleBrowser::new(root);
+        browser.dry_run = true;
+        browser.native_backend_override = Some(true);
+        let _ = browser.build(&mut ui).expect("build");
+        let ids = browser.ids;
+
+        let _ = browser.update(
+            &mut ui,
+            UiEvent::TextChanged {
+                widget_id: ids.search,
+                text: "button".to_owned(),
+            },
+        );
+        let _ = browser.update(
+            &mut ui,
+            UiEvent::TextSubmitted {
+                widget_id: ids.search,
+                text: "button".to_owned(),
+            },
+        );
+        assert!(browser.launched.is_empty(), "Enter in search must never launch");
+        assert_eq!(ui.focused(), Some(ids.list), "Enter in search must move focus to list");
+        assert_eq!(browser.selected, Some(browser.visible[0]), "Enter in search must select first visible match");
+    }
+
+    #[test]
+    fn headless_build_disables_launch_and_blocks_row_activation() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let mut ui = Ui::new(MockBackend::default());
+        let mut browser = ExampleBrowser::new(root);
+        browser.dry_run = true;
+        browser.native_backend_override = Some(false);
+        let _ = browser.build(&mut ui).expect("build");
+        let ids = browser.ids;
+
+        assert!(!browser.can_launch());
+        assert_eq!(ui.widget(ids.launch).and_then(|s| s.enabled), Some(false));
+
+        let _ = browser.update(
+            &mut ui,
+            UiEvent::Activated {
+                widget_id: ids.list,
+                index: Some(0),
+            },
+        );
+        assert!(browser.launched.is_empty(), "Activated must not launch when can_launch is false");
+    }
+
+    #[test]
+    fn running_example_disables_launch_button_and_blocks_duplicate_activation() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let mut ui = Ui::new(MockBackend::default());
+        let mut browser = ExampleBrowser::new(root);
+        browser.dry_run = true;
+        browser.native_backend_override = Some(true);
+        let _ = browser.build(&mut ui).expect("build");
+        let ids = browser.ids;
+
+        assert!(browser.can_launch());
+        assert_eq!(ui.widget(ids.launch).and_then(|s| s.enabled), Some(true));
+
+        let entry = &browser.catalog.entries[browser.visible[0]];
+        browser.running.insert(native_gui::TaskId::new(42), entry.title.clone());
+        browser.refresh_launch_button(&mut ui);
+
+        assert!(!browser.can_launch());
+        assert_eq!(ui.widget(ids.launch).and_then(|s| s.enabled), Some(false));
+
+        let _ = browser.update(
+            &mut ui,
+            UiEvent::Activated {
+                widget_id: ids.list,
+                index: Some(0),
+            },
+        );
+        assert!(browser.launched.is_empty(), "Must not launch while example is already running");
+
+        // Complete the task
+        let _ = browser.update(
+            &mut ui,
+            UiEvent::Task(native_gui::TaskEvent::Finished {
+                task: native_gui::TaskId::new(42),
+            }),
+        );
+        assert!(browser.can_launch());
+        assert_eq!(ui.widget(ids.launch).and_then(|s| s.enabled), Some(true));
+    }
+}
