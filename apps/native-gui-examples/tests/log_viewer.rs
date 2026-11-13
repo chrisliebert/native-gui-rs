@@ -838,3 +838,59 @@ fn shell_navigation_buttons_load_pages_and_tail_resumes_following() {
     assert!(status.contains("following tail"));
     assert!(status.contains("filter applies to loaded window"));
 }
+
+/// B-1455: Embedded NUL bytes and C0 control characters in log lines must be replaced
+/// with visible symbols (U+2400 block) at ingestion, and per-row UI set_text errors must
+/// be handled gracefully without crashing or terminating the app.
+#[test]
+fn log_with_embedded_nul_and_c0_controls_sanitized_without_exit() {
+    let fixture = Fixture::new();
+    fixture.append(b"INFO line 1 startup\nERROR line 2 with\x00embedded\x00nul and \x01soh\x7fdel\nINFO line 3 recovery\n");
+    let mut ui = Ui::new(MockBackend::default());
+    let mut app = log_viewer::shell::LogViewerApp::with_file(Some(fixture.log()));
+    App::build(&mut app, &mut ui).unwrap();
+    let c = app.controls.unwrap();
+
+    wait_until(|| {
+        app.poll_incoming(&mut ui).unwrap();
+        app.model.rows().len() == 3
+    });
+
+    let row1 = &app.model.rows()[1];
+    assert_eq!(
+        row1.text,
+        "ERROR line 2 with\u{2400}embedded\u{2400}nul and \u{2401}soh\u{2421}del"
+    );
+    assert!(!row1.text.contains('\0'));
+
+    let second_row_btn = app.row_widget_for_entry(row1.id).unwrap();
+    let btn_text = ui.widget(second_row_btn).unwrap().text.as_deref().unwrap();
+    assert!(btn_text.contains('\u{2400}'));
+    assert!(!btn_text.contains('\0'));
+
+    // Clear filter / click All
+    App::update(
+        &mut app,
+        &mut ui,
+        UiEvent::Clicked {
+            widget_id: c.sev_all,
+        },
+    )
+    .unwrap();
+
+    let status = ui.widget(c.status).unwrap().text.as_deref().unwrap();
+    assert!(status.contains("3 entries"));
+    assert!(!status.contains("could not be displayed"));
+
+    // Direct apply of unsanitized Frame::Line to Model also sanitizes
+    let mut direct_model = Model::new(1);
+    direct_model.apply(Envelope {
+        generation: 1,
+        sequence: 0,
+        frame: Frame::Line {
+            epoch: 0,
+            text: "WARN direct\0apply".into(),
+        },
+    });
+    assert_eq!(direct_model.rows()[0].text, "WARN direct\u{2400}apply");
+}
