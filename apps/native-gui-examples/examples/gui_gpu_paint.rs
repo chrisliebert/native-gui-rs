@@ -26,7 +26,119 @@ fn screenshot_mode_enabled() -> bool {
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 #[allow(dead_code)]
-const SCREENSHOT_CUBE_PHASE: f32 = 0.7;
+const SCREENSHOT_CUBE_PHASE: f32 = reference_cube::SCREENSHOT_PHASE;
+
+/// Reference cube pose and projection shared by every lane.
+///
+/// The Win32 (`paint_colored_cube`) and GTK (`paint_demo_cube`) CPU cubes draw
+/// the cube at a fixed yaw/pitch with `min(w, h) * 0.28 / (z + 4)` scaling and
+/// the centre at 52% of the canvas height. The Metal shader used a different
+/// pitch sign, a 0.23 scale and a 45° perspective, so the macOS capture showed
+/// a different face set, size and position (B-1480). The Metal path now feeds
+/// the shader the same pose and reproduces this projection; the tests below pin
+/// the shader math (mirrored in Rust) to the CPU projection.
+#[allow(dead_code)]
+mod reference_cube {
+    /// Yaw used by the Win32/GTK CPU demo cubes.
+    pub const YAW: f32 = 0.65;
+    /// Pitch used by the Win32/GTK CPU demo cubes.
+    pub const PITCH: f32 = -0.45;
+    /// Phase at which screenshot mode freezes the animation.
+    pub const SCREENSHOT_PHASE: f32 = 0.7;
+
+    /// Pose for an animation phase; equals (`YAW`, `PITCH`) at the screenshot phase.
+    pub fn pose_for_phase(phase: f32) -> (f32, f32) {
+        let dt = phase - SCREENSHOT_PHASE;
+        (YAW + dt * 0.9, PITCH - dt * 0.6)
+    }
+
+    fn rotate(v: [f32; 3], yaw: f32, pitch: f32) -> [f32; 3] {
+        let (sy, cy) = yaw.sin_cos();
+        let (sx, cx) = pitch.sin_cos();
+        let x1 = v[0] * cy + v[2] * sy;
+        let z1 = -v[0] * sy + v[2] * cy;
+        let y2 = v[1] * cx - z1 * sx;
+        let z2 = v[1] * sx + z1 * cx;
+        [x1, y2, z2]
+    }
+
+    /// Screen position (pixels, y down) as drawn by the Win32/GTK CPU cube.
+    pub fn cpu_screen_point(v: [f32; 3], width: f32, height: f32) -> [f32; 2] {
+        let r = rotate(v, YAW, PITCH);
+        let scale = width.min(height) * 0.28 / (r[2] + 4.0);
+        [width * 0.5 + r[0] * scale, height * 0.52 - r[1] * scale]
+    }
+
+    /// Rust mirror of the Metal `vertex_main` shader: clip-space x/y and depth.
+    pub fn metal_clip_point(v: [f32; 3], yaw: f32, pitch: f32, aspect: f32) -> [f32; 3] {
+        let r = rotate(v, yaw, pitch);
+        let k = 0.56 / (r[2] + 4.0);
+        let (sx, sy) = if aspect >= 1.0 {
+            (k / aspect, k)
+        } else {
+            (k, k * aspect)
+        };
+        [r[0] * sx, -0.04 + r[1] * sy, 0.5 - r[2] * 0.1]
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        const CORNERS: [[f32; 3]; 8] = [
+            [-1.0, -1.0, -1.0],
+            [1.0, -1.0, -1.0],
+            [1.0, 1.0, -1.0],
+            [-1.0, 1.0, -1.0],
+            [-1.0, -1.0, 1.0],
+            [1.0, -1.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [-1.0, 1.0, 1.0],
+        ];
+
+        #[test]
+        fn screenshot_phase_uses_the_cpu_reference_pose() {
+            let (yaw, pitch) = pose_for_phase(SCREENSHOT_PHASE);
+            assert!((yaw - YAW).abs() < 1e-6);
+            assert!((pitch - PITCH).abs() < 1e-6);
+            assert!((SCREENSHOT_PHASE - super::super::SCREENSHOT_CUBE_PHASE).abs() < 1e-6);
+        }
+
+        #[test]
+        fn metal_projection_matches_cpu_cube_for_landscape_and_portrait_canvases() {
+            for (w, h) in [(900.0_f32, 500.0_f32), (960.0, 560.0), (400.0, 640.0)] {
+                for v in CORNERS {
+                    let cpu = cpu_screen_point(v, w, h);
+                    let clip = metal_clip_point(v, YAW, PITCH, w / h);
+                    let px = (clip[0] + 1.0) * 0.5 * w;
+                    let py = (1.0 - clip[1]) * 0.5 * h;
+                    assert!(
+                        (px - cpu[0]).abs() < 0.01,
+                        "x {v:?} {w}x{h}: {px} vs {}",
+                        cpu[0]
+                    );
+                    assert!(
+                        (py - cpu[1]).abs() < 0.01,
+                        "y {v:?} {w}x{h}: {py} vs {}",
+                        cpu[1]
+                    );
+                }
+            }
+        }
+
+        #[test]
+        fn metal_depth_keeps_the_cpu_painter_order() {
+            // CPU painters draw faces in ascending rotated z, so larger z is on
+            // top; with MTLCompareFunctionLess the nearer face needs smaller depth.
+            let a = metal_clip_point([1.0, 1.0, 1.0], YAW, PITCH, 1.6);
+            let b = metal_clip_point([-1.0, -1.0, -1.0], YAW, PITCH, 1.6);
+            let za = super::rotate([1.0, 1.0, 1.0], YAW, PITCH)[2];
+            let zb = super::rotate([-1.0, -1.0, -1.0], YAW, PITCH)[2];
+            assert_eq!(za > zb, a[2] < b[2]);
+            assert!((0.0..=1.0).contains(&a[2]) && (0.0..=1.0).contains(&b[2]));
+        }
+    }
+}
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -1537,8 +1649,8 @@ mod metal_cube {
     struct Uniforms {
         time: f32,
         aspect: f32,
-        pad0: f32,
-        pad1: f32,
+        yaw: f32,
+        pitch: f32,
     }
 
     #[repr(C)]
@@ -1580,59 +1692,34 @@ struct VertexOut {
 struct Uniforms {
     float time;
     float aspect;
-    float pad0;
-    float pad1;
+    float yaw;
+    float pitch;
 };
 
 vertex VertexOut vertex_main(const device VertexIn* vertices [[buffer(0)]],
                              constant Uniforms& uniforms [[buffer(1)]],
                              uint vid [[vertex_id]]) {
-    float t = uniforms.time;
     float aspect = max(uniforms.aspect, 0.0001);
+    // B-1480: same pose and projection as the Win32/GTK CPU cube
+    // (paint_colored_cube / paint_demo_cube); mirrored by
+    // reference_cube::metal_clip_point in the Rust tests.
+    float sy = sin(uniforms.yaw);
+    float cy = cos(uniforms.yaw);
+    float sx = sin(uniforms.pitch);
+    float cx = cos(uniforms.pitch);
 
-    float cy = cos(t * 0.9);
-    float sy = sin(t * 0.9);
-    // B-1348: Pitch inverted so the Front (Red), Left (Green), and Bottom (Orange)
-    // faces align with the GTK/Win32 standard comparison fixture.
-    float pitch = -t * 0.6;
-    float cx = cos(pitch);
-    float sx = sin(pitch);
-
-    float3x3 rot_y = float3x3(
-        float3(cy, 0.0, sy),
-        float3(0.0, 1.0, 0.0),
-        float3(-sy, 0.0, cy)
-    );
-
-    float3x3 rot_x = float3x3(
-        float3(1.0, 0.0, 0.0),
-        float3(0.0, cx, -sx),
-        float3(0.0, sx, cx)
-    );
-
-    float3 in_pos = float3(vertices[vid].position);
+    float3 v = float3(vertices[vid].position);
     float3 in_col = float3(vertices[vid].color);
+    float x1 = v.x * cy + v.z * sy;
+    float z1 = -v.x * sy + v.z * cy;
+    float y2 = v.y * cx - z1 * sx;
+    float z2 = v.y * sx + z1 * cx;
 
-    // B-1348: Scale cube by 0.23 so projected screen size (~125x125 px) matches
-    // the Linux GTK and Windows Win32 paint_demo_cube comparison cells.
-    float scale = 0.23;
-    float3 world = rot_y * (rot_x * (in_pos * scale));
-    float3 view = world + float3(0.0, 0.0, -4.0);
-
-    float fov = 45.0 * 3.14159265358979323846 / 180.0;
-    float f = 1.0 / tan(fov * 0.5);
-    float near = 0.1;
-    float far = 20.0;
-
-    float4x4 proj = float4x4(
-        float4(f / aspect, 0.0, 0.0, 0.0),
-        float4(0.0, f, 0.0, 0.0),
-        float4(0.0, 0.0, far / (near - far), -1.0),
-        float4(0.0, 0.0, (near * far) / (near - far), 0.0)
-    );
+    float k = 0.56 / (z2 + 4.0);
+    float2 s = aspect >= 1.0 ? float2(k / aspect, k) : float2(k, k * aspect);
 
     VertexOut out;
-    out.position = proj * float4(view, 1.0);
+    out.position = float4(x1 * s.x, -0.04 + y2 * s.y, 0.5 - z2 * 0.1, 1.0);
     out.color = float4(in_col, 1.0);
     return out;
 }
@@ -1858,11 +1945,13 @@ fragment float4 fragment_main(VertexOut in [[stage_in]]) {
                 let _: () = msg_send![depth_att, setClearDepth: 1.0f64];
 
                 let aspect = (width as f32) / (height as f32).max(1.0);
+                let (yaw, pitch) =
+                    super::reference_cube::pose_for_phase(self.spin_phase_seconds);
                 let uniforms = Uniforms {
                     time: self.spin_phase_seconds,
                     aspect,
-                    pad0: 0.0,
-                    pad1: 0.0,
+                    yaw,
+                    pitch,
                 };
 
                 let cmd_buf: Id = msg_send![self.command_queue, commandBuffer];
