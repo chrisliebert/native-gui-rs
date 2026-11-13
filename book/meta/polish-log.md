@@ -49,6 +49,10 @@ No anecdotes were added; every `<!-- ANECDOTE: … -->` placeholder is untouched
 - **Paths:** 170 backticked `examples/...` paths normalized to
   `apps/native-gui-examples/examples/...`; test-path shorthands expanded; the
   ways-of-work reference now points at `docs/prds/competitive-task-benchmarks/epic.md`.
+- **Rebased onto `c95fac24`:** that commit added the Web multi-select capture, so the
+  atlas was regenerated (`scripts/update_book_screenshot_atlas.py`) and the Web count
+  moved from 74/76 to 75/76 (374 primary captures, 413 atlas images) in the preface and
+  Chapters 22, 24, 25, 35, 41, the Part III intro, and Appendix C.
 - **Spot-checked, unchanged:** Chapters 27, 28, 33, 34, 36 and Appendices E, F, G, I.
 - **Outline ledger:** re-measured 61 files, 168,604 words, 562.0 pp.
 - **Verification:** `python3 scripts/check_book.py` (0 issues),

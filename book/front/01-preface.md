@@ -90,7 +90,7 @@ Six parts, in a deliberate order:
   walkthrough of porting a widget across every backend, the error types, and the
   two non-desktop lanes: Web (WebAssembly) and the terminal (TUI). The terminal lane
   is still in development, but its screenshot set already covers all 76 examples; the
-  Web lane covers 74 of 76.
+  Web lane covers 75 of 76.
 - **Part IV — Quality and Operations** documents the evidence: the test matrix, the
   screenshot system, benchmarks, a field guide to cross-platform pitfalls, the
   advanced-controls program, debugging, and security.

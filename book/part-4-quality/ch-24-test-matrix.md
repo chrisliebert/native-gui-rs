@@ -129,7 +129,7 @@ Two lanes sit outside that numbered set. The WebAssembly lane has contract-level
 evidence: `cargo test -p native-gui-web` runs its host suite,
 `cargo check --target wasm32-unknown-unknown -p native-gui-web --tests --example
 web_demo` is its `L0` gate, and `scripts/test_web_backend.sh` adds a browser suite when
-`wasm-pack` is installed. Its screenshot lane has 74 of 76 manifest entries captured
+`wasm-pack` is installed. Its screenshot lane has 75 of 76 manifest entries captured
 (`docs/screenshots/manifest.json`).
 The terminal (TUI) lane (`crates/native-gui-tui`) similarly delivers 76 of 76 committed captures
 via `scripts/capture_tui_screenshots.sh`. Both lanes are verified in CI by the dedicated
@@ -544,7 +544,7 @@ You now have a ladder and a map of cells — use both before you claim parity:
 
 - The evidence ladder has five rungs: `L0` it compiles, `L1` unit tests pass, `L2` whole flows pass on Mock, `L3` the app really starts on that platform, and `L4` a screenshot shows it.
 - The platform matrix defines seven canonical cells (`MATRIX-001` through `MATRIX-007`) spanning Linux GTK, Windows Win32, macOS Cocoa, and Mock backends.
-- The WebAssembly and terminal lanes sit outside that numbered set: Web (74/76) and TUI (76/76) screenshot captures (`docs/screenshots/manifest.json`) are verified by the CI `screenshot-capture` job, with Web backed by host/wasm32 contract suites and TUI backed by headless cell-grid rendering.
+- The WebAssembly and terminal lanes sit outside that numbered set: Web (75/76) and TUI (76/76) screenshot captures (`docs/screenshots/manifest.json`) are verified by the CI `screenshot-capture` job, with Web backed by host/wasm32 contract suites and TUI backed by headless cell-grid rendering.
 - `MATRIX-007` records live AppKit contract tests in `crates/native-gui/tests/cocoa_contracts.rs` and 73 of 76 Cocoa screenshot examples captured; one Vulkan canvas example is unsupported on macOS, where the native `MetalCanvas` takes its place.
 - Canvas paint checks (`DRAW-001c`, `PA-101c`) read back real pixels from the screen (with `BitBlt` on Windows and coordinate probes under Xvfb on Linux), because a drawing stored in memory proves nothing about what the user sees.
 - Every major application ships as an **App Twin** (`gui_*` and `mock_*`), sharing 100% of application logic in `apps/native-gui-examples/examples/common/` and verified by `scripts/check_example_coverage.py`.

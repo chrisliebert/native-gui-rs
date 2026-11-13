@@ -420,13 +420,13 @@ What I want you to remember when you leave the desktop trio:
 - Put domain work behind `AppHost` (`native-gui-host`, `run_web_with_host`) so the
   same `.wasm` can run standalone or full-stack without rewriting the UI.
 - Treat a captured cell as "mounted and settled," not "desktop parity." The TUI
-  gallery has all 76 captures and the Web gallery 74 of 76; menus, filesystem
+  gallery has all 76 captures and the Web gallery 75 of 76; menus, filesystem
   persistence, and real GPU surfaces are still gaps or labeled placeholders. Read
   the honesty notes, not just the PNG.
 - The terminal backend can now render ANSI output, parse keys, move focus, and
   resize, but the app runner does not yet wire a live terminal to it.
 
-<!-- backlog evidence refs: HOST-001; Web 74/76 @ 1280x800; TUI B-1181, 76/76 @ 640x384, zero-bit baseline -->
+<!-- backlog evidence refs: HOST-001; Web 75/76 @ 1280x800; TUI B-1181, 76/76 @ 640x384, zero-bit baseline -->
 
 ## Try it
 
