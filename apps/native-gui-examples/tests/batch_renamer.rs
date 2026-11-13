@@ -1105,5 +1105,11 @@ fn guarded_execution_opt_in_mutation_toggle() {
         assert!(ui_text(&ui, ids.status).contains("Applied 1 rename(s) successfully"));
         assert!(fixture.root.join("preview-sample.txt").exists());
         assert!(!fixture.root.join("sample.txt").exists());
+        // Restore name so Fixture::drop finds its registered path
+        fs::rename(
+            fixture.root.join("preview-sample.txt"),
+            fixture.root.join("sample.txt"),
+        )
+        .unwrap();
     }
 }
