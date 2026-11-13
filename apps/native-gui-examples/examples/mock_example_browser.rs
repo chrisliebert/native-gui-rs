@@ -411,7 +411,7 @@ fn check_app(root: &Path, report: &mut Report) {
         );
 
         // B-1452: while an example is running, it cannot be launched again
-        browser.running.insert(TaskId::new(1), "Button".to_owned());
+        browser.running.insert(TaskId(1), "Button".to_owned());
         browser.refresh_launch_button(&mut ui);
         report.check(
             "Launch is disabled while selected example is already running",
@@ -449,9 +449,7 @@ fn check_app(root: &Path, report: &mut Report) {
         send(
             &mut browser,
             &mut ui,
-            UiEvent::Task(TaskEvent::Finished {
-                task: TaskId::new(1),
-            }),
+            UiEvent::Task(TaskEvent::Finished { task: TaskId(1) }),
         );
         report.check(
             "Launch is re-enabled when running task completes",
@@ -597,7 +595,7 @@ mod tests {
         assert_eq!(ui.widget(ids.launch).and_then(|s| s.enabled), Some(true));
 
         let entry = &browser.catalog.entries[browser.visible[0]];
-        browser.running.insert(native_gui::TaskId::new(42), entry.title.clone());
+        browser.running.insert(native_gui::TaskId(42), entry.title.clone());
         browser.refresh_launch_button(&mut ui);
 
         assert!(!browser.can_launch());
@@ -616,7 +614,7 @@ mod tests {
         let _ = browser.update(
             &mut ui,
             UiEvent::Task(native_gui::TaskEvent::Finished {
-                task: native_gui::TaskId::new(42),
+                task: native_gui::TaskId(42),
             }),
         );
         assert!(browser.can_launch());

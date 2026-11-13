@@ -845,7 +845,11 @@ fn shell_navigation_buttons_load_pages_and_tail_resumes_following() {
 #[test]
 fn log_with_embedded_nul_and_c0_controls_sanitized_without_exit() {
     let fixture = Fixture::new();
-    fixture.append(b"INFO line 1 startup\nERROR line 2 with\x00embedded\x00nul and \x01soh\x7fdel\nINFO line 3 recovery\n");
+    std::fs::write(
+        fixture.log(),
+        b"INFO line 1 startup\nERROR line 2 with\x00embedded\x00nul and \x01soh\x7fdel\nINFO line 3 recovery\n",
+    )
+    .unwrap();
     let mut ui = Ui::new(MockBackend::default());
     let mut app = log_viewer::shell::LogViewerApp::with_file(Some(fixture.log()));
     App::build(&mut app, &mut ui).unwrap();
