@@ -1178,4 +1178,95 @@ mod tests_b708 {
             "out-of-bounds paste must be rejected without mutating document"
         );
     }
+
+    #[test]
+    fn test_b1459_undo_enabled_after_edit_and_header_only_records_count() {
+        // 1. Header-only file reports "Indexed 0 records · ready" (B-1459)
+        let header_only_content = b"name,age,role\n";
+        let fixture_header = B708Fixture::new(header_only_content);
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        let _window = app.build(&mut ui).unwrap();
+        let ids = app.widget_ids().unwrap();
+
+        // Initially Undo is disabled
+        assert_eq!(ui.widget(ids.undo).and_then(|w| w.enabled), Some(false));
+
+        // Open header-only file and confirm import
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.open,
+                selected: Some(fixture_header.path.display().to_string()),
+                index: None,
+            },
+        )
+        .unwrap();
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.confirm_import,
+            },
+        )
+        .unwrap();
+
+        // Header-only must report 0 records (B-1459)
+        let status = ui.widget(ids.status).and_then(|s| s.text.clone()).unwrap_or_default();
+        assert_eq!(status, "Indexed 0 records · ready");
+
+        // 2. Multi-row file: editing a cell enables the Undo button (B-1459)
+        let content = b"name,val\nitem1,10\nitem2,20\n";
+        let fixture = B708Fixture::new(content);
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = CsvEditorApp::new();
+        let _window = app.build(&mut ui).unwrap();
+        let ids = app.widget_ids().unwrap();
+
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.open,
+                selected: Some(fixture.path.display().to_string()),
+                index: None,
+            },
+        )
+        .unwrap();
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.confirm_import,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(ui.widget(ids.undo).and_then(|w| w.enabled), Some(false));
+
+        // Click a cell, type new value, and apply edit
+        app.update(
+            &mut ui,
+            UiEvent::GridCellClicked {
+                widget_id: ids.grid,
+                row: 1,
+                col: 0,
+            },
+        )
+        .unwrap();
+        ui.set_text(ids.inspector, "item1-modified").unwrap();
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.apply,
+            },
+        )
+        .unwrap();
+
+        // The Undo button must now be enabled (B-1459)
+        assert_eq!(
+            ui.widget(ids.undo).and_then(|w| w.enabled),
+            Some(true),
+            "Undo button must be enabled after cell edit (B-1459)"
+        );
+    }
 }
