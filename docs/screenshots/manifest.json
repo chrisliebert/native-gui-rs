@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-13T01:11:02.040887+00:00",
+  "last_updated": "2026-11-13T01:31:37.681637+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -2145,7 +2145,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_widget_radio_button.png",
-          "size_bytes": 4253
+          "size_bytes": 5255
         },
         "macos": {
           "status": "captured",
@@ -2160,7 +2160,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_radio_button.png",
-          "size_bytes": 1741
+          "size_bytes": 2365
         },
         "tui": {
           "status": "captured",

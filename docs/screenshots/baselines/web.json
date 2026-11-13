@@ -436,10 +436,10 @@
       "width": 400
     },
     "widgets/gui_widget_radio_button.png": {
-      "height": 140,
-      "mean_gray": 253.8,
-      "phash": "0707878787f87879",
-      "sha256": "edaf16e4e210a2e4cbbcff52ac966e9be6d3be49c81fd8ff8f2355ab4b8e2988",
+      "height": 180,
+      "mean_gray": 253.3,
+      "phash": "0f0f1f070f07f0f1",
+      "sha256": "201f75a30e207cbe4f42d811881abef0b669f4a18bddec0a350481305f45ca6c",
       "width": 360
     },
     "widgets/gui_widget_separator.png": {
@@ -527,7 +527,7 @@
       "width": 420
     }
   },
-  "generated": "2026-11-13T01:13:34Z",
+  "generated": "2026-11-13T01:32:29Z",
   "generator": "scripts/visual_regression.py",
   "lane": "web",
   "schema": "native-gui-visual-baselines/1",
