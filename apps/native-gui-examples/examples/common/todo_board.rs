@@ -164,6 +164,7 @@ impl AppState {
 
 /// Widget ids owned by one column.
 pub struct ColumnWidgets {
+    pub container: WidgetId,
     pub header: WidgetId,
     pub list: WidgetId,
     pub move_left: WidgetId,
@@ -174,6 +175,7 @@ pub struct ColumnWidgets {
 impl ColumnWidgets {
     fn empty() -> Self {
         Self {
+            container: WidgetId(0),
             header: WidgetId(0),
             list: WidgetId(0),
             move_left: WidgetId(0),
@@ -305,6 +307,11 @@ pub struct TodoBoard {
     /// unconditionally and unchanged values are skipped, so idle renders do
     /// no native work without per-column dirty flags.
     bindings: Bindings,
+    /// Pending clear for the text input control (e.g. after AddTask).
+    pub clear_input: bool,
+    /// Last submitted task title to make Add idempotent within a submit
+    /// batch and suppress asynchronous echo from native text controls (B-1465).
+    pub last_submitted: Option<String>,
 }
 
 /// One column of the board as a declarative node.
@@ -315,7 +322,8 @@ fn column_node<'a>(col: Column, theme: &Theme, widgets: &'a mut ColumnWidgets) -
         .flex_grow(1.0)
         .padding(spacing.md as f32)
         .gap(spacing.md as f32, spacing.md as f32)
-        .bg_color(col.accent(theme.mode));
+        .bg_color(col.accent(theme.mode))
+        .bind_id(&mut widgets.container);
 
     node.children.push(
         Node::new(WidgetKind::Label)
@@ -598,6 +606,12 @@ impl TodoBoard {
             ui.set_row_drag(widgets.column(col).list, true, true)?;
         }
 
+        // Column containers: vertical-only scrolling, preventing horizontal
+        // scroll when task items are selected or focused (B-1465).
+        for col in Column::ALL {
+            ui.set_container_scroll(widgets.column(col).container, true, false)?;
+        }
+
         // DX-004: route each widget/menu id to a typed message once, now that
         // the ids exist; `handle_event` then only translates and dispatches.
         let routes = build_routes(&widgets);
@@ -611,6 +625,8 @@ impl TodoBoard {
             draft: None,
             note: None,
             bindings: Bindings::default(),
+            clear_input: false,
+            last_submitted: None,
         })
     }
 
@@ -635,17 +651,38 @@ impl TodoBoard {
                 if let Some(draft) = self.draft.take() {
                     let title = draft.trim().to_owned();
                     if !title.is_empty() {
-                        actions.push(Action::AddTask(title));
+                        if self.last_submitted.as_deref() != Some(&title) {
+                            self.last_submitted = Some(title.clone());
+                            actions.push(Action::AddTask(title));
+                        }
                     }
                 }
             }
             BoardMessage::SubmitDraft(text) => {
                 let title = text.trim().to_owned();
+                self.draft = None;
                 if !title.is_empty() {
-                    actions.push(Action::AddTask(title));
+                    if self.last_submitted.as_deref() != Some(&title) {
+                        self.last_submitted = Some(title.clone());
+                        actions.push(Action::AddTask(title));
+                    }
                 }
             }
-            BoardMessage::DraftChanged(text) => self.draft = Some(text),
+            BoardMessage::DraftChanged(text) => {
+                let trimmed = text.trim();
+                if trimmed.is_empty() {
+                    self.draft = None;
+                } else if self.last_submitted.as_deref() == Some(trimmed) {
+                    // Suppress echo of the just-submitted text.
+                    self.last_submitted = None;
+                    self.draft = None;
+                    self.clear_input = true;
+                } else {
+                    // User typed fresh text: clear the submitted echo guard.
+                    self.last_submitted = None;
+                    self.draft = Some(text);
+                }
+            }
             BoardMessage::ClearDone => actions.push(Action::ClearDone),
             BoardMessage::Quit => actions.push(Action::Quit),
             BoardMessage::Select {
@@ -723,9 +760,17 @@ impl TodoBoard {
     pub fn apply(&mut self, actions: &[Action]) -> (usize, bool) {
         let mut mutations = 0;
         let mut quit = false;
+        let mut last_added_in_batch: Option<String> = None;
         for action in actions {
             match action {
                 Action::AddTask(title) => {
+                    // B-1465: make Add idempotent per submit batch (ignore duplicate
+                    // submit with identical text in the same batch).
+                    if last_added_in_batch.as_deref() == Some(title.as_str()) {
+                        continue;
+                    }
+                    last_added_in_batch = Some(title.clone());
+
                     let id = self.state.next_id;
                     self.state.next_id += 1;
                     self.state.todo.push(Task {
@@ -733,6 +778,7 @@ impl TodoBoard {
                         title: title.clone(),
                     });
                     self.draft = None;
+                    self.clear_input = true;
                     mutations += 1;
                 }
                 Action::MoveTask { task_id, to } => {
@@ -804,7 +850,10 @@ impl TodoBoard {
                 &format!("{} · {}", col.title(), tasks.len()),
             )?;
 
-            let titles: Vec<String> = tasks.iter().map(|task| task.title.clone()).collect();
+            let titles: Vec<String> = tasks
+                .iter()
+                .map(|task| ellipsize_title(&task.title, MAX_DISPLAY_TITLE_CHARS))
+                .collect();
             if self.bindings.rows(ui, column_widgets.list, &titles)? {
                 // The list actually reloaded, so restore the selection by
                 // position (titles may repeat), clamped to the new list
@@ -838,16 +887,24 @@ impl TodoBoard {
             status.push_str(&note);
         }
         self.bindings.text(ui, self.widgets.status, &status)?;
-        self.bindings
-            .text(ui, self.widgets.input, self.draft.as_deref().unwrap_or(""))?;
 
-        Ok(self.bindings.writes() - before + selection_writes)
+        // B-1465: do not rewrite the input from draft on every render; clear only
+        // when explicitly requested (e.g. after AddTask).
+        let mut input_writes = 0;
+        if self.clear_input {
+            self.clear_input = false;
+            ui.set_text(self.widgets.input, "")?;
+            input_writes += 1;
+        }
+
+        Ok(self.bindings.writes() - before + selection_writes + input_writes)
     }
 
     /// Forces the next [`Self::render`] to rewrite every widget, for example
     /// after [`Self::load_from`] replaced the state.
     pub fn mark_all_dirty(&mut self) {
         self.bindings.clear();
+        self.clear_input = true;
     }
 
     /// Saves state as pretty JSON via an atomic temp-file rename.
@@ -883,4 +940,149 @@ pub fn status_text(state: &AppState) -> String {
         "{total} tasks · {} in progress · {done} done",
         state.in_progress.len()
     )
+}
+
+/// Maximum character length displayed per task in the list before ellipsizing (B-1465).
+/// Prevents row content from exceeding column width and causing sideways scrolling.
+pub const MAX_DISPLAY_TITLE_CHARS: usize = 36;
+
+/// Truncates / ellipsizes long titles so they never exceed the column width and cause
+/// sideways scrolling (B-1465). Full title remains preserved in AppState / Task.
+pub fn ellipsize_title(title: &str, max_chars: usize) -> String {
+    let char_count = title.chars().count();
+    if char_count <= max_chars {
+        title.to_owned()
+    } else {
+        let mut truncated: String = title.chars().take(max_chars.saturating_sub(1)).collect();
+        truncated.push('…');
+        truncated
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_ellipsize_title_under_limit() {
+        let short = "Write tests";
+        assert_eq!(ellipsize_title(short, MAX_DISPLAY_TITLE_CHARS), short);
+    }
+
+    #[test]
+    fn test_ellipsize_title_exact_limit() {
+        let exact: String = "a".repeat(MAX_DISPLAY_TITLE_CHARS);
+        assert_eq!(ellipsize_title(&exact, MAX_DISPLAY_TITLE_CHARS), exact);
+    }
+
+    #[test]
+    fn test_ellipsize_title_long_ascii() {
+        let long = "This is a very long task title that definitely exceeds thirty-six characters";
+        let ellipsized = ellipsize_title(long, MAX_DISPLAY_TITLE_CHARS);
+        assert_eq!(ellipsized.chars().count(), MAX_DISPLAY_TITLE_CHARS);
+        assert!(ellipsized.ends_with('…'));
+        assert!(long.starts_with(&ellipsized[..ellipsized.len() - '…'.len_utf8()]));
+    }
+
+    #[test]
+    fn test_ellipsize_title_unicode() {
+        let unicode = "🦀 Rust 任务 🚀 — 这是一个非常长非常长非常长非常长的任务标题测试超过限制";
+        assert!(unicode.chars().count() > MAX_DISPLAY_TITLE_CHARS);
+        let ellipsized = ellipsize_title(unicode, MAX_DISPLAY_TITLE_CHARS);
+        assert_eq!(ellipsized.chars().count(), MAX_DISPLAY_TITLE_CHARS);
+        assert!(ellipsized.ends_with('…'));
+    }
+
+    #[test]
+    fn test_apply_idempotency_per_batch() {
+        let mut board = TodoBoard {
+            state: AppState::default(),
+            widgets: Widgets {
+                window: WidgetId(0),
+                title: WidgetId(0),
+                input: WidgetId(0),
+                add_button: WidgetId(0),
+                clear_done_button: WidgetId(0),
+                progress: WidgetId(0),
+                progress_label: WidgetId(0),
+                status: WidgetId(0),
+                todo: ColumnWidgets::empty(),
+                in_progress: ColumnWidgets::empty(),
+                done: ColumnWidgets::empty(),
+                menu_new_task: MenuItemId(0),
+                menu_clear_done: MenuItemId(0),
+                menu_quit: MenuItemId(0),
+            },
+            routes: Routes::new(),
+            selection: [None, None, None],
+            drag_from: None,
+            draft: None,
+            note: None,
+            bindings: Bindings::default(),
+            clear_input: false,
+            last_submitted: None,
+        };
+
+        // Two identical AddTask actions in the same batch: only one task is added.
+        let (mutations, _) = board.apply(&[
+            Action::AddTask("Duplicate task".to_owned()),
+            Action::AddTask("Duplicate task".to_owned()),
+        ]);
+        assert_eq!(mutations, 1);
+        assert_eq!(board.state.todo.len(), 1);
+        assert_eq!(board.state.todo[0].title, "Duplicate task");
+
+        // Separate batch preserves duplicate tasks (F3).
+        let (mutations, _) = board.apply(&[Action::AddTask("Duplicate task".to_owned())]);
+        assert_eq!(mutations, 1);
+        assert_eq!(board.state.todo.len(), 2);
+    }
+
+    #[test]
+    fn test_submit_echo_suppression_and_subsequent_typing() {
+        let mut board = TodoBoard {
+            state: AppState::default(),
+            widgets: Widgets {
+                window: WidgetId(0),
+                title: WidgetId(0),
+                input: WidgetId(0),
+                add_button: WidgetId(0),
+                clear_done_button: WidgetId(0),
+                progress: WidgetId(0),
+                progress_label: WidgetId(0),
+                status: WidgetId(0),
+                todo: ColumnWidgets::empty(),
+                in_progress: ColumnWidgets::empty(),
+                done: ColumnWidgets::empty(),
+                menu_new_task: MenuItemId(0),
+                menu_clear_done: MenuItemId(0),
+                menu_quit: MenuItemId(0),
+            },
+            routes: Routes::new(),
+            selection: [None, None, None],
+            drag_from: None,
+            draft: Some("Task 1".to_owned()),
+            note: None,
+            bindings: Bindings::default(),
+            clear_input: false,
+            last_submitted: None,
+        };
+
+        // Submit "Task 1"
+        let actions = board.handle_message(BoardMessage::SubmitDraft("Task 1".to_owned()));
+        assert_eq!(actions, vec![Action::AddTask("Task 1".to_owned())]);
+        assert_eq!(board.draft, None);
+        assert_eq!(board.last_submitted.as_deref(), Some("Task 1"));
+
+        // Asynchronous echo of "Task 1" arriving right after submit is suppressed
+        let actions = board.handle_message(BoardMessage::DraftChanged("Task 1".to_owned()));
+        assert!(actions.is_empty());
+        assert_eq!(board.draft, None);
+        assert_eq!(board.last_submitted, None);
+
+        // Subsequent typing of "Task 2" is recorded properly and not suppressed
+        let actions = board.handle_message(BoardMessage::DraftChanged("Task 2".to_owned()));
+        assert!(actions.is_empty());
+        assert_eq!(board.draft.as_deref(), Some("Task 2"));
+    }
 }

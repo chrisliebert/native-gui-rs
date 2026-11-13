@@ -50,6 +50,8 @@ struct Ids {
     agree: WidgetId,
     pages: [WidgetId; 5],
     summary: [WidgetId; 4],
+    details_error: WidgetId,
+    billing_error: WidgetId,
     back: WidgetId,
     next: WidgetId,
     cancel: WidgetId,
@@ -166,6 +168,13 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         .expect("email input minimum");
     ui.set_text(email_input, state.email()).expect("seed email");
 
+    let details_error = ui
+        .create(WidgetKind::Label, Some(""))
+        .expect("details error label should be created");
+    ui.attach(details, details_error).expect("attach details error label");
+    ui.set_min_size(details_error, 0, 20).expect("details error minimum");
+    let _ = ui.set_theme_override(details_error, ThemeOverride::Foreground(theme.colors.error));
+
     // --- Plan page ----------------------------------------------------------
     let plan_page = ui
         .create(WidgetKind::Container, None)
@@ -231,6 +240,13 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
     ui.set_min_size(card_input, 320, 28)
         .expect("card input minimum");
     ui.set_text(card_input, state.card()).expect("seed card");
+
+    let billing_error = ui
+        .create(WidgetKind::Label, Some(""))
+        .expect("billing error label should be created");
+    ui.attach(billing, billing_error).expect("attach billing error label");
+    ui.set_min_size(billing_error, 0, 20).expect("billing error minimum");
+    let _ = ui.set_theme_override(billing_error, ThemeOverride::Foreground(theme.colors.error));
 
     // --- Review page --------------------------------------------------------
     let review = ui
@@ -339,6 +355,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<I
         agree,
         pages: [details, plan_page, billing, review, done],
         summary: summary_ids,
+        details_error,
+        billing_error,
         back,
         next,
         cancel,
@@ -366,13 +384,49 @@ fn refresh<B: Backend>(ui: &mut Ui<B>, ids: Ids, state: &WizardState) {
         }
     }
 
+    let details_err = if state.page() == Page::Details
+        && !state.can_advance()
+        && state.is_edited(Page::Details)
+    {
+        state.validation_for(Page::Details).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let _ = ui.set_text(ids.details_error, &details_err);
+
+    let billing_err = if state.page() == Page::Billing
+        && !state.can_advance()
+        && state.is_edited(Page::Billing)
+    {
+        state.validation_for(Page::Billing).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let _ = ui.set_text(ids.billing_error, &billing_err);
+
     let finished = state.page() == Page::Done || state.is_cancelled();
-    let _ = ui.set_enabled(ids.next, state.can_advance() && !finished);
+    let action_label = state.primary_action_label();
+    let _ = ui.set_text(ids.next, action_label);
+    let action_enabled = if finished {
+        true
+    } else {
+        state.can_advance()
+    };
+    let _ = ui.set_enabled(ids.next, action_enabled);
     let _ = ui.set_enabled(ids.back, state.page() != Page::Details && !finished);
     let _ = ui.set_enabled(ids.cancel, !finished);
 
+    let next_icon = match state.page() {
+        Page::Done => Some(IconRole::Close),
+        _ if state.is_cancelled() => Some(IconRole::Close),
+        _ => Some(IconRole::NavigateForward),
+    };
+    let _ = ui.set_icon(ids.next, next_icon);
+
     let status = if !state.note().is_empty() {
         state.note().to_owned()
+    } else if let Some(reason) = state.active_validation_reason() {
+        reason
     } else {
         match state.page() {
             Page::Details => "Enter your name and email, then choose Next.".to_owned(),
@@ -383,7 +437,7 @@ fn refresh<B: Backend>(ui: &mut Ui<B>, ids: Ids, state: &WizardState) {
             Page::Billing => "Enter the card number for the selected plan.".to_owned(),
             Page::Review => {
                 if state.agreed() {
-                    "Check the summary, then choose Next to finish.".to_owned()
+                    "Check the summary, then choose Finish to complete.".to_owned()
                 } else {
                     "Check the summary and accept the terms to finish.".to_owned()
                 }
@@ -443,7 +497,12 @@ impl<B: Backend> App<B> for WizardApp {
                 self.state.back();
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.next => {
-                self.state.next();
+                if self.state.page() == Page::Done || self.state.is_cancelled() {
+                    self.state.close();
+                    return Ok(AppFlow::Exit);
+                } else {
+                    self.state.next();
+                }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.cancel => {
                 self.state.cancel();

@@ -56,11 +56,23 @@ impl SpreadsheetApp {
         self.ids.map(|ids| ids.menu)
     }
 
-    fn status_text(&self) -> String {
+    pub fn sheet(&self) -> &Sheet {
+        &self.sheet
+    }
+
+    pub fn status_text(&self) -> String {
         match &self.metrics_note {
             Some(note) => format!("{} · {note}", self.sheet.message()),
             None => self.sheet.message().to_string(),
         }
+    }
+
+    pub fn grid_widget_id(&self) -> Option<WidgetId> {
+        self.ids.map(|ids| ids.grid)
+    }
+
+    pub fn open_widget_id(&self) -> Option<WidgetId> {
+        self.ids.map(|ids| ids.open)
     }
 
     fn copy<B: Backend>(&mut self, ui: &mut Ui<B>) {
@@ -214,6 +226,11 @@ impl<B: Backend> App<B> for SpreadsheetApp {
                             self.sheet = sheet;
                             self.saved_items = self.sheet.items().to_vec();
                             ui.set_data_grid_model(ids.grid, Box::new(self.sheet.clone()))?;
+                            let _ = ui.set_data_grid_selection(ids.grid, &[]);
+                            if !self.cell_selection {
+                                let _ = ui.set_selected_indices(ids.grid, &[]);
+                            }
+                            self.metrics_note = None;
                         }
                         Err(e) => self.metrics_note = Some(e),
                     }
@@ -726,6 +743,91 @@ mod polish_tests {
         std::fs::write(&path, "wrong,headers\na,b\n").unwrap();
         app.update(&mut ui, open()).unwrap();
         assert_eq!(app.sheet.items(), edited);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn open_csv_clears_grid_selection_and_accepts_dollar_prices() {
+        let dir = std::env::temp_dir().join(format!("suite-sheet-dollar-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("dollar_sheet.csv");
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = SpreadsheetApp::new();
+        app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+
+        // 1. Select cells in the grid and backend
+        app.update(
+            &mut ui,
+            UiEvent::GridSelectionChanged {
+                widget_id: ids.grid,
+                selected_ranges: vec![(1, 1), (1, 2)],
+            },
+        )
+        .unwrap();
+        ui.set_data_grid_selection(ids.grid, &[(1, 1), (1, 2)]).unwrap();
+        assert_eq!(app.sheet.selection().len(), 2);
+        assert_eq!(
+            ui.backend().data_grid_selection(ids.grid),
+            Some(&[(1, 1), (1, 2)][..])
+        );
+
+        // 2. Write CSV with $89.50 price
+        let csv_content = b"item,qty,price,taxable\nStanding desk,2,$449.00,true\nMonitor arm,4,$89.50,false\n";
+        std::fs::write(&path, csv_content).unwrap();
+
+        // 3. Open CSV
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.open,
+                selected: Some(path.to_string_lossy().into()),
+                index: None,
+            },
+        )
+        .unwrap();
+
+        // 4. Assert loaded sheet has correct items and parsed prices
+        assert_eq!(app.sheet.items().len(), 2);
+        assert_eq!(app.sheet.items()[0].price, 449.00);
+        assert_eq!(app.sheet.items()[1].price, 89.50);
+
+        // 5. Assert native grid selection is cleared (B-1467)
+        assert_eq!(
+            ui.backend().data_grid_selection(ids.grid),
+            Some(&[][..]),
+            "native grid selection must be empty after Open"
+        );
+        assert!(app.sheet.selection().is_empty());
+        assert_eq!(app.sheet.selection_status(), "No cells selected (0 cells)");
+        assert_eq!(app.status_text(), "Opened CSV");
+
+        // 6. Test opening CSV with invalid price surfaces readable error without raw Rust float errors
+        let bad_path = dir.join("bad_price.csv");
+        std::fs::write(
+            &bad_path,
+            b"item,qty,price,taxable\nMonitor arm,4,\"1,5\",false\n",
+        )
+        .unwrap();
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.open,
+                selected: Some(bad_path.to_string_lossy().into()),
+                index: None,
+            },
+        )
+        .unwrap();
+        let status = app.status_text();
+        assert!(
+            status.contains("price must look like 89.50 or $1,234.50"),
+            "status must explain expected format, got: {status}"
+        );
+        assert!(
+            !status.contains("invalid float literal"),
+            "status must never show raw Rust float errors, got: {status}"
+        );
+
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

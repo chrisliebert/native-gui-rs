@@ -444,3 +444,93 @@ fn test_job_runner_paired_menu_bar_and_shortcuts() -> GuiResult<()> {
 
     Ok(())
 }
+
+#[test]
+fn test_seeded_jobs_are_labeled_simulated_and_user_jobs_run_real() {
+    let mut runner = JobRunner::new(default_demo_jobs(), 2);
+    // 1. Verify all seeded jobs are flagged as simulated and rows carry the label
+    for job in &runner.jobs {
+        assert!(job.is_simulated, "seeded job {} must be marked simulated", job.name);
+        assert!(
+            job.display_row().contains("[simulated]"),
+            "seeded row must display [simulated]: {}",
+            job.display_row()
+        );
+    }
+
+    // 2. Verify seeded job full_log_text starts with [simulated] marker
+    let seeded_job = &mut runner.jobs[0];
+    seeded_job.append_log(StreamKind::Stdout, "Simulated cargo check output line");
+    let log_text = seeded_job.full_log_text();
+    assert!(
+        log_text.starts_with("[simulated]"),
+        "seeded job full_log_text must start with [simulated] marker: {log_text}"
+    );
+
+    // 3. Add a real user-configured job
+    let user_job_id = runner
+        .add_job("real-user-job", "cargo", "--version")
+        .expect("add user job");
+    let user_job = runner.find_job(user_job_id).expect("user job exists");
+    assert!(!user_job.is_simulated, "user-added job must not be marked simulated");
+    assert!(
+        !user_job.display_row().contains("[simulated]"),
+        "user-added job row must not contain [simulated]: {}",
+        user_job.display_row()
+    );
+
+    // 4. Run the user job in the runner and verify it runs for real (spawns real subprocess)
+    runner.start_all(None);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while runner.is_running || runner.active_count() > 0 {
+        runner.drain_messages(None);
+        assert!(
+            Instant::now() < deadline,
+            "user job execution timed out"
+        );
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    let finished_user_job = runner.find_job(user_job_id).expect("user job exists");
+    assert_eq!(finished_user_job.status, JobStatus::Succeeded);
+    assert_eq!(finished_user_job.exit_code, Some(0));
+    let real_log = finished_user_job.full_log_text();
+    assert!(
+        !real_log.starts_with("[simulated]"),
+        "real job log must not start with [simulated] marker"
+    );
+    assert!(
+        real_log.contains("cargo"),
+        "real job log must contain real cargo output: {real_log}"
+    );
+}
+
+#[test]
+fn test_status_bar_identifies_simulated_seeded_jobs() {
+    let mut ui = Ui::new(MockBackend::default());
+    let runner = JobRunner::new(default_demo_jobs(), 2);
+    let ids = build_job_runner_ui(&mut ui, &runner).expect("build UI");
+
+    let status_text = ui
+        .widget(ids.status_label)
+        .and_then(|spec| spec.text.clone())
+        .unwrap_or_default();
+    assert!(
+        status_text.contains("Seeded jobs are simulated; add a job to run a real command"),
+        "status bar must warn about simulated seeded jobs: {status_text}"
+    );
+}
+
+#[test]
+fn test_editing_seeded_job_converts_it_to_real_job() {
+    let mut runner = JobRunner::new(default_demo_jobs(), 2);
+    runner.select(0);
+    assert!(runner.selected_job().unwrap().is_simulated);
+
+    runner
+        .update_selected_job("custom-cargo", "cargo", "--version")
+        .expect("update job");
+    let updated = runner.selected_job().unwrap();
+    assert!(!updated.is_simulated);
+    assert!(!updated.display_row().contains("[simulated]"));
+}
