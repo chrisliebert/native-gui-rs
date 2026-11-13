@@ -193,8 +193,8 @@
     "demos/gui_gpu_paint.png": {
       "height": 800,
       "mean_gray": 253.5,
-      "phash": "737171f0f0909c9d",
-      "sha256": "ed6529d4ca827f587fa5917a7bf2ec02172137d850ef44b3dd88afb88a6373b1",
+      "phash": "73739c8c7173888d",
+      "sha256": "6dbf460015b5b382f10e749e9dfa9aba50e32ca53958f6dd3ca0394a482f243e",
       "width": 1280
     },
     "demos/gui_keyboard.png": {
@@ -514,9 +514,9 @@
     },
     "widgets/gui_widget_vulkan_canvas.png": {
       "height": 640,
-      "mean_gray": 246.9,
-      "phash": "8c3373cc8c3371cd",
-      "sha256": "37a159f6c208f2c2ff61a223ed817ab720823e751dc5d84fc600ccf2124673ea",
+      "mean_gray": 252.6,
+      "phash": "cc993366cc993167",
+      "sha256": "612b560fbf2da3b9af51f43ee4632fcd8ab159ce1960f5b630b4a4e7192f9eb4",
       "width": 960
     },
     "widgets/gui_widget_window.png": {
@@ -527,7 +527,7 @@
       "width": 420
     }
   },
-  "generated": "2026-11-13T02:38:52Z",
+  "generated": "2026-11-13T03:23:44Z",
   "generator": "scripts/visual_regression.py",
   "lane": "web",
   "schema": "native-gui-visual-baselines/1",
