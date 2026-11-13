@@ -75,7 +75,9 @@ fn search_enter_and_launch_guard_lifecycle() {
     let _window = browser.build(&mut ui).expect("build");
     let ids = browser.ids;
 
-    // Default mock is headless: launch is disabled
+    // Test disabled launch (headless / disabled backend)
+    browser.native_backend_override = Some(false);
+    browser.select_row(&mut ui, Some(0));
     assert!(!browser.can_launch());
     assert_eq!(ui.widget(ids.launch).and_then(|s| s.enabled), Some(false));
 
@@ -521,7 +523,8 @@ fn example_browser_win32_runtime_e2e_interactive_lifecycle() {
     assert_eq!(browser.launched.len(), 1);
 
     let token = TaskId(888);
-    browser.running.insert(token, "Todo Board".to_owned());
+    let title = browser.catalog.entries[browser.visible[0]].title.clone();
+    browser.running.insert(token, title);
     browser.refresh_launch_button(&mut ui);
     assert!(!browser.can_launch());
 

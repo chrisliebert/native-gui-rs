@@ -883,8 +883,29 @@ fn main() {
         "Name column must align across rows"
     );
 
+    // 22. Rename collision rejection & no-overwrite guard (B-1451):
+    // Renaming onto an existing entry must return FsError::AlreadyExists
+    // without altering either file; renaming to the same name is a no-op.
+    let mut collision_model = FileManagerModel::new(Box::new(fixture()));
+    collision_model.navigate_to(home.join("Documents")).expect("nav docs");
+    let notes_path = home.join("Documents").join("notes.txt");
+    let rename_err = collision_model.rename_path(&notes_path, "budget.csv").unwrap_err();
+    assert!(
+        matches!(rename_err, file_manager_core::FsError::AlreadyExists),
+        "B-1451: rename onto existing destination must return AlreadyExists"
+    );
+    assert!(
+        collision_model.entries().iter().any(|e| e.name == "notes.txt"),
+        "source entry preserved"
+    );
+    assert!(
+        collision_model.entries().iter().any(|e| e.name == "budget.csv"),
+        "destination entry preserved"
+    );
+    collision_model.rename_path(&notes_path, "notes.txt").expect("same-name rename no-op");
+
     println!(
-        "mock_file_manager PASS — 22 scenarios, {} widgets, {} visible entries, status: {}",
+        "mock_file_manager PASS — 23 scenarios, {} widgets, {} visible entries, status: {}",
         ui.widget_count(),
         rows.len(),
         model.status_text()
