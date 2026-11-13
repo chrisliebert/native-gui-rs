@@ -1558,6 +1558,12 @@ impl FileManagerModel {
             .parent()
             .unwrap_or(&self.current_dir)
             .join(new_name);
+        if target != entry.path
+            && self.fs.exists(&target)
+            && !is_same_file_entry(&entry.path, &target)
+        {
+            return Err(FsError::AlreadyExists);
+        }
         self.fs.rename(&entry.path, &target)?;
         self.last_action = format!("Renamed to {new_name}");
         self.refresh()
@@ -1567,6 +1573,9 @@ impl FileManagerModel {
     pub fn rename_path(&mut self, from: &Path, new_name: &str) -> Result<(), FsError> {
         validate_name(new_name)?;
         let target = from.parent().ok_or(FsError::InvalidName)?.join(new_name);
+        if target != from && self.fs.exists(&target) && !is_same_file_entry(from, &target) {
+            return Err(FsError::AlreadyExists);
+        }
         self.fs.rename(from, &target)?;
         self.last_action = format!("Renamed to {new_name}");
         self.refresh()
@@ -2457,6 +2466,84 @@ mod tests {
             .entries()
             .iter()
             .any(|entry| entry.name == "alpha.txt"));
+    }
+
+    #[test]
+    fn rename_selected_refuses_overwrite_when_target_already_exists() {
+        let mut model = test_model();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        model.select(vec![index_of(&model, "notes.txt")]);
+        let err = model.rename_selected("budget.csv").unwrap_err();
+        assert!(matches!(err, FsError::AlreadyExists));
+        assert!(model.entries().iter().any(|entry| entry.name == "notes.txt"));
+        assert!(model.entries().iter().any(|entry| entry.name == "budget.csv"));
+    }
+
+    #[test]
+    fn rename_path_refuses_overwrite_and_allows_same_name() {
+        let mut model = test_model();
+        model
+            .navigate_to(PathBuf::from("/home/test/Documents"))
+            .unwrap();
+        let notes = PathBuf::from("/home/test/Documents/notes.txt");
+        let err = model.rename_path(&notes, "budget.csv").unwrap_err();
+        assert!(matches!(err, FsError::AlreadyExists));
+        assert!(model.entries().iter().any(|entry| entry.name == "notes.txt"));
+        assert!(model.entries().iter().any(|entry| entry.name == "budget.csv"));
+
+        // Renaming to exact same name is a no-op that succeeds
+        model.rename_path(&notes, "notes.txt").unwrap();
+        assert!(model.entries().iter().any(|entry| entry.name == "notes.txt"));
+    }
+
+    /// B-1451: `RealFs::rename` and `rename_path` refuse to overwrite an existing
+    /// file at the OS level, keeping both files intact with their original contents,
+    /// while allowing case-only renames on case-insensitive filesystems.
+    #[test]
+    fn real_fs_rename_refuses_overwrite_and_allows_case_only_rename() {
+        let dir = std::env::temp_dir().join(format!(
+            "native-gui-b1451-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let a_path = dir.join("a.txt");
+        let b_path = dir.join("b.txt");
+        std::fs::write(&a_path, b"AAAA").unwrap();
+        std::fs::write(&b_path, b"BBBBBBBB").unwrap();
+
+        let real_fs = RealFs::new();
+        // 1. Direct RealFs::rename must fail with AlreadyExists
+        let err = real_fs.rename(&a_path, &b_path).unwrap_err();
+        assert!(matches!(err, FsError::AlreadyExists));
+        assert_eq!(std::fs::read(&a_path).unwrap(), b"AAAA");
+        assert_eq!(std::fs::read(&b_path).unwrap(), b"BBBBBBBB");
+
+        // 2. Model-level rename_path must also fail with AlreadyExists
+        let mut model = FileManagerModel::new(Box::new(RealFs::new()));
+        model.navigate_to(dir.clone()).unwrap();
+        let err = model.rename_path(&a_path, "b.txt").unwrap_err();
+        assert!(matches!(err, FsError::AlreadyExists));
+        assert_eq!(std::fs::read(&a_path).unwrap(), b"AAAA");
+        assert_eq!(std::fs::read(&b_path).unwrap(), b"BBBBBBBB");
+
+        // 3. Renaming to exact same name is a no-op that succeeds
+        model.rename_path(&a_path, "a.txt").unwrap();
+        assert_eq!(std::fs::read(&a_path).unwrap(), b"AAAA");
+
+        // 4. Case-only rename of the same entry succeeds
+        model.rename_path(&a_path, "A.TXT").unwrap();
+        let dest = dir.join("A.TXT");
+        assert!(dest.exists(), "target A.TXT exists");
+        assert_eq!(std::fs::read(&dest).unwrap(), b"AAAA");
+        assert_eq!(std::fs::read(&b_path).unwrap(), b"BBBBBBBB");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
