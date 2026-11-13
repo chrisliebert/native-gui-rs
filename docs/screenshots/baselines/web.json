@@ -458,9 +458,9 @@
     },
     "widgets/gui_widget_spin_box.png": {
       "height": 140,
-      "mean_gray": 253.0,
-      "phash": "7fffbf3f01004041",
-      "sha256": "bc42b24eac1e57b05b465ca54fed7d51c374738d1367ad38b7b96a1628600981",
+      "mean_gray": 252.8,
+      "phash": "01bdafafaf505051",
+      "sha256": "fa4544fbf0452711b4c4d1e1e3242294bbca4e9a87f00b72c8b3961af469f8a1",
       "width": 360
     },
     "widgets/gui_widget_split_pane.png": {
@@ -527,7 +527,7 @@
       "width": 420
     }
   },
-  "generated": "2026-11-13T01:32:29Z",
+  "generated": "2026-11-13T01:47:00Z",
   "generator": "scripts/visual_regression.py",
   "lane": "web",
   "schema": "native-gui-visual-baselines/1",

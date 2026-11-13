@@ -127,6 +127,29 @@
       border-color: #0969da;
       box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.3);
     }
+    .ng-spin-box, input[type="number"] {
+      background-color: #f6f8fa;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 14px;
+      color: #24292f;
+      outline: none;
+      width: 140px;
+      max-width: 100%;
+    }
+    .ng-spin-box:focus, input[type="number"]:focus {
+      border-color: #0969da;
+      box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.3);
+    }
+    .ng-spin-box::-webkit-inner-spin-button,
+    .ng-spin-box::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1 !important;
+      display: block !important;
+      cursor: pointer;
+    }
     .ng-checkbox, .ng-radio-button {
       display: inline-flex;
       align-items: center;
