@@ -400,6 +400,7 @@ pub struct MarkPadWidgets {
     pub container: WidgetId,
     pub toolbar: WidgetId,
     pub open_file_chooser: WidgetId,
+    pub save_file_chooser: WidgetId,
     pub editor: WidgetId,
     pub status_bar: WidgetId,
     pub status_words: WidgetId,
@@ -955,10 +956,29 @@ impl MarkPad {
         }
     }
 
+    /// Prompts the user where to save via the Save As file chooser dialog (B-1458).
+    pub fn save_as_prompt<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
+        if let Some(widgets) = self.widgets {
+            ui.activate(widgets.save_file_chooser)?;
+        }
+        Ok(())
+    }
+
+    /// Default path suggested for saving a new untitled document:
+    /// `Untitled.md` in the user's documents directory (or app data folder),
+    /// avoiding cwd pollution (B-1458).
+    pub fn default_document_path<B: Backend>(&self, ui: &Ui<B>) -> PathBuf {
+        let base_dir = dirs::document_dir()
+            .or_else(|| ui.app_data_dir().ok())
+            .unwrap_or_else(|| PathBuf::from("."));
+        base_dir.join("Untitled.md")
+    }
+
+    /// Saves the document: writes in place if a path is bound; opens the Save As
+    /// file chooser if the document is new/untitled (B-1458).
     pub fn save<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<()> {
         if self.doc.path().is_none() {
-            let default_path = PathBuf::from("Untitled.md");
-            return self.save_as(ui, &default_path);
+            return self.save_as_prompt(ui);
         }
         match self.doc.save() {
             Ok(()) => {
@@ -1757,6 +1777,11 @@ impl<B: Backend> App<B> for MarkPad {
         ui.attach(root, open_file_chooser)?;
         ui.hide(open_file_chooser)?;
 
+        let save_file_chooser = ui.create(WidgetKind::FileChooserDialog, Some("Save document as…"))?;
+        ui.set_file_chooser_mode(save_file_chooser, FileChooserMode::SaveFile)?;
+        ui.attach(root, save_file_chooser)?;
+        ui.hide(save_file_chooser)?;
+
         // Find / Replace bar (Edit › Find, Ctrl+F), hidden until asked for.
         let find_bar = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(find_bar, ContainerDirection::Horizontal)?;
@@ -1977,6 +2002,7 @@ impl<B: Backend> App<B> for MarkPad {
             container: root,
             toolbar,
             open_file_chooser,
+            save_file_chooser,
             editor,
             status_bar,
             status_words,
@@ -2210,8 +2236,7 @@ impl<B: Backend> App<B> for MarkPad {
                     } else if item_id == menus.item_save {
                         self.save(ui)?;
                     } else if item_id == menus.item_save_as {
-                        let default_path = PathBuf::from("Untitled.md");
-                        self.save_as(ui, &default_path)?;
+                        self.save_as_prompt(ui)?;
                     } else if item_id == menus.item_export_html {
                         self.export_html(ui)?;
                     } else if item_id == menus.item_print {
@@ -2358,6 +2383,19 @@ impl<B: Backend> App<B> for MarkPad {
                 ..
             } if widget_id == widgets.open_file_chooser => {}
 
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: Some(path),
+                ..
+            } if widget_id == widgets.save_file_chooser => {
+                self.save_as(ui, Path::new(&path))?;
+            }
+            UiEvent::SelectionChanged {
+                widget_id,
+                selected: None,
+                ..
+            } if widget_id == widgets.save_file_chooser => {}
+
             // Drag and drop
             UiEvent::FilesDropped {
                 widget_id: _,
@@ -2443,14 +2481,21 @@ impl<B: Backend> App<B> for MarkPad {
 
             // Keyboard shortcut fallbacks
             UiEvent::KeyDown {
-                key, ctrl: true, ..
+                key,
+                ctrl: true,
+                shift,
+                ..
             } => {
                 if key.eq_ignore_ascii_case("n") {
                     self.new_document(ui)?;
                 } else if key.eq_ignore_ascii_case("o") {
                     ui.activate(widgets.open_file_chooser)?;
                 } else if key.eq_ignore_ascii_case("s") {
-                    self.save(ui)?;
+                    if shift {
+                        self.save_as_prompt(ui)?;
+                    } else {
+                        self.save(ui)?;
+                    }
                 } else if key.eq_ignore_ascii_case("z") {
                     self.undo(ui)?;
                 } else if key.eq_ignore_ascii_case("y") {
@@ -2505,5 +2550,106 @@ mod tests {
             assert!(run.style.monospace, "table markers must be monospace");
             assert_eq!(run.style.scale, None, "table markers must not be scaled down");
         }
+    }
+
+    #[test]
+    fn save_on_untitled_document_does_not_write_to_cwd_and_clears_dirty_after_save() {
+        use native_gui::backend::mock::MockBackend;
+
+        let cwd_untitled = PathBuf::from("Untitled.md");
+        let _ = fs::remove_file(&cwd_untitled);
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = MarkPad::new();
+        app.build(&mut ui).expect("build");
+
+        // Type something so the document is dirty
+        app.handle_editor_text(&mut ui, "New unsaved content").expect("type");
+        assert!(app.is_dirty());
+        let widgets = app.widgets.expect("widgets");
+        assert_eq!(ui.text(widgets.status_dirty).unwrap(), "• edited");
+        assert!(app.doc.title().starts_with("• "));
+
+        // Attempt Save: must NOT write Untitled.md to cwd, must prompt chooser
+        app.save(&mut ui).expect("save prompt");
+        assert!(!cwd_untitled.exists(), "Save on untitled must not silently write Untitled.md in cwd (B-1458)");
+        assert!(app.is_dirty(), "Document must remain dirty while chooser is open");
+        assert_eq!(ui.text(widgets.status_dirty).unwrap(), "• edited");
+
+        // Cancel the chooser: document remains unsaved and dirty
+        app.process_event(&mut ui, UiEvent::SelectionChanged {
+            widget_id: widgets.save_file_chooser,
+            selected: None,
+            index: None,
+        }).expect("cancel");
+        assert!(!cwd_untitled.exists());
+        assert!(app.is_dirty());
+        assert_eq!(ui.text(widgets.status_dirty).unwrap(), "• edited");
+        assert!(app.doc.title().starts_with("• "));
+
+        // Provide a real path from the chooser
+        let temp_dir = std::env::temp_dir().join(format!(
+            "md_editor_test_{}",
+            SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let _ = fs::create_dir_all(&temp_dir);
+        let save_target = temp_dir.join("saved_document.md");
+
+        app.process_event(&mut ui, UiEvent::SelectionChanged {
+            widget_id: widgets.save_file_chooser,
+            selected: Some(save_target.to_string_lossy().into_owned()),
+            index: None,
+        }).expect("save as selection");
+
+        // File must exist on disk with the content
+        assert!(save_target.exists());
+        assert_eq!(fs::read_to_string(&save_target).unwrap(), "New unsaved content");
+
+        // Dirty marker must be cleared from document, window title, and status bar
+        assert!(!app.is_dirty());
+        assert_eq!(ui.text(widgets.status_dirty).unwrap(), "Saved");
+        assert!(!app.doc.title().starts_with("• "));
+        assert!(app.doc.title().starts_with("saved_document.md"));
+
+        // Cleanup
+        let _ = fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_file(&cwd_untitled);
+    }
+
+    #[test]
+    fn save_on_saved_document_writes_in_place_and_clears_dirty() {
+        use native_gui::backend::mock::MockBackend;
+
+        let temp_dir = std::env::temp_dir().join(format!(
+            "md_editor_test_{}",
+            SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let _ = fs::create_dir_all(&temp_dir);
+        let doc_path = temp_dir.join("existing.md");
+        fs::write(&doc_path, "Initial").expect("seed");
+
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = MarkPad::from_file(&doc_path).expect("open");
+        app.build(&mut ui).expect("build");
+
+        assert!(!app.is_dirty());
+        let widgets = app.widgets.expect("widgets");
+        assert_eq!(ui.text(widgets.status_dirty).unwrap(), "Saved");
+
+        // Type edits
+        app.handle_editor_text(&mut ui, "Initial and modified").expect("type");
+        assert!(app.is_dirty());
+        assert_eq!(ui.text(widgets.status_dirty).unwrap(), "• edited");
+        assert!(app.doc.title().starts_with("• "));
+
+        // Save in place
+        app.save(&mut ui).expect("save");
+
+        assert!(!app.is_dirty());
+        assert_eq!(ui.text(widgets.status_dirty).unwrap(), "Saved");
+        assert!(!app.doc.title().starts_with("• "));
+        assert_eq!(fs::read_to_string(&doc_path).unwrap(), "Initial and modified");
+
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }

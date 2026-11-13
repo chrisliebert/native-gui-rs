@@ -590,24 +590,32 @@ fn main() {
     let menu_id = ui.create_menu().expect("create menu");
 
     let file_menu = ui.add_submenu(menu_id, "File").expect("add File submenu");
-    let mi_new = ui.add_menu_item(file_menu, "New").expect("add New");
-    let mi_open = ui.add_menu_item(file_menu, "Open").expect("add Open");
+    let mi_new = ui
+        .add_menu_item_with_shortcut(file_menu, "New", Some("Ctrl+N"))
+        .expect("add New");
+    let mi_open = ui
+        .add_menu_item_with_shortcut(file_menu, "Open", Some("Ctrl+O"))
+        .expect("add Open");
     let mi_open_recent = ui
         .add_menu_item(file_menu, "Open Recent...")
         .expect("add Open Recent");
     let recent_menu = ui
         .add_submenu(file_menu, "Recent Files")
         .expect("add Recent Files submenu");
-    let mi_save = ui.add_menu_item(file_menu, "Save").expect("add Save");
+    let mi_save = ui
+        .add_menu_item_with_shortcut(file_menu, "Save", Some("Ctrl+S"))
+        .expect("add Save");
     let mi_save_as = ui
-        .add_menu_item(file_menu, "Save As...")
+        .add_menu_item_with_shortcut(file_menu, "Save As...", Some("Ctrl+Shift+S"))
         .expect("add Save As");
     let mi_exit = ui.add_menu_item(file_menu, "Exit").expect("add Exit");
 
     let edit_menu = ui.add_submenu(menu_id, "Edit").expect("add Edit submenu");
     let mi_undo = ui.add_menu_item(edit_menu, "Undo").expect("add Undo");
     let mi_redo = ui.add_menu_item(edit_menu, "Redo").expect("add Redo");
-    let mi_find = ui.add_menu_item(edit_menu, "Find...").expect("add Find");
+    let mi_find = ui
+        .add_menu_item_with_shortcut(edit_menu, "Find...", Some("Ctrl+F"))
+        .expect("add Find");
     let mi_find_next = ui
         .add_menu_item(edit_menu, "Find Next")
         .expect("add Find Next");
@@ -687,6 +695,9 @@ fn main() {
     // NATIVE_GUI_NOTEPAD_AUTOCLOSE_MS (or NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS).
     let autoclose = platform_backend::Autoclose::from_env();
     platform_backend::announce_capture_ready(&mut ui);
+    let mut last_undo_enabled: Option<bool> = None;
+    let mut last_redo_enabled: Option<bool> = None;
+    let mut last_dirty: Option<bool> = None;
     while !should_exit.get() {
         if autoclose.expired() {
             autoclose.report();
@@ -722,8 +733,27 @@ fn main() {
                     reload_answer = Some((token, confirmed))
                 }
                 UiEvent::KeyDown {
-                    key, ctrl: true, ..
-                } if key.eq_ignore_ascii_case("g") => goto_request = true,
+                    key,
+                    ctrl: true,
+                    shift,
+                    ..
+                } => {
+                    if key.eq_ignore_ascii_case("s") {
+                        if shift {
+                            save_as_chooser = true;
+                        } else {
+                            save_file = true;
+                        }
+                    } else if key.eq_ignore_ascii_case("n") {
+                        new_document = true;
+                    } else if key.eq_ignore_ascii_case("o") {
+                        open_chooser = true;
+                    } else if key.eq_ignore_ascii_case("f") {
+                        find_request = true;
+                    } else if key.eq_ignore_ascii_case("g") {
+                        goto_request = true;
+                    }
+                }
                 UiEvent::WindowResized { .. } => {
                     // Handled by the library: the registered layout root is
                     // recomputed automatically on resize.
@@ -1189,30 +1219,34 @@ fn main() {
         }
 
         if save_file {
-            match doc.borrow_mut().save() {
-                Ok(Some(path)) => {
-                    let _ = ui.set_text(status_label, &format!("Saved to {}", path.display()));
-                    record_recent(
-                        &mut ui,
-                        &mut recent,
-                        recent_store.as_deref(),
-                        &path,
-                        status_label,
-                    );
-                    refresh_recent_menu(
-                        &mut ui,
-                        recent_menu,
-                        status_label,
-                        &mut recent_menu_items,
-                        &mut recent_menu_paths,
-                        &recent,
-                    );
-                }
-                Ok(None) => {
-                    let _ = ui.set_text(status_label, "No file to save to — use Save As");
-                }
-                Err(err) => {
-                    let _ = ui.set_text(status_label, &format!("Failed to save file: {err}"));
+            if doc.borrow().path().is_none() {
+                let _ = ui.activate(save_as_btn);
+            } else {
+                match doc.borrow_mut().save() {
+                    Ok(Some(path)) => {
+                        let _ = ui.set_text(status_label, &format!("Saved to {}", path.display()));
+                        record_recent(
+                            &mut ui,
+                            &mut recent,
+                            recent_store.as_deref(),
+                            &path,
+                            status_label,
+                        );
+                        refresh_recent_menu(
+                            &mut ui,
+                            recent_menu,
+                            status_label,
+                            &mut recent_menu_items,
+                            &mut recent_menu_paths,
+                            &recent,
+                        );
+                    }
+                    Ok(None) => {
+                        let _ = ui.activate(save_as_btn);
+                    }
+                    Err(err) => {
+                        let _ = ui.set_text(status_label, &format!("Failed to save file: {err}"));
+                    }
                 }
             }
         }
@@ -1220,30 +1254,40 @@ fn main() {
         // Grey out history commands with nothing to do (shared menu API).
         let undo_enabled = doc.borrow().can_undo();
         let redo_enabled = doc.borrow().can_redo();
-        let _ = ui.set_menu_item_enabled(mi_undo, undo_enabled);
-        let _ = ui.set_menu_item_enabled(mi_redo, redo_enabled);
-        if let Err(error) = ui.update_tool(
-            toolbar,
-            TOOL_UNDO,
-            ToolUpdate::new().with_enabled(undo_enabled),
-        ) {
-            eprintln!("failed to update Undo toolbar tool: {error}");
+        if last_undo_enabled != Some(undo_enabled) {
+            let _ = ui.set_menu_item_enabled(mi_undo, undo_enabled);
+            if let Err(error) = ui.update_tool(
+                toolbar,
+                TOOL_UNDO,
+                ToolUpdate::new().with_enabled(undo_enabled),
+            ) {
+                eprintln!("failed to update Undo toolbar tool: {error}");
+            }
+            last_undo_enabled = Some(undo_enabled);
         }
-        if let Err(error) = ui.update_tool(
-            toolbar,
-            TOOL_REDO,
-            ToolUpdate::new().with_enabled(redo_enabled),
-        ) {
-            eprintln!("failed to update Redo toolbar tool: {error}");
+        if last_redo_enabled != Some(redo_enabled) {
+            let _ = ui.set_menu_item_enabled(mi_redo, redo_enabled);
+            if let Err(error) = ui.update_tool(
+                toolbar,
+                TOOL_REDO,
+                ToolUpdate::new().with_enabled(redo_enabled),
+            ) {
+                eprintln!("failed to update Redo toolbar tool: {error}");
+            }
+            last_redo_enabled = Some(redo_enabled);
         }
 
         // Reflect the dirty state in the window title.
-        let title = if doc.borrow().is_dirty() {
-            "Text Editor *".to_owned()
-        } else {
-            "Text Editor".to_owned()
-        };
-        let _ = ui.set_text(window_id, &title);
+        let dirty = doc.borrow().is_dirty();
+        if last_dirty != Some(dirty) {
+            let title = if dirty {
+                "Text Editor *".to_owned()
+            } else {
+                "Text Editor".to_owned()
+            };
+            let _ = ui.set_text(window_id, &title);
+            last_dirty = Some(dirty);
+        }
 
         if !should_exit.get() {
             std::thread::sleep(Duration::from_millis(16));
@@ -1323,6 +1367,122 @@ mod tests {
                 .find(|tool| tool.id == TOOL_REDO)
                 .unwrap()
                 .enabled
+        );
+    }
+
+    #[test]
+    fn text_editor_registers_standard_menu_accelerators() {
+        use native_gui::backend::mock::MockBackend;
+        let mut ui = Ui::new(MockBackend::default());
+        let menu_id = ui.create_menu().expect("create menu");
+        let file_menu = ui.add_submenu(menu_id, "File").expect("file menu");
+        let mi_new = ui
+            .add_menu_item_with_shortcut(file_menu, "New", Some("Ctrl+N"))
+            .expect("new");
+        let mi_open = ui
+            .add_menu_item_with_shortcut(file_menu, "Open", Some("Ctrl+O"))
+            .expect("open");
+        let mi_save = ui
+            .add_menu_item_with_shortcut(file_menu, "Save", Some("Ctrl+S"))
+            .expect("save");
+        let mi_save_as = ui
+            .add_menu_item_with_shortcut(file_menu, "Save As...", Some("Ctrl+Shift+S"))
+            .expect("save as");
+        let edit_menu = ui.add_submenu(menu_id, "Edit").expect("edit menu");
+        let mi_find = ui
+            .add_menu_item_with_shortcut(edit_menu, "Find...", Some("Ctrl+F"))
+            .expect("find");
+        let mi_goto = ui
+            .add_menu_item_with_shortcut(edit_menu, "Go to line…", Some("Ctrl+G"))
+            .expect("goto");
+
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&mi_new).map(String::as_str),
+            Some("Ctrl+N")
+        );
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&mi_open).map(String::as_str),
+            Some("Ctrl+O")
+        );
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&mi_save).map(String::as_str),
+            Some("Ctrl+S")
+        );
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&mi_save_as).map(String::as_str),
+            Some("Ctrl+Shift+S")
+        );
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&mi_find).map(String::as_str),
+            Some("Ctrl+F")
+        );
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&mi_goto).map(String::as_str),
+            Some("Ctrl+G")
+        );
+    }
+
+    #[test]
+    fn update_tool_tracks_history_undo_enabled() {
+        use native_gui::backend::mock::MockBackend;
+        let mut ui = Ui::new(MockBackend::default());
+        let toolbar = ui
+            .create_with(WidgetKind::Toolbar, |spec| {
+                spec.toolbar_items = text_editor_toolbar_items(false, false);
+            })
+            .expect("toolbar");
+
+        let mut doc = text_editor_core::Document::new();
+        assert!(!doc.can_undo());
+
+        // Initial tool state: disabled
+        let spec = ui.widget(toolbar).expect("widget spec");
+        let tool = native_gui::toolbar::find_tool(&spec.toolbar_items, TOOL_UNDO).unwrap();
+        assert!(!tool.enabled);
+
+        // Edit text -> can_undo becomes true
+        doc.set_text("Hello world".to_owned());
+        assert!(doc.can_undo());
+
+        // update_tool enables the tool
+        ui.update_tool(
+            toolbar,
+            TOOL_UNDO,
+            ToolUpdate::new().with_enabled(doc.can_undo()),
+        )
+        .expect("update tool");
+
+        let spec = ui.widget(toolbar).expect("widget spec");
+        let tool = native_gui::toolbar::find_tool(&spec.toolbar_items, TOOL_UNDO).unwrap();
+        assert!(tool.enabled);
+    }
+
+    #[test]
+    fn save_on_untitled_document_activates_save_as_chooser() {
+        use native_gui::backend::mock::MockBackend;
+        let mut ui = Ui::new(MockBackend::default());
+        let save_as_btn = ui
+            .create(WidgetKind::FileChooserDialog, Some("Save As..."))
+            .expect("save as btn");
+        ui.set_file_chooser_mode(save_as_btn, FileChooserMode::SaveFile)
+            .expect("save mode");
+
+        let mut doc = text_editor_core::Document::new();
+        doc.set_text("Draft content".to_owned());
+        assert!(doc.path().is_none());
+
+        // Emulate save on untitled: doc.save() is Ok(None), so activate Save As chooser
+        let activated_save_as = match doc.save() {
+            Ok(Some(_)) => false,
+            Ok(None) => ui.activate(save_as_btn).is_ok(),
+            Err(_) => false,
+        };
+        assert!(activated_save_as);
+        assert_eq!(
+            ui.backend().events,
+            vec![UiEvent::Clicked {
+                widget_id: save_as_btn
+            }]
         );
     }
 }

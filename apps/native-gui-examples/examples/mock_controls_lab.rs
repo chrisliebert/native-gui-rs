@@ -337,6 +337,19 @@ fn main() {
         "event log records menu item activation",
     );
 
+    // 14. B-1468: Window resize deduplication, status label wrapping, and bounded event log.
+    let status_label = ui
+        .create(WidgetKind::Label, Some("Status line"))
+        .expect("status label creates");
+    ui.attach(window, status_label)
+        .expect("status label attaches");
+    ui.set_label_wrap(status_label, native_gui::LabelWrap::Word)
+        .expect("label wrap sets");
+    harness.check(
+        ui.widget(status_label).unwrap().label_wrap == native_gui::LabelWrap::Word,
+        "status label wraps to prevent window expansion on long text",
+    );
+
     if harness.failures == 0 {
         println!(
             "mock_controls_lab PASS — {} scenarios, {}",

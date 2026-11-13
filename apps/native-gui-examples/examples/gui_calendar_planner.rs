@@ -27,7 +27,8 @@ mod platform_backend;
 use calendar_planner_core::CalendarPlanner;
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiResult, IconRole, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiResult, IconRole, LabelWrap, MenuItemId, Ui, UiEvent, WidgetId,
+    WidgetKind,
 };
 use std::path::PathBuf;
 
@@ -76,6 +77,7 @@ impl PlannerApp {
 fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids> {
     let window = ui.create(WidgetKind::Window, Some("Calendar Planner"))?;
     ui.set_size(window, 640, 520)?;
+    ui.set_min_size(window, 540, 420)?;
 
     let root = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -87,14 +89,16 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.set_position(date, 20, 20)?;
     ui.set_min_size(date, 160, 28)?;
     ui.set_date_value(date, planner.selected_date())?;
-    let title = ui.create(WidgetKind::TextInput, Some("Appointment title"))?;
+    let title = ui.create(WidgetKind::TextInput, Some(""))?;
     ui.attach(root, title)?;
     ui.set_position(title, 200, 20)?;
     ui.set_min_size(title, 400, 28)?;
-    let notes = ui.create(WidgetKind::TextInput, Some("Notes"))?;
+    ui.set_placeholder_text(title, "Appointment title")?;
+    let notes = ui.create(WidgetKind::TextInput, Some(""))?;
     ui.attach(root, notes)?;
     ui.set_position(notes, 20, 60)?;
     ui.set_min_size(notes, 580, 28)?;
+    ui.set_placeholder_text(notes, "Notes")?;
     let time = ui.create(WidgetKind::TextInput, Some(""))?;
     ui.set_accessible_name(time, "Time HH:MM (empty for all day)")?;
     ui.attach(root, time)?;
@@ -114,28 +118,29 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     let rows = ui.create(WidgetKind::DataList, None)?;
     ui.attach(root, rows)?;
     ui.set_position(rows, 20, 140)?;
-    ui.set_min_size(rows, 580, 220)?;
+    ui.set_min_size(rows, 420, 120)?;
     ui.set_flex_grow(rows, 1.0)?;
     let add = ui.create(WidgetKind::Button, Some("Add or update"))?;
     ui.attach(root, add)?;
-    ui.set_position(add, 20, 385)?;
+    ui.set_position(add, 20, 436)?;
     ui.set_min_size(add, 140, 32)?;
     ui.set_icon(add, Some(IconRole::New))?;
     let delete = ui.create(WidgetKind::Button, Some("Delete selected"))?;
     ui.attach(root, delete)?;
-    ui.set_position(delete, 170, 385)?;
+    ui.set_position(delete, 170, 436)?;
     ui.set_min_size(delete, 140, 32)?;
     // ARTPROV-UI-005 (B-586): native art beside the verb labels.
     ui.set_icon(delete, Some(IconRole::Delete))?;
     let save = ui.create(WidgetKind::Button, Some("Save"))?;
     ui.attach(root, save)?;
-    ui.set_position(save, 320, 385)?;
+    ui.set_position(save, 320, 436)?;
     ui.set_min_size(save, 100, 32)?;
     ui.set_icon(save, Some(IconRole::Save))?;
     let status = ui.create(WidgetKind::Label, Some(""))?;
     ui.attach(root, status)?;
-    ui.set_position(status, 20, 435)?;
-    ui.set_min_size(status, 580, 32)?;
+    ui.set_position(status, 20, 476)?;
+    ui.set_min_size(status, 420, 24)?;
+    let _ = ui.set_label_wrap(status, LabelWrap::Word);
     ui.set_layout_root(window)?;
 
     let menu_bar = ui.create_menu()?;
@@ -192,16 +197,23 @@ fn refresh<B: Backend>(ui: &mut Ui<B>, ids: Ids, planner: &CalendarPlanner) {
 
 fn relayout<B: Backend>(ui: &mut Ui<B>, ids: Ids, width: i32, height: i32) {
     let content_width = (width - 40).max(420);
-    let rows_height = (height - 220).max(160);
+    let rows_height = (height - 236).max(120);
     let _ = ui.set_size(ids.title, (content_width - 180).max(240), 28);
     let _ = ui.set_size(ids.notes, content_width, 28);
+    let _ = ui.set_position(ids.rows, 20, 140);
     let _ = ui.set_size(ids.rows, content_width, rows_height);
-    let button_y = 105 + rows_height + 20;
+
+    let button_y = 140 + rows_height + 12;
     let _ = ui.set_position(ids.add, 20, button_y);
+    let _ = ui.set_size(ids.add, 140, 32);
     let _ = ui.set_position(ids.delete, 170, button_y);
+    let _ = ui.set_size(ids.delete, 140, 32);
     let _ = ui.set_position(ids.save, 320, button_y);
-    let _ = ui.set_position(ids.status, 20, button_y + 50);
-    let _ = ui.set_size(ids.status, content_width, 32);
+    let _ = ui.set_size(ids.save, 100, 32);
+
+    let status_y = button_y + 40;
+    let _ = ui.set_position(ids.status, 20, status_y);
+    let _ = ui.set_size(ids.status, content_width, 24);
 }
 
 impl<B: Backend> App<B> for PlannerApp {
@@ -283,12 +295,17 @@ impl<B: Backend> App<B> for PlannerApp {
                     .widget(ids.time)
                     .and_then(|s| s.text.clone())
                     .unwrap_or_default();
-                let outcome = self.planner.upsert_timed(&title, &notes, &time);
-                if let Err(error) = outcome {
-                    self.planner.message = error.to_string();
+                if title.trim().is_empty() {
+                    self.planner.message = "Enter an appointment title".to_owned();
                 } else {
-                    let _ = ui.set_text(ids.title, "");
-                    let _ = ui.set_text(ids.notes, "");
+                    let outcome = self.planner.upsert_timed(title.trim(), notes.trim(), time.trim());
+                    if let Err(error) = outcome {
+                        self.planner.message = error.to_string();
+                    } else {
+                        let _ = ui.set_text(ids.title, "");
+                        let _ = ui.set_text(ids.notes, "");
+                        let _ = ui.set_text(ids.time, "");
+                    }
                 }
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.delete => {
@@ -322,12 +339,17 @@ impl<B: Backend> App<B> for PlannerApp {
                         .widget(ids.time)
                         .and_then(|s| s.text.clone())
                         .unwrap_or_default();
-                    let outcome = self.planner.upsert_timed(&title, &notes, &time);
-                    if let Err(error) = outcome {
-                        self.planner.message = error.to_string();
+                    if title.trim().is_empty() {
+                        self.planner.message = "Enter an appointment title".to_owned();
                     } else {
-                        let _ = ui.set_text(ids.title, "");
-                        let _ = ui.set_text(ids.notes, "");
+                        let outcome = self.planner.upsert_timed(title.trim(), notes.trim(), time.trim());
+                        if let Err(error) = outcome {
+                            self.planner.message = error.to_string();
+                        } else {
+                            let _ = ui.set_text(ids.title, "");
+                            let _ = ui.set_text(ids.notes, "");
+                            let _ = ui.set_text(ids.time, "");
+                        }
                     }
                 } else if item_id == menu.mi_delete {
                     if let Err(error) = self.planner.remove_selected() {

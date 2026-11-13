@@ -1537,6 +1537,58 @@ impl History {
     }
 }
 
+/// Canvas viewport state managing the visible region of the document and internal panning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CanvasViewport {
+    /// Left offset of the viewport in document pixels.
+    pub offset_x: i32,
+    /// Top offset of the viewport in document pixels.
+    pub offset_y: i32,
+    /// Viewport width in pixels.
+    pub width: u32,
+    /// Viewport height in pixels.
+    pub height: u32,
+}
+
+impl CanvasViewport {
+    /// Creates a viewport matching the canvas dimensions at the origin.
+    pub const fn new(width: u32, height: u32) -> Self {
+        Self {
+            offset_x: 0,
+            offset_y: 0,
+            width,
+            height,
+        }
+    }
+
+    /// Pans the viewport by `(dx, dy)` pixels, clamped within document bounds.
+    pub fn pan(&mut self, dx: i32, dy: i32, doc_width: u32, doc_height: u32) {
+        let max_x = (doc_width as i32 - self.width as i32).max(0);
+        let max_y = (doc_height as i32 - self.height as i32).max(0);
+        self.offset_x = (self.offset_x + dx).clamp(0, max_x);
+        self.offset_y = (self.offset_y + dy).clamp(0, max_y);
+    }
+
+    /// Resets viewport pan offset back to origin.
+    pub fn reset_offset(&mut self) {
+        self.offset_x = 0;
+        self.offset_y = 0;
+    }
+
+    /// Converts viewport-relative screen coordinates to document coordinates.
+    pub fn to_doc_coords(&self, screen_x: i32, screen_y: i32) -> (i32, i32) {
+        (screen_x + self.offset_x, screen_y + self.offset_y)
+    }
+
+    /// Clamps coordinates to valid document pixel coordinates.
+    pub fn clamp_coords(&self, x: i32, y: i32, doc_width: u32, doc_height: u32) -> (i32, i32) {
+        (
+            x.clamp(0, (doc_width as i32).saturating_sub(1)),
+            y.clamp(0, (doc_height as i32).saturating_sub(1)),
+        )
+    }
+}
+
 /// Raster painting document with tools, history, and file I/O.
 #[derive(Debug)]
 pub struct PaintDocument {
@@ -1556,6 +1608,7 @@ pub struct PaintDocument {
     editing_text: Option<usize>,
     pub current_typography: TextTypography,
     text_drag_before: Option<Vec<TextObject>>,
+    viewport: CanvasViewport,
 }
 
 impl PaintDocument {
@@ -1587,12 +1640,14 @@ impl PaintDocument {
             editing_text: None,
             current_typography: TextTypography::default(),
             text_drag_before: None,
+            viewport: CanvasViewport::new(width, height),
         })
     }
 
     /// Opens an image file as a document.
     pub fn open(path: &Path) -> Result<Self, PaintError> {
         let image = Rgba8Image::open(path)?;
+        let (width, height) = (image.width(), image.height());
         Ok(Self {
             image,
             tool: PaintTool::Pencil,
@@ -1610,6 +1665,7 @@ impl PaintDocument {
             editing_text: None,
             current_typography: TextTypography::default(),
             text_drag_before: None,
+            viewport: CanvasViewport::new(width, height),
         })
     }
 
@@ -1832,6 +1888,7 @@ impl PaintDocument {
         self.image = image;
         self.selection = SelectionState::None;
         self.dirty = true;
+        self.viewport = CanvasViewport::new(self.image.width(), self.image.height());
     }
     /// Scales pixels and live text origins. Both dimensions are capped at 8192.
     pub fn resize(&mut self, width: u32, height: u32) -> Result<(), PaintError> {
@@ -1936,6 +1993,26 @@ impl PaintDocument {
     /// Read-only access to the pixel buffer (display path).
     pub fn image(&self) -> &Rgba8Image {
         &self.image
+    }
+
+    /// Active canvas viewport tracking the visible region and pan offset.
+    pub fn viewport(&self) -> CanvasViewport {
+        self.viewport
+    }
+
+    /// Sets the canvas viewport directly.
+    pub fn set_viewport(&mut self, viewport: CanvasViewport) {
+        self.viewport = viewport;
+    }
+
+    /// Pans the canvas viewport internally by `(dx, dy)` pixels.
+    pub fn pan_viewport(&mut self, dx: i32, dy: i32) {
+        self.viewport.pan(dx, dy, self.image.width(), self.image.height());
+    }
+
+    /// Resets the canvas viewport offset to `(0, 0)`.
+    pub fn reset_viewport(&mut self) {
+        self.viewport = CanvasViewport::new(self.image.width(), self.image.height());
     }
 
     /// Path the document was opened from or last saved to.
@@ -2227,6 +2304,7 @@ impl PaintDocument {
         let rect = self.history.undo(&mut self.image, &mut self.texts);
         if rect.is_some() {
             self.dirty = true;
+            self.viewport = CanvasViewport::new(self.image.width(), self.image.height());
         }
         rect
     }
@@ -2239,6 +2317,7 @@ impl PaintDocument {
         let rect = self.history.redo(&mut self.image, &mut self.texts);
         if rect.is_some() {
             self.dirty = true;
+            self.viewport = CanvasViewport::new(self.image.width(), self.image.height());
         }
         rect
     }
@@ -2657,6 +2736,7 @@ impl PaintDocument {
 
         self.selection = SelectionState::None;
         self.dirty = true;
+        self.viewport = CanvasViewport::new(new_width, new_height);
 
         Ok(DirtyRect {
             x: 0,
