@@ -76,20 +76,22 @@ fn main() {
         .expect("attach vertical container");
     ui.attach(root, horizontal)
         .expect("attach horizontal container");
+    ui.set_flex_grow(root, 1.0)
+        .expect("root container should grow");
     ui.set_flex_grow(vertical, 1.0)
         .expect("vertical container should grow");
     ui.set_flex_grow(horizontal, 1.0)
         .expect("horizontal container should grow");
+    ui.set_container_gap(root, 16).expect("root gap");
+    ui.set_container_padding(root, 16).expect("root padding");
+    ui.set_container_gap(vertical, 10).expect("vertical gap");
+    ui.set_container_gap(horizontal, 10).expect("horizontal gap");
 
     ui.attach(vertical, v_title).expect("attach vertical title");
     ui.attach(vertical, v_one)
         .expect("attach vertical button one");
     ui.attach(vertical, v_two)
         .expect("attach vertical button two");
-    ui.set_flex_grow(v_one, 1.0)
-        .expect("vertical button one should grow");
-    ui.set_flex_grow(v_two, 1.0)
-        .expect("vertical button two should grow");
 
     ui.attach(horizontal, h_title)
         .expect("attach horizontal title");
@@ -97,12 +99,7 @@ fn main() {
         .expect("attach horizontal button one");
     ui.attach(horizontal, h_two)
         .expect("attach horizontal button two");
-    ui.set_flex_grow(h_one, 1.0)
-        .expect("horizontal button one should grow");
-    ui.set_flex_grow(h_two, 1.0)
-        .expect("horizontal button two should grow");
 
-    ui.set_container_padding(root, 16).expect("root padding");
     ui.set_layout_root(window).expect("layout root");
     ui.set_size(window, 620, 360).expect("window size");
     ui.show(window).expect("show window");
