@@ -138,6 +138,9 @@ fn run_calculator_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     let btn_7 = ctx
         .driver
         .expect_one(&Locator::text("7").with_kind(WidgetKind::Button))?;
+    let btn_8 = ctx
+        .driver
+        .expect_one(&Locator::text("8").with_kind(WidgetKind::Button))?;
     let btn_5 = ctx
         .driver
         .expect_one(&Locator::text("5").with_kind(WidgetKind::Button))?;
@@ -280,6 +283,27 @@ fn run_calculator_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     btn_eq.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(display.text(ctx.driver)?, "Error");
+
+    ctx.step("Undo after error (B-1463): restores expression 7/0, never Erro");
+    btn_undo.click(ctx.driver)?;
+    app.sync(ctx)?;
+    assert_eq!(display.text(ctx.driver)?, "7/0");
+
+    ctx.step("Digit after error (B-1463): 7 / 0 =, then 8 -> starts fresh entry 8, never Erro8");
+    btn_clear.click(ctx.driver)?;
+    app.sync(ctx)?;
+    btn_7.click(ctx.driver)?;
+    app.sync(ctx)?;
+    btn_div.click(ctx.driver)?;
+    app.sync(ctx)?;
+    btn_0.click(ctx.driver)?;
+    app.sync(ctx)?;
+    btn_eq.click(ctx.driver)?;
+    app.sync(ctx)?;
+    assert_eq!(display.text(ctx.driver)?, "Error");
+    btn_8.click(ctx.driver)?;
+    app.sync(ctx)?;
+    assert_eq!(display.text(ctx.driver)?, "8");
 
     ctx.step("Recovery after error: Clear resets to 0");
     btn_clear.click(ctx.driver)?;

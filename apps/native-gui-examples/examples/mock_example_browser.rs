@@ -19,7 +19,7 @@ use example_browser_core::{
 };
 use native_gui::app::App;
 use native_gui::backend::mock::MockBackend;
-use native_gui::{LabelWrap, Ui, UiEvent};
+use native_gui::{LabelWrap, TaskId, TaskEvent, Ui, UiEvent};
 use std::path::{Path, PathBuf};
 
 struct Report {
@@ -317,7 +317,61 @@ fn check_app(root: &Path, report: &mut Report) {
         text(&ui, ids.count),
     );
 
+    // B-1452: Pressing Enter in search selects first visible match and focuses the list;
+    // it MUST NOT spawn cargo run or record a launch.
+    send(
+        &mut browser,
+        &mut ui,
+        UiEvent::TextSubmitted {
+            widget_id: ids.search,
+            text: "button".to_owned(),
+        },
+    );
+    report.check(
+        "Enter in search does not launch and moves focus to list",
+        browser.launched.is_empty()
+            && browser.selected == Some(browser.visible[0])
+            && ui.focused() == Some(ids.list),
+        format!(
+            "launched: {}, focused: {:?}",
+            browser.launched.len(),
+            ui.focused()
+        ),
+    );
+
+    // B-1452 / F-10: with Launch disabled (default headless Mock), list Activated spawns nothing.
+    report.check(
+        "Launch is disabled in headless build",
+        !browser.can_launch()
+            && ui.widget(ids.launch).and_then(|spec| spec.enabled) == Some(false),
+        "can_launch is false, launch button is disabled",
+    );
+
     if let Some(row) = row {
+        send(
+            &mut browser,
+            &mut ui,
+            UiEvent::Activated {
+                widget_id: ids.list,
+                index: Some(row),
+            },
+        );
+        report.check(
+            "activating a row with Launch disabled spawns nothing (closes F-10)",
+            browser.launched.is_empty(),
+            format!("launched: {}", browser.launched.len()),
+        );
+
+        // Now simulate native backend availability and verify explicit launch
+        browser.native_backend_override = Some(true);
+        browser.select_row(&mut ui, Some(row));
+        report.check(
+            "Launch is enabled when native backend is available",
+            browser.can_launch()
+                && ui.widget(ids.launch).and_then(|spec| spec.enabled) == Some(true),
+            "can_launch is true, launch button is enabled",
+        );
+
         send(
             &mut browser,
             &mut ui,
@@ -350,11 +404,62 @@ fn check_app(root: &Path, report: &mut Report) {
             },
         );
         report.check(
-            "activating a row launches exactly once",
+            "activating a row launches exactly once when enabled",
             browser.launched.len() == 1
                 && browser.launched[0].ends_with("--example gui_widget_button"),
             browser.launched.join(" | "),
         );
+
+        // B-1452: while an example is running, it cannot be launched again
+        browser.running.insert(TaskId::new(1), "Button".to_owned());
+        browser.refresh_launch_button(&mut ui);
+        report.check(
+            "Launch is disabled while selected example is already running",
+            !browser.can_launch()
+                && ui.widget(ids.launch).and_then(|spec| spec.enabled) == Some(false),
+            "Button is already running",
+        );
+        send(
+            &mut browser,
+            &mut ui,
+            UiEvent::Activated {
+                widget_id: ids.list,
+                index: Some(row),
+            },
+        );
+        report.check(
+            "activating a running example spawns nothing",
+            browser.launched.len() == 1,
+            "still 1 launch recorded",
+        );
+        send(
+            &mut browser,
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: ids.launch,
+            },
+        );
+        report.check(
+            "clicking disabled launch button spawns nothing",
+            browser.launched.len() == 1,
+            "still 1 launch recorded",
+        );
+
+        // Complete the task and verify launch re-enabled
+        send(
+            &mut browser,
+            &mut ui,
+            UiEvent::Task(TaskEvent::Finished {
+                task: TaskId::new(1),
+            }),
+        );
+        report.check(
+            "Launch is re-enabled when running task completes",
+            browser.can_launch()
+                && ui.widget(ids.launch).and_then(|spec| spec.enabled) == Some(true),
+            "Button task finished, launch re-enabled",
+        );
+
         send(
             &mut browser,
             &mut ui,
