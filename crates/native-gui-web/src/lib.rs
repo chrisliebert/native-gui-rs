@@ -3042,6 +3042,9 @@ impl Backend for WebBackend {
         if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Button) {
             return Some((72, 30));
         }
+        if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::SpinBox) {
+            return Some((140, 32));
+        }
         None
     }
 

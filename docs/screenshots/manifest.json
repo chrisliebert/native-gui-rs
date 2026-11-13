@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-13T01:31:37.681637+00:00",
+  "last_updated": "2026-11-13T01:46:18.290710+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -2262,7 +2262,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_spin_box.png",
-          "size_bytes": 702
+          "size_bytes": 1192
         },
         "tui": {
           "status": "captured",

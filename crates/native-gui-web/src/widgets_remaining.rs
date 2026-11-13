@@ -944,6 +944,9 @@ fn create_spin_box(
     set_attr(&el, "type", "number");
     set_attr(&el, "inputmode", "numeric");
     set_attr(&el, "aria-label", &accessible_name(spec, "Number"));
+    let style = el.style();
+    let _ = style.set_property("width", "140px");
+    let _ = style.set_property("box-sizing", "border-box");
     let input = el
         .clone()
         .dyn_into::<web_sys::HtmlInputElement>()
