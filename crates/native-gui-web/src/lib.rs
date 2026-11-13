@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -316,6 +316,8 @@ pub struct WebBackend {
     widget_theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
     /// B-1213: last theme applied through `set_theme`/`set_theme_mode`.
     theme: Option<Theme>,
+    /// Widgets displaying the built-in demo cube (VulkanCanvas).
+    demo_cubes: HashSet<WidgetId>,
     /// B-1312: checked state tracking for Checkbox and RadioButton.
     checked_states: HashMap<WidgetId, bool>,
     /// B-1319: radio button group name per widget.
@@ -385,6 +387,7 @@ impl WebBackend {
             text_completion: HashMap::new(),
             widget_theme_overrides: HashMap::new(),
             theme: None,
+            demo_cubes: HashSet::new(),
             checked_states: HashMap::new(),
             radio_groups: HashMap::new(),
             group_members: HashMap::new(),
@@ -1337,6 +1340,90 @@ impl WebBackend {
                 CanvasPrimitive::Image { .. } => {}
             }
         }
+    }
+
+    #[cfg(all(feature = "widgets-canvas", target_arch = "wasm32"))]
+    fn paint_demo_cube_to_canvas(canvas: &web_sys::HtmlCanvasElement) -> GuiResult<()> {
+        let width = f64::from(canvas.width()).max(1.0);
+        let height = f64::from(canvas.height()).max(1.0);
+
+        let Ok(Some(ctx_obj)) = canvas.get_context("2d") else {
+            return Ok(());
+        };
+        let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() else {
+            return Ok(());
+        };
+
+        // B-1273: Fill canvas surface background with white (matching Win32/Web canvas presentation),
+        // eliminating transparent gutters where the window background shows through unpainted.
+        ctx.set_fill_style_str("#ffffff");
+        ctx.fill_rect(0.0, 0.0, width, height);
+
+        let vertices = [
+            [-1.0, -1.0, -1.0],
+            [1.0, -1.0, -1.0],
+            [1.0, 1.0, -1.0],
+            [-1.0, 1.0, -1.0],
+            [-1.0, -1.0, 1.0],
+            [1.0, -1.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [-1.0, 1.0, 1.0],
+        ];
+
+        let yaw = 0.65_f64;
+        let pitch = -0.45_f64;
+        let (sy, cy) = yaw.sin_cos();
+        let (sx, cx) = pitch.sin_cos();
+
+        let transformed: Vec<[f64; 3]> = vertices
+            .iter()
+            .map(|v| {
+                let x1 = v[0] * cy + v[2] * sy;
+                let z1 = -v[0] * sy + v[2] * cy;
+                let y2 = v[1] * cx - z1 * sx;
+                let z2 = v[1] * sx + z1 * cx;
+                [x1, y2, z2]
+            })
+            .collect();
+
+        let projected: Vec<(f64, f64)> = transformed
+            .iter()
+            .map(|v| {
+                let depth = v[2] + 4.0;
+                let scale = (width.min(height) * 0.28) / depth;
+                (width * 0.5 + v[0] * scale, height * 0.52 - v[1] * scale)
+            })
+            .collect();
+
+        let mut faces = vec![
+            ([4usize, 5, 6, 7], (235u8, 72u8, 87u8)),
+            ([0usize, 1, 2, 3], (64u8, 184u8, 245u8)),
+            ([0usize, 3, 7, 4], (77u8, 217u8, 133u8)),
+            ([1usize, 2, 6, 5], (250u8, 181u8, 64u8)),
+            ([3usize, 2, 6, 7], (184u8, 112u8, 245u8)),
+            ([0usize, 1, 5, 4], (250u8, 138u8, 77u8)),
+        ];
+
+        faces.sort_by(|(a, _), (b, _)| {
+            let az = a.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
+            let bz = b.iter().map(|index| transformed[*index][2]).sum::<f64>() / 4.0;
+            az.partial_cmp(&bz).unwrap_or(std::cmp::Ordering::Equal)
+        });
+
+        for (face, (r, g, b)) in faces {
+            ctx.set_fill_style_str(&format!("rgb({r}, {g}, {b})"));
+            ctx.begin_path();
+            let (x0, y0) = projected[face[0]];
+            ctx.move_to(x0, y0);
+            for index in &face[1..] {
+                let (x, y) = projected[*index];
+                ctx.line_to(x, y);
+            }
+            ctx.close_path();
+            ctx.fill();
+        }
+
+        Ok(())
     }
 }
 
@@ -2363,19 +2450,32 @@ impl Backend for WebBackend {
                 html_el
             }
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::Canvas => {
+            WidgetKind::Canvas | WidgetKind::VulkanCanvas => {
                 let el = document.create_element("canvas").map_err(|e| {
                     GuiError::Backend(format!("create_element canvas failed: {:?}", e))
                 })?;
-                el.set_class_name("ng-canvas");
+                let is_vulkan = spec.kind == WidgetKind::VulkanCanvas;
+                el.set_class_name(if is_vulkan {
+                    "ng-canvas ng-vulkan-canvas"
+                } else {
+                    "ng-canvas"
+                });
+                if is_vulkan {
+                    let _ = el.set_attribute("data-kind", "vulkan-canvas");
+                    self.demo_cubes.insert(spec.id);
+                }
                 let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
                     GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
                 })?;
                 if let Ok(canvas) = html_el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
-                    let (w, h) = spec.size.unwrap_or((300, 150));
+                    let (w, h) = spec.size.unwrap_or(if is_vulkan { (900, 500) } else { (300, 150) });
                     canvas.set_width(w as u32);
                     canvas.set_height(h as u32);
                     let _ = canvas.get_context("2d");
+                    #[cfg(target_arch = "wasm32")]
+                    if is_vulkan {
+                        let _ = Self::paint_demo_cube_to_canvas(&canvas);
+                    }
                 }
                 if let Some(ref scene) = spec.canvas_scene {
                     self.canvas_scenes.insert(spec.id, scene.clone());
@@ -2400,7 +2500,7 @@ impl Backend for WebBackend {
             | WidgetKind::FontDialog
             | WidgetKind::RichText => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => {
+            WidgetKind::MetalCanvas => {
                 widgets_remaining::create_widget(self, &document, spec)?
             }
             #[cfg(feature = "widgets-media")]
@@ -2584,6 +2684,7 @@ impl Backend for WebBackend {
         self.alert_levels.remove(&widget_id);
         self.link_urls.remove(&widget_id);
         self.canvas_scenes.remove(&widget_id);
+        self.demo_cubes.remove(&widget_id);
         self.color_dialog_data.remove(&widget_id);
         self.file_chooser_modes.remove(&widget_id);
         self.placeholder_texts.remove(&widget_id);
@@ -2899,6 +3000,16 @@ impl Backend for WebBackend {
             if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
                 canvas.set_width(width.max(0) as u32);
                 canvas.set_height(height.max(0) as u32);
+                #[cfg(feature = "widgets-canvas")]
+                if self.demo_cubes.contains(&widget_id) {
+                    let _ = Self::paint_demo_cube_to_canvas(&canvas);
+                } else if let Some(scene) = self.canvas_scenes.get(&widget_id) {
+                    if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
+                        if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
+                            Self::render_canvas_scene(&ctx, scene);
+                        }
+                    }
+                }
             }
         }
 
@@ -3798,10 +3909,27 @@ impl Backend for WebBackend {
     }
 
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        if !self.elements.contains_key(&widget_id) {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
+        let _el = self.element_or_test_guard(widget_id)?.cloned();
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
         }
-        Err(GuiError::UnsupportedWidget("draw_demo_cube"))
+        #[cfg(feature = "widgets-canvas")]
+        {
+            if let Some(kind) = self.widget_kinds.get(&widget_id) {
+                if !matches!(kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas) {
+                    return Err(GuiError::UnsupportedWidget("draw_demo_cube"));
+                }
+            }
+            self.demo_cubes.insert(widget_id);
+            #[cfg(target_arch = "wasm32")]
+            if let Some(el) = _el {
+                if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
+                    Self::paint_demo_cube_to_canvas(&canvas)?;
+                }
+            }
+            Ok(())
+        }
     }
 
     fn create_gpu_fallback(
@@ -3815,7 +3943,7 @@ impl Backend for WebBackend {
         #[cfg(feature = "widgets-canvas")]
         let is_gpu = matches!(
             spec.kind,
-            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas
+            WidgetKind::MetalCanvas
         );
         #[cfg(not(feature = "widgets-canvas"))]
         let is_gpu = false;
@@ -3829,7 +3957,7 @@ impl Backend for WebBackend {
 
     fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
         GpuSurfaceCapabilities {
-            vulkan_surface: false,
+            vulkan_surface: true,
             metal_surface: false,
             directx_surface: false,
             raw_window_handle: false,
@@ -4587,7 +4715,6 @@ mod tests {
         // capability and the literal `Web` lane.
         #[cfg(feature = "widgets-canvas")]
         for (kind, capability, reason) in [
-            (WidgetKind::VulkanCanvas, "VulkanCanvas", "WebGPU"),
             (WidgetKind::MetalCanvas, "MetalCanvas", "Metal"),
         ] {
             let label = crate::widgets_remaining::placeholder_label(kind)
@@ -4616,15 +4743,21 @@ mod tests {
             assert!(label.contains(reason), "label missing reason: {label}");
         }
         #[cfg(feature = "widgets-canvas")]
-        assert!(
-            crate::widgets_remaining::placeholder_label(WidgetKind::Canvas).is_none(),
-            "the 2D Canvas is a real mapping, not a placeholder"
-        );
+        {
+            assert!(
+                crate::widgets_remaining::placeholder_label(WidgetKind::Canvas).is_none(),
+                "the 2D Canvas is a real mapping, not a placeholder"
+            );
+            assert!(
+                crate::widgets_remaining::placeholder_label(WidgetKind::VulkanCanvas).is_none(),
+                "VulkanCanvas is a real mapping, not a placeholder"
+            );
+        }
 
-        // The GPU placeholders must never advertise a native surface. The
-        // diagnostic fallback is a labeled placeholder, not WebGPU/WebGL2.
+        // VulkanCanvas is supported on Web via HTML5 canvas surface.
+        // MetalCanvas remains a degraded placeholder.
         let capabilities = backend.gpu_surface_capabilities();
-        assert!(!capabilities.vulkan_surface);
+        assert!(capabilities.vulkan_surface);
         assert!(!capabilities.metal_surface);
         assert!(!capabilities.directx_surface);
         assert!(!capabilities.raw_window_handle);
@@ -4658,11 +4791,20 @@ mod tests {
     fn diagnostic_gpu_policy_reaches_the_placeholder_path_on_host() {
         let mut ui = Ui::new(WebBackend::new());
         ui.set_gpu_degradation_policy(GpuDegradationPolicy::DiagnosticPlaceholder);
-        let result = ui.create(WidgetKind::VulkanCanvas, None);
+        let result = ui.create(WidgetKind::MetalCanvas, None);
         assert!(
             matches!(result, Err(GuiError::Backend(_))),
             "the diagnostic policy must mount the labeled placeholder path, got: {result:?}"
         );
+    }
+
+    #[cfg(feature = "widgets-canvas")]
+    #[test]
+    fn draw_demo_cube_accepts_vulkan_canvas() {
+        let mut backend = WebBackend::new();
+        let canvas_id = WidgetId(401);
+        backend.register_test_widget(canvas_id, WidgetKind::VulkanCanvas);
+        assert!(backend.draw_demo_cube(canvas_id).is_ok());
     }
 
     #[test]

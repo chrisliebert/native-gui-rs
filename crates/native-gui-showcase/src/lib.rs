@@ -3463,6 +3463,7 @@ fn scene_gpu_paint<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let canvas = child(ui, root, WidgetKind::VulkanCanvas, None)?;
         ui.set_min_size(canvas, 900, 500)?;
         ui.set_flex_grow(canvas, 1.0)?;
+        let _ = ui.draw_demo_cube(canvas);
     }
     #[cfg(not(feature = "widgets-canvas"))]
     {
@@ -4749,6 +4750,7 @@ fn scene_vulkan_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let canvas = ui.create(WidgetKind::VulkanCanvas, None)?;
         ui.set_flex_grow(canvas, 1.0)?;
         attach(ui, container, canvas)?;
+        let _ = ui.draw_demo_cube(canvas);
     }
     #[cfg(not(feature = "widgets-canvas"))]
     {

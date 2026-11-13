@@ -796,7 +796,7 @@ fn test_wasm_font_dialog_placeholder_is_not_a_fake_dialog() {
 fn test_wasm_gpu_placeholders_create_no_canvas_surface() {
     let mut backend = WebBackend::new();
 
-    for (index, kind) in [WidgetKind::VulkanCanvas, WidgetKind::MetalCanvas]
+    for (index, kind) in [WidgetKind::MetalCanvas]
         .into_iter()
         .enumerate()
     {
@@ -827,6 +827,34 @@ fn test_wasm_gpu_placeholders_create_no_canvas_surface() {
 
         backend.remove(id).expect("cleanup");
     }
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "widgets-canvas"))]
+#[wasm_bindgen_test]
+fn test_wasm_vulkan_canvas_creates_canvas_surface_and_draws_cube() {
+    let mut backend = WebBackend::new();
+    let id = WidgetId(750);
+    backend
+        .create_widget(&WidgetSpec::new(id, WidgetKind::VulkanCanvas))
+        .expect("VulkanCanvas must mount");
+
+    let element = backend
+        .element(id)
+        .cloned()
+        .expect("VulkanCanvas element must exist");
+    assert_eq!(element.tag_name().to_lowercase(), "canvas");
+    assert!(element.class_name().contains("ng-vulkan-canvas"));
+    assert_eq!(
+        element.get_attribute("data-kind").as_deref(),
+        Some("vulkan-canvas")
+    );
+    assert_eq!(
+        element.get_attribute("data-degraded").as_deref(),
+        None
+    );
+
+    backend.draw_demo_cube(id).expect("draw_demo_cube must succeed");
+    backend.remove(id).expect("cleanup");
 }
 
 #[cfg(target_arch = "wasm32")]
