@@ -20,8 +20,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use native_gui::{
-    Backend, ContainerDirection, GuiError, GuiResult, IconRole, TaskEvent, TaskId, Ui, UiEvent,
-    WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiError, GuiResult, IconRole, LabelWrap, TaskEvent, TaskId, Ui,
+    UiEvent, WidgetId, WidgetKind,
 };
 
 /// Supported HTTP request methods.
@@ -1743,7 +1743,9 @@ impl InspectorApp {
         ui.attach(root, status_row)?;
 
         let status_label = ui.create(WidgetKind::Label, Some("Status: Idle"))?;
-        ui.set_min_size(status_label, 260, 24)?;
+        ui.set_min_size(status_label, 200, 24)?;
+        ui.set_label_wrap(status_label, LabelWrap::Word)?;
+        ui.set_flex_grow(status_label, 1.0)?;
         ui.attach(status_row, status_label)?;
 
         let latency_label = ui.create(WidgetKind::Label, Some("Time: -"))?;
@@ -2213,8 +2215,16 @@ impl InspectorApp {
         let is_cancelled = err.to_lowercase().contains("cancel");
         if is_cancelled {
             ui.set_text(ids.status_label, "Status: Cancelled")?;
+            let _ = ui.set_tooltip(ids.status_label, "Request was cancelled");
         } else {
-            ui.set_text(ids.status_label, &format!("Status: Error ({err})"))?;
+            let short_err = if err.chars().count() > 80 {
+                let truncated: String = err.chars().take(79).collect();
+                format!("{truncated}…")
+            } else {
+                err.clone()
+            };
+            ui.set_text(ids.status_label, &format!("Status: Error ({short_err})"))?;
+            let _ = ui.set_tooltip(ids.status_label, &format!("Error: {err}"));
         }
         ui.set_text(ids.latency_label, "Time: -")?;
         ui.set_text(ids.size_label, "Size: 0 B")?;

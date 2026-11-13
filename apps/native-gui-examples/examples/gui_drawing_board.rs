@@ -307,6 +307,24 @@ fn perform_save_as<B: Backend>(
     }
 }
 
+/// Synchronizes the canvas widget size and minimum size to the document's dimensions.
+#[cfg(any(
+    all(target_os = "linux", feature = "gtk-backend"),
+    all(target_os = "windows", feature = "windows-backend"),
+    all(target_os = "macos", feature = "cocoa-backend"),
+    all(target_arch = "wasm32", feature = "web-backend"),
+    all(not(target_arch = "wasm32"), feature = "tui-backend"),
+))]
+fn sync_canvas_dimensions<B: Backend>(
+    ui: &mut Ui<B>,
+    canvas: WidgetId,
+    doc: &PaintDocument,
+) {
+    let (w, h) = (doc.width() as i32, doc.height() as i32);
+    let _ = ui.set_size(canvas, w, h);
+    let _ = ui.set_min_size(canvas, w, h);
+}
+
 /// Opens `path` as the document through the shared load path (File > Open
 /// and image drops): on success the canvas is resized and repainted; a
 /// decode failure keeps the current document and reports in the status bar.
@@ -327,7 +345,7 @@ fn open_document<B: Backend>(
     match PaintDocument::open(path) {
         Ok(loaded) => {
             *doc = loaded;
-            let _ = ui.set_min_size(canvas, doc.width() as i32, doc.height() as i32);
+            sync_canvas_dimensions(ui, canvas, doc);
             let _ = apply_surface(ui, canvas, doc);
             true
         }
@@ -351,7 +369,6 @@ fn apply_surface<B: Backend>(
     canvas: WidgetId,
     doc: &PaintDocument,
 ) -> Result<(), String> {
-    let _ = ui.set_min_size(canvas, doc.width() as i32, doc.height() as i32);
     let surface = CanvasSurface::from_rgba(doc.width(), doc.height(), {
         let mut image = doc.composited_image();
         let bounds = doc
@@ -439,6 +456,8 @@ fn native_main() {
     doc.set_brush_size(3);
 
     // Window and root column.
+    // B-1462: Root column is strictly non-scrolling so window chrome (toolbar and status)
+    // is never scrolled off-screen when interacting with the canvas.
     let window = ui
         .create(WidgetKind::Window, Some("Drawing Board"))
         .expect("window should be created");
@@ -448,6 +467,9 @@ fn native_main() {
         .expect("root container should be created");
     ui.set_container_direction(root, ContainerDirection::Vertical)
         .expect("root direction");
+    ui.set_size(root, 1280, 780).expect("root size");
+    ui.set_container_scroll(root, false, false)
+        .expect("root non-scrolling");
     ui.attach(window, root).expect("attach root");
     ui.set_flex_grow(root, 1.0).expect("root grows");
 
@@ -541,6 +563,8 @@ fn native_main() {
         .expect("toolbar direction");
     ui.set_container_gap(toolbar, 4).expect("toolbar gap");
     ui.set_min_size(toolbar, 0, 40).expect("toolbar size");
+    ui.set_container_scroll(toolbar, false, false)
+        .expect("toolbar non-scrolling");
     ui.attach(root, toolbar).expect("attach toolbar");
 
     // B-1335: pin floors so Win32 proportional shrink cannot clip icon+label
@@ -599,6 +623,8 @@ fn native_main() {
         .expect("palette row direction");
     ui.set_min_size(palette_row, 0, 32)
         .expect("palette row size");
+    ui.set_container_scroll(palette_row, false, false)
+        .expect("palette row non-scrolling");
     ui.attach(root, palette_row).expect("attach palette row");
 
     let mut tool_buttons: Vec<(WidgetId, PaintTool)> = Vec::new();
@@ -698,6 +724,9 @@ fn native_main() {
     ui.attach(toolbar, open_chooser).expect("attach chooser");
 
     // Scrollable document area with the canvas.
+    // B-1462: Only the inner document area scrolls. Toolbar and status remain outside
+    // any scrolling container. The scroll container has a bounded minimum size
+    // and flex_grow so the outer window never scrolls off the toolbar.
     let scroll = ui
         .create(WidgetKind::Container, None)
         .expect("scroll container");
@@ -705,21 +734,20 @@ fn native_main() {
         .expect("scroll policy");
     ui.set_background_color(scroll, Color::rgb(0xEE, 0xEE, 0xEE))
         .expect("scroll background");
-    ui.set_min_size(scroll, 800, 500).expect("scroll minimum");
+    ui.set_min_size(scroll, 200, 150).expect("scroll minimum");
     ui.set_flex_grow(scroll, 1.0).expect("scroll grows");
     ui.attach(root, scroll).expect("attach scroll");
     let canvas = ui
         .create(WidgetKind::Canvas, None)
         .expect("canvas should be created");
-    ui.set_min_size(canvas, 800, 600).expect("canvas minimum");
-    ui.set_flex_grow(canvas, 1.0).expect("canvas grows");
+    sync_canvas_dimensions(&mut ui, canvas, &doc);
     ui.attach(scroll, canvas).expect("attach canvas");
     let _ = ui.set_accessible_name(canvas, "Drawing canvas");
 
     let status = ui
         .create(WidgetKind::Label, Some(""))
         .expect("status label");
-    ui.set_min_size(status, 800, 24).expect("status size");
+    ui.set_min_size(status, 0, 24).expect("status size");
     ui.attach(root, status).expect("attach status");
 
     // Save As prompt (GH-056): created once, shown by Ctrl+Shift+S / the
@@ -742,6 +770,7 @@ fn native_main() {
     let mut extra_mode = 0u8;
     let mut extra_input = String::new();
     let mut text_drag: Option<(i32, i32)> = None;
+    let mut pan_drag: Option<(f32, f32)> = None;
 
     let mut save_as_input = String::new();
 
@@ -782,7 +811,7 @@ fn native_main() {
         match PaintDocument::open(Path::new(&path)) {
             Ok(loaded) => {
                 doc = loaded;
-                let _ = ui.set_min_size(canvas, doc.width() as i32, doc.height() as i32);
+                sync_canvas_dimensions(&mut ui, canvas, &doc);
             }
             Err(error) => eprintln!("[gui_paint] self-demo open failed: {error}"),
         }
