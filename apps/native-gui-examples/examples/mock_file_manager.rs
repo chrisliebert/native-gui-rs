@@ -551,7 +551,7 @@ fn main() {
         let alpha = model_row_sources(&left, &[row_of(&left, "alpha.txt")]);
         assert_eq!(alpha, vec![home.join("alpha.txt")]);
         let text = clipboard_paths_text(&alpha);
-        assert_eq!(text, "/home/test/alpha.txt");
+        assert_eq!(text, home.join("alpha.txt").display().to_string());
         assert_eq!(paths_from_clipboard_text(&text, &fs), alpha);
         let mut copy = file_manager_core::Clipboard {
             mode: file_manager_core::ClipboardMode::Copy,
