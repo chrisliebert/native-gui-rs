@@ -17,9 +17,9 @@
     },
     "apps/gui_controls_lab.png": {
       "height": 680,
-      "mean_gray": 242.6,
-      "phash": "792624a3f31b1e1d",
-      "sha256": "aec965aa5ea6eec8499213f895616f36f58e4d7c25e5145d2ba140d2fe0e1d63",
+      "mean_gray": 244.5,
+      "phash": "712730f3f29d0e0d",
+      "sha256": "de9a139eab7da91ca6030c078955d13a170cb9c99fe23e072ec10831cd2741f6",
       "width": 960
     },
     "apps/gui_csv_editor.png": {
@@ -94,9 +94,9 @@
     },
     "apps/gui_sqlite_explorer.png": {
       "height": 760,
-      "mean_gray": 240.5,
-      "phash": "c9027fb2f24d4ca3",
-      "sha256": "9ace47e7651b2811d452fc4b98265ab33609e1514033287055289982e3bbf898",
+      "mean_gray": 239.3,
+      "phash": "9186dfe6e2991863",
+      "sha256": "bfa341fbc81b8238efba302e2c73154ca209e59c39a51b090ae2c485e2caa38b",
       "width": 1100
     },
     "apps/gui_text_editor.png": {
@@ -122,9 +122,9 @@
     },
     "apps/gui_wysiwyg_editor.png": {
       "height": 600,
-      "mean_gray": 237.9,
-      "phash": "71308ff170fb460d",
-      "sha256": "61c4c5479963faaf45afff4950b6a8e35a43cff55e15cba86de0d1bf4d452677",
+      "mean_gray": 237.5,
+      "phash": "71348ff870fb060d",
+      "sha256": "a8d8c8c8cb7494340c7221eb68b93f304887b9f12568651a550f3b88ff8890e6",
       "width": 960
     },
     "demos/gui_gpu_paint.png": {
@@ -227,9 +227,9 @@
     },
     "widgets/gui_multi_select_dropdown.png": {
       "height": 510,
-      "mean_gray": 241.5,
-      "phash": "790c87e4e11c1ef9",
-      "sha256": "6268ccf2735b9479467c223de030ffb13db01a2c0fd138f473371d04a67ec7d8",
+      "mean_gray": 241.6,
+      "phash": "798c87e4e11c1af9",
+      "sha256": "c17107d1707e715fbacd58ca6c309f45d83e30c79446a9e10caf1ce34e477620",
       "width": 440
     },
     "widgets/gui_multi_state_tabs.png": {
@@ -541,7 +541,7 @@
       "width": 640
     }
   },
-  "generated": "2026-11-10T06:28:30Z",
+  "generated": "2026-11-13T03:57:00Z",
   "generator": "scripts/visual_regression.py",
   "lane": "linux",
   "schema": "native-gui-visual-baselines/1",

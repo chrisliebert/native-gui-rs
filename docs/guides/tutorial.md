@@ -10,7 +10,7 @@ expands each layer of the shared API:
 - native file chooser and alert dialogs
 - window and menu callbacks
 
-The same desktop app structure works with GTK (Linux) and Win32 (Windows), with Cocoa parity in development.
+The same desktop app structure works with GTK (Linux), Win32 (Windows), and Cocoa (macOS).
 
 For the full documentation map and source-of-truth rules, see
 [docs/README.md](../README.md).
@@ -20,7 +20,7 @@ For the full documentation map and source-of-truth rules, see
 - Rust 1.92 or newer (`cargo`, `rustc`) — the workspace `rust-version`
 - Linux: GTK4 development libraries + `--features gtk-backend`
 - Windows: `--features windows-backend`
-- macOS: Xcode Command Line Tools + `--features cocoa-backend`; Cocoa remains in development
+- macOS: Xcode Command Line Tools + `--features cocoa-backend`
 
 This tutorial uses desktop filesystem paths, native desktop controls, and standard desktop menu/event-loop semantics.
 
@@ -95,7 +95,7 @@ cargo run --example first_app   # Mock lane: builds the graph and exits
 ### Wire the same app into your own crate
 
 For a new crate, use the Git dependency below and expose backend features in
-your own manifest. `native-gui` is not yet published on crates.io; Cargo.lock records
+your own manifest. Install from GitHub as shown below; `Cargo.lock` records
 the resolved Git revision:
 
 ```toml

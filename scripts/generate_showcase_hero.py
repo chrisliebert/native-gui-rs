@@ -298,3 +298,58 @@ if __name__ == "__main__":
         lin_path="docs/screenshots/linux/apps/gui_csv_editor.png",
         output_path="docs/screenshots/comparisons/showcase_csv_editor.png",
     )
+
+    # 4. Visual GUI Builder showcase: WYSIWYG Designer
+    build_hero_showcase(
+        app_name="gui_wysiwyg_editor",
+        title="VISUAL GUI BUILDER & LAYOUT DESIGNER",
+        subtitle="Interactive WYSIWYG editor with drag-and-drop hierarchy, live property inspector, and code export.",
+        win_path="docs/screenshots/windows/apps/gui_wysiwyg_editor.png",
+        mac_path="docs/screenshots/macos/apps/gui_wysiwyg_editor.png",
+        lin_path="docs/screenshots/linux/apps/gui_wysiwyg_editor.png",
+        output_path="docs/screenshots/comparisons/showcase_builder.png",
+    )
+
+    # 5. Native System Dialogs & Pickers showcase
+    build_hero_showcase(
+        app_name="gui_dialog_confirm",
+        title="GENUINE NATIVE SYSTEM DIALOGS",
+        subtitle="File pickers, modal alerts, color selectors, and font panels matching native OS look and feel.",
+        win_path="docs/screenshots/windows/widgets/gui_dialog_confirm.png",
+        mac_path="docs/screenshots/macos/widgets/gui_dialog_confirm.png",
+        lin_path="docs/screenshots/linux/widgets/gui_dialog_confirm.png",
+        output_path="docs/screenshots/comparisons/showcase_dialogs.png",
+    )
+
+    # 6. Portable Toolbars showcase
+    build_hero_showcase(
+        app_name="gui_widget_toolbar",
+        title="PORTABLE NATIVE SYSTEM TOOLBARS",
+        subtitle="Native OS toolbar strips with system icons, toggle buttons, exclusive radio groups, and dropdowns.",
+        win_path="docs/screenshots/windows/widgets/gui_widget_toolbar.png",
+        mac_path="docs/screenshots/macos/widgets/gui_widget_toolbar.png",
+        lin_path="docs/screenshots/linux/widgets/gui_widget_toolbar.png",
+        output_path="docs/screenshots/comparisons/showcase_toolbars.png",
+    )
+
+    # 7. Text Input Choices showcase
+    build_hero_showcase(
+        app_name="gui_text_editor",
+        title="NATIVE TEXT EDITING & INPUT CONTROLS",
+        subtitle="Single-line entries, multiline text areas with word wrap, and styled documents with native cursor and IME.",
+        win_path="docs/screenshots/windows/apps/gui_text_editor.png",
+        mac_path="docs/screenshots/macos/apps/gui_text_editor.png",
+        lin_path="docs/screenshots/linux/apps/gui_text_editor.png",
+        output_path="docs/screenshots/comparisons/showcase_text_inputs.png",
+    )
+
+    # 8. High-Performance GPU Canvases showcase
+    build_hero_showcase(
+        app_name="gui_gpu_paint",
+        title="HARDWARE-ACCELERATED GPU CANVASES",
+        subtitle="Direct Vulkan surfaces on Windows and Linux, and native Apple Metal layers on macOS with zero IPC overhead.",
+        win_path="docs/screenshots/windows/demos/gui_gpu_paint.png",
+        mac_path="docs/screenshots/macos/demos/gui_gpu_paint.png",
+        lin_path="docs/screenshots/linux/demos/gui_gpu_paint.png",
+        output_path="docs/screenshots/comparisons/showcase_gpu_canvas.png",
+    )

@@ -966,9 +966,8 @@ if let UiEvent::ThemeChanged { mode, .. } = event {
   tests (see `mock_widget_theme`).
 - Per-widget overrides stack in registration order and can be cleared with
   `ui.clear_theme_overrides(id)`; inspect them with `ui.theme_overrides(id)`.
-- Lanes without a native mapping (still in progress for parts of GTK/Cocoa
-  visual evidence) return `GuiError::UnsupportedCapability` from the backend
-  rather than pretending the theme applied.
+- Backends without a specific theme capability return `GuiError::UnsupportedCapability`
+  rather than applying an unrequested fallback.
 
 ## Accessibility and focus
 
@@ -1020,13 +1019,10 @@ let _ = ui.focus_previous()?;    // non-focusable and disabled widgets
 # }
 ```
 
-- The accessible metadata is portable model data; the Win32 UIA/MSAA bridge
-  serves it today, and GTK/Cocoa lanes return the typed
-  `GuiError::UnsupportedCapability` until B-205/B-207 land — tolerate that
-  error where you write cross-platform code.
-- Programmatic focus works everywhere the platform has applied it (Win32
-  shipped; GTK/Cocoa application is tracked by B-224) and reports through
-  `UiEvent::FocusChanged { widget_id, focused }`.
+- Accessible metadata is portable model data; native accessibility bridges
+  are implemented on Win32 (UIA/MSAA), GTK4 (AT-SPI), and Cocoa (NSAccessibility).
+- Programmatic focus is supported across native desktop backends and reports
+  through `UiEvent::FocusChanged { widget_id, focused }`.
 - `gui_access` / `mock_access` is the runnable reference for names,
   descriptions, roles, and states.
 
