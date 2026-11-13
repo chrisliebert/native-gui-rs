@@ -140,7 +140,7 @@ pub(crate) fn create_widget(
         WidgetKind::FontDialog => create_font_dialog_placeholder(document, spec),
         WidgetKind::RichText => create_rich_text(document, spec),
         #[cfg(feature = "widgets-canvas")]
-        WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => {
+        WidgetKind::MetalCanvas => {
             create_gpu_placeholder(document, spec)
         }
         _ => Err(GuiError::UnsupportedWidget(
@@ -156,8 +156,6 @@ pub(crate) fn create_widget(
 /// (`Web`), as required by the screenshot contract §8.1.
 pub(crate) fn placeholder_label(kind: WidgetKind) -> Option<String> {
     let (capability, reason) = match kind {
-        #[cfg(feature = "widgets-canvas")]
-        WidgetKind::VulkanCanvas => ("VulkanCanvas", VULKAN_REASON),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => ("MetalCanvas", METAL_REASON),
         WidgetKind::FontDialog => ("FontDialog", FONT_DIALOG_REASON),

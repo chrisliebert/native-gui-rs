@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-13T02:38:31.171756+00:00",
+  "last_updated": "2026-11-13T03:23:15.149996+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -664,7 +664,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_gpu_paint.png",
-          "size_bytes": 28821
+          "size_bytes": 15297
         },
         "tui": {
           "status": "captured",
@@ -2534,7 +2534,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_vulkan_canvas.png",
-          "size_bytes": 10518
+          "size_bytes": 8605
         },
         "tui": {
           "status": "captured",
