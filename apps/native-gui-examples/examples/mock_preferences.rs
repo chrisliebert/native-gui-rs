@@ -8,13 +8,40 @@
 mod preferences_core;
 
 use native_gui::backend::mock::MockBackend;
-use native_gui::{Ui, WidgetKind};
+use native_gui::{Backend, GuiResult, ThemeMode, Ui, WidgetKind};
 use preferences_core::{
     LogLevel, Preferences, Settings, Theme, AUTOSAVE_MAX, FILE_NAME, FONT_SIZE_MAX,
     RECENT_FILES_MAX, SCHEMA_VERSION,
 };
 use std::fs;
 use std::path::PathBuf;
+
+/// Maps a settings `Theme` to the concrete `ThemeMode` for the current platform (CAP-004, B-1466).
+fn resolve_theme_mode<B: Backend>(ui: &Ui<B>, theme: Theme) -> ThemeMode {
+    match theme {
+        Theme::Light => ThemeMode::Light,
+        Theme::Dark => ThemeMode::Dark,
+        Theme::System => ui.system_theme_mode().unwrap_or(ThemeMode::Light),
+    }
+}
+
+/// Applies a theme result, setting `prefs.message` to "Theme applies on supported platforms"
+/// on failure (CAP-004, B-1466).
+fn apply_theme_result(res: GuiResult<()>, prefs: &mut Preferences) -> bool {
+    match res {
+        Ok(()) => true,
+        Err(_) => {
+            prefs.message = "Theme applies on supported platforms".to_owned();
+            false
+        }
+    }
+}
+
+/// Applies the selected theme to `ui` (CAP-004, B-1466).
+fn apply_theme_to_ui<B: Backend>(ui: &mut Ui<B>, theme: Theme, prefs: &mut Preferences) -> bool {
+    let mode = resolve_theme_mode(ui, theme);
+    apply_theme_result(ui.set_theme_mode(mode), prefs)
+}
 
 struct Harness {
     scenarios: usize,
@@ -230,8 +257,87 @@ fn main() {
         "settings apply to shared-API widgets on the mock backend",
     );
 
+    // 14. Theme selection applies to the active UI and records on the backend (B-1466).
+    let mut theme_ui = Ui::new(MockBackend::default());
+    harness.check(
+        theme_ui.theme_mode() == ThemeMode::Light && theme_ui.backend().theme.is_none(),
+        "mock UI starts in default light mode with no theme override",
+    );
+
+    let mut theme_prefs = Preferences::new();
+    theme_prefs.set_theme(Theme::Dark);
+    apply_theme_to_ui(&mut theme_ui, theme_prefs.settings().theme, &mut theme_prefs);
+    harness.check(
+        theme_ui.theme_mode() == ThemeMode::Dark
+            && theme_ui.backend().theme.as_ref().map(|t| t.mode) == Some(ThemeMode::Dark),
+        "selecting Dark theme applies ThemeMode::Dark and records on the mock backend",
+    );
+
+    // 15. Reverting theme restores the saved snapshot and re-applies to UI (B-1466).
+    theme_prefs.revert();
+    apply_theme_to_ui(&mut theme_ui, theme_prefs.settings().theme, &mut theme_prefs);
+    harness.check(
+        theme_ui.theme_mode() == ThemeMode::Light
+            && theme_ui.backend().theme.as_ref().map(|t| t.mode) == Some(ThemeMode::Light),
+        "reverting restores saved theme and re-applies to the active UI",
+    );
+
+    // 16. Resetting defaults restores system theme and re-applies to UI (B-1466).
+    theme_prefs.set_theme(Theme::Dark);
+    apply_theme_to_ui(&mut theme_ui, theme_prefs.settings().theme, &mut theme_prefs);
+    theme_prefs.reset_defaults();
+    apply_theme_to_ui(&mut theme_ui, theme_prefs.settings().theme, &mut theme_prefs);
+    harness.check(
+        theme_prefs.settings().theme == Theme::System
+            && theme_ui.theme_mode() == ThemeMode::Light,
+        "reset defaults restores System theme and re-applies to the active UI",
+    );
+
+    // 17. Startup load with saved Dark theme applies to UI (B-1466).
+    let startup_dir = temp_dir("startup-theme");
+    let startup_path = Preferences::default_path(&startup_dir);
+    prefs.set_theme(Theme::Dark);
+    prefs.save_to(&startup_path).expect("save dark preferences");
+    let mut startup_prefs = Preferences::new();
+    let loaded = startup_prefs.load_from(&startup_path).ok();
+    let mut startup_ui = Ui::new(MockBackend::default());
+    apply_theme_to_ui(
+        &mut startup_ui,
+        startup_prefs.settings().theme,
+        &mut startup_prefs,
+    );
+    harness.check(
+        loaded == Some(preferences_core::LoadOutcome::Loaded)
+            && startup_ui.theme_mode() == ThemeMode::Dark
+            && startup_ui.backend().theme.as_ref().map(|t| t.mode) == Some(ThemeMode::Dark),
+        "startup loading preferences applies saved Dark theme to UI",
+    );
+
+    // 18. Injected system theme mode is resolved when Theme::System is selected (B-1466).
+    let mut sys_ui = Ui::new(MockBackend::default());
+    sys_ui.backend_mut().inject_system_theme_mode(ThemeMode::Dark);
+    let mut sys_prefs = Preferences::new();
+    assert_eq!(sys_prefs.settings().theme, Theme::System);
+    apply_theme_to_ui(&mut sys_ui, sys_prefs.settings().theme, &mut sys_prefs);
+    harness.check(
+        sys_ui.theme_mode() == ThemeMode::Dark
+            && sys_ui.backend().theme.as_ref().map(|t| t.mode) == Some(ThemeMode::Dark),
+        "Theme::System follows injected OS dark mode",
+    );
+
+    // 19. Graceful fallback when backend cannot apply theme (B-1466).
+    let mut unsupported_prefs = Preferences::new();
+    let unsupported_err: GuiResult<()> = Err(native_gui::GuiError::UnsupportedCapability(
+        "theme".to_owned(),
+    ));
+    let handled = apply_theme_result(unsupported_err, &mut unsupported_prefs);
+    harness.check(
+        !handled && unsupported_prefs.message == "Theme applies on supported platforms",
+        "unsupported backend surfaces informative fallback message rather than silently failing",
+    );
+
     // Cleanup temp trees.
-    for dir in [data_dir, foreign_dir, missing, bad_path, blocker] {
+    for dir in [data_dir, foreign_dir, missing, bad_path, blocker, startup_dir] {
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_file(&dir);
     }
@@ -250,5 +356,61 @@ fn main() {
             harness.failures, harness.scenarios
         );
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn run_all_mock_preferences_scenarios() {
+        main();
+    }
+
+    #[test]
+    fn b1466_dark_theme_applies_to_window_and_backend() {
+        let mut prefs = Preferences::new();
+        let mut ui = Ui::new(MockBackend::default());
+
+        assert_eq!(ui.theme_mode(), ThemeMode::Light);
+        assert!(ui.backend().theme.is_none());
+
+        // Selecting Dark applies ThemeMode::Dark
+        prefs.set_theme(Theme::Dark);
+        assert!(apply_theme_to_ui(
+            &mut ui,
+            prefs.settings().theme,
+            &mut prefs
+        ));
+        assert_eq!(ui.theme_mode(), ThemeMode::Dark);
+        assert_eq!(
+            ui.backend().theme.as_ref().map(|t| t.mode),
+            Some(ThemeMode::Dark)
+        );
+
+        // Reverting restores Light
+        prefs.revert();
+        assert!(apply_theme_to_ui(
+            &mut ui,
+            prefs.settings().theme,
+            &mut prefs
+        ));
+        assert_eq!(ui.theme_mode(), ThemeMode::Light);
+        assert_eq!(
+            ui.backend().theme.as_ref().map(|t| t.mode),
+            Some(ThemeMode::Light)
+        );
+    }
+
+    #[test]
+    fn b1466_unsupported_backend_fallback_message() {
+        let mut prefs = Preferences::new();
+        let err: GuiResult<()> = Err(native_gui::GuiError::UnsupportedCapability(
+            "theme".to_owned(),
+        ));
+        let applied = apply_theme_result(err, &mut prefs);
+        assert!(!applied);
+        assert_eq!(prefs.message, "Theme applies on supported platforms");
     }
 }

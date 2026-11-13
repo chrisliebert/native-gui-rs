@@ -1,8 +1,9 @@
 //! Native job runner and build dashboard demo.
 //!
-//! Spawns background subprocesses, bounds concurrency, streams stdout/stderr
-//! logs with ANSI escape parsing/stripping, and shows per-job status pills and
-//! elapsed timers.
+//! Demonstrates bounded concurrency, stdout/stderr log streaming with ANSI
+//! escape parsing/stripping, per-job status pills, and elapsed timers.
+//! Seeded jobs are deterministic simulated demo fixtures; user-added jobs
+//! spawn real background subprocesses.
 //!
 //! The shared model lives in `examples/common/job_runner.rs`; the headless
 //! counterpart is `examples/mock_job_runner.rs`.

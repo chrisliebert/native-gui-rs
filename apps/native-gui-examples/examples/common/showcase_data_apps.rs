@@ -701,9 +701,9 @@ use job_runner::{
     StreamKind,
 };
 
-/// Builds realistic seeded jobs spanning all execution states.
+/// Builds realistic seeded jobs spanning all execution states (seeded simulated demo fixtures).
 pub fn create_showcase_jobs() -> Vec<Job> {
-    let mut j1 = Job::new(JobId(1), "cargo-check", "cargo", &["check", "--workspace"]);
+    let mut j1 = Job::new_simulated(JobId(1), "cargo-check", "cargo", &["check", "--workspace"]);
     j1.status = JobStatus::Succeeded;
     j1.duration = Duration::from_millis(820);
     j1.exit_code = Some(0);
@@ -730,7 +730,7 @@ pub fn create_showcase_jobs() -> Vec<Job> {
         ),
     ];
 
-    let mut j2 = Job::new(
+    let mut j2 = Job::new_simulated(
         JobId(2),
         "cargo-test",
         "cargo",
@@ -766,7 +766,7 @@ pub fn create_showcase_jobs() -> Vec<Job> {
         ),
     ];
 
-    let mut j3 = Job::new(
+    let mut j3 = Job::new_simulated(
         JobId(3),
         "clippy-lint",
         "cargo",
@@ -798,7 +798,7 @@ pub fn create_showcase_jobs() -> Vec<Job> {
         ),
     ];
 
-    let mut j4 = Job::new(JobId(4), "code-format", "cargo", &["fmt", "--check"]);
+    let mut j4 = Job::new_simulated(JobId(4), "code-format", "cargo", &["fmt", "--check"]);
     j4.status = JobStatus::Cancelled;
     j4.duration = Duration::from_millis(210);
     j4.log_buffer = vec![
@@ -814,9 +814,9 @@ pub fn create_showcase_jobs() -> Vec<Job> {
         ),
     ];
 
-    let j5 = Job::new(JobId(5), "doc-build", "cargo", &["doc", "--no-deps"]);
+    let j5 = Job::new_simulated(JobId(5), "doc-build", "cargo", &["doc", "--no-deps"]);
 
-    let mut j6 = Job::new(
+    let mut j6 = Job::new_simulated(
         JobId(6),
         "backlog-check",
         "python3",
