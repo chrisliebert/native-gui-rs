@@ -539,6 +539,384 @@ impl TuiBackend {
                     Ok(None)
                 }
             }
+            TerminalKey::Escape => {
+                if let Some(&root) = self.roots.first() {
+                    let ev = UiEvent::WindowClosed { widget_id: root };
+                    self.events.push_back(ev.clone());
+                    Ok(Some(ev))
+                } else {
+                    Ok(None)
+                }
+            }
+            TerminalKey::Up | TerminalKey::Left => {
+                if let Some(focused) = self.focused_widget {
+                    let spec = self.spec_mut(focused)?;
+                    match spec.kind {
+                        WidgetKind::Slider => {
+                            let step = spec.step.unwrap_or(1).max(1);
+                            let min = spec.range.map(|r| r.0).unwrap_or(0);
+                            let max = spec.range.map(|r| r.1).unwrap_or(100);
+                            let cur = spec.value.unwrap_or(min);
+                            let next = (cur - step).clamp(min, max);
+                            spec.value = Some(next);
+                            let ev = UiEvent::ValueChanged { widget_id: focused, value: next };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::ComboBox => {
+                            let items: Vec<String> = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.clone()
+                            } else if let Some(ref text) = spec.text {
+                                text.split('|').map(str::to_string).collect()
+                            } else {
+                                Vec::new()
+                            };
+                            if !items.is_empty() {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = cur.saturating_sub(1);
+                                spec.selected_index = Some(next);
+                                let selected_text = items.get(next).cloned();
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: selected_text,
+                                    index: Some(next),
+                                };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                            let count = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.len()
+                            } else if !spec.list_rows.is_empty() {
+                                spec.list_rows.len()
+                            } else {
+                                0
+                            };
+                            if count > 0 {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = cur.saturating_sub(1);
+                                spec.selected_index = Some(next);
+                                let text = spec.data_list_items.get(next).cloned()
+                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: text,
+                                    index: Some(next),
+                                };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        WidgetKind::Tabs => {
+                            if !spec.tab_items.is_empty() {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = cur.saturating_sub(1);
+                                spec.selected_index = Some(next);
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: spec.tab_items.get(next).cloned(),
+                                    index: Some(next),
+                                };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        _ => {
+                            self.focus_prev();
+                            Ok(self.events.back().cloned())
+                        }
+                    }
+                } else {
+                    self.focus_prev();
+                    Ok(self.events.back().cloned())
+                }
+            }
+            TerminalKey::Down | TerminalKey::Right => {
+                if let Some(focused) = self.focused_widget {
+                    let spec = self.spec_mut(focused)?;
+                    match spec.kind {
+                        WidgetKind::Slider => {
+                            let step = spec.step.unwrap_or(1).max(1);
+                            let min = spec.range.map(|r| r.0).unwrap_or(0);
+                            let max = spec.range.map(|r| r.1).unwrap_or(100);
+                            let cur = spec.value.unwrap_or(min);
+                            let next = (cur + step).clamp(min, max);
+                            spec.value = Some(next);
+                            let ev = UiEvent::ValueChanged { widget_id: focused, value: next };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::ComboBox => {
+                            let items: Vec<String> = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.clone()
+                            } else if let Some(ref text) = spec.text {
+                                text.split('|').map(str::to_string).collect()
+                            } else {
+                                Vec::new()
+                            };
+                            if !items.is_empty() {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = (cur + 1).min(items.len() - 1);
+                                spec.selected_index = Some(next);
+                                let selected_text = items.get(next).cloned();
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: selected_text,
+                                    index: Some(next),
+                                };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                            let count = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.len()
+                            } else if !spec.list_rows.is_empty() {
+                                spec.list_rows.len()
+                            } else {
+                                0
+                            };
+                            if count > 0 {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = (cur + 1).min(count - 1);
+                                spec.selected_index = Some(next);
+                                let text = spec.data_list_items.get(next).cloned()
+                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: text,
+                                    index: Some(next),
+                                };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        WidgetKind::Tabs => {
+                            if !spec.tab_items.is_empty() {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = (cur + 1).min(spec.tab_items.len() - 1);
+                                spec.selected_index = Some(next);
+                                let ev = UiEvent::SelectionChanged {
+                                    widget_id: focused,
+                                    selected: spec.tab_items.get(next).cloned(),
+                                    index: Some(next),
+                                };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        _ => {
+                            self.focus_next();
+                            Ok(self.events.back().cloned())
+                        }
+                    }
+                } else {
+                    self.focus_next();
+                    Ok(self.events.back().cloned())
+                }
+            }
+            TerminalKey::Home => {
+                if let Some(focused) = self.focused_widget {
+                    let spec = self.spec_mut(focused)?;
+                    match spec.kind {
+                        WidgetKind::Slider => {
+                            let min = spec.range.map(|r| r.0).unwrap_or(0);
+                            spec.value = Some(min);
+                            let ev = UiEvent::ValueChanged { widget_id: focused, value: min };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::ComboBox => {
+                            spec.selected_index = Some(0);
+                            let text = spec.data_list_items.first().cloned()
+                                .or_else(|| spec.text.as_ref().and_then(|t| t.split('|').next().map(str::to_string)));
+                            let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(0) };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                            spec.selected_index = Some(0);
+                            let text = spec.data_list_items.first().cloned()
+                                .or_else(|| spec.list_rows.first().and_then(|r| r.first().cloned()));
+                            let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(0) };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::Tabs => {
+                            spec.selected_index = Some(0);
+                            let ev = UiEvent::SelectionChanged { widget_id: focused, selected: spec.tab_items.first().cloned(), index: Some(0) };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        _ => Ok(None),
+                    }
+                } else {
+                    Ok(None)
+                }
+            }
+            TerminalKey::End => {
+                if let Some(focused) = self.focused_widget {
+                    let spec = self.spec_mut(focused)?;
+                    match spec.kind {
+                        WidgetKind::Slider => {
+                            let max = spec.range.map(|r| r.1).unwrap_or(100);
+                            spec.value = Some(max);
+                            let ev = UiEvent::ValueChanged { widget_id: focused, value: max };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::ComboBox => {
+                            let items: Vec<String> = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.clone()
+                            } else if let Some(ref text) = spec.text {
+                                text.split('|').map(str::to_string).collect()
+                            } else {
+                                Vec::new()
+                            };
+                            if !items.is_empty() {
+                                let last = items.len() - 1;
+                                spec.selected_index = Some(last);
+                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: items.last().cloned(), index: Some(last) };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                            let count = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.len()
+                            } else if !spec.list_rows.is_empty() {
+                                spec.list_rows.len()
+                            } else {
+                                0
+                            };
+                            if count > 0 {
+                                let last = count - 1;
+                                spec.selected_index = Some(last);
+                                let text = spec.data_list_items.get(last).cloned()
+                                    .or_else(|| spec.list_rows.get(last).and_then(|r| r.first().cloned()));
+                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(last) };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        WidgetKind::Tabs => {
+                            if !spec.tab_items.is_empty() {
+                                let last = spec.tab_items.len() - 1;
+                                spec.selected_index = Some(last);
+                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: spec.tab_items.last().cloned(), index: Some(last) };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        _ => Ok(None),
+                    }
+                } else {
+                    Ok(None)
+                }
+            }
+            TerminalKey::PageUp => {
+                if let Some(focused) = self.focused_widget {
+                    let spec = self.spec_mut(focused)?;
+                    match spec.kind {
+                        WidgetKind::Slider => {
+                            let step = spec.step.unwrap_or(1).max(1) * 5;
+                            let min = spec.range.map(|r| r.0).unwrap_or(0);
+                            let max = spec.range.map(|r| r.1).unwrap_or(100);
+                            let cur = spec.value.unwrap_or(min);
+                            let next = (cur - step).clamp(min, max);
+                            spec.value = Some(next);
+                            let ev = UiEvent::ValueChanged { widget_id: focused, value: next };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                            let count = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.len()
+                            } else if !spec.list_rows.is_empty() {
+                                spec.list_rows.len()
+                            } else {
+                                0
+                            };
+                            if count > 0 {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = cur.saturating_sub(5);
+                                spec.selected_index = Some(next);
+                                let text = spec.data_list_items.get(next).cloned()
+                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(next) };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        _ => Ok(None),
+                    }
+                } else {
+                    Ok(None)
+                }
+            }
+            TerminalKey::PageDown => {
+                if let Some(focused) = self.focused_widget {
+                    let spec = self.spec_mut(focused)?;
+                    match spec.kind {
+                        WidgetKind::Slider => {
+                            let step = spec.step.unwrap_or(1).max(1) * 5;
+                            let min = spec.range.map(|r| r.0).unwrap_or(0);
+                            let max = spec.range.map(|r| r.1).unwrap_or(100);
+                            let cur = spec.value.unwrap_or(min);
+                            let next = (cur + step).clamp(min, max);
+                            spec.value = Some(next);
+                            let ev = UiEvent::ValueChanged { widget_id: focused, value: next };
+                            self.events.push_back(ev.clone());
+                            Ok(Some(ev))
+                        }
+                        WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
+                            let count = if !spec.data_list_items.is_empty() {
+                                spec.data_list_items.len()
+                            } else if !spec.list_rows.is_empty() {
+                                spec.list_rows.len()
+                            } else {
+                                0
+                            };
+                            if count > 0 {
+                                let cur = spec.selected_index.unwrap_or(0);
+                                let next = (cur + 5).min(count - 1);
+                                spec.selected_index = Some(next);
+                                let text = spec.data_list_items.get(next).cloned()
+                                    .or_else(|| spec.list_rows.get(next).and_then(|r| r.first().cloned()));
+                                let ev = UiEvent::SelectionChanged { widget_id: focused, selected: text, index: Some(next) };
+                                self.events.push_back(ev.clone());
+                                Ok(Some(ev))
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                        _ => Ok(None),
+                    }
+                } else {
+                    Ok(None)
+                }
+            }
             TerminalKey::Resize(rows, cols) => {
                 self.resize(rows, cols);
                 Ok(self.events.back().cloned())
@@ -3273,5 +3651,43 @@ mod tests {
                 .any(|line| line.contains("[ New ]") && line.contains("[ Undo ]")),
             "toolbar buttons missing: {text}"
         );
+    }
+
+    #[test]
+    fn test_b1474_interactive_arrows_home_end_page_navigation() {
+        let mut ui = Ui::new(TuiBackend::new_interactive(24, 80));
+        let win = ui.create(WidgetKind::Window, Some("Win")).expect("win");
+        let slider = ui.create(WidgetKind::Slider, None).expect("slider");
+        ui.set_range(slider, 0, 100).expect("range");
+        ui.set_step(slider, 5).expect("step");
+        ui.set_value(slider, 50).expect("val");
+
+        let combo = ui.create(WidgetKind::ComboBox, Some("Apple|Banana|Cherry")).expect("combo");
+
+        // Focus slider
+        ui.backend_mut().focused_widget = Some(slider);
+
+        // Arrow Up / Right increments slider
+        let ev = ui.backend_mut().handle_terminal_key(TerminalKey::Up).expect("up");
+        assert_eq!(ev, Some(UiEvent::ValueChanged { widget_id: slider, value: 45 }));
+        let ev2 = ui.backend_mut().handle_terminal_key(TerminalKey::Right).expect("right");
+        assert_eq!(ev2, Some(UiEvent::ValueChanged { widget_id: slider, value: 50 }));
+
+        // Home / End
+        let ev_home = ui.backend_mut().handle_terminal_key(TerminalKey::Home).expect("home");
+        assert_eq!(ev_home, Some(UiEvent::ValueChanged { widget_id: slider, value: 0 }));
+        let ev_end = ui.backend_mut().handle_terminal_key(TerminalKey::End).expect("end");
+        assert_eq!(ev_end, Some(UiEvent::ValueChanged { widget_id: slider, value: 100 }));
+
+        // Focus combo
+        ui.backend_mut().focused_widget = Some(combo);
+        let ev_down = ui.backend_mut().handle_terminal_key(TerminalKey::Down).expect("down");
+        assert_eq!(ev_down, Some(UiEvent::SelectionChanged { widget_id: combo, selected: Some("Banana".to_string()), index: Some(1) }));
+        let ev_end_combo = ui.backend_mut().handle_terminal_key(TerminalKey::End).expect("end");
+        assert_eq!(ev_end_combo, Some(UiEvent::SelectionChanged { widget_id: combo, selected: Some("Cherry".to_string()), index: Some(2) }));
+
+        // Escape closes window
+        let ev_esc = ui.backend_mut().handle_terminal_key(TerminalKey::Escape).expect("esc");
+        assert_eq!(ev_esc, Some(UiEvent::WindowClosed { widget_id: win }));
     }
 }
