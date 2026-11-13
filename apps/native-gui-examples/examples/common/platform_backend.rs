@@ -128,7 +128,7 @@ pub fn announce_capture_ready(ui: &mut Ui<NativeBackend>) {
     )),
 ))]
 struct InteractiveTuiSession {
-    rx: std::sync::mpsc::Receiver<Vec<u8>>,
+    rx: std::sync::Mutex<std::sync::mpsc::Receiver<Vec<u8>>>,
 }
 
 #[cfg(all(
@@ -170,7 +170,9 @@ fn get_or_init_tui_session() -> &'static InteractiveTuiSession {
                 }
             })
             .ok();
-        InteractiveTuiSession { rx }
+        InteractiveTuiSession {
+            rx: std::sync::Mutex::new(rx),
+        }
     })
 }
 
@@ -486,6 +488,30 @@ pub fn wait_event_bounded(
         )),
     ))]
     {
+        if ui.backend().is_interactive() {
+            let session = get_or_init_tui_session();
+            loop {
+                let mut got_input = false;
+                if let Ok(rx) = session.rx.lock() {
+                    while let Ok(bytes) = rx.try_recv() {
+                        got_input = true;
+                        let _ = ui.backend_mut().feed_terminal_input(&bytes)?;
+                    }
+                }
+                if let Some(event) = ui.poll_event()? {
+                    let _ = ui.backend_mut().render_ansi(&mut std::io::stdout());
+                    return Ok(Some(event));
+                }
+                if got_input {
+                    let _ = ui.backend_mut().render_ansi(&mut std::io::stdout());
+                }
+                if autoclose.expired() {
+                    return Ok(None);
+                }
+                std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
+            }
+        }
+
         loop {
             if let Some(event) = ui.poll_event()? {
                 return Ok(Some(event));
@@ -568,6 +594,41 @@ where
         )),
     ))]
     {
+        if ui.backend().is_interactive() {
+            let _guard = native_gui_tui::terminal::enter_raw_terminal().ok();
+            let _ = ui.backend_mut().render_ansi(&mut std::io::stdout());
+            let session = get_or_init_tui_session();
+            let mut finished = false;
+            while !finished {
+                let mut got_input = false;
+                if let Ok(rx) = session.rx.lock() {
+                    while let Ok(bytes) = rx.try_recv() {
+                        got_input = true;
+                        let _ = ui.backend_mut().feed_terminal_input(&bytes)?;
+                    }
+                }
+                let mut events_dispatched = false;
+                ui.dispatch_events_with(|ui, event| {
+                    events_dispatched = true;
+                    let closed = matches!(event, UiEvent::WindowClosed { .. });
+                    let flow = handler(ui, event)?;
+                    if closed || flow == LoopFlow::Exit {
+                        finished = true;
+                        return Ok(LoopFlow::Exit);
+                    }
+                    Ok(LoopFlow::Continue)
+                })?;
+                if got_input || events_dispatched {
+                    let _ = ui.backend_mut().render_ansi(&mut std::io::stdout());
+                }
+                if finished || autoclose.expired() {
+                    break;
+                }
+                std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
+            }
+            return Ok(());
+        }
+
         let mut finished = false;
         while !finished {
             ui.dispatch_events_with(|ui, event| {
@@ -661,6 +722,10 @@ pub fn run_event_loop(mut ui: Ui<NativeBackend>) -> GuiResult<()> {
         )),
     ))]
     {
+        if ui.backend().is_interactive() {
+            return run_until_closed_with(&mut ui, &autoclose, |_ui, _event| Ok(LoopFlow::Continue));
+        }
+
         announce_capture_ready(&mut ui);
         let mut closed = false;
         while !closed {

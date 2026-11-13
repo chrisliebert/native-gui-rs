@@ -642,3 +642,33 @@ fn interactive_terminal_keyboard_navigation_and_resize() {
     let ansi_str = String::from_utf8_lossy(&ansi_buf);
     assert!(ansi_str.contains("\x1b[H"));
 }
+
+#[test]
+fn test_b1474_interactive_calculator_key_sequence_and_ctrl_q() {
+    let mut ui = Ui::new(TuiBackend::new_interactive(24, 80));
+    let win = ui.create(WidgetKind::Window, Some("Calculator")).expect("win");
+    let display = ui.create(WidgetKind::TextInput, Some("0")).expect("display");
+    let btn1 = ui.create(WidgetKind::Button, Some("1")).expect("btn1");
+    let btn_plus = ui.create(WidgetKind::Button, Some("+")).expect("btn_plus");
+    let btn2 = ui.create(WidgetKind::Button, Some("2")).expect("btn2");
+    let btn_eq = ui.create(WidgetKind::Button, Some("=")).expect("btn_eq");
+    ui.attach(win, display).expect("attach");
+    ui.attach(win, btn1).expect("attach");
+    ui.attach(win, btn_plus).expect("attach");
+    ui.attach(win, btn2).expect("attach");
+    ui.attach(win, btn_eq).expect("attach");
+    ui.show(win).expect("show");
+
+    // Feed Tab to navigate to btn1 and activate with Enter
+    let events_tab = ui.backend_mut().feed_terminal_input(b"\t\t\r").expect("feed 1");
+    assert_eq!(ui.backend().focused_widget(), Some(btn1));
+    assert!(events_tab.contains(&UiEvent::Clicked { widget_id: btn1 }));
+
+    // Feed arrow navigation
+    let _events_arrow = ui.backend_mut().feed_terminal_input(b"\x1b[C").expect("arrow right");
+    assert_eq!(ui.backend().focused_widget(), Some(btn_plus));
+
+    // Feed Ctrl-Q to cleanly request WindowClosed
+    let events_close = ui.backend_mut().feed_terminal_input(b"\x11").expect("ctrl-q");
+    assert_eq!(events_close, vec![UiEvent::WindowClosed { widget_id: win }]);
+}
