@@ -74,6 +74,13 @@ fn main() {
     ui.attach(scrollable, large_entry)
         .expect("attach large entry");
 
+    ui.set_container_padding(root, 16).expect("root padding");
+    ui.set_container_gap(root, 12).expect("root gap");
+    ui.set_flex_grow(root, 1.0).expect("root flex grow");
+    ui.set_flex_grow(scrollable, 1.0)
+        .expect("scrollable flex grow");
+
+    ui.set_layout_root(window).expect("layout root");
     ui.show(window).expect("show window");
     platform_backend::run_event_loop(ui).expect("event loop should run");
 }

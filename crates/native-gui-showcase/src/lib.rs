@@ -117,6 +117,7 @@ pub const WIDGET_EXAMPLES: &[&str] = &[
     "gui_widget_link_label",
     "gui_widget_list_view",
     "gui_widget_metal_canvas",
+    "gui_widget_multi_select",
     "gui_widget_progress_bar",
     "gui_widget_radio_button",
     "gui_widget_separator",
@@ -202,6 +203,7 @@ pub const SUPPORTED_EXAMPLES: &[&str] = &[
     "gui_widget_link_label",
     "gui_widget_list_view",
     "gui_widget_metal_canvas",
+    "gui_widget_multi_select",
     "gui_widget_progress_bar",
     "gui_widget_radio_button",
     "gui_widget_separator",
@@ -334,6 +336,7 @@ pub fn build_scene<B: Backend>(ui: &mut Ui<B>, example: &str) -> GuiResult<Showc
         "gui_widget_link_label" => scene_link_label(ui)?,
         "gui_widget_list_view" => scene_list_view(ui)?,
         "gui_widget_metal_canvas" => scene_metal_canvas(ui)?,
+        "gui_widget_multi_select" => scene_multi_select(ui)?,
         "gui_widget_progress_bar" => scene_progress_bar(ui)?,
         "gui_widget_radio_button" => scene_radio_button(ui)?,
         "gui_widget_separator" => scene_separator(ui)?,
@@ -422,6 +425,7 @@ pub fn title_for(example: &str) -> Option<&'static str> {
         "gui_widget_link_label" => "LinkLabel widget example",
         "gui_widget_list_view" => "ListView widget example",
         "gui_widget_metal_canvas" => "Metal canvas example",
+        "gui_widget_multi_select" => "MultiSelect widget example",
         "gui_widget_progress_bar" => "ProgressBar widget example",
         "gui_widget_radio_button" => "RadioButton widget example",
         "gui_widget_separator" => "Separator widget example",
@@ -3873,7 +3877,7 @@ fn scene_tray_icon<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_dialog_confirm<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_dialog_confirm").unwrap())?;
-    ui.set_size(window, 520, 160)?;
+    ui.set_size(window, 640, 160)?;
     let container = ui.create(WidgetKind::Container, None)?;
     ui.set_container_direction(container, ContainerDirection::Vertical)?;
     ui.set_container_padding(container, 16)?;
@@ -3919,7 +3923,11 @@ fn scene_alert_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 }
 
 fn scene_background_colors<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-    let (window, container) = frame(ui, title_for("gui_widget_background_colors").unwrap(), None)?;
+    let (window, container) = frame(
+        ui,
+        title_for("gui_widget_background_colors").unwrap(),
+        Some((420, 380)),
+    )?;
     let label = ui.create(WidgetKind::Label, Some("Label"))?;
     let button = ui.create(WidgetKind::Button, Some("Button"))?;
     let text_area = ui.create(WidgetKind::TextArea, Some("Text area\nmultiline"))?;
@@ -3960,17 +3968,18 @@ fn scene_button<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
 
 fn scene_calendar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_calendar").unwrap())?;
-    ui.set_size(window, 400, 320)?;
+    ui.set_size(window, 340, 280)?;
+    let container = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(container, ContainerDirection::Vertical)?;
+    ui.set_container_gap(container, 12)?;
+    ui.set_container_padding(container, 16)?;
     let calendar = ui.create_with(WidgetKind::Calendar, |spec| {
         spec.calendar_selected_dates = vec![CalendarDate::new(2026, 10, 3)];
     })?;
-    let container = ui.create(WidgetKind::Container, None)?;
-    ui.set_container_direction(container, ContainerDirection::Vertical)?;
+    let status_label = ui.create(WidgetKind::Label, Some("Selected date: 2026-10-03"))?;
     attach(ui, window, container)?;
     attach(ui, container, calendar)?;
-    ui.set_flex_grow(container, 1.0)?;
-    ui.set_min_size(calendar, 320, 260)?;
-    ui.set_flex_grow(calendar, 1.0)?;
+    attach(ui, container, status_label)?;
     ui.set_calendar_selected_dates(calendar, &[CalendarDate::new(2026, 10, 3)])?;
     let _ = ui.set_calendar_bounds(
         calendar,
@@ -4042,29 +4051,35 @@ fn scene_container_directions<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId>
     ui.set_size(window, 620, 360)?;
     let root = container(ui, ContainerDirection::Horizontal)?;
     ui.set_container_padding(root, 16)?;
+    ui.set_container_gap(root, 16)?;
+    ui.set_flex_grow(root, 1.0)?;
+
     let vertical = container(ui, ContainerDirection::Vertical)?;
+    ui.set_container_gap(vertical, 10)?;
     let horizontal = container(ui, ContainerDirection::Horizontal)?;
+    ui.set_container_gap(horizontal, 10)?;
+
     let v_title = ui.create(WidgetKind::Label, Some("Vertical"))?;
     let v_one = ui.create(WidgetKind::Button, Some("One"))?;
     let v_two = ui.create(WidgetKind::Button, Some("Two"))?;
     let h_title = ui.create(WidgetKind::Label, Some("Horizontal"))?;
     let h_one = ui.create(WidgetKind::Button, Some("One"))?;
     let h_two = ui.create(WidgetKind::Button, Some("Two"))?;
+
     attach(ui, window, root)?;
     attach(ui, root, vertical)?;
     attach(ui, root, horizontal)?;
     ui.set_flex_grow(vertical, 1.0)?;
     ui.set_flex_grow(horizontal, 1.0)?;
+
     attach(ui, vertical, v_title)?;
     attach(ui, vertical, v_one)?;
     attach(ui, vertical, v_two)?;
-    ui.set_flex_grow(v_one, 1.0)?;
-    ui.set_flex_grow(v_two, 1.0)?;
+
     attach(ui, horizontal, h_title)?;
     attach(ui, horizontal, h_one)?;
     attach(ui, horizontal, h_two)?;
-    ui.set_flex_grow(h_one, 1.0)?;
-    ui.set_flex_grow(h_two, 1.0)?;
+
     Ok(window)
 }
 
@@ -4072,12 +4087,16 @@ fn scene_container_scroll<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let window = window(ui, title_for("gui_widget_container_scroll").unwrap())?;
     ui.set_size(window, 700, 480)?;
     let root = container(ui, ContainerDirection::Vertical)?;
+    ui.set_container_padding(root, 16)?;
+    ui.set_container_gap(root, 12)?;
+    ui.set_flex_grow(root, 1.0)?;
     let title = ui.create(
         WidgetKind::Label,
         Some("Scrollable container with large text entry"),
     )?;
     let scrollable = container(ui, ContainerDirection::Vertical)?;
     ui.set_size(scrollable, 640, 360)?;
+    ui.set_flex_grow(scrollable, 1.0)?;
     ui.set_container_scroll(scrollable, true, true)?;
     let large_entry = ui.create(
         WidgetKind::TextArea,
@@ -4309,6 +4328,31 @@ fn scene_metal_canvas<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         )?;
         ui.set_min_size(placeholder, 200, 100)?;
     }
+    Ok(window)
+}
+
+fn scene_multi_select<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+    let window = window(ui, title_for("gui_widget_multi_select").unwrap())?;
+    let container = container(ui, ContainerDirection::Vertical)?;
+    ui.set_container_padding(container, 16)?;
+    ui.set_container_gap(container, 12)?;
+    let options = vec![
+        "Option A".to_string(),
+        "Option B".to_string(),
+        "Option C".to_string(),
+        "Option D".to_string(),
+    ];
+    let multi_select = ui.create_with(WidgetKind::MultiSelect, |spec| {
+        spec.options = options;
+        spec.selected_indices = vec![0, 2];
+    })?;
+    ui.set_min_size(multi_select, 300, 130)?;
+    ui.set_flex_grow(multi_select, 1.0)?;
+    let status_label = ui.create(WidgetKind::Label, Some("Selected: Option A, Option C"))?;
+    attach(ui, window, container)?;
+    attach(ui, container, multi_select)?;
+    attach(ui, container, status_label)?;
+    ui.set_size(window, 380, 240)?;
     Ok(window)
 }
 
@@ -4772,7 +4816,7 @@ mod tests {
         }
         assert_eq!(APPLICATION_EXAMPLES.len(), 18);
         assert_eq!(DEMO_EXAMPLES.len(), 20);
-        assert_eq!(WIDGET_EXAMPLES.len(), 36);
+        assert_eq!(WIDGET_EXAMPLES.len(), 37);
     }
 
     #[cfg(feature = "widgets-media")]

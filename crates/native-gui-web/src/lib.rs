@@ -1540,6 +1540,7 @@ impl Backend for WebBackend {
                 })?;
                 el.set_class_name("ng-button");
                 let _ = el.set_attribute("type", "button");
+                let _ = el.set_attribute("style", "white-space: nowrap;");
                 if let Some(text) = &spec.text {
                     el.set_text_content(Some(text));
                 }
@@ -3030,7 +3031,16 @@ impl Backend for WebBackend {
                     native_gui_core::layout::AvailableSpace::MaxContent,
                 ),
             );
-            return Some((size.width.round() as i32, size.height.round() as i32));
+            let mut w = size.width.round() as i32;
+            let mut h = size.height.round() as i32;
+            if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Button) {
+                w = (w + 34).max(72);
+                h = (h + 14).max(30);
+            }
+            return Some((w, h));
+        }
+        if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Button) {
+            return Some((72, 30));
         }
         None
     }
