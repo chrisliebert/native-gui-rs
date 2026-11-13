@@ -155,7 +155,7 @@ supports single-date selection and a silent programmatic update; range and
 multiple selection, selectable bounds, and a non-locale week start are explicit
 capability gaps, not pretend-success setters. The widget reference
 (`docs/reference/widget-reference.md`) and live testing matrix document which
-capabilities succeed and which refuse — verified in `tests/gtk_contracts.rs`.
+capabilities succeed and which refuse — verified in `crates/native-gui/tests/gtk_contracts.rs`.
 <!-- backlog: B-722 closed the Calendar capability boundary -->
 
 **Artifact:** `create_widget` arm (if new kind), content/population arm, signal

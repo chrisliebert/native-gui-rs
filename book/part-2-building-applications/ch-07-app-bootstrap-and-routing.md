@@ -6,7 +6,7 @@
 > *High in a stone belfry under a pale moon, a woman kneels upon the cold flagstones to unlock a weathered metal dispatch box. An immense cracked bronze bell looms in silence overhead. Behind her, phantom sketches of railroad tracks and paper boats evoke journeys planned and pathways charted, waiting for the bell to toll and set the station into motion.*
 >
 > **The Engineering Reality**  
-> An application does not simply appear on screen; it must wake from slumber through a deterministic bootstrap lifecycle. Chapter 7 covers application initialization, parsing command-line route parameters (the instructions in the lockbox), setting up dependency injection, and navigating along typed routing tracks between distinct views without tearing down the native event loop.
+> The bell has not rung yet; she is still opening the box of instructions. Every app has a moment like that before its first event arrives. This chapter is about that moment and what follows it: the three methods of the `App` trait, the fixed order in which `app::run` handles each event, `Routes` for turning widget events into your own messages, and `Bindings` for writing to widgets only when something actually changed.
 
 Chapter 3 showed the first app; this chapter explains the machinery behind it and the
 developer-experience layer (`DX`) the project built on top: the `App` trait's exact
@@ -81,7 +81,7 @@ worker. It runs exactly once, after the loop, including on the `Exit` path.
 fixed ordering you can rely on:
 
 1. Construct the backend for the compile-time features (`gtk4::init()` on the GTK
-   lane, the `NativeGuiRsApp` window class on Win32, the AppKit construction on
+   lane, the `NativeGuiApp` window class on Win32, the AppKit construction on
    macOS, Mock without a feature).
 2. Call `build`; validate the root is a window; apply `title`; `show` it.
 3. For each event, in order: apply queued background commands (`UiProxy` posts,
@@ -115,7 +115,9 @@ enum Msg {
 }
 ```
 
-Register routes at build time. Four registration flavors cover the shapes you meet:
+Register routes at build time. Three registration methods cover the shapes you meet
+most (`on`, `on_menu`, `on_event`); `on_any` and `on_menu_event` handle the rarer
+cases:
 
 ```rust
 let mut routes = Routes::new();
@@ -233,9 +235,9 @@ bindings.text(ui, status_label, &model.status_line())?;
 bindings.value(ui, progress, model.percent())?;
 bindings.enabled(ui, save_button, model.is_dirty())?;
 
-// First pass wrote 3 widgets; a second pass with unchanged values writes none.
-assert_eq!(bindings.writes(), 3);
-assert_eq!(bindings.skipped(), 3);
+// Run the same three lines again with unchanged values, then:
+assert_eq!(bindings.writes(), 3);   // the first pass wrote all three
+assert_eq!(bindings.skipped(), 3);  // the second pass wrote nothing
 ```
 
 The bookkeeping surface is small and deliberate:
@@ -365,6 +367,6 @@ are this skeleton at scale.
    handler so the callback's work is observable from the route's message.
 
 *Sources:* `crates/native-gui/src/app.rs`, `crates/native-gui-core/src/routes.rs`, `crates/native-gui-core/src/bindings.rs`, `crates/native-gui/src/prelude.rs`,
-`crates/native-gui-core/src/ui.rs` (runner methods), `examples/first_app.rs`, `examples/dx_api_prototype.rs`.
+`crates/native-gui-core/src/ui.rs` (runner methods), `apps/native-gui-examples/examples/first_app.rs`, `apps/native-gui-examples/examples/dx_api_prototype.rs`.
 
 **Next:** [Chapter 8 — State, Lifecycle, and Layout](ch-08-state-lifecycle-layout.md) →

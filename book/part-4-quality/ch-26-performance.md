@@ -433,7 +433,7 @@ lane. A number without provenance is an anecdote, however precise it looks.
 `docs/visualizations/benchmark-budget-headroom.svg`,
 `docs/visualizations/layout-time.svg`,
 `docs/visualizations/widget-graph-memory.svg`,
-`docs/ways-of-work/plan/competitive-task-benchmarks/epic.md`,
+`docs/prds/competitive-task-benchmarks/epic.md`,
 `docs/benchmarks/comparison.md`, `scripts/measure_memory.sh`,
 `scripts/measure_binary_size.sh`, `scripts/benchmarks/run_comparison.ps1`,
 `Cargo.toml` (bench registrations). Tracker rows behind this chapter:

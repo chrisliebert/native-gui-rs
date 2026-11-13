@@ -284,7 +284,7 @@ prove that a toolkit honors those bounds.
 
 ### Responsive Reflow on WindowResized
 
-When the application window is resized by the user, the native operating system emits a resize event. In `examples/gui_wysiwyg_editor.rs`, the native event loop intercepts `UiEvent::WindowResized`:
+When the application window is resized by the user, the native operating system emits a resize event. In `apps/native-gui-examples/examples/gui_wysiwyg_editor.rs`, the native event loop intercepts `UiEvent::WindowResized`:
 
 ```rust
 // In examples/gui_wysiwyg_editor.rs event pump
@@ -343,7 +343,7 @@ cause and identifies residual paths and cleanup failures (B-747), rather than
 implying that rollback completed.
 
 A generated project contains its manifest, run instructions, saved design and
-a `main.rs` source file. Its `Native GUI` dependency names the current checkout explicitly:
+a `main.rs` source file. Its `native-gui` dependency names the current checkout explicitly:
 moving the project requires updating that path. Default features run the
 generated tree on Mock; native commands select the host's backend feature.
 `apps/native-gui-examples/tests/design_export.rs` validates save/reopen, tree/property projection,
@@ -425,7 +425,7 @@ harder," it was converting the class into a convention.
 5. Run `cargo test --test dialog_layout_regression` to see how the proportional left-column layout math handles edge cases (such as constrained vertical heights) and prevents overlapping bounding boxes without requiring an active display server.
 
 *Sources:* `docs/design/wysiwyg-editor-design.md`, `docs/design/wysiwyg-coverage.md`,
-`apps/native-gui-builder/src/wysiwyg/*` (including `layout.rs`), `examples/gui_wysiwyg_editor.rs`,
-`examples/mock_wysiwyg_editor.rs`, `apps/native-gui-examples/tests/dialog_layout_regression.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`, `B-294`, `B-660`).
+`apps/native-gui-builder/src/wysiwyg/*` (including `layout.rs`), `apps/native-gui-examples/examples/gui_wysiwyg_editor.rs`,
+`apps/native-gui-examples/examples/mock_wysiwyg_editor.rs`, `apps/native-gui-examples/tests/dialog_layout_regression.rs`, `docs/backlog.md` (`B-029`, `B-054`…`B-060`, `B-294`, `B-660`).
 
 **Next:** [Chapter 33 — Migrating from Webview Shells and Toolkits](ch-33-migrating-from-webviews.md) →

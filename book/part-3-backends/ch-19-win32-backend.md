@@ -103,7 +103,7 @@ original text and recomputes the rendered breaks when text, width, or wrap mode
 changes, so generated CRLFs never become part of the next layout input.
 
 The window class name for app windows created through `app::run` is
-`NativeGuiRsApp` — deliberately stable, because platform tooling (this repository's
+`NativeGuiApp` — deliberately stable, because platform tooling (this repository's
 screenshot capture) discovers app windows by class name.
 
 ## Visual styles are a manifest contract

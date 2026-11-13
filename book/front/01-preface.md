@@ -14,8 +14,9 @@ trade in both directions, including where the webview actually wins, because a b
 argues one side is not worth your time.
 
 The hard answer is to use the operating system's own controls. Every desktop platform
-ships decades of work in its UI toolkit: real buttons with real accessibility
-integrations, real text editing with real IME support, real menus that follow the
+ships decades of work in its UI toolkit: real buttons that screen readers can
+describe, real text boxes that work with input methods (the IME tools people use to
+type Chinese, Japanese, Korean, and many other languages), real menus that follow the
 platform's conventions. Using them means your application behaves the way users of
 that platform expect, because it *is* that platform's interface technology. The hard
 part has always been the plumbing: three toolkits, three idioms, three sets of
@@ -29,8 +30,14 @@ each platform:
 - **GTK4** controls on Linux, through `gtk4-rs`;
 - **Cocoa/AppKit** on macOS, through modern `objc2`;
 - and a headless **Mock** backend that implements the same contract in memory, so the
-  entire widget graph, every event, and every application flow can be tested in CI
-  without a display server.
+  widget tree, its events, and whole application flows can be tested in CI without a
+  screen at all.
+
+Two more lanes sit beside those: a **Web** backend that compiles to WebAssembly and
+builds real HTML form controls in a browser (not a webview inside a desktop shell),
+and a **terminal lane (TUI)** that draws the same widgets as a grid of text cells.
+Both are useful, both are younger than the desktop lanes, and Chapter 41 is candid
+about what they can and cannot do yet.
 
 This book is the complete guide to that library: how to build applications with it,
 how each backend is implemented, how the project proves its quality, and where the
@@ -74,16 +81,19 @@ Six parts, in a deliberate order:
   ends with the two chapters everything else builds on: the architecture and the
   widget model.
 - **Part II — Building Applications** is the application developer's part: bootstrap,
-  state, events, menus, dialogs, theming, data widgets, canvas, concurrency, and
-  persistence. Each chapter teaches through the repository's real examples.
-- **Part III — The Backends** opens the seam. One chapter per implementation — Mock,
-  Win32, GTK4, Cocoa, and WebAssembly — plus the contract itself, the parity system,
-  a full walkthrough of porting a widget across all backends, and the terminal lane
-  (TUI), which remains in development but now carries a committed 74-frame headless
-  capture set alongside the Web lane's 74 frames.
+  state, events, menus, dialogs, theming, data widgets, canvas, background work,
+  persistence, packaging, and accessibility. Each chapter teaches through the
+  repository's real examples.
+- **Part III — The Backends** opens the seam (the `Backend` trait — the line between
+  your app's code and each platform's code). It covers the contract itself, one
+  chapter each for Mock, Win32, GTK4, and Cocoa, the parity system, a full
+  walkthrough of porting a widget across every backend, the error types, and the
+  two non-desktop lanes: Web (WebAssembly) and the terminal (TUI). The terminal lane
+  is still in development, but its screenshot set already covers all 76 examples; the
+  Web lane covers 74 of 76.
 - **Part IV — Quality and Operations** documents the evidence: the test matrix, the
-  screenshot system, benchmarks, a field guide to cross-platform pitfalls, and the
-  advanced-controls program.
+  screenshot system, benchmarks, a field guide to cross-platform pitfalls, the
+  advanced-controls program, debugging, and security.
 - **Part V — Case Studies** follows complete applications from requirements to
   shipped example: a file manager, a paint program, a photo gallery, a WYSIWYG
   builder, and a migration guide from webview and legacy-toolkit approaches.
@@ -91,7 +101,9 @@ Six parts, in a deliberate order:
   repository and the project's roadmap.
 
 Appendices collect the quick-reference material: the widget table, the event catalog,
-the platform matrix, a glossary, sources, and the book's own maintenance process.
+the platform matrix, a glossary, further reading, the book's own maintenance process,
+a complete screenshot atlas, worked answers to every **Try it** exercise, a one-page
+cheat sheet, and an index.
 
 ## How this manuscript is built
 
@@ -112,9 +124,9 @@ This book is a living document:
    the book through the `book-update` workflow, which finds the chapters affected by
    a change, applies the style rules, and records the revision.
 
-You are reading a snapshot of that process. The page target for the first edition is
-approximately five hundred pages; `meta/OUTLINE.md` shows exactly where the
-manuscript stands at any moment.
+You are reading a snapshot of that process. The first edition was planned at about
+five hundred pages and has grown a little past that; `meta/OUTLINE.md` shows exactly
+where the manuscript stands at any moment.
 
 ## Conventions used in this book
 
@@ -133,11 +145,11 @@ manuscript stands at any moment.
 
 ## Getting the code
 
-The book describes the public repository:
+The book describes the Native GUI source repository:
 
 ```bash
-git clone https://github.com/chrisliebert/native-gui-rs Native GUI
-cd Native GUI
+git clone https://github.com/chrisliebert/native-gui-rs
+cd native-gui-rs
 cargo test                      # Mock-lane test suite — no display needed
 cargo check --examples          # type-check every example
 ```
@@ -147,6 +159,7 @@ To run a real window, enable your platform's backend feature:
 ```bash
 cargo run --features gtk-backend --example gui_widget_button       # Linux
 cargo run --features windows-backend --example gui_widget_button   # Windows
+cargo run --features cocoa-backend --example gui_widget_button     # macOS
 ```
 
 Everything else the book references — the test suite, the examples (located under

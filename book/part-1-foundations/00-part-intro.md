@@ -9,8 +9,9 @@ write a line of application code:
    with measured evidence, and states where webviews and custom renderers
    are the better choice.
 2. **Where does it sit?** Chapter 2 maps the Rust GUI landscape into four families
-   and places `Native GUI` — with its closed vocabulary and its headless Mock
-   lane — precisely on the map.
+   and places Native GUI on that map. Two things set it apart: a fixed list of widget
+   kinds that every backend must handle (rather than an open-ended toolkit), and a
+   headless Mock lane that runs the whole app with no screen.
 3. **How does it work?** Chapter 3 gets a window on screen; Chapters 4 and 5 take the
    architecture and the widget model apart far enough that every later chapter has
    an anchor.
@@ -21,8 +22,8 @@ you will reread Chapters 4 and 5 constantly — they are the shared vocabulary o
 design discussion in this project.
 
 **What you will be able to do after this part:** explain why native controls are
-worth their constraint (with the measured trade-offs); read the layered architecture
-without looking at a diagram; create, configure, attach, and inspect widgets on the
+worth their constraint (with the measured trade-offs); sketch the library's layers
+from memory; create, configure, attach, and inspect widgets on the
 Mock lane; and decide knowingly whether the native path fits your product. Budget
 roughly ninety minutes for reading, plus hands-on time for Chapter 3's exercises.
 

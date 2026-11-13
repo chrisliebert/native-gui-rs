@@ -63,31 +63,36 @@ The `MockBackend` (detailed in Chapter 18) is not merely a test stub; it is a **
 
 <!-- sample: standalone crate=native-gui -->
 ```rust
-#[test]
-fn diagnose_flaky_selection_flow() {
-    let backend = MockBackend::default();
-    let mut ui = Ui::new(backend);
+use native_gui::backend::mock::MockBackend;
+use native_gui::{Ui, UiEvent, WidgetKind};
+
+// In your project this is a #[test] function; here it runs as a program.
+fn main() -> native_gui::GuiResult<()> {
+    let mut ui = Ui::new(MockBackend::default());
 
     // 1. Recreate the exact UI layout
-    let window = ui.create_widget(WidgetSpec::new(WidgetId(1), WidgetKind::Window)).unwrap();
-    let list = ui.create_widget(WidgetSpec::new(WidgetId(2), WidgetKind::ListView)).unwrap();
-    ui.attach_widget(list, window).unwrap();
-    ui.show(window).unwrap();
+    let window = ui.create(WidgetKind::Window, Some("Repro"))?;
+    let list = ui.create(WidgetKind::ListView, None)?;
+    ui.attach(window, list)?;
+    ui.set_data_list_items(list, &["Item 1".into(), "Item 2".into(), "Item 3".into()])?;
 
-    // 2. Synthesize input events directly
-    ui.backend().push_event(UiEvent::SelectionChanged {
+    // 2. Synthesize the input event the user reported
+    ui.backend_mut().push_event(UiEvent::SelectionChanged {
         widget_id: list,
-        selected: true,
-        text: "Item 3".to_string(),
-        index: 2,
+        selected: Some("Item 3".to_string()),
+        index: Some(2),
     });
 
     // 3. Step the event dispatcher
-    let event = ui.wait_event().expect("event received");
-    
-    // 4. Assert invariants against the mock state
-    assert_eq!(ui.backend().shown, vec![window]);
-    assert_eq!(ui.backend().widget_count(), 2);
+    let event = ui.wait_event()?;
+
+    // 4. Assert what your handler would have seen
+    assert!(matches!(
+        event,
+        UiEvent::SelectionChanged { index: Some(2), .. }
+    ));
+    assert!(ui.widget(list).is_some());
+    Ok(())
 }
 ```
 
@@ -221,11 +226,15 @@ The single most common bug reported in GUI programming is the "hung window"—th
 
 ```rust
 // ANTIPATTERN: Blocking the UI thread
-ui.on_click(button, move |_| {
-    // This blocks the entire OS message pump for 5 seconds!
-    let data = reqwest::blocking::get("https://api.example.com/data").unwrap();
-    println!("Got data: {:?}", data);
-});
+ui.run_until_closed(|event| {
+    if let UiEvent::Clicked { widget_id } = event {
+        if widget_id == fetch_button {
+            // Nothing else on screen can update until this returns!
+            let data = reqwest::blocking::get("https://api.example.com/data").unwrap();
+            println!("Got data: {:?}", data);
+        }
+    }
+})?;
 ```
 
 **The Fix:** Offload long-running work to a background thread using `UiProxy` (as detailed in Chapter 15).

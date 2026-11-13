@@ -43,7 +43,7 @@ Navigation: chapter numbers match `book/SUMMARY.md`.
    cargo run --features gtk-backend --example first_app   # or windows-backend / cocoa-backend
    ```
 2. Add a `Msg::Dec` (name as you like), a second `Button` + route, and an `update` arm that
-   decrements — mirror the existing increment path in `examples/first_app.rs` (or the
+   decrements — mirror the existing increment path in `apps/native-gui-examples/examples/first_app.rs` (or the
    current first-app path listed in `docs/examples-index.md`).
 3. Returning a non-window id from `build` should fail in `app::run`; read the error string
    and the guard in `crates/native-gui-core` app runner / `Ui` show path.
@@ -54,7 +54,11 @@ Navigation: chapter numbers match `book/SUMMARY.md`.
    `MockBackend` back to `native-gui-core` / backend crates.
 2. In `crates/native-gui-core/src/ui.rs`, `Backend` methods with bodies are the defaults;
    sort samples into delegate/no-op vs capability query vs refusing setter (Chapter 17).
-3. `rg 'cfg\\(target_os' examples` should not show app-logic OS cfg — backends own that.
+3. `rg 'cfg\\(target_os|cfg_attr' apps/native-gui-examples/examples` finds a few hits.
+   Most are OS facts rather than GUI choices: `#![cfg_attr(...)]` headers that mark a
+   `gui_*` binary as needing a native backend, `/proc` reads in the process monitor,
+   and per-OS file rules in the batch renamer. The File Manager's Windows-only
+   high-contrast theme tweak is the one clear GUI-level exception worth discussing.
 
 ## Chapter 5 — Widget Model
 
@@ -71,7 +75,7 @@ Navigation: chapter numbers match `book/SUMMARY.md`.
    cargo run --example mock_text_editor
    cargo run --features gtk-backend --example gui_text_editor
    ```
-2. Add `word_count` on the document core under `examples/common/` (text editor core) with
+2. Add `word_count` on the document core under `apps/native-gui-examples/examples/common/` (text editor core) with
    a unit test; shell only displays it.
 3. Break dirty tracking in the core; `cargo test` on the core tests should fail without a
    GUI.
@@ -89,9 +93,11 @@ Navigation: chapter numbers match `book/SUMMARY.md`.
 2. `Signal<String>` in `crates/native-gui-core/src/state.rs` is change-gated: two
    subscribers, `set` same value twice → second set should not notify (confirm via log
    count).
-3. Dirty-column / zero-write idle logic lives in the todo board core
-   (`apps/native-gui-examples/examples/common/todo_board.rs`) — layer 1 is model dirty
-   flags; layer 2 is Bindings/skip; layer 3 is avoiding rebuild-from-scratch each frame.
+3. The todo board core (`apps/native-gui-examples/examples/common/todo_board.rs`) now
+   relies on layer 2: `render` calls every `Bindings` writer and unchanged values are
+   skipped, so the old per-column dirty flags (layer 1) became redundant;
+   `mark_all_dirty` simply clears the cache after a load. Layer 3 adds layout that
+   recomputes only on real resizes, not every frame.
 
 ## Chapter 9 — Events and Input
 
@@ -104,7 +110,8 @@ Navigation: chapter numbers match `book/SUMMARY.md`.
 
 ## Chapter 10 — Menus and Shortcuts
 
-1. Notepad/text editor: Edit → Select All via menu id → text selection API.
+1. Notepad/text editor: Edit → Select All via menu id → `ui.set_text_selection` over the
+   whole text (mind that it counts characters, not bytes; Chapter 6).
 2. Context menu on text area; Mock-dispatch `MenuItemSelected`.
 3. `set_menu_item_enabled` from document dirty flag.
 
@@ -112,12 +119,12 @@ Navigation: chapter numbers match `book/SUMMARY.md`.
 
 1. Counter + dirty + close guard / confirm (Ch. 3 app + Ch. 11 APIs).
 2. Create-once prompt window; Mock walkthrough three renames.
-3. `TrashFailed` in `examples/common/file_manager_ops.rs` — error path vs user cancel.
+3. `TrashFailed` in `apps/native-gui-examples/examples/common/file_manager_ops.rs` — error path vs user cancel.
 
 ## Chapter 12 — Themes, Styling, Art
 
 1. `Theme::light()` vs custom `accent`/`background`; catch `UnsupportedCapability`.
-2. Art provider tests / `examples/gui_artprov.rs` / `examples/mock_artprov.rs` — render
+2. Art provider tests / `apps/native-gui-examples/examples/gui_artprov.rs` / `apps/native-gui-examples/examples/mock_artprov.rs` — render
    `IconRole::Warning` at Small scale 1 and 2 across themes; bytes should differ by theme.
 3. Subscribe to `ThemeChanged`; on lanes without `change_events`, use startup
    `system_theme_mode()`.
@@ -137,7 +144,8 @@ Navigation: chapter numbers match `book/SUMMARY.md`.
 ## Chapter 15 — Background Work
 
 1. Mock worker posts text updates + `Finished`; drain with `dispatch_events`.
-2. Overflow → `TaskSendError::Full` — document retry/drop policy.
+2. Overflow → `TaskSendError::Full` on lossy posts; the final `finish_lossless(&token, timeout)`
+   retries until the UI thread drains, so `Finished` still arrives.
 3. Debounced idle-timer persistence pattern.
 4. Job Runner tour test as cited in the chapter Try it.
 
@@ -146,7 +154,8 @@ Navigation: chapter numbers match `book/SUMMARY.md`.
 1. Versioned JSON under `app_data_dir()` for the counter.
 2. Foreign-version fixture on todo board twin.
 3. 500 ms debounce autosave.
-4. `cargo test --test csv_document` — stable record ids / undo.
+4. `cargo test -p native-gui-examples --test csv_document` — stable record ids / undo; the
+   save path lives in `apps/native-gui-examples/examples/common/csv_editor/persistence.rs`.
 
 ## Chapter 36 — Packaging
 
@@ -164,7 +173,7 @@ Do not claim notarization success without a Mac signing identity.
    five into the three default flavors (Chapter text).
 2. Trace `set_selected_indices` through `Ui` into `crates/native-gui-win32`, `-gtk`, `-cocoa`
    (and Mock): kind guard → state update → native call.
-3. Sketch 33 `WidgetKind` arms; compare to `.github/skills/add-widget/SKILL.md` mapping tables.
+3. Sketch 34 `WidgetKind` arms; compare to `.github/skills/add-widget/SKILL.md` mapping tables.
 
 ## Chapter 18 — Mock Backend
 

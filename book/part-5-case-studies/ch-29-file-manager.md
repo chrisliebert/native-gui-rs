@@ -253,8 +253,8 @@ because it is exactly the case no scenario covered.
    > `apps/native-gui-examples/examples/common/file_manager_core.rs` call
    > `Fs::rename` without checking whether the new name is already taken. On Linux
    > the real filesystem then replaces the existing file without asking. A
-   > November 2026 exercise pass found this, and it is queued for a fix that gives
-   > rename the same overwrite prompt that paste already has.
+   > November 2026 exercise pass found this, and backlog row `B-1451` tracks the fix
+   > that gives rename the same overwrite prompt that paste already has.
 4. **One shared helper module per app family.** `file_manager_ops.rs` (dialogs,
    row formatting, progress math) prevented the same dialog choreography from being
    written four times. When two handlers want the same widget dance, extract the
@@ -325,9 +325,9 @@ is flaky or must be deferred, the row names the user-visible promise at stake.
    abstraction you are missing (your `Fs`) and the policy currently hiding in a
    handler.
 
-*Sources:* `docs/prds/prd-file-manager.md`, `examples/common/file_manager_core.rs`,
-`examples/common/file_manager_ops.rs`, `examples/common/file_manager_bookmarks.rs`,
-`examples/gui_file_manager.rs`, `examples/mock_file_manager.rs`,
+*Sources:* `docs/prds/prd-file-manager.md`, `apps/native-gui-examples/examples/common/file_manager_core.rs`,
+`apps/native-gui-examples/examples/common/file_manager_ops.rs`, `apps/native-gui-examples/examples/common/file_manager_bookmarks.rs`,
+`apps/native-gui-examples/examples/gui_file_manager.rs`, `apps/native-gui-examples/examples/mock_file_manager.rs`,
 `docs/backlog.md` (`B-022`, `B-039`…`B-050`, `B-646`).
 
 **Next:** [Chapter 30 — Case Study: A Paint App](ch-30-paint-app.md) →

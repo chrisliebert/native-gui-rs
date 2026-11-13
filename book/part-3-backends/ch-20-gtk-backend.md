@@ -231,9 +231,10 @@ A few mappings deserve a note because they reveal design decisions:
   setter can identify them. GTK runtime calendar contracts are verified
   with 435/435 assertions under Xvfb (shipped in B-722); the Win32 mapping is
   tracked separately as B-723.
-- **`ColorDialog` and `FontDialog` do not exist on this lane yet.** They refuse the
-  kind with `UnsupportedWidget` until native implementations land (design contracts
-  authored in `B-095` and `B-097`), which is why the table above omits them.
+- **`ColorDialog` and `FontDialog` are recent and modal-only.** Since B-1450 they open
+  `gtk::ColorDialog` and `gtk::FontDialog` and answer with one `ColorSelected` or
+  `FontSelected`; there are no live `ColorChanged`/`FontChanged` previews on this
+  lane. The table above predates them and omits them.
 
 | Linux · GTK4 |
 |:---:|
@@ -467,7 +468,7 @@ Two habits keep this table accurate as the lane grows:
 
 *Sources:* `crates/native-gui-gtk/src/lib.rs`, `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/ui.rs` (computed
 layout hooks), `Cargo.toml`,
-`crates/native-gui/tests/gtk_contracts.rs`, `examples/gui_widget_calendar.rs`,
+`crates/native-gui/tests/gtk_contracts.rs`, `apps/native-gui-examples/examples/gui_widget_calendar.rs`,
 `docs/guides/backend-development.md`,
 `.github/skills/add-widget/SKILL.md` (mapping table),
 `scripts/run_widget_examples_headless.sh`, `docs/backlog.md` (`B-205`,

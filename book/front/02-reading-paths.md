@@ -14,7 +14,10 @@ You want to build and ship an app. Read in this order:
    [Chapter 5 — The Widget Model](../part-1-foundations/ch-05-widget-model.md) — the
    mental model everything else uses.
 4. **All of Part II** — bootstrap, state, events, menus, dialogs, theming, data
-   widgets, canvas, background work, persistence.
+   widgets, canvas, background work, persistence, and then the two chapters that turn
+   a working app into a shippable one:
+   [Chapter 36 — Packaging](../part-2-building-applications/ch-36-packaging-and-shipping.md)
+   and [Chapter 37 — Accessibility](../part-2-building-applications/ch-37-accessibility.md).
 5. [Chapter 29 — A File Manager](../part-5-case-studies/ch-29-file-manager.md) and the
    other case studies — see a full application assembled.
 
@@ -37,8 +40,10 @@ You are implementing or extending a lane. Read:
    [GTK4](../part-3-backends/ch-20-gtk-backend.md),
    [Cocoa](../part-3-backends/ch-21-cocoa-backend.md), or
    [WebAssembly and the terminal](../part-3-backends/ch-41-wasm-and-tui.md).
-5. [Chapter 22 — Parity and Capabilities](../part-3-backends/ch-22-parity-and-capabilities.md)
-   and [Chapter 23 — Porting a Widget End to End](../part-3-backends/ch-23-porting-a-widget.md).
+5. [Chapter 22 — Parity and Capabilities](../part-3-backends/ch-22-parity-and-capabilities.md),
+   [Chapter 23 — Porting a Widget End to End](../part-3-backends/ch-23-porting-a-widget.md),
+   and [Chapter 39 — Error Handling](../part-3-backends/ch-39-error-handling.md), which
+   lists the errors your lane is allowed to return.
 6. [Chapter 24 — The Test Matrix](../part-4-quality/ch-24-test-matrix.md) before your
    first PR.
 
@@ -51,7 +56,7 @@ Read:
 2. [Chapter 18 — The Mock Backend](../part-3-backends/ch-18-mock-backend.md) — what the
    headless lane can and cannot prove.
 3. **Part IV in full** — the test matrix, screenshot gallery and manifest, benchmark
-   evidence, pitfalls, and the advanced-controls test plan.
+   evidence, pitfalls, the advanced-controls test plan, debugging, and security.
 4. [Chapter 34 — Working in the Repository](../part-6-contributing-and-future/ch-34-working-in-the-repo.md)
    — the release checklist and backlog protocol.
 

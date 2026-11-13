@@ -45,8 +45,8 @@ representative control per lane; exact mappings live in Chapters 18–21.
 | `MetalCanvas` | Native Apple Silicon Metal surface (`CAMetalLayer`); Cocoa implements the `metal_surface` capability, Win32/GTK4 report it unavailable and refuse with `UnsupportedCapability("metal_surface")` | `set_size`, `draw_demo_cube`, `metal_canvas_handle` | pointer/key where supported | typed refusal / typed refusal / `NSView`+`CAMetalLayer`+`MTLDevice` (B-1155; [decision](../../docs/decisions/cap-026-gpu-surface-contract.md)) |
 | `FileChooserDialog` | Native file/folder picker | `set_text` (label), `set_file_chooser_mode`†, `set_icon` | `SelectionChanged` (path or cancel) | `GetOpenFileName`-family / `FileDialog` / `NSOpenPanel` |
 | `AlertDialog` | Native alert with severity | `set_text`, `set_alert_level` | (none — fire and forget) | `MessageBoxW` / `AlertDialog` / `NSAlert` |
-| `ColorDialog` | Portable colour picker (RGBA) | `set_color_dialog_data` (initial colour, custom palette, flags) | `ColorChanged` (live, capability-gated), `ColorSelected` (accept/cancel) | `ChooseColorW` / typed `UnsupportedWidget` (GTK4 pending) / `NSColorPanel` |
-| `FontDialog` | Portable font picker | `set_font_dialog_data` (descriptor, effects, size range) | `FontChanged` (live, clamped), `FontSelected` (accept/cancel), `HelpRequested` where supported | `ChooseFontW` / typed `UnsupportedWidget` (GTK4 pending) / `NSFontPanel` |
+| `ColorDialog` | Portable colour picker (RGBA) | `set_color_dialog_data` (initial colour, custom palette, flags) | `ColorChanged` (live, Cocoa only today), `ColorSelected` (accept/cancel) | `ChooseColorW` / `gtk::ColorDialog` / `NSColorPanel` |
+| `FontDialog` | Portable font picker | `set_font_dialog_data` (descriptor, effects, size range) | `FontChanged` (live, clamped; Cocoa only today), `FontSelected` (accept/cancel), `HelpRequested` where supported | `ChooseFontW` / `gtk::FontDialog` / `NSFontPanel` |
 | `Toolbar` | Tool strip with stable tool ids, art-provider icons (`IconRole`), and per-tool accessible names (`ToolSpec::accessible_label` / `accessible_name()`) | `set_toolbar_items`, `set_toolbar_orientation`, `update_tool`, `set_tool_state` (silent, radio-exclusive) | `ToolActivated`, `ToolToggled`, `ToolDropdown`, `ToolHovered`, `ToolContext` | `TOOLBARCLASSNAME` + `ILC_COLOR32` icon image list (B-390/B-483) / `Box` composition with `gtk::Image` icons (B-435/B-483) / `NSToolbar` (horizontal only) |
 
 † Capability-guarded setter: lanes without support return
@@ -60,8 +60,8 @@ representative control per lane; exact mappings live in Chapters 18–21.
 Captured kinds rendered across the native desktop triad side-by-side
 (Windows Win32, macOS Cocoa, and Linux GTK4). The captures are the repository's
 own screenshots (the complete per-lane gallery, including experimental Web and TUI lanes, lives in `docs/screenshot-gallery.md`).
-ColorDialog and FontDialog have native macOS Cocoa and Windows Win32 implementations,
-with GTK4 mappings tracked. VulkanCanvas is supported on Windows and Linux, while macOS provides the native MetalCanvas surface (`B-1155`).
+ColorDialog and FontDialog open native choosers on Win32, Cocoa, and GTK4 (B-1450); only
+Cocoa sends live preview events. VulkanCanvas is supported on Windows and Linux, while macOS provides the native MetalCanvas surface (`B-1155`).
 
 ### Layout
 
@@ -113,8 +113,8 @@ with GTK4 mappings tracked. VulkanCanvas is supported on Windows and Linux, whil
 | `ProgressBar` | [![ProgressBar (Win32)](../../docs/screenshots/windows/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/windows/widgets/gui_widget_progress_bar.png) | [![ProgressBar (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/macos/widgets/gui_widget_progress_bar.png) | [![ProgressBar (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_progress_bar.png)](../../docs/screenshots/linux/widgets/gui_widget_progress_bar.png) |
 | `AlertDialog` | [![AlertDialog (Win32)](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_alert_dialog.png) | [![AlertDialog (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_alert_dialog.png) | [![AlertDialog (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png)](../../docs/screenshots/linux/widgets/gui_widget_alert_dialog.png) |
 | `FileChooserDialog` | [![FileChooserDialog (Win32)](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_file_chooser_dialog.png) | [![FileChooserDialog (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_file_chooser_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_file_chooser_dialog.png) | [![FileChooserDialog (GTK4)](../../docs/screenshots/linux/widgets/gui_widget_file_chooser_dialog.png)](../../docs/screenshots/linux/widgets/gui_widget_file_chooser_dialog.png) |
-| `ColorDialog` | [![ColorDialog (Win32)](../../docs/screenshots/windows/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_color_dialog.png) | [![ColorDialog (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_color_dialog.png) | *Pending mapping (B-095)* |
-| `FontDialog` | [![FontDialog (Win32)](../../docs/screenshots/windows/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_font_dialog.png) | [![FontDialog (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_font_dialog.png) | *Pending mapping (B-097)* |
+| `ColorDialog` | [![ColorDialog (Win32)](../../docs/screenshots/windows/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_color_dialog.png) | [![ColorDialog (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_color_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_color_dialog.png) | *Native since B-1450; capture not refreshed yet* |
+| `FontDialog` | [![FontDialog (Win32)](../../docs/screenshots/windows/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/windows/widgets/gui_widget_font_dialog.png) | [![FontDialog (Cocoa)](../../docs/screenshots/macos/widgets/gui_widget_font_dialog.png)](../../docs/screenshots/macos/widgets/gui_widget_font_dialog.png) | *Native since B-1450; capture not refreshed yet* |
 
 ### Drawing
 

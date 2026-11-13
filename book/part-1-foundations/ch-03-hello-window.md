@@ -6,7 +6,7 @@
 > *Parting the heavy velvet drapes, a seeker finds a celestial portal carved with crescent moon phases unlocked by an antique brass key. Beyond the threshold, space itself swirls in a luminous cosmic vortex of violet mist and distant stars. On the checkerboard floor below, an open grimoire filled with geometric diagrams and train ticket #3 marks where the known rules of space begin to bend, beckoning the traveler into the unknown.*
 >
 > **The Engineering Reality**
-> Creating the very first native window is the fundamental rite of passage in desktop software. Calling `Window::new()` bridges the application across the threshold of the operating system's window manager, requesting an HWND, GtkWindow, or NSWindow. Across that threshold, the event loop awakens, turning raw system events into a living, responsive viewport.
+> A key turns, a door opens, and on the other side the rules are different. Your first window is that door. On this side is ordinary Rust: a struct, two methods, a `main`. On the other side, the operating system takes over: it gives you a real window (an `HWND` on Windows, a GTK window on Linux, an `NSWindow` on macOS) and starts sending you clicks and key presses. This chapter writes the thirty lines that open the door and then shows what `app::run` does on the far side.
 
 Every framework should be judged by its first thirty lines. This chapter builds a
 complete, runnable native window — the same source on Windows, Linux, and headless
@@ -171,8 +171,9 @@ The bootstrap is small enough to describe completely. In `crates/native-gui/src/
 
 1. **Selects the backend** with compile-time configuration. On Windows with
    `windows-backend`, it constructs a `Win32Backend` against a window class named
-   `NativeGuiRsApp` (the name platform tooling — the screenshot capture scripts —
-   recognizes). On Linux with `gtk-backend`, it calls `gtk4::init()` and derives a
+   `NativeGuiApp` (the name platform tooling — the screenshot capture scripts —
+   recognizes; a *window class* is Windows' name for a template that every window of
+   that kind is created from). On Linux with `gtk-backend`, it calls `gtk4::init()` and derives a
    normalized GTK application id from the window title. On macOS with
    `cocoa-backend`, it constructs the AppKit backend. With no backend feature, it
    constructs `MockBackend::default()`.
@@ -230,7 +231,8 @@ if !app::has_native_backend() {
                windows-backend, or cocoa-backend to see a window");
     return Ok(());
 }
-println!("running on the {} backend", app::backend_name()); // "win32" | "gtk" | "cocoa" | "mock"
+println!("running on the {} backend", app::backend_name());
+// one of "win32", "gtk", "cocoa", "web", "tui", "mock", or "none"
 ```
 
 Examples use exactly this pattern so that a default-features `cargo run` prints an
@@ -239,16 +241,20 @@ actionable hint instead of blocking on a window that cannot appear.
 ## Errors: `GuiResult` all the way down
 
 Nothing in the API panics on ordinary failures. Widget operations return
-`GuiResult<T>` — `Result<T, GuiError>` — and `GuiError` names what went wrong:
+`GuiResult<T>` — `Result<T, GuiError>` — and `GuiError` names what went wrong. The
+five variants you will meet first (the full enum in `crates/native-gui-core/src/error.rs`
+has a few more, and Chapter 39 walks through all of them):
 
 <!-- sample: standalone crate=native-gui -->
 ```rust
+#[non_exhaustive]
 pub enum GuiError {
     WidgetNotFound(u64),
     InvalidParentChild { parent: u64, child: u64 },
     UnsupportedWidget(&'static str),
     UnsupportedCapability(String),
     Backend(String),
+    // ... plus ResourceExhausted and three layout errors
 }
 ```
 
@@ -257,10 +263,15 @@ pub enum GuiError {
 - `UnsupportedWidget(name)` — the operation exists but not for this widget kind;
   the name identifies the operation.
 - `UnsupportedCapability(name)` — the operation is valid, but this backend does not
-  implement it; degradation is expected and explicit. A lane that cannot honor a
-  request never silently ignores it — this variant is the whole
-  refusal mechanism in one line.
+  implement it; degradation is expected and explicit. The rule for every lane is to
+  return this rather than silently ignore a request it cannot honor — this variant is
+  the whole refusal mechanism in one line.
 - `Backend(message)` — a platform call failed; the backend supplies context.
+
+The remaining variants are rarer: `ResourceExhausted` (the OS ran out of something,
+such as window handles) and three layout errors for impossible sizes or settings. The
+`#[non_exhaustive]` marker means the list may grow, so a `match` on `GuiError` needs a
+final `_ =>` arm.
 
 Because `GuiError` implements `std::error::Error` and `main` may return
 `GuiResult<()>`, the first app ends with `app::run("Counter", counter)` and no
@@ -306,8 +317,8 @@ batteries included.**
 ## Starting a real project
 
 The `starter-template/` directory is this chapter compressed into a repository you
-can copy: a `Cargo.toml` with the four features, a `main.rs` with the counter
-app, and a README explaining the two commands that matter:
+can copy: a `Cargo.toml` with the three backend features (and an empty default), a
+`main.rs` with the counter app, and a README explaining the two commands that matter:
 
 ```bash
 cargo run --features gtk-backend        # or windows-backend / cocoa-backend

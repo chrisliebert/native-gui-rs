@@ -6,7 +6,7 @@
 > *In the quiet dawn of an old cobblestone city, a wanderer pushes open a weathered green wooden door marked simply "1". Upon his shoulder perches a steadfast black cat, whiskers twitching in the cool morning air. Scattered at his feet on the worn stones lie the remnants of yesterday's rushed journey—a crumpled transit ticket, a ticking brass pocket watch, a dropped quill, and an open notebook with unfinished thoughts. Behind him lies the cozy warmth of familiar rooms; ahead stretches an empty alleyway bathed in pastel sunrise, flanked by leaning chimney tops and lantern light. He pauses on the doorstep, one boot firmly planted on the ancient paving stones, stepping out into the crisp, unadorned reality of the new day.*
 >
 > **The Engineering Reality**  
-> In desktop software, developers often remain trapped in the cluttered baggage of web runtimes—carrying hundred-megabyte runtimes, IPC bridges, and ticking timers just to show a window. Stepping through the green door into Native GUI means stripping away that excess weight. With a single boot on the host platform's native ground, your Rust application awakens instantly, binding directly to operating system controls with zero browser bloat, sub-millisecond startup, and the timeless reliability of the OS itself.
+> The wanderer leaves yesterday's clutter on the step and walks out with only what he needs. Choosing how your app draws its window is a similar decision about what you carry. A webview app carries a browser engine; a custom-drawn app carries its own imitation of every button. This chapter weighs those loads against using the operating system's own controls, shows measured numbers for a bare window on one Windows machine, and is just as clear about the cases where the heavier pack is worth it.
 
 You are about to make a choice that shapes everything else about your desktop
 application: who draws the pixels. This chapter argues that letting the operating
@@ -33,7 +33,9 @@ screen?" was pushed toward one of two extremes.
 ship an embedded browser engine — WebView2 on Windows, WebKitGTK on Linux, WKWebView
 on macOS. Electron made the approach famous; Tauri made it dramatically leaner by
 using the system's own webview instead of bundling Chromium. Your interface is
-rendered by a browser, and your application logic talks to it across an IPC bridge.
+rendered by a browser, and your application logic talks to it across an IPC bridge
+(inter-process communication: your Rust code and the page's JavaScript pass messages
+back and forth instead of calling each other directly).
 
 **The custom renderer.** You write Rust, and a GPU-backed framework draws its own
 interface — egui and iced are the best-known examples. Nothing about your UI is
@@ -106,9 +108,11 @@ Time-to-window is the column to be most careful with. On this host, under concur
 development load, medians moved by hundreds of milliseconds between runs; cross-framework
 differences under ~200 ms are unproven until a quiesced runner reproduces them. Note that
 webview shells (Tauri, Electron) display their shell window before embedded content finishes
-loading, so time-to-window is not page-ready. The summary: **native shows up early and
-stays small; webviews show up late and stay large; neither startup rank is proven at
-sub-200 ms resolution.** Every number here regenerates with
+loading, so time-to-window is not page-ready. That is also why packaged Electron's
+245 ms median is the lowest in the table: its empty shell window appears before its
+browser content is ready. The summary: **native stays small, and webviews stay large;
+on this host Native GUI reached a window ahead of Tauri, egui, and iced, but startup
+order is not proven at differences under about 200 ms.** Every number here regenerates with
 `scripts/benchmarks/run_comparison.ps1`, and the raw protocol lives in
 `docs/benchmarks/comparison.md`.
 
@@ -220,17 +224,21 @@ The promise the rest of this book examines, in exact terms:
 
 1. **One shared model.** Your application code — widget graph, events, menus, layout,
    state — is written once against backend-agnostic types (`WidgetKind`, `UiEvent`,
-   `Ui<B>`), with no `#[cfg]` per platform in application code.
+   `Ui<B>`), with no `#[cfg]` per platform in application code. (`#[cfg]` is Rust's
+   switch for compiling different code on different systems; you should not need it
+   in app logic.)
 2. **Real controls per lane.** Each backend honors the model with genuine platform
    controls: Win32, GTK4, Cocoa.
 3. **A headless lane that is a first-class citizen.** The `Mock` backend implements
-   the same contract in memory, so the entire widget graph and every application flow
-   is testable in CI without a display server. This is the project's most unusual
+   the same contract in memory, so the widget tree and whole application flows can be
+   tested in CI without a display server (the part of an OS that actually shows
+   windows on a screen). This is the project's most unusual
    decision and, arguably, its most important: it turns "does this work on macOS?"
    from a hope into a matrix row.
 4. **Explicit capability reporting.** When a lane cannot honor a request, the library
    returns `GuiError::UnsupportedCapability` or `GuiError::UnsupportedWidget` with a
-   named capability — never a silent no-op. A capability system (Chapters 22 and 28)
+   named capability. The rule is that a missing feature is reported, not silently
+   skipped. A capability system (Chapters 22 and 28)
    extends this to features beyond the base contract.
 5. **Evidence, not adjectives.** Test levels `L0–L4`, the platform test matrix
    (every cell is catalogued in Appendix C), screenshot manifests, and benchmarks

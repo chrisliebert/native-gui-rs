@@ -242,7 +242,7 @@ Instead, the library decouples application services via the leaf crate `native-g
 
 The lane's automated evidence is real but narrower than the desktop matrix. On a normal
 host, `cargo test -p native-gui-web` runs the backend's unit tests and the
-`tests/web_dom_contracts.rs` integration suite; the suite exercises widget lifecycle,
+`crates/native-gui-web/tests/web_dom_contracts.rs` integration suite; the suite exercises widget lifecycle,
 event queueing, geometry recording, container configuration, and the missing-element
 guards without a browser. On wasm32, the same file contains `wasm_bindgen_test` cases
 that run in a real DOM when you invoke `wasm-pack test --headless` (or the repository's

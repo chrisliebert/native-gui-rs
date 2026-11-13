@@ -6,7 +6,7 @@
 > *Before venturing into the whispering forest of ancient trees, the traveler in coat and fedora heeds the warning etched into stone and leaf: "Listen before you speak." Strange echoes reverberate among the glowing boughs—some clear, some deceptive, some calling out with the siren songs of bygone expeditions. A brass pocket watch rests beside fallen autumn leaves on the stone path, measuring the passing moments while ravens watch silently from moss-covered branches.*
 >
 > **The Engineering Reality**  
-> The Rust GUI ecosystem is a vast wilderness of competing philosophies—immediate-mode toolkits (egui), custom retained renderers (iced), webview shells (Tauri), and C/C++ FFI wrappers (gtk-rs, slint). Before declaring an architecture or writing a line of code, an engineer must listen carefully to each approach's real tradeoffs: memory consumption, accessibility support, DPI handling, and native OS integration.
+> The traveler stops to listen before choosing a path, because the forest is full of voices and not all of them lead where they promise. Rust's GUI libraries are like that: there are many, and they disagree about basic questions such as who draws the buttons and who owns the event loop. This chapter sorts them into four families — webview shells, immediate-mode renderers, retained custom renderers, and native-control wrappers — shows where Native GUI stands, and lists what it deliberately does not try to be.
 
 Rust has more GUI libraries than most people expect, and they disagree about
 fundamentals: who owns the event loop, who draws, who owns state, who defines the
@@ -40,8 +40,9 @@ portable back to the web almost by construction.
 ### Family 2 — Immediate-mode custom renderers
 
 The library draws every widget itself, every frame, from your code's declarations.
-egui is the canonical example; the API is immediate-mode: layout and interaction are
-recomputed per frame. Performance is excellent for dynamic, visualization-heavy UIs,
+egui is the canonical example; the API is immediate-mode: each frame, your code
+describes the whole interface again (`if ui.button("Save").clicked() { … }`), and
+layout and interaction are recomputed from scratch. Performance is excellent for dynamic, visualization-heavy UIs,
 and its programming model is unusually pleasant for small tools.
 
 **Defining trait:** the frame is the unit of truth; there is no retained widget tree
@@ -55,7 +56,8 @@ most familiar to people coming from Qt or GTK, minus the native toolkits: the
 renderer, not the OS, draws the controls.
 
 **Defining trait:** a retained tree (like native toolkits) with self-drawn pixels
-(like immediate mode).
+(like immediate mode). "Retained" just means the widgets stay alive between frames as
+objects you can find and change, instead of being described again every frame.
 
 ### Family 4 — Native-control wrappers
 
@@ -110,13 +112,13 @@ Concretely, the library occupies this position:
 
 | Property | Native GUI's answer |
 |---|---|
-| Who renders? | The OS toolkit per lane: Win32, GTK4, Cocoa |
+| Who renders? | The OS toolkit per desktop lane: Win32, GTK4, Cocoa (plus the browser's own form controls on the Web lane and a text-cell grid on the terminal lane) |
 | API model | Retained widget graph, imperative setters, id-based events |
 | Event loop | The library owns a blocking loop (`app::run` / `Ui::run_until_closed`) with an event-returning iterator API underneath |
 | State ownership | Your application owns its state; the `Ui` owns the widget graph and forwards changes |
 | Layout | Declarative layout via an owned flex/grid engine, plus explicit `set_position`/`set_size` when you want absolute control |
 | Testability | First-class headless lane (`MockBackend`) implementing the same contract |
-| Unsafe code | Confined to backends; the shared model and your application code are safe Rust |
+| Unsafe code | Confined to backends, apart from two small blocks in the core that lend native window handles to other libraries (`window_handle.rs`); your application code is safe Rust |
 | Platform parity | Tracked per-widget in a live matrix with test levels `L0–L4` |
 
 [![Architectural comparison: one shared model dispatching to native backends](../../docs/screenshots/blog/architecture-diagram.png)](../../docs/screenshots/blog/architecture-diagram.png)
@@ -131,9 +133,9 @@ is driving Win32 or GTK4; it only knows the shared model. Chapter 7 builds this
 pattern in full.
 
 **Second: the framework can test itself without a screen.** Because `MockBackend`
-implements the same contract, the repository runs its functional suite — graph
-construction, setters, events, lifetimes — on every push, on every platform, with no
-display server. The Mock lane is also why this book can describe backend behavior
+implements the same contract, the repository's functional suite — graph
+construction, setters, events, lifetimes — runs with no display server at all, so CI
+can run it on every push and on every operating system. The Mock lane is also why this book can describe backend behavior
 precisely: there is a reference implementation of the semantics to point at.
 
 ## The example-coverage benchmark
@@ -162,8 +164,10 @@ need. The audits are the project doing that work for the ecosystems it came from
 A landscape chapter must end with fences, because "framework that does a bit of
 everything" is how projects lose their identity.
 
-- **Not a web toolkit.** There is no HTML story and no browser target. If the web is
-  your primary surface, a webview shell is the right choice.
+- **Not a web toolkit.** The Web lane (Chapter 41) can run the same app in a browser
+  by building plain HTML form controls, but you do not write HTML or CSS, and it is
+  not a way to build a website. If the web is your primary surface, a web framework
+  or a webview shell is the right choice.
 - **Not a drawing framework.** `Canvas` and `CanvasSurface` (Chapter 14) give you a
   retained primitives scene and a raster surface for embedded rendering — including a
   Vulkan host surface — but the philosophy is "native controls with an escape hatch,"
@@ -180,7 +184,7 @@ everything" is how projects lose their identity.
 
 | Your requirement | Family that fits | Why not Native GUI |
 |---|---|---|
-| One codebase for web + desktop, web skills on the team | Webview | No web target |
+| One codebase for web + desktop, web skills on the team | Webview | The Web lane is younger and builds plain form controls; your team's HTML/CSS skills do not carry over |
 | Frame-perfect custom visuals, games, visualizations | Immediate-mode custom renderer | Native controls are the point; visuals are the OS's |
 | Pixel-identical UI on every platform, enforced centrally | Retained custom renderer | Native controls intentionally look like their platform |
 | OS-faithful appearance, accessibility, IME, small footprint, long-lived desktop app | **Native wrappers** | — |

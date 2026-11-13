@@ -25,7 +25,7 @@ corner of the library:
 
 Each case study follows the same arc: **requirements → shared core → native shell →
 headless walkthrough → lessons.** The headless walkthrough is a `mock_*` program that
-plays the app's scenarios on Mock, with no window, and prints PASS or FAIL. The `examples/common/` pattern — one
+plays the app's scenarios on Mock, with no window, and prints PASS or FAIL. The `apps/native-gui-examples/examples/common/` pattern — one
 backend-agnostic core, thin `gui_*` and `mock_*` entry points — is the architecture
 every one of these applications converges on; by the end of the part you will be
 able to apply it to your own product.

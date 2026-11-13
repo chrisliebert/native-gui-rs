@@ -6,7 +6,7 @@
 > *In the silent vaults of the shadow archive, metal drawers slide open unprompted, spilling incandescent blue light into the dark. On the manuscript table below, an inked coffee cup has left an indelible fingerprint—a permanent record of human touch left behind in haste alongside an illuminated letter declaring that the archive never forgets.*
 >
 > **The Engineering Reality**  
-> Every mouse click, pointer hover, scroll gesture, and keystroke is an external mark stamped into the system's event queue. Chapter 9 covers Native GUI's input pipeline: intercepting OS messages, projecting screen coordinates into widget hit tests, managing keyboard focus, handling IME composition, and dispatching typed `UiEvent`s cleanly to event listeners.
+> Every click, keystroke, and dropped file leaves a mark, and your app only ever sees the record the library writes down: a typed `UiEvent` waiting in a queue. This chapter is the catalog of those records — what each one means, the fixed order in which they reach your code, how menu shortcuts and typing share the keyboard, how an input method builds up a Chinese or Japanese character before committing it, and where keyboard focus lives.
 
 Events are where a GUI library either tells the truth or loses your afternoons. This
 chapter catalogs the full `UiEvent` vocabulary in the version this book tracks, gives
@@ -34,9 +34,11 @@ end-to-end; keep it near you whenever an interaction "doesn't fire."
 
 *Figure 9.1: The keyboard and IME demonstration exposes the normalized event stream across Windows Win32, macOS Cocoa, and Linux GTK4 (gui_keyboard).* 
 
-`crates/native-gui-core/src/events.rs` defines `UiEvent` as a single enum. At the tracked version its
-variants group into seven families. The table names each variant, the widget or
-source that produces it, and the chapter that uses it in context.
+`crates/native-gui-core/src/events.rs` defines `UiEvent` as a single enum of 63
+variants at the tracked version. The tables below cover the ones you will handle
+every day, grouped into six families, with the widget or source that produces each.
+A short seventh table lists the rest by area; Appendix B has every variant with its
+fields.
 
 ### Interaction values
 
@@ -84,7 +86,7 @@ source that produces it, and the chapter that uses it in context.
 
 | Variant | Produced by | Notes |
 |---|---|---|
-| `PointerDown/Move/Up { widget_id, x, y, button }` | Canvas | `x`/`y` arrive as widget-local logical pixels (96-DPI); button is backend-native code |
+| `PointerDown/Up { widget_id, x, y, button }`, `PointerMove { widget_id, x, y }` | Canvas | `x`/`y` arrive as widget-local logical pixels (96-DPI); `button` is a backend-native code; moves carry no button |
 | `KeyDown/KeyUp { widget_id, key, ctrl, shift, alt }` | Focused widgets | Logical key names, not committed text |
 | `Char { widget_id, text }` | Focused widgets | Committed text: keys *and* IME commits; may carry multiple scalars |
 | `CompositionChanged { widget_id, text }` | IME-active widgets | `Some(preedit)` during composition, `None` exactly once at end |
@@ -103,14 +105,25 @@ tracked by B-1020.
 
 | Variant | Produced by | Notes |
 |---|---|---|
-| `FocusChanged { widget_id, focused }` | `Ui::focus*` calls today; native transitions as lanes land them (B-224) | `Ui` keeps its focus record in sync from it |
+| `FocusChanged { widget_id, focused }` | `Ui::focus*` calls, and native focus moves on Win32, GTK, Cocoa, TUI, and Mock (B-224) | `Ui` keeps its focus record in sync from it |
 | `ThemeChanged { mode }` | Backends with system-theme change events | Informational; the active `Theme` is unchanged until you act |
 | `TasksPending` | Backends' wake hook (internal) | Consumed by `Ui`; **never returned to application code** |
 | `Task(TaskEvent)` | Background commands via `UiProxy` | Per-task lifecycle payloads (Chapter 15) |
 
-That is the entire vocabulary. If an interaction your app needs has no variant here,
-that is a library gap worth filing (the `add-widget` workflow's step 4 exists exactly
-for this).
+### Everything else, by area
+
+| Area | Variants | Where to read more |
+|---|---|---|
+| Text suggestions | `SuggestionSelected`, `SuggestionDismissed` | Appendix B |
+| Dialogs and pickers | `FileDialogResponse`, `ColorChanged`, `ColorSelected`, `FontChanged`, `FontSelected`, `CalendarDateSelected`, `CalendarMonthChanged` | Chapter 11 |
+| Toolbars | `ToolActivated`, `ToolToggled`, `ToolDropdown`, `ToolHovered`, `ToolContext` | Chapters 5 and 10 |
+| Richer drag and drop | `UrlsDropped`, `TextDropped`, `DragSessionStarted`, `DragEntered`, `DragMoved`, `DragExited`, `DragDropped`, `DragCancelled` | Appendix B (MIME drag sessions are Mock-only today) |
+| Layout and windows | `SplitPaneMoved`, `PopupDismissed`, `DisplayChanged`, `HelpRequested` | Chapter 8 (displays), Chapter 11 (help), Appendix B |
+| Time and motion | `TimerFired`, `MotionTicked`, `MotionFinished` | Appendix B |
+
+If an interaction your app needs has no variant anywhere in Appendix B, that is a
+library gap worth filing (the `add-widget` workflow's step 4 exists exactly for
+this).
 
 ## Delivery: the five runners
 
@@ -260,11 +273,12 @@ the shared layer, per `crates/native-gui-core/src/focus.rs` and the `Ui` API:
   sync from it, so a native focus change and a programmatic one are indistinguishable
   to your app.
 
-> **Honesty.** Programmatic focus and the model are shared-model functionality;
-> *native* focus application per lane (GTK `grab_focus`, Win32 `SetFocus`, Cocoa
-> `makeFirstResponder`) is tracked under `B-224`, with the Win32 and GTK mechanics
-> described in `docs/guides/backend-development.md`. The API returns
-> `UnsupportedCapability` on a lane that cannot honor it rather than pretending.
+> **Honesty.** At the tracked version, `Ui::focus` reaches the real control on
+> Win32 (`SetFocus`), GTK (`grab_focus`), Cocoa (`makeFirstResponder`), TUI, and
+> Mock, and those lanes report native focus moves as `FocusChanged` (`B-224`; the
+> contract is `docs/decisions/cap-002b-native-focus-contract.md`). The Web lane does
+> not implement it yet, so `Ui::focus` there returns `UnsupportedCapability`
+> rather than pretending.
 
 | Windows · Win32 | macOS · Cocoa | Linux · GTK4 |
 |:---:|:---:|:---:|
@@ -318,20 +332,24 @@ fn main() -> GuiResult<()> { app::run("My App", MyApp::default()) }
 Order of operations per event is fixed (this chapter's list); you cannot accidentally
 drop the layout recompute or skip the task drain.
 
-**2. The classic loop (`run_until_closed`).** The pre-`App` idiom, still the right
+**2. The classic loop (`run_until_closed` / `run_until_closed_with`).** The pre-`App` idiom, still the right
 choice when construction itself is conditional (dialogs-as-apps, tests that build
 idempotently) or when you want one closure over everything:
 
 ```rust
-ui.run_until_closed(|ui, event| {
+ui.run_until_closed_with(|ui, event| {
     match event {
         UiEvent::WindowClosed { .. } => return Ok(LoopFlow::Exit),
-        UiEvent::Clicked { widget_id } if *widget_id == save => { /* act */ }
+        UiEvent::Clicked { widget_id } if widget_id == save => { /* act, using ui */ }
         _ => {}
     }
     Ok(LoopFlow::Continue)
 })?;
 ```
+
+The `_with` form hands your closure the `Ui` and lets it ask to stop. Plain
+`run_until_closed` takes a simpler `FnMut(UiEvent)` closure and runs until the last
+window closes.
 
 **3. The manual frame loop (`poll_event`).** For apps "that drive their own
 cadence" — animation frames, simulations, integration with an external reactor —
@@ -345,10 +363,20 @@ wastes wakeups, and — worse — hides the moment when there is genuinely nothi
 do. If you think you need it, you want `wait_event()` (option 2's engine, exposed
 directly) or the debounce pattern (Chapter 16).
 
+## What pointer events do not carry yet
+
+`PointerDown`, `PointerMove`, and `PointerUp` give you one position and a button.
+That is enough for a mouse, but a drawing tablet also knows how hard the pen presses
+and how it tilts, and a touch screen can report several fingers at once. None of that
+reaches your app today: pen pressure, tilt, and multi-touch are flattened into a
+single point. If your app needs them, it is a library gap worth filing, not something
+to fake.
+
 ## Summary
 
-- `UiEvent` is one enum with seven families: interaction, selection, menus/lifecycle,
-  drag-and-drop, pointer/keyboard, focus/theme/tasks, and background-task payloads.
+- `UiEvent` is one enum (63 variants at the tracked version). Six everyday families —
+  interaction, selection, menus/lifecycle, drag-and-drop, pointer/keyboard, and
+  focus/theme/tasks — cover most apps; Appendix B lists the rest.
   `TasksPending` never reaches application code.
 - Five runners deliver events; all apply the same order: task commands → layout →
   focus bookkeeping → callbacks → your handler.
@@ -356,9 +384,6 @@ directly) or the debounce pattern (Chapter 16).
 - Accelerator-claimed strokes report `MenuItemSelected`, no `KeyDown`/`Char`, but
   always a `KeyUp`; text strokes order `KeyDown` -> `Char` -> `KeyUp`.
 
-## Continuous Input Virtualization Algebra
-
-The event model currently projects all spatial input (mouse, touch, stylus) into a 2-dimensional affine pointer event (`PointerDown/Move/Up`). A formal evaluation reveals this algebra is theoretically deficient for spatial computing and multi-touch: it truncates continuous metrics (stylus pressure, tilt, N-point touch tensors) into a single scalar coordinate pair. Future revisions must adopt a **Continuous Input Tensor Algebra** to support semantic virtualization of these high-dimensional input streams.
 - IME: `CompositionChanged` brackets a composition, `Char` carries commits, and the
   commit/end-marker order is platform-defined — treat them independently and never
   echo text into a focused input per frame.
@@ -378,7 +403,7 @@ The event model currently projects all spatial input (mouse, touch, stylus) into
    is answered is legal) and route both `DialogResponse` events correctly by token.
 
 *Sources:* `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/ui.rs` (runners, dialogs, focus APIs), `crates/native-gui-core/src/focus.rs`,
-`docs/reference/widget-reference.md` (event notes), `examples/gui_keyboard.rs`,
-`examples/gui_event_dispatch.rs`.
+`docs/reference/widget-reference.md` (event notes), `apps/native-gui-examples/examples/gui_keyboard.rs`,
+`apps/native-gui-examples/examples/gui_event_dispatch.rs`.
 
 **Next:** [Chapter 10 — Menus, Shortcuts, and Context Menus](ch-10-menus-and-shortcuts.md) →

@@ -321,7 +321,7 @@ know exactly what that contract is, what it covers, and what it does not.
    matrix. Anything that moved tiers without evidence is a finding worth filing.
 
 *Sources:* `docs/roadmaps/product-improvements-roadmap.md`,
-`docs/ways-of-work/plan/competitive-task-benchmarks/epic.md`,
+`docs/prds/competitive-task-benchmarks/epic.md`,
 `docs/roadmaps/five-year-concurrent-execution-plan.md`,
 `docs/roadmaps/advanced-controls-five-year-plan.md`, `docs/roadmaps/wysiwyg-builder-five-year-plan.md`,
 `docs/decisions/cap-025-window-state-persistence-contract.md`,

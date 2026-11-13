@@ -6,7 +6,7 @@
 > *Hands rest upon an open cartographer's parchment charting a jagged coastline and forbidding interior wastes. Every headland, forest boundary, and watchtower is marked with measured precision under the banker's green lamp. Beside the map, a compass and pocket watch track bearing and time, guiding the traveler through treacherous terrain toward the red crosses of destination.*
 >
 > **The Engineering Reality** 
-> GUI layout is applied cartography. Every widget must be measured, positioned, and assigned its bounding box across dynamic screen dimensions. Chapter 8 explores Native GUI's owned flexbox and grid layout algorithms: propagating constraints from root to leaf, executing measurement passes, and dirtying layout nodes efficiently without thrashing the host window server.
+> A good map marks every headland in its place and is redrawn only when the coast actually changes. An app's screen works the same way. This chapter separates three kinds of state — your model, the widgets the user sees, and the layout that places them — and gives each its tools: `Signal<T>` for values with several viewers, the lifecycle from `build` to `finish`, the library's own flexbox-and-grid layout engine with its declarative builder, and the logical pixels that keep a window the same size to your eye on any screen.
 
 You will ship a UI that writes the same label text sixty times a second if you treat
 every render as a full sync. The bug feels like jank; the cause is usually three kinds
@@ -143,17 +143,18 @@ Three lifecycle details to know beyond the shape:
 Layout spans three layers you meet in this order: the owned layout model, the
 `Ui::compute_layout` entry point, and the `declarative` builder that hides both.
 
-A declarative `Window::new(...).size(w, h)` now applies its two explicit
-length dimensions through `Ui::set_size` before presentation, as well as
-recording its layout style. This keeps the requested native client size aligned
-with the root layout instead of opening a backend-default window around a
-larger layout. Lengths round to positive `i32` logical pixels; invalid,
-non-finite or out-of-range window lengths fail before any widget is created.
-Child dimensions and auto/percentage or mixed-relative windows keep their
-existing flex-layout behavior. Mock verifies exact forwarding before show;
-the main-thread Cocoa contract reads an actual 1100 by 760 client area both
-before and after show. CSV workaround removal, app capture and fresh GTK/Win32
-runtime evidence remain.
+One small rule first, because it affects the very first frame. When you write
+`Window::new(...).size(w, h)` in the declarative builder, both lengths go straight
+to `Ui::set_size` before the window is shown, as well as into the layout style. That
+way the real window opens at the size your layout expects, instead of at the
+platform's default size with your layout squeezed or stretched inside it. The lengths
+round to whole logical pixels; a negative, infinite, or absurdly large length fails
+before any widget is created. Child sizes, percentages, and windows sized partly by
+their content keep the ordinary flex behavior.
+
+> **Honesty.** Mock checks that the size is forwarded before `show`, and a Cocoa
+> test reads back a real 1100×760 client area before and after showing. Fresh GTK
+> and Win32 runtime evidence for this rule is still to be recorded.
 
 ### The owned engine
 
@@ -327,16 +328,35 @@ gap and content inset (Chapter 19). And because `ui!` is
 tokens rather than at a typed diagnostic. That trade is why `Node` remains the
 dynamic API and the macros are an ergonomic layer over it, not a replacement.
 
-### Invariant: Bidirectional Coordinate-Space Projection
+### Two coordinate systems, one rule
 
-A central requirement in the layout and event lifecycle is bridging platform coordinate conventions into a consistent representation. *Native GUI* enforces the **Bidirectional Coordinate-Space Invariant**:
+Layout always works in *logical* pixels: a unit that stays the same size to your eye
+whatever the screen's density (the DPI section later in this chapter explains them
+in detail). Native controls, though, may want *physical* pixels — the actual dots on the
+screen. The library keeps the two apart with one rule: **your code and the layout
+engine only ever see logical pixels; each backend converts at the very edge.**
 
-- **Invariant Statement**: Layout computation operates exclusively in logical points $(x_L, y_L)$. When applying geometry to native widgets, positions and dimensions map to native coordinates $(x_N, y_N)$ through the backend scale factor $s = \max(\text{scale\_factor}, 1.0)$. In reverse, pointer input events $(x_N, y_N)$ map back to logical space $(x_L = x_N / s, y_L = y_N / s)$ before delivery to application handlers.
-- **Assumptions**:
-  1. **Win32** uses physical pixels by default and relies on Per-Monitor (v2) DPI awareness — the embedded example manifest declares `dpiAware`/`dpiAwareness` PerMonitorV2 and `Win32Backend::new` applies `SetProcessDpiAwarenessContext` best-effort for library hosts and test binaries, so a window reports the display's DPI — scaling logical output by `dpi / 96.0` and rounding integer remainders per-control to prevent cumulative gap drift.
-  2. **GTK4** strictly uses logical CSS pixels, so the layout engine's coordinates map 1:1, delegating all physical scaling to the Wayland/X11 compositor.
-  3. **Cocoa** views implement `isFlipped = YES` so that the Cartesian origin $(0, 0)$ is pinned at top-left rather than bottom-left, matching the shared layout model.
-- **Realization & Test Citations**: `Ui::logical_pointer_projection` in `crates/native-gui-core/src/ui.rs`, pointer event normalization in `crates/native-gui/tests/functional_flow.rs`, and AppKit coordinate verification in `crates/native-gui/tests/cocoa_contracts.rs`. tracks native-lane pointer conformance.
+Going out, a backend multiplies by its scale factor `s` (never less than 1.0) when it
+applies geometry to a native control. Coming back in, `Ui` divides pointer positions
+by the same `s` before your handler sees a `PointerDown`, `PointerMove`, or
+`PointerUp`. Each lane meets the rule in its own way:
+
+1. **Win32** works in physical pixels, so the process declares Per-Monitor V2 DPI
+   awareness (the embedded example manifest says so, and `Win32Backend::new` also
+   calls `SetProcessDpiAwarenessContext` as a best-effort fallback for library hosts
+   and test binaries). The backend scales by `dpi / 96` and rounds each control
+   separately so tiny rounding errors do not add up into visible gaps.
+2. **GTK4** already uses logical pixels, so layout coordinates map 1:1 and the
+   compositor handles the physical scaling.
+3. **Cocoa** uses points, which also map 1:1, but AppKit puts the origin at the
+   *bottom*-left. Each widget keeps its top-left frame from the shared model, and the
+   backend flips it into an AppKit frame whenever it applies it. Only the canvas view
+   overrides `isFlipped`, so drawing inside a canvas is top-left too.
+
+The code for this lives in `Ui::logical_pointer_projection`
+(`crates/native-gui-core/src/ui.rs`), with pointer normalization covered in
+`crates/native-gui/tests/functional_flow.rs` and the AppKit coordinate checks in
+`crates/native-gui/tests/cocoa_contracts.rs`.
 
 The layout mapping is one-way at `apply_layout`: user-supplied values such as
 `set_position(x, y)` stay logical, and the backend converts computed geometry to
@@ -380,9 +400,12 @@ normalized.
 The last piece of the state story is how model changes reach widgets without waste.
 Three layers, used together:
 
-1. **Dirty flags in the core.** The todo board example rebuilds only columns whose
-   data changed, and its headless twin asserts that an idle render performs zero
-   writes. Faults fixed here do not reach any backend at all.
+1. **Change tracking in the core, where you need it.** A model can remember what
+   changed (a dirty flag) so expensive work — rebuilding a list, recomputing totals —
+   happens only when something is new. The todo board used per-column dirty flags
+   for exactly this until `Bindings` made them unnecessary; today its `render` calls
+   every writer and `mark_all_dirty` just clears the `Bindings` cache after a load.
+   Its headless twin still asserts that an idle render performs zero writes.
 2. **`Bindings` at the write boundary.** Every widget write goes through
    change-detection, so a full render pass over an unchanged model is free
    (Chapter 7).
@@ -455,14 +478,14 @@ flowchart TD
     subgraph Core ["Shared Model (crates/native-gui-core)"]
         DIP["96-DPI Logical Coordinates (DIPs)"]
         LayoutEngine["Owned compute_layout Engine"]
-        DisplayEvent["UiEvent::DisplayChanged(scale)"]
+        DisplayEvent["UiEvent::DisplayChanged { display }"]
     end
 
     W10 -->|WM_DPICHANGED| WinLane
     Wayland -->|surface scale notify| GtkLane
     CocoaOS -->|backing properties| CocoaLane
 
-    WinLane -->|Scale font handles & reposition| DIP
+    WinLane -->|DPI-scaled fonts & suggested rect| DIP
     GtkLane -->|CSS & Cairo surface units| DIP
     CocoaLane -->|Point-to-DIP identity| DIP
 
@@ -489,15 +512,23 @@ awareness context introduced in Windows 10 (Creators Update, build 1703):
 2. **Automatic non-client scaling.** Under PerMonitorV2, Windows automatically scales
    the non-client window frame, title bar, caption buttons, scroll bars, and standard
    dialog menus according to the monitor hosting the window.
-3. **Control font management.** Win32 common controls (`BUTTON`, `EDIT`, `COMBOBOX`,
-   `SysTreeView32`, etc.) do not automatically resize their typography when DPI changes.
-   `windows_win32.rs` intercepts `WM_DPICHANGED`, calculates the new font height in
-   logical units (`-MulDiv(point_size, dpi, 72)`), calls `CreateFontIndirectW`, and sends
-   `WM_SETFONT` to every child control handle registered in the window.
-4. **Suggested rect application.** When `WM_DPICHANGED` fires, Windows provides a recommended
-   bounding rectangle in `LPARAM` (`RECT*`) that prevents the window from warping or
-   jumping across monitor borders. The backend calls `SetWindowPos` with `SWP_NOZORDER | SWP_NOACTIVATE`
-   to commit the new bounds smoothly.
+3. **Fonts sized for the window's DPI.** Win32 common controls (`BUTTON`, `EDIT`,
+   `COMBOBOX`, `SysTreeView32`, and so on) do not pick a size for their text by
+   themselves. The backend (`crates/native-gui-win32/src/lib.rs`) asks Windows for the
+   system message font *at the window's DPI* (`SystemParametersInfoForDpi`) when it
+   creates a control, and builds the control's font from that.
+4. **Reacting to a DPI change.** When the window lands on a monitor with a different
+   DPI, Windows sends `WM_DPICHANGED` with a suggested new window rectangle, and the
+   default window handling applies it, which in turn produces an ordinary resize. The
+   backend also re-posts the message to its own event pump, which reads the window's
+   new monitor and emits `UiEvent::DisplayChanged`. Child windows get
+   `WM_DPICHANGED_AFTERPARENT`; the `DataGrid` uses it to throw away cached row and
+   column metrics and repaint at the new scale.
+
+> **Honesty.** The Win32 backend does not yet rebuild and re-send fonts to every
+> existing control on a live DPI change; fonts chosen at creation keep their original
+> size until the control is recreated. Text in a window dragged between monitors of
+> different scale can therefore look slightly too small or too large.
 
 #### Linux: GTK4 and Wayland fractional scaling
 
@@ -555,16 +586,16 @@ flowchart TD
 
     subgraph SYNC ["2. OS Handshake & Metric Sync"]
         direction TB
-        S1["<b>1. OS Message Dispatch</b><br/>Win32: <code>WM_DPICHANGED</code><br/>GTK4: <code>notify::scale-factor</code><br/>Cocoa: <code>windowDidChangeBackingProperties</code>"]
-        S2["<b>2. Metric & Font Synchronization</b><br/>Win32: font rebuild via <code>-MulDiv</code><br/>GTK4: CSS scale sync + Cairo buffer<br/>Cocoa: Backing store scale update"]
-        S3["<b>3. Native Window Repositioning</b><br/>Commit suggested bounds via <code>SetWindowPos</code><br/>(Smooth transition without jumping)"]
+        S1["<b>1. OS Message Dispatch</b><br/>Win32: <code>WM_DPICHANGED</code><br/>GTK4: <code>notify::scale-factor</code><br/>Cocoa: screen-parameters notification"]
+        S2["<b>2. Metric Synchronization</b><br/>Win32: drop cached grid metrics<br/>GTK4: surface scale update<br/>Cocoa: re-read NSScreen metrics"]
+        S3["<b>3. Native Window Resize</b><br/>Win32 default handling applies<br/>the suggested rectangle"]
         S1 --> S2 --> S3
     end
 
     subgraph DISPATCH ["3. Layout Engine & App Dispatch"]
         direction TB
-        S4["<b>4. Layout Engine DIP Recomputation</b><br/>Call <code>ui.compute_layout()</code> on layout root<br/>DIP constraints invariant; scales to viewport"]
-        S5["<b>5. Application Event Dispatch</b><br/>Push <code>UiEvent::DisplayChanged { scale: 2.0 }</code><br/>App reallocates custom surfaces & caches"]
+        S4["<b>4. Layout Engine DIP Recomputation</b><br/>Resize recomputes the registered layout root<br/>DIP constraints unchanged"]
+        S5["<b>5. Application Event Dispatch</b><br/><code>UiEvent::DisplayChanged { display }</code><br/>App refreshes custom surfaces & caches"]
         S4 --> S5
     end
 ```
@@ -573,34 +604,33 @@ flowchart TD
 
 1. **The midpoint crossing.** The operating system decides which monitor "owns" the window
    based on the center point of the window rectangle or the cursor position during the drag.
-2. **The message arrival.** The moment ownership crosses the boundary, the OS dispatches
+2. **The message arrival.** The moment ownership crosses the boundary, the OS sends
    its scale notification (`WM_DPICHANGED` on Win32, `scale-factor` notify on GTK, or
-   `windowDidChangeBackingProperties` on Cocoa).
-3. **Internal synchronization.** The backend updates its cached scale factor and recreates
-   any scale-dependent resources (such as Win32 GDI font handles).
-4. **Layout recomputation.** If a layout root was established with `ui.set_layout_root(root_id)`,
-   the backend resizes the root container to match the new client bounds and calls
-   `ui.compute_layout`. All child widgets are repositioned to their new physical coordinates.
-5. **Event dispatch.** The backend pushes `UiEvent::DisplayChanged { scale }` into the event
-   queue. Application code that maintains custom drawing canvases or bitmap caches can
-   intercept this event to refresh its offscreen surfaces.
+   `NSApplicationDidChangeScreenParametersNotification` on Cocoa).
+3. **Internal synchronization.** The backend updates what it caches about the display
+   (Win32's `DataGrid`, for example, drops its scaled row metrics).
+4. **Layout recomputation.** If the window's size changed, the ordinary
+   `WindowResized` event follows, and a root registered with
+   `ui.set_layout_root(root_id)` is recomputed before your handler runs. Logical sizes
+   stay the same; only their conversion to physical pixels changes.
+5. **Event dispatch.** On lanes whose `display_capabilities()` report DPI-change events,
+   the backend queues `UiEvent::DisplayChanged { display }`, carrying a fresh
+   `DisplayInfo` (including its `scale_factor`). The event is informational: an app
+   that keeps its own bitmaps or offscreen drawings can use it to redraw them at the
+   new scale.
 
 ```rust
-// Handling dynamic scale changes in an application event loop
-while let Some(event) = ui.poll_event() {
-    match event {
-        UiEvent::DisplayChanged { scale } => {
-            println!("Display scale factor transitioned to: {:.2}x", scale);
-            // Refresh custom drawing surfaces or reload image assets
-            canvas.set_surface_scale(scale);
-            ui.mark_dirty(canvas_id);
-        }
-        UiEvent::Clicked(button_id) => {
-            // Standard widget events remain unchanged
-        }
-        _ => {}
+// Fragment: reacting to a display change inside an update handler
+match event {
+    UiEvent::DisplayChanged { display } => {
+        // e.g. re-render a cached bitmap for the new density
+        self.thumbnail_scale = display.scale_factor;
+        self.rebuild_thumbnails(ui)?; // your own code
     }
+    UiEvent::Clicked { widget_id } if widget_id == self.refresh => { /* ... */ }
+    _ => {}
 }
+// ...
 ```
 
 ### Layout integration: DIPs in the owned engine
@@ -618,7 +648,9 @@ knowledge of physical screen pixels. This abstraction provides clean separation 
 - **Physical lowering.** When the backend applies the computed layout rectangles (`LayoutRect`)
   to real controls, it converts DIPs to physical pixels right at the native API seam:
 
-$$\text{pixels} = \left\lfloor \text{dips} \times \frac{\text{DPI}}{96} + 0.5 \right\rfloor$$
+```text
+physical pixels = round(DIPs × DPI ÷ 96)
+```
 
 This rounding step guarantees that adjacent controls do not suffer from sub-pixel gaps or
 unwanted 1-pixel overlaps ("pixel jitter") when fractional scaling factors (such as 125% or
@@ -628,62 +660,58 @@ unwanted 1-pixel overlaps ("pixel jitter") when fractional scaling factors (such
 
 Display density scaling impacts icons and images differently depending on their asset format:
 
-| Dimension | Vector Art (`ArtProvider`) | Raster Bitmaps (`WidgetKind::Image`) |
+| Dimension | Stock art (`artprov`) | Raster Bitmaps (`WidgetKind::Image`) |
 |---|---|---|
-| **Representation** | Analytical Bézier curves & vector paths | Fixed pixel grid (e.g. 24×24, 48×48) |
-| **DPI Scaling** | Dynamic rasterization at 100%, 150%, 200%+ | Upscaled with bilinear/nearest-neighbor filtering |
-| **Visual Fidelity** | Pixel-crisp across all display densities | Softness at 150%, pixelation at 200%+ without asset variants |
-| **Asset Overhead** | Zero multi-scale bitmap disk footprint | Requires `@1x`, `@2x`, `@3x` resolution asset variants |
+| **Representation** | Simple geometric shapes described in code | Fixed pixel grid (e.g. 24×24, 48×48) |
+| **DPI Scaling** | Rasterized fresh at each integer scale (1×, 2×, 3×) | Upscaled with bilinear/nearest-neighbor filtering |
+| **Visual Fidelity** | Crisp at every integer scale | Softness at 150%, pixelation at 200%+ without a larger source |
+| **Asset Overhead** | No image files to ship | You ship (and choose between) larger source images yourself |
 
-1. **Vector stock icons (`ArtProvider`).** The built-in art provider (`crates/native-gui-core/src/artprov.rs`,
-   Chapter 12) defines icons using vector commands and stroke geometry. When rendered onto
+1. **Stock icons (`artprov`).** The built-in art provider (`crates/native-gui-core/src/artprov.rs`,
+   Chapter 12) defines icons as simple shapes (rectangles, circles, lines) in code. When rendered onto
    native buttons, menu items, or tree nodes, the icons are rasterized at the current
-   target DPI with 4×4 supersampling. They remain razor-sharp at 100%, 150%, 200%, and beyond
-   with zero blurriness.
+   target DPI with 4×4 supersampling (each output pixel averages sixteen samples), so
+   they stay sharp at 100%, 150%, 200%, and beyond.
 2. **Raster images (`WidgetKind::Image`).** When using static raster bitmaps, rendering a
    96-DPI image on a 200% display requires upscaling. Standard nearest-neighbor scaling looks
    jagged, while bilinear filtering produces noticeable softness. To maintain crisp visuals,
    applications should either:
-   - Provide multi-resolution image sources (`icon.png`, `icon@2x.png`, `icon@3x.png`),
-     allowing the library's image loader to select the closest match.
-   - Size image containers in DIPs and configure the image view's scale mode (`Fit`,
-     `Fill`, or `Center`) to preserve aspect ratio without non-uniform distortion.
+   - Ship a higher-resolution source (for example a 2× image) and size the `Image`
+     widget in DIPs, so it is scaled *down* rather than up. The library does not pick
+     between `@1x`/`@2x` files for you; choose the file yourself, using the display's
+     `scale_factor` if you want to.
+   - Size image widgets in DIPs and choose an `ImageFit` mode (`Contain`, `Cover`,
+     `Fill`, or `None`) so the picture keeps its aspect ratio where that matters.
 
 ### Developer responsibilities
 
-While `Native GUI` automates window positioning, font scaling, and layout recomputation,
-developers building production applications should observe three rules:
+`Native GUI` handles logical-to-physical conversion, initial font sizing, and layout
+recomputation on resize. You still own three rules:
 
 1. **Never hardcode physical pixel assumptions.** If you write `let x = 100;`, understand
    that this means 100 DIPs. Never query the screen width in physical pixels and divide by
    a hardcoded 96 without querying the active window's actual DPI.
 2. **Isolate custom canvas painting.** If your application uses `WidgetKind::Canvas`
-   (Chapter 14) for direct 2D drawing, you must be DPI-aware. Obtain the active scale
-   factor via `ui.display_scale`, configure your transform matrix to scale by that factor,
-   and allocate your backing render target in physical pixels while issuing drawing commands
-   in DIPs.
+   (Chapter 14) for direct 2D drawing, you must be DPI-aware. Read the scale factor
+   from `ui.displays()` or a `DisplayChanged` event, keep any bitmap you render
+   yourself in physical pixels, and issue drawing commands in DIPs.
 3. **Test across scaling boundaries.** Test your application by configuring Windows or
    Linux display settings to 125% or 175%, and verify that text does not truncate inside
    buttons and that borders align cleanly.
 
-> [!NOTE]
-> **Honesty Callout: Platform Parity and Multi-Monitor Edge Cases**
+> **Honesty.** Multi-monitor DPI behavior differs by lane, and not all of it has
+> fresh evidence:
 >
-> - **Win32 Fractional Scaling:** Windows PerMonitorV2 is the most robust implementation
-> in `Native GUI` today, thoroughly validated across 100%, 125%, 150%, 175%, and 200% DPI scales.
-> However, non-standard Win32 custom controls that perform manual GDI painting outside
-> `Native GUI` must ensure they do not reuse cached GDI pens or brushes created under a previous
-> DPI context.
-> - **X11 Multi-Monitor Gaps:** On Linux under legacy X11, true per-monitor DPI is not
-> natively supported by the X server architecture. While GTK4 attempts to accommodate
-> mixed monitors via cairo surface scaling, dragging a window across monitors with
-> substantially different physical pixel pitches under X11 may display slight visual
-> popping compared to Wayland. Wayland with `wp_fractional_scale_v1` is the recommended
-> Linux deployment target for pristine high-DPI behavior.
-> - **Cocoa Headless Verification:** The Cocoa backend's DPI logic (`backingScaleFactor`
-> handling and backing store notification hooks) is verified through headless bridge tests
-> in macOS CI. Physical multi-monitor drag validation is verified on dedicated hardware
-> workstations in accordance with the macOS test plan (`docs/platforms/macos.md`).
+> - **Win32.** Per-Monitor V2 awareness, DPI-sized fonts at creation, and the
+>   `DisplayChanged` event are implemented. Fonts are not yet rebuilt on a live DPI
+>   change (see above), and custom GDI painting outside the library must not reuse
+>   pens or brushes created for a previous DPI.
+> - **X11.** The X server has no true per-monitor DPI. Dragging a window between
+>   monitors of very different density can look less smooth than on Wayland, which
+>   (with `wp_fractional_scale_v1`) is the better Linux target for high-DPI screens.
+> - **Cocoa.** `backingScaleFactor` handling and the screen-parameters observer have
+>   contract tests; a physical multi-monitor drag is a manual check described in the
+>   macOS test plan (`docs/platforms/macos.md`).
 
 ## Summary
 
@@ -705,27 +733,29 @@ You now own the three-state split and the sync discipline that keeps an idle fra
   and `menu!` does the same for a menu bar; dynamic layout stays on `Node`.
 - Sync discipline: dirty flags in the model, change-only writes via `Bindings`,
   event-driven layout — idle frames cost nothing.
-- DPI and multi-monitor: all layout operates in 96-DPI DIPs; backends handle PerMonitorV2,
-  Wayland, and Retina scaling automatically; live DisplayChanged events report scale transitions.
+- DPI and multi-monitor: all layout operates in 96-DPI DIPs; each backend converts to
+  physical pixels at the edge; `DisplayChanged` reports scale transitions, and Win32
+  does not yet rebuild fonts on a live DPI change.
 
 ## Try it
 
-1. Take `examples/gui_declarative_demo.rs` and change the outer container to
+1. Take `apps/native-gui-examples/examples/gui_declarative_demo.rs` and change the outer container to
    `Container::horizontal` with `flex_wrap`. Run it and resize the window: with a
    layout root registered, the wrap re-flows without any code from you.
 2. Write a `Signal<String>` for a status message with two subscribers: one posting to
    a `UiProxy` for a label, one maintaining a local log. Set the same value twice and
    confirm the log received it once.
-3. In the todo board core, find the dirty-column logic ('s remediation) and
-   identify which of the three sync layers it belongs to. Then describe (in one
-   sentence each) what layer 2 and layer 3 would do with the same change.
+3. In the todo board core (`apps/native-gui-examples/examples/common/todo_board.rs`),
+   read `render` and `mark_all_dirty`. Which of the three sync layers does the board
+   rely on now, and why did its old per-column dirty flags become unnecessary?
+   Describe in one sentence what layer 3 adds on top.
 
 *Sources:* narrative backlog refs: `B-016`, `B-1020`, `B-1055`, `B-1059`, `B-1242`, `B-350`, `B-552`, `B-559`, `B-810`, `B-819`;
  `crates/native-gui-core/src/state.rs`, `crates/native-gui-core/src/declarative.rs`, `crates/native-gui-core/src/ui.rs` (`compute_layout`,
 `set_layout_root`, lifecycle), `crates/native-gui-core/src/bindings.rs`, `crates/native-gui-core/src/displays.rs`,
 `crates/native-gui-win32/src/lib.rs` (PerMonitorV2 DPI), `crates/native-gui-gtk/src/lib.rs`,
-`crates/native-gui-cocoa/src/lib.rs`, `examples/gui_declarative_demo.rs`,
-`examples/mock_ui_macro.rs`, `examples/gui_menu_example.rs`,
+`crates/native-gui-cocoa/src/lib.rs`, `apps/native-gui-examples/examples/gui_declarative_demo.rs`,
+`apps/native-gui-examples/examples/mock_ui_macro.rs`, `apps/native-gui-examples/examples/gui_menu_example.rs`,
 `apps/native-gui-examples/examples/common/csv_editor/shell.rs`,
 `apps/native-gui-examples/examples/gui_file_manager.rs`,
 `apps/native-gui-examples/examples/common/todo_board.rs`,

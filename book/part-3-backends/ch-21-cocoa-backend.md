@@ -338,7 +338,8 @@ trace a complete button click from the physical mouse click to application dispa
        │
        ▼
  8. Ui::run_until_closed_with invokes registered callbacks:
-    - Registered ui.on_click(btn_id, ...) closures run first
+    - Registered callbacks (on_window_close, on_menu_item_selected, ...)
+      run first for their own events
     - General event handler receives UiEvent::Clicked
 ```
 

@@ -327,11 +327,11 @@ every user-facing action of a showcased app gets its own screenshot, on sample
 data rich enough to read.
 
 The design rests on one rule from earlier chapters: no test-only code path.
-Each app declares a *tour* in `examples/common/showcase_<app>.rs`, an ordered
+Each app declares a *tour* in `apps/native-gui-examples/examples/common/showcase_<app>.rs`, an ordered
 list of steps. A step has a stable id (it names the PNG), a title, the
 user-facing trigger (`View › ER Diagram`), a one-line description, an input
 script, and optionally the text the result must contain. The runner in
-`examples/common/showcase.rs` turns each input (menu pick, click, typed text,
+`apps/native-gui-examples/examples/common/showcase.rs` turns each input (menu pick, click, typed text,
 file-chooser choice, grid-cell click) into the `UiEvent` a native backend would
 report, and dispatches it through the app's own handler. The tour drives the
 same code a user does.
