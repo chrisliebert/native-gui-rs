@@ -167,6 +167,22 @@ def audit_image(image_path: Path, im: Optional[Image.Image] = None) -> List[Glit
                     )
                 )
 
+    # Rule 4: Uncropped Full-Desktop Viewport on Widget Screen (B-1388 / gallery-review)
+    normalized_path = rel_path.replace("\\", "/")
+    if "/widgets/" in normalized_path and w == 1280 and h == 800:
+        findings.append(
+            GlitchFinding(
+                path=rel_path,
+                rule="UNCROPPED_VIEWPORT_WIDGET",
+                severity="warning",
+                description=(
+                    "Widget screenshot is a full 1280x800 viewport rather than a "
+                    "tightly bounded crop around the widget/dialog window."
+                ),
+                metrics={"width": w, "height": h},
+            )
+        )
+
     return findings
 
 
@@ -222,7 +238,11 @@ def run_self_test() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--lane", default="linux", help="Platform lane to inspect (default: linux)")
+    parser.add_argument(
+        "--lane",
+        default="all",
+        help="Platform lane to inspect (windows, linux, macos, web, tui, or 'all'; default: all)",
+    )
     parser.add_argument("--self-test", action="store_true", help="Run self-test fixture suite")
     parser.add_argument("--json", action="store_true", help="Output findings as JSON")
     args = parser.parse_args()
@@ -230,23 +250,33 @@ def main() -> int:
     if args.self_test:
         return run_self_test()
 
-    screenshots_dir = ROOT / "docs" / "screenshots" / args.lane
-    if not screenshots_dir.exists():
-        print(f"Error: Screenshots directory not found: {screenshots_dir}", file=sys.stderr)
-        return 1
+    lanes = (
+        ["windows", "linux", "macos", "web", "tui"]
+        if args.lane == "all"
+        else [l.strip() for l in args.lane.split(",") if l.strip()]
+    )
 
     all_findings: List[GlitchFinding] = []
-    files = sorted(screenshots_dir.glob("**/*.png"))
-    for file_path in files:
-        if "showcase" in str(file_path):
+    total_files = 0
+
+    for lane in lanes:
+        screenshots_dir = ROOT / "docs" / "screenshots" / lane
+        if not screenshots_dir.exists():
+            print(f"Warning: Screenshots directory not found for lane: {lane}", file=sys.stderr)
             continue
-        findings = audit_image(file_path)
-        all_findings.extend(findings)
+
+        lane_files = sorted(screenshots_dir.glob("**/*.png"))
+        total_files += len(lane_files)
+        for file_path in lane_files:
+            if "showcase" in str(file_path):
+                continue
+            findings = audit_image(file_path)
+            all_findings.extend(findings)
 
     if args.json:
         print(json.dumps([asdict(f) for f in all_findings], indent=2))
     else:
-        print(f"Visual Glitch Audit: scanned {len(files)} captures under {args.lane}:")
+        print(f"Visual Glitch Audit: scanned {total_files} captures across lane(s): {', '.join(lanes)}")
         if not all_findings:
             print("  OK: 0 visual layout glitches detected across captures.")
         else:
