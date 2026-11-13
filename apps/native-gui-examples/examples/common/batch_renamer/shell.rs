@@ -293,7 +293,12 @@ impl RenamerApp {
 
 impl<B: Backend> App<B> for RenamerApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
-        let window = ui.create(WidgetKind::Window, Some("Batch Renamer - Preview Only"))?;
+        let title = if self.mutation_allowed {
+            "Batch Renamer"
+        } else {
+            "Batch Renamer - Preview Only"
+        };
+        let window = ui.create(WidgetKind::Window, Some(title))?;
         ui.set_size(window, 800, 820)?;
         let root = child(ui, window, WidgetKind::Container, "Batch renamer")?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -327,7 +332,7 @@ impl<B: Backend> App<B> for RenamerApp {
             ui,
             root,
             WidgetKind::Label,
-            "Order: literal replace, prefix, whole filename, number, suffix",
+            "Order: literal replace (stem), prefix, stem, number, suffix, extension",
         )?;
         let actions = child(ui, root, WidgetKind::Container, "Preview actions")?;
         ui.set_container_direction(actions, ContainerDirection::Horizontal)?;
@@ -489,10 +494,17 @@ impl<B: Backend> App<B> for RenamerApp {
                         } else if self.mutation_allowed {
                             ui.set_enabled(ids.apply, true)?;
                             ui.set_accessible_description(ids.apply, "Apply guarded rename batch")?;
-                            ui.set_text(
-                                ids.status,
-                                "Conflict-free preview. Apply will confirm and recheck file identities.",
-                            )?;
+                            if plan.has_warnings() {
+                                ui.set_text(
+                                    ids.status,
+                                    "Conflict-free preview with warnings (extension change). Apply will confirm and recheck file identities.",
+                                )?;
+                            } else {
+                                ui.set_text(
+                                    ids.status,
+                                    "Conflict-free preview. Apply will confirm and recheck file identities.",
+                                )?;
+                            }
                         } else {
                             ui.set_enabled(ids.apply, false)?;
                             ui.set_text(ids.status, "Read-only preview mode; Apply disabled.")?;
