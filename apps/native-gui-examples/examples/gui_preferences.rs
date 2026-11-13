@@ -31,7 +31,7 @@ mod platform_backend;
 
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiResult, IconRole, Ui, UiEvent, WidgetId, WidgetKind,
+    Backend, ContainerDirection, GuiResult, IconRole, ThemeMode, Ui, UiEvent, WidgetId, WidgetKind,
 };
 use preferences_core::{LogLevel, Preferences, Theme};
 use std::path::{Path, PathBuf};
@@ -376,11 +376,34 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     })
 }
 
+/// Maps a settings `Theme` to the concrete `ThemeMode` for the current platform (CAP-004, B-1466).
+fn resolve_theme_mode<B: Backend>(ui: &Ui<B>, theme: Theme) -> ThemeMode {
+    match theme {
+        Theme::Light => ThemeMode::Light,
+        Theme::Dark => ThemeMode::Dark,
+        Theme::System => ui.system_theme_mode().unwrap_or(ThemeMode::Light),
+    }
+}
+
+/// Applies the selected theme to `ui` (CAP-004, B-1466).
+///
+/// If the backend rejects theme application (e.g. unsupported capability),
+/// updates `prefs.message` with "Theme applies on supported platforms"
+/// so the user is informed rather than silently doing nothing.
+fn apply_theme<B: Backend>(ui: &mut Ui<B>, theme: Theme, prefs: &mut Preferences) {
+    let mode = resolve_theme_mode(ui, theme);
+    if let Err(_err) = ui.set_theme_mode(mode) {
+        prefs.message = "Theme applies on supported platforms".to_owned();
+    }
+}
+
 impl<B: Backend> App<B> for PreferencesApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let data_dir = ui.app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
         self.path = Preferences::default_path(&data_dir);
-        if let Err(err) = self.prefs.load_from(&self.path) {
+        let load_err = self.prefs.load_from(&self.path).err();
+        apply_theme(ui, self.prefs.settings().theme, &mut self.prefs);
+        if let Some(err) = load_err {
             self.prefs.message = format!("Preferences file could not be read: {err}");
         }
 
@@ -431,6 +454,7 @@ impl<B: Backend> App<B> for PreferencesApp {
             } if widget_id == ids.theme_list => {
                 if let Some(theme) = Theme::ALL.get(index) {
                     self.prefs.set_theme(*theme);
+                    apply_theme(ui, *theme, &mut self.prefs);
                 }
             }
             UiEvent::SelectionChanged {
@@ -449,11 +473,18 @@ impl<B: Backend> App<B> for PreferencesApp {
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.reset_button => {
                 self.prefs.reset_defaults();
+                apply_theme(ui, self.prefs.settings().theme, &mut self.prefs);
                 sync_controls(ui, ids.controls(), &self.prefs);
             }
             UiEvent::Clicked { widget_id } if widget_id == ids.revert_button => {
                 self.prefs.revert();
+                apply_theme(ui, self.prefs.settings().theme, &mut self.prefs);
                 sync_controls(ui, ids.controls(), &self.prefs);
+            }
+            UiEvent::ThemeChanged { mode, .. } => {
+                if self.prefs.settings().theme == Theme::System {
+                    let _ = ui.set_theme_mode(mode);
+                }
             }
             _ => handled = false,
         }

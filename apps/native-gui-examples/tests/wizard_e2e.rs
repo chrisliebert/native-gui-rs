@@ -24,8 +24,10 @@ struct WizardAppState {
     title_label: WidgetId,
     name_input: WidgetId,
     email_input: WidgetId,
+    details_error: WidgetId,
     plan_list: WidgetId,
     card_input: WidgetId,
+    billing_error: WidgetId,
     agree_checkbox: WidgetId,
     pages: [WidgetId; 5],
     back_btn: WidgetId,
@@ -63,8 +65,10 @@ impl WizardAppState {
 
         let name_input = ctx.driver.ui_mut().create(WidgetKind::TextInput, None)?;
         let email_input = ctx.driver.ui_mut().create(WidgetKind::TextInput, None)?;
+        let details_error = ctx.driver.ui_mut().create(WidgetKind::Label, Some(""))?;
         ctx.driver.ui_mut().attach(details, name_input)?;
         ctx.driver.ui_mut().attach(details, email_input)?;
+        ctx.driver.ui_mut().attach(details, details_error)?;
 
         // Plan page
         let plan_page = ctx.driver.ui_mut().create(WidgetKind::Container, None)?;
@@ -93,7 +97,9 @@ impl WizardAppState {
         ctx.driver.ui_mut().attach(root, billing)?;
 
         let card_input = ctx.driver.ui_mut().create(WidgetKind::TextInput, None)?;
+        let billing_error = ctx.driver.ui_mut().create(WidgetKind::Label, Some(""))?;
         ctx.driver.ui_mut().attach(billing, card_input)?;
+        ctx.driver.ui_mut().attach(billing, billing_error)?;
 
         // Review page
         let review = ctx.driver.ui_mut().create(WidgetKind::Container, None)?;
@@ -153,8 +159,10 @@ impl WizardAppState {
         ctx.driver.ui_mut().show(title_label)?;
         ctx.driver.ui_mut().show(name_input)?;
         ctx.driver.ui_mut().show(email_input)?;
+        ctx.driver.ui_mut().show(details_error)?;
         ctx.driver.ui_mut().show(plan_list)?;
         ctx.driver.ui_mut().show(card_input)?;
+        ctx.driver.ui_mut().show(billing_error)?;
         ctx.driver.ui_mut().show(agree_checkbox)?;
         ctx.driver.ui_mut().show(done_label)?;
         ctx.driver.ui_mut().show(nav)?;
@@ -170,8 +178,10 @@ impl WizardAppState {
             title_label,
             name_input,
             email_input,
+            details_error,
             plan_list,
             card_input,
+            billing_error,
             agree_checkbox,
             pages,
             back_btn,
@@ -202,9 +212,16 @@ impl WizardAppState {
         }
 
         let finished = current_page == Page::Done || self.state.is_cancelled();
+        let action_label = self.state.primary_action_label();
+        ctx.driver.ui_mut().set_text(self.next_btn, action_label)?;
+        let action_enabled = if finished {
+            true
+        } else {
+            self.state.can_advance()
+        };
         ctx.driver
             .ui_mut()
-            .set_enabled(self.next_btn, self.state.can_advance() && !finished)?;
+            .set_enabled(self.next_btn, action_enabled)?;
         ctx.driver
             .ui_mut()
             .set_enabled(self.back_btn, current_page != Page::Details && !finished)?;
@@ -212,8 +229,34 @@ impl WizardAppState {
             .ui_mut()
             .set_enabled(self.cancel_btn, !finished)?;
 
+        let details_err = if current_page == Page::Details
+            && !self.state.can_advance()
+            && self.state.is_edited(Page::Details)
+        {
+            self.state.validation_for(Page::Details).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        ctx.driver
+            .ui_mut()
+            .set_text(self.details_error, &details_err)?;
+
+        let billing_err = if current_page == Page::Billing
+            && !self.state.can_advance()
+            && self.state.is_edited(Page::Billing)
+        {
+            self.state.validation_for(Page::Billing).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        ctx.driver
+            .ui_mut()
+            .set_text(self.billing_error, &billing_err)?;
+
         let note = if !self.state.note().is_empty() {
             self.state.note().to_owned()
+        } else if let Some(reason) = self.state.active_validation_reason() {
+            reason
         } else if finished {
             "Setup complete.".to_owned()
         } else {
@@ -255,7 +298,11 @@ impl WizardAppState {
                 }
                 UiEvent::Clicked { widget_id } => {
                     if *widget_id == self.next_btn {
-                        let _ = self.state.next();
+                        if self.state.page() == Page::Done || self.state.is_cancelled() {
+                            let _ = self.state.close();
+                        } else {
+                            let _ = self.state.next();
+                        }
                     } else if *widget_id == self.back_btn {
                         let _ = self.state.back();
                     } else if *widget_id == self.cancel_btn {
@@ -280,6 +327,7 @@ fn run_wizard_free_plan_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
 
     let next_btn = ctx.driver.expect_one(&Locator::id(app.next_btn))?;
     let back_btn = ctx.driver.expect_one(&Locator::id(app.back_btn))?;
+    let cancel_btn = ctx.driver.expect_one(&Locator::id(app.cancel_btn))?;
     assert!(!next_btn.is_enabled(ctx.driver)?);
     assert!(!back_btn.is_enabled(ctx.driver)?);
 
@@ -288,12 +336,23 @@ fn run_wizard_free_plan_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     name_elem.type_text(ctx.driver, "Alice Smith")?;
     app.sync(ctx)?;
     assert!(!next_btn.is_enabled(ctx.driver)?);
+    let details_err = ctx.driver.expect_one(&Locator::id(app.details_error))?;
+    assert_eq!(
+        details_err.text(ctx.driver)?,
+        "Enter a valid email address"
+    );
+    let status_elem = ctx.driver.expect_one(&Locator::id(app.status_label))?;
+    assert_eq!(
+        status_elem.text(ctx.driver)?,
+        "Enter a valid email address"
+    );
 
-    ctx.step("Enter email and verify Next becomes enabled");
+    ctx.step("Enter email and verify Next becomes enabled and error clears");
     let email_elem = ctx.driver.expect_one(&Locator::id(app.email_input))?;
     email_elem.type_text(ctx.driver, "alice@example.com")?;
     app.sync(ctx)?;
     assert!(next_btn.is_enabled(ctx.driver)?);
+    assert_eq!(details_err.text(ctx.driver)?, "");
 
     ctx.step("Advance to Plan page (Free plan by default)");
     next_btn.click(ctx.driver)?;
@@ -306,15 +365,18 @@ fn run_wizard_free_plan_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     next_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(title.text(ctx.driver)?, "Review");
+    assert_eq!(next_btn.text(ctx.driver)?, "Finish");
     assert!(!next_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Test backward navigation to verify entered details are preserved");
     back_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(title.text(ctx.driver)?, "Choose a plan");
+    assert_eq!(next_btn.text(ctx.driver)?, "Next");
     back_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(title.text(ctx.driver)?, "Your details");
+    assert_eq!(next_btn.text(ctx.driver)?, "Next");
     assert_eq!(app.state.name(), "Alice Smith");
     assert_eq!(app.state.email(), "alice@example.com");
 
@@ -324,20 +386,29 @@ fn run_wizard_free_plan_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     next_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(title.text(ctx.driver)?, "Review");
+    assert_eq!(next_btn.text(ctx.driver)?, "Finish");
 
     ctx.step("Accept terms checkbox to unlock Finish");
     let agree_elem = ctx.driver.expect_one(&Locator::id(app.agree_checkbox))?;
     agree_elem.check(ctx.driver, true)?;
     app.sync(ctx)?;
     assert!(next_btn.is_enabled(ctx.driver)?);
+    assert_eq!(next_btn.text(ctx.driver)?, "Finish");
 
-    ctx.step("Finish wizard and verify Done page");
+    ctx.step("Finish wizard and verify Done page with enabled Close action");
     next_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(title.text(ctx.driver)?, "Done");
     assert!(app.state.is_committed());
-    assert!(!next_btn.is_enabled(ctx.driver)?);
+    assert_eq!(next_btn.text(ctx.driver)?, "Close");
+    assert!(next_btn.is_enabled(ctx.driver)?);
     assert!(!back_btn.is_enabled(ctx.driver)?);
+    assert!(!cancel_btn.is_enabled(ctx.driver)?);
+
+    ctx.step("Close wizard from Done page");
+    next_btn.click(ctx.driver)?;
+    app.sync(ctx)?;
+    assert!(app.state.is_closed());
 
     Ok(())
 }
@@ -381,15 +452,25 @@ fn run_wizard_paid_plan_billing_scenario(ctx: &mut ScenarioContext) -> GuiResult
     next_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(title.text(ctx.driver)?, "Review");
+    assert_eq!(next_btn.text(ctx.driver)?, "Finish");
 
     ctx.step("Accept terms and complete wizard");
     let agree_elem = ctx.driver.expect_one(&Locator::id(app.agree_checkbox))?;
     agree_elem.check(ctx.driver, true)?;
     app.sync(ctx)?;
+    assert!(next_btn.is_enabled(ctx.driver)?);
+    assert_eq!(next_btn.text(ctx.driver)?, "Finish");
     next_btn.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(title.text(ctx.driver)?, "Done");
     assert!(app.state.is_committed());
+    assert_eq!(next_btn.text(ctx.driver)?, "Close");
+    assert!(next_btn.is_enabled(ctx.driver)?);
+
+    ctx.step("Close wizard from Done page");
+    next_btn.click(ctx.driver)?;
+    app.sync(ctx)?;
+    assert!(app.state.is_closed());
 
     Ok(())
 }
@@ -399,6 +480,7 @@ fn run_wizard_cancellation_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> 
     let mut app = WizardAppState::build(ctx)?;
 
     let cancel_btn = ctx.driver.expect_one(&Locator::id(app.cancel_btn))?;
+    let next_btn = ctx.driver.expect_one(&Locator::id(app.next_btn))?;
     assert!(cancel_btn.is_enabled(ctx.driver)?);
 
     ctx.step("Cancel wizard from first page");
@@ -406,6 +488,13 @@ fn run_wizard_cancellation_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> 
     app.sync(ctx)?;
     assert!(app.state.is_cancelled());
     assert!(!cancel_btn.is_enabled(ctx.driver)?);
+    assert_eq!(next_btn.text(ctx.driver)?, "Close");
+    assert!(next_btn.is_enabled(ctx.driver)?);
+
+    ctx.step("Close wizard after cancellation");
+    next_btn.click(ctx.driver)?;
+    app.sync(ctx)?;
+    assert!(app.state.is_closed());
 
     Ok(())
 }

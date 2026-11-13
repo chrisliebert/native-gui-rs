@@ -182,19 +182,44 @@ impl Sheet {
             return Err("Expected CSV columns: item,qty,price,taxable".into());
         }
         let mut items = Vec::new();
-        for record in reader.records() {
-            let r = record.map_err(|e| e.to_string())?;
-            let qty = r[1].parse::<i32>().map_err(|e| e.to_string())?;
-            let price = r[2].parse::<f64>().map_err(|e| e.to_string())?;
-            let taxable = parse_boolean(&r[3]).ok_or("Invalid taxable boolean")?;
-            if r[0].trim().is_empty()
-                || !(0..=MAX_QTY).contains(&qty)
-                || !price.is_finite()
-                || !(0.0..=MAX_PRICE).contains(&price)
-            {
-                return Err("Invalid item, quantity or price".into());
+        for (row_idx, record) in reader.records().enumerate() {
+            let row_num = row_idx + 2;
+            let r = record.map_err(|e| format!("CSV read error at row {row_num}: {e}"))?;
+            if r.len() < 4 {
+                return Err(format!(
+                    "Row {row_num}: expected 4 columns, found {}",
+                    r.len()
+                ));
             }
-            items.push(LineItem::new(&r[0], qty, price, taxable));
+            let item_name = r[0].trim();
+            if item_name.is_empty() {
+                return Err(format!(
+                    "Row {row_num}, column 1 (Item): item name cannot be empty"
+                ));
+            }
+            let qty = match r[1].trim().parse::<i32>() {
+                Ok(qty) if (1..=MAX_QTY).contains(&qty) => qty,
+                _ => {
+                    return Err(format!(
+                        "Row {row_num}, column 2 (Qty): quantity must be a whole number between 1 and 999"
+                    ));
+                }
+            };
+            let price = match parse_price(&r[2]) {
+                Ok(price) => price,
+                Err(reason) => {
+                    return Err(format!("Row {row_num}, column 3 (Price): {reason}"));
+                }
+            };
+            let taxable = match parse_boolean(&r[3]) {
+                Some(taxable) => taxable,
+                None => {
+                    return Err(format!(
+                        "Row {row_num}, column 4 (Taxable): taxable accepts yes/no"
+                    ));
+                }
+            };
+            items.push(LineItem::new(item_name, qty, price, taxable));
         }
         Ok(Self {
             items,
@@ -451,7 +476,7 @@ impl Sheet {
                 },
             },
             COL_PRICE => match parse_price(value) {
-                Some(price) => {
+                Ok(price) => {
                     if (price - line.price).abs() < f64::EPSILON {
                         return EditOutcome::Unchanged { row, col };
                     }
@@ -462,11 +487,7 @@ impl Sheet {
                         value: format!("{price:.2}"),
                     }
                 }
-                None => EditOutcome::Rejected {
-                    row,
-                    col,
-                    reason: "price must be a number between 0 and 100000",
-                },
+                Err(reason) => EditOutcome::Rejected { row, col, reason },
             },
             COL_TAXABLE => match parse_boolean(value) {
                 Some(taxable) => {
@@ -587,17 +608,79 @@ pub fn header_label(col: usize) -> &'static str {
     }
 }
 
-fn parse_price(value: &str) -> Option<f64> {
-    let cleaned: String = value
-        .trim()
-        .chars()
-        .filter(|ch| *ch != '$' && *ch != ',')
-        .collect();
-    let price = cleaned.parse::<f64>().ok()?;
-    if price.is_finite() && (0.0..=MAX_PRICE).contains(&price) {
-        Some((price * 100.0).round() / 100.0)
+/// Price validation error message (B-1467).
+pub const PRICE_ERROR_REASON: &str = "price must look like 89.50 or $1,234.50";
+
+/// Parses and validates a price string (B-1467, harness F-40).
+///
+/// Accepts optional leading currency symbols (`$`, `€`, `£`, `¥`), digits with
+/// optional `,` thousands groups in valid positions only, optional `.` and up to
+/// 2 decimals.
+/// Rejects `1,5`, `$1$2`, `-0`, `89.555`, and values outside 0..=100000.
+pub fn parse_price(value: &str) -> Result<f64, &'static str> {
+    let mut s = value.trim();
+    if s.is_empty() {
+        return Err(PRICE_ERROR_REASON);
+    }
+    if s.contains('-') || s.contains('+') {
+        return Err(PRICE_ERROR_REASON);
+    }
+    if s.starts_with(['$', '€', '£', '¥']) {
+        s = &s[s.chars().next().unwrap().len_utf8()..];
+        s = s.trim_start();
+    }
+    if s.is_empty() || s.contains(['$', '€', '£', '¥']) {
+        return Err(PRICE_ERROR_REASON);
+    }
+
+    let mut dot_parts = s.split('.');
+    let int_part = dot_parts.next().unwrap();
+    let dec_part = dot_parts.next();
+    if dot_parts.next().is_some() {
+        return Err(PRICE_ERROR_REASON);
+    }
+
+    if int_part.is_empty() {
+        return Err(PRICE_ERROR_REASON);
+    }
+
+    if let Some(dec) = dec_part {
+        if dec.is_empty() || dec.len() > 2 || !dec.chars().all(|c| c.is_ascii_digit()) {
+            return Err(PRICE_ERROR_REASON);
+        }
+    }
+
+    let mut cleaned_int = String::with_capacity(int_part.len());
+    if int_part.contains(',') {
+        let groups: Vec<&str> = int_part.split(',').collect();
+        let first = groups[0];
+        if first.is_empty() || first.len() > 3 || !first.chars().all(|c| c.is_ascii_digit()) {
+            return Err(PRICE_ERROR_REASON);
+        }
+        cleaned_int.push_str(first);
+        for group in &groups[1..] {
+            if group.len() != 3 || !group.chars().all(|c| c.is_ascii_digit()) {
+                return Err(PRICE_ERROR_REASON);
+            }
+            cleaned_int.push_str(group);
+        }
     } else {
-        None
+        if !int_part.chars().all(|c| c.is_ascii_digit()) {
+            return Err(PRICE_ERROR_REASON);
+        }
+        cleaned_int.push_str(int_part);
+    }
+
+    let num_str = match dec_part {
+        Some(dec) => format!("{cleaned_int}.{dec}"),
+        None => cleaned_int,
+    };
+
+    let price = num_str.parse::<f64>().map_err(|_| PRICE_ERROR_REASON)?;
+    if price.is_finite() && (0.0..=MAX_PRICE).contains(&price) {
+        Ok((price * 100.0).round() / 100.0)
+    } else {
+        Err(PRICE_ERROR_REASON)
     }
 }
 
@@ -711,6 +794,56 @@ mod tests {
     }
 
     #[test]
+    fn parse_price_accepts_valid_and_rejects_malformed_inputs() {
+        // Valid currency formats (B-1467)
+        assert_eq!(parse_price("$89.50"), Ok(89.50));
+        assert_eq!(parse_price("1,234.50"), Ok(1234.50));
+        assert_eq!(parse_price("$1,234.50"), Ok(1234.50));
+        assert_eq!(parse_price("$ 89.50"), Ok(89.50));
+        assert_eq!(parse_price("€89.50"), Ok(89.50));
+        assert_eq!(parse_price("£89.50"), Ok(89.50));
+        assert_eq!(parse_price("89.5"), Ok(89.50));
+        assert_eq!(parse_price("89"), Ok(89.00));
+        assert_eq!(parse_price("0"), Ok(0.00));
+        assert_eq!(parse_price("0.00"), Ok(0.00));
+        assert_eq!(parse_price("$0"), Ok(0.00));
+        assert_eq!(parse_price("12,345.67"), Ok(12345.67));
+        assert_eq!(parse_price("1,000"), Ok(1000.00));
+        assert_eq!(parse_price("100000"), Ok(100000.00));
+
+        // Malformed and edge cases per B-1467 and harness F-40
+        for bad in [
+            "1,5",        // Comma not in thousands grouping
+            "$1$2",       // Embedded dollar sign
+            "-0",         // Negative zero
+            "-0.00",      // Negative zero with decimals
+            "-5",         // Negative price
+            "+5",         // Explicit plus sign
+            "89.555",     // More than 2 decimal digits
+            "100001",     // Exceeds MAX_PRICE
+            "1,000,000",  // Exceeds MAX_PRICE
+            "1,2345",     // Invalid thousands group length
+            ",123",       // Leading comma
+            "123,",       // Trailing comma
+            "1,,234",     // Consecutive commas
+            "89.",        // Trailing decimal point without digits
+            ".89",        // Missing integer part
+            "1.2.3",      // Multiple dots
+            "",           // Empty
+            "   ",        // Whitespace
+            "$",          // Dollar only
+            "abc",        // Non-numeric
+            "NaN",        // Not a number
+        ] {
+            assert_eq!(
+                parse_price(bad),
+                Err(PRICE_ERROR_REASON),
+                "expected {bad:?} to be rejected with PRICE_ERROR_REASON"
+            );
+        }
+    }
+
+    #[test]
     fn price_accepts_currency_formatting() {
         let mut sheet = Sheet::sample();
         let outcome = sheet.apply_edit(2, COL_PRICE, "$1,234.50");
@@ -720,6 +853,16 @@ mod tests {
             sheet.cell_text(2, COL_TOTAL),
             format!("{:.2}", sheet.items()[1].total())
         );
+        // B-1467: $89.50 is accepted without error
+        let outcome_dollar = sheet.apply_edit(2, COL_PRICE, "$89.50");
+        assert!(outcome_dollar.committed(), "{outcome_dollar:?}");
+        assert_eq!(sheet.items()[1].price, 89.50);
+
+        // B-1467: Bad prices are rejected with readable message, not raw float errors
+        let rejected = sheet.apply_edit(2, COL_PRICE, "1,5");
+        assert!(matches!(rejected, EditOutcome::Rejected { .. }));
+        assert!(rejected.status().contains("price must look like 89.50 or $1,234.50"));
+        assert!(!rejected.status().contains("invalid float literal"));
     }
 
     #[test]
@@ -810,5 +953,24 @@ mod csv_tests {
         assert!(Sheet::from_csv(b"item,qty,price,taxable\na,1,NaN,true\n").is_err());
         assert!(Sheet::from_csv(b"item,qty,price,taxable\na,-1,4,true\n").is_err());
         assert!(Sheet::from_csv(b"wrong,headers\na,b\n").is_err());
+
+        // B-1467: CSV with $89.50 and formatted prices loads successfully
+        let dollar_csv = b"item,qty,price,taxable\nStanding desk,2,$449.00,true\nMonitor arm,4,$89.50,false\n";
+        let dollar_sheet = Sheet::from_csv(dollar_csv).expect("CSV with $ prices should load");
+        assert_eq!(dollar_sheet.items()[0].price, 449.00);
+        assert_eq!(dollar_sheet.items()[1].price, 89.50);
+
+        // B-1467: CSV with malformed price surfaces readable error without raw Rust float errors
+        let bad_price_csv = b"item,qty,price,taxable\nMonitor arm,4,$89.555,false\n";
+        let err = Sheet::from_csv(bad_price_csv).unwrap_err();
+        assert!(err.contains("Row 2, column 3 (Price)"));
+        assert!(err.contains("price must look like 89.50 or $1,234.50"));
+        assert!(!err.contains("invalid float literal"));
+
+        // B-1467: CSV with malformed quantity surfaces readable error without raw Rust int errors
+        let bad_qty_csv = b"item,qty,price,taxable\nMonitor arm,0,$89.50,false\n";
+        let err_qty = Sheet::from_csv(bad_qty_csv).unwrap_err();
+        assert!(err_qty.contains("Row 2, column 2 (Qty)"));
+        assert!(!err_qty.contains("invalid digit"));
     }
 }

@@ -4,7 +4,7 @@
 //! - Job model with typed status pills, elapsed timers, and log buffers.
 //! - Runner queue with bounded concurrency limit.
 //! - ANSI escape code parsing (`parse_ansi`, `ansi_to_text_runs`) and clean stripping (`strip_ansi`).
-//! - Subprocess execution supporting both real processes and deterministic simulated scripts.
+//! - Subprocess execution supporting both real processes and deterministic simulated scripts (seeded demo fixtures).
 //! - Reusable UI layout definition for native and mock backends.
 
 #![allow(dead_code)]
@@ -422,6 +422,7 @@ pub struct Job {
     pub name: String,
     pub command: String,
     pub args: Vec<String>,
+    pub is_simulated: bool,
     simulation_override: Option<bool>,
     pub status: JobStatus,
     pub start_time: Option<Instant>,
@@ -439,6 +440,7 @@ impl Job {
             name: name.to_owned(),
             command: command.to_owned(),
             args: args.iter().map(|s| s.to_string()).collect(),
+            is_simulated: false,
             simulation_override: None,
             status: JobStatus::Pending,
             start_time: None,
@@ -447,6 +449,14 @@ impl Job {
             log_buffer: Vec::new(),
             max_log_lines: 1000,
         }
+    }
+
+    /// Creates a seeded simulated demo job with canned execution output.
+    pub fn new_simulated(id: JobId, name: &str, command: &str, args: &[&str]) -> Self {
+        let mut job = Self::new(id, name, command, args);
+        job.is_simulated = true;
+        job.simulation_override = Some(true);
+        job
     }
 
     /// Current elapsed execution duration. Freezes once the job reaches a terminal state.
@@ -470,10 +480,12 @@ impl Job {
         } else {
             format!("{} {}", self.command, self.args.join(" "))
         };
+        let tag = if self.is_simulated { " [simulated]" } else { "" };
+        let name_col = format!("{}{}", self.name, tag);
         format!(
-            "#{:<2} {:<13} {:<10} {:>5}  {}",
+            "#{:<2} {:<26} {:<10} {:>5}  {}",
             self.id.0,
-            self.name,
+            name_col,
             self.status.pill(),
             self.formatted_elapsed(),
             cmd_display
@@ -496,11 +508,17 @@ impl Job {
         if self.log_buffer.is_empty() {
             return String::new();
         }
-        self.log_buffer
+        let body = self
+            .log_buffer
             .iter()
             .map(|e| e.formatted())
             .collect::<Vec<_>>()
-            .join("\n")
+            .join("\n");
+        if self.is_simulated {
+            format!("[simulated] demo execution (canned fixtures; not a real command run)\n{body}")
+        } else {
+            body
+        }
     }
 
     /// Resets the job to `Pending` state, clearing logs and timers.
@@ -869,6 +887,7 @@ impl JobRunner {
             .ok_or("No job identifiers remain")?;
         let mut job = Job::new(JobId(next_id), &name, &command, &[]);
         job.args = args;
+        job.is_simulated = false;
         job.simulation_override = Some(false);
         self.jobs.push(job);
         self.selected_index = self.jobs.len() - 1;
@@ -898,6 +917,7 @@ impl JobRunner {
         job.name = name;
         job.command = command;
         job.args = args;
+        job.is_simulated = false;
         job.simulation_override = Some(false);
         Ok(())
     }
@@ -963,7 +983,7 @@ impl JobRunner {
             job.start_time = Some(Instant::now());
             let use_simulated = job
                 .simulation_override
-                .unwrap_or(self.use_simulated || self.simulated_scripts.contains_key(&id));
+                .unwrap_or(job.is_simulated || self.use_simulated || self.simulated_scripts.contains_key(&id));
 
             let cancel_flag = Arc::new(AtomicBool::new(false));
             let token_opt = proxy.as_ref().map(|p| (p.clone(), p.start_task()));
@@ -1141,20 +1161,20 @@ impl JobRunner {
     }
 }
 
-/// Default set of demo jobs for the dashboard.
+/// Default set of demo jobs for the dashboard (seeded simulated fixtures).
 pub fn default_demo_jobs() -> Vec<Job> {
     vec![
-        Job::new(JobId(1), "cargo-check", "cargo", &["check", "--lib"]),
-        Job::new(
+        Job::new_simulated(JobId(1), "cargo-check", "cargo", &["check", "--lib"]),
+        Job::new_simulated(
             JobId(2),
             "cargo-test",
             "cargo",
             &["test", "--lib", "--", "widget"],
         ),
-        Job::new(JobId(3), "clippy-lint", "cargo", &["clippy", "--lib"]),
-        Job::new(JobId(4), "code-format", "cargo", &["fmt", "--", "--check"]),
-        Job::new(JobId(5), "doc-build", "cargo", &["doc", "--no-deps"]),
-        Job::new(
+        Job::new_simulated(JobId(3), "clippy-lint", "cargo", &["clippy", "--lib"]),
+        Job::new_simulated(JobId(4), "code-format", "cargo", &["fmt", "--", "--check"]),
+        Job::new_simulated(JobId(5), "doc-build", "cargo", &["doc", "--no-deps"]),
+        Job::new_simulated(
             JobId(6),
             "backlog-check",
             "python3",
@@ -1318,8 +1338,8 @@ pub struct JobRunnerMenuIds {
     pub mi_about: MenuItemId,
 }
 
-/// Minimum status-bar width that fits every job summary line (B-1403).
-const STATUS_MIN_WIDTH: i32 = 420;
+/// Minimum status-bar width that fits every job summary line (B-1403, B-1454).
+const STATUS_MIN_WIDTH: i32 = 620;
 
 /// Widget IDs for the job runner view.
 #[derive(Debug, Clone, Copy)]
@@ -1535,7 +1555,12 @@ pub fn build_job_runner_ui<B: native_gui::Backend>(
     ui.set_flex_grow(log_text_area, 1.0)?;
 
     // Bottom Status Bar
-    let status_label = ui.create(WidgetKind::Label, Some("Ready."))?;
+    let initial_status = if runner.jobs.iter().any(|j| j.is_simulated) {
+        "Ready. Seeded jobs are simulated; add a job to run a real command."
+    } else {
+        "Ready."
+    };
+    let status_label = ui.create(WidgetKind::Label, Some(initial_status))?;
     ui.attach(root, status_label)?;
     // Wide enough for the longest summary ("Running N active jobs (N
     // pending)..." / "Completed: N succeeded, N failed."): a lane that sizes
@@ -1648,13 +1673,20 @@ pub fn refresh_job_runner_ui<B: native_gui::Backend>(
     );
 
     if let Some(job) = runner.selected_job() {
-        let header = format!("Log: #{} {} {}", job.id.0, job.name, job.status.pill());
+        let sim_badge = if job.is_simulated { " [simulated]" } else { "" };
+        let header = format!("Log: #{}{sim_badge} {} {}", job.id.0, job.name, job.status.pill());
         ui.set_text(ids.log_header_label, &header)?;
+        let mode_desc = if job.is_simulated {
+            " | Mode: Demo (simulated)"
+        } else {
+            " | Mode: Real process"
+        };
         let status_desc = format!(
-            "Status: {} | Elapsed: {} | Exit: {}",
+            "Status: {} | Elapsed: {} | Exit: {}{}",
             job.status.pill(),
             job.formatted_elapsed(),
-            job.exit_code.map_or("-".to_string(), |c| c.to_string())
+            job.exit_code.map_or("-".to_string(), |c| c.to_string()),
+            mode_desc
         );
         ui.set_text(ids.selected_status_label, &status_desc)?;
         ui.set_text(ids.log_text_area, &job.full_log_text())?;
@@ -1671,11 +1703,21 @@ pub fn refresh_job_runner_ui<B: native_gui::Backend>(
             runner.pending_count()
         )
     } else if runner.succeeded_count() + runner.failed_count() > 0 {
-        format!(
-            "Completed: {} succeeded, {} failed.",
-            runner.succeeded_count(),
-            runner.failed_count()
-        )
+        if runner.jobs.iter().any(|j| j.is_simulated) {
+            format!(
+                "Completed: {} succeeded, {} failed. Seeded jobs are simulated; add a job to run a real command.",
+                runner.succeeded_count(),
+                runner.failed_count()
+            )
+        } else {
+            format!(
+                "Completed: {} succeeded, {} failed.",
+                runner.succeeded_count(),
+                runner.failed_count()
+            )
+        }
+    } else if runner.jobs.iter().any(|j| j.is_simulated) {
+        "Ready. Seeded jobs are simulated; add a job to run a real command.".to_string()
     } else {
         "Ready.".to_string()
     };

@@ -65,6 +65,12 @@ fn main() {
         harness.check(!state.can_advance(), "cannot advance without details");
         harness.check(state.note().is_empty(), "starts without a note");
         harness.check(
+            state.primary_action_label() == "Next",
+            "starts with Next action label",
+        );
+        harness.check(!state.can_close(), "fresh wizard cannot be closed");
+        harness.check(!state.is_closed(), "fresh wizard is not closed");
+        harness.check(
             Page::Details.title() == "Your details" && Page::Done.title() == "Done",
             "every page exposes its title",
         );
@@ -102,6 +108,32 @@ fn main() {
             "blocked navigation keeps the entered answers",
         );
 
+        // Tightened email validation and inline reason
+        for bad_email in [
+            "a@@b.c",
+            "a b@c.d",
+            "jane@example..com",
+            "ada@.com",
+            "ada@example",
+            "ada@example.",
+        ] {
+            state.set_email(bad_email);
+            harness.check(
+                state.validation_for(Page::Details).as_deref()
+                    == Some("Enter a valid email address"),
+                &format!("invalid email '{bad_email}' reports validation reason"),
+            );
+            harness.check(
+                state.active_validation_reason().as_deref()
+                    == Some("Enter a valid email address"),
+                &format!("active validation reason for '{bad_email}' is shown"),
+            );
+            harness.check(
+                !state.can_advance(),
+                &format!("Next disabled for '{bad_email}'"),
+            );
+        }
+
         state.set_email("ada@example.com");
         harness.check(
             state.email() == "ada@example.com",
@@ -112,6 +144,10 @@ fn main() {
             "typing clears the stale validation note",
         );
         harness.check(state.can_advance(), "valid details unlock Next");
+        harness.check(
+            state.active_validation_reason().is_none(),
+            "valid details clear active validation reason",
+        );
     }
 
     // 3. The free route: details -> plan -> review, skipping billing.
@@ -241,6 +277,10 @@ fn main() {
         harness.check(!state.is_committed(), "a refused finish does not commit");
         state.set_agreed(true);
         harness.check(state.agreed(), "the agreement is recorded");
+        harness.check(
+            state.primary_action_label() == "Finish",
+            "review page labels action Finish",
+        );
         let step = state.next();
         harness.check(step == Step::Committed, "accepting the terms commits");
         harness.check(state.is_committed(), "commit state is recorded");
@@ -254,7 +294,7 @@ fn main() {
         );
     }
 
-    // 8. The done page refuses further navigation.
+    // 8. The done page refuses further navigation and provides an enabled Close action.
     {
         let mut state = valid_details();
         state.next();
@@ -276,6 +316,16 @@ fn main() {
             "done refuses Back",
         );
         harness.check(!state.can_advance(), "the done page is terminal");
+        harness.check(
+            state.primary_action_label() == "Close",
+            "done page labels action Close",
+        );
+        harness.check(state.can_close(), "done page allows closing");
+        harness.check(!state.is_closed(), "done page is not closed initially");
+        let close_step = state.close();
+        harness.check(close_step == Step::Closed, "close() returns Step::Closed");
+        harness.check(state.is_closed(), "wizard is marked closed");
+        harness.check(state.note() == "Wizard closed", "close note is recorded");
     }
 
     // 9. Cancel is available from any page and records the outcome.
@@ -293,6 +343,17 @@ fn main() {
             state.page() == Page::Billing,
             "cancel does not move the page",
         );
+        harness.check(
+            state.primary_action_label() == "Close",
+            "cancelled wizard labels action Close",
+        );
+        harness.check(state.can_close(), "cancelled wizard allows closing");
+        let close_step = state.close();
+        harness.check(
+            close_step == Step::Closed,
+            "closing cancelled wizard returns Step::Closed",
+        );
+        harness.check(state.is_closed(), "cancelled wizard is marked closed");
     }
 
     // 10. The summary masks the card and reports free billing honestly.

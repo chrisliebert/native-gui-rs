@@ -99,6 +99,8 @@ pub enum Step {
     Committed,
     /// The user cancelled the wizard.
     Cancelled,
+    /// The wizard completed or was dismissed and is now closed.
+    Closed,
 }
 
 /// The wizard's whole state: current page, answers, and the last note.
@@ -112,6 +114,9 @@ pub struct WizardState {
     agreed: bool,
     committed: bool,
     cancelled: bool,
+    closed: bool,
+    details_edited: bool,
+    billing_edited: bool,
     note: String,
 }
 
@@ -133,6 +138,9 @@ impl WizardState {
             agreed: false,
             committed: false,
             cancelled: false,
+            closed: false,
+            details_edited: false,
+            billing_edited: false,
             note: String::new(),
         }
     }
@@ -178,6 +186,46 @@ impl WizardState {
         self.cancelled
     }
 
+    /// Whether the wizard was closed.
+    pub fn is_closed(&self) -> bool {
+        self.closed
+    }
+
+    /// Whether the wizard is in a terminal state that can be closed.
+    pub fn can_close(&self) -> bool {
+        self.page == Page::Done || self.cancelled
+    }
+
+    /// Primary navigation action label for the current page ("Next", "Finish", or "Close").
+    pub fn primary_action_label(&self) -> &'static str {
+        match self.page {
+            Page::Review => "Finish",
+            Page::Done => "Close",
+            _ if self.cancelled => "Close",
+            _ => "Next",
+        }
+    }
+
+    /// Whether input on the given page has been edited.
+    pub fn is_edited(&self, page: Page) -> bool {
+        match page {
+            Page::Details => self.details_edited || !self.name.is_empty() || !self.email.is_empty(),
+            Page::Plan => true,
+            Page::Billing => self.billing_edited || !self.card.is_empty(),
+            Page::Review => self.agreed,
+            Page::Done => true,
+        }
+    }
+
+    /// Active validation reason if the current page has been edited and cannot advance.
+    pub fn active_validation_reason(&self) -> Option<String> {
+        if !self.can_advance() && self.is_edited(self.page) {
+            self.validation_for(self.page)
+        } else {
+            None
+        }
+    }
+
     /// The last validation or navigation message (empty when there is none).
     pub fn note(&self) -> &str {
         &self.note
@@ -186,12 +234,14 @@ impl WizardState {
     /// Enters the name; clears a stale note.
     pub fn set_name(&mut self, value: impl Into<String>) {
         self.name = value.into();
+        self.details_edited = true;
         self.note.clear();
     }
 
     /// Enters the email; clears a stale note.
     pub fn set_email(&mut self, value: impl Into<String>) {
         self.email = value.into();
+        self.details_edited = true;
         self.note.clear();
     }
 
@@ -204,6 +254,7 @@ impl WizardState {
     /// Enters the card number; clears a stale note.
     pub fn set_card(&mut self, value: impl Into<String>) {
         self.card = value.into();
+        self.billing_edited = true;
         self.note.clear();
     }
 
@@ -220,8 +271,18 @@ impl WizardState {
                 if self.name.trim().len() < 2 {
                     return Some("Enter your name (at least 2 characters)".to_owned());
                 }
-                let (local, domain) = self.email.split_once('@').unwrap_or(("", ""));
-                if local.trim().is_empty() || !domain.contains('.') || domain.starts_with('.') {
+                let parts: Vec<&str> = self.email.split('@').collect();
+                if parts.len() != 2 {
+                    return Some("Enter a valid email address".to_owned());
+                }
+                let (local, domain) = (parts[0], parts[1]);
+                if local.trim().is_empty()
+                    || self.email.contains(' ')
+                    || !domain.contains('.')
+                    || domain.starts_with('.')
+                    || domain.ends_with('.')
+                    || domain.contains("..")
+                {
                     return Some("Enter a valid email address".to_owned());
                 }
                 None
@@ -308,6 +369,13 @@ impl WizardState {
         self.cancelled = true;
         self.note = "Setup cancelled".to_owned();
         Step::Cancelled
+    }
+
+    /// Closes the wizard after completion or cancellation.
+    pub fn close(&mut self) -> Step {
+        self.closed = true;
+        self.note = "Wizard closed".to_owned();
+        Step::Closed
     }
 
     /// The review page's summary rows.
@@ -700,5 +768,84 @@ mod tests {
             "the summary reflects the entered values"
         );
         assert_eq!(empty.summary()[1].1, "");
+    }
+
+    #[test]
+    fn invalid_email_tightened_validation() {
+        let mut state = valid_details();
+        for bad_email in [
+            "a@@b.c",
+            "a b@c.d",
+            "jane@example..com",
+            "ada@.com",
+            "ada@example",
+            "ada@example.",
+            "@example.com",
+            "plainaddress",
+        ] {
+            state.set_email(bad_email);
+            assert_eq!(
+                state.validation_for(Page::Details).as_deref(),
+                Some("Enter a valid email address"),
+                "email '{bad_email}' should be rejected"
+            );
+            assert!(!state.can_advance());
+            assert_eq!(
+                state.active_validation_reason().as_deref(),
+                Some("Enter a valid email address")
+            );
+        }
+
+        state.set_email("ada@example.com");
+        assert_eq!(state.validation_for(Page::Details), None);
+        assert!(state.can_advance());
+        assert_eq!(state.active_validation_reason(), None);
+    }
+
+    #[test]
+    fn action_labels_and_close_lifecycle() {
+        let mut state = valid_details();
+        assert_eq!(state.primary_action_label(), "Next");
+        assert!(!state.can_close());
+        assert!(!state.is_closed());
+
+        state.next(); // to Plan
+        assert_eq!(state.page(), Page::Plan);
+        assert_eq!(state.primary_action_label(), "Next");
+
+        state.next(); // to Review (Free plan)
+        assert_eq!(state.page(), Page::Review);
+        assert_eq!(state.primary_action_label(), "Finish");
+        assert!(!state.can_advance());
+        assert_eq!(
+            state.active_validation_reason().as_deref(),
+            None // not agreed yet, but checkbox has not been toggled
+        );
+
+        state.set_agreed(true);
+        assert!(state.can_advance());
+        assert_eq!(state.primary_action_label(), "Finish");
+
+        state.next(); // commits to Done
+        assert_eq!(state.page(), Page::Done);
+        assert_eq!(state.primary_action_label(), "Close");
+        assert!(state.can_close());
+        assert!(!state.is_closed());
+
+        let step = state.close();
+        assert_eq!(step, Step::Closed);
+        assert!(state.is_closed());
+        assert_eq!(state.note(), "Wizard closed");
+    }
+
+    #[test]
+    fn cancellation_enables_close() {
+        let mut state = valid_details();
+        state.cancel();
+        assert!(state.is_cancelled());
+        assert_eq!(state.primary_action_label(), "Close");
+        assert!(state.can_close());
+        assert_eq!(state.close(), Step::Closed);
+        assert!(state.is_closed());
     }
 }
