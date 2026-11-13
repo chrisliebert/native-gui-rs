@@ -118,10 +118,11 @@ pub struct ExampleBrowser {
     pub selected: Option<usize>,
     pub ids: Ids,
     proxy: Option<UiProxy>,
-    running: HashMap<TaskId, String>,
+    pub running: HashMap<TaskId, String>,
     /// Record launches/opens in `launched` instead of spawning processes.
     pub dry_run: bool,
     pub launched: Vec<String>,
+    pub native_backend_override: Option<bool>,
 }
 
 impl ExampleBrowser {
@@ -138,6 +139,7 @@ impl ExampleBrowser {
             running: HashMap::new(),
             dry_run: false,
             launched: Vec::new(),
+            native_backend_override: None,
         }
     }
 
@@ -268,11 +270,50 @@ impl ExampleBrowser {
 
         let plan = self.plan_for(self.selected.unwrap_or_default());
         let _ = ui.set_text(ids.command, &plan.command_line());
-        let can_launch = app::has_native_backend();
-        let _ = ui.set_enabled(ids.launch, can_launch);
+        self.refresh_launch_button(ui);
         let _ = ui.set_enabled(ids.copy, true);
         let _ = ui.set_enabled(ids.source, true);
         let _ = ui.set_enabled(ids.docs, entry.widget_doc.is_some());
+    }
+
+    pub fn has_launchable_backend(&self) -> bool {
+        self.native_backend_override
+            .unwrap_or_else(app::has_native_backend)
+    }
+
+    pub fn is_selected_running(&self) -> bool {
+        let Some(index) = self.selected else {
+            return false;
+        };
+        let title = &self.catalog.entries[index].title;
+        self.running.values().any(|t| t == title)
+    }
+
+    pub fn can_launch(&self) -> bool {
+        self.has_launchable_backend() && self.selected.is_some() && !self.is_selected_running()
+    }
+
+    pub fn refresh_launch_button<B: Backend>(&self, ui: &mut Ui<B>) {
+        let can_launch = self.can_launch();
+        let _ = ui.set_enabled(self.ids.launch, can_launch);
+        if let Some(index) = self.selected {
+            let entry = &self.catalog.entries[index];
+            if self.running.values().any(|t| t == &entry.title) {
+                let _ = ui.set_tooltip(
+                    self.ids.launch,
+                    &format!("{} is already running", entry.title),
+                );
+            } else if !self.has_launchable_backend() {
+                let _ = ui.set_tooltip(
+                    self.ids.launch,
+                    "Headless build — rebuild with a backend feature to launch examples",
+                );
+            } else {
+                let _ = ui.set_tooltip(self.ids.launch, "Build and run this example with cargo");
+            }
+        } else {
+            let _ = ui.set_tooltip(self.ids.launch, "Build and run this example with cargo");
+        }
     }
 
     fn plan_for(&self, index: usize) -> LaunchPlan {
@@ -294,6 +335,20 @@ impl ExampleBrowser {
     }
 
     fn launch<B: Backend>(&mut self, ui: &mut Ui<B>) {
+        if !self.can_launch() {
+            if !self.has_launchable_backend() {
+                self.set_status(
+                    ui,
+                    "Headless build — rebuild with a backend feature to launch examples.",
+                );
+            } else if self.is_selected_running() {
+                if let Some(index) = self.selected {
+                    let title = &self.catalog.entries[index].title;
+                    self.set_status(ui, &format!("{title} is already running."));
+                }
+            }
+            return;
+        }
         let Some(index) = self.selected else {
             return;
         };
@@ -313,6 +368,7 @@ impl ExampleBrowser {
             Ok(mut child) => {
                 let token = proxy.start_task();
                 self.running.insert(token.id(), title.clone());
+                self.refresh_launch_button(ui);
                 let stderr = child.stderr.take();
                 std::thread::spawn(move || {
                     // Echo the child's diagnostics (first-run builds, panics)
@@ -653,8 +709,15 @@ impl<B: Backend> App<B> for ExampleBrowser {
         for (chip, label) in ids.chips.iter().zip(chip_labels) {
             let _ = ui.set_tooltip(*chip, &format!("Show {label} examples"));
         }
-        let _ = ui.set_tooltip(ids.search, "Filter by name, description, or widget kind");
+        let _ = ui.set_tooltip(
+            ids.search,
+            "Filter by name, description, or widget kind (Enter selects the first match)",
+        );
         let _ = ui.set_accessible_name(ids.search, "Search examples");
+        let _ = ui.set_tooltip(
+            ids.list,
+            "Select an example to view details; double-click or Enter to launch",
+        );
         let _ = ui.set_tooltip(ids.launch, "Build and run this example with cargo");
         let _ = ui.set_accessible_name(ids.mark, "Native GUI logo");
 
@@ -682,7 +745,11 @@ impl<B: Backend> App<B> for ExampleBrowser {
                 self.refresh_list(ui);
             }
             UiEvent::TextSubmitted { widget_id, .. } if widget_id == ids.search => {
-                self.launch(ui);
+                if !self.visible.is_empty() {
+                    let _ = ui.set_selected_index(self.ids.list, 0);
+                    self.select_row(ui, Some(0));
+                    let _ = ui.focus(self.ids.list);
+                }
             }
             UiEvent::SelectionChanged {
                 widget_id,
@@ -699,7 +766,19 @@ impl<B: Backend> App<B> for ExampleBrowser {
                         self.select_row(ui, Some(row));
                     }
                 }
-                self.launch(ui);
+                if self.can_launch() {
+                    self.launch(ui);
+                } else if !self.has_launchable_backend() {
+                    self.set_status(
+                        ui,
+                        "Headless build — rebuild with a backend feature to launch examples.",
+                    );
+                } else if self.is_selected_running() {
+                    if let Some(index) = self.selected {
+                        let title = &self.catalog.entries[index].title;
+                        self.set_status(ui, &format!("{title} is already running."));
+                    }
+                }
             }
             UiEvent::Clicked { widget_id } => {
                 if let Some(chip) = ids.chips.iter().position(|chip| *chip == widget_id) {
@@ -731,11 +810,13 @@ impl<B: Backend> App<B> for ExampleBrowser {
             UiEvent::Task(TaskEvent::Finished { task }) => {
                 if let Some(title) = self.running.remove(&task) {
                     self.set_status(ui, &format!("{title} closed."));
+                    self.refresh_launch_button(ui);
                 }
             }
             UiEvent::Task(TaskEvent::Failed { task, message }) => {
                 if let Some(title) = self.running.remove(&task) {
                     self.set_status(ui, &format!("{title} {message}"));
+                    self.refresh_launch_button(ui);
                 }
             }
             _ => {}

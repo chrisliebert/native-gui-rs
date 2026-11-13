@@ -99,14 +99,80 @@ fn names(items: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn rules_are_literal_ordered_whole_basename_and_numbered() {
+fn rules_operate_on_stem_and_preserve_extension() {
     let rules = Rules {
+        prefix: "2026_field_".into(),
+        suffix: "_v2".into(),
+        replacement: None,
+        numbering: Some(Numbering { start: 1, width: 3 }),
+    };
+    // DSC_1040.JPG + prefix/number/suffix -> 2026_field_DSC_1040002_v2.JPG (index 1 is second item)
+    assert_eq!(
+        rules.destination("DSC_1040.JPG", 1).unwrap(),
+        "2026_field_DSC_1040002_v2.JPG"
+    );
+
+    // .bashrc (dotfile: no extension)
+    let dotfile_rules = Rules {
+        prefix: "backup_".into(),
+        suffix: "_old".into(),
+        replacement: None,
+        numbering: Some(Numbering { start: 1, width: 2 }),
+    };
+    assert_eq!(
+        dotfile_rules.destination(".bashrc", 0).unwrap(),
+        "backup_.bashrc01_old"
+    );
+
+    // noext (no dot: no extension)
+    let noext_rules = Rules {
+        prefix: "bin_".into(),
+        suffix: "_v1".into(),
+        replacement: None,
+        numbering: None,
+    };
+    assert_eq!(
+        noext_rules.destination("noext", 0).unwrap(),
+        "bin_noext_v1"
+    );
+
+    // archive.tar.gz (compound double extension preserved)
+    let tar_rules = Rules {
+        prefix: "backup_".into(),
+        suffix: "_2026".into(),
+        replacement: None,
+        numbering: Some(Numbering { start: 5, width: 3 }),
+    };
+    assert_eq!(
+        tar_rules.destination("archive.tar.gz", 0).unwrap(),
+        "backup_archive005_2026.tar.gz"
+    );
+
+    // Replacement matches text in extension: replacement touches stem only, preserving extension
+    let ext_match_rules = Rules {
         prefix: "pre-".into(),
         suffix: "-end".into(),
         replacement: Some((".txt".into(), ".dat".into())),
         numbering: Some(Numbering { start: 8, width: 3 }),
     };
-    assert_eq!(rules.destination("a.txt", 1).unwrap(), "pre-a.dat009-end");
+    assert_eq!(
+        ext_match_rules.destination("a.txt", 1).unwrap(),
+        "pre-a009-end.txt"
+    );
+
+    // Replacement matches text in stem: DSC_4821_RAW.cr2 -> 2026_field_DSC_4821001.cr2
+    let sample_rules = Rules {
+        prefix: "2026_field_".into(),
+        suffix: "".into(),
+        replacement: Some(("_RAW".into(), "".into())),
+        numbering: Some(Numbering { start: 1, width: 3 }),
+    };
+    assert_eq!(
+        sample_rules.destination("DSC_4821_RAW.cr2", 0).unwrap(),
+        "2026_field_DSC_4821001.cr2"
+    );
+
+    // Dot replacement in stem only (preserves extension)
     assert_eq!(
         Rules {
             replacement: Some((".".into(), "_".into())),
@@ -114,8 +180,10 @@ fn rules_are_literal_ordered_whole_basename_and_numbered() {
         }
         .destination("a.b.txt", 0)
         .unwrap(),
-        "a_b_txt"
+        "a_b.txt"
     );
+
+    // Validation: nonempty search text required
     assert!(Rules {
         replacement: Some(("".into(), "x".into())),
         ..Rules::default()
@@ -124,6 +192,8 @@ fn rules_are_literal_ordered_whole_basename_and_numbered() {
     .unwrap_err()
     .to_string()
     .contains("nonempty"));
+
+    // Validation: numbering overflow check
     assert!(Rules {
         numbering: Some(Numbering {
             start: u64::MAX,
@@ -135,6 +205,8 @@ fn rules_are_literal_ordered_whole_basename_and_numbered() {
     .unwrap_err()
     .to_string()
     .contains("overflow"));
+
+    // Validation: number width check
     assert!(Rules {
         numbering: Some(Numbering {
             start: 0,
@@ -146,6 +218,28 @@ fn rules_are_literal_ordered_whole_basename_and_numbered() {
     .unwrap_err()
     .to_string()
     .contains("width"));
+}
+
+#[test]
+fn preview_warns_when_destination_changes_or_drops_extension() {
+    let mut fixture = Fixture::new();
+    fixture.file("a.txt", b"alpha");
+    fixture.file("b.jpg", b"beta");
+    let snapshot = scan(&fixture.root).unwrap();
+
+    // Destination drops extension
+    let targets_drop = vec![("a.txt".into(), "a_noext".into())];
+    let plan_drop = preview_targets(snapshot.clone(), &targets_drop).unwrap();
+    assert!(!plan_drop.has_conflicts());
+    assert!(plan_drop.has_warnings());
+    assert!(plan_drop.operations[0].warnings[0].contains("drops file extension"));
+
+    // Destination changes extension
+    let targets_change = vec![("b.jpg".into(), "b.png".into())];
+    let plan_change = preview_targets(snapshot, &targets_change).unwrap();
+    assert!(!plan_change.has_conflicts());
+    assert!(plan_change.has_warnings());
+    assert!(plan_change.operations[0].warnings[0].contains("changes file extension"));
 }
 
 #[test]
