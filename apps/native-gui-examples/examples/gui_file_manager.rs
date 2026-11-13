@@ -2248,12 +2248,35 @@ fn main() {
                         let _ = hide_dialog(&mut ui, &dialog);
                     }
                     Pending::Rename(path) => {
-                        tab.model.last_action = match tab.model.rename_path(&path, &dialog_input) {
-                            Ok(()) => format!("Renamed to {dialog_input}"),
-                            Err(err) => format!("Rename failed: {err}"),
-                        };
-                        entries_dirty = true;
-                        let _ = hide_dialog(&mut ui, &dialog);
+                        match tab.model.rename_path(&path, &dialog_input) {
+                            Ok(()) => {
+                                tab.model.last_action = format!("Renamed to {dialog_input}");
+                                entries_dirty = true;
+                                let _ = hide_dialog(&mut ui, &dialog);
+                            }
+                            Err(file_manager_core::FsError::AlreadyExists) => {
+                                // Keep dialog open on collision (B-1451)
+                                pending_dialog = Pending::Rename(path);
+                                let msg = format!("An entry named \"{dialog_input}\" already exists.");
+                                let selection = basename_selection(&dialog_input);
+                                let _ = show_dialog_with_selection(
+                                    &mut ui,
+                                    &dialog,
+                                    "Rename",
+                                    &msg,
+                                    &dialog_input,
+                                    selection,
+                                );
+                                tab.model.last_action = format!(
+                                    "Rename failed: an entry named \"{dialog_input}\" already exists"
+                                );
+                            }
+                            Err(err) => {
+                                tab.model.last_action = format!("Rename failed: {err}");
+                                entries_dirty = true;
+                                let _ = hide_dialog(&mut ui, &dialog);
+                            }
+                        }
                     }
                     Pending::ConfirmDelete(paths) => match tab.model.delete_paths(&paths) {
                         Ok(_) => {
