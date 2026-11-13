@@ -128,6 +128,7 @@ pub const SUPPORTED_EXAMPLES: &[&str] = &[
     "gui_widget_link_label",
     "gui_widget_list_view",
     "gui_widget_metal_canvas",
+    "gui_widget_multi_select",
     "gui_widget_progress_bar",
     "gui_widget_radio_button",
     "gui_widget_separator",

@@ -16,7 +16,8 @@ mod platform_backend;
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
 use native_gui::{
-    CalendarDate, CalendarFirstDayOfWeek, ContainerDirection, GuiError, Ui, WidgetKind,
+    CalendarDate, CalendarFirstDayOfWeek, ContainerDirection, GuiError, LoopFlow, Ui, UiEvent,
+    WidgetKind,
 };
 
 #[cfg(any(
@@ -51,25 +52,30 @@ fn main() {
     let window = ui
         .create(WidgetKind::Window, Some("Calendar widget example"))
         .expect("window should be created");
-    let calendar = ui
-        .create_with(WidgetKind::Calendar, |spec| {
-            spec.calendar_selected_dates = vec![CalendarDate::new(2026, 10, 3)];
-        })
-        .expect("calendar should be created");
     let container = ui
         .create(WidgetKind::Container, None)
         .expect("container should be created");
     ui.set_container_direction(container, ContainerDirection::Vertical)
         .expect("container should be vertical");
+    ui.set_container_gap(container, 12).expect("container gap");
+    ui.set_container_padding(container, 16)
+        .expect("container padding");
+
+    let calendar = ui
+        .create_with(WidgetKind::Calendar, |spec| {
+            spec.calendar_selected_dates = vec![CalendarDate::new(2026, 10, 3)];
+        })
+        .expect("calendar should be created");
+
+    let status_label = ui
+        .create(WidgetKind::Label, Some("Selected date: 2026-10-03"))
+        .expect("status label should be created");
 
     ui.attach(window, container).expect("attach container");
     ui.attach(container, calendar).expect("attach calendar");
-    ui.set_flex_grow(container, 1.0)
-        .expect("container should grow");
-    ui.set_min_size(calendar, 320, 260)
-        .expect("calendar minimum size");
-    ui.set_flex_grow(calendar, 1.0)
-        .expect("calendar should grow");
+    ui.attach(container, status_label)
+        .expect("attach status label");
+
     ui.set_calendar_selected_dates(calendar, &[CalendarDate::new(2026, 10, 3)])
         .expect("set selected date");
     report_optional_calendar_setting(
@@ -84,12 +90,38 @@ fn main() {
         "first day of week",
         ui.set_calendar_first_day_of_week(calendar, CalendarFirstDayOfWeek::Monday),
     );
-    ui.set_container_padding(container, 16)
-        .expect("container padding");
     ui.set_layout_root(window).expect("layout root");
-    ui.set_size(window, 400, 320).expect("window size");
+    ui.set_size(window, 340, 280).expect("window size");
     ui.show(window).expect("show window");
-    platform_backend::run_event_loop(ui).expect("event loop should run");
+
+    let autoclose = platform_backend::Autoclose::from_env();
+    while !autoclose.expired() {
+        let mut closed = false;
+        ui.dispatch_events_with(|ui, event| {
+            match event {
+                UiEvent::CalendarDateSelected { date, .. } => {
+                    let text = format!(
+                        "Selected date: {:04}-{:02}-{:02}",
+                        date.year,
+                        date.month,
+                        date.day
+                    );
+                    let _ = ui.set_text(status_label, &text);
+                }
+                UiEvent::WindowClosed { .. } => {
+                    closed = true;
+                    return Ok(LoopFlow::Exit);
+                }
+                _ => {}
+            }
+            Ok(LoopFlow::Continue)
+        })
+        .expect("dispatch events");
+        if closed {
+            break;
+        }
+        std::thread::sleep(platform_backend::AUTOCLOSE_POLL_INTERVAL);
+    }
 }
 
 #[cfg(not(any(

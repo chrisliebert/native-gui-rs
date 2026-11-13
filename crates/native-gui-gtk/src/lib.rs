@@ -8288,29 +8288,33 @@ impl Backend for GtkBackend {
         match widget {
             NativeWidget::DataList(data_list) => {
                 let list = &data_list.list;
-                if !indices.is_empty() {
-                    list.set_selection_mode(gtk::SelectionMode::Multiple);
-                }
-                list.unselect_all();
-                for index in indices {
-                    if let Some(row) = list.row_at_index(*index as i32) {
-                        list.select_row(Some(&row));
+                self.without_echo(|| {
+                    if !indices.is_empty() {
+                        list.set_selection_mode(gtk::SelectionMode::Multiple);
                     }
-                }
+                    list.unselect_all();
+                    for index in indices {
+                        if let Some(row) = list.row_at_index(*index as i32) {
+                            list.select_row(Some(&row));
+                        }
+                    }
+                });
                 Ok(())
             }
             NativeWidget::ListView(NativeDataList { list, .. })
             | NativeWidget::TreeView(NativeDataList { list, .. })
             | NativeWidget::MultiSelect(list) => {
-                if !indices.is_empty() {
-                    list.set_selection_mode(gtk::SelectionMode::Multiple);
-                }
-                list.unselect_all();
-                for index in indices {
-                    if let Some(row) = list.row_at_index(*index as i32) {
-                        list.select_row(Some(&row));
+                self.without_echo(|| {
+                    if !indices.is_empty() {
+                        list.set_selection_mode(gtk::SelectionMode::Multiple);
                     }
-                }
+                    list.unselect_all();
+                    for index in indices {
+                        if let Some(row) = list.row_at_index(*index as i32) {
+                            list.select_row(Some(&row));
+                        }
+                    }
+                });
                 Ok(())
             }
             _ => Err(GuiError::UnsupportedWidget("set_selected_indices")),
