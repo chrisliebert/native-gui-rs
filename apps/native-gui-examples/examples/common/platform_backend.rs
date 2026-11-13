@@ -64,7 +64,8 @@ pub fn make_backend(app_id: &str) -> GuiResult<NativeBackend> {
     Ok(GtkBackend::new(&normalize_gtk_app_id(app_id)))
 }
 
-/// Creates the fixed 80x24 cell grid the TUI capture contract specifies.
+/// Creates the fixed 80x24 cell grid the TUI capture contract specifies,
+/// or an interactive terminal backend when stdout is a TTY outside capture runs (B-1474).
 #[cfg(all(
     not(target_arch = "wasm32"),
     feature = "tui-backend",
@@ -75,7 +76,16 @@ pub fn make_backend(app_id: &str) -> GuiResult<NativeBackend> {
     )),
 ))]
 pub fn make_backend(_app_id: &str) -> GuiResult<NativeBackend> {
-    Ok(TuiBackend::default())
+    use std::io::IsTerminal;
+    let is_interactive = std::io::stdout().is_terminal()
+        && std::env::var_os("NATIVE_GUI_CAPTURE_DIR").is_none()
+        && std::env::var_os("NATIVE_GUI_HEADLESS").is_none()
+        && std::env::var_os("CI").is_none();
+    if is_interactive {
+        Ok(TuiBackend::new_interactive(24, 80))
+    } else {
+        Ok(TuiBackend::default())
+    }
 }
 
 /// Creates the DOM backend. The web shell owns the page root; the backend
@@ -108,6 +118,62 @@ pub fn announce_capture_ready(ui: &mut Ui<NativeBackend>) {
     CAPTURE_READY_ANNOUNCED.call_once(|| announce_capture_ready_now(ui));
 }
 
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui-backend",
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )),
+))]
+struct InteractiveTuiSession {
+    rx: std::sync::mpsc::Receiver<Vec<u8>>,
+}
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui-backend",
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )),
+))]
+static TUI_SESSION: std::sync::OnceLock<InteractiveTuiSession> = std::sync::OnceLock::new();
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui-backend",
+    not(any(
+        all(target_os = "linux", feature = "gtk-backend"),
+        all(target_os = "windows", feature = "windows-backend"),
+        all(target_os = "macos", feature = "cocoa-backend"),
+    )),
+))]
+fn get_or_init_tui_session() -> &'static InteractiveTuiSession {
+    TUI_SESSION.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("tui-stdin-reader".into())
+            .spawn(move || {
+                use std::io::Read;
+                let mut buf = [0u8; 128];
+                let mut stdin = std::io::stdin();
+                while let Ok(n) = stdin.read(&mut buf) {
+                    if n == 0 {
+                        break;
+                    }
+                    if tx.send(buf[..n].to_vec()).is_err() {
+                        break;
+                    }
+                }
+            })
+            .ok();
+        InteractiveTuiSession { rx }
+    })
+}
+
 /// TUI readiness: render the stored tree twice, then print the contract line.
 #[cfg(all(
     not(target_arch = "wasm32"),
@@ -119,6 +185,9 @@ pub fn announce_capture_ready(ui: &mut Ui<NativeBackend>) {
     )),
 ))]
 fn announce_capture_ready_now(ui: &mut Ui<NativeBackend>) {
+    if ui.backend().is_interactive() {
+        return;
+    }
     // Two deterministic render passes with no event drain in between: the
     // contract's "rendered twice with an empty event queue" condition.
     ui.backend_mut().render();
