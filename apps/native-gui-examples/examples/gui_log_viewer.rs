@@ -39,7 +39,11 @@ fn main() -> GuiResult<()> {
         showcase::print_step_ids(&tour);
         return Ok(());
     }
-    let file = std::env::var_os("NATIVE_GUI_LOG_VIEWER_FILE").map(std::path::PathBuf::from);
+    let file = std::env::args_os()
+        .nth(1)
+        .filter(|arg| !arg.to_string_lossy().starts_with("--"))
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("NATIVE_GUI_LOG_VIEWER_FILE").map(std::path::PathBuf::from));
     let app = showcase_data_apps::create_showcase_log_viewer(file);
     platform_backend::run_app(
         "NativeGuiRsLogViewer",
