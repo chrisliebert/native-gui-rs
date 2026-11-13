@@ -13,7 +13,7 @@ use native_gui::{
     WidgetKind,
 };
 
-use super::document::{CellEdit, CsvEditorDocument, IndexingJob};
+use super::document::{ApplyResult, CellEdit, CsvEditorDocument, IndexingJob};
 use super::interaction::{
     copy_selection, editor_command, paste_selection, EditorCommand, GridPosition, GridSelection,
     NavigationKey,
@@ -592,7 +592,27 @@ impl CsvEditorApp {
             ui.set_text(ids.inspector, "")?;
         }
         let status = self.status_text();
-        ui.set_text(ids.status, &status)
+        ui.set_text(ids.status, &status)?;
+        let can_undo = self
+            .document
+            .as_ref()
+            .map_or(false, |doc| doc.undo_depth() > 0);
+        let can_redo = self
+            .document
+            .as_ref()
+            .map_or(false, |doc| doc.redo_depth() > 0);
+        ui.set_enabled(ids.undo, can_undo)?;
+        ui.set_enabled(ids.redo, can_redo)?;
+        for (item_id, event) in &self.menu_actions {
+            if let UiEvent::Clicked { widget_id } = event {
+                if *widget_id == ids.undo {
+                    let _ = ui.set_menu_item_enabled(*item_id, can_undo);
+                } else if *widget_id == ids.redo {
+                    let _ = ui.set_menu_item_enabled(*item_id, can_redo);
+                }
+            }
+        }
+        Ok(())
     }
 
     fn advance_index(&mut self) -> Result<(), String> {
@@ -603,12 +623,18 @@ impl CsvEditorApp {
             .indexing_job
             .get_or_insert_with(|| IndexingJob::new(self.viewport.page_size as u64));
         let progress = job.step(document).map_err(|error| error.to_string())?;
+        let has_header = document.header_mode() == super::parser::HeaderMode::Present;
+        let count = if has_header && progress.is_complete && progress.indexed_records <= 1 {
+            0
+        } else {
+            progress.indexed_records
+        };
         self.status = if progress.is_complete {
-            format!("Indexed {} records · ready", progress.indexed_records)
+            format!("Indexed {count} records · ready")
         } else {
             format!(
-                "Indexed {} records · {} source bytes",
-                progress.indexed_records, progress.scanned_bytes
+                "Indexed {count} records · {} source bytes",
+                progress.scanned_bytes
             )
         };
         self.refresh_page()?;
@@ -901,7 +927,17 @@ impl CsvEditorApp {
             .document
             .as_mut()
             .ok_or_else(|| "Confirm an import before editing".to_owned())?;
-        document
+        let has_header = document.header_mode() == super::parser::HeaderMode::Present;
+        let record_num = if has_header {
+            if selection.focus.record_id.get() == 0 {
+                0
+            } else {
+                selection.focus.record_id.get()
+            }
+        } else {
+            selection.focus.record_id.get() + 1
+        };
+        let result = document
             .apply_transaction(
                 &[CellEdit::new(
                     selection.focus.record_id,
@@ -911,11 +947,30 @@ impl CsvEditorApp {
                 &CancellationToken::new(),
             )
             .map_err(|error| error.to_string())?;
-        self.status = format!(
-            "Updated record {}, column {}",
-            selection.focus.record_id.get() + 1,
-            selection.focus.column + 1
-        );
+        match result {
+            ApplyResult::Applied { .. } => {
+                self.status = if has_header && record_num == 0 {
+                    format!("Updated header, column {}", selection.focus.column + 1)
+                } else {
+                    format!(
+                        "Updated record {}, column {}",
+                        record_num,
+                        selection.focus.column + 1
+                    )
+                };
+            }
+            ApplyResult::NoChange => {
+                self.status = if has_header && record_num == 0 {
+                    format!("No change to header, column {}", selection.focus.column + 1)
+                } else {
+                    format!(
+                        "No change to record {}, column {}",
+                        record_num,
+                        selection.focus.column + 1
+                    )
+                };
+            }
+        }
         self.refresh_page().map_err(|error| error.to_string())?;
         self.refresh_widgets(ui).map_err(|error| error.to_string())
     }
@@ -1249,6 +1304,15 @@ impl<B: Backend> App<B> for CsvEditorApp {
             }
         }
         self.ids = Some(ids);
+        ui.set_enabled(ids.undo, false)?;
+        ui.set_enabled(ids.redo, false)?;
+        for (item_id, event) in &self.menu_actions {
+            if let UiEvent::Clicked { widget_id } = event {
+                if *widget_id == ids.undo || *widget_id == ids.redo {
+                    let _ = ui.set_menu_item_enabled(*item_id, false);
+                }
+            }
+        }
         ui.show(window)?;
         Ok(window)
     }

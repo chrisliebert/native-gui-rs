@@ -40,8 +40,8 @@ use download_manager_core::{
 };
 use native_gui::app::{App, AppFlow};
 use native_gui::{
-    Backend, ContainerDirection, GuiError, GuiResult, IconRole, TaskEvent, Ui, UiEvent, WidgetId,
-    WidgetKind,
+    Backend, ContainerDirection, GuiError, GuiResult, IconRole, LabelWrap, TaskEvent, Ui, UiEvent,
+    WidgetId, WidgetKind,
 };
 use std::path::PathBuf;
 
@@ -124,7 +124,14 @@ impl DownloadManagerApp {
         ui.set_enabled(ids.cancel, true)?;
         ui.set_enabled(ids.retry, false)?;
         ui.set_value(ids.progress, 0)?;
-        ui.set_text(ids.status, &format!("Downloading {url} — starting…"))?;
+        let short_url = if url.chars().count() > 60 {
+            let truncated: String = url.chars().take(59).collect();
+            format!("{truncated}…")
+        } else {
+            url.to_owned()
+        };
+        ui.set_text(ids.status, &format!("Downloading {short_url} — starting…"))?;
+        let _ = ui.set_tooltip(ids.status, url);
         Ok(())
     }
 }
@@ -133,6 +140,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
     fn build(&mut self, ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         let window = ui.create(WidgetKind::Window, Some("Download manager"))?;
         ui.set_size(window, 780, 640)?;
+        ui.set_min_size(window, 640, 480)?;
 
         let root = ui.create(WidgetKind::Container, None)?;
         ui.set_container_direction(root, ContainerDirection::Vertical)?;
@@ -161,6 +169,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
             WidgetKind::Label,
             Some(download_manager_core::DOWNLOAD_HINT),
         )?;
+        ui.set_label_wrap(hint, LabelWrap::Word)?;
         ui.attach(root, hint)?;
 
         let progress = ui.create(WidgetKind::ProgressBar, None)?;
@@ -168,6 +177,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
         ui.set_min_size(progress, 0, 22)?;
 
         let status = ui.create(WidgetKind::Label, Some("Idle — press Download to start."))?;
+        ui.set_label_wrap(status, LabelWrap::Word)?;
         ui.attach(root, status)?;
 
         let button_row = ui.create(WidgetKind::Container, None)?;
@@ -195,6 +205,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
             WidgetKind::Label,
             Some("Completed downloads (persisted under the app data directory):"),
         )?;
+        ui.set_label_wrap(history_label, LabelWrap::Word)?;
         ui.attach(root, history_label)?;
 
         let completed = ui.create(WidgetKind::DataList, None)?;
@@ -239,8 +250,21 @@ impl<B: Backend> App<B> for DownloadManagerApp {
             UiEvent::Clicked { widget_id } if widget_id == ids.paste => {
                 match ui.backend_mut().clipboard_text() {
                     Ok(Some(text)) => ui.set_text(ids.url_input, text.trim())?,
-                    Ok(None) => ui.set_text(ids.status, "Clipboard is empty")?,
-                    Err(e) => ui.set_text(ids.status, &format!("Paste failed: {e}"))?,
+                    Ok(None) => {
+                        ui.set_text(ids.status, "Clipboard is empty")?;
+                        let _ = ui.set_tooltip(ids.status, "Clipboard is empty");
+                    }
+                    Err(e) => {
+                        let err_str = e.to_string();
+                        let short_err = if err_str.chars().count() > 80 {
+                            let truncated: String = err_str.chars().take(79).collect();
+                            format!("{truncated}…")
+                        } else {
+                            err_str.clone()
+                        };
+                        ui.set_text(ids.status, &format!("Paste failed: {short_err}"))?;
+                        let _ = ui.set_tooltip(ids.status, &err_str);
+                    }
                 }
             }
             UiEvent::SelectionChanged {
@@ -261,7 +285,15 @@ impl<B: Backend> App<B> for DownloadManagerApp {
                 if let Some(target) = self.completed_target(widget_id == ids.reveal) {
                     #[cfg(not(target_arch = "wasm32"))]
                     if let Err(e) = open::that(target) {
-                        ui.set_text(ids.status, &format!("Open failed: {e}"))?;
+                        let err_str = e.to_string();
+                        let short_err = if err_str.chars().count() > 80 {
+                            let truncated: String = err_str.chars().take(79).collect();
+                            format!("{truncated}…")
+                        } else {
+                            err_str.clone()
+                        };
+                        ui.set_text(ids.status, &format!("Open failed: {short_err}"))?;
+                        let _ = ui.set_tooltip(ids.status, &err_str);
                     }
                 } else {
                     ui.set_text(ids.status, "Select an existing completed download first")?;
@@ -447,5 +479,25 @@ mod polish_tests {
         assert!(app.completed_target(false).is_none());
         App::<MockBackend>::finish(&mut app);
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn label_wrapping_prevents_window_growth() {
+        let mut ui = Ui::new(MockBackend::default());
+        let mut app = DownloadManagerApp::new();
+        let root = app.build(&mut ui).unwrap();
+        let ids = app.ids.unwrap();
+
+        // Status label has Word wrap enabled.
+        assert_eq!(
+            ui.widget(ids.status).unwrap().label_wrap,
+            LabelWrap::Word
+        );
+
+        // Setting a 300-character error does not change root geometry.
+        let long_err = "A".repeat(300);
+        ui.set_text(ids.status, &long_err).unwrap();
+        assert_eq!(ui.widget(root).unwrap().size, Some((780, 640)));
+        App::<MockBackend>::finish(&mut app);
     }
 }

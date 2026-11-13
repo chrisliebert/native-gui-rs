@@ -30,7 +30,7 @@ mod platform_backend;
 
 use controls_lab::{Category, LabState, CATALOG};
 use native_gui::app::{App, AppFlow};
-use native_gui::{Backend, GuiResult, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::{Backend, GuiResult, LabelWrap, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind};
 
 /// Menu item ids created by [`build_menu`].
 #[derive(Clone)]
@@ -98,20 +98,22 @@ fn build_menu<B: Backend>(ui: &mut Ui<B>, window: WidgetId) -> GuiResult<MenuIds
 }
 
 /// App state driven by [`app::run`].
-struct ControlsLabApp {
+pub struct ControlsLabApp {
     ids: Option<Ids>,
     lab: LabState,
     preview: Option<WidgetId>,
     settled: bool,
+    last_layout_size: Option<(i32, i32)>,
 }
 
 impl ControlsLabApp {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             ids: None,
             lab: LabState::new(),
             preview: None,
             settled: false,
+            last_layout_size: None,
         }
     }
 
@@ -131,6 +133,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .create(WidgetKind::Window, Some("Controls Lab"))
         .expect("window should be created");
     ui.set_size(window, 960, 680).expect("size window");
+    ui.set_min_size(window, 800, 560).expect("min size window");
 
     // Filter row.
     let search = ui
@@ -139,7 +142,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.attach(window, search).expect("attach search");
     ui.set_position(search, 20, 20).expect("position search");
     ui.set_size(search, 680, 28).expect("size search");
-    ui.set_min_size(search, 620, 28).expect("min size search");
+    ui.set_min_size(search, 300, 28).expect("min size search");
     ui.set_tooltip(
         search,
         "Type to filter the catalog (name, category, or description)",
@@ -163,7 +166,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("position categories");
     ui.set_size(categories, 210, 210)
         .expect("size categories");
-    ui.set_min_size(categories, 210, 210)
+    ui.set_min_size(categories, 180, 180)
         .expect("min size categories");
 
     // Entry list.
@@ -173,7 +176,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.attach(window, entries).expect("attach entries");
     ui.set_position(entries, 250, 60).expect("position entries");
     ui.set_size(entries, 450, 210).expect("size entries");
-    ui.set_min_size(entries, 420, 210).expect("min size entries");
+    ui.set_min_size(entries, 240, 180).expect("min size entries");
     refresh_entries(ui, entries, lab);
 
     // Preview area: titled GroupBox provides an explicit container border.
@@ -186,7 +189,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
         .expect("position preview container");
     ui.set_size(preview_container, 680, 225)
         .expect("size preview container");
-    ui.set_min_size(preview_container, 620, 160)
+    ui.set_min_size(preview_container, 320, 150)
         .expect("min size preview container");
 
     // Inspector controls.
@@ -281,7 +284,8 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.attach(window, status).expect("attach status");
     ui.set_position(status, 20, 535).expect("position status");
     ui.set_size(status, 920, 22).expect("size status");
-    ui.set_min_size(status, 860, 22).expect("min size status");
+    ui.set_min_size(status, 200, 22).expect("min size status");
+    let _ = ui.set_label_wrap(status, LabelWrap::Word);
 
     let log_label = ui
         .create(WidgetKind::DataList, None)
@@ -292,7 +296,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
     ui.set_position(log_label, 20, 561)
         .expect("position log label");
     ui.set_size(log_label, 920, 103).expect("size log label");
-    ui.set_min_size(log_label, 860, 80).expect("min size log label");
+    ui.set_min_size(log_label, 200, 60).expect("min size log label");
 
     let menus = build_menu(ui, window)?;
 
@@ -315,17 +319,17 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, lab: &LabState) -> GuiResult<Ids> {
 }
 
 fn relayout<B: Backend>(ui: &mut Ui<B>, ids: &Ids, width: i32, height: i32) {
-    let content_width = (width - 40).max(620);
+    let content_width = (width - 40).max(420);
     let left_width = 210;
     let inspector_width = 220;
-    let center_width = (content_width - left_width - inspector_width - 40).max(260);
-    let list_height = ((height - 350) / 2).max(210);
+    let center_width = (content_width - left_width - inspector_width - 40).max(200);
+    let list_height = ((height - 350) / 2).max(180);
     let preview_y = 60 + list_height + 15;
-    let preview_height = (height - preview_y - 170).max(150);
+    let preview_height = (height - preview_y - 170).max(140);
     let log_y = preview_y + preview_height + 25;
     let inspector_x = 20 + content_width - inspector_width;
 
-    let search_width = (content_width - inspector_width - 20).max(400);
+    let search_width = (content_width - inspector_width - 20).max(300);
     let _ = ui.set_position(ids.search, 20, 20);
     let _ = ui.set_size(ids.search, search_width, 28);
 
@@ -358,7 +362,7 @@ fn relayout<B: Backend>(ui: &mut Ui<B>, ids: &Ids, width: i32, height: i32) {
     let _ = ui.set_position(ids.status, 20, log_y);
     let _ = ui.set_size(ids.status, content_width, 22);
     let _ = ui.set_position(ids.log_label, 20, log_y + 26);
-    let _ = ui.set_size(ids.log_label, content_width, (height - log_y - 42).max(80));
+    let _ = ui.set_size(ids.log_label, content_width, (height - log_y - 42).max(60));
 }
 
 impl<B: Backend> App<B> for ControlsLabApp {
@@ -377,6 +381,7 @@ impl<B: Backend> App<B> for ControlsLabApp {
         }
         rebuild_preview(ui, ids.preview_container, &mut self.preview, &self.lab);
         let _ = ui.set_text(ids.status, &self.lab.status_line());
+        self.last_layout_size = Some((960, 680));
         relayout(ui, &ids, 960, 680);
         let window = ids.window;
         self.ids = Some(ids);
@@ -508,6 +513,10 @@ impl<B: Backend> App<B> for ControlsLabApp {
                 // Suppress anomalous 0x0 resize startup events during window initialization.
             }
             UiEvent::WindowResized { width, height, .. } => {
+                if self.last_layout_size == Some((width, height)) {
+                    return Ok(AppFlow::Continue);
+                }
+                self.last_layout_size = Some((width, height));
                 relayout(ui, &ids, width, height);
                 if self.settled {
                     log_event(ui, ids.log_label, &mut self.lab, &event);
@@ -588,7 +597,13 @@ fn log_event<B: Backend>(ui: &mut Ui<B>, log_label: WidgetId, lab: &mut LabState
     let summary = if lab.log().is_empty() {
         "Events: (none yet)".to_owned()
     } else {
-        format!("Events: {}", lab.log().join("  |  "))
+        let raw = format!("Events: {}", lab.log().join("  |  "));
+        if raw.chars().count() > 100 {
+            let truncated: String = raw.chars().take(99).collect();
+            format!("{truncated}…")
+        } else {
+            raw
+        }
     };
     if let Err(err) = ui.set_data_list_items(log_label, &[summary]) {
         #[cfg(any(
@@ -637,4 +652,102 @@ fn main() -> GuiResult<()> {
         "This example requires a native backend: Linux --features gtk-backend, Windows --features windows-backend, or macOS --features cocoa-backend"
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod layout_loop_tests {
+    use super::*;
+    use native_gui::backend::mock::MockBackend;
+
+    #[test]
+    fn window_resized_idempotent_and_selection_keeps_geometry() {
+        let mut app = ControlsLabApp::new();
+        let mut ui = Ui::new(MockBackend::default());
+        let root = app.build(&mut ui).expect("build succeeds");
+        let ids = app.ids.clone().expect("ids present");
+
+        // Initial layout size is recorded.
+        assert_eq!(app.last_layout_size, Some((960, 680)));
+        assert_eq!(ui.widget(root).unwrap().size, Some((960, 680)));
+
+        // Duplicate WindowResized with the same size is ignored without duplicate logging.
+        let log_count_before = app.lab.log().len();
+        app.update(
+            &mut ui,
+            UiEvent::WindowResized {
+                widget_id: root,
+                width: 960,
+                height: 680,
+            },
+        )
+        .expect("update succeeds");
+        assert_eq!(app.lab.log().len(), log_count_before);
+
+        // Selecting DataGrid preview
+        let datagrid_idx = CATALOG
+            .iter()
+            .position(|entry| entry.kind == WidgetKind::DataGrid)
+            .expect("DataGrid exists in catalog");
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.entries,
+                selected: Some(CATALOG[datagrid_idx].name.to_owned()),
+                index: Some(datagrid_idx),
+            },
+        )
+        .expect("selection succeeds");
+
+        // The window size remains 960x680.
+        assert_eq!(ui.widget(root).unwrap().size, Some((960, 680)));
+
+        // Selecting Slider preview
+        let slider_idx = CATALOG
+            .iter()
+            .position(|entry| entry.kind == WidgetKind::Slider)
+            .expect("Slider exists in catalog");
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.entries,
+                selected: Some(CATALOG[slider_idx].name.to_owned()),
+                index: Some(slider_idx),
+            },
+        )
+        .expect("selection succeeds");
+
+        // Window size remains 960x680; no resize expansion.
+        assert_eq!(ui.widget(root).unwrap().size, Some((960, 680)));
+
+        // Status label wrap mode is Word.
+        assert_eq!(ui.widget(ids.status).unwrap().label_wrap, LabelWrap::Word);
+
+        // Min sizes do not exceed window dimensions.
+        let (status_min_w, _) = ui.backend().min_sizes[&ids.status];
+        let (log_min_w, _) = ui.backend().min_sizes[&ids.log_label];
+        assert!(status_min_w < 960);
+        assert!(log_min_w < 960);
+    }
+
+    #[test]
+    fn event_log_summary_is_bounded_in_length() {
+        let mut app = ControlsLabApp::new();
+        let mut ui = Ui::new(MockBackend::default());
+        let _root = app.build(&mut ui).expect("build succeeds");
+        let ids = app.ids.clone().expect("ids present");
+
+        // Record a series of large events.
+        for i in 0..15 {
+            let event = UiEvent::SelectionChanged {
+                widget_id: ids.entries,
+                selected: Some(format!("Very long item description name entry #{i} in catalog")),
+                index: Some(i),
+            };
+            log_event(&mut ui, ids.log_label, &mut app.lab, &event);
+        }
+
+        let items = &ui.widget(ids.log_label).unwrap().data_list_items;
+        assert_eq!(items.len(), 1);
+        assert!(items[0].chars().count() <= 101);
+    }
 }

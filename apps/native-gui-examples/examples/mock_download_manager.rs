@@ -61,6 +61,8 @@ impl Fixture {
         let status = ui
             .create(WidgetKind::Label, Some("idle"))
             .expect("status label should be created");
+        ui.set_label_wrap(status, native_gui::LabelWrap::Word)
+            .expect("set label wrap");
         let progress = ui
             .create(WidgetKind::ProgressBar, None)
             .expect("progress bar should be created");
@@ -535,6 +537,21 @@ fn main() {
         "the demo server survives a cancelled connection",
     );
     server.shutdown();
+    fixture.cleanup();
+
+    // 9. B-1469: Long error text wrapping prevents window widening.
+    let mut fixture = Fixture::new("label_wrap");
+    let status_wrap = fixture.ui.widget(fixture.targets.status).unwrap().label_wrap;
+    harness.check(
+        status_wrap == native_gui::LabelWrap::Word,
+        "status label wraps with LabelWrap::Word to prevent window growth on long errors",
+    );
+    let long_error = "Download failed: https not supported: no TLS backend is configured. ".repeat(5);
+    fixture.ui.set_text(fixture.targets.status, &long_error).expect("set text");
+    harness.check(
+        fixture.ui.widget(fixture.targets.status).unwrap().text.as_deref() == Some(long_error.as_str()),
+        "long error message is accepted on wrapped status label",
+    );
     fixture.cleanup();
 
     println!();
