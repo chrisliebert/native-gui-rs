@@ -1,7 +1,9 @@
-//! B-714 preview-only foundation; guarded mutation/recovery waits for B-739.
-//! Set NATIVE_GUI_BATCH_RENAMER_FOLDER to an absolute private fixture directory to
-//! opt into a bounded startup preview with a `preview-` prefix. Unset means
-//! no startup selection or scan; this variable never enables mutation.
+//! Batch Renamer with optional guarded filesystem rename execution, transactional rollback,
+//! atomic backup journal, and destination collision prevention (B-1477).
+//!
+//! - Set `NATIVE_GUI_BATCH_RENAMER_FOLDER` to an absolute directory to load it at startup.
+//! - By default, guarded filesystem execution is enabled in writable directories with explicit confirmation dialogs.
+//! - Set `NATIVE_GUI_BATCH_RENAMER_READONLY=1` or `NATIVE_GUI_BATCH_RENAMER_MUTATION=0` to run in preview-only mode.
 #![cfg_attr(
     not(any(
         all(target_os = "linux", feature = "gtk-backend"),
@@ -38,12 +40,19 @@ use native_gui::GuiResult;
 fn main() -> GuiResult<()> {
     let folder = std::env::var_os("NATIVE_GUI_BATCH_RENAMER_FOLDER").map(std::path::PathBuf::from);
     let sample = folder.is_none();
+    let readonly = std::env::var("NATIVE_GUI_BATCH_RENAMER_READONLY")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+        || std::env::var("NATIVE_GUI_BATCH_RENAMER_MUTATION")
+            .map(|v| v == "0" || v.eq_ignore_ascii_case("false"))
+            .unwrap_or(false);
+    let mutation = !readonly;
     platform_backend::run_app(
         "NativeGuiRsBatchRenamer",
         "Batch Renamer",
         batch_renamer::shell::RenamerApp::with_startup_folder(folder.as_deref())
             .with_sample_data(sample)
-            .with_mutation(true),
+            .with_mutation(mutation),
     )
 }
 
@@ -56,7 +65,7 @@ fn main() -> GuiResult<()> {
 )))]
 fn main() -> GuiResult<()> {
     eprintln!(
-        "Batch Renamer preview requires gtk-backend, windows-backend or cocoa-backend. Apply is blocked by B-739."
+        "Batch Renamer requires gtk-backend, windows-backend, cocoa-backend, or web-backend."
     );
     Ok(())
 }
