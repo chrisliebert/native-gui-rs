@@ -11,6 +11,7 @@ use std::fmt;
 pub enum CalcError {
     Syntax,
     DivByZero,
+    Domain,
 }
 
 impl fmt::Display for CalcError {
@@ -18,6 +19,7 @@ impl fmt::Display for CalcError {
         match self {
             CalcError::Syntax => write!(f, "syntax error"),
             CalcError::DivByZero => write!(f, "division by zero"),
+            CalcError::Domain => write!(f, "domain error"),
         }
     }
 }
@@ -55,6 +57,7 @@ pub fn format_value(value: f64) -> String {
 pub struct Calculator {
     expression: String,
     result: Option<f64>,
+    error: Option<CalcError>,
     memory: f64,
     history: Vec<String>,
 }
@@ -64,9 +67,18 @@ impl Calculator {
         Self::default()
     }
 
-    /// What the user sees: the expression being typed, the last result, or `0`.
+    /// Returns the active error, if any.
+    #[allow(dead_code)]
+    pub fn error(&self) -> Option<CalcError> {
+        self.error
+    }
+
+    /// What the user sees: the error message ("Error"), the expression being typed,
+    /// the last result, or `0`.
     pub fn display(&self) -> String {
-        if !self.expression.is_empty() {
+        if self.error.is_some() {
+            "Error".to_owned()
+        } else if !self.expression.is_empty() {
             self.expression.clone()
         } else if let Some(result) = self.result {
             format_value(result)
@@ -86,29 +98,46 @@ impl Calculator {
         match token {
             "MC" => self.memory = 0.0,
             "MR" => {
+                self.error = None;
                 self.expression.clear();
                 self.result = Some(self.memory);
             }
             "M+" | "M-" | "M−" => {
-                if let Some(value) = self.evaluate_current().filter(|v| v.is_finite()) {
-                    let next = self.memory + if token == "M+" { value } else { -value };
-                    if next.is_finite() {
-                        self.memory = next;
+                if self.error.is_none() {
+                    if let Some(value) = self.evaluate_current().filter(|v| v.is_finite()) {
+                        let next = self.memory + if token == "M+" { value } else { -value };
+                        if next.is_finite() {
+                            self.memory = next;
+                        }
                     }
                 }
             }
-            "C" => self.clear(),
+            "C" | "CE" => self.clear(),
             "UNDO" => self.undo(),
-            "=" | "＝" => self.evaluate_to_result(),
-            "SQR" => self.apply_unary(|value| value * value),
-            "SQRT" => {
-                if self.evaluate_current().is_some_and(|value| value < 0.0) {
-                    self.show_error();
-                } else {
-                    self.apply_unary(f64::sqrt);
+            "=" | "＝" => {
+                if self.error.is_none() {
+                    self.evaluate_to_result();
                 }
             }
-            "%" => self.apply_unary(|value| value / 100.0),
+            "SQR" => {
+                if self.error.is_none() {
+                    self.apply_unary(|value| value * value);
+                }
+            }
+            "SQRT" => {
+                if self.error.is_none() {
+                    if self.evaluate_current().is_some_and(|value| value < 0.0) {
+                        self.show_error(CalcError::Domain);
+                    } else {
+                        self.apply_unary(f64::sqrt);
+                    }
+                }
+            }
+            "%" => {
+                if self.error.is_none() {
+                    self.apply_unary(|value| value / 100.0);
+                }
+            }
             "÷" => self.append('/'),
             "×" => self.append('*'),
             "−" => self.append('-'),
@@ -122,10 +151,11 @@ impl Calculator {
         &self.history
     }
 
-    /// Clears the expression and the last result (not memory or the tape).
+    /// Clears the expression, error, and last result (not memory or the tape).
     pub fn clear(&mut self) {
         self.expression.clear();
         self.result = None;
+        self.error = None;
     }
 
     /// Overrides the display with a message (e.g. menu feedback). The next
@@ -134,10 +164,17 @@ impl Calculator {
     pub fn set_display(&mut self, text: impl Into<String>) {
         self.expression = text.into();
         self.result = None;
+        self.error = None;
     }
 
     /// Removes the last character of the expression being typed.
+    ///
+    /// If an error is displayed (B-1463), Undo clears the error state and
+    /// restores the expression that caused it, without partially editing "Error".
     pub fn undo(&mut self) {
+        if self.error.take().is_some() {
+            return;
+        }
         self.expression.pop();
         if self.expression.is_empty() {
             self.result = None;
@@ -146,6 +183,9 @@ impl Calculator {
 
     /// Evaluates the current expression with the shunting-yard algorithm.
     pub fn evaluate(&self) -> Result<f64, CalcError> {
+        if let Some(err) = self.error {
+            return Err(err);
+        }
         let tokens = tokenize(&self.expression)?;
         let rpn = shunting_yard(tokens)?;
         eval_rpn(&rpn)
@@ -154,7 +194,9 @@ impl Calculator {
     /// The value that a unary button (√, x²) applies to: the current
     /// expression when one is being typed, else the last result.
     fn evaluate_current(&self) -> Option<f64> {
-        if !self.expression.is_empty() {
+        if self.error.is_some() {
+            None
+        } else if !self.expression.is_empty() {
             self.evaluate().ok()
         } else {
             self.result
@@ -175,32 +217,43 @@ impl Calculator {
                 }
                 self.expression.clear();
                 self.result = Some(value);
+                self.error = None;
             }
-            Err(_) => self.show_error(),
+            Err(err) => {
+                self.result = None;
+                self.show_error(err);
+            }
         }
     }
 
     fn apply_unary(&mut self, f: impl FnOnce(f64) -> f64) {
+        if self.error.is_some() {
+            return;
+        }
         match self.evaluate_current() {
             Some(value) if value.is_finite() => {
                 let out = f(value);
                 if out.is_finite() {
                     self.expression.clear();
                     self.result = Some(out);
+                    self.error = None;
                 } else {
-                    self.show_error();
+                    self.show_error(CalcError::Domain);
                 }
             }
-            _ => self.show_error(),
+            _ => self.show_error(CalcError::Syntax),
         }
     }
 
-    fn show_error(&mut self) {
-        self.expression = "Error".to_owned();
-        self.result = None;
+    fn show_error(&mut self, err: CalcError) {
+        self.error = Some(err);
     }
 
     fn append(&mut self, ch: char) {
+        if self.error.is_some() {
+            // Operators while displaying an error are ignored (B-1463).
+            return;
+        }
         if self.expression.is_empty() {
             if let Some(result) = self.result.take() {
                 // An operator after a computed result continues from it.
@@ -211,7 +264,16 @@ impl Calculator {
     }
 
     fn append_str(&mut self, token: &str) {
-        if self.result.is_some()
+        if self.error.is_some() {
+            if token.starts_with(|c: char| c.is_ascii_digit() || c == '.') || token == "(" {
+                // Typing a digit, decimal or open-paren clears the error and begins new input (B-1463).
+                self.error = None;
+                self.expression.clear();
+                self.result = None;
+            } else {
+                return;
+            }
+        } else if self.result.is_some()
             && self.expression.is_empty()
             && (token.starts_with(|c: char| c.is_ascii_digit() || c == '.') || token == "(")
         {
@@ -508,6 +570,155 @@ mod tests {
             press_all(&mut Calculator::new(), &["2", "+", "3", "="]),
             "5"
         );
+    }
+
+    #[test]
+    fn b1463_error_undo_restores_expression_not_erro() {
+        let mut calc = Calculator::new();
+        calc.press("5");
+        calc.press("÷");
+        calc.press("0");
+        calc.press("=");
+        assert_eq!(calc.display(), "Error");
+        assert_eq!(calc.error(), Some(CalcError::DivByZero));
+
+        // Undo on error clears the error state and restores the expression (not "Erro").
+        calc.press("UNDO");
+        assert_eq!(calc.display(), "5/0");
+        assert_eq!(calc.error(), None);
+
+        // Subsequent Undo edits the expression normally.
+        calc.press("UNDO");
+        assert_eq!(calc.display(), "5/");
+        calc.press("UNDO");
+        assert_eq!(calc.display(), "5");
+        calc.press("UNDO");
+        assert_eq!(calc.display(), "0");
+    }
+
+    #[test]
+    fn b1463_error_digit_starts_fresh_expression_not_erro8() {
+        let mut calc = Calculator::new();
+        calc.press("5");
+        calc.press("÷");
+        calc.press("0");
+        calc.press("=");
+        assert_eq!(calc.display(), "Error");
+
+        // Typing a digit begins fresh input (not "Erro8" or "Error8").
+        calc.press("8");
+        assert_eq!(calc.display(), "8");
+        assert_eq!(calc.error(), None);
+
+        calc.press("+");
+        calc.press("2");
+        calc.press("=");
+        assert_eq!(calc.display(), "10");
+    }
+
+    #[test]
+    fn b1463_error_decimal_and_paren_start_fresh_expression() {
+        let mut calc = Calculator::new();
+        calc.press("1");
+        calc.press("/");
+        calc.press("0");
+        calc.press("=");
+        assert_eq!(calc.display(), "Error");
+
+        calc.press(".");
+        assert_eq!(calc.display(), ".");
+        calc.press("5");
+        calc.press("+");
+        calc.press("1");
+        calc.press("=");
+        assert_eq!(calc.display(), "1.5");
+
+        // Open parenthesis also starts a fresh expression.
+        calc.press("/");
+        calc.press("0");
+        calc.press("=");
+        assert_eq!(calc.display(), "Error");
+
+        calc.press("(");
+        assert_eq!(calc.display(), "(");
+        calc.press("2");
+        calc.press("+");
+        calc.press("3");
+        calc.press(")");
+        calc.press("×");
+        calc.press("4");
+        calc.press("=");
+        assert_eq!(calc.display(), "20");
+    }
+
+    #[test]
+    fn b1463_error_operator_and_equals_ignored() {
+        let mut calc = Calculator::new();
+        calc.press("5");
+        calc.press("÷");
+        calc.press("0");
+        calc.press("=");
+        assert_eq!(calc.display(), "Error");
+
+        // Operators and evaluate are ignored while in error.
+        calc.press("+");
+        assert_eq!(calc.display(), "Error");
+        calc.press("×");
+        assert_eq!(calc.display(), "Error");
+        calc.press("−");
+        assert_eq!(calc.display(), "Error");
+        calc.press("=");
+        assert_eq!(calc.display(), "Error");
+        calc.press("SQR");
+        assert_eq!(calc.display(), "Error");
+        calc.press("%");
+        assert_eq!(calc.display(), "Error");
+
+        // Error can still be undone back to expression.
+        calc.press("UNDO");
+        assert_eq!(calc.display(), "5/0");
+    }
+
+    #[test]
+    fn b1463_error_clear_resets() {
+        let mut calc = Calculator::new();
+        calc.press("5");
+        calc.press("÷");
+        calc.press("0");
+        calc.press("=");
+        assert_eq!(calc.display(), "Error");
+
+        calc.press("C");
+        assert_eq!(calc.display(), "0");
+        assert_eq!(calc.error(), None);
+    }
+
+    #[test]
+    fn b1463_unary_error_undo_and_recovery() {
+        let mut calc = Calculator::new();
+        calc.press("4");
+        calc.press("-");
+        calc.press("9");
+        calc.press("=");
+        assert_eq!(calc.display(), "-5");
+
+        calc.press("SQRT");
+        assert_eq!(calc.display(), "Error");
+        assert_eq!(calc.error(), Some(CalcError::Domain));
+
+        // Undo restores the previous result (-5).
+        calc.press("UNDO");
+        assert_eq!(calc.display(), "-5");
+        assert_eq!(calc.error(), None);
+
+        // SQRT again fails into error.
+        calc.press("SQRT");
+        assert_eq!(calc.display(), "Error");
+
+        // Typing a digit begins fresh input.
+        calc.press("7");
+        assert_eq!(calc.display(), "7");
+        assert_eq!(calc.error(), None);
     }
 }
 

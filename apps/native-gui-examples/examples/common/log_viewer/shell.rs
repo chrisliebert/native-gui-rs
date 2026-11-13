@@ -193,6 +193,7 @@ impl LogViewerApp {
             .iter()
             .filter_map(|id| self.model.rows().iter().find(|entry| entry.id == *id))
             .collect();
+        let mut display_errors = 0usize;
         for (i, entry) in entries.iter().enumerate() {
             let label = severity_label(entry.severity);
             let first_line = entry.text.lines().next().unwrap_or("");
@@ -205,12 +206,20 @@ impl LogViewerApp {
             if i < self.row_widgets.len() {
                 let row_item = &mut self.row_widgets[i];
                 row_item.id = entry.id;
-                ui.set_text(row_item.button, &button_text)?;
+                if let Err(_) = ui.set_text(row_item.button, &button_text) {
+                    display_errors += 1;
+                    let _ = ui.set_text(
+                        row_item.button,
+                        &format!("#{:04}  {:<7} [Display error]", entry.id, label),
+                    );
+                }
                 ui.set_background_color(
                     row_item.severity_indicator,
                     severity_color(entry.severity),
                 )?;
-                ui.set_tooltip(row_item.button, &entry.text)?;
+                if let Err(_) = ui.set_tooltip(row_item.button, &entry.text) {
+                    let _ = ui.set_tooltip(row_item.button, "");
+                }
                 if !row_item.visible {
                     ui.show(row_item.row)?;
                     row_item.visible = true;
@@ -228,10 +237,18 @@ impl LogViewerApp {
 
                 let name = format!("Log entry {}", entry.id);
                 let button = child(ui, row, WidgetKind::Button, &name)?;
-                ui.set_text(button, &button_text)?;
+                if let Err(_) = ui.set_text(button, &button_text) {
+                    display_errors += 1;
+                    let _ = ui.set_text(
+                        button,
+                        &format!("#{:04}  {:<7} [Display error]", entry.id, label),
+                    );
+                }
                 ui.set_size(button, 900, 30)?;
                 ui.set_label_alignment(button, LabelAlignment::Left)?;
-                ui.set_tooltip(button, &entry.text)?;
+                if let Err(_) = ui.set_tooltip(button, &entry.text) {
+                    let _ = ui.set_tooltip(button, "");
+                }
                 self.row_widgets.push(RowWidget {
                     row,
                     severity_indicator,
@@ -251,7 +268,13 @@ impl LogViewerApp {
 
         // Update detail view if an entry is selected
         if let Some(entry) = self.model.selected() {
-            ui.set_text(c.detail, &entry.text)?;
+            if let Err(_) = ui.set_text(c.detail, &entry.text) {
+                display_errors += 1;
+                let _ = ui.set_text(
+                    c.detail,
+                    "[Entry details could not be displayed due to invalid characters]",
+                );
+            }
         } else {
             ui.set_text(
                 c.detail,
@@ -277,7 +300,7 @@ impl LogViewerApp {
         } else {
             "browsing"
         };
-        let status_str = format!(
+        let mut status_str = format!(
             "{} | {} bytes, window {}..{} ({mode}) | {} entries ({} visible; filter applies to loaded window) | {} evicted, {} dropped",
             file_name,
             window.file_len,
@@ -288,7 +311,12 @@ impl LogViewerApp {
             self.model.counters.evicted,
             self.model.counters.queue_dropped
         );
-        ui.set_text(c.status, &status_str)?;
+        if display_errors > 0 {
+            status_str.push_str(&format!(" | {display_errors} line(s) could not be displayed"));
+        }
+        if let Err(_) = ui.set_text(c.status, &status_str) {
+            let _ = ui.set_text(c.status, "Status: file details displayed with warnings");
+        }
 
         Ok(())
     }
@@ -612,6 +640,56 @@ mod polish_tests {
         )
         .unwrap();
         assert_eq!(app.path.as_ref(), Some(&path));
+        if let Some(worker) = app.worker.take() {
+            worker.cancel();
+        }
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn file_with_embedded_nul_keeps_running_and_displays_symbol() {
+        let root = std::env::temp_dir().join(format!("suite-log-nul-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("nul_test.log");
+        std::fs::write(&path, "INFO startup\nERROR line\x00with\x00nul\nINFO shutdown\n").unwrap();
+        let mut app = LogViewerApp::with_file(Some(path.clone()));
+        let mut ui = Ui::new(MockBackend::default());
+        app.build(&mut ui).unwrap();
+        let c = app.controls.unwrap();
+
+        // Wait until all 3 rows are polled and rendered
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while app.model.rows().len() < 3 && std::time::Instant::now() < deadline {
+            app.poll_incoming(&mut ui).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(app.model.rows().len(), 3);
+        let nul_row_id = app.model.rows()[1].id;
+        let nul_row_text = app.model.rows()[1].text.clone();
+        assert_eq!(nul_row_text, "ERROR line\u{2400}with\u{2400}nul");
+
+        // Clear filter / click All (which re-renders views as in F-07)
+        app.update(
+            &mut ui,
+            UiEvent::Clicked {
+                widget_id: c.sev_all,
+            },
+        )
+        .unwrap();
+
+        // Check row widget button text has visible symbol and no NUL
+        let btn = app.row_widget_for_entry(nul_row_id).expect("row widget");
+        let btn_text = ui.widget(btn).unwrap().text.as_deref().unwrap();
+        assert!(
+            btn_text.contains('\u{2400}'),
+            "button text should contain visible symbol ␀: {btn_text}"
+        );
+        assert!(!btn_text.contains('\0'), "button text must not contain NUL byte");
+
+        let status = ui.widget(c.status).unwrap().text.as_deref().unwrap();
+        assert!(status.contains("3 entries"));
+
         if let Some(worker) = app.worker.take() {
             worker.cancel();
         }
