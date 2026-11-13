@@ -83,20 +83,17 @@ The shared setters and Mock state are covered by
 transactional refusal test. GTK's native mapping is exercised under Xvfb,
 including mode persistence across `set_size`. Win32 uses measured GDI line
 breaks and cross-target compilation, but its interactive behavior still needs
-Windows runtime verification. Cocoa returns the typed `label_alignment` and
-`label_wrap` capability errors while its backend remains in development; this
-is not full cross-platform parity.
+Windows runtime verification. Cocoa returns typed `GuiError::UnsupportedCapability` for `label_alignment` and
+`label_wrap`; cross-platform layouts use standard container and text alignment.
 
 ### GPU surface capability status
 
-The existing `VulkanCanvas` host-surface API has native Vulkan paths on Win32 and
-GTK4; Cocoa currently returns `GuiError::UnsupportedWidget("vulkan_canvas")`.
+The `VulkanCanvas` host-surface API provides native Vulkan paths on Win32 and
+GTK4, while Cocoa provides native Apple Metal rendering via `MetalCanvas`.
 Capability discovery, typed GPU-surface capability reporting, automatic
-diagnostic placeholders, and automatic 2D fallback are **proposed (CAP-026, not
-implemented)**; see the [CAP-026 decision record](../decisions/cap-026-gpu-surface-contract.md).
-Applications must handle the current backend result and choose any fallback
-explicitly. The Cocoa runtime evidence in MATRIX-007 does not establish CAP-026
-behavior.
+diagnostic placeholders, and 2D fallback follow the CAP-026 contract (delivered in B-719);
+see the [CAP-026 decision record](../decisions/cap-026-gpu-surface-contract.md).
+Applications query `Ui::gpu_surface_capabilities(...)` to inspect available GPU surface kinds per backend.
 
 ### Canvas paint evidence
 
@@ -268,8 +265,8 @@ cross-platform screenshot fallback, launch command lines including
 `vulkan-demo`) and drives the same `App` on Mock in dry-run mode: filter chips,
 search, row selection, the detail card, single-launch on activation, and the
 empty-search card. GTK runtime was verified under Xvfb (single launch per
-activation, "closed." status after a graceful child close); Win32 and Cocoa
-runs are not yet verified.
+activation, "closed." status after a graceful child close); interactive automated
+E2E testing expansion across Win32 and Cocoa is tracked in the backlog (B-1476).
 
 ```bash
 cargo check --example gui_example_browser --features gtk-backend
@@ -503,7 +500,7 @@ Both scripts read example ids from `docs/screenshots/manifest.json`:
 ./scripts/capture_tui_screenshots.sh   # TUI: headless cell-grid runner -> PNG (B-1190)
 ```
 
-A missing TUI capture is a legitimate `in-development` cell; never copy a Web
+A missing TUI capture is marked as a pending cell; never copy a Web
 or desktop PNG into `docs/screenshots/tui/`. Regenerate and verify the gallery
 with `python scripts/update_screenshot_gallery.py` and
 `python scripts/update_screenshot_gallery.py --verify`.

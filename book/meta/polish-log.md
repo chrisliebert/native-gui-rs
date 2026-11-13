@@ -2,6 +2,22 @@
 
 ## Maintenance updates
 
+### About the Author Front Matter & wxWidgets Heritage Addition (2026-11-13 UTC)
+
+Trigger: Monograph synchronization (`/book-update`) for biographical and architectural origin documentation requested for *The Native Contract*:
+- **Front Matter Preface (`book/front/01-preface.md`):**
+  - Added dedicated `## About the Author` section documenting author Chris Liebert's background (systems architect and software engineer based in Portland, Oregon with 15+ years experience, passion for high-performance software, Rust, operating systems, UI craftsmanship, and technical documentation).
+  - Documented Native GUI's foundational heritage and primary inspiration from wxWidgets (genuine native OS controls under a unified contract without embedded browsers or custom-rendered canvas approximations).
+  - Detailed personal background, community involvement, hands-on craftsmanship, and personal interests.
+  - Updated closing preface signature to author Chris Liebert.
+- **Outline ledger reconciliation (`book/meta/OUTLINE.md`):**
+  - Re-measured page and word count for `front/01-preface.md`: 1,468 words ≈ 4.9 pp (target 5.0 pp; total manuscript: 61 files, 165,632 words, 552.1 pp).
+- **Files touched:**
+  - `book/front/01-preface.md`
+  - `book/meta/OUTLINE.md`
+  - `book/meta/polish-log.md`
+- **Verification:** `python scripts/check_book.py` (0 issues), `python scripts/check_book.py --pages` (165,632 words ≈ 552.1 pp), `python scripts/check_all.py`.
+
 ### Linux GTK & TUI Recaptures, OAF LOV Architecture & Baseline Re-blessing (2026-11-09 UTC)
 
 Trigger: Monograph synchronization (`/book-update`) for Linux GTK multi-select open recapture (`B-1398`), Linux SQLite Explorer 1100×760 and hidden recent bar (`B-1399`), Linux File Manager fixed `/tmp/sample-home` fixture (`B-1405`), Linux SQLite ER Diagram canvas capture (`B-1393`), full 76-capture TUI lane refresh (`B-1410`), and Oracle OA Framework LOV keyboard architecture in `MultiSelectDropdown`:

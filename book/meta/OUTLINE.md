@@ -15,7 +15,7 @@ Update this table whenever a chapter is added, renamed, or gains significant tex
 | File | Target pp | Current pp | Status |
 |---|---|---|---|
 | `front/00-title.md` | 1 | 0.8 | draft |
-| `front/01-preface.md` | 5 | 4.4 | draft |
+| `front/01-preface.md` | 5 | 4.9 | draft |
 | `front/02-reading-paths.md` | 4 | 2.8 | draft |
 
 ## Part I — Foundations

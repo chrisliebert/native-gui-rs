@@ -2448,10 +2448,10 @@ impl NativeDataList {
         list.add_css_class("boxed-list");
         list.add_css_class("frame");
         let scroller = gtk::ScrolledWindow::new();
-        scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+        scroller.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
         scroller.set_has_frame(true);
         scroller.add_css_class("frame");
-        scroller.set_overlay_scrolling(false);
+        scroller.set_overlay_scrolling(true);
         scroller.set_propagate_natural_height(false);
         scroller.set_propagate_natural_width(false);
         Self {
@@ -6068,7 +6068,7 @@ impl Backend for GtkBackend {
                 let scroller = gtk::ScrolledWindow::new();
                 scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
                 scroller.set_has_frame(false);
-                scroller.set_overlay_scrolling(false);
+                scroller.set_overlay_scrolling(true);
                 scroller.set_propagate_natural_height(false);
                 scroller.set_propagate_natural_width(false);
                 scroller.set_hexpand(true);
@@ -6136,7 +6136,7 @@ impl Backend for GtkBackend {
                 let scroller = gtk::ScrolledWindow::new();
                 scroller.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
                 scroller.set_has_frame(false);
-                scroller.set_overlay_scrolling(false);
+                scroller.set_overlay_scrolling(true);
                 scroller.set_propagate_natural_height(false);
                 scroller.set_propagate_natural_width(false);
                 scroller.set_hexpand(true);
@@ -6283,7 +6283,7 @@ impl Backend for GtkBackend {
                 scroller.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
                 scroller.set_has_frame(true);
                 scroller.add_css_class("frame");
-                scroller.set_overlay_scrolling(false);
+                scroller.set_overlay_scrolling(true);
                 scroller.set_propagate_natural_height(false);
                 scroller.set_propagate_natural_width(false);
                 let items = data_list_items(spec);
@@ -15822,7 +15822,7 @@ mod tests {
     }
 
     /// B-791: GTK4 WYSIWYG shell polish contracts:
-    /// - DataList has `boxed-list` and `frame` classes, `has_frame`, and non-overlay visible scrollbars.
+    /// - DataList has `boxed-list` and `frame` classes, `has_frame`, and overlay scrollbars.
     /// - Tabs have `show_border == false` so the tab strip does not draw a heavy bar.
     /// - Label defaults to `xalign == 0.0` and `halign == Start`.
     /// - Non-expanding buttons in a vertical box do not stretch to the full container width.
@@ -15833,7 +15833,7 @@ mod tests {
 
         let mut backend = backend();
 
-        // 1. DataList has boxed-list and frame classes, has_frame, and non-overlay scrollbars.
+        // 1. DataList has boxed-list and frame classes, has_frame, and overlay scrollbars.
         let list_id = create(&mut backend, 401, WidgetKind::DataList, Some("Alpha\nBeta"));
         let NativeWidget::DataList(data_list) = &backend.widgets[&list_id] else {
             panic!("expected DataList");
@@ -15842,7 +15842,7 @@ mod tests {
         assert!(data_list.list.has_css_class("frame"));
         assert!(data_list.scroller.has_frame());
         assert!(data_list.scroller.has_css_class("frame"));
-        assert!(!data_list.scroller.is_overlay_scrolling());
+        assert!(data_list.scroller.is_overlay_scrolling());
 
         // 2. Tabs have show_border == false.
         let tabs_id = create(&mut backend, 402, WidgetKind::Tabs, None);

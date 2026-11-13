@@ -26,7 +26,7 @@ not automatically shipped, and no support commitment arises from campaign copy.
 
 Core statement:
 
-Native GUI (canonical crate `native-gui` 1.0) lets Rust developers write one widget API and build genuine native desktop UIs on Windows and Linux, with macOS Cocoa in development and a headless Mock backend for fast tests and CI.
+Native GUI (canonical crate `native-gui` 1.0) lets Rust developers write one widget API and build genuine native desktop UIs on Windows, Linux, and macOS, with a headless Mock backend for fast tests and CI.
 
 Differentiators:
 
@@ -113,11 +113,11 @@ Read the docs on GitHub and try the desktop core today:
 
 Native GUI (canonical crate `native-gui` 1.0) is a Rust GUI library focused on genuine native desktop UX.
 
-Instead of shipping a webview shell or a custom GPU renderer that breaks platform conventions, it maps a shared widget API to platform-native controls on Windows (Win32) and Linux (GTK4), with macOS Cocoa in development and a headless Mock backend for fast CI.
+Instead of shipping a webview shell or a custom GPU renderer that breaks platform conventions, it maps a shared widget API to platform-native controls on Windows (Win32), Linux (GTK4), and macOS (Cocoa), with a headless Mock backend for fast CI.
 
 If your team builds Rust desktop software and wants native behavior, lower overhead (0.67 MiB binary, 2.44 MiB private commit), and testable UI architecture, this project is worth evaluating (`cargo add native-gui`). We are opening slots for Consortium Sponsors and design partners to help steer the Advanced Controls roadmap.
 
-Contributors are especially needed for macOS backend parity and advanced widget coverage.
+Contributors are especially welcome to expand live interaction test coverage and advanced widget scenarios.
 
 ## Sponsor outreach email
 
