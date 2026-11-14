@@ -51,7 +51,9 @@ mod standalone_stubs {
         Label,
         Button,
         RadioButton,
+        #[cfg(feature = "widgets-range")]
         Slider,
+        #[cfg(feature = "widgets-range")]
         SpinBox,
         Separator,
         GroupBox,
@@ -71,6 +73,7 @@ mod standalone_stubs {
         VulkanCanvas,
         Checkbox,
         ComboBox,
+        #[cfg(feature = "widgets-range")]
         ProgressBar,
         DataList,
         DataGrid,
@@ -89,7 +92,9 @@ mod standalone_stubs {
             WidgetKind::Label,
             WidgetKind::Button,
             WidgetKind::RadioButton,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
             WidgetKind::Separator,
             WidgetKind::GroupBox,
@@ -109,6 +114,7 @@ mod standalone_stubs {
             WidgetKind::VulkanCanvas,
             WidgetKind::Checkbox,
             WidgetKind::ComboBox,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar,
             WidgetKind::DataList,
             WidgetKind::DataGrid,
@@ -157,9 +163,10 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::Label
         | WidgetKind::Separator
         | WidgetKind::GroupBox
-        | WidgetKind::ProgressBar
         | WidgetKind::SplitPane
         | WidgetKind::Toolbar => false,
+        #[cfg(feature = "widgets-range")]
+        WidgetKind::ProgressBar => false,
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => false,
         #[cfg(feature = "widgets-media")]
@@ -167,8 +174,6 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         WidgetKind::Button
         | WidgetKind::Checkbox
         | WidgetKind::RadioButton
-        | WidgetKind::Slider
-        | WidgetKind::SpinBox
         | WidgetKind::ComboBox
         | WidgetKind::TextInput
         | WidgetKind::TextArea
@@ -186,6 +191,8 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         | WidgetKind::Calendar
         | WidgetKind::RichText
         | WidgetKind::MultiSelect => true,
+        #[cfg(feature = "widgets-range")]
+        WidgetKind::Slider | WidgetKind::SpinBox => true,
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::Canvas => true,
     }
@@ -1853,7 +1860,9 @@ mod tests {
             (WidgetKind::Label, false),
             (WidgetKind::Button, true),
             (WidgetKind::RadioButton, true),
+            #[cfg(feature = "widgets-range")]
             (WidgetKind::Slider, true),
+            #[cfg(feature = "widgets-range")]
             (WidgetKind::SpinBox, true),
             (WidgetKind::Separator, false),
             (WidgetKind::GroupBox, false),
@@ -1873,6 +1882,7 @@ mod tests {
             (WidgetKind::VulkanCanvas, false),
             (WidgetKind::Checkbox, true),
             (WidgetKind::ComboBox, true),
+            #[cfg(feature = "widgets-range")]
             (WidgetKind::ProgressBar, false),
             (WidgetKind::DataList, true),
             (WidgetKind::DataGrid, true),

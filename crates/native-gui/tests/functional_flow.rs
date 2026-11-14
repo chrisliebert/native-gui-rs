@@ -3899,3 +3899,43 @@ fn functional_async_try_spawn_task_with_callback_success() {
     assert!(!handle.is_finished());
     assert!(!handle.is_cancelled());
 }
+
+/// B-1491: `TaskToken::sleep_or_cancelled` enables background workers to abort long sleeps promptly upon handle cancellation.
+#[test]
+fn functional_async_spawn_task_with_callback_interruptible_sleep_on_cancel() {
+    let mut ui = Ui::new(MockBackend::default());
+    let worker_cancelled_early = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let worker_flag = worker_cancelled_early.clone();
+
+    let handle = ui.spawn_task_with_callback(
+        move |token| {
+            // Worker attempts a 5-second sleep, but expects early interruption
+            let ok = token.sleep_or_cancelled(std::time::Duration::from_secs(5));
+            if !ok {
+                worker_flag.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+            100usize
+        },
+        |_ui, _val| Ok(()),
+    );
+
+    // Sleep briefly on main thread to allow worker to enter sleep, then cancel handle
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    handle.cancel();
+
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_secs(1) {
+        ui.drain_task_commands();
+        if handle.is_finished() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    assert!(handle.is_finished(), "task must finish promptly after cancel");
+    assert!(
+        worker_cancelled_early.load(std::sync::atomic::Ordering::SeqCst),
+        "sleep_or_cancelled must return false when cancelled during sleep"
+    );
+    assert!(start.elapsed() < std::time::Duration::from_millis(500), "must terminate in << 5s");
+}

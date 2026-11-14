@@ -3636,8 +3636,13 @@ mod tests {
                     | WidgetProperty::DrawDemoCube
                     | WidgetProperty::MetalHandle
             );
+            let range_property = matches!(
+                property,
+                WidgetProperty::Value | WidgetProperty::Range | WidgetProperty::Step
+            );
             if (cfg!(feature = "widgets-media") || !image_property)
                 && (cfg!(feature = "widgets-canvas") || !canvas_property)
+                && (cfg!(feature = "widgets-range") || !range_property)
             {
                 assert!(
                     !row.is_empty(),
@@ -3696,6 +3701,14 @@ mod tests {
                     && !WidgetProperty::NativeHandle.supports(*kind)
                     && !WidgetProperty::DrawDemoCube.supports(*kind)
                     && !WidgetProperty::MetalHandle.supports(*kind)
+            }));
+        }
+
+        if !cfg!(feature = "widgets-range") {
+            assert!(ALL_KINDS.iter().all(|kind| {
+                !WidgetProperty::Value.supports(*kind)
+                    && !WidgetProperty::Range.supports(*kind)
+                    && !WidgetProperty::Step.supports(*kind)
             }));
         }
     }

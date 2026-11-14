@@ -6109,6 +6109,51 @@ impl<B: Backend> Ui<B> {
         ids
     }
 
+    /// Returns focus candidates in 2D spatial reading order (top-to-bottom, left-to-right, B-1490).
+    ///
+    /// Unlike [`Self::focus_order`], which returns candidates in monotonic `WidgetId`
+    /// creation order, `spatial_focus_order` queries layout coordinates and partitions
+    /// widgets into visual row bands (using vertical tolerance threshold), sorting
+    /// primary by row band and secondary by horizontal offset `x`.
+    ///
+    /// This ensures accessible Tab navigation strictly conforms to WCAG 2.1 reading order
+    /// in auto-wrapping flex containers (`ContainerWrap::Wrap`) and multi-row forms.
+    pub fn spatial_focus_order(&self) -> Vec<WidgetId> {
+        let candidates = self.focus_order();
+        if candidates.len() <= 1 {
+            return candidates;
+        }
+
+        let mut with_pos: Vec<(WidgetId, f32, f32)> = candidates
+            .into_iter()
+            .map(|id| {
+                if let Some(spec) = self.widgets.get(&id) {
+                    if let Some((x, y)) = spec.position {
+                        return (id, x as f32, y as f32);
+                    }
+                }
+                if let Ok(rect) = self.layout_rect(id) {
+                    (id, rect.x, rect.y)
+                } else {
+                    (id, 0.0, 0.0)
+                }
+            })
+            .collect();
+
+        const ROW_TOLERANCE: f32 = 12.0;
+        with_pos.sort_by(|a, b| {
+            let row_a = (a.2 / ROW_TOLERANCE).floor() as i32;
+            let row_b = (b.2 / ROW_TOLERANCE).floor() as i32;
+            if row_a != row_b {
+                row_a.cmp(&row_b)
+            } else {
+                a.1.total_cmp(&b.1).then_with(|| a.0 .0.cmp(&b.0 .0))
+            }
+        });
+
+        with_pos.into_iter().map(|(id, _, _)| id).collect()
+    }
+
     fn focus_chain_enabled(&self, widget_id: WidgetId) -> bool {
         let mut cursor = Some(widget_id);
         while let Some(id) = cursor {
@@ -10218,7 +10263,9 @@ mod tests {
 
         let kinds = [
             WidgetKind::RadioButton,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
             WidgetKind::Separator,
             WidgetKind::GroupBox,

@@ -195,3 +195,72 @@ fn test_b1481_declarative_flow_container_wrapping() -> GuiResult<()> {
 
     Ok(())
 }
+
+#[test]
+fn test_b1490_spatial_focus_order_in_wrapping_container() -> GuiResult<()> {
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui.create(WidgetKind::Window, Some("Focus Spatial Test"))?;
+    let flow = ui.create_flow_container(Some(window), 8)?;
+
+    // Create buttons out of reading order:
+    // We attach button B_row2 first, then B_row1_left, then B_row1_right
+    let b_row2 = ui.create(WidgetKind::Button, Some("Row2-Item"))?;
+    let b_row1_left = ui.create(WidgetKind::Button, Some("Row1-Left"))?;
+    let b_row1_right = ui.create(WidgetKind::Button, Some("Row1-Right"))?;
+
+    // Set position and size manually to simulate 2D wrapping rows:
+    // Row 1 (y=10): b_row1_left at x=10, b_row1_right at x=100
+    // Row 2 (y=50): b_row2 at x=10
+    ui.attach(flow, b_row1_left)?;
+    ui.attach(flow, b_row1_right)?;
+    ui.attach(flow, b_row2)?;
+
+    ui.set_position(b_row1_left, 10, 10)?;
+    ui.set_size(b_row1_left, 80, 24)?;
+
+    ui.set_position(b_row1_right, 100, 10)?;
+    ui.set_size(b_row1_right, 80, 24)?;
+
+    ui.set_position(b_row2, 10, 50)?;
+    ui.set_size(b_row2, 80, 24)?;
+
+    // Creation order is [b_row2, b_row1_left, b_row1_right] because b_row2 had the lowest ID
+    let creation_order = ui.focus_order();
+    assert_eq!(creation_order, vec![b_row2, b_row1_left, b_row1_right]);
+
+    // Spatial focus order must order by row 1 (left then right) followed by row 2!
+    let spatial_order = ui.spatial_focus_order();
+    assert_eq!(
+        spatial_order,
+        vec![b_row1_left, b_row1_right, b_row2],
+        "spatial focus order must follow visual reading order (top-to-bottom, left-to-right)"
+    );
+
+    // Also verify declarative wrapping container with compute_layout
+    use native_gui_core::declarative::flow_container;
+    let mut root_flow = WidgetId(0);
+    let mut f0 = WidgetId(0);
+    let mut f1 = WidgetId(0);
+    let mut f2 = WidgetId(0);
+
+    let mut tree = native_gui_core::declarative::Node::new(WidgetKind::Window)
+        .child(
+            flow_container()
+                .gap(6.0, 6.0)
+                .bind(&mut root_flow)
+                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("F0").size(80.0, 24.0).bind(&mut f0))
+                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("F1").size(80.0, 24.0).bind(&mut f1))
+                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("F2").size(80.0, 24.0).bind(&mut f2))
+        );
+
+    let win = tree.mount(&mut ui, None)?;
+    ui.set_layout_root(win)?;
+    ui.compute_layout(win, 150.0, 300.0)?;
+
+    let flow_spatial = ui.spatial_focus_order();
+    // Flow spatial focus order should order f0 (row 1), f1 (row 2), f2 (row 3)
+    let flow_ids: Vec<WidgetId> = flow_spatial.into_iter().filter(|id| [f0, f1, f2].contains(id)).collect();
+    assert_eq!(flow_ids, vec![f0, f1, f2]);
+
+    Ok(())
+}

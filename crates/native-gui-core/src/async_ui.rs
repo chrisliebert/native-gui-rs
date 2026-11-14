@@ -354,6 +354,29 @@ impl TaskToken {
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::SeqCst)
     }
+
+    /// Sleeps for up to `duration`, returning early if cancellation is requested (B-1491).
+    ///
+    /// Returns `true` if the full `duration` elapsed without cancellation, or `false`
+    /// immediately if cancellation was requested (either prior to this call or during the sleep).
+    /// Polling quantum is bounded (at most 25ms) to guarantee prompt cancellation response
+    /// without CPU spinning.
+    pub fn sleep_or_cancelled(&self, duration: Duration) -> bool {
+        if self.is_cancelled() {
+            return false;
+        }
+        let start = Instant::now();
+        let quantum = Duration::from_millis(25);
+        while start.elapsed() < duration {
+            if self.is_cancelled() {
+                return false;
+            }
+            let remaining = duration.saturating_sub(start.elapsed());
+            let step = remaining.min(quantum);
+            std::thread::sleep(step);
+        }
+        !self.is_cancelled()
+    }
 }
 
 /// Handle returned by [`crate::Ui::spawn_task_with_callback`] representing an active background task (B-1482).
@@ -966,5 +989,49 @@ mod tests {
 
         handle.mark_finished();
         assert!(handle.is_finished());
+    }
+
+    #[test]
+    fn test_b1491_sleep_or_cancelled_completes_when_not_cancelled() {
+        let (proxy, _receiver) = proxy(4);
+        let token = proxy.start_task();
+        let start = Instant::now();
+        let ok = token.sleep_or_cancelled(Duration::from_millis(60));
+        assert!(ok, "un-cancelled sleep should return true");
+        assert!(start.elapsed() >= Duration::from_millis(50));
+    }
+
+    #[test]
+    fn test_b1491_sleep_or_cancelled_returns_immediately_if_already_cancelled() {
+        let (proxy, _receiver) = proxy(4);
+        let token = proxy.start_task();
+        token.cancel();
+        let start = Instant::now();
+        let ok = token.sleep_or_cancelled(Duration::from_secs(10));
+        assert!(!ok, "pre-cancelled sleep should return false");
+        assert!(start.elapsed() < Duration::from_millis(20), "pre-cancelled sleep must return immediately");
+    }
+
+    #[test]
+    fn test_b1491_sleep_or_cancelled_awakens_early_on_cancellation() {
+        let (proxy, _receiver) = proxy(4);
+        let token = proxy.start_task();
+        let cancel_token = token.clone();
+
+        let cancel_thread = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(40));
+            cancel_token.cancel();
+        });
+
+        let start = Instant::now();
+        // Request a 5-second sleep; cancellation at 40ms should awaken within <= 100ms
+        let ok = token.sleep_or_cancelled(Duration::from_secs(5));
+        assert!(!ok, "sleep interrupted by cancel should return false");
+        let elapsed = start.elapsed();
+        assert!(
+            elapsed < Duration::from_millis(300),
+            "expected early cancellation awakening, took {elapsed:?}"
+        );
+        cancel_thread.join().unwrap();
     }
 }
