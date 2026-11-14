@@ -754,6 +754,10 @@ fn is_control(kind: WidgetKind) -> bool {
     if kind == WidgetKind::Image {
         return true;
     }
+    #[cfg(feature = "widgets-range")]
+    if matches!(kind, WidgetKind::Slider | WidgetKind::SpinBox) {
+        return true;
+    }
     matches!(
         kind,
         WidgetKind::Button
@@ -761,8 +765,6 @@ fn is_control(kind: WidgetKind) -> bool {
             | WidgetKind::RadioButton
             | WidgetKind::Label
             | WidgetKind::TextInput
-            | WidgetKind::Slider
-            | WidgetKind::SpinBox
             | WidgetKind::ComboBox
             | WidgetKind::DatePicker
             | WidgetKind::Calendar
@@ -6194,6 +6196,7 @@ unsafe fn compose_spin_box(stepper: id, frame: Frame) -> (id, id) {
 
 /// Natural size of a composite SpinBox: the value field's fitting size plus
 /// the stepper, never below the shared default (B-650).
+#[cfg(feature = "widgets-range")]
 fn spin_box_natural_size(entry: &NativeWidget) -> (i32, i32) {
     let (default_w, default_h) = default_size(WidgetKind::SpinBox);
     let fitting: NSSize = match entry.companion {
@@ -6463,6 +6466,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 let _: () = msg_send![text_view, setDelegate: delegate];
                 Ok(Some(delegate))
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider => {
                 let target = make_action_target(ACTION_KIND_SLIDER, spec.id.0, 0);
                 let _: () = msg_send![view, setTarget: target];
@@ -7883,6 +7887,7 @@ impl MacosBackend {
     fn leaf_size(&self, entry: &NativeWidget) -> (i32, i32) {
         let (default_w, default_h) = default_size(entry.kind);
         match entry.kind {
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => spin_box_natural_size(entry),
             WidgetKind::Label
             | WidgetKind::LinkLabel
@@ -9226,6 +9231,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 input
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider => {
                 let slider: id = msg_send![class!(NSSlider), alloc];
                 let slider: id = msg_send![slider, initWithFrame: rect];
@@ -9243,6 +9249,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 slider
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => {
                 let stepper: id = msg_send![class!(NSStepper), alloc];
                 let stepper: id = msg_send![stepper, initWithFrame: rect];
@@ -9277,6 +9284,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 }
                 group
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => {
                 let bar: id = msg_send![class!(NSProgressIndicator), alloc];
                 let bar: id = msg_send![bar, initWithFrame: rect];
