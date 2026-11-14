@@ -496,6 +496,14 @@ PY
 echo "Starting headless Firefox (WebDriver BiDi on 127.0.0.1:${DEBUG_PORT})..."
 PROFILE_DIR="${TMP_DIR}/firefox-profile"
 mkdir -p "${PROFILE_DIR}"
+
+if [[ "$(uname -s)" == "Darwin" && ! -d "$HOME/Library/Application Support/Firefox" ]]; then
+  if command -v open >/dev/null 2>&1; then
+    open -a Firefox 2>/dev/null || true
+    sleep 2
+    killall firefox 2>/dev/null || true
+  fi
+fi
 MOZ_CRASHREPORTER_DISABLE=1 firefox --headless --no-remote --profile "${PROFILE_DIR}" \
   --remote-debugging-port="${DEBUG_PORT}" about:blank >"${TMP_DIR}/firefox.log" 2>&1 &
 FIREFOX_PID=$!
