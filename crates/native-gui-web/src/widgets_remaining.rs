@@ -1028,12 +1028,20 @@ fn create_image(
         },
     );
     set_css(&image, "display", "block");
-    set_css(&image, "width", "100%");
-    set_css(&image, "max-height", "640px");
-    set_css(&image, "min-height", "160px");
-    set_css(&image, "object-fit", "contain");
-    set_css(&image, "background", "#f6f8fa");
-    set_css(&image, "border", "1px solid #d0d7de");
+    if let Some((w, h)) = spec.size {
+        set_css(&image, "width", &format!("{}px", w));
+        set_css(&image, "height", &format!("{}px", h));
+        set_css(&image, "min-width", &format!("{}px", w));
+        set_css(&image, "min-height", &format!("{}px", h));
+        set_css(&image, "max-width", &format!("{}px", w));
+        set_css(&image, "max-height", &format!("{}px", h));
+    } else {
+        set_css(&image, "width", "100%");
+        set_css(&image, "max-height", "640px");
+        set_css(&image, "min-height", "160px");
+        set_css(&image, "background", "#f6f8fa");
+        set_css(&image, "border", "1px solid #d0d7de");
+    }
     Ok(image)
 }
 
