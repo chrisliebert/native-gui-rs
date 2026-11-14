@@ -66,3 +66,4 @@ c2f8911e3 docs/backlog.md 2026-10-31 wave-114 triage: commit accidentally trunca
 107b16c5d docs/backlog.md 2026-11-08 incident 17: docs/backlog.md truncated in commit (-2475 lines); restored from 569f51be1 via recover_worktree.py
 396f1bb27 docs/backlog.md 2026-11-09 B-896 archive_backlog_done: 53 completed rows archived to docs/archive/backlog-archive.md
 
+6501b45b6 docs/archive/backlog-archive.md 2026-11-13 duplicate archive ID cleanup: 35 redundant and tombstone duplicate rows removed
