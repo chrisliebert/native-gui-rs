@@ -35,7 +35,7 @@ Platform backends across native desktop, web, and terminal:
 | **Windows** | Win32 | Live Desktop | 75 / 76 | 98.7% |
 | **macOS** | Cocoa | Live Desktop | 75 / 76 | 98.7% |
 | **Linux** | GTK4 | Live Reference | 75 / 76 | 98.7% |
-| **Web** | WASM | Live Web | 75 / 76 | 98.7% |
+| **Web** | WASM | Live Web | 76 / 76 | 100.0% |
 | **TUI** | Cell Grid | Live Terminal | 76 / 76 | 100.0% |
 
 ## Application Examples Matrix
@@ -134,7 +134,7 @@ Targeted demonstration applications showcasing architectural capabilities such a
 | [GPU Paint Surface](examples-index.md#application-and-api-demonstrations "High-performance GPU rendering canvas embedding native GPU graphics commands (Metal on macOS, Vulkan on Windows/Linux) within a standard native window frame.")<br/>`gui_gpu_paint` | [<img src="screenshots/web/demos/gui_gpu_paint.png" alt="GPU Paint Surface Web" height="180">](screenshots/web/demos/gui_gpu_paint.png) | [<img src="screenshots/tui/demos/gui_gpu_paint.png" alt="GPU Paint Surface TUI" height="180">](screenshots/tui/demos/gui_gpu_paint.png) |
 | [Keyboard & IME](reference/widget-reference.md#keyboard-char-ime-and-accelerator-precedence "Live keyboard/IME event stream: `KeyDown` -> `Char` -> `KeyUp` ordering, `CompositionChanged` preedits, and commits with contract guards.")<br/>`gui_keyboard` | [<img src="screenshots/web/demos/gui_keyboard.png" alt="Keyboard & IME Web" height="180">](screenshots/web/demos/gui_keyboard.png) | [<img src="screenshots/tui/demos/gui_keyboard.png" alt="Keyboard & IME TUI" height="180">](screenshots/tui/demos/gui_keyboard.png) |
 | [Native Menus & Shortcuts](examples-index.md#application-and-api-demonstrations "Top-level application menu bars, cascading submenus, checkable items, accelerators, and event callbacks.")<br/>`gui_menu_example` | [<img src="screenshots/web/demos/gui_menu_example.png" alt="Native Menus & Shortcuts Web" height="180">](screenshots/web/demos/gui_menu_example.png) | [<img src="screenshots/tui/demos/gui_menu_example.png" alt="Native Menus & Shortcuts TUI" height="180">](screenshots/tui/demos/gui_menu_example.png) |
-| [Multi Select Dropdown](reference/widget-reference.md "Example demonstration.")<br/>`gui_multi_select_dropdown` | *Pending Capture (Web)* | [<img src="screenshots/tui/demos/gui_multi_select_dropdown.png" alt="Multi Select Dropdown TUI" height="180">](screenshots/tui/demos/gui_multi_select_dropdown.png) |
+| [Multi Select Dropdown](reference/widget-reference.md "Example demonstration.")<br/>`gui_multi_select_dropdown` | [<img src="screenshots/web/demos/gui_multi_select_dropdown.png" alt="Multi Select Dropdown Web" height="180">](screenshots/web/demos/gui_multi_select_dropdown.png) | [<img src="screenshots/tui/demos/gui_multi_select_dropdown.png" alt="Multi Select Dropdown TUI" height="180">](screenshots/tui/demos/gui_multi_select_dropdown.png) |
 | [Multi-State Tabs](examples-index.md#application-and-api-demonstrations "Secondary active tab state displaying advanced diagnostics, memory limits, and nested slider configuration.")<br/>`gui_multi_state_tabs` | [<img src="screenshots/web/demos/gui_multi_state_tabs.png" alt="Multi-State Tabs Web" height="180">](screenshots/web/demos/gui_multi_state_tabs.png) | [<img src="screenshots/tui/demos/gui_multi_state_tabs.png" alt="Multi-State Tabs TUI" height="180">](screenshots/tui/demos/gui_multi_state_tabs.png) |
 | [Multi-Widget Baseline](examples-index.md#application-and-api-demonstrations "Composite window demonstrating multiple core controls assembled in one responsive native layout.")<br/>`gui_multi_widget` | [<img src="screenshots/web/demos/gui_multi_widget.png" alt="Multi-Widget Baseline Web" height="180">](screenshots/web/demos/gui_multi_widget.png) | [<img src="screenshots/tui/demos/gui_multi_widget.png" alt="Multi-Widget Baseline TUI" height="180">](screenshots/tui/demos/gui_multi_widget.png) |
 | [Process Monitor](examples-index.md#application-and-api-demonstrations "Spawn a child process and stream its stdout/stderr through `UiProxy`: a capped log tail, running/exited/cancelled status lines, and cooperative cancellation that kills and reaps the child.")<br/>`gui_process_monitor` | [<img src="screenshots/web/demos/gui_process_monitor.png" alt="Process Monitor Web" height="180">](screenshots/web/demos/gui_process_monitor.png) | [<img src="screenshots/tui/demos/gui_process_monitor.png" alt="Process Monitor TUI" height="180">](screenshots/tui/demos/gui_process_monitor.png) |
@@ -285,4 +285,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-11-14T10:11:07.785878+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-11-14T18:30:06.053169+00:00 UTC.*

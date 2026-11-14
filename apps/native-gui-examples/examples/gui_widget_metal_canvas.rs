@@ -136,27 +136,32 @@ vertex VertexOut vertex_main(const device VertexIn* vertices [[buffer(0)]],
     float t = uniforms.time;
     float aspect = max(uniforms.aspect, 0.0001);
 
-    float cy = cos(t * 0.9);
-    float sy = sin(t * 0.9);
-    float cx = cos(t * 0.6);
-    float sx = sin(t * 0.6);
+    // Cross-platform standard comparison fixture angles matching GTK/Win32 paint_demo_cube (yaw = 0.65, pitch = -0.45):
+    // In screenshot mode (t = 0.7 or when paused), yaw = 0.65 and pitch = -0.45.
+    // When spinning, yaw advances with time and pitch is held at -0.45.
+    float yaw = (abs(t - 0.7) < 0.01) ? 0.65 : (t * 0.9);
+    float pitch = -0.45;
+    float cy = cos(yaw);
+    float sy = sin(yaw);
+    float cx = cos(pitch);
+    float sx = sin(pitch);
 
-    float3x3 rot_y = float3x3(
-        float3(cy, 0.0, sy),
-        float3(0.0, 1.0, 0.0),
-        float3(-sy, 0.0, cy)
-    );
-
-    float3x3 rot_x = float3x3(
-        float3(1.0, 0.0, 0.0),
-        float3(0.0, cx, -sx),
-        float3(0.0, sx, cx)
+    // Metal column-major float3x3 matching Win32/GTK transform:
+    // x1 = x * cy + z * sy
+    // z1 = -x * sy + z * cy
+    // y2 = y * cx - z1 * sx = (sx * sy) * x + cx * y - (sx * cy) * z
+    // z2 = y * sx + z1 * cx = (-cx * sy) * x + sx * y + (cx * cy) * z
+    float3x3 rot = float3x3(
+        float3(cy, sx * sy, -cx * sy),
+        float3(0.0, cx, sx),
+        float3(sy, -sx * cy, cx * cy)
     );
 
     float3 in_pos = float3(vertices[vid].position);
     float3 in_col = float3(vertices[vid].color);
 
-    float3 world = rot_y * (rot_x * in_pos);
+    float scale = 0.23;
+    float3 world = rot * (in_pos * scale);
     float3 view = world + float3(0.0, 0.0, -4.0);
 
     float fov = 45.0 * 3.14159265358979323846 / 180.0;

@@ -199,9 +199,9 @@
     },
     "demos/gui_keyboard.png": {
       "height": 800,
-      "mean_gray": 250.6,
-      "phash": "ecec676c6c646445",
-      "sha256": "bb257bde0e0e72ed3c572f0ec5c2da1fd1ad2eb16b170581ac9baaad69062852",
+      "mean_gray": 248.0,
+      "phash": "3f4cff7ecc830041",
+      "sha256": "cbe968f821427b6a819de91fef2ae2a82d9dbb8d74dfa0481597726e2ff577f4",
       "width": 1280
     },
     "demos/gui_menu_example.png": {
@@ -209,6 +209,13 @@
       "mean_gray": 254.4,
       "phash": "f8f8b8b8989898b9",
       "sha256": "9f8c47cf8faca88d4f700bb24564bf944095c1f388d47f7d25899809570a54f7",
+      "width": 1280
+    },
+    "demos/gui_multi_select_dropdown.png": {
+      "height": 800,
+      "mean_gray": 251.6,
+      "phash": "7f1f007f7f3c1001",
+      "sha256": "9b3d838af86ad499cd9b5d7c95788748dd8de37e8bc0be99c1e1ab1d448e8765",
       "width": 1280
     },
     "demos/gui_multi_state_tabs.png": {

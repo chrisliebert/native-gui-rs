@@ -88,6 +88,7 @@ pub const DEMO_EXAMPLES: &[&str] = &[
     "gui_gpu_paint",
     "gui_keyboard",
     "gui_menu_example",
+    "gui_multi_select_dropdown",
     "gui_multi_state_tabs",
     "gui_multi_widget",
     "gui_spreadsheet",
@@ -179,6 +180,7 @@ pub const SUPPORTED_EXAMPLES: &[&str] = &[
     "gui_gpu_paint",
     "gui_keyboard",
     "gui_menu_example",
+    "gui_multi_select_dropdown",
     "gui_multi_state_tabs",
     "gui_multi_widget",
     "gui_spreadsheet",
@@ -304,6 +306,7 @@ pub fn build_scene<B: Backend>(ui: &mut Ui<B>, example: &str) -> GuiResult<Showc
         "gui_gpu_paint" => scene_gpu_paint(ui)?,
         "gui_keyboard" => scene_keyboard(ui)?,
         "gui_menu_example" => scene_menu_example(ui)?,
+        "gui_multi_select_dropdown" => scene_multi_select_dropdown(ui)?,
         "gui_multi_state_tabs" => scene_multi_state_tabs(ui)?,
         "gui_multi_widget" => scene_multi_widget(ui)?,
         "gui_spreadsheet" => scene_spreadsheet(ui)?,
@@ -400,6 +403,7 @@ pub fn title_for(example: &str) -> Option<&'static str> {
         "gui_gpu_paint" => "GPU Canvas Demo",
         "gui_keyboard" => "Keyboard & IME — key/char ordering (CAP-002c)",
         "gui_menu_example" => "Native menu example",
+        "gui_multi_select_dropdown" => "Composite MultiSelectDropdown",
         "gui_multi_state_tabs" => "System Configuration - Advanced Settings",
         "gui_multi_widget" => "Multi-widget example",
         "gui_spreadsheet" => "Spreadsheet",
@@ -3502,32 +3506,40 @@ fn scene_calendar_planner<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     menu_bar(ui, window, &[("File", &[]), ("Edit", &[]), ("Help", &[])])?;
     let date = child(ui, root, WidgetKind::DatePicker, None)?;
     ui.set_position(date, 20, 20)?;
+    ui.set_size(date, 160, 28)?;
     ui.set_min_size(date, 160, 28)?;
     ui.set_date_value(date, "2026-09-15")?;
 
     let title = child(ui, root, WidgetKind::TextInput, Some("Appointment title"))?;
     ui.set_position(title, 200, 20)?;
+    ui.set_size(title, 400, 28)?;
     ui.set_min_size(title, 400, 28)?;
     let notes = child(ui, root, WidgetKind::TextInput, Some("Notes"))?;
     ui.set_position(notes, 20, 60)?;
+    ui.set_size(notes, 580, 28)?;
     ui.set_min_size(notes, 580, 28)?;
     let rows = list(ui, root, &[])?;
     ui.set_position(rows, 20, 105)?;
+    ui.set_size(rows, 580, 220)?;
     ui.set_min_size(rows, 580, 220)?;
     ui.set_flex_grow(rows, 1.0)?;
 
     let add = child(ui, root, WidgetKind::Button, Some("Add or update"))?;
     ui.set_position(add, 20, 345)?;
+    ui.set_size(add, 140, 32)?;
     ui.set_min_size(add, 140, 32)?;
     let delete = child(ui, root, WidgetKind::Button, Some("Delete selected"))?;
     ui.set_position(delete, 170, 345)?;
+    ui.set_size(delete, 140, 32)?;
     ui.set_min_size(delete, 140, 32)?;
     ui.set_enabled(delete, false)?;
     let save = child(ui, root, WidgetKind::Button, Some("Save"))?;
     ui.set_position(save, 320, 345)?;
+    ui.set_size(save, 100, 32)?;
     ui.set_min_size(save, 100, 32)?;
     let status = child(ui, root, WidgetKind::Label, Some("No appointments today"))?;
     ui.set_position(status, 20, 395)?;
+    ui.set_size(status, 580, 32)?;
     ui.set_min_size(status, 580, 32)?;
     Ok(window)
 }
@@ -3774,6 +3786,7 @@ fn scene_keyboard<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let input = child(ui, root, WidgetKind::TextInput, Some(""))?;
     ui.set_position(input, 130, 50)?;
     ui.set_size(input, 440, 26)?;
+    ui.set_placeholder_text(input, "Type message here...")?;
     let clear = child(ui, root, WidgetKind::Button, Some("Clear log"))?;
     ui.set_position(clear, 600, 48)?;
     ui.set_size(clear, 170, 30)?;
@@ -3807,9 +3820,19 @@ fn scene_keyboard<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     )?;
     ui.set_position(log_heading, 20, 174)?;
     ui.set_size(log_heading, 760, 20)?;
-    let log = list(ui, root, &[])?;
+    let log = list(
+        ui,
+        root,
+        &[
+            "Focus       Message (focused)",
+            "KeyDown     key=KeyH",
+            "Char        \"h\"",
+            "KeyUp       key=KeyH",
+        ],
+    )?;
     ui.set_position(log, 20, 198)?;
-    ui.set_min_size(log, 480, 180)?;
+    ui.set_size(log, 760, 110)?;
+    ui.set_min_size(log, 760, 110)?;
     ui.set_flex_grow(log, 1.0)?;
     ui.set_background_color(log, Color::rgb(245, 248, 252))?;
     let detail = child(
@@ -3820,7 +3843,9 @@ fn scene_keyboard<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             "Resizable event detail panel\nType in the message field: the compact list above keeps the newest events, while this flexible pane proves the keyboard demo owns the extra window space.",
         ),
     )?;
-    ui.set_min_size(detail, 480, 120)?;
+    ui.set_position(detail, 20, 318)?;
+    ui.set_size(detail, 760, 100)?;
+    ui.set_min_size(detail, 760, 100)?;
     ui.set_flex_grow(detail, 1.0)?;
     ui.set_background_color(detail, Color::rgb(245, 248, 252))?;
     for (y, text) in [
@@ -3884,6 +3909,94 @@ fn scene_menu_example<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some("Last activated: none yet"),
     )?;
     ui.set_size(last, 490, 24)?;
+    Ok(window)
+}
+
+/// `gui_multi_select_dropdown` — composite search-and-select multi-select dropdown.
+fn scene_multi_select_dropdown<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
+    let (window, root) = frame(
+        ui,
+        title_for("gui_multi_select_dropdown").unwrap(),
+        Some((440, 420)),
+    )?;
+    ui.set_container_direction(root, ContainerDirection::Vertical)?;
+    ui.set_container_padding(root, 12)?;
+    ui.set_container_gap(root, 8)?;
+
+    let title = child(ui, root, WidgetKind::Label, Some("Select Programming Languages:"))?;
+    ui.set_size(title, 400, 20)?;
+
+    // 1. Primary input row
+    let input_row = row(ui, root)?;
+    ui.set_container_gap(input_row, 4)?;
+    let search_input = child(ui, input_row, WidgetKind::TextInput, Some(""))?;
+    ui.set_placeholder_text(search_input, "Type options (e.g. Zig, Go)...")?;
+    ui.set_size(search_input, 280, 28)?;
+    ui.set_flex_grow(search_input, 1.0)?;
+
+    let button = child(ui, input_row, WidgetKind::Button, Some(" (2 selected)  ▼ "))?;
+    ui.set_size(button, 120, 28)?;
+
+    // 2. Options popover panel
+    let popup = column(ui, root)?;
+    ui.set_container_padding(popup, 6)?;
+    ui.set_container_gap(popup, 4)?;
+    ui.set_background_color(popup, Color::rgb(248, 249, 250))?;
+
+    // 2a. Header
+    let header_lbl = child(ui, popup, WidgetKind::Label, Some("Search and Select: Options"))?;
+    ui.set_size(header_lbl, 380, 18)?;
+
+    // 2b. Search row
+    let search_row = row(ui, popup)?;
+    ui.set_container_gap(search_row, 4)?;
+    let find_lbl = child(ui, search_row, WidgetKind::Label, Some("Find:"))?;
+    ui.set_size(find_lbl, 40, 24)?;
+    let filter_input = child(ui, search_row, WidgetKind::TextInput, Some(""))?;
+    ui.set_placeholder_text(filter_input, "Type to filter list...")?;
+    ui.set_size(filter_input, 260, 24)?;
+    ui.set_flex_grow(filter_input, 1.0)?;
+    let reset_btn = child(ui, search_row, WidgetKind::Button, Some("Reset"))?;
+    ui.set_size(reset_btn, 60, 24)?;
+
+    // 2c. Actions row
+    let actions_row = row(ui, popup)?;
+    ui.set_container_gap(actions_row, 6)?;
+    let select_all = child(ui, actions_row, WidgetKind::Button, Some("Select All"))?;
+    ui.set_size(select_all, 85, 24)?;
+    let select_none = child(ui, actions_row, WidgetKind::Button, Some("Select None"))?;
+    ui.set_size(select_none, 95, 24)?;
+    let count_lbl = child(ui, actions_row, WidgetKind::Label, Some("(2 of 6 selected)"))?;
+    ui.set_size(count_lbl, 140, 20)?;
+
+    // 2d. Options list
+    let options = [
+        ("Rust", true),
+        ("TypeScript", false),
+        ("Python", true),
+        ("Go", false),
+        ("C++", false),
+        ("Zig", false),
+    ];
+    let options_box = column(ui, popup)?;
+    ui.set_container_gap(options_box, 2)?;
+    for (name, checked) in options {
+        let (_, cb) = checkbox_row(ui, options_box, name, checked)?;
+        let _ = cb;
+    }
+
+    // 2e. Footer
+    let footer_row = row(ui, popup)?;
+    ui.set_container_gap(footer_row, 6)?;
+    let apply_btn = child(ui, footer_row, WidgetKind::Button, Some("Apply"))?;
+    ui.set_size(apply_btn, 70, 26)?;
+    let cancel_btn = child(ui, footer_row, WidgetKind::Button, Some("Cancel"))?;
+    ui.set_size(cancel_btn, 70, 26)?;
+
+    // 3. Status
+    let status_label = child(ui, root, WidgetKind::Label, Some("Current selection: Rust, Python"))?;
+    ui.set_size(status_label, 400, 20)?;
+
     Ok(window)
 }
 
@@ -5116,7 +5229,7 @@ mod tests {
 
     #[test]
     fn every_supported_builder_matches_its_window_title() {
-        assert_eq!(SUPPORTED_EXAMPLES.len(), 74);
+        assert_eq!(SUPPORTED_EXAMPLES.len(), 75);
         for example in SUPPORTED_EXAMPLES {
             let (ui, scene) = build(example);
             assert_eq!(
@@ -5145,7 +5258,7 @@ mod tests {
             assert_eq!(category_for(example), Some("widget"));
         }
         assert_eq!(APPLICATION_EXAMPLES.len(), 18);
-        assert_eq!(DEMO_EXAMPLES.len(), 20);
+        assert_eq!(DEMO_EXAMPLES.len(), 21);
         assert_eq!(WIDGET_EXAMPLES.len(), 37);
     }
 
