@@ -1075,29 +1075,16 @@ fn main() {
     // DX-010 demo-styling contract: app-style examples adopt the built-in
     // theme at startup and take their shell spacing from the theme scale, so
     // one composition reads natively on every backend and stays reproducible
-    // for captures.
-    // On Windows, the Win32 common controls toolbar renders button captions with
-    // standard system button text (COLOR_BTNTEXT / black). To ensure readable
-    // contrast in dark/themed modes or standard high-contrast text (B-1360,
-    // GALLERY-059):
-    // 1. On Windows, adopt Light mode (or high-contrast if system-enabled)
-    //    so toolbar captions and matching icons render with crisp high contrast.
-    // 2. Explicitly style the toolbar row container with a high-contrast native
-    //    surface background so captions remain legible in any theme mode.
-    #[cfg(target_os = "windows")]
-    {
-        if ui.system_high_contrast() {
-            let _ = ui.set_theme(native_gui::Theme::high_contrast(
-                native_gui::HighContrastPreset::BlackOnWhite,
-            ));
-        } else {
-            ui.set_theme_mode(ThemeMode::Light)
-                .expect("apply light theme for Windows toolbar contrast");
-        }
+    // for captures. All platforms default to Light theme like Windows unless
+    // system high contrast is active.
+    if ui.system_high_contrast() {
+        let _ = ui.set_theme(native_gui::Theme::high_contrast(
+            native_gui::HighContrastPreset::BlackOnWhite,
+        ));
+    } else {
+        ui.set_theme_mode(ThemeMode::Light)
+            .expect("apply light theme");
     }
-    #[cfg(not(target_os = "windows"))]
-    ui.set_theme_mode(ThemeMode::Dark)
-        .expect("apply dark theme");
     let spacing = ui.theme().spacing;
 
     // --- Shell widgets -------------------------------------------------

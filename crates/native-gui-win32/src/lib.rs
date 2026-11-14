@@ -870,13 +870,13 @@ const SCF_SELECTION: u32 = 0x0001;
 const SCF_ALL: u32 = 0x0004;
 const ENM_CHANGE: isize = 0x0001;
 const ENM_SELCHANGE: isize = 0x0008_0000;
+const ENM_LINK: isize = 0x0400_0000;
 const EN_SELCHANGE: u32 = 0x0702;
 
 const CFM_BOLD: u32 = 0x0000_0001;
 const CFM_ITALIC: u32 = 0x0000_0002;
 const CFM_UNDERLINE: u32 = 0x0000_0004;
 const CFM_STRIKEOUT: u32 = 0x0000_0008;
-#[allow(dead_code)]
 const CFM_LINK: u32 = 0x0000_0020;
 const CFM_SIZE: u32 = 0x8000_0000;
 const CFM_COLOR: u32 = 0x4000_0000;
@@ -889,7 +889,6 @@ const CFE_BOLD: u32 = 0x0000_0001;
 const CFE_ITALIC: u32 = 0x0000_0002;
 const CFE_UNDERLINE: u32 = 0x0000_0004;
 const CFE_STRIKEOUT: u32 = 0x0000_0008;
-#[allow(dead_code)]
 const CFE_LINK: u32 = 0x0000_0020;
 
 const CFU_UNDERLINE: u8 = 1;
@@ -7096,22 +7095,6 @@ impl Backend for Win32Backend {
                 }
             }
 
-            if spec.kind == WidgetKind::RichText {
-                // EM_SETEVENTMASK enables EN_CHANGE and EN_SELCHANGE notifications from the RichEdit control.
-                let _ = SendMessageW(
-                    hwnd,
-                    EM_SETEVENTMASK,
-                    Some(WPARAM(0)),
-                    Some(LPARAM(ENM_CHANGE | ENM_SELCHANGE)),
-                );
-                if !spec.rich_text_runs.is_empty() {
-                    self.set_rich_text_runs(spec.id, &spec.rich_text_runs)?;
-                }
-                if !spec.rich_text_images.is_empty() {
-                    self.set_rich_text_images(spec.id, &spec.rich_text_images)?;
-                }
-            }
-
             if spec.kind == WidgetKind::ListView {
                 set_data_list_items(hwnd, &spec.data_list_items);
                 self.data_list_items
@@ -7138,6 +7121,22 @@ impl Backend for Win32Backend {
 
             if let Some(color) = spec.background_color {
                 self.set_background_color(spec.id, color)?;
+            }
+
+            if spec.kind == WidgetKind::RichText {
+                // EM_SETEVENTMASK enables EN_CHANGE, EN_SELCHANGE, and EN_LINK notifications from the RichEdit control.
+                let _ = SendMessageW(
+                    hwnd,
+                    EM_SETEVENTMASK,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(ENM_CHANGE | ENM_SELCHANGE | ENM_LINK)),
+                );
+                if !spec.rich_text_runs.is_empty() {
+                    self.set_rich_text_runs(spec.id, &spec.rich_text_runs)?;
+                }
+                if !spec.rich_text_images.is_empty() {
+                    self.set_rich_text_images(spec.id, &spec.rich_text_images)?;
+                }
             }
 
             if spec.kind == WidgetKind::AlertDialog {
@@ -8068,6 +8067,10 @@ impl Backend for Win32Backend {
                 cf.dwMask |= CFM_UNDERLINE | CFM_UNDERLINETYPE;
                 cf.dwEffects |= CFE_UNDERLINE;
                 cf.bUnderlineType = CFU_UNDERLINE;
+            }
+            if run.style.link.is_some() {
+                cf.dwMask |= CFM_LINK;
+                cf.dwEffects |= CFE_LINK;
             }
             if run.style.strikethrough {
                 cf.dwMask |= CFM_STRIKEOUT;

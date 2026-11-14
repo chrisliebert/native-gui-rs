@@ -73,16 +73,16 @@
     },
     "apps/gui_markdown_editor.png": {
       "height": 800,
-      "mean_gray": 249.9,
-      "phash": "ccccccdcccccc8c9",
-      "sha256": "4e836a665c676ebf89536c1ad05193cfc56ace714c715286140f8312e9cc98ec",
+      "mean_gray": 248.6,
+      "phash": "cccccc6c4c4ce8f9",
+      "sha256": "0ed587c635ace8e15a6ee3f77ca2efd128ae0db580e55a3b9402b65fbb2e64ae",
       "width": 1280
     },
     "apps/gui_photo_gallery.png": {
       "height": 800,
-      "mean_gray": 231.7,
-      "phash": "a9892d98d3d91c1f",
-      "sha256": "85d710bfd768b874c04640ef22eeff9ab9154d15e137bae4c9d924f16dc90673",
+      "mean_gray": 226.8,
+      "phash": "2da96dccd393141d",
+      "sha256": "fb9fa35aff2bf1f69b445d65c37f19b1a5e04eeb62af511ea393128cd4aab710",
       "width": 1280
     },
     "apps/gui_preferences.png": {
@@ -527,7 +527,7 @@
       "width": 420
     }
   },
-  "generated": "2026-11-14T08:33:48Z",
+  "generated": "2026-11-14T10:10:41Z",
   "generator": "scripts/visual_regression.py",
   "lane": "web",
   "schema": "native-gui-visual-baselines/1",
