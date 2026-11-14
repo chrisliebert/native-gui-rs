@@ -34,6 +34,11 @@ path = "src/bin/tui_capture.rs"
 name = "tui_capture_fixture"
 path = "src/bin/tui_capture_fixture.rs"
 
+# B-1480: interactive terminal runner with emergency panic and signal restoration hooks.
+[[bin]]
+name = "tui_runner"
+path = "src/bin/tui_runner.rs"
+
 [features]
 default = ["full"]
 # B-1202: the deterministic settle loop plus the capability/action/readback

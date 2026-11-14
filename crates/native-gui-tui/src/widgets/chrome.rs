@@ -305,7 +305,7 @@ pub(crate) fn draw_calendar(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, re
             break;
         }
         let date = CalendarDate::new(selected_date.year, selected_date.month, day);
-        let is_selected = selected.iter().any(|item| *item == date);
+        let is_selected = selected.contains(&date);
         let style = if is_selected {
             painter.accent_style(spec)
         } else {

@@ -2003,7 +2003,7 @@ fn main() {
     ui.compute_layout(window, 960.0, 640.0)
         .expect("compute layout");
 
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
     {
         let handle = ui
             .metal_canvas_handle(canvas)
@@ -2187,7 +2187,7 @@ fn main() {
     }
 
     #[cfg(all(
-        not(target_os = "macos"),
+        not(all(target_os = "macos", feature = "cocoa-backend")),
         not(all(
             any(
                 all(target_os = "linux", feature = "gtk-backend"),
