@@ -150,9 +150,9 @@
     },
     "demos/gui_calendar_planner.png": {
       "height": 800,
-      "mean_gray": 253.2,
-      "phash": "8f8f7070878f7071",
-      "sha256": "ae50140e4b2b7cb726f2e15267d1714f129c6c845278767b2d60083f2f5611e4",
+      "mean_gray": 253.8,
+      "phash": "ffff8000f0ff8081",
+      "sha256": "6fefe79503dab7f07a6c76a38b866c941ade4a5dc8ec4dc00afdbdad26e3fb1b",
       "width": 1280
     },
     "demos/gui_declarative_demo.png": {
@@ -534,7 +534,7 @@
       "width": 420
     }
   },
-  "generated": "2026-11-14T10:10:41Z",
+  "generated": "2026-11-14T20:41:33Z",
   "generator": "scripts/visual_regression.py",
   "lane": "web",
   "schema": "native-gui-visual-baselines/1",
