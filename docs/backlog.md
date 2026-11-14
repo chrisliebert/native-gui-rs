@@ -8976,3 +8976,34 @@ Operator invoked `/dispatch-wave` on native Windows host (`x86_64-pc-windows-msv
   - `python scripts/update_screenshot_gallery.py --verify`: PASS.
   - `git diff --check`: clean.
 - **Stop Reason:** **Complete Host Drain & Quiescence** — 0 unblocked host-dispatchable rows remaining ($D = \emptyset$). All 18 remaining open rows legitimately gated by other host OS environments (Windows Win32, Linux GTK4), dedicated hardware rigs, or normative contract RFCs.
+
+
+## Concurrent workstream dispatch (2026-11-14, Wave 189) — /dispatch-wave
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5. **Host:** Apple Silicon macOS Darwin arm64 (`Veronicahs-MacBook-Air.local 27.2.0 arm64`, Apple M-series hardware). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions:** clean working tree; clean backlog (`python scripts/check_backlog.py` 0 issues); `check_all.py` 30/30 PASS.
+- **Wave Actions & Audits:**
+  - Audited full-width plate aspect ratio containment across screenshot atlas and gallery (`scripts/update_book_screenshot_atlas.py`, `book/theme/custom.css`, `scripts/build_book_pdf.py`).
+  - Verified publication PDF compilation (`book/the-native-contract.pdf`, 91.01 MB).
+  - Executed repo-wide gate suite (backlog linter, 30/30 hygiene matrix, visual regression baselines, Core and Cocoa native test suites).
+- **Gated / Non-Dispatchable Residue (18 open rows):**
+  - Benchmark hardware rigs (2 rows): `B-777` (evidence-gated competitive report, requires dedicated benchmark rig), `B-1236` (calibrated input-to-photon and frame-pacing KPIs, requires optical timing rig).
+  - Parent trackers / epics (1 row): `B-575` (CAP-009 drag-and-drop contract parent tracker).
+  - Dependencies / architecture hold (2 rows): `B-1023` (widget-family feature slicing, frozen per B-823 lean plan rev 3), `B-1047` (CAP-009 Phase 2 native drag sessions, child of B-575, pending protocol landing).
+  - Operator cutover (1 row): `B-1148` (go-live Phase 1 monorepo split quarantine).
+  - Windows Win32 host gated (7 rows): `B-1493` (HTTP Inspector Headers tab body blank), `B-1495` (SQLite Explorer layout collapse), `B-1496` (Photo Gallery & Markdown Editor recapture), `B-1498` (Folder Watcher missing label/TextArea text), `B-1503` (Spin control Win32 recapture), `B-1506` (Alert dialog Win32 recapture), `B-1508` (Background colors Win32 recapture).
+  - Linux GTK4 host gated (3 rows): `B-1494` (File Manager light theme recapture), `B-1503` / `B-1515` (Spin control GTK4 recapture).
+  - Web & headless browser host-gated (2 rows): `B-1428` (Firefox web screenshot validation), `B-1486` (Web screenshot viewport framing and cropping; requires Node 22+, headless Firefox, and flock).
+  - Architecture / normative contract RFC (1 row): `B-1488` (Picker capability progression on Web/TUI; contract §8 and tests require explicit [degraded capability placeholder] labels, requires RFC amendment).
+- **Repo-wide Verification:**
+  - `python scripts/check_backlog.py`: 0 issue(s), 69 rows checked; archive: 1372 rows (1356 done, 16 gated), 0 issue(s).
+  - `python scripts/check_all.py`: 30/30 check(s) passed.
+  - `cargo check --all-targets`: PASS.
+  - `cargo test -p native-gui-core --lib`: 451 passed, 0 failed.
+  - `cargo test --test functional_flow`: 63 passed, 0 failed.
+  - `cargo test -p native-gui-cocoa`: 65 passed, 0 failed.
+  - `python scripts/visual_regression.py --lanes macos`: 111/111 passed.
+  - `python scripts/visual_regression.py --lanes web`: 76/76 passed.
+  - `python scripts/update_screenshot_gallery.py --verify`: PASS.
+  - `git diff --check`: clean.
+- **Stop Reason:** **Complete Host Drain & Quiescence** — 0 unblocked host-dispatchable rows remaining ($D = \emptyset$). All 18 remaining open rows legitimately gated by other host OS environments (Windows Win32, Linux GTK4), dedicated hardware rigs, or normative contract RFCs.
