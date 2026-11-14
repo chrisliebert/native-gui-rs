@@ -3819,3 +3819,83 @@ fn functional_async_spawn_task_with_callback_cancellation_suppresses_callback() 
         "cancelled task must not execute its completion callback"
     );
 }
+
+/// B-1485: Worker panic inside `spawn_task_with_callback` is isolated:
+/// 1. The panic does not bring down the application.
+/// 2. The completion callback is safely dropped without executing.
+/// 3. The `TaskHandle` is marked finished.
+/// 4. `UiEvent::Task(TaskEvent::Failed)` is dispatched to the UI thread.
+#[test]
+fn functional_async_spawn_task_with_callback_worker_panic_is_isolated_and_cleans_up() {
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui.create(WidgetKind::Window, Some("Panic Isolation Test")).unwrap();
+    let label = ui.create(WidgetKind::Label, Some("Pre-Panic Text")).unwrap();
+    ui.attach(window, label).unwrap();
+
+    let callback_invoked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let callback_invoked_clone = callback_invoked.clone();
+
+    let handle = ui.spawn_task_with_callback(
+        |_token| -> String {
+            // Simulate abnormal panic inside background worker
+            panic!("b1485 catastrophic background worker failure");
+        },
+        move |ui, val| {
+            callback_invoked_clone.store(true, std::sync::atomic::Ordering::SeqCst);
+            ui.set_text(label, &format!("Success: {val}"))?;
+            Ok(())
+        },
+    );
+
+    // Wait until background task catches panic and sends failure notification
+    let mut failure_event_seen = false;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while !handle.is_finished() && std::time::Instant::now() < deadline {
+        if let Ok(Some(UiEvent::Task(TaskEvent::Failed { task, message }))) = ui.poll_event() {
+            if task == handle.id() {
+                assert!(message.contains("worker panicked: b1485 catastrophic background worker failure"));
+                failure_event_seen = true;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+
+    ui.drain_task_commands();
+
+    // 1. Task handle is marked finished despite worker panic
+    assert!(handle.is_finished());
+
+    // 2. The completion callback was never invoked
+    assert!(!callback_invoked.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(
+        ui.widget(label).unwrap().text.as_deref(),
+        Some("Pre-Panic Text"),
+        "panicked worker must not execute completion callback"
+    );
+
+    // 3. TaskEvent::Failed event is surfaced in pending events
+    while let Ok(Some(event)) = ui.poll_event() {
+        if let UiEvent::Task(TaskEvent::Failed { task, message }) = event {
+            if task == handle.id() {
+                assert!(message.contains("worker panicked: b1485 catastrophic background worker failure"));
+                failure_event_seen = true;
+                break;
+            }
+        }
+    }
+    assert!(failure_event_seen, "TaskEvent::Failed must be emitted for panicked worker");
+}
+
+/// B-1485: `try_spawn_task_with_callback` succeeds under normal operation and returns Ok(TaskHandle).
+#[test]
+fn functional_async_try_spawn_task_with_callback_success() {
+    let mut ui = Ui::new(MockBackend::default());
+    let handle_res = ui.try_spawn_task_with_callback(
+        |_token| 42usize,
+        |_ui, _val| Ok(()),
+    );
+    assert!(handle_res.is_ok());
+    let handle = handle_res.unwrap();
+    assert!(!handle.is_finished());
+    assert!(!handle.is_cancelled());
+}

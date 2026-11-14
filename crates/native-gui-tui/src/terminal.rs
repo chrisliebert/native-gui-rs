@@ -268,6 +268,24 @@ static PANIC_HOOK_INSTALLED: Once = Once::new();
 /// One-time guard ensuring termination signal handlers are installed at most once (B-1480).
 static SIGNAL_HANDLERS_INSTALLED: Once = Once::new();
 
+#[cfg(unix)]
+/// Tracks whether the initial POSIX termios configuration was captured (B-1484).
+static HAS_ORIG_TERMIOS: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
+struct TermiosStorage(std::cell::UnsafeCell<[u8; 128]>);
+#[cfg(unix)]
+// SAFETY: Access to TermiosStorage is synchronized via HAS_ORIG_TERMIOS atomic operations.
+unsafe impl Sync for TermiosStorage {}
+
+#[cfg(unix)]
+/// Fixed storage for the original POSIX termios structure (B-1484).
+/// 128 bytes accommodates all Unix targets (Darwin 68B, Linux 60B, BSD 44B).
+static ORIG_TERMIOS: TermiosStorage = TermiosStorage(std::cell::UnsafeCell::new([0; 128]));
+
+#[cfg(unix)]
+const TCSANOW: i32 = 0;
+
 #[cfg(windows)]
 /// One-time guard ensuring Windows console control handler is registered at most once (B-1480).
 static CTRL_HANDLER_INSTALLED: Once = Once::new();
@@ -307,6 +325,12 @@ pub fn restore_terminal() {
 
         #[cfg(unix)]
         {
+            if HAS_ORIG_TERMIOS.swap(false, Ordering::SeqCst) {
+                // SAFETY: Restoring original termios on stdin via tcsetattr (B-1484).
+                unsafe {
+                    let _ = tcsetattr(0, TCSANOW, ORIG_TERMIOS.0.get() as *const u8);
+                }
+            }
             set_raw_mode_unix(false);
         }
     }
@@ -329,6 +353,8 @@ extern "C" {
     fn write(fd: i32, buf: *const u8, count: usize) -> isize;
     fn signal(signum: i32, handler: Option<extern "C" fn(i32)>) -> usize;
     fn raise(sig: i32) -> i32;
+    fn tcgetattr(fd: i32, termios_p: *mut u8) -> i32;
+    fn tcsetattr(fd: i32, optional_actions: i32, termios_p: *const u8) -> i32;
 }
 
 #[cfg(unix)]
@@ -348,7 +374,13 @@ extern "C" fn emergency_signal_handler(sig: i32) {
         unsafe {
             let _ = write(1, EMERGENCY_LEAVE.as_ptr(), EMERGENCY_LEAVE.len());
         }
-        set_raw_mode_unix(false);
+        // SAFETY: tcsetattr(3) on stdin (fd 0) is async-signal-safe under POSIX.1-2008 §2.4.3.
+        // We restore original terminal mode without spawning processes or allocating memory (B-1484).
+        if HAS_ORIG_TERMIOS.swap(false, Ordering::SeqCst) {
+            unsafe {
+                let _ = tcsetattr(0, TCSANOW, ORIG_TERMIOS.0.get() as *const u8);
+            }
+        }
     }
     // Restore default signal handler and re-raise to exit with correct exit code.
     // SAFETY: signal(sig, None) resets disposition to SIG_DFL (NULL pointer in C).
@@ -458,6 +490,12 @@ pub fn enter_raw_terminal() -> std::io::Result<TerminalModeGuard> {
 
     #[cfg(unix)]
     {
+        // SAFETY: Calling POSIX tcgetattr on stdin (fd 0) with a 128-byte aligned buffer (B-1484).
+        unsafe {
+            if tcgetattr(0, ORIG_TERMIOS.0.get() as *mut u8) == 0 {
+                HAS_ORIG_TERMIOS.store(true, Ordering::SeqCst);
+            }
+        }
         set_raw_mode_unix(true);
         TERMINAL_RAW_ACTIVE.store(true, Ordering::SeqCst);
         Ok(TerminalModeGuard {})
@@ -602,5 +640,24 @@ mod tests {
         // Verifies signal handlers install idempotently without error
         install_signal_handlers();
         install_signal_handlers();
+    }
+
+    #[test]
+    fn test_b1484_async_signal_safe_termios_restoration() {
+        #[cfg(unix)]
+        {
+            // Simulate that termios was captured at raw mode entry
+            HAS_ORIG_TERMIOS.store(true, Ordering::SeqCst);
+            TERMINAL_RAW_ACTIVE.store(true, Ordering::SeqCst);
+
+            // restore_terminal safely flushes and resets HAS_ORIG_TERMIOS via tcsetattr
+            restore_terminal();
+            assert!(!is_raw_terminal_active());
+            assert!(!HAS_ORIG_TERMIOS.load(Ordering::SeqCst));
+
+            // Second call is idempotent
+            restore_terminal();
+            assert!(!is_raw_terminal_active());
+        }
     }
 }

@@ -149,12 +149,12 @@ pub fn apply_preview<B: Backend>(
         }
     }
 
-    apply_preview_layout(ui, doc, &ids)?;
     if let Some(window) = doc.window_node() {
         if let Some(widget) = ids.get(&window.id).copied() {
             ui.show(widget)?;
         }
     }
+    apply_preview_layout(ui, doc, &ids)?;
     Ok(ids)
 }
 
