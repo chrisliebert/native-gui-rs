@@ -557,7 +557,9 @@ impl MockBackend {
             WidgetKind::TextInput => (160, 32),
             WidgetKind::TextArea | WidgetKind::RichText => (240, 96),
             WidgetKind::ComboBox => (120, 32),
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider | WidgetKind::ProgressBar => (160, 24),
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => (96, 32),
             WidgetKind::DataGrid
             | WidgetKind::DataList
@@ -3824,6 +3826,7 @@ impl Backend for MockBackend {
                 WidgetKind::TextInput => (160, 28),
                 WidgetKind::TextArea | WidgetKind::RichText => (240, 120),
                 WidgetKind::Label => (120, 24),
+                #[cfg(feature = "widgets-range")]
                 WidgetKind::Slider | WidgetKind::ProgressBar => (150, 24),
                 WidgetKind::Checkbox | WidgetKind::RadioButton => (120, 24),
                 _ => (120, 32),
@@ -4119,26 +4122,29 @@ mod tests {
         assert_eq!(backend.poll_event().unwrap(), None);
 
         // 2. Numeric / value widgets: set_value is silent
-        let slider = WidgetId(201);
-        backend
-            .create_widget(&WidgetSpec::new(slider, WidgetKind::Slider))
-            .unwrap();
-        backend.set_value(slider, 42).unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+        #[cfg(feature = "widgets-range")]
+        {
+            let slider = WidgetId(201);
+            backend
+                .create_widget(&WidgetSpec::new(slider, WidgetKind::Slider))
+                .unwrap();
+            backend.set_value(slider, 42).unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
 
-        let spin_box = WidgetId(202);
-        backend
-            .create_widget(&WidgetSpec::new(spin_box, WidgetKind::SpinBox))
-            .unwrap();
-        backend.set_value(spin_box, 99).unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+            let spin_box = WidgetId(202);
+            backend
+                .create_widget(&WidgetSpec::new(spin_box, WidgetKind::SpinBox))
+                .unwrap();
+            backend.set_value(spin_box, 99).unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
 
-        let progress = WidgetId(203);
-        backend
-            .create_widget(&WidgetSpec::new(progress, WidgetKind::ProgressBar))
-            .unwrap();
-        backend.set_value(progress, 75).unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+            let progress = WidgetId(203);
+            backend
+                .create_widget(&WidgetSpec::new(progress, WidgetKind::ProgressBar))
+                .unwrap();
+            backend.set_value(progress, 75).unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
+        }
 
         // 3. Checkbox and radio: set_checked is silent
         let checkbox = WidgetId(301);
@@ -4173,9 +4179,13 @@ mod tests {
         assert_eq!(backend.poll_event().unwrap(), None);
 
         // 5. Other property setters: range, step, date, link
-        backend.set_range(slider, 0, 100).unwrap();
-        backend.set_step(slider, 5).unwrap();
-        assert_eq!(backend.poll_event().unwrap(), None);
+        #[cfg(feature = "widgets-range")]
+        {
+            let slider = WidgetId(201);
+            backend.set_range(slider, 0, 100).unwrap();
+            backend.set_step(slider, 5).unwrap();
+            assert_eq!(backend.poll_event().unwrap(), None);
+        }
 
         let date_picker = WidgetId(501);
         backend

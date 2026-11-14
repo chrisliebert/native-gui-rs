@@ -345,15 +345,21 @@ pub fn capture_scenario_multi_state_tabs() -> GuiResult<CaptureImage> {
     )?;
     ui.set_checked(chk_logs, true)?;
 
+    #[cfg(feature = "widgets-range")]
     let slider_lbl = ui.create(WidgetKind::Label, Some("Memory Pool Size: 512 MB"))?;
+    #[cfg(feature = "widgets-range")]
     let slider = ui.create(WidgetKind::Slider, None)?;
+    #[cfg(feature = "widgets-range")]
     ui.set_range(slider, 64, 2048)?;
+    #[cfg(feature = "widgets-range")]
     ui.set_value(slider, 512)?;
 
     ui.attach(pane, desc)?;
     ui.attach(pane, chk_gpu)?;
     ui.attach(pane, chk_logs)?;
+    #[cfg(feature = "widgets-range")]
     ui.attach(pane, slider_lbl)?;
+    #[cfg(feature = "widgets-range")]
     ui.attach(pane, slider)?;
 
     let tab_labels = vec![

@@ -806,6 +806,7 @@ impl RasterCanvas<'_> {
                 WidgetKind::LinkLabel => [240, 244, 255, 255],
                 WidgetKind::TextInput | WidgetKind::TextArea => [255, 255, 255, 255],
                 WidgetKind::Checkbox | WidgetKind::RadioButton => [245, 245, 245, 255],
+                #[cfg(feature = "widgets-range")]
                 WidgetKind::Slider | WidgetKind::ProgressBar => [52, 168, 83, 255],
                 WidgetKind::Label => [235, 235, 238, 255],
                 WidgetKind::Container | WidgetKind::GroupBox => [240, 242, 245, 255],
@@ -981,10 +982,17 @@ impl<B: E2eBackend, H> Driver<B, H> {
                         | WidgetKind::TextArea
                 ),
                 Operation::SetValue => {
-                    matches!(
-                        spec.kind,
-                        WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
-                    )
+                    #[cfg(feature = "widgets-range")]
+                    {
+                        matches!(
+                            spec.kind,
+                            WidgetKind::Slider | WidgetKind::SpinBox | WidgetKind::ProgressBar
+                        )
+                    }
+                    #[cfg(not(feature = "widgets-range"))]
+                    {
+                        false
+                    }
                 }
                 Operation::Scroll => matches!(
                     spec.kind,
@@ -1037,7 +1045,14 @@ impl<B: E2eBackend, H> Driver<B, H> {
                 }
                 Operation::Close => spec.kind == WidgetKind::Window,
                 Operation::SetValue => {
-                    matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox)
+                    #[cfg(feature = "widgets-range")]
+                    {
+                        matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox)
+                    }
+                    #[cfg(not(feature = "widgets-range"))]
+                    {
+                        false
+                    }
                 }
                 _ => false,
             };
@@ -1495,7 +1510,9 @@ impl<B: E2eBackend, H> Driver<B, H> {
             WidgetKind::TextInput => (160, 28),
             WidgetKind::TextArea => (240, 120),
             WidgetKind::Checkbox | WidgetKind::RadioButton => (120, 24),
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider | WidgetKind::ProgressBar => (160, 24),
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => (80, 24),
             WidgetKind::ComboBox | WidgetKind::DataList | WidgetKind::MultiSelect => (140, 28),
             WidgetKind::Label => (100, 20),
@@ -3096,6 +3113,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn numeric_value_validates_range_and_emits_value_changed() {
         let mut ui = Ui::new(MockBackend::default());
         let slider = ui.create(WidgetKind::Slider, None).unwrap();

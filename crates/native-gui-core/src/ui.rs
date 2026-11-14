@@ -10546,12 +10546,16 @@ mod tests {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
 
-        let slider = ui
-            .create(WidgetKind::Slider, Some("slider"))
-            .expect("slider should be created");
-        ui.set_range(slider, 0, 200).expect("range set");
-        ui.set_step(slider, 5).expect("step set");
-        ui.set_value(slider, 55).expect("value set");
+        #[cfg(feature = "widgets-range")]
+        let slider = {
+            let s = ui
+                .create(WidgetKind::Slider, Some("slider"))
+                .expect("slider should be created");
+            ui.set_range(s, 0, 200).expect("range set");
+            ui.set_step(s, 5).expect("step set");
+            ui.set_value(s, 55).expect("value set");
+            s
+        };
 
         let tabs = ui
             .create(WidgetKind::Tabs, Some("tabs"))
@@ -10580,12 +10584,15 @@ mod tests {
         ui.set_link_url(link, "https://example.com")
             .expect("link url set");
 
-        assert_eq!(
-            ui.widget(slider).and_then(|spec| spec.range),
-            Some((0, 200))
-        );
-        assert_eq!(ui.widget(slider).and_then(|spec| spec.step), Some(5));
-        assert_eq!(ui.widget(slider).and_then(|spec| spec.value), Some(55));
+        #[cfg(feature = "widgets-range")]
+        {
+            assert_eq!(
+                ui.widget(slider).and_then(|spec| spec.range),
+                Some((0, 200))
+            );
+            assert_eq!(ui.widget(slider).and_then(|spec| spec.step), Some(5));
+            assert_eq!(ui.widget(slider).and_then(|spec| spec.value), Some(55));
+        }
         assert_eq!(
             ui.widget(tabs).and_then(|spec| spec.selected_index),
             Some(0)
@@ -10640,6 +10647,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn set_value_updates_spec() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -10655,6 +10663,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn set_range_rejects_inverted_bounds() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -10673,6 +10682,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn set_step_rejects_non_positive_value() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -11195,43 +11205,64 @@ mod tests {
         let input = ui
             .create(WidgetKind::TextInput, Some("Initial"))
             .expect("text input");
+        #[cfg(feature = "widgets-range")]
         let slider = ui.create(WidgetKind::Slider, None).expect("slider");
         let alert = ui
             .create(WidgetKind::AlertDialog, Some("Saved"))
             .expect("alert dialog");
         ui.attach(window, input).expect("attach input");
+        #[cfg(feature = "widgets-range")]
         ui.attach(window, slider).expect("attach slider");
         ui.attach(window, alert).expect("attach alert");
 
         ui.set_text(input, "Updated").expect("update text");
+        #[cfg(feature = "widgets-range")]
         ui.set_value(slider, 42).expect("update value");
         ui.focus(input).expect("move focus");
         ui.show(alert).expect("show alert widget");
         ui.show_confirm_dialog("Continue?", "Save first?")
             .expect("show confirm dialog");
 
+        #[cfg(feature = "widgets-range")]
+        let expected_notifications = vec![
+            (input, AccessibleNotification::TextChanged),
+            (slider, AccessibleNotification::ValueChanged),
+            (input, AccessibleNotification::FocusChanged),
+            (
+                alert,
+                AccessibleNotification::Announcement("Saved".to_owned())
+            ),
+            (
+                input,
+                AccessibleNotification::Announcement("Continue?. Save first?".to_owned())
+            ),
+        ];
+        #[cfg(not(feature = "widgets-range"))]
+        let expected_notifications = vec![
+            (input, AccessibleNotification::TextChanged),
+            (input, AccessibleNotification::FocusChanged),
+            (
+                alert,
+                AccessibleNotification::Announcement("Saved".to_owned())
+            ),
+            (
+                input,
+                AccessibleNotification::Announcement("Continue?. Save first?".to_owned())
+            ),
+        ];
         assert_eq!(
             ui.backend().posted_accessible_notifications,
-            vec![
-                (input, AccessibleNotification::TextChanged),
-                (slider, AccessibleNotification::ValueChanged),
-                (input, AccessibleNotification::FocusChanged),
-                (
-                    alert,
-                    AccessibleNotification::Announcement("Saved".to_owned())
-                ),
-                (
-                    input,
-                    AccessibleNotification::Announcement("Continue?. Save first?".to_owned())
-                ),
-            ],
+            expected_notifications,
         );
 
         let err = ui
             .set_text(WidgetId(9999), "missing")
             .expect_err("unknown widget is rejected");
         assert_eq!(err, GuiError::WidgetNotFound(9999));
+        #[cfg(feature = "widgets-range")]
         assert_eq!(ui.backend().posted_accessible_notifications.len(), 5);
+        #[cfg(not(feature = "widgets-range"))]
+        assert_eq!(ui.backend().posted_accessible_notifications.len(), 4);
     }
 
     #[test]
@@ -11770,7 +11801,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "async")]
+    #[cfg(all(feature = "async", feature = "widgets-range"))]
     fn task_proxy_applies_queued_mutations_in_fifo_order() {
         use crate::async_ui::TaskDrainReport;
 
@@ -12470,6 +12501,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn refused_setters_leave_the_spec_and_the_native_record_untouched() {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
@@ -12571,6 +12603,26 @@ mod tests {
 
         assert_acyclic_parentage(&ui);
         assert_mock_mirror_is_exact(&ui);
+    }
+
+    #[test]
+    #[cfg(not(feature = "widgets-range"))]
+    fn range_setters_return_unsupported_when_range_is_compiled_out() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("test")).unwrap();
+        assert_eq!(
+            ui.set_value(label, 10).unwrap_err(),
+            GuiError::UnsupportedWidget("set_value")
+        );
+        assert_eq!(
+            ui.set_range(label, 0, 10).unwrap_err(),
+            GuiError::UnsupportedWidget("set_range")
+        );
+        assert_eq!(
+            ui.set_step(label, 1).unwrap_err(),
+            GuiError::UnsupportedWidget("set_step")
+        );
     }
 
     #[test]
