@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T07:04:39.773275+00:00",
+  "last_updated": "2026-11-14T07:57:35.799765+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -460,7 +460,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_drawing_board.png",
-          "size_bytes": 37913
+          "size_bytes": 27682
         },
         "tui": {
           "status": "captured",

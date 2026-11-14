@@ -31,9 +31,9 @@
     },
     "apps/gui_drawing_board.png": {
       "height": 800,
-      "mean_gray": 233.2,
-      "phash": "e80f0f1f1ca8f0f1",
-      "sha256": "b538568f1d7e4fca09a1caa8de81be668d9960e818f1f608785e1cbdfc8f923e",
+      "mean_gray": 241.0,
+      "phash": "cc8cfc6c0e8cf8d1",
+      "sha256": "4f5350cdb79a3a3f1334d46a48dd7283191d37d9200345feb4f8a8ab8153d5eb",
       "width": 1280
     },
     "apps/gui_example_browser.png": {
@@ -527,7 +527,7 @@
       "width": 420
     }
   },
-  "generated": "2026-11-13T03:23:44Z",
+  "generated": "2026-11-14T07:56:53Z",
   "generator": "scripts/visual_regression.py",
   "lane": "web",
   "schema": "native-gui-visual-baselines/1",
