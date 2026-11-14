@@ -527,11 +527,11 @@
       "width": 1120
     },
     "widgets/gui_widget_alert_dialog.png": {
-      "height": 464,
-      "mean_gray": 249.4,
-      "phash": "f4e86c292d287c6d",
-      "sha256": "38bd05f57007258686f31d66c3eaa3b5f57edcfe34725e64bce592ba33fc83aa",
-      "width": 840
+      "height": 544,
+      "mean_gray": 246.7,
+      "phash": "eca89988dc89cced",
+      "sha256": "beb59962948617996bcd5601f1797e5cbae3ca7cdc6ff9cd1ab32750abeefb70",
+      "width": 960
     },
     "widgets/gui_widget_background_colors.png": {
       "height": 824,

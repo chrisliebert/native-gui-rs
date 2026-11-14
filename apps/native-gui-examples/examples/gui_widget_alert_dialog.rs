@@ -15,7 +15,7 @@ mod platform_backend;
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-use native_gui::{AlertLevel, Ui, WidgetKind};
+use native_gui::{AlertLevel, ContainerDirection, Ui, WidgetKind};
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -34,6 +34,8 @@ fn main() {
     let container = ui
         .create(WidgetKind::Container, None)
         .expect("container should be created");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("set container direction");
 
     let info_alert = ui
         .create(WidgetKind::AlertDialog, Some("This is an info message"))

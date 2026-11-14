@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T19:00:33.850589+00:00",
+  "last_updated": "2026-11-14T19:07:47.689346+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1368,7 +1368,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_alert_dialog.png",
-          "size_bytes": 39109
+          "size_bytes": 50830
         },
         "linux": {
           "status": "captured",
