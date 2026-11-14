@@ -7,7 +7,7 @@
 //! unknown id reports a typed error.
 
 use native_gui::backend::mock::MockBackend;
-use native_gui::{Color, GuiError, Ui, WidgetId, WidgetKind};
+use native_gui::{Color, ContainerDirection, GuiError, Ui, WidgetId, WidgetKind};
 
 struct Harness {
     scenarios: usize,
@@ -38,6 +38,8 @@ fn main() {
         .create(WidgetKind::Window, Some("Widget background colors"))
         .expect("window");
     let container = ui.create(WidgetKind::Container, None).expect("container");
+    ui.set_container_direction(container, ContainerDirection::Vertical)
+        .expect("container direction");
     let label = ui.create(WidgetKind::Label, Some("Label")).expect("label");
     let button = ui
         .create(WidgetKind::Button, Some("Button"))
@@ -62,6 +64,11 @@ fn main() {
     harness.check(
         ui.widget_count() == 8,
         "tree builds one window, one container, and six controls",
+    );
+    harness.check(
+        ui.widget(container).and_then(|spec| spec.container_direction)
+            == Some(ContainerDirection::Vertical),
+        "container direction is vertical",
     );
 
     // 2. Every widget accepts the palette from the native example.
@@ -138,5 +145,28 @@ fn main() {
             harness.failures, harness.scenarios
         );
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_background_colors_vertical_direction() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui
+            .create(WidgetKind::Window, Some("Widget background colors"))
+            .expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        ui.set_container_direction(container, ContainerDirection::Vertical)
+            .expect("container direction");
+        ui.attach(window, container).expect("attach container");
+
+        assert_eq!(
+            ui.widget(container).and_then(|spec| spec.container_direction),
+            Some(ContainerDirection::Vertical),
+            "container direction must be vertical"
+        );
     }
 }

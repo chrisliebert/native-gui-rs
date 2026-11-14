@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T19:07:47.689346+00:00",
+  "last_updated": "2026-11-14T19:17:09.080591+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1402,7 +1402,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_background_colors.png",
-          "size_bytes": 49449
+          "size_bytes": 60997
         },
         "linux": {
           "status": "captured",

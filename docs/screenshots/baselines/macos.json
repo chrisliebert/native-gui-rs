@@ -535,9 +535,9 @@
     },
     "widgets/gui_widget_background_colors.png": {
       "height": 824,
-      "mean_gray": 88.5,
-      "phash": "afaf295d5d5d0101",
-      "sha256": "0156cdf215fe9454f9c413985c533c784ec70cd67ccf3a9889fe11f1eaa7f391",
+      "mean_gray": 113.9,
+      "phash": "a15d295d5d095da9",
+      "sha256": "7f1886f98865a13b4074f3a22d5466ade17da06f58ac1d5d1deb1dde30a315b2",
       "width": 840
     },
     "widgets/gui_widget_button.png": {
