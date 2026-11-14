@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T20:42:07.313493+00:00",
+  "last_updated": "2026-11-14T20:54:13.844617+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1548,7 +1548,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/widgets/gui_widget_color_dialog.png",
-          "size_bytes": 2437
+          "size_bytes": 4766
         },
         "tui": {
           "status": "captured",

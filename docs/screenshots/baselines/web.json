@@ -318,9 +318,9 @@
     },
     "widgets/gui_widget_color_dialog.png": {
       "height": 220,
-      "mean_gray": 253.9,
-      "phash": "9898676767479899",
-      "sha256": "5c2dd863d9826dfb5d8b289970844e38f97d41e97ef82c1758c1eac00ef5ed64",
+      "mean_gray": 251.9,
+      "phash": "c0c01f3f3f3fc0c1",
+      "sha256": "2e58af72c9a536d4281391d2312c6d68687332a1f19fd579a60f9dcaffe3995e",
       "width": 420
     },
     "widgets/gui_widget_combo_box.png": {
@@ -534,7 +534,7 @@
       "width": 420
     }
   },
-  "generated": "2026-11-14T20:41:33Z",
+  "generated": "2026-11-14T20:53:52Z",
   "generator": "scripts/visual_regression.py",
   "lane": "web",
   "schema": "native-gui-visual-baselines/1",
