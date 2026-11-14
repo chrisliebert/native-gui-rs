@@ -6497,12 +6497,21 @@ impl<B: Backend> Ui<B> {
     /// This pattern mimics Tauri's `invoke()`, eliminating manual `TaskId`
     /// maps and custom task events. If the task is cancelled via [`crate::async_ui::TaskHandle::cancel`],
     /// the completion callback is skipped.
+    /// Attempts to spawn a background worker thread and deliver its typed return value
+    /// to `callback` on the UI thread when complete (B-1482, B-1485).
+    ///
+    /// If thread creation fails (e.g. OS thread resource exhaustion), returns
+    /// `GuiError::ResourceExhausted` and cleans up task bookkeeping.
+    ///
+    /// If `worker` panics, the panic is caught and isolated: `callback` is safely dropped
+    /// without executing, the `TaskHandle` is marked finished, and `UiEvent::Task(TaskEvent::Failed)`
+    /// is dispatched on the UI thread, preventing permanent callback or memory leaks (B-1485).
     #[cfg(feature = "async")]
-    pub fn spawn_task_with_callback<T, W, C>(
+    pub fn try_spawn_task_with_callback<T, W, C>(
         &mut self,
         worker: W,
         callback: C,
-    ) -> crate::async_ui::TaskHandle
+    ) -> GuiResult<crate::async_ui::TaskHandle>
     where
         T: Send + 'static,
         W: FnOnce(crate::async_ui::TaskToken) -> T + Send + 'static,
@@ -6526,8 +6535,19 @@ impl<B: Backend> Ui<B> {
                 if token_for_check.is_cancelled() {
                     return Ok(());
                 }
-                if let Ok(val) = boxed.downcast::<T>() {
-                    callback(ui, *val)
+                if let Ok(res) = boxed.downcast::<Result<T, String>>() {
+                    match *res {
+                        Ok(val) => callback(ui, val),
+                        Err(panic_msg) => {
+                            ui.pending_events.push_back(UiEvent::Task(
+                                crate::async_ui::TaskEvent::Failed {
+                                    task: task_id,
+                                    message: format!("worker panicked: {panic_msg}"),
+                                },
+                            ));
+                            Ok(())
+                        }
+                    }
                 } else {
                     Ok(())
                 }
@@ -6537,18 +6557,65 @@ impl<B: Backend> Ui<B> {
         let handle = crate::async_ui::TaskHandle::new(token);
         self.task_handles.insert(task_id, handle.clone());
 
-        std::thread::Builder::new()
+        let spawn_res = std::thread::Builder::new()
             .name(format!("task-{}", task_id.0))
             .spawn(move || {
-                let result = worker(token_for_worker);
-                let _ = sender.send((task_id, Box::new(result)));
+                let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+                    worker(token_for_worker)
+                }));
+                let payload: Box<dyn std::any::Any + Send> = match outcome {
+                    Ok(val) => Box::new(Ok::<T, String>(val)),
+                    Err(panic_err) => {
+                        let msg = if let Some(s) = panic_err.downcast_ref::<&str>() {
+                            s.to_string()
+                        } else if let Some(s) = panic_err.downcast_ref::<String>() {
+                            s.clone()
+                        } else {
+                            "worker panicked with unknown payload".to_string()
+                        };
+                        Box::new(Err::<T, String>(msg))
+                    }
+                };
+                let _ = sender.send((task_id, payload));
                 if let Some(wake) = wake {
                     wake();
                 }
-            })
-            .expect("spawn_task_with_callback failed to spawn thread");
+            });
 
-        handle
+        if let Err(_err) = spawn_res {
+            self.task_callbacks.remove(&task_id);
+            self.task_handles.remove(&task_id);
+            return Err(GuiError::ResourceExhausted {
+                operation: "spawn_task_with_callback thread creation",
+                code: None,
+            });
+        }
+
+        Ok(handle)
+    }
+
+    /// Spawns a background worker thread and delivers its typed return value to
+    /// `callback` on the UI thread when complete (B-1482, B-1485).
+    ///
+    /// This pattern mimics Tauri's `invoke()`, eliminating manual `TaskId`
+    /// maps and custom task events. If the task is cancelled via [`crate::async_ui::TaskHandle::cancel`],
+    /// the completion callback is skipped.
+    ///
+    /// If the worker panics, the panic is caught and isolated: the callback is dropped without
+    /// executing, the handle is marked finished, and a `TaskEvent::Failed` is dispatched.
+    #[cfg(feature = "async")]
+    pub fn spawn_task_with_callback<T, W, C>(
+        &mut self,
+        worker: W,
+        callback: C,
+    ) -> crate::async_ui::TaskHandle
+    where
+        T: Send + 'static,
+        W: FnOnce(crate::async_ui::TaskToken) -> T + Send + 'static,
+        C: FnOnce(&mut Ui<B>, T) -> GuiResult<()> + 'static,
+    {
+        self.try_spawn_task_with_callback(worker, callback)
+            .expect("spawn_task_with_callback failed to spawn thread")
     }
 
     /// Records one command's outcome, emitting the dead-letter event for
