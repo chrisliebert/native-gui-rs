@@ -1,5 +1,8 @@
 use native_gui::backend::mock::MockBackend;
-use native_gui::{Color, ColorDialogData, ContainerDirection, LoopFlow, Rgba, Ui, UiEvent, WidgetKind};
+use native_gui::{
+    Color, ColorDialogData, ContainerDirection, LoopFlow, Rgba, ThemeOverride, Ui, UiEvent,
+    WidgetKind,
+};
 
 fn main() {
     let mut ui = Ui::new(MockBackend::default());
@@ -26,17 +29,20 @@ fn main() {
         .expect("preview direction");
     ui.set_container_gap(preview_row, 12).expect("preview gap");
 
+    let initial_color = Color::rgb(65, 105, 225);
     let color_swatch = ui
         .create(WidgetKind::Button, Some(""))
         .expect("color swatch should be created");
     ui.set_size(color_swatch, 48, 28).expect("swatch size");
     ui.set_min_size(color_swatch, 48, 28).expect("swatch min size");
-    ui.set_background_color(color_swatch, Color::rgb(65, 105, 225))
+    ui.set_background_color(color_swatch, initial_color)
         .expect("swatch color");
 
     let status = ui
         .create(WidgetKind::Label, Some("Selected color: #4169E1"))
         .expect("status label should be created");
+    ui.set_theme_override(status, ThemeOverride::Foreground(initial_color))
+        .expect("status color");
 
     ui.set_color_dialog_data(color_dialog, ColorDialogData::new(Rgba::rgb(65, 105, 225)))
         .expect("color dialog preferences should be set");
@@ -59,6 +65,7 @@ fn main() {
                 widget_id,
                 color: Some(color),
             } if widget_id == color_dialog => {
+                let selected_color = Color::rgb(color.r, color.g, color.b);
                 ui.set_text(
                     status,
                     &format!(
@@ -66,10 +73,9 @@ fn main() {
                         color.r, color.g, color.b
                     ),
                 )?;
-                ui.set_background_color(
-                    color_swatch,
-                    Color::rgb(color.r, color.g, color.b),
-                )?;
+                ui.clear_theme_overrides(status)?;
+                ui.set_theme_override(status, ThemeOverride::Foreground(selected_color))?;
+                ui.set_background_color(color_swatch, selected_color)?;
             }
             UiEvent::Clicked { widget_id } if widget_id == color_swatch => {
                 ui.activate(color_dialog)?;
@@ -85,6 +91,11 @@ fn main() {
         ui.widget(status).and_then(|spec| spec.text.as_deref()),
         Some(expected),
         "accepted color should update the label"
+    );
+    assert_eq!(
+        ui.theme_overrides(status),
+        &[ThemeOverride::Foreground(Color::rgb(34, 139, 34))],
+        "accepted color should update the label foreground color"
     );
     assert_eq!(
         ui.widget(color_swatch).and_then(|spec| spec.background_color),

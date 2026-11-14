@@ -53,12 +53,14 @@ fn main() {
         .expect("preview direction");
     ui.set_container_gap(preview_row, 12).expect("preview gap");
 
+    let initial_color = Color::rgb(65, 105, 225);
+
     let color_swatch = ui
         .create(WidgetKind::Button, Some(""))
         .expect("color swatch should be created");
     ui.set_size(color_swatch, 48, 28).expect("swatch size");
     ui.set_min_size(color_swatch, 48, 28).expect("swatch min size");
-    ui.set_background_color(color_swatch, Color::rgb(65, 105, 225))
+    ui.set_background_color(color_swatch, initial_color)
         .expect("swatch color");
     let _ = ui.set_tooltip(color_swatch, "Current selected color (click to change)");
     let _ = ui.set_accessible_name(color_swatch, "Current selected color swatch");
@@ -66,6 +68,8 @@ fn main() {
     let status = ui
         .create(WidgetKind::Label, Some("Selected color: #4169E1"))
         .expect("status label should be created");
+    ui.set_theme_override(status, native_gui::ThemeOverride::Foreground(initial_color))
+        .expect("status color");
 
     ui.set_color_dialog_data(color_dialog, ColorDialogData::new(Rgba::rgb(65, 105, 225)))
         .expect("color dialog preferences should be set");
@@ -96,11 +100,14 @@ fn main() {
                         "Selected color: #{:02X}{:02X}{:02X}",
                         color.r, color.g, color.b
                     );
+                    let selected_color = Color::rgb(color.r, color.g, color.b);
                     ui.set_text(status, &text)?;
-                    let _ = ui.set_background_color(
-                        color_swatch,
-                        Color::rgb(color.r, color.g, color.b),
+                    let _ = ui.clear_theme_overrides(status);
+                    let _ = ui.set_theme_override(
+                        status,
+                        native_gui::ThemeOverride::Foreground(selected_color),
                     );
+                    let _ = ui.set_background_color(color_swatch, selected_color);
                     println!("{text}");
                 }
                 UiEvent::Clicked { widget_id } if widget_id == color_swatch => {
