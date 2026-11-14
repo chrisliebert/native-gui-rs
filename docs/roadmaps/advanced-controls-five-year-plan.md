@@ -425,7 +425,7 @@ Quarters below are program-relative: Year 1 Q1 is October-December 2026 and Year
 | # | Assumption | Bets it underpins | Confidence | Evidence | What would invalidate this |
 |---|---|---|:---:|---|---|
 | 1 | Four engineering FTE equivalents can be funded and retained | All | L | Current PRD states one engineer plus part-time review (T1); no funding commitment is recorded | Capacity gate fails in Year 1 Q2 |
-| 2 | Cocoa parity is available before family GA | All | M | Cocoa is planned but in development (T1) | macOS slips more than two quarters or lacks an owner |
+| 2 | Cocoa parity is available before family GA | All | M | Cocoa parity coverage is tracked in the backlog (T1) | macOS slips more than two quarters or lacks an owner |
 | 3 | Scintilla/Lexilla can be reproducibly embedded on all three native platforms | StyledText | M | wxStyledTextCtrl and Scintilla ports demonstrate precedent (T3) | Build, IME, accessibility, or packaging spike fails |
 | 4 | System browser engines expose a useful shared core | WebView | M | wxWebView documents WebView2/WebKit backends and their differences (T3) | W1-W5 cannot share semantics without OS branches |
 | 5 | At least three credible adopters need embedded web content | WebView | L | No direct repository/customer evidence (T6) | Year 4 interviews produce fewer than three written use cases |

@@ -479,10 +479,14 @@ impl<'c, 'a> Painter<'c, 'a> {
             WidgetKind::Checkbox
             | WidgetKind::RadioButton
             | WidgetKind::ComboBox
-            | WidgetKind::Slider
-            | WidgetKind::SpinBox
-            | WidgetKind::ProgressBar
             | WidgetKind::DatePicker => {
+                let text = spec.text.as_deref().unwrap_or("");
+                (text.chars().count().max(6) + 16, 1)
+            }
+            #[cfg(feature = "widgets-range")]
+            WidgetKind::Slider
+            | WidgetKind::SpinBox
+            | WidgetKind::ProgressBar => {
                 let text = spec.text.as_deref().unwrap_or("");
                 (text.chars().count().max(6) + 16, 1)
             }
@@ -956,6 +960,7 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
 }
 
 /// Maps a value in `[min, max]` to a 0..=1 fraction.
+#[cfg(feature = "widgets-range")]
 pub(crate) fn fraction(value: i32, min: i32, max: i32) -> f32 {
     if max <= min {
         return 0.0;

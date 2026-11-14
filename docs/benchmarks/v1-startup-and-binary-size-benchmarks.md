@@ -106,7 +106,7 @@ Cross-framework comparisons are frequently flawed when frameworks render dispara
 | **Host Operating System** | Windows 11 Enterprise ARM64 (Build 26100) |
 | **Rust Compiler Toolchain** | `rustc 1.94.1` (stable), `cargo` release profile |
 | **Optimization Flags** | `opt-level = 3`, LTO enabled, default code generation units |
-| **Operating Context** | Evaluated under active development workload (multi-agent concurrent session) |
+| **Operating Context** | Evaluated under active multi-agent engineering workload (concurrent session) |
 
 ---
 

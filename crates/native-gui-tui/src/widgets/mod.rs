@@ -15,6 +15,7 @@ mod image;
 pub(crate) mod menus;
 mod pickers;
 mod placeholder;
+#[cfg(feature = "widgets-range")]
 mod range;
 mod text;
 
@@ -30,7 +31,9 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::Label => basic::draw_label(painter, spec, rect),
         WidgetKind::Button => basic::draw_button(painter, spec, rect),
         WidgetKind::RadioButton => choice::draw_radio_button(painter, spec, rect),
+        #[cfg(feature = "widgets-range")]
         WidgetKind::Slider => range::draw_slider(painter, spec, rect),
+        #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox => range::draw_spin_box(painter, spec, rect),
         WidgetKind::Separator => chrome::draw_separator(painter, spec, rect),
         WidgetKind::GroupBox => chrome::draw_group_box(painter, spec, rect),
@@ -52,6 +55,7 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::MetalCanvas => canvas::draw_metal_canvas(painter, spec, rect),
         WidgetKind::Checkbox => choice::draw_checkbox(painter, spec, rect),
         WidgetKind::ComboBox => choice::draw_combo_box(painter, spec, rect),
+        #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => range::draw_progress_bar(painter, spec, rect),
         WidgetKind::DataList | WidgetKind::MultiSelect => data::draw_data_list(painter, spec, rect),
         WidgetKind::DataGrid => data::draw_data_grid(painter, spec, rect),
@@ -77,7 +81,9 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::Label => "Label",
         WidgetKind::Button => "Button",
         WidgetKind::RadioButton => "RadioButton",
+        #[cfg(feature = "widgets-range")]
         WidgetKind::Slider => "Slider",
+        #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox => "SpinBox",
         WidgetKind::Separator => "Separator",
         WidgetKind::GroupBox => "GroupBox",
@@ -99,6 +105,7 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::MetalCanvas => "MetalCanvas",
         WidgetKind::Checkbox => "Checkbox",
         WidgetKind::ComboBox => "ComboBox",
+        #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => "ProgressBar",
         WidgetKind::DataList => "DataList",
         WidgetKind::MultiSelect => "MultiSelect",

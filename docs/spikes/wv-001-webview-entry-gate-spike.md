@@ -195,7 +195,7 @@ is met and prototypes run.
 - **Distribution**: nothing to ship beyond the app; security updates arrive with OS updates.
 - **Event-loop ownership**: the Cocoa run loop; navigation policy via the navigation delegate
   and script messaging via the user-content controller (T3 Apple documentation).
-- **Risk**: macOS is itself still "in development" as a backend (T1), so WebView parity on
+- **Risk**: macOS parity work is tracked in the backlog (T1), so WebView parity on
   Cocoa is downstream of Cocoa parity — the plan's critical path already says this.
 
 ### 5.4 Cross-provider summary

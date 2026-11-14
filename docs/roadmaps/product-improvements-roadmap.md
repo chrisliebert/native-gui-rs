@@ -66,8 +66,7 @@ advantage is required; correctness, reproducibility and losses remain visible.
 `docs/archive/backlog-archive.md` records completed history; the statuses above
 summarize both. **Shipped** means the milestone core landed and was verified;
 **In progress** means implementation or evidence is partial; **Planned** means no
-implementation row has started; **In development** marks the explicitly
-unfinished platform program.
+implementation row has started.
 
 - **M1 — Shipped:** the AppKit Cocoa backend implementation in `crates/native-gui-cocoa/src/lib.rs`
   is complete with modern `objc2` (0.6.4), `objc2-foundation` (0.3.2), and

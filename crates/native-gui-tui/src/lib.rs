@@ -300,22 +300,26 @@ impl TuiBackend {
             if self.hidden.contains(&id) || spec.enabled == Some(false) {
                 continue;
             }
-            let is_focusable = spec.focusable.unwrap_or(matches!(
-                spec.kind,
-                WidgetKind::Button
-                    | WidgetKind::Checkbox
-                    | WidgetKind::RadioButton
-                    | WidgetKind::TextInput
-                    | WidgetKind::TextArea
-                    | WidgetKind::LinkLabel
-                    | WidgetKind::ComboBox
-                    | WidgetKind::Slider
-                    | WidgetKind::SpinBox
-                    | WidgetKind::DataGrid
-                    | WidgetKind::DataList
-                    | WidgetKind::ListView
-                    | WidgetKind::TreeView
-            ));
+            let is_focusable = spec.focusable.unwrap_or_else(|| {
+                #[cfg(feature = "widgets-range")]
+                if matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
+                    return true;
+                }
+                matches!(
+                    spec.kind,
+                    WidgetKind::Button
+                        | WidgetKind::Checkbox
+                        | WidgetKind::RadioButton
+                        | WidgetKind::TextInput
+                        | WidgetKind::TextArea
+                        | WidgetKind::LinkLabel
+                        | WidgetKind::ComboBox
+                        | WidgetKind::DataGrid
+                        | WidgetKind::DataList
+                        | WidgetKind::ListView
+                        | WidgetKind::TreeView
+                )
+            });
             if is_focusable && spec.kind != WidgetKind::Window && spec.kind != WidgetKind::Container {
                 focusable.push(id);
             }
@@ -550,6 +554,7 @@ impl TuiBackend {
                 if let Some(focused) = self.focused_widget {
                     let spec = self.spec_mut(focused)?;
                     match spec.kind {
+                        #[cfg(feature = "widgets-range")]
                         WidgetKind::Slider => {
                             let step = spec.step.unwrap_or(1).max(1);
                             let min = spec.range.map(|r| r.0).unwrap_or(0);
@@ -640,6 +645,7 @@ impl TuiBackend {
                 if let Some(focused) = self.focused_widget {
                     let spec = self.spec_mut(focused)?;
                     match spec.kind {
+                        #[cfg(feature = "widgets-range")]
                         WidgetKind::Slider => {
                             let step = spec.step.unwrap_or(1).max(1);
                             let min = spec.range.map(|r| r.0).unwrap_or(0);
@@ -730,6 +736,7 @@ impl TuiBackend {
                 if let Some(focused) = self.focused_widget {
                     let spec = self.spec_mut(focused)?;
                     match spec.kind {
+                        #[cfg(feature = "widgets-range")]
                         WidgetKind::Slider => {
                             let min = spec.range.map(|r| r.0).unwrap_or(0);
                             spec.value = Some(min);
@@ -769,6 +776,7 @@ impl TuiBackend {
                 if let Some(focused) = self.focused_widget {
                     let spec = self.spec_mut(focused)?;
                     match spec.kind {
+                        #[cfg(feature = "widgets-range")]
                         WidgetKind::Slider => {
                             let max = spec.range.map(|r| r.1).unwrap_or(100);
                             spec.value = Some(max);
@@ -835,6 +843,7 @@ impl TuiBackend {
                 if let Some(focused) = self.focused_widget {
                     let spec = self.spec_mut(focused)?;
                     match spec.kind {
+                        #[cfg(feature = "widgets-range")]
                         WidgetKind::Slider => {
                             let step = spec.step.unwrap_or(1).max(1) * 5;
                             let min = spec.range.map(|r| r.0).unwrap_or(0);
@@ -877,6 +886,7 @@ impl TuiBackend {
                 if let Some(focused) = self.focused_widget {
                     let spec = self.spec_mut(focused)?;
                     match spec.kind {
+                        #[cfg(feature = "widgets-range")]
                         WidgetKind::Slider => {
                             let step = spec.step.unwrap_or(1).max(1) * 5;
                             let min = spec.range.map(|r| r.0).unwrap_or(0);
@@ -2818,6 +2828,7 @@ mod tests {
     #[test]
     fn real_mappings_are_not_labelled_placeholders() {
         for kind in [
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
             WidgetKind::DatePicker,
             WidgetKind::TreeView,
@@ -2935,11 +2946,13 @@ mod tests {
                 spec.text = Some("Choice".to_owned());
                 spec.checked = Some(true);
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider => {
                 spec.text = Some("Volume".to_owned());
                 spec.value = Some(50);
                 spec.range = Some((0, 100));
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => {
                 spec.text = Some("Count".to_owned());
                 spec.value = Some(42);
@@ -2983,6 +2996,7 @@ mod tests {
                 spec.data_list_items = vec!["Choice".to_owned(), "Other".to_owned()];
                 spec.selected_index = Some(0);
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => {
                 spec.value = Some(50);
                 spec.range = Some((0, 100));
@@ -3070,7 +3084,9 @@ mod tests {
             WidgetKind::Label => "Sample label",
             WidgetKind::Button => "Run",
             WidgetKind::RadioButton => "Choice",
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider => "Volume",
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => "42",
             WidgetKind::Separator => "---",
             WidgetKind::GroupBox => "container child",
@@ -3092,6 +3108,7 @@ mod tests {
             WidgetKind::MetalCanvas => "MetalCanvas",
             WidgetKind::Checkbox => "[x]",
             WidgetKind::ComboBox => "Choice",
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => "50%",
             WidgetKind::DataList => "Alpha",
             WidgetKind::DataGrid => "Alice",
@@ -3652,6 +3669,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn test_b1474_interactive_arrows_home_end_page_navigation() {
         let mut ui = Ui::new(TuiBackend::new_interactive(24, 80));
         let win = ui.create(WidgetKind::Window, Some("Win")).expect("win");
