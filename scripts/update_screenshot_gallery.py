@@ -667,7 +667,7 @@ def format_matrix_cell(
     path = platform_rec.get("path")
     if status == "captured" and path:
         alt = f"{title} {platform_meta['name']}"
-        return f'[<img src="{path}" alt="{alt}" height="{thumbnail_height}">]({path})'
+        return f'[<img src="{path}" alt="{alt}" height="{thumbnail_height}" style="max-height: {thumbnail_height}px; max-width: 100%; width: auto; height: auto; object-fit: contain;">]({path})'
     elif status == "unsupported":
         return f"*Unsupported ({platform_meta['badge']})*"
     elif status == "in-development":
