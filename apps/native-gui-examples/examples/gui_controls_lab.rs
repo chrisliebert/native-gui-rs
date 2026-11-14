@@ -30,7 +30,10 @@ mod platform_backend;
 
 use controls_lab::{Category, LabState, CATALOG};
 use native_gui::app::{App, AppFlow};
-use native_gui::{Backend, GuiResult, LabelWrap, MenuItemId, Ui, UiEvent, WidgetId, WidgetKind};
+use native_gui::{
+    Backend, ContainerDirection, GuiResult, LabelWrap, MenuItemId, Ui, UiEvent, WidgetId,
+    WidgetKind,
+};
 
 /// Menu item ids created by [`build_menu`].
 #[derive(Clone)]
@@ -563,32 +566,70 @@ fn rebuild_preview<B: Backend>(
         return;
     };
 
-    let created = ui.create(entry.kind, Some(lab.text()));
-    let widget = match created {
-        Ok(widget) => widget,
-        Err(err) => {
-            eprintln!("{} is not creatable on this backend: {err}", entry.name);
-            return;
-        }
+    // B-1489: Radio buttons require multiple options in a group to demonstrate
+    // mutual exclusion and group selection semantics.
+    let (widget, w, h) = if entry.kind == WidgetKind::RadioButton {
+        let group = match ui.create(WidgetKind::Container, None) {
+            Ok(c) => c,
+            Err(err) => {
+                eprintln!("Container is not creatable on this backend: {err}");
+                return;
+            }
+        };
+        let _ = ui.set_container_direction(group, ContainerDirection::Horizontal);
+        let _ = ui.set_container_gap(group, 16);
+        let opt1 = format!("{} (A)", lab.text());
+        let opt2 = format!("{} (B)", lab.text());
+        let rb1 = match ui.create(WidgetKind::RadioButton, Some(&opt1)) {
+            Ok(r) => r,
+            Err(err) => {
+                eprintln!("RadioButton is not creatable on this backend: {err}");
+                return;
+            }
+        };
+        let rb2 = match ui.create(WidgetKind::RadioButton, Some(&opt2)) {
+            Ok(r) => r,
+            Err(err) => {
+                eprintln!("RadioButton is not creatable on this backend: {err}");
+                return;
+            }
+        };
+        let _ = ui.attach(group, rb1);
+        let _ = ui.attach(group, rb2);
+        let _ = ui.set_checked(rb1, lab.checked());
+        let _ = ui.set_checked(rb2, !lab.checked());
+        let _ = ui.set_enabled(rb1, lab.enabled());
+        let _ = ui.set_enabled(rb2, lab.enabled());
+        (group, 320, 26)
+    } else {
+        let created = ui.create(entry.kind, Some(lab.text()));
+        let widget = match created {
+            Ok(widget) => widget,
+            Err(err) => {
+                eprintln!("{} is not creatable on this backend: {err}", entry.name);
+                return;
+            }
+        };
+        let (w, h) = match entry.kind {
+            WidgetKind::Button => (160, 34),
+            WidgetKind::Checkbox => (200, 26),
+            WidgetKind::TextInput => (240, 28),
+            WidgetKind::Slider | WidgetKind::ProgressBar => (240, 24),
+            WidgetKind::Label => (260, 26),
+            WidgetKind::SpinBox => (120, 28),
+            _ => (280, 120),
+        };
+        let _ = ui.set_value(widget, lab.value());
+        let _ = ui.set_checked(widget, lab.checked());
+        let _ = ui.set_enabled(widget, lab.enabled());
+        (widget, w, h)
     };
 
     ui.attach(preview_container, widget)
         .expect("preview should attach");
-    let (w, h) = match entry.kind {
-        WidgetKind::Button => (160, 34),
-        WidgetKind::Checkbox | WidgetKind::RadioButton => (200, 26),
-        WidgetKind::TextInput => (240, 28),
-        WidgetKind::Slider | WidgetKind::ProgressBar => (240, 24),
-        WidgetKind::Label => (260, 26),
-        WidgetKind::SpinBox => (120, 28),
-        _ => (280, 120),
-    };
     ui.set_position(widget, 20, 32).expect("position preview");
     ui.set_size(widget, w, h).expect("size preview");
     ui.set_min_size(widget, w, h).expect("min size preview");
-    let _ = ui.set_value(widget, lab.value());
-    let _ = ui.set_checked(widget, lab.checked());
-    let _ = ui.set_enabled(widget, lab.enabled());
     if !lab.visible() {
         let _ = ui.hide(widget);
     }
@@ -755,5 +796,41 @@ mod layout_loop_tests {
         let items = &ui.widget(ids.log_label).unwrap().data_list_items;
         assert_eq!(items.len(), 1);
         assert!(items[0].chars().count() <= 101);
+    }
+
+    #[test]
+    fn radio_button_preview_creates_paired_group_demonstrating_mutual_exclusion() {
+        let mut app = ControlsLabApp::new();
+        let mut ui = Ui::new(MockBackend::default());
+        let _root = app.build(&mut ui).expect("build succeeds");
+        let ids = app.ids.clone().expect("ids present");
+
+        let rb_idx = CATALOG
+            .iter()
+            .position(|entry| entry.kind == WidgetKind::RadioButton)
+            .expect("RadioButton exists in catalog");
+
+        app.update(
+            &mut ui,
+            UiEvent::SelectionChanged {
+                widget_id: ids.entries,
+                selected: Some(CATALOG[rb_idx].name.to_owned()),
+                index: Some(rb_idx),
+            },
+        )
+        .expect("selection succeeds");
+
+        let preview_id = app.preview.expect("preview exists");
+        let preview_widget = ui.widget(preview_id).expect("preview widget exists");
+        assert_eq!(preview_widget.kind, WidgetKind::Container);
+
+        let children: Vec<_> = ui
+            .e2e_widget_specs()
+            .filter(|s| s.parent == Some(preview_id))
+            .collect();
+        assert_eq!(children.len(), 2, "radio group has 2 mutually exclusive options");
+        assert_eq!(children[0].kind, WidgetKind::RadioButton);
+        assert_eq!(children[1].kind, WidgetKind::RadioButton);
+        assert!(children[0].checked != children[1].checked);
     }
 }

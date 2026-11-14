@@ -774,11 +774,14 @@ fn scene_controls_lab<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let text_input = child(ui, root, WidgetKind::TextInput, Some("Preview text"))?;
     ui.set_position(text_input, 660, 60)?;
     ui.set_size(text_input, 220, 28)?;
-    let slider = child(ui, root, WidgetKind::Slider, None)?;
-    ui.set_position(slider, 660, 100)?;
-    ui.set_size(slider, 220, 24)?;
-    ui.set_range(slider, 0, 100)?;
-    ui.set_value(slider, 35)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let slider = child(ui, root, WidgetKind::Slider, None)?;
+        ui.set_position(slider, 660, 100)?;
+        ui.set_size(slider, 220, 24)?;
+        ui.set_range(slider, 0, 100)?;
+        ui.set_value(slider, 35)?;
+    }
     let (enabled_row, _) = checkbox_row(ui, root, "Enabled", true)?;
     ui.set_position(enabled_row, 660, 140)?;
     ui.set_size(enabled_row, 220, 24)?;
@@ -1207,10 +1210,13 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     }
     let size_label = child(ui, toolbar, WidgetKind::Label, Some("Size"))?;
     ui.set_size(size_label, 40, 30)?;
-    let size = child(ui, toolbar, WidgetKind::SpinBox, None)?;
-    ui.set_range(size, 1, 32)?;
-    ui.set_value(size, 3)?;
-    ui.set_size(size, 64, 30)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let size = child(ui, toolbar, WidgetKind::SpinBox, None)?;
+        ui.set_range(size, 1, 32)?;
+        ui.set_value(size, 3)?;
+        ui.set_size(size, 64, 30)?;
+    }
     let chooser = child(
         ui,
         toolbar,
