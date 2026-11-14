@@ -6263,6 +6263,7 @@ impl Backend for GtkBackend {
                 });
                 NativeWidget::MultiSelect(list)
             }
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => {
                 let progress_bar = gtk::ProgressBar::new();
                 progress_bar.set_fraction(parse_progress_fraction(spec));
@@ -7843,11 +7844,8 @@ impl Backend for GtkBackend {
             }
             NativeWidget::ComboBox(_)
             | NativeWidget::MultiSelect(_)
-            | NativeWidget::ProgressBar(_)
             | NativeWidget::Container(_)
             | NativeWidget::SplitPane(_)
-            | NativeWidget::Slider(_)
-            | NativeWidget::SpinBox(_)
             | NativeWidget::Separator(_)
             | NativeWidget::Tabs(_)
             | NativeWidget::ListView(_)
@@ -7856,6 +7854,12 @@ impl Backend for GtkBackend {
             | NativeWidget::DataGrid(_)
             | NativeWidget::Toolbar(_)
             | NativeWidget::Calendar(_) => {
+                return Err(GuiError::UnsupportedWidget("set_text"));
+            }
+            #[cfg(feature = "widgets-range")]
+            NativeWidget::ProgressBar(_)
+            | NativeWidget::Slider(_)
+            | NativeWidget::SpinBox(_) => {
                 return Err(GuiError::UnsupportedWidget("set_text"));
             }
             #[cfg(feature = "widgets-canvas")]
@@ -8085,14 +8089,17 @@ impl Backend for GtkBackend {
             AccessibleNotification::ValueChanged => {
                 widget.ensure_property(WidgetProperty::Value)?;
                 let (value, text) = match widget {
+                    #[cfg(feature = "widgets-range")]
                     NativeWidget::Slider(slider) => {
                         let value = slider.value();
                         (value, value.round().to_string())
                     }
+                    #[cfg(feature = "widgets-range")]
                     NativeWidget::SpinBox(spin) => {
                         let value = spin.value();
                         (value, value.round().to_string())
                     }
+                    #[cfg(feature = "widgets-range")]
                     NativeWidget::ProgressBar(progress) => {
                         let value = progress.fraction();
                         (value, format!("{:.0}%", value * 100.0))
@@ -8163,14 +8170,17 @@ impl Backend for GtkBackend {
         widget.ensure_property(WidgetProperty::Value)?;
 
         match widget {
+            #[cfg(feature = "widgets-range")]
             NativeWidget::Slider(slider) => {
                 slider.set_value(value as f64);
                 Ok(())
             }
+            #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(spin) => {
                 spin.set_value(value as f64);
                 Ok(())
             }
+            #[cfg(feature = "widgets-range")]
             NativeWidget::ProgressBar(progress) => {
                 let fraction = (value as f64 / 100.0).clamp(0.0, 1.0);
                 progress.set_fraction(fraction);
@@ -8188,10 +8198,12 @@ impl Backend for GtkBackend {
         widget.ensure_property(WidgetProperty::Range)?;
 
         match widget {
+            #[cfg(feature = "widgets-range")]
             NativeWidget::Slider(slider) => {
                 slider.set_range(min as f64, max as f64);
                 Ok(())
             }
+            #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(spin) => {
                 spin.set_range(min as f64, max as f64);
                 Ok(())
@@ -8208,10 +8220,12 @@ impl Backend for GtkBackend {
         widget.ensure_property(WidgetProperty::Step)?;
 
         match widget {
+            #[cfg(feature = "widgets-range")]
             NativeWidget::Slider(slider) => {
                 slider.set_increments(step as f64, step as f64);
                 Ok(())
             }
+            #[cfg(feature = "widgets-range")]
             NativeWidget::SpinBox(spin) => {
                 spin.set_increments(step as f64, step as f64);
                 Ok(())
@@ -8624,11 +8638,15 @@ impl Backend for GtkBackend {
                 | NativeWidget::TextInput(_)
                 | NativeWidget::ComboBox(_)
                 | NativeWidget::MultiSelect(_)
-                | NativeWidget::ProgressBar(_)
-                | NativeWidget::Slider(_)
-                | NativeWidget::SpinBox(_)
                 | NativeWidget::Separator(_)
                 | NativeWidget::DatePicker(_)
+        ) {
+            return None;
+        }
+        #[cfg(feature = "widgets-range")]
+        if matches!(
+            widget,
+            NativeWidget::ProgressBar(_) | NativeWidget::Slider(_) | NativeWidget::SpinBox(_)
         ) {
             return None;
         }
@@ -12948,6 +12966,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn slider_value_propagates() {
         let mut backend = backend();
         let id = create(&mut backend, 7, WidgetKind::Slider, None);
@@ -12959,6 +12978,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn spin_box_value_propagates() {
         let mut backend = backend();
         let id = create(&mut backend, 8, WidgetKind::SpinBox, None);
@@ -12970,6 +12990,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn progress_value_propagates_as_fraction() {
         let mut backend = backend();
         let id = create(&mut backend, 9, WidgetKind::ProgressBar, None);
@@ -15587,6 +15608,7 @@ mod tests {
     /// requested size and after a narrower resize.
     /// B-750: an unsized Slider keeps a usable native track (not just a knob).
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn unsized_slider_keeps_a_usable_track() {
         let mut ui = native_gui_core::Ui::new(backend());
         let window = ui.create(WidgetKind::Window, Some("Slider")).unwrap();
@@ -15687,6 +15709,7 @@ mod tests {
                 .text("Task Board")
                 .flex_grow(1.0),
         );
+        #[cfg(feature = "widgets-range")]
         header_node
             .children
             .push(Node::new(WidgetKind::ProgressBar).flex_grow(2.0));
