@@ -14,7 +14,7 @@ use native_gui_core::widgets::CanvasPrimitive;
 #[cfg(all(feature = "widgets-canvas", any(target_arch = "wasm32", test)))]
 use native_gui_core::widgets::CanvasRect;
 use native_gui_core::widgets::{
-    AlertLevel, CalendarDate, CanvasScene, Color, ContainerDirection, DataGridModel,
+    AlertLevel, CalendarDate, CanvasScene, CanvasSurface, Color, ContainerDirection, DataGridModel,
     FileChooserMode, GpuDegradationPolicy, GpuSurfaceCapabilities, TreeItem, WidgetId, WidgetKind,
     WidgetProperty, WidgetSpec,
 };
@@ -296,6 +296,7 @@ pub struct WebBackend {
     alert_levels: HashMap<WidgetId, AlertLevel>,
     link_urls: HashMap<WidgetId, String>,
     canvas_scenes: HashMap<WidgetId, CanvasScene>,
+    canvas_surfaces: HashMap<WidgetId, CanvasSurface>,
     color_dialog_data: HashMap<WidgetId, ColorDialogData>,
     file_chooser_modes: HashMap<WidgetId, FileChooserMode>,
     /// B-1213: DataGrid render state (rows, frozen panes, widths, selection).
@@ -374,6 +375,7 @@ impl WebBackend {
             alert_levels: HashMap::new(),
             link_urls: HashMap::new(),
             canvas_scenes: HashMap::new(),
+            canvas_surfaces: HashMap::new(),
             color_dialog_data: HashMap::new(),
             file_chooser_modes: HashMap::new(),
             data_grids: HashMap::new(),
@@ -850,6 +852,11 @@ impl WebBackend {
     /// Returns the canvas scene associated with a Canvas widget, if any.
     pub fn canvas_scene(&self, widget_id: WidgetId) -> Option<&CanvasScene> {
         self.canvas_scenes.get(&widget_id)
+    }
+
+    /// Returns the canvas surface associated with a Canvas widget, if any.
+    pub fn canvas_surface(&self, widget_id: WidgetId) -> Option<&CanvasSurface> {
+        self.canvas_surfaces.get(&widget_id)
     }
 
     /// Returns the color dialog configuration data, if set.
@@ -2389,6 +2396,26 @@ impl Backend for WebBackend {
                         }
                     }
                 }
+                if let Some(ref surface) = spec.canvas_surface {
+                    self.canvas_surfaces.insert(spec.id, surface.clone());
+                    #[cfg(target_arch = "wasm32")]
+                    if let Ok(canvas) = html_el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
+                        canvas.set_width(surface.width());
+                        canvas.set_height(surface.height());
+                        if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
+                            if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
+                                let clamped = wasm_bindgen::Clamped(surface.pixels());
+                                if let Ok(image_data) = web_sys::ImageData::new_with_u8_clamped_array_and_sh(
+                                    clamped,
+                                    surface.width(),
+                                    surface.height(),
+                                ) {
+                                    let _ = ctx.put_image_data(&image_data, 0.0, 0.0);
+                                }
+                            }
+                        }
+                    }
+                }
                 html_el
             }
             WidgetKind::DataGrid
@@ -3871,6 +3898,48 @@ impl Backend for WebBackend {
             Ok(())
         }
     }
+
+    fn set_canvas_surface(
+        &mut self,
+        widget_id: WidgetId,
+        surface: &native_gui_core::CanvasSurface,
+    ) -> GuiResult<()> {
+        let _el = self.element_or_test_guard(widget_id)?;
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = surface;
+            return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
+        }
+        #[cfg(feature = "widgets-canvas")]
+        {
+            self.widget_property_guard(
+                widget_id,
+                WidgetProperty::CanvasSurface,
+                "set_canvas_surface",
+            )?;
+            #[cfg(target_arch = "wasm32")]
+            if let Some(el) = _el {
+                if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
+                    canvas.set_width(surface.width());
+                    canvas.set_height(surface.height());
+                    if let Ok(Some(ctx_obj)) = canvas.get_context("2d") {
+                        if let Ok(ctx) = ctx_obj.dyn_into::<web_sys::CanvasRenderingContext2d>() {
+                            let clamped = wasm_bindgen::Clamped(surface.pixels());
+                            if let Ok(image_data) = web_sys::ImageData::new_with_u8_clamped_array_and_sh(
+                                clamped,
+                                surface.width(),
+                                surface.height(),
+                            ) {
+                                let _ = ctx.put_image_data(&image_data, 0.0, 0.0);
+                            }
+                        }
+                    }
+                }
+            }
+            self.canvas_surfaces.insert(widget_id, surface.clone());
+            Ok(())
+        }
+    }
 }
 
 /// Runs the Web application event loop using `request_animation_frame`.
@@ -4940,6 +5009,17 @@ mod tests {
         let invalid_scene = CanvasScene::new(-10.0, 100.0);
         assert!(invalid_scene.validate().is_err());
         assert!(backend.set_canvas_scene(canvas_id, &invalid_scene).is_err());
+
+        // Surface support
+        let surface = CanvasSurface::from_rgba(2, 2, vec![255; 16]).unwrap();
+        backend.set_canvas_surface(canvas_id, &surface).unwrap();
+        assert_eq!(backend.canvas_surface(canvas_id).unwrap().width(), 2);
+        assert_eq!(backend.canvas_surface(canvas_id).unwrap().height(), 2);
+
+        // Reject non-canvas widget for canvas surface
+        let button_id = WidgetId(302);
+        backend.register_test_widget(button_id, WidgetKind::Button);
+        assert!(backend.set_canvas_surface(button_id, &surface).is_err());
     }
 
     #[test]

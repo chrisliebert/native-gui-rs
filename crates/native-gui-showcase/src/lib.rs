@@ -1249,6 +1249,11 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui.set_size(swatch, 26, 26)?;
         ui.set_background_color(swatch, Color::rgb(rgb[0], rgb[1], rgb[2]))?;
     }
+    let current_swatch = child(ui, palette, WidgetKind::Button, Some(""))?;
+    ui.set_size(current_swatch, 28, 28)?;
+    ui.set_background_color(current_swatch, Color::rgb(0, 0, 0))?;
+    let color_picker = child(ui, palette, WidgetKind::Button, Some("More Colors…"))?;
+    ui.set_size(color_picker, 120, 28)?;
 
     let scroll = child(ui, root, WidgetKind::Container, None)?;
     ui.set_container_scroll(scroll, true, true)?;
@@ -1261,50 +1266,160 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             spec.size = Some((800, 600));
         })?;
         attach(ui, scroll, canvas)?;
+        ui.set_size(canvas, 800, 600)?;
         ui.set_min_size(canvas, 800, 600)?;
-        ui.set_flex_grow(canvas, 1.0)?;
-        // Representative starter artwork, mirroring the example's seeded scene
-        // without depending on a native raster surface.
+        ui.set_background_color(canvas, Color::rgb(255, 255, 255))?;
+
+        // Seed artwork mirroring seed_representative_artwork() in gui_drawing_board.rs (B-1152):
+        // 1. Blue outer rectangle representing a window / card: (60, 60) to (360, 260), fill [36, 114, 200]
+        // 2. Inner light-blue rectangle: (80, 80) to (340, 240), fill [200, 230, 255]
+        // 3. Golden/yellow filled circle: (440, 70) to (560, 190), fill [245, 200, 40]
+        // 4. Red wavy/zigzag stroke: (100, 320) -> (180, 300) -> (260, 330) -> (340, 290), stroke [220, 40, 40], width 4
+        // 5. Green landscape ground line: (40, 380) to (760, 380), stroke [35, 170, 70], width 6
+
+        // Provide pixel-perfect CanvasSurface raster for backends that support it
+        let mut pixels = vec![255u8; 800 * 600 * 4];
+        let put_pixel = |buf: &mut [u8], x: usize, y: usize, r: u8, g: u8, b: u8| {
+            if x < 800 && y < 600 {
+                let idx = (y * 800 + x) * 4;
+                buf[idx] = r;
+                buf[idx + 1] = g;
+                buf[idx + 2] = b;
+                buf[idx + 3] = 255;
+            }
+        };
+        for y in 60..=260 {
+            for x in 60..=360 {
+                put_pixel(&mut pixels, x, y, 36, 114, 200);
+            }
+        }
+        for y in 80..=240 {
+            for x in 80..=340 {
+                put_pixel(&mut pixels, x, y, 200, 230, 255);
+            }
+        }
+        for y in 70..=190 {
+            let dy = y as f64 - 130.0;
+            let dx = (60.0 * 60.0 - dy * dy).max(0.0).sqrt();
+            let x1 = (500.0 - dx).round() as usize;
+            let x2 = (500.0 + dx).round() as usize;
+            for x in x1..=x2 {
+                put_pixel(&mut pixels, x, y, 245, 200, 40);
+            }
+        }
+        let draw_thick_line = |buf: &mut [u8], from: (i32, i32), to: (i32, i32), size: i32, r: u8, g: u8, b: u8| {
+            let dx = (to.0 - from.0).abs();
+            let dy = -(to.1 - from.1).abs();
+            let sx = if from.0 < to.0 { 1 } else { -1 };
+            let sy = if from.1 < to.1 { 1 } else { -1 };
+            let mut err = dx + dy;
+            let mut x = from.0;
+            let mut y = from.1;
+            let half = size / 2;
+            loop {
+                for py in (y - half)..=(y + half) {
+                    for px in (x - half)..=(x + half) {
+                        if px >= 0 && py >= 0 {
+                            put_pixel(buf, px as usize, py as usize, r, g, b);
+                        }
+                    }
+                }
+                if x == to.0 && y == to.1 {
+                    break;
+                }
+                let e2 = 2 * err;
+                if e2 >= dy {
+                    err += dy;
+                    x += sx;
+                }
+                if e2 <= dx {
+                    err += dx;
+                    y += sy;
+                }
+            }
+        };
+        draw_thick_line(&mut pixels, (100, 320), (180, 300), 4, 220, 40, 40);
+        draw_thick_line(&mut pixels, (180, 300), (260, 330), 4, 220, 40, 40);
+        draw_thick_line(&mut pixels, (260, 330), (340, 290), 4, 220, 40, 40);
+        draw_thick_line(&mut pixels, (40, 380), (760, 380), 6, 35, 170, 70);
+
+        if let Ok(surface) = native_gui_core::CanvasSurface::from_rgba(800, 600, pixels) {
+            let _ = ui.set_canvas_surface(canvas, &surface);
+        }
+
+        // Also populate CanvasScene for vector/scene-driven backends (TUI, etc.)
         let mut scene = CanvasScene::new(800.0, 600.0);
         scene.primitives.push(CanvasPrimitive::Rect {
             rect: CanvasRect {
-                x: 40,
-                y: 40,
-                width: 220,
-                height: 140,
+                x: 0,
+                y: 0,
+                width: 800,
+                height: 600,
             },
-            fill: Some(Color::rgb(40, 80, 200)),
+            fill: Some(Color::rgb(255, 255, 255)),
             stroke: None,
             stroke_width: 0,
         });
         scene.primitives.push(CanvasPrimitive::Rect {
             rect: CanvasRect {
-                x: 300,
-                y: 70,
-                width: 160,
-                height: 90,
+                x: 60,
+                y: 60,
+                width: 300,
+                height: 200,
             },
-            fill: Some(Color::rgb(250, 220, 60)),
-            stroke: Some(Color::rgb(120, 20, 20)),
-            stroke_width: 2,
+            fill: Some(Color::rgb(36, 114, 200)),
+            stroke: None,
+            stroke_width: 0,
         });
-        scene.primitives.push(CanvasPrimitive::Line {
-            from: (60, 260),
-            to: (520, 300),
-            color: Color::rgb(220, 30, 30),
-            width: 6,
+        scene.primitives.push(CanvasPrimitive::Rect {
+            rect: CanvasRect {
+                x: 80,
+                y: 80,
+                width: 260,
+                height: 160,
+            },
+            fill: Some(Color::rgb(200, 230, 255)),
+            stroke: None,
+            stroke_width: 0,
         });
+        let center_x = 500.0f64;
+        let center_y = 130.0f64;
+        let radius = 60.0f64;
+        for y in 70..=190 {
+            let dy = y as f64 - center_y;
+            let dx = (radius * radius - dy * dy).max(0.0).sqrt();
+            let x1 = (center_x - dx).round() as i32;
+            let x2 = (center_x + dx).round() as i32;
+            scene.primitives.push(CanvasPrimitive::Line {
+                from: (x1, y),
+                to: (x2, y),
+                color: Color::rgb(245, 200, 40),
+                width: 1,
+            });
+        }
         scene.primitives.push(CanvasPrimitive::Line {
-            from: (560, 80),
-            to: (720, 240),
-            color: Color::rgb(60, 170, 70),
+            from: (100, 320),
+            to: (180, 300),
+            color: Color::rgb(220, 40, 40),
             width: 4,
         });
-        scene.primitives.push(CanvasPrimitive::Text {
-            pos: (60, 360),
-            text: "Drawing Board — representative starter artwork".to_owned(),
-            color: Color::rgb(20, 40, 90),
-            size: 18,
+        scene.primitives.push(CanvasPrimitive::Line {
+            from: (180, 300),
+            to: (260, 330),
+            color: Color::rgb(220, 40, 40),
+            width: 4,
+        });
+        scene.primitives.push(CanvasPrimitive::Line {
+            from: (260, 330),
+            to: (340, 290),
+            color: Color::rgb(220, 40, 40),
+            width: 4,
+        });
+        scene.primitives.push(CanvasPrimitive::Line {
+            from: (40, 380),
+            to: (760, 380),
+            color: Color::rgb(35, 170, 70),
+            width: 6,
         });
         ui.set_canvas_scene(canvas, &scene)?;
     }
@@ -1323,7 +1438,7 @@ fn scene_drawing_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         ui,
         root,
         WidgetKind::Label,
-        Some("Ready — Pencil · size 3 · 800 × 600 document"),
+        Some("800×600 · Line · Untitled · modified"),
     )?;
     ui.set_size(status, 1100, 24)?;
     Ok(window)
