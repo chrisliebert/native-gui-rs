@@ -20,9 +20,22 @@
 set -euo pipefail
 
 if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
-  echo "Error: bash 4.4 or newer is required (found ${BASH_VERSION})." >&2
-  exit 1
+  if [[ -x "/opt/homebrew/bin/bash" ]]; then
+    exec "/opt/homebrew/bin/bash" "$0" "$@"
+  elif [[ -x "/usr/local/bin/bash" ]]; then
+    exec "/usr/local/bin/bash" "$0" "$@"
+  else
+    echo "Error: bash 4.4 or newer is required (found ${BASH_VERSION})." >&2
+    exit 1
+  fi
 fi
+
+# Ensure Homebrew, node/fnm, and cargo binaries are on PATH
+for p in /opt/homebrew/bin /usr/local/bin "$HOME/.local/share/fnm/current/bin" "$HOME/.cargo/bin"; do
+  if [[ -d "$p" && ":$PATH:" != *":$p:"* ]]; then
+    export PATH="$p:$PATH"
+  fi
+done
 if ! command -v python3 >/dev/null 2>&1; then
   echo "Error: python3 is required to read the manifest and validate PNG output." >&2
   exit 1
