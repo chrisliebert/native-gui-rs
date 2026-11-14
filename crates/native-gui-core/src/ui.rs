@@ -1735,6 +1735,16 @@ impl<B: Backend> Ui<B> {
         ) {
             owned_style.align_items = Some(crate::layout::AlignItems::Stretch);
         }
+        if matches!(
+            kind,
+            WidgetKind::Button
+                | WidgetKind::Checkbox
+                | WidgetKind::RadioButton
+                | WidgetKind::SpinBox
+                | WidgetKind::DatePicker
+        ) {
+            owned_style.align_self = Some(crate::layout::AlignSelf::Start);
+        }
         if self.hidden_widgets.contains(&id) {
             owned_style.display = crate::layout::Display::None;
         }
@@ -5288,8 +5298,19 @@ impl<B: Backend> Ui<B> {
                 .and_then(|spec| spec.parent)
                 .and_then(|parent| self.widgets.get(&parent))
                 .is_some_and(|parent| parent.kind == WidgetKind::SplitPane);
-            let wants_width =
-                !in_split_pane && parent_row && style.size.width == crate::layout::Dimension::Auto;
+            let is_intrinsic_control = self.widgets.get(&id).is_some_and(|spec| {
+                matches!(
+                    spec.kind,
+                    WidgetKind::Button
+                        | WidgetKind::Checkbox
+                        | WidgetKind::RadioButton
+                        | WidgetKind::SpinBox
+                        | WidgetKind::DatePicker
+                )
+            });
+            let wants_width = !in_split_pane
+                && (parent_row || is_intrinsic_control)
+                && style.size.width == crate::layout::Dimension::Auto;
             let wants_height =
                 !in_split_pane && style.size.height == crate::layout::Dimension::Auto;
             let natural = if !is_hidden && is_leaf && (wants_width || wants_height) {
