@@ -66,6 +66,15 @@ When `scripts/build_book_pdf.py` CSS or HTML transforms, wide tables or book ima
 
 Captions and counts are claims: open every PNG a caption describes, and derive counts from `python scripts/update_screenshot_gallery.py --stats`. "Complete" means N/N.
 
+### Comparison figures: look before you call a build good
+
+A green build, manifest and atlas check say nothing about how a figure prints. Before you call any book build good:
+
+1. Render every page that holds a screenshot row (`pdftoppm -r 110 -f N -l N`) and look at each one. Check that the frames in a row are the same size, that the captions sit on one line, that nothing runs past the right margin, and that no capture is a small thumbnail floating in an empty frame. `check_book_pdf_layout.py` (check 4) measures the frames, but it does not look at the content.
+2. Compare the content of the lanes, not just their pixel sizes. Every lane in a row must show the same app state (same document, selection, step, data and window size) and have no overlapping, clipped, missing or collapsed controls. Open the full-resolution PNG when the thumbnail is unclear.
+3. If a lane does not match, add it to `docs/screenshots/comparison-holds.json` with a reason and a backlog row. The figure then prints a Withheld cell, and `check_book.py` fails if the image comes back. Write a short, plain caption naming the lanes shown and why the others are withheld. Do not write captions that explain a mismatch away, and never edit a capture.
+4. Remove a hold only after a recapture from a commit that fixes the cause, followed by a side-by-side check.
+
 ## Adding a chapter
 
 1. Create `book/<part>/ch-NN-slug.md` (or `appendices/ap-X-slug.md`) using the
