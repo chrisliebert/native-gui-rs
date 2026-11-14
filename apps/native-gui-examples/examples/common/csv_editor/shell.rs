@@ -598,11 +598,11 @@ impl CsvEditorApp {
         let can_undo = self
             .document
             .as_ref()
-            .map_or(false, |doc| doc.undo_depth() > 0);
+            .is_some_and(|doc| doc.undo_depth() > 0);
         let can_redo = self
             .document
             .as_ref()
-            .map_or(false, |doc| doc.redo_depth() > 0);
+            .is_some_and(|doc| doc.redo_depth() > 0);
         ui.set_enabled(ids.undo, can_undo)?;
         ui.set_enabled(ids.redo, can_redo)?;
         for (item_id, event) in &self.menu_actions {

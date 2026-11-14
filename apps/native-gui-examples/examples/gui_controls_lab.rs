@@ -106,6 +106,12 @@ pub struct ControlsLabApp {
     last_layout_size: Option<(i32, i32)>,
 }
 
+impl Default for ControlsLabApp {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ControlsLabApp {
     pub fn new() -> Self {
         Self {

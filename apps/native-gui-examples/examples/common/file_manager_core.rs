@@ -275,10 +275,11 @@ fn is_same_file_entry(from: &Path, to: &Path) -> bool {
 /// - Linux uses `renameat2(AT_FDCWD, ..., AT_FDCWD, ..., RENAME_NOREPLACE)`.
 /// - macOS uses `renameatx_np(AT_FDCWD, ..., AT_FDCWD, ..., RENAME_EXCL)`.
 /// - Other platforms fall back to an existence check followed by `std::fs::rename`.
+///
 /// Case-only renames of the same entry on case-insensitive filesystems are explicitly
 /// detected via [`is_same_file_entry`] and allowed to proceed.
 fn rename_no_replace(from: &Path, to: &Path) -> Result<(), FsError> {
-    if !fs::symlink_metadata(from).is_ok() {
+    if fs::symlink_metadata(from).is_err() {
         return Err(FsError::NotFound);
     }
     if from == to {
