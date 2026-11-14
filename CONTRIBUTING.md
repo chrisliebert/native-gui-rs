@@ -71,7 +71,7 @@ pixel probes and image comparisons.
 Review one example without replacing the stored gallery image:
 
 ```bash
-bash scripts/capture_linux_screenshots.sh --example gui_textpad \
+bash scripts/capture_linux_screenshots.sh --example gui_text_editor \
   --output-dir target/screenshot-review
 ```
 
@@ -125,7 +125,7 @@ From a PowerShell session with Cargo available:
 
 ```powershell
 cargo check --examples --features windows-backend
-powershell -ExecutionPolicy Bypass -File scripts/capture_windows_screenshots.ps1 -Example gui_textpad -OutputDir target\screenshot-review
+powershell -ExecutionPolicy Bypass -File scripts/capture_windows_screenshots.ps1 -Example gui_text_editor -OutputDir target\screenshot-review
 ```
 
 The capture script uses Windows Forms/System.Drawing and native window discovery.
@@ -142,7 +142,7 @@ Install Xcode Command Line Tools and use Rust's native macOS host toolchain:
 xcode-select --install
 xcrun --show-sdk-path
 cargo check --examples --features cocoa-backend
-bash scripts/capture_macos_screenshots.sh --example gui_textpad \
+bash scripts/capture_macos_screenshots.sh --example gui_text_editor \
   --output-dir target/screenshot-review
 ```
 

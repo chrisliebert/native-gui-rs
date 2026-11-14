@@ -6,7 +6,7 @@ pub use crate::layout::{
     AlignContent, AlignItems, Dimension, Display, FlexDirection, FlexWrap, JustifyContent,
     LengthPercentage, LengthPercentageAuto, Rect, Size, Style,
 };
-use crate::{Backend, Color, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
+use crate::{Backend, Color, ContainerDirection, ContainerWrap, GuiResult, Ui, WidgetId, WidgetKind};
 
 /// A declarative representation of a UI widget tree.
 pub struct Node<'a> {
@@ -18,6 +18,7 @@ pub struct Node<'a> {
     pub bg_color: Option<Color>,
     pub style: Style,
     pub direction: Option<ContainerDirection>,
+    pub wrap: Option<ContainerWrap>,
     pub gap: Option<i32>,
     pub padding: Option<i32>,
     pub align_self: Option<AlignSelf>,
@@ -45,6 +46,7 @@ impl<'a> Node<'a> {
             bg_color: None,
             style,
             direction: None,
+            wrap: None,
             gap: None,
             padding: None,
             align_self: None,
@@ -91,6 +93,21 @@ impl<'a> Node<'a> {
         self
     }
 
+    /// Alias for [`Self::bind_id`].
+    pub fn bind(self, id_out: &'a mut WidgetId) -> Self {
+        self.bind_id(id_out)
+    }
+
+    /// Renders this node tree into `ui` and optionally attaches the root to `parent`.
+    pub fn mount<B: Backend>(&mut self, ui: &mut Ui<B>, parent: Option<WidgetId>) -> GuiResult<WidgetId> {
+        use crate::declarative::DeclarativeUi;
+        let id = ui.render(self)?;
+        if let Some(p) = parent {
+            ui.attach(p, id)?;
+        }
+        Ok(id)
+    }
+
     pub fn bg_color(mut self, color: Color) -> Self {
         self.bg_color = Some(color);
         self
@@ -126,6 +143,23 @@ impl<'a> Node<'a> {
             self.gap = Some(flow_gap);
         }
         self
+    }
+
+    /// Sets container wrapping mode (B-1481).
+    pub fn wrap(mut self, wrap: ContainerWrap) -> Self {
+        self.wrap = Some(wrap);
+        self.style.flex_wrap = match wrap {
+            ContainerWrap::NoWrap => FlexWrap::NoWrap,
+            ContainerWrap::Wrap => FlexWrap::Wrap,
+            ContainerWrap::WrapReverse => FlexWrap::WrapReverse,
+        };
+        self
+    }
+
+    /// Sets uniform flow gap in logical pixels (B-1481).
+    pub fn flow_gap(self, gap: i32) -> Self {
+        let g = gap as f32;
+        self.gap(g, g)
     }
 
     pub fn flex_grow(mut self, grow: f32) -> Self {
@@ -326,11 +360,22 @@ impl Container {
     pub fn horizontal<'a>() -> Node<'a> {
         Node::new(WidgetKind::Container).flex_direction(FlexDirection::Row)
     }
+    /// Creates a flow container with horizontal direction and wrapping enabled (B-1481).
+    pub fn flow<'a>() -> Node<'a> {
+        flow_container()
+    }
     /// Creates a container configured for CSS Grid layout (`display = Display::Grid`),
     /// equivalent to `wxGridBagSizer` / `wxFlexGridSizer`.
     pub fn grid<'a>() -> Node<'a> {
         Grid::new()
     }
+}
+
+/// Convenience builder for an auto-wrapping flow layout container (`ContainerWrap::Wrap`, B-1481).
+pub fn flow_container<'a>() -> Node<'a> {
+    Node::new(WidgetKind::Container)
+        .flex_direction(FlexDirection::Row)
+        .wrap(ContainerWrap::Wrap)
 }
 
 /// Convenience builder for layout spacers (`wxSizer::AddStretchSpacer` / `wxSizer::AddSpacer`).
@@ -453,6 +498,10 @@ impl<B: Backend> DeclarativeUi for Ui<B> {
 
         if let Some(dir) = node.direction {
             let _ = self.set_container_direction(id, dir);
+        }
+
+        if let Some(wrap) = node.wrap {
+            let _ = self.set_container_wrap(id, wrap);
         }
 
         // B-808: forward declarative spacing to backend container properties.

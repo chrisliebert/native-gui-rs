@@ -4,7 +4,7 @@
 //! dirty tracking, undo/redo, find & replace, recent files) is unit-testable
 //! headlessly.
 //!
-//! The GUI entry point (`gui_textpad`) stays a thin shell: widgets + event
+//! The GUI entry point (`gui_text_editor`) stays a thin shell: widgets + event
 //! loop; all file and state semantics live here.
 //!
 //! # Undo model

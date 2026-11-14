@@ -436,9 +436,9 @@ cargo run --example mock_widget_data_grid
 cargo run --features gtk-backend --example gui_wysiwyg_editor
 cargo run --example mock_wysiwyg_editor
 
-# The MS Paint-style editor: palette, brush size, canvas drawing, save flow.
-cargo run --features gtk-backend --example gui_paint
-cargo run --example mock_paint
+# The drawing board editor: palette, brush size, canvas drawing, save flow.
+cargo run --features gtk-backend --example gui_drawing_board
+cargo run --example mock_drawing_board
 ```
 
 The [examples index](../examples-index.md) maps each workflow to its native and
@@ -460,7 +460,7 @@ commands belong to compile, Mock, native-smoke, and screenshot validation.
 - Alert dialog widget demo: `apps/native-gui-examples/examples/gui_widget_alert_dialog.rs`
 - Event dispatch flow: `apps/native-gui-examples/examples/gui_event_dispatch.rs`
 - Native menu flow: `apps/native-gui-examples/examples/gui_menu_example.rs`
-- Paint app shell pair: `apps/native-gui-examples/examples/gui_paint.rs` + `apps/native-gui-examples/examples/mock_paint.rs`
+- Drawing Board app shell pair: `apps/native-gui-examples/examples/gui_drawing_board.rs` + `apps/native-gui-examples/examples/mock_drawing_board.rs`
 - Container directions side-by-side: `apps/native-gui-examples/examples/gui_widget_container_directions.rs`
 - Headless widget coverage: `crates/native-gui/tests/functional_flow.rs` (Mock backend)
 

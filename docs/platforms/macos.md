@@ -122,7 +122,7 @@ sync), and `Canvas` (an `NativeGuiCanvasView` ObjC subclass registered at runtim
 `NSBezierPath`/`NSColor`/`NSString`/`NSImage`; `set_canvas_scene` stores the
 scene and requests a redraw; mouse down, drag, release, and tracked movement
 bridge as logical-coordinate `PointerDown`/`PointerMove`/`PointerUp` events).
-The pointer bridge lets `gui_paint` route native strokes into its shared raster
+The pointer bridge lets `gui_drawing_board` route native strokes into its shared raster
 engine and repaint the resulting `CanvasSurface` (B-1135).
 `set_background_color` paints through a layer-backed view, and `VulkanCanvas`
 returns a structured `UnsupportedWidget` because macOS has no portable Vulkan

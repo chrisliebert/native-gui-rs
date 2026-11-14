@@ -282,6 +282,8 @@ pub enum WidgetProperty {
     PlaceholderText,
     /// Container stacking direction (`Container`, `GroupBox`, `SplitPane`).
     ContainerDirection,
+    /// Container wrapping mode (`Container`, `GroupBox`, `SplitPane`, B-1481).
+    ContainerWrap,
     /// Container scroll flags (`Container`, `GroupBox`, `SplitPane`).
     ContainerScroll,
     /// Spacing between flow children (`Container`, `GroupBox`).
@@ -374,6 +376,7 @@ impl WidgetProperty {
         WidgetProperty::TextSelection,
         WidgetProperty::TextCompletion,
         WidgetProperty::ContainerDirection,
+        WidgetProperty::ContainerWrap,
         WidgetProperty::ContainerScroll,
         WidgetProperty::ContainerGap,
         WidgetProperty::ContainerPadding,
@@ -469,7 +472,9 @@ impl WidgetProperty {
                 WidgetKind::RichText,
             ],
             WidgetProperty::TextCompletion => &[WidgetKind::TextInput],
-            WidgetProperty::ContainerDirection | WidgetProperty::ContainerScroll => &[
+            WidgetProperty::ContainerDirection
+            | WidgetProperty::ContainerWrap
+            | WidgetProperty::ContainerScroll => &[
                 WidgetKind::Container,
                 WidgetKind::GroupBox,
                 WidgetKind::SplitPane,
@@ -570,6 +575,7 @@ impl WidgetProperty {
             WidgetProperty::TextSelection => "set_text_selection",
             WidgetProperty::TextCompletion => "set_text_completion_items",
             WidgetProperty::ContainerDirection => "set_container_direction",
+            WidgetProperty::ContainerWrap => "set_container_wrap",
             WidgetProperty::ContainerScroll => "set_container_scroll",
             WidgetProperty::ContainerGap => "set_container_gap",
             WidgetProperty::ContainerPadding => "set_container_padding",
@@ -795,6 +801,19 @@ pub enum ContainerDirection {
     Vertical,
     /// Stack children left-to-right.
     Horizontal,
+}
+
+/// Wrapping behavior along the flex axis for container widgets (B-1481).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum ContainerWrap {
+    /// Children are forced into a single line.
+    #[default]
+    NoWrap,
+    /// Children wrap onto multiple lines along the cross axis.
+    Wrap,
+    /// Children wrap onto multiple lines in reverse cross-axis direction.
+    WrapReverse,
 }
 
 /// Alert severity for `WidgetKind::AlertDialog`.
@@ -2365,6 +2384,8 @@ pub struct WidgetSpec {
     pub parent: Option<WidgetId>,
     /// Container orientation (only meaningful for `WidgetKind::Container`).
     pub container_direction: Option<ContainerDirection>,
+    /// Container wrapping mode (`Container`, `GroupBox`, `SplitPane`, B-1481).
+    pub container_wrap: Option<ContainerWrap>,
     /// Container vertical scroll setting.
     pub container_scroll_vertical: bool,
     /// Container horizontal scroll setting.
@@ -2505,6 +2526,11 @@ impl WidgetSpec {
             } else {
                 None
             },
+            container_wrap: if kind == WidgetKind::Container {
+                Some(ContainerWrap::NoWrap)
+            } else {
+                None
+            },
             container_scroll_vertical: false,
             container_scroll_horizontal: false,
             container_gap: None,
@@ -2603,6 +2629,12 @@ impl WidgetSpec {
     /// Sets container direction metadata.
     pub fn with_container_direction(mut self, direction: ContainerDirection) -> Self {
         self.container_direction = Some(direction);
+        self
+    }
+
+    /// Sets container wrap metadata (B-1481).
+    pub fn with_container_wrap(mut self, wrap: ContainerWrap) -> Self {
+        self.container_wrap = Some(wrap);
         self
     }
 
@@ -3547,6 +3579,7 @@ mod tests {
             WidgetProperty::RichTextImages => 55,
             WidgetProperty::Monospace => 56,
             WidgetProperty::MetalHandle => 57,
+            WidgetProperty::ContainerWrap => 58,
         }
     }
 

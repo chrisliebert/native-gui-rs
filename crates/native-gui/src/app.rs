@@ -170,6 +170,9 @@ pub enum AppFlow {
     Exit,
 }
 
+#[cfg(feature = "async")]
+pub use crate::async_ui::TaskHandle;
+
 /// A backend-agnostic application driven by [`run`].
 ///
 /// Implementations are generic over the backend, so one `impl` powers every

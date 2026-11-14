@@ -16,7 +16,7 @@ use native_gui_core::toolbar::{self, ToolId, ToolInteraction, ToolbarItem, Toolb
 use native_gui_core::widgets::{DataGridModel, RichTextImage};
 use native_gui_core::{
     AlertLevel, Backend, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color,
-    ColumnSpec, ContainerDirection, DragCapabilities, DragPayload, DragPayloadKind, DragSessionId,
+    ColumnSpec, ContainerDirection, ContainerWrap, DragCapabilities, DragPayload, DragPayloadKind, DragSessionId,
     DragSourceOptions, DragTargetOptions, DropCancelReason, FileChooserMode, GpuDegradationPolicy,
     GpuSurfaceCapabilities, ImageData, ImageFit, ImageResourceCapabilities, ImageResourceId,
     LabelAlignment, LabelWrap, LoopFlow, MenuId, MenuItemId, MotionCapabilities,
@@ -3092,6 +3092,20 @@ impl Backend for MockBackend {
         spec.ensure_property(WidgetProperty::ContainerDirection)?;
 
         spec.container_direction = Some(direction);
+        Ok(())
+    }
+
+    fn set_container_wrap(
+        &mut self,
+        widget_id: WidgetId,
+        wrap: ContainerWrap,
+    ) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::ContainerWrap)?;
+
+        spec.container_wrap = Some(wrap);
         Ok(())
     }
 

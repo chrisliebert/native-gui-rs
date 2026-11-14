@@ -126,16 +126,16 @@ Owned by DRAW-001d (B-356, runtime-verified on Ubuntu 24.04 / GTK 4.14.5): build
 #### GTK CanvasSurface paint evidence (PA-101c / B-303)
 
 - **Command**: `bash scripts/capture_linux_canvas_surface_evidence.sh`
-- **Artifact directory**: `target/canvas-evidence/gtk/` (`gui_paint_surface_base.png`, `gui_paint_surface_post_click.png`)
+- **Artifact directory**: `target/canvas-evidence/gtk/` (`gui_drawing_board_surface.png`, `gui_drawing_board_surface_post_click.png`)
 - **Assertion**: Deterministic pixel validation against `NATIVE_GUI_PAINT_SELF_DEMO` fixture — stroke connected component spanning (8,8)..(312,192), 120x40 region pixel-identical to `apps/native-gui-examples/examples/assets/image.png`, and pointer-to-dab mapping at (250,60).
 
 <details>
 <summary>GTK CanvasSurface execution details</summary>
 
-Owned by PA-101c (B-303): builds `gui_paint` with `gtk-backend` and launches under Xvfb. Instead of a non-blank heuristic, it verifies:
+Owned by PA-101c (B-303): builds `gui_drawing_board` with `gtk-backend` and launches under Xvfb. Instead of a non-blank heuristic, it verifies:
 1. Exact-colour connected component stroke spanning image (8,8)..(312,192), which also locates the canvas.
 2. Diagonal-free 120x40 canvas region matching `apps/native-gui-examples/examples/assets/image.png` pixel-for-pixel (catches injected editor grid, scaling, or stale surface).
-3. X11 `xdotool` click at image (250,60) paints dab at exactly that pixel (pointer-to-pixel mapping). The post-click frame is saved beside the base capture (`gui_paint_surface_post_click.png`). Run by the `gtk-ubuntu` CI cell with `xdotool`.
+3. X11 `xdotool` click at image (250,60) paints dab at exactly that pixel (pointer-to-pixel mapping). The post-click frame is saved beside the base capture (`gui_drawing_board_surface_post_click.png`). Run by the `gtk-ubuntu` CI cell with `xdotool`.
 </details>
 
 ### Local parity
@@ -182,7 +182,7 @@ App examples ship as `gui_*`/`mock_*` pairs (PRD §7.1). The headless `mock_*` t
 |---|---|---|
 | TODO board | `gui_todo_board` | `mock_todo_board` |
 | File manager | `gui_file_manager` | `mock_file_manager` |
-| TextPad | `gui_textpad` | `mock_textpad` |
+| Text Editor | `gui_text_editor` | `mock_text_editor` |
 | Calculator | `gui_calculator` | `mock_calculator` |
 | WYSIWYG designer | `gui_wysiwyg_editor` | `mock_wysiwyg_editor` |
 | Controls lab | `gui_controls_lab` | `mock_controls_lab` |
@@ -368,9 +368,9 @@ results), and the versioned recent-files MRU (dedupe, cap, persistence, foreign
 schema rejection). The focused checks are:
 
 ```bash
-cargo check --example gui_textpad --features gtk-backend
-cargo run --example mock_textpad
-cargo test --example mock_textpad -- textpad_core
+cargo check --example gui_text_editor --features gtk-backend
+cargo run --example mock_text_editor
+cargo test --example mock_text_editor -- text_editor_core
 xvfb-run -a cargo test --no-default-features --features gtk-backend --lib computed_notepad_layout_expands_editor_without_flow_offset
 ```
 

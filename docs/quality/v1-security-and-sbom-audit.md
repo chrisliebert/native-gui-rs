@@ -132,7 +132,7 @@ Every example application shipped with `native-gui` has been systematically audi
 |---|:---:|:---:|
 | 31 Native Widget Examples (`apps/native-gui-examples/examples/gui_widget_*.rs`) | 31 | **0** |
 | Native Calculator App (`apps/native-gui-examples/examples/gui_calculator.rs`) | 1 | **0** |
-| Native TextPad App (`apps/native-gui-examples/examples/gui_textpad.rs`) | 1 | **0** |
+| Native Text Editor App (`apps/native-gui-examples/examples/gui_text_editor.rs`) | 1 | **0** |
 | Native Todo Board App (`apps/native-gui-examples/examples/gui_todo_board.rs`) | 1 | **0** |
 | Native File Manager App (`apps/native-gui-examples/examples/gui_file_manager.rs`) | 1 | **0** |
 | Declarative UI Demo (`apps/native-gui-examples/examples/gui_declarative_demo.rs`) | 1 | **0** |

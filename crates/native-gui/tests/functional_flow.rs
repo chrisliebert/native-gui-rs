@@ -3,7 +3,7 @@ use native_gui::widgets::{SimpleDataGridModel, ALL_KINDS};
 use native_gui::{
     AccessibilityState, AccessibleRole, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasScene, CanvasSurface, ColorDialogData, ColumnSpec,
-    ContainerDirection, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
+    ContainerDirection, ContainerWrap, FileChooserMode, FontDescriptor, FontDialogData, FontEffects, GuiError,
     GuiResult, IconRole, ImageFit, LabelAlignment, LabelWrap, LoopFlow, Rgba, RowSet, RunStop,
     TaskCommand, TaskEvent, Theme, ThemeCapabilities, ThemeMode, ThemeOverride, ToolDisplay,
     ToolId, ToolSpec, ToolUpdate, ToolbarItem, ToolbarOrientation, TrayEvent, TrayIconId,
@@ -1800,6 +1800,9 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::LinkUrl => |ui, id| ui.set_link_url(id, "https://example.com"),
         WidgetProperty::ContainerDirection => {
             |ui, id| ui.set_container_direction(id, ContainerDirection::Vertical)
+        }
+        WidgetProperty::ContainerWrap => {
+            |ui, id| ui.set_container_wrap(id, ContainerWrap::Wrap)
         }
         WidgetProperty::ContainerScroll => |ui, id| ui.set_container_scroll(id, true, false),
         WidgetProperty::ContainerGap => |ui, id| ui.set_container_gap(id, 6),
@@ -3719,5 +3722,100 @@ fn functional_attach_max_layout_depth_boundary_b_1250() {
     assert!(
         err_reparent.is_err(),
         "reparenting beyond MAX_LAYOUT_DEPTH must be refused"
+    );
+}
+
+/// B-1482: Typed async request-response bridge for Tauri invoke() migration:
+/// 1. `Ui::spawn_task_with_callback` executes background computation on worker thread.
+/// 2. Completion callback receives typed result directly on UI thread.
+/// 3. Updates UI without manual TaskToken-to-request bookkeeping maps.
+#[test]
+fn functional_async_spawn_task_with_callback_typed_payload_delivery() {
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui.create(WidgetKind::Window, Some("Task Bridge Test")).unwrap();
+    let label = ui.create(WidgetKind::Label, Some("Loading...")).unwrap();
+    ui.attach(window, label).unwrap();
+
+    #[derive(Debug, PartialEq, Eq)]
+    struct QueryResult {
+        user: String,
+        count: usize,
+    }
+
+    let handle = ui.spawn_task_with_callback(
+        |_token| {
+            // Simulated async backend computation
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            QueryResult {
+                user: "Ferris".to_owned(),
+                count: 42,
+            }
+        },
+        move |ui, result: QueryResult| {
+            ui.set_text(label, &format!("{}: {}", result.user, result.count))
+        },
+    );
+
+    assert_eq!(ui.widget(label).unwrap().text.as_deref(), Some("Loading..."));
+    assert!(!handle.is_cancelled());
+
+    // Wait until background task finishes and drains
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while !handle.is_finished() && std::time::Instant::now() < deadline {
+        let _ = ui.poll_event().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+
+    // One final drain ensures callbacks ran
+    ui.drain_task_commands();
+
+    assert!(handle.is_finished(), "TaskHandle must report finished");
+    assert_eq!(
+        ui.widget(label).unwrap().text.as_deref(),
+        Some("Ferris: 42"),
+        "typed callback must update UI widget directly with payload"
+    );
+}
+
+/// B-1482: TaskHandle cancellation suppresses the completion callback.
+#[test]
+fn functional_async_spawn_task_with_callback_cancellation_suppresses_callback() {
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui.create(WidgetKind::Window, Some("Cancel Test")).unwrap();
+    let label = ui.create(WidgetKind::Label, Some("Initial")).unwrap();
+    ui.attach(window, label).unwrap();
+
+    let handle = ui.spawn_task_with_callback(
+        |token| {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            if token.is_cancelled() {
+                "aborted early"
+            } else {
+                "completed"
+            }
+        },
+        move |ui, text: &'static str| {
+            ui.set_text(label, text)
+        },
+    );
+
+    // Cancel before the worker finishes
+    handle.cancel();
+    assert!(handle.is_cancelled());
+
+    // Wait until background task completes thread execution
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while !handle.is_finished() && std::time::Instant::now() < deadline {
+        let _ = ui.poll_event().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+
+    ui.drain_task_commands();
+
+    assert!(handle.is_finished());
+    assert_eq!(
+        ui.widget(label).unwrap().text.as_deref(),
+        Some("Initial"),
+        "cancelled task must not execute its completion callback"
     );
 }

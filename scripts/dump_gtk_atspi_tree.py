@@ -9,11 +9,11 @@ Usage (inside a session bus plus an X display):
 
     dbus-run-session -- xvfb-run -a \\
         python3 scripts/dump_gtk_atspi_tree.py \\
-        --output target/atspi-evidence/gui_paint.txt \\
-        target/debug/examples/gui_paint
+        --output target/atspi-evidence/gui_drawing_board.txt \\
+        target/debug/examples/gui_drawing_board
 
 Build the fixture for the GTK lane first, e.g.
-``cargo build --features gtk-backend --example gui_paint``. The script
+``cargo build --features gtk-backend --example gui_drawing_board``. The script
 exits non-zero when the fixture never appears on the bus, so capture
 lanes can gate on it.
 """

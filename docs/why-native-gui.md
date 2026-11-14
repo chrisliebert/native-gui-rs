@@ -8,7 +8,7 @@ Most solutions force a choice:
 - **Immediate/retained custom renderers** (iced, egui, Vello): Beautiful but you reimplement accessibility, IME, theming, DPI, menus, and dialogs. Testing is visual only.
 - **Heavy frameworks** (Slint, Qt bindings): Good fidelity but larger footprint or restrictive licensing.
 
-**native-gui gives you a fourth path** — one shared Rust API that maps directly to the platform's own controls (Win32, GTK4, Cocoa) while the Mock backend lets you test everything in CI without a display.
+**native-gui gives you a fourth path** — one shared Rust API that maps directly to the platform's own controls (Win32, GTK4, Cocoa, Web, TUI) while the Mock backend lets you test everything in CI without a display.
 
 ### Key advantages
 - **Authentic native behavior** out of the box (MSAA/UI Automation, AT-SPI, NSAccessibility, system fonts, scrollbars, keyboard navigation).
@@ -18,8 +18,8 @@ Most solutions force a choice:
 - **Commercial-friendly MIT** with optional paid Assurance support.
 
 ### Real-world evidence
-- 60+ widget and app examples with cross-platform screenshots.
-- Internal tools (native-gui-builder, Paint, CSV editor, spreadsheet) already dogfood the stack.
+- 76 widget and app examples with cross-platform screenshots across 5 platforms (Windows, Linux, macOS, Web, TUI).
+- Internal tools (native-gui-builder, Drawing Board, CSV editor, spreadsheet, Log Viewer, Markdown Editor) already dogfood the stack.
 - Claim-evidence ledger and testing matrix document parity with live runtime proof.
 
 See the [Screenshot Gallery](screenshot-gallery.md), [ADOPTERS.md](../ADOPTERS.md), and [testing matrix](quality/testing-matrix.md).
