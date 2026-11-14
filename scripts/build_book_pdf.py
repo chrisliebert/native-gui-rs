@@ -15,6 +15,7 @@ Usage:
 import argparse
 import concurrent.futures
 import hashlib
+import html as html_lib
 import json
 import os
 import re
@@ -37,6 +38,10 @@ WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
 BOOK_DIR = WORKSPACE_ROOT / "book"
 MEDIA_DIR = BOOK_DIR / "media"
 MISSING_IMAGES: list = []
+# file:// URL written into the compiled HTML -> original screenshot on disk
+# (the URL may point at a slim-cache JPEG); `normalize_comparison_figures`
+# derives its trimmed frames from the original.
+IMAGE_SOURCES: dict = {}
 SLIM_MODE = False
 STRICT_MISSING_IMAGES = False
 DIAGRAMS_DIR = MEDIA_DIR / "diagrams"
@@ -230,8 +235,10 @@ def resolve_image_sources(md_text, md_file_path):
 
         abs_img_path = (parent_dir / src).resolve()
         if abs_img_path.is_file():
+            original = abs_img_path
             abs_img_path = _maybe_downscale_image(abs_img_path)
             url = abs_img_path.as_uri()
+            IMAGE_SOURCES[url] = original
             return f"![{alt}]({url})"
 
         rel = src
@@ -250,8 +257,10 @@ def resolve_image_sources(md_text, md_file_path):
             return match.group(0)
         abs_img_path = (parent_dir / src).resolve()
         if abs_img_path.is_file():
+            original = abs_img_path
             abs_img_path = _maybe_downscale_image(abs_img_path)
             url = abs_img_path.as_uri()
+            IMAGE_SOURCES[url] = original
             return f'src="{url}"'
         MISSING_IMAGES.append(src)
         return 'src="" data-missing-image="1"'
@@ -400,6 +409,27 @@ def find_mermaid_js():
     return None
 
 
+def svg_is_well_formed(svg_path):
+    """True when `svg_path` parses as XML.
+
+    Chrome loads an `<img src=*.svg>` as strict XML: an HTML-serialised SVG
+    (`<br>` inside foreignObject labels) renders as a broken-image icon with
+    its alt text, which is how 19 diagrams printed as "Architectural Diagram"
+    placeholders. Such cache entries are treated as stale and re-rendered.
+    """
+    import xml.dom.minidom  # noqa: PLC0415
+
+    try:
+        xml.dom.minidom.parse(str(svg_path))
+    except Exception:  # noqa: BLE001
+        return False
+    return True
+
+
+def _cached_svg_ok(svg_path):
+    return svg_path.is_file() and svg_path.stat().st_size > 0 and svg_is_well_formed(svg_path)
+
+
 def render_mermaid_batch_browser(codes, diagrams_dir, browser_exe, mermaid_js_path):
     """Render a batch of Mermaid diagram codes to SVG files using headless browser."""
     if not codes or not browser_exe or not mermaid_js_path:
@@ -428,7 +458,9 @@ window.addEventListener('load', async () => {{
         div.id = 'container_' + id;
         try {{
             const res = await mermaid.render('svg_' + id, code);
-            div.innerHTML = res.svg;
+            // Keep mermaid's XML text: innerHTML would re-serialise the SVG
+            // as HTML (<br> instead of <br/>), which <img> cannot load.
+            div.textContent = res.svg;
         }} catch(e) {{
             div.innerHTML = '<error>' + e.message + '</error>';
         }}
@@ -453,18 +485,20 @@ window.addEventListener('load', async () => {{
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
         success_count = 0
         for h in diag_dict:
-            start = res.stdout.find(f'id="svg_{h}"')
+            marker = f'<div id="container_{h}">'
+            start = res.stdout.find(marker)
             if start == -1:
                 continue
-
-            svg_tag_start = res.stdout.rfind('<svg', 0, start)
-            next_container = res.stdout.find('id="container_', start)
-            search_limit = next_container if next_container != -1 else len(res.stdout)
-            svg_end = res.stdout.rfind('</svg>', start, search_limit) + 6
-
-            svg_data = res.stdout[svg_tag_start:svg_end]
+            start += len(marker)
+            end = res.stdout.find("</div>", start)
+            svg_data = html_lib.unescape(res.stdout[start:end]).strip()
+            if not svg_data.startswith("<svg"):
+                continue
             svg_file = diagrams_dir / f"mermaid-{h}.svg"
             svg_file.write_text(svg_data, encoding="utf-8")
+            if not svg_is_well_formed(svg_file):
+                svg_file.unlink()
+                continue
             success_count += 1
 
         return success_count
@@ -479,11 +513,38 @@ window.addEventListener('load', async () => {{
                 pass
 
 
+_PUPPETEER_CONFIG = None
+
+
+def _puppeteer_args():
+    """`-p config` pointing mmdc at the system Chrome.
+
+    mmdc's bundled puppeteer looks for its own Chrome download and fails
+    when only the system browser is installed; every diagram then fell back
+    to the stale (HTML-serialised, unloadable) cache entry.
+    """
+    global _PUPPETEER_CONFIG
+    if os.environ.get("PUPPETEER_EXECUTABLE_PATH"):
+        return []
+    browser = next(
+        (shutil.which(name) for name in ("google-chrome", "chromium", "chromium-browser") if shutil.which(name)),
+        None,
+    )
+    if not browser:
+        return []
+    if _PUPPETEER_CONFIG is None:
+        fd, path = tempfile.mkstemp(suffix=".json", prefix="puppeteer-")
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"executablePath": browser, "args": ["--no-sandbox"]}, handle)
+        _PUPPETEER_CONFIG = path
+    return ["-p", _PUPPETEER_CONFIG]
+
+
 def render_mermaid_diagram(code, diagrams_dir, mmdc_cmd):
     """Render a Mermaid diagram snippet to an SVG file with content-hash caching."""
     diag_hash = hashlib.sha256(code.encode("utf-8")).hexdigest()[:12]
     svg_path = diagrams_dir / f"mermaid-{diag_hash}.svg"
-    if svg_path.is_file() and svg_path.stat().st_size > 0:
+    if _cached_svg_ok(svg_path):
         return svg_path
 
     if not mmdc_cmd:
@@ -495,7 +556,7 @@ def render_mermaid_diagram(code, diagrams_dir, mmdc_cmd):
         temp_mmd = Path(tf.name)
 
     try:
-        cmd = list(mmdc_cmd) + [
+        cmd = list(mmdc_cmd) + _puppeteer_args() + [
             "-i", str(temp_mmd),
             "-o", str(svg_path),
             "-b", "transparent"
@@ -534,7 +595,7 @@ def prerender_all_diagrams(sections, diagrams_dir, mmdc_cmd, browser_exe=None):
     for c in all_codes:
         diag_hash = hashlib.sha256(c.encode("utf-8")).hexdigest()[:12]
         svg_path = diagrams_dir / f"mermaid-{diag_hash}.svg"
-        if not (svg_path.is_file() and svg_path.stat().st_size > 0):
+        if not _cached_svg_ok(svg_path):
             uncached.append(c)
 
     if not uncached:
@@ -549,7 +610,7 @@ def prerender_all_diagrams(sections, diagrams_dir, mmdc_cmd, browser_exe=None):
         print(f"Headless browser rendered {rendered}/{len(uncached)} diagrams.")
         uncached = [
             c for c in uncached
-            if not (diagrams_dir / f"mermaid-{hashlib.sha256(c.encode('utf-8')).hexdigest()[:12]}.svg").is_file()
+            if not _cached_svg_ok(diagrams_dir / f"mermaid-{hashlib.sha256(c.encode('utf-8')).hexdigest()[:12]}.svg")
         ]
         if not uncached:
             print("Mermaid diagram rendering complete.")
@@ -668,6 +729,298 @@ def mark_long_code_blocks(html):
         return '<pre class="breakable"><code' + match.group(1) + "</code></pre>"
 
     return _PLAIN_PRE_RE.sub(plain, _CODEHILITE_RE.sub(codehilite, html))
+
+
+
+# ---------------------------------------------------------------------------
+# Screenshot figures: one frame rule for every comparison row
+# ---------------------------------------------------------------------------
+#
+# Captures arrive at different pixel densities (Windows 120 dpi = 1.25x,
+# macOS Retina 144 dpi = 2x of its 72 dpi base, GTK/Web/TUI 1x), and the
+# chrome-less GTK/Web lanes capture the whole client area, which is often
+# mostly flat background (Figure 3.1's GTK window is 640 x 480 with two lines
+# of text). Sizing each <img> by the cell width alone therefore printed the
+# same window at three different scales and three different heights, with
+# captions at three baselines. The rule now applied to every screenshot row:
+#
+# 1. Density: each capture is measured in logical pixels (pixels / density).
+# 2. Trim (same rule for every lane): fully transparent margins are removed
+#    and the image is flattened onto white; a capture WITHOUT window chrome
+#    (GTK, Web, TUI) additionally loses uniform background padding at its
+#    right and bottom edges, but never below the largest framed window in the
+#    same row and never into content. Nothing is drawn, recoloured, or
+#    rearranged; the derivative is a crop of the original file.
+# 3. Frame: every image cell in a row gets the same frame box (same width,
+#    same aspect ratio, neutral 1 px border, no shadow), sized to hold the
+#    row's largest capture; the aspect ratio is clamped to 0.75..2.0.
+# 4. Scale: all captures in a row share one scale (logical px -> frame), so
+#    the same control prints at the same size on every lane; each image is
+#    centred in its frame. A capture that would fill less than half of the
+#    frame in both directions at the shared scale is enlarged (contain), by
+#    at most FIGURE_MAX_CONTAIN_SCALE, and a frame is never narrower than
+#    FIGURE_MIN_FRAME_LOGICAL_W, so a lone small capture keeps a sane scale.
+#    Lanes without an image (Withheld, Pending capture, Unsupported) get the
+#    same frame with their note inside.
+# 5. Captions sit under equal frames, so they share a baseline.
+#
+# Sizes are emitted as percentages of the frame, so the chat-sized copy
+# (which swaps in small JPEGs) keeps the identical layout.
+
+FIGURE_CACHE_DIR = BOOK_DIR / ".figure-cache"
+FIGURE_FRAME_ASPECT_RANGE = (0.75, 2.0)
+FIGURE_TRIM_MARGIN_LOGICAL = 12
+FIGURE_MIN_FILL = 0.5
+# A row's frame is never narrower than this many logical px, and the
+# "contain" enlargement of a small capture is capped, so a lone capture
+# with little content (a trimmed GTK window with two labels) is not blown
+# up to several times the scale of every other figure.
+FIGURE_MIN_FRAME_LOGICAL_W = 360.0
+FIGURE_MAX_CONTAIN_SCALE = 1.5
+FIGURE_SINGLE_MAX_HEIGHT_PX = 260
+_CHROME_LANES = {"windows", "macos"}
+_ROW_RE = re.compile(r"<tr>(?:(?!</tr>).)*?<img\b(?:(?!</tr>).)*?</tr>", re.S)
+_TD_RE = re.compile(r"<td\b([^>]*)>(.*?)</td>", re.S)
+_IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.S)
+_SRC_RE = re.compile(r'\bsrc="([^"]+)"')
+# A lane cell with no image (Withheld, Pending capture, Unsupported...) is
+# emphasis text; it gets the row's frame so the row keeps one box size.
+_WITHHELD_RE = re.compile(r"^\s*(<em>(?:(?!</em>).)*</em>)\s*(?:<br\s*/?>)?", re.S)
+
+
+def screenshot_lane(path) -> str:
+    """`docs/screenshots/<lane>/...` -> lane name ("windows", "macos", ...)."""
+    parts = Path(path).as_posix().split("/")
+    for index, part in enumerate(parts[:-1]):
+        if part == "screenshots" and index + 1 < len(parts):
+            return parts[index + 1]
+    return ""
+
+
+def screenshot_density(path, info_dpi) -> float:
+    """Device pixels per logical pixel, from the PNG pHYs density.
+
+    macOS writes 144 dpi for Retina (2x of its 72 dpi base); Windows writes
+    96 dpi x scale factor (120 dpi = 1.25x). No density means 1x.
+    """
+    base = 72.0 if screenshot_lane(path) == "macos" else 96.0
+    if not info_dpi or not info_dpi[0]:
+        return 1.0
+    density = float(info_dpi[0]) / base
+    return density if density >= 1.05 else 1.0
+
+
+def _flat_padding_box(rgb, margin_px):
+    """Content box once uniform padding at the right/bottom edges is removed."""
+    from PIL import Image, ImageChops  # type: ignore
+
+    width, height = rgb.size
+    background = rgb.getpixel((width - 1, height - 1))
+    # Only padding that is uniform along both edges counts as background.
+    right = [rgb.getpixel((width - 1, y)) for y in range(0, height, max(1, height // 32))]
+    bottom = [rgb.getpixel((x, height - 1)) for x in range(0, width, max(1, width // 32))]
+    if any(max(abs(a - b) for a, b in zip(px, background)) > 6 for px in right + bottom):
+        return (width, height)
+    diff = ImageChops.difference(rgb, Image.new("RGB", rgb.size, background)).convert("L")
+    box = diff.point(lambda value: 255 if value > 6 else 0).getbbox()
+    if not box:
+        return (width, height)
+    return (min(width, box[2] + margin_px), min(height, box[3] + margin_px))
+
+
+def measure_screenshot(path):
+    """Logical geometry of one capture: full size, alpha box, padding-trim box."""
+    from PIL import Image  # type: ignore
+
+    with Image.open(path) as im:
+        density = screenshot_density(path, im.info.get("dpi"))
+        rgba = im.convert("RGBA")
+    alpha_box = rgba.getchannel("A").point(lambda value: 255 if value > 8 else 0).getbbox()
+    alpha_box = alpha_box or (0, 0, rgba.width, rgba.height)
+    cropped = rgba.crop(alpha_box)
+    flat = Image.new("RGB", cropped.size, (255, 255, 255))
+    flat.paste(cropped, mask=cropped.getchannel("A"))
+    lane = screenshot_lane(path)
+    if lane in _CHROME_LANES:
+        content = flat.size
+    else:
+        content = _flat_padding_box(flat, int(round(FIGURE_TRIM_MARGIN_LOGICAL * density)))
+    return {
+        "path": Path(path),
+        "lane": lane,
+        "density": density,
+        "alpha_box": alpha_box,
+        "flat": flat,
+        "full": (flat.width / density, flat.height / density),
+        "content": (content[0] / density, content[1] / density),
+    }
+
+
+def single_frame_max_width(frame_w: float, frame_h: float) -> float:
+    """CSS px cap for a lone capture's frame.
+
+    A lone capture prints at most at its natural size (1 logical px = 1 CSS
+    px) and at most FIGURE_SINGLE_MAX_HEIGHT_PX tall, so a small control
+    (Figure 19.4's combo box) is not blown up to fill the text width.
+    """
+    return min(FIGURE_SINGLE_MAX_HEIGHT_PX * frame_w / frame_h, frame_w)
+
+
+def plan_figure_row(measures):
+    """Trim targets, frame aspect and per-image width percentages for one row.
+
+    Pure geometry (no image I/O) so the self-test can pin the rule.
+    `measures` items need "lane", "full" and "content" (logical px).
+    """
+    framed = [m["full"] for m in measures if m["lane"] in _CHROME_LANES]
+    ref_w = max((w for w, _ in framed), default=0.0)
+    ref_h = max((h for _, h in framed), default=0.0)
+    sizes = []
+    for m in measures:
+        full_w, full_h = m["full"]
+        content_w, content_h = m["content"]
+        if m["lane"] in _CHROME_LANES:
+            sizes.append((full_w, full_h))
+            continue
+        target_w = max(content_w, min(full_w, ref_w)) if ref_w else content_w
+        target_h = max(content_h, min(full_h, ref_h)) if ref_h else content_h
+        sizes.append((target_w, target_h))
+    frame_w = max(max(w for w, _ in sizes), FIGURE_MIN_FRAME_LOGICAL_W)
+    frame_h = max(h for _, h in sizes)
+    low, high = FIGURE_FRAME_ASPECT_RANGE
+    if frame_w / frame_h > high:
+        frame_h = frame_w / high
+    elif frame_w / frame_h < low:
+        frame_w = frame_h * low
+    widths = []
+    for w, h in sizes:
+        scale = 1.0  # shared scale: logical px map 1:1 onto the frame
+        if w / frame_w < FIGURE_MIN_FILL and h / frame_h < FIGURE_MIN_FILL:
+            scale = min(frame_w / w, frame_h / h, FIGURE_MAX_CONTAIN_SCALE)
+        widths.append(100.0 * w * scale / frame_w)
+    return {"sizes": sizes, "frame": (frame_w, frame_h), "width_pct": widths}
+
+
+def _figure_derivative(measure, size):
+    """Crop of the original capture to `size` logical px (top-left anchored)."""
+    density = measure["density"]
+    flat = measure["flat"]
+    box_w = min(flat.width, int(round(size[0] * density)))
+    box_h = min(flat.height, int(round(size[1] * density)))
+    unchanged = (box_w, box_h) == flat.size and measure["alpha_box"] == (
+        0, 0, flat.width, flat.height)
+    if unchanged and measure["path"].suffix.lower() == ".png":
+        with_alpha = False
+        try:
+            from PIL import Image  # type: ignore
+
+            with Image.open(measure["path"]) as im:
+                with_alpha = "A" in im.getbands() and im.getchannel("A").getextrema()[0] < 255
+        except Exception:  # noqa: BLE001
+            with_alpha = True
+        if not with_alpha:
+            return measure["path"]
+    key = hashlib.sha256(
+        f"{measure['path']}:{measure['path'].stat().st_mtime_ns}:{box_w}x{box_h}".encode()
+    ).hexdigest()[:20]
+    FIGURE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    out = FIGURE_CACHE_DIR / f"{measure['path'].stem}-{key}.png"
+    if not out.is_file():
+        flat.crop((0, 0, box_w, box_h)).save(out, format="PNG", optimize=True)
+    return out
+
+
+def _cell_img_url(cell_html):
+    tag = _IMG_TAG_RE.search(cell_html)
+    if not tag:
+        return None, None
+    src = _SRC_RE.search(tag.group(0))
+    return tag, (src.group(1) if src else None)
+
+
+def normalize_comparison_figures(html, image_sources=None):
+    """Applies the frame rule above to every table row that holds screenshots."""
+    sources = IMAGE_SOURCES if image_sources is None else image_sources
+    try:
+        from PIL import Image  # type: ignore  # noqa: F401
+    except ImportError:
+        return html
+
+    def fix_row(row_match):
+        row = row_match.group(0)
+        cells = list(_TD_RE.finditer(row))
+        targets = []
+        for cell in cells:
+            tag, url = _cell_img_url(cell.group(2))
+            source = sources.get(url) if url else None
+            if tag is None or source is None or not Path(source).is_file():
+                continue
+            if Path(source).suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
+                continue
+            targets.append((cell, tag, url, measure_screenshot(source)))
+        if not targets:
+            return row
+        plan = plan_figure_row([t[3] for t in targets])
+        frame_w, frame_h = plan["frame"]
+        single = len(targets) == 1
+        frame_style = f"aspect-ratio: {frame_w:.1f} / {frame_h:.1f};"
+        if single:
+            max_w = single_frame_max_width(frame_w, frame_h)
+            frame_style += f" width: min(100%, {max_w:.0f}px);"
+        out = row
+        for (cell, tag, url, measure), size, pct in zip(
+            targets, plan["sizes"], plan["width_pct"]
+        ):
+            derivative = _figure_derivative(measure, size)
+            if derivative != measure["path"]:
+                derivative = _maybe_downscale_image(derivative)
+            new_url = Path(derivative).resolve().as_uri() if derivative != measure["path"] else url
+            if derivative != measure["path"]:
+                sources[new_url] = measure["path"]
+            alt = re.search(r'\balt="([^"]*)"', tag.group(0))
+            img = (
+                f'<img class="figure-shot" alt="{alt.group(1) if alt else ""}" '
+                f'src="{new_url}" data-lane="{measure["lane"]}" '
+                f'data-logical="{size[0]:.0f}x{size[1]:.0f}" style="width: {pct:.2f}%;" />'
+            )
+            body = cell.group(2)
+            # Drop the link wrapper and the <br> before the sub-label; the frame
+            # holds the image, the label follows it.
+            body = re.sub(r"<a\b[^>]*>\s*<img\b[^>]*>\s*</a>|<img\b[^>]*>", "\x00", body, count=1)
+            body = re.sub(r"\x00\s*<br\s*/?>", "\x00", body)
+            body = body.replace(
+                "\x00", f'<div class="figure-frame" style="{frame_style}">{img}</div>'
+            )
+            attrs = cell.group(1)
+            if "class=" in attrs:
+                attrs = attrs.replace('class="', 'class="figure-cell ', 1)
+            else:
+                attrs += ' class="figure-cell"'
+            out = out.replace(cell.group(0), f"<td{attrs}>{body}</td>", 1)
+        # A withheld lane (docs/screenshots/comparison-holds.json) keeps an
+        # empty frame of the same size with its note, so the row stays aligned.
+        withheld_style = frame_style
+        for cell in cells:
+            withheld = _WITHHELD_RE.search(cell.group(2))
+            if not withheld or _IMG_TAG_RE.search(cell.group(2)):
+                continue
+            body = _WITHHELD_RE.sub(
+                lambda m: (
+                    f'<div class="figure-frame figure-withheld" style="{withheld_style}">'
+                    f"{m.group(1)}</div>"
+                ),
+                cell.group(2),
+                count=1,
+            )
+            attrs = cell.group(1)
+            if "class=" in attrs:
+                attrs = attrs.replace('class="', 'class="figure-cell ', 1)
+            else:
+                attrs += ' class="figure-cell"'
+            out = out.replace(cell.group(0), f"<td{attrs}>{body}</td>", 1)
+        return out
+
+    return _ROW_RE.sub(fix_row, html)
 
 
 _IMG_TABLE_RE = re.compile(r"<table\b(?:(?!</table>).)*?<img\b(?:(?!</table>).)*?</table>", re.S)
@@ -903,7 +1256,11 @@ def compile_book_html(sections, browser_exe=None):
         md_converter.reset()
         section_html = mark_caption_paragraphs(
             group_figure_tables(
-                mark_long_code_blocks(soften_table_code(md_converter.convert(processed_md)))
+                mark_long_code_blocks(
+                    soften_table_code(
+                        normalize_comparison_figures(md_converter.convert(processed_md))
+                    )
+                )
             )
         )
 
@@ -1359,6 +1716,75 @@ table:has(img),
 }}
 .figure-block > table + p.caption > em {{
     margin: 0;
+}}
+
+/* Screenshot frames (`normalize_comparison_figures`): every image cell in a
+   row holds the same frame box (same width, same aspect ratio, neutral
+   border, no shadow: Chrome prints a box-shadow as a separate grey raster,
+   which PDF viewers showed as a heavy letterbox around the captures). The
+   image is centred in its frame at the row's shared scale; the label under
+   each frame therefore sits on one baseline. Selectors outrank the theme's
+   `table td img` rules, which load later. */
+body table:has(td.figure-cell) {{
+    box-shadow: none !important;
+}}
+body table td.figure-cell {{
+    vertical-align: top;
+    text-align: center;
+}}
+/* The theme drops the last cell's right border, which made the last frame
+   1 px wider (and its aspect-ratio frame taller) than its neighbours. */
+body table td.figure-cell:last-child {{
+    border-right: 1px solid transparent;
+}}
+body table td.figure-cell .figure-frame {{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 auto 4px auto;
+    padding: 4px;
+    background: #ffffff;
+    /* #c8d1da is used only for screenshot frames, so
+       check_book_pdf_layout.py can find them in the PDF. */
+    border: 1px solid #c8d1da;
+    border-radius: 4px;
+    overflow: hidden;
+    break-inside: avoid;
+    page-break-inside: avoid;
+}}
+body table td.figure-cell .figure-frame img.figure-shot {{
+    display: block;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    min-width: 0;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    /* Same hairline on every lane: white Win32/Cocoa windows and grey GTK
+       client areas both read as a bounded capture on the white frame. */
+    outline: 1px solid rgba(31, 35, 40, 0.18);
+    outline-offset: 0;
+    box-shadow: none !important;
+    transform: none !important;
+    object-fit: contain;
+}}
+body table td.figure-cell sub {{
+    display: block;
+    margin-top: 2px;
+}}
+/* A withheld lane: same frame, no image, a short note naming why. */
+body table td.figure-cell .figure-frame.figure-withheld {{
+    background: #f6f8fa;
+    border-style: dashed;
+    padding: 4px 6px;
+}}
+body table td.figure-cell .figure-frame.figure-withheld em {{
+    font-size: 0.72em;
+    line-height: 1.2;
+    color: #57606a;
 }}
 
 /* Only whole-paragraph emphasis is a caption (`mark_caption_paragraphs`).

@@ -12,3 +12,4 @@ crates/native-gui-web/web/pkg/native_gui_web_bg.wasm
 book/*.pdf
 book/*-compiled.html
 book/.slim-cache/
+book/.figure-cache/

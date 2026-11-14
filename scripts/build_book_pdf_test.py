@@ -124,6 +124,125 @@ class CaptionParagraphTest(unittest.TestCase):
             self.assertEqual(build.mark_caption_paragraphs(html), html)
 
 
+class ComparisonFigureRowTest(unittest.TestCase):
+    """The uniform frame rule for screenshot rows (Figures 3.1, 12.1, 15.2...)."""
+
+    def test_row_shares_one_frame_and_one_scale(self):
+        plan = build.plan_figure_row(
+            [
+                {"lane": "windows", "full": (400.0, 300.0), "content": (400.0, 300.0)},
+                {"lane": "macos", "full": (420.0, 330.0), "content": (420.0, 330.0)},
+                # GTK: 640x480 client area with content in the top-left corner.
+                {"lane": "linux", "full": (640.0, 480.0), "content": (200.0, 120.0)},
+            ]
+        )
+        frame_w, frame_h = plan["frame"]
+        # GTK padding is trimmed, but never below the largest framed window.
+        self.assertEqual(plan["sizes"][2], (420.0, 330.0))
+        self.assertEqual((frame_w, frame_h), (420.0, 330.0))
+        # Shared scale: width % is logical width / frame width for every lane.
+        for (w, _), pct in zip(plan["sizes"], plan["width_pct"]):
+            self.assertAlmostEqual(pct, 100.0 * w / frame_w)
+
+    def test_small_capture_is_enlarged_at_most_the_contain_cap(self):
+        plan = build.plan_figure_row(
+            [
+                {"lane": "windows", "full": (800.0, 600.0), "content": (800.0, 600.0)},
+                {"lane": "web", "full": (120.0, 60.0), "content": (120.0, 60.0)},
+            ]
+        )
+        cap = build.FIGURE_MAX_CONTAIN_SCALE
+        self.assertAlmostEqual(plan["width_pct"][1], 100.0 * 120.0 * cap / 800.0)
+
+    def test_lone_capture_frame_never_exceeds_natural_size(self):
+        # 360 x 180 logical frame: natural size wins over the height cap.
+        self.assertAlmostEqual(build.single_frame_max_width(360.0, 180.0), 360.0)
+        # A tall frame is held to FIGURE_SINGLE_MAX_HEIGHT_PX.
+        cap = build.FIGURE_SINGLE_MAX_HEIGHT_PX
+        self.assertAlmostEqual(build.single_frame_max_width(800.0, 800.0), float(cap))
+
+    def test_lone_small_capture_is_not_blown_up(self):
+        # GTK separator: two labels in a trimmed window, the only lane shown.
+        plan = build.plan_figure_row(
+            [{"lane": "linux", "full": (640.0, 480.0), "content": (150.0, 100.0)}]
+        )
+        frame_w, _ = plan["frame"]
+        self.assertGreaterEqual(frame_w, build.FIGURE_MIN_FRAME_LOGICAL_W)
+        shown_scale = plan["width_pct"][0] / 100.0 * frame_w / plan["sizes"][0][0]
+        self.assertLessEqual(shown_scale, build.FIGURE_MAX_CONTAIN_SCALE + 1e-9)
+
+    def test_frame_aspect_is_clamped(self):
+        plan = build.plan_figure_row(
+            [{"lane": "windows", "full": (1000.0, 100.0), "content": (1000.0, 100.0)}]
+        )
+        frame_w, frame_h = plan["frame"]
+        self.assertLessEqual(frame_w / frame_h, build.FIGURE_FRAME_ASPECT_RANGE[1] + 1e-9)
+
+    def test_rows_get_equal_frames_and_withheld_cells_keep_the_frame(self):
+        try:
+            from PIL import Image  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        import tempfile
+
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "docs" / "screenshots"
+            paths = {}
+            for lane, size in (("windows", (300, 200)), ("linux", (500, 400))):
+                path = root / lane / "widgets" / "gui_x.png"
+                path.parent.mkdir(parents=True)
+                Image.new("RGB", size, (240, 240, 240)).save(path)
+                paths[lane] = path
+            sources = {f"u-{lane}": path for lane, path in paths.items()}
+            row = (
+                '<td><a href="x"><img alt="w" src="u-windows" /></a><br /><sub>Win32</sub></td>'
+                '<td><em>Withheld: labels overlap (B-1).</em><br /><sub>Cocoa</sub></td>'
+                '<td><a href="x"><img alt="l" src="u-linux" /></a><br /><sub>GTK4</sub></td>'
+            )
+            old_cache = build.FIGURE_CACHE_DIR
+            build.FIGURE_CACHE_DIR = Path(tmp) / "cache"
+            try:
+                html = build.normalize_comparison_figures(table(row, 3), sources)
+            finally:
+                build.FIGURE_CACHE_DIR = old_cache
+        styles = re.findall(r'class="figure-frame[^"]*" style="([^"]+)"', html)
+        self.assertEqual(len(styles), 3, html)
+        self.assertEqual(len(set(styles)), 1, styles)
+        self.assertIn("figure-withheld", html)
+        self.assertEqual(html.count('class="figure-cell"'), 3)
+        self.assertNotIn("<a ", html)
+        self.assertEqual(len(re.findall(r'data-lane="(windows|linux)"', html)), 2)
+
+
+class PdfFrameGuardTest(unittest.TestCase):
+    """check_book_pdf_layout.py check 4: equal frames per row, images inside."""
+
+    def setUp(self):
+        try:
+            import pymupdf  # noqa: F401
+        except ImportError:
+            self.skipTest("PyMuPDF not installed")
+        spec = importlib.util.spec_from_file_location(
+            "check_book_pdf_layout", Path(__file__).resolve().parent / "check_book_pdf_layout.py"
+        )
+        self.layout = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.layout)
+
+    def test_flags_unequal_frames_spills_and_margin_overflow(self):
+        from pymupdf import Rect
+
+        good = [Rect(50, 100, 220, 220), Rect(225, 100, 395, 220), Rect(400, 100, 570, 220)]
+        image = [(60, 110, 210, 200)]
+        self.assertEqual(self.layout.check_figure_rows(1, good, image, 570.0), [])
+        uneven = good[:2] + [Rect(400, 104, 570, 200)]
+        self.assertTrue(any("differ" in i for i in self.layout.check_figure_rows(1, uneven, [], 570.0)))
+        spill = [(60, 90, 210, 230)]
+        self.assertTrue(any("spills" in i for i in self.layout.check_figure_rows(1, good, spill, 570.0)))
+        self.assertTrue(any("past the text" in i for i in self.layout.check_figure_rows(1, good, [], 540.0)))
+
+
 class StylesheetTest(unittest.TestCase):
     def test_has_selectors_do_not_nest(self) -> None:
         # One invalid selector (a nested :has) silently drops the whole rule.

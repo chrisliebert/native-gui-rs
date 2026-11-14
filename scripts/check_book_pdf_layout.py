@@ -10,7 +10,10 @@ reads the built PDF and fails when:
 1. the cover image on page 1 does not span the whole page (full-bleed lost);
 2. the dominant body text size is outside 10.0-11.0 pt (document scaled);
 3. (with ``--html``) a page ends with a heading or with a lead-in paragraph
-   that introduces a table or figure (title stranded from what it introduces).
+   that introduces a table or figure (title stranded from what it introduces);
+4. screenshot frames in one comparison row differ in width, height or top
+   (the uniform frame rule in ``build_book_pdf.py``), a screenshot spills out
+   of its frame, or a frame runs past the right edge of the text column.
 
 It also prints whitespace metrics (trailing empty space at the bottom of each
 page, in page-equivalents) so density changes can be compared between builds.
@@ -36,6 +39,74 @@ HEADER_BAND_PT = 50.0
 FOOTER_BAND_PT = 45.0
 BODY_SIZE_RANGE = (10.0, 11.0)
 FULL_BLEED_TOLERANCE_PT = 1.5
+# Screenshot frame border (#c8d1da, used for nothing else) drawn by `build_book_pdf.py`.
+FIGURE_FRAME_RGB = (0xC8 / 255, 0xD1 / 255, 0xDA / 255)
+FIGURE_FRAME_TOLERANCE_PT = 1.0
+RIGHT_MARGIN_TOLERANCE_PT = 2.0
+
+
+def figure_frames(page) -> list:
+    """Rects of the screenshot frames on a page (stroked in FIGURE_FRAME_RGB)."""
+    frames = []
+    for drawing in page.get_drawings():
+        color = drawing.get("color")
+        rect = drawing["rect"]
+        if not color or rect.width < 30 or rect.height < 20:
+            continue
+        if all(abs(a - b) < 0.008 for a, b in zip(color[:3], FIGURE_FRAME_RGB)):
+            frames.append(rect)
+    # A rounded frame may be emitted as several paths; keep the outer boxes.
+    unique = []
+    for rect in sorted(frames, key=lambda r: (r.y0, r.x0)):
+        if not any(abs(rect.x0 - u.x0) < 0.5 and abs(rect.y0 - u.y0) < 0.5 for u in unique):
+            unique.append(rect)
+    return unique
+
+
+def frame_rows(frames: list) -> list[list]:
+    """Groups frames whose vertical ranges overlap (one table row)."""
+    rows: list[list] = []
+    for rect in sorted(frames, key=lambda r: r.y0):
+        for row in rows:
+            if rect.y0 < max(r.y1 for r in row) and rect.y1 > min(r.y0 for r in row):
+                row.append(rect)
+                break
+        else:
+            rows.append([rect])
+    return rows
+
+
+def check_figure_rows(page_number: int, frames: list, images: list, text_right: float) -> list[str]:
+    """Frame-rule violations on one page (see module docstring, check 4)."""
+    issues = []
+    tol = FIGURE_FRAME_TOLERANCE_PT
+    for row in frame_rows(frames):
+        widths = [r.width for r in row]
+        heights = [r.height for r in row]
+        tops = [r.y0 for r in row]
+        if max(widths) - min(widths) > tol or max(heights) - min(heights) > tol or max(tops) - min(tops) > tol:
+            issues.append(
+                f"page {page_number}: screenshot frames in one row differ "
+                f"(w {min(widths):.1f}-{max(widths):.1f}, h {min(heights):.1f}-{max(heights):.1f}, "
+                f"top {min(tops):.1f}-{max(tops):.1f} pt)"
+            )
+    for rect in frames:
+        if rect.x1 > text_right + RIGHT_MARGIN_TOLERANCE_PT:
+            issues.append(
+                f"page {page_number}: screenshot frame ends at x={rect.x1:.1f} pt, past the text "
+                f"column ({text_right:.1f} pt)"
+            )
+    for box in images:
+        x0, y0, x1, y1 = box
+        if x1 - x0 < 8 or y1 - y0 < 8:
+            continue
+        inside = [f for f in frames if x0 >= f.x0 - tol and x1 <= f.x1 + tol and y0 >= f.y0 - tol and y1 <= f.y1 + tol]
+        overlaps = [f for f in frames if x0 < f.x1 and x1 > f.x0 and y0 < f.y1 and y1 > f.y0]
+        if overlaps and not inside:
+            issues.append(
+                f"page {page_number}: screenshot at ({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f}) spills out of its frame"
+            )
+    return issues
 
 
 def heading_texts(compiled_html: str) -> set[str]:
@@ -93,6 +164,33 @@ def analyse(pdf_path: str, html_path: str | None) -> dict:
             "(Chrome scaled the document; look for an element wider than the page)"
         )
 
+    # Right edge of the text column: the widest body text lines.
+    rights = sorted(
+        block[2]
+        for number in range(min(10, doc.page_count), min(80, doc.page_count))
+        for block in doc[number].get_text("blocks")
+        if block[4].strip() and block[1] > HEADER_BAND_PT and block[3] < page_h - FOOTER_BAND_PT
+    )
+    text_right = rights[int(len(rights) * 0.98)] if rights else page_w
+    figure_rows_checked = 0
+    for index, page in enumerate(doc):
+        frames = figure_frames(page)
+        if not frames:
+            continue
+        figure_rows_checked += len(frame_rows(frames))
+        images = [info["bbox"] for info in page.get_image_info()]
+        issues.extend(check_figure_rows(index + 1, frames, images, text_right))
+
+    if html_path:
+        # Every table cell holding an image must have gone through the frame
+        # transform; an unframed cell means the rule was bypassed.
+        compiled = open(html_path, encoding="utf-8").read()
+        unframed = re.findall(
+            r"<td(?![^>]*figure-cell)[^>]*>(?:(?!</td>).)*?<img\b", compiled, re.S
+        )
+        if unframed:
+            issues.append(f"{len(unframed)} table image cell(s) without a screenshot frame in {html_path}")
+
     heads = heading_texts(open(html_path, encoding="utf-8").read()) if html_path else set()
     stranded: list[tuple[int, str]] = []
     gaps: list[float] = []
@@ -129,6 +227,8 @@ def analyse(pdf_path: str, html_path: str | None) -> dict:
         "pages_trailing_gap_over_25pct": sum(g > 0.25 for g in gaps),
         "pages_trailing_gap_over_50pct": sum(g > 0.5 for g in gaps),
         "stranded_lead_ins": len(stranded),
+        "figure_rows_checked": figure_rows_checked,
+        "text_right_pt": round(text_right, 1),
         "issues": issues,
     }
 
@@ -154,7 +254,8 @@ def main(argv: list[str] | None = None) -> int:
             f"{report['trailing_gap_page_equivalents']} page-equivalents "
             f"({report['pages_trailing_gap_over_25pct']} pages >25% empty, "
             f"{report['pages_trailing_gap_over_50pct']} >50%), "
-            f"{report['stranded_lead_ins']} stranded heading(s)/lead-in(s)"
+            f"{report['stranded_lead_ins']} stranded heading(s)/lead-in(s), "
+            f"{report['figure_rows_checked']} screenshot frame row(s) checked"
         )
         for issue in report["issues"]:
             print(f"  issue: {issue}")
