@@ -855,13 +855,16 @@ mod tests {
             Some((360, 140))
         );
 
-        let (ui, _) = build("gui_widget_slider");
-        let slider = find_kind(&ui, WidgetKind::Slider).expect("slider");
-        assert_eq!(ui.widget(slider).and_then(|spec| spec.value), Some(35));
-        assert_eq!(
-            ui.widget(slider).map(|spec| spec.kind),
-            Some(WidgetKind::Slider)
-        );
+        #[cfg(feature = "widgets-range")]
+        {
+            let (ui, _) = build("gui_widget_slider");
+            let slider = find_kind(&ui, WidgetKind::Slider).expect("slider");
+            assert_eq!(ui.widget(slider).and_then(|spec| spec.value), Some(35));
+            assert_eq!(
+                ui.widget(slider).map(|spec| spec.kind),
+                Some(WidgetKind::Slider)
+            );
+        }
     }
 
     #[test]
@@ -876,17 +879,17 @@ mod tests {
             .iter()
             .filter_map(|id| ui.widget(*id).map(|spec| spec.kind))
             .collect();
-        assert_eq!(
-            kinds,
-            vec![
-                WidgetKind::Label,
-                WidgetKind::Button,
-                WidgetKind::TextArea,
-                WidgetKind::Checkbox,
-                WidgetKind::ComboBox,
-                WidgetKind::ProgressBar,
-            ]
-        );
+        #[allow(unused_mut)]
+        let mut expected = vec![
+            WidgetKind::Label,
+            WidgetKind::Button,
+            WidgetKind::TextArea,
+            WidgetKind::Checkbox,
+            WidgetKind::ComboBox,
+        ];
+        #[cfg(feature = "widgets-range")]
+        expected.push(WidgetKind::ProgressBar);
+        assert_eq!(kinds, expected);
     }
 
     #[test]

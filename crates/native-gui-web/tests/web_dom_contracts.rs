@@ -1751,23 +1751,26 @@ fn test_host_multi_select_contracts() {
 fn test_host_full_catalog_and_property_contracts() {
     let mut backend = WebBackend::new();
 
-    // 1. Slider: range and value contracts
-    let slider_id = WidgetId(910);
-    backend.register_test_widget(slider_id, WidgetKind::Slider);
-    assert!(backend.set_range(slider_id, 0, 100).is_ok());
-    assert_eq!(backend.widget_range(slider_id), Some((0, 100)));
-    assert!(backend.set_value(slider_id, 42).is_ok());
-    assert_eq!(backend.widget_value(slider_id), Some(42));
+    #[cfg(feature = "widgets-range")]
+    {
+        // 1. Slider: range and value contracts
+        let slider_id = WidgetId(910);
+        backend.register_test_widget(slider_id, WidgetKind::Slider);
+        assert!(backend.set_range(slider_id, 0, 100).is_ok());
+        assert_eq!(backend.widget_range(slider_id), Some((0, 100)));
+        assert!(backend.set_value(slider_id, 42).is_ok());
+        assert_eq!(backend.widget_value(slider_id), Some(42));
 
-    // 2. SpinBox: range, step, and value contracts
-    let spin_id = WidgetId(911);
-    backend.register_test_widget(spin_id, WidgetKind::SpinBox);
-    assert!(backend.set_range(spin_id, 1, 50).is_ok());
-    assert_eq!(backend.widget_range(spin_id), Some((1, 50)));
-    assert!(backend.set_step(spin_id, 5).is_ok());
-    assert_eq!(backend.widget_step(spin_id), Some(5));
-    assert!(backend.set_value(spin_id, 15).is_ok());
-    assert_eq!(backend.widget_value(spin_id), Some(15));
+        // 2. SpinBox: range, step, and value contracts
+        let spin_id = WidgetId(911);
+        backend.register_test_widget(spin_id, WidgetKind::SpinBox);
+        assert!(backend.set_range(spin_id, 1, 50).is_ok());
+        assert_eq!(backend.widget_range(spin_id), Some((1, 50)));
+        assert!(backend.set_step(spin_id, 5).is_ok());
+        assert_eq!(backend.widget_step(spin_id), Some(5));
+        assert!(backend.set_value(spin_id, 15).is_ok());
+        assert_eq!(backend.widget_value(spin_id), Some(15));
+    }
 
     // 3. Separator
     let sep_id = WidgetId(912);
@@ -1808,15 +1811,18 @@ fn test_host_full_catalog_and_property_contracts() {
     assert!(backend.set_placeholder_text(input_id, "Search...").is_ok());
     assert_eq!(backend.placeholder_text(input_id), Some("Search..."));
 
-    // 7. ProgressBar: progress value contract (and verify range is rejected)
-    let prog_id = WidgetId(916);
-    backend.register_test_widget(prog_id, WidgetKind::ProgressBar);
-    assert_eq!(
-        backend.set_range(prog_id, 0, 100),
-        Err(GuiError::UnsupportedWidget("set_range"))
-    );
-    assert!(backend.set_value(prog_id, 80).is_ok());
-    assert_eq!(backend.widget_value(prog_id), Some(80));
+    #[cfg(feature = "widgets-range")]
+    {
+        // 7. ProgressBar: progress value contract (and verify range is rejected)
+        let prog_id = WidgetId(916);
+        backend.register_test_widget(prog_id, WidgetKind::ProgressBar);
+        assert_eq!(
+            backend.set_range(prog_id, 0, 100),
+            Err(GuiError::UnsupportedWidget("set_range"))
+        );
+        assert!(backend.set_value(prog_id, 80).is_ok());
+        assert_eq!(backend.widget_value(prog_id), Some(80));
+    }
 
     // 8. DataList: items and selection contract
     let dlist_id = WidgetId(917);
@@ -1859,7 +1865,9 @@ fn test_host_full_catalog_and_property_contracts() {
         WidgetKind::Label,
         WidgetKind::Button,
         WidgetKind::RadioButton,
+        #[cfg(feature = "widgets-range")]
         WidgetKind::Slider,
+        #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox,
         WidgetKind::Separator,
         WidgetKind::GroupBox,
@@ -1881,6 +1889,7 @@ fn test_host_full_catalog_and_property_contracts() {
         WidgetKind::MetalCanvas,
         WidgetKind::Checkbox,
         WidgetKind::ComboBox,
+        #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar,
         WidgetKind::DataList,
         WidgetKind::DataGrid,
