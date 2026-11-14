@@ -542,6 +542,12 @@ fn example_browser_win32_runtime_e2e_interactive_lifecycle() {
 fn example_browser_cocoa_runtime_e2e_interactive_lifecycle() {
     use native_gui::backend::macos_cocoa::MacosBackend;
 
+    if !MacosBackend::is_main_thread() {
+        // AppKit NSWindow and interactive controls require the main thread; libtest worker
+        // threads must skip live Cocoa instantiation to prevent foreign exception aborts.
+        return;
+    }
+
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let mut browser = ExampleBrowser::new(root);
     browser.dry_run = true;

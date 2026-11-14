@@ -786,6 +786,16 @@ fn markpad_autosave_reload_on_disk_change_and_caret_restore() {
             index: None,
         },
     );
+    if let Some((token, _)) = app.pending_open_file_token {
+        send(
+            &mut ui,
+            &mut app,
+            UiEvent::DialogResponse {
+                token,
+                confirmed: true,
+            },
+        );
+    }
     assert_eq!(app.text(), "# Watch\n\nbody text\n");
     let typed = "# Watch\n\nbody text!\n";
     send(

@@ -1244,6 +1244,7 @@ fn test_paint_save_as_dialog_layout() {
     ui.attach(container, button_bar).unwrap();
     ui.attach(button_bar, save_btn).unwrap();
     ui.attach(button_bar, cancel_btn).unwrap();
+    ui.set_container_direction(button_bar, ContainerDirection::Horizontal).unwrap();
 
     // Sizing and positioning:
     ui.set_size(window, 460, 220).unwrap();
@@ -1303,6 +1304,7 @@ fn test_wysiwyg_recovery_prompt_dialog_layout() {
     ui.attach(row, recover_btn).unwrap();
     ui.attach(row, discard_btn).unwrap();
     ui.attach(row, later_btn).unwrap();
+    ui.set_container_direction(row, ContainerDirection::Horizontal).unwrap();
 
     ui.set_size(window, 440, 180).unwrap();
     ui.set_size(col, 440, 180).unwrap();
@@ -1369,6 +1371,7 @@ fn test_wysiwyg_editor_left_column_layout() {
     ui.attach(left_col, palette).unwrap();
     ui.attach(left_col, tree_list).unwrap();
     ui.attach(left_col, recents_list).unwrap();
+    ui.set_container_direction(root, ContainerDirection::Horizontal).unwrap();
 
     // 1. First confirm regression detection: if controls are attached without
     // explicit layout, they either have uncomputed bounds or default to 0,0 collision.
