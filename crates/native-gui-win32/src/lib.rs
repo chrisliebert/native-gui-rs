@@ -2113,7 +2113,9 @@ impl Win32Backend {
             WidgetKind::Window => (640, 480),
             WidgetKind::Button => (96, 40),
             WidgetKind::RadioButton => (180, 28),
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider => (240, 32),
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => (120, 32),
             WidgetKind::Separator => (240, 8),
             WidgetKind::GroupBox => (280, 180),
@@ -2137,6 +2139,7 @@ impl Win32Backend {
             WidgetKind::Checkbox => (160, 28),
             WidgetKind::ComboBox => (200, 32),
             WidgetKind::MultiSelect => (200, 120),
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => (240, 24),
             WidgetKind::DataList => (320, 200),
             WidgetKind::DataGrid => (420, 240),
@@ -6510,6 +6513,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-range")]
                 WidgetKind::Slider => (
                     TRACKBAR_CLASSW,
                     WS_CHILD | WS_VISIBLE | WS_TABSTOP | WINDOW_STYLE(TBS_HORZ),
@@ -6519,6 +6523,7 @@ impl Backend for Win32Backend {
                     640,
                     480,
                 ),
+                #[cfg(feature = "widgets-range")]
                 WidgetKind::SpinBox => (
                     w!("EDIT"),
                     WS_CHILD
@@ -6725,6 +6730,7 @@ impl Backend for Win32Backend {
                         480,
                     )
                 }
+                #[cfg(feature = "widgets-range")]
                 WidgetKind::ProgressBar => (
                     w!("msctls_progress32"),
                     WS_CHILD | WS_VISIBLE,
@@ -6975,6 +6981,7 @@ impl Backend for Win32Backend {
                 }
             }
 
+            #[cfg(feature = "widgets-range")]
             if spec.kind == WidgetKind::ProgressBar {
                 set_progress_bar_value(hwnd, spec);
             }
@@ -7023,6 +7030,7 @@ impl Backend for Win32Backend {
                 );
             }
 
+            #[cfg(feature = "widgets-range")]
             if spec.kind == WidgetKind::SpinBox {
                 if let Some(buddy) = create_spin_buddy(hwnd, parent, self.hinstance)? {
                     self.spin_buddies.insert(spec.id, buddy);
@@ -7031,6 +7039,7 @@ impl Backend for Win32Backend {
 
             // Mirror the GTK backend: apply the declarative range/step/value
             // to the native control at creation time.
+            #[cfg(feature = "widgets-range")]
             if matches!(spec.kind, WidgetKind::Slider | WidgetKind::SpinBox) {
                 let (min, max) = spec.range.unwrap_or((0, 100));
                 let step = spec.step.unwrap_or(1).max(1);
@@ -8305,6 +8314,7 @@ impl Backend for Win32Backend {
 
         let old_val = self.widget_values.insert(widget_id, value);
         match widget.kind {
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar =>
             // SAFETY: The target HWND is live on the UI thread; synchronous PBM_SETPOS parameters obey that control message's ABI and pointed-to inputs remain live through the call.
             unsafe {
@@ -8316,6 +8326,7 @@ impl Backend for Win32Backend {
                     Some(LPARAM(0)),
                 );
             },
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider =>
             // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
             unsafe {
@@ -8365,6 +8376,7 @@ impl Backend for Win32Backend {
 
         self.widget_ranges.insert(widget_id, (min, max));
         match widget.kind {
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider =>
             // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
             unsafe {
@@ -8400,6 +8412,7 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::Step)?;
 
         self.widget_steps.insert(widget_id, step);
+        #[cfg(feature = "widgets-range")]
         if widget.kind == WidgetKind::Slider {
             // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
             unsafe {
@@ -13947,6 +13960,7 @@ impl Win32Backend {
                 const TBM_GETPOS: u32 = 0x0400;
                 let source_hwnd = HWND(msg.lParam.0 as *mut _);
                 if let Some((widget_id, native)) = self.find_widget_by_hwnd(source_hwnd) {
+                    #[cfg(feature = "widgets-range")]
                     if native.kind == WidgetKind::Slider {
                         let value =
                             SendMessageW(source_hwnd, TBM_GETPOS, Some(WPARAM(0)), Some(LPARAM(0)))
@@ -14500,6 +14514,7 @@ impl Win32Backend {
                         text: from_multiline_text(&window_text(source_hwnd)),
                     })
                 }
+                #[cfg(feature = "widgets-range")]
                 WidgetKind::SpinBox if notification_code == EN_CHANGE => {
                     let value = window_text(source_hwnd).trim().parse::<i32>().unwrap_or(0);
                     notify_win_event(EVENT_OBJECT_VALUECHANGE, source_hwnd, OBJID_CLIENT.0, 0);
@@ -20164,6 +20179,7 @@ mod tests {
     /// auto-sized anchored leaf (the folder tree) must stay inside the box
     /// its parent assigned.
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn file_manager_shell_layout_keeps_anchored_rows_apart() {
         let _guard = native_test_guard();
         let backend = Win32Backend::new("NativeGuiFmProbe").expect("backend");
@@ -25870,6 +25886,7 @@ mod tests {
     /// text, focus, selection, and system alerts) and trigger UI Automation bridge
     /// updates while maintaining the shared `AccessibleNotification` contract.
     #[test]
+    #[cfg(feature = "widgets-range")]
     fn win32_dynamic_accessibility_notifications_contract() {
         let _guard = native_test_guard();
         let initialized =
