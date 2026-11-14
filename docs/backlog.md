@@ -8912,3 +8912,35 @@ Operator invoked `/dispatch-wave` on native Windows host (`x86_64-pc-windows-msv
   - `python scripts/update_screenshot_gallery.py --verify`: PASS.
   - `git diff --check`: clean.
 - **Stop Reason:** **Complete Host Drain & Quiescence** — 0 unblocked host-dispatchable rows remaining ($D = \emptyset$). All 10 remaining open rows legitimately gated or pending external toolchain / browser environments.
+
+
+## Concurrent workstream dispatch (2026-11-14, Wave 187) — /dispatch-wave
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5. **Host:** Apple Silicon macOS Darwin arm64 (`Veronicahs-MacBook-Air.local 27.2.0 arm64`, Apple M-series hardware). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions:** clean working tree; clean backlog (`python scripts/check_backlog.py` 0 issues); `check_all.py` 30/30 PASS.
+- **Completed & Verified in Wave 187 (6 rows closed):**
+  - `B-1479` (P2): Verified and closed following confirmation of committed macOS MultiSelect captures (`gui_widget_multi_select.png`, `gui_multi_select_dropdown.png`) and Web `gui_multi_select_dropdown.png`.
+  - `B-1511` (P2): Color picker dialog selected color styling: updated status label with `ThemeOverride::Foreground(initial_color)` and live swatch; re-captured `gui_widget_color_dialog.png` on macOS; re-blessed `macos.json`.
+  - `B-1512` (P2): Aspect ratio protection: enforced CSS `object-fit: contain; max-height: 180px; width: auto !important; height: auto !important;` in `custom.css`; updated gallery-review skill; rebuilt publication PDF.
+  - `B-1513` (P2): Cocoa MultiSelect table rendering: updated `initial_list_rows` for pipe-delimited creation text; wired `NativeGuiTableBridge` as `NSTableView` dataSource and delegate; re-captured `gui_widget_multi_select.png` (380x272pt with all 4 option rows and rows 0 & 2 selected).
+  - `B-1514` (P2): SpinBox pattern macOS screenshot refresh: re-captured `gui_spin_control.png` with native `NSStepper` arrows following migration from ComboBox; re-blessed `macos.json`.
+  - `B-1497` (P2): Web Calendar Planner layout sizing: verified `set_min_size` in `native-gui-web` and explicit sizes in showcase scene; re-captured `gui_calendar_planner.png` via headless Edge browser (expanding from 10px sliver to 580px wide list); re-blessed `web.json` (76/76 PASS); rebuilt publication PDF.
+- **Gated / Non-Dispatchable Residue (18 open rows):**
+  - Benchmark hardware rigs (2 rows): `B-777` (evidence-gated competitive report, requires dedicated benchmark rig), `B-1236` (calibrated input-to-photon and frame-pacing KPIs, requires optical timing rig).
+  - Parent trackers / epics (1 row): `B-575` (CAP-009 drag-and-drop contract parent tracker).
+  - Dependencies / architecture hold (2 rows): `B-1023` (widget-family feature slicing, frozen per B-823 lean plan rev 3), `B-1047` (CAP-009 Phase 2 native drag sessions, child of B-575, pending protocol landing).
+  - Operator cutover (1 row): `B-1148` (go-live Phase 1 monorepo split quarantine).
+  - Windows Win32 host gated (7 rows): `B-1493` (HTTP Inspector Headers tab body blank), `B-1495` (SQLite Explorer layout collapse), `B-1496` (Photo Gallery & Markdown Editor recapture), `B-1498` (Folder Watcher missing label/TextArea text), `B-1503` (Spin control Win32 recapture), `B-1506` (Alert dialog Win32 recapture), `B-1508` (Background colors Win32 recapture).
+  - Linux GTK4 host gated (3 rows): `B-1494` (File Manager light theme recapture), `B-1503` / `B-1515` (Spin control GTK4 recapture).
+  - Web & headless browser host-gated (2 rows): `B-1428` (Firefox web screenshot validation), `B-1486` (Web screenshot viewport framing and cropping; requires Node 22+, headless Firefox, and flock).
+  - Architecture / normative contract RFC (1 row): `B-1488` (Picker capability progression on Web/TUI; contract §8 and tests require explicit [degraded capability placeholder] labels, requires RFC amendment).
+- **Repo-wide Verification:**
+  - `python scripts/check_backlog.py`: 0 issue(s), 69 rows checked; archive: 1372 rows (1356 done, 16 gated), 0 issue(s).
+  - `python scripts/check_all.py`: 30/30 check(s) passed.
+  - `cargo check --all-targets`: PASS.
+  - `cargo test -p native-gui-cocoa`: 65 passed, 0 failed.
+  - `python scripts/visual_regression.py --lanes macos`: 111/111 passed.
+  - `python scripts/visual_regression.py --lanes web`: 76/76 passed.
+  - `python scripts/update_screenshot_gallery.py --verify`: PASS.
+  - `git diff --check`: clean.
+- **Stop Reason:** **Complete Host Drain & Quiescence** — 0 unblocked host-dispatchable rows remaining ($D = \emptyset$). All 18 remaining open rows legitimately gated by other host OS environments (Windows Win32, Linux GTK4), dedicated hardware rigs, or normative contract RFCs.
