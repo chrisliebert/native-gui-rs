@@ -1551,7 +1551,10 @@ impl Backend for WebBackend {
                 })?;
                 el.set_class_name("ng-button");
                 let _ = el.set_attribute("type", "button");
-                let _ = el.set_attribute("style", "white-space: nowrap;");
+                let _ = el.set_attribute(
+                    "style",
+                    "white-space: nowrap; align-self: flex-start; width: fit-content;",
+                );
                 if let Some(text) = &spec.text {
                     el.set_text_content(Some(text));
                 }
