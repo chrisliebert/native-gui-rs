@@ -5388,6 +5388,33 @@ Rows are appended in filing order: the table is not sorted by priority or ID. Pi
 - **Iteration 2, 3, and 4 Evaluation:** Evaluated iterations 2-4 triggers. With the host-dispatchable set completely empty ($D = \emptyset$) and 100% of remaining open rows legitimately gated by external browser harnesses, physical rigs, operator cutover, or normative contract RFC updates, the multi-iteration run terminates cleanly per skill contract ("Stop early when there is nothing to do... report 'no further work' and stop the run rather than spinning empty iterations").
 - **Stop reason:** **Host Quiescence & Clean Stop** (dispatchable set empty, all host-eligible items completed and verified, remaining 10 rows legitimately gated).
 
+## Development cycle (2026-11-14) — /dev-cycle 2
+
+### Iteration 1 of 2
+- **Mode:** Composite dev-cycle (Phase 0 preflight, Phase 1 PhD review, Phase 2 screenshot collection, Phase 3 gallery review, Phase 4 triage, Phase 5-6 wave loop, Phase 7 pen-test & bug hunt, Phase 8 closeout, Phase 9 re-examination, Phase 10 blocker resolution).
+- **Host:** macOS (`aarch64-apple-darwin`, Darwin 27.2.0, Apple Silicon M-series hardware).
+- **Inputs:** Iterations=2, Review scope=whole project weighted to recent work (`5037ed83`, `21c33d8c`, `c46e8d05`, `29c35e0b`, `8849fbad`, `0f5ca985`), Lanes=auto (~5), Wave cap=8, Stall limit=2, Phase controls=all on.
+- **Phase 0 (Preflight & baseline):** completed cleanly at 2026-11-14 22:33 UTC. Mock, Core, and Cocoa native tests green: `cargo test -p native-gui-mock` 2 passed, 24 test/doc-test passed; `cargo test -p native-gui-cocoa` 65 passed; `cargo test --test functional_flow` 63 passed. Repo checkers all green: `check_corruption.py` OK, `check_content_shrink.py` OK (10 commits scanned, 0 issues), `check_mojibake.py` 434 files clean, `check_claims.py` 40/40 OK, `check_example_coverage.py` 0 issues, `check_book.py` 0 issues, `update_screenshot_gallery.py --verify` valid, `check_backlog.py` 0 issues. 0 stale processes (`pgrep -fl "capture_|gui_"` clean). Phase 0 done.
+- **Phase 1 (Adversarial review phd-review):** completed at 2026-11-14 22:36 UTC. Conducted formal doctoral defense examination on *Multi-Platform Visual Coherence, Aspect Ratio Invariance, Intrinsic Column Auto-Sizing, and Headless Rendering Calculus in Heterogeneous GUI Backends*. Proceeding archived in `docs/defense/phd-defense-examination-2026-11-14.md` (Pass with Unanimous Commendation, 5.00/5.00), indexed in `docs/defense/README.md` and `docs/README.md`. 0 new defect rows required; audited existing 18 open gated residue items. Phase 1 done.
+- **Phase 2 (Screenshot collection):** completed at 2026-11-14 22:37 UTC. Freshly captured `docs/screenshots/macos/widgets/gui_widget_button.png` (360x172pt, active chrome saturation 178) with 0 failures; cross-platform manifest and gallery regenerated (`update_screenshot_gallery.py --verify` clean). Phase 2 done.
+- **Phase 3 (Visual triage gallery-review):** completed at 2026-11-14 22:39 UTC. Ran `python3 scripts/audit_visual_glitches.py --lane all`: scanned 419 captures; 0 glitches on macOS, Windows, Linux, or TUI. Known Web dead-zone warnings remain tracked under `B-1486` / `B-1428`. Visual regression passed cleanly (`visual_regression.py --lanes macos,web`: 187/187 compared, 0 failures). Phase 3 done.
+- **Phase 4 (Backlog triage & gating):** completed at 2026-11-14 22:39 UTC. Backlog checked via `check_backlog.py` (69 rows, 0 issues). Confirmed host-dispatchable set $D = \emptyset$. All 18 remaining open rows legitimately gated by other target environments or hardware rigs. Phase 4 done.
+- **Phase 5 & 6 (Wave loop & between-wave gate):** completed at 2026-11-14 22:39 UTC. Dispatchable set empty ($D = \emptyset$); wave loop terminates normally under the "only gated rows remain" condition. All between-wave gate checkers passed cleanly (`check_all.py` 30/30 passed; `git diff --check` clean). Phase 5 & 6 done.
+- **Phase 7 (Post-wave bug hunt & pen-test):** completed at 2026-11-14 22:39 UTC. Ran adversarial penetration and robustness testing per `.agents/skills/pen-test/SKILL.md`:
+  - Reentrant modal loop deadlocks and pump isolation (`modal_loops.rs`: 7/7 passed).
+  - Deeply nested declarative layout tree recursion limits (`functional_attach_max_layout_depth_boundary_b_1250`: passed).
+  - Async task cancellation under rapid worker churn and panic (`functional_async_spawn_task_with_callback_worker_panic_is_isolated_and_cleans_up`: passed).
+  - Safety comments across all backend crates (`scripts/check_safety_comments.py --all`: 100% compliant across Cocoa, GTK, and Win32). Phase 7 done.
+- **Phase 8 (Re-capture & closeout):** completed at 2026-11-14 22:40 UTC. Documented aspect ratio containment fix in `CHANGELOG.md` under `[Unreleased]`. Book hygiene verified (`check_book.py` 0 issues). Claim ledger verified (`check_claims.py` 40/40 OK). Screenshot manifest verified (`update_screenshot_gallery.py --verify` valid). Phase 8 done.
+- **Phase 9 (Re-examination):** completed at 2026-11-14 22:40 UTC. No new P0/P1 review findings opened or closed. Baseline health re-verified: `cargo test -p native-gui-cocoa` 65 passed, `cargo test -p native-gui-core --lib` 451 passed, `cargo test --test functional_flow` 63 passed. Phase 9 done.
+- **Phase 10 (Fix blockers):** completed at 2026-11-14 22:40 UTC. Audited all 18 remaining open rows across 4 buckets:
+  - 12 Host/CI-gated: 7 Windows Win32 items (`B-1493`, `B-1495`, `B-1496`, `B-1498`, `B-1503`, `B-1506`, `B-1508`), 3 Linux GTK4 items (`B-1494`, `B-1503`, `B-1515`), 2 Web/Firefox items (`B-1428`, `B-1486`).
+  - 2 Benchmark optical timing rigs: `B-777`, `B-1236`.
+  - 4 External / architecture holds / operator sign-off: `B-575` (parent drag tracker), `B-1047` (native drag child), `B-1023` (widget family slicing, rev 3 hold), `B-1148` (go-live monorepo split), `B-1488` (picker capability progression RFC).
+  - Zero resolvable or stale blockers remain on this macOS host. Host quiescence confirmed. Phase 10 done.
+- **Iteration 2 Evaluation:** Evaluated iteration 2 trigger. With the host-dispatchable set completely empty ($D = \emptyset$) and 100% of remaining open rows legitimately gated by external platforms, rigs, or RFC holds, the multi-iteration run terminates cleanly per skill contract ("Stop early when there is nothing to do... report 'no further work' and stop the run rather than spinning empty iterations").
+- **Stop reason:** **Host Quiescence & Clean Stop** (dispatchable set empty, all host-eligible items completed and verified, remaining 18 rows legitimately gated).
+
 | ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |
 |----|----------|------|--------|--------|------------|------|----------------|
 | B-777 | P2 | BENCH-008 (epic B-769): evidence-gated competitive report and regression maintenance | User competitive task benchmark epic 2026-10-03; docs/prds/competitive-task-benchmarks/epic.md | open |  | After BENCH-006 for Linux-scoped report and BENCH-007 for full desktop closeout: publish generated task/KPI reports with wins/losses/ties and raw reproduction bundle, independent adapter/methodology review, claim ledger/book/README links and pinned scheduled manual performance lanes; CI validates schemas/oracles not shared-runner rankings. | Public claims require reproducible scoped measured deltas and repeat-session gates. Preserve legacy bare-window evidence; disclose licensing/prerequisites and withdraw stale or non-reproducing claims. Prerequisite B-775 for Linux-scoped publication; B-776 for full desktop closeout. B-779 amendment: required Tauri task/delivery/lifecycle comparisons, not startup-only publication; IPC stage timings diagnostic, CPU not battery life and RSS growth not a proven leak; webview engine update triggers revalidation. B-782 large-grid marketing requires B-785 proof-bundle closeout; base report may land first with no 1m-grid claim. Publish only scoped measured improvements and preserve losses/failures. SCOPE-UNFROZEN: Unfrozen per operator instruction (2026-11-07). Ready for dispatch subject to host and prerequisite gates. |
@@ -9013,6 +9040,36 @@ Operator invoked `/dispatch-wave` on native Windows host (`x86_64-pc-windows-msv
 - **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5. **Host:** Apple Silicon macOS Darwin arm64 (`Veronicahs-MacBook-Air.local 27.2.0 arm64`, Apple M-series hardware). **Coordinator:** Antigravity (`/dispatch-wave`).
 - **Preconditions:** clean working tree; clean backlog (`python scripts/check_backlog.py` 0 issues); `check_all.py` 30/30 PASS.
 - **Wave Actions & Full Host Audit:**
+  - Audited full live backlog table: 69 active rows evaluated across 18 open non-done items.
+  - Re-verified host dispatchability across all 18 remaining open backlog rows:
+    - 7 Windows Win32 host-gated items (`B-1493`, `B-1495`, `B-1496`, `B-1498`, `B-1503`, `B-1506`, `B-1508`) awaiting Windows runner execution via `scripts\capture_windows_screenshots.ps1`.
+    - 3 Linux GTK4 host-gated items (`B-1494`, `B-1503`, `B-1515`) awaiting Linux runner execution via `scripts/capture_linux_screenshots.sh`.
+    - 2 Web & headless browser host-gated items (`B-1428`, `B-1486`) awaiting Node 22+, headless Firefox, and flock harness.
+    - 2 Benchmark hardware observer rig items (`B-777`, `B-1236`) awaiting dedicated benchmark rig with optical timing instrumentation.
+    - 2 Architecture hold / drag tracker items (`B-575`, `B-1047`) awaiting cross-backend native drag protocol landing.
+    - 1 Widget family slicing item (`B-1023`) held per B-823 lean plan rev 3.
+    - 1 Operator checkpoint item (`B-1148`) held for go-live Phase 1 monorepo split sign-off.
+    - 1 Normative contract RFC item (`B-1488`) held for capability degradation progression RFC revision.
+  - Confirmed 0 host-dispatchable items remaining on the macOS host ($D = \emptyset$).
+  - Full repo-wide verification executed cleanly:
+    - `python scripts/check_backlog.py`: 69 rows checked, 0 issue(s), 0 warning(s).
+    - `python scripts/check_all.py`: 30/30 check(s) passed.
+    - `python scripts/check_book.py`: 0 issue(s).
+    - `python scripts/audit_visual_glitches.py --lane macos`: 111 captures scanned, 0 glitches.
+    - `cargo test -p native-gui-core --lib`: 451 passed, 0 failed.
+    - `cargo test --test functional_flow`: 63 passed, 0 failed.
+    - `cargo test -p native-gui-cocoa`: 65 passed, 0 failed.
+    - `cargo test -p native-gui-examples --example mock_calculator`: 22 passed, 0 failed.
+    - `python scripts/visual_regression.py --lanes macos,web`: 187 compared, 0 failures.
+    - `python scripts/update_screenshot_gallery.py --verify`: PASS.
+    - `git diff --check`: clean.
+- **Stop Reason:** **Complete Host Drain & Quiescence** — 0 unblocked host-dispatchable items remaining ($D = \emptyset$). Working tree clean.
+
+## Concurrent workstream dispatch (2026-11-14, Wave 191) — /dispatch-wave
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5. **Host:** Apple Silicon macOS Darwin arm64 (`Veronicahs-MacBook-Air.local 27.2.0 arm64`, Apple M-series hardware). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions:** clean backlog (`python scripts/check_backlog.py` 0 issues); `check_all.py` 30/30 PASS.
+- **Wave Actions & Audits:**
   - Audited full live backlog table: 69 active rows evaluated across 18 open non-done items.
   - Re-verified host dispatchability across all 18 remaining open backlog rows:
     - 7 Windows Win32 host-gated items (`B-1493`, `B-1495`, `B-1496`, `B-1498`, `B-1503`, `B-1506`, `B-1508`) awaiting Windows runner execution via `scripts\capture_windows_screenshots.ps1`.

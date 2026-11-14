@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T20:54:13.844617+00:00",
+  "last_updated": "2026-11-14T22:37:56.087671+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1436,7 +1436,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_button.png",
-          "size_bytes": 30019
+          "size_bytes": 30018
         },
         "linux": {
           "status": "captured",
