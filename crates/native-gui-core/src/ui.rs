@@ -1735,14 +1735,16 @@ impl<B: Backend> Ui<B> {
         ) {
             owned_style.align_items = Some(crate::layout::AlignItems::Stretch);
         }
-        if matches!(
-            kind,
+        let is_intrinsic_leaf = match kind {
             WidgetKind::Button
-                | WidgetKind::Checkbox
-                | WidgetKind::RadioButton
-                | WidgetKind::SpinBox
-                | WidgetKind::DatePicker
-        ) {
+            | WidgetKind::Checkbox
+            | WidgetKind::RadioButton
+            | WidgetKind::DatePicker => true,
+            #[cfg(feature = "widgets-range")]
+            WidgetKind::SpinBox => true,
+            _ => false,
+        };
+        if is_intrinsic_leaf {
             owned_style.align_self = Some(crate::layout::AlignSelf::Start);
         }
         if self.hidden_widgets.contains(&id) {
@@ -5299,14 +5301,15 @@ impl<B: Backend> Ui<B> {
                 .and_then(|parent| self.widgets.get(&parent))
                 .is_some_and(|parent| parent.kind == WidgetKind::SplitPane);
             let is_intrinsic_control = self.widgets.get(&id).is_some_and(|spec| {
-                matches!(
-                    spec.kind,
+                match spec.kind {
                     WidgetKind::Button
-                        | WidgetKind::Checkbox
-                        | WidgetKind::RadioButton
-                        | WidgetKind::SpinBox
-                        | WidgetKind::DatePicker
-                )
+                    | WidgetKind::Checkbox
+                    | WidgetKind::RadioButton
+                    | WidgetKind::DatePicker => true,
+                    #[cfg(feature = "widgets-range")]
+                    WidgetKind::SpinBox => true,
+                    _ => false,
+                }
             });
             let wants_width = !in_split_pane
                 && (parent_row || is_intrinsic_control)

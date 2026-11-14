@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T19:56:15.172439+00:00",
+  "last_updated": "2026-11-14T20:04:17.366820+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -1538,7 +1538,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_color_dialog.png",
-          "size_bytes": 43205
+          "size_bytes": 44890
         },
         "linux": {
           "status": "captured",

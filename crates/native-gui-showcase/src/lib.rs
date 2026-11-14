@@ -933,11 +933,27 @@ fn scene_spin_control<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         Some("Spinning: on | Speed: 1.0x"),
     )?;
     checkbox_row(ui, root, "Spin enabled", true)?;
-    let speed = child(ui, root, WidgetKind::SpinBox, None)?;
-    ui.set_range(speed, 1, 10)?;
-    ui.set_step(speed, 1)?;
-    ui.set_value(speed, 1)?;
-    ui.set_size(speed, 120, 28)?;
+    #[cfg(feature = "widgets-range")]
+    let speed = {
+        let speed = child(ui, root, WidgetKind::SpinBox, None)?;
+        ui.set_range(speed, 1, 10)?;
+        ui.set_step(speed, 1)?;
+        ui.set_value(speed, 1)?;
+        ui.set_size(speed, 120, 28)?;
+        speed
+    };
+    #[cfg(not(feature = "widgets-range"))]
+    let speed = {
+        let speed = child(
+            ui,
+            root,
+            WidgetKind::ComboBox,
+            Some("1.0x|0.5x|0.25x|2.0x|4.0x"),
+        )?;
+        ui.set_selected_index(speed, 0)?;
+        ui.set_size(speed, 120, 28)?;
+        speed
+    };
     let preview = child(
         ui,
         root,
@@ -4404,11 +4420,28 @@ fn scene_color_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_gap(container, 12)?;
     ui.set_container_padding(container, 16)?;
     let dialog = ui.create(WidgetKind::ColorDialog, Some("Choose a color..."))?;
+
+    let preview_row = ui.create(WidgetKind::Container, None)?;
+    ui.set_container_direction(preview_row, ContainerDirection::Horizontal)?;
+    ui.set_container_gap(preview_row, 12)?;
+
+    let initial_color = Color::rgb(65, 105, 225);
+    let color_swatch = ui.create(WidgetKind::Button, Some(""))?;
+    ui.set_size(color_swatch, 48, 28)?;
+    ui.set_min_size(color_swatch, 48, 28)?;
+    ui.set_background_color(color_swatch, initial_color)?;
+    let _ = ui.set_tooltip(color_swatch, "Current selected color (click to change)");
+    let _ = ui.set_accessible_name(color_swatch, "Current selected color swatch");
+
     let status = ui.create(WidgetKind::Label, Some("Selected color: #4169E1"))?;
+    ui.set_theme_override(status, ThemeOverride::Foreground(initial_color))?;
+
     ui.set_color_dialog_data(dialog, ColorDialogData::new(Rgba::rgb(65, 105, 225)))?;
     attach(ui, window, container)?;
     attach(ui, container, dialog)?;
-    attach(ui, container, status)?;
+    attach(ui, preview_row, color_swatch)?;
+    attach(ui, preview_row, status)?;
+    attach(ui, container, preview_row)?;
     Ok(window)
 }
 
