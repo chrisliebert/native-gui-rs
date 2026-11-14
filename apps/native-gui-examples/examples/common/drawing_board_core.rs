@@ -1576,7 +1576,7 @@ impl CanvasViewport {
     }
 
     /// Converts viewport-relative screen coordinates to document coordinates.
-    pub fn to_doc_coords(&self, screen_x: i32, screen_y: i32) -> (i32, i32) {
+    pub fn to_doc_coords(self, screen_x: i32, screen_y: i32) -> (i32, i32) {
         (screen_x + self.offset_x, screen_y + self.offset_y)
     }
 

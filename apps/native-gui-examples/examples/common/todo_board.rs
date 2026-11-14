@@ -650,22 +650,18 @@ impl TodoBoard {
             BoardMessage::AddDraft => {
                 if let Some(draft) = self.draft.take() {
                     let title = draft.trim().to_owned();
-                    if !title.is_empty() {
-                        if self.last_submitted.as_deref() != Some(&title) {
-                            self.last_submitted = Some(title.clone());
-                            actions.push(Action::AddTask(title));
-                        }
+                    if !title.is_empty() && self.last_submitted.as_deref() != Some(&title) {
+                        self.last_submitted = Some(title.clone());
+                        actions.push(Action::AddTask(title));
                     }
                 }
             }
             BoardMessage::SubmitDraft(text) => {
                 let title = text.trim().to_owned();
                 self.draft = None;
-                if !title.is_empty() {
-                    if self.last_submitted.as_deref() != Some(&title) {
-                        self.last_submitted = Some(title.clone());
-                        actions.push(Action::AddTask(title));
-                    }
+                if !title.is_empty() && self.last_submitted.as_deref() != Some(&title) {
+                    self.last_submitted = Some(title.clone());
+                    actions.push(Action::AddTask(title));
                 }
             }
             BoardMessage::DraftChanged(text) => {

@@ -206,7 +206,7 @@ impl LogViewerApp {
             if i < self.row_widgets.len() {
                 let row_item = &mut self.row_widgets[i];
                 row_item.id = entry.id;
-                if let Err(_) = ui.set_text(row_item.button, &button_text) {
+                if ui.set_text(row_item.button, &button_text).is_err() {
                     display_errors += 1;
                     let _ = ui.set_text(
                         row_item.button,
@@ -217,7 +217,7 @@ impl LogViewerApp {
                     row_item.severity_indicator,
                     severity_color(entry.severity),
                 )?;
-                if let Err(_) = ui.set_tooltip(row_item.button, &entry.text) {
+                if ui.set_tooltip(row_item.button, &entry.text).is_err() {
                     let _ = ui.set_tooltip(row_item.button, "");
                 }
                 if !row_item.visible {
@@ -237,7 +237,7 @@ impl LogViewerApp {
 
                 let name = format!("Log entry {}", entry.id);
                 let button = child(ui, row, WidgetKind::Button, &name)?;
-                if let Err(_) = ui.set_text(button, &button_text) {
+                if ui.set_text(button, &button_text).is_err() {
                     display_errors += 1;
                     let _ = ui.set_text(
                         button,
@@ -246,7 +246,7 @@ impl LogViewerApp {
                 }
                 ui.set_size(button, 900, 30)?;
                 ui.set_label_alignment(button, LabelAlignment::Left)?;
-                if let Err(_) = ui.set_tooltip(button, &entry.text) {
+                if ui.set_tooltip(button, &entry.text).is_err() {
                     let _ = ui.set_tooltip(button, "");
                 }
                 self.row_widgets.push(RowWidget {
@@ -268,7 +268,7 @@ impl LogViewerApp {
 
         // Update detail view if an entry is selected
         if let Some(entry) = self.model.selected() {
-            if let Err(_) = ui.set_text(c.detail, &entry.text) {
+            if ui.set_text(c.detail, &entry.text).is_err() {
                 display_errors += 1;
                 let _ = ui.set_text(
                     c.detail,
@@ -314,7 +314,7 @@ impl LogViewerApp {
         if display_errors > 0 {
             status_str.push_str(&format!(" | {display_errors} line(s) could not be displayed"));
         }
-        if let Err(_) = ui.set_text(c.status, &status_str) {
+        if ui.set_text(c.status, &status_str).is_err() {
             let _ = ui.set_text(c.status, "Status: file details displayed with warnings");
         }
 
