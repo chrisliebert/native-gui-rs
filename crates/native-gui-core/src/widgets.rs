@@ -98,7 +98,9 @@ pub enum WidgetKind {
     Label,
     Button,
     RadioButton,
+    #[cfg(feature = "widgets-range")]
     Slider,
+    #[cfg(feature = "widgets-range")]
     SpinBox,
     Separator,
     GroupBox,
@@ -121,6 +123,7 @@ pub enum WidgetKind {
     MetalCanvas,
     Checkbox,
     ComboBox,
+    #[cfg(feature = "widgets-range")]
     ProgressBar,
     DataList,
     DataGrid,
@@ -155,7 +158,9 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Label,
     WidgetKind::Button,
     WidgetKind::RadioButton,
+    #[cfg(feature = "widgets-range")]
     WidgetKind::Slider,
+    #[cfg(feature = "widgets-range")]
     WidgetKind::SpinBox,
     WidgetKind::Separator,
     WidgetKind::GroupBox,
@@ -177,6 +182,7 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::MetalCanvas,
     WidgetKind::Checkbox,
     WidgetKind::ComboBox,
+    #[cfg(feature = "widgets-range")]
     WidgetKind::ProgressBar,
     WidgetKind::DataList,
     WidgetKind::DataGrid,
@@ -410,14 +416,20 @@ impl WidgetProperty {
     pub const fn applicable_kinds(self) -> &'static [WidgetKind] {
         match self {
             WidgetProperty::Checked => &[WidgetKind::Checkbox, WidgetKind::RadioButton],
+            #[cfg(feature = "widgets-range")]
             WidgetProperty::Value => &[
                 WidgetKind::Slider,
                 WidgetKind::SpinBox,
                 WidgetKind::ProgressBar,
             ],
+            #[cfg(not(feature = "widgets-range"))]
+            WidgetProperty::Value => &[],
+            #[cfg(feature = "widgets-range")]
             WidgetProperty::Range | WidgetProperty::Step => {
                 &[WidgetKind::Slider, WidgetKind::SpinBox]
             }
+            #[cfg(not(feature = "widgets-range"))]
+            WidgetProperty::Range | WidgetProperty::Step => &[],
             WidgetProperty::SelectedIndex => &[
                 WidgetKind::Tabs,
                 WidgetKind::ComboBox,
@@ -2975,7 +2987,9 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::Label,
         WidgetKind::Button,
         WidgetKind::RadioButton,
+        #[cfg(feature = "widgets-range")]
         WidgetKind::Slider,
+        #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox,
         WidgetKind::Separator,
         WidgetKind::GroupBox,
@@ -2995,6 +3009,7 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::VulkanCanvas,
         WidgetKind::Checkbox,
         WidgetKind::ComboBox,
+        #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar,
         WidgetKind::DataList,
         WidgetKind::DataGrid,
@@ -3232,7 +3247,9 @@ mod tests {
         assert!(list.contains(&WidgetKind::Window));
         assert!(list.contains(&WidgetKind::Button));
         assert!(list.contains(&WidgetKind::RadioButton));
+        #[cfg(feature = "widgets-range")]
         assert!(list.contains(&WidgetKind::Slider));
+        #[cfg(feature = "widgets-range")]
         assert!(list.contains(&WidgetKind::SpinBox));
         assert!(list.contains(&WidgetKind::Separator));
         assert!(list.contains(&WidgetKind::GroupBox));
@@ -3250,6 +3267,7 @@ mod tests {
         #[cfg(feature = "widgets-canvas")]
         assert!(list.contains(&WidgetKind::VulkanCanvas));
         assert!(list.contains(&WidgetKind::Checkbox));
+        #[cfg(feature = "widgets-range")]
         assert!(list.contains(&WidgetKind::ProgressBar));
         assert!(list.contains(&WidgetKind::DataList));
         assert!(list.contains(&WidgetKind::DataGrid));
@@ -3260,12 +3278,15 @@ mod tests {
         assert!(list.contains(&WidgetKind::Toolbar));
         assert!(list.contains(&WidgetKind::Calendar));
         assert!(list.contains(&WidgetKind::MultiSelect));
-        let mut expected_len = 29;
+        let mut expected_len = 23;
         if cfg!(feature = "widgets-media") {
             expected_len += 1;
         }
         if cfg!(feature = "widgets-canvas") {
             expected_len += 2;
+        }
+        if cfg!(feature = "widgets-range") {
+            expected_len += 3;
         }
         assert_eq!(list.len(), expected_len);
     }
@@ -3285,7 +3306,7 @@ mod tests {
 
     #[test]
     fn extended_builder_metadata_sets_fields() {
-        let spec = WidgetSpec::new(WidgetId(14), WidgetKind::Slider)
+        let spec = WidgetSpec::new(WidgetId(14), WidgetKind::Button)
             .with_checked(true)
             .with_range(1, 10)
             .with_step(2)

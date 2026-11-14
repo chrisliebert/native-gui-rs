@@ -69,7 +69,7 @@ full = [
 ]
 widgets-text = ["native-gui-core/widgets-text"]
 widgets-choice = ["native-gui-core/widgets-choice"]
-widgets-range = ["native-gui-core/widgets-range"]
+widgets-range = ["native-gui-core/widgets-range", "native-gui-showcase/widgets-range"]
 widgets-data = ["native-gui-core/widgets-data"]
 widgets-media = ["native-gui-core/widgets-media", "native-gui-showcase/widgets-media"]
 widgets-canvas = ["native-gui-core/widgets-canvas", "native-gui-showcase/widgets-canvas"]

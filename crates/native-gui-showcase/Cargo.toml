@@ -21,6 +21,7 @@ native-gui-core = { workspace = true }
 # a minimal build does not pull the media family in through this crate.
 widgets-media = ["native-gui-core/widgets-media"]
 widgets-canvas = ["native-gui-core/widgets-canvas"]
+widgets-range = ["native-gui-core/widgets-range"]
 
 [dev-dependencies]
 native-gui-mock = { workspace = true, default-features = true }
