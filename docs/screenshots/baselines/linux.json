@@ -45,9 +45,9 @@
     },
     "apps/gui_file_manager.png": {
       "height": 600,
-      "mean_gray": 38.0,
-      "phash": "001e33face8c0f3f",
-      "sha256": "a49f6f6b69428eadb974e7b5f13a46247fd8c5ce6ea6e99da2ac1da106bc8ce6",
+      "mean_gray": 247.6,
+      "phash": "7bf8898831f2fc81",
+      "sha256": "fce277692dae64b52efe5d1bc3cc5d0dc2122cf24ad3126068e3ddabfb9b1950",
       "width": 960
     },
     "apps/gui_http_inspector.png": {
@@ -261,11 +261,11 @@
       "width": 720
     },
     "widgets/gui_spin_control.png": {
-      "height": 243,
-      "mean_gray": 240.5,
-      "phash": "e3d6f98f50f92801",
-      "sha256": "2120220b0880c1dc1567347bb12d9800f1284384fdb36e84ed04864358aba62c",
-      "width": 440
+      "height": 320,
+      "mean_gray": 242.5,
+      "phash": "f6ff3f80f0792001",
+      "sha256": "42846b1671ef269163e1e31e81fefee44f9db416388c2895f354de94cc44dc7f",
+      "width": 460
     },
     "widgets/gui_spreadsheet.png": {
       "height": 420,
@@ -541,7 +541,7 @@
       "width": 640
     }
   },
-  "generated": "2026-11-13T03:57:00Z",
+  "generated": "2026-11-14T23:21:09Z",
   "generator": "scripts/visual_regression.py",
   "lane": "linux",
   "schema": "native-gui-visual-baselines/1",

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T22:37:56.087671+00:00",
+  "last_updated": "2026-11-14T23:20:58.989476+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -557,7 +557,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/apps/gui_file_manager.png",
-          "size_bytes": 13129
+          "size_bytes": 17914
         },
         "web": {
           "status": "captured",
@@ -1135,7 +1135,7 @@
         "linux": {
           "status": "captured",
           "path": "screenshots/linux/widgets/gui_spin_control.png",
-          "size_bytes": 16277
+          "size_bytes": 16297
         },
         "web": {
           "status": "captured",
