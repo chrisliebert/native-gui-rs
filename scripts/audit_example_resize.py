@@ -11,7 +11,7 @@ Usage (Linux, GTK lane):
 
     cargo build --examples --features gtk-backend
     xvfb-run -a -s "-screen 0 1920x1080x24" python3 scripts/audit_example_resize.py
-    python3 scripts/audit_example_resize.py --only gui_notepad gui_paint
+    python3 scripts/audit_example_resize.py --only gui_text_editor gui_drawing_board
 
 Requires `xdotool`, ImageMagick `import`, and Pillow. The metric is a
 heuristic: a gained band with almost no non-background pixels means the

@@ -566,7 +566,7 @@ ui.hide(prompt)?;
 # }
 ```
 
-`gui_paint`'s Save As prompt is the full reference (prefill, Enter submits,
+`gui_drawing_board`'s Save As prompt is the full reference (prefill, Enter submits,
 Escape cancels, errors keep the prompt open). Top-level windows are not
 re-parented by `attach`, so the create-once pattern is safe.
 

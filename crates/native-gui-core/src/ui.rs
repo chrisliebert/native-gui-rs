@@ -33,7 +33,7 @@ use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::tray::{TrayIconId, TrayIconSpec};
 use crate::widgets::{
     diff_rows, AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode,
-    ClipboardImage, Color, ColumnSpec, ContainerDirection, FileChooserMode, GpuDegradationPolicy,
+    ClipboardImage, Color, ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode, GpuDegradationPolicy,
     GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, RichTextImage, RowDelta, RowKey,
     RowSet, TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
@@ -168,7 +168,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 159 items: 157 methods declared here, the inherited
+/// The trait carries 160 items: 158 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -182,7 +182,7 @@ impl Operation {
 /// | Menus & menu items | 10 | menu structure, attachment, item enablement/labels, dynamic insert/remove |
 /// | Text & input properties | 11 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace, live selection readback, native spell checking |
 /// | Value & selection properties | 8 | checked, value/range/step, tab labels, selected index/indices, link URL |
-/// | Layout, containers & flow | 12 | size/min size/layout size, natural size, compressed-size floor, position, flow padding, container direction/scroll/gap/padding |
+/// | Layout, containers & flow | 13 | size/min size/layout size, natural size, compressed-size floor, position, flow padding, container direction/wrap/scroll/gap/padding |
 /// | Collections, grids & trees | 17 | list items, runtime combo-box items, list columns/rows, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
 /// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
 /// | Presentation & tool strips | 10 | background, tooltip, alert level, image source/fit, toolbar items/orientation, typed image resources |
@@ -204,7 +204,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/native-gui-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 157 fns + 1 assoc type + 1 supertrait fn = 159
+/// It must print `Backend 158 fns + 1 assoc type + 1 supertrait fn = 160
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -801,6 +801,11 @@ pub trait Backend: TextMeasure {
         widget_id: WidgetId,
         direction: ContainerDirection,
     ) -> GuiResult<()>;
+    /// Sets wrap behavior for container widgets (B-1481).
+    fn set_container_wrap(&mut self, widget_id: WidgetId, wrap: ContainerWrap) -> GuiResult<()> {
+        let _ = (widget_id, wrap);
+        Ok(())
+    }
     /// Sets scroll capability for container widgets.
     fn set_container_scroll(
         &mut self,
@@ -1513,6 +1518,18 @@ pub struct Ui<B: Backend> {
     /// Lazily created background-command channel: shared proxy + receiver.
     #[cfg(feature = "async")]
     task_channel: Option<(UiProxy, std::sync::mpsc::Receiver<TaskCommand>)>,
+    #[cfg(feature = "async")]
+    task_completions: Option<(
+        std::sync::mpsc::Sender<(crate::async_ui::TaskId, Box<dyn std::any::Any + Send>)>,
+        std::sync::mpsc::Receiver<(crate::async_ui::TaskId, Box<dyn std::any::Any + Send>)>,
+    )>,
+    #[cfg(feature = "async")]
+    task_callbacks: std::collections::HashMap<
+        crate::async_ui::TaskId,
+        Box<dyn FnOnce(&mut Ui<B>, Box<dyn std::any::Any + Send>) -> GuiResult<()>>,
+    >,
+    #[cfg(feature = "async")]
+    task_handles: std::collections::HashMap<crate::async_ui::TaskId, crate::async_ui::TaskHandle>,
     /// Next advanced operation id (ADV-002 §7, B-359); allocated by the
     /// feature-gated advanced facades.
     #[cfg(feature = "property-grid")]
@@ -1578,6 +1595,12 @@ impl<B: Backend> Ui<B> {
             pending_operations: std::collections::HashSet::new(),
             #[cfg(feature = "async")]
             task_channel: None,
+            #[cfg(feature = "async")]
+            task_completions: None,
+            #[cfg(feature = "async")]
+            task_callbacks: std::collections::HashMap::new(),
+            #[cfg(feature = "async")]
+            task_handles: std::collections::HashMap::new(),
         }
     }
 
@@ -1684,6 +1707,7 @@ impl<B: Backend> Ui<B> {
             self.backend.create_widget(&spec)?;
         }
         let container_direction = spec.container_direction;
+        let container_wrap = spec.container_wrap;
         self.widgets.insert(id, spec);
 
         let mut owned_style = crate::layout::Style::default();
@@ -1691,6 +1715,13 @@ impl<B: Backend> Ui<B> {
             owned_style.flex_direction = match direction {
                 ContainerDirection::Horizontal => crate::layout::FlexDirection::Row,
                 ContainerDirection::Vertical => crate::layout::FlexDirection::Column,
+            };
+        }
+        if let Some(wrap) = container_wrap {
+            owned_style.flex_wrap = match wrap {
+                ContainerWrap::NoWrap => crate::layout::FlexWrap::NoWrap,
+                ContainerWrap::Wrap => crate::layout::FlexWrap::Wrap,
+                ContainerWrap::WrapReverse => crate::layout::FlexWrap::WrapReverse,
             };
         }
         // SplitPane panes fill the pane on the cross axis like a Container's
@@ -4722,6 +4753,52 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
+    /// Sets wrap behavior for a container widget (`Container`, `GroupBox`, `SplitPane`, B-1481).
+    pub fn set_container_wrap(
+        &mut self,
+        widget_id: WidgetId,
+        wrap: ContainerWrap,
+    ) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::ContainerWrap)?;
+        let previous = spec.container_wrap;
+        spec.container_wrap = Some(wrap);
+        if let Err(error) = self.backend.set_container_wrap(widget_id, wrap) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.container_wrap = previous;
+            }
+            return Err(error);
+        }
+        if let Some(&node) = self.layout_nodes.get(&widget_id) {
+            if let Ok(mut style) = self.layout_tree.style(node).cloned() {
+                style.flex_wrap = match wrap {
+                    ContainerWrap::NoWrap => crate::layout::FlexWrap::NoWrap,
+                    ContainerWrap::Wrap => crate::layout::FlexWrap::Wrap,
+                    ContainerWrap::WrapReverse => crate::layout::FlexWrap::WrapReverse,
+                };
+                let _ = self.layout_tree.set_style(node, style);
+            }
+        }
+        self.invalidate_layout(widget_id);
+        Ok(())
+    }
+
+    /// Creates a flow container with horizontal direction, wrapping enabled,
+    /// and the specified uniform gap between children (`Container`, B-1481).
+    pub fn create_flow_container(
+        &mut self,
+        parent: Option<WidgetId>,
+        gap: i32,
+    ) -> GuiResult<WidgetId> {
+        let id = self.create(WidgetKind::Container, None)?;
+        self.set_container_direction(id, ContainerDirection::Horizontal)?;
+        self.set_container_wrap(id, ContainerWrap::Wrap)?;
+        self.set_container_gap(id, gap)?;
+        if let Some(p) = parent {
+            self.attach(p, id)?;
+        }
+        Ok(id)
+    }
+
     /// Sets the uniform spacing between a flow container's children, in
     /// logical pixels (`Container`, `GroupBox`). Negative values clamp to 0.
     ///
@@ -6308,6 +6385,9 @@ impl<B: Backend> Ui<B> {
                 discarded += 1;
             }
         }
+        self.task_callbacks.clear();
+        self.task_handles.clear();
+        self.task_completions = None;
         discarded
     }
 
@@ -6386,7 +6466,89 @@ impl<B: Backend> Ui<B> {
             }
         }
 
+        self.drain_task_callbacks();
+
         report
+    }
+
+    /// Drains and invokes any pending typed task completion callbacks (B-1482).
+    #[cfg(feature = "async")]
+    pub fn drain_task_callbacks(&mut self) {
+        let mut completed = Vec::new();
+        if let Some((_, rx)) = &self.task_completions {
+            while let Ok(item) = rx.try_recv() {
+                completed.push(item);
+            }
+        }
+
+        for (task_id, payload) in completed {
+            if let Some(handle) = self.task_handles.remove(&task_id) {
+                handle.mark_finished();
+            }
+            if let Some(callback) = self.task_callbacks.remove(&task_id) {
+                let _ = callback(self, payload);
+            }
+        }
+    }
+
+    /// Spawns a background worker thread and delivers its typed return value to
+    /// `callback` on the UI thread when complete (B-1482).
+    ///
+    /// This pattern mimics Tauri's `invoke()`, eliminating manual `TaskId`
+    /// maps and custom task events. If the task is cancelled via [`crate::async_ui::TaskHandle::cancel`],
+    /// the completion callback is skipped.
+    #[cfg(feature = "async")]
+    pub fn spawn_task_with_callback<T, W, C>(
+        &mut self,
+        worker: W,
+        callback: C,
+    ) -> crate::async_ui::TaskHandle
+    where
+        T: Send + 'static,
+        W: FnOnce(crate::async_ui::TaskToken) -> T + Send + 'static,
+        C: FnOnce(&mut Ui<B>, T) -> GuiResult<()> + 'static,
+    {
+        let token = self.task_proxy().start_task();
+        let task_id = token.id();
+
+        if self.task_completions.is_none() {
+            self.task_completions = Some(std::sync::mpsc::channel());
+        }
+        let sender = self.task_completions.as_ref().unwrap().0.clone();
+        let wake = self.backend.wake_handle();
+
+        let token_for_worker = token.clone();
+        let token_for_check = token.clone();
+
+        self.task_callbacks.insert(
+            task_id,
+            Box::new(move |ui: &mut Ui<B>, boxed: Box<dyn std::any::Any + Send>| {
+                if token_for_check.is_cancelled() {
+                    return Ok(());
+                }
+                if let Ok(val) = boxed.downcast::<T>() {
+                    callback(ui, *val)
+                } else {
+                    Ok(())
+                }
+            }),
+        );
+
+        let handle = crate::async_ui::TaskHandle::new(token);
+        self.task_handles.insert(task_id, handle.clone());
+
+        std::thread::Builder::new()
+            .name(format!("task-{}", task_id.0))
+            .spawn(move || {
+                let result = worker(token_for_worker);
+                let _ = sender.send((task_id, Box::new(result)));
+                if let Some(wake) = wake {
+                    wake();
+                }
+            })
+            .expect("spawn_task_with_callback failed to spawn thread");
+
+        handle
     }
 
     /// Records one command's outcome, emitting the dead-letter event for

@@ -356,6 +356,55 @@ impl TaskToken {
     }
 }
 
+/// Handle returned by [`crate::Ui::spawn_task_with_callback`] representing an active background task (B-1482).
+///
+/// Can be retained on the UI thread to query status, obtain the task ID, or cancel the task.
+#[derive(Debug, Clone)]
+pub struct TaskHandle {
+    token: TaskToken,
+    finished: Arc<AtomicBool>,
+}
+
+impl TaskHandle {
+    /// Creates a new task handle wrapping `token`.
+    pub fn new(token: TaskToken) -> Self {
+        Self {
+            token,
+            finished: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// The identifier of the background operation.
+    pub fn id(&self) -> TaskId {
+        self.token.id()
+    }
+
+    /// Requests cancellation of the background operation.
+    pub fn cancel(&self) {
+        self.token.cancel();
+    }
+
+    /// Returns `true` if cancellation has been requested.
+    pub fn is_cancelled(&self) -> bool {
+        self.token.is_cancelled()
+    }
+
+    /// Returns `true` if the background operation has completed.
+    pub fn is_finished(&self) -> bool {
+        self.finished.load(Ordering::SeqCst)
+    }
+
+    /// Borrows the inner [`TaskToken`].
+    pub fn token(&self) -> &TaskToken {
+        &self.token
+    }
+
+    /// Marks the handle as finished.
+    pub(crate) fn mark_finished(&self) {
+        self.finished.store(true, Ordering::SeqCst);
+    }
+}
+
 /// Cloneable, `Send + Sync` handle used by background threads to post
 /// [`TaskCommand`]s to the UI thread.
 ///
@@ -899,5 +948,23 @@ mod tests {
             Err(TaskSendError::Closed),
             "a closed channel must not wait out the timeout"
         );
+    }
+
+    #[test]
+    fn task_handle_lifecycle_and_cancellation() {
+        let (proxy, _receiver) = proxy(4);
+        let token = proxy.start_task();
+        let handle = TaskHandle::new(token.clone());
+
+        assert_eq!(handle.id(), token.id());
+        assert!(!handle.is_cancelled());
+        assert!(!handle.is_finished());
+
+        handle.cancel();
+        assert!(handle.is_cancelled());
+        assert!(token.is_cancelled());
+
+        handle.mark_finished();
+        assert!(handle.is_finished());
     }
 }

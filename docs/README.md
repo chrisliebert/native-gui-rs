@@ -58,8 +58,11 @@ python scripts/update_screenshot_gallery.py
 
 ## 🚀 Developer Guides & Core Reference
 
+- [Why Native GUI?](why-native-gui.md) — Strategic comparison against webview shells and custom-drawn renderers: authentic OS controls, tiny RSS footprint, and deterministic headless testing.
+- [Success Stories & Case Studies](success-stories.md) — Production dogfooding across the GUI Builder, Drawing Board, CSV Workbench, Log Viewer, and Markdown Editor.
 - [Tutorial](guides/tutorial.md) — 15-minute quickstart guide: building your first native window, button, state, and event loop.
 - [Cookbook](guides/cookbook.md) — Task-oriented recipes with copy-pasteable code: application bootstrap, typed event routing, native dialogs, persistence, background worker threads, theming, and accessibility/focus order.
+- [Tauri Migration Cookbook](guides/tauri-migration-cookbook.md) — Step-by-step migration guide from webview shells (Tauri) to Native GUI: invoke vs task bridge, CSS flexbox vs auto-wrapping flow containers, and state bindings.
 - [Designer export](guides/designer-export.md) — Validated Rust and checkout-local
   project export, destination confirmation, collision refusal and explicit
   capability diagnostics; generated commands are instructions, not executed
@@ -133,6 +136,16 @@ python scripts/update_screenshot_gallery.py
 - [MarkPad PRD](prds/prd-markdown-editor.md) — live-rendered Markdown word processor: offset-stable `RichText` style runs, URL/image drag-and-drop, ArtProvider toolbar, and theming (`GH-073`–`GH-080`, epic B-792).
 - [Photo Gallery PRD](prds/prd-photo-gallery.md) — Lighttable photo browser user stories, thumbnail cache, inspector, and rating store (`GH-036`–`GH-049`).
 - [Book Screenshot Integration PRD](prds/prd-book-screenshot-integration.md) — Master PRD for visual grounding and screenshot embedding across *The Native Contract* (`GH-062`–`GH-072`).
+
+---
+
+## 🛠️ Application & Showcase Specifications
+
+- [Drawing Board Editing](drawing-board-editing.md) — In-session text objects, native font chooser integration, affine rotation, cropping, transparency preview, and image format export.
+- [Log Viewer Large-File Windows](log-viewer-large-files.md) — 4 GiB+ chunk-windowed indexing, reverse physical-line scanning, bounded memory queues, and asynchronous live-tail follow mode (B-1478).
+- [Markdown Editor Tools](markdown-editor-tools.md) — Live heading outline, list continuation, spell check, clipboard image pasting, and HTML/PDF export.
+- [Process Monitor Job Containment](process-monitor.md) — Child process spawning, Job Object containment (Windows), process group escalation (Unix), and guarded tree termination.
+- [Example Suite Polish](example-suite-polish.md) — Interactive workflows, drag-and-drop handling, journaled batch renames, and calculator history across the example applications.
 
 ---
 

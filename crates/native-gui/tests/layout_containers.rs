@@ -86,3 +86,112 @@ fn debug_layout_dumps_the_computed_tree() -> GuiResult<()> {
     assert!(ui.debug_layout(WidgetId(999_999)).is_err());
     Ok(())
 }
+
+#[test]
+fn test_b1481_flow_container_wrapping_and_row_breakdown() -> GuiResult<()> {
+    let mut ui = Ui::new(MockBackend::default());
+    let window = ui.create(WidgetKind::Window, Some("Flow Test"))?;
+
+    // Create flow container with horizontal direction, wrap enabled, and 8px gap (B-1481)
+    let flow = ui.create_flow_container(Some(window), 8)?;
+    assert_eq!(
+        ui.widget(flow).and_then(|spec| spec.container_wrap),
+        Some(ContainerWrap::Wrap)
+    );
+    assert_eq!(
+        ui.widget(flow).and_then(|spec| spec.container_direction),
+        Some(ContainerDirection::Horizontal)
+    );
+
+    // Add 5 chips of 100x30 px
+    let mut chips = Vec::new();
+    for i in 0..5 {
+        let chip = ui.create(WidgetKind::Button, Some(&format!("Tag {i}")))?;
+        ui.set_size(chip, 100, 30)?;
+        ui.attach(flow, chip)?;
+        chips.push(chip);
+    }
+
+    ui.set_layout_root(window)?;
+
+    // Container width is 250px:
+    // Row 1: Chip 0 (100) + 8 gap + Chip 1 (100) = 208px <= 250px
+    // Row 2: Chip 2 wraps! Chip 2 (100) + 8 gap + Chip 3 (100) = 208px <= 250px
+    // Row 3: Chip 4 wraps!
+    ui.compute_layout(window, 250.0, 500.0)?;
+
+    let r0 = ui.layout_rect(chips[0])?;
+    let r1 = ui.layout_rect(chips[1])?;
+    let r2 = ui.layout_rect(chips[2])?;
+    let r3 = ui.layout_rect(chips[3])?;
+    let r4 = ui.layout_rect(chips[4])?;
+
+    // Row 1 chips
+    assert_eq!(r0.x, 0.0);
+    assert_eq!(r0.y, 0.0);
+    assert_eq!(r1.x, 108.0);
+    assert_eq!(r1.y, 0.0);
+
+    // Row 2 chips (wrapped onto line 2)
+    assert_eq!(r2.x, 0.0);
+    assert!(r2.y >= 30.0, "r2.y ({}) must wrap to at least y=30", r2.y);
+    assert_eq!(r3.x, 108.0);
+    assert_eq!(r3.y, r2.y);
+
+    // Row 3 chip (wrapped onto line 3)
+    assert_eq!(r4.x, 0.0);
+    assert!(r4.y > r2.y, "r4.y ({}) must wrap to row 3 below row 2", r4.y);
+
+    // Flow container layout height expands to enclose all 3 wrapped rows
+    let flow_rect = ui.layout_rect(flow)?;
+    assert!(
+        flow_rect.height >= r4.y + 30.0,
+        "flow container height ({}) must enclose row 3 (bottom {})",
+        flow_rect.height,
+        r4.y + 30.0
+    );
+
+    // Verify rejection on non-container widget
+    let err = ui.set_container_wrap(chips[0], ContainerWrap::Wrap).unwrap_err();
+    assert_eq!(err, GuiError::UnsupportedWidget("set_container_wrap"));
+
+    Ok(())
+}
+
+#[test]
+fn test_b1481_declarative_flow_container_wrapping() -> GuiResult<()> {
+    use native_gui_core::declarative::flow_container;
+
+    let mut ui = Ui::new(MockBackend::default());
+    let mut root_id = WidgetId(0);
+    let mut c0_id = WidgetId(0);
+    let mut c1_id = WidgetId(0);
+    let mut c2_id = WidgetId(0);
+
+    let mut tree = native_gui_core::declarative::Node::new(WidgetKind::Window)
+        .child(
+            flow_container()
+                .gap(6.0, 6.0)
+                .bind(&mut root_id)
+                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("A").size(80.0, 24.0).bind(&mut c0_id))
+                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("B").size(80.0, 24.0).bind(&mut c1_id))
+                .child(native_gui_core::declarative::Node::new(WidgetKind::Button).text("C").size(80.0, 24.0).bind(&mut c2_id))
+        );
+
+    let window = tree.mount(&mut ui, None)?;
+    ui.set_layout_root(window)?;
+
+    // Container width 150px:
+    // A (80px) + 6px + B (80px) = 166px > 150px -> B wraps to line 2!
+    ui.compute_layout(window, 150.0, 300.0)?;
+
+    let r0 = ui.layout_rect(c0_id)?;
+    let r1 = ui.layout_rect(c1_id)?;
+    let r2 = ui.layout_rect(c2_id)?;
+
+    assert_eq!(r0.y, 0.0);
+    assert!(r1.y >= 24.0, "c1 wrapped to line 2");
+    assert!(r2.y >= 48.0, "c2 wrapped to line 3");
+
+    Ok(())
+}
