@@ -129,9 +129,9 @@
     },
     "demos/gui_gpu_paint.png": {
       "height": 1344,
-      "mean_gray": 252.5,
-      "phash": "ecb931cccc31b0cd",
-      "sha256": "5939e4a9c8e4b22e93014cf4dfe297b9a1957cd0d9e7f0458f7a46e7bf61e050",
+      "mean_gray": 252.4,
+      "phash": "66b9b964e4999865",
+      "sha256": "e797c6e0cafa9acf0d1b1231addba58ea485db280de1c6cc2c1a146e4683de01",
       "width": 1920
     },
     "showcase/gui_csv_editor/apply-cell.png": {
@@ -463,6 +463,13 @@
       "sha256": "1bca92a1eb008829ddc8857c9582fb95107385bf0b6fac54e7cb875e02b3fe5f",
       "width": 1080
     },
+    "widgets/gui_multi_select_dropdown.png": {
+      "height": 904,
+      "mean_gray": 246.7,
+      "phash": "6927aea4e11c5ec9",
+      "sha256": "bf82580abfd960acf39f19a13ab8ae5c7298d55351587e6eb39ad94ce1964214",
+      "width": 880
+    },
     "widgets/gui_multi_state_tabs.png": {
       "height": 744,
       "mean_gray": 244.0,
@@ -661,10 +668,17 @@
     },
     "widgets/gui_widget_metal_canvas.png": {
       "height": 1344,
-      "mean_gray": 114.6,
-      "phash": "44a330abb38faf51",
-      "sha256": "74df0cd200e5dfac02101f650326eb11f1f61309492736c9da1667b2f9e5bd7a",
+      "mean_gray": 51.6,
+      "phash": "b96d659999654199",
+      "sha256": "12b4ce8e3c577b79a4f640bb3c7799debbee80b1c23b3949dbbbc67dab330d99",
       "width": 1920
+    },
+    "widgets/gui_widget_multi_select.png": {
+      "height": 544,
+      "mean_gray": 248.8,
+      "phash": "fca93cac26ac26a9",
+      "sha256": "a6c0177b3fedb97d733533129c73f301b46647d509abf8359468ad728be781d5",
+      "width": 760
     },
     "widgets/gui_widget_progress_bar.png": {
       "height": 344,

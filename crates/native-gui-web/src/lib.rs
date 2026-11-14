@@ -2979,6 +2979,25 @@ impl Backend for WebBackend {
         Ok(())
     }
 
+    fn set_min_size(
+        &mut self,
+        widget_id: WidgetId,
+        min_width: i32,
+        min_height: i32,
+    ) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?;
+        if let Some(el) = el {
+            let style = el.style();
+            if min_width > 0 {
+                let _ = style.set_property("min-width", &format!("{}px", min_width));
+            }
+            if min_height > 0 {
+                let _ = style.set_property("min-height", &format!("{}px", min_height));
+            }
+        }
+        Ok(())
+    }
+
     fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
         let el = self
             .elements

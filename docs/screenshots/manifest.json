@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T10:11:07.785878+00:00",
+  "last_updated": "2026-11-14T18:30:06.053169+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -52,7 +52,7 @@
       "total": 76
     },
     "web": {
-      "captured": 75,
+      "captured": 76,
       "total": 76
     },
     "tui": {
@@ -654,7 +654,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/demos/gui_gpu_paint.png",
-          "size_bytes": 92457
+          "size_bytes": 92649
         },
         "linux": {
           "status": "captured",
@@ -766,7 +766,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_keyboard.png",
-          "size_bytes": 76948
+          "size_bytes": 86453
         },
         "tui": {
           "status": "captured",
@@ -900,9 +900,9 @@
           "size_bytes": 24398
         },
         "web": {
-          "status": "pending",
-          "path": null,
-          "size_bytes": 0
+          "status": "captured",
+          "path": "screenshots/web/demos/gui_multi_select_dropdown.png",
+          "size_bytes": 43369
         },
         "tui": {
           "status": "captured",
@@ -2048,7 +2048,7 @@
         "macos": {
           "status": "captured",
           "path": "screenshots/macos/widgets/gui_widget_metal_canvas.png",
-          "size_bytes": 839026
+          "size_bytes": 151120
         },
         "linux": {
           "status": "unsupported",
