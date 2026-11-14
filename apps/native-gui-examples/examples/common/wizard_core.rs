@@ -187,11 +187,13 @@ impl WizardState {
     }
 
     /// Whether the wizard was closed.
+    #[allow(dead_code)]
     pub fn is_closed(&self) -> bool {
         self.closed
     }
 
     /// Whether the wizard is in a terminal state that can be closed.
+    #[allow(dead_code)]
     pub fn can_close(&self) -> bool {
         self.page == Page::Done || self.cancelled
     }

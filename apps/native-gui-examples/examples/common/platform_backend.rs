@@ -645,7 +645,7 @@ where
             }
             std::thread::sleep(AUTOCLOSE_POLL_INTERVAL);
         }
-        return Ok(());
+        Ok(())
     }
 
     // Web: drain the current queue once. A synchronous loop cannot yield to
@@ -745,7 +745,7 @@ pub fn run_event_loop(mut ui: Ui<NativeBackend>) -> GuiResult<()> {
             env!("CARGO_CRATE_NAME"),
             autoclose.elapsed().as_millis()
         );
-        return Ok(());
+        Ok(())
     }
 
     // Web: a synchronous block would freeze the tab. Hand the mounted `Ui` to

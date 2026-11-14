@@ -772,7 +772,6 @@ fn native_main() {
     let mut extra_mode = 0u8;
     let mut extra_input = String::new();
     let mut text_drag: Option<(i32, i32)> = None;
-    let mut pan_drag: Option<(f32, f32)> = None;
 
     let mut save_as_input = String::new();
 
@@ -1117,6 +1116,8 @@ fn native_main() {
                             &menu_items,
                             open_chooser,
                             &prompt,
+                            &mut pending_new_canvas_token,
+                            &mut pending_open_chooser_token,
                         );
                         sync_chrome(&mut ui, &doc);
                         continue;
@@ -1132,6 +1133,8 @@ fn native_main() {
                             &menu_items,
                             open_chooser,
                             &prompt,
+                            &mut pending_new_canvas_token,
+                            &mut pending_open_chooser_token,
                         );
                         sync_chrome(&mut ui, &doc);
                         continue;
@@ -1147,6 +1150,8 @@ fn native_main() {
                             &menu_items,
                             open_chooser,
                             &prompt,
+                            &mut pending_new_canvas_token,
+                            &mut pending_open_chooser_token,
                         );
                         sync_chrome(&mut ui, &doc);
                         continue;
@@ -1162,6 +1167,8 @@ fn native_main() {
                             &menu_items,
                             open_chooser,
                             &prompt,
+                            &mut pending_new_canvas_token,
+                            &mut pending_open_chooser_token,
                         );
                         sync_chrome(&mut ui, &doc);
                         continue;
@@ -1177,6 +1184,8 @@ fn native_main() {
                             &menu_items,
                             open_chooser,
                             &prompt,
+                            &mut pending_new_canvas_token,
+                            &mut pending_open_chooser_token,
                         );
                         sync_chrome(&mut ui, &doc);
                         continue;

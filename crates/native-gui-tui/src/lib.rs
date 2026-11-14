@@ -300,24 +300,22 @@ impl TuiBackend {
             if self.hidden.contains(&id) || spec.enabled == Some(false) {
                 continue;
             }
-            let is_focusable = spec.focusable.unwrap_or_else(|| {
-                matches!(
-                    spec.kind,
-                    WidgetKind::Button
-                        | WidgetKind::Checkbox
-                        | WidgetKind::RadioButton
-                        | WidgetKind::TextInput
-                        | WidgetKind::TextArea
-                        | WidgetKind::LinkLabel
-                        | WidgetKind::ComboBox
-                        | WidgetKind::Slider
-                        | WidgetKind::SpinBox
-                        | WidgetKind::DataGrid
-                        | WidgetKind::DataList
-                        | WidgetKind::ListView
-                        | WidgetKind::TreeView
-                )
-            });
+            let is_focusable = spec.focusable.unwrap_or(matches!(
+                spec.kind,
+                WidgetKind::Button
+                    | WidgetKind::Checkbox
+                    | WidgetKind::RadioButton
+                    | WidgetKind::TextInput
+                    | WidgetKind::TextArea
+                    | WidgetKind::LinkLabel
+                    | WidgetKind::ComboBox
+                    | WidgetKind::Slider
+                    | WidgetKind::SpinBox
+                    | WidgetKind::DataGrid
+                    | WidgetKind::DataList
+                    | WidgetKind::ListView
+                    | WidgetKind::TreeView
+            ));
             if is_focusable && spec.kind != WidgetKind::Window && spec.kind != WidgetKind::Container {
                 focusable.push(id);
             }
@@ -493,7 +491,7 @@ impl TuiBackend {
                         };
                         self.events.push_back(ev.clone());
                         Ok(Some(ev))
-                    } else if (c == 'q' || c == 'Q') && self.roots.first().is_some() {
+                    } else if (c == 'q' || c == 'Q') && !self.roots.is_empty() {
                         let root = self.roots[0];
                         let ev = UiEvent::WindowClosed { widget_id: root };
                         self.events.push_back(ev.clone());
@@ -501,7 +499,7 @@ impl TuiBackend {
                     } else {
                         Ok(None)
                     }
-                } else if (c == 'q' || c == 'Q') && self.roots.first().is_some() {
+                } else if (c == 'q' || c == 'Q') && !self.roots.is_empty() {
                     let root = self.roots[0];
                     let ev = UiEvent::WindowClosed { widget_id: root };
                     self.events.push_back(ev.clone());

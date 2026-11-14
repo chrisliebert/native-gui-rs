@@ -7,6 +7,11 @@
 //! - Focus cycling and input routing for interactive terminal apps (B-1449)
 
 use std::io::Write;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Once;
+#[cfg(windows)]
+use std::sync::atomic::AtomicU32;
+
 use native_gui_core::Color;
 use crate::grid::CellGrid;
 
@@ -252,10 +257,119 @@ pub fn render_grid_ansi(grid: &CellGrid, w: &mut dyn Write) -> std::io::Result<(
     w.flush()
 }
 
-/// RAII guard that leaves alternate screen and restores console mode on drop (B-1474).
-pub struct TerminalModeGuard {
-    #[cfg(windows)]
-    orig_mode: Option<u32>,
+/// Tracks whether the terminal is currently configured in raw non-canonical mode
+/// with the alternate screen buffer active (B-1480).
+static TERMINAL_RAW_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+/// One-time guard ensuring the custom panic hook is installed at most once (B-1480).
+static PANIC_HOOK_INSTALLED: Once = Once::new();
+
+#[cfg(unix)]
+/// One-time guard ensuring termination signal handlers are installed at most once (B-1480).
+static SIGNAL_HANDLERS_INSTALLED: Once = Once::new();
+
+#[cfg(windows)]
+/// One-time guard ensuring Windows console control handler is registered at most once (B-1480).
+static CTRL_HANDLER_INSTALLED: Once = Once::new();
+
+#[cfg(windows)]
+static HAS_ORIG_CONSOLE_MODE: AtomicBool = AtomicBool::new(false);
+#[cfg(windows)]
+static ORIG_CONSOLE_MODE: AtomicU32 = AtomicU32::new(0);
+
+/// Returns `true` if raw terminal mode and the alternate screen buffer are currently active (B-1480).
+pub fn is_raw_terminal_active() -> bool {
+    TERMINAL_RAW_ACTIVE.load(Ordering::SeqCst)
+}
+
+/// Restores the terminal to canonical mode and exits the alternate screen buffer (B-1480).
+///
+/// This function is idempotent and safe to call multiple times or from emergency hooks
+/// (such as panic hooks, signal handlers, or normal [`TerminalModeGuard`] drop).
+pub fn restore_terminal() {
+    if TERMINAL_RAW_ACTIVE.swap(false, Ordering::SeqCst) {
+        let mut stdout = std::io::stdout();
+        let _ = leave_alternate_screen(&mut stdout);
+        let _ = stdout.flush();
+
+        #[cfg(windows)]
+        {
+            if HAS_ORIG_CONSOLE_MODE.swap(false, Ordering::SeqCst) {
+                let orig = ORIG_CONSOLE_MODE.load(Ordering::SeqCst);
+                const STD_INPUT_HANDLE: u32 = -10i32 as u32;
+                // SAFETY: Restoring original console mode on valid handle.
+                unsafe {
+                    let handle = GetStdHandle(STD_INPUT_HANDLE);
+                    SetConsoleMode(handle, orig);
+                }
+            }
+        }
+
+        #[cfg(unix)]
+        {
+            set_raw_mode_unix(false);
+        }
+    }
+}
+
+/// Installs a process-level panic hook that ensures the alternate screen buffer
+/// is dismissed and raw terminal mode restored before unwinding or aborting (B-1480).
+pub fn install_panic_hook() {
+    PANIC_HOOK_INSTALLED.call_once(|| {
+        let prev_hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            restore_terminal();
+            prev_hook(info);
+        }));
+    });
+}
+
+#[cfg(unix)]
+extern "C" {
+    fn write(fd: i32, buf: *const u8, count: usize) -> isize;
+    fn signal(signum: i32, handler: Option<extern "C" fn(i32)>) -> usize;
+    fn raise(sig: i32) -> i32;
+}
+
+#[cfg(unix)]
+const SIGHUP: i32 = 1;
+#[cfg(unix)]
+const SIGINT: i32 = 2;
+#[cfg(unix)]
+const SIGQUIT: i32 = 3;
+#[cfg(unix)]
+const SIGTERM: i32 = 15;
+
+#[cfg(unix)]
+extern "C" fn emergency_signal_handler(sig: i32) {
+    if TERMINAL_RAW_ACTIVE.swap(false, Ordering::SeqCst) {
+        const EMERGENCY_LEAVE: &[u8] = b"\x1b[?25h\x1b[?1049l\x1b[0m\n";
+        // SAFETY: write(2) to stdout (fd 1) is async-signal-safe under POSIX.1-2008.
+        unsafe {
+            let _ = write(1, EMERGENCY_LEAVE.as_ptr(), EMERGENCY_LEAVE.len());
+        }
+        set_raw_mode_unix(false);
+    }
+    // Restore default signal handler and re-raise to exit with correct exit code.
+    // SAFETY: signal(sig, None) resets disposition to SIG_DFL (NULL pointer in C).
+    // raise(sig) sends the signal to the current process.
+    unsafe {
+        signal(sig, None);
+        raise(sig);
+    }
+}
+
+/// Installs emergency signal handlers for process termination signals (B-1480).
+#[cfg(unix)]
+pub fn install_signal_handlers() {
+    SIGNAL_HANDLERS_INSTALLED.call_once(|| {
+        for &sig in &[SIGHUP, SIGINT, SIGQUIT, SIGTERM] {
+            // SAFETY: Registering emergency signal handler for standard termination signals.
+            unsafe {
+                signal(sig, Some(emergency_signal_handler));
+            }
+        }
+    });
 }
 
 #[cfg(windows)]
@@ -263,6 +377,36 @@ extern "system" {
     fn GetStdHandle(nStdHandle: u32) -> isize;
     fn GetConsoleMode(hConsoleHandle: isize, lpMode: *mut u32) -> i32;
     fn SetConsoleMode(hConsoleHandle: isize, dwMode: u32) -> i32;
+    fn SetConsoleCtrlHandler(
+        handler: Option<unsafe extern "system" fn(u32) -> i32>,
+        add: i32,
+    ) -> i32;
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn emergency_ctrl_handler(_ctrl_type: u32) -> i32 {
+    restore_terminal();
+    0 // Return FALSE so the default handler terminates the process
+}
+
+/// Installs emergency console control handler for Windows (B-1480).
+#[cfg(windows)]
+pub fn install_signal_handlers() {
+    CTRL_HANDLER_INSTALLED.call_once(|| {
+        // SAFETY: SetConsoleCtrlHandler registers our emergency handler.
+        unsafe {
+            SetConsoleCtrlHandler(Some(emergency_ctrl_handler), 1);
+        }
+    });
+}
+
+#[cfg(not(any(unix, windows)))]
+pub fn install_signal_handlers() {}
+
+/// RAII guard that leaves alternate screen and restores console mode on drop (B-1474).
+pub struct TerminalModeGuard {
+    #[cfg(windows)]
+    orig_mode: Option<u32>,
 }
 
 #[cfg(unix)]
@@ -274,9 +418,16 @@ fn set_raw_mode_unix(enable: bool) {
 
 /// Enters raw mode and the alternate screen, returning a guard that restores
 /// the original state when dropped (B-1474).
+///
+/// Also installs process-level emergency panic hooks and signal handlers to ensure
+/// the alternate screen buffer is dismissed and echo restored even on abnormal termination (B-1480).
 pub fn enter_raw_terminal() -> std::io::Result<TerminalModeGuard> {
+    install_panic_hook();
+    install_signal_handlers();
+
     let mut stdout = std::io::stdout();
     enter_alternate_screen(&mut stdout)?;
+    stdout.flush()?;
 
     #[cfg(windows)]
     {
@@ -290,45 +441,38 @@ pub fn enter_raw_terminal() -> std::io::Result<TerminalModeGuard> {
         let mut orig_mode = 0u32;
         // SAFETY: Passing valid handle and pointer to orig_mode.
         if unsafe { GetConsoleMode(handle, &mut orig_mode) } != 0 {
+            ORIG_CONSOLE_MODE.store(orig_mode, Ordering::SeqCst);
+            HAS_ORIG_CONSOLE_MODE.store(true, Ordering::SeqCst);
             let raw_mode = (orig_mode | ENABLE_VIRTUAL_TERMINAL_INPUT)
                 & !(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT);
             // SAFETY: Setting console mode on valid handle.
             unsafe { SetConsoleMode(handle, raw_mode) };
+            TERMINAL_RAW_ACTIVE.store(true, Ordering::SeqCst);
             return Ok(TerminalModeGuard {
                 orig_mode: Some(orig_mode),
             });
         }
+        TERMINAL_RAW_ACTIVE.store(true, Ordering::SeqCst);
         Ok(TerminalModeGuard { orig_mode: None })
     }
 
     #[cfg(unix)]
     {
         set_raw_mode_unix(true);
+        TERMINAL_RAW_ACTIVE.store(true, Ordering::SeqCst);
         Ok(TerminalModeGuard {})
     }
 
     #[cfg(not(any(windows, unix)))]
     {
+        TERMINAL_RAW_ACTIVE.store(true, Ordering::SeqCst);
         Ok(TerminalModeGuard {})
     }
 }
 
 impl Drop for TerminalModeGuard {
     fn drop(&mut self) {
-        let mut stdout = std::io::stdout();
-        let _ = leave_alternate_screen(&mut stdout);
-
-        #[cfg(windows)]
-        if let Some(mode) = self.orig_mode {
-            const STD_INPUT_HANDLE: u32 = -10i32 as u32;
-            // SAFETY: Calling GetStdHandle with valid Win32 constant.
-            let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
-            // SAFETY: Restoring original console mode on valid handle.
-            unsafe { SetConsoleMode(handle, mode) };
-        }
-
-        #[cfg(unix)]
-        set_raw_mode_unix(false);
+        restore_terminal();
     }
 }
 
@@ -409,5 +553,54 @@ mod tests {
         let leave_str = String::from_utf8(leave_buf).expect("utf8");
         assert!(leave_str.contains("\x1b[?1049l"));
         assert!(leave_str.contains("\x1b[?25h"));
+    }
+
+    #[test]
+    fn test_b1480_terminal_active_lifecycle_and_idempotent_restore() {
+        // Ensure starting state is inactive or cleanly restored
+        restore_terminal();
+        assert!(!is_raw_terminal_active());
+
+        // Idempotent restore when inactive does nothing
+        restore_terminal();
+        assert!(!is_raw_terminal_active());
+
+        // Simulate active state
+        TERMINAL_RAW_ACTIVE.store(true, Ordering::SeqCst);
+        assert!(is_raw_terminal_active());
+
+        // restore_terminal flips it back to false
+        restore_terminal();
+        assert!(!is_raw_terminal_active());
+
+        // Second restore is idempotent
+        restore_terminal();
+        assert!(!is_raw_terminal_active());
+    }
+
+    #[test]
+    fn test_b1480_panic_hook_cleanup() {
+        install_panic_hook();
+
+        // Simulate terminal active before a panic
+        TERMINAL_RAW_ACTIVE.store(true, Ordering::SeqCst);
+        assert!(is_raw_terminal_active());
+
+        // Catch an unwinding panic to verify the hook executes before unwinding
+        let result = std::panic::catch_unwind(|| {
+            // Panic inside raw terminal execution
+            panic!("b1480 simulated emergency panic in raw terminal");
+        });
+        assert!(result.is_err());
+
+        // The panic hook should have fired and called restore_terminal()
+        assert!(!is_raw_terminal_active());
+    }
+
+    #[test]
+    fn test_b1480_install_signal_handlers() {
+        // Verifies signal handlers install idempotently without error
+        install_signal_handlers();
+        install_signal_handlers();
     }
 }
