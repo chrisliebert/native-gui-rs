@@ -4,6 +4,13 @@ set -euo pipefail
 # Work from the repository root
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# Ensure Homebrew and node/fnm binaries are discoverable on macOS and Linux
+for p in /opt/homebrew/bin /usr/local/bin "$HOME/.local/share/fnm/current/bin" "$HOME/.cargo/bin"; do
+    if [[ -d "$p" && ":$PATH:" != *":$p:"* ]]; then
+        export PATH="$p:$PATH"
+    fi
+done
+
 echo "======================================================================"
 echo " Native GUI — Web Backend Verification Lane (WASM-005 / B-1171)"
 echo "======================================================================"
