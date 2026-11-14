@@ -129,3 +129,35 @@ fn main() {
         std::process::exit(1);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_button_natural_width_in_vertical_container() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui
+            .create(WidgetKind::Window, Some("Button widget example"))
+            .expect("window");
+        let container = ui.create(WidgetKind::Container, None).expect("container");
+        let button = ui.create(WidgetKind::Button, Some("Press")).expect("button");
+
+        ui.attach(window, container).expect("attach container");
+        ui.attach(container, button).expect("attach button");
+        ui.set_container_padding(container, 16).expect("padding");
+        ui.set_flex_grow(container, 1.0).expect("grow");
+        ui.set_layout_root(window).expect("root");
+        ui.set_size(window, 360, 140).expect("size");
+        ui.show(window).expect("show");
+
+        let rect = ui.layout_rect(button).expect("button layout rect");
+        assert!(
+            rect.width < 150.0,
+            "button width must be natural size, not stretched to container (got {})",
+            rect.width
+        );
+        assert_eq!(rect.x, 16.0);
+        assert_eq!(rect.y, 16.0);
+    }
+}

@@ -297,9 +297,9 @@
     },
     "widgets/gui_widget_button.png": {
       "height": 140,
-      "mean_gray": 229.4,
-      "phash": "998babab2b545455",
-      "sha256": "a294c33cc7ab97f3b1c336c1609882875bf1d166f2e2af1fc1a182a13359768e",
+      "mean_gray": 254.0,
+      "phash": "700f0f0f0ff0f0f1",
+      "sha256": "e9e56894245f09a69eafdac829e6aff72715c1773d78defe45622481272cacde",
       "width": 360
     },
     "widgets/gui_widget_calendar.png": {
