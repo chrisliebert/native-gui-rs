@@ -6144,6 +6144,7 @@ unsafe fn make_table_bridge(widget_id: WidgetId) -> id {
 /// spin buttons show the number. Both halves stay in sync through AppKit's
 /// own `takeIntegerValueFrom:` actions. Returns the retained wrapper and
 /// field.
+#[cfg(feature = "widgets-range")]
 unsafe fn compose_spin_box(stepper: id, frame: Frame) -> (id, id) {
     let width = f64::from(frame.width.max(SPIN_STEPPER_WIDTH + 1));
     let height = f64::from(frame.height.max(1));
@@ -10684,6 +10685,7 @@ impl Backend for MacosBackend {
         let view = unsafe { create_native_view(spec, frame)? };
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         let event_object = unsafe { wire_events(spec, view)? };
+        #[cfg(feature = "widgets-range")]
         let (wrapper, companion, event_object) = if spec.kind == WidgetKind::SpinBox {
             // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
             let (wrapper, field) = unsafe { compose_spin_box(view, frame) };
@@ -10704,6 +10706,8 @@ impl Backend for MacosBackend {
         } else {
             (None, None, event_object)
         };
+        #[cfg(not(feature = "widgets-range"))]
+        let (wrapper, companion, event_object) = (None, None, event_object);
         self.widgets.insert(
             spec.id,
             NativeWidget {
@@ -11383,20 +11387,21 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
-    fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
-        let (view, kind) = {
+    fn set_step(&mut self, widget_id: WidgetId, _step: i32) -> GuiResult<()> {
+        let (_view, kind) = {
             let entry = self.native(widget_id)?;
             (entry.view, entry.kind)
         };
         ensure_property(kind, WidgetProperty::Step)?;
+        #[cfg(feature = "widgets-range")]
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             match kind {
                 WidgetKind::Slider => {
-                    let _: () = msg_send![view, setAltIncrementValue: step as f64];
+                    let _: () = msg_send![_view, setAltIncrementValue: _step as f64];
                 }
                 WidgetKind::SpinBox => {
-                    let _: () = msg_send![view, setIncrement: step as f64];
+                    let _: () = msg_send![_view, setIncrement: _step as f64];
                 }
                 // The applicability row contains only Slider and SpinBox.
                 _ => {}
@@ -13949,8 +13954,11 @@ mod tests {
             WidgetKind::Label,
             WidgetKind::Checkbox,
             WidgetKind::RadioButton,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar,
             WidgetKind::GroupBox,
             WidgetKind::Tabs,
@@ -14539,6 +14547,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "widgets-canvas")]
     fn canvas_pointer_queue_preserves_stroke_coordinates_and_buttons() {
         let _guard = class_registration_guard();
         let _ = drain_bridged_events();
@@ -15973,6 +15982,7 @@ mod tests {
     }
 
     /// Reads the live AppKit frame of a widget as `(x, y, width, height)`.
+    #[allow(dead_code)]
     fn frame_of(ui: &native_gui_core::Ui<MacosBackend>, id: WidgetId) -> (i32, i32, i32, i32) {
         ui.backend().native_frame(id).expect("native frame")
     }
