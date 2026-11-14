@@ -439,10 +439,13 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         WidgetKind::Label => (200, 20),
         WidgetKind::TextInput => (240, 24),
         WidgetKind::Checkbox | WidgetKind::RadioButton => (140, 24),
+        #[cfg(feature = "widgets-range")]
         WidgetKind::Slider => (240, 24),
+        #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox => (100, 24),
         WidgetKind::Separator => (200, 1),
         WidgetKind::GroupBox => (320, 200),
+        #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => (240, 20),
         WidgetKind::TextArea | WidgetKind::RichText => (320, 160),
         WidgetKind::ComboBox => (240, 24),
@@ -488,6 +491,7 @@ const FLOW_GAP: i32 = 8;
 /// Band reserved for an `NSBox` group title above its flowed children.
 const GROUPBOX_TITLE_INSET: i32 = 24;
 /// Width of the `NSStepper` half of a composite SpinBox.
+#[cfg(feature = "widgets-range")]
 const SPIN_STEPPER_WIDTH: i32 = 19;
 
 /// Parents whose children the Cocoa lane lays out automatically: AppKit has

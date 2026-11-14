@@ -3278,7 +3278,7 @@ mod tests {
         assert!(list.contains(&WidgetKind::Toolbar));
         assert!(list.contains(&WidgetKind::Calendar));
         assert!(list.contains(&WidgetKind::MultiSelect));
-        let mut expected_len = 23;
+        let mut expected_len = 26;
         if cfg!(feature = "widgets-media") {
             expected_len += 1;
         }

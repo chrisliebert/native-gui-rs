@@ -103,7 +103,7 @@ Structural UI composition:
 - `set_toolbar_items` & `set_toolbar_orientation`: Native application toolbars supporting buttons, toggle tools, and separators.
 
 ### 9. Advanced Control Hosting (1 method)
-- `host_advanced_control`: Mounts complex composite components (such as our two-phase transactional PropertyGrid) inside a native host widget, returning an [`AdvancedHostCapabilities`](../../crates/native-gui-core/src/advanced/mod.rs) record.
+- `host_advanced_control`: Mounts complex composite components (such as our two-phase transactional PropertyGrid) inside a native host widget, returning an [`AdvancedHostCapabilities`](../../crates/native-gui-core/src/advanced.rs) record.
 
 ### 10. Event Loop & Threading (3 methods)
 Low-level loop integration:
