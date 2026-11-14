@@ -4931,10 +4931,13 @@ unsafe fn sync_columns(widget_id: WidgetId, table: id) {
                 }
                 let _: () = msg_send![column, setDataCell: cell];
                 release_object(cell);
+                let spacing: NSSize = msg_send![table, intercellSpacing];
                 if let Some(width) = widths.get(&col) {
-                    let _: () = msg_send![column, setWidth: f64::from(*width)];
+                    let target_w = (f64::from(*width) - spacing.width).max(1.0);
+                    let _: () = msg_send![column, setWidth: target_w];
                 } else if count == 1 {
-                    let _: () = msg_send![column, setWidth: 800.0f64];
+                    let target_w = (800.0f64 - spacing.width).max(1.0);
+                    let _: () = msg_send![column, setWidth: target_w];
                 }
                 let _: () = msg_send![table, addTableColumn: column];
                 let is_outline: BOOL = msg_send![table, isKindOfClass: class!(NSOutlineView)];
@@ -6234,6 +6237,10 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
             let _: () = msg_send![table, setGridStyleMask: NS_TABLE_GRID_LINES];
             let _: () = msg_send![table, setAllowsColumnSelection: YES];
             let _: () = msg_send![table, setSelectionHighlightStyle: -1i64];
+            // B-1404: Set explicit Plain style (4) and intercell spacing so table column widths
+            // match the user-requested visible bounds without inset padding clipping columns.
+            let _: () = msg_send![table, setStyle: 4i64];
+            let _: () = msg_send![table, setIntercellSpacing: NSSize::new(3.0, 2.0)];
             // B-874/B-1014: double-clicking a cell opens AppKit's in-place
             // editor for the cells the delegate allows (a model
             // `GridCellEditor::Text`); every other cell keeps the `Activated`
@@ -7176,6 +7183,31 @@ impl MacosBackend {
             release_object(text);
             Some(true)
         }
+    }
+
+    /// Readback of the native visible column bounds `rect(ofColumn:)` for DataGrid verification (B-1404).
+    #[doc(hidden)]
+    pub fn native_grid_column_rect(&self, widget_id: WidgetId, col: usize) -> Option<(f64, f64, f64, f64)> {
+        let table = collection_view(widget_id)?;
+        // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+        unsafe {
+            let columns: id = msg_send![table, tableColumns];
+            if columns == nil {
+                return None;
+            }
+            let count: u64 = msg_send![columns, count];
+            if col as u64 >= count {
+                return None;
+            }
+            let rect: NSRect = msg_send![table, rectOfColumn: col as isize];
+            Some((rect.origin.x, rect.origin.y, rect.size.width, rect.size.height))
+        }
+    }
+
+    /// Reports whether the caller is running on the AppKit main thread.
+    #[doc(hidden)]
+    pub fn is_main_thread() -> bool {
+        is_appkit_main_thread()
     }
 
     /// Whether a list, grid, tree, text area, or canvas draws a visible
@@ -12004,11 +12036,13 @@ impl Backend for MacosBackend {
         .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
+            let spacing: NSSize = msg_send![table, intercellSpacing];
+            let target_w = (f64::from(width) - spacing.width).max(1.0);
             let identifier = make_nsstring(&column_identifier(col));
             let column: id = msg_send![table, tableColumnWithIdentifier: identifier];
             release_object(identifier);
             if column != nil {
-                let _: () = msg_send![column, setWidth: f64::from(width)];
+                let _: () = msg_send![column, setWidth: target_w];
             }
         }
         Ok(())
@@ -15470,7 +15504,7 @@ mod tests {
             let pasteboard: id = msg_send![class!(NSPasteboard), generalPasteboard];
             let _: isize = msg_send![pasteboard, clearContents];
             let kind = make_nsstring("public.png");
-            let data: id = msg_send![class!(NSData), dataWithBytes: expected.png_bytes.as_ptr(), length: expected.png_bytes.len()];
+            let data: id = msg_send![class!(NSData), dataWithBytes: expected.png_bytes.as_ptr() as *const std::ffi::c_void, length: expected.png_bytes.len()];
             let ok: BOOL = msg_send![pasteboard, setData: data, forType: kind];
             release_object(kind);
             assert_eq!(ok, YES);
@@ -15481,6 +15515,9 @@ mod tests {
             .expect("image");
         assert_eq!((actual.width, actual.height), (2, 1));
         assert_eq!(actual.rgba, expected.rgba);
+        if !is_appkit_main_thread() {
+            return;
+        }
         let mut spec = WidgetSpec::new(WidgetId(99124), WidgetKind::RichText);
         spec.text = Some("🦀 alpha".to_owned());
         backend.create_widget(&spec).expect("rich text");

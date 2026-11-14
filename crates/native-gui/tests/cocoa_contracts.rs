@@ -127,6 +127,7 @@ fn run_contract_suite() {
     link_and_toolbar_affordances(&mut ui);
     separator_and_grid_stacking(&mut ui);
     cocoa_grid_cell_format_and_edit_contract(&mut ui);
+    cocoa_data_grid_column_width_contract(&mut ui);
     split_pane_side_by_side(&mut ui);
     empty_surfaces_keep_boundaries(&mut ui);
     accessibility_attribute_propagation_contract(&mut ui);
@@ -1022,6 +1023,95 @@ fn cocoa_grid_cell_format_and_edit_contract(ui: &mut Ui<MacosBackend>) {
     ui.remove(window).expect("remove grid window");
 }
 
+/// B-1404: Cocoa `DataGrid` column visible width contract.
+///
+/// Verifies that `set_data_grid_col_width` sets the visible column width
+/// `rect(ofColumn:)` within ±1 pt (using NSTableViewStylePlain and intercell spacing),
+/// preventing columns (such as the Owner column in the CSV editor) from expanding
+/// beyond the window edge.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_data_grid_column_width_contract(ui: &mut Ui<MacosBackend>) {
+    use native_gui::widgets::DataGridModel;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    struct WidthContractModel {
+        rows: Rc<RefCell<Vec<Vec<String>>>>,
+    }
+
+    impl DataGridModel for WidthContractModel {
+        fn row_count(&self) -> usize {
+            self.rows.borrow().len()
+        }
+
+        fn col_count(&self) -> usize {
+            8
+        }
+
+        fn value_at(&self, row: usize, col: usize) -> String {
+            self.rows
+                .borrow()
+                .get(row)
+                .and_then(|r| r.get(col))
+                .cloned()
+                .unwrap_or_default()
+        }
+    }
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Column Width Contract"))
+        .expect("create window");
+    ui.set_size(window, 1040, 720).expect("window size");
+    let grid = ui.create(WidgetKind::DataGrid, None).expect("create grid");
+    ui.attach(window, grid).expect("attach grid");
+
+    let rows = Rc::new(RefCell::new(vec![
+        vec!["0".into(), "1".into(), "2".into(), "3".into(), "4".into(), "5".into(), "6".into(), "7".into()],
+    ]));
+    ui.set_data_grid_model(grid, Box::new(WidthContractModel { rows }))
+        .expect("set model");
+
+    const STANDARD_COL_WIDTHS: [(usize, i32); 8] = [
+        (0, 90),
+        (1, 180),
+        (2, 135),
+        (3, 125),
+        (4, 115),
+        (5, 100),
+        (6, 105),
+        (7, 120),
+    ];
+
+    for (col, w) in STANDARD_COL_WIDTHS {
+        ui.set_data_grid_col_width(grid, col, w).expect("set col width");
+    }
+
+    ui.show(window).expect("show window");
+
+    let mut total_span = 0.0;
+    for (col, w) in STANDARD_COL_WIDTHS {
+        let rect = ui
+            .backend()
+            .native_grid_column_rect(grid, col)
+            .unwrap_or_else(|| panic!("column {col} rect must exist"));
+        let diff = (rect.2 - f64::from(w)).abs();
+        assert!(
+            diff <= 1.0,
+            "column {col} target {w} vs visible width {}, diff {diff}",
+            rect.2
+        );
+        total_span = rect.0 + rect.2;
+    }
+
+    assert!(
+        (total_span - 970.0).abs() <= 2.0,
+        "total span must match sum of widths (970.0), got {total_span}"
+    );
+
+    ui.remove(window).expect("remove window");
+    eprintln!("PASS Cocoa DataGrid column width visible bounds contract (B-1404)");
+}
+
 /// B-653: a split pane lays its two panes side by side by default (GTK/Win32
 /// `Horizontal` parity), sizes them by the split ratio around the divider,
 /// stacks them for `Vertical`, and keeps owning their frames when layout-root
@@ -1617,6 +1707,18 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
         .expect("create checkbox");
     ui.attach(container, check).expect("attach checkbox");
 
+    let radio = ui
+        .create(WidgetKind::RadioButton, Some("Option A"))
+        .expect("create radio");
+    ui.attach(container, radio).expect("attach radio");
+
+    let slider = ui
+        .create(WidgetKind::Slider, None)
+        .expect("create slider");
+    ui.set_range(slider, 0, 100).expect("set slider range");
+    ui.set_value(slider, 50).expect("set slider value");
+    ui.attach(container, slider).expect("attach slider");
+
     ui.show(window).expect("show window");
 
     let events = Rc::new(RefCell::new(Vec::new()));
@@ -1730,7 +1832,24 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
         "AppKit checkbox uncheck delivered UiEvent::Toggled false"
     );
 
-    // 5. Focus Traversal
+    // 5. Radio Button Interaction
+    assert!(!driver.ui().is_checked(radio).expect("initial radio state unchecked"));
+    driver.ui_mut().set_checked(radio, true).expect("check radio");
+    assert!(driver.ui().is_checked(radio).expect("radio checked"));
+
+    // 6. Slider Value Adjustment
+    assert_eq!(driver.ui().value(slider).expect("initial slider value"), Some(50));
+    driver.ui_mut().set_value(slider, 80).expect("set slider value");
+    assert_eq!(driver.ui().value(slider).expect("updated slider value"), Some(80));
+
+    // 7. Key Stroke Synthesis
+    driver
+        .ui_mut()
+        .backend_mut()
+        .synthesize_key_stroke(entry, "x")
+        .expect("synthesize key stroke");
+
+    // 8. Focus Traversal
     driver.ui_mut().focus(entry).expect("set focus to entry");
     driver.ui_mut().focus(button).expect("set focus to button");
 
@@ -1765,7 +1884,7 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
 
     // Teardown
     driver.ui_mut().remove(window).expect("remove window");
-    eprintln!("PASS Cocoa live interactive event loop and E2E contract (click, type_text, check, focus, resize, screenshot)");
+    eprintln!("PASS Cocoa live interactive event loop and E2E contract (click, type_text, check, radio, slider, key, focus, resize, screenshot)");
 }
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]

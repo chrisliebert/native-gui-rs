@@ -1776,6 +1776,16 @@ impl MarkPad {
         }
         Ok(())
     }
+
+    /// Dispatches a `UiEvent` into MarkPad, returning whether the application should continue.
+    pub fn handle_event<B: Backend>(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+        self.update(ui, event)
+    }
+
+    /// Dispatches a `UiEvent` into MarkPad (alias for `handle_event`).
+    pub fn process_event<B: Backend>(&mut self, ui: &mut Ui<B>, event: UiEvent) -> GuiResult<AppFlow> {
+        self.update(ui, event)
+    }
 }
 
 // ---------------------------------------------------------------------------
