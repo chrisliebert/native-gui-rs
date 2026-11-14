@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T07:57:35.799765+00:00",
+  "last_updated": "2026-11-14T08:34:47.366589+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -528,7 +528,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/apps/gui_example_browser.png",
-          "size_bytes": 115197
+          "size_bytes": 110358
         },
         "tui": {
           "status": "captured",

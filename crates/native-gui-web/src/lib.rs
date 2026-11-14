@@ -2922,6 +2922,15 @@ impl Backend for WebBackend {
             let _ = style.set_property("width", &format!("{}px", width));
             let _ = style.set_property("height", &format!("{}px", height));
             let _ = style.set_property("box-sizing", "border-box");
+            if self.widget_kinds.get(&widget_id) == Some(&WidgetKind::Image) {
+                let min_h = style.get_property_value("min-height").unwrap_or_default();
+                if !min_h.is_empty() && min_h != "160px" {
+                    let _ = style.set_property("min-width", &format!("{}px", width));
+                    let _ = style.set_property("min-height", &format!("{}px", height));
+                    let _ = style.set_property("max-width", &format!("{}px", width));
+                    let _ = style.set_property("max-height", &format!("{}px", height));
+                }
+            }
             #[cfg(target_arch = "wasm32")]
             if let Ok(canvas) = el.clone().dyn_into::<web_sys::HtmlCanvasElement>() {
                 canvas.set_width(width.max(0) as u32);
