@@ -36,7 +36,7 @@ To maintain rigorous quality across 30 widget kinds and three operating systems,
 
 ### L1 — Unit Tests
 
-Level 1 tests reside in inline `#[cfg(test)]` modules throughout `src/widgets.rs` and `src/ui.rs`. These tests execute directly against `MockBackend::default()` to verify property validation, boundary conditions, and typed error handling.
+Level 1 tests reside in inline `#[cfg(test)]` modules throughout `crates/native-gui-core/src/widgets.rs` and `crates/native-gui-core/src/ui.rs`. These tests execute directly against `MockBackend::default()` to verify property validation, boundary conditions, and typed error handling.
 
 A key discipline of L1 tests is that they perform double duty: they verify both the happy path and the typed rejection path. Because `native-gui` guards its setters at runtime against incompatible `WidgetKind` variants, every setter must reject mismatched widgets with a descriptive `GuiError::UnsupportedWidget`:
 
@@ -50,11 +50,11 @@ fn slider_range_rejects_label() {
 }
 ```
 
-These validation rules are not hand-coded in individual setter methods. Instead, they are derived from a single source of truth: the `WidgetProperty` table in `src/widgets.rs`. An automated property-matrix test runs every setter against every widget kind, guaranteeing that no setter silently accepts an invalid control or returns an untyped error.
+These validation rules are not hand-coded in individual setter methods. Instead, they are derived from a single source of truth: the `WidgetProperty` table in `crates/native-gui-core/src/widgets.rs`. An automated property-matrix test runs every setter against every widget kind, guaranteeing that no setter silently accepts an invalid control or returns an untyped error.
 
 ### L2 — Functional Flow Tests
 
-Level 2 tests, located in `tests/functional_flow.rs`, construct non-trivial multi-widget trees and execute realistic lifecycle workflows: `create → attach → show → set_* → poll_event`. These tests ensure that parent-child attachments update reciprocal references, visibility changes propagate correctly, accessibility trees remain consistent, and event listeners trigger in the correct sequence.
+Level 2 tests, located in `crates/native-gui/tests/functional_flow.rs`, construct non-trivial multi-widget trees and execute realistic lifecycle workflows: `create → attach → show → set_* → poll_event`. These tests ensure that parent-child attachments update reciprocal references, visibility changes propagate correctly, accessibility trees remain consistent, and event listeners trigger in the correct sequence.
 
 The cornerstone of the L2 suite is the canary test `functional_all_widget_kinds_create_attach_show`:
 
@@ -90,9 +90,9 @@ This canary test explicitly loops over the `ALL_KINDS` array containing all 30 `
 
 ### L3 — Application Walkthroughs
 
-The third testing level verifies full application scenarios. In `native-gui`, substantial examples are structured with a clean separation: the application state machine lives in an extracted core module (such as `examples/common/notepad_core.rs`), while the GUI frontend is implemented twice:
-1. A graphical binary (e.g., `examples/gui_notepad.rs`) targeting the native OS backend.
-2. A headless walkthrough binary (e.g., `examples/mock_notepad.rs`) running on `MockBackend`.
+The third testing level verifies full application scenarios. In `native-gui`, substantial examples are structured with a clean separation: the application state machine lives in an extracted core module (such as `apps/native-gui-examples/examples/common/text_editor_core.rs`), while the GUI frontend is implemented twice:
+1. A graphical binary (e.g., `apps/native-gui-examples/examples/gui_text_editor.rs`) targeting the native OS backend.
+2. A headless walkthrough binary (e.g., `apps/native-gui-examples/examples/mock_text_editor.rs`) running on `MockBackend`.
 
 The headless walkthrough exercises the identical application core and widget routing as the graphical binary. It simulates real user workflows—creating documents, typing text bursts, triggering find-and-replace, testing bounded undo/redo history, and validating recent-file lists:
 
@@ -104,7 +104,7 @@ The headless walkthrough exercises the identical application core and widget rou
 [pass] recent files list updates atomically and deduplicates
 ```
 
-If any scenario check fails, the walkthrough outputs a diagnostic line and exits with a non-zero process code. Because these walkthroughs depend only on `MockBackend`, `cargo test --examples` executes dozens of complete, multi-step application scenarios in CI without touching a display driver.
+If any scenario check fails, the walkthrough outputs a diagnostic line and exits with a non-zero process code. Because these walkthroughs depend only on `MockBackend`, `cargo test -p native-gui-examples --examples` executes dozens of complete, multi-step application scenarios in CI without touching a display driver.
 
 ## Event Injection and Dispatch Invariants
 

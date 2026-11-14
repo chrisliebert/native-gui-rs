@@ -60,7 +60,9 @@ impl AccessibleRole {
             WidgetKind::Label => Self::Label,
             WidgetKind::Button => Self::Button,
             WidgetKind::RadioButton => Self::RadioButton,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider => Self::Slider,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => Self::SpinBox,
             WidgetKind::Separator => Self::Separator,
             WidgetKind::GroupBox => Self::Group,
@@ -80,6 +82,7 @@ impl AccessibleRole {
             WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => Self::Canvas,
             WidgetKind::Checkbox => Self::CheckBox,
             WidgetKind::ComboBox => Self::ComboBox,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar => Self::ProgressBar,
             WidgetKind::DataList => Self::List,
             WidgetKind::DataGrid => Self::Table,
@@ -245,7 +248,9 @@ mod tests {
             (WidgetKind::Label, AccessibleRole::Label),
             (WidgetKind::Button, AccessibleRole::Button),
             (WidgetKind::RadioButton, AccessibleRole::RadioButton),
+            #[cfg(feature = "widgets-range")]
             (WidgetKind::Slider, AccessibleRole::Slider),
+            #[cfg(feature = "widgets-range")]
             (WidgetKind::SpinBox, AccessibleRole::SpinBox),
             (WidgetKind::Separator, AccessibleRole::Separator),
             (WidgetKind::GroupBox, AccessibleRole::Group),
@@ -265,6 +270,7 @@ mod tests {
             (WidgetKind::VulkanCanvas, AccessibleRole::Canvas),
             (WidgetKind::Checkbox, AccessibleRole::CheckBox),
             (WidgetKind::ComboBox, AccessibleRole::ComboBox),
+            #[cfg(feature = "widgets-range")]
             (WidgetKind::ProgressBar, AccessibleRole::ProgressBar),
             (WidgetKind::DataList, AccessibleRole::List),
             (WidgetKind::DataGrid, AccessibleRole::Table),

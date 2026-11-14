@@ -8,7 +8,7 @@ summary: "An 80-method trait, three platform implementations, and the design dec
 
 In cross-platform GUI architecture, the hardest problem is rarely rendering pixels or dispatching events. The hardest problem is deciding where the platform stops and the application begins. Draw the line too low, and application code is littered with platform-specific conditional compilation, leaky handle types, and subtle lifecycle mismatches. Draw the line too high, and the abstractions become heavy, emulated facsimiles that look foreign on every desktop and perform poorly.
 
-In `native-gui`, that boundary is an explicit, monomorphic Rust trait: [`Backend`](file:///c:/Users/cbert/Projects/native-gui-rs/src/ui.rs#L50). The trait sits at the seam between "what the app wants" and "how the platform delivers it." Above the seam lives [`Ui<B: Backend>`](file:///c:/Users/cbert/Projects/native-gui-rs/src/ui.rs#L532), an entirely safe Rust container that manages the widget tree, orchestrates declarative flexbox layout via Taffy, runs transactional property verification, and coordinates cross-thread event queues. Below the seam live the concrete backend implementations: Win32 on Windows (`windows_win32.rs`), GTK4 on Linux (`linux_gtk.rs`), Cocoa on macOS (`macos_cocoa.rs`, currently in active development), and `MockBackend` (`mock.rs`), our headless semantic oracle.
+In `native-gui`, that boundary is an explicit, monomorphic Rust trait: [`Backend`](../../crates/native-gui-core/src/ui.rs). The trait sits at the seam between "what the app wants" and "how the platform delivers it." Above the seam lives [`Ui<B: Backend>`](../../crates/native-gui-core/src/ui.rs), an entirely safe Rust container that manages the widget tree, orchestrates declarative flexbox layout via Taffy, runs transactional property verification, and coordinates cross-thread event queues. Below the seam live the concrete backend implementations: Win32 on Windows (`crates/native-gui-win32/src/lib.rs`), GTK4 on Linux (`crates/native-gui-gtk/src/lib.rs`), Cocoa on macOS (`crates/native-gui-cocoa/src/lib.rs`), and `MockBackend` (`crates/native-gui-mock/src/lib.rs`), our headless semantic oracle.
 
 The contract is intentionally explicit. Backends own their native platform handles; the trait owns the vocabulary. A platform backend decides whether a button is an `HWND`, a `GtkButton`, an `NSButton`, or a recorded state vector in memory. The trait only mandates that `set_text(button, "Save")` reaches that entity correctly or fails with an explicit typed error. Today, the `Backend` trait comprises 80 methods organized into 13 functional subsystems. This post examines how that seam is structured, how default implementations are constrained to prevent silent failures, how kind-guards prevent misuse, and what static dispatch buys us in terms of safety and runtime efficiency.
 
@@ -47,7 +47,7 @@ flowchart TD
 
 ### 1. Widget Lifecycle & Hierarchy (7 methods)
 Controls the creation, parentage, visibility, and destruction of native widgets:
-- `create_widget`: Instantiates the native control from a shared [`WidgetSpec`](file:///c:/Users/cbert/Projects/native-gui-rs/src/widgets.rs#L775).
+- `create_widget`: Instantiates the native control from a shared [`WidgetSpec`](../../crates/native-gui-core/src/widgets.rs).
 - `add_child` & `reparent`: Manages the visual container hierarchy.
 - `show` & `hide`: Toggles visibility without deallocating native state.
 - `remove`: Recursively frees native controls, custom brushes, and OS resources.
@@ -103,7 +103,7 @@ Structural UI composition:
 - `set_toolbar_items` & `set_toolbar_orientation`: Native application toolbars supporting buttons, toggle tools, and separators.
 
 ### 9. Advanced Control Hosting (1 method)
-- `host_advanced_control`: Mounts complex composite components (such as our two-phase transactional PropertyGrid) inside a native host widget, returning an [`AdvancedHostCapabilities`](file:///c:/Users/cbert/Projects/native-gui-rs/src/advanced/mod.rs) record.
+- `host_advanced_control`: Mounts complex composite components (such as our two-phase transactional PropertyGrid) inside a native host widget, returning an [`AdvancedHostCapabilities`](../../crates/native-gui-core/src/advanced/mod.rs) record.
 
 ### 10. Event Loop & Threading (3 methods)
 Low-level loop integration:
@@ -200,12 +200,14 @@ In an 80-method contract supporting 30 distinct widget kinds, how do you prevent
 
 Earlier iterations of the library handled this with ad-hoc `match` statements inside each setter in `Ui`, duplicated inside each backend. Over time, subtle drift occurred: Win32 allowed certain operations that GTK forbade, or a new widget kind was added without updating every backend's validation arm.
 
-We solved this definitively with the [`WidgetProperty`](file:///c:/Users/cbert/Projects/native-gui-rs/src/widgets.rs#L116) applicability table. The matrix defines the valid intersection between all 38 property operations and all 30 widget kinds:
+We solved this definitively with the [`WidgetProperty`](../../crates/native-gui-core/src/widgets.rs) applicability table. The matrix defines the valid intersection between all 38 property operations and all 30 widget kinds:
 
-$$\text{Matrix Dimensions: } 38 \text{ Properties} \times 30 \text{ Widget Kinds} = 1{,}140 \text{ Cells}$$
+$$
+\text{Matrix Dimensions: } 38 \text{ Properties} \times 30 \text{ Widget Kinds} = 1{,}140 \text{ Cells}
+$$
 
 ```rust
-// Defined in src/widgets.rs
+// Defined in crates/native-gui-core/src/widgets.rs
 pub enum WidgetProperty {
     Checked,
     Value,
@@ -246,8 +248,8 @@ impl WidgetProperty {
 
 Guard enforcement happens on **both sides of the seam** as a deliberate defense-in-depth measure:
 
-1. **Frontend Validation (`Ui`):** When [`Ui::set_checked`](file:///c:/Users/cbert/Projects/native-gui-rs/src/ui.rs#L894) is called, it invokes `self.require_property(widget_id, WidgetProperty::Checked)`. If the target widget is a `Button`, the operation is aborted before any backend call occurs, returning `Err(GuiError::UnsupportedWidget("set_checked"))`.
-2. **Backend Defense-in-Depth:** In native backends (e.g. `windows_win32.rs`), the setter executes `self.ensure_property(widget_id, WidgetProperty::Checked)` against its internal widget records. If a bug or reentrant event dispatch bypassed the frontend, the native backend refuses to issue an invalid Win32 message (such as `BM_SETCHECK` to a non-button window handle).
+1. **Frontend Validation (`Ui`):** When [`Ui::set_checked`](../../crates/native-gui-core/src/ui.rs) is called, it invokes `self.require_property(widget_id, WidgetProperty::Checked)`. If the target widget is a `Button`, the operation is aborted before any backend call occurs, returning `Err(GuiError::UnsupportedWidget("set_checked"))`.
+2. **Backend Defense-in-Depth:** In native backends (e.g. `crates/native-gui-win32/src/lib.rs`), the setter executes `self.ensure_property(widget_id, WidgetProperty::Checked)` against its internal widget records. If a bug or reentrant event dispatch bypassed the frontend, the native backend refuses to issue an invalid Win32 message (such as `BM_SETCHECK` to a non-button window handle).
 
 Because both frontend and backend query the exact same table (`WidgetProperty::applicable_kinds()`), guard drift is mathematically impossible. A property either applies to a widget kind across all backends, or it applies to none.
 
@@ -293,15 +295,15 @@ We quarantine that unsafety strictly below the seam:
 
 | Layer | Lines of Code | `unsafe` Blocks | `unwrap()` in Production | Verification Strategy |
 |---|---|---|---|---|
-| **Core Library** (`src/*.rs` excluding backends) | 16,874 | **0** | 1 (Infallible Taffy leaf) | 100% safe Rust, checked by compiler |
-| **Win32 Backend** (`windows_win32.rs`) | 12,208 | ~366 | 0 | Win32 FFI, custom WndProc subclasses, COM UIA |
-| **GTK4 Backend** (`linux_gtk.rs`) | 3,921 | **7** | 1 (GTK model callback) | Safe `gtk4-rs` wrappers; raw Vulkan X11/Wayland FFI |
-| **Cocoa Backend** (`macos_cocoa.rs`) | 4,243 | ~510 | 0 | Objective-C runtime messaging |
-| **Mock Backend** (`mock.rs`) | 2,211 | **0** | 0 | Pure in-memory semantic oracle |
+| **Core Library** (`crates/native-gui-core/src/*.rs`) | 16,874 | **0** | 1 (Infallible Taffy leaf) | 100% safe Rust, checked by compiler |
+| **Win32 Backend** (`crates/native-gui-win32/src/lib.rs`) | 12,208 | ~366 | 0 | Win32 FFI, custom WndProc subclasses, COM UIA |
+| **GTK4 Backend** (`crates/native-gui-gtk/src/lib.rs`) | 3,921 | **7** | 1 (GTK model callback) | Safe `gtk4-rs` wrappers; raw Vulkan X11/Wayland FFI |
+| **Cocoa Backend** (`crates/native-gui-cocoa/src/lib.rs`) | 4,243 | ~510 | 0 | Objective-C runtime messaging |
+| **Mock Backend** (`crates/native-gui-mock/src/lib.rs`) | 2,211 | **0** | 0 | Pure in-memory semantic oracle |
 
 Across the entire shared codebase — the widget graph, the event bus, the property grid transaction engine, the layout calculator, the theme engine, and the mock backend — there is not a single `unsafe` block. Furthermore, across all 39,457 lines of production library code, there are exactly two `unwrap()` calls, both provably infallible.
 
-If an invalid pointer or memory corruption occurs due to a Win32 subclassing bug, that defect is physically constrained to `windows_win32.rs`. It cannot corrupt the shared `WidgetSpec` model or the event queue, because those structures exist entirely above the seam in safe Rust.
+If an invalid pointer or memory corruption occurs due to a Win32 subclassing bug, that defect is physically constrained to `crates/native-gui-win32/src/lib.rs`. It cannot corrupt the shared `WidgetSpec` model or the event queue, because those structures exist entirely above the seam in safe Rust.
 
 ---
 

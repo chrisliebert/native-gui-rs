@@ -31,12 +31,12 @@ The core premise of `native-gui` is direct: compile a single shared Rust widget 
 
 Achieving cross-platform uniformity without sacrificing native identity requires a clean architectural boundary. In `native-gui`, this is accomplished through compile-time backend polymorphism. The central interface exposed to application code is `Ui<B: Backend>`, parameterized over a trait `B` representing the target platform. When an application compiles for Windows, Cargo feature flags select the Win32 backend; on Linux, they select GTK4; on macOS, they select Cocoa; and in test harnesses, they select a headless mock implementation. This abstraction uses static dispatch throughout. There is no dynamic vtable dispatch between the UI manager and the operating system calls, no secondary thread hopping for basic mutations, and no hidden scene graph maintained in parallel with the operating system window hierarchy.
 
-The core library strictly separates high-level widget coordination from platform foreign function interfaces (FFI). Across the core codebase (`src/ui.rs`, `src/widgets.rs`, `src/events.rs`, `src/focus.rs`, `src/access.rs`), there are zero `unsafe` blocks. Platform-specific unsafe interactions—such as calling Win32 API functions or manipulating GTK C pointers—are quarantined entirely within their respective backend implementations. Furthermore, the codebase adheres to strict defensive programming standards, containing only two `unwrap()` calls in production code, both bounded to infallible constant conversions. Incoming platform notifications (such as Windows window procedures or GTK signal handlers) are normalized into a unified enumeration of 45 typed `UiEvent` variants, delivering a predictable event-driven loop to application logic.
+The core library strictly separates high-level widget coordination from platform foreign function interfaces (FFI). Across the core codebase (`crates/native-gui-core/src/{ui,widgets,events,focus,access}.rs`), there are zero `unsafe` blocks. Platform-specific unsafe interactions—such as calling Win32 API functions or manipulating GTK C pointers—are quarantined entirely within their respective backend implementations. Furthermore, the codebase adheres to strict defensive programming standards, containing only two `unwrap()` calls in production code, both bounded to infallible constant conversions. Incoming platform notifications (such as Windows window procedures or GTK signal handlers) are normalized into a unified enumeration of 45 typed `UiEvent` variants, delivering a predictable event-driven loop to application logic.
 
 Application lifecycle management is handled via the `App<B: Backend>` trait and the `app::run` runner. The interface separates initial construction from state transition logic, while typed routes map widget triggers directly to application messages:
 
 ```rust
-use native-gui::prelude::*;
+use native_gui::prelude::*;
 
 #[derive(Clone)]
 enum Msg {
@@ -119,7 +119,7 @@ The `0.1.1` release delivers a comprehensive foundation for native desktop appli
 
 Maintaining technical credibility requires being explicit about current limitations and incomplete components:
 
-- **Cocoa backend (macOS) is compile-verified only (evidence tier L0):** While the AppKit architectural design, delegate interfaces, and FFI bindings exist in `src/backend/macos_cocoa.rs`, live execution, run loop integration, and native smoke verification (`MATRIX-007`) remain in active development.
+- **Cocoa backend (macOS) is compile-verified only (evidence tier L0):** While the AppKit architectural design, delegate interfaces, and FFI bindings exist in `crates/native-gui-cocoa/src/lib.rs`, live execution, run loop integration, and native smoke verification (`MATRIX-007`) remain in active development.
 - **Visual regression diffing is infrastructure-only:** Automated screenshot capture under Xvfb and manifest bidirectional verification are active, but automated pixel-level diffing against blessed baseline images (tracked in backlog item B-329) is not yet configured as a blocking CI gate.
 - **Screen reader runtime verification is pending:** Although accessible roles and properties are mapped in the shared model and exposed via Win32 `IAccessible`, automated end-to-end testing with active screen reader daemons (such as JAWS, NVDA, or Orca) has not yet been integrated into automated testing pipelines.
 - **Widget parity status:** 27 of the 30 widget kinds are at full production parity across Win32, GTK4, and Mock. The three newest widget types—`ColorDialog`, `FontDialog`, and `Toolbar` (introduced in tasks NPC-003 through NPC-007)—are fully implemented in the shared model and MockBackend, but their native platform dialog wrappers are undergoing final hardening.

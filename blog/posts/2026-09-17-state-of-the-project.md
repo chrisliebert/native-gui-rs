@@ -22,13 +22,13 @@ Every claim in this report is anchored in checked-in code, automated tests, and 
 
 | Metric | Value | Verification & Scope |
 |---|---|---|
-| **Source Code** | 39,457 lines of Rust | Across 29 source files in `src/` |
-| **Widgets** | 30 `WidgetKind` variants | Complete enum in `src/widgets.rs` |
-| **Backend Trait** | 80 methods, 13 subsystems | Core abstraction contract in `src/ui.rs` |
+| **Source Code** | 39,457 lines of Rust | Across source files in `crates/` |
+| **Widgets** | 30 `WidgetKind` variants | Complete enum in `crates/native-gui-core/src/widgets.rs` |
+| **Backend Trait** | 80 methods, 13 subsystems | Core abstraction contract in `crates/native-gui-core/src/ui.rs` |
 | **Events** | 45 `UiEvent` variants | Normalized event stream with typed payloads |
 | **Tests** | 489 total | 253 core library tests + 236 example tests |
 | **Win32 Native Tests** | 248 passing | Runtime tests against live Windows OS controls |
-| **Examples** | 114 runnable `.rs` files | In `examples/` (widgets, patterns, and full apps) |
+| **Examples** | 114 runnable `.rs` files | In `apps/native-gui-examples/examples/` (widgets, patterns, and full apps) |
 | **Technical Book** | 240 pages (71,964 words) | *The Native Contract*, across 50 content files |
 | **Backlog** | 388 tracked items | 190 done (49% completed) in `docs/backlog.md` |
 | **CI Matrix** | 6-lane matrix | Windows, Linux (Ubuntu/GTK4), macOS (Cocoa) × Mock/Native |
@@ -58,7 +58,7 @@ The 3 newest widgets are undergoing parity hardening:
 - `FontDialog` (NPC-005): Font descriptor querying, point-size range clamping, and effects.
 - `Toolbar` (NPC-007): Tool buttons, toggles, dropdowns, and separators.
 
-To prevent capability drift, all widget property setters consult a centralized table: `WidgetProperty::supports(kind)` in `src/properties.rs`. Applying an inapplicable property (such as setting a slider range on a push button) is intercepted by `Ui` and returned as a typed `GuiError::IncompatibleProperty`. Unsupported platform capabilities return explicit `GuiError::UnsupportedCapability` errors rather than failing silently.
+To prevent capability drift, all widget property setters consult a centralized table: `WidgetProperty::supports(kind)` in `crates/native-gui-core/src/properties.rs`. Applying an inapplicable property (such as setting a slider range on a push button) is intercepted by `Ui` and returned as a typed `GuiError::IncompatibleProperty`. Unsupported platform capabilities return explicit `GuiError::UnsupportedCapability` errors rather than failing silently.
 
 ### Performance: Proving the PRD Budgets
 
@@ -96,7 +96,7 @@ The project converted this discovery into policy:
 #### Win32 Test Serialization (B-330)
 As the Win32 native test suite expanded to 248 tests, parallel test execution caused intermittent focus flakes (e.g., in `focus_moves_between_standard_controls_and_reports_events`). Win32 message queues and window focus are tied to the OS thread and desktop station; parallel test threads stole focus mid-assertion.
 
-Rather than slowing headless suites with a global `--test-threads=1`, we introduced a module-wide synchronization guard in `src/backend/windows_win32.rs`:
+Rather than slowing headless suites with a global `--test-threads=1`, we introduced a module-wide synchronization guard in `crates/native-gui-win32/src/lib.rs`:
 
 ```rust
 fn native_test_guard() -> std::sync::MutexGuard<'static, ()> {
@@ -124,8 +124,8 @@ After 32 editorial passes, a systematic audit of all 50 files found only 8 minor
 ### Safety: Zero Unsafe in Core Code
 
 Through a 50% codebase expansion (reaching 39,457 lines of Rust), our safety boundary held firm:
-- **Core Library (`src/` excluding backends): 0 `unsafe` blocks.** Shared models, layout engines, async channels, event pipelines, property grids, themes, and mock backends are 100% safe Rust.
-- **Quarantine Boundary:** Unsafe code is quarantined to platform FFI modules (`windows_win32.rs`, `linux_gtk.rs`, `cocoa_macos.rs`). Unsafe FFI defects cannot corrupt safe widget trees or event queues above the trait seam.
+- **Core Library (`crates/native-gui-core/src/`): 0 `unsafe` blocks.** Shared models, layout engines, async channels, event pipelines, property grids, themes, and mock backends are 100% safe Rust.
+- **Quarantine Boundary:** Unsafe code is quarantined to platform FFI modules (`crates/native-gui-win32`, `crates/native-gui-gtk`, `crates/native-gui-cocoa`). Unsafe FFI defects cannot corrupt safe widget trees or event queues above the trait seam.
 - **Production `unwrap()` Calls: Exactly 2.** One resides in an infallible Taffy layout calculation, and one in a GTK model data callback. All other paths use typed `GuiResult<T>` error propagation.
 
 ---
@@ -135,16 +135,16 @@ Through a 50% codebase expansion (reaching 39,457 lines of Rust), our safety bou
 An honest accounting requires stating where the library falls short of a general-purpose release:
 
 ### 1. Cocoa Backend Maturity (B-150, B-152)
-While the macOS Cocoa backend (`src/backend/cocoa_macos.rs`, 4,243 lines) compiles and passes Level 0 CI checks, **it is not at functional parity with Win32 and GTK4.** The implementation currently relies on legacy `objc` and `cocoa` crates. Migrating to modern `objc2` and `objc2-app-kit` (tracked in B-150 and B-152) is the prerequisite for complete native event handling, menus, and controls on macOS. Cocoa remains explicitly marked *"in development."*
+While the macOS Cocoa backend (`crates/native-gui-cocoa/src/lib.rs`, 4,243 lines) compiles and passes Level 0 CI checks, **it is not at functional parity with Win32 and GTK4.** The implementation currently relies on legacy `objc` and `cocoa` crates. Migrating to modern `objc2` and `objc2-app-kit` (tracked in B-150 and B-152) is the prerequisite for complete native event handling, menus, and controls on macOS. Cocoa remains explicitly marked *"in development."*
 
 ### 2. Visual Regression Golden-Image Diffing (B-329)
 Our screenshot capture pipeline (`scripts/capture_gui_widget_screenshots.sh`) reliably captures automated screenshots under Xvfb and Win32, verified via `scripts/verify_screenshot_manifest.sh`. However, **automated pixel-diff comparison against blessed golden baselines has not yet shipped.** The capture pipeline exists, but the diff pipeline is tracked under B-329 and IRB-003. Screenshot verification currently remains a semi-automated review process.
 
 ### 3. Assistive Technology Runtime Verification (B-332, B-333)
-Compile-time accessibility mapping is complete: all 30 `WidgetKind` variants map to an `AccessibleRole` in `src/access.rs`, bridged to Win32 COM `IAccessible` and GTK AT-SPI. However, **runtime testing with live screen readers (NVDA on Windows, Orca on Linux, VoiceOver on macOS) has not been performed.** Real assistive technology verification remains tracked under B-332 and B-333.
+Compile-time accessibility mapping is complete: all 30 `WidgetKind` variants map to an `AccessibleRole` in `crates/native-gui-core/src/access.rs`, bridged to Win32 COM `IAccessible` and GTK AT-SPI. However, **runtime testing with live screen readers (NVDA on Windows, Orca on Linux, VoiceOver on macOS) has not been performed.** Real assistive technology verification remains tracked under B-332 and B-333.
 
 ### 4. PropertyGrid Native Inline Editors (B-074–B-076)
-Our advanced-controls program introduced `src/properties.rs` (2,764 lines), providing a typed property arena, two-phase transactional editing, validation rules, and a Win32 hosting substrate spike. However, the complete suite of **in-place native editing controls** (embedded text inputs, color pickers, dropdowns, and modal triggers inside cells) is still under active development under B-074 through B-076.
+Our advanced-controls program introduced `crates/native-gui-core/src/properties.rs` (2,764 lines), providing a typed property arena, two-phase transactional editing, validation rules, and a Win32 hosting substrate spike. However, the complete suite of **in-place native editing controls** (embedded text inputs, color pickers, dropdowns, and modal triggers inside cells) is still under active development under B-074 through B-076.
 
 ### 5. Book Target Page Deficit
 While *The Native Contract* spans 240 pages across 35 complete chapters, our long-term plan targets a 523-page comprehensive reference manual. The current 46% completion rate represents a **gap in depth, not coverage**—the remaining pages will provide deeper platform FFI internals, profiler traces, and migration case studies.
@@ -157,7 +157,7 @@ Our immediate roadmap focuses on specific architectural debts:
 
 1. **Spec-Based Widget Creation (B-400):** Widgets are currently created via `ui.create(kind, text)` followed by setter calls. However, certain OS capabilities *must exist at window creation time*—such as Win32 vertical toolbars requiring `CCS_VERT` during `CreateWindowExW`. B-400 introduces `Ui::create_from_spec` to instantiate widgets with their full `WidgetSpec` atomically.
 2. **`TaskCommand` Collection Updates (B-401):** Background worker threads communicate with the UI via `UiProxy`. Currently, `TaskCommand` lacks collection payloads, forcing background workers to serialize data into strings for `TextArea`. B-401 adds `SetDataListItems` and `SetDataGridRows` commands.
-3. **Win32 Backend Modular Refactor Planning (B-415):** At 12,325 lines, `src/backend/windows_win32.rs` is approaching the threshold where a single file strains comprehension. We are planning a modular decomposition (`win32/controls.rs`, `win32/menus.rs`, `win32/accessibility.rs`) before the file crosses 15,000 lines.
+3. **Win32 Backend Modular Refactor Planning (B-415):** At 12,325 lines, `crates/native-gui-win32/src/lib.rs` is approaching the threshold where a single file strains comprehension. We are planning a modular decomposition (`win32/controls.rs`, `win32/menus.rs`, `win32/accessibility.rs`) before the file crosses 15,000 lines.
 4. **Book Editorial Maintenance (B-402–B-409):** Resolving the 8 findings from the full book review, including synchronizing `WidgetKind` variant counts across Chapters 5 and 17, correcting code sample provenance in Chapter 3, and updating Appendix A.
 5. **Backend Trait Method-Group Index (B-414):** Documenting the 80 methods across the 13 functional subsystems in trait doc comments and Chapter 17 to lower the onboarding barrier for new backend contributors.
 

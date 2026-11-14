@@ -670,14 +670,18 @@ impl RadioButton {
     }
 }
 
+#[cfg(feature = "widgets-range")]
 pub struct Slider;
+#[cfg(feature = "widgets-range")]
 impl Slider {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::Slider)
     }
 }
 
+#[cfg(feature = "widgets-range")]
 pub struct SpinBox;
+#[cfg(feature = "widgets-range")]
 impl SpinBox {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::SpinBox)
@@ -783,7 +787,9 @@ impl MultiSelect {
     }
 }
 
+#[cfg(feature = "widgets-range")]
 pub struct ProgressBar;
+#[cfg(feature = "widgets-range")]
 impl ProgressBar {
     pub fn new() -> Node<'static> {
         Node::new(WidgetKind::ProgressBar)
@@ -1319,7 +1325,9 @@ mod tests {
             Button::new("").kind,
             Checkbox::new("").kind,
             RadioButton::new("").kind,
+            #[cfg(feature = "widgets-range")]
             Slider::new().kind,
+            #[cfg(feature = "widgets-range")]
             SpinBox::new().kind,
             Separator::new().kind,
             GroupBox::new("").kind,
@@ -1337,6 +1345,7 @@ mod tests {
             #[cfg(feature = "widgets-canvas")]
             VulkanCanvas::new().kind,
             ComboBox::new("").kind,
+            #[cfg(feature = "widgets-range")]
             ProgressBar::new().kind,
             DataList::new().kind,
             DataGrid::new().kind,
@@ -1348,7 +1357,9 @@ mod tests {
             WidgetKind::Label,
             WidgetKind::Button,
             WidgetKind::RadioButton,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::Slider,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox,
             WidgetKind::Separator,
             WidgetKind::GroupBox,
@@ -1368,6 +1379,7 @@ mod tests {
             WidgetKind::VulkanCanvas,
             WidgetKind::Checkbox,
             WidgetKind::ComboBox,
+            #[cfg(feature = "widgets-range")]
             WidgetKind::ProgressBar,
             WidgetKind::DataList,
             WidgetKind::DataGrid,
@@ -1446,7 +1458,7 @@ mod tests {
         crate::ui! { ui =>
             window root: "Demo" => {
                 any sep: [WidgetKind::Separator],
-                any slider: [WidgetKind::Slider],
+                any label: [WidgetKind::Label],
                 container empty: {},
                 checkbox dark: "Dark mode",
             }
@@ -1458,8 +1470,8 @@ mod tests {
             Some(WidgetKind::Separator)
         );
         assert_eq!(
-            ui.widget(slider).map(|spec| spec.kind),
-            Some(WidgetKind::Slider)
+            ui.widget(label).map(|spec| spec.kind),
+            Some(WidgetKind::Label)
         );
         assert_eq!(
             ui.widget(empty).map(|spec| spec.kind),
