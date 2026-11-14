@@ -518,6 +518,7 @@ fn fills_cross_axis(kind: WidgetKind) -> bool {
             | WidgetKind::DataList
             | WidgetKind::DataGrid
             | WidgetKind::TreeView
+            | WidgetKind::MultiSelect
             | WidgetKind::Separator
     )
 }
@@ -4746,15 +4747,25 @@ fn flatten_tree(items: &[TreeItem]) -> (Vec<String>, Vec<Vec<usize>>, Vec<usize>
     (labels, children, roots)
 }
 
-/// Initial rows for `ListView`/`DataList`: the spec items, or the spec text
-/// split into lines when no items were set (GTK parity).
+/// Initial rows for `ListView`/`DataList`/`MultiSelect`: the spec items, or the spec text
+/// split into pipe-separated or line-separated rows when no items were set (GTK parity).
 fn initial_list_rows(spec: &WidgetSpec) -> Vec<String> {
     if !spec.data_list_items.is_empty() {
         return spec.data_list_items.clone();
     }
-    spec.text
-        .iter()
-        .flat_map(|text| text.lines().map(str::trim))
+    let Some(text) = &spec.text else {
+        return Vec::new();
+    };
+    if text.contains('|') {
+        return text
+            .split('|')
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(ToOwned::to_owned)
+            .collect();
+    }
+    text.lines()
+        .map(str::trim)
         .filter(|line| !line.is_empty())
         .map(ToOwned::to_owned)
         .collect()
@@ -6437,7 +6448,8 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             WidgetKind::ListView
             | WidgetKind::TreeView
             | WidgetKind::DataList
-            | WidgetKind::DataGrid => {
+            | WidgetKind::DataGrid
+            | WidgetKind::MultiSelect => {
                 // The bridge is the table's data source and delegate (both weak
                 // AppKit references) and its double-click target, so it must be
                 // retained by the widget entry.
@@ -7233,6 +7245,7 @@ impl MacosBackend {
                 | WidgetKind::DataList
                 | WidgetKind::DataGrid
                 | WidgetKind::TreeView
+                | WidgetKind::MultiSelect
                 | WidgetKind::TextArea => {
                     let border: u64 = msg_send![entry.view, borderType];
                     Some(border == NS_BEZEL_BORDER)
@@ -11450,7 +11463,7 @@ impl Backend for MacosBackend {
                         let _: () = msg_send![view, selectTabViewItemAtIndex: index as i64];
                     }
                 }
-                WidgetKind::DataList | WidgetKind::ListView => {
+                WidgetKind::DataList | WidgetKind::ListView | WidgetKind::MultiSelect => {
                     let table =
                         collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
                     let index_set = make_index_set(&[index]);
@@ -11817,7 +11830,7 @@ impl Backend for MacosBackend {
             WidgetKind::DataGrid => {
                 ensure_property(kind, WidgetProperty::DataGridRows)?;
             }
-            WidgetKind::DataList => {
+            WidgetKind::DataList | WidgetKind::MultiSelect => {
                 ensure_property(kind, WidgetProperty::DataListItems)?;
             }
             WidgetKind::ListView => {
@@ -14429,6 +14442,12 @@ mod tests {
 
         spec.text = Some("alpha\n  beta  \n\n".to_owned());
         assert_eq!(initial_list_rows(&spec), vec!["alpha", "beta"]);
+
+        spec.text = Some("Option A|Option B|Option C".to_owned());
+        assert_eq!(
+            initial_list_rows(&spec),
+            vec!["Option A", "Option B", "Option C"]
+        );
 
         spec.data_list_items = vec!["item".to_owned()];
         assert_eq!(initial_list_rows(&spec), vec!["item"]);
