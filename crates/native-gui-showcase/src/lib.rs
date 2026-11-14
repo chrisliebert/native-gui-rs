@@ -3294,7 +3294,7 @@ fn scene_declarative_demo<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let (window, root) = frame(
         ui,
         title_for("gui_declarative_demo").unwrap(),
-        Some((520, 160)),
+        Some((560, 300)),
     )?;
     ui.set_container_padding(root, 18)?;
     ui.set_container_gap(root, 10)?;
