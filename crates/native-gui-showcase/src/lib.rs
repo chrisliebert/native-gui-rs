@@ -1597,9 +1597,12 @@ fn scene_http_inspector<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
             ui.set_enabled(button, false)?;
         }
     }
-    let progress = child(ui, root, WidgetKind::ProgressBar, None)?;
-    ui.set_min_size(progress, 860, 6)?;
-    ui.set_value(progress, 0)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let progress = child(ui, root, WidgetKind::ProgressBar, None)?;
+        ui.set_min_size(progress, 860, 6)?;
+        ui.set_value(progress, 0)?;
+    }
     let status_row = row(ui, root)?;
     ui.set_container_gap(status_row, 12)?;
     for (text, width) in [("Status: Idle", 260), ("Time: -", 140), ("Size: -", 140)] {
@@ -2049,10 +2052,13 @@ fn scene_preferences<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_padding(editor, 10)?;
     ui.set_container_gap(editor, 10)?;
     child(ui, editor, WidgetKind::Label, Some("Font size (pt)"))?;
-    let font = child(ui, editor, WidgetKind::SpinBox, None)?;
-    ui.set_range(font, 8, 32)?;
-    ui.set_step(font, 1)?;
-    ui.set_value(font, 14)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let font = child(ui, editor, WidgetKind::SpinBox, None)?;
+        ui.set_range(font, 8, 32)?;
+        ui.set_step(font, 1)?;
+        ui.set_value(font, 14)?;
+    }
     checkbox_row(ui, editor, "Wrap long lines", true)?;
     let advanced = column(ui, tabs)?;
     ui.set_container_padding(advanced, 10)?;
@@ -2688,9 +2694,12 @@ fn scene_todo_board<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let title = child(ui, header, WidgetKind::Label, Some("Task Board"))?;
     ui.set_flex_grow(title, 1.0)?;
     ui.set_theme_override(title, ThemeOverride::FontSize(20.0))?;
-    let progress = child(ui, header, WidgetKind::ProgressBar, None)?;
-    ui.set_flex_grow(progress, 2.0)?;
-    ui.set_value(progress, 25)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let progress = child(ui, header, WidgetKind::ProgressBar, None)?;
+        ui.set_flex_grow(progress, 2.0)?;
+        ui.set_value(progress, 25)?;
+    }
     child(ui, header, WidgetKind::Label, Some("25%"))?;
     let add_row = row(ui, root)?;
     ui.set_min_size(add_row, 0, 36)?;
@@ -2964,6 +2973,7 @@ fn scene_multi_widget<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let text_area = ui.create(WidgetKind::TextArea, Some("Text area\nmultiline"))?;
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))?;
     let combo_box = ui.create(WidgetKind::ComboBox, None)?;
+    #[cfg(feature = "widgets-range")]
     let progress_bar = ui.create(WidgetKind::ProgressBar, None)?;
     ui.set_min_size(text_area, 420, 180)?;
     ui.set_flex_grow(text_area, 1.0)?;
@@ -2973,6 +2983,7 @@ fn scene_multi_widget<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     attach(ui, container, text_area)?;
     attach(ui, container, checkbox)?;
     attach(ui, container, combo_box)?;
+    #[cfg(feature = "widgets-range")]
     attach(ui, container, progress_bar)?;
     ui.set_checked(checkbox, true)?;
     Ok(window)
@@ -3010,19 +3021,25 @@ fn scene_access<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let volume_label = child(ui, root, WidgetKind::Label, Some("Volume"))?;
     ui.set_position(volume_label, 20, 116)?;
     ui.set_min_size(volume_label, 120, 20)?;
-    let volume = child(ui, root, WidgetKind::Slider, None)?;
-    ui.set_position(volume, 150, 112)?;
-    ui.set_min_size(volume, 320, 30)?;
-    ui.set_range(volume, 0, 100)?;
-    ui.set_value(volume, 40)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let volume = child(ui, root, WidgetKind::Slider, None)?;
+        ui.set_position(volume, 150, 112)?;
+        ui.set_min_size(volume, 320, 30)?;
+        ui.set_range(volume, 0, 100)?;
+        ui.set_value(volume, 40)?;
+    }
 
     let progress_label = child(ui, root, WidgetKind::Label, Some("Import progress"))?;
     ui.set_position(progress_label, 20, 152)?;
     ui.set_min_size(progress_label, 120, 20)?;
-    let progress = child(ui, root, WidgetKind::ProgressBar, None)?;
-    ui.set_position(progress, 150, 150)?;
-    ui.set_min_size(progress, 320, 22)?;
-    ui.set_value(progress, 65)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let progress = child(ui, root, WidgetKind::ProgressBar, None)?;
+        ui.set_position(progress, 150, 150)?;
+        ui.set_min_size(progress, 320, 22)?;
+        ui.set_value(progress, 65)?;
+    }
 
     let plan_label = child(ui, root, WidgetKind::Label, Some("Plan"))?;
     ui.set_position(plan_label, 20, 186)?;
@@ -3199,10 +3216,13 @@ fn scene_background_tasks<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let status = child(ui, root, WidgetKind::Label, Some("idle"))?;
     ui.set_position(status, 332, 48)?;
     ui.set_min_size(status, 304, 24)?;
-    let progress = child(ui, root, WidgetKind::ProgressBar, None)?;
-    ui.set_position(progress, 332, 80)?;
-    ui.set_min_size(progress, 304, 24)?;
-    ui.set_value(progress, 0)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let progress = child(ui, root, WidgetKind::ProgressBar, None)?;
+        ui.set_position(progress, 332, 80)?;
+        ui.set_min_size(progress, 304, 24)?;
+        ui.set_value(progress, 0)?;
+    }
 
     let start = child(ui, root, WidgetKind::Button, Some("Start"))?;
     ui.set_position(start, 332, 120)?;
@@ -3328,9 +3348,12 @@ fn scene_download_manager<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Demo files: /payload-1.bin, /payload-2.bin, /notes.txt. Any http:// URL works (no TLS)."),
     )?;
-    let progress = child(ui, root, WidgetKind::ProgressBar, None)?;
-    ui.set_min_size(progress, 0, 22)?;
-    ui.set_value(progress, 0)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let progress = child(ui, root, WidgetKind::ProgressBar, None)?;
+        ui.set_min_size(progress, 0, 22)?;
+        ui.set_value(progress, 0)?;
+    }
     let status = child(
         ui,
         root,
@@ -3456,11 +3479,14 @@ fn scene_gpu_paint<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_container_gap(controls, 16)?;
     checkbox_row(ui, controls, "Spin cube", true)?;
     child(ui, controls, WidgetKind::Label, Some("Speed:"))?;
-    let speed = child(ui, controls, WidgetKind::SpinBox, None)?;
-    ui.set_range(speed, 1, 10)?;
-    ui.set_step(speed, 1)?;
-    ui.set_value(speed, 1)?;
-    ui.set_size(speed, 70, 24)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let speed = child(ui, controls, WidgetKind::SpinBox, None)?;
+        ui.set_range(speed, 1, 10)?;
+        ui.set_step(speed, 1)?;
+        ui.set_value(speed, 1)?;
+        ui.set_size(speed, 70, 24)?;
+    }
     // The Web backend has no Vulkan/Metal surface; its diagnostic policy
     // mounts the shared labeled `VulkanCanvas — unsupported on Web lane`
     // placeholder (contract §8.3) rather than a fake viewport.
@@ -3656,9 +3682,12 @@ fn scene_multi_state_tabs<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         WidgetKind::Label,
         Some("Memory Pool Size: 512 MB"),
     )?;
-    let slider = child(ui, advanced, WidgetKind::Slider, None)?;
-    ui.set_range(slider, 64, 2048)?;
-    ui.set_value(slider, 512)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let slider = child(ui, advanced, WidgetKind::Slider, None)?;
+        ui.set_range(slider, 64, 2048)?;
+        ui.set_value(slider, 512)?;
+    }
     ui.set_tab_items(
         tabs,
         &[
@@ -3940,6 +3969,7 @@ fn scene_background_colors<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let text_area = ui.create(WidgetKind::TextArea, Some("Text area\nmultiline"))?;
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))?;
     let combo = ui.create(WidgetKind::ComboBox, Some("Red|Green|Blue"))?;
+    #[cfg(feature = "widgets-range")]
     let progress = ui.create(WidgetKind::ProgressBar, Some("65"))?;
     ui.set_container_padding(container, 16)?;
     ui.set_container_gap(container, 8)?;
@@ -3948,6 +3978,7 @@ fn scene_background_colors<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     attach(ui, container, text_area)?;
     attach(ui, container, checkbox)?;
     attach(ui, container, combo)?;
+    #[cfg(feature = "widgets-range")]
     attach(ui, container, progress)?;
     ui.set_min_size(text_area, 360, 140)?;
     ui.set_flex_grow(text_area, 1.0)?;
@@ -3958,6 +3989,7 @@ fn scene_background_colors<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     ui.set_background_color(text_area, Color::rgb(92, 72, 145))?;
     ui.set_background_color(checkbox, Color::rgb(140, 88, 58))?;
     ui.set_background_color(combo, Color::rgb(99, 109, 125))?;
+    #[cfg(feature = "widgets-range")]
     ui.set_background_color(progress, Color::rgb(152, 97, 126))?;
     Ok(window)
 }
@@ -4370,8 +4402,21 @@ fn scene_progress_bar<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_widget_progress_bar").unwrap(),
         Some((400, 140)),
     )?;
-    let progress = ui.create(WidgetKind::ProgressBar, Some("80%"))?;
-    attach(ui, container, progress)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let progress = ui.create(WidgetKind::ProgressBar, Some("80%"))?;
+        attach(ui, container, progress)?;
+    }
+    #[cfg(not(feature = "widgets-range"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[ProgressBar widget requires the widgets-range feature]"),
+        )?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 
@@ -4413,11 +4458,24 @@ fn scene_slider<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_widget_slider").unwrap(),
         Some((400, 160)),
     )?;
-    let slider = ui.create(WidgetKind::Slider, Some("Value"))?;
-    ui.set_range(slider, 0, 100)?;
-    ui.set_step(slider, 5)?;
-    ui.set_value(slider, 35)?;
-    attach(ui, container, slider)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let slider = ui.create(WidgetKind::Slider, Some("Value"))?;
+        ui.set_range(slider, 0, 100)?;
+        ui.set_step(slider, 5)?;
+        ui.set_value(slider, 35)?;
+        attach(ui, container, slider)?;
+    }
+    #[cfg(not(feature = "widgets-range"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[Slider widget requires the widgets-range feature]"),
+        )?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 
@@ -4427,11 +4485,24 @@ fn scene_spin_box<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
         title_for("gui_widget_spin_box").unwrap(),
         Some((360, 140)),
     )?;
-    let spin = ui.create(WidgetKind::SpinBox, None)?;
-    attach(ui, container, spin)?;
-    ui.set_range(spin, 1, 10)?;
-    ui.set_step(spin, 1)?;
-    ui.set_value(spin, 4)?;
+    #[cfg(feature = "widgets-range")]
+    {
+        let spin = ui.create(WidgetKind::SpinBox, None)?;
+        attach(ui, container, spin)?;
+        ui.set_range(spin, 1, 10)?;
+        ui.set_step(spin, 1)?;
+        ui.set_value(spin, 4)?;
+    }
+    #[cfg(not(feature = "widgets-range"))]
+    {
+        let placeholder = child(
+            ui,
+            container,
+            WidgetKind::Label,
+            Some("[SpinBox widget requires the widgets-range feature]"),
+        )?;
+        attach(ui, container, placeholder)?;
+    }
     Ok(window)
 }
 
@@ -4619,6 +4690,7 @@ fn scene_theme<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     let area = ui.create(WidgetKind::TextArea, Some("Multiline themed text area"))?;
     let checkbox = ui.create(WidgetKind::Checkbox, Some("Checkbox"))?;
     let combo = ui.create(WidgetKind::ComboBox, Some("Red|Green|Blue"))?;
+    #[cfg(feature = "widgets-range")]
     let progress = ui.create(WidgetKind::ProgressBar, Some("70"))?;
     let panel = ui.create(
         WidgetKind::Label,
@@ -4633,6 +4705,7 @@ fn scene_theme<B: Backend>(ui: &mut Ui<B>) -> GuiResult<WidgetId> {
     attach(ui, root, area)?;
     attach(ui, root, checkbox)?;
     attach(ui, root, combo)?;
+    #[cfg(feature = "widgets-range")]
     attach(ui, root, progress)?;
     attach(ui, root, panel)?;
     attach(ui, root, toggle)?;

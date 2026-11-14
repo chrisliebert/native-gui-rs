@@ -191,7 +191,7 @@ A Rust developer picks native-gui for a small desktop tool. She defines one wind
 ### 8.1 Integration points
 
 - Shared model: `src/widgets.rs` (`WidgetKind`, `WidgetSpec`, `Color`, `ContainerDirection`, `AlertLevel`), `src/ui.rs` (`Ui<B>` and the `Backend` trait contract), `src/events.rs` (`UiEvent`), `src/error.rs`, `src/menus.rs`, `src/declarative.rs`, and `src/state.rs`.
-- Backends: `src/backend/mock.rs` (always compiled), `linux_gtk.rs`, `windows_win32.rs`, and `macos_cocoa.rs` (in development).
+- Backends: `src/backend/mock.rs` (always compiled), `linux_gtk.rs`, `windows_win32.rs`, and `macos_cocoa.rs`.
 - Feature flags in `Cargo.toml`: `default = []`, `gtk-backend`, `windows-backend`, `vulkan-demo`, and `cocoa-backend`, with OS-target gates keeping native backends mutually exclusive.
 - Tooling: `.github/workflows/ci.yml`, `scripts/run_mock_widget_examples.sh`, `scripts/capture_gui_widget_screenshots.sh`, and `docs/quality/testing-matrix.md`.
 - Feature-level PRDs: `docs/prds/prd-file-manager.md` (GH-020–GH-034) and `docs/design/wysiwyg-editor-design.md` (M16, GH-035).

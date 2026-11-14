@@ -41,6 +41,6 @@
     </g>
     <text x="28" y="479" font-size="16">+ configured level; - not configured here (does not mean unsupported).</text>
     <text x="28" y="505" font-size="16">Source: testing-matrix.md | MATRIX-003 Wayland is out of scope, omitted.</text>
-    <text x="28" y="529" font-size="16">Cocoa manual runtime/capture evidence is separate; backend remains in development.</text>
+    <text x="28" y="529" font-size="16">Cocoa manual runtime/capture evidence is separate; coverage tracked in the backlog.</text>
   </g>
 </svg>

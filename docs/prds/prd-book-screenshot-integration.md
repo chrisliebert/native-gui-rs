@@ -42,7 +42,7 @@ This Epic delivers comprehensive, structured visual grounding across the entire 
 
 - **No Synthetic Mock Ups for Shipped Controls**: Avoid artificial UI drawings when genuine captured screenshots of running examples exist.
 - **No In-Book Video / Animated GIF Bloat**: Keep book assets strictly to optimized static PNG/SVG images to maintain fast page loads and printability.
-- **No Fictional Backend Claims**: If Cocoa captures are in development, they must be labeled as *In Development* or *Planned* in accordance with `book/meta/STYLE.md` honesty guidelines.
+- **No Fictional Backend Claims**: If platform captures are not yet committed, they must be tracked in the backlog in accordance with `book/meta/STYLE.md` honesty guidelines.
 
 ---
 

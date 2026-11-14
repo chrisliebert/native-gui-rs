@@ -747,7 +747,7 @@ Use this checklist during code review and QA release gating:
 - **Fix**: Always test color combinations using a contrast calculator to guarantee at least 4.5:1, and offer a `Theme::high_contrast(HighContrastPreset::…)` option whose tokens are verified at WCAG AAA.
 
 ### Anti-Pattern 5: Crashing on Unimplemented Backend Bridges
-- On evolving platform backends where a specific accessibility feature is in development, `ui.set_accessible_name` may return `GuiError::UnsupportedCapability`.
+- On platform backends that do not support a specific accessibility feature, `ui.set_accessible_name` may return `GuiError::UnsupportedCapability`.
 - **Best Practice**: Follow the resilient pattern established in [`apps/native-gui-examples/examples/common/access_core.rs`](../../apps/native-gui-examples/examples/common/access_core.rs):
   ```rust
   fn apply_accessible_metadata<B: Backend>(

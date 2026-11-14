@@ -183,7 +183,7 @@ The largest burst in the project — three days that took the library from "two 
 
 | Workstream | What shipped |
 |---|---|
-| Backends | Mock (always-on test backend), GTK4, Win32 (visual + layout parity work through 2026-09-14), Cocoa (core, controls, dialogs, collections, accessibility — in development) |
+| Backends | Mock (always-on test backend), GTK4, Win32 (visual + layout parity work through 2026-09-14), Cocoa (core, controls, dialogs, collections, accessibility) |
 | Widgets | 27 `WidgetKind`s, each with a native example, Mock coverage, and reference docs |
 | App examples | Todo board, file manager, notepad, calculator, photo gallery, paint, WYSIWYG editor, controls lab, preferences, background tasks, art provider, accessibility, localization, tab order, keyboard/IME |
 | Library capabilities | Widget lifecycle, automatic layout, confirm dialogs, context menus, drag-and-drop, OS clipboard, focus and tab order, accessibility, theming, async `UiProxy`, DX (`app`, `Routes`, `Bindings`, `ui!`) |
