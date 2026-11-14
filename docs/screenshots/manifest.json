@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-14T20:34:32.824757+00:00",
+  "last_updated": "2026-11-14T20:42:07.313493+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -256,7 +256,7 @@
         "web": {
           "status": "captured",
           "path": "screenshots/web/demos/gui_calendar_planner.png",
-          "size_bytes": 21348
+          "size_bytes": 19951
         },
         "tui": {
           "status": "captured",
