@@ -33,22 +33,6 @@ use native_gui::{Color, ContainerDirection, Ui, UiEvent, WidgetKind};
     all(target_arch = "wasm32", feature = "web-backend"),
     all(not(target_arch = "wasm32"), feature = "tui-backend"),
 ))]
-fn parse_speed(text: &str) -> Option<f32> {
-    text.trim()
-        .trim_end_matches('x')
-        .trim()
-        .parse::<f32>()
-        .ok()
-        .filter(|value| value.is_finite() && *value >= 0.0)
-}
-
-#[cfg(any(
-    all(target_os = "linux", feature = "gtk-backend"),
-    all(target_os = "windows", feature = "windows-backend"),
-    all(target_os = "macos", feature = "cocoa-backend"),
-    all(target_arch = "wasm32", feature = "web-backend"),
-    all(not(target_arch = "wasm32"), feature = "tui-backend"),
-))]
 fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsSpinControl").expect("create backend");
     let mut ui = Ui::new(backend);
@@ -78,8 +62,13 @@ fn main() {
         .expect("checkbox should be checked");
 
     let spin_speed = ui
-        .create(WidgetKind::ComboBox, Some("1.0x|0.5x|0.25x|2.0x|4.0x"))
-        .expect("speed combo should be created");
+        .create(WidgetKind::SpinBox, None)
+        .expect("speed spin box should be created");
+    ui.set_range(spin_speed, 1, 10).expect("set speed range");
+    ui.set_step(spin_speed, 1).expect("set speed step");
+    ui.set_value(spin_speed, 1).expect("set speed value");
+    let _ = ui.set_min_size(spin_speed, 120, 28);
+
     let preview = ui
         .create(
             WidgetKind::TextArea,
@@ -95,7 +84,7 @@ fn main() {
     ui.attach(container, spin_checkbox)
         .expect("attach checkbox");
     ui.attach(container, spin_speed)
-        .expect("attach speed combo");
+        .expect("attach speed spin box");
     ui.attach(container, preview).expect("attach preview");
     ui.set_min_size(preview, 320, 120)
         .expect("preview minimum size should be set");
@@ -129,15 +118,9 @@ fn main() {
                 spinning = checked;
                 status_changed = true;
             }
-            UiEvent::SelectionChanged {
-                widget_id,
-                selected,
-                index: _,
-            } if widget_id == spin_speed => {
-                if let Some(value) = selected.as_deref().and_then(parse_speed) {
-                    speed = value;
-                    status_changed = true;
-                }
+            UiEvent::ValueChanged { widget_id, value } if widget_id == spin_speed => {
+                speed = value as f32;
+                status_changed = true;
             }
             _ => {}
         })
