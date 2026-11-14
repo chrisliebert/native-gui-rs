@@ -8776,3 +8776,28 @@ Operator invoked `/dispatch-wave` on native Windows host (`x86_64-pc-windows-msv
   - `python scripts/check_book.py`: 0 issue(s).
   - `git diff --check`: clean.
 - **Stop Reason:** **Complete Host Drain & Quiescence** — 0 unblocked host-dispatchable rows remaining ($D = \emptyset$). All 8 remaining open rows legitimately gated or pending visual screenshot toolchain permissions.
+
+
+## Concurrent workstream dispatch (2026-11-14, Wave 181) — /dispatch-wave
+
+- **Mode:** rolling drain per `dispatch-wave` SKILL; concurrency ceiling N=5. **Host:** Apple Silicon macOS Darwin arm64 (`Veronicahs-MacBook-Air.local 27.2.0 arm64`, Apple M-series hardware). **Coordinator:** Antigravity (`/dispatch-wave`).
+- **Preconditions:** clean working tree; clean backlog (`python scripts/check_backlog.py` 0 issues); `check_all.py` 30/30 PASS.
+- **Backlog Inventory & Quiescence Sweep:**
+  - Evaluated all 45 active rows in `docs/backlog.md` (35 done, 10 open).
+  - Open rows classified: 0 ready / host-dispatchable rows ($D = \emptyset$).
+- **Gated / Non-Dispatchable Residue (10 open rows):**
+  - Benchmark hardware rigs (2 rows): `B-777` (evidence-gated competitive report, requires dedicated benchmark rig), `B-1236` (calibrated input-to-photon and frame-pacing KPIs, requires optical timing rig).
+  - Parent trackers / epics (1 row): `B-575` (CAP-009 drag-and-drop contract parent tracker).
+  - Dependencies / architecture hold (2 rows): `B-1023` (widget-family feature slicing, frozen per B-823 lean plan rev 3), `B-1047` (CAP-009 Phase 2 native drag sessions, child of B-575, pending protocol landing).
+  - Operator cutover (1 row): `B-1148` (go-live Phase 1 monorepo split quarantine).
+  - Web & headless browser host-gated (3 rows): `B-1428` (Firefox web screenshot validation), `B-1479` (Web MultiSelect capture + macOS Screen Recording permission), `B-1486` (Web screenshot viewport framing and cropping; requires Node 22+, headless Firefox, and flock).
+  - Architecture / normative contract RFC (1 row): `B-1488` (Picker capability progression on Web/TUI; contract §8 and tests require explicit [degraded capability placeholder] labels, requires RFC amendment).
+- **Repo-wide Verification:**
+  - `python scripts/check_backlog.py`: 0 issue(s), 45 rows checked.
+  - `python scripts/check_all.py`: 30/30 check(s) passed.
+  - `cargo test`: 31 passed, 2 ignored, 0 failed across default workspace targets and doc-tests.
+  - `cargo test -p native-gui-showcase`: 7 passed, 0 failed.
+  - `cargo test -p native-gui-examples --examples`: all walkthrough suites passed, 0 failed.
+  - `python scripts/check_book.py`: 0 issue(s).
+  - `git diff --check`: clean.
+- **Stop Reason:** **Complete Host Drain & Quiescence** — 0 unblocked host-dispatchable rows remaining ($D = \emptyset$). All 10 remaining open rows legitimately gated or pending external toolchain / browser environments.
