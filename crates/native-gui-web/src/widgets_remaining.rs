@@ -157,6 +157,8 @@ pub(crate) fn create_widget(
 pub(crate) fn placeholder_label(kind: WidgetKind) -> Option<String> {
     let (capability, reason) = match kind {
         #[cfg(feature = "widgets-canvas")]
+        WidgetKind::VulkanCanvas => ("VulkanCanvas", VULKAN_REASON),
+        #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => ("MetalCanvas", METAL_REASON),
         WidgetKind::FontDialog => ("FontDialog", FONT_DIALOG_REASON),
         _ => return None,
