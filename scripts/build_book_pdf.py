@@ -1777,8 +1777,10 @@ body table td.figure-cell sub {{
 }}
 /* A withheld lane: same frame, no image, a short note naming why. */
 body table td.figure-cell .figure-frame.figure-withheld {{
+    /* Same solid border as an image frame (one border rule for every
+       lane, and the PDF check measures it like any other frame); the
+       grey fill marks the lane as having no capture. */
     background: #f6f8fa;
-    border-style: dashed;
     padding: 4px 6px;
 }}
 body table td.figure-cell .figure-frame.figure-withheld em {{
